@@ -11,6 +11,7 @@ mod array;
 mod block;
 pub mod call;
 mod circle;
+mod combine;
 mod corner;
 mod cut;
 mod dimension;
@@ -62,7 +63,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 38] = [
+pub static ENTRIES: [Entry; 41] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -530,6 +531,45 @@ pub static ENTRIES: [Entry; 38] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(extrude::call, r#"{"outline":"room","depth":90}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "union",
+        cmd: &ludwig::UNION,
+        name: "Union",
+        kind: Kind::Plug(Plug {
+            id: "exact_union",
+            make: combine::union,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(combine::union_call, r#"{"part":"part","with":["other"]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "subtract",
+        cmd: &ludwig::SUBTRACT,
+        name: "Subtract",
+        kind: Kind::Plug(Plug {
+            id: "exact_subtract",
+            make: combine::subtract,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(combine::subtract_call, r#"{"part":"part","with":["other"]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "intersect",
+        cmd: &ludwig::INTERSECT,
+        name: "Intersect",
+        kind: Kind::Plug(Plug {
+            id: "exact_intersect",
+            make: combine::intersect,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(combine::intersect_call, r#"{"part":"part","with":["other"]}"#)),
         }),
         medium: None,
     },

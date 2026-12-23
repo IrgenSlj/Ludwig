@@ -33,6 +33,11 @@ const ZOOM = [
 ];
 
 /** The array's two ways, in the tool's order: what the mode key says, its two fields and the numbers they start at. */
+const COMBINE = {
+  union: 'Pick the outline of each part to join to it · Esc ends',
+  subtract: 'Pick the outline of each part to take out of it · Esc ends',
+  intersect: 'Pick the part whose common piece stays · Esc ends',
+};
 const ARRAYS = [
   {
     name: 'Columns × rows', hint: 'Pick a base point, then the place of the next copy across and up',
@@ -282,6 +287,7 @@ export class Chrome {
     else if (s.tool === 'extrude') say.push(s.sheets.some((sh) => sh.id === s.sheet && sh.figure)
       ? 'Type the depth, then pick the outline'
       : 'A part is made from a figure: open one in the sheets, or make one there with New figure');
+    else if (COMBINE[s.tool]) say.push(st.choice?.[0] ? COMBINE[s.tool] : 'Pick the outline of the part to change');
     else if (s.tool === 'array') say.push(ARRAYS[st.choice?.[0] ?? 0].hint);
     else if (s.tool === 'move' || s.tool === 'copy') say.push('Pick a base point, then a destination · Esc cancels');
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
@@ -289,7 +295,7 @@ export class Chrome {
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
     const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
-    if (st.choice && !hasMode && !['place_view', 'place_block', 'section'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    if (st.choice && !hasMode && !COMBINE[s.tool] && !['place_view', 'place_block', 'section'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;

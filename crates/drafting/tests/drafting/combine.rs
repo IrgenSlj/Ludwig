@@ -1,0 +1,120 @@
+//! Union, Subtract and Intersect (K2c): a part made with another, by hand on their outlines and by call alike.
+
+use crate::rig::Rig;
+use crate::rig::framed::{framed, sid};
+use ludwig_book::json;
+use ludwig_book::model::{By, Definition, PartId, With};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::pad::Request;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+fn propose(r: &mut Rig, row: &str, args: &str) -> Result<String, String> {
+    let ask = Request { id: row.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
+    r.pad.propose(ask).map(|p| p.summary(row, "frame")).map_err(|e| e.to_string())
+}
+
+fn call(r: &mut Rig, row: &str, args: &str) -> String {
+    let said = propose(r, row, args).unwrap();
+    let id = r.pad.proposal().unwrap().id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+    said
+}
+
+fn parts(r: &Rig) -> Vec<(PartId, Definition)> {
+    r.pad.book().parts.iter().filter(|p| !p.meta.deleted).map(|p| (p.id(), p.def.clone())).collect()
+}
+
+/// A leaf, the whole outline, and a pane of glass in it, two parts of one figure.
+fn rig() -> (Rig, PartId, PartId) {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    call(&mut r, "extrude", r#"{"outline":"outline","depth":90,"holes":[],"name":"Leaf"}"#);
+    call(&mut r, "extrude", r#"{"outline":"opening","depth":40,"name":"Glass"}"#);
+    let [leaf, glass] = [0, 1].map(|i| parts(&r)[i].0.clone());
+    assert_eq!(parts(&r)[0].1.of, sid("frame"));
+    (r, leaf, glass)
+}
+
+fn with(r: &Rig) -> Vec<With> {
+    parts(r)[0].1.with.clone()
+}
+
+fn notice(r: &Rig) -> String {
+    r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
+}
+
+#[test]
+fn the_hand_and_the_call_take_one_part_out_of_another_in_one_step() {
+    let (mut r, leaf, glass) = rig();
+    let cut = vec![With { by: By::Cut, part: glass.clone() }];
+    let said = call(&mut r, "subtract", &format!(r#"{{"part":"{}","with":["{}"]}}"#, leaf.0, glass.0));
+    assert!(said.contains("takes Glass out of Leaf") && said.contains("changes the solid Leaf"), "{said}");
+    assert_eq!(with(&r), cut);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(with(&r), []);
+
+    r.cmd(r#"{"do":"pick","tool":"subtract"}"#);
+    let step = |r: &Rig| r.pad.chrome().status.choice.map_or(0, |c| c[0]);
+    assert_eq!(step(&r), 0);
+    r.pick(p(1200.0, 700.0));
+    assert_eq!((step(&r), with(&r)), (1, vec![]), "the first pick is the part to change");
+    r.pick(p(1200.0, 700.0));
+    assert!(notice(&r).contains("another part"), "{}", notice(&r));
+    r.pick(p(1090.0, 700.0));
+    assert_eq!((step(&r), with(&r)), (1, cut), "more can be taken out of it");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(with(&r), []);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((r.pad.chrome().tool, step(&r)), ("select", 0), "Escape ends it as any operator");
+}
+
+#[test]
+fn another_way_takes_the_place_of_the_one_before_and_remove_ends_it() {
+    let (mut r, leaf, glass) = rig();
+    let args = format!(r#"{{"part":"{}","with":["{}"]}}"#, leaf.0, glass.0);
+    for (row, by) in [("union", By::Join), ("subtract", By::Cut), ("intersect", By::Common)] {
+        call(&mut r, row, &args);
+        assert_eq!(with(&r), [With { by, part: glass.clone() }]);
+    }
+    assert_eq!(propose(&mut r, "intersect", &args), Err("the call makes nothing".into()));
+    let off = args.replace('}', r#","remove":true}"#);
+    assert!(call(&mut r, "union", &off).contains("parts Glass from Leaf"));
+    assert_eq!(with(&r), []);
+    assert!(propose(&mut r, "union", &off).unwrap_err().contains("Leaf is not made with Glass"));
+}
+
+#[test]
+fn what_cannot_be_made_is_refused_by_name() {
+    let (mut r, leaf, glass) = rig();
+    let ask = |of: &str, with: &str| format!(r#"{{"part":"{of}","with":[{with}]}}"#);
+    let quoted = |id: &PartId| format!(r#""{}""#, id.0);
+    for (args, why) in [
+        (ask("none", &quoted(&glass)), "Leaf"),
+        (ask(&leaf.0, r#""none""#), "no part none"),
+        (ask(&leaf.0, &quoted(&leaf)), "with itself"),
+        (ask(&leaf.0, ""), "at least one"),
+    ] {
+        let said = propose(&mut r, "subtract", &args).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
+    r.cmd(r#"{"do":"pick","tool":"union"}"#);
+    r.pick(p(-600.0, 700.0));
+    assert!(notice(&r).contains("outline of a part"), "{}", notice(&r));
+    assert_eq!(with(&r), []);
+}
+
+/// A door drawn along the edge of its wall: the edge they share means the wall first, then the door.
+#[test]
+fn where_two_outlines_run_together_the_second_pick_is_the_other_part() {
+    let (mut r, leaf, _) = rig();
+    call(&mut r, "extrude", r#"{"outline":"outline","depth":10,"holes":[],"name":"Panel"}"#);
+    r.cmd(r#"{"do":"pick","tool":"subtract"}"#);
+    r.pick(p(1200.0, 700.0));
+    r.pick(p(1200.0, 700.0));
+    assert_eq!(with(&r), [], "the last made is picked first");
+    assert_eq!(parts(&r)[2].1.with, [With { by: By::Cut, part: leaf }], "{}", notice(&r));
+}

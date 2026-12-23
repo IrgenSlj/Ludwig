@@ -35,6 +35,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A group is a name its items share (R4, 2026-12-22)
 - A section is a figure the engine fills (S1b, 2026-12-22)
 - One transaction for a linked project (V53, V65, 2026-12-19)
+- A part may be made with others (K2c, V135, 2026-12-23)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 

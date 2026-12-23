@@ -7,6 +7,7 @@ mod beside;
 mod block;
 mod call;
 mod circle;
+mod combine;
 mod corner;
 mod cut;
 mod dimension;

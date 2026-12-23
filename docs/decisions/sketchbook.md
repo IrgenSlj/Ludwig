@@ -285,6 +285,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   after lists by number in place of maps took 10 KB off. It loads with 3D only.
 - **Raised (M1, 2026-12-23):** modes of one's own took the pad from 302,979 to 307,526 B and the drafting module from 457,993 to 462,736 B: the
   list and its JSON, in both modules. The guards go to 304 KiB gzip and 800 KiB raw for the pad and 456 KiB for the drafting module.
+- **Raised (K2c, 2026-12-23):** parts made with others took the solid module from 208,784 to 216,897 B and the drafting module from 462,736 to
+  467,022 B. The guards go to 216 and 464 KiB. Both load after the first paint of the pad, which grew by 1 KB and keeps its guard.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)

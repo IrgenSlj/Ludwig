@@ -475,16 +475,21 @@ export class Solids {
       return;
     }
     const mm = (n) => String(Number(n.toFixed(3)));
+    const withs = (r) => (r.with ?? []).map((w) => {
+      const how = { join: 'Joined with', cut: 'Cut by', common: 'What it has in common with' }[w.by];
+      const apart = r.apart?.includes(w.name);
+      return `<span${apart ? ' class="bad"' : ''}>${how} ${esc(w.name)}${apart ? ', which does not touch it' : ''}</span>`;
+    }).join('');
     const row = (r) => {
       if (!r.places && r.refused) return `<li><b>${esc(r.name)}</b><span class="bad">Not built: ${esc(r.why)}</span></li>`;
       const how = { brep: 'measured on the exact surfaces', tessellation: 'measured on triangles, about right' }[r.measured] ?? 'measured in an unknown way';
       const times = r.places === 1 ? 'one place' : `${r.places} places`;
       return `<li><b>${esc(r.name)}</b> in ${times}<span>${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³${r.places > 1 ? ' each' : ''}, ${how}</span>
-        <span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
+        ${withs(r)}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
     };
     const p = this.picked;
     const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path` }[p.face];
-    const picked = p ? `<p>${esc(p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}</p>` : '';
+    const picked = p ? `<p>${esc(p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     this.facts.innerHTML = `<ul>${this.rows.map(row).join('')}</ul>${picked}`;
   }
 

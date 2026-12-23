@@ -158,6 +158,9 @@ fn the_rows_are_the_callable_catalogue() {
                 "copy_type",
                 "section",
                 "extrude",
+                "union",
+                "subtract",
+                "intersect",
                 "edit_paper",
                 "group",
                 "ungroup"

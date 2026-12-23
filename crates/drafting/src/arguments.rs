@@ -46,6 +46,9 @@ const ROWS: &[(&str, &[&str])] = &[
     ("copy_type", &["items", "type", "values"]),
     ("section", &["from", "to", "name"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
+    ("union", &["part", "with", "remove"]),
+    ("subtract", &["part", "with", "remove"]),
+    ("intersect", &["part", "with", "remove"]),
     ("edit_paper", &["format", "landscape", "scale"]),
     ("group", &["items"]),
     ("ungroup", &["items"]),
@@ -128,6 +131,11 @@ const FIELDS: &[(&str, &str)] = &[
         "depth",
         r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
     ),
+    ("part", r#"{"type":"string","minLength":1,"description":"The id of the part to change."}"#),
+    (
+        "with",
+        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the parts it is joined with, cut by or compared with, where they stand. They are seen in it alone then, and it follows their drawings too."}"#,
+    ),
     (
         "holes",
         r#"{"type":"array","items":{"type":"string","minLength":1},"description":"The ids of closed paths that go right through. Omit for every closed path that lies in the outline; [] for none."}"#,
@@ -147,7 +155,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
     (
         "remove",
-        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it."}"#,
+        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it; or have the part made with those others no more."}"#,
     ),
     (
         "weights",

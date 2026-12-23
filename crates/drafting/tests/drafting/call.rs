@@ -167,12 +167,30 @@ fn each_advertised_example_is_a_successful_dry_call() {
         holes: vec![],
         depth: 90.0,
         places: vec![Frame::plan(Default::default())],
+        with: vec![],
     };
+    let other = Edit::AddPart { id: PartId("other".into()), def: def.clone() };
     let part = Edit::AddPart { id: PartId("part".into()), def };
     edit::commit(
         &mut book,
         &mut History::default(),
-        vec![stop, room, plan, floor, under, cut, drawn("frame"), drawn("glass"), door, below, leaf, named, laid, part],
+        vec![
+            stop,
+            room,
+            plan,
+            floor,
+            under,
+            cut,
+            drawn("frame"),
+            drawn("glass"),
+            door,
+            below,
+            leaf,
+            named,
+            laid,
+            part,
+            other,
+        ],
         Stamp { nonce: 1, at_ms: 2 },
     )
     .unwrap();

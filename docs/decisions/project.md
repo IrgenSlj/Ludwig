@@ -259,3 +259,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
   nothing to stand on); a view that holds the plane (two views of one section would be two sections).
 - **Would reverse:** a model whose cuts are too large to keep in the book.
 
+## A part may be made with others (K2c, V135, 2026-12-23)
+
+- **Decision:** a part's record lists the other parts it is made with, in order: joined with, cut by, or left with what both have. The
+  record names them; the engine makes the solid. It then follows every drawing in it, and one undo gives each part its own solid again.
+- **Used up.** A part that another one is made with is seen, measured and cut for a section in that one alone. It keeps its record, its
+  drawing and its id, and is a solid of its own again when the other lets go of it or is deleted. One part may serve several, as one row of
+  openings cuts two leaves of a wall.
+- **Where they stand.** The others are taken in all their places, as seen from the first place of the part. Its other places show the
+  same solid: a definition is built once. What is left in common is asked of a part in one place only.
+- **Names.** A face that another part left is that part's face: "the end of the door, in the wall". The name says which drawing moves it.
+- **Said, not hidden.** A part that does not touch is named beside the solid. A solid that can't be made names the part at fault and why.
+- **Never with itself,** by way of others too: the book refuses it. Two people's changes may still meet in such a circle; the engine then
+  says so and makes neither.
+- **Evidence:** `crates/engine/tests/engine/joined.rs`: a wall less its door is 1.782 m³ to nine digits, before and after each drawing
+  moves; nothing is left in the kernel when a part goes.
+- **Rejected:** a third part made of two (three names for one wall, and its places and kind would have to be chosen again); a new kind of
+  part without an outline (every reader of a part would need the second kind); a copy of the door's outline in the wall (two drawings to keep).
+- **Would reverse:** a need for one part cut differently in each of its places.

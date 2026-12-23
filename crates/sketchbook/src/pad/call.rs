@@ -166,6 +166,11 @@ impl Proposal {
         })
     }
 
+    /// The parts it changes, as they will be.
+    pub fn reset(&self) -> impl Iterator<Item = (&PartId, &Definition)> {
+        self.edits.iter().filter_map(|e| if let Edit::SetPart { id, def } = e { Some((id, def)) } else { None })
+    }
+
     /// The figures it makes, by id and name.
     pub fn figures(&self) -> impl Iterator<Item = (&SheetId, &str)> {
         self.edits.iter().filter_map(|e| match e {
@@ -420,6 +425,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::PrintIn { sheet, .. } => sheet == on,
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,
+        // A part made with others may be of another figure than they are.
+        Edit::SetPart { .. } => true,
         Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
         // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
@@ -500,6 +507,7 @@ impl ToJson for Proposal {
         let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name, self.items_on(id))).collect();
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
         let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).collect();
+        let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).collect();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
         let mut o = out.obj();
         o.field("base", &self.base)
@@ -507,6 +515,7 @@ impl ToJson for Proposal {
             .field("made", &made)
             .field_if(!figures.is_empty(), "figures", &figures)
             .field_if(!parts.is_empty(), "parts", &parts)
+            .field_if(!reset.is_empty(), "changed_parts", &reset)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
             .field_if(self.paper.is_some(), "paper", &self.paper)

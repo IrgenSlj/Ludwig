@@ -173,6 +173,8 @@ pub static SKETCH: Profile = Profile {
     alone: None,
 };
 
+static SOLIDS: &[&C] = &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP, &l::UNION, &l::SUBTRACT, &l::INTERSECT];
+
 /// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.
 pub static DESIGN: Profile = Profile {
     mode: Mode::Design,
@@ -201,7 +203,7 @@ pub static DESIGN: Profile = Profile {
         &Group { id: "annotate", name: "Annotate", rows: &[&s::DIMENSION, &s::TEXT, &s::HATCH, &l::BOUNDARY] },
         &Group { id: "area", name: "Area", rows: &[&l::AREA] },
         // Made from an outline that is picked on the drawing; a program without 3D does not show it.
-        &Group { id: "solids", name: "Solids", rows: &[&l::EXTRUDE, &l::REVOLVE, &l::LOFT, &l::SWEEP] },
+        &Group { id: "solids", name: "Solids", rows: SOLIDS },
         &Group { id: "issue", name: "Issue", rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::SECTION] },
     ],
     awake: true,
@@ -213,7 +215,7 @@ pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
         &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
-        &Group { id: "shape", name: "Shape", rows: &[&l::SHELL, &l::UNION, &l::SUBTRACT, &l::INTERSECT] },
+        &Group { id: "shape", name: "Shape", rows: &[&l::SHELL] },
     ],
     awake: true,
     alone: Some(&[
