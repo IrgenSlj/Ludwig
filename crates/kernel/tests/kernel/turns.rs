@@ -11,7 +11,7 @@ use std::f64::consts::PI;
 
 const T: Tol = Tol::RESOLUTION;
 
-fn ring(r: &Round) -> Vec<(Point2, Span)> {
+pub fn ring(r: &Round) -> Vec<(Point2, Span)> {
     r.iter().map(|((x, y), s)| (Point2::new(*x, *y), *s)).collect()
 }
 
@@ -159,7 +159,7 @@ fn a_ball_is_cut_out_of_a_box_and_nothing_else_yet() {
 }
 
 /// A closed outline on the right of the axis, from pairs of a radius and a step up, its corners joined by lines or arcs.
-fn outline() -> impl Strategy<Value = Round> {
+pub fn outline() -> impl Strategy<Value = Round> {
     let step = (5.0..200.0f64, 1.0..50.0f64, 0usize..3);
     (proptest::collection::vec(step, 2..8), any::<bool>()).prop_map(|(steps, solid)| {
         let mut all: Round = vec![];
@@ -195,7 +195,7 @@ fn outline() -> impl Strategy<Value = Round> {
 }
 
 /// Pappus: the area times the way its middle goes; for part of a turn the ends' area on top.
-fn moments(r: &Round) -> Moments {
+pub fn moments(r: &Round) -> Moments {
     let (p, s): (Vec<Point2>, Vec<Span>) = ring(r).into_iter().unzip();
     loop_moments(&p, &s, T).unwrap()
 }

@@ -176,6 +176,14 @@ impl Body {
         }
     }
 
+    /// The middle of a turned face.
+    pub(crate) fn middle(&self, face: usize) -> Point3 {
+        let f = &self.faces[face];
+        let flat = self.flat(f);
+        let (low, high) = corners(&flat[0]);
+        Chart::new(&f.surface, &flat[0]).solid(low.midpoint(high))
+    }
+
     /// The least and the greatest of `n · p` over a face.
     pub(crate) fn reach(&self, face: &Face, flat: &[Flat], n: Vec3) -> (f64, f64) {
         let mut all: Vec<(f64, f64)> = face.loops.iter().cloned().flatten().map(|c| self.course(c).reach(n)).collect();

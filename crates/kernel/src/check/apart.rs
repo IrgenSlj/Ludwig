@@ -20,7 +20,7 @@ use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::near::{again, nears};
 use crate::parts::{On, Parts};
-use crate::surface::{corners, rolled};
+use crate::surface::rolled;
 use crate::turned::{ends, half};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -209,8 +209,7 @@ impl Meetings<'_> {
     /// Whether two faces are the two halves of a ball or the like: all their edges in common, and the ball between them.
     fn halves(&self, f: usize, g: usize) -> bool {
         let surface = &self.parts.body.faces[f].surface;
-        let (low, high) = corners(&self.parts.flat[f][0]);
-        matches!(surface, Surface::Turned(_)) && !self.parts.covers(g, self.parts.chart(f).solid(low.midpoint(high)))
+        matches!(surface, Surface::Turned(_)) && !self.parts.covers(g, self.parts.body.middle(f))
     }
 
     /// Whether a face lies on one side of a plane, and off it.

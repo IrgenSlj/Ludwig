@@ -201,13 +201,17 @@ whole turn has two for each span. A region that reaches over its axis, or touche
 
 Measures of all round faces, cylinders too, come from one formula: the angle is integrated in closed form and the meridian by a
 rule that is exact for a line and off by less than rounding for an arc. The checks find where an edge meets such a face when it
-lies level or in one plane with the axis. A cut through a turned face, a section of one and a view of one are refused by name
-for now; a cut that stays clear of it is made.
+lies level or in one plane with the axis. A cut through a turned face and a view of one are refused by name for now; a cut that
+stays clear of it is made.
+
+A plane cuts a turned body level, in circles, or through its axis, in its meridian on one side or both, running over a tip where
+it has to. Any other plane through a turned face gives a curve no edge can follow and is refused by name.
 
 Evidence: ball, cone, ring and tube, whole and in part, against their closed forms. 40,000 random outlines each: the volume is the
 area times the way its middle goes; a point is inside when it is inside the outline there; the drawing is closed, looks outwards
-and is as near as the bow asked for. An outline that crosses itself or its hole is refused exactly when a prism on it is. The
-bits are the same natively and on WASI.
+and is as near as the bow asked for. An outline that crosses itself or its hole is refused exactly when a prism on it is.
+100,000 random cuts each: level, the rings of the outline's own cut; through the axis, the outline on each side; a hair off, right
+or refused. The bits are the same natively and on WASI.
 
 ### K4: seen from a side
 

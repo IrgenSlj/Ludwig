@@ -5,7 +5,10 @@
 //! head has one meaning, and the loops always close.
 //!
 //! A plane level with a cylinder cuts its face in arcs, one upright to it in straight lines. One that slants cuts it in
-//! a part of an ellipse, which is refused by name until an edge can be one (K3).
+//! a part of an ellipse, which is refused by name until an edge can be one (K3). A turned face is cut level, in circles, or
+//! through its axis, in its meridian; any other plane through one is refused too.
+
+mod turned;
 
 use crate::body::Body;
 use crate::draft::{Cylinder, Surface};
@@ -43,7 +46,7 @@ pub enum Unclear {
     /// The plane passes two joined corners of this face within their tolerances, and these say it goes between them
     /// where their places say it does not. Only corners of unlike tolerance can.
     Corners { face: usize },
-    /// The plane cuts this round face at a slant.
+    /// The plane cuts this round face at a slant, or a turned one beside its axis.
     Slanting { face: usize },
 }
 
@@ -56,7 +59,9 @@ impl fmt::Display for Unclear {
                     "the plane passes corners of face {face} too closely for their tolerances to tell where it cuts"
                 )
             }
-            Unclear::Slanting { face } => write!(f, "the plane cuts the round face {face} at a slant"),
+            Unclear::Slanting { face } => {
+                write!(f, "the plane cuts the round face {face} at a slant, or beside the axis it is turned about")
+            }
         }
     }
 }
@@ -104,7 +109,8 @@ impl Body {
         let height = self.vertices.iter().map(|v| cut.signed_distance(v.at)).collect();
         let c = Cut { body: self, plane: cut, height };
         // Each cut edge starts the piece in one of its faces and ends the piece in the other.
-        let mut pieces: Vec<Option<Piece>> = vec![None; 2 * self.coedges.len()];
+        let mut fresh = 2 * self.coedges.len();
+        let mut pieces: Vec<Option<Piece>> = vec![None; fresh];
         let mut arcs = vec![];
         for (face, f) in self.faces.iter().enumerate() {
             let mut hits = vec![];
@@ -112,13 +118,16 @@ impl Body {
                 let found = c.hits(i).ok_or(Unclear::Corners { face })?;
                 hits.extend(found.into_iter().flatten().map(|h| (i, h)));
             }
-            if let Surface::Turned(_) = f.surface {
-                // The plane may cut a round piece out of the middle, and meet no edge.
-                let (low, high) = self.reach(f, &self.flat(f), cut.normal().vec());
-                let level = cut.origin().to_vec().dot(cut.normal().vec());
-                if !hits.is_empty() || low < level && level < high {
-                    return Err(Unclear::Slanting { face });
+            if let Surface::Turned(t) = &f.surface {
+                // Even without a cut edge: the plane may cut a round piece out of the middle.
+                let found = c.turned(t, face, hits, &mut fresh)?;
+                pieces.resize(fresh, None);
+                for ([from, to], arc) in found {
+                    arcs.extend(arc);
+                    let arc = arc.map(|_| arcs.len() - 1);
+                    pieces[from.place] = Some(Piece { from: from.at, tol: from.tol, to: to.place, face, arc });
                 }
+                continue;
             }
             if hits.is_empty() {
                 continue;
@@ -127,7 +136,7 @@ impl Body {
                 Surface::Plane(p) => (vec![c.on_plane(p, hits)], None),
                 Surface::Cylinder(r) if parallel(r.axis.z(), cut.normal()) => (vec![c.level(r, face, hits)?], Some(r)),
                 Surface::Cylinder(r) => (c.upright(r, face, hits)?.to_vec(), None),
-                Surface::Turned(_) => return Err(Unclear::Slanting { face }),
+                Surface::Turned(_) => unreachable!("cut above"),
             };
             // In and out take turns: a checked body keeps its edges far enough apart for rounding never to swap two.
             for pair in lines.iter().flat_map(|l| l.chunks_exact(2)) {
