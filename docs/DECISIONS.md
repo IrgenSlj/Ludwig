@@ -27,6 +27,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## What a project holds: [decisions/project.md](decisions/project.md)
 
 - One modelling space, and the sheets apart (2026-12-22)
+- 2D and 3D each have the whole window (2026-12-23)
 - Layers hold kind, look and visibility (2026-12-22)
 - The project is a book, and a page shows a figure through a placed view (V93, 2026-12-22)
 - A block is a figure, and a copy is a view of it (R3, 2026-12-22)

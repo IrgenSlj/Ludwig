@@ -23,6 +23,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Why:** one models a building in one place and issues it on paper; today both kinds stand mixed in one list.
 - **Would reverse:** a project whose drawings must not share one origin.
 
+## 2D and 3D each have the whole window (V125 to V127, 2026-12-23)
+
+- **Status:** decided by the owner, 2026-12-23. Not built yet (PLAN, W1 to W3). It reverses "half the window each" (L5, fifth part).
+- **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
+  plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
+  Each mode shows its own keys.
+- **Splitting** is asked for, never the start: either mode can divide its window, and the person says what each part shows.
+  A 2D view beside a 3D one is one such set-up, so what half the window each was good for, seeing an edit and its solid
+  together, is kept.
+- **Simple first.** Plain windows and views, then set-ups that fit a project and its phase.
+- **Open:** eye level needs a view in perspective, and today's is parallel; how windows are divided and remembered.
+- **Would reverse:** nothing foreseen for the whole window; the ways to split are open until W3 is designed.
+
 ## Layers hold kind, look and visibility (V112, V113, 2026-12-22)
 
 - **Status:** decided by the owner, 2026-12-22. Built, DXF too.
@@ -82,7 +95,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Built (L5, fifth part, 2026-12-22):** 3D is a mode of Ludwig's page. The solids stand beside the sheet they are drawn
   on, half the window each, or under it in a tall window, so an edit and what it does are seen together. The sheet is
   never drawn in 3D. The readout says how a part was measured apart from whether its solid passed its checks. The page
-  paints and passes the pointer on (`apps/pad/solid.js`). To be reversed if the owner wants the whole window for 3D.
+  paints and passes the pointer on (`apps/pad/solid.js`). Reversed by the owner on 2026-12-23: each mode has the whole window.
 - **Built (L5, fourth part, 2026-12-22):** the page's 3D is a module of its own, `solid.wasm` (`crates/solid-web`, our own
   kernel, 132 KB gzip), fetched when 3D is first opened. After each change it gets the parts and the few paths they name
   (`Book::of_parts`), never the ink, and gives back facts as JSON and meshes as bytes. It holds no book of its own.
