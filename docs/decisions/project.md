@@ -54,6 +54,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   share one plane, and the paper of the upper one hid the lower. Now the stack of a view ends below the next one that would hide
   it. A faded one still shows over it, those below show through a faded one as before, and a new trace goes on what shows. Pages keep
   the old rule, where a paper on top hides.
+- **Perspective (V133, 2026-12-23).** The owner renamed Bird's eye to Perspective. It was drawn with parallel lines, so under that name it is
+  now in true perspective, from the same side, and is what 3D opens on. The parallel one is kept beside it as Axonometric, as its
+  lengths can be compared.
 - **How it splits (V133, owner, 2026-12-23).** Five set-ups: one, two beside, two above, three with one large, four. Every part has a
   key at its top right with the name of its view. On a hover, or a tap where nothing can hover, the set-ups, the views and Custom
   stand under it. Custom opens the views manager: set-ups of one's own, with a shape, a view for each part and a name. A

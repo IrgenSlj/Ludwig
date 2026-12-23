@@ -290,9 +290,29 @@ fn from_the_top_the_front_and_the_side_the_model_lies_as_a_drawing_does() {
         let view = from(&r, at);
         assert_eq!([way(&view, DVec3::X), way(&view, DVec3::Y), way(&view, DVec3::Z)], [x, y, z], "{at:?}");
     }
-    let mut bird = View::new(SIZE[0], SIZE[1]);
-    bird.fit(r.solids.parts());
-    assert_eq!(from(&r, From::Bird), bird, "3D opens on the bird's eye");
+    let mut opens = View::new(SIZE[0], SIZE[1]);
+    opens.fit(r.solids.parts());
+    assert_eq!(from(&r, From::Axonometric), opens, "a new view is an axonometric");
+}
+
+/// An axonometric keeps lengths along an axis wherever they lie; a perspective of the same model from the same side shows the
+/// far one smaller, and all of the model.
+#[test]
+fn a_perspective_shows_what_is_far_smaller_and_an_axonometric_does_not() {
+    let r = Rig::new();
+    let tall = |view: &View, x: f64, y: f64| {
+        let (foot, head) = (view.screen(DVec3::new(x, y, 0.0)), view.screen(DVec3::new(x, y, 1000.0)));
+        (foot[0] - head[0]).hypot(foot[1] - head[1])
+    };
+    let [flat, deep] = [From::Axonometric, From::Perspective].map(|at| from(&r, at));
+    assert!((tall(&flat, 0.0, 0.0) - tall(&flat, 3900.0, 3200.0)).abs() < 1e-9);
+    assert!(tall(&deep, 0.0, 0.0) > 1.1 * tall(&deep, 3900.0, 3200.0));
+    for look in deep.looks(r.solids.parts()).iter().flatten() {
+        for c in [[0.0, 0.0, 0.0], [1200.0, 0.0, 0.0], [1200.0, 1450.0, 90.0], [0.0, 1450.0, 90.0]] {
+            let (at, z, _) = divided(look, c);
+            assert!(at[0] > 0.0 && at[0] < SIZE[0] && at[1] > 0.0 && at[1] < SIZE[1] && z.abs() < 1.0, "{at:?} {z}");
+        }
+    }
 }
 
 #[test]
@@ -370,7 +390,7 @@ fn a_perspective_view_keeps_its_picture_when_the_screen_changes_and_ends_with_th
 #[test]
 fn a_kept_view_is_looked_from_again_on_this_screen_and_another() {
     let r = Rig::new();
-    for at in [From::Bird, From::EyeLevel] {
+    for at in [From::Axonometric, From::Perspective, From::EyeLevel] {
         let mut view = from(&r, at);
         view.orbit(12.5, 7.0);
         view.zoom([100.0, 80.0], 1.3);

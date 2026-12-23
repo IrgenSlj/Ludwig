@@ -10,6 +10,8 @@ import { Places } from './places.js';
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** The moves of the view, by the number the module takes (`Move::of`). */
 const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6 };
+/** The place 3D opens on, by its key's order: Perspective (`view::From::ALL`). */
+const OPENS = 4;
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -195,7 +197,8 @@ export class Solids {
     this.picked = null;
     // The first solid is brought into view; after that the view is the person's.
     const solid = this.rows.some((r) => r.places);
-    this.view(solid && !this.fitted ? MOVE.FIT : MOVE.PAN);
+    if (solid && !this.fitted) this.view(MOVE.STAND, OPENS);
+    else this.view(MOVE.PAN);
     this.fitted = solid && (this.fitted || this.canvas.clientWidth > 0);
     this.tell();
   }

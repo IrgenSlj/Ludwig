@@ -59,14 +59,17 @@ pub enum From {
     Front,
     /// From the right, y to the right.
     Side,
-    /// From the front left and above: how 3D opens.
-    Bird,
+    /// From the front left and above, parallel: lengths along each axis compare.
+    Axonometric,
+    /// From the same side, as a camera there sees it: how the page opens 3D.
+    Perspective,
     /// Level, at a standing person's height, in perspective.
     EyeLevel,
 }
 
 impl From {
-    pub const ALL: [Self; 5] = [Self::Top, Self::Front, Self::Side, Self::Bird, Self::EyeLevel];
+    pub const ALL: [Self; 6] =
+        [Self::Top, Self::Front, Self::Side, Self::Axonometric, Self::Perspective, Self::EyeLevel];
 
     /// Degrees round the upright axis and above the ground, as [`View`] has them.
     const fn way(self) -> (f64, f64) {
@@ -74,7 +77,7 @@ impl From {
             Self::Top => (-90.0, 90.0),
             Self::Front => (-90.0, 0.0),
             Self::Side => (0.0, 0.0),
-            Self::Bird => (-120.0, 30.0),
+            Self::Axonometric | Self::Perspective => (-120.0, 30.0),
             Self::EyeLevel => (-120.0, 0.0),
         }
     }
@@ -115,7 +118,7 @@ pub struct Pick {
 impl View {
     /// From the front left and above, on a screen of this many px.
     pub fn new(width: f64, height: f64) -> Self {
-        let (turn, tilt) = From::Bird.way();
+        let (turn, tilt) = From::Axonometric.way();
         let mut view = Self { middle: DVec3::ZERO, turn, tilt, px_per_mm: 0.1, size: [1.0, 1.0], perspective: false };
         view.resize(width, height);
         view
@@ -158,7 +161,7 @@ impl View {
     /// Looks at all of the solids from a place.
     pub fn stand(&mut self, at: From, parts: &Parts) {
         (self.turn, self.tilt) = at.way();
-        self.perspective = at == From::EyeLevel;
+        self.perspective = matches!(at, From::Perspective | From::EyeLevel);
         self.fit(parts);
     }
 

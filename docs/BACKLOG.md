@@ -22,7 +22,7 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D in the whole window (W1).** On the test site: the switch of 2D and 3D. To look at: 3D almost without keys; Extrude in 2D, between Area
   and Issue, which on a window under about 850 px high puts Issue in a second column; and the words "Part 1 is made: it shows in 3D".
   Until you say otherwise they stay.
-- **The places to look from (W2a).** On the test site, in 3D: Top, Front, Side, Bird's eye and Eye level as plain words at the top right, then
+- **The places to look from (W2a).** On the test site, in 3D: Top, Front, Side, Axonometric, Perspective and Eye level as plain words at the top right, then
   Keep view, with the kept ones in a row below. To look at: the words' look and place, and eye level at 1,600 mm.
 - **The views in 2D (W2b).** On the test site, once a project has two: its plans, sections and elevations as words at the top right. The view
   worked on now always shows, also when a later plan lies over it.
