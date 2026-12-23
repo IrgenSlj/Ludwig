@@ -170,6 +170,7 @@ impl Tool for Dimensioner {
             text: o.dim.text.clone(),
             paper: None,
             line: true,
+            cell: None,
         });
         Status { editing, ..Status::default() }
     }

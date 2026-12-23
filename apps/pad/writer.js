@@ -5,6 +5,8 @@
 import { NOTE_FAMILY, NOTE_LINE } from './parts.js';
 
 const EM = 100;
+/** The font whose cursor stands in a typewriter's cells; the letters themselves are the pad's. */
+const CELLS = 'ui-monospace, Menlo, Consolas, monospace';
 
 export class Writer {
   /** `field` is a textarea; `send(cmd)` runs a pad command. */
@@ -12,6 +14,8 @@ export class Writer {
     this.field = field;
     this.send = send;
     this.g = document.createElement('canvas').getContext('2d');
+    this.g.font = `${EM}px ${CELLS}`;
+    this.cell = this.g.measureText('0').width / EM;
     this.g.font = `${EM}px ${NOTE_FAMILY}`;
     this.editing = null;
     this.m = [1, 0, 0, -1, 0, 0];
@@ -50,7 +54,11 @@ export class Writer {
     const moved = !was || was.at[0] !== editing.at[0] || was.at[1] !== editing.at[1];
     const fresh = !was || was.em !== editing.em || (moved && editing.text !== this.field.value);
     if (fresh) this.field.value = editing.text;
-    this.field.style.color = ink;
+    const { cell } = editing, s = this.field.style;
+    s.color = cell ? 'transparent' : ink;
+    s.caretColor = ink;
+    s.fontFamily = cell ? CELLS : '';
+    s.letterSpacing = cell ? `${cell - this.cell}em` : '';
     this.field.classList.add('on');
     this.place();
     if (fresh) {
@@ -66,7 +74,7 @@ export class Writer {
   }
 
   place() {
-    const { at, em } = this.editing;
+    const { at, em, cell } = this.editing;
     const [a, b, c, d, e, f] = this.m;
     const px = em * Math.hypot(a, b);
     const lines = this.field.value.split('\n').length;
@@ -75,7 +83,8 @@ export class Writer {
     s.top = `${b * at[0] + d * at[1] + f}px`;
     s.fontSize = `${px}px`;
     s.lineHeight = String(NOTE_LINE);
-    s.width = `${(this.width(this.field.value) + 1) * px}px`;
+    const cells = cell && cell * Math.max(...this.field.value.split('\n').map((l) => [...l].length));
+    s.width = `${((cell ? cells : this.width(this.field.value)) + 1) * px}px`;
     s.height = `${lines * NOTE_LINE * px}px`;
   }
 }

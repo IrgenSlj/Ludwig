@@ -81,7 +81,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 63] = [
+pub static ENTRIES: [Entry; 64] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -330,6 +330,13 @@ pub static ENTRIES: [Entry; 63] = [
             makes: None,
             call: Some(Call::new(lamp::leds_call, r#"{"item":"wall","glow":"warm_white"}"#)),
         }),
+        medium: None,
+    },
+    Entry {
+        id: "typewriter",
+        cmd: &ludwig::TYPEWRITER,
+        name: "Typewriter",
+        kind: Kind::Typed(Call::new(label::typed_call, r#"{"text":"Dear all,\nthe oak is in.","start":[20,250]}"#)),
         medium: None,
     },
     Entry {

@@ -145,6 +145,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "scissors",
                 "neon",
                 "leds",
+                "typewriter",
                 "fillet",
                 "chamfer",
                 "offset",

@@ -6,6 +6,7 @@ use crate::rig::framed::framed as rig;
 use ludwig_book::json;
 use ludwig_book::model::{Body, CAPITAL, Item, Note};
 use ludwig_book::page::{Ink, Page};
+use ludwig_book::typed::{HIGH, PITCH};
 use ludwig_plane::letter;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
@@ -194,4 +195,30 @@ fn what_cannot_be_lettered_is_refused_by_call_and_kept_and_said_by_hand() {
     assert!(r.pad.chrome().notice.unwrap().text.contains("the lettering lacks a character"));
     let (page, ..) = issued(&mut r, 0.35);
     assert_eq!(page.left_out, [kept[0].meta.id.clone()].map(ludwig_book::model::ItemId));
+}
+
+#[test]
+fn a_typewriter_strikes_as_it_is_typed_and_its_letters_have_one_size_on_paper() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"mode","mode":"art"}"#);
+    r.cmd(r#"{"do":"pick","tool":"typewriter"}"#);
+    r.pick(p(40.0, -60.0));
+    r.cmd(r#"{"do":"text","text":"Dear Sir","width":2}"#);
+    let editing = r.pad.chrome().status.editing.expect("open for typing");
+    assert_eq!(editing.cell, Some(PITCH * CAPITAL), "the page's cursor stands in the cells");
+    r.cmd(r#"{"do":"text","text":"Dear 漢","width":2}"#);
+    assert_eq!(r.pad.chrome().status.editing.unwrap().cell, None, "a letter with no type shows in the field");
+    r.cmd(r#"{"do":"text","text":"Dear Sir","width":2}"#);
+    r.cmd(r#"{"do":"finish"}"#);
+    let by_hand = note(&notes(&r)[0]).clone();
+    assert!(by_hand.typed && (by_hand.em * CAPITAL - HIGH).abs() < 1e-12, "{by_hand:?}");
+    assert!((by_hand.extent.x - 8.0 * 2.54 - 0.3 * by_hand.em).abs() < 1e-9, "ten to the inch");
+
+    let base = by_hand.text_at() + ludwig_sketchbook::Vec2::new(0.0, -by_hand.em);
+    let args = json::parse(&format!(r#"{{"text":"Dear Sir","start":[{},{}]}}"#, base.x, base.y)).unwrap();
+    let made = r.pad.call("typewriter", &args, vec![]).unwrap();
+    let (rev, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(rev, &id).unwrap();
+    let called = note(&notes(&r)[1]).clone();
+    assert!(called.at.distance(by_hand.at) < 1e-9 && called.typed, "{called:?}");
 }

@@ -49,7 +49,7 @@ fn a_row_names_its_modes() {
 fn art_has_the_media_the_shapes_and_the_guides() {
     let art = Mode::Art.profile();
     let ids: Vec<_> = art.groups.iter().map(|g| g.id).collect();
-    assert_eq!(ids, ["select", "draw", "shapes", "collage", "light", "guides", "erase"]);
+    assert_eq!(ids, ["select", "draw", "shapes", "collage", "light", "type", "guides", "erase"]);
     assert_eq!((Mode::Art.id(), Mode::Art.name()), ("art", "Art"));
     let group = |r| art.group_of(r).map(|g| g.id);
     for r in [&pad::PENCIL, &pad::PEN, &pad::MARKER, &pad::FREE] {

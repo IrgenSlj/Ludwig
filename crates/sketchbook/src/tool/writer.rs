@@ -7,13 +7,14 @@
 //! paper makes a sticky note. A label is typed the same way and drawn in the lettering once it closes; one with a
 //! character the lettering lacks is kept in the hand's font, and the person is told.
 
-use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
-use crate::Point2;
+use super::{Act, Cx, Draft, Editing, Event, GUIDE, Outcome, Status, Tool, under};
+use crate::{Point2, Vec2};
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Body, CAPITAL, ItemId, Note, Place, Sticky};
+use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, NOTE_LINE, Note, Place, Sticky};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_book::pen::em_px;
+use ludwig_book::typed;
 use ludwig_plane::letter;
 
 /// How far past a note a tap still opens it, screen px.
@@ -40,10 +41,46 @@ pub enum Writes {
     Note,
     Sticky,
     Label,
+    /// A label on a typewriter's type.
+    Typed,
 }
 
 pub(crate) const NOT_LETTERED: &str =
     "the lettering lacks a character here: the label stays in the hand's font, and a page leaves it out";
+
+/// The machine under the line being typed: its scale, a mark to a cell and a long one to every tenth, and the guide's two
+/// ears beside the cell that is struck next.
+fn carriage(n: &Note, place: &Place) -> Vec<Part> {
+    let (rows, last) = n.text.split('\n').enumerate().last().unwrap_or((0, ""));
+    let next = last.chars().count();
+    let cell = typed::PITCH * CAPITAL;
+    let put = |x: f64, y: f64| {
+        place.apply(n.text_at() + Vec2::new(x * cell, -(rows as f64 * NOTE_LINE + BASELINE + y)) * n.em)
+    };
+    let mut marks = vec![[put(0.0, SCALE), put((next + AHEAD) as f64, SCALE)]];
+    marks.extend((0..=next + AHEAD).map(|i| {
+        let long = if i % 10 == 0 {
+            0.22
+        } else if i % 5 == 0 {
+            0.15
+        } else {
+            0.08
+        };
+        [put(i as f64, SCALE), put(i as f64, SCALE + long)]
+    }));
+    let at = next as f64;
+    let ears = [(at, -0.35), (at + 1.0, 0.35)].into_iter();
+    let ears = ears.flat_map(|(x, out)| [[put(x, SCALE), put(x, 0.0)], [put(x, 0.0), put(x + out, -0.25)]]).collect();
+    let width = 0.035 * n.em * place.scale();
+    vec![
+        Part { geom: Geom::Lines { segs: marks, width: width * 0.7 }, colour: GUIDE },
+        Part { geom: Geom::Lines { segs: ears, width: 2.2 * width }, colour: SELECT },
+    ]
+}
+
+/// How far under the base line the scale lies, in em, and how many cells it runs on past the last letter.
+const SCALE: f64 = 0.3;
+const AHEAD: usize = 12;
 
 #[derive(Clone, Debug)]
 pub struct Writer {
@@ -73,11 +110,18 @@ impl Writer {
     /// Opens a new note whose first line starts at `p`.
     fn open_new(&mut self, p: Point2, cx: &Cx) {
         let sticky = (self.writes == Writes::Sticky).then_some(cx.style.sticky);
-        let em = if self.writes == Writes::Label { cx.em() } else { em_px(cx.style.pen.size) * cx.units_per_px };
+        let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
+        let em = match (self.writes, paper) {
+            (Writes::Label, _) => cx.em(),
+            (Writes::Typed, Some(k)) => typed::em(cx.style.pen.size) / k,
+            _ => em_px(cx.style.pen.size) * cx.units_per_px,
+        };
         let m = Note::margin(sticky) * em;
-        let note = Note {
-            lettered: self.writes == Writes::Label,
-            ..Note::sized(String::new(), Point2::new(p.x - m, p.y + m), em, Some(0.0), sticky)
+        let at = Point2::new(p.x - m, p.y + m);
+        let note = match self.writes {
+            Writes::Typed => Note::typed(String::new(), at, em),
+            Writes::Label => Note { lettered: true, ..Note::sized(String::new(), at, em, Some(0.0), None) },
+            Writes::Note | Writes::Sticky => Note::sized(String::new(), at, em, Some(0.0), sticky),
         };
         self.open = Some(Open {
             id: None,
@@ -120,12 +164,15 @@ impl Writer {
     /// is hidden meanwhile.
     fn draft(&self) -> Outcome {
         let Some(open) = &self.open else { return Outcome::clear() };
-        let paper = Note { lettered: false, ..open.note.clone() };
+        // A typewriter strikes each letter as its key goes down; a label is lettered once it closes.
+        let paper = Note { lettered: open.note.typed, ..open.note.clone() };
         let mut parts: Vec<Part> = paint::note(&paper, open.pen, &open.place)
             .into_iter()
             .filter(|p| !matches!(p.geom, Geom::Text { .. }))
             .collect();
-        if open.note.sticky.is_none() {
+        if open.note.typed {
+            parts.extend(carriage(&open.note, &open.place));
+        } else if open.note.sticky.is_none() {
             let ring = open.note.corners().map(|c| open.place.apply(c)).to_vec();
             parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
         }
@@ -172,6 +219,7 @@ impl Tool for Writer {
             text: o.note.text.clone(),
             paper: o.note.sticky.map(|s: Sticky| paint::sticky(s).to_string()),
             line: false,
+            cell: (o.note.typed && typed::has(&o.note.text)).then_some(typed::PITCH * CAPITAL),
         });
         Status { editing, ..Status::default() }
     }

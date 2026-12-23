@@ -109,6 +109,7 @@ share a construction without sharing its result or the way it is started.
   the uppermost paper under a line parted in two, or a window cut where the line comes round. Tab tears instead of cutting (A2).
 - **neon, LEDs:** a tube or a strip of lamps along a line drawn by hand, or a line or a label that is there, lit; a second click puts it
   out. Ten colours; Tab in LEDs sets the lamps apart (A3).
+- **typewriter:** a label with a cell to each letter, struck as its key goes down; on paper 12, 10 or 6 to the inch by the pen's size (A4).
 - **construction line:** without end, or from a point on with Tab or `one_way`; to snap to and measure from, never printed (F1).
 - **level mark, leader:** the height of a point in its figure, in metres with its sign, by a mark that stands level with it, or over a point
   picked first (Tab); and an arrow to a thing with words about it (F4). Both follow their line as a dimension does, and are read through a view.

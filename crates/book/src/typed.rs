@@ -11,6 +11,7 @@ use crate::grain::{ease, hash3, lerp};
 use crate::model::Place;
 use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note};
 use crate::paint::{Geom, Part, Rgba};
+use crate::pen::Size;
 use crate::{Point2, Vec2};
 use ludwig_plane::curve::Curve;
 use ludwig_plane::letter;
@@ -19,6 +20,22 @@ use ludwig_plane::letter;
 pub const PITCH: f64 = 2.54 / HIGH;
 /// The height of a capital on paper, mm.
 pub const HIGH: f64 = 2.6;
+
+/// The em of a machine's letters on paper, which has one size whatever the zoom: twelve characters to the inch for a fine pen,
+/// ten for a medium one and six for a wide one.
+pub fn em(size: Size) -> f64 {
+    let to_the_inch = match size.factor() {
+        f if f < 0.8 => 12.0,
+        f if f < 1.6 => 10.0,
+        _ => 6.0,
+    };
+    25.4 / to_the_inch / PITCH / CAPITAL
+}
+
+/// Whether there is a type for every character.
+pub fn has(text: &str) -> bool {
+    text.split('\n').flat_map(str::chars).all(|c| letter::glyph(c).is_some())
+}
 
 /// How many strengths of a strike are told apart, and the weakest.
 const LEVELS: usize = 5;

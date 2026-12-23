@@ -5,6 +5,7 @@ use crate::refs::{Ref, TOL};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, Note};
+use ludwig_book::typed::HIGH;
 use ludwig_plane::letter::{self, Unset};
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::{Point2, Vec2};
@@ -12,6 +13,15 @@ use ludwig_sketchbook::{Point2, Vec2};
 /// `{"text", "height", "start"}` or `"middle"` in its place: a label whose capitals are `height` high, its first
 /// line's base line starting at a point or its box centred on one. `{"item", "text"}`: a label says something else.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    write(args, cx, false)
+}
+
+/// The same on a typewriter's type; on paper its letters are ten to the inch when no height is given.
+pub(crate) fn typed_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    write(args, cx, true)
+}
+
+fn write(args: &Value, cx: &mut Cx, typed: bool) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let read = |e: ludwig_book::json::Error| e.to_string();
     let text: String = fields.req("text").map_err(read)?;
@@ -39,9 +49,13 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             _ => Err(format!("{item} is not a label on this sheet")),
         };
     }
-    let height = height.filter(|h| h.is_finite() && *h > 0.0).ok_or("a label needs a height above zero")?;
+    let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
+    let height = height
+        .or(paper.filter(|_| typed).map(|k| HIGH / k))
+        .filter(|h| h.is_finite() && *h > 0.0)
+        .ok_or("a label needs a height above zero")?;
     let em = height / CAPITAL;
-    let note = Note::label(text, Point2::ORIGIN, em);
+    let note = if typed { Note::typed } else { Note::label }(text, Point2::ORIGIN, em);
     let resolve = |r: &Ref, name: &str| {
         crate::call::curves(cx).resolve(r, TOL).ok_or(format!("{name} does not resolve on the sheet's curves"))
     };

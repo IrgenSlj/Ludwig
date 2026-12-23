@@ -27,6 +27,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("scissors", &["refs", "closed", "torn", "item"]),
     ("neon", &["refs", "closed", "item", "glow", "off"]),
     ("leds", &["refs", "closed", "item", "glow", "apart", "off"]),
+    ("typewriter", &["text", "height", "start", "middle"]),
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "at", "side", "distance", "join"]),

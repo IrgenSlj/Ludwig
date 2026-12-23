@@ -308,6 +308,8 @@ DRAWN = {
     # A bent tube with its glow; lamps on a tape.
     "neon": ('<path d="M4 20V9a4 4 0 0 1 8 0v6a4 4 0 0 0 8 0V4"/>' f'<path d="M8 2.2V.9M3.2 4.2 2.2 3.2M16 21.8v1.3M20.8 19.8l1 1"{ACT}/>', BLUE),
     "leds": ('<path d="M2 9h20v6H2z" fill="wash"/><path d="M2 9h20v6H2z"/>' f'<circle cx="6" cy="12" r="1.3"{ACT} fill="currentColor"/><circle cx="12" cy="12" r="1.3"{ACT} fill="currentColor"/><circle cx="18" cy="12" r="1.3"{ACT} fill="currentColor"/><path d="M6 5.6V3.4M12 5.6V3.4M18 5.6V3.4"{ACT}/>', BLUE),
+    # A sheet in the roller over the machine, its keys in the accent.
+    "typewriter": ('<path d="M7 9V2h10v7"/><path d="M2 9h20" /><path d="M5 9 3 20h18L19 9z" fill="wash"/><path d="M5 9 3 20h18L19 9z"/>' f'<path d="M9 5h6M7.4 13h.1M10.4 13h.1M13.5 13h.1M16.5 13h.1M8 16.8h8"{ACT}/>', BLUE),
     # Two shapes that overlap, the outline round both in the accent.
     "combine": ('<path d="M9.5 9.5h5v5h-5z" data-dash="1.6 1.4"/>' f'<path d="M3 3h11.5v6.5H21V21H9.5v-6.5H3z"{ACT}/>', BLUE),
     "fillet": ('<path d="M4 3v8M13 20h8"/>' f'<path d="M4 11a9 9 0 0 0 9 9"{ACT}/>', BLUE),
@@ -437,7 +439,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "neon", "leds", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
 
 

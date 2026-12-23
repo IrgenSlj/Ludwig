@@ -53,12 +53,13 @@ const BREAK = [
 ];
 /** Stretch's steps, by what is picked already. */
 const STRETCH = ['Drag a window over the corners to move', 'Pick the window\'s other corner', 'Pick where from', 'Pick where to'];
-/** The hints of the paper tools and the lights, and what Tab changes. */
+/** The hints of the paper tools, the lights and the typewriter, and what Tab changes. */
 const CRAFT = {
   cut_paper: 'Draw round a piece, or click in a closed shape · Tab tears',
   scissors: 'Cut right across the paper, or round for a window · Tab tears',
   neon: 'Draw a tube, or click a line or a label to light it',
   leds: 'Draw a strip, or click a line or a label to light it',
+  typewriter: 'Click where the line starts, then type · click beside it to finish',
 };
 /** What Combine makes, in the order Tab goes through them. */
 const SHAPES = ['Together', 'Without the others', 'What they share'];
@@ -301,7 +302,8 @@ export class Chrome {
       : 'Pick the first side to keep');
     else if (s.tool === 'offset') say.push(st.selected ? 'Pick the side to offset to' : 'Pick the path to offset, or inside a region');
     else if (s.tool === 'stretch') say.push(STRETCH[st.choice?.[0] ?? 0]);
-    else if (CRAFT[s.tool]) say.push(CRAFT[s.tool]);
+    // Once it is being typed, what to do is known and the hint would lie on the words.
+    else if (CRAFT[s.tool]) say.push(...st.editing ? [] : [CRAFT[s.tool]]);
     else if (s.tool === 'combine') say.push(st.selected ? 'Pick each other shape · Enter ends' : 'Pick the closed shape to keep · Tab for the way');
     // Two hints of about one length, so the button and the field stay where they are between the picks.
     else if (s.tool === 'move_edge') say.push(st.selected ? 'Pick where it goes to' : 'Pick the edge to move');

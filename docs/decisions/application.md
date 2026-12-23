@@ -131,6 +131,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   very ends are drawn a little too bright. It is painted as 24 strokes over each other, so every painter and file has it with no mark
   of its own kind. Rejected: a blur by the page (print and files would lack it); an item of its own kind. The pad's guard goes to 352 KiB
   (940 KiB raw), drafting's to 576 (349,553 to 351,849 and 568,679 to 573,850 B gzip).
+- **Type (A4, 2026-12-23).** What is typed is a label with one more word in its record. Its letters are the lettering's own strokes with a type
+  bar's feet, one cell to each. A key sits askew the same way each time; strike and ribbon follow from the letter's place, never from chance, so
+  a page looks the same everywhere. It is painted as at most 15 marks of plain pieces; a DXF gets the words. On paper a machine has one size whatever the zoom.
+  The page's field gives only the cursor while the pad strikes the letters. Rejected: a font file (not ours, and even). Pad 351,849 to
+  358,178 B gzip, drafting 573,850 to 580,483, files 237,377 to 241,793; no guard moves.
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.

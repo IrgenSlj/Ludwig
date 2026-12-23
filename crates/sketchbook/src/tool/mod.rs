@@ -112,6 +112,8 @@ pub struct Editing {
     pub paper: Option<String>,
     /// One line, which Enter keeps (a dimension's number).
     pub line: bool,
+    /// A typewriter's cell in em: the page shows each letter struck, and the field only its cursor.
+    pub cell: Option<f64>,
 }
 
 /// What the chrome shows of the active tool's state.
@@ -462,7 +464,8 @@ impl ToJson for Editing {
             .field("em", &self.em)
             .field("text", &self.text)
             .field("paper", &self.paper)
-            .field("line", &self.line);
+            .field("line", &self.line)
+            .field("cell", &self.cell);
     }
 }
 

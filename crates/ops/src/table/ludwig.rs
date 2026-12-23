@@ -60,6 +60,8 @@ pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI");
 pub static NEON: C = draw("neon", "Neon", "NEO");
 /// Lamps along a line: a strip, or one by one.
 pub static LEDS: C = draw("leds", "LEDs", "LED");
+/// A label on a typewriter's type: a cell to each letter, struck unevenly.
+pub static TYPEWRITER: C = C { family: F::Note, ..draw("typewriter", "Typewriter", "TYP") };
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Moves every corner and end in a window; the lines to the others follow.
@@ -183,6 +185,7 @@ pub static ROWS: &[&C] = &[
     &SCISSORS,
     &NEON,
     &LEDS,
+    &TYPEWRITER,
     &STRETCH,
     &BOUNDARY,
     &NEW_FIGURE,
