@@ -4,6 +4,7 @@ use super::call::length;
 use super::{Proposal, Verdict};
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
+use ludwig_book::list;
 use ludwig_book::model::Body;
 
 /// How many lengths the line spells out.
@@ -87,6 +88,13 @@ impl Proposal {
                 Edit::PrintIn { print: None, .. } => effects.push("prints the page as drawn".into()),
                 Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the page".into()),
                 Edit::LegendSheet { legend: false, .. } => effects.push("takes off the legend".into()),
+                Edit::ListParts { role, at, .. } => {
+                    let what = list::heading(*role).to_ascii_lowercase();
+                    effects.push(match at {
+                        Some(_) => format!("lists the {what} on the page"),
+                        None => format!("takes the list of {what} off the page"),
+                    });
+                }
                 Edit::SetFamily { .. } => effects.push("changes the named values or types of the block".into()),
                 Edit::FitView { .. } => effects.push("gives a copy another type or other values".into()),
                 Edit::Resize { .. } => effects.push("shows a figure at another size or mirrored".into()),

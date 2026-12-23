@@ -438,6 +438,7 @@ mod tests {
             title: None,
             print: None,
             legend: false,
+            lists: Vec::new(),
             family: None,
         };
         let a = of(&head).expect("a page is paper");

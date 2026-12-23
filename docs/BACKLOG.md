@@ -49,6 +49,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   to put it on a page. Until you say otherwise it stays.
 - **Elevations (K4).** On the test site: with a part made, the key Elevation on a plan. To look at: its icon; the same three picks as Section; hidden
   lines dashed on a layer of their own; a line that goes through a part cuts it. Until you say otherwise they stay.
+- **Lists of parts (K2g).** On the test site: with parts made and a page open, the key List of parts; or the sheet's Edit, Lists. To look at: its
+  icon; the heading, the captions and the bold frame; the order name, count, size, kind, properties; and the size as length × thickness ×
+  depth. Until you say otherwise they stay.
 - **Families (R5).** On the test site: open a block, then Blocks, Named value: pick the edge that stays, then the one that goes. Its sheet's Edit
   has the table of values and types; a copy that is picked has the type and the numbers beside the tool. To look at: the icon, the table,
   the names it gives by itself (width, height, radius), and "About the middle" for a window. Until you say otherwise they stay.
@@ -59,9 +62,6 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   paper of each kind of drawing. Nothing waits on it: P1 to P3 build the print look without it.
 - **The new letters (D1c).** Greek, and the accents of German, French, Italian and Spanish, drawn by us. Type a few words with the text key
   and say which shapes you would change. Until then they stay.
-- **The agent's look (N3.7d).** The design prompt is written (V90). Two parts hold the build: how a proposal shows on the
-  drawing, and where the agent and the yes and no sit.
-- **V64.** Ranking the everyday workflows; it holds V16 and V13.
 - **Q21 (needed by PLANE 13.4).** Ludwig 2D will draw a dimension's number in our own technical lettering (ISO 3098
   type B), not a font. The pad draws its numbers in the hand's font today, and both share one layout. Should the
   pad's dimension numbers take the lettering too (one look, one code path; notes keep the hand), or keep the hand

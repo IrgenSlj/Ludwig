@@ -293,6 +293,9 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Raised (K4, 2026-12-23):** bodies seen from a side took the solid module from 223,870 to 235,515 B, and the elevations the engine
   makes of them to 242,892 B. No new dependency: 25 KB of the raw code is the views' own. The guard goes to 240 KiB. The command took
   the drafting module to 480,688 B, within its guard.
+- **Raised (K2g, 2026-12-23):** a page's list of parts, which the pad shows too, took it from 310,429 to 316,223 B and the drafting module from
+  480,688 to 487,151 B. The pad's guards go to 312 KiB gzip and 816 KiB raw. Two calls of the standard library cost more than the list
+  before they went: `to_lowercase` brings the case table of all scripts (8 KB), and `trim_end_matches` with a text a general search (5 KB).
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)

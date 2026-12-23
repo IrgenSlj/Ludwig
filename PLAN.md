@@ -12,8 +12,8 @@ bottom left.
 - **3D:** our own solid kernel checks and measures bodies of flat faces, sweeps a region with holes, cuts sections and runs the
   3D mode, with arcs and round openings too (K2a, S1).
 - **The linked opening** is done but for L6, which waits for its first caller. DXF goes out and comes in. Families are built (R5), and
-  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4). Next: K2g in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
-- **Waiting on the owner:** the agent's look (N3.7d), V64 (holds V16 and V13), and a look at the changes listed in
+  group 4 is done: the owner tests it on the test site. S2 and S3 are done: our kernel joins and cuts bodies with flat and round faces. 3D has the whole window (W1) and both modes have views to choose from (W2). The owner answered W3 and ART on 2026-12-23. Modes of one's own are built (M1). A door is taken out of a wall by hand and by call (K2c). Elevations are drawn from the solids (K4), and a page lists the parts (K2g). Next: F1 in group 7, the two kernels finished, then ART ([the order](#the-order-six-groups-v123-owner-2026-12-22)). The owner tests from 2026-12-24. 3D is a mode of Ludwig's page, on our own kernel. The drawing book is the one project document (V93).
+- **Waiting on the owner:** a look at the changes listed in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 ## Now and next
@@ -102,7 +102,7 @@ commands, and what NURBS, meshes, BIM and CNC need later, is in [KERNEL](docs/KE
 | K2d | Parts picked in 3D | Done 2026-12-23. A part is picked by any face where it is seen, for the same three commands, and the tool in hand in 2D is there again on the way back. |
 | K2f | A part split in two | Done 2026-12-23. A straight line of the figure splits a part, each half with its own name; both follow the line and the outline. |
 | K2e | What a part is | Done 2026-12-23. A part has a role (wall, door, slab and so on) and properties of its own, given and read by a person beside a part picked in 3D, and by an agent. |
-| K2g | A list of parts on a page | A page lists the parts of one role with their size, count and properties; the list follows the model, prints, and goes out to DXF. After K4. |
+| K2g | A list of parts on a page | Done 2026-12-23. A page lists the parts of one role, or all, with their size, count and properties; the list follows the model, prints, and goes out to DXF (decision "A page lists the parts, and keeps none of the rows"). |
 | S3b | A cut round face drawn | Done 2026-12-23. A curved wall with a door and a window shows in 3D without gaps, every triangle within the bow asked for ([KERNEL](docs/KERNEL.md#k2b-union-cut-and-common)). |
 | K4 | Elevations and hidden lines | Done 2026-12-23. A line picked on the plan and a side give an elevation of the solids: exact visible and hidden lines, each with the faces it came from, that a page shows at 1:N and a dimension reads (V137; decision "An elevation is seen from a line of the plan"). |
 | F1 | Construction lines | A line without end, and one from a point on, that snap and never print. |
@@ -249,7 +249,7 @@ is gone with 113 packages of 191; OCCT stays as the independent check.
 | Step | Work | Done when |
 |---|---|---|
 | Drawing sets | The shared plot (O4, O4a), Ludwig's views to trace in the pad (P4, V45): all three need K4 (group 7) | Issue pinned plans and sections. Verify a revision across the set and a repeatable offline job. |
-| The agent's panel | N3.7d, the chat (O6), the platen (N3) and the key layout (V16, V13), in one round once the owner's look and ranking (V64) are here; it may come earlier | The proposal shows on the drawing, and the panel's yes saves. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104). Later the owner's host links the crate, when the table has a versioned interface. |
+| The agent's panel | N3.7d, the chat (O6), the platen (N3) and the key layout (V16, V13), in one round; the owner's look and ranking are here (V138, V139), so it may come earlier | The proposal shows on the drawing in one accent colour, what would go faded, and the yes of the panel at the side saves. Exact 2D and 3D come first among the keys. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104). Later the owner's host links the crate, when the table has a versioned interface. |
 | U7 | Optional cleanup and meaning (V57) | Preserve rough intent. Review a proposed repair independently of classification. Reopen, undo and replay with the agent disabled. |
 | K6 | Later geometry: sweeps, lofts, free surfaces, reading STEP | Qualify by consuming use and independent checks under [KERNEL](docs/KERNEL.md#operations-and-queries-by-stage). Retire comparison code by capability. |
 

@@ -20,6 +20,7 @@ mod golden;
 mod inspect;
 mod layers;
 mod legend;
+mod list;
 mod many;
 mod marks;
 mod page;

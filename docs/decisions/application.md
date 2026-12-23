@@ -6,7 +6,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## Open: implementation choices within the approved architecture
 
 - [Project ownership](../ARCHITECTURE.md#project-architecture) is settled. Prototype the following details
-  when a feature needs them. Workflow priorities remain with the owner (V64).
+  when a feature needs them. The owner ranks exact 2D drawing and 3D from drawings first (V139).
 - **UI framework and layout model:** retained vs immediate-style. Judge on text/layout cost, native/WebGPU parity,
   accessibility, and the schema-driven property editor.
 - **Scene and evaluation.** Decide which modifiers apply to a definition or to an occurrence. Verify

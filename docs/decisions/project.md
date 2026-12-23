@@ -322,3 +322,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** the four sides of the model given at once (a plan at an angle has other sides, and each costs its lines in the book); lines
   taken from the 3D view's triangles (no arcs, and no names to measure on).
 - **Would reverse:** a model whose lines are too many to keep in the book.
+
+## A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
+
+- **Decision.** A sheet of paper keeps which parts it lists, one role or all, and where the list's top left corner was put. The rows are made
+  from the parts each time the page is drawn, as the title block and the legend are, so the screen, the PDF and the DXF show the same
+  and none can be out of date.
+- **A row** is a name, a count, a size and every property a listed part has. Parts that say the same in all of them are one row, counted
+  together, in all the places each stands. A door taken out of a wall is still a door, and is counted.
+- **The size is as drawn:** the outline along its longest straight side, across it, and the depth, without what a line splits off. No engine is
+  asked, so the pad and a program that opens the book see it too. A part joined with others, or left with what they have in common, has
+  no size of its own, and the cell says so with a dash.
+- **Place.** One list of a role on a page; put down again it moves. It stays within the margins, and is drawn smaller where it has no room.
+- **Evidence:** `crates/book/tests/book/list.rs`, `crates/drafting/tests/drafting/part_list.rs`, `tools/pad-check/list.mjs`.
+- **Rejected:** a list as an item of its own kind (every painter, writer and tool would have to know it); rows kept in the book and filled by
+  the engine (the page would need the 3D module to print a list of doors).
+- **Would reverse:** lists whose columns a person chooses, orders or sums; or volumes and areas, which are the engine's.

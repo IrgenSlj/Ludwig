@@ -36,7 +36,7 @@ and required checks while preserving stored geometry, tolerances and command acc
 
 ### Frequent work first
 
-The owner will identify the everyday workflows later (V64). Preserve the current groups and gestures.
+Exact 2D drawing and 3D from drawings are the everyday work (V139). Preserve the current groups and gestures.
 At that review, trace the frequent 30% from first pick to finished result. Give them direct controls,
 shortcuts, repeat and useful defaults. Keep the rest searchable by command and discoverable in context.
 Measure actions, interruptions, recovery from mistakes and completion by pen and keyboard on the same task.

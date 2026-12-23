@@ -5,10 +5,12 @@ use super::paper::{cut_of, size_name};
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
+use ludwig_book::about::Role;
 use ludwig_book::dash;
 use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
 use ludwig_book::json::{Out, ToJson};
+use ludwig_book::list;
 use ludwig_book::media;
 use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sticky};
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
@@ -81,8 +83,23 @@ pub struct SheetView {
     pub print: Option<String>,
     /// Whether it has a legend.
     pub legend: bool,
+    /// The kinds of part a page can list, and whether it does; none without a part.
+    pub lists: Vec<Listed>,
     /// A block's named values and types.
     pub family: Option<Told>,
+}
+
+/// A kind of part a page can list, or all of them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Listed {
+    pub role: Option<Role>,
+    pub on: bool,
+}
+
+impl ToJson for Listed {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("role", &self.role).field("name", &list::heading(self.role)).field("on", &self.on);
+    }
 }
 
 /// The copies that are selected, all of one block that has named values: the page gives them another type, or values.
@@ -121,6 +138,12 @@ impl SheetView {
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
+            lists: if page && h.rect.is_some() {
+                let on = |role| h.lists.iter().any(|l| l.role == role);
+                list::kinds(book).into_iter().map(|role| Listed { role, on: on(role) }).collect()
+            } else {
+                Vec::new()
+            },
             family: Told::of(sheet),
         }
     }
@@ -292,6 +315,7 @@ impl ToJson for SheetView {
             .field("title", &self.title)
             .field("print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
+            .field_if(!self.lists.is_empty(), "lists", &self.lists)
             .field_if(self.seen.is_some(), "seen", &self.seen.map(Seen::name))
             .field_if(self.block, "block", &self.block)
             .field_if(self.family.is_some(), "family", &self.family);

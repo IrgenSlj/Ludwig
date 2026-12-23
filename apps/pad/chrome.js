@@ -280,6 +280,7 @@ export class Chrome {
       ? 'Pick the edge that goes, parallel to it'
       : 'Pick the edge that stays, or an arc for its radius');
     else if (s.tool === 'take_apart') say.push('Pick a copy of a block: its lines become the sheet’s own');
+    else if (s.tool === 'part_list') say.push('Pick where the list’s top left corner goes · Tab for one kind of part');
     else if (s.tool === 'section' || s.tool === 'elevation') say.push([
       s.tool === 'section' ? 'Pick where the section line starts' : 'Pick where the line starts that you look from',
       'Pick where it ends',
@@ -296,7 +297,7 @@ export class Chrome {
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
     const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
-    if (st.choice && !hasMode && !COMBINE[s.tool] && !['place_view', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    if (st.choice && !hasMode && !COMBINE[s.tool] && !['place_view', 'part_list', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     // Seen in 3D too, but only beside its key: Split is the drawing's and waits there.

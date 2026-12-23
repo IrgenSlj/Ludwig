@@ -28,6 +28,7 @@ pub mod mark;
 mod move_edge;
 mod offset;
 mod operator;
+mod part_list;
 mod place_view;
 mod print_look;
 pub mod refs;
@@ -65,7 +66,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 44] = [
+pub static ENTRIES: [Entry; 45] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -435,6 +436,19 @@ pub static ENTRIES: [Entry; 44] = [
             controls: &[],
             makes: None,
             call: Some(Call::new(place_view::call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "part_list",
+        cmd: &ludwig::PART_LIST,
+        name: "List of parts",
+        kind: Kind::Plug(Plug {
+            id: "exact_part_list",
+            make: part_list::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(part_list::call, r#"{"role":"door","at":[20,280]}"#)),
         }),
         medium: None,
     },

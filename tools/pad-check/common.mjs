@@ -2,7 +2,7 @@
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget": the input and load times are the gates; the size ceilings only
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16).
-export const BUDGET = { rawBytes: 800 * 1024, gzipBytes: 304 * 1024, inputP99Ms: 1, loadMs: 1500 };
+export const BUDGET = { rawBytes: 816 * 1024, gzipBytes: 312 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's and the analysis module's size guards (docs/PLANE.md 11.4a for the analysis module).
 export const DRAFTING_GZIP = 480 * 1024;
 export const ANALYSIS_GZIP = 64 * 1024;

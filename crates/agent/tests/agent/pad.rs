@@ -150,6 +150,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "layer",
                 "view",
                 "place_view",
+                "part_list",
                 "make_block",
                 "place_block",
                 "take_apart",

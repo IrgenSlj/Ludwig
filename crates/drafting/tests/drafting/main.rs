@@ -26,6 +26,7 @@ mod move_edge;
 mod new_page;
 mod offset;
 mod pane;
+mod part_list;
 mod place_view;
 mod print_look;
 mod reach;

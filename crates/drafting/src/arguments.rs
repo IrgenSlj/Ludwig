@@ -38,6 +38,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("view", &["kept", "stand", "name", "remove"]),
     ("place_view", &["figure", "scale", "middle", "within", "view"]),
+    ("part_list", &["role", "at", "remove"]),
     ("make_block", &["items", "base", "name"]),
     ("place_block", &["block", "at", "degrees", "size", "mirrored", "type", "values"]),
     ("take_apart", &["item"]),
@@ -141,7 +142,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "role",
-        r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"description":"What the part is in the building; null for none of these."}"#,
+        r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"description":"What the part is in the building; null for none of these. For a list, which parts are in it; null or left out, all of them."}"#,
     ),
     (
         "about",
@@ -174,7 +175,7 @@ const FIELDS: &[(&str, &str)] = &[
     ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
     (
         "remove",
-        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it; or have the part made with those others no more."}"#,
+        r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it; or have the part made with those others no more; or take the list of that role off the page."}"#,
     ),
     (
         "weights",
@@ -281,7 +282,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "at",
-        r##"{"$ref":"#/$defs/ref","description":"A point inside the region; for a block, where its origin goes."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"A point inside the region; for a block, where its origin goes; for a list, its top left corner, or left out the page's."}"##,
     ),
     (
         "block",

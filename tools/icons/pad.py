@@ -301,6 +301,8 @@ DRAWN = {
     "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
     # The issue group's key (board "Modes"): a sheet with its title block.
     "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 7h8v7H8z"{ACT}/>', INK),
+    # A list of parts: a table, the words of its first column in the accent.
+    "part_list": ('<path d="M3 4h18v16H3zM3 9h18M10 9v11"/>' f'<path d="M5.5 12.5h2.5M5.5 16.5h2.5"{ACT}/>', INK),
     # A section: the line across a part, its arrows to the side that is looked at.
     "section": ('<path d="M7 8h10v12H7z"/>' f'<path d="M2 14h20M4 14V7M2 9l2-2.5L6 9M20 14V7M18 9l2-2.5L22 9"{ACT}/>', BLUE),
     # An elevation: a front on the line of the ground, seen from below.
@@ -403,7 +405,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "polyline", "move", "copy", "rotate", "mirror", "scale", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "issue"]
+TOOLS += ["rectangle", "polygon", "circle", "trim", "extend", "fillet", "chamfer", "offset", "move_edge", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "union", "subtract", "intersect", "split", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
 
 

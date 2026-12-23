@@ -63,6 +63,8 @@ pub static LAYER: C =
     C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").ludwig(Planned).needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
+/// Lists the parts of a role on the page, with their size, count and properties; the list follows the model.
+pub static PART_LIST: C = op("part_list", "List of parts", F::Sheet, T::Draw, "PT");
 /// Cuts the parts along a line of a figure: a figure of its own, which follows them and a page can show.
 pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC");
 /// Shows the parts as seen from a line of a figure, hidden lines too: a figure of its own, which follows them and a page can
@@ -145,6 +147,7 @@ pub static ROWS: &[&C] = &[
     &TITLE_BLOCK,
     &LAYER,
     &PLACE_VIEW,
+    &PART_LIST,
     &MAKE_BLOCK,
     &PLACE_BLOCK,
     &TAKE_APART,

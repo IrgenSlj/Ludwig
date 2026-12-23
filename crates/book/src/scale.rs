@@ -78,6 +78,11 @@ fn trim(x: f64) -> String {
     s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
+/// A length in mm to a tenth, as a list of sizes says it.
+pub fn tenth(mm: f64) -> String {
+    trim((mm * 10.0).round() / 10.0)
+}
+
 /// A measured length: one decimal below 100 mm, whole mm below 10 m (thousands set apart), else metres to two
 /// decimals.
 pub fn length(mm: f64) -> String {

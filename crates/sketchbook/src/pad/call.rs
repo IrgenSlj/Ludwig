@@ -420,6 +420,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::ShowWithin { sheet, .. }
         | Edit::Resize { sheet, .. }
         | Edit::LegendSheet { sheet, .. }
+        | Edit::ListParts { sheet, .. }
         | Edit::SetFamily { sheet, .. }
         | Edit::FitView { sheet, .. }
         | Edit::PrintIn { sheet, .. } => sheet == on,

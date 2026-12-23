@@ -102,6 +102,7 @@ export class SheetSettings {
       ...(sh.page && s.prints ? this.prints(sh) : []),
       ...(s.layers ? familyRows(sh, (cmd) => this.block(sh, cmd)) : []),
       ...(sized && sh.page ? this.title(sh) : []),
+      ...(s.prints && sh.lists ? [this.lists(sh)] : []),
       actions([
         trace
           ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
@@ -209,6 +210,13 @@ export class SheetSettings {
     window.addEventListener('pointerdown', press, true);
     window.addEventListener('keydown', leave, true);
     document.body.append(veil);
+  }
+
+  /** The lists of parts the page can have, by kind: a tap puts one at the top left, or takes it off. The key List of parts puts
+   * it anywhere. */
+  lists(sh) {
+    const kinds = sh.lists.map((l) => ({ value: l, text: l.name, pressed: l.on }));
+    return keys('Lists', kinds, (l) => this.send({ do: 'row', id: 'part_list', sheet: sh.id, args: { role: l.role, remove: l.on } }));
   }
 
   /** The strip at the page's bottom right: on or off, and its words. The title is the sheet's name. */

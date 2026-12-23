@@ -9,6 +9,7 @@ use crate::frame::Frame;
 use crate::hatch::Pattern;
 use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
+pub use crate::list::List;
 use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{By, Definition, Half, Part, PartId, With};
@@ -839,6 +840,8 @@ pub struct SheetHead {
     pub print: Option<PrintId>,
     /// Whether it has a legend of what prints otherwise.
     pub legend: bool,
+    /// The parts it lists, each kind of part once.
+    pub lists: Vec<List>,
     /// A block's named values and types ([`crate::family`]).
     pub family: Option<crate::family::Family>,
 }

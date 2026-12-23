@@ -159,7 +159,7 @@ in `lab/research/plan-review-2026-12-15/`. The order is [PLAN](../../PLAN.md#now
 | V61 | Give the architect's most frequent 30% of work priority in commands, tools and interaction | Owner workflow review deferred under V64 |
 | V62 | Keep research and working context small with clear hand-offs | Standing |
 | V63 | Own the Rust system and reduce dependencies gradually | Standing: Q23 answered 2026-12-19; each boundary retires what it replaces |
-| V64 | Discuss the everyday workflows and their ranking later | Deferred by owner, 2026-12-19. Keep the current layout pending owner review |
+| V64 | Discuss the everyday workflows and their ranking later | Answered 2026-12-23 (V139): exact 2D drawing and 3D from drawings first |
 | V65 | Restructure the whole application as approved, including topology and module boundaries | Architecture and workspace migration plan now, executable moves at their gates |
 | V66 | Give the approved restructuring and next session hand-off a final review | Done 2026-12-19 |
 | V67 | Review the updated direction, develop the implementation with engineering suggestions and raise questions for the owner | Done 2026-12-19 (V51.4) |

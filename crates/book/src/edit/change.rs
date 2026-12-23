@@ -7,6 +7,7 @@ use crate::eye::{Eye, EyeId};
 use crate::family::{Family, Fit};
 use crate::hatch;
 use crate::layer::{Layer, LayerId, Layered};
+use crate::list::List;
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY,
     Measure, Note, Number, Path, Place, Sheet, SheetHead, SheetId, SheetKind, View,
@@ -382,6 +383,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                     title: None,
                     print: None,
                     legend: false,
+                    lists: Vec::new(),
                     family: None,
                 }),
             }
@@ -495,6 +497,24 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             }
             let before = Some(State::Head(head.clone()));
             head.legend = legend;
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
+        Edit::ListParts { sheet, role, at } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            if at.is_some() && head.anchor.paper_per_unit() != Some(1.0) {
+                return Err(EditError::Invalid("a list of parts stands on paper"));
+            }
+            if at.is_some_and(|at| !at.is_finite()) {
+                return Err(EditError::Invalid("a list of parts stands at a finite point"));
+            }
+            let before = Some(State::Head(head.clone()));
+            match (head.lists.iter().position(|l| l.role == role), at) {
+                (Some(i), Some(at)) => head.lists[i].at = at,
+                (None, Some(at)) => head.lists.push(List { role, at }),
+                (Some(i), None) => drop(head.lists.remove(i)),
+                (None, None) => return Err(EditError::Invalid("the sheet has no such list of parts")),
+            }
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
