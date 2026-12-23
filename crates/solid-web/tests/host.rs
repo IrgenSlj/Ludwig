@@ -44,6 +44,7 @@ fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
         how: How::Depth(90.0),
         places,
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     }

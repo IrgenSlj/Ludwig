@@ -18,6 +18,7 @@ fn block(r: &mut Rig, id: &str, [x, y, u, v]: [f64; 4], deep: f64, at: &[f64]) {
         how: How::Depth(deep),
         places: at.iter().map(|x| Frame::plan(Point3::new(*x, 0.0, 0.0))).collect(),
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     };

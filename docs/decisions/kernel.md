@@ -179,6 +179,19 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Left, refused by name:** edges of balls and rings, edges along a round side, a round that turns a sharp corner (it needs part of
   an ellipse), and corners where more than three faces meet.
 
+## A shell and eased rims are values of the part (K5a, K5b, 2026-12-23)
+
+- **Decision:** a part keeps a wall thickness, the ends with no wall, and for each end a round or a cut of its rim. The engine makes
+  the part's own solid, hollows it out, eases the rims, and only then joins it with others and splits it.
+- **Why:** they follow every change of the drawing, one call changes or removes each, and no edge has to be named: an end is always
+  there. All other edges stand on a corner of the outline, where Fillet and Chamfer already draw them. A door cut out of a hollow
+  part goes through its walls because the wall comes first.
+- **Names:** a face inside a wall is called after the face it runs along, a rim's face after the end and the side it lies between.
+- **Rejected:** a list of picked edges on the part. Each would need a name that lives through every change of the outline; it can
+  still be added beside this. Easing after the joins: the rim would change with every part that is cut out.
+- **Refused before anything is made:** a round where the outline has a sharp corner, a rim on a turned part, an open end on a part turned
+  all the way round. What only the solid can tell, such as a wall thicker than the part, shows with the part in 3D.
+
 ## A corner is stored, a face keeps its plane (K1, 2026-12-21)
 
 - **Decision:** a body stores each vertex's position once, with its tolerance, and each face's plane as its maker gave

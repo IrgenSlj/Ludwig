@@ -349,6 +349,8 @@ impl ToJson for Picked<'_> {
             Some(Face::Start) => o.field("face", &"start"),
             Some(Face::End) => o.field("face", &"end"),
             Some(Face::Side(key)) => o.field("face", &"side").field("item", &key.item.0).field("span", &key.span),
+            Some(Face::Inner(_)) => o.field("face", &"inside"),
+            Some(Face::Rim(..)) => o.field("face", &"rim"),
             _ => o.field("names", &self.faces.len()),
         };
     }

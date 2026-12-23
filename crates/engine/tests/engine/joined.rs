@@ -213,6 +213,7 @@ fn a_part_is_split_by_a_line_and_both_halves_follow_it() {
     let across =
         |x: f64, lean: f64| polyline(&[ludwig_book::Point2::new(x, 90.0), ludwig_book::Point2::new(x + lean, 110.0)]);
     let half = |name: &str, left| Definition {
+        finish: Default::default(),
         halves: vec![ludwig_book::model::Half { line: iid("joint"), left }],
         ..on_plan(name, "wall line", 2700.0, vec![with(By::Cut, "door")])
     };

@@ -4,6 +4,7 @@
 
 use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
+use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
 use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Unseen, seen};
@@ -232,6 +233,34 @@ impl KernelAdapter for SolidKernel {
         // What made each face the caller knows, from `from`.
         let sources = vec![None; made.sources.len()];
         Ok(Combined { shape: self.keep(made.body, sources), from })
+    }
+
+    fn shell(&mut self, shape: ShapeKey, thick: f64, open: &[usize]) -> Result<Combined, KernelError> {
+        let body = &self.get(shape, "shell")?.body;
+        let made = body.layer(thick, 0.0, open).map_err(|e| refused("shell", e.to_string()))?;
+        let side = |s: Operand| if s == Operand::First { kernel::Operand::First } else { kernel::Operand::Second };
+        let from = made.sources.iter().map(|(s, face)| (side(*s), *face)).collect();
+        let sources = vec![None; made.sources.len()];
+        Ok(Combined { shape: self.keep(made.body, sources), from })
+    }
+
+    fn ease(&mut self, shape: ShapeKey, face: usize, how: kernel::Ease) -> Result<kernel::Eased, KernelError> {
+        let body = &self.get(shape, "ease")?.body;
+        let round = body.joints().enumerate().filter(|(_, j)| j.faces.contains(&face));
+        let how = match how {
+            kernel::Ease::Round(size) => Ease::Round(size),
+            kernel::Ease::Cut(size) => Ease::Cut(size),
+        };
+        let edges: Vec<usize> = round.map(|(i, _)| i).collect();
+        let made = body.with_edges_eased(&edges, how).map_err(|e| refused("ease", e.to_string()))?;
+        let from = made.sources.iter().map(|s| match s {
+            From::Face(f) => vec![*f],
+            From::Edge(two) => two.to_vec(),
+            From::Corner(_) => vec![],
+        });
+        let from: Vec<Vec<usize>> = from.collect();
+        let sources = vec![None; from.len()];
+        Ok(kernel::Eased { shape: self.keep(made.body, sources), from })
     }
 
     fn place(&mut self, shape: ShapeKey, at: &Placement) -> Result<ShapeKey, KernelError> {

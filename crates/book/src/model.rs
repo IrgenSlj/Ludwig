@@ -5,6 +5,7 @@
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
 use crate::eye::Eye;
+pub use crate::finish::{End, Finish, Rim, Shell};
 use crate::frame::Frame;
 use crate::hatch::Pattern;
 use crate::json::names;

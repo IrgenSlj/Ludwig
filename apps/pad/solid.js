@@ -501,7 +501,7 @@ export class Solids {
         ${withs(r)}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
     };
     const p = this.picked;
-    const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path` }[p.face];
+    const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     this.facts.innerHTML = `<ul>${this.rows.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
     this.about.show(this.on && p ? this.rows.find((r) => r.id === p.part) : null);

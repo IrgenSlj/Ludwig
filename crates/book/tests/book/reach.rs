@@ -44,6 +44,7 @@ fn part(outline: &str) -> Edit {
         how: How::Depth(40.0),
         places: vec![Frame::plan(Default::default())],
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     };

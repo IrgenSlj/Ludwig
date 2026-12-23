@@ -52,13 +52,16 @@ fn view(frame: &Frame) -> Result<Placement, Refusal> {
     Placement::from_axes(x, y, x.cross(y), o).map_err(|e| Refusal::new(e.code(), e.to_string()))
 }
 
-/// What a face is called in a line's id: `start`, `end`, or the curve that swept it as `item.span`, after the part it came
+/// What a face is called in a line's id: `start`, `end`, the curve that swept it as `item.span`, `in/` and a face it runs along
+/// inside, or an end and a face with the rim between them, after the part it came
 /// from and a colon when that is another.
 fn called(face: &Face) -> String {
     match face {
         Face::Start => "start".into(),
         Face::End => "end".into(),
         Face::Side(curve) => format!("{}.{}", curve.item.0, curve.span),
+        Face::Inner(face) => format!("in/{}", called(face)),
+        Face::Rim(end, side) => format!("{}/{}", called(end), called(side)),
         Face::Of(part, face) => format!("{}:{}", part.0, called(face)),
     }
 }

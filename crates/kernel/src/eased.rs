@@ -81,12 +81,12 @@ impl fmt::Display for Uneased {
             Uneased::Smooth { faces: [a, b] } => write!(f, "faces {a} and {b} go on into each other without an edge"),
             Uneased::Bent { faces: [a, b] } => write!(f, "face {a} or {b} bends across the edge"),
             Uneased::Slanting { vertex } => {
-                write!(f, "the edge ends at vertex {vertex} on a face that is not square to it")
+                write!(f, "the edge ends on a face that is not square to it (vertex {vertex})")
             }
             Uneased::Corner { vertex } => {
-                write!(f, "the edge goes on round a corner at vertex {vertex} that it cannot turn")
+                write!(f, "it cannot turn a sharp corner: round that corner first, or cut the edge (vertex {vertex})")
             }
-            Uneased::Crowded { vertex } => write!(f, "more than three faces meet at vertex {vertex}"),
+            Uneased::Crowded { vertex } => write!(f, "more than three faces meet in one corner (vertex {vertex})"),
             Uneased::Gone(part) => write!(f, "there is no room: {part} would be used up"),
             Uneased::Unsound(fault) => write!(f, "it runs into another part: {fault}"),
         }

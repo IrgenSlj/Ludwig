@@ -328,6 +328,23 @@ pub struct Combined {
     pub from: Vec<(Operand, usize)>,
 }
 
+/// What becomes of an edge.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Ease {
+    /// A round of this radius, mm.
+    Round(f64),
+    /// A slope that begins this far from the edge on both sides, mm.
+    Cut(f64),
+}
+
+/// A shape with eased edges, and for each of its faces the faces of the old one it comes of, by their place in
+/// [`KernelAdapter::faces`]: itself alone, or the two an eased edge lay between. A corner names none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Eased {
+    pub shape: ShapeKey,
+    pub from: Vec<Vec<usize>>,
+}
+
 /// One line of a view, straight or bent, seen or hidden all along.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeenLine {
@@ -444,6 +461,17 @@ pub trait KernelAdapter {
         _angle: Option<f64>,
     ) -> Result<ShapeKey, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "revolve", "this kernel does not turn profiles"))
+    }
+
+    /// What is left when `shape` is hollowed out to a wall `thick` mm wide, with none at the faces `open`. A face of the hollow
+    /// comes of the second operand, by the face it runs along.
+    fn shell(&mut self, _shape: ShapeKey, _thick: f64, _open: &[usize]) -> Result<Combined, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "shell", "this kernel hollows nothing out"))
+    }
+
+    /// Eases every edge round one face.
+    fn ease(&mut self, _shape: ShapeKey, _face: usize, _how: Ease) -> Result<Eased, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "ease", "this kernel rounds no edges"))
     }
 
     /// An occurrence of `shape` under `placement`, sharing its geometry.

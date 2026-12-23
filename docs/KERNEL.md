@@ -273,6 +273,8 @@ a busy computer).
 - **Checked** by formula: boxes rounded all over at any place (inner box, faces, edges and corners add up), rims of columns and
   holes, and 2,000 plates of 3 to 7 corners at any angle, both rims rounded and cut; 10,000 pairs of pins against points strewn in them.
 
+- **In the program** Shell and Rim (decision "A shell and eased rims are values of the part"), through `KernelAdapter::shell` and `ease`.
+
 ### K5c: STEP out
 
 - **What goes out** (`step.rs`). Each part is one product with one solid shape, and each place is an occurrence of it in the project's

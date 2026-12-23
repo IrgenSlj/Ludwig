@@ -8,9 +8,9 @@ use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Placed, Shape, Solids};
 use ludwig_geometry::kernel::{
-    BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
-    MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Standing, StepPart, StepRead, StepWrite,
-    Validity,
+    BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, Ease, Eased, EdgeInfo, FaceInfo, KernelAdapter,
+    KernelError, MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Standing, StepPart, StepRead,
+    StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
@@ -78,6 +78,7 @@ pub fn frame() -> Definition {
         how: How::Depth(90.0),
         places: places(),
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     }
@@ -473,6 +474,16 @@ impl KernelAdapter for Counted {
     }
     fn stand(&mut self, shapes: [(ShapeKey, Placement); 2]) -> Result<Standing, KernelError> {
         self.kernel.stand(shapes)
+    }
+    fn shell(&mut self, shape: ShapeKey, thick: f64, open: &[usize]) -> Result<Combined, KernelError> {
+        let made = self.kernel.shell(shape, thick, open)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn ease(&mut self, shape: ShapeKey, face: usize, how: Ease) -> Result<Eased, KernelError> {
+        let made = self.kernel.ease(shape, face, how)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
     }
     fn step(&mut self, title: &str, when: &str, parts: &[StepPart]) -> Result<String, KernelError> {
         self.kernel.step(title, when, parts)

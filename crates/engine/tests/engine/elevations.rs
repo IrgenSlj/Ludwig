@@ -37,6 +37,7 @@ fn part(name: &str, outline: &str, depth: f64) -> Edit {
         how: How::Depth(depth),
         places: vec![PLAN],
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     };

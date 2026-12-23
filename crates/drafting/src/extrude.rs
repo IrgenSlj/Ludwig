@@ -65,6 +65,7 @@ pub(crate) fn part(
         how,
         places: vec![frame],
         with: Vec::new(),
+        finish: Default::default(),
         halves: Vec::new(),
     }
 }

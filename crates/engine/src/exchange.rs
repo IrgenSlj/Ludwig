@@ -27,6 +27,8 @@ fn called(book: &Book, def: Option<&Definition>, face: &Face) -> String {
                 None => edge,
             }
         }
+        Face::Inner(face) => format!("inside of {}", called(book, def, face)),
+        Face::Rim(end, side) => format!("rim of {}, {}", called(book, def, end), called(book, def, side)),
         Face::Of(part, face) => {
             let def = book.part(part).map(|p| &p.def);
             format!("{}: {}", def.map_or(&part.0, |d| &d.name), called(book, def, face))

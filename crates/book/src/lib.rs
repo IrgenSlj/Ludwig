@@ -33,6 +33,7 @@ pub mod dxf;
 pub mod edit;
 pub mod eye;
 pub mod family;
+pub mod finish;
 pub mod format;
 pub mod frame;
 pub mod grain;

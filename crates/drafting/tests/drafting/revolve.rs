@@ -80,6 +80,7 @@ fn the_hand_and_the_call_turn_the_same_part_in_one_step() {
         how: about("axis", 0, WHOLE_TURN),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     };

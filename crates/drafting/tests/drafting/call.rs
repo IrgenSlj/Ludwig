@@ -197,6 +197,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         how: How::Depth(90.0),
         places: vec![Frame::plan(Default::default())],
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     };

@@ -4,7 +4,8 @@
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
-    Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, SheetId, SheetKind, Turn, WHOLE_TURN, With,
+    Anchor, Body, Book, By, Definition, End, Finish, How, ItemId, PartId, Path, Pen, Rim, SheetId, SheetKind, Shell,
+    Turn, WHOLE_TURN, With,
 };
 use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec3};
@@ -58,6 +59,7 @@ fn frame() -> Definition {
         how: How::Depth(90.0),
         places: places(),
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     }
@@ -225,6 +227,38 @@ fn a_part_is_not_made_with_itself_one_that_is_gone_or_the_same_one_twice() {
         assert!(said.contains(why), "{said}");
         assert_eq!(book, before);
     }
+}
+
+#[test]
+fn a_hollow_part_with_eased_rims_is_kept_and_read_back_and_an_odd_size_is_refused() {
+    let (mut book, mut h) = scene();
+    commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def: frame() }], st(2)).unwrap();
+    assert!(!book.to_json().contains("finish"), "a plain part keeps its bytes");
+    let shell = |thick, open: &[End]| Some(Shell { thick, open: open.to_vec() });
+    let before = book.clone();
+    for (finish, why) in [
+        (Finish { shell: shell(0.0, &[]), ..Finish::default() }, "thickness must be positive"),
+        (Finish { shell: shell(f64::NAN, &[]), ..Finish::default() }, "thickness must be positive"),
+        (Finish { shell: shell(9.0, &[End::Back, End::Back]), ..Finish::default() }, "open at an end once"),
+        (Finish { front: Some(Rim::Round(-1.0)), ..Finish::default() }, "size must be positive"),
+        (Finish { back: Some(Rim::Cut(0.0)), ..Finish::default() }, "size must be positive"),
+    ] {
+        let set = Edit::SetPart { id: pid("a"), def: Definition { finish, ..frame() } };
+        let said = commit(&mut book, &mut h, vec![set], st(3)).unwrap_err().to_string();
+        assert!(said.contains(why), "{said}");
+        assert_eq!(book, before);
+    }
+    let finish = Finish { shell: shell(10.0, &[End::Front]), front: Some(Rim::Round(5.0)), back: Some(Rim::Cut(3.0)) };
+    let def = Definition { finish, ..frame() };
+    commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("a"), def: def.clone() }], st(3)).unwrap();
+    let text = book.to_json();
+    assert!(
+        text.contains(r#""finish":{"shell":{"thick":10.0,"open":["front"]},"front":{"round":5.0},"back":{"cut":3.0}}"#)
+    );
+    let read = Book::from_json(&text).unwrap();
+    assert_eq!((&read.part(&pid("a")).unwrap().def, read.to_json()), (&def, text));
+    assert!(undo(&mut book, &mut h, st(4)));
+    assert_eq!(book.part(&pid("a")).unwrap().def, frame());
 }
 
 #[test]

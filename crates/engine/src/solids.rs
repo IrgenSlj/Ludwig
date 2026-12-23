@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Body, Book, Definition, How, Item, ItemId, Part, PartId, Path, Place, SheetId, WHOLE_TURN};
+use ludwig_book::model::{
+    Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, Path, Place, SheetId, WHOLE_TURN,
+};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
 use ludwig_geometry::kernel::{
@@ -27,6 +29,7 @@ use ludwig_plane::place::Motion;
 
 use crate::build::{self, Solid};
 use crate::exchange::Row;
+use crate::finish;
 use crate::joined::{self, Half, Joined, With};
 use crate::region::{self, PartGeometry, Policy, Refusal, check_region};
 use crate::section::{self, Section};
@@ -42,6 +45,10 @@ pub enum Face {
     /// At the full depth, or at the end of its turn.
     End,
     Side(CurveRef),
+    /// Inside a part that is hollowed out, along that face.
+    Inner(Box<Face>),
+    /// Where the edge was between an end and another face.
+    Rim(Box<Face>, Box<Face>),
     /// That face of the part that left it: one that this part is joined with or cut by.
     Of(PartId, Box<Face>),
 }
@@ -102,6 +109,7 @@ pub struct Placed {
 #[derive(Clone, PartialEq)]
 struct Inputs {
     how: How,
+    finish: Finish,
     /// The line it is turned about, where that lies now.
     axis: Option<[Point2; 2]>,
     /// Whether the figure is there.
@@ -377,7 +385,7 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
     };
     let axis = if let How::Turn(turn) = &def.how { side(figure, &turn.about) } else { None };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
-    Inputs { how: def.how.clone(), axis, figure: figure.is_some(), paths }
+    Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, figure: figure.is_some(), paths }
 }
 
 fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
@@ -419,7 +427,7 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     };
     let faces = solid.faces.iter().map(|f| f.iter().filter_map(face).collect()).collect();
     let (key, shape) = (solid.shape, Shape::new(solid, faces, Vec::new()));
-    Ok((key, Arc::new(shape)))
+    finish::make(kernel, (key, Arc::new(shape)), &from.finish)
 }
 
 /// A path of the figure where it lies, as a checked outline, with the name of the curve behind each segment.

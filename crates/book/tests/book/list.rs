@@ -53,6 +53,7 @@ fn part(id: &str, outline: &str, depth: f64) -> (String, Definition) {
         how: How::Depth(depth),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: About::default(),
     };

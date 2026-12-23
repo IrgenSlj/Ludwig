@@ -36,6 +36,7 @@ fn rig() -> Rig {
         how: How::Depth(90.0),
         places: vec![Frame::plan(Point3::default())],
         with: vec![],
+        finish: Default::default(),
         halves: vec![],
         about: Default::default(),
     };

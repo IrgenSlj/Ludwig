@@ -4,6 +4,7 @@
 
 use crate::about::{About, Props};
 use crate::edit::EditError;
+use crate::finish::Finish;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
@@ -110,6 +111,8 @@ pub struct Definition {
     pub outline: ItemId,
     pub holes: Vec<ItemId>,
     pub how: How,
+    /// What is done to its own solid before it is made with others.
+    pub finish: Finish,
     /// Each occurrence: the plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
     pub places: Vec<Frame>,
     /// The parts it is made with, one after another, as it and they stand at its first place. Every place shows that solid.
@@ -172,6 +175,9 @@ impl Definition {
             return bad("a part needs a name");
         }
         if let Some(why) = self.about.props.fault() {
+            return bad(why);
+        }
+        if let Some(why) = self.finish.fault() {
             return bad(why);
         }
         match &self.how {
@@ -291,6 +297,7 @@ impl Definition {
             .field_if(!d.holes.is_empty(), "holes", &d.holes.iter().map(|h| &h.0).collect::<Vec<_>>())
             .field_if(depth.is_some(), "depth", &depth)
             .field_if(turn.is_some(), "turn", &turn)
+            .field_if(d.finish != Finish::default(), "finish", &d.finish)
             .field("places", &d.places)
             .field_if(!d.with.is_empty(), "with", &d.with)
             .field_if(!d.halves.is_empty(), "halves", &d.halves)
@@ -311,6 +318,7 @@ impl FromJson for Part {
                 Some(turn) => How::Turn(turn),
                 None => How::Depth(f.req("depth")?),
             },
+            finish: f.or("finish", Finish::default())?,
             places: f.req("places")?,
             with: f.or("with", Vec::new())?,
             halves: f.or("halves", Vec::new())?,
