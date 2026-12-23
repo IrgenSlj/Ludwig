@@ -173,7 +173,7 @@ fn round(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<(CurveRef, bool)>
     match curves.curve(key)? {
         Curve::Arc(_) => Some((key.clone(), true)),
         Curve::Circle(_) => Some((key.clone(), false)),
-        Curve::Seg(_) => None,
+        Curve::Seg(_) | Curve::Free(_) => None,
     }
 }
 

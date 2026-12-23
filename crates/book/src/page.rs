@@ -157,6 +157,7 @@ fn paged(path: &Path, place: &Place, flip: &impl Fn(Point2) -> Point2) -> Result
         .map(|s| match s {
             Span::Line { to } => Span::Line { to: f(to) },
             Span::Arc { center, to, ccw } => Span::Arc { center: f(center), to: f(to), ccw: !ccw },
+            Span::Free { way, to } => Span::Free { way: way.moved(f, true), to: f(to) },
         })
         .collect();
     Path::new(f(path.start()), &spans, tol)

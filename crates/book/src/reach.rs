@@ -9,6 +9,7 @@ use crate::placed;
 use crate::refs::{CurveRef, Curves};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
+use ludwig_plane::parts;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Reach {
@@ -163,19 +164,20 @@ fn curves(item: &Item) -> Curves {
     out
 }
 
-/// Whether `b` lies on the whole line or circle that `a` is a piece of.
+/// Whether `b` lies on the whole line or circle that `a` is a piece of; a free curve, whether one is a piece of the other.
 fn along(a: &Curve, b: &Curve) -> bool {
     let tol = Tol::RESOLUTION.mm();
     let round = |c: &Curve| match c {
         Curve::Arc(a) => Some((a.center(), a.radius())),
         Curve::Circle(c) => Some((c.center(), c.radius())),
-        Curve::Seg(_) => None,
+        Curve::Seg(_) | Curve::Free(_) => None,
     };
     match (a, b) {
         (Curve::Seg(a), Curve::Seg(b)) => {
             let across = a.tangent(0.0).vec().perp();
             [b.a(), b.b()].iter().all(|p| (*p - a.a()).dot(across).abs() <= tol)
         }
+        (Curve::Free(_), Curve::Free(_)) => parts::stretch(a, b, Tol::RESOLUTION).is_some(),
         _ => round(a).zip(round(b)).is_some_and(|((c, r), (d, s))| c.distance(d) <= tol && (r - s).abs() <= tol),
     }
 }

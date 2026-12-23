@@ -9,6 +9,7 @@ mod curve;
 mod cut;
 mod determinism;
 mod edge;
+mod free;
 mod graph;
 mod hit;
 mod letter;

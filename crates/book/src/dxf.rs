@@ -31,13 +31,16 @@ use crate::{Point2, Vec2};
 use file::{CONSTRUCTION, DIMENSIONS, FileLayer, HATCH, LINES, Out, Paper, STYLE, TEXT, VIEWS, Window};
 use ludwig_math::area::arc_sweep;
 use ludwig_math::num as maths;
+use ludwig_math::tol::Tol;
+use ludwig_plane::biarc;
 use ludwig_plane::curve::Curve;
-use ludwig_plane::path::Path;
+use ludwig_plane::path::{Path, Span as Course};
 use std::fmt::Write;
 
 mod colours;
 pub mod drawing;
 mod file;
+mod path;
 pub mod read;
 
 /// A drawing as DXF.
@@ -376,7 +379,9 @@ impl<'a> Draw<'a> {
             }
             Body::Path(p) => {
                 let look = self.look(item, LINES);
-                self.path(&look, &p.path, &place, (pen.dash, wide(p.scale)));
+                if self.path(&look, &p.path, &place, (pen.dash, wide(p.scale))) {
+                    self.lose(item, "the join of a path's free curves with the rest of it, kept as pieces end to end");
+                }
             }
             Body::Note(n) => {
                 let look = self.look(item, TEXT);
@@ -505,7 +510,12 @@ impl<'a> Draw<'a> {
             look.colour = Some(Some(Colour(pale(16) << 16 | pale(8) << 8 | pale(0))));
             self.lose(item, "how much shows through an area, kept as a paler colour");
         }
-        let rings = hatch::loops(hatch);
+        // The format's outline of lines and arcs: a free curve in it is drawn with arcs.
+        let bent = bent(hatch);
+        if bent.is_some() {
+            self.lose(item, "a free curve round an area, drawn as arcs that lie within 0.01 mm of it");
+        }
+        let rings = hatch::loops(bent.as_ref().unwrap_or(hatch));
         self.out.entity("HATCH", &look.layer);
         self.tint(&look);
         self.out.group(100, "AcDbHatch");
@@ -597,33 +607,6 @@ impl<'a> Draw<'a> {
         self.out.point(11, b);
     }
 
-    /// A path as one polyline, each arc by its bulge, the tangent of a quarter of its sweep; or a circle.
-    fn path(&mut self, look: &Look, path: &Path, place: &Place, pen: (Dash, f64)) {
-        if let Some(c) = path.circle() {
-            self.start("CIRCLE", look, pen);
-            self.out.group(100, "AcDbCircle");
-            self.out.point(10, place.apply(c.center()));
-            self.out.real(40, c.radius() * place.scale());
-            return;
-        }
-        self.start("LWPOLYLINE", look, pen);
-        self.out.group(100, "AcDbPolyline");
-        self.out.group(90, path.curves().len() + usize::from(!path.closed()));
-        self.out.group(70, u8::from(path.closed()));
-        let mut at = path.start();
-        for (curve, span) in path.curves().iter().zip(path.spans()) {
-            self.out.flat(10, place.apply(at));
-            if let Curve::Arc(a) = curve {
-                let quarter = a.sweep() / 4.0;
-                self.out.real(42, maths::sin(quarter) / maths::cos(quarter));
-            }
-            at = span.to();
-        }
-        if !path.closed() {
-            self.out.flat(10, place.apply(at));
-        }
-    }
-
     /// One line of text, its base line starting at `at` and running along `along`.
     fn text(&mut self, look: &Look, text: &str, at: Point2, along: Vec2, height: f64) {
         self.out.entity("TEXT", &look.layer);
@@ -651,8 +634,8 @@ impl<'a> Draw<'a> {
             self.line(look, ends, width);
         }
         for [start, center, to] in marks.arcs {
-            let arc = ludwig_plane::path::Span::Arc { center, to, ccw: true };
-            if let Ok(path) = Path::new(start, &[arc], ludwig_math::tol::Tol::RESOLUTION) {
+            let arc = Course::Arc { center, to, ccw: true };
+            if let Ok(path) = Path::new(start, &[arc], Tol::RESOLUTION) {
                 self.path(look, &path, &Place::IDENTITY, (Dash::Solid, width));
             }
         }
@@ -669,4 +652,32 @@ impl<'a> Draw<'a> {
             self.text(look, &dimension::shown(d), slot.at, slot.along.vec(), dimension::height(d));
         }
     }
+}
+
+/// The area with arcs for each free curve round it, if there is any.
+fn bent(hatch: &Hatch) -> Option<Hatch> {
+    if !hatch.spans.iter().flatten().any(|s| matches!(s, Span::Free { .. })) {
+        return None;
+    }
+    let mut out = hatch.clone();
+    for (ring, spans) in [&mut out.boundary].into_iter().chain(&mut out.holes).zip(&mut out.spans) {
+        let ends = ring.iter().copied().cycle().skip(1);
+        let along = spans.iter().zip(ends).map(|(span, to)| match *span {
+            Span::Line => Course::Line { to },
+            Span::Arc { center, ccw } => Course::Arc { center, to, ccw },
+            Span::Free { way } => Course::Free { way, to },
+        });
+        let along: Vec<Course> = along.collect();
+        let path = Path::new(*ring.first()?, &along, Tol::RESOLUTION).ok()?;
+        let path = biarc::bent(&path, Tol::RESOLUTION).ok()?;
+        *ring = path.curves().iter().filter_map(Curve::ends).map(|(at, _)| at).collect();
+        *spans = path
+            .spans()
+            .map(|span| match span {
+                Course::Arc { center, ccw, .. } => Span::Arc { center, ccw },
+                _ => Span::Line,
+            })
+            .collect();
+    }
+    Some(out)
 }

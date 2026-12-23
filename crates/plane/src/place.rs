@@ -12,7 +12,7 @@
 //! arc's sense. A mapped curve is checked again as when it was made, so a motion that shrinks a curve below the
 //! tolerance or carries it out of model space is refused.
 
-use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
+use crate::curve::{Arc, Circle, Curve, Free, Refusal, Seg, Way};
 use crate::path::{Path, Refused, Span};
 use ludwig_math::tol::{Tol, in_extent};
 use ludwig_math::vec::{Dir2, Point2, Vec2};
@@ -146,7 +146,13 @@ impl Motion {
                 Arc::new(p(a.center()), p(a.start()), p(a.end()), a.ccw() != self.mirrors(), tol).map(Curve::Arc)
             }
             Curve::Circle(k) => Circle::new(p(k.center()), k.radius() * self.scale, tol).map(Curve::Circle),
+            Curve::Free(f) => Free::new(p(f.start()), self.way(f.way()), p(f.end()), tol).map(Curve::Free),
         }
+    }
+
+    /// What a free curve follows, moved.
+    pub fn way(&self, way: Way) -> Way {
+        way.moved(|p| self.point(p), self.mirrors())
     }
 
     /// The path moved, each span checked again with the tolerance; a refused one is named.
@@ -163,6 +169,7 @@ impl Motion {
                 Span::Arc { center, to, ccw } => {
                     Span::Arc { center: self.point(center), to: self.point(to), ccw: ccw != self.mirrors() }
                 }
+                Span::Free { way, to } => Span::Free { way: self.way(way), to: self.point(to) },
             })
             .collect();
         Path::new(self.point(path.start()), &spans, tol)

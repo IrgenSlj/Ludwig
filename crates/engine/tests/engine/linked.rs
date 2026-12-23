@@ -17,7 +17,7 @@ use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{self, Span};
 use std::cell::Cell;
 use std::path as file;
@@ -316,6 +316,9 @@ fn an_arched_top_and_a_round_opening_follow_the_drawing() {
     near(measured(&r).volume_mm3, 63_457_819.064_210 + 90.0 * (980.0 * 1180.0 - 40_000.0 * std::f64::consts::PI));
 }
 
+const OVAL: Way =
+    Way::Ellipse { center: Point2::new(600.0, 700.0), long: Vec2::new(200.0, 0.0), ratio: 0.5, ccw: true };
+
 #[test]
 fn a_part_without_a_shape_says_why_and_the_rest_stand() {
     let mut r = Rig::new();
@@ -347,6 +350,19 @@ fn a_part_without_a_shape_says_why_and_the_rest_stand() {
             ),
             "self_intersection",
             "path opening",
+        ),
+        (
+            shape(
+                "opening",
+                path::Path::new(
+                    p(800.0, 700.0),
+                    &[-1.0, 1.0].map(|way| Span::Free { way: OVAL, to: p(600.0 + 200.0 * way, 700.0) }),
+                    Tol::RESOLUTION,
+                )
+                .unwrap(),
+            ),
+            "curve_unsupported",
+            "path opening has an ellipse or a smooth curve",
         ),
     ] {
         r.edit(edits);

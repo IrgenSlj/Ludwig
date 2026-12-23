@@ -1,8 +1,9 @@
-//! Ludwig's 2D kernel (`docs/PLANE.md`): exact segments, circular arcs and circles in model millimetres, on K0
+//! Ludwig's 2D kernel (`docs/PLANE.md`): exact segments, circular arcs, circles, pieces of ellipses and cubics in model millimetres, on K0
 //! (`ludwig-math`) alone.
 //!
 //! - [`curve`]: validated construction with its refusals, point and tangent along a curve, length, bounding box,
 //!   reversal, nearest point, split.
+//! - [`biarc`]: arcs in place of a free curve, for what knows only lines and arcs.
 //! - [`hit`]: curve against curve: crossings, touches and overlaps, with both curves' parameters; a line against a
 //!   curve.
 //! - [`corner`]: tangent fillets and chamfers on picked sides.
@@ -30,6 +31,7 @@
 #![forbid(unsafe_code)]
 
 pub mod array;
+pub mod biarc;
 pub mod build;
 mod bytes;
 pub mod corner;

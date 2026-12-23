@@ -417,6 +417,9 @@ fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<Curv
         let to = span.to();
         let curve = match span {
             Span::Line { .. } => Curve2::Line { from: v(from), to: v(to) },
+            Span::Free { .. } => {
+                return Err(bad("curve_unsupported", "has an ellipse or a smooth curve, which no solid takes yet"));
+            }
             Span::Arc { center, ccw, .. } => {
                 Curve2::Arc { from: v(from), to: v(to), center: v(center), radius: from.distance(center), ccw }
             }

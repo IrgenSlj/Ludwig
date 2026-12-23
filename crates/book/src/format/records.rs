@@ -1,6 +1,7 @@
 //! The records of a book. A choice is one object with its tag beside its fields (`{"kind": "line", "vertices":
 //! […]}`); a field at its default is left out when written and taken as the default when absent.
 
+use super::fill::{read_way, write_way};
 use crate::Vec2;
 use crate::family::{Fit, Values};
 use crate::frame::Frame;
@@ -444,13 +445,14 @@ impl ToJson for Body {
     }
 }
 
-/// A path's span: `{"to": [x, y]}` straight; an arc adds its `"center"` and `"ccw"`.
+/// A path's span: `{"to": [x, y]}` straight; an arc adds its `"center"` and `"ccw"`, a free curve what it follows.
 impl ToJson for Span {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         match self {
             Span::Line { to } => o.field("to", to),
             Span::Arc { center, to, ccw } => o.field("to", to).field("center", center).field("ccw", ccw),
+            Span::Free { way, to } => write_way(o.field("to", to), way),
         };
     }
 }
@@ -459,6 +461,9 @@ impl FromJson for Span {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let to = f.req("to")?;
+        if let Some(way) = read_way(&f)? {
+            return Ok(Span::Free { way, to });
+        }
         Ok(match f.opt("center")? {
             None => Span::Line { to },
             Some(center) => Span::Arc { center, to, ccw: f.req("ccw")? },

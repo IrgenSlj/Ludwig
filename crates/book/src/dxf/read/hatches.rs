@@ -323,6 +323,7 @@ impl Run {
                 match span {
                     Span::Line { .. } => (to, Edge::Line),
                     Span::Arc { center, ccw, .. } => (to, Edge::Arc { center, ccw: ccw != back }),
+                    Span::Free { way, .. } => (to, Edge::Free { way: if back { way.reversed() } else { way } }),
                 }
             })
             .collect();

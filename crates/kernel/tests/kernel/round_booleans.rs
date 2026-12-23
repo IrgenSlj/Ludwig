@@ -323,6 +323,7 @@ fn a_pin_fills_its_hole_and_a_plug_its_own() {
                 match s {
                     Span::Arc { center, ccw } => rig::arc(center.x + 50.0, center.y + 30.0, ccw),
                     Span::Line => Span::Line,
+                    Span::Free { .. } => unreachable!("these outlines are lines and arcs"),
                 },
             )
         })

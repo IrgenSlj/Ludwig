@@ -6,8 +6,8 @@
 //! answers it with [`serve`]; the drafting module reads the answer with [`answer`]. Every number crosses as its bits
 //! and every loop is rebuilt from the same start and spans, so the page's region is the native one to the bit.
 
-use crate::bytes::{Reader, arrangement, count, num, point, refusal, spans};
-use crate::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
+use crate::bytes::{Reader, arrangement, count, num, point, refusal, spans, way};
+use crate::curve::{Arc, Circle, Curve, Free, Refusal as CurveRefusal, Seg};
 use crate::graph::{Graph, Refusal, arrange};
 use crate::path::{Path, Span};
 use ludwig_math::area::Moments;
@@ -60,13 +60,7 @@ fn locate(g: &Graph, face: Option<usize>, p: Point2, tol: Tol) -> Result<Region,
 
 fn closed(g: &Graph, cycle: &[usize], tol: Tol) -> Result<Path, Miss> {
     let start = g.vertices[g.origin(cycle[0])];
-    let spans: Vec<Span> = cycle
-        .iter()
-        .map(|&h| match g.curve(h) {
-            Curve::Arc(a) => Span::Arc { center: a.center(), to: a.end(), ccw: a.ccw() },
-            c => Span::Line { to: c.ends().expect("an edge has ends").1 },
-        })
-        .collect();
+    let spans: Vec<Span> = cycle.iter().map(|&h| Span::of(&g.curve(h))).collect();
     // Both ends can move during arrangement. Recheck the writable curve at the original tolerance.
     Path::new(start, &spans, tol)
         .map_err(|e| Miss::InvalidLoop { at: spans.get(e.span).map_or(start, Span::to), why: e.why })
@@ -98,6 +92,14 @@ pub fn ask(curves: &[Curve], p: Point2, tol: Tol) -> Vec<u8> {
                 w.push(2);
                 point(&mut w, c.center());
                 num(&mut w, c.radius());
+            }
+            Curve::Free(c) => {
+                w.push(3);
+                point(&mut w, c.start());
+                way(&mut w, c.way());
+                point(&mut w, c.end());
+                num(&mut w, c.from());
+                num(&mut w, c.sweep());
             }
         }
     }
@@ -209,6 +211,7 @@ fn curves_of(bytes: &[u8]) -> Option<Vec<Curve>> {
         0 => Some(Curve::Seg(Seg::stored(r.point()?, r.point()?))),
         1 => Some(Curve::Arc(Arc::stored(r.point()?, r.point()?, r.point()?, r.flag()?, r.num()?, r.num()?))),
         2 => Some(Curve::Circle(Circle::stored(r.point()?, r.num()?))),
+        3 => Some(Curve::Free(Free::stored(r.point()?, r.way()?, r.point()?, r.num()?, r.num()?))),
         _ => None,
     })?;
     r.done(curves)

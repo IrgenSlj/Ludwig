@@ -229,7 +229,7 @@ fn worked_out(
                     let Some(Body::Path(body)) = sheet.item(&one.item).map(|i| &i.body) else { return Err(NO_WIDTH) };
                     (if a.ccw() { -1.0 } else { 1.0 }) * edge::outside(&body.path)
                 }
-                Curve::Seg(_) => return Err(NO_WIDTH),
+                Curve::Seg(_) | Curve::Free(_) => return Err(NO_WIDTH),
             };
             let moves = vec![Move::Edge { edge: one.clone(), by }];
             Ok((across, moves, "radius"))

@@ -1,6 +1,6 @@
 //! Drafting picks and atomic path edits for the kernel's finite trim and extend operations.
 
-use crate::refs::{self, CurveRef, Curves, TOL};
+use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
@@ -11,7 +11,7 @@ use ludwig_book::paint;
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::cut::{self, End, Fault};
 use ludwig_plane::parts;
-use ludwig_plane::path::Path;
+use ludwig_plane::path::{Path, Span};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
@@ -263,7 +263,7 @@ pub(crate) fn path_from(curves: impl IntoIterator<Item = Curve>) -> Result<Optio
         if start != at {
             return Err("resulting spans do not share an endpoint");
         }
-        spans.push(refs::span(&curve));
+        spans.push(Span::of(&curve));
         at = end;
     }
     Path::new(from, &spans, TOL).map(Some).map_err(|r| refusal(r.why))
@@ -283,7 +283,7 @@ fn reason(fault: Fault) -> &'static str {
         Fault::PickAtCut => "pick to one side of the boundary",
         Fault::NoBoundary => "no usable boundary in the picked direction or interval",
         Fault::Overlap => "the picked span and a boundary overlap",
-        Fault::NoEnd => "extension needs an open path",
+        Fault::NoEnd => "a smooth curve ends where it ends; only a line, an arc or an ellipse goes on",
         Fault::Refused(r) => refusal(r),
     }
 }

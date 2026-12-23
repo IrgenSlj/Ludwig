@@ -1,11 +1,11 @@
 //! The exact bytes that carry a question to the page's analysis module and its answer back (`docs/PLANE.md` 11.4a):
 //! every number as its bits, every path as its start and spans.
 
-use crate::curve::{Circle, Refusal};
+use crate::curve::{Circle, Refusal, Way};
 use crate::graph;
 use crate::path::{Path, Span};
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::Point2;
+use ludwig_math::vec::{Point2, Vec2};
 
 pub(crate) fn num(w: &mut Vec<u8>, x: f64) {
     w.extend_from_slice(&x.to_le_bytes());
@@ -36,6 +36,29 @@ pub(crate) fn spans(w: &mut Vec<u8>, path: &Path) {
                 point(w, to);
                 w.push(u8::from(ccw));
             }
+            Span::Free { way: along, to } => {
+                w.push(2);
+                way(w, along);
+                point(w, to);
+            }
+        }
+    }
+}
+
+/// What a free curve follows.
+pub(crate) fn way(w: &mut Vec<u8>, way: Way) {
+    match way {
+        Way::Ellipse { center, long, ratio, ccw } => {
+            w.push(u8::from(ccw));
+            point(w, center);
+            num(w, long.x);
+            num(w, long.y);
+            num(w, ratio);
+        }
+        Way::Cubic { a, b } => {
+            w.push(2);
+            point(w, a);
+            point(w, b);
         }
     }
 }
@@ -118,6 +141,19 @@ impl<'a> Reader<'a> {
         Some(Point2::new(self.num()?, self.num()?))
     }
 
+    pub(crate) fn way(&mut self) -> Option<Way> {
+        match self.byte()? {
+            turn @ 0..=1 => Some(Way::Ellipse {
+                center: self.point()?,
+                long: Vec2::new(self.num()?, self.num()?),
+                ratio: self.num()?,
+                ccw: turn == 1,
+            }),
+            2 => Some(Way::Cubic { a: self.point()?, b: self.point()? }),
+            _ => None,
+        }
+    }
+
     /// A count, then that many items.
     pub(crate) fn list<T>(&mut self, mut item: impl FnMut(&mut Self) -> Option<T>) -> Option<Vec<T>> {
         let n = u32::from_le_bytes(self.take::<4>()?);
@@ -134,6 +170,7 @@ impl<'a> Reader<'a> {
         let spans = self.list(|r| match r.byte()? {
             0 => Some(Span::Line { to: r.point()? }),
             1 => Some(Span::Arc { center: r.point()?, to: r.point()?, ccw: r.flag()? }),
+            2 => Some(Span::Free { way: r.way()?, to: r.point()? }),
             _ => None,
         })?;
         Path::new(start, &spans, tol).ok()

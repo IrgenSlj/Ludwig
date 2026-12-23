@@ -33,9 +33,10 @@
 //! Kind 12 is a line without end: after `width`, 1 both ways or 0 from its point on (u32), then its point's offset from the
 //! record origin and its direction as pairs of f64.
 //! Kind 8 is a stroked analytic path. Its payload after `width` is a start point, a closed flag, a count and
-//! dash lengths as multiples of width (f32), a span count, and spans. Each span has a flag (0 line, 1 arc) and
-//! its end. An arc adds its centre, radius and signed sweep. Two points bound the full stroke. Path points
-//! are pairs of f64 offsets from the record origin, and radius and sweep are f64.
+//! dash lengths as multiples of width (f32), a span count, and spans. Each span has a kind (0 line, 1 arc,
+//! 2 cubic) and its end. An arc adds its centre, radius and signed sweep, a cubic its two control points. Two
+//! points bound the full stroke. Path points are pairs of f64 offsets from the record origin, and radius and
+//! sweep are f64.
 //!
 //! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow, 8 covers lower marks. `tone` is the paper as
 //! `0xRRGGBBAA` (alpha: the stock's veil). `opacity` applies to paper and tape. `shift` moves the entire layer in
@@ -61,6 +62,7 @@ use ludwig_book::edit;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::within::Within;
+use ludwig_plane::curve::Curve;
 
 pub const TAG_UPSERT: u32 = 1;
 pub const TAG_REMOVE: u32 = 2;
@@ -167,9 +169,9 @@ impl<'a> Writer<'a> {
                     for &step in &pattern {
                         self.f32(step);
                     }
-                    self.len(path.curves().len());
+                    let pieces = |c: &Curve| if let Curve::Free(f) = c { f.cubics().len() } else { 1 };
+                    self.len(path.curves().iter().map(pieces).sum());
                     for curve in path.curves() {
-                        use ludwig_plane::curve::Curve;
                         match curve {
                             Curve::Seg(s) => {
                                 self.u32(0);
@@ -181,6 +183,12 @@ impl<'a> Writer<'a> {
                                 self.origin(relative(a.center()));
                                 self.f64(a.radius() * place.scale());
                                 self.f64(a.sweep());
+                            }
+                            Curve::Free(f) => {
+                                for [a, b, to] in f.cubics() {
+                                    self.u32(2);
+                                    [to, a, b].into_iter().for_each(|p| self.origin(relative(p)));
+                                }
                             }
                             Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
                         }

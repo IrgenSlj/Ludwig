@@ -487,6 +487,7 @@ fn pieces(ring: &Round) -> Vec<(usize, [Point2; 2])> {
         let (a, b) = (p(i), p(i + 1));
         let place: Box<dyn Fn(f64) -> Point2> = match corner.1 {
             Span::Line => Box::new(move |t| a.lerp(b, t)),
+            Span::Free { .. } => unreachable!("these outlines are lines and arcs"),
             Span::Arc { center: c, ccw } => {
                 let from = (a.y - c.y).atan2(a.x - c.x);
                 let turn = ((b.y - c.y).atan2(b.x - c.x) - from).rem_euclid(2.0 * PI);
@@ -602,6 +603,7 @@ proptest! {
         let place = |p: (f64, f64)| (p.0 * size + to.0, p.1 * size + to.1);
         let two: Round = petals(&radii, &bends).into_iter().map(|(p, s)| (place(p), match s {
             Span::Line => Span::Line,
+            Span::Free { .. } => unreachable!("these outlines are lines and arcs"),
             Span::Arc { center, ccw } => { let c = place((center.x, center.y)); arc(c.0, c.1, ccw) }
         })).collect();
         let (a, b) = (pieces(&one), pieces(&two));

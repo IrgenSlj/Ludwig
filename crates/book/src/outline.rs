@@ -14,7 +14,9 @@ use crate::model::{EdgeAlignment, EdgeInk, Guide, Hole, Line, Medium, Path, Pres
 use crate::within::Within;
 use crate::{Point2, Vec2};
 use ludwig_math::angle;
+use ludwig_math::tol::RESOLUTION;
 use ludwig_math::vec::Dir2;
+use ludwig_plane::curve::Free;
 use ludwig_plane::path::Span;
 
 /// Samples closer than this to the last kept one (screen pixels) are skipped.
@@ -345,6 +347,9 @@ pub fn path_points(path: &Path) -> Vec<Point2> {
             let radial = |p: Point2| Dir2::new(p - center).expect("an arc's ends are off its centre");
             let along = angle::steps(radial(at), radial(to), ccw);
             out.extend(along.into_iter().map(|d| center + d.vec() * radius));
+        } else if let Span::Free { way, to } = span {
+            // At most one point to a degree.
+            out.extend(Free::through(at, way, to).chords(RESOLUTION));
         }
         at = span.to();
         out.push(at);

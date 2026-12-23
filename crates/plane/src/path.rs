@@ -1,11 +1,11 @@
-//! Paths: segments and arcs end to end, the body of a drawn line or polyline.
+//! Paths: segments, arcs and free curves end to end, the body of a drawn line or polyline.
 //!
 //! A path is made from its start and its spans, each span running from where the one before it ends. Every span is
 //! checked as a curve then, and a refused one is named by its index. The curves share their ends bit for bit: a
 //! span's start is the stored end of the span before it. A path is closed when its last span ends at its start.
 //! Its data form, the start and the spans, is what a file keeps, and [`Path::spans`] gives it back unchanged.
 
-use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
+use crate::curve::{Arc, Circle, Curve, Free, Refusal, Seg, Way};
 use ludwig_math::area;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -18,13 +18,24 @@ pub enum Span {
     /// A circular arc about `center` to `to`, counter-clockwise or clockwise; its radius is the distance from the
     /// centre to where it starts.
     Arc { center: Point2, to: Point2, ccw: bool },
+    /// A piece of an ellipse or a cubic to `to`.
+    Free { way: Way, to: Point2 },
 }
 
 impl Span {
+    /// The span a curve with ends is, from where it starts.
+    pub fn of(c: &Curve) -> Span {
+        match c {
+            Curve::Arc(a) => Span::Arc { center: a.center(), to: a.end(), ccw: a.ccw() },
+            Curve::Free(f) => Span::Free { way: f.way(), to: f.end() },
+            _ => Span::Line { to: ends(c).1 },
+        }
+    }
+
     /// Where the span ends.
     pub fn to(&self) -> Point2 {
         match *self {
-            Span::Line { to } | Span::Arc { to, .. } => to,
+            Span::Line { to } | Span::Arc { to, .. } | Span::Free { to, .. } => to,
         }
     }
 }
@@ -37,7 +48,7 @@ pub struct Refused {
     pub why: Refusal,
 }
 
-/// Segments and arcs end to end; at least one.
+/// Segments, arcs and free curves end to end; at least one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Path {
     curves: Vec<Curve>,
@@ -46,7 +57,7 @@ pub struct Path {
 
 /// A path's curve's ends: a path holds no circle.
 fn ends(c: &Curve) -> (Point2, Point2) {
-    c.ends().expect("a path's curves are segments and arcs")
+    c.ends().expect("a path's curves have ends")
 }
 
 impl Path {
@@ -60,6 +71,7 @@ impl Path {
             let curve = match *s {
                 Span::Line { to } => Seg::new(at, to, tol).map(Curve::Seg),
                 Span::Arc { center, to, ccw } => Arc::new(center, at, to, ccw, tol).map(Curve::Arc),
+                Span::Free { way, to } => Free::new(at, way, to, tol).map(Curve::Free),
             };
             curves.push(curve.map_err(|why| Refused { span, why })?);
             at = s.to();
@@ -105,6 +117,7 @@ impl Path {
         let points: Vec<Point2> = self.curves.iter().map(|c| ends(c).0).collect();
         let bow = |c: &Curve| match c {
             Curve::Arc(a) => area::Span::Arc { center: a.center(), ccw: a.ccw() },
+            Curve::Free(f) => area::Span::Free { way: f.way() },
             _ => area::Span::Line,
         };
         self.closed() && area::loop_winding(&points, &self.curves.iter().map(bow).collect::<Vec<_>>(), p) != 0
@@ -117,9 +130,6 @@ impl Path {
 
     /// The spans the path was made from, after its start.
     pub fn spans(&self) -> impl Iterator<Item = Span> + '_ {
-        self.curves.iter().map(|c| match c {
-            Curve::Arc(a) => Span::Arc { center: a.center(), to: a.end(), ccw: a.ccw() },
-            _ => Span::Line { to: ends(c).1 },
-        })
+        self.curves.iter().map(Span::of)
     }
 }

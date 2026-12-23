@@ -132,6 +132,7 @@ proptest! {
                 (Curve::from(a), Curve::from(b), c)
             }
             Curve::Circle(s) => (Curve::from(s.arc(0.0, t, T).unwrap()), Curve::from(s.arc(t, 1.0, T).unwrap()), c),
+            Curve::Free(_) => unreachable!("`any_curve` makes none"),
         };
         prop_assert_eq!(first.at(1.0), second.at(0.0));
         if let Curve::Circle(_) = whole {

@@ -49,11 +49,18 @@ fn edge(pick: &Pick, curves: &Curves, i: usize) -> Result<Curve, Error> {
     curves.curve(&pick.curve).ok_or_else(|| at(Error::new("edge does not resolve").in_field("curve")))
 }
 
+/// Only lines, arcs and circles have circles that touch them here.
+fn round<const N: usize>(edges: &[Curve; N]) -> Result<(), &'static str> {
+    let free = edges.iter().any(|e| matches!(e, Curve::Free(_)));
+    if free { Err("a tangent circle takes lines, arcs and circles") } else { Ok(()) }
+}
+
 fn support(edge: Curve) -> Support {
     match edge {
         Curve::Seg(s) => Support::Line(Line2 { origin: s.a(), dir: s.tangent(0.0) }),
         Curve::Circle(c) => Support::Circle(c),
         Curve::Arc(a) => Support::Arc(a),
+        Curve::Free(_) => unreachable!("refused by `round`"),
     }
 }
 
@@ -89,12 +96,14 @@ fn tangent_error(e: TangentError) -> &'static str {
 }
 
 fn choose_radius(edges: [Curve; 2], near: [Point2; 2], radius: f64) -> Result<(Circle, [Point2; 2]), &'static str> {
+    round(&edges)?;
     let [a, b] = edges.map(support);
     let circles = tangent_radius(a, b, radius, TOL).map_err(tangent_error)?;
     choose(edges, near, circles.into_iter().map(|s| (s.circle, s.contacts)))
 }
 
 fn choose_three(edges: [Curve; 3], near: [Point2; 3]) -> Result<(Circle, [Point2; 3]), &'static str> {
+    round(&edges)?;
     let circles = tangent_three(edges.map(support), TOL).map_err(tangent_error)?;
     choose(edges, near, circles.into_iter().map(|s| (s.circle, s.contacts)))
 }

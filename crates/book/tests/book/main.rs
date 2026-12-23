@@ -17,6 +17,7 @@ mod dxf_words;
 mod eyes;
 mod families;
 mod frames;
+mod free;
 mod golden;
 mod inspect;
 mod layers;

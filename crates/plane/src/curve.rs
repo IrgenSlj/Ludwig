@@ -1,4 +1,4 @@
-//! Curves of the plane: segments, circular arcs and circles in model millimetres.
+//! Curves of the plane: segments, circular arcs, circles and free curves ([`Free`]) in model millimetres.
 //!
 //! A curve is checked when it is made, against the tolerance the caller gives: it lies in model space and is longer
 //! than the tolerance. After that every query is total. A segment or arc runs over `t` in `[0, 1]`, the fraction of
@@ -10,6 +10,7 @@
 
 use ludwig_math::area::arc_sweep;
 pub use ludwig_math::curve::Refusal;
+pub use ludwig_math::free::{Free, Way};
 use ludwig_math::interval::Box2;
 use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::tol::Tol;
@@ -50,6 +51,7 @@ pub enum Curve {
     Seg(Seg),
     Arc(Arc),
     Circle(Circle),
+    Free(Free),
 }
 
 fn box_in_space(b: Box2) -> bool {
@@ -349,6 +351,7 @@ macro_rules! each {
             Curve::Seg($c) => $e,
             Curve::Arc($c) => $e,
             Curve::Circle($c) => $e,
+            Curve::Free($c) => $e,
         }
     };
 }
@@ -374,18 +377,40 @@ impl Curve {
         each!(self, c => Curve::from(c.reversed()))
     }
 
+    /// The length from the parameter `s` to `t`, below 0 when `t` comes first. All but a free curve's is an even share.
+    pub fn between(&self, s: f64, t: f64) -> f64 {
+        match self {
+            Curve::Free(c) => c.length_to(t) - c.length_to(s),
+            c => (t - s) * c.length(),
+        }
+    }
+
+    /// The parameter `mm` further along the curve than `t`.
+    pub fn onward(&self, t: f64, mm: f64) -> f64 {
+        match self {
+            Curve::Free(c) => c.along(c.length_to(t) + mm),
+            c => t + mm / c.length(),
+        }
+    }
+
     /// The stored start and end; a circle has none.
     pub fn ends(&self) -> Option<(Point2, Point2)> {
         match self {
             Curve::Seg(s) => Some((s.a, s.b)),
             Curve::Arc(s) => Some((s.start, s.end)),
             Curve::Circle(_) => None,
+            Curve::Free(s) => Some((s.start(), s.end())),
         }
     }
 
     /// The parameter and point nearest to `p`; `None` from the centre of an arc or circle, where every point is.
     pub fn nearest(&self, p: Point2) -> Option<(f64, Point2)> {
-        each!(self, c => c.nearest(p))
+        match self {
+            Curve::Seg(c) => c.nearest(p),
+            Curve::Arc(c) => c.nearest(p),
+            Curve::Circle(c) => c.nearest(p),
+            Curve::Free(c) => Some(c.nearest(p)),
+        }
     }
 
     /// The parameter of `p` if it lies on the curve within the tolerance.
@@ -409,5 +434,11 @@ impl From<Arc> for Curve {
 impl From<Circle> for Curve {
     fn from(c: Circle) -> Curve {
         Curve::Circle(c)
+    }
+}
+
+impl From<Free> for Curve {
+    fn from(c: Free) -> Curve {
+        Curve::Free(c)
     }
 }

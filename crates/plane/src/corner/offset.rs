@@ -24,7 +24,7 @@ impl Offset {
                 let rate = shift.dot(edge.curve.at(edge.at) - a.center()).signum();
                 Self::Circle { circle: Circle2 { center: a.center(), radius: a.radius() }, rate }
             }
-            Curve::Circle(_) => unreachable!("corner offsets use finite spans"),
+            Curve::Circle(_) | Curve::Free(_) => unreachable!("a fillet refuses what is no line or arc"),
         }
     }
 

@@ -58,10 +58,10 @@ pub fn cut(path: &Path, spots: &[Spot], tol: Tol) -> Result<Cut, Refusal> {
     let mut pieces: Vec<Piece> = Vec::with_capacity(path.curves().len() + spots.len());
     let mut at = vec![0; spots.len()];
     for (span, curve) in path.curves().iter().enumerate() {
-        let (long, first) = (curve.length(), pieces.len());
+        let first = pieces.len();
         let (mut left, mut from) = (*curve, 0.0);
         for spot in order.iter().filter(|s| s.span == span) {
-            if (spot.t - from) * long <= tol.mm() || (1.0 - spot.t) * long <= tol.mm() {
+            if curve.between(from, spot.t) <= tol.mm() || curve.between(spot.t, 1.0) <= tol.mm() {
                 continue;
             }
             let (before, after) = split(&left, (spot.t - from) / (1.0 - from), tol)?;
@@ -70,7 +70,7 @@ pub fn cut(path: &Path, spots: &[Spot], tol: Tol) -> Result<Cut, Refusal> {
         }
         pieces.push(Piece { curve: left, span, from, till: 1.0 });
         for (spot, at) in spots.iter().zip(&mut at).filter(|(s, _)| s.span == span) {
-            *at = first + pieces[first..].iter().filter(|p| (p.till - spot.t) * long <= tol.mm()).count();
+            *at = first + pieces[first..].iter().filter(|p| curve.between(spot.t, p.till) <= tol.mm()).count();
         }
     }
     Ok(Cut { pieces, at })
@@ -80,6 +80,7 @@ fn split(curve: &Curve, t: f64, tol: Tol) -> Result<(Curve, Curve), Refusal> {
     match curve {
         Curve::Seg(s) => s.split(t, tol).map(|(a, b)| (a.into(), b.into())),
         Curve::Arc(a) => a.split(t, tol).map(|(a, b)| (a.into(), b.into())),
+        Curve::Free(f) => f.split(t, tol).map(|(a, b)| (a.into(), b.into())),
         Curve::Circle(_) => Err(Refusal::Degenerate),
     }
 }
@@ -122,7 +123,7 @@ pub fn even(path: &Path, count: u32) -> Vec<Spot> {
             before += curves[span].length();
             span += 1;
         }
-        out.push(Spot { span, t: ((along - before) / curves[span].length()).min(1.0) });
+        out.push(Spot { span, t: curves[span].onward(0.0, along - before).min(1.0) });
     }
     out
 }
@@ -139,10 +140,19 @@ pub fn stretch(old: &Curve, new: &Curve, tol: Tol) -> Option<(f64, f64)> {
         let (from, till) = (from.dot(way) / len, till.dot(way) / len);
         return (on && shares(from, till, len)).then_some((from, till));
     }
+    if let (Curve::Free(_), Curve::Free(_)) = (old, new) {
+        // Along one of them the other's parameter runs evenly, so two places say the rest: the ends of the shorter.
+        let on = |c: &Curve, of: &Curve| {
+            let [s, m, e] = [0.0, 0.5, 1.0].map(|t| c.point_on(of.at(t), tol));
+            Some((s?, e?)).filter(|(s, e)| m.is_some_and(|m| near(c.between(0.5 * (s + e), m))))
+        };
+        let shorter = on(new, old).map(|(s, e)| (-s / (e - s), (1.0 - s) / (e - s)));
+        return on(old, new).or(shorter).filter(|&(from, till)| shares(from, till, old.length()));
+    }
     let round = |c: &Curve| match c {
         Curve::Arc(a) => Some((a.center(), a.radius(), a.sweep(), a.start())),
         Curve::Circle(c) => Some((c.center(), c.radius(), TAU, c.at(0.0))),
-        Curve::Seg(_) => None,
+        Curve::Seg(_) | Curve::Free(_) => None,
     };
     let ((center, radius, sweep, start), (c, r, turn, first)) = (round(old)?, round(new)?);
     if !near(center.distance(c)) || !near(radius - r) {

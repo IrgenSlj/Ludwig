@@ -187,6 +187,7 @@ impl MoveEdge {
             // Towards the centre is to the left of an arc that runs counter-clockwise.
             Curve::Arc(arc) => (arc.radius() - to.distance(arc.center())) * if arc.ccw() { 1.0 } else { -1.0 },
             Curve::Circle(circle) => circle.radius() - to.distance(circle.center()),
+            Curve::Free(_) => return Err("an ellipse or a smooth curve has no edge to move beside itself"),
         };
         let left = match self.distance {
             _ if off.abs() <= TOL.mm() => 0.0,

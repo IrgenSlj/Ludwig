@@ -137,8 +137,20 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Written once for the list:** a curve is halved into stretches that turn by less than 30 degrees and about keep their
   pace. Nearest points, lengths and meetings are found on those, so a later kind only says its point, its speed, its box
   and its cut.
-- **Evidence:** 20,000 random curves a rule against a walk of 4,000 steps along each: nearest point, length, box, direction
-  and cut. An ellipse of 5 and 3 has the length of its series to 1e-11 mm.
+- **Meetings** are found by one question put to the other curve: how far off is this point, and on which side. A bracket
+  is trusted only when the other curve is one connected length near it and runs another way all along, so that they cross
+  there once at most; anything else is halved. Looking at more places instead still missed one of two crossings where a
+  curve passes close beside itself.
+- **What is not of its kind:** an offset is drawn with arcs within 0.01 mm, a fillet with one is refused, and a cubic does
+  not go on beyond its ends. Solids refuse an outline with one by name until they have such edges.
+- **In files:** a page has them as cubics, exact for a cubic and within a ten-millionth of its axis for an ellipse. DXF
+  has an ellipse as an ellipse and cubics as one spline, both exact.
+- **Evidence:** 60,000 random curves a rule against a walk along each: nearest point, length, box, direction and cut.
+  20,000 random pairs with lines, circles and each other, against a walk of 500 steps: every hit lies on both within
+  the tolerance, none is missed, and either order finds as many. An ellipse of 5 and 3 has the length of its series to
+  1e-11 mm.
+- **Size:** pad 319,146 to 334,513 B gzip, drafting 517,048 to 534,669, solid 274,611 to 287,692, files 203,274 to
+  221,607. The guards go to 344 KiB (900 KiB raw), 544, 288 and 224 KiB.
 - **Rejected:** one rational cubic for both: exact, but a cut bends its parameter, and the axes must be dug out of it. Arcs
   with the ellipse kept beside them as a name: snaps and trims would meet the arcs, up to 0.01 mm off.
 - **Would reverse:** a file format or a machine that needs one form for all; `Free` can take that form as a further kind.

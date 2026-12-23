@@ -6,6 +6,7 @@
 
 pub(crate) mod page;
 
+use crate::biarc::bent;
 use crate::curve::{Arc, Circle, Curve, Refusal, Seg};
 use crate::graph::{self, Graph, arrange};
 use crate::path::{Path, Refused, Span};
@@ -89,6 +90,8 @@ pub fn curve(c: &Curve, d: f64, tol: Tol) -> Result<Curve, Fault> {
             }
             Ok(Circle::new(c.center(), radius, tol)?.into())
         }
+        // Not of its kind: [`path`] draws it with arcs.
+        Curve::Free(_) => Err(Refusal::OffCircle.into()),
     }
 }
 
@@ -132,6 +135,7 @@ pub fn raw(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Path, Fault> {
     if d == 0.0 {
         return Ok(path.clone());
     }
+    let path = &bent(path, tol)?;
     if let Some(circle) = path.circle() {
         let Curve::Circle(c) = curve(&circle.into(), d, tol)? else { unreachable!("a circle's offset is a circle") };
         return Ok(Path::from_circle(c, tol)?);
@@ -153,9 +157,10 @@ pub fn raw(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Path, Fault> {
 /// The offset of a path `d` mm to its left, in one piece or several.
 ///
 /// A closed path has loops: more than one where it splits or closes round a pocket. Those that bound the offset from
-/// outside run the path's way, a pocket's the other. An open path has the parts of its raw offset that no other part
+/// outside run the path's way, a pocket's the other. A free curve in the path is first drawn with arcs, as [`bent`] does. An open path has the parts of its raw offset that no other part
 /// of the path comes nearer to, in the order they start along it.
 pub fn path(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
+    let path = &if d == 0.0 { path.clone() } else { bent(path, tol)? };
     if path.closed() { closed(path, d, join, tol) } else { open(path, d, join, tol) }
 }
 
@@ -260,6 +265,7 @@ pub(crate) fn whole(g: &Graph, cycle: &[usize], closed: bool, tol: Tol) -> Resul
     };
     let span = |h: usize, to: Point2| match g.curve(h) {
         Curve::Arc(a) => Span::Arc { center: a.center(), to, ccw: a.ccw() },
+        Curve::Free(f) => Span::Free { way: f.way(), to },
         _ => Span::Line { to },
     };
     let first = if closed { (0..n).find(|&k| !runs_on(k + n - 1)).unwrap_or(0) } else { 0 };
@@ -290,6 +296,7 @@ fn normals(c: &Curve) -> [Dir2; 2] {
             let ray = Dir2::new(p - a.center()).expect("a radius has a direction");
             if a.ccw() { -ray } else { ray }
         }),
+        Curve::Free(f) => [f.tangent(0.0).perp(), f.tangent(1.0).perp()],
         Curve::Circle(_) => unreachable!("a circle has no ends"),
     }
 }

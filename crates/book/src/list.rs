@@ -8,9 +8,11 @@ use crate::model::{Body, Book, How, Item, ItemId, Note, Part, Sheet};
 use crate::part::By;
 use crate::pen::Size;
 use crate::{Point2, Vec2, scale};
-use ludwig_math::tol::RESOLUTION;
+use ludwig_math::curve::Line2;
+use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::Dir2;
 use ludwig_plane::curve::Curve;
+use ludwig_plane::hit::{Hit, line_hits};
 use ludwig_plane::path::Path;
 
 /// The parts a sheet of paper lists, and where the list's top left corner was put.
@@ -235,6 +237,18 @@ fn ends(outline: &Path, sides: &[Side], u: Vec2) -> Vec<Point2> {
             }
             Curve::Arc(a) => (a.center(), a.radius()),
             Curve::Circle(c) => (c.center(), c.radius()),
+            Curve::Free(f) => {
+                ends.extend([u, u.perp()].iter().flat_map(|d| f.turns(*d)).map(|t| f.at(t)));
+                for side in sides {
+                    let line = Dir2::new(side.along).map(|dir| Line2 { origin: side.at, dir });
+                    let hits = line.map(|line| line_hits(&line, curve, Tol::RESOLUTION));
+                    ends.extend(hits.into_iter().flatten().map(|hit| match hit {
+                        Hit::Cross { at, .. } | Hit::Touch { at, .. } => at,
+                        Hit::Overlap { at, .. } => at[0],
+                    }));
+                }
+                continue;
+            }
         };
         let mut there = |p: Point2| {
             if curve.nearest(p).is_some_and(|(_, q)| q.distance(p) <= RESOLUTION) {

@@ -115,7 +115,7 @@ fn mark(out: &mut String, i: usize, m: &Mark) {
     };
 }
 
-/// A path's data: segments as lines, arcs as arcs. In page numbers y runs down, so an arc whose angle grows in them
+/// A path's data: segments as lines, arcs as arcs, free curves as cubics. In page numbers y runs down, so an arc whose angle grows in them
 /// (`ccw`) is SVG's positive sweep; no piece passes a quarter turn, so none is the large one.
 fn d(path: &Path) -> String {
     let mut d = format!("M{}", pt(path.start()));
@@ -126,6 +126,9 @@ fn d(path: &Path) -> String {
                 (1..=n).try_for_each(|k| write!(d, " A{r} {r} 0 0 {sweep} {}", pt(a.at(k as f64 / n as f64))))
             }
             Curve::Seg(s) => write!(d, " L{}", pt(s.b())),
+            Curve::Free(f) => {
+                f.cubics().into_iter().try_for_each(|[a, b, to]| write!(d, " C{} {} {}", pt(a), pt(b), pt(to)))
+            }
             Curve::Circle(_) => Ok(()),
         };
     }

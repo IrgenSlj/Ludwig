@@ -15,7 +15,7 @@ use ludwig_book::paint;
 use ludwig_book::pen::Dash;
 use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::{Circle, Curve};
+use ludwig_plane::curve::{Circle, Curve, Way};
 use ludwig_plane::letter;
 use ludwig_plane::path::{self, Span};
 
@@ -315,6 +315,7 @@ fn our_own_reader_takes_every_stroke_back_bit_for_bit() {
         for curve in path.curves() {
             let end = |n: &[f64]| Point2::new(n[n.len() - 2], n[n.len() - 1]);
             match curve {
+                Curve::Free(_) => unreachable!("the sample page has none"),
                 Curve::Seg(s) => assert_eq!(next.next().map(|(c, n)| (*c, end(n))), Some(('L', s.b()))),
                 Curve::Arc(a) => {
                     arcs += 1;
@@ -502,7 +503,7 @@ fn our_own_reader_replays_each_mark_onto_its_curves() {
                             on(a.center(), a.radius(), to, from, ops.next().unwrap());
                         }
                     }
-                    Curve::Circle(_) => unreachable!(),
+                    Curve::Circle(_) | Curve::Free(_) => unreachable!(),
                 }
             }
         }
@@ -512,4 +513,38 @@ fn our_own_reader_replays_each_mark_onto_its_curves() {
     }
     assert!(cubics >= 60, "{cubics} cubics read");
     assert!(worst < 6.7e-8, "the cubics keep within {worst} of the radius");
+}
+
+/// A cubic from `from` to `to` lies on the path's curve, at every eighth of it.
+fn lies_on(path: &path::Path, from: Point2, [a, b, to]: [Point2; 3]) {
+    for t in (0..=8).map(|k| f64::from(k) / 8.0) {
+        let (u, v, w) = (from.lerp(a, t), a.lerp(b, t), b.lerp(to, t));
+        let q = u.lerp(v, t).lerp(v.lerp(w, t), t);
+        let off = path.curves().iter().map(|c| c.nearest(q).unwrap().1.distance(q)).fold(1e9, f64::min);
+        assert!(off < 4e-6, "{q:?} is {off} off");
+    }
+}
+
+#[test]
+fn an_ellipse_and_a_cubic_are_written_as_cubics() {
+    let oval = Way::Ellipse { center: p(100.0, 100.0), long: Vec2::new(30.0, 40.0), ratio: 0.4, ccw: true };
+    let bend = Way::Cubic { a: p(60.0, 20.0), b: p(140.0, 30.0) };
+    let spans = [Span::Free { way: oval, to: p(70.0, 60.0) }, Span::Free { way: bend, to: p(130.0, 40.0) }];
+    let items = vec![("free", Pen::default(), path(p(130.0, 140.0), &spans), Place::IDENTITY)];
+    let page = page(&book(Anchor::Page { scale: None }, rect(p(0.0, 0.0), A4), items)).unwrap();
+    let (on, ..) = strokes(&page)[0];
+    // The page's y runs down.
+    assert!(on.start().distance(p(130.0, 157.0)) < 1e-9);
+    let all = svg(&page);
+    let line = all.lines().find(|l| l.contains(" C")).unwrap();
+    let read = commands(line);
+    assert_eq!(read.iter().filter(|(c, _)| *c == 'C').count(), 8 + 1);
+    let mut at = on.start();
+    for (_, n) in read.iter().filter(|(c, _)| *c == 'C') {
+        let next = [0, 2, 4].map(|i| p(n[i], n[i + 1]));
+        lies_on(on, at, next);
+        at = next[2];
+    }
+    assert_eq!(at, on.end());
+    assert!(!pdf(&page).is_empty());
 }

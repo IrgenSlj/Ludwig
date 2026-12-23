@@ -16,6 +16,7 @@ use crate::{Dir2, Point2, Vec2};
 use ludwig_material::hatch::{self as clip, Placement, Ring};
 use ludwig_material::pattern::{self as lines, Family, Space, Units};
 use ludwig_math::area::{arc_sweep, even_odd, loop_extent, loop_moments, loop_winding, polygon_area};
+use ludwig_math::free::Free;
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 
@@ -246,7 +247,7 @@ pub fn marks(hatch: &Hatch, size: Size) -> Vec<Mark> {
         .collect()
 }
 
-/// The rings as they are drawn and picked: each arc in chords no farther than `tol` from it, at most one per degree.
+/// The rings as they are drawn and picked: each curve in chords no farther than `tol` from it, at most one per degree.
 pub fn drawn(hatch: &Hatch, tol: f64) -> Vec<Vec<Point2>> {
     loops(hatch)
         .into_iter()
@@ -255,8 +256,11 @@ pub fn drawn(hatch: &Hatch, tol: f64) -> Vec<Vec<Point2>> {
             let mut out = Vec::new();
             for (i, (&a, s)) in r.vertices.iter().zip(spans).enumerate() {
                 out.push(a);
-                let Span::Arc { center, ccw } = *s else { continue };
                 let b = r.vertices[(i + 1) % r.vertices.len()];
+                if let Span::Free { way } = *s {
+                    out.extend(Free::through(a, way, b).chords(tol));
+                }
+                let Span::Arc { center, ccw } = *s else { continue };
                 let (sweep, radius) = (arc_sweep(a, b, center, ccw), (a - center).length());
                 // A chord of angle t lies r·t²/8 from its arc at most.
                 let step = (8.0 * tol / radius).sqrt().clamp(1.0f64.to_radians(), 0.5);

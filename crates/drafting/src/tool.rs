@@ -18,7 +18,7 @@ use ludwig_book::paint;
 use ludwig_book::pen::Pen;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::guide::Guide;
-use ludwig_plane::path::Path;
+use ludwig_plane::path::{Path, Span};
 use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
@@ -157,7 +157,7 @@ impl Drafter {
         let edits = match self.shape {
             Shape::Polyline => Vec::new(),
             Shape::Line => {
-                let Ok(path) = Path::new(last, &[refs::span(&curve)], TOL) else { return Outcome::clear() };
+                let Ok(path) = Path::new(last, &[Span::of(&curve)], TOL) else { return Outcome::clear() };
                 vec![add(cx, live.pen, live.scale, path)]
             }
         };
@@ -191,7 +191,7 @@ impl Drafter {
             let from = if self.shape == Shape::Polyline { l.start } else { l.last };
             let rubber = extension(l, to, self.tangent);
             let accepted = if self.shape == Shape::Polyline { l.curves.as_slice() } else { &[] };
-            let spans: Vec<_> = accepted.iter().chain(rubber.iter()).map(refs::span).collect();
+            let spans: Vec<_> = accepted.iter().chain(rubber.iter()).map(Span::of).collect();
             if let Ok(path) = Path::new(from, &spans, TOL) {
                 let body = model::Path::new(path, l.scale);
                 parts.push(paint::path(&body, l.pen, model::Place::IDENTITY));

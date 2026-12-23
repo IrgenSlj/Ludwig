@@ -51,8 +51,9 @@ class Reader {
         const start = [this.f64(), this.f64()], closed = this.u32() !== 0;
         const dash = Array.from({ length: this.u32() }, () => this.f32() * width);
         const spans = Array.from({ length: this.u32() }, () => {
-          const arc = this.u32() !== 0, to = [this.f64(), this.f64()];
-          return arc ? { to, centre: [this.f64(), this.f64()], radius: this.f64(), sweep: this.f64() } : { to };
+          const kind = this.u32(), to = [this.f64(), this.f64()];
+          if (kind === 2) return { to, by: [this.f64(), this.f64(), this.f64(), this.f64()] };
+          return kind ? { to, centre: [this.f64(), this.f64()], radius: this.f64(), sweep: this.f64() } : { to };
         });
         const [left, bottom, right, top] = Array.from({ length: 4 }, () => this.f64());
         box[0] = Math.min(box[0], left);

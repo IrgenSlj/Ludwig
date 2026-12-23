@@ -120,6 +120,7 @@ pub fn turn(
         let span = |s: &Span| match *s {
             Span::Line => Span::Line,
             Span::Arc { center, ccw } => Span::Arc { center: snapped(half(center)), ccw: ccw == right },
+            Span::Free { .. } => unreachable!("a profile has lines and arcs"),
         };
         let spans: Vec<Span> = corners.iter().map(|(_, s)| span(s)).collect();
         t.ring(ring, &points, &spans, &mut caps)?;
@@ -170,7 +171,7 @@ impl Turning {
             let next = (span + 1) % n;
             let ends = [corners[span], corners[next]];
             sides.push([0, 1].map(|k| match how {
-                Span::Line => None,
+                Span::Line | Span::Free { .. } => None,
                 Span::Arc { center, ccw } => {
                     let angle = [0.0, self.end][k];
                     let up = spoke(&self.axis, angle).cross(self.axis.z().vec());
@@ -294,6 +295,7 @@ impl Turning {
                 let line = Line2::through(a, b).unwrap_or(Line2 { origin: a, dir: Dir2::Y });
                 Surface::Turned(Turned { axis, meridian: Meridian::Line(line) })
             }
+            Span::Free { .. } => unreachable!("a profile has lines and arcs"),
             Span::Arc { center, ccw } => {
                 let circle = Circle2 { center, radius: center.distance(a) };
                 Surface::Turned(Turned { axis, meridian: Meridian::Arc { circle, ccw: ccw == forward } })

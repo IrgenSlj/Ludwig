@@ -96,6 +96,7 @@ impl Onto {
         let turn = |s: &mut Span| match s {
             Span::Line { to } => *to = over(*to),
             Span::Arc { center, to, ccw } => (*center, *to, *ccw) = (over(*center), over(*to), !*ccw),
+            Span::Free { way, to } => (*way, *to) = (way.moved(over, true), over(*to)),
         };
         match &mut body {
             Body::Path(p) => {
@@ -109,8 +110,10 @@ impl Onto {
             Body::Hatch(h) => {
                 h.boundary.iter_mut().chain(h.holes.iter_mut().flatten()).for_each(|p| *p = over(*p));
                 for span in h.spans.iter_mut().flatten() {
-                    if let model::Span::Arc { center, ccw } = span {
-                        (*center, *ccw) = (over(*center), !*ccw);
+                    match span {
+                        model::Span::Line => {}
+                        model::Span::Arc { center, ccw } => (*center, *ccw) = (over(*center), !*ccw),
+                        model::Span::Free { way } => *way = way.moved(over, true),
                     }
                 }
             }

@@ -1,4 +1,4 @@
-//! Exact areas and winding of planar loops of lines and arcs.
+//! Exact areas and winding of planar loops of lines, arcs and free curves.
 //!
 //! Floor areas, section areas and facade areas are all areas of closed
 //! loops in a plane. By Green's theorem a loop's signed area is the area of
@@ -11,6 +11,7 @@
 //! centroid, a segment's about its circle's centre, `|w|² (w.y, −w.x) / 12`
 //! for the chord `w`, whatever the radius or sweep.
 
+use crate::free::{Free, Way};
 use crate::num::{Sum, atan2, sin};
 use crate::predicates::{Orientation, orient2d};
 use crate::tol::Tol;
@@ -28,6 +29,10 @@ pub enum Span {
         center: Point2,
         ccw: bool,
     },
+    /// A piece of an ellipse, or a cubic.
+    Free {
+        way: Way,
+    },
 }
 
 /// Why a loop has no area.
@@ -36,7 +41,7 @@ pub enum LoopError {
     /// Fewer than one vertex, or vertex and span counts differ.
     Shape,
     /// The arc from vertex `index` has ends at different distances from its
-    /// centre, beyond the tolerance.
+    /// centre, beyond the tolerance; or no free curve goes between them so.
     ArcRadius {
         index: usize,
     },
@@ -56,7 +61,7 @@ pub fn arc_sweep(a: Point2, b: Point2, c: Point2, ccw: bool) -> f64 {
 }
 
 /// `θ − sin θ`, without cancellation for small `θ`.
-fn theta_minus_sin(theta: f64) -> f64 {
+pub(crate) fn theta_minus_sin(theta: f64) -> f64 {
     if theta.abs() >= 0.5 {
         return theta - sin(theta);
     }
@@ -144,6 +149,15 @@ pub fn loop_moments(vertices: &[Point2], spans: &[Span], tol: Tol) -> Result<Mom
                 mx.add(segment * c.x + about_centre * w.y);
                 my.add(segment * c.y - about_centre * w.x);
             }
+            Span::Free { way } => {
+                let curve = Free::new(vertices[i], way, vertices[(i + 1) % n], tol)
+                    .map_err(|_| LoopError::ArcRadius { index: i })?;
+                let (cap, moment) = curve.cap();
+                segments.add(cap);
+                length.add(curve.length());
+                mx.add(cap * a.x + moment.x);
+                my.add(cap * a.y + moment.y);
+            }
         }
     }
     let area = 0.5 * polygon.value() + segments.value();
@@ -229,6 +243,15 @@ pub fn loop_winding(vertices: &[Point2], spans: &[Span], p: Point2) -> i32 {
                     from = to;
                 }
             }
+            Span::Free { way } => {
+                let curve = Free::through(a, way, b);
+                let mut from = (0.0, a);
+                for t in curve.turns(Vec2::new(0.0, 1.0)).skip(1) {
+                    let to = (t, curve.at(t));
+                    w += crossing(from.1, to.1, p, |y| curve.level(Vec2::new(0.0, 1.0), y, from.0, t).x);
+                    from = to;
+                }
+            }
         }
     }
     w
@@ -268,6 +291,17 @@ pub fn loop_crossings(vertices: &[Point2], spans: &[Span], d: Dir2, c: f64, out:
                     from = to;
                 }
             }
+            Span::Free { way } => {
+                let curve = Free::through(a, way, b);
+                let mut from = (0.0, a);
+                for t in curve.turns(nv).skip(1) {
+                    let to = (t, curve.at(t));
+                    if (from.1.to_vec().dot(nv) <= c) != (to.1.to_vec().dot(nv) <= c) {
+                        out.push(curve.level(nv, c, from.0, t).to_vec().dot(dv));
+                    }
+                    from = to;
+                }
+            }
         }
     }
 }
@@ -289,10 +323,17 @@ pub fn loop_extent(vertices: &[Point2], spans: &[Span], d: Dir2) -> Option<(f64,
     for (i, span) in spans.iter().enumerate() {
         let a = vertices[i];
         see(a.to_vec().dot(nv));
-        if let Span::Arc { center, ccw } = *span {
-            let b = vertices[(i + 1) % n];
-            let r = 0.5 * (a.distance(center) + b.distance(center));
-            turns(frame(a), frame(b), frame(center), r, ccw).into_iter().flatten().for_each(|t| see(t.y));
+        let b = vertices[(i + 1) % n];
+        match *span {
+            Span::Line => {}
+            Span::Arc { center, ccw } => {
+                let r = 0.5 * (a.distance(center) + b.distance(center));
+                turns(frame(a), frame(b), frame(center), r, ccw).into_iter().flatten().for_each(|t| see(t.y));
+            }
+            Span::Free { way } => {
+                let curve = Free::through(a, way, b);
+                curve.turns(nv).for_each(|t| see(curve.at(t).to_vec().dot(nv)));
+            }
         }
     }
     Some((lo, hi))

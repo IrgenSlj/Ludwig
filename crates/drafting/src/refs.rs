@@ -83,7 +83,7 @@ pub fn polyline_with_tangents(
             let refused = Refused { span: i, why };
             if tangent.is_some() { Fault::Tangent(refused) } else { Fault::Refused(refused) }
         })?;
-        spans.push(span(&curve));
+        spans.push(Span::of(&curve));
         previous = Some(curve);
         at = to;
     }
@@ -94,15 +94,6 @@ pub(crate) fn link(from: Point2, to: Point2, tangent_to: Option<&Curve>, tol: To
     match tangent_to {
         Some(prev) => arc_tangent(from, prev.tangent(1.0), to, tol).map(Curve::Arc),
         None => Seg::new(from, to, tol).map(Curve::Seg),
-    }
-}
-
-/// A span for a segment or arc built by `link`.
-pub(crate) fn span(c: &Curve) -> Span {
-    match c {
-        Curve::Seg(s) => Span::Line { to: s.b() },
-        Curve::Arc(a) => Span::Arc { center: a.center(), to: a.end(), ccw: a.ccw() },
-        Curve::Circle(_) => unreachable!("a polyline link has endpoints"),
     }
 }
 

@@ -12,7 +12,7 @@ use crate::{Point2, Vec2};
 use crate::{dimension, hatch, placed};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Curve;
-use ludwig_plane::hit::arc_near_segment;
+use ludwig_plane::hit::{arc_near_segment, free_near_segment};
 
 /// An axis-aligned box.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -206,6 +206,7 @@ impl Shape {
                 path.path.curves().iter().any(|c| match c {
                     Curve::Seg(s) => segment_segment(s.a(), s.b(), a, b) <= aperture,
                     Curve::Arc(arc) => arc_near_segment(arc, a, b, aperture, Tol::RESOLUTION),
+                    Curve::Free(free) => free_near_segment(free, a, b, aperture, Tol::RESOLUTION),
                     Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
                 })
             }

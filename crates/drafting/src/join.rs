@@ -4,13 +4,13 @@
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, ItemId};
-use ludwig_plane::curve::{Arc, Curve, Seg};
+use ludwig_plane::curve::{Arc, Curve, Free, Seg, Way};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
 
 use crate::cut::{placed_path, refusal};
-use crate::refs::{CurveRef, TOL, span};
+use crate::refs::{CurveRef, TOL};
 
 const FEW: &str = "select two lines or more whose ends meet";
 const OPEN: &str = "only open paths are joined";
@@ -53,8 +53,18 @@ fn one(a: &Curve, b: &Curve) -> Option<Curve> {
             // Round the circle more than once, or back to the start, is no one arc.
             (same && within(made.length() - a.length() - b.length())).then_some(made.into())
         }
+        (Curve::Free(a), Curve::Free(b)) if a.way() == b.way() && matches!(a.way(), Way::Ellipse { .. }) => {
+            let made = Free::new(a.start(), a.way(), b.end(), TOL).ok()?;
+            let round = made.sweep() - a.sweep() - b.sweep();
+            (round.abs() < 1e-6).then_some(made.into())
+        }
         _ => None,
     }
+}
+
+/// How much of a curve made of two each of them is: an ellipse's parameter runs with its angle.
+fn share(c: &Curve) -> f64 {
+    if let Curve::Free(f) = c { f.sweep().abs() } else { c.length() }
 }
 
 /// Puts `next` after `all`, its first curve made one with the last where they run on.
@@ -63,7 +73,7 @@ fn append(all: &mut Vec<Link>, next: Vec<Link>) {
     if let (Some(last), Some(first)) = (all.last_mut(), next.peek())
         && let Some(curve) = one(&last.curve, &first.curve)
     {
-        let (a, b) = (last.curve.length(), first.curve.length());
+        let (a, b) = (share(&last.curve), share(&first.curve));
         // Each old span's parameters at the ends of the longer curve, which reaches past it.
         for (.., from, till) in &mut last.of {
             *till += (*till - *from) * b / a;
@@ -133,11 +143,11 @@ fn join(cx: &Cx, ids: &[ItemId]) -> Result<Vec<Edit>, &'static str> {
     let paths: Vec<Path> = items.iter().map(|(.., path)| path.clone()).collect();
     let all = chain(&paths)?;
     let (start, end) = ends(&all);
-    let mut spans: Vec<Span> = all.iter().map(|link| span(&link.curve)).collect();
+    let mut spans: Vec<Span> = all.iter().map(|link| Span::of(&link.curve)).collect();
     // Ends within the resolution of each other are one point, so the path is closed.
     if all.len() > 1
         && start.distance(end) <= TOL.mm()
-        && let Some(Span::Line { to } | Span::Arc { to, .. }) = spans.last_mut()
+        && let Some(Span::Line { to } | Span::Arc { to, .. } | Span::Free { to, .. }) = spans.last_mut()
     {
         *to = start;
     }

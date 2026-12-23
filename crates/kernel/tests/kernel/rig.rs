@@ -54,6 +54,7 @@ fn turned(ring: &Round) -> Round {
     let back = |i: usize| match ring[(2 * n - 2 - i) % n].1 {
         Span::Line => Span::Line,
         Span::Arc { center, ccw } => Span::Arc { center, ccw: !ccw },
+        Span::Free { .. } => unreachable!("these outlines are lines and arcs"),
     };
     (0..n).map(|i| (ring[n - 1 - i].0, back(i))).collect()
 }
@@ -80,6 +81,7 @@ pub fn round_prism(outline: &Round, holes: &[Round], z0: f64, height: f64) -> Dr
                     arcs.push(None);
                     Surface::Plane(Plane::new(d.vertices[o + i].at, Dir3::new(along.cross(Dir3::Z.vec())).unwrap()))
                 }
+                Span::Free { .. } => unreachable!("these outlines are lines and arcs"),
                 Span::Arc { center: c, ccw } => {
                     arcs.push(Some(d.arcs.len()));
                     let axis = if ccw { Dir3::Z } else { -Dir3::Z };

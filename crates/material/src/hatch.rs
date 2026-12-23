@@ -7,6 +7,7 @@
 
 use crate::pattern::{Pattern, Space, Units};
 use ludwig_math::area::{Span, even_odd, loop_crossings, loop_extent, polygon_area};
+use ludwig_math::free::Way;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::vec::{Dir2, Point2};
 
@@ -102,11 +103,15 @@ pub fn hatch(pattern: &Pattern, rings: &[Vec<Point2>], place: &Placement) -> Res
     hatch_rings(pattern, &rings, place)
 }
 
-/// [`hatch`] over rings whose edges may be arcs: each dash ends on the arc itself, nothing approximated. A ring whose
-/// spans do not match its vertices, or whose arc centre is not finite, is [`HatchError::Invalid`].
+/// [`hatch`] over rings whose edges may be curves: each dash ends on the curve itself, nothing approximated. A ring
+/// whose spans do not match its vertices, or have a number that is not finite, is [`HatchError::Invalid`].
 pub fn hatch_rings(pattern: &Pattern, rings: &[Ring], place: &Placement) -> Result<Vec<Mark>, HatchError> {
     let centre_ok = |s: &Span| match s {
         Span::Arc { center, .. } => center.is_finite(),
+        Span::Free { way: Way::Ellipse { center, long, ratio, .. } } => {
+            center.is_finite() && long.is_finite() && ratio.is_finite()
+        }
+        Span::Free { way: Way::Cubic { a, b } } => a.is_finite() && b.is_finite(),
         Span::Line => true,
     };
     let ring_ok = |r: &Ring| {

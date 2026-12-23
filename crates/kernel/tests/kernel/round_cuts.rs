@@ -29,6 +29,7 @@ fn a_region_with_arcs_sweeps_to_the_same_body_as_its_parts_by_hand() {
         let turned = |s: Span| match s {
             Span::Arc { center, ccw } => Span::Arc { center, ccw: !ccw },
             Span::Line => Span::Line,
+            Span::Free { .. } => unreachable!("these outlines are lines and arcs"),
         };
         (0..n).map(|i| (r[n - 1 - i].0, turned(r[(2 * n - 2 - i) % n].1))).collect()
     };

@@ -59,6 +59,7 @@ pub fn sweep(rings: &[Vec<(Point2, Span)>], frame: &Frame, depth: f64, tol: Tol)
                     let normal = Dir3::new(along.cross(frame.z().vec())).unwrap_or(frame.x());
                     Surface::Plane(Plane::new(draft.vertices[o + a].at, normal))
                 }
+                Span::Free { .. } => unreachable!("a profile has lines and arcs"),
                 Span::Arc { center, ccw } => {
                     arcs.push(Some(draft.arcs.len()));
                     let axis = if ccw { frame.z() } else { -frame.z() };

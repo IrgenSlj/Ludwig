@@ -37,8 +37,9 @@ export function build(parts) {
     if (kind === KIND.PATH) {
       let at = start;
       path.moveTo(...at);
-      for (const { to, centre, radius, sweep } of spans) {
-        if (centre) {
+      for (const { to, by, centre, radius, sweep } of spans) {
+        if (by) path.bezierCurveTo(...by, ...to);
+        else if (centre) {
           const [x, y] = centre, angle = Math.atan2(at[1] - y, at[0] - x);
           path.arc(x, y, radius, angle, angle + sweep, sweep < 0);
         } else path.lineTo(...to);

@@ -63,7 +63,7 @@ impl Edge {
     }
 
     fn forward(self, t: f64) -> f64 {
-        (t - self.at) * self.curve.length() * if self.keeps_start { -1.0 } else { 1.0 }
+        self.curve.between(self.at, t) * if self.keeps_start { -1.0 } else { 1.0 }
     }
 
     fn retain(self, mut contact: Point2, tol: Tol) -> Result<Side, Fault> {
@@ -77,6 +77,15 @@ impl Edge {
                     Curve::Seg(_) => Seg::new(contact, end, tol).map(Curve::Seg),
                     Curve::Arc(arc) => {
                         Arc::new(arc.center(), contact, end, arc.ccw() != self.keeps_start, tol).map(Curve::Arc)
+                    }
+                    Curve::Free(free) => {
+                        let (t, _) = free.nearest(contact);
+                        let kept = if self.keeps_start {
+                            free.piece([0.0, t], end, contact).reversed()
+                        } else {
+                            free.piece([t, 1.0], contact, end)
+                        };
+                        Ok(kept.into())
                     }
                     Curve::Circle(_) => unreachable!("a corner uses finite spans"),
                 }
@@ -96,12 +105,14 @@ pub fn chamfer(picks: [Pick; 2], setbacks: [f64; 2], tol: Tol) -> Result<Corner,
         let (at, edges) = corner(picks, tol)?;
         let contact = |edge: Edge, distance| {
             let sign = if edge.keeps_start { -1.0 } else { 1.0 };
-            let length = edge.curve.length();
             let available = edge.forward(if edge.keeps_start { 0.0 } else { 1.0 });
             if distance > available + tol.mm() {
                 return Err(Fault::SetbackTooLong);
             }
-            edge.retain(if distance == 0.0 { at } else { edge.curve.at(edge.at + sign * distance / length) }, tol)
+            edge.retain(
+                if distance == 0.0 { at } else { edge.curve.at(edge.curve.onward(edge.at, sign * distance)) },
+                tol,
+            )
         };
         let sides = [contact(edges[0], setbacks[0])?, contact(edges[1], setbacks[1])?];
         let bridge = if setbacks == [0.0; 2] {
@@ -124,6 +135,9 @@ pub fn fillet(picks: [Pick; 2], radius: f64, tol: Tol) -> Result<Corner, Fault> 
     }
     ordered(picks, [(); 2], |picks, _| {
         let (at, edges) = corner(picks, tol)?;
+        if edges.iter().any(|e| matches!(e.curve, Curve::Free(_))) {
+            return Err(Fault::NoFillet);
+        }
         let [a, b] = edges.map(|e| e.direction(e.at));
         let turn = a.vec().cross(b.vec());
         let offsets = Offsets::new(at, edges, turn, tol)?;

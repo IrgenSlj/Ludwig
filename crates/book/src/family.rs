@@ -226,7 +226,7 @@ impl Named {
             [one] => match find(one)? {
                 Curve::Arc(arc) => Some(arc.radius()),
                 Curve::Circle(circle) => Some(circle.radius()),
-                Curve::Seg(_) => None,
+                Curve::Seg(_) | Curve::Free(_) => None,
             },
             [one, two] => {
                 let (Curve::Seg(a), Curve::Seg(b)) = (find(one)?, find(two)?) else { return None };

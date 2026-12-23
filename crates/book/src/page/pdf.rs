@@ -148,7 +148,7 @@ fn pt(p: Point2) -> String {
     format!("{} {}", num(p.x), num(p.y))
 }
 
-/// A path's operators: segments as lines, arcs as cubics, a full circle as sixteen; closed by `h`.
+/// A path's operators: segments as lines, arcs and free curves as cubics, a full circle as sixteen; closed by `h`.
 fn shape(out: &mut String, path: &Path) {
     if let Some(c) = path.circle() {
         circle(out, c.center(), c.radius());
@@ -160,6 +160,11 @@ fn shape(out: &mut String, path: &Path) {
             Curve::Arc(a) => cubics(out, a),
             Curve::Seg(s) => {
                 let _ = write!(out, "{} l ", pt(s.b()));
+            }
+            Curve::Free(f) => {
+                for [a, b, to] in f.cubics() {
+                    let _ = write!(out, "{} {} {} c ", pt(a), pt(b), pt(to));
+                }
             }
             Curve::Circle(_) => {}
         }

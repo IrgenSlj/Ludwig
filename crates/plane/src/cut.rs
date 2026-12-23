@@ -1,6 +1,6 @@
 //! Trim finite spans at their nearest boundary hits and extend their open ends to finite boundaries.
 
-use crate::curve::{Arc, Curve, Refusal, Seg, in_space};
+use crate::curve::{Arc, Curve, Free, Refusal, Seg, Way, in_space};
 use crate::hit::{Hit, circle_hits, hits, line_hits};
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::num::atan2;
@@ -50,6 +50,11 @@ pub fn trim(
     let pick = parameter(curve, near)?;
     let closed = matches!(curve, Curve::Circle(_));
     let fuzz = tol.mm() / curve.length();
+    // A free curve's parameter is no share of its length.
+    let together = |s: f64, t: f64| match curve {
+        Curve::Free(_) => curve.at(s).distance(curve.at(t)) <= tol.mm(),
+        _ => (s - t).abs() <= fuzz,
+    };
     let mut first: f64 = 1.0;
     let mut last: f64 = 0.0;
     let mut before: Option<f64> = None;
@@ -58,9 +63,11 @@ pub fn trim(
         for hit in hits(curve, &boundary, tol) {
             match hit {
                 Hit::Overlap { .. } => return Err(Fault::Overlap),
-                Hit::Cross { t1, .. } | Hit::Touch { t1, .. } if closed || (t1 > fuzz && t1 < 1.0 - fuzz) => {
+                Hit::Cross { t1, .. } | Hit::Touch { t1, .. }
+                    if closed || !(together(t1, 0.0) || together(t1, 1.0)) =>
+                {
                     let distance = (t1 - pick).abs();
-                    if distance <= fuzz || (closed && 1.0 - distance <= fuzz) {
+                    if together(t1, pick) || (closed && 1.0 - distance <= fuzz) {
                         return Err(Fault::PickAtCut);
                     }
                     first = first.min(t1);
@@ -99,7 +106,7 @@ pub fn picked_end(curve: &Curve, near: Point2, tol: Tol) -> Result<End, Fault> {
         return Err(Fault::NoEnd);
     }
     let t = parameter(curve, near)?;
-    if (t - 0.5).abs() * curve.length() <= tol.mm() {
+    if curve.between(0.5, t).abs() <= tol.mm() {
         return Err(Fault::InvalidPick);
     }
     Ok(if t < 0.5 { End::Start } else { End::Finish })
@@ -117,6 +124,7 @@ pub fn extend(curve: &Curve, end: End, boundaries: impl IntoIterator<Item = Curv
             on_ray(Line2 { origin: from, dir }, boundaries, tol)?
         }
         Curve::Arc(arc) => around_arc(arc, from, end, boundaries, tol)?,
+        Curve::Free(free) => return around_ellipse(free, end, boundaries, tol),
         Curve::Circle(_) => return Err(Fault::NoEnd),
     };
     let (start, finish) = if end == End::Start { (to, b) } else { (a, to) };
@@ -131,6 +139,14 @@ fn parameter(curve: &Curve, near: Point2) -> Result<f64, Fault> {
 }
 
 fn interval(curve: &Curve, from: f64, to: f64, tol: Tol) -> Result<Curve, Fault> {
+    if let Curve::Free(free) = curve {
+        let (a, b) = (free.at(from), free.at(to));
+        return if a.distance(b) > tol.mm() {
+            Ok(free.piece([from, to], a, b).into())
+        } else {
+            Err(Fault::Refused(Refusal::Degenerate))
+        };
+    }
     with_ends(curve, curve.at(from), curve.at(to), tol).map_err(Fault::from)
 }
 
@@ -138,7 +154,7 @@ fn with_ends(curve: &Curve, start: Point2, finish: Point2, tol: Tol) -> Result<C
     match curve {
         Curve::Seg(_) => Seg::new(start, finish, tol).map(Curve::from),
         Curve::Arc(a) => Arc::new(a.center(), start, finish, a.ccw(), tol).map(Curve::from),
-        Curve::Circle(_) => unreachable!("a circle requires an explicit sweep"),
+        Curve::Circle(_) | Curve::Free(_) => unreachable!("a circle and a free curve are cut by their parameters"),
     }
 }
 
@@ -201,6 +217,40 @@ fn around_arc(
         }
     }
     nearest.ok_or(Fault::NoBoundary)
+}
+
+/// An ellipse goes on along itself. A cubic has nothing beyond its ends.
+fn around_ellipse(
+    free: &Free,
+    end: End,
+    boundaries: impl IntoIterator<Item = Curve>,
+    tol: Tol,
+) -> Result<Curve, Fault> {
+    let way = free.way();
+    if matches!(way, Way::Cubic { .. }) {
+        return Err(Fault::NoEnd);
+    }
+    // What the ellipse has left, from the end that moves to the other one.
+    let rest = Free::new(free.end(), way, free.start(), tol)?;
+    let rest = Curve::Free(if end == End::Start { rest.reversed() } else { rest });
+    let mut first = f64::INFINITY;
+    for boundary in boundaries {
+        for hit in hits(&rest, &boundary, tol) {
+            match hit {
+                Hit::Overlap { .. } => return Err(Fault::Overlap),
+                Hit::Cross { t1, at, .. } | Hit::Touch { t1, at, .. } => {
+                    let left = rest.at(0.0).distance(at) > tol.mm() && rest.at(1.0).distance(at) > tol.mm();
+                    first = if left { first.min(t1) } else { first };
+                }
+            }
+        }
+    }
+    if !first.is_finite() {
+        return Err(Fault::NoBoundary);
+    }
+    let to = rest.at(first);
+    let (a, b) = if end == End::Start { (to, free.end()) } else { (free.start(), to) };
+    Ok(Free::new(a, way, b, tol)?.into())
 }
 
 fn within_arc(a: &Arc, b: &Arc, tol: Tol) -> bool {

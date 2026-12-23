@@ -5,7 +5,7 @@
 //! the way the path runs changes a bit of the result. A path that would turn over or run into itself is refused; the
 //! path keeps its spans, one for one. [`stretched`] moves the free ends of an open path instead, and [`pulled`] the corners in a window.
 
-use crate::curve::{Arc, Circle, Curve, Refusal};
+use crate::curve::{Arc, Circle, Curve, Free, Refusal, Way};
 use crate::hit::hits;
 use crate::path::{Path, Refused, Span};
 use ludwig_math::num::{cos, sin};
@@ -48,6 +48,11 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
         let circle = Circle::new(circle.center(), radius, tol).map_err(|why| refused(0, why))?;
         return Path::from_circle(circle, tol).map_err(Fault::Refused);
     }
+    // A free curve's own offset is none, and what lies beside it can only move where it ends.
+    let free = |k: usize| matches!(curves[k], Curve::Free(_));
+    if let Some(span) = (0..n).find(|&k| free(k) && [k, (k + 1) % n, (k + n - 1) % n].iter().any(|&j| by[j] != 0.0)) {
+        return Err(refused(span, Refusal::OffCircle));
+    }
     // The corner a span starts at, and the end of the last.
     let mut corners = Vec::with_capacity(n + 1);
     for k in 0..n {
@@ -81,6 +86,7 @@ pub fn moved(path: &Path, by: &[f64], tol: Tol) -> Result<Path, Fault> {
         .map(|(span, &to)| match span {
             Span::Arc { center, ccw, .. } => Span::Arc { center, to, ccw },
             Span::Line { .. } => Span::Line { to },
+            Span::Free { way, .. } => Span::Free { way, to },
         })
         .collect();
     let made = Path::new(corners[0], &spans, tol).map_err(Fault::Refused)?;
@@ -139,6 +145,7 @@ pub fn pulled(path: &Path, taken: impl Fn(Point2) -> bool, by: Vec2, tol: Tol) -
         let (was, to) = ends(c);
         let (from, to) = (goes(was), goes(to));
         match c {
+            Curve::Free(f) => Span::Free { way: followed(f, from, to), to },
             Curve::Arc(a) if taken(was) == taken(a.end()) => {
                 Span::Arc { center: if taken(was) { a.center() + by } else { a.center() }, to, ccw: a.ccw() }
             }
@@ -154,14 +161,32 @@ pub fn pulled(path: &Path, taken: impl Fn(Point2) -> bool, by: Vec2, tol: Tol) -
     Path::new(goes(path.start()), &path.curves().iter().map(span).collect::<Vec<_>>(), tol).map(Some)
 }
 
+/// What a free curve follows when its ends go to `from` and `to`: a cubic's control points go with the end they belong to,
+/// an ellipse turns and grows with the line between its ends.
+fn followed(free: &Free, from: Point2, to: Point2) -> Way {
+    match free.way() {
+        Way::Cubic { a, b } => Way::Cubic { a: a + (from - free.start()), b: b + (to - free.end()) },
+        Way::Ellipse { center, long, ratio, ccw } => {
+            let (was, is) = (free.end() - free.start(), to - from);
+            let size = 1.0 / was.length_squared();
+            let (cos, sin) = (was.dot(is) * size, was.cross(is) * size);
+            let turned = |v: Vec2| v * cos + v.perp() * sin;
+            Way::Ellipse { center: from + turned(center - free.start()), long: turned(long), ratio, ccw }
+        }
+    }
+}
+
 /// Which way out of a closed path lies: 1 to the left of the way it runs, -1 to the right. An open path has no inside,
 /// and its left is out.
 pub fn outside(path: &Path) -> f64 {
     let from = path.start();
     let twice = |c: &Curve| {
         let (a, b) = c.ends().expect("a path's curves have ends");
-        let bow =
-            if let Curve::Arc(arc) = c { arc.radius() * arc.radius() * (arc.sweep() - sin(arc.sweep())) } else { 0.0 };
+        let bow = match c {
+            Curve::Arc(arc) => arc.radius() * arc.radius() * (arc.sweep() - sin(arc.sweep())),
+            Curve::Free(free) => 2.0 * free.cap().0,
+            _ => 0.0,
+        };
         (a - from).cross(b - from) + bow
     };
     if path.closed() && path.curves().iter().map(twice).sum::<f64>() > 0.0 { -1.0 } else { 1.0 }

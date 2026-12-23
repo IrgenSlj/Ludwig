@@ -30,7 +30,7 @@ fn reversed(v: &[P2], s: &[Span]) -> (Vec<P2>, Vec<Span>) {
     let rs = (0..n)
         .map(|i| match s[(2 * n - 1 - i) % n] {
             Span::Arc { center, ccw } => Span::Arc { center, ccw: !ccw },
-            Span::Line => Span::Line,
+            other => other,
         })
         .collect();
     (rv, rs)

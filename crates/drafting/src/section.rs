@@ -44,6 +44,7 @@ fn lay(r: &Region, m: Material, cx: &Cx) -> Hatch {
             bends.push(match s {
                 Edge::Line { .. } => Span::Line,
                 Edge::Arc { center, ccw, .. } => Span::Arc { center, ccw },
+                Edge::Free { way, .. } => Span::Free { way },
             });
             at = s.to();
         }

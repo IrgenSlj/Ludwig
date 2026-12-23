@@ -12,15 +12,16 @@ format and scale in a single typed proposal, or the sheet panel to set them by h
 
 ## What we build
 
-`crates/plane` (`ludwig-plane`) is the 2D kernel, built on `ludwig-math` alone. It holds exact lines and circular arcs
-in model millimetres, their intersections and nearest points, and snaps. It also holds the arrangement of
-overlapping curves into regions and constructions including fillet, chamfer and tangents. Offset follows at M9. Each 2D command is a pure
-function there, tested against closed forms and the oracle. A host (Ludwig 2D, then the pad) only collects picks and
-calls it.
+`crates/plane` (`ludwig-plane`) is the 2D kernel, built on `ludwig-math` alone. It holds exact lines, circular arcs,
+pieces of ellipses and cubics in model millimetres, their intersections and nearest points, and snaps. It also holds
+the arrangement of overlapping curves into regions, and constructions including offset, fillet, chamfer and tangents.
+Each 2D command is a pure function there, tested against closed forms and the oracle. A host (Ludwig 2D, then the pad)
+only collects picks and calls it.
 
 It is not a second numeric model: points are K0's `Point2`, decisions go through K0's predicates and `Tol`, and the
-transcendentals come from `ludwig_math::num`, so the bits are the same on wasm. It holds no ellipses or splines (they
-come at K6) and stores no curve approximated by segments; a DXF file's come in as arcs (D3).
+transcendentals come from `ludwig_math::num`, so the bits are the same on wasm. It stores no
+curve approximated by segments. A piece of an ellipse or a cubic is one kind of curve, `Free` (F3); an offset of one
+is drawn with arcs within 0.01 mm of it (`biarc`), and so are those of a DXF file until its reader keeps them (D3).
 
 It is built for programs, not for one kind of user: typed, pure and deterministic functions with exact answers. Two
 equal surfaces sit over it. The architect's hand works through tools, snaps and the pen; the agent works through

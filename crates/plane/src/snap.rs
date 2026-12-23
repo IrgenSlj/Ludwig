@@ -13,12 +13,12 @@
 //! where guides cross each other or a curve ranks after the targets on curves, and a point along a guide after the
 //! nearest point of a curve.
 
-use crate::curve::Curve;
+use crate::curve::{Curve, Free, Way};
 use crate::guide::{Guide, cross, meets};
 use crate::hit::{Hit, hits};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::{Dir2, Point2};
+use ludwig_math::vec::{Dir2, Point2, Vec2};
 
 /// What a snap lands on, in priority order: an earlier kind with a target inside the aperture beats any later one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -31,7 +31,7 @@ pub enum Kind {
     Middle,
     /// The centre of an arc or circle.
     Centre,
-    /// An arc's or circle's point due east, north, west or south of its centre.
+    /// An arc's or circle's point due east, north, west or south of its centre, or an end of an ellipse's axis.
     Quadrant,
     /// The foot of the perpendicular from the last point.
     Perpendicular,
@@ -143,7 +143,7 @@ pub enum On<K> {
     Centre {
         curve: K,
     },
-    /// 0 east, 1 north, 2 west, 3 south of the centre.
+    /// 0 east, 1 north, 2 west, 3 south of the centre; on an ellipse the ends of its axes, from the long one's.
     Quadrant {
         curve: K,
         quarter: u8,
@@ -414,7 +414,10 @@ fn within(c: &Curve, p: Point2, aperture: f64) -> bool {
 }
 
 fn middle(c: &Curve) -> Option<Point2> {
-    c.ends().map(|_| c.at(0.5))
+    c.ends().map(|_| match c {
+        Curve::Free(f) => f.at(f.along(0.5 * f.length())),
+        c => c.at(0.5),
+    })
 }
 
 fn centre(c: &Curve) -> Option<Point2> {
@@ -422,12 +425,20 @@ fn centre(c: &Curve) -> Option<Point2> {
         Curve::Seg(_) => None,
         Curve::Arc(a) => Some(a.center()),
         Curve::Circle(a) => Some(a.center()),
+        Curve::Free(f) => axes(f).map(|(center, _)| center),
     }
+}
+
+/// An ellipse's centre, and from there the ends of its axes, counter-clockwise from the long one's.
+fn axes(free: &Free) -> Option<(Point2, [Vec2; 4])> {
+    let Way::Ellipse { center, long, ratio, .. } = free.way() else { return None };
+    let short = long.perp() * ratio;
+    Some((center, [long, short, -long, -short]))
 }
 
 fn circle(c: &Curve) -> Option<(Point2, f64)> {
     match c {
-        Curve::Seg(_) => None,
+        Curve::Seg(_) | Curve::Free(_) => None,
         Curve::Arc(a) => Some((a.center(), a.radius())),
         Curve::Circle(a) => Some((a.center(), a.radius())),
     }
@@ -435,6 +446,10 @@ fn circle(c: &Curve) -> Option<(Point2, f64)> {
 
 /// The quadrant points on the curve, each with its quarter; exact, as one coordinate is the centre's.
 fn quadrants(c: &Curve, tol: Tol) -> Vec<(u8, Point2)> {
+    if let Curve::Free(f) = c {
+        let ends = axes(f).into_iter().flat_map(|(center, arms)| arms.map(|arm| center + arm));
+        return (0..4u8).zip(ends).filter(|&(_, q)| c.point_on(q, tol).is_some()).collect();
+    }
     let Some((m, r)) = circle(c) else { return Vec::new() };
     let all = [(m.x + r, m.y), (m.x, m.y + r), (m.x - r, m.y), (m.x, m.y - r)];
     (0..4u8).zip(all).map(|(q, (x, y))| (q, Point2::new(x, y))).filter(|&(_, q)| c.point_on(q, tol).is_some()).collect()
@@ -459,6 +474,7 @@ fn feet(c: &Curve, from: Point2, tol: Tol) -> Vec<(f64, Point2)> {
             let ab = s.b() - s.a();
             vec![s.a() + ab * ((from - s.a()).dot(ab) / ab.length_squared())]
         }
+        Curve::Free(f) => return placed(f, f.square_from(from)),
         _ => {
             let Some((m, r)) = circle(c) else { return Vec::new() };
             let Some(u) = Dir2::new(from - m) else { return Vec::new() };
@@ -471,6 +487,12 @@ fn feet(c: &Curve, from: Point2, tol: Tol) -> Vec<(f64, Point2)> {
 /// The points where a line from `from`, outside the circle, touches an arc or circle. With `d` from the centre to
 /// `from`, they are the centre plus `d·r²/|d|²` and plus or minus `d⊥·r·√(|d|² − r²)/|d|²`: no angle is needed.
 fn tangents(c: &Curve, from: Point2, tol: Tol) -> Vec<(f64, Point2)> {
+    if let Curve::Free(f) = c {
+        // A line from a point of the curve touches it there, which says nothing.
+        let mut found = placed(f, f.touched_from(from));
+        found.retain(|(_, at)| at.distance(from) > tol.mm());
+        return found;
+    }
     let Some((m, r)) = circle(c) else { return Vec::new() };
     let d = from - m;
     let dd = d.length_squared();
@@ -479,6 +501,10 @@ fn tangents(c: &Curve, from: Point2, tol: Tol) -> Vec<(f64, Point2)> {
     }
     let (along, across) = (d * (r * r / dd), d.perp() * (r * (dd - r * r).sqrt() / dd));
     on_curve(c, vec![m + along + across, m + along - across], tol)
+}
+
+fn placed(free: &Free, places: Vec<f64>) -> Vec<(f64, Point2)> {
+    places.into_iter().map(|t| (t, free.at(t))).collect()
 }
 
 /// The points that lie on the curve, each with its parameter there.

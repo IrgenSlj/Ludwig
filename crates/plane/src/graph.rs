@@ -13,7 +13,7 @@
 mod faces;
 mod wind;
 
-use crate::curve::{Arc, Curve, Seg};
+use crate::curve::{Arc, Curve, Seg, Way};
 use crate::hit::{Hit, hits};
 use ludwig_math::area::{Moments, Span, loop_moments, loop_winding};
 use ludwig_math::interval::Box2;
@@ -146,6 +146,12 @@ pub fn arrange(curves: &[Curve], tol: Tol) -> Result<Graph, Refusal> {
         if let Some((a, b)) = c.ends() {
             cuts[i].extend([(0.0, points.add(a)?), (1.0, points.add(b)?)]);
         }
+        if let Curve::Free(free) = c
+            && let Some([s, t]) = free.crossing()
+        {
+            let v = points.add(free.at(s))?;
+            cuts[i].extend([(s, v), (t, v)]);
+        }
     }
     // Pairs of curves meeting tangentially at a vertex: there the order around it is decided by curvature.
     let mut touches = BTreeSet::new();
@@ -169,8 +175,8 @@ pub fn arrange(curves: &[Curve], tol: Tol) -> Result<Graph, Refusal> {
     let mut edges = Vec::new();
     let mut by_ends: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
     for (i, (curve, cut)) in canon.iter().zip(cuts).enumerate() {
-        for (a, b) in runs(curve, cut, &mut points)? {
-            let piece = piece(curve, points.at[a], points.at[b], tol);
+        for [(s, a), (t, b)] in runs(curve, cut, &mut points)? {
+            let piece = piece(curve, [s, t], points.at[a], points.at[b], tol);
             let twins = by_ends.entry((a.min(b), a.max(b))).or_default();
             match twins.iter().find(|&&e| alike(&edges[e], &piece, tol)) {
                 Some(&e) => {
@@ -226,6 +232,9 @@ fn forward(c: &Curve) -> Curve {
             Curve::Seg(s.reversed())
         }
         Curve::Arc(a) if !a.ccw() => Curve::Arc(a.reversed()),
+        Curve::Free(f) if lexical(&[f.end().x, f.end().y], &[f.start().x, f.start().y]) == Ordering::Less => {
+            Curve::Free(f.reversed())
+        }
         c => c,
     }
 }
@@ -235,6 +244,7 @@ fn rank(c: &Curve) -> u8 {
         Curve::Seg(_) => 0,
         Curve::Arc(_) => 1,
         Curve::Circle(_) => 2,
+        Curve::Free(_) => 3,
     }
 }
 
@@ -243,6 +253,16 @@ fn order(a: &Curve, b: &Curve) -> Ordering {
         Curve::Seg(s) => vec![s.a().x, s.a().y, s.b().x, s.b().y],
         Curve::Arc(a) => vec![a.center().x, a.center().y, a.start().x, a.start().y, a.end().x, a.end().y],
         Curve::Circle(c) => vec![c.center().x, c.center().y, c.radius()],
+        Curve::Free(f) => {
+            let mut of = vec![f.start().x, f.start().y, f.end().x, f.end().y];
+            of.extend(match f.way() {
+                Way::Ellipse { center, long, ratio, ccw } => {
+                    [center.x, center.y, long.x, long.y, ratio, if ccw { 1.0 } else { 0.0 }]
+                }
+                Way::Cubic { a, b } => [a.x, a.y, b.x, b.y, 0.0, 0.0],
+            });
+            of
+        }
     };
     lexical(&coordinates(a), &coordinates(b))
 }
@@ -275,7 +295,7 @@ fn pairs(curves: &[Curve], tol: Tol) -> Vec<(usize, usize)> {
 
 /// The vertex pairs a curve's cuts make, in order along it. A circle closes back to its first cut; a curve with one
 /// vertex only is cut at its middle as well.
-fn runs(curve: &Curve, mut cut: Vec<(f64, usize)>, points: &mut Points) -> Result<Vec<(usize, usize)>, Refusal> {
+fn runs(curve: &Curve, mut cut: Vec<(f64, usize)>, points: &mut Points) -> Result<Vec<[(f64, usize); 2]>, Refusal> {
     let closed = curve.ends().is_none();
     if closed {
         for c in &mut cut {
@@ -286,6 +306,16 @@ fn runs(curve: &Curve, mut cut: Vec<(f64, usize)>, points: &mut Points) -> Resul
         }
     }
     sort_by(&mut cut, |a, b| a.0.total_cmp(&b.0));
+    if let Curve::Free(free) = curve {
+        // Round its own crossing it comes back to one vertex, and is cut halfway as well.
+        for k in (1..cut.len()).rev() {
+            let [(s, a), (t, b)] = [cut[k - 1], cut[k]];
+            let mid = 0.5 * (s + t);
+            if a == b && s < t && free.at(mid).distance(free.at(s)) > 2.0 * points.tol {
+                cut.insert(k, (mid, points.add(free.at(mid))?));
+            }
+        }
+    }
     cut.dedup_by_key(|c| c.1);
     let first = cut[0];
     if cut.iter().all(|c| c.1 == first.1) {
@@ -298,15 +328,16 @@ fn runs(curve: &Curve, mut cut: Vec<(f64, usize)>, points: &mut Points) -> Resul
     if closed {
         cut.push((first.0 + 1.0, first.1));
     }
-    Ok(cut.windows(2).filter(|w| w[0].1 != w[1].1).map(|w| (w[0].1, w[1].1)).collect())
+    Ok(cut.windows(2).filter(|w| w[0].1 != w[1].1).map(|w| [w[0], w[1]]).collect())
 }
 
 /// The piece of `curve` from `a` to `b`, both vertices on it within the tolerance.
-fn piece(curve: &Curve, a: Point2, b: Point2, tol: Tol) -> Curve {
+fn piece(curve: &Curve, at: [f64; 2], a: Point2, b: Point2, tol: Tol) -> Curve {
     match curve {
         Curve::Seg(_) => Curve::Seg(Seg::new(a, b, tol).expect("vertices lie farther apart than the tolerance")),
         Curve::Arc(arc) => Curve::Arc(Arc::through(arc.center(), a, b, arc.ccw())),
         Curve::Circle(c) => Curve::Arc(Arc::through(c.center(), a, b, true)),
+        Curve::Free(f) => Curve::Free(f.piece(at, a, b)),
     }
 }
 

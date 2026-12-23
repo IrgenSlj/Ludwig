@@ -7,9 +7,16 @@
 //! Curves on one carrier (two segments within the tolerance of one line, or two arcs of one circle) are handled
 //! apart: the ends that lie on the other curve split the first, and a piece whose middle lies on the second is an
 //! overlap. Isolated ends are touches.
+//!
+//! A free curve has no closed form with another: [`free`] searches it.
+
+mod free;
+
+pub use free::free_near_segment;
 
 use crate::curve::{Arc, Curve};
 use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::free::Free;
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
@@ -86,6 +93,7 @@ pub fn hits(a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
         return Vec::new();
     }
     let mut out = match (carrier(a), carrier(b)) {
+        (Carrier::Free(_), _) | (_, Carrier::Free(_)) => return free::hits(a, b, tol),
         (Carrier::Line(l1), Carrier::Line(l2)) => {
             if collinear(a, b, &l1, &l2, tol) {
                 together(a, b, tol)
@@ -134,6 +142,7 @@ pub fn line_hits(line: &Line2, c: &Curve, tol: Tol) -> Vec<Hit> {
             Hits2::Tangent(p) => (Kind::Touch, vec![p]),
             Hits2::None | Hits2::Coincident => (Kind::Cross, Vec::new()),
         },
+        Carrier::Free(f) => return free::line_hits(line, f, tol),
     };
     let mut points = Vec::new();
     for p in found.into_iter().filter(|&p| on(c, p, tol)) {
@@ -153,6 +162,7 @@ pub(crate) fn circle_hits(circle: &Circle2, boundary: &Curve, tol: Tol) -> Optio
     let h = match carrier(boundary) {
         Carrier::Line(line) => line_circle_2d(&line, circle, tol),
         Carrier::Circle(other) => circle_circle_2d(circle, &other, tol),
+        Carrier::Free(f) => return free::circle_hits(circle, f, tol),
     };
     let mut points = Vec::new();
     match h {
@@ -175,17 +185,19 @@ enum Kind {
     Touch,
 }
 
-enum Carrier {
+enum Carrier<'a> {
     Line(Line2),
     Circle(Circle2),
+    Free(&'a Free),
 }
 
-fn carrier(c: &Curve) -> Carrier {
+fn carrier(c: &Curve) -> Carrier<'_> {
     match c {
         // A segment is longer than any tolerance, so its line exists.
         Curve::Seg(s) => Carrier::Line(Line2::through(s.a(), s.b()).expect("a segment has length")),
         Curve::Arc(s) => Carrier::Circle(Circle2 { center: s.center(), radius: s.radius() }),
         Curve::Circle(s) => Carrier::Circle(Circle2 { center: s.center(), radius: s.radius() }),
+        Curve::Free(f) => Carrier::Free(f),
     }
 }
 
@@ -302,6 +314,7 @@ fn along(a: &Curve, b: &Curve, s: f64, e: f64) -> [f64; 2] {
     }
     let with = match a {
         Curve::Arc(arc) => arc.ccw(),
+        Curve::Free(f) => f.sweep() > 0.0,
         _ => true,
     };
     if with && e < s {

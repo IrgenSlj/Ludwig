@@ -1,6 +1,6 @@
 //! Free curves as arcs (D2h): an ellipse, a spline, and a circle or an arc in a copy that stretches it.
 //!
-//! Our paths are lines and arcs, so such a curve is drawn as arcs that lie within [`WITHIN`] of it, and that is told.
+//! Our paths are lines and arcs, so such a curve is drawn as arcs that lie within [`ludwig_plane::biarc::WITHIN`] of it, and that is told.
 //! Each is first cut into Bézier pieces with weights, which say it exactly and stay exact when stretched; a piece is
 //! halved until two arcs, one running smoothly into the other, lie close enough to it.
 
@@ -9,16 +9,10 @@ use super::{DAMAGED, FAR, Record, TILTED, Why, placed_at, point};
 use crate::{Point2, Vec2};
 use ludwig_math::num as maths;
 use ludwig_math::tol::{EXTENT, RESOLUTION};
+use ludwig_plane::biarc::{Biarc, FLAT, off_line};
 use ludwig_plane::path::Span;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-/// How far a curve's arcs may lie from it, in mm at true size.
-const WITHIN: f64 = 0.01;
-/// A bow this low is a straight line.
-const FLAT: f64 = WITHIN / 10.0;
-/// Points of a piece that are measured against its arcs; between them they may lie a little farther, so they are held
-/// to nine tenths.
-const SAMPLES: u8 = 10;
 /// Halvings of a piece: enough to bring one as wide as model space below the resolution.
 const HALVINGS: u8 = 48;
 
@@ -41,10 +35,6 @@ fn mix(a: Held, b: Held, t: f64) -> Held {
 
 fn left(v: Vec2) -> Vec2 {
     Vec2::new(-v.y, v.x)
-}
-
-fn dot(a: Vec2, b: Vec2) -> f64 {
-    a.x * b.x + a.y * b.y
 }
 
 /// Curves end to end as spans, from where they start.
@@ -98,7 +88,7 @@ impl Drawn {
         if halvings == 0 || points.iter().all(|&p| off_line(p, from, to) <= FLAT) {
             return self.line(to);
         }
-        if let Some(arcs) = arcs(&points, from).filter(|a| a.fit(piece)) {
+        if let Some(arcs) = arcs(&points, from).filter(|a| a.fits(|t| along(piece, t))) {
             arcs.spans.into_iter().for_each(|span| self.push(span));
             return;
         }
@@ -106,13 +96,6 @@ impl Drawn {
         self.piece(&first, halvings - 1);
         self.piece(&second, halvings - 1);
     }
-}
-
-/// How far `p` lies from the line between `a` and `b`, its ends included.
-fn off_line(p: Point2, a: Point2, b: Point2) -> f64 {
-    let along = b - a;
-    let t = dot(p - a, along) / dot(along, along);
-    p.distance(if t > 0.0 { a + along * t.min(1.0) } else { a })
 }
 
 /// The point halfway along a piece's parameter, by the piece's two halves.
@@ -128,67 +111,23 @@ fn halves(piece: &[Held]) -> (Piece, Piece) {
     (first, second)
 }
 
-/// Two arcs from one end of a piece to the other, along it at both ends and with one direction where they meet.
-struct Arcs {
-    from: Point2,
-    spans: [Span; 2],
-    along: Vec2,
-}
-
-fn arcs(points: &[Point2], from: Point2) -> Option<Arcs> {
+/// Two arcs for a piece whose points are `points`, from `from`, where it starts.
+fn arcs(points: &[Point2], from: Point2) -> Option<Biarc> {
     let to = points[points.len() - 1];
     let unit = |v: Vec2| v * (1.0 / v.length());
     // A control point on the end says nothing of the direction there; the next one does.
     let out = unit(*points.iter().find(|p| p.distance(from) > RESOLUTION)? - from);
     let back = unit(to - *points.iter().rfind(|p| p.distance(to) > RESOLUTION)?);
-    let (chord, both, turn) = (to - from, out + back, dot(out, back));
-    // A piece that turns by more than a third of a circle is halved first.
-    if turn < -0.5 {
-        return None;
-    }
-    // The arcs' tangents are all this long, so that they meet halfway between these two corners.
-    let ahead = dot(chord, both);
-    let long = dot(chord, chord) / (ahead + (ahead * ahead + 2.0 * (1.0 - turn) * dot(chord, chord)).sqrt());
-    let (a, b) = (from + out * long, to - back * long);
-    let join = a.midpoint(b);
-    if from.distance(join) <= RESOLUTION * 10.0 || join.distance(to) <= RESOLUTION * 10.0 {
-        return None;
-    }
-    Some(Arcs { from, spans: [bend(from, out, join, join)?, bend(to, back, join, to)?], along: b - a })
+    Biarc::new(from, out, to, back)
 }
 
-/// The arc between `p`, where it runs along `along`, and `q`, as a span to `to`, one of them; `None` when its centre
-/// lies outside model space.
-fn bend(p: Point2, along: Vec2, q: Point2, to: Point2) -> Option<Span> {
-    let chord = q - p;
-    let aside = dot(left(along), chord);
-    if aside.abs() / 4.0 <= FLAT {
-        return Some(Span::Line { to });
+/// The point of a piece at `t`.
+fn along(piece: &[Held], t: f64) -> Point2 {
+    let mut rest = piece.to_vec();
+    while rest.len() > 1 {
+        rest = rest.windows(2).map(|w| mix(w[0], w[1], t)).collect();
     }
-    let center = p + left(along) * (dot(chord, chord) / (2.0 * aside));
-    let near = center.x.abs() < EXTENT && center.y.abs() < EXTENT;
-    near.then_some(Span::Arc { center, to, ccw: aside > 0.0 })
-}
-
-impl Arcs {
-    fn fit(&self, piece: &[Held]) -> bool {
-        let join = self.spans[0].to();
-        (1..SAMPLES).all(|n| {
-            let t = f64::from(n) / f64::from(SAMPLES);
-            let mut rest = piece.to_vec();
-            while rest.len() > 1 {
-                rest = rest.windows(2).map(|w| mix(w[0], w[1], t)).collect();
-            }
-            let p = let_go(rest[0]);
-            let first = dot(p - join, self.along) < 0.0;
-            let (start, span) = if first { (self.from, self.spans[0]) } else { (join, self.spans[1]) };
-            let off = match span {
-                Span::Line { to } => off_line(p, start, to),
-                Span::Arc { center, to, .. } => (p.distance(center) - to.distance(center)).abs(),
-            };
-            off <= WITHIN * 0.9
-        })
-    }
+    let_go(rest[0])
 }
 
 /// The curve `center` + `a` cos t + `b` sin t from one t to another, at most a quarter turn to a piece.

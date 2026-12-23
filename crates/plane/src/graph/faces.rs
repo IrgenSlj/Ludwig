@@ -193,7 +193,10 @@ pub(super) fn bounds(vertices: &[Point2], edges: &[Edge], cycle: &[usize]) -> Bo
     let points = cycle.iter().flat_map(|&h| {
         let edge = &edges[h / 2];
         let (a, b) = (vertices[edge.from], vertices[edge.to]);
-        if let Curve::Arc(arc) = edge.curve {
+        if let Curve::Free(free) = edge.curve {
+            let b = free.bbox();
+            [vertices[edge.from], vertices[edge.to], b.min, b.max]
+        } else if let Curve::Arc(arc) = edge.curve {
             let c = arc.center();
             let r = 0.5 * (a.distance(c) + b.distance(c));
             let radius = Vec2::new(r, r);
@@ -212,6 +215,7 @@ pub(super) fn outline(vertices: &[Point2], edges: &[Edge], cycle: &[usize]) -> (
         .iter()
         .map(|&h| match edges[h / 2].curve {
             Curve::Arc(a) => Span::Arc { center: a.center(), ccw: a.ccw() == (h.is_multiple_of(2)) },
+            Curve::Free(f) => Span::Free { way: if h.is_multiple_of(2) { f.way() } else { f.way().reversed() } },
             _ => Span::Line,
         })
         .collect();
@@ -263,6 +267,8 @@ fn leaving(edges: &[Edge], h: usize) -> Leaving {
             let k = if a.ccw() { 1.0 / a.radius() } else { -1.0 / a.radius() };
             if forward { (a.tangent(0.0).vec(), k) } else { (-a.tangent(1.0).vec(), -k) }
         }
+        Curve::Free(f) if forward => (f.tangent(0.0).vec(), f.bend(0.0)),
+        Curve::Free(f) => (-f.tangent(1.0).vec(), -f.bend(1.0)),
         c => {
             let d = c.tangent(0.0).vec();
             (if forward { d } else { -d }, 0.0)
