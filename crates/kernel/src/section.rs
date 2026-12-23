@@ -112,6 +112,14 @@ impl Body {
                 let found = c.hits(i).ok_or(Unclear::Corners { face })?;
                 hits.extend(found.into_iter().flatten().map(|h| (i, h)));
             }
+            if let Surface::Turned(_) = f.surface {
+                // The plane may cut a round piece out of the middle, and meet no edge.
+                let (low, high) = self.reach(f, &self.flat(f), cut.normal().vec());
+                let level = cut.origin().to_vec().dot(cut.normal().vec());
+                if !hits.is_empty() || low < level && level < high {
+                    return Err(Unclear::Slanting { face });
+                }
+            }
             if hits.is_empty() {
                 continue;
             }
@@ -119,6 +127,7 @@ impl Body {
                 Surface::Plane(p) => (vec![c.on_plane(p, hits)], None),
                 Surface::Cylinder(r) if parallel(r.axis.z(), cut.normal()) => (vec![c.level(r, face, hits)?], Some(r)),
                 Surface::Cylinder(r) => (c.upright(r, face, hits)?.to_vec(), None),
+                Surface::Turned(_) => return Err(Unclear::Slanting { face }),
             };
             // In and out take turns: a checked body keeps its edges far enough apart for rounding never to swap two.
             for pair in lines.iter().flat_map(|l| l.chunks_exact(2)) {

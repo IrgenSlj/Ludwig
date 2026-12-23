@@ -73,6 +73,11 @@ impl Finder<'_, '_> {
     }
 
     fn pair(&mut self, pair: [On; 2]) -> Result<(), Refusal> {
+        // A cut across a turned face is a curve no edge can follow yet, or would leave more than one patch.
+        let turned = |s: usize| matches!(pair[s], On::Face(f) if matches!(self.sides[s].body.faces[f].surface, Surface::Turned(_)));
+        if turned(0) || turned(1) {
+            return self.slanting(pair);
+        }
         let limit = self.sides[0].tol(pair[0]) + self.sides[1].tol(pair[1]);
         match pair {
             [On::Vertex(v), On::Vertex(w)] => self.corners(v, w, limit),
@@ -190,7 +195,7 @@ impl Finder<'_, '_> {
         });
         let touches: Vec<Point3> = touches.map(|n| n.at).collect();
         let fresh = |p: &Point3| touches.iter().all(|n| leaves(&edge, surface, *n, *p, limit)) && other.covers(f, *p);
-        let places: Vec<Point3> = places.into_iter().flatten().filter(fresh).collect();
+        let places: Vec<Point3> = places.into_iter().filter(fresh).collect();
         places.into_iter().for_each(|p| self.node(p, pair));
         Ok(())
     }

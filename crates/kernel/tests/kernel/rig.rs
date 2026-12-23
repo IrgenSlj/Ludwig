@@ -112,6 +112,7 @@ pub fn origin(f: &mut DraftFace) -> &mut Point3 {
     match &mut f.surface {
         Surface::Plane(p) => &mut p.frame.origin,
         Surface::Cylinder(c) => &mut c.axis.origin,
+        Surface::Turned(t) => &mut t.axis.origin,
     }
 }
 
@@ -153,6 +154,7 @@ pub fn inside_out(mut d: Draft) -> Draft {
         match &mut f.surface {
             Surface::Plane(p) => *p = p.reversed(),
             Surface::Cylinder(c) => c.hollow = !c.hollow,
+            Surface::Turned(_) => unreachable!("no draft here is turned"),
         }
         for l in &mut f.loops {
             let n = l.len();
@@ -174,6 +176,7 @@ pub fn moved(mut d: Draft, by: &Transform) -> Draft {
         match &mut f.surface {
             Surface::Plane(p) => p.frame = at(p.frame),
             Surface::Cylinder(c) => c.axis = at(c.axis),
+            Surface::Turned(t) => t.axis = at(t.axis),
         }
     }
     d

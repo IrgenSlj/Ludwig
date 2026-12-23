@@ -361,6 +361,9 @@ impl<'a> Placed<'a> {
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
+            if let Surface::Turned(_) = &f.surface {
+                return Err(Unseen::Slanting { body: number, face });
+            }
             if let Surface::Cylinder(c) = &f.surface {
                 let lines = outline(c, &placed.flats[face], eye).ok_or(Unseen::Slanting { body: number, face })?;
                 all.extend(lines.into_iter().map(|l| Strand::line(number, [face; 2], l.map(|p| to.apply_point(p)))));
@@ -403,6 +406,8 @@ impl<'a> Placed<'a> {
                 let (high, beside) = (plane.signed_distance(p), plane.signed_distance(q));
                 rate.abs() > EDGE_ON && high.abs() > NEAR && -high / rate > 0.0 && there(-beside / rate)
             }
+            // A body with one is not drawn yet.
+            Surface::Turned(_) => false,
             Surface::Cylinder(c) => {
                 let Some((middle, half)) = c.sight(p, self.eye, NEAR) else { return false };
                 let on = (c.out(p) - c.radius).abs() <= NEAR;
@@ -445,6 +450,7 @@ fn outward(s: &Surface, p: Point3) -> Vec3 {
             let q = c.axis.to_uv(p);
             (c.axis.x() * q.x + c.axis.y() * q.y) * (c.way() / c.out(p))
         }
+        Surface::Turned(t) => t.front(p),
     }
 }
 

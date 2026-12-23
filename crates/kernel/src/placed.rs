@@ -1,7 +1,7 @@
 //! A body moved, turned or mirrored.
 
 use crate::body::Body;
-use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
+use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Turned, Vertex};
 use crate::fault::Fault;
 use ludwig_math::curve::Plane;
 use ludwig_math::transform::{Frame, Transform};
@@ -22,6 +22,7 @@ impl Body {
             let surface = match &f.surface {
                 Surface::Plane(p) => Surface::Plane(Plane { frame: frame(&p.frame) }),
                 Surface::Cylinder(c) => Surface::Cylinder(Cylinder { axis: frame(&c.axis), ..*c }),
+                Surface::Turned(t) => Surface::Turned(Turned { axis: frame(&t.axis), ..*t }),
             };
             let ring = |l: &std::ops::Range<usize>| {
                 let steps: Vec<Step> =

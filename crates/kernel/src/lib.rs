@@ -1,4 +1,4 @@
-//! Ludwig's solid kernel (`docs/KERNEL.md`), stages K1 and K2: closed bodies of flat and cylindrical faces, with
+//! Ludwig's solid kernel (`docs/KERNEL.md`), closed bodies of flat, cylindrical and turned faces, with
 //! straight edges and arcs.
 //!
 //! - [`Draft`]: a body as its maker describes it: vertices, arcs, and faces as loops of them. Anything may stand in it.
@@ -29,11 +29,12 @@ mod seen;
 mod surface;
 mod sweep;
 mod triangles;
+mod turned;
 
 pub use adapter::SolidKernel;
 pub use body::{Body, Counts, Joint};
 pub use boolean::{Join, Joined, Operand, Refusal, join};
-pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
+pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
 pub use fault::{Fault, Part};
 pub use measure::Measures;
 pub use section::{CutLoop, Section, Unclear};

@@ -3,7 +3,8 @@
 use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface};
 use crate::fault::{Fault, Part};
-use crate::surface::{across, holds};
+use crate::surface::{across, corners, holds};
+use crate::turned::RADIAN;
 use ludwig_math::area::loop_area;
 use ludwig_math::curve::Arc3;
 use ludwig_math::tol::{MAX_TOL, Tol};
@@ -38,6 +39,14 @@ pub(super) fn surfaces(body: &Body) -> Vec<Fault> {
                 }
             }
         }
+        if let Surface::Turned(_) = &f.surface {
+            let flat = body.flat(f);
+            let (low, high) = corners(&flat[0]);
+            let round = high.x - low.x >= std::f64::consts::TAU * RADIAN;
+            if flat.len() > 1 || flat[0].points.len() != 4 || !flat[0].closed || round {
+                faults.push(Fault::Patch { face });
+            }
+        }
     }
     faults
 }
@@ -53,6 +62,7 @@ fn strays(surface: &Surface, edge: &Course) -> f64 {
         }
         (Surface::Cylinder(_), Course::Straight([a, b])) => surface.off(a.lerp(*b, 0.5)),
         (Surface::Cylinder(c), Course::Round(a)) => level(c, a),
+        (Surface::Turned(t), _) => t.strays(edge),
     }
 }
 

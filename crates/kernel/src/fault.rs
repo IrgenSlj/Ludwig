@@ -39,13 +39,16 @@ pub enum Fault {
     Off { part: Part, face: usize, by: f64 },
     /// The face, or this loop of it, goes right round its cylinder.
     Round { face: usize, ring: usize },
+    /// The turned face is not one patch between two circles round its axis and two meridians.
+    Patch { face: usize },
     /// The loop runs the wrong way round for an outline (the first loop) or a hole (any other).
     Turned { face: usize, ring: usize },
     /// The hole lies outside the face's outline or inside another hole.
     Astray { face: usize, ring: usize },
     /// Two parts that do not join meet, or come nearer than their tolerances allow.
     Meet { a: Part, b: Part },
-    /// Whether these two parts meet is more than the check can tell: two cylinders whose axes are not parallel.
+    /// Whether these two parts meet is more than the check can tell: two round surfaces whose axes are
+    /// not one, or a turned one and a plane that slants to it.
     Unjudged { a: Part, b: Part },
     /// The two faces have the same vertices, so they lie on each other with nothing between.
     Folded { faces: [usize; 2] },
@@ -76,6 +79,7 @@ impl Fault {
             Fault::Unjudged { a, b } => (15, a, b),
             Fault::Folded { faces } => (16, Face(faces[0]), Face(faces[1])),
             Fault::InsideOut { face } => (17, Face(face), Face(face)),
+            Fault::Patch { face } => (18, Face(face), Face(face)),
         }
     }
 }
@@ -109,6 +113,7 @@ impl fmt::Display for Fault {
             Fault::Pinched { vertex, fans } => write!(f, "{fans} parts of the body touch only in vertex {vertex}"),
             Fault::Off { part, face, by } => write!(f, "{part} is {by} mm off the surface of face {face}"),
             Fault::Round { face, ring } => write!(f, "loop {ring} of face {face} goes right round its cylinder"),
+            Fault::Patch { face } => write!(f, "the turned face {face} is not one patch with four sides"),
             Fault::Turned { face, ring } => write!(f, "loop {ring} of face {face} runs the wrong way round"),
             Fault::Astray { face, ring } => write!(f, "hole {ring} of face {face} is not a hole in its outline"),
             Fault::Meet { a, b } => write!(f, "{a} and {b} meet, or are nearer than their tolerances"),

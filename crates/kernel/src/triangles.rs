@@ -2,11 +2,12 @@
 //! belongs to, so faces meet without gaps. In a flat face holes are joined to the outline by bridges, then corners that
 //! hold no other corner are cut off one by one (Held 2001, "FIST: fast industrial-strength triangulation of polygons").
 //! A round face is unrolled first, and there the corner that is narrowest round the axis goes first: no triangle is then
-//! much wider than a part of an arc, so all lie as close to the face as its arcs do.
+//! much wider than a part of an arc, so all lie as close to the face as its arcs do. A turned face is drawn in rows.
 
 use crate::body::{Body, Face, Joint};
-use crate::draft::{Cylinder, Surface};
-use crate::surface::Flat;
+use crate::draft::{Cylinder, Surface, Turned};
+use crate::surface::{Flat, corners};
+use crate::turned::RADIAN;
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::num::asin;
 use ludwig_math::predicates::{Orientation, orient2d};
@@ -46,12 +47,16 @@ pub struct Drawing {
 const PARTS: f64 = 4096.0;
 
 impl Fineness {
-    /// The number of parts of an arc. Two of one radius and sweep get the same number, whatever their last digits.
     fn parts(&self, arc: &Arc3) -> usize {
+        self.count(arc.circle.radius, arc.sweep)
+    }
+
+    /// The number of parts of an arc. Two of one radius and sweep get the same number, whatever their last digits.
+    fn count(&self, radius: f64, sweep: f64) -> usize {
         // A part `a` wide bows out by 2r sin²(a/4).
-        let s = (0.5 * self.bow / arc.circle.radius).clamp(0.0, 1.0);
+        let s = (0.5 * self.bow / radius).clamp(0.0, 1.0);
         let widest = (4.0 * asin(s.sqrt())).min(self.turn);
-        (arc.sweep / widest - 1e-6).ceil().clamp(1.0, PARTS) as usize
+        (sweep / widest - 1e-6).ceil().clamp(1.0, PARTS) as usize
     }
 }
 
@@ -73,7 +78,76 @@ impl Body {
         match &f.surface {
             Surface::Plane(p) => flat(p, &loops, points),
             Surface::Cylinder(c) => self.bent(f, c, fine, points),
+            Surface::Turned(t) => self.patch(f, t, fine),
         }
+    }
+
+    /// A turned face in rows, one a circle round the axis, each in as many parts as its own radius asks for. The first and the
+    /// last row and the ends of all are its edges' own points.
+    fn patch(&self, f: &Face, t: &Turned, fine: &Fineness) -> Option<Facets> {
+        // From the bottom left round to the left: a side that lies on the axis is missing.
+        let mut sides: [Option<Vec<Point3>>; 4] = [None, None, None, None];
+        for c in f.loops[0].clone() {
+            let way = self.step(c, t);
+            let mut all = self.along_edge(c, fine);
+            all.push(self.vertices[self.coedges[self.coedges[c].next].from].at);
+            sides[if way.y == 0.0 {
+                if way.x > 0.0 { 0 } else { 2 }
+            } else if way.y > 0.0 {
+                1
+            } else {
+                3
+            }] = Some(all);
+        }
+        let [low, right, top, left] = sides;
+        let right = right.unwrap_or_default();
+        let left: Vec<Point3> = left.unwrap_or_default().into_iter().rev().collect();
+        let top: Option<Vec<Point3>> = top.map(|t| t.into_iter().rev().collect());
+        let flat = &self.flat(f)[0];
+        let (from, to) = corners(flat);
+        let (angles, turn) = ([from.x / RADIAN, to.x / RADIAN], (to.x - from.x) / RADIAN);
+        let last = left.len() - 1;
+        // From pole to pole in one step there would be no room between.
+        if low.is_none() && top.is_none() && last < 2 {
+            return None;
+        }
+        let row = |k: usize| -> Vec<Point3> {
+            let s = from.y + (to.y - from.y) * k as f64 / last as f64;
+            let n = fine.count(t.meridian.at(s).x, turn);
+            let within = (1..n).map(|i| t.at(angles[0] + turn * i as f64 / n as f64, s));
+            std::iter::once(left[k]).chain(within).chain([right[k]]).collect()
+        };
+        let mut drawn = Facets::default();
+        let mut below: Option<Vec<Point3>> = low;
+        for k in 1..=last {
+            let above = if k == last { top.clone() } else { Some(row(k)) };
+            let first = drawn.points.len();
+            // On the axis all points of a row are one, which looks as many ways as the row beside it has parts.
+            let pole = |p: Point3, beside: &[Point3]| vec![p; beside.len() - 1];
+            let (a, b) = match (&below, &above) {
+                (Some(a), Some(b)) => (a.clone(), b.clone()),
+                (None, Some(b)) => (pole(left[0], b), b.clone()),
+                (Some(a), None) => (a.clone(), pole(left[last], a)),
+                (None, None) => return None,
+            };
+            let (m, n) = (a.len(), b.len());
+            match (&below, &above) {
+                (Some(_), Some(_)) => zip(m - 1, n - 1, first, &mut drawn.triangles),
+                (None, _) => drawn.triangles.extend((0..m).map(|i| [first + i, first + m + i + 1, first + m + i])),
+                (_, None) => drawn.triangles.extend((0..n).map(|i| [first + i, first + i + 1, first + m + i])),
+            }
+            for (row, other, own) in [(&a, &b, &below), (&b, &a, &above)] {
+                for (i, p) in row.iter().enumerate() {
+                    // A point on the axis looks as the middle of its triangle does.
+                    let at = if own.is_none() { other[i].lerp(other[i + 1], 0.5) } else { *p };
+                    let looks = Dir3::new(if own.is_none() { t.tip(*p, at) } else { t.front(at) });
+                    drawn.normals.push(looks.unwrap_or(t.axis.z()));
+                }
+            }
+            drawn.points.extend(a.into_iter().chain(b));
+            below = above;
+        }
+        Some(drawn)
     }
 
     /// How many parts a coedge is drawn in.
@@ -136,6 +210,21 @@ impl Body {
         };
         let normals = points.iter().map(out).collect::<Option<_>>()?;
         Some(Facets { triangles: Rings::joined(&loops)?.narrow()?, normals, points })
+    }
+}
+
+/// Triangles between two rows of `m` and `n` parts, the lower first: on from the row that is behind.
+fn zip(m: usize, n: usize, first: usize, all: &mut Vec<[usize; 3]>) {
+    let (mut i, mut j) = (0, 0);
+    while i < m || j < n {
+        let (a, b) = (first + i, first + m + 1 + j);
+        if j == n || i < m && (i + 1) * n <= (j + 1) * m {
+            all.push([a, a + 1, b]);
+            i += 1;
+        } else {
+            all.push([a, b + 1, b]);
+            j += 1;
+        }
     }
 }
 

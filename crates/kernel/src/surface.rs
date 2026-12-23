@@ -1,14 +1,17 @@
 //! A face's surface with coordinates of its own. A plane's are its own; a cylinder's are the angle times the radius and
 //! the height, the cylinder unrolled. There its level arcs and upright edges are straight, so a face on either is a
-//! flat region bounded by lines and arcs, seen from outside the solid.
+//! flat region bounded by lines and arcs, seen from outside the solid. A turned one's are the angle and the way along the
+//! meridian, where a circle round the axis is level and a meridian upright.
 
 use crate::body::{Body, Course, Face};
-use crate::draft::{Cylinder, Surface};
+use crate::draft::{Cylinder, Surface, Turned};
+use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::area::{Span, loop_winding};
 use ludwig_math::curve::Arc3;
+use ludwig_math::interval::Box3;
 use ludwig_math::num::atan2;
 use ludwig_math::tol::{REACH, RESOLUTION};
-use ludwig_math::vec::{Dir3, Point2, Point3, Vec2};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::TAU;
 
 /// Two directions at a smaller angle than this keep their distance all across model space, within a thousandth of a mm.
@@ -63,6 +66,7 @@ impl Surface {
         match self {
             Surface::Plane(plane) => plane.signed_distance(p).abs(),
             Surface::Cylinder(c) => (c.out(p) - c.radius).abs(),
+            Surface::Turned(t) => t.off(p),
         }
     }
 }
@@ -77,6 +81,7 @@ impl Body {
                 let flat = match &face.surface {
                     Surface::Plane(plane) => self.on_plane(l.clone(), |p| plane.to_uv(p), plane.normal().vec()),
                     Surface::Cylinder(c) => self.on_cylinder(l.clone(), c, middle.unwrap_or(0.0)),
+                    Surface::Turned(t) => self.on_turned(l.clone(), t),
                 };
                 // The holes go in the same turn as the outline.
                 middle.get_or_insert_with(|| across(&flat).map_or(0.0, |(a, b)| 0.5 * (a + b)));
@@ -116,6 +121,77 @@ impl Body {
         let closed = (x - points[0].x).abs() < 0.5 * c.round();
         Flat { spans: vec![Span::Line; points.len()], points, closed }
     }
+
+    /// Where a turned face reaches its axis it has no angle of its own. In these coordinates it is as wide there as elsewhere,
+    /// so the loop has two points for it, one either side.
+    fn on_turned(&self, l: std::ops::Range<usize>, t: &Turned) -> Flat {
+        let round = TAU * RADIAN;
+        let pole = |v: usize| half(&t.axis, self.vertices[v].at).0.x <= self.vertices[v].tol.mm();
+        let mut points: Vec<Point2> = vec![];
+        let mut last: Option<(Point2, bool)> = None;
+        for i in l.clone() {
+            let from = self.coedges[i].from;
+            let (q, angle) = half(&t.axis, self.vertices[from].at);
+            let own = RADIAN * if pole(from) { half(&t.axis, self.course(i).middle()).1 } else { angle };
+            let start = match last {
+                None => Point2::new(own, t.meridian.place(q, 0.0)),
+                // The outline keeps the face on its left: along the top it comes back, along the bottom it goes on.
+                Some((p, up)) if pole(from) => {
+                    let on = |by: f64| by - (by / round).floor() * round;
+                    Point2::new(if up { p.x - on(p.x - own) } else { p.x + on(own - p.x) }, p.y)
+                }
+                Some((p, _)) => Point2::new(own + ((p.x - own) / round).round() * round, t.meridian.place(q, p.y)),
+            };
+            let step = self.step(i, t);
+            points.push(start);
+            if pole(self.coedges[self.coedges[i].next].from) {
+                points.push(start + step);
+            }
+            last = Some((start + step, step.y > 0.0));
+        }
+        let off = last.map_or(Vec2::ZERO, |(p, _)| p - points[0]);
+        let closed =
+            off.y.abs() < 0.5 * t.meridian.round() && (off.x.abs() < 0.5 * round || pole(self.coedges[l.start].from));
+        Flat { spans: vec![Span::Line; points.len()], points, closed }
+    }
+
+    /// How far an edge of a turned face goes in the face's coordinates: round the axis, or along the meridian.
+    pub(crate) fn step(&self, coedge: usize, t: &Turned) -> Vec2 {
+        let z = t.axis.z();
+        match self.course(coedge) {
+            Course::Straight([a, b]) => {
+                let from = t.meridian.place(half(&t.axis, a).0, 0.0);
+                Vec2::new(0.0, t.meridian.place(half(&t.axis, b).0, from) - from)
+            }
+            Course::Round(arc) => {
+                let n = arc.circle.frame.z();
+                let ways = |same: bool| if same == self.along(coedge) { arc.sweep } else { -arc.sweep };
+                if n.dot(z).abs() > 0.5 {
+                    return Vec2::new(ways(n.dot(z) > 0.0) * RADIAN, 0.0);
+                }
+                let out = spoke(&t.axis, half(&t.axis, arc.middle()).1);
+                let ccw = n.vec().dot(out.cross(z.vec())) > 0.0;
+                Vec2::new(0.0, ways(ccw == t.meridian.ccw()) * arc.circle.radius)
+            }
+        }
+    }
+
+    /// The least and the greatest of `n · p` over a face.
+    pub(crate) fn reach(&self, face: &Face, flat: &[Flat], n: Vec3) -> (f64, f64) {
+        let mut all: Vec<(f64, f64)> = face.loops.iter().cloned().flatten().map(|c| self.course(c).reach(n)).collect();
+        if let Surface::Turned(t) = &face.surface {
+            let tops = t.tops(n).into_iter().filter(|p| covers(&face.surface, flat, *p));
+            all.extend(tops.map(|p| (p.to_vec().dot(n), p.to_vec().dot(n))));
+        }
+        all.into_iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (x, y)| (a.min(x), b.max(y)))
+    }
+
+    /// The smallest box along the axes that holds a face. A round one reaches farthest at an edge, or where it looks along an
+    /// axis.
+    pub(crate) fn face_box(&self, face: &Face, flat: &[Flat]) -> Box3 {
+        let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| self.reach(face, flat, n.vec()));
+        Box3 { min: Point3::new(x.0, y.0, z.0), max: Point3::new(x.1, y.1, z.1) }
+    }
 }
 
 /// The least and the greatest x of a loop's points.
@@ -123,21 +199,36 @@ pub(crate) fn across(l: &Flat) -> Option<(f64, f64)> {
     l.points.iter().fold(None, |r, p| Some(r.map_or((p.x, p.x), |(a, b): (f64, f64)| (a.min(p.x), b.max(p.x)))))
 }
 
+/// The corners of the box round a loop's points.
+pub(crate) fn corners(l: &Flat) -> (Point2, Point2) {
+    let first = l.points.first().copied().unwrap_or(Point2::ORIGIN);
+    l.points.iter().fold((first, first), |(a, b), p| {
+        (Point2::new(a.x.min(p.x), a.y.min(p.y)), Point2::new(b.x.max(p.x), b.y.max(p.y)))
+    })
+}
+
 /// A face's coordinates, for its points and edges: a round one's in the turn its outline lies in.
 pub(crate) struct Chart<'a> {
     surface: &'a Surface,
-    middle: f64,
+    middle: Point2,
 }
 
 impl<'a> Chart<'a> {
     pub fn new(surface: &'a Surface, outline: &Flat) -> Chart<'a> {
-        Chart { surface, middle: across(outline).map_or(0.0, |(a, b)| 0.5 * (a + b)) }
+        let (low, high) = corners(outline);
+        Chart { surface, middle: low.midpoint(high) }
     }
 
     pub fn flat(&self, p: Point3) -> Point2 {
         match self.surface {
             Surface::Plane(plane) => plane.to_uv(p),
-            Surface::Cylinder(c) => c.unrolled(p, self.middle),
+            Surface::Cylinder(c) => c.unrolled(p, self.middle.x),
+            Surface::Turned(t) => {
+                let ((q, angle), round) = (half(&t.axis, p), TAU * RADIAN);
+                let own = angle * RADIAN;
+                let turns = ((self.middle.x - own) / round).round();
+                Point2::new(own + turns * round, t.meridian.place(q, self.middle.y))
+            }
         }
     }
 
@@ -146,6 +237,7 @@ impl<'a> Chart<'a> {
         match self.surface {
             Surface::Plane(plane) => plane.at_uv(q),
             Surface::Cylinder(c) => rolled(c, q),
+            Surface::Turned(t) => t.at(q.x / RADIAN, q.y),
         }
     }
 
@@ -156,7 +248,7 @@ impl<'a> Chart<'a> {
                 let up = arc.circle.frame.z().dot(plane.normal()) > 0.0;
                 Span::Arc { center: plane.to_uv(arc.circle.frame.origin), ccw: up == along }
             }
-            Surface::Cylinder(_) => Span::Line,
+            Surface::Cylinder(_) | Surface::Turned(_) => Span::Line,
         }
     }
 }

@@ -1,14 +1,16 @@
-//! What a body measures: exact formulas for flat and cylindrical faces, summed with their rounding kept apart.
+//! What a body measures: exact formulas for flat and round faces, summed with their rounding kept apart.
 
 use crate::body::{Body, Face};
-use crate::draft::{Cylinder, Surface};
-use crate::surface::{Flat, across};
+use crate::draft::{Meridian, Surface, Turned};
+use crate::surface::Flat;
+use crate::turned::{RADIAN, spoke};
 use ludwig_math::area::loop_moments;
 use ludwig_math::curve::Plane;
 use ludwig_math::interval::Box3;
 use ludwig_math::num::{Sum, cos, sin};
 use ludwig_math::tol::{MAX_TOL, Tol};
-use ludwig_math::vec::{Point3, Vec3};
+use ludwig_math::vec::{Point2, Point3, Vec2, Vec3};
+use std::f64::consts::FRAC_PI_2;
 
 /// A body's volume in mm³, the area of all its faces in mm², and its centre of volume.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,7 +48,9 @@ impl Body {
     /// The smallest box along the axes that holds the body.
     pub fn bounds(&self) -> Box3 {
         let edges = (0..self.coedges.len()).map(|c| self.course(c).bounds());
-        edges.reduce(Box3::union).expect("a checked body has edges")
+        let edges = edges.reduce(Box3::union).expect("a checked body has edges");
+        let turned = self.faces.iter().filter(|f| matches!(f.surface, Surface::Turned(_)));
+        turned.fold(edges, |all, f| all.union(self.face_box(f, &self.flat(f))))
     }
 
     /// What one face lies on, looking out of the solid.
@@ -81,8 +85,14 @@ fn cone(body: &Body, f: &Face, tip: Point3) -> Cone {
     let flat = body.flat(f);
     match &f.surface {
         Surface::Plane(p) => of_plane(p, &flat, tip),
-        Surface::Cylinder(c) => of_cylinder(c, &flat, tip),
+        Surface::Cylinder(c) => of_round(&c.turned(), &loops(&flat, c.way() / c.radius, c.way()), tip),
+        Surface::Turned(t) => of_round(t, &loops(&flat, 1.0 / RADIAN, 1.0), tip),
     }
+}
+
+/// The loops of a round face by the angle and the way along the meridian.
+fn loops(flat: &[Flat], x: f64, y: f64) -> Vec<Vec<Point2>> {
+    flat.iter().map(|l| l.points.iter().map(|p| Point2::new(p.x * x, p.y * y)).collect()).collect()
 }
 
 /// A face's holes run the other way and take theirs away.
@@ -96,42 +106,78 @@ fn of_plane(p: &Plane, flat: &[Flat], tip: Point3) -> Cone {
     Cone { area: m.area, volume, moment: (center - tip) * (0.75 * volume) }
 }
 
-/// Integrals over the unrolled face by its upright edges alone (Green's theorem): with `x` the way round and `y` the
-/// height, `∫∫ g(x) yᵏ dx dy = ∮ G(x) yᵏ dy` where `G' = g`. On a level arc `dy` is nothing.
-fn of_cylinder(c: &Cylinder, flat: &[Flat], tip: Point3) -> Cone {
-    let (a, b) = across(&flat[0]).expect("a checked loop has points");
-    let (mid, r, way) = (0.5 * (a + b), c.radius, c.way());
-    let (sm, cm) = (sin(way * mid / r), cos(way * mid / r));
-    let (x, y, z) = (c.axis.x(), c.axis.y(), c.axis.z());
+/// Integrals over the unrolled face by its upright edges alone (Green's theorem): with `w` the angle and `s` the way along the
+/// meridian, `∫∫ g(w) h(s) dw ds = ∮ G(w) h(s) ds` where `G' = g`. On a circle round the axis `ds` is nothing.
+fn of_round(t: &Turned, flat: &[Vec<Point2>], tip: Point3) -> Cone {
+    let (a, b) = flat[0].iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.x), b.max(p.x)));
+    let mid = 0.5 * (a + b);
+    let z = t.axis.z();
     // Out of the axis at the middle of the face, and a quarter turn on.
-    let (out, on) = (x * cm + y * sm, y * cm - x * sm);
+    let (out, on) = (spoke(&t.axis, mid), t.axis.y() * cos(mid) - t.axis.x() * sin(mid));
     // From the tip to the axis, level with the tip, and how high the axis' origin is above it.
-    let to = c.axis.origin - tip;
+    let to = t.axis.origin - tip;
     let lift = to.dot(z.vec());
     let to = to - z * lift;
     let (d, e) = (to.dot(out), to.dot(on));
 
-    // Of 1, cos, sin, cos², cos sin and sin² of the angle from the middle; of the first three times the height too.
-    let mut flats = [Sum::default(); 6];
-    let mut highs = [Sum::default(); 3];
+    // The area; how far the face looks away from the tip; and that times the height, and times the way out and on.
+    let mut sums = [Sum::default(); 5];
     for l in flat {
-        for (i, p) in l.points.iter().enumerate() {
-            let q = l.points[(i + 1) % l.points.len()];
-            let (rise, height) = (q.y - p.y, 0.5 * (p.y + q.y) + lift);
-            let w = way * (0.5 * (p.x + q.x) - mid) / r;
-            let (s, h) = (sin(w), sin(0.5 * w));
-            let twice = 0.5 * sin(2.0 * w);
-            let g = [w, s, 2.0 * h * h, 0.5 * (w + twice), 0.5 * s * s, 0.5 * (w - twice)].map(|g| g * way * r * rise);
-            flats.iter_mut().zip(g).for_each(|(sum, g)| sum.add(g));
-            highs.iter_mut().zip(g).for_each(|(sum, g)| sum.add(g * height));
+        for (i, p) in l.iter().enumerate() {
+            let q = l[(i + 1) % l.len()];
+            if p.y == q.y {
+                continue;
+            }
+            let w = 0.5 * (p.x + q.x) - mid;
+            let (s, h, twice) = (sin(w), sin(0.5 * w), 0.5 * sin(2.0 * w));
+            // Up to this angle, of 1, cos, sin, cos², cos sin and sin².
+            let [g, c1, s1, cc, cs, ss] = [w, s, 2.0 * h * h, 0.5 * (w + twice), 0.5 * s * s, 0.5 * (w - twice)];
+            along(&t.meridian, p.y, q.y, |r, n, step| {
+                let high = r.y + lift;
+                // Straight out of the axis the face looks this far away from the tip, and `n.x` of what is aside of it.
+                let (a, r) = (n.x * r.x + n.y * high, r.x);
+                let away = (a * g + n.x * (d * c1 + e * s1)) * r * step;
+                sums[0].add(g * r * step);
+                sums[1].add(away);
+                sums[2].add(away * high);
+                sums[3].add((a * c1 + n.x * (d * cc + e * cs)) * r * r * step);
+                sums[4].add((a * s1 + n.x * (d * cs + e * ss)) * r * r * step);
+            });
         }
     }
-    let [area, c1, s1, cc, cs, ss] = flats.map(Sum::value);
-    let [area_h, c1_h, s1_h] = highs.map(Sum::value);
-    let through = d * c1 + e * s1 + r * area;
-    let moment = to * through
-        + z * (d * c1_h + e * s1_h + r * area_h)
-        + out * (r * (d * cc + e * cs + r * c1))
-        + on * (r * (d * cs + e * ss + r * s1));
-    Cone { area, volume: way * through / 3.0, moment: moment * (0.25 * way) }
+    let [area, away, up, outward, onward] = sums.map(Sum::value);
+    Cone { area, volume: away / 3.0, moment: (to * away + z * up + out * outward + on * onward) * 0.25 }
+}
+
+/// Places on the stretch from −1 to 1, either side of its middle, and their weights (Gauss and Legendre). Two add up a
+/// polynomial of degree 3 without error, which is all a line asks.
+const TWO: [(f64, f64); 1] = [(0.577_350_269_189_625_8, 1.0)];
+/// Twelve are off by less than rounding for sines of up to four times the angle over a quarter of a circle: by 10⁻¹⁸ at most.
+const TWELVE: [(f64, f64); 6] = [
+    (0.125_233_408_511_468_9, 0.249_147_045_813_402_8),
+    (0.367_831_498_998_180_2, 0.233_492_536_538_354_8),
+    (0.587_317_954_286_617_4, 0.203_167_426_723_065_9),
+    (0.769_902_674_194_304_7, 0.160_078_328_543_346_2),
+    (0.904_117_256_370_474_9, 0.106_939_325_995_318_4),
+    (0.981_560_634_246_719_3, 0.047_175_336_386_511_8),
+];
+
+/// Calls `f` with places along a meridian, the way the face looks there, and the length each stands for.
+fn along(m: &Meridian, from: f64, to: f64, mut f: impl FnMut(Point2, Vec2, f64)) {
+    let (places, parts): (&[_], f64) = match m {
+        Meridian::Line(_) => (&TWO, 1.0),
+        Meridian::Arc { circle, .. } => {
+            (&TWELVE, ((to - from).abs() / (FRAC_PI_2 * circle.radius) - 1e-9).ceil().max(1.0))
+        }
+    };
+    let step = 0.5 * (to - from) / parts;
+    for k in 0..parts as usize {
+        let middle = from + step * (2 * k + 1) as f64;
+        for (x, weight) in places {
+            for s in [middle - x * step, middle + x * step] {
+                let q = m.at(s);
+                f(q, m.front(q), weight * step);
+            }
+        }
+    }
 }

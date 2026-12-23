@@ -60,6 +60,20 @@ impl Course {
         }
     }
 
+    /// The least and the greatest of `n · p` along it.
+    pub fn reach(&self, n: Vec3) -> (f64, f64) {
+        match self {
+            Course::Straight(ends) => {
+                let [a, b] = ends.map(|p| p.to_vec().dot(n));
+                (a.min(b), a.max(b))
+            }
+            Course::Round(arc) => {
+                let (at, (low, high)) = (arc.circle.frame.origin.to_vec().dot(n), arc.reach(n));
+                (at + low, at + high)
+            }
+        }
+    }
+
     pub fn middle(&self) -> Point3 {
         match self {
             Course::Straight([a, b]) => a.lerp(*b, 0.5),

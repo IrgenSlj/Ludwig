@@ -1,6 +1,6 @@
 //! A body as its maker describes it, before any check.
 
-use ludwig_math::curve::Plane;
+use ludwig_math::curve::{Circle2, Line2, Plane};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point3};
@@ -30,11 +30,32 @@ pub struct Cylinder {
     pub hollow: bool,
 }
 
+/// A curve in the half plane out of an axis: `x` is the distance from the axis, `y` the height along it. It runs with the
+/// solid on its left, so seen from outside its way and the way round are to each other as `y` is to `x`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Meridian {
+    Line(Line2),
+    /// Counter-clockwise when the solid is within.
+    Arc {
+        circle: Circle2,
+        ccw: bool,
+    },
+}
+
+/// What a meridian sweeps when it is carried round the frame's z axis: a cone, a sphere or a ring.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turned {
+    pub axis: Frame,
+    pub meridian: Meridian,
+}
+
 /// What a face lies on. Its front looks out of the solid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Surface {
     Plane(Plane),
     Cylinder(Cylinder),
+    /// A face on it is one patch, between two circles round the axis and two meridians.
+    Turned(Turned),
 }
 
 impl Surface {

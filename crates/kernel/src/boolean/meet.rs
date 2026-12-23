@@ -88,6 +88,10 @@ pub(super) fn common(
             let across = c.axis.y() * to.x - c.axis.x() * to.y;
             Ok(lines(both, at, c.axis.origin, c.axis.z().vec(), (!touch).then_some(across)))
         }
+        // Turned ones never come here either.
+        (Surface::Turned(_), _) | (_, Surface::Turned(_)) => {
+            Err(Refusal::Slanting { parts: [0, 1].map(|s: usize| (OPERANDS[s], Part::Face(faces[s]))) })
+        }
     }
 }
 

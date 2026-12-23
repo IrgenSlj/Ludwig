@@ -163,7 +163,9 @@ impl KernelAdapter for SolidKernel {
         let source = |s: &Source| match *s {
             Source::Start => FaceSource::Start,
             Source::End => FaceSource::End,
-            Source::Side { ring, span } => FaceSource::Side { profile: ring, segment: span },
+            Source::Side { ring, span } | Source::Back { ring, span } => {
+                FaceSource::Side { profile: ring, segment: span }
+            }
         };
         let sources = made.sources.iter().map(|s| Some(source(s))).collect();
         Ok(self.keep(made.body, sources))
@@ -325,6 +327,7 @@ impl KernelAdapter for SolidKernel {
                     let n = c.axis.z().vec();
                     Surface::Cylinder { origin: xyz(c.axis.origin), axis: [n.x, n.y, n.z], radius: c.radius }
                 }
+                crate::draft::Surface::Turned(t) => Surface::Other(t.meridian.name().into()),
             };
             FaceInfo { surface, area_mm2: s.body.face_area(i).unwrap_or_default(), source: *source }
         };

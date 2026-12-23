@@ -1,6 +1,7 @@
 //! The parts of a body as the checks and the booleans look at them: edges once, faces in their own coordinates, how loose each is.
 
 use crate::body::{Body, Course, Joint};
+use crate::draft::Surface;
 use crate::fault::Part;
 use crate::surface::{Chart, Flat, covers};
 use ludwig_math::interval::Box3;
@@ -118,6 +119,9 @@ impl<'a> Parts<'a> {
             .map(|v| (On::Vertex(v), Box3::around([self.body.vertices[v].at]).expect("a point")));
         let edges = (0..self.joints.len()).map(|e| (On::Edge(e), self.course(e).bounds()));
         let faces = self.body.faces.iter().enumerate().map(|(i, f)| {
+            if let Surface::Turned(_) = f.surface {
+                return (On::Face(i), self.body.face_box(f, &self.flat[i]));
+            }
             let edges = f.loops.iter().cloned().flatten().map(|c| self.body.course(c).bounds());
             (On::Face(i), edges.reduce(Box3::union).expect("a face has edges"))
         });

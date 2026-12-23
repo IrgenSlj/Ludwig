@@ -9,7 +9,7 @@ use ludwig_math::tol::{MAX_TOL, Tol};
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point2};
 
-/// What made a face of a swept body.
+/// What made a face of a swept or a turned body.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Source {
     /// The region itself, where the sweep starts.
@@ -18,9 +18,11 @@ pub enum Source {
     End,
     /// The span from point `span` to the next of ring `ring`, in the caller's own numbers.
     Side { ring: usize, span: usize },
+    /// The same span on the far half of a whole turn.
+    Back { ring: usize, span: usize },
 }
 
-/// A swept body and the source of each face, by the face's number. Two faces never have the same source, however they
+/// A swept or turned body and the source of each face, by the face's number. Two faces never have the same source, however they
 /// lie: a name made from it needs no geometry.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sweep {

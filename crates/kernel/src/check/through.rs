@@ -1,7 +1,7 @@
 //! Where an edge goes through a surface: every place it reaches it, for the faces' check to ask whether the face is there.
 
 use crate::body::Course;
-use crate::draft::{Cylinder, Surface};
+use crate::draft::{Cylinder, Surface, Turned};
 use crate::near::parted;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
@@ -13,8 +13,8 @@ pub(crate) enum Way {
     /// It keeps to the surface, all along.
     On,
     /// It reaches it in these places alone, if any.
-    At([Option<Point3>; 2]),
-    /// A cylinder and an arc about another direction.
+    At(Vec<Point3>),
+    /// A round surface, and an edge that lies neither level nor in one plane with its axis.
     Unjudged,
 }
 
@@ -52,7 +52,7 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
         (Course::Round(arc), Surface::Cylinder(c)) => {
             let (low, high) = arc.reach(c.axis.z().vec());
             if high - low > limit {
-                return Way::Unjudged;
+                return about(&c.turned(), edge, limit, tol);
             }
             let center = c.axis.to_local(arc.circle.frame.origin);
             let of_arc = Circle2 { center: Point2::new(center.x, center.y), radius: arc.circle.radius };
@@ -60,8 +60,18 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
             let Some(flat) = hits(circle_circle_2d(&own, &of_arc, tol)) else { return Way::On };
             flat.map(|q| q.map(|q| c.axis.to_world(Point3::new(q.x, q.y, center.z))))
         }
+        (_, Surface::Turned(t)) => return about(t, edge, limit, tol),
     };
-    Way::At(all.map(|p| p.filter(|p| edge.distance(*p) <= limit)))
+    let all = all.into_iter().flatten();
+    Way::At(all.filter(|p| edge.distance(*p) <= limit).collect())
+}
+
+fn about(t: &Turned, edge: &Course, limit: f64, tol: Tol) -> Way {
+    match t.meets(edge, limit, tol) {
+        None => Way::Unjudged,
+        Some(None) => Way::On,
+        Some(Some(all)) => Way::At(all.into_iter().filter(|p| edge.distance(*p) <= limit).collect()),
+    }
 }
 
 /// Where a straight edge meets a cylinder; `None` when it runs along it.

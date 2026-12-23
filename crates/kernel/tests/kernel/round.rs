@@ -88,11 +88,11 @@ fn a_turned_arched_frame_measures_the_same_bits_everywhere() {
     let m = Body::new(moved(arched(110.0, 1090.0), &turn)).unwrap().measures();
     let bits = [m.volume, m.area, m.centroid.x, m.centroid.y, m.centroid.z].map(f64::to_bits);
     let pinned = [
-        0x418e_4250_d883_8051,
+        0x418e_4250_d883_804e,
         0x4141_65f1_7b4f_4dd1,
         0x4079_73b9_9023_489a,
-        0x408b_48f4_ad53_4ba2,
-        0x403d_a555_0fa1_35c9,
+        0x408b_48f4_ad53_4ba3,
+        0x403d_a555_0fa1_35c8,
     ];
     assert_eq!(bits, pinned, "{bits:#x?}");
 }

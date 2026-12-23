@@ -75,6 +75,7 @@ fn cut(b: &Body, plane: &Plane) -> Result<Section, Unclear> {
             let off = match b.face_surface(l.faces[i]).unwrap() {
                 Surface::Plane(f) => f.signed_distance(middle),
                 Surface::Cylinder(c) => c.axis.to_uv(middle).to_vec().length() - c.radius,
+                Surface::Turned(_) => unreachable!("nothing here is turned"),
             };
             assert!(off.abs() < 3e-6 && plane.signed_distance(middle).abs() < 3e-6, "piece {i} of {l:?}");
         }

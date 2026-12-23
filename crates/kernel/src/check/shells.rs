@@ -74,6 +74,8 @@ pub(crate) fn inside(body: &Body, p: Point3) -> Option<bool> {
 /// Whether a ray from a point goes through a shell an odd number of times. The solid angle of a round face has no closed
 /// form. A ray that grazes a face or comes near an edge tells nothing, so another is cast; `None` if none is clear.
 fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
+    // No ray need go farther: a face lies within the reach of its corners, or of a ring's own size beyond them.
+    let far = 4.0 * body.vertices.iter().fold(1.0, |far: f64, v| far.max(v.at.distance(p)));
     let clear = |n: u32| {
         // Directions spread evenly and in no pattern a building has.
         let (h, turn) = (1.0 - (2.0 * f64::from(n) + 1.0) / 40.0, 2.399_963_229_728_653 * f64::from(n) + 0.3);
@@ -81,7 +83,7 @@ fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
         let along = Vec3::new(flat * cos(turn), flat * sin(turn), h);
         let mut times = 0;
         for f in body.faces.iter().filter(|f| f.shell == shell) {
-            for q in struck(&f.surface, p, along)? {
+            for q in struck(&f.surface, p, along, far)? {
                 // Wider than an edge may be off its place, and than rounding moves the place a ray strikes.
                 let near = |c: usize| {
                     let ends = [c, body.coedges[c].next].map(|c| body.vertices[body.coedges[c].from].tol.mm());
@@ -99,7 +101,7 @@ fn pierces(body: &Body, shell: usize, p: Point3) -> Option<bool> {
 }
 
 /// Where a ray strikes a surface; `None` when it grazes it.
-fn struck(surface: &Surface, p: Point3, along: Vec3) -> Option<Vec<Point3>> {
+fn struck(surface: &Surface, p: Point3, along: Vec3, far: f64) -> Option<Vec<Point3>> {
     let ways = match surface {
         Surface::Plane(plane) => {
             let steep = along.dot(plane.normal().vec());
@@ -119,6 +121,7 @@ fn struck(surface: &Surface, p: Point3, along: Vec3) -> Option<Vec<Point3>> {
                 _ => return None,
             }
         }
+        Surface::Turned(t) => t.struck(p, along, far)?,
     };
     Some(ways.into_iter().filter(|t| *t > 0.0).map(|t| p + along * t).collect())
 }

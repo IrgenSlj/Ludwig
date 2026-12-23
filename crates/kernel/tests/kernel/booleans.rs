@@ -453,7 +453,7 @@ fn what_slants_to_a_round_face_is_refused_by_name() {
     let block = prism(&rect(-9.0, -9.0, 9.0, 9.0), &[], 10.0, 30.0);
     let tools = [
         ("a pin through its side", across(-20.0, 40.0), "Face Face"),
-        ("one that ends in it", across(0.0, 40.0), "Arc Face"),
+        ("one that ends in it", across(0.0, 40.0), "Face Face"),
         ("a slanting block over its end", moved(block, &turned(Dir3::X, 20.0)), "Face Face"),
     ];
     for (what, tool, parts) in tools {

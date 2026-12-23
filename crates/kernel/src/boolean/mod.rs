@@ -10,11 +10,11 @@ mod meet;
 mod split;
 
 use crate::body::Body;
-use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
+use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Turned, Vertex};
 use crate::fault::{Fault, Part};
 use crate::near::point_segment;
 use crate::parts::Parts;
-use crate::surface::Flat;
+use crate::surface::{Flat, corners};
 use contact::contacts;
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::sorted::sort_by;
@@ -178,6 +178,7 @@ fn back(surface: Surface) -> Surface {
     match surface {
         Surface::Plane(p) => Surface::Plane(p.reversed()),
         Surface::Cylinder(c) => Surface::Cylinder(Cylinder { hollow: !c.hollow, ..c }),
+        Surface::Turned(t) => Surface::Turned(Turned { meridian: t.meridian.back(), ..t }),
     }
 }
 
@@ -189,8 +190,14 @@ fn reversed(l: &[Half]) -> Vec<Half> {
 fn place(split: &Split, s: usize, f: usize, piece: &Loops) -> Option<Place> {
     let (own, other) = (&split.sides[s], &split.sides[1 - s]);
     let chart = own.chart(f);
-    let flat: Vec<Flat> = piece.iter().map(|l| split.flat(&chart, l)).collect();
-    let p = chart.solid(inner(&flat)?);
+    let p = if let Surface::Turned(_) = own.body.faces[f].surface {
+        // Never cut, so its middle speaks for it.
+        let (low, high) = corners(&own.flat[f][0]);
+        chart.solid(low.midpoint(high))
+    } else {
+        let flat: Vec<Flat> = piece.iter().map(|l| split.flat(&chart, l)).collect();
+        chart.solid(inner(&flat)?)
+    };
     if let Some((_, same)) = split.level[s][f].iter().find(|(g, _)| other.covers(*g, p)) {
         return Some(if *same { Place::Same } else { Place::Opposite });
     }
