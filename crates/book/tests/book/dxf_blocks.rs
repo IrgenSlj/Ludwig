@@ -7,6 +7,7 @@ use ludwig_book::dxf::read::{Answers, Ask, Drawing, Unread, asked, read};
 use ludwig_book::layer::LayerDef;
 use ludwig_book::pen::{Colour, Dash};
 use ludwig_book::{Point2, Vec2};
+use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Span;
 
 /// A file in mm; groups are given on one line, a code and its value in turn.
@@ -94,7 +95,7 @@ fn copies_in_copies_lie_where_the_format_puts_them() {
 }
 
 #[test]
-fn a_copy_stretched_one_way_keeps_its_lines_and_draws_its_curves_as_arcs() {
+fn a_copy_stretched_one_way_keeps_its_lines_and_makes_ellipses_of_its_arcs() {
     let things = "0 LINE 10 0 20 0 11 10 21 10 0 CIRCLE 10 0 20 0 40 5 0 ARC 10 0 20 0 40 5 50 0 51 90 \
                   0 LWPOLYLINE 10 0 20 0 42 1 10 9 20 0 0 LWPOLYLINE 10 0 20 0 10 9 20 3 0 TEXT 10 1 20 1 40 7 1 HALL";
     let read = drawn(&block("b", "10 0 20 0", things), "0 INSERT 2 b 10 0 20 0 41 2 42 3");
@@ -102,13 +103,9 @@ fn a_copy_stretched_one_way_keeps_its_lines_and_draws_its_curves_as_arcs() {
     let want = [p(20.0, 30.0), p(10.0, 0.0), p(0.0, 15.0), p(18.0, 0.0), p(18.0, 9.0)];
     assert!(ends.iter().zip(want).all(|(a, b)| a.distance(b) < 1e-9) && ends.len() == 5, "{ends:?}");
     assert!(counted(&read.unread).is_empty());
-    let changed = [
-        ("ARC drawn as arcs that lie within 0.01 mm of it", 1),
-        ("CIRCLE drawn as arcs that lie within 0.01 mm of it", 1),
-        ("LWPOLYLINE drawn as arcs that lie within 0.01 mm of it", 1),
-        ("TEXT stretched, set in plain letters", 1),
-    ];
-    assert_eq!(counted(&read.changed), changed);
+    assert_eq!(counted(&read.changed), [("TEXT stretched, set in plain letters", 1)]);
+    let round = |n: usize| paths(&read)[n].curves().iter().all(|c| matches!(c, Curve::Free(_)));
+    assert_eq!([0, 1, 2, 3, 4].map(round), [false, true, true, true, false]);
     assert!((notes(&read)[0].0.em - 30.0).abs() < 1e-9, "as high as the copy is");
 }
 

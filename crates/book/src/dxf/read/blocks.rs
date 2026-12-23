@@ -161,7 +161,8 @@ impl Thing<'_> {
 
     /// Whether it may be read as arcs near its own curve, near enough at the size it is read at and no larger.
     fn is_free(&self) -> bool {
-        self.copy.is_none() && matches!(self.r.kind(), "ELLIPSE" | "SPLINE" | "HATCH")
+        let ours = || self.r.int(71) <= 3 && self.r.text(41).is_none();
+        self.copy.is_none() && (self.r.kind() == "HATCH" || self.r.kind() == "SPLINE" && !ours())
     }
 
     /// Whether it is an outline of edges, whose ends are joined when they are near at the size it is read at.

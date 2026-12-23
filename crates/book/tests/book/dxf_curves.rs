@@ -1,46 +1,32 @@
-//! Free curves read in as arcs (D2h): each lies within a hundredth of a millimetre of the true curve, which is worked
-//! out here by another formula, and runs on smoothly where the curve does.
+//! Free curves read in: an ellipse and a cubic exactly (F3), any other as arcs within a hundredth of a millimetre (D2h).
+//! The true curve is worked out here by another formula, and what is read runs on smoothly where it does.
 
 use crate::dxf::p;
 use crate::dxf_blocks::{block, drawn};
 use crate::dxf_read::{counted, in_unit, mm, paths};
 use ludwig_book::dxf::read::Drawing;
 use ludwig_book::{Point2, Vec2};
-use ludwig_plane::curve::Curve;
-use ludwig_plane::path::Path;
+use ludwig_plane::curve::{Curve, Way};
+use ludwig_plane::path::{Path, Span};
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 const WITHIN: f64 = 0.01;
 
-/// How far `q` is from a line or an arc, its ends included.
+/// How far `q` is from a curve, its ends included.
 fn off(c: &Curve, q: Point2) -> f64 {
-    let ends = c.ends().unwrap();
-    let to_ends = q.distance(ends.0).min(q.distance(ends.1));
-    match c {
-        Curve::Arc(a) => {
-            let turn = |v: Vec2| v.y.atan2(v.x);
-            let from = turn(a.start() - a.center());
-            let way = if a.ccw() { 1.0 } else { -1.0 };
-            let swept = |v: Vec2| ((turn(v) - from) * way).rem_euclid(TAU);
-            let within = swept(q - a.center()) <= swept(a.end() - a.center());
-            if within { (q.distance(a.center()) - a.radius()).abs() } else { to_ends }
-        }
-        _ => {
-            let along = ends.1 - ends.0;
-            let t = ((q - ends.0).x * along.x + (q - ends.0).y * along.y) / along.length().powi(2);
-            if (0.0..=1.0).contains(&t) { q.distance(ends.0 + along * t) } else { to_ends }
-        }
-    }
+    c.nearest(q).unwrap().1.distance(q)
 }
 
 /// The path runs along `curve` from 0 to 1, end to end, no farther from it than it may. Gives the number of its spans.
 fn follows(path: &Path, curve: impl Fn(f64) -> Point2) -> usize {
     assert!(path.start().distance(curve(0.0)) < 1e-6 && path.end().distance(curve(1.0)) < 1e-6);
+    let arcs = path.curves().iter().any(|c| matches!(c, Curve::Arc(_)));
+    let within = if arcs { WITHIN } else { 1e-6 };
     let mut at = 0;
     for n in 0..=20_000 {
         let q = curve(f64::from(n) / 20_000.0);
         // In order along the path, so that a loop left out would show.
-        while off(&path.curves()[at], q) > WITHIN {
+        while off(&path.curves()[at], q) > within {
             at += 1;
             assert!(at < path.curves().len(), "{q:?} is off the path");
         }
@@ -51,16 +37,10 @@ fn follows(path: &Path, curve: impl Fn(f64) -> Point2) -> usize {
 
 /// The most its direction turns where one span meets the next.
 fn corner(path: &Path) -> f64 {
-    let way = |c: &Curve, end: bool| match c {
-        Curve::Arc(a) => {
-            let arm = if end { a.end() } else { a.start() } - a.center();
-            Vec2::new(-arm.y, arm.x) * if a.ccw() { 1.0 } else { -1.0 }
-        }
-        _ => c.ends().unwrap().1 - c.ends().unwrap().0,
-    };
+    let way = |c: &Curve, t: f64| c.tangent(t).vec();
     let turn = |w: &[Curve]| {
-        let (a, b) = (way(&w[0], true), way(&w[1], false));
-        (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y).abs()
+        let (a, b) = (way(&w[0], 1.0), way(&w[1], 0.0));
+        a.cross(b).atan2(a.dot(b)).abs()
     };
     path.curves().windows(2).map(turn).fold(0.0, f64::max)
 }
@@ -71,18 +51,17 @@ fn only(d: &Drawing) -> &Path {
     paths(d)[0]
 }
 
-fn told(kind: &str) -> String {
-    format!("{kind} drawn as arcs that lie within 0.01 mm of it")
-}
-
 #[test]
-fn an_ellipse_is_followed_by_few_arcs() {
+fn an_ellipse_is_read_as_one() {
     let oval = |t: f64| p(100.0 + 800.0 * t.cos() - 300.0 * t.sin(), 50.0 + 600.0 * t.cos() + 400.0 * t.sin());
     let whole = mm("0 ELLIPSE 10 100 20 50 11 800 21 600 40 0.5 41 0 42 6.283185307179586");
     let path = only(&whole);
     let spans = follows(path, |t| oval(t * TAU));
-    assert!(path.closed() && spans <= 128 && corner(path) < 1e-6, "{spans} spans, {}", corner(path));
-    assert_eq!(counted(&whole.changed), [(told("ELLIPSE").as_str(), 1)]);
+    assert!(path.closed() && spans == 2 && corner(path) < 1e-9, "{spans} spans, {}", corner(path));
+    let way = Way::Ellipse { center: p(100.0, 50.0), long: Vec2::new(800.0, 600.0), ratio: 0.5, ccw: true };
+    let ways = path.spans().map(|s| if let Span::Free { way, .. } = s { Some(way) } else { None });
+    assert_eq!(ways.collect::<Vec<_>>(), [Some(way); 2]);
+    assert!(whole.changed.is_empty());
     // Without its parameters it is whole too, and with a turn that the file rounds up or down.
     for whole in ["", "41 0 42 6.2831853", "41 0 42 6.2831854"] {
         assert_eq!(only(&mm(&format!("0 ELLIPSE 10 100 20 50 11 800 21 600 40 0.5 {whole}"))), path);
@@ -93,11 +72,17 @@ fn an_ellipse_is_followed_by_few_arcs() {
     // Its plane turned over, the axis stays and it runs the other way.
     let under = mm(&format!("0 ELLIPSE 10 100 20 50 11 800 21 600 40 0.5 41 0 42 {FRAC_PI_2} 230 -1"));
     follows(only(&under), |t| oval(-t * FRAC_PI_2));
-    // In metres, and ten times wider for the same tolerance: a pair of arcs errs by the cube of its length, so about
-    // twice the arcs.
     let wide = in_unit(6, "0 ELLIPSE 10 0 20 0 11 10 21 0 40 0.5");
-    let spans = follows(only(&wide), |t| p(10_000.0 * (t * TAU).cos(), 5_000.0 * (t * TAU).sin()));
-    assert!(spans <= 280, "{spans} spans");
+    assert_eq!(follows(only(&wide), |t| p(10_000.0 * (t * TAU).cos(), 5_000.0 * (t * TAU).sin())), 2);
+    // An axis is the longer one, whichever the file says; with both as long it is arcs of a circle.
+    let tall = mm("0 ELLIPSE 10 0 20 0 11 10 21 0 40 3");
+    assert_eq!(follows(only(&tall), |t| p(10.0 * (t * TAU).cos(), 30.0 * (t * TAU).sin())), 2);
+    let round = mm("0 ELLIPSE 10 0 20 0 11 10 21 0 40 1");
+    let arc = |c: &Curve| matches!(c, Curve::Arc(a) if a.center() == p(0.0, 0.0) && a.radius() == 10.0);
+    assert!(only(&round).curves().iter().all(arc) && only(&round).closed());
+    // One too flat for an ellipse is lines.
+    let flat = mm("0 ELLIPSE 10 0 20 0 11 10 21 0 40 1e-8");
+    assert!(only(&flat).curves().iter().all(|c| matches!(c, Curve::Seg(_))));
 }
 
 #[test]
@@ -165,29 +150,35 @@ impl Spline {
 const FOUR: [f64; 8] = [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
 
 #[test]
-fn a_spline_is_followed_by_arcs() {
+fn a_spline_is_read_as_cubics_or_followed_by_arcs() {
     let wave = [(0.0, 0.0), (100.0, 300.0), (250.0, -200.0), (400.0, 100.0), (420.0, 500.0), (700.0, 0.0)];
     let many = [0.0, 0.0, 0.0, 0.0, 2.0, 5.0, 6.0, 6.0, 6.0, 6.0];
     let mut round = Spline::new(2, &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], &[(500.0, 0.0), (500.0, 500.0), (0.0, 500.0)]);
     round.weights = vec![1.0, 0.5_f64.sqrt(), 1.0];
     let loose: Vec<f64> = (0..10).map(f64::from).collect();
-    for (name, s, most) in [
-        ("knots apart", Spline::new(3, &many, &wave), 128),
-        ("not held at its ends", Spline::new(3, &loose, &wave), 84),
-        ("of degree 5", Spline::new(5, &[[0.0; 6], [1.0; 6]].concat(), &wave), 84),
-        ("a loop", Spline::new(3, &FOUR, &[(0.0, 0.0), (900.0, 500.0), (-500.0, 500.0), (400.0, 0.0)]), 84),
+    let same = Spline { weights: vec![0.7; 6], ..Spline::new(3, &many, &wave) };
+    for (name, s, exact, most) in [
+        ("knots apart", Spline::new(3, &many, &wave), true, 3),
+        ("one weight for all", same, true, 3),
+        ("of degree 2", Spline::new(2, &[0.0, 0.0, 0.0, 2.0, 5.0, 6.0, 7.0, 7.0, 7.0], &wave), true, 4),
+        ("not held at its ends", Spline::new(3, &loose, &wave), true, 3),
+        ("of degree 5", Spline::new(5, &[[0.0; 6], [1.0; 6]].concat(), &wave), false, 84),
+        ("a loop", Spline::new(3, &FOUR, &[(0.0, 0.0), (900.0, 500.0), (-500.0, 500.0), (400.0, 0.0)]), true, 1),
         (
             "its first two points in one",
             Spline::new(3, &FOUR, &[(0.0, 0.0), (0.0, 0.0), (90.0, 80.0), (200.0, 0.0)]),
-            24,
+            true,
+            1,
         ),
-        ("a quarter of a circle by weights", round, 2),
+        ("a quarter of a circle by weights", round, false, 2),
     ] {
         let read = mm(&s.file());
         let path = only(&read);
         let spans = follows(path, |t| s.at(t));
         assert!(spans <= most && corner(path) < 0.02, "{name}: {spans} spans, {}", corner(path));
-        assert_eq!(counted(&read.changed), [(told("SPLINE").as_str(), 1)], "{name}");
+        assert!(path.curves().iter().all(|c| matches!(c, Curve::Free(_)) == exact), "{name}");
+        assert_eq!(counted(&read.changed).len(), usize::from(!exact), "{name}");
+        assert!(exact || counted(&read.changed) == [("SPLINE drawn as arcs that lie within 0.01 mm of it", 1)]);
     }
 }
 

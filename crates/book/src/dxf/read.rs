@@ -1,6 +1,6 @@
 //! DXF read in (D2c): the lines, arcs, circles, polylines and text of a file's model as items of a figure, in mm at true
-//! size, with its blocks as blocks or laid out ([`blocks`], D2e, R3), its paragraphs line by line ([`words`], D2h), its free curves as arcs
-//! ([`curves`]) and its filled areas ([`hatches`]).
+//! size, with its blocks as blocks or laid out ([`blocks`], D2e, R3), its paragraphs line by line
+//! ([`words`], D2h), its free curves ([`curves`]) and its filled areas ([`hatches`]).
 //!
 //! A drawing program's file holds much more than that, so nothing is passed over in silence: every kind of thing that
 //! is not read is counted with its reason, and so is everything that is kept but changed. The unit is the one the file
@@ -426,7 +426,7 @@ struct Entity<'a> {
 impl Entity<'_> {
     fn read(&self, changed: &mut Keyed<String, usize>) -> Result<(Body, Place), Why> {
         let r = self.r;
-        let exact = |path| Ok(Outline { path: sound(path)?, free: false });
+        let exact = |path| Ok(Outline { path: sound(path)?, near: false });
         if let "XLINE" | "RAY" = r.kind() {
             let (at, along) = (point(r, 10, &self.map)?, self.map.dir(r.at(11).ok_or(DAMAGED)?.to_vec()));
             let line = Construction::through(at, at + along, r.kind() == "XLINE").filter(|c| c.path().is_some());
@@ -454,7 +454,7 @@ impl Entity<'_> {
             "TEXT" | "ATTRIB" | "ATTDEF" => return self.label(),
             _ => Err(""),
         }?;
-        if line.free {
+        if line.near {
             drawn_as_arcs(changed, r);
         }
         // As wide on the figure's own sheet as on paper at the usual scale.
@@ -529,16 +529,15 @@ impl Entity<'_> {
     }
 }
 
-/// A path read, and whether it follows a free curve.
+/// A path read, and whether arcs stand for some of it.
 struct Outline {
     path: path::Path,
-    free: bool,
+    near: bool,
 }
 
 impl Outline {
     fn free(curve: curves::Drawn) -> Result<Outline, Why> {
-        let free = curve.spans.iter().any(|s| matches!(s, Span::Arc { .. }));
-        Ok(Outline { path: sound(path::Path::new(curve.start, &curve.spans, Tol::RESOLUTION))?, free })
+        Ok(Outline { path: sound(path::Path::new(curve.start, &curve.spans, Tol::RESOLUTION))?, near: curve.near })
     }
 }
 
@@ -557,7 +556,7 @@ fn drawn_as_arcs(changed: &mut Keyed<String, usize>, r: &Record) {
 /// A polyline's vertices as `map` lays them.
 fn polyline_in(vertices: Vec<(Point2, f64)>, closed: bool, map: &Map) -> Result<Outline, Why> {
     if map.even || vertices.iter().all(|v| v.1 == 0.0) {
-        Ok(Outline { path: sound(polyline(&laid(vertices, map)?, closed))?, free: false })
+        Ok(Outline { path: sound(polyline(&laid(vertices, map)?, closed))?, near: false })
     } else {
         Outline::free(curves::polyline(&vertices, closed, map)?)
     }

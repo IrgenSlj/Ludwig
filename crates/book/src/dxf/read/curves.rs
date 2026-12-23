@@ -1,15 +1,17 @@
-//! Free curves as arcs (D2h): an ellipse, a spline, and a circle or an arc in a copy that stretches it.
+//! Free curves of a file: an ellipse, a spline, and a circle or an arc in a copy that stretches it.
 //!
-//! Our paths are lines and arcs, so such a curve is drawn as arcs that lie within [`ludwig_plane::biarc::WITHIN`] of it, and that is told.
-//! Each is first cut into Bézier pieces with weights, which say it exactly and stay exact when stretched; a piece is
-//! halved until two arcs, one running smoothly into the other, lie close enough to it.
+//! A piece of an ellipse is one, and a spline up to the third degree without weights is a chain of cubics; both are
+//! exact (F3). What we have no curve for, a spline with weights or of a higher degree, is drawn as arcs that lie within
+//! [`ludwig_plane::biarc::WITHIN`] of it, and that is told (D2h). Its Bézier pieces, which stay exact when stretched,
+//! are halved until two arcs, one running smoothly into the other, lie close enough.
 
 use super::blocks::Map;
 use super::{DAMAGED, FAR, Record, TILTED, Why, placed_at, point};
 use crate::{Point2, Vec2};
 use ludwig_math::num as maths;
-use ludwig_math::tol::{EXTENT, RESOLUTION};
+use ludwig_math::tol::{EXTENT, RESOLUTION, Tol};
 use ludwig_plane::biarc::{Biarc, FLAT, off_line};
+use ludwig_plane::curve::{Free, Way};
 use ludwig_plane::path::Span;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -42,11 +44,13 @@ pub(super) struct Drawn {
     pub start: Point2,
     at: Point2,
     pub spans: Vec<Span>,
+    /// Whether arcs stand for some of it.
+    pub near: bool,
 }
 
 impl Drawn {
     pub fn from(start: Point2) -> Drawn {
-        Drawn { start, at: start, spans: Vec::new() }
+        Drawn { start, at: start, spans: Vec::new(), near: false }
     }
 
     pub fn line(&mut self, to: Point2) {
@@ -61,7 +65,49 @@ impl Drawn {
         if !pieces.iter().flatten().all(|&p| near(let_go(p))) {
             return Err(FAR);
         }
-        pieces.iter().for_each(|piece| self.piece(piece, HALVINGS));
+        pieces.iter().for_each(|piece| self.exact(piece, HALVINGS));
+        Ok(())
+    }
+
+    /// A piece as a cubic, or in two where it comes back to its start; as lines and arcs where it is straight, or not a
+    /// cubic.
+    fn exact(&mut self, piece: &[Held], halvings: u8) {
+        let Some((a, b, to)) = cubic(piece) else { return self.piece(piece, HALVINGS) };
+        let chord = to - self.at;
+        let long = chord.length();
+        if long <= RESOLUTION && [a, b].iter().any(|p| self.at.distance(*p) > RESOLUTION) && halvings > 0 {
+            let (first, second) = halves(piece);
+            self.exact(&first, halvings - 1);
+            return self.exact(&second, halvings - 1);
+        }
+        let straight = [a, b].iter().all(|p| chord.cross(*p - self.at).abs() <= RESOLUTION * long);
+        let way = Way::Cubic { a, b };
+        if straight || Free::new(self.at, way, to, Tol::RESOLUTION).is_err() {
+            return self.piece(piece, HALVINGS);
+        }
+        self.push(Span::Free { way, to });
+    }
+
+    /// Round `center` from `center` + `a` cos t + `b` sin t at one t to that at another, no more than once, and to `end`
+    /// when that is known better.
+    fn round(&mut self, center: Point2, a: Vec2, b: Vec2, from: f64, to: f64, end: Point2) -> Result<(), Why> {
+        // The two radii may lie at a slant to each other; the axes are where the radius is longest and shortest.
+        let turn = 0.5 * maths::atan2(2.0 * a.dot(b), a.dot(a) - b.dot(b));
+        let (x, y) = (maths::cos(turn), maths::sin(turn));
+        let (long, short) = (a * x + b * y, b * x - a * y);
+        let (far, near, ccw) = (long.length(), short.length(), a.cross(b) > 0.0);
+        // All the way round is two halves, the second from the point opposite.
+        let opposite = center + (center - self.at);
+        let ends = if end == self.at { vec![opposite, end] } else { vec![end] };
+        let round = (far - near).abs() <= RESOLUTION / 2.0;
+        let way = Way::Ellipse { center, long, ratio: near / far, ccw };
+        if Free::new(self.at, way, ends[0], Tol::RESOLUTION).is_err() {
+            // Too flat or too small for an ellipse, or outside model space.
+            return self.curve(&turning(center, a, b, from, to, end));
+        }
+        for to in ends {
+            self.push(if round { Span::Arc { center, to, ccw } } else { Span::Free { way, to } });
+        }
         Ok(())
     }
 
@@ -70,7 +116,7 @@ impl Drawn {
         let start = self.start;
         if self.at != start
             && self.at.distance(start) <= RESOLUTION
-            && let Some(Span::Line { to } | Span::Arc { to, .. }) = self.spans.last_mut()
+            && let Some(Span::Line { to } | Span::Arc { to, .. } | Span::Free { to, .. }) = self.spans.last_mut()
         {
             *to = start;
         }
@@ -89,12 +135,30 @@ impl Drawn {
             return self.line(to);
         }
         if let Some(arcs) = arcs(&points, from).filter(|a| a.fits(|t| along(piece, t))) {
+            self.near = true;
             arcs.spans.into_iter().for_each(|span| self.push(span));
             return;
         }
         let (first, second) = halves(piece);
         self.piece(&first, halvings - 1);
         self.piece(&second, halvings - 1);
+    }
+}
+
+/// A piece up to the third degree without weights as a cubic: its two inner control points and its end.
+fn cubic(piece: &[Held]) -> Option<(Point2, Point2, Point2)> {
+    let weight = piece[0][2];
+    if piece.iter().any(|p| (p[2] - weight).abs() > 1e-12 * weight) {
+        return None;
+    }
+    let (first, last) = (let_go(piece[0]), let_go(piece[piece.len() - 1]));
+    match piece[1..piece.len() - 1] {
+        [a] => {
+            let third = |p: Point2| p + (let_go(a) - p) * (2.0 / 3.0);
+            Some((third(first), third(last), last))
+        }
+        [a, b] => Some((let_go(a), let_go(b), last)),
+        _ => None,
     }
 }
 
@@ -130,12 +194,12 @@ fn along(piece: &[Held], t: f64) -> Point2 {
     let_go(rest[0])
 }
 
-/// The curve `center` + `a` cos t + `b` sin t from one t to another, at most a quarter turn to a piece.
-fn turning(center: Point2, a: Vec2, b: Vec2, from: f64, to: f64) -> Vec<Piece> {
+/// The curve `center` + `a` cos t + `b` sin t from one t to another, where `last` is; at most a quarter turn to a piece.
+fn turning(center: Point2, a: Vec2, b: Vec2, from: f64, to: f64, last: Point2) -> Vec<Piece> {
     let count = ((to - from) / FRAC_PI_2).ceil().max(1.0);
     let step = (to - from) / count;
     let at = |t: f64| a * maths::cos(t) + b * maths::sin(t);
-    let end = |n: f64| held(center + at(from + step * n));
+    let end = |n: f64| held(if n == count { last } else { center + at(from + step * n) });
     (0..count as u8)
         .map(|n| {
             let n = f64::from(n);
@@ -146,26 +210,17 @@ fn turning(center: Point2, a: Vec2, b: Vec2, from: f64, to: f64) -> Vec<Piece> {
         .collect()
 }
 
-/// Pieces drawn from where the first starts.
-fn drawn(pieces: &[Piece]) -> Result<Drawn, Why> {
-    let mut out = Drawn::from(let_go(pieces[0][0]));
-    out.curve(pieces)?;
-    out.close();
-    Ok(out)
-}
-
-/// The same between two parameters, all the way round when they are one place.
+/// The curve `center` + `a` cos t + `b` sin t between two parameters, all the way round when they are one place.
 pub(super) fn turned_part(center: Point2, a: Vec2, b: Vec2, from: f64, to: f64) -> Result<Drawn, Why> {
     let round = (to - from).rem_euclid(TAU);
     let whole = round.min(TAU - round) < 1e-6;
-    let mut pieces = turning(center, a, b, from, from + if whole { TAU } else { round });
-    if whole {
-        let start = pieces[0][0];
-        if let Some(end) = pieces.last_mut().and_then(|p| p.last_mut()) {
-            *end = start;
-        }
-    }
-    drawn(&pieces)
+    let at = |t: f64| center + a * maths::cos(t) + b * maths::sin(t);
+    let mut out = Drawn::from(at(from));
+    let to = from + if whole { TAU } else { round };
+    let end = if whole { out.start } else { at(to) };
+    out.round(center, a, b, from, to, end)?;
+    out.close();
+    Ok(out)
 }
 
 /// A polyline with bulges in a copy that stretches it.
@@ -183,11 +238,7 @@ pub(super) fn polyline(vertices: &[(Point2, f64)], closed: bool, map: &Map) -> R
         let arm = a - center;
         let sweep = 4.0 * maths::atan2(bulge.abs(), 1.0);
         let up = left(arm) * bulge.signum();
-        let mut pieces = turning(map.point(center), map.far(arm), map.far(up), 0.0, sweep);
-        if let Some(end) = pieces.last_mut().and_then(|p| p.last_mut()) {
-            *end = held(to);
-        }
-        out.curve(&pieces)?;
+        out.round(map.point(center), map.far(arm), map.far(up), 0.0, sweep, to)?;
     }
     out.close();
     Ok(out)
@@ -255,7 +306,10 @@ impl Spline {
             .filter(|&k| knots[k] < knots[k + 1])
             .map(|k| (0..=degree).map(|j| blossom(&controls, knots, degree, k, j)).collect())
             .collect();
-        if pieces.is_empty() { Err(DAMAGED) } else { drawn(&pieces) }
+        let mut out = Drawn::from(let_go(pieces.first().ok_or(DAMAGED)?[0]));
+        out.curve(&pieces)?;
+        out.close();
+        Ok(out)
     }
 }
 

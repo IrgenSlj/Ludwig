@@ -162,19 +162,21 @@ fn what_a_copy_would_not_draw_the_same_is_laid_out() {
     assert_eq!(views(1).1, [true; 5], "a solid area has no lines to turn");
 }
 
-/// A curve comes in as arcs within 0.01 mm of it at the size it is read at, so a symbol drawn small and placed large is read
-/// as large as it is placed.
+/// A curve we have no kind for comes in as arcs within 0.01 mm of it at the size it is read at, so a symbol drawn small
+/// and placed large is read as large as it is placed. An ellipse is one at any size.
 #[test]
 fn a_free_curve_is_as_near_in_a_large_copy() {
+    let copies = "0 INSERT 2 o 10 0 20 0 0 INSERT 2 o 10 0 20 0 41 2000 42 2000 0 INSERT 2 o 10 0 20 0 41 1000 42 1000";
     let oval = "0 ELLIPSE 10 0 20 0 11 1 21 0 40 0.5 41 0 42 6.283185307179586";
-    let made = kept(&file(
-        "",
-        &block("o", "10 0 20 0", oval),
-        "0 INSERT 2 o 10 0 20 0 0 INSERT 2 o 10 0 20 0 41 2000 42 2000 0 INSERT 2 o 10 0 20 0 41 1000 42 1000",
-    ));
+    assert_eq!(kept(&file("", &block("o", "10 0 20 0", oval), copies)).blocks.len(), 1);
+    // A quarter of a circle by weights, stretched to a quarter of the ellipse.
+    let part = "0 SPLINE 70 8 71 2 40 0 40 0 40 0 40 1 40 1 40 1 41 1 41 0.7071067811865476 41 1 \
+                10 1 20 0 30 0 10 1 20 0.5 30 0 10 0 20 0.5 30 0";
+    let made = kept(&file("", &block("o", "10 0 20 0", part), copies));
     assert_eq!(made.blocks.len(), 2, "one at its own size, one for the large copies");
     for (points, ..) in &drawn(&made)[1..] {
         let long = points.iter().map(|q| q.x).fold(0.0, f64::max);
+        assert!(points.len() > 8);
         for q in points {
             let on = (q.x / long).powi(2) + (q.y / long * 2.0).powi(2);
             assert!((on.sqrt() - 1.0).abs() * long < 0.03, "{q:?}");

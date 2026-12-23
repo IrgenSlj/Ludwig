@@ -145,6 +145,11 @@ fn round_and_free_edges_are_followed() {
     let back = mm(&of_edges(&["72 1 10 0 20 0 11 90 21 0", arch]));
     near(&back, 0.6 * 90.0 * 90.0);
     assert!(hatch::contains(hatches(&back)[0], p(45.0, 60.0)) && !hatch::contains(hatches(&back)[0], p(45.0, 70.0)));
+    assert!(counted(&read.changed).is_empty(), "a cubic is one");
+    let weights =
+        arch.replace("73 0", "73 1").replace("10 0 20 90", "10 0 20 90 42 2").replace("20 0 97", "20 0 42 1 97");
+    let weights = weights.replacen("10 0 20 0", "10 0 20 0 42 1", 1).replace("10 90 20 90", "10 90 20 90 42 2");
+    let read = mm(&of_edges(&[&weights, "72 1 10 90 20 0 11 0 21 0"]));
     assert_eq!(counted(&read.changed), [("HATCH drawn as arcs that lie within 0.01 mm of it", 1)]);
 }
 

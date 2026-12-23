@@ -33,9 +33,9 @@ What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module t
   drawings of a real house every line of 722 and 793 is where it was. A file whose blocks draw more than a million things is refused.
 - **Paragraphs** (D2h) come in as one label to a line. A label of several lines keeps to the left and has our spacing, so a
   paragraph in the middle of a room, or one spaced to a form, would shift. The price is that its lines are edited one by one.
-- **Free curves** (D2h) come in as arcs that lie within 0.01 mm of them at true size, and that is told. Every command and every file we write
-  knows lines and arcs, so such a curve can be trimmed, offset, measured and sent on at once. A metre-long ellipse takes about
-  120 arcs; ten times finer would take about twice as many. The curve itself is not kept: that waits for a curve of our own (K6).
+- **Free curves:** an ellipse, a stretched circle or arc, and a spline up to the third degree without weights come in and go
+  out exactly (F3, 2026-12-23). A spline with weights or of a higher degree comes in as arcs that lie within 0.01 mm of it at
+  true size (D2h), and that is told: every command knows arcs, so it can be trimmed, offset and sent on at once.
 - **Hatches** (D2h) come in as ours. A solid area keeps its colour and how much shows through it, its own or its layer's: a real plan
   fills whole floors, and our black would bury what lies under them. A pattern keeps the file's own lines, so it
   stays where and as large as it was. Each area with its holes is a hatch of its own. Edges in any order are put end to end, and

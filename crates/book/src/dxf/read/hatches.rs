@@ -77,12 +77,12 @@ impl Entity<'_> {
         if count > MOST {
             return Err(" with too many outlines");
         }
-        let mut free = false;
+        let mut near = false;
         let mut rings = Vec::new();
         for _ in 0..count {
             let parts =
                 if file.count(92)? & 2 != 0 { vec![outline(&mut file, &map)?] } else { edges(&mut file, &map)? };
-            free |= parts.iter().any(|p| p.free);
+            near |= parts.iter().any(|p| p.near);
             rings.extend(self::rings(&parts)?);
         }
         let islands = file.count(75)?;
@@ -121,7 +121,7 @@ impl Entity<'_> {
         if out.is_empty() {
             return Err(DAMAGED);
         }
-        if free {
+        if near {
             drawn_as_arcs(changed, r);
         }
         if r.int(450) == 1 {
@@ -178,7 +178,7 @@ fn edges(file: &mut Groups, map: &Map) -> Result<Vec<Outline>, Why> {
                 if a.distance(b) <= SAME {
                     continue;
                 }
-                Outline { path: sound(Path::new(a, &[Span::Line { to: b }], Tol::RESOLUTION))?, free: false }
+                Outline { path: sound(Path::new(a, &[Span::Line { to: b }], Tol::RESOLUTION))?, near: false }
             }
             2 => arc(file, map)?,
             3 => oval(file, map)?,
@@ -213,7 +213,7 @@ fn arc(file: &mut Groups, map: &Map) -> Result<Outline, Why> {
     let (start, last) = (end(from), if whole { end(from) } else { end(to) });
     let half = whole.then(|| Span::Arc { center: at, to: at + (at - start), ccw });
     let spans: Vec<Span> = half.into_iter().chain([Span::Arc { center: at, to: last, ccw }]).collect();
-    Ok(Outline { path: sound(Path::new(start, &spans, Tol::RESOLUTION))?, free: false })
+    Ok(Outline { path: sound(Path::new(start, &spans, Tol::RESOLUTION))?, near: false })
 }
 
 fn oval(file: &mut Groups, map: &Map) -> Result<Outline, Why> {
