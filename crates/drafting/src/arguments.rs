@@ -17,6 +17,9 @@ const ROWS: &[(&str, &[&str])] = &[
     ("polygon", &["sides", "vertex", "side_midpoint"]),
     ("trim", &["pick", "boundaries"]),
     ("extend", &["pick", "boundaries"]),
+    ("break", &["item", "at", "to"]),
+    ("join", &["items"]),
+    ("equal_parts", &["item", "count"]),
     ("fillet", &["picks", "radius"]),
     ("chamfer", &["picks", "setbacks"]),
     ("offset", &["item", "side", "distance", "join"]),
@@ -254,7 +257,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "item",
-        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, of the label that says something else, or of the copy to take apart."}"#,
+        r#"{"type":"string","minLength":1,"description":"The id of the path to offset, break or part, of the label that says something else, or of the copy to take apart."}"#,
     ),
     ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
     (
@@ -271,7 +274,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "items",
-        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer."}"#,
+        r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer. Joined, the first keeps its id and its look."}"#,
     ),
     ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
     (
@@ -280,11 +283,11 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "to",
-        r##"{"$ref":"#/$defs/ref","description":"Where it ends. It only sets the direction: a construction line has no end, a section and an elevation are as wide as the model."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"Where it ends. For a break, what lies between at and here goes, of a closed path the shorter way round; left out, nothing goes. Else it only sets the direction: a construction line has no end, a section and an elevation are as wide as the model."}"##,
     ),
     (
         "at",
-        r##"{"$ref":"#/$defs/ref","description":"A point inside the region; for a block, where its origin goes; for a list, its top left corner, or left out the page's."}"##,
+        r##"{"$ref":"#/$defs/ref","description":"A point inside the region; for a break, where on the path; for a block, where its origin goes; for a list, its top left corner, or left out the page's."}"##,
     ),
     (
         "block",
@@ -339,7 +342,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "count",
-        r#"{"type":"integer","minimum":2,"description":"Places round base, the original's included; give base and count in place of columns, rows and spacing."}"#,
+        r#"{"type":"integer","minimum":2,"description":"Places round base, the original's included; give base and count in place of columns, rows and spacing. Or how many even parts, 1000 at most."}"#,
     ),
     ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
     ("factor", r#"{"type":"number"}"#),

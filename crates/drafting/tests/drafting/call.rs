@@ -110,6 +110,16 @@ fn each_advertised_example_is_a_successful_dry_call() {
         layer: None,
         body: Body::Path(Path::new(PlanePath::new(Point2::new(40.0, 40.0), &spans, TOL).unwrap(), 1.0)),
     };
+    // A line on from the wall, which the join example makes one with it.
+    let end = path(r.sheet().item(&ItemId("wall".into())).unwrap()).end();
+    let up = Point2::new(end.x, end.y + 50.0);
+    let next = Edit::Add {
+        sheet: r.pad.active_sheet().clone(),
+        id: ItemId("next".into()),
+        pen: r.pad.style().pen,
+        layer: None,
+        body: Body::Path(Path::new(ludwig_drafting::refs::segment(end, up, TOL).unwrap(), 1.0)),
+    };
     // The figure the view example shows, under the page, with a room of its own to extrude.
     let page = r.pad.active_sheet().clone();
     let plan = Edit::AddSheet {
@@ -187,6 +197,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         &mut History::default(),
         vec![
             stop,
+            next,
             room,
             plan,
             floor,

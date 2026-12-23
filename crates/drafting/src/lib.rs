@@ -21,6 +21,7 @@ mod extrude;
 mod family;
 mod figure;
 mod import;
+mod join;
 mod kept_view;
 mod label;
 mod layers;
@@ -29,6 +30,7 @@ pub mod mark;
 mod move_edge;
 mod offset;
 mod operator;
+mod part;
 mod part_list;
 mod place_view;
 mod print_look;
@@ -67,7 +69,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 46] = [
+pub static ENTRIES: [Entry; 49] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -185,6 +187,45 @@ pub static ENTRIES: [Entry; 46] = [
                 cut::extend_call,
                 r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#,
             )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "break",
+        cmd: &ludwig::BREAK,
+        name: "Break",
+        kind: Kind::Plug(Plug {
+            id: "exact_break",
+            make: part::break_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(part::break_call, r#"{"item":"wall","at":{"on":"middle","curve":{"item":"wall"}}}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "join",
+        cmd: &ludwig::JOIN,
+        name: "Join",
+        kind: Kind::Plug(Plug {
+            id: "exact_join",
+            make: join::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(join::call, r#"{"items":["wall","next"]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "equal_parts",
+        cmd: &ludwig::EQUAL_PARTS,
+        name: "Equal parts",
+        kind: Kind::Plug(Plug {
+            id: "exact_equal_parts",
+            make: part::parts_tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(part::parts_call, r#"{"item":"wall","count":4}"#)),
         }),
         medium: None,
     },

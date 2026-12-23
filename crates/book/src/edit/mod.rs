@@ -145,8 +145,9 @@ pub enum Edit {
         path: ludwig_plane::path::Path,
         /// The old span each new one continues, and with it its name; `None` for a new one.
         kept: Vec<Option<usize>>,
-        /// The old spans that went on in other paths of the sheet, such as one this batch adds for a split.
-        moved: Vec<(usize, CurveRef)>,
+        /// Where stretches of the old spans went on: in other paths of the sheet, such as one this batch adds for a split, or
+        /// in new spans of this one.
+        moved: Vec<Went>,
     },
     /// Draw the item with another pen.
     Restyle {
@@ -474,6 +475,36 @@ fn bump(meta: &mut Meta, stamp: Stamp) {
     meta.version += 1;
     meta.nonce = stamp.nonce;
     meta.at_ms = stamp.at_ms;
+}
+
+/// A stretch of an old span that is now a curve of its own, so what was kept on the span is found there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Went {
+    /// The old span, by its index.
+    pub span: usize,
+    pub to: CurveRef,
+    /// The old span's parameters where the new curve starts and ends: the other way round when it runs back, and beyond 0
+    /// or 1 when the new curve reaches further.
+    pub from: f64,
+    pub till: f64,
+}
+
+impl Went {
+    /// The whole span, run as before.
+    pub fn whole(span: usize, to: CurveRef) -> Self {
+        Self { span, to, from: 0.0, till: 1.0 }
+    }
+
+    /// The new curve's parameter where the old one had `t`; `None` when that lies in no part of it.
+    fn at(&self, t: f64) -> Option<f64> {
+        const NEAR: f64 = 1e-12;
+        let u = (t - self.from) / (self.till - self.from);
+        match u {
+            _ if u.abs() <= NEAR => Some(0.0),
+            _ if (u - 1.0).abs() <= NEAR => Some(1.0),
+            _ => (u > 0.0 && u < 1.0).then_some(u),
+        }
+    }
 }
 
 /// Applies a batch as one undo step; on any refusal nothing changes.

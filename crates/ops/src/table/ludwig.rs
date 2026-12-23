@@ -41,6 +41,12 @@ pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
 pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT");
 pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
 pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA");
+/// Cuts a path in two at a point, or takes out what lies between two.
+pub static BREAK: C = op("break", "Break", F::Sketch, T::Draw, "BR");
+/// Gives a path a corner at every even part of its length, to snap to.
+pub static EQUAL_PARTS: C = op("equal_parts", "Equal parts", F::Sketch, T::Draw, "DIV");
+/// Makes one path of the selected lines whose ends meet.
+pub static JOIN: C = on_selection("join", "Join", "J");
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
 /// Keeps the loops of the region under a point as closed paths.
@@ -144,6 +150,9 @@ pub static ROWS: &[&C] = &[
     &EXTEND,
     &FILLET,
     &CHAMFER,
+    &BREAK,
+    &EQUAL_PARTS,
+    &JOIN,
     &BOUNDARY,
     &NEW_FIGURE,
     &IMPORT_DXF,

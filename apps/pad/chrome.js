@@ -39,6 +39,11 @@ const COMBINE = {
   intersect: 'Pick the part whose common piece stays · Esc ends',
   split: 'Pick one straight line across it · Esc ends',
 };
+/** Break's two ways, by what is picked already. */
+const BREAK = [
+  ['Pick the path to break · Tab takes a piece out', 'Pick where it breaks'],
+  ['Pick the path to take a piece out of · Tab for one point', 'Pick where the piece starts', 'Pick where it ends'],
+];
 const ARRAYS = [
   {
     name: 'Columns × rows', hint: 'Pick a base point, then the place of the next copy across and up',
@@ -263,6 +268,8 @@ export class Chrome {
       : 'Pick the centre, then a vertex');
     else if (s.tool === 'trim') say.push('Pick the portion to remove');
     else if (s.tool === 'extend') say.push('Pick near the end to extend');
+    else if (s.tool === 'break') say.push(BREAK[st.choice?.[0] ? 1 : 0][st.selected] ?? '');
+    else if (s.tool === 'equal_parts') say.push('Type how many parts, then pick the path');
     else if (s.tool === 'fillet' || s.tool === 'chamfer') say.push(st.selected
       ? 'Pick the second side to keep'
       : 'Pick the first side to keep');
@@ -298,14 +305,14 @@ export class Chrome {
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
     if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
     const hasMode = ['mirror', 'circle', 'arc', 'rectangle', 'polygon', 'offset', 'move_edge', 'named_value', 'array'].includes(s.tool) || polylineMode || figure || block;
-    if (st.choice && !hasMode && !COMBINE[s.tool] && !['place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
+    if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');
     const box = this.el.hint;
     // Seen in 3D too, but only beside its key: Split is the drawing's and waits there.
     box.classList.toggle('solids', Boolean(COMBINE[s.tool] && this.tools.active()));
     const tangent = s.tool === 'circle' && st.choice?.[0] === 3;
     const polygon = s.tool === 'polygon';
-    const corner = ['fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude'].includes(s.tool);
+    const corner = ['equal_parts', 'fillet', 'chamfer', 'offset', 'move_edge', 'place_view', 'place_block', 'extrude'].includes(s.tool);
     const array = s.tool === 'array';
     const copies = this.copyFields.render(s);
     box.classList.toggle('numeric-tool', tangent || polygon || corner || array || copies);
@@ -324,15 +331,15 @@ export class Chrome {
     this.cornerLength.hidden = !corner;
     if (st.limited_length != null) say.push(`Radius limited to ${Number(st.limited_length.toPrecision(10))}`);
     if (corner) {
-      const label = { fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', place_block: 'Turned, degrees', extrude: 'Depth' }[s.tool];
-      this.cornerLength.title = ['place_view', 'place_block'].includes(s.tool) ? label : `${label} in sheet units`;
+      const label = { equal_parts: 'Parts', fillet: 'Fillet radius', chamfer: 'Setback on each side', offset: 'Offset distance', move_edge: 'Distance', place_view: 'N of 1:N', place_block: 'Turned, degrees', extrude: 'Depth' }[s.tool];
+      this.cornerLength.title = ['place_view', 'place_block', 'equal_parts'].includes(s.tool) ? label : `${label} in sheet units`;
       this.cornerLength.setAttribute('aria-label', this.cornerLength.title);
       this.cornerLength.placeholder = label;
-      this.cornerLength.min = s.tool === 'place_block' ? '' : '0';
+      this.cornerLength.min = { place_block: '', equal_parts: '2' }[s.tool] ?? '0';
       this.cornerLength.required = !['move_edge', 'place_block'].includes(s.tool);
     }
     // Move edge follows the pointer until a number is typed; the others start from their usual one.
-    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { move_edge: '', place_view: '50', place_block: '', extrude: '' }[s.tool] ?? this.cornerLength.defaultValue;
+    if (!corner || this.cornerTool !== s.tool) this.cornerLength.value = { equal_parts: '2', move_edge: '', place_view: '50', place_block: '', extrude: '' }[s.tool] ?? this.cornerLength.defaultValue;
     this.cornerTool = s.tool;
     this.polygonSides.hidden = !polygon;
     if (!polygon) this.polygonSides.value = this.polygonSides.defaultValue;

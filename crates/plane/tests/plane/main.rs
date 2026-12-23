@@ -14,6 +14,7 @@ mod hit;
 mod letter;
 mod nearest;
 mod offset;
+mod parts;
 mod path;
 mod place;
 mod region;

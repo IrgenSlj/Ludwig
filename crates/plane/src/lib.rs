@@ -41,6 +41,7 @@ pub mod guide;
 pub mod hit;
 pub mod letter;
 pub mod offset;
+pub mod parts;
 pub mod path;
 pub mod place;
 pub mod region;

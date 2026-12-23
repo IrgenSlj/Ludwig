@@ -2,7 +2,7 @@
 
 use crate::refs::{self, CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
-use ludwig_book::edit::Edit;
+use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::Ink;
@@ -10,6 +10,7 @@ use ludwig_book::model::{self, Body, Item, ItemId};
 use ludwig_book::paint;
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::cut::{self, End, Fault};
+use ludwig_plane::parts;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
@@ -37,17 +38,43 @@ pub(crate) fn extend_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String
     Operation::Extend.call(args, cx)
 }
 
-struct Change {
-    id: ItemId,
-    ink: Ink,
-    scale: f64,
-    paths: Vec<Piece>,
+/// A path of the sheet in one or more pieces, the first in its place.
+pub(crate) struct Change {
+    pub(crate) id: ItemId,
+    pub(crate) ink: Ink,
+    pub(crate) scale: f64,
+    pub(crate) paths: Vec<Piece>,
 }
 
 pub(crate) struct Piece {
     pub(crate) path: Path,
-    /// The span of the cut path that each span continues.
-    sources: Vec<Option<usize>>,
+    /// What each span is of the cut path.
+    sources: Vec<Source>,
+}
+
+/// What a span is of the path that was cut.
+#[derive(Clone, Copy)]
+enum Source {
+    New,
+    /// This span, or what is left of it: it keeps the name.
+    Span(usize),
+    /// The stretch of a span between two of its parameters.
+    Stretch(usize, f64, f64),
+}
+
+impl Source {
+    fn kept(&self) -> Option<usize> {
+        if let Source::Span(i) = self { Some(*i) } else { None }
+    }
+
+    /// Where it went, now that it is `to`.
+    fn went(&self, to: CurveRef) -> Option<Went> {
+        match *self {
+            Source::New => None,
+            Source::Span(span) => Some(Went::whole(span, to)),
+            Source::Stretch(span, from, till) => Some(Went { span, to, from, till }),
+        }
+    }
 }
 
 impl Piece {
@@ -56,25 +83,49 @@ impl Piece {
     ) -> Result<Option<Self>, &'static str> {
         let mut sources = Vec::new();
         let path = path_from(parts.into_iter().map(|(curve, source)| {
-            sources.push(source);
+            sources.push(source.map_or(Source::New, Source::Span));
             curve
         }))?;
         Ok(path.map(|path| Self { path, sources }))
     }
 
+    /// The pieces of a cut path, end to end; `None` of none.
+    pub(crate) fn of(parts: &[parts::Piece]) -> Result<Option<Self>, &'static str> {
+        let whole = |p: &parts::Piece| p.from == 0.0 && p.till == 1.0;
+        let source = |p| if whole(p) { Source::Span(p.span) } else { Source::Stretch(p.span, p.from, p.till) };
+        let path = path_from(parts.iter().map(|p| p.curve))?;
+        Ok(path.map(|path| Self { path, sources: parts.iter().map(source).collect() }))
+    }
+
+    /// The old span each new one continues whole.
+    fn kept(&self) -> Vec<Option<usize>> {
+        self.sources.iter().map(Source::kept).collect()
+    }
+
     pub(crate) fn edit(self, sheet: model::SheetId, id: ItemId) -> Edit {
-        Edit::RebuildPath { sheet, id, path: self.path, kept: self.sources, moved: Vec::new() }
+        let kept = self.kept();
+        Edit::RebuildPath { sheet, id, path: self.path, kept, moved: Vec::new() }
     }
 }
 
 impl Change {
-    fn edits(self, cx: &mut Cx) -> Vec<Edit> {
+    pub(crate) fn edits(self, cx: &mut Cx) -> Vec<Edit> {
         let mut paths = self.paths.into_iter();
         let first = paths.next().expect("a cut keeps at least one path");
         let (mut moved, mut edits) = (Vec::new(), Vec::new());
+        let kept = first.kept();
+        if let Some(Body::Path(was)) = cx.active().and_then(|s| s.item(&self.id)).map(|i| &i.body)
+            && let Some(now) = was.names.rebuilt(was.count(), &kept)
+        {
+            let of = |(i, source): (usize, &Source)| {
+                let to = CurveRef { item: self.id.clone(), span: now.name(i) };
+                source.went(to).filter(|_| source.kept().is_none())
+            };
+            moved.extend(first.sources.iter().enumerate().filter_map(of));
+        }
         for piece in paths {
             let id = cx.ids.item(cx.book.sheet(cx.sheet));
-            let of = |(span, source): (usize, &Option<usize>)| Some(((*source)?, CurveRef { item: id.clone(), span }));
+            let of = |(span, source): (usize, &Source)| source.went(CurveRef { item: id.clone(), span });
             moved.extend(piece.sources.iter().enumerate().filter_map(of));
             let body = Body::Path(model::Path::new(piece.path, self.scale));
             let Ink { pen, layer } = self.ink.clone();
@@ -83,11 +134,11 @@ impl Change {
             edits.extend(item.and_then(|item| group::kept(cx.sheet, item, &id)));
         }
         let (sheet, id) = (cx.sheet.clone(), self.id);
-        edits.insert(0, Edit::RebuildPath { sheet, id, path: first.path, kept: first.sources, moved });
+        edits.insert(0, Edit::RebuildPath { sheet, id, path: first.path, kept, moved });
         edits
     }
 
-    fn preview(self) -> Outcome {
+    pub(crate) fn preview(self) -> Outcome {
         let parts = self
             .paths
             .into_iter()
@@ -139,7 +190,7 @@ impl Operation {
             Self::Trim => trim_path(path, span, near, boundaries)?,
             Self::Extend => vec![Piece {
                 path: extend_path(path, span, near, boundaries)?,
-                sources: (0..body.count()).map(Some).collect(),
+                sources: (0..body.count()).map(Source::Span).collect(),
             }],
         };
         Ok(Change { id: key.item.clone(), ink: cx.book.ink(item), scale: body.scale, paths })

@@ -9,7 +9,7 @@
 //! - a measured number is measured again where its points, its place or its sheet's scale changed.
 
 use super::change::check_body;
-use super::{Change, Stamp, State, bump};
+use super::{Change, Stamp, State, Went, bump};
 use crate::Point2;
 use crate::model::{Body, Book, Dimension, Item, Place};
 use crate::placed::{self, Source};
@@ -29,8 +29,8 @@ struct Moved<'a> {
     was: &'a Body,
     /// `None` when it was deleted.
     now: Option<&'a Body>,
-    /// The spans that went on in other paths.
-    handed: &'a [(usize, CurveRef)],
+    /// The stretches of its spans that went on elsewhere.
+    handed: &'a [Went],
 }
 
 /// Where the span called `name` lies in what has curves to keep a point on. A construction line's are never cut or renamed.
@@ -40,6 +40,17 @@ fn index(body: &Body, name: usize) -> Option<usize> {
         Body::Construction(c) => (name <= usize::from(c.both)).then_some(name),
         _ => None,
     }
+}
+
+/// Where on a curve a construction is.
+#[derive(Clone, Copy)]
+enum Spot {
+    /// At this parameter.
+    At(f64),
+    /// On the circle's quarter, wherever on an arc that is.
+    Quarter(u8),
+    /// It is the whole curve's, such as a centre.
+    Any,
 }
 
 /// The paths a batch changed, by sheet, item and then edit, so a dimension finds its own without reading the rest.
@@ -62,20 +73,35 @@ impl<'a> Moves<'a> {
         on.curves().iter().any(|key| self.next(sheet, &key.item.0, 0).is_some())
     }
 
-    /// The curve `key` names after the batch, and whether it is another or lies elsewhere; `None` when it has no
-    /// unique successor.
-    fn carry(&self, sheet: &str, key: &CurveRef) -> (Option<CurveRef>, bool) {
+    /// The curve `key` names after the batch and the place on it, and whether it is another or lies elsewhere; `None` when
+    /// it has no unique successor or the place was cut away.
+    fn carry(&self, sheet: &str, key: &CurveRef, mut spot: Spot) -> (Option<(CurveRef, f64)>, bool) {
         let (mut key, mut changed, mut from) = (key.clone(), false, 0);
         while let Some(m) = self.next(sheet, &key.item.0, from) {
             (changed, from) = (true, m.at + 1);
             let was = index(m.was, key.span);
-            if let Some((_, next)) = m.handed.iter().find(|(from, _)| Some(*from) == was) {
-                key = next.clone();
+            let mut went = m.handed.iter().filter(|w| Some(w.span) == was).peekable();
+            if went.peek().is_some() {
+                let circle = matches!(m.was, Body::Path(p) if p.path.circle().is_some());
+                if let (true, Spot::Quarter(q)) = (circle, spot) {
+                    spot = Spot::At(f64::from(q) / 4.0);
+                }
+                let there = went.find_map(|w| match spot {
+                    // A piece of a circle may run on past its east, where a turn begins again.
+                    Spot::At(t) => {
+                        w.at(t).or_else(|| w.at(t + 1.0).filter(|_| circle)).map(|t| (w.to.clone(), Spot::At(t)))
+                    }
+                    other => Some((w.to.clone(), other)),
+                });
+                match there {
+                    Some(there) => (key, spot) = there,
+                    None => return (None, true),
+                }
             } else if m.now.and_then(|now| index(now, key.span)).is_none() {
                 return (None, true);
             }
         }
-        (Some(key), changed)
+        (Some((key, if let Spot::At(t) = spot { t } else { 0.0 })), changed)
     }
 }
 
@@ -91,12 +117,7 @@ struct Reached<'a> {
 }
 
 /// The changes that follow from `done`, against the book as `done` left it.
-pub(super) fn follow(
-    book: &Book,
-    done: &[Change],
-    handed: &[(usize, Vec<(usize, CurveRef)>)],
-    stamp: Stamp,
-) -> Vec<Change> {
+pub(super) fn follow(book: &Book, done: &[Change], handed: &[(usize, Vec<Went>)], stamp: Stamp) -> Vec<Change> {
     // The sheets whose scale the batch changed, the dimensions it changed itself, the views it changed with
     // where each lay before, and the paths it changed.
     let (mut rescaled, mut laid, mut views, mut moved) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -115,7 +136,7 @@ pub(super) fn follow(
                     views.push((sheet.0.as_str(), b));
                 }
                 if matches!(b.body, Body::Path(_) | Body::Construction(_))
-                    && (b.body != item.body || b.place != item.place || item.meta.deleted)
+                    && (b.body != item.body || b.place != item.place || item.meta.deleted || !handed.is_empty())
                 {
                     refitted.push(&sheet.0);
                     moved.push(Moved {
@@ -165,7 +186,7 @@ pub(super) fn follow(
                     return None;
                 }
                 let made = from.map_or(id, |from| from.sheet.head.meta.id.as_str());
-                let mut on = carried(d, |key| moves.carry(made, key));
+                let mut on = carried(d, |key, spot| moves.carry(made, key, spot));
                 let now = here.iter().find(|i| d.through.as_ref().is_some_and(|v| v.0 == i.meta.id));
                 // Another size, turned over or fitted otherwise: each point is found again, as a move alone does not take it
                 // there.
@@ -213,17 +234,57 @@ pub(super) fn follow(
 /// of its curves changed.
 type Carried = [Option<(Option<On<CurveRef>>, bool)>; 3];
 
-fn carried(d: &Dimension, carry: impl Fn(&CurveRef) -> (Option<CurveRef>, bool)) -> Carried {
+fn carried(d: &Dimension, carry: impl Fn(&CurveRef, Spot) -> (Option<(CurveRef, f64)>, bool)) -> Carried {
     [0, 1, 2].map(|i| {
         let on = d.on[i].as_ref()?;
         let mut changed = false;
-        let next = on.map(|key| {
-            let (next, moved) = carry(key);
+        let next = went(on, |key, spot| {
+            let (next, moved) = carry(key, spot);
             changed |= moved;
             next
         });
-        let whole = next.curves().iter().all(|key| key.is_some());
-        Some((whole.then(|| next.map(|key| key.clone().expect("each key has a successor"))), changed))
+        Some((next, changed))
+    })
+}
+
+/// The same point made on the curves `f` gives, each with the place on it. An end or a middle that is no longer one is kept as
+/// the place on the curve where it was.
+fn went(on: &On<CurveRef>, mut f: impl FnMut(&CurveRef, Spot) -> Option<(CurveRef, f64)>) -> Option<On<CurveRef>> {
+    Some(match on {
+        On::End { curve, t } => match f(curve, Spot::At(*t))? {
+            (curve, t) if t == 0.0 || t == 1.0 => On::End { curve, t },
+            (curve, t) => On::Nearest { curve, t },
+        },
+        On::Middle { curve } => match f(curve, Spot::At(0.5))? {
+            (curve, 0.5) => On::Middle { curve },
+            (curve, t) if t == 0.0 || t == 1.0 => On::End { curve, t },
+            (curve, t) => On::Nearest { curve, t },
+        },
+        On::Intersection { a, b, t1, t2 } => {
+            let ((a, t1), (b, t2)) = (f(a, Spot::At(*t1))?, f(b, Spot::At(*t2))?);
+            On::Intersection { a, b, t1, t2 }
+        }
+        On::Centre { curve } => On::Centre { curve: f(curve, Spot::Any)?.0 },
+        On::Quadrant { curve, quarter } => {
+            On::Quadrant { curve: f(curve, Spot::Quarter(*quarter))?.0, quarter: *quarter }
+        }
+        On::Perpendicular { curve, from, t } => {
+            let (curve, t) = f(curve, Spot::At(*t))?;
+            On::Perpendicular { curve, from: *from, t }
+        }
+        On::Tangent { curve, from, t } => {
+            let (curve, t) = f(curve, Spot::At(*t))?;
+            On::Tangent { curve, from: *from, t }
+        }
+        On::GuideCurve { guide, curve, t } => {
+            let (curve, t) = f(curve, Spot::At(*t))?;
+            On::GuideCurve { guide: *guide, curve, t }
+        }
+        On::Nearest { curve, t } => {
+            let (curve, t) = f(curve, Spot::At(*t))?;
+            On::Nearest { curve, t }
+        }
+        On::Guides { .. } | On::Along { .. } | On::Grid { .. } => on.clone(),
     })
 }
 

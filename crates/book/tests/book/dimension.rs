@@ -2,7 +2,7 @@
 //! the writer, in the same undo step, when its place or its sheet's scale changes; a typed one kept as typed; an
 //! earlier book's reads unchanged.
 
-use ludwig_book::edit::{Edit, History, Stamp, commit, undo};
+use ludwig_book::edit::{Edit, History, Stamp, Went, commit, undo};
 use ludwig_book::model::{
     Anchor, Body, Book, Dimension, DimensionKind, ItemId, Number, Path, Pen, Place, SheetId, SheetKind,
 };
@@ -419,7 +419,7 @@ fn a_kept_point_follows_through_two_changes_of_one_batch_and_the_rest_stay() {
         id: from.item.clone(),
         path: polyline(&[a + up * 9.0, b + up * 9.0]),
         kept: vec![None],
-        moved: vec![(0, to.clone())],
+        moved: vec![Went::whole(0, to.clone())],
     };
     let batch =
         vec![add("heir", line(a, b)), add("last", line(a + up, b + up * 2.0)), hand(&curve, &heir), hand(&heir, &last)];
@@ -428,4 +428,56 @@ fn a_kept_point_follows_through_two_changes_of_one_batch_and_the_rest_stay() {
     assert_eq!((after.a, after.b, after.unresolved), (a + up, b + up * 2.0, false));
     assert!(after.on.iter().flatten().all(|on| on.curves() == [&last]));
     assert_eq!(book.sheet(&sheet).unwrap().item(&ItemId("other".into())), Some(&was), "it names nothing that moved");
+}
+
+/// A wall of 100 with a dimension from its start to its middle and one from its end; then it is cut at 30 and its first
+/// piece runs the other way round. The points stay, each kept on the piece where it lies.
+#[test]
+fn points_follow_the_stretch_of_a_cut_span_they_lie_on() {
+    let (mut book, mut h) = wall();
+    let sheet = SheetId("s".into());
+    let of = |id: &str, span| CurveRef { item: ItemId(id.into()), span };
+    let add = |id: &str, body| Edit::Add {
+        sheet: sheet.clone(),
+        id: ItemId(id.into()),
+        pen: Pen::default(),
+        layer: None,
+        body,
+    };
+    let laid = |a: On<CurveRef>, b: On<CurveRef>, from, to| {
+        let on = Box::new([Some(a), Some(b), None]);
+        Body::Dimension(Dimension { on, number: Number::Plain, ..Dimension::new(from, to, String::new(), 3.5, 1.0) })
+    };
+    let (start, middle, last) = (p(0.0, 0.0), p(50.0, 0.0), p(100.0, 0.0));
+    let half = laid(end("long", 0.0), On::Middle { curve: of("long", 0) }, start, middle);
+    let whole = laid(end("long", 1.0), end("long", 0.0), last, start);
+    let drawn = Body::Path(Path::new(polyline(&[start, last]), 1.0));
+    commit(&mut book, &mut h, vec![add("long", drawn), add("half", half), add("whole", whole)], st(20)).unwrap();
+    let cut = |moved| Edit::RebuildPath {
+        sheet: sheet.clone(),
+        id: ItemId("long".into()),
+        path: polyline(&[p(30.0, 0.0), start]),
+        kept: vec![None],
+        moved,
+    };
+    let rest = || add("rest", Body::Path(Path::new(polyline(&[p(30.0, 0.0), last]), 1.0)));
+    let first = Went { span: 0, to: of("long", 1), from: 0.3, till: 0.0 };
+    let second = Went { span: 0, to: of("rest", 0), from: 0.3, till: 1.0 };
+    let read = |book: &Book, id: &str| {
+        let Body::Dimension(d) = &book.sheet(&sheet).unwrap().item(&ItemId(id.into())).unwrap().body else { panic!() };
+        d.clone()
+    };
+    commit(&mut book, &mut h, vec![rest(), cut(vec![first.clone(), second])], st(21)).unwrap();
+    let (half, whole) = (read(&book, "half"), read(&book, "whole"));
+    assert!(half.a == start && half.b.distance(middle) < 1e-9 && !half.unresolved);
+    assert_eq!(half.on[0], Some(On::End { curve: of("long", 1), t: 1.0 }));
+    assert!(matches!(&half.on[1], Some(On::Nearest { curve, .. }) if *curve == of("rest", 0)), "{:?}", half.on[1]);
+    assert_eq!((whole.a, whole.b, whole.unresolved), (last, start, false));
+    assert_eq!(whole.on[0], Some(end("rest", 1.0)));
+    // Without the second piece two of the points lie in no stretch: they stay where they were, said to be lost.
+    assert!(undo(&mut book, &mut h, st(22)));
+    commit(&mut book, &mut h, vec![cut(vec![first])], st(23)).unwrap();
+    let (half, whole) = (read(&book, "half"), read(&book, "whole"));
+    assert!(half.unresolved && half.on[0].is_some() && half.on[1].is_none() && half.b == middle);
+    assert!(whole.unresolved && whole.on[0].is_none() && whole.on[1].is_some() && whole.a == last);
 }

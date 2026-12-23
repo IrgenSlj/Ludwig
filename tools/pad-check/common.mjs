@@ -4,7 +4,7 @@
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16).
 export const BUDGET = { rawBytes: 832 * 1024, gzipBytes: 312 * 1024, inputP99Ms: 1, loadMs: 1500 };
 // The drafting module's and the analysis module's size guards (docs/PLANE.md 11.4a for the analysis module).
-export const DRAFTING_GZIP = 480 * 1024;
+export const DRAFTING_GZIP = 512 * 1024;
 export const ANALYSIS_GZIP = 64 * 1024;
 /** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22). */
 export const FILES_GZIP = 200 * 1024;

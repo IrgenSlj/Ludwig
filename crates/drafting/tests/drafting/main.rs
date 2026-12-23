@@ -28,6 +28,7 @@ mod new_page;
 mod offset;
 mod pane;
 mod part_list;
+mod pieces;
 mod place_view;
 mod print_look;
 mod reach;

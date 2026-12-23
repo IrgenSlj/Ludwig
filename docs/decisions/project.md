@@ -354,3 +354,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a very long path with a flag (each reader of paths would have to know the flag, and a move would push its ends out of model
   space).
 - **Would reverse:** trimming one to a segment, which would turn it into a path.
+
+## What is kept on an edge follows the stretch of it (F2, 2026-12-23)
+
+- **Decision.** An edit that cuts, joins or parts a path says for each old edge which stretch of it is which new edge, by the old edge's
+  parameters at the new one's ends. The writer then finds each point of a dimension on the piece where it lies. So a wall broken in two, or
+  parted in ten, keeps its overall dimension, and one joined again gets it back.
+- A point whose stretch was taken away stays where it was, and its dimension says so. An end or a middle that is no longer one is kept as a
+  place on the new edge.
+- **Join makes one edge of two** that lie on one line or one circle and run on, so breaking and joining leaves the wall as it was. The first
+  path named keeps its id, its look and its way. Ends that do not meet are refused, and so is a point where more than two ends meet.
+- **Equal parts puts corners on the path** and leaves it one item: every tool snaps to them, and nothing drawn changes.
+- **Evidence:** `points_follow_the_stretch_of_a_cut_span_they_lie_on` (book), `crates/drafting/tests/drafting/pieces.rs`,
+  `tools/pad-check/pieces.mjs`.
+- **Rejected:** finding the nearest edge again after each cut (with two edges close by it may take the wrong one, and nobody is told); loose
+  division marks (one more kind of item for what a corner says already).
+- **Would reverse:** a wish for parts as items of their own; `break` makes those.

@@ -189,7 +189,17 @@ pub static DESIGN: Profile = Profile {
         &Group {
             id: "modify",
             name: "Modify",
-            rows: &[&l::TRIM, &l::EXTEND, &l::FILLET, &l::CHAMFER, &l::OFFSET, &l::MOVE_EDGE],
+            rows: &[
+                &l::TRIM,
+                &l::EXTEND,
+                &l::BREAK,
+                &l::JOIN,
+                &l::EQUAL_PARTS,
+                &l::FILLET,
+                &l::CHAMFER,
+                &l::OFFSET,
+                &l::MOVE_EDGE,
+            ],
         },
         &Group {
             id: "transform",
