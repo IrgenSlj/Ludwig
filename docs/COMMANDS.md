@@ -110,6 +110,8 @@ share a construction without sharing its result or the way it is started.
 - **neon, LEDs:** a tube or a strip of lamps along a line drawn by hand, or a line or a label that is there, lit; a second click puts it
   out. Ten colours; Tab in LEDs sets the lamps apart (A3).
 - **typewriter:** a label with a cell to each letter, struck as its key goes down; on paper 12, 10 or 6 to the inch by the pen's size (A4).
+- **screen print:** the squeegee pulled across a closed shape, a tap in one, or a line drawn round; inks over each other multiply. Tab prints
+  in dots, whose tone runs out along the pull (A5).
 - **construction line:** without end, or from a point on with Tab or `one_way`; to snap to and measure from, never printed (F1).
 - **level mark, leader:** the height of a point in its figure, in metres with its sign, by a mark that stands level with it, or over a point
   picked first (Tab); and an arrow to a thing with words about it (F4). Both follow their line as a dimension does, and are read through a view.

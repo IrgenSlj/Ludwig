@@ -53,10 +53,11 @@ const BREAK = [
 ];
 /** Stretch's steps, by what is picked already. */
 const STRETCH = ['Drag a window over the corners to move', 'Pick the window\'s other corner', 'Pick where from', 'Pick where to'];
-/** The hints of the paper tools, the lights and the typewriter, and what Tab changes. */
+/** The hints of the paper tools, the screen print, the lights and the typewriter, and what Tab changes. */
 const CRAFT = {
   cut_paper: 'Draw round a piece, or click in a closed shape · Tab tears',
   scissors: 'Cut right across the paper, or round for a window · Tab tears',
+  screen_print: 'Pull the squeegee across a closed shape, or draw round one · Tab for dots',
   neon: 'Draw a tube, or click a line or a label to light it',
   leds: 'Draw a strip, or click a line or a label to light it',
   typewriter: 'Click where the line starts, then type · click beside it to finish',
@@ -406,7 +407,7 @@ export class Chrome {
       this.toolMode.textContent = FINISH[s.tool][st.choice?.[0] ?? 0];
       this.toolMode.removeAttribute('aria-pressed');
     } else if (CRAFT[s.tool]) {
-      this.toolMode.textContent = s.tool === 'leds' ? 'Lamps apart' : 'Torn by hand';
+      this.toolMode.textContent = { leds: 'Lamps apart', screen_print: 'In dots' }[s.tool] ?? 'Torn by hand';
       this.toolMode.setAttribute('aria-pressed', String(st.choice?.[0] === 1));
     } else if (s.tool === 'combine') {
       this.toolMode.textContent = SHAPES[st.choice?.[0] ?? 0];

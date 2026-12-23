@@ -25,6 +25,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("combine", &["items", "how"]),
     ("cut_paper", &["refs", "at", "paper", "torn"]),
     ("scissors", &["refs", "closed", "torn", "item"]),
+    ("screen_print", &["refs", "at", "tone", "colour"]),
     ("neon", &["refs", "closed", "item", "glow", "off"]),
     ("leds", &["refs", "closed", "item", "glow", "apart", "off"]),
     ("typewriter", &["text", "height", "start", "middle"]),
@@ -342,6 +343,10 @@ const FIELDS: &[(&str, &str)] = &[
         r#"{"enum":["red","ruby","gold","green","turquoise","blue","violet","pink","warm_white","cool_white"],"description":"The colour of the light; red is neon's own."}"#,
     ),
     ("apart", r#"{"type":"boolean","description":"Lamps one by one on a wire, not a strip."}"#),
+    (
+        "tone",
+        r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Prints in dots, from full at the first point to hardly any at the second. Left out, the ink is even."}"##,
+    ),
     ("off", r#"{"type":"boolean","description":"Puts the item's light out; it stays a line of that colour."}"#),
     ("torn", r#"{"type":"boolean","description":"Torn by hand along that line, not cut."}"#),
     ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),

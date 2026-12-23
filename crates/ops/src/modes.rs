@@ -283,6 +283,7 @@ pub static ART: Profile = Profile {
             ],
         },
         &Group { id: "collage", name: "Collage", rows: &[&l::CUT_PAPER, &l::SCISSORS] },
+        &Group { id: "print", name: "Print", rows: &[&l::SCREEN_PRINT] },
         &Group { id: "light", name: "Light", rows: &[&l::NEON, &l::LEDS] },
         &Group { id: "type", name: "Type", rows: &[&l::TYPEWRITER] },
         &Group {

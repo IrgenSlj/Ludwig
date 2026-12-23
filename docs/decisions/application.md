@@ -136,6 +136,12 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   a page looks the same everywhere. It is painted as at most 15 marks of plain pieces; a DXF gets the words. On paper a machine has one size whatever the zoom.
   The page's field gives only the cursor while the pad strikes the letters. Rejected: a font file (not ours, and even). Pad 351,849 to
   358,178 B gzip, drafting 573,850 to 580,483, files 237,377 to 241,793; no guard moves.
+- **Screen print (A5, 2026-12-23).** A print is a hatch whose fill is ink through a screen: the stencil stays exact, and it moves, cuts and
+  undoes as a hatch. One mark more, for every painter, says that what follows multiplies with what lies under it; on dark paper inks cover, as
+  light ones there do. A whole ink lies up to 0.4 mm out of place, by its colour alone. A tone is dots, at most three quarters of the paper so
+  that none is laid twice. Its rows are found from where the outline crosses them: a stencil of 2,000 corners took 170 ms and takes 0.15.
+  Rejected: a real mix of inks over each other (A12's pigments); dots kept in the record. The pad's guard goes to 360 KiB, the files' to 248:
+  pad 358,178 to 362,702 B gzip, drafting 580,483 to 588,752, files 241,793 to 246,175.
 - **Open until measured (A7):** whether a wet patch runs fast enough in Rust alone, or the page's graphics chip must help.
 - **Rejected:** a program apart (its papers, undo and files would be built again); paint as very many lines (no water, no depth).
 - **Would reverse:** the speed test failing on both ways.

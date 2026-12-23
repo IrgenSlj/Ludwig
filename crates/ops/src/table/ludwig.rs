@@ -56,6 +56,8 @@ pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB");
 pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP");
 /// Parts the paper under a line, or cuts a window out of it.
 pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI");
+/// Ink through a screen: a closed shape is the stencil, and the squeegee is pulled across it.
+pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP");
 /// A glass tube of light along a line, drawn or there already.
 pub static NEON: C = draw("neon", "Neon", "NEO");
 /// Lamps along a line: a strip, or one by one.
@@ -183,6 +185,7 @@ pub static ROWS: &[&C] = &[
     &COMBINE,
     &CUT_PAPER,
     &SCISSORS,
+    &SCREEN_PRINT,
     &NEON,
     &LEDS,
     &TYPEWRITER,

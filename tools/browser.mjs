@@ -127,7 +127,7 @@ export function launch() {
         await send('Input.dispatchKeyEvent', { type: 'keyUp', ...key }, sessionId);
       };
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, click, drag, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, mouse, click, drag, type, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {

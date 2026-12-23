@@ -38,6 +38,7 @@ mod part;
 mod part_list;
 mod place_view;
 mod pointed;
+mod press;
 mod print_look;
 pub mod refs;
 mod region;
@@ -81,7 +82,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 64] = [
+pub static ENTRIES: [Entry; 65] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -303,6 +304,22 @@ pub static ENTRIES: [Entry; 64] = [
             controls: &[],
             makes: Some(layer::Kind::Hatch),
             call: Some(Call::new(paper::scissors_call, r#"{"refs":[[2000,-100],[2000,3100]]}"#)),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "screen_print",
+        cmd: &ludwig::SCREEN_PRINT,
+        name: "Screen print",
+        kind: Kind::Plug(Plug {
+            id: "screen_print",
+            make: press::tool,
+            controls: &[Control::Colour, Control::Opacity],
+            makes: Some(layer::Kind::Hatch),
+            call: Some(Call::new(
+                press::call,
+                r##"{"refs":[[0,0],[1200,0],[1200,800]],"tone":[[0,0],[1200,800]],"colour":"#2f62ab"}"##,
+            )),
         }),
         medium: None,
     },

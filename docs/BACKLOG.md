@@ -35,6 +35,8 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   (right across, or round for a window). Tab tears. To look at: the twelve papers, the tear, how much shadow, and the scissors at the pointer.
 - **Neon and LEDs (A3, V135).** In Art: draw a tube, or click a line or a label to light it; a second click puts it out. In LEDs, Tab sets
   the lamps apart. To look at: the ten colours, how far the light reaches, on white paper and on a dark one.
+- **Screen print (A5, V135).** In Art: pull the squeegee across a closed shape, tap in one, or draw round one. Tab prints in dots along the
+  pull. To look at: the frame and the squeegee, how coarse the dots are, how far an ink lies out of place, two inks over each other.
 - **The typewriter (A4, V135).** In Art: click where the line starts and type; click beside it to finish. The size drawer has three machines: 12, 10
   and 6 letters to the inch. To look at: the letters, how uneven they are, the scale under the line, how grey a worn ribbon goes.
 - **The Art mode (A1, V135).** On the test site: the third word on the pad's switch. To look at: which tools it starts with (the media, exact shapes,

@@ -16,7 +16,7 @@ use ludwig_sketchbook::{Point2, Vec2};
 
 use crate::refs::{Ref, TOL};
 
-const EMPTY: &str = "there is nothing inside that line: bring it round";
+pub(crate) const EMPTY: &str = "there is nothing inside that line: bring it round";
 const WHOLE: &str = "the paper stays in one piece: cut right across it";
 
 /// How near a line's ends are for it to be closed, and its points apart, in screen px.
@@ -38,7 +38,7 @@ fn ring(points: Vec<Point2>, torn: bool) -> Ring {
 }
 
 /// The rings of the closed shape round a point.
-fn shape(cx: &mut Cx, at: Point2, torn: bool) -> Option<Vec<Ring>> {
+pub(crate) fn shape(cx: &mut Cx, at: Point2, torn: bool) -> Option<Vec<Ring>> {
     let Region { boundary, holes } = Region::at(cx, at)?;
     Some([boundary].into_iter().chain(holes).map(|r| ring(r, torn)).collect())
 }
@@ -77,7 +77,7 @@ fn part(cx: &mut Cx, line: &[Point2], closed: bool, torn: bool, only: Option<&st
 }
 
 /// The points a call names, and whether they are torn.
-fn points(fields: &Fields, cx: &Cx) -> Result<(Option<Vec<Point2>>, bool), String> {
+pub(crate) fn points(fields: &Fields, cx: &Cx) -> Result<(Option<Vec<Point2>>, bool), String> {
     let refs = fields.opt::<Vec<Ref>>("refs").map_err(|e| e.to_string())?;
     let torn = fields.or("torn", false).map_err(|e| e.to_string())?;
     let curves = crate::call::curves(cx);
