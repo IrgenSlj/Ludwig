@@ -11,7 +11,7 @@
 //! tolerance. Parallelism is not judged by an angle: two unbounded primitives
 //! are parallel when they do not meet inside model space.
 
-use crate::vec::Point3;
+use crate::vec::{Point2, Point3};
 
 /// Smallest length the kernel distinguishes, in mm: two points closer than
 /// this are the same point.
@@ -102,6 +102,11 @@ impl Side {
 /// Whether a value is a finite coordinate inside model space.
 pub fn in_extent(x: f64) -> bool {
     x.is_finite() && x.abs() <= EXTENT
+}
+
+/// Whether a point of the plane lies inside model space.
+pub fn in_plane(p: Point2) -> bool {
+    in_extent(p.x) && in_extent(p.y)
 }
 
 /// Whether a point lies inside model space.

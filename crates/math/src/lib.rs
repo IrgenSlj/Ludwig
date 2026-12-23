@@ -9,6 +9,7 @@
 //! - [`predicates`]: exact orientation and in-circle/in-sphere signs.
 //! - [`interval`]: outward-rounded intervals and bounding boxes.
 //! - [`curve`]: lines, planes and circles with their parameter spaces.
+//! - [`free`]: a piece of an ellipse and a cubic, for what is neither straight nor round.
 //! - [`intersect`]: closed-form intersections of lines, planes and circles.
 //! - [`area`]: exact areas and winding of planar loops of lines and arcs.
 //! - [`angle`]: directions without trigonometry: the 15° steps in closed form, whole degrees from an exact
@@ -24,6 +25,7 @@
 pub mod angle;
 pub mod area;
 pub mod curve;
+pub mod free;
 pub mod intersect;
 pub mod interval;
 pub mod num;

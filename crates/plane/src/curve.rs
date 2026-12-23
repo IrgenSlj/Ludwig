@@ -9,23 +9,13 @@
 //! `nearest` answers `None` and the caller decides (a snap offers the centre itself).
 
 use ludwig_math::area::arc_sweep;
+pub use ludwig_math::curve::Refusal;
 use ludwig_math::interval::Box2;
 use ludwig_math::num::{atan2, cos, sin};
-use ludwig_math::tol::{EXTENT, Tol};
+use ludwig_math::tol::Tol;
+pub(crate) use ludwig_math::tol::in_plane as in_space;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 use std::f64::consts::TAU;
-
-/// Why a curve cannot be made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    /// A coordinate or the radius is not finite, or some point of the curve lies outside model space.
-    OutOfSpace,
-    /// The curve is no longer than the tolerance: a segment's or an arc's ends are the same point, or the radius is
-    /// within the tolerance of zero. An arc whose ends meet is a [`Circle`].
-    Degenerate,
-    /// An arc's end is farther than the tolerance from the circle through its start.
-    OffCircle,
-}
 
 /// A straight segment from `a` to `b`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,10 +50,6 @@ pub enum Curve {
     Seg(Seg),
     Arc(Arc),
     Circle(Circle),
-}
-
-pub(crate) fn in_space(p: Point2) -> bool {
-    p.x.abs() <= EXTENT && p.y.abs() <= EXTENT
 }
 
 fn box_in_space(b: Box2) -> bool {

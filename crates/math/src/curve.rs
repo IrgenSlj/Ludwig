@@ -13,6 +13,18 @@ use crate::transform::Frame;
 use crate::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
 
+/// Why a curve cannot be made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// A coordinate or the radius is not finite, or some point of the curve lies outside model space.
+    OutOfSpace,
+    /// The curve is no longer than the tolerance: a segment's or an arc's ends are the same point, or the radius is
+    /// within the tolerance of zero. An arc whose ends meet is a circle.
+    Degenerate,
+    /// An arc's end is farther than the tolerance from the circle through its start, or a point given on an ellipse from it.
+    OffCircle,
+}
+
 /// An unbounded line in the plane: `origin + t · dir`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Line2 {

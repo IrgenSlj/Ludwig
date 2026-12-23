@@ -127,6 +127,22 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Reverses if:** a project needs more than ±10 km in one model; that is a
   second model with its own map conversion, not a larger extent.
 
+## Curves that are neither straight nor round are one arm with a short list inside (F3, 2026-12-23)
+
+- **Decision:** the plane gains one kind of curve, `Free` (in `ludwig-math`, so that areas and the 3D kernel have it too): a piece of an ellipse, by its centre, axes and angle, or a cubic with
+  two control points. Both are kept exactly. A smooth curve through points is a chain of cubics whose ends are the points,
+  with one direction and one curvature where two meet. A whole ellipse is two halves, as a whole circle is.
+- **The parameter** stays linear when a piece is cut, so a place kept by its parameter is found on the piece. It is not
+  the share of the length, as it is on a line or an arc.
+- **Written once for the list:** a curve is halved into stretches that turn by less than 30 degrees and about keep their
+  pace. Nearest points, lengths and meetings are found on those, so a later kind only says its point, its speed, its box
+  and its cut.
+- **Evidence:** 20,000 random curves a rule against a walk of 4,000 steps along each: nearest point, length, box, direction
+  and cut. An ellipse of 5 and 3 has the length of its series to 1e-11 mm.
+- **Rejected:** one rational cubic for both: exact, but a cut bends its parameter, and the axes must be dug out of it. Arcs
+  with the ellipse kept beside them as a name: snaps and trims would meet the arcs, up to 0.01 mm off.
+- **Would reverse:** a file format or a machine that needs one form for all; `Free` can take that form as a further kind.
+
 ## A corner is stored, a face keeps its plane (K1, 2026-12-21)
 
 - **Decision:** a body stores each vertex's position once, with its tolerance, and each face's plane as its maker gave
