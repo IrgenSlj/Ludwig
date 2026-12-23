@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: advice-${{ github.ref }}
+  group: advice-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
