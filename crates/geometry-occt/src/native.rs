@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use cxx::UniquePtr;
+use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, KernelAdapter, KernelError,
     KernelErrorCode, MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Surface, Validity,
@@ -109,6 +110,15 @@ mod ffi {
         fn kernel_version() -> String;
 
         fn prism(self: Pin<&mut Session>, segs: &[Seg], base_z: f64, depth: f64) -> Result<u32>;
+        fn revolve(
+            self: Pin<&mut Session>,
+            segs: &[Seg],
+            ax: f64,
+            ay: f64,
+            bx: f64,
+            by: f64,
+            angle: f64,
+        ) -> Result<u32>;
         fn cut(self: Pin<&mut Session>, target: u32, tool: u32) -> Result<u32>;
         fn place(self: Pin<&mut Session>, shape: u32, m: &[f64]) -> Result<u32>;
         fn validate(self: &Session, shape: u32) -> Result<ValidityOut>;
@@ -171,6 +181,37 @@ fn edge(e: ffi::EdgeOut) -> EdgeInfo {
     }
 }
 
+fn segs(profile: &Profile) -> Vec<ffi::Seg> {
+    profile
+        .segments()
+        .iter()
+        .map(|s| match s.curve {
+            Curve2::Line { from, to } => ffi::Seg {
+                is_arc: false,
+                x0: from.x,
+                y0: from.y,
+                x1: to.x,
+                y1: to.y,
+                cx: 0.0,
+                cy: 0.0,
+                radius: 0.0,
+                ccw: true,
+            },
+            Curve2::Arc { from, to, center, radius, ccw } => ffi::Seg {
+                is_arc: true,
+                x0: from.x,
+                y0: from.y,
+                x1: to.x,
+                y1: to.y,
+                cx: center.x,
+                cy: center.y,
+                radius,
+                ccw,
+            },
+        })
+        .collect()
+}
+
 fn path_str<'a>(operation: &str, path: &'a Path) -> Result<&'a str, KernelError> {
     path.to_str().ok_or_else(|| KernelError::new(KernelErrorCode::InvalidInput, operation, "path is not UTF-8"))
 }
@@ -200,35 +241,28 @@ impl KernelAdapter for OcctKernel {
     }
 
     fn prism(&mut self, profile: &Profile, base_z: f64, depth: PositiveDepthMm) -> Result<ShapeKey, KernelError> {
-        let segs: Vec<ffi::Seg> = profile
-            .segments()
-            .iter()
-            .map(|s| match s.curve {
-                Curve2::Line { from, to } => ffi::Seg {
-                    is_arc: false,
-                    x0: from.x,
-                    y0: from.y,
-                    x1: to.x,
-                    y1: to.y,
-                    cx: 0.0,
-                    cy: 0.0,
-                    radius: 0.0,
-                    ccw: true,
-                },
-                Curve2::Arc { from, to, center, radius, ccw } => ffi::Seg {
-                    is_arc: true,
-                    x0: from.x,
-                    y0: from.y,
-                    x1: to.x,
-                    y1: to.y,
-                    cx: center.x,
-                    cy: center.y,
-                    radius,
-                    ccw,
-                },
-            })
-            .collect();
-        self.session.pin_mut().prism(&segs, base_z, depth.mm()).map(ShapeKey).map_err(|e| err("prism", e))
+        self.session.pin_mut().prism(&segs(profile), base_z, depth.mm()).map(ShapeKey).map_err(|e| err("prism", e))
+    }
+
+    /// Each hole is turned too and cut out.
+    fn revolve(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        [a, b]: [DVec2; 2],
+        angle: Option<f64>,
+    ) -> Result<ShapeKey, KernelError> {
+        let angle = angle.unwrap_or(std::f64::consts::TAU);
+        let mut turned = |profile: &Profile| {
+            let made = self.session.pin_mut().revolve(&segs(profile), a.x, a.y, b.x, b.y, angle);
+            made.map(ShapeKey).map_err(|e| err("revolve", e))
+        };
+        let mut shape = turned(outer)?;
+        let tools = holes.iter().map(turned).collect::<Result<Vec<_>, _>>()?;
+        for tool in tools {
+            shape = self.cut(shape, tool)?;
+        }
+        Ok(shape)
     }
 
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {

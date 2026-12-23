@@ -18,6 +18,7 @@
 #include <BRepGProp.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
+#include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <BRep_Tool.hxx>
 #include <Bnd_Box.hxx>
@@ -46,6 +47,7 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Vertex.hxx>
 #include <TopoDS_Wire.hxx>
+#include <gp_Ax1.hxx>
 #include <gp_Ax2.hxx>
 #include <gp_Circ.hxx>
 #include <gp_Pln.hxx>
@@ -137,7 +139,9 @@ void Session::release(uint32_t key) {
   if (key < shapes_.size()) shapes_[key].Nullify();
 }
 
-uint32_t Session::prism(rust::Slice<const Seg> segs, double base_z, double depth) {
+namespace {
+
+TopoDS_Face region(rust::Slice<const Seg> segs, double base_z) {
   if (segs.size() < 2) fail("invalid_input", "profile needs at least 2 segments");
   // One vertex per joint, shared by the edges on either side.
   std::vector<TopoDS_Vertex> v;
@@ -162,9 +166,22 @@ uint32_t Session::prism(rust::Slice<const Seg> segs, double base_z, double depth
   }
   BRepBuilderAPI_MakeFace face(wire.Wire(), Standard_True);
   if (!face.IsDone()) fail("operation_failed", "planar face");
-  BRepPrimAPI_MakePrism prism(face.Face(), gp_Vec(0.0, 0.0, depth));
+  return face.Face();
+}
+
+}  // namespace
+
+uint32_t Session::prism(rust::Slice<const Seg> segs, double base_z, double depth) {
+  BRepPrimAPI_MakePrism prism(region(segs, base_z), gp_Vec(0.0, 0.0, depth));
   if (!prism.IsDone()) fail("operation_failed", "prism");
   return store(prism.Shape());
+}
+
+uint32_t Session::revolve(rust::Slice<const Seg> segs, double ax, double ay, double bx, double by, double angle) {
+  gp_Ax1 axis(gp_Pnt(ax, ay, 0.0), gp_Dir(bx - ax, by - ay, 0.0));
+  BRepPrimAPI_MakeRevol revol(region(segs, 0.0), axis, angle);
+  if (!revol.IsDone()) fail("operation_failed", "revolve");
+  return store(revol.Shape());
 }
 
 uint32_t Session::cut(uint32_t target, uint32_t tool) {

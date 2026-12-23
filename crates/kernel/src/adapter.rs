@@ -6,8 +6,10 @@ use crate::body::Body;
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::section::{CutLoop, Unclear};
 use crate::seen::{Unseen, seen};
-use crate::sweep::{Source, sweep};
+use crate::sweep::{Source, Sweep, sweep};
 use crate::triangles::Fineness;
+use crate::turn::turn;
+use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
@@ -23,6 +25,9 @@ use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use std::collections::HashMap;
 use std::path::Path;
+
+/// The corners of an outline or a hole, and how it goes on from each.
+type Ring = Vec<(Point2, Span)>;
 
 struct Shape {
     body: Body,
@@ -79,7 +84,7 @@ fn edge(a: Point3, b: Point3, arc: Option<&Arc3>) -> EdgeInfo {
 }
 
 /// A profile's corners, how it goes on from each, and the widest gap between one segment's end and the next one's start.
-fn ring(profile: &Profile) -> (Vec<(Point2, Span)>, f64) {
+fn ring(profile: &Profile) -> (Ring, f64) {
     let segments = profile.segments();
     let mut gap = 0.0f64;
     let corner = |(i, s): (usize, &ludwig_geometry::profile::Segment)| {
@@ -98,6 +103,22 @@ fn ring(profile: &Profile) -> (Vec<(Point2, Span)>, f64) {
     (segments.iter().enumerate().map(corner).collect(), gap)
 }
 
+fn refused(op: &str, detail: String) -> KernelError {
+    KernelError::new(Code::InvalidInput, op, detail)
+}
+
+/// The outline and the holes as rings, and the tolerance that closes their gaps.
+fn region(outer: &Profile, holes: &[Profile], op: &str) -> Result<(Vec<Ring>, Tol), KernelError> {
+    let (mut rings, mut gap) = (vec![], RESOLUTION);
+    for profile in std::iter::once(outer).chain(holes) {
+        let (corners, wide) = ring(profile);
+        rings.push(corners);
+        gap = gap.max(wide);
+    }
+    let tol = Tol::new(gap).ok_or_else(|| refused(op, format!("segments join with a gap of {gap} mm")))?;
+    Ok((rings, tol))
+}
+
 impl SolidKernel {
     fn get(&self, shape: ShapeKey, op: &str) -> Result<&Shape, KernelError> {
         let unknown = || KernelError::new(Code::InvalidInput, op, format!("unknown shape {}", shape.0));
@@ -113,6 +134,17 @@ impl SolidKernel {
             };
             KernelError::new(code, op, e.to_string())
         })
+    }
+
+    fn swept(&mut self, made: Sweep) -> ShapeKey {
+        let source = |s: &Source| match *s {
+            Source::Start => FaceSource::Start,
+            Source::End => FaceSource::End,
+            Source::Side { ring, span } => FaceSource::Side { profile: ring, segment: span },
+            Source::Back { ring, span } => FaceSource::Back { profile: ring, segment: span },
+        };
+        let sources = made.sources.iter().map(|s| Some(source(s))).collect();
+        self.keep(made.body, sources)
     }
 
     fn keep(&mut self, body: Body, sources: Vec<Option<FaceSource>>) -> ShapeKey {
@@ -147,28 +179,26 @@ impl KernelAdapter for SolidKernel {
         base_z: f64,
         depth: PositiveDepthMm,
     ) -> Result<ShapeKey, KernelError> {
-        let refused = |detail: String| KernelError::new(Code::InvalidInput, "extrude", detail);
-        let (mut rings, mut gap) = (vec![], RESOLUTION);
-        for profile in std::iter::once(outer).chain(holes) {
-            let (corners, wide) = ring(profile);
-            rings.push(corners);
-            gap = gap.max(wide);
-        }
-        let tol = Tol::new(gap).ok_or_else(|| refused(format!("segments join with a gap of {gap} mm")))?;
+        let (rings, tol) = region(outer, holes, "extrude")?;
         let frame = Frame::new(Point3::new(0.0, 0.0, base_z), Dir3::Z, Some(Dir3::X));
         let made = sweep(&rings, &frame, depth.mm(), tol).map_err(|faults| {
             let all: Vec<String> = faults.iter().map(ToString::to_string).collect();
-            refused(all.join("; "))
+            refused("extrude", all.join("; "))
         })?;
-        let source = |s: &Source| match *s {
-            Source::Start => FaceSource::Start,
-            Source::End => FaceSource::End,
-            Source::Side { ring, span } | Source::Back { ring, span } => {
-                FaceSource::Side { profile: ring, segment: span }
-            }
-        };
-        let sources = made.sources.iter().map(|s| Some(source(s))).collect();
-        Ok(self.keep(made.body, sources))
+        Ok(self.swept(made))
+    }
+
+    fn revolve(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        axis: [DVec2; 2],
+        angle: Option<f64>,
+    ) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "revolve")?;
+        let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
+        let made = turn(&rings, &frame, axis.map(|p| Point2::new(p.x, p.y)), angle, tol);
+        made.map(|made| self.swept(made)).map_err(|e| refused("revolve", e.to_string()))
     }
 
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {

@@ -304,3 +304,36 @@ fn disc() -> Profile {
     };
     Profile::new([("0", a, b), ("1", b, a)].map(half).to_vec(), 1e-3).unwrap()
 }
+
+#[test]
+fn a_turned_ring_says_what_made_each_face() {
+    let mut k = SolidKernel::default();
+    let (outer, hole) = (rect((20.0, 0.0), (50.0, 40.0)), rect((30.0, 10.0), (40.0, 30.0)));
+    let up = [DVec2::ZERO, DVec2::Y];
+    let shape = k.revolve(&outer, std::slice::from_ref(&hole), up, None).unwrap();
+    let area = 30.0 * 40.0 - 10.0 * 20.0;
+    let volume = k.mass(shape).unwrap().volume_mm3;
+    assert!((volume - std::f64::consts::TAU * 35.0 * area).abs() < 1e-6, "{volume}");
+    // The foot is one flat ring; the wall beside it goes round in two halves.
+    let faces = k.faces(shape).unwrap();
+    let count = |s| faces.iter().filter(|f| f.source == Some(s)).count();
+    let side = |profile, segment| count(FaceSource::Side { profile, segment });
+    let back = |profile, segment| count(FaceSource::Back { profile, segment });
+    assert_eq!((count(FaceSource::Start), count(FaceSource::End)), (0, 0));
+    assert_eq!([0, 1].map(|p| [side(p, 0), back(p, 0), side(p, 1), back(p, 1)]), [[1, 0, 1, 1]; 2]);
+    let some: Vec<_> = faces.iter().map(|f| f.source.unwrap()).collect();
+    assert!((0..some.len()).all(|i| !some[..i].contains(&some[i])), "{some:?}");
+
+    // Part of the way it has two ends, the first where the region lies.
+    let part = k.revolve(&outer, &[hole], up, Some(1.0)).unwrap();
+    let faces = k.faces(part).unwrap();
+    let start = faces.iter().find(|f| f.source == Some(FaceSource::Start)).unwrap();
+    let Surface::Plane { origin, normal } = start.surface else { panic!("a flat face") };
+    assert_eq!((origin[2], normal[2].abs(), start.area_mm2), (0.0, 1.0, area));
+    // About y, right-handed: x turns towards -z.
+    assert!(k.bounds(part).unwrap().max[2] <= 1e-9);
+
+    let across = k.revolve(&outer, &[], [DVec2::new(25.0, 0.0), DVec2::new(25.0, 9.0)], None).unwrap_err();
+    assert_eq!(across.code, KernelErrorCode::InvalidInput);
+    assert!(across.detail.contains("over the axis"), "{across}");
+}

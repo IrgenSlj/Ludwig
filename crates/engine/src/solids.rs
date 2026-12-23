@@ -375,7 +375,9 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     let face = |s: &FaceSource| match *s {
         FaceSource::Start => Some(Face::Start),
         FaceSource::End => Some(Face::End),
-        FaceSource::Side { profile, segment } => curves.get(profile)?.get(segment).cloned().map(Face::Side),
+        FaceSource::Side { profile, segment } | FaceSource::Back { profile, segment } => {
+            curves.get(profile)?.get(segment).cloned().map(Face::Side)
+        }
     };
     let faces = solid.faces.iter().map(|f| f.iter().filter_map(face).collect()).collect();
     let (key, shape) = (solid.shape, Shape::new(solid, faces, Vec::new()));

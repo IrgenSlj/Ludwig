@@ -8,6 +8,7 @@
 use std::fmt;
 use std::path::Path;
 
+use crate::DVec2;
 use crate::placement::Placement;
 use crate::profile::Profile;
 use crate::units::{LengthUnit, PositiveDepthMm};
@@ -201,15 +202,17 @@ pub enum Surface {
     Other(String),
 }
 
-/// What made a face of an extrusion, in the caller's own numbers.
+/// What made a face of a swept or turned solid, in the caller's own numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FaceSource {
-    /// The region at the base.
+    /// The region where it lies: the base.
     Start,
-    /// The region at the full depth.
+    /// The region at the full depth, or at the end of its turn.
     End,
     /// A segment of a profile, by its place in it: profile 0 is the outline, then the holes in order.
     Side { profile: usize, segment: usize },
+    /// The other half of what a segment makes when it goes all the way round.
+    Back { profile: usize, segment: usize },
 }
 
 /// One face, in the order [`DisplayMesh::face_starts`] uses.
@@ -377,6 +380,18 @@ pub trait KernelAdapter {
             shape = step?;
         }
         Ok(shape)
+    }
+
+    /// Turns the region inside `outer` and outside every one of `holes`, in the XY plane, about the line from the first
+    /// point of `axis` to the second: by `angle` in radians, right-handed about it, or all the way.
+    fn revolve(
+        &mut self,
+        _outer: &Profile,
+        _holes: &[Profile],
+        _axis: [DVec2; 2],
+        _angle: Option<f64>,
+    ) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "revolve", "this kernel does not turn profiles"))
     }
 
     /// An occurrence of `shape` under `placement`, sharing its geometry.
