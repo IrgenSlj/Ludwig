@@ -8,6 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::facts::Fact;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
+use ludwig_book::model::Book;
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{HIDDEN_LAYER, Shows, upright, views};
 use ludwig_sketchbook::Point2;
@@ -54,6 +55,18 @@ fn a_program_keeps_a_view_renames_moves_and_removes_it() {
     let said = call(&mut r, r#"{"kept":"From the street","remove":true}"#);
     assert!(said.contains("removes a kept view"), "{said}");
     assert!(names(&r).is_empty());
+}
+
+/// What its colours would go by is kept beside a style that has none, for when it is coloured again.
+#[test]
+fn what_the_colours_go_by_outlives_another_style_and_the_file() {
+    let mut r = framed();
+    call(&mut r, &format!(r#"{{"kept":"Street",{STAND}}}"#));
+    call(&mut r, r#"{"kept":"Street","dress":{"style":"paper","by":"material"}}"#);
+    let saved = r.pad.book().to_json();
+    let opened = Book::from_json(&saved).unwrap();
+    assert_eq!(opened.eye_named("Street", None).unwrap().def.dress.by, Fact::Material);
+    assert_eq!(opened.to_json(), saved);
 }
 
 #[test]

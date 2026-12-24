@@ -145,7 +145,9 @@ pub fn labels(book: &Book) -> Vec<(String, String)> {
 impl ToJson for Dress {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("style", &self.style).field_if(self.style == Style::Element, "by", &self.by.name());
+        // Beside a style without colours of its own it is kept too, for when the elements are coloured again.
+        let by = self.style == Style::Element || self.by != Fact::Role;
+        o.field("style", &self.style).field_if(by, "by", &self.by.name());
         o.field_if(self.figures, "figures", &self.figures);
     }
 }
