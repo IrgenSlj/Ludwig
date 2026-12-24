@@ -51,7 +51,20 @@ export function edges(setup, w, h) {
   return { x: has.x && [x, 0, 0, h], y: has.y && [from, y, w - from, 0] };
 }
 
-const same = (a, b) => a.sheet === b.sheet && a.place === b.place && a.kept === b.kept;
+export const same = (a, b) => a.sheet === b.sheet && a.place === b.place && a.kept === b.kept;
+
+/** The shape for as many views as a program names, where it names no shape. */
+export const SHAPE_FOR = [undefined, 'one', 'beside', 'three', 'four'];
+
+/** The part a program names: a sheet by its id, a place of 3D or a kept view by its name, in capitals or not; `kept()` lists those. */
+export function named(name, sheets, kept) {
+  if (sheets.some((sh) => sh.id === name)) return { sheet: name };
+  const is = (one) => one.toLowerCase() === name.toLowerCase();
+  const place = PLACES.findIndex(is);
+  if (place >= 0) return { place };
+  const own = kept().find(is);
+  return own === undefined ? null : { kept: own };
+}
 
 /**
  * A set-up of this shape from the one in sight: its parts stay, and more come from the set-up before it, then from what the

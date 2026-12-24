@@ -1,6 +1,6 @@
 //! The agent's tools as one table over the [`Document`] port (docs/AGENT-MODEL.md "Hosts"): `rows`, `inspect`,
-//! `measure`, `propose` and `commit`, their schemas ([`Tool`]) and one dispatcher ([`Table::call`]). Every host serves this
-//! table: MCP, a direct model loop, or the owner's agent host in process.
+//! `measure`, `propose` and `commit`, and `views` beside a window, their schemas ([`Tool`]) and one dispatcher
+//! ([`Table::call`]). Every host serves this table: MCP, a direct model loop, or the owner's agent host in process.
 //!
 //! Arguments are checked against the tool's input schema before the document sees them, a row's call against the
 //! fields that row reads ([`Arguments`]); a bad argument, like any refusal, is an answer for the model
@@ -14,7 +14,7 @@
 mod schema;
 
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
-pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool};
+pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool, VIEWS};
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope};
@@ -22,7 +22,9 @@ use ludwig_ops::table;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
-static TOOLS: [Tool; 5] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT];
+static TOOLS: [Tool; 6] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS];
+/// The shapes of the window with how many views each has, as `apps/pad/setup.js` lays them out.
+const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("three", 3), ("four", 4)];
 
 /// What a direct host tells its model before the task, for a table that asks the person ([`Table::asking`]).
 pub const GUIDE: &str = "You draw in Ludwig, a precise 2D drawing program, on the book's active sheet. Lengths and \
@@ -76,25 +78,31 @@ pub struct Table {
     /// `arguments.parts`, read once.
     parts: Value,
     commit: bool,
+    window: bool,
     ask: bool,
     session: Option<u64>,
     proposed: Option<Pending>,
 }
 
 impl Table {
-    /// All five tools, over the rows `arguments` describes: how a model writes their arguments.
+    /// The five tools of any document, over the rows `arguments` describes: how a model writes their arguments.
     ///
     /// # Panics
     /// When `arguments.parts` is not a JSON object: a fault of the catalogue, which its tests catch.
     pub fn new(arguments: &'static Arguments) -> Self {
         let parts =
             serde_json::from_str(arguments.parts).ok().filter(Value::is_object).expect("the parts are an object");
-        Self { arguments, parts, commit: true, ask: false, session: None, proposed: None }
+        Self { arguments, parts, commit: true, window: false, ask: false, session: None, proposed: None }
     }
 
     /// Inspect and propose only: `commit` is not served.
     pub fn read_only(self) -> Self {
         Self { commit: false, ..self }
+    }
+
+    /// The person has the drawing open in a window, so `views` is served too.
+    pub fn beside_window(self) -> Self {
+        Self { window: true, ..self }
     }
 
     /// `commit` asks the person first: it answers [`CallError::Approve`] for a proposal that can commit.
@@ -104,7 +112,11 @@ impl Table {
 
     /// The tools served, in the order a model meets them.
     pub fn tools(&self) -> &'static [Tool] {
-        if self.commit { &TOOLS } else { &TOOLS[..4] }
+        match (self.commit, self.window) {
+            (false, _) => &TOOLS[..4],
+            (true, false) => &TOOLS[..5],
+            (true, true) => &TOOLS,
+        }
     }
 
     /// The same table's input schemas for an in-process model request.
@@ -158,6 +170,7 @@ impl Table {
             "inspect" => self.inspect(doc, args)?,
             "measure" => self.measure(doc, args)?,
             "propose" => self.propose(doc, args)?,
+            "views" => views(doc, args)?,
             _ => self.commit(doc, args)?,
         })
     }
@@ -389,6 +402,25 @@ impl Table {
     fn field(&self, name: &str, schema: &str) -> Value {
         serde_json::from_str(schema).unwrap_or_else(|e| panic!("field `{name}`: {e} (a fault of the catalogue)"))
     }
+}
+
+fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
+    let a = Args::of(args, &["shape", "show"])?;
+    let shape = a.text("shape")?;
+    let room = shape.map_or(Ok(4), |shape| {
+        let known = SHAPES.iter().find(|(s, _)| *s == shape).map(|(_, room)| *room);
+        known.ok_or_else(|| bad(format!("`shape`: `{shape}` is not {}", SHAPES.map(|(s, _)| s).join(", "))))
+    })?;
+    let show = a.0.get("show").map(|v| {
+        let names = v.as_array().and_then(|v| v.iter().map(Value::as_str).collect::<Option<Vec<_>>>());
+        names.filter(|v| (1..=room).contains(&v.len())).ok_or_else(|| {
+            bad(format!(
+                "`show`: sheet ids or names of views, one to {room}{}",
+                if shape.is_some() { " in this shape" } else { "" }
+            ))
+        })
+    });
+    doc.views(shape, show.transpose()?.as_deref())
 }
 
 /// `{"item": n, "length": x}`, the `i`th check.

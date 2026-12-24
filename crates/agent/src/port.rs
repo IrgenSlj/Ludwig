@@ -109,6 +109,12 @@ pub trait Document {
         false
     }
 
+    /// Has the window that shows the drawing take this shape and show these, each a sheet's id or a view's name; with neither it
+    /// stays. Answers what is in sight, `{"shape", "show"}`, and a `"note"` where that is not what was asked.
+    fn views(&mut self, _shape: Option<&str>, _show: Option<&[&str]>) -> Result<Value, Refusal> {
+        Err(Refusal { code: "no_window", message: "no window shows this drawing".into() })
+    }
+
     /// Returns an already-published receipt when the host retains one for this proposal.
     fn receipt(&mut self, _id: &str) -> Result<Option<u64>, Refusal> {
         Ok(None)

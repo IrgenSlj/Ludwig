@@ -24,7 +24,7 @@ pub trait Page {
 }
 
 /// What a page may refuse with. A code goes on to the model, so a word not in this list does not.
-const CODES: [&str; 20] = [
+const CODES: [&str; 21] = [
     "bad_request",
     "check_failed",
     "declined",
@@ -32,6 +32,7 @@ const CODES: [&str; 20] = [
     "invalid",
     "no_layer",
     "no_sheet",
+    "no_view",
     "nothing_proposed",
     "out_of_scope",
     "proposal_ids_exhausted",
@@ -210,6 +211,11 @@ impl<P: Page> Document for PageDocument<P> {
 
     fn asks(&self) -> bool {
         true
+    }
+
+    fn views(&mut self, shape: Option<&str>, show: Option<&[&str]>) -> Result<Value, Refusal> {
+        let seen = self.ask(&json!({"ask": "views", "shape": shape, "show": show}))?;
+        if seen["shape"].is_string() && seen["show"].is_array() { Ok(seen) } else { Err(garbled("views")) }
     }
 
     /// The page remembers what it committed, so an answer lost on the way is found again here.

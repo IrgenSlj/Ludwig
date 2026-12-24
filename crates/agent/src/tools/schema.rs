@@ -1,4 +1,4 @@
-//! The five tools as a model reads them: a name, a title, what the tool does, and JSON Schemas (2020-12) for its
+//! The tools as a model reads them: a name, a title, what the tool does, and JSON Schemas (2020-12) for its
 //! arguments and its answer. Hosts frame these and never describe a tool again.
 
 /// One tool of the table.
@@ -75,5 +75,16 @@ pub const COMMIT: Tool = Tool {
     input: r#"{"type":"object","properties":{"proposal":{"type":"string","minLength":1,"description":"The id propose returned."}},"required":["proposal"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"revision":{"type":"integer","minimum":0}},"required":["proposal","revision"]}"#,
     read_only: false,
+    idempotent: true,
+};
+
+pub const VIEWS: Tool = Tool {
+    name: "views",
+    title: "Set the window's views",
+    description: "What the person's window shows: one to four views, 2D and 3D. Set them so that the person sees what \
+                  you work on; without arguments, read what is in sight. The drawing does not change.",
+    input: r#"{"type":"object","properties":{"shape":{"enum":["one","beside","above","three","four"],"description":"beside: two, side by side; above: two, stacked; three: a large one at the left and two at the right. Left out, it goes by how many show names."},"show":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4,"description":"What each view shows, from the left, then from the top: a sheet's id, a 3D view (Top, Front, Side, Axonometric, Perspective, Eye level) or a kept view's name. Views you do not name are filled from what is in sight."}},"additionalProperties":false}"#,
+    output: r#"{"type":"object","properties":{"shape":{"type":"string"},"show":{"type":"array","items":{"type":"string"}},"note":{"type":"string"}},"required":["shape","show"]}"#,
+    read_only: true,
     idempotent: true,
 };

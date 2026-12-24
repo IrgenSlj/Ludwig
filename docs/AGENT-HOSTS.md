@@ -83,6 +83,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     window. The AI window says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
     undo; `commit` waits up to 40 s for that, then says `not_answered`, and is called again to wait on. A no is `declined` with the
     person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
+  - *The window's views* (`apps/pad/windows.js`). Beside a window the table has a sixth tool, `views`: a shape of one to four
+    views, and what each shows, a sheet by its id or a view of 3D by its name. What is not named comes from what is in sight,
+    and a view that is there already stays as the person turned it. Without arguments it reads. The page answers this one
+    itself, for it alone knows what lies where; the pad says whether the window may change (`look`). While the person's hand is
+    on the drawing the views wait: the answer says so in a `note`, and they come when the person goes along again. They change
+    nothing in the drawing and are never taken for the person's hand.
   - *The chat* (T6, `draft/agent/chat.rs`, `apps/pad/chat.js`). `GET /page/models` names the models of the server at `--models`, a
     loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text}` is answered when the run ends:
     `{outcome, text}`, as `draft agent` ends. Its calls reach the page over the same relay, as `local`, and each commit waits
@@ -96,8 +102,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     (`--until stdin-closes`); a log gets the name of the file instead. A drawing that is moved gets a new address. Where the system
     is no Unix nothing is kept yet, and each run has its own address. The window's link holds the token after `#`, so the browser's
     history has it; it opens nothing from another computer.
-- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, each
-  with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
+- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, and `views` beside a
+  window, each with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every
   host through `rows`, which names the tool that runs it. `commit` names only the proposal: the host keeps its
   scope and the port refuses it once stale. `measure` (11.4) runs a reading row such as `area` on the scope

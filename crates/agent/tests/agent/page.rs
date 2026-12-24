@@ -381,3 +381,37 @@ fn a_deletion_waits_in_the_page_whatever_the_host_allows() {
     doc.page_mut().person = Some((1, true));
     assert_eq!(call(&mut doc, "commit", id).unwrap()["revision"], now + 2);
 }
+
+/// An agent has the window show other views: the page lays them out, and says what is in sight.
+#[test]
+fn an_agent_sets_the_views_of_the_window() {
+    let mut doc = open();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).beside_window();
+    let four = r#"{"shape":"four","show":["sheet-1","Top","Front","Home"]}"#;
+    doc.page_mut().way = Way::Says(four);
+    let mut call = |doc: &mut PageDocument<Link>, args: Value| table.call(doc, "views", &args);
+    let asked = json!({"shape": "four", "show": ["sheet-1", "top"]});
+    assert_eq!(call(&mut doc, asked).unwrap(), serde_json::from_str::<Value>(four).unwrap());
+    let question = json!({"ask": "views", "shape": "four", "show": ["sheet-1", "top"]});
+    assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
+    call(&mut doc, Value::Null).unwrap();
+    assert_eq!(doc.page_mut().asked.last().unwrap().0, json!({"ask": "views", "shape": null, "show": null}));
+
+    let code = |r: Result<Value, CallError>| match r {
+        Err(CallError::Refused(refusal)) => refusal.code,
+        other => panic!("{other:?}"),
+    };
+    let sent = doc.page_mut().asked.len();
+    let many = json!({"shape": "beside", "show": ["sheet-1", "Top", "Front"]});
+    for args in [json!({"shape": "five"}), json!({"show": "sheet-1"}), json!({"show": []}), json!({"show": [1]}), many]
+    {
+        assert_eq!(code(call(&mut doc, args.clone())), "bad_arguments", "{args}");
+    }
+    assert_eq!(doc.page_mut().asked.len(), sent, "none of them reaches the page");
+    doc.page_mut().way = Way::Says(r#"{"refused":{"code":"no_view","message":"no view `Left`"}}"#);
+    assert_eq!(code(call(&mut doc, json!({"show": ["Left"]}))), "no_view");
+    // A book without a window has none to set.
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    assert_eq!(code(table.call(&mut doc, "views", &json!({"shape": "one"}))), "no_window");
+}

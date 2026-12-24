@@ -46,7 +46,8 @@ export class Agent {
     this.list = h('div', { class: 'proposed' });
     el.append(this.tabs, this.list);
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
-    // Under the view's name: where the agent is while the person's hand keeps the window on another sheet. It takes them there.
+    // Under the view's name: where the agent is, or that it chose other views, while the person's hand keeps the window as it
+    // is. It takes them there.
     this.away = h('button', { type: 'button', id: 'agent-at', class: 'flat', hidden: '', onclick: () => this.along() });
     document.body.append(this.key, this.away);
   }
@@ -100,12 +101,10 @@ export class Agent {
     this.key.setAttribute('aria-pressed', String(ai.open));
     this.el.classList.toggle('on', ai.open);
     document.body.style.setProperty('--agent', s.accent ?? 'var(--ink)');
-    const at = APART.includes(this.link) ? null : s.sheets.find((sh) => sh.id === ai.away);
-    this.away.hidden = !at;
-    if (at) {
-      this.away.textContent = `The agent is on ${at.name}`;
-      this.away.title = `Go to ${at.name}, and along with the agent until you draw or move the view`;
-    }
+    const at = s.sheets.find((sh) => sh.id === ai.away);
+    this.away.hidden = APART.includes(this.link) || !(at || ai.views);
+    this.away.textContent = at ? `The agent is on ${at.name}` : 'The agent chose other views';
+    this.away.title = `${at ? `Go to ${at.name}` : 'See them'}, and go along with the agent until you draw or move the view`;
     if (!ai.open) return;
     const chat = tab === 'local' ? this.chat : null;
     const all = tab === 'none' ? [] : (s.agent ?? []);

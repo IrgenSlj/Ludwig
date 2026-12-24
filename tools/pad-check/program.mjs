@@ -103,6 +103,25 @@ try {
   await inspect({ sheet: plan });
   await until(tab, window_, (w) => w.on === 'Plan', 'program: and along again from then on');
 
+  // The agent has the window show four views, and works in the one that shows its sheet; while the person's hand is on the
+  // drawing its views wait, and one press brings them.
+  const views = () => window.pad.windows.parts.map((p) => window.pad.windows.name(p)).join();
+  const four = await call('views', { shape: 'four', show: [plan, 'Perspective', survey, 'Top'] });
+  check(four.shape === 'four' && !four.note, `program: the agent sets the views: ${JSON.stringify(four)}`);
+  await until(tab, views, (v) => v === 'Plan,Perspective,Survey,Top', 'program: the window shows the four it named');
+  await inspect({ sheet: survey });
+  await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: it works in the part that shows its sheet');
+  check((await on(tab, views)) === 'Plan,Perspective,Survey,Top', 'program: and no two parts swap places');
+  await tab.mouse('mouseWheel', 300, 600, { deltaX: 0, deltaY: 60 });
+  const waits = await call('views', { show: ['Top'] });
+  check(waits.note && waits.shape === 'four', `program: its views wait for the person: ${JSON.stringify(waits)}`);
+  await until(tab, window_, (w) => w.at === 'The agent chose other views', 'program: and the window says so');
+  await press('#agent-at');
+  await until(tab, views, (v) => v === 'Top', 'program: one press brings them');
+  check((await call('views', { show: ['Left'] })).refused?.code === 'no_view', 'program: a view there is none of is refused by name');
+  await call('views', { show: [plan] });
+  await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and one drawing again');
+
   // All of it is in the file, and a program that is gone leaves the window saying so.
   const names = () => spawnSync(PROGRAM, ['draft', 'sheets', drawing], { env, encoding: 'utf8' }).stdout;
   for (let i = 0; i < 100 && !(names().includes('Survey') && names().includes('Plan')); i++) await wait(50);

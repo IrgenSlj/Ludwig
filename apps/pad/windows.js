@@ -7,7 +7,7 @@
 import { Painter } from './paint.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
-import { PLACES, SHAPES, boxes, edges, flat, plain, read, shaped } from './setup.js';
+import { PLACES, SHAPES, SHAPE_FOR, boxes, edges, flat, named, plain, read, same, shaped } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
 const STORE = 'ludwig.window/1';
@@ -36,6 +36,7 @@ export class Windows {
     this.s = null; // the pad's last chrome
     this.now = null; // the set-up in sight, once the book is there
     this.last = null; // the last one of several parts
+    this.wanted = null; // the one a program asked for while the person does not go along: `{ setup, by }`, the AI window's tab it came by
     this.deep = null; // the 3D view last in sight, and the drawing last worked on, for the switch
     this.drawn = null;
     this.panes = []; // the other drawings: `{ canvas, painter, part }`, by the pad's number for each
@@ -86,6 +87,8 @@ export class Windows {
     this.flat = [...s.modes, ...(s.own_modes ?? [])].find((m) => m.on && m.id !== '3d')?.id ?? this.flat;
     if (!this.now) return;
     this.tidy();
+    if (this.wanted && this.wanted.by !== s.ai.tab) this.wanted = null; // whoever asked is gone
+    if (this.wanted && !s.ai.views) return this.take(); // the person goes along again
     const { worked, solid } = this;
     if (solid === Boolean(worked)) {
       // The switch of 2D and 3D was pressed: the window is that mode's alone, and the set-up stays for the view key.
@@ -129,6 +132,52 @@ export class Windows {
   shape(shape) {
     if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;
     this.set(shaped(shape, this.now, this.last, this.s.sheet, this.seen));
+  }
+
+  /**
+   * A program asks what is in sight, or for other views (docs/AGENT-HOSTS.md): `shape`, one of SHAPES, and `show`, what its
+   * parts show by name. Answers the same of what is in sight, with a `note` where that is not what it asked for.
+   */
+  asked({ shape, show }) {
+    const { now, s } = this;
+    const here = [...now.parts, ...(this.last?.parts ?? [])];
+    const parts = [];
+    for (const name of show ?? []) {
+      const to = named(name, s.sheets, () => this.keptNames());
+      if (!to) return { refused: { code: 'no_view', message: `no view is called \`${name}\`: name a sheet by its id, or ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+      parts.push(here.find((p) => same(p, to) && !parts.includes(p)) ?? to); // one that is there stays as the person turned it
+    }
+    let said = {};
+    if (shape || show) {
+      const setup = show ? shaped(shape ?? SHAPE_FOR[show.length], { parts, worked: -1 }, now, s.sheet, this.seen) : shaped(shape, now, this.last, s.sheet, this.seen);
+      if (setup.shape === now.shape) Object.assign(setup, { x: now.x, y: now.y }); // as wide as the person made them
+      this.wanted = { setup, by: s.ai.tab };
+      said = this.take();
+      if (said.refused) return said;
+    }
+    const alone = this.parts.length < this.now.parts.length && 'the window is narrow and shows one view at a time';
+    const note = said.waiting ? 'the person is drawing, so the window stays: your views come when they go along with you' : alone || undefined;
+    return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
+  }
+
+  /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */
+  take() {
+    const { setup } = this.wanted;
+    const { parts } = setup;
+    const at = [parts.indexOf(this.worked), parts.findIndex((p) => p.sheet === this.s.sheet), parts.findIndex(flat)].find((i) => i >= 0);
+    setup.worked = at ?? -1;
+    const worked = parts[at];
+    const mode = this.solid === Boolean(worked) ? (worked ? this.back() : '3d') : null;
+    const { text, bits } = this.pad.answer(JSON.stringify({ ask: 'look', mode, sheet: worked?.sheet ?? null }));
+    const said = JSON.parse(text);
+    if (!said.waiting) this.wanted = null;
+    if (said.set) {
+      if (this.now.parts.length > 1 && parts.length === 1) this.last = this.now;
+      this.s = this.pad.chrome();
+      this.set(setup); // before the pad's effects: `render` would take the new mode for a press of its switch
+    }
+    this.fx(bits);
+    return said;
   }
 
   /** The building's views, by their ids. */

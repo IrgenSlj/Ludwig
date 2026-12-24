@@ -455,6 +455,9 @@ async function main() {
   if (analysis) regions();
   later(() => files.load());
   const answer = (question) => {
+    const asked = JSON.parse(question);
+    // What lies where in the window is this page's to say.
+    if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'the pad shows one sheet at a time' } });
     const { text, bits } = pad.answer(question);
     fx(bits);
     return text;

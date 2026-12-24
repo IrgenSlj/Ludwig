@@ -208,6 +208,33 @@ try {
   await until(tab, parts, (p) => p === all, 'windows: the set-up is there after a reload');
   await press(tab, '.view-key', 'Front');
   check(/Detailing\*/.test(await on(tab, offered)), "windows: and one's own with it");
+  await on(tab, () => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })));
+
+  // A program sets the views by the names of what they show, and asks what is in sight.
+  await on(tab, send, { do: 'ai', follow: true });
+  const views = (asked) => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'views', ...asked })));
+  const { Frame, Plan } = await on(tab, () => Object.fromEntries(window.pad.pad.chrome().sheets.map((s) => [s.name, s.id])));
+  const says = async (asked, shape, show, what) => {
+    const got = await on(tab, views, asked);
+    check(!got.note && got.shape === shape && got.show?.join() === show.join(), `windows: ${what}: ${JSON.stringify(got)}`);
+  };
+  await says({}, 'three', [Frame, 'Front', Plan], 'a program reads what is in sight');
+  await says({ shape: 'four', show: [Frame, 'perspective'] }, 'four', [Frame, 'Perspective', 'Front', Plan], 'it has the window show four views');
+  await until(tab, parts, (p) => p === 'Frame* 0,0,600,400 | Perspective 600,0,600,400 | Front 0,400,600,400 | Plan 600,400,600,400', 'windows: the four it named');
+  await until(tab, painted, (p) => p.solid.length === 2 && p.solid.every((n) => n > 1000), 'windows: and the solid is in both 3D ones');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-asked.png`, Buffer.from(await tab.shot(), 'base64'));
+  await says({ show: ['Top'] }, 'one', ['Top'], 'one alone, in 3D');
+  await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: the whole window is 3D');
+  await says({ show: [Plan, Frame] }, 'beside', [Plan, Frame], 'and two drawings again');
+  await until(tab, parts, (p) => p === 'Plan 0,0,600,800 | Frame* 600,0,600,800', 'windows: the open one is worked on where it lies');
+  check((await on(tab, views, { show: ['Left'] })).refused?.code === 'no_view', 'windows: a view there is none of is refused');
+  // Once the person's hand is on the drawing the window stays, until they go along again.
+  await tab.click(900, 500);
+  const waits = await on(tab, views, { show: ['Perspective'] });
+  check(waits.note && waits.show?.join() === [Plan, Frame].join(), `windows: the views wait for the person: ${JSON.stringify(waits)}`);
+  check((await on(tab, () => window.pad.pad.chrome().ai.views)) === true, 'windows: and the pad says so');
+  await on(tab, send, { do: 'ai', follow: true });
+  await until(tab, parts, (p) => p === 'Perspective 0,0,1200,800', 'windows: they come as the person goes along');
 } finally {
   await close();
 }

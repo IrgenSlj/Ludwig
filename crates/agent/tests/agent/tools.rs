@@ -49,11 +49,13 @@ fn line() -> Value {
 }
 
 #[test]
-fn the_table_is_five_tools_with_object_schemas() {
+fn the_table_is_five_tools_with_object_schemas_and_one_more_beside_a_window() {
     let names = |t: &Table| t.tools().iter().map(|t| t.name).collect::<Vec<_>>();
     assert_eq!(names(&table()), ["rows", "inspect", "measure", "propose", "commit"]);
     assert_eq!(names(&table().read_only()), ["rows", "inspect", "measure", "propose"]);
-    for tool in table().tools() {
+    let beside = table().beside_window();
+    assert_eq!(names(&beside), ["rows", "inspect", "measure", "propose", "commit", "views"]);
+    for tool in beside.tools() {
         let Tool { name, input, output, .. } = *tool;
         assert!(name.bytes().all(|b| b.is_ascii_lowercase()), "{name}");
         for s in [schema(input), schema(output)] {
@@ -64,7 +66,7 @@ fn the_table_is_five_tools_with_object_schemas() {
             }
         }
     }
-    assert!(table().tools().iter().all(|t| t.read_only != (t.name == "commit")));
+    assert!(beside.tools().iter().all(|t| t.read_only != (t.name == "commit")));
 }
 
 #[test]

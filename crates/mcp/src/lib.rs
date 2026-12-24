@@ -95,7 +95,8 @@ impl Server {
     pub fn new(arguments: &'static Arguments, approval: Approval) -> Self {
         let table = Table::new(arguments);
         let table = match approval {
-            Approval::Checked | Approval::Window => table,
+            Approval::Checked => table,
+            Approval::Window => table.beside_window(),
             Approval::Ask => table.asking(),
             Approval::Never => table.read_only(),
         };
@@ -380,9 +381,9 @@ fn instructions(approval: Approval) -> &'static str {
              or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and \
              propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
              each length you intend, and shows the person the result over their drawing; commit waits for their yes in \
-             Ludwig's window. When a call is refused, read its code: after not_answered, commit the same proposal again \
-             to go on waiting; after declined, do what the person's words ask; after stale or sheet_changed, they drew \
-             on: inspect again."
+             Ludwig's window. views sets what that window shows: keep what you work on in sight. When a call is \
+             refused, read its code: after not_answered, commit the same proposal again to go on waiting; after \
+             declined, do what the person's words ask; after stale or sheet_changed, they drew on: inspect again."
         }
         Approval::Never => {
             "Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. \

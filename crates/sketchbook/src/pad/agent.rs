@@ -112,6 +112,8 @@ pub struct AiView {
     pub away: Option<SheetId>,
     /// The window went along to the program's sheet, and the person's hand has not been on the drawing since.
     pub along: bool,
+    /// The program asked for other views of the window while it stays: they come once the person goes along.
+    pub views: bool,
 }
 
 impl ToJson for AiView {
@@ -119,7 +121,9 @@ impl ToJson for AiView {
         let away = self.away.as_ref().map(|on| &on.0);
         let mut o = out.obj();
         o.field("open", &self.open).field("tab", &self.tab).field("waits", &self.waits);
-        o.field_if(away.is_some(), "away", &away).field_if(self.along, "along", &self.along);
+        o.field_if(away.is_some(), "away", &away)
+            .field_if(self.along, "along", &true)
+            .field_if(self.views, "views", &true);
     }
 }
 
@@ -135,13 +139,15 @@ pub(super) struct Along {
     from: Option<SheetId>,
     /// What was in sight before it went along last, for the part of the window that takes it over ([`Pad::work_in`]).
     pub(super) before: Option<(SheetId, Viewport)>,
+    /// The program asked for other views while the window stayed.
+    views: bool,
 }
 
 impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
         let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
         let (waits, along) = (self.waiting().is_some(), self.along.from.is_some());
-        AiView { open: self.ai.open, tab: self.ai.tab, waits, away, along }
+        AiView { open: self.ai.open, tab: self.ai.tab, waits, away, along, views: self.along.views }
     }
 
     /// The program works on this sheet from now on; with none it is where the person is.
@@ -158,16 +164,38 @@ impl Pad {
 
     /// Has the window go to the program's sheet, if that is another one.
     fn go_along(&mut self) {
-        let Some(on) = self.ai_view().away else { return };
+        if let Some(on) = self.ai_view().away {
+            self.take_along(on);
+        }
+    }
+
+    fn take_along(&mut self, on: SheetId) {
         self.along.from.get_or_insert_with(|| self.sheet.clone());
         self.along.before = Some((self.sheet.clone(), self.view));
         self.put_down();
         self.turn_to(on);
     }
 
+    /// The program has the window show other views, which the page lays out: this is the mode and the sheet they are worked on
+    /// in, and what is absent stays. False while the person's hand is on the drawing: the window stays, and says that they wait.
+    pub(super) fn show_views(&mut self, mode: Option<&str>, sheet: Option<&str>) -> Result<bool, PadError> {
+        let on = sheet.map(|on| self.live_sheet(on).map(|s| s.id())).transpose()?;
+        let set = !self.along.stays;
+        if let Some(mode) = mode.filter(|_| set) {
+            self.set_mode(mode)?;
+        }
+        if let Some(on) = on.filter(|on| set && *on != self.sheet) {
+            self.take_along(on);
+            self.along.before = None; // the page says itself what its other parts show
+        }
+        self.along.views = !set;
+        self.changed.chrome = true;
+        Ok(set)
+    }
+
     /// The person's hand is on the drawing: the sheet that is open is theirs, and the window stays.
     pub(super) fn hand_on(&mut self) {
-        self.along = Along { on: self.along.on.take(), stays: true, ..Along::default() };
+        self.along = Along { on: self.along.on.take(), views: self.along.views, stays: true, ..Along::default() };
     }
 
     /// The sheet the person opened themselves last.
@@ -185,7 +213,7 @@ impl Pad {
         follow: Option<bool>,
     ) -> Result<(), PadError> {
         if let Some(follow) = follow {
-            self.along.stays = !follow;
+            (self.along.stays, self.along.views) = (!follow, self.along.views && !follow);
         }
         if follow == Some(true) {
             self.go_along();
@@ -193,7 +221,7 @@ impl Pad {
         self.ai_shut = open.map_or(self.ai_shut, |open| !open);
         let left = tab.is_some() && tab != self.ai.tab;
         if left {
-            self.along.on = None;
+            (self.along.on, self.along.views) = (None, false);
         }
         self.ai.open = open.unwrap_or(self.ai.open);
         self.ai.tab = tab.or(self.ai.tab);

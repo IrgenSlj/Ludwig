@@ -9,6 +9,8 @@
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
 //! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, for what deletes and on a sheet that is not open, `{"waiting":true}` until they say yes |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
+//! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
+//! | `{"ask":"look","mode":MODE or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
 //! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window goes there with it until the
@@ -120,6 +122,12 @@ impl Pad {
                 self.still(&at)?;
                 effects = self.commit_proposal(at.book.revision, &id)?;
                 answer(&[("revision", &self.revision)])
+            }
+            "look" => {
+                let part = |key| f.opt::<String>(key).map_err(bad);
+                let set = self.show_views(part("mode")?.as_deref(), part("sheet")?.as_deref())?;
+                effects = self.finish_call();
+                answer(&[(if set { "set" } else { "waiting" }, &true)])
             }
             "receipt" => answer(&[("revision", &self.receipt(&text("proposal")?))]),
             _ => return Err(PadError::Question("an unknown question".into())),
