@@ -1,5 +1,5 @@
-//! `ludwig draft new BOOK` and `ludwig draft call BOOK ROW ARGS` (DECISIONS "Every change can be made by hand and by a program"): a new drawing, and one command on a saved one,
-//! by the same rows, checks and save as an agent's call.
+//! `ludwig draft new BOOK` and `ludwig draft call BOOK ROW ARGS`: a new drawing, and one command on a saved one, by the same
+//! rows, checks and save as an agent's call (DECISIONS "Every change can be made by hand and by a program").
 
 use super::book::{pad, with_book};
 use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};

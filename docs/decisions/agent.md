@@ -12,7 +12,7 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **An agent's undo** takes back only its own last changes, and only while nobody has changed the drawing since. It needs no yes: it
   leaves the drawing as the person last saw it before the program worked.
 - **From the terminal** `ludwig draft new` and `ludwig draft call` run one command through the same table, checks and save as an
-  agent's. A deletion there wants `--yes`.
+  agent's. A deletion there is asked at the terminal, and a yes that is piped in is no person's.
 - **Each command says once what it does**, in its record; the search while typing, the agent's list and `docs/COMMANDS.md` read that.
 - **Rejected:** an undo that reaches past the program's own steps (it would take back a person's work unseen).
 - **Would reverse:** agents that undo and redo in circles, seen in a trial: then an undo asks as well.
