@@ -298,8 +298,10 @@ proptest! {
             let ends = other.ends().map_or(f64::MAX, |(s, e)| s.distance(a).min(e.distance(a)));
             let bend = (0..=4).map(|k| c.bend(w[0] + (w[1] - w[0]) * f64::from(k) / 4.0).abs()).fold(0.0, f64::max);
             let (s, e) = (side(&other, a), side(&other, b));
-            // The side also changes where another place of the other curve comes nearest.
-            let moved = other.nearest(a).unwrap().1.distance(other.nearest(b).unwrap().1);
+            // The side also changes where another place of the other curve comes nearest, also on a branch close by.
+            let (from, to) = (other.nearest(a).unwrap().0, other.nearest(b).unwrap().0);
+            let way = other.between(from, to).abs();
+            let moved = if other.ends().is_none() { way.min(other.length() - way) } else { way };
             if s * e < 0.0 && s.abs() + e.abs() + moved <= 2.0 * step && ends > 4.0 * step && bend * step < 0.1 {
                 let there = found.iter().any(|h| (w[0] - 1e-9..=w[1] + 1e-9).contains(&at(h).1));
                 prop_assert!(there, "{} to {}: {s} and {e}, {found:?}", w[0], w[1]);
@@ -322,6 +324,20 @@ proptest! {
         let moved = motion.curve(&c.into(), Tol::new(1e-5).unwrap()).unwrap();
         prop_assert!(moved.at(t).distance(motion.point(c.at(t))) < 1e-7);
         prop_assert!((moved.length() - 2.0 * c.length()).abs() < 1e-6 * c.length());
+    }
+}
+
+/// A curve that goes in through one branch of a narrow loop and out through the other is on the same side before and after:
+/// both meetings are found, whichever of the two is searched.
+#[test]
+fn a_narrow_loop_is_met_going_in_and_out() {
+    let bend = cubic([p(882.8703, -219.9446), p(-556.6045, 788.3946), p(-857.642, 787.6863), p(0.0, 417.9861)]);
+    let round = ellipse(p(454.6386, 413.7594), Vec2::new(-772.3708, 0.0), 0.781791, -2.937422, -4.453908);
+    let bow = cubic([p(0.0, 0.0), p(-993.6573, -253.9275), p(0.0, 786.6597), p(0.0, -260.8674)]);
+    let hook = cubic([p(757.1043, -364.406), p(0.0, 127.3596), p(-413.8448, 79.6614), p(434.0336, -290.8145)]);
+    for (one, other, times) in [(bend, round, 3), (bow, hook, 4)] {
+        let (one, other) = (Curve::from(one), Curve::from(other));
+        assert_eq!([hits(&one, &other, T).len(), hits(&other, &one, T).len()], [times, times]);
     }
 }
 

@@ -132,14 +132,25 @@ impl Search<'_> {
     }
 
     /// How much nearer than at its looks a part may come between them, all of them on one side: a distance that bends by
-    /// `k` falls below its chord by `k h² / 8` over a length `h`. Without end where its bend has no bound.
+    /// `k` falls below its chord by `k h² / 8` over a length `h`. Without end where its bend has no bound, and where more
+    /// than one length of what it meets is near: between two looks it may go in through one and out through the other.
     fn dip(&self, s: f64, e: f64, mid: Point2, reach: f64, offs: [f64; 5]) -> f64 {
         let far = offs.iter().fold(0.0, |m: f64, d| m.max(d.abs())) + reach;
         let least = offs.iter().fold(f64::INFINITY, |m: f64, d| m.min(d.abs()));
         // What it is off from lies within `far` of each of its places.
-        let near = |l: &&Length| l.mid.distance(mid) <= l.reach + reach + far;
-        let round = self.other.iter().filter(near).map(|l| l.bend).fold(0.0, f64::max);
-        if round * far > 0.5 {
+        let near = |l: &Length| l.mid.distance(mid) <= l.reach + reach + far;
+        let (mut round, mut pieces) = (0.0f64, 0);
+        // A circle's last length goes on in its first.
+        let mut before = self.ends.is_none() && self.other.last().is_some_and(near);
+        for l in self.other {
+            let here = near(l);
+            if here {
+                round = round.max(l.bend);
+            }
+            pieces += u32::from(here && !before);
+            before = here;
+        }
+        if round * far > 0.5 || pieces > 1 {
             return f64::INFINITY;
         }
         // About an end the distance is that from a point, and bends as a circle there does.
