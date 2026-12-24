@@ -62,11 +62,20 @@ commands in one mode.
   rest start the last one again.
 - **Esc** clears a word being typed; with none it is Esc on the sheet.
 - **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
+- **With a tool in hand** the window says what the tool wants next and what can be set of it, the letters that are enough underlined: `d`
+  for Diameter, `r20` for a radius of 20, `1:50` for a scale. A press on it does the same, and Tab goes through the ways. A number's name
+  alone asks for the number. A tool's own options come before the commands of the same letters.
+- **A tool starts as it was last set** (owner), but for what belongs to one drawing: the figure or block to place, the line in progress, and
+  a number that the pointer gives while nothing is typed.
 - **While it is open** the keys that type a character rest, as letters go to the line from wherever the caret is. Keys with Ctrl or Cmd,
   Tab and Delete work on.
 - **Where:** in 2D and 3D; in Sketch and Art once the setting is on. Closed at first, then as it was left.
 
 What only the page can do, saving and 3D's own zoom, the pad asks it for (`LineView::ask`).
+
+A tool says all this itself, in `Tool::talk` (`crates/sketchbook/src/tool/talk.rs`): each option with the fields of the command's call it
+stands for. The strip beside the key shows the same words while the line is closed. A field that is no option needs its reason in
+`crates/drafting/tests/drafting/options.rs`, which fails without one.
 
 ## Which program uses which
 

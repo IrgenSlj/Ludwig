@@ -408,3 +408,22 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   - Backspace in the empty field does nothing. It is held to clear a word, and would go on to delete what is selected. Delete does.
   - A word that begins a longer name does not run it: `rect` is answered with Rectangle. Running it would change what a word means as
     commands are added.
+
+## A tool says itself what it wants and what can be set of it (V150, T2, 2026-12-24)
+
+- **Decision:** `Tool::talk` answers with the words for the next step and the settings: a switch, one of several ways, a number with its
+  least value and unit, or something it can do now, such as closing the line. The strip beside the key, the command line, the letters that are
+  enough, what is remembered and the tests all read this one answer.
+- **Why:** the page kept these words in eight tables and a chain of some fifty cases by tool, so each new tool had to be told to it, and
+  neither the line nor a test could read them. The page's part is 183 lines shorter.
+- **How:** Tab, a number field and a typed word reach the tool the same way (`Act`), so no option is set twice. What is remembered is a
+  person's setting (`Prefs::settings`), not the book's.
+- **Decided without the owner:**
+  - Numbers are remembered too, each with its own way: the array's grid and its ring keep theirs.
+  - A wrong number changes nothing, and the answer says what would do: "Rows: a whole number from 1 up."
+  - Esc first lets go of a number that is asked for, and leaves the tool in hand.
+  - While the line is open the strip beside the key is empty, so nothing is said twice.
+- **Cost:** the 2D module grew from 602,405 to 614,417 bytes gzip, its guard from 592 to 616 KiB; the page's own files shrank by 2.6 KB.
+- **Tests:** `crates/drafting/tests/drafting/options.rs` goes through every tool: it says what it wants; each field of its call is an option
+  or has its reason; Tab, word and number end in the same place; it starts as last set, after a reload too. `tools/pad-check/line.mjs`
+  does it with real keys and presses.

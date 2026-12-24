@@ -2,11 +2,22 @@
 // again. What a word means, what is answered and which keys rest meanwhile is the pad's (`pad/line.rs`); here a letter
 // typed on the sheet goes into the field, and Enter or a space sends what stands in it.
 
-import { h } from './dom.js';
+import { esc, h } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 
 const TITLE = 'Command line: type a command, then Enter or space';
+
+/** A name with the letters it is typed by underlined: `short` counts only letters and digits, as a typed word does. */
+function underlined(name, short) {
+  let [left, at] = [[...short].length, 0];
+  for (const c of name) {
+    if (!left) break;
+    if (/[a-z0-9]/i.test(c) || c > '\x7f') left--;
+    at += c.length;
+  }
+  return `<u>${esc(name.slice(0, at))}</u>${esc(name.slice(at))}`;
+}
 
 export class CommandLine {
   /** `send(cmd)` runs a pad command; `act(id)` runs one by its id as its key does, for what only the page can do. */
@@ -17,13 +28,15 @@ export class CommandLine {
     this.asked = 0; // the last thing the page was asked to do
     this.typing = false; // whether letters go to the line
     this.log = h('div', { class: 'log', role: 'log', 'aria-label': 'Typed and answered' });
+    this.wants = h('div', { class: 'wants' });
+    this.options = h('div', { class: 'options', role: 'group', 'aria-label': 'What can be set' });
     this.now = h('span', { class: 'now' });
     this.field = h('input', {
       type: 'text', 'aria-label': 'Command', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'go',
     });
     const row = h('label', { class: 'ask' });
     row.append(this.now, this.field);
-    el.append(this.log, row);
+    el.append(this.log, this.wants, this.options, row);
     // A space ends a word as Enter does; read here, as a phone's keyboard names no key.
     this.field.addEventListener('input', () => this.field.value.includes(' ') && this.enter());
     this.field.addEventListener('keydown', (e) => {
@@ -72,7 +85,32 @@ export class CommandLine {
     return e.ctrlKey || e.metaKey || ['Escape', 'Tab', 'Delete'].includes(e.key);
   }
 
-  render(s) {
+  /** What the tool in hand wants, and what can be set of it: each a key that types its name, the letters that are enough
+   * underlined. */
+  offer(say, settings) {
+    const now = JSON.stringify([say, settings]);
+    if (now === this.offered) return;
+    this.offered = now;
+    this.wants.textContent = say;
+    const option = (name, short, pressed, value = '') => {
+      const b = h('button', { type: 'button', onclick: () => this.send({ do: 'typed', text: name }) });
+      if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
+      b.innerHTML = `${underlined(name, short)}${esc(value)}`;
+      return b;
+    };
+    this.options.replaceChildren(...settings.flatMap((t) => {
+      if (t.ways) return t.ways.map((w, i) => option(w.name, w.short, i === t.on));
+      if (!t.unit) return option(t.name, t.short, t.is);
+      const b = option(t.name, t.short, null, t.number == null ? ' …' : ` ${t.unit === 'scale' ? '1:' : ''}${Number(t.number.toPrecision(10))}`);
+      b.addEventListener('click', () => this.field.focus()); // for the number it asks for then
+      return b;
+    }));
+    document.body.style.setProperty('--line', `${this.el.offsetHeight || 172}px`); // for what stands over it
+    this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  /** `say`: what stands beside the key while the line is closed. */
+  render(s, say) {
     const { line } = s;
     const open = Boolean(line?.open);
     this.typing = open && !s.presenting;
@@ -83,7 +121,8 @@ export class CommandLine {
     document.body.classList.toggle('has-line', Boolean(line));
     document.body.classList.toggle('line-open', open);
     if (!line) return;
-    this.now.textContent = line.command ? `${line.command}:` : '›';
+    this.offer(say, s.talk.settings);
+    this.now.textContent = line.asks || line.command ? `${line.asks ?? line.command}:` : '›';
     this.field.placeholder = line.command ? '' : 'Type a command';
     const said = line.said.map((l) => l.text).join('\n');
     if (said !== this.said) {

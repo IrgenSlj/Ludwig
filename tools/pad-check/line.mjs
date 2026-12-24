@@ -83,9 +83,57 @@ try {
   await tab.key('Delete');
   await until(tab, () => window.pad.pad.chrome().status.selected, (n) => n === 0, 'line: Delete with nothing typed does');
 
+  // With a tool in hand the window says what it wants and what can be set of it: by its letters, a number, a press or Tab.
+  const wants = () => document.querySelector('#line .wants').textContent;
+  const chosen = () => document.querySelector('#line .options [aria-pressed=true]')?.textContent;
+  const radius = () => [...document.querySelectorAll('#line .options button')].find((b) => b.textContent.startsWith('Radius'))?.textContent;
+  const prompt = () => document.querySelector('#line .now').textContent;
+  const option = (name) => {
+    const r = [...document.querySelectorAll('#line .options button')].find((b) => b.textContent.startsWith(name)).getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  await type('c ');
+  await until(tab, wants, (s) => s === 'Pick a centre, then a point on the circle', 'line: it says what the circle wants');
+  check((await on(tab, chosen)) === 'Centre and radius', 'line: and which way it goes');
+  check((await on(tab, () => document.querySelector('#line .options u').textContent)) === 'C', 'line: the letter that is enough is underlined');
+  check(!(await on(tab, () => document.getElementById('hint').classList.contains('on'))), 'line: it is not said twice');
+  const letters = () => {
+    const [u, b] = [document.querySelector('#line .options u'), document.querySelector('#line .options button')].map((e) => e.getBoundingClientRect());
+    const rest = document.createRange();
+    rest.selectNodeContents(document.querySelector('#line .options button').lastChild);
+    return [rest.getBoundingClientRect().left - u.right, b.height];
+  };
+  const [gap] = await on(tab, letters);
+  check(Math.abs(gap) < 1, `line: the underlined letter stands in its word: ${gap}`);
+  await shot('options');
+  await type('d ');
+  await until(tab, chosen, (s) => s === 'Diameter', 'line: a letter sets it');
+  await until(tab, wants, (s) => s === 'Pick both ends of a diameter', 'line: and the words follow');
+  await tab.click(...(await on(tab, option, 'Two tangents')));
+  await until(tab, chosen, (s) => s === 'Two tangents and radius', 'line: a press sets it');
+  await type('r20 ');
+  await until(tab, radius, (s) => s === 'Radius 20', 'line: a letter with a number sets the number');
+  await shot('number');
+  await tab.click(...(await on(tab, option, 'Radius')));
+  await until(tab, prompt, (s) => s === 'Radius:', 'line: a press on the number asks for it');
+  await type('35 ');
+  await until(tab, radius, (s) => s === 'Radius 35', 'line: and takes it');
+  await tab.key('Tab');
+  await until(tab, chosen, (s) => s === 'All three tangents', 'line: Tab goes to the next way');
+  await tab.key('Escape');
+  await until(tab, tool, (s) => s === 'select', 'line: Esc puts the tool down');
+  await until(tab, () => document.querySelectorAll('#line .options button').length, (n) => n === 0, 'line: and its options go');
+  await type('c ');
+  await until(tab, chosen, (s) => s === 'All three tangents', 'line: it starts as it was left');
+  await type('c ');
+  await until(tab, chosen, (s) => s === 'Centre and radius', 'line: the same letter is now its way');
+  await tab.key('Escape');
+  await until(tab, tool, (s) => s === 'select', 'line: Esc puts it down');
+
   // In 3D the zoom is the view's own, which the page runs.
   await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
-  await until(tab, () => window.pad.solids.stands()?.height ?? 0, (n) => n > 0, 'line: 3D is open');
+  // Drawn once, that is: its first picture sets the view, so a zoom before it is lost.
+  await until(tab, () => (window.pad.solids.stale ? 0 : (window.pad.solids.stands()?.height ?? 0)), (n) => n > 0, 'line: 3D is open');
   const before = await on(tab, () => window.pad.solids.stands().height);
   await type('zoomin ');
   await until(tab, () => window.pad.solids.stands().height, (n) => n < before, 'line: 3D comes closer');
@@ -113,6 +161,20 @@ try {
   const [w, key, rail] = [await box('#line'), await box('#line-key'), await box('#foot')];
   check(w.bottom <= key.top && w.left >= rail.right && w.right <= 390 && w.wide > 280, `line: it fits a phone: ${JSON.stringify([w, key, rail])}`);
   await shot('phone');
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, () => window.pad.send({ do: 'line', open: true }));
+  await until(tab, open, (s) => s, 'line: Ludwig opens it on a phone');
+  await on(tab, () => window.pad.send({ do: 'pick', tool: 'circle' }));
+  await on(tab, () => window.pad.send({ do: 'typed', text: 'two tangents' }));
+  await until(tab, chosen, (s) => s === 'Two tangents and radius', 'line: a phone has the options too');
+  const parts = () => ['#line', '#line .log', '#line .wants', '#line .options', '#line .ask'].map((q) => {
+    const r = document.querySelector(q).getBoundingClientRect();
+    return [Math.round(r.top), Math.round(r.bottom)];
+  });
+  const [all, log, ...rest] = await on(tab, parts);
+  check(rest.every(([top, bottom]) => top >= all[0] && bottom <= all[1]) && log[1] - log[0] >= 36, `line: with much to say it grows, and keeps two answers in sight: ${JSON.stringify([all, log, rest])}`);
+  await shot('phone-options');
 } finally {
   await close();
 }

@@ -50,7 +50,7 @@ try {
 
   await on(tab, send, { do: 'pick', tool: 'shell' });
   await until(tab, hint, (t) => t.includes('Type the wall'), 'finish: the hint asks for the wall');
-  check((await on(tab, way)) === 'Open at the front', 'finish: a shell is open at the front at first');
+  check((await on(tab, way)) === 'Front open', 'finish: a shell is open at the front at first');
   await on(tab, type, 10);
   await tab.click(...(await on(tab, place, 200, 0)));
   await on(tab, send, { do: 'pick', tool: 'rim' });
