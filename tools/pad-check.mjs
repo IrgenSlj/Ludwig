@@ -4,7 +4,7 @@
 // The parts, in tools/pad-check/: the pad's module, then the drafting, analysis and files modules, then the
 // page beside a program and, in the system's browser, its proposal and the person's answer, a typed label, a title block, a DXF file read in, the lists of
 // sheets and layers, where the page keeps its book, its 3D and the parts of
-// its window.
+// its window, and the house that comes with it.
 
 import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
@@ -19,7 +19,7 @@ import './pad-check/agent.mjs';
 // The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
 // starting beside the pen once made its slowest inputs three times slower (2026-12-22).
 const page = (part) => import(`./pad-check/${part}.mjs`);
-const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'elevation', 'list', 'construction', 'pointed', 'pieces', 'curves', 'shapes', 'stretch', 'label', 'title', 'import', 'model', 'strata', 'blocks', 'families', 'present', 'start', 'windows', 'modes', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter', 'about', 'clash', 'revolve', 'finish', 'open', 'line', 'shortcuts'].map(page));
+const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'elevation', 'list', 'construction', 'pointed', 'pieces', 'curves', 'shapes', 'stretch', 'label', 'title', 'import', 'model', 'strata', 'blocks', 'families', 'present', 'start', 'windows', 'modes', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter', 'about', 'clash', 'revolve', 'finish', 'open', 'line', 'shortcuts', 'house'].map(page));
 
 const { size: gzip, zlib } = gzipSize(bytes);
 check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);

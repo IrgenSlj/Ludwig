@@ -27,7 +27,7 @@ function app(from, to, files, attrs = '') {
       continue;
     }
     let text = readFileSync(src, 'utf8');
-    text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm))\1/g, `$1$2${v}$1`);
+    text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm|json))\1/g, `$1$2${v}$1`);
     if (f.endsWith('.html')) {
       text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace('<html', `<html data-build="${build}"${attrs}`);
     }
@@ -38,7 +38,7 @@ function app(from, to, files, attrs = '') {
 rmSync(out, { recursive: true, force: true });
 // One Ludwig (decision "Ludwig is one program"): the root is Ludwig 2D, and the same page gives the pad on
 // `?program=pad`.
-app('apps/pad', '.', (f) => /\.(js|html|wasm)$/.test(f), ' data-program="ludwig"');
+app('apps/pad', '.', (f) => /\.(js|html|wasm)$|^farnsworth-house\.json$/.test(f), ' data-program="ludwig"');
 
 // Earlier addresses lead to the same place: pad/ to the pad, pad/?tools=drafting and ludwig/ to the root.
 function moved(at, script) {

@@ -6,7 +6,9 @@ use ludwig_book::json;
 use ludwig_book::model::{Part, PartId};
 use ludwig_drafting::ENTRIES;
 use ludwig_engine::beside::Standing;
+use ludwig_engine::cut::follower;
 use ludwig_engine::solids::{Shape, Solids};
+use ludwig_engine::view::View;
 use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::pad::{Command, Config, Pad, Proposal};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -162,7 +164,26 @@ impl House {
         found
     }
 
-    pub fn file(&self) -> String {
+    /// Keeps a place to look at the solids from.
+    pub fn view(&mut self, name: &str, stand: &Value) {
+        self.call("view", &json!({ "kept": name, "stand": stand }));
+    }
+
+    /// The name of the part under a point of a screen that looks from a kept view, the point as shares of the screen; empty
+    /// where there is none.
+    pub fn under(&mut self, view: &str, [w, h]: [f64; 2], at: [f64; 2]) -> String {
+        self.solids.follow(self.pad.book());
+        let mut look = View::new(w, h);
+        look.look_from(&self.pad.book().eye_named(view, None).expect("a kept view").def.stand);
+        let pick = look.pick(self.solids.parts(), [at[0] * w, at[1] * h]);
+        let name = |id| self.pad.book().parts.iter().find(|p| p.id() == id).map(|p| p.def.name.clone());
+        pick.and_then(|p| name(p.part)).unwrap_or_default()
+    }
+
+    /// The book as a file, its section cut by the kernel as the page would: then the page has nothing to add to it.
+    pub fn file(&mut self) -> String {
+        self.pad.follow_with(follower(Box::new(SolidKernel::default())));
+        self.pad.follow();
         self.pad.book().to_json()
     }
 

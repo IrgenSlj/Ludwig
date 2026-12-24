@@ -15,9 +15,9 @@ const STORE = 'ludwig.window/1';
 const NARROW = 700;
 const PERSPECTIVE = 4;
 
-function stored() {
+function stored(at) {
   try {
-    return JSON.parse(localStorage.getItem(STORE)) ?? {};
+    return JSON.parse(localStorage.getItem(at)) ?? {};
   } catch {
     return {}; // blocked, or not ours: one view, as at first
   }
@@ -26,8 +26,10 @@ function stored() {
 const lay = (el, [x, y, width, height]) => Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
 
 export class Windows {
-  /** `send(cmd)` runs a command, `fx(bits)` takes effects, `row(args)` calls the row that keeps views. */
-  constructor(doc, { pad, painter, solids, send, fx, row }) {
+  /** `send(cmd)` runs a command, `fx(bits)` takes effects, `row(args)` calls the row that keeps views; `apart` ends the name
+   * the set-up is kept under, for a project that is kept apart from the person's own. */
+  constructor(doc, { pad, painter, solids, send, fx, row, apart }) {
+    this.at = STORE + apart;
     Object.assign(this, { pad, painter, solids, send, fx, row });
     this.root = doc.documentElement;
     this.el = doc.getElementById('parts');
@@ -46,7 +48,7 @@ export class Windows {
 
   /** The book is there: the set-up of last time, or one view. */
   start() {
-    const { now, last, own, hidden } = stored();
+    const { now, last, own, hidden } = stored(this.at);
     this.own = (Array.isArray(own) ? own : []).map((o) => ({ name: String(o?.name), setup: read(o?.setup) })).filter((o) => o.setup);
     this.hidden = Array.isArray(hidden) ? hidden.map(String) : [];
     const s = (this.s = this.pad.chrome());
@@ -215,7 +217,7 @@ export class Windows {
 
   save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ now: plain(this.now), last: plain(this.last), own: this.own, hidden: this.hidden }));
+      localStorage.setItem(this.at, JSON.stringify({ now: plain(this.now), last: plain(this.last), own: this.own, hidden: this.hidden }));
     } catch {
       // This visit still has it.
     }

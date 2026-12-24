@@ -6,16 +6,18 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { Panel } from './panel.js';
 import { pack, unpack } from './pictures.js';
+import { read } from './shown.js';
 
 export class FileMenu extends Panel {
   /**
    * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
    * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
-   * where the book is kept without asking; `drawing(file)` draws a DXF file into the book.
+   * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
+   * comes with the page; where that is the one open, it is the project itself, to be opened again as it came.
    */
   constructor(panel, {
-    pad, files, step, send, toast, canvas, settings, pictures, named, drawing,
+    pad, files, step, send, toast, canvas, settings, pictures, named, drawing, shown,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
@@ -60,6 +62,7 @@ export class FileMenu extends Panel {
       row(
         h('button', { onclick: () => this.close() || send({ do: 'run', id: 'full_screen' }) }, 'Full screen'),
         h('button', { onclick: () => this.close() || send({ do: 'run', id: 'present' }) }, 'Present'),
+        ...(shown ? [this.house(shown)] : []),
       ),
       h(
         'button',
@@ -152,6 +155,13 @@ export class FileMenu extends Panel {
       if (file) this.take(file);
     };
     input.click();
+  }
+
+  /** The key of the project that comes with the page. */
+  house(shown) {
+    if (typeof shown === 'function') return h('button', { onclick: () => this.close() || shown() }, 'Farnsworth House');
+    const again = () => read(shown).then((text) => this.load(text), (e) => this.toast(e.message));
+    return h('button', { onclick: again }, 'The house as it came');
   }
 
   /** A picked file: a DXF drawing goes into the book, a book takes its place. */

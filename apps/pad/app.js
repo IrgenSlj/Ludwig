@@ -13,6 +13,7 @@ import { Beside, token } from './beside.js';
 import { PartAbout } from './about.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
+import * as shown from './shown.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -24,10 +25,13 @@ const PAD_WASM = new URL('./pad.wasm', import.meta.url);
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
 const FILES_WASM = new URL('./files.wasm', import.meta.url);
+/** The project that comes with the page, where the address names it: kept apart from the person's own drawing. */
+const SHOWN = LUDWIG && !token() ? shown.named() : null;
+const APART = SHOWN ? `:${SHOWN.id}` : '';
 // Each program keeps its own book and settings, so the pad never opens on Ludwig's drawing or in its mode.
-const STORE = LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
+const STORE = (LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1') + APART;
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
-const PREFS = LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
+const PREFS = (LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1') + APART;
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
 const TYPED = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])';
@@ -259,7 +263,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, shown: LUDWIG && !program && (SHOWN ?? shown.show), saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
@@ -269,7 +273,7 @@ async function main() {
   });
   if (LUDWIG) {
     const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
-    windows = new Windows(document, { pad, painter, solids, send, fx, row });
+    windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART });
   }
 
   const keep = (prefs) => {
@@ -350,7 +354,9 @@ async function main() {
   resize();
 
   // Loading the browser copy or the file and applying startup preferences do not schedule a write back.
+  let left = false; // whether there was a copy
   const restored = await autosave.restore((book) => {
+    left = true;
     try {
       fx(pad.command({ do: 'load', book }) & ~FX.BOOK);
       return true;
@@ -371,6 +377,15 @@ async function main() {
   }
 
   windows?.start();
+  if (SHOWN) document.title = `${SHOWN.name} · ${document.title}`;
+  if (SHOWN && !left) {
+    try {
+      fx(pad.command({ do: 'open', book: await shown.read(SHOWN) }) & ~FX.BOOK); // kept once it is drawn on
+      solids.opened();
+    } catch (e) {
+      chrome.toast(e.message);
+    }
+  }
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
   // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
   // letter typed on the sheet, or on a key just pressed, goes to it.

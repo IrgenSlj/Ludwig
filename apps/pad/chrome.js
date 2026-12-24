@@ -88,7 +88,7 @@ export class Chrome {
     const toast = (t) => this.toast(t);
     this.file = new FileMenu($('#file'), {
       pad, files: on.files, step: on.step, send, toast, canvas, settings: (at) => this.settings.toggle(at),
-      drawing: (file) => this.import.open(file), pictures: on.pictures, named: () => this.state?.pictures ?? [], saved: on.saved,
+      drawing: (file) => this.import.open(file), pictures: on.pictures, named: () => this.state?.pictures ?? [], shown: on.shown, saved: on.saved,
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: () => this.el.rail.querySelector('.mark') });
     this.writer = new Writer($('#note'), send);

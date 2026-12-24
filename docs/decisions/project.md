@@ -52,6 +52,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Opening a book (FH3, 2026-12-24, decided without the owner):** a book whose file is opened shows its work: the framing its sheet
   keeps, or else all of the sheet in the middle. One that keeps a view of its solids called Home, in any case, opens in 3D on it. The
   page's own copy, brought back at its start, stays as it was left.
+- **The house has an address of its own (FH1, 2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
+  takes the place of the one that is there, with no way back. So the Farnsworth House stands in the file panel and opens in a tab
+  of its own, at `?book=farnsworth-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
+  the person's own. Looked at only, nothing is kept, so the next look is at the newest house; drawn on, it is kept until "The house
+  as it came" is pressed. The file is what its chapters build (`crates/cli/tests/house`), and a test holds the two together.
 - **Built (W2b, 2026-12-23):** in 2D the plans, sections and elevations stand at the top right, a row for each kind, one tap each;
   one view alone is not listed. What a figure is comes from its plane: a section cuts the parts, a level one is a plan, any other
   is an elevation. No key makes an elevation yet, so that row waits for one. **The view worked on always shows:** two plans
