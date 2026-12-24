@@ -43,6 +43,8 @@ try {
       await new Promise((r) => setTimeout(r, 600));
     };
 
+    // The tablet opens with the tool the phone had, and the tool in hand is put down when it is picked again.
+    await on(tab, send, { do: 'pick', tool: 'select' });
     await on(tab, send, { do: 'pick', tool: 'circle' });
     await tap(6000, 4000, [-11, -9]);
     const [a, b] = [await on(tab, place, 3500, 500), await on(tab, place, 5500, 500)];
