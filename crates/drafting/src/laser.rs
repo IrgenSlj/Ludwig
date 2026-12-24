@@ -259,7 +259,14 @@ impl Tool for Laser {
                 if tap.is_some() {
                     self.line.clear();
                     if let Some(item) = self.at(p.at, cx) {
-                        return Outcome::commit(vec![switch(cx, item, self.pen(cx))]);
+                        let edit = switch(cx, item, self.pen(cx));
+                        let burnt = matches!(&edit, Edit::Restyle { pen, .. } if pen.burn.is_some());
+                        return Outcome::commit(vec![edit]).saying(match self.burn() {
+                            _ if !burnt => "It is not burnt any more",
+                            Burn::Engrave => "It is to be engraved",
+                            Burn::Score => "It is to be scored",
+                            Burn::Cut => "It is to be cut through",
+                        });
                     }
                     let Some(rings) = area.then(|| shape(cx, p.at, false)).flatten() else { return refused };
                     let body = Body::Hatch(floor(rings, cx));

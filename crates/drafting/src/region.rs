@@ -176,7 +176,13 @@ impl Steps for Boundary {
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let (pen, scale) = (cx.style.pen, cx.nib());
         match region(cx, at) {
-            Ok(r) if take => Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
+            Ok(r) if take => {
+                let words = match r.loops.len() {
+                    1 => "Its edge is drawn over the lines, as one shape".to_owned(),
+                    n => format!("Its edges are drawn over the lines, as {n} shapes"),
+                };
+                Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()).saying(words)
+            }
             Ok(r) => shown(None, r.loops.into_iter().map(|path| drawn(cx, path))),
             Err(miss) if take => Outcome::refusal(miss.hand()),
             Err(_) => Outcome::clear(),

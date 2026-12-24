@@ -4,7 +4,7 @@
 
 use crate::Command;
 use crate::fields;
-use crate::section_line::{Kind, make, ready};
+use crate::section_line::{Kind, make, opened, ready};
 use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
@@ -65,7 +65,7 @@ impl FloorPlan {
             Ok(frame) => frame,
             Err(why) => return Outcome::refusal(why),
         };
-        make(cx, &FLOOR_PLAN, frame, None).map_or_else(|_| Outcome::refusal(FLOOR_PLAN.no_plane), Outcome::done)
+        make(cx, &FLOOR_PLAN, frame, None).map_or_else(|_| Outcome::refusal(FLOOR_PLAN.no_plane), opened)
     }
 }
 

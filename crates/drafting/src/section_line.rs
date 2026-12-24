@@ -83,6 +83,17 @@ fn stand(cx: &mut Cx, kind: &Kind, [from, to]: [Point2; 2], name: Option<String>
     make(cx, kind, frame, name)
 }
 
+/// The view made is on a sheet of its own, so the words say where.
+pub(crate) fn opened(edits: Vec<Edit>) -> Outcome {
+    let name = edits.iter().find_map(|e| if let Edit::AddView { name, .. } = e { Some(name.clone()) } else { None });
+    let words = name.map(|name| format!("{name} is made: it is in the list of sheets"));
+    let out = Outcome::done(edits);
+    match words {
+        Some(words) => out.saying(words),
+        None => out,
+    }
+}
+
 /// The figure on that plane, for the engine to fill.
 pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>) -> Result<Vec<Edit>, String> {
     let name = named(cx, kind.name, name)?;
@@ -188,7 +199,7 @@ impl Steps for Cutter {
         if take && let [a, b] = self.0[..] {
             self.0.clear();
             let made = stand(cx, self.1, seen([a, b], at), None);
-            return made.map_or_else(|_| Outcome::refusal(self.1.no_plane), Outcome::done);
+            return made.map_or_else(|_| Outcome::refusal(self.1.no_plane), opened);
         }
         if take {
             // What would refuse the third pick refuses the first.

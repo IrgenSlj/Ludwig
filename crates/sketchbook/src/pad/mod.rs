@@ -566,11 +566,11 @@ impl Pad {
         if !out.edits.is_empty() {
             let part =
                 out.edits.iter().find_map(|e| if let Edit::AddPart { def, .. } = e { Some(&def.name) } else { None });
-            let made = part.map(|name| format!("{name} is made: it shows in 3D"));
+            let said = part.map(|name| format!("{name} is made: it shows in 3D")).or(out.said);
             if self.commit(out.edits)
-                && let Some(made) = made
+                && let Some(said) = said
             {
-                self.refuse(made);
+                self.refuse(said);
             }
         }
         if let Some(d) = out.draft {

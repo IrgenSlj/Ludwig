@@ -39,6 +39,7 @@ pub(crate) fn then(mut first: Outcome, next: Outcome) -> Outcome {
         edits: first.edits,
         draft: next.draft.or(first.draft),
         refusal: next.refusal.or(first.refusal),
+        said: next.said.or(first.said),
         done: first.done || next.done,
         ..next
     }

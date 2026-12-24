@@ -181,8 +181,10 @@ impl Steps for Break {
         let (from, to) = self.from.map_or((on, None), |from| (from, Some(on)));
         match source.broken(from, to) {
             Ok(change) if take => {
+                let gap = self.from.is_some();
                 self.forget();
-                Outcome::commit(change.edits(cx))
+                let words = if gap { "A piece is taken out" } else { "Two lines now, which meet at that point" };
+                Outcome::commit(change.edits(cx)).saying(words)
             }
             Ok(change) => {
                 let mut out = change.preview();
@@ -246,7 +248,10 @@ impl Steps for Parts {
         let count = self.count.ok_or(COUNT);
         let made = curve.and_then(|key| Source::new(cx, &key.item)).and_then(|s| s.parted(count?));
         match made {
-            Ok((change, _)) if take => Outcome::commit(change.edits(cx)),
+            Ok((change, _)) if take => {
+                let words = format!("{} even parts now, with a corner where they meet", self.count.unwrap_or_default());
+                Outcome::commit(change.edits(cx)).saying(words)
+            }
             Ok((_, points)) => {
                 let end = |at: &Point2| Snap { at: *at, on: On::<usize>::End { curve: 0, t: 0.0 } };
                 shown(None, points.iter().map(|at| mark::mark(&end(at), cx.units_per_px)))

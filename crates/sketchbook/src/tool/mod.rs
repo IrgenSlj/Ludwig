@@ -337,6 +337,8 @@ pub struct Outcome {
     pub done: bool,
     /// A refused action to report in the chrome.
     pub refusal: Option<&'static str>,
+    /// What the edits did, where the drawing in hand does not show it.
+    pub said: Option<String>,
 }
 
 impl Outcome {
@@ -361,6 +363,11 @@ impl Outcome {
     /// Commit `edits`, clear the draft and end the operator in hand.
     pub fn done(edits: Vec<Edit>) -> Self {
         Self { done: true, ..Self::commit(edits) }
+    }
+
+    /// The same, with what the edits did in words, once they are in the book.
+    pub fn saying(self, words: impl Into<String>) -> Self {
+        Self { said: Some(words.into()), ..self }
     }
 
     pub fn refusal(message: &'static str) -> Self {
