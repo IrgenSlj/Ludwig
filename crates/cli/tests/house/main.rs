@@ -1,4 +1,4 @@
-//! The showpiece (PLAN FH1): the Farnsworth House (Ludwig Mies van der Rohe, 1951), built through the command table alone,
+//! The showpiece (FH1): the Farnsworth House (Ludwig Mies van der Rohe, 1951), built through the command table alone,
 //! in chapters. Each chapter is a test of its own: it names the commands it proves, and compares what they made with the
 //! survey (`fixtures/modeling/farnsworth-house.md`).
 
@@ -10,6 +10,7 @@ mod glass;
 mod stairs;
 mod steel;
 mod survey;
+mod tasks;
 mod views;
 mod villa;
 

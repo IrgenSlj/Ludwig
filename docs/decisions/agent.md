@@ -9,12 +9,15 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   The page adds the beat and a bar (`apps/pad/play.js`); an agent can read the same file as an example.
 - **In the page** the house stands above and the figure drawn on below, all of it in sight; a narrow window has the house alone. Rows with nothing
   to see are played along with the next one. A press on the drawing pauses. The drawing is an ordinary one, kept apart from the person's own
-  and from the finished house; opened again it rests until it is asked to build.
+  and from the finished house; opened again it rests until it is asked to build. That takes the place of what was drawn, so it takes two presses.
 - **A script brings its own page.** Ludwig's new drawing starts with a figure and the pad's with a sheet of paper; the steps name what
   they draw on, so the empty drawing they start from is the script's.
 - **Decided without the owner:** each step is told in the bar, not in the command line's panel, which would cover the drawing.
 - **Evidence:** `crates/cli/tests/house/main.rs` (`the_chapters_play_to_the_same_house`), `tools/pad-check/play.mjs`. Without its pauses the
   page plays all 311 steps in 3.8 s, a frame for each that shows.
+- **Tasks for an agent** (`fixtures/agent/house.json`): the terrace, a column, four columns, a girder's ring and a paved porch, each in plain
+  words with its known answer. `crates/cli/tests/house/tasks.rs` scores a book by the volume and extent of what stands in it, whatever
+  commands made it; no task's book passes for another. No model has run them yet.
 - **Rejected:** a film (nobody can stop it and draw on); the finished book taken apart (it no longer knows its commands).
 - **Would reverse:** steps that need a person's hand between them.
 
