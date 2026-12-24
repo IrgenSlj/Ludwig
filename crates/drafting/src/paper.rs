@@ -5,7 +5,6 @@
 use ludwig_book::collage::{self, Craft};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
-use ludwig_book::hatch::PX_PER_MM;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
@@ -26,10 +25,7 @@ const APART_PX: f64 = 2.0;
 
 /// A piece of the drawer's paper with these rings.
 fn made(rings: Vec<Ring>, craft: Craft, cx: &mut Cx) -> Edit {
-    // Paper is as fine as the sheet it lies on; a sheet that is not paper is as large as it is seen.
-    let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
-    let scale = paper.map_or(cx.units_per_px, |k| 1.0 / (PX_PER_MM * k));
-    let body = Body::Hatch(collage::piece(rings, craft.look().1, scale));
+    let body = Body::Hatch(collage::piece(rings, craft.look().1, cx.fine()));
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
     Edit::Add { sheet: cx.sheet.clone(), id, pen: craft.pen(), layer: cx.layer.clone(), body }
 }

@@ -141,7 +141,7 @@ impl Drafter {
         let Some(live) = &mut self.live else {
             self.live = Some(Live {
                 pen: cx.style.pen,
-                scale: cx.units_per_px,
+                scale: cx.nib(),
                 start: p,
                 last: p,
                 refs: vec![r],

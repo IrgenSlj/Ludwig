@@ -29,8 +29,8 @@ fn material(name: &str) -> Result<Material, String> {
 /// The face hatched in `m` on the active sheet, its loops as rings with their spans beside them.
 fn lay(r: &Region, m: Material, cx: &Cx) -> Hatch {
     let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
-    let paper = paper.unwrap_or(1.0 / (PX_PER_MM * cx.units_per_px));
-    hatch::section(m, &r.loops, r.moments.area, cx.units_per_px, paper)
+    let paper = paper.unwrap_or(1.0 / (PX_PER_MM * cx.nib()));
+    hatch::section(m, &r.loops, r.moments.area, cx.nib(), paper)
 }
 
 /// The edit that keeps a hatch in the style's pen, or why it cannot be kept.

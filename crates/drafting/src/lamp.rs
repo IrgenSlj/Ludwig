@@ -86,7 +86,7 @@ fn lit(fields: &Fields, light: Light, cx: &mut Cx) -> Result<Vec<Edit>, String> 
 
 fn tube(path: Path, lamp: Pen, cx: &mut Cx) -> Edit {
     let id = cx.ids.item(cx.book.sheet(cx.sheet));
-    let body = Body::Path(model::Path::new(path, cx.units_per_px));
+    let body = Body::Path(model::Path::new(path, cx.nib()));
     Edit::Add { sheet: cx.sheet.clone(), id, pen: lamp, layer: cx.layer.clone(), body }
 }
 
@@ -136,7 +136,7 @@ impl Lamp {
     }
 
     fn draft(&self, cx: &Cx) -> Outcome {
-        let body = bent(&self.line, cx.units_per_px).map(|path| model::Path::new(path, cx.units_per_px));
+        let body = bent(&self.line, cx.units_per_px).map(|path| model::Path::new(path, cx.nib()));
         let parts = body.map_or(Vec::new(), |b| light::path(&b, self.pen(cx), Place::IDENTITY));
         Outcome::draft(Draft { parts, ..Draft::default() })
     }

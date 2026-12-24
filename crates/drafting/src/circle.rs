@@ -63,7 +63,7 @@ fn circle_path(circle: Circle) -> Result<Path, Refusal> {
 /// `{"tangent": [pick, pick], "radius": number}`, or `{"tangent": [pick, pick, pick]}`.
 pub fn call(args: &Value, cx: &mut Cx) -> Result<Vec<ludwig_book::edit::Edit>, String> {
     let path = read(args, cx).map_err(|e| e.to_string())?;
-    Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+    Ok(vec![add(cx, cx.style.pen, cx.nib(), path)])
 }
 
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
@@ -124,7 +124,7 @@ impl CircleTool {
         match path {
             Ok(path) => {
                 self.refs.clear();
-                Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+                Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
             }
             Err(why) => Outcome::refusal(refusal(why)),
         }
@@ -167,7 +167,7 @@ impl Tool for CircleTool {
                 return self.keep(path, cx);
             }
             if let Ok(path) = path {
-                let body = ludwig_book::model::Path::new(path, cx.units_per_px);
+                let body = ludwig_book::model::Path::new(path, cx.nib());
                 draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         }

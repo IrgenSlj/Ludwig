@@ -42,8 +42,7 @@ impl Dimensioner {
     /// scale, its number is measured as `number` says and stays measured (the writer measures it again when its
     /// points or the sheet's scale change); elsewhere it is left empty, to be typed.
     pub fn laid(kind: DimensionKind, a: Point2, b: Point2, c: Option<Point2>, number: Number, cx: &Cx) -> Dimension {
-        let k = cx.units_per_px;
-        let mut d = Dimension { kind, c, ..Dimension::new(a, b, String::new(), cx.em(), k) };
+        let mut d = Dimension { kind, c, ..Dimension::new(a, b, String::new(), cx.em(), cx.nib()) };
         let measured = Dimension { number, ..d.clone() };
         if let Some(text) = cx.active().and_then(|s| measured.measured(&s.head.anchor)).filter(|t| !t.is_empty()) {
             (d.number, d.text) = (number, text);

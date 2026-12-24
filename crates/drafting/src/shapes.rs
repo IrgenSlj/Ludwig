@@ -180,7 +180,7 @@ impl Combine {
                 Err(why) => Outcome::refusal(why),
             };
         }
-        let part = |path| paint::path(&model::Path::new(path, cx.units_per_px), cx.style.pen, model::Place::IDENTITY);
+        let part = |path| paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, model::Place::IDENTITY);
         let hidden = self.first.iter().map(|(_, first)| first.clone()).chain([id]).collect();
         Outcome::draft(Draft { parts: loops.into_iter().map(part).collect(), hidden })
     }

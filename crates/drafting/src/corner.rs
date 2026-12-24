@@ -186,7 +186,7 @@ impl Operation {
         if let Some(curve) = bridge {
             let curve = if reverse { curve.reversed() } else { curve };
             let piece = Piece::from_parts([(curve, None)])?;
-            changes.push(Change { id: None, piece, ink: cx.ink(), scale: cx.units_per_px });
+            changes.push(Change { id: None, piece, ink: cx.ink(), scale: cx.nib() });
         }
         Ok(CornerEdit { changes, limited_radius })
     }

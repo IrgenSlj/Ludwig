@@ -120,7 +120,7 @@ impl Revolve {
                 shown.extend(segment(a, b, TOL));
             }
         }
-        let paint = |path| paint::path(&model::Path::new(path, cx.units_per_px), cx.style.pen, Place::IDENTITY);
+        let paint = |path| paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, Place::IDENTITY);
         Draft { parts: shown.into_iter().map(paint).collect(), hidden: Vec::new() }
     }
 }

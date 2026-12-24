@@ -130,7 +130,7 @@ pub(crate) fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
 /// Keep the loops of the face under a point: `{"at": ref}`.
 pub(crate) fn boundary_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let paths = region_at(args, cx)?.loops;
-    let (pen, scale) = (cx.style.pen, cx.units_per_px);
+    let (pen, scale) = (cx.style.pen, cx.nib());
     Ok(paths.into_iter().map(|path| add(cx, pen, scale, path)).collect())
 }
 
@@ -160,7 +160,7 @@ impl Tool for Boundary {
             Event::Cancel => return Outcome::clear(),
             _ => return Outcome::default(),
         };
-        let (pen, scale) = (cx.style.pen, cx.units_per_px);
+        let (pen, scale) = (cx.style.pen, cx.nib());
         match region(cx, p) {
             Ok(r) if pick => Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
             Ok(r) => Outcome::draft(Draft { parts: loops(r.loops, cx), ..Draft::default() }),
@@ -184,7 +184,7 @@ impl Tool for Boundary {
 
 /// A face's loops as a hover draws them, in the pen.
 fn loops(paths: Vec<Path>, cx: &Cx) -> Vec<paint::Part> {
-    let (pen, scale) = (cx.style.pen, cx.units_per_px);
+    let (pen, scale) = (cx.style.pen, cx.nib());
     paths.into_iter().map(|path| paint::path(&model::Path::new(path, scale), pen, Place::IDENTITY)).collect()
 }
 

@@ -22,7 +22,7 @@ fn path(arc: Arc) -> Result<Path, Refusal> {
 
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let path = read(args, cx).map_err(|e| e.to_string())?;
-    Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+    Ok(vec![add(cx, cx.style.pen, cx.nib(), path)])
 }
 
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
@@ -127,7 +127,7 @@ impl ArcTool {
         match arc {
             Ok(arc) => {
                 self.refs.clear();
-                Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, arc)])
+                Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), arc)])
             }
             Err(why) => Outcome::refusal(refusal(why)),
         }
@@ -163,7 +163,7 @@ impl Tool for ArcTool {
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
                     draft.parts.clear();
                 }
-                let body = ludwig_book::model::Path::new(arc, cx.units_per_px);
+                let body = ludwig_book::model::Path::new(arc, cx.nib());
                 draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         } else if pick && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {

@@ -3,7 +3,6 @@
 //! How a print looks is the book's (`ludwig_book::screen`).
 
 use ludwig_book::edit::Edit;
-use ludwig_book::hatch::PX_PER_MM;
 use ludwig_book::hit::Bounds;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, Hatch};
@@ -23,9 +22,7 @@ const PULL_PX: f64 = 12.0;
 const APART_PX: f64 = 2.0;
 
 fn print(rings: Vec<Ring>, tone: Option<[Point2; 2]>, cx: &Cx) -> Hatch {
-    // As fine as the paper it lies on; a sheet that is not paper is as large as it is seen.
-    let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
-    screen::print(rings, Pulled { tone }, paper.map_or(cx.units_per_px, |k| 1.0 / (PX_PER_MM * k)))
+    screen::print(rings, Pulled { tone }, cx.fine())
 }
 
 fn made(hatch: Hatch, pen: Pen, cx: &mut Cx) -> Vec<Edit> {

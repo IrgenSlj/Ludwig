@@ -92,7 +92,7 @@ fn call(shape: Shape, fields: Fields, key: &str, cx: &mut Cx) -> Result<Vec<Edit
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
     let path = shape.build(&points).map_err(|r| refusal(r.why))?;
-    Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+    Ok(vec![add(cx, cx.style.pen, cx.nib(), path)])
 }
 
 fn refusal(why: Refusal) -> &'static str {
@@ -149,7 +149,7 @@ impl Tool for Shapes {
         let needed = self.shape.witnesses();
         points.push(at);
         let pen = cx.style.pen;
-        let scale = cx.units_per_px;
+        let scale = cx.nib();
         if points.len() == needed {
             if !self.count_valid {
                 return if pick {
@@ -195,7 +195,7 @@ impl Tool for Shapes {
                 match self.shape.build(&[a, b, raised(a, b, *height, cx.aim.at())]) {
                     Ok(path) => {
                         self.refs.clear();
-                        Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+                        Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
                     }
                     Err(r) => Outcome::refusal(refusal(r.why)),
                 }

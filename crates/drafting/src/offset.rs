@@ -108,7 +108,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let (id, side, distance, join) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     let Some(id) = id else {
         let loops = region_at(args, cx)?.loops;
-        let (pen, scale) = (cx.style.pen, cx.units_per_px);
+        let (pen, scale) = (cx.style.pen, cx.nib());
         let made = around(&loops, side * within(distance)?, join)?;
         return Ok(made.into_iter().map(|path| add(cx, pen, scale, path)).collect());
     };
@@ -149,7 +149,7 @@ impl OffsetTool {
                 // Inside its outline and outside its islands.
                 let side = if loops.iter().filter(|l| l.holds(at)).count() == 1 { -1.0 } else { 1.0 };
                 let made = self.distance.ok_or(DISTANCE).and_then(|d| around(loops, side * d, join));
-                made.map(|made| (made, ink, cx.units_per_px))
+                made.map(|made| (made, ink, cx.nib()))
             }
             Of::Item(id) => Source::new(cx, id).and_then(|source| {
                 let side = offset::side(&source.path, at);

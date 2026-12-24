@@ -221,9 +221,9 @@ impl Pointer {
         {
             if place {
                 self.clear();
-                return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
+                return Outcome::commit(vec![add(cx, pen, cx.nib(), path)]);
             }
-            let body = model::Path::new(path, cx.units_per_px);
+            let body = model::Path::new(path, cx.nib());
             draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
             for contact in contacts {
                 draft.parts.push(mark(contact, cx.units_per_px));
@@ -260,9 +260,9 @@ impl Pointer {
                 let pen = cx.style.pen;
                 if pick {
                     self.clear();
-                    return Outcome::commit(vec![add(cx, pen, scale, path)]);
+                    return Outcome::commit(vec![add(cx, pen, cx.nib(), path)]);
                 }
-                let body = model::Path::new(path, scale);
+                let body = model::Path::new(path, cx.nib());
                 draft.parts = vec![paint::path(&body, pen, model::Place::IDENTITY)];
                 draft.parts.extend(contacts.map(|p| mark(p, scale)));
             }

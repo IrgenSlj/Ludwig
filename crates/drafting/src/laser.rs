@@ -4,7 +4,7 @@
 
 use ludwig_book::burn::Burn;
 use ludwig_book::edit::Edit;
-use ludwig_book::hatch::{self, PX_PER_MM, Pattern};
+use ludwig_book::hatch::{self, Pattern};
 use ludwig_book::json::{Fields, Named, Value};
 use ludwig_book::light;
 use ludwig_book::model::{self, Body, Fill, Hatch, Item, ItemId, Place};
@@ -52,13 +52,12 @@ fn restyle(cx: &Cx, item: &Item, pen: Pen) -> Edit {
 /// The area within these rings, to be engraved.
 fn floor(rings: Vec<Ring>, cx: &Cx) -> Hatch {
     let mut rings = rings.into_iter().map(|r| r.into_iter().map(|(p, _)| p).collect());
-    let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
     Hatch {
         fill: Fill::Pattern(Pattern::Solid),
         boundary: rings.next().unwrap_or_default(),
         holes: rings.collect(),
         spans: Vec::new(),
-        scale: paper.map_or(cx.units_per_px, |k| 1.0 / (PX_PER_MM * k)),
+        scale: cx.fine(),
     }
 }
 
@@ -104,7 +103,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         (None, Some(refs), None) if !off => {
             let closed = fields.or("closed", false).map_err(read)?;
             let path = refs::smooth(&crate::call::curves(cx), &refs, closed, TOL).map_err(crate::call::why)?;
-            let body = Body::Path(model::Path::new(path, cx.units_per_px));
+            let body = Body::Path(model::Path::new(path, cx.nib()));
             Ok(vec![add(body, pen, cx)])
         }
         (None, None, Some(at)) if !off && burn == Burn::Engrave => {
@@ -155,7 +154,7 @@ impl Laser {
             let ring = snip::outline(&self.line)?.into_iter().map(|p| (p, false)).collect();
             return Some(Body::Hatch(floor(vec![ring], cx)));
         }
-        Some(Body::Path(model::Path::new(path, cx.units_per_px)))
+        Some(Body::Path(model::Path::new(path, cx.nib())))
     }
 
     /// What a tap would burn, or the line so far, under the head of the machine.

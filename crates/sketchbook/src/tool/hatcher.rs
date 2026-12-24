@@ -33,7 +33,7 @@ impl Hatcher {
     }
 
     pub(super) fn body(pattern: Pattern, region: Region, cx: &Cx) -> Option<Body> {
-        let (boundary, holes, scale) = (region.boundary, region.holes, cx.units_per_px);
+        let (boundary, holes, scale) = (region.boundary, region.holes, cx.nib());
         let f = Hatch { fill: Fill::Pattern(pattern), boundary, holes, spans: Vec::new(), scale };
         (hatch::area(&f) > 0.0).then_some(Body::Hatch(f))
     }
@@ -57,7 +57,7 @@ impl Hatcher {
             boundary: region.boundary.clone(),
             holes: region.holes.clone(),
             spans: Vec::new(),
-            scale: cx.units_per_px,
+            scale: cx.nib(),
         };
         let mut parts = paint::hatch(&f, cx.style.pen, &|p| p, 1.0);
         let c = paint::colour(cx.style.pen);

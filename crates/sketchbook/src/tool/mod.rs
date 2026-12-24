@@ -58,6 +58,7 @@ use ludwig_book::paint::Part;
 use ludwig_book::paper;
 use ludwig_book::pen::{Change, Outline, Pen, Size, em_px};
 use ludwig_book::prints::{Print, PrintId};
+use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_material::catalogue::Material;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
@@ -253,6 +254,18 @@ impl Cx<'_> {
         self.book.sheet(self.sheet)
     }
 
+    /// Sheet units to a px of an exact line's width, and so how large what goes with it is: lettering, a hatch's pitch.
+    pub fn nib(&self) -> f64 {
+        self.units_per_px
+    }
+
+    /// The same for what is made of the sheet's own stuff, as a piece of paper or a print: as fine as the paper it lies on; a
+    /// sheet that is not paper is as large as it is seen.
+    pub fn fine(&self) -> f64 {
+        let paper = self.active().and_then(|s| s.head.anchor.paper_per_unit());
+        paper.map_or(self.units_per_px, |k| 1.0 / (CSS_PX_PER_MM * k))
+    }
+
     /// The look the active sheet prints in, and is shown in.
     pub fn print(&self) -> Option<&Print> {
         self.book.print_on(self.sheet)
@@ -261,7 +274,7 @@ impl Cx<'_> {
     /// The em of new lettering: as high on the screen as the pen's size says, but on a page of Ludwig's the nearest height
     /// that drawings are lettered in (V103).
     pub fn em(&self) -> f64 {
-        let em = em_px(self.style.pen.size) * self.units_per_px;
+        let em = em_px(self.style.pen.size) * self.nib();
         let page = self.active().filter(|_| self.layered).and_then(|s| s.head.anchor.paper_per_unit());
         page.map_or(em, |k| paper::lettering(em * CAPITAL * k) / (CAPITAL * k))
     }

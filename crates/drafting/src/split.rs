@@ -167,9 +167,7 @@ impl Tool for Split {
                 }
                 let mut draft = self.drawn(cx, None);
                 let line = line_at(cx, p.at).and_then(|(_, [a, b])| crate::refs::segment(a, b, crate::refs::TOL).ok());
-                draft
-                    .parts
-                    .extend(line.map(|l| paint::path(&Path::new(l, cx.units_per_px), cx.style.pen, Place::IDENTITY)));
+                draft.parts.extend(line.map(|l| paint::path(&Path::new(l, cx.nib()), cx.style.pen, Place::IDENTITY)));
                 Outcome::draft(draft)
             }
             Event::Cancel => Outcome::draft(self.drawn(cx, None)),

@@ -135,7 +135,7 @@ pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Res
 pub(crate) fn outline(cx: &Cx, p: &Part) -> Option<paint::Part> {
     let item = cx.book.sheet(&p.def.of).filter(|s| s.id() == *cx.sheet)?.item(&p.def.outline)?;
     let path = crate::extrude::closed(item)?;
-    Some(paint::path(&Path::new(path, cx.units_per_px), cx.style.pen, Place::IDENTITY))
+    Some(paint::path(&Path::new(path, cx.nib()), cx.style.pen, Place::IDENTITY))
 }
 
 impl Combine {

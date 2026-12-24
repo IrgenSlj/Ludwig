@@ -22,7 +22,7 @@ fn made(ends: bool, a: Point2, b: Point2, half: f64) -> Result<Path, Refusal> {
 /// Ellipse: `{"center": ref, "axis_ends": [ref], "half_width": number}`, or both ends of an axis and no centre.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let path = read(args, cx).map_err(|e| e.to_string())?;
-    Ok(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+    Ok(vec![add(cx, cx.style.pen, cx.nib(), path)])
 }
 
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
@@ -62,7 +62,7 @@ impl EllipseTool {
         match path {
             Ok(path) => {
                 self.refs.clear();
-                Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+                Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
             }
             Err(why) => Outcome::refusal(refusal(why)),
         }
@@ -102,7 +102,7 @@ impl Tool for EllipseTool {
             }
         }
         if let Some(path) = path {
-            let body = model::Path::new(path, cx.units_per_px);
+            let body = model::Path::new(path, cx.nib());
             parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
         }
         Outcome::draft(Draft { parts, hidden: Vec::new() })

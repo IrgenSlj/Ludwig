@@ -177,8 +177,7 @@ impl Extrude {
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);
-        let shown =
-            rings.map(|path| paint::path(&model::Path::new(path, cx.units_per_px), cx.style.pen, Place::IDENTITY));
+        let shown = rings.map(|path| paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, Place::IDENTITY));
         Outcome::draft(Draft { parts: shown.collect(), hidden: Vec::new() })
     }
 }
