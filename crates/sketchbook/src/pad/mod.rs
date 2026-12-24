@@ -185,6 +185,9 @@ pub struct Pad {
     barred: Option<String>,
     /// Where the value keys were brought, screen px (C7, `near.rs`).
     values_at: Option<Point2>,
+    /// The pen, and what of it was set by hand, before a selection at rest was given other values: the tool that starts again
+    /// takes them back (V149).
+    put_by: Option<(ludwig_book::pen::Pen, (Option<LayerId>, Own))>,
     /// The last press sent them home: it and its tap series are kept from the tool.
     homing: bool,
     /// An Alt drag on the paper setting size or opacity (C2, `tune.rs`).
@@ -256,6 +259,7 @@ impl Pad {
             notice: None,
             barred: None,
             values_at: None,
+            put_by: None,
             homing: false,
             tune: None,
             status: Status::default(),
@@ -416,11 +420,11 @@ impl Pad {
         for g in gestures.drain(..) {
             match g {
                 Gesture::View(m) => self.move_view(m),
-                Gesture::Aside { at } => self.aside(at),
+                Gesture::Aside => self.aside(),
                 Gesture::Values { at } => self.values_here(at),
                 _ => {}
             }
-            if matches!(g, Gesture::View(_) | Gesture::Aside { .. } | Gesture::Values { .. }) {
+            if matches!(g, Gesture::View(_) | Gesture::Aside | Gesture::Values { .. }) {
                 continue;
             }
             let Some(ev) = self.event_of(g) else { continue };
@@ -478,7 +482,7 @@ impl Pad {
             }
             Gesture::Settled { count, at } => Event::Settled { count, at: self.view.to_sheet(at) },
             Gesture::Hover { p } => Event::Hover { p: point(p, anchor, &self.aids, &self.view) },
-            Gesture::View(_) | Gesture::Aside { .. } | Gesture::Values { .. } => return None,
+            Gesture::View(_) | Gesture::Aside | Gesture::Values { .. } => return None,
         })
     }
 

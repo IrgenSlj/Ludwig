@@ -133,7 +133,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Circle hatch and window hatch take whole regions (H8, 2026-12-12)
 - Match properties is a tool that gives a style mark by mark (H6, 2026-12-12)
 - A hatch has an outline; pen changes are one type; the drawing values' keys follow common design editors (H10, A15, A9, 2026-12-12)
-- A right click finishes or repeats in Design and 3D; the keys rest only in the flow (B25, B26, 2026-12-23)
+- A right click finishes or repeats in every mode; the keys rest only in the flow (B25, B26, V149, 2026-12-24)
 - Opacity is a pen value; flow waits for the strip painter; the value keys come to the pointer (C6, C7, 2026-12-12)
 - A sheet has an opacity; the paper is edited by hand on the sheet; pop-ups are one template (F12, F13, L18, 2026-12-12)
 - A size is a number turned on a wheel (C3, 2026-12-12)

@@ -173,9 +173,7 @@ pub enum Gesture {
     View(ViewMove),
     /// A quick secondary click (the right button, two fingers on a trackpad): finishes and leaves the command, or starts
     /// the last one again (B25). Never a contact: it draws nothing.
-    Aside {
-        at: Point2,
-    },
+    Aside,
     /// The secondary button held, or two fingers tapped on glass: the values the tool reads come to the pointer (C7).
     Values {
         at: Point2,
@@ -449,11 +447,7 @@ impl Recognizer {
         if let Some(a) = self.aside.filter(|a| a.id == e.id) {
             self.aside = None;
             if !cancelled && !a.held {
-                out.push(if e.t_ms - a.t_ms < HOLD_MS {
-                    Gesture::Aside { at: a.at }
-                } else {
-                    Gesture::Values { at: a.at }
-                });
+                out.push(if e.t_ms - a.t_ms < HOLD_MS { Gesture::Aside } else { Gesture::Values { at: a.at } });
             }
             return;
         }

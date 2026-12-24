@@ -3,12 +3,10 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
-use crate::Point2;
 use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
 use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::{Change, Opacity, Outline};
-use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps};
 
@@ -143,6 +141,7 @@ impl Pad {
         }
         let _ = self.carry(steps, Some(entry), "");
         if tool {
+            self.put_by = None;
             self.style = entry.preset(self.style);
         }
     }
@@ -192,29 +191,32 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// A quick secondary click at `at`, screen px. On an exact drawing it finishes the command and leaves it, and at rest starts
-    /// the last one again, on what is selected (B25). Where the hand's medium stays in hand (Sketch and Art) it keeps what is in
-    /// progress as Enter does, and with nothing in progress brings the values, which a held press brings everywhere (C7).
-    pub(super) fn aside(&mut self, at: Point2) {
+    /// A quick secondary click, the same in every mode: it finishes the command and leaves it, and at rest starts the last one
+    /// again, on what is selected (B25, V149). Held, the button brings the values (C7), and a quick click sends them home.
+    pub(super) fn aside(&mut self) {
         let resting = self.life.current() == REST;
-        match self.mode {
-            _ if !self.works() || self.presenting => {}
-            Mode::Design | Mode::Solid => {
-                if self.values_home() || resting && (self.again() || self.tool.busy()) {
-                    return;
-                }
-                let steps = self.life.step(Input::Finish { busy: self.tool.busy() });
-                let _ = self.carry(steps, None, "");
-                self.changed.chrome = true;
-            }
-            Mode::Sketch | Mode::Art if self.tool.busy() && !resting => self.enter(),
-            Mode::Sketch | Mode::Art => self.values_here(at),
+        if !self.works() || self.presenting || self.values_home() || resting && (self.again() || self.tool.busy()) {
+            return;
         }
+        let steps = self.life.step(Input::Finish { busy: self.tool.busy() });
+        let _ = self.carry(steps, None, "");
+        self.changed.chrome = true;
     }
 
-    /// Starts the last command again, as it was picked; whether there is one the mode runs.
+    /// Starts the last command again, as it was picked and with the colour it had; whether there is one the mode runs.
     fn again(&mut self) -> bool {
-        self.life.again().is_some_and(|c| self.run_id(c.id, "").is_ok())
+        let Some(c) = self.life.again() else { return false };
+        let now = (self.style, self.own.clone(), self.put_by.clone());
+        if let Some((pen, own)) = self.put_by.take() {
+            let p = &mut self.style.pen;
+            (p.colour, p.opacity, p.outline) = (pen.colour, pen.opacity, pen.outline);
+            self.own.1.colour = own.0 == self.own.0 && own.1.colour;
+        }
+        let ran = self.run_id(c.id, "").is_ok();
+        if !ran {
+            (self.style, self.own, self.put_by) = now;
+        }
+        ran
     }
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.

@@ -54,16 +54,18 @@ try {
   await wait(3600);
   check((await shown()) === ALL, `and stays: ${await shown()}`);
 
-  // The right button by a real mouse in Design (B25): it finishes and leaves, then starts the command again.
+  // The right button by a real mouse in Design (B25), then in Sketch and Art (V149): it finishes and leaves, then starts the
+  // command again; held, it brings the values.
   await tab.open(url('ludwig'));
   await ready(tab);
   await on(tab, () => {
     window.pad.send({ do: 'mode', mode: 'design' });
     window.pad.send({ do: 'pick', tool: 'polyline' });
   });
-  const right = async () => {
+  const right = async (hold = 0) => {
     await tab.mouse('mouseMoved', 700, 600);
     await tab.mouse('mousePressed', 700, 600, { button: 'right', clickCount: 1, buttons: 2 });
+    if (hold) await wait(hold);
     await tab.mouse('mouseReleased', 700, 600, { button: 'right', clickCount: 1 });
   };
   const state = () => {
@@ -78,6 +80,27 @@ try {
   await until(tab, state, (s) => s === 'select true', 'a right click finishes the line and leaves it');
   await right();
   await until(tab, state, (s) => s === 'polyline true', 'the next starts it again');
+  const look = () => {
+    const c = window.pad.pad.chrome();
+    return `${c.tool} ${c.style.pen.colour} ${c.style.pen.size} ${c.values_at ? 'values' : 'none'}`;
+  };
+  for (const [mode, tool] of [['sketch', 'line'], ['art', 'polyline']]) {
+    await on(tab, ([mode, tool]) => {
+      window.pad.send({ do: 'mode', mode });
+      window.pad.send({ do: 'pick', tool });
+      window.pad.send({ do: 'style', colour: '#2050c0', size: 'bold' });
+    }, [mode, tool]);
+    const had = await on(tab, look);
+    check(had.startsWith(`${tool} `) && had.endsWith(' none'), `${mode} begins with its tool: ${had}`);
+    await right();
+    await until(tab, look, (s) => s.startsWith('select ') && s.endsWith(' none'), `${mode}: a right click puts the tool down`);
+    await right();
+    await until(tab, look, (s) => s === had, `${mode}: the next starts it again with its colour and width`);
+    await right(700);
+    await until(tab, look, (s) => s === had.replace(/none$/, 'values'), `${mode}: held, it brings the values`);
+    await right();
+    await until(tab, look, (s) => s === had, `${mode}: the next click sends them home`);
+  }
 } finally {
   await close();
 }

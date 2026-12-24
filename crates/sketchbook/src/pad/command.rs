@@ -310,8 +310,14 @@ impl PadError {
 }
 
 impl Pad {
-    /// A pen value set, by a key or a shortcut: new marks take it, and so does the selection, as one edit.
+    /// A pen value set, by a key or a shortcut: new marks take it, and so does the selection, as one edit. At rest a selection's
+    /// new value leaves the tool put down as it was, for when it starts again (V149).
     pub(super) fn change(&mut self, change: Change) {
+        if self.life.current() == ludwig_ops::REST && self.status.selected > 0 {
+            self.put_by.get_or_insert((self.style.pen, self.own.clone()));
+        } else {
+            self.put_by = None;
+        }
         let style = self.style();
         self.wear(Style { pen: change.apply(style.pen), ..style });
         if self.status.selected > 0 {

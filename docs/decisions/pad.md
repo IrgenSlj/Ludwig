@@ -182,18 +182,19 @@ line and text aliases. A drag on a selection moves it, Alt copies, and Shift hel
   already sets; and a second colour on every mark, which would put an outline on strokes that are already lines.
 - **Would reverse:** a mark other than the hatch that needs an outline (a sticky note's edge).
 
-## A right click finishes or repeats in Design and 3D; the keys rest only in the flow (B25, B26, 2026-12-23)
+## A right click finishes or repeats in every mode; the keys rest only in the flow (B25, B26, V149, 2026-12-24)
 
 - **Status:** accepted (the owner passed on an architect's words, 2026-12-23) and built.
 - **Decision:** the secondary press is told by its length: let go before `HOLD_MS` it is `Gesture::Aside`, held it is
-  `Gesture::Values`. In Design and 3D the quick one finishes and leaves the command, or starts the last one again.
-  Sketch and Art keep C6's quick click at rest, since a hand that sketches changes colour and width more often than
-  command. A two-finger tap on glass brings the value keys in every mode.
+  `Gesture::Values`. The quick one finishes and leaves the command, or starts the last one again, with the colour
+  and width it had: a colour given to a selection in between stays with the selection. Sketch and Art first kept the
+  value keys on the quick click; the owner chose one meaning in every mode (V149, 2026-12-24). A two-finger tap on
+  glass brings the value keys in every mode.
 - **Keys:** they rest once four presses or keys came close together, not by the clock alone, so a person who looks for
   a tool still finds it. Times stay the display settings'.
-- **Rejected:** a menu at the right click (never a menu of commands, C7); one meaning in every mode (Sketch would lose
-  its nearest way to the value keys).
-- **Would reverse:** people at the owner's tests who miss the value keys on a quick click in Design.
+- **Rejected:** a menu at the right click (never a menu of commands, C7); the value keys coming up by themselves when the
+  tool starts again.
+- **Would reverse:** people at the owner's tests who miss the value keys on a quick click.
 
 ## Opacity is a pen value; flow waits for the strip painter; the value keys come to the pointer (C6, C7, 2026-12-12)
 

@@ -86,6 +86,14 @@ impl Rig {
         self.click(x, y);
         self.button = Button::Primary;
     }
+    /// The right button, or two fingers on a trackpad, held in place until it brings the value keys.
+    pub fn held(&mut self, x: f64, y: f64) {
+        self.button = Button::Secondary;
+        self.down(x, y);
+        self.wait(600.0);
+        self.up(x, y);
+        self.button = Button::Primary;
+    }
     /// A wheel scroll that pans the sheet up by `dy` px.
     pub fn wheel_pan(&mut self, dy: f64) -> Effects {
         self.t += 16.0;

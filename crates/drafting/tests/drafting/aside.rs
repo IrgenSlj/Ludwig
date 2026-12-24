@@ -1,4 +1,4 @@
-//! The right button and C on an exact drawing (B25): a quick click finishes the command and leaves it, and at rest starts
+//! The right button in every mode, and C on an exact drawing (B25, V149): a quick click finishes the command and leaves it, and at rest starts
 //! the last one again; held, it brings the values; C runs the line in progress back to its first point.
 
 use crate::rig::{Rig, path};
@@ -42,6 +42,19 @@ fn a_right_click_finishes_and_leaves_then_starts_it_again() {
     assert_eq!((r.drawn().len(), hand(&r)), (1, "select"), "with nothing in progress it only leaves");
     r.cmd(r#"{"do":"finish"}"#);
     assert_eq!(hand(&r), "polyline", "Enter does the same at rest");
+}
+
+#[test]
+fn it_does_the_same_in_every_mode_that_draws() {
+    for mode in ["sketch", "design", "art"] {
+        let mut r = Rig::new(Catalogue::with(&ENTRIES));
+        r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
+        r.cmd(r#"{"do":"pick","tool":"line"}"#);
+        for tool in ["select", "line", "select"] {
+            r.right(0.0);
+            assert_eq!((hand(&r), r.pad.chrome().values_at), (tool, None), "{mode}");
+        }
+    }
 }
 
 #[test]

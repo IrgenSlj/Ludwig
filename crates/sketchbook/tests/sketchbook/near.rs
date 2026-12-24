@@ -1,4 +1,4 @@
-//! The values at the pointer (C7): a secondary click, or a two-finger tap on glass, brings the tool's value keys
+//! The values at the pointer (C7): the right button held, or a two-finger tap on glass, brings the tool's value keys
 //! beside the pointer. A press on the sheet, Esc, another tool or full screen sends them back to the rail, and that
 //! press draws nothing.
 
@@ -11,20 +11,28 @@ fn at(r: &Rig) -> Option<[f64; 2]> {
 }
 
 #[test]
-fn a_secondary_click_brings_the_values_and_draws_nothing() {
+fn a_held_press_brings_the_values_and_draws_nothing() {
     let mut r = Rig::new();
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     r.settle();
     assert_eq!(at(&r), Some([300.0, 200.0]));
     assert_eq!(r.items(), 0);
-    r.secondary(420.0, 260.0);
+    r.held(420.0, 260.0);
     assert_eq!(at(&r), Some([420.0, 260.0]), "a second one moves them");
+}
+
+#[test]
+fn a_quick_click_sends_them_home_and_no_more() {
+    let mut r = Rig::new();
+    r.held(300.0, 200.0);
+    r.secondary(420.0, 260.0);
+    assert_eq!((at(&r), r.pad.chrome().tool), (None, "pencil"));
 }
 
 #[test]
 fn a_press_on_the_sheet_sends_them_home_and_draws_nothing() {
     let mut r = Rig::new();
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     r.drag((100.0, 100.0), (200.0, 100.0));
     r.settle();
     assert_eq!((at(&r), r.items()), (None, 0));
@@ -35,7 +43,7 @@ fn a_press_on_the_sheet_sends_them_home_and_draws_nothing() {
 #[test]
 fn a_double_tap_that_sends_them_home_does_not_put_the_pen_down() {
     let mut r = Rig::new();
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     r.click(100.0, 100.0);
     r.down(100.0, 100.0);
     assert!(!r.pad.chrome().latched);
@@ -53,7 +61,7 @@ fn a_double_tap_that_sends_them_home_does_not_put_the_pen_down() {
 #[test]
 fn escape_sends_them_home_before_it_puts_the_tool_down() {
     let mut r = Rig::new();
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!((at(&r), r.pad.chrome().tool), (None, "pencil"));
     r.cmd(r#"{"do":"cancel"}"#);
@@ -63,13 +71,13 @@ fn escape_sends_them_home_before_it_puts_the_tool_down() {
 #[test]
 fn another_tool_or_presenting_sends_them_home() {
     let mut r = Rig::new();
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
     assert_eq!(at(&r), None);
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     r.cmd(r#"{"do":"run","id":"present"}"#);
     assert_eq!(at(&r), None);
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     assert_eq!(at(&r), None, "nothing shows while presenting");
 }
 
@@ -77,7 +85,7 @@ fn another_tool_or_presenting_sends_them_home() {
 fn a_tool_without_values_brings_none() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"pan"}"#);
-    r.secondary(300.0, 200.0);
+    r.held(300.0, 200.0);
     assert_eq!(at(&r), None);
 }
 
