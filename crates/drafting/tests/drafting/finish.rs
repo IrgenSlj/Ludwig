@@ -106,14 +106,14 @@ fn by_hand_the_number_and_the_way_hold_for_every_part_that_is_picked() {
     r.pick(p(1200.0, 700.0));
     assert!(notice(&r).contains("sharp corner"), "{}", notice(&r));
     r.pick(p(2300.0, 0.0));
-    assert_eq!(finish(&r, &post).front, Some(Rim::Round(5.0)), "{}", notice(&r));
+    assert_eq!(finish(&r, &post).front, Some(Rim::Round(2.5)), "{}", notice(&r));
     r.cmd(r#"{"do":"cycle"}"#);
     r.cmd(r#"{"do":"text","text":"8"}"#);
     r.pick(p(1200.0, 700.0));
     r.pick(p(2300.0, 0.0));
     assert_eq!((finish(&r, &leaf).front, finish(&r, &post).front), (Some(Rim::Cut(8.0)), Some(Rim::Cut(8.0))));
     r.cmd(r#"{"do":"undo"}"#);
-    assert_eq!((finish(&r, &leaf).front, finish(&r, &post).front), (Some(Rim::Cut(8.0)), Some(Rim::Round(5.0))));
+    assert_eq!((finish(&r, &leaf).front, finish(&r, &post).front), (Some(Rim::Cut(8.0)), Some(Rim::Round(2.5))));
     r.cmd(r#"{"do":"text","text":""}"#);
     r.pick(p(1200.0, 700.0));
     assert!(notice(&r).contains("type a size"), "{}", notice(&r));
@@ -123,5 +123,5 @@ fn by_hand_the_number_and_the_way_hold_for_every_part_that_is_picked() {
         r.cmd(r#"{"do":"cycle"}"#);
     }
     r.cmd(&format!(r#"{{"do":"part","part":"{leaf}"}}"#));
-    assert_eq!(finish(&r, &leaf).shell, Some(Shell { thick: 20.0, open: vec![] }), "{}", notice(&r));
+    assert_eq!(finish(&r, &leaf).shell, Some(Shell { thick: 5.0, open: vec![] }), "{}", notice(&r));
 }

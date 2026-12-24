@@ -79,8 +79,7 @@ impl Polyline {
     }
 
     fn place(&mut self, at: Point2, cx: &Cx) -> Outcome {
-        let live =
-            self.live.get_or_insert_with(|| Live { pen: cx.style.pen, scale: cx.units_per_px, vertices: vec![] });
+        let live = self.live.get_or_insert_with(|| Live { pen: cx.style.pen, scale: cx.nib(), vertices: vec![] });
         live.add(at);
         live.draft(None, cx)
     }

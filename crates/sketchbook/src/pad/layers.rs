@@ -4,13 +4,14 @@
 
 use super::Pad;
 use super::command::{PadError, Tint};
-use crate::tool::Style;
 use crate::tool::catalogue::{Control, Entry};
+use crate::tool::{Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, View};
 use ludwig_book::pen::Dash;
+use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_ops::modes::Mode;
 
 /// A layer as the list shows it.
@@ -86,6 +87,20 @@ impl Pad {
     /// What a tool of `entry` has in hand: its style, the layer its marks go on, and whether there are layers.
     pub(super) fn on_hand(&self, entry: &Entry) -> (Style, Option<LayerId>, bool) {
         (self.styled(entry), self.under(entry).map(Layer::id), self.mode != Mode::Sketch)
+    }
+
+    /// Sheet units to a px of an exact line's width on the active sheet.
+    pub(super) fn nib(&self) -> f64 {
+        nib_on(&self.book, &self.sheet, self.mode != Mode::Sketch, 1.0 / self.view.px_per_unit)
+    }
+
+    /// How large on paper the tool in hand draws what is this many px, in mm.
+    pub(super) fn on_paper(&self, px: f64) -> f64 {
+        if self.mode != Mode::Sketch && self.entry.kind.exact() {
+            return px / CSS_PX_PER_MM;
+        }
+        let scope = self.scope();
+        px * scope.paper_per_unit * scope.units_per_px
     }
 
     /// The picked layer, while it is there.

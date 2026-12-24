@@ -65,7 +65,8 @@ impl FromJson for Kept {
 impl Pad {
     /// What the tool in hand says.
     pub(super) fn talk(&self) -> Talk {
-        self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids: !self.profile().on_drawing() })
+        let solids = !self.profile().on_drawing();
+        self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() })
     }
 
     /// Passes a key or text on to the tool.

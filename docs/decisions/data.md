@@ -3,6 +3,21 @@
 A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## An exact pen is as wide as its paper says (G3, V155, 2026-12-24)
+
+- **Decision.** In Ludwig, what is exact (a line, a dimension, lettering, a hatch's pitch) is sized in mm on the paper it is printed on, never by
+  the zoom it was drawn at. One rule answers for the hand, a call and the agent: `book/src/nib.rs`, asked through `Cx::nib`.
+- **A page** is its own paper. **A figure** is drawn for 1:N: that of the first exact thing on it, so its lines go together; with nothing there, of the
+  first view that shows it; with no view, the standard scale nearest the zoom.
+- **Lettering on a figure** has the same standard heights as on a page (V103), at the figure's scale.
+- **A number starts** at a length on that paper: offset, fillet and chamfer 5 mm (250 mm at 1:50), a shell's wall 1 mm, a rim 0.5 mm. What is typed stays.
+- **Sketch keeps its feel:** in the pad, and for freehand strokes everywhere, a pen is as wide as it looks under the hand.
+- **Old books open as they were.** Nothing in the file changes; a new line on an old figure is as wide as the first one there.
+- **Evidence:** `crates/book/tests/book/nib.rs`, `crates/drafting/tests/drafting/sizes.rs`; `crates/qualify/tests/qualify/sizes.rs` keeps the zoom out.
+- **Rejected:** the figure's scale kept in its record (one more value to go stale); the scale of its view first (lines drawn after it was
+  placed would differ from those before).
+- **Would reverse:** one figure shown at two scales with other line widths on the figure itself.
+
 ## G2, data with one core: its receipt (V156, 2026-12-24)
 
 - **Done:** the small record of a part and what a place says of its own; levels; a number that knows what it measures; one question for lists,

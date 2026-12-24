@@ -1,6 +1,7 @@
 //! Typed and pointer corner edits over the same resolved paths.
 
 use crate::cut::{Piece, nearest, placed_path};
+use crate::length::Length;
 use crate::refs::{CurveRef, TOL};
 use crate::tool::{APERTURE_PX, add_in};
 use ludwig_book::edit::Edit;
@@ -18,7 +19,8 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
-const DEFAULT_LENGTH: f64 = 10.0;
+/// The length it starts with, in mm on the drawing's paper: 250 mm at 1:50.
+const START: f64 = 5.0;
 
 #[derive(Clone, Copy)]
 enum Operation {
@@ -217,7 +219,7 @@ impl Operation {
     }
 
     fn tool(self) -> Box<dyn Tool> {
-        Box::new(CornerTool { op: self, first: None, hover: None, length: Some(DEFAULT_LENGTH), limited_radius: None })
+        Box::new(CornerTool { op: self, first: None, hover: None, length: Length::Paper(START), limited_radius: None })
     }
 }
 
@@ -256,7 +258,7 @@ struct CornerTool {
     op: Operation,
     first: Option<(SheetId, Witness)>,
     hover: Option<Point2>,
-    length: Option<f64>,
+    length: Length,
     limited_radius: Option<f64>,
 }
 
@@ -286,7 +288,7 @@ impl CornerTool {
                 mark(&mut draft, &curves, &second, cx.units_per_px);
                 return Ok(None);
             };
-            let length = self.length.ok_or("enter a finite, non-negative corner length")?;
+            let length = self.length.at(cx.nib()).ok_or("enter a finite, non-negative corner length")?;
             self.op.changes(cx, [first, &second], [length; 2]).map(Some)
         })();
         match result {
@@ -340,7 +342,7 @@ impl Tool for CornerTool {
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         if let Act::Text { text, .. } = act {
-            self.length = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0);
+            self.length = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0));
             if let Some(p) = self.hover {
                 return self.choose(p, false, cx);
             }
@@ -352,12 +354,12 @@ impl Tool for CornerTool {
         Status { selected: usize::from(self.first.is_some()), limited_length: self.limited_radius, ..Status::default() }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
+    fn talk(&self, at: &Where) -> Talk {
         let wants = match self.first {
             Some(_) => "Pick the second side to keep",
             None => "Pick the first side to keep",
         };
-        let length = Number::length(self.length);
+        let length = Number::length(self.length.at(at.nib));
         match self.op {
             Operation::Fillet => Talk::new(wants).number(&["radius"], "Radius", length),
             Operation::Chamfer => Talk::new(wants).number(&["setbacks"], "Setback", length),

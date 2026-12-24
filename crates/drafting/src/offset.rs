@@ -2,6 +2,7 @@
 //! region with its islands made narrower or wider (PLAN F2).
 
 use crate::cut::{nearest, placed_path};
+use crate::length::Length;
 use crate::refs::TOL;
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
@@ -23,7 +24,8 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
-const DEFAULT_DISTANCE: f64 = 10.0;
+/// The length it starts with, in mm on the drawing's paper: 250 mm at 1:50.
+const START: f64 = 5.0;
 
 /// The ways to fill a corner's outer side, in the order Tab goes through them. A miter longer than four distances,
 /// at a corner sharper than 29 degrees, becomes a bevel.
@@ -119,7 +121,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(OffsetTool { source: None, hover: None, distance: Some(DEFAULT_DISTANCE), join: 0 })
+    Box::new(OffsetTool { source: None, hover: None, distance: Length::Paper(START), join: 0 })
 }
 
 /// What was picked: a path, or a point inside a region for its loops.
@@ -132,7 +134,7 @@ enum Of {
 struct OffsetTool {
     source: Option<(SheetId, Of)>,
     hover: Option<Point2>,
-    distance: Option<f64>,
+    distance: Length,
     join: usize,
 }
 
@@ -148,7 +150,7 @@ impl OffsetTool {
             Of::Region(loops) => {
                 // Inside its outline and outside its islands.
                 let side = if loops.iter().filter(|l| l.holds(at)).count() == 1 { -1.0 } else { 1.0 };
-                let made = self.distance.ok_or(DISTANCE).and_then(|d| around(loops, side * d, join));
+                let made = self.distance.at(cx.nib()).ok_or(DISTANCE).and_then(|d| around(loops, side * d, join));
                 made.map(|made| (made, ink, cx.nib()))
             }
             Of::Item(id) => Source::new(cx, id).and_then(|source| {
@@ -157,7 +159,7 @@ impl OffsetTool {
                 let made = if side == 0.0 {
                     Vec::new()
                 } else {
-                    source.offsets(side, self.distance.ok_or(DISTANCE)?, join)?
+                    source.offsets(side, self.distance.at(cx.nib()).ok_or(DISTANCE)?, join)?
                 };
                 Ok((made, source.ink, source.scale))
             }),
@@ -224,7 +226,7 @@ impl Tool for OffsetTool {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match act {
             Act::Text { text, .. } => {
-                self.distance = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0);
+                self.distance = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0));
             }
             Act::Cycle => self.join = (self.join + 1) % JOINS.len(),
             _ => return Outcome::default(),
@@ -240,12 +242,12 @@ impl Tool for OffsetTool {
         }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
+    fn talk(&self, at: &Where) -> Talk {
         let wants = match self.source {
             Some(_) => "Pick the side to offset to",
             None => "Pick the path to offset, or inside a region",
         };
-        Talk::new(wants).number(&["distance"], "Distance", Number::length(self.distance)).way(
+        Talk::new(wants).number(&["distance"], "Distance", Number::length(self.distance.at(at.nib))).way(
             &["join"],
             "Corners",
             self.join,

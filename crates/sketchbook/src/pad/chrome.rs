@@ -501,8 +501,7 @@ impl Pad {
     fn wheel_view(&self) -> Option<WheelView> {
         let now = self.style();
         let (control, px) = self.entry.kind.sized(&now)?;
-        let scope = self.scope();
-        let mm = px * scope.paper_per_unit * scope.units_per_px;
+        let mm = self.on_paper(px);
         let kind = self.entry.kind;
         let widths = Size::LADDER
             .iter()

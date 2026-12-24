@@ -108,7 +108,8 @@ fn a_region_with_an_island_is_offset_as_one() {
     assert!(why.contains("inside or outside"), "{why}");
     // By hand: a pick in the region, away from any line, then one on the side to go to.
     r.cmd(r#"{"do":"pick","tool":"offset"}"#);
+    r.cmd(r#"{"do":"text","text":"10"}"#);
     r.pick(p(20.0, 30.0));
     r.pick(p(20.0, 31.0));
-    assert_eq!(long(&r), [120.0, 120.0], "ten, the usual distance: walls and island meet, and two pieces are left");
+    assert_eq!(long(&r), [120.0, 120.0], "at ten walls and island meet, and two pieces are left");
 }

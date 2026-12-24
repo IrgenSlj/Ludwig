@@ -54,6 +54,7 @@ mod section;
 mod section_line;
 mod shapes;
 mod shortcuts;
+mod sizes;
 mod smooth_curve;
 mod split;
 mod straight_shapes;

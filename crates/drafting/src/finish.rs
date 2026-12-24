@@ -10,6 +10,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
+use crate::length::Length;
 
 const SIZE: &str = "type a size first; zero takes it away";
 const TURNED: &str = "a turned part has no rim to ease: round the corner of its outline";
@@ -117,16 +118,16 @@ pub(crate) fn rim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn shell_tool() -> Box<dyn Tool> {
-    Box::new(Finish { rim: false, size: Some(SHELL_MM), way: 0 })
+    Box::new(Finish { rim: false, size: Length::Paper(SHELL), way: 0 })
 }
 
 pub(crate) fn rim_tool() -> Box<dyn Tool> {
-    Box::new(Finish { rim: true, size: Some(RIM_MM), way: 0 })
+    Box::new(Finish { rim: true, size: Length::Paper(RIM), way: 0 })
 }
 
-/// What the page's field starts with.
-const SHELL_MM: f64 = 20.0;
-const RIM_MM: f64 = 5.0;
+/// What the page's field starts with, in mm on the drawing's paper: 50 and 25 mm at 1:50.
+const SHELL: f64 = 1.0;
+const RIM: f64 = 0.5;
 
 /// The ways Tab goes through: where a shell is open, and which rim is eased how.
 const OPEN: [&[End]; 4] = [&[End::Front], &[End::Back], &[End::Front, End::Back], &[]];
@@ -137,13 +138,13 @@ const RIMS: [Way; 4] =
 /// The number and the way are set, then every part that is picked takes them: by its outline, or in 3D by any face.
 struct Finish {
     rim: bool,
-    size: Option<f64>,
+    size: Length,
     way: usize,
 }
 
 impl Finish {
     fn choose(&self, of: &Part, cx: &mut Cx) -> Outcome {
-        let made = match self.size {
+        let made = match self.size.at(cx.nib()) {
             None => Err(SIZE),
             Some(size) if self.rim => {
                 let (end, how) = RIMS[self.way];
@@ -180,7 +181,7 @@ impl Tool for Finish {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match act {
             Act::Text { text, .. } => {
-                self.size = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0);
+                self.size = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0));
                 Outcome::default()
             }
             Act::Cycle => {
@@ -215,7 +216,7 @@ impl Tool for Finish {
         let (what, of) =
             (if self.rim { "size" } else { "wall" }, if at.solids { "the part" } else { "the outline of the part" });
         let talk = Talk::new(format!("Type the {what}, then pick {of} · 0 takes it away"));
-        let size = Number::length(self.size);
+        let size = Number::length(self.size.at(at.nib));
         if self.rim {
             let ways = &["Front, rounded", "Front, cut off", "Back, rounded", "Back, cut off"];
             return talk.number(&["round", "cut"], "Size", size).way(&["face", "round", "cut"], "Way", self.way, ways);

@@ -37,6 +37,7 @@ mod list;
 mod many;
 mod marks;
 mod measures;
+mod nib;
 mod page;
 mod parts;
 mod paths;

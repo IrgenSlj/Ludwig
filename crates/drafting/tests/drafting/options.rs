@@ -396,7 +396,7 @@ fn a_number_goes_where_it_is_asked_for_and_a_scale_is_typed_as_it_is_written() {
     const FORMS: &str = "A place is typed 500,200, or @500,200 from the last one; a length 3000, or 3000<45.";
     let mut r = ludwig_with(Mode::Design, "fillet");
     assert_eq!(said(&mut r, "1:20"), FORMS, "a radius is no scale");
-    assert_eq!(number(&r, "Radius"), Some(10.0));
+    assert_eq!(number(&r, "Radius"), Some(250.0));
 }
 
 #[test]
@@ -420,7 +420,7 @@ fn what_the_field_types_is_kept_and_an_empty_one_is_not() {
     }
     assert_eq!(number(&r, "Radius"), None, "nothing while the field is empty");
     start(&mut r, "chamfer");
-    assert_eq!(number(&r, "Setback"), Some(10.0), "each command has its own");
+    assert_eq!(number(&r, "Setback"), Some(250.0), "each command has its own");
     start(&mut r, "fillet");
     assert_eq!(number(&r, "Radius"), Some(25.0));
 }

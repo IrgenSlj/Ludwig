@@ -13,6 +13,8 @@ pub struct Where<'a> {
     pub sheet: &'a SheetId,
     /// The parts show as solids here, and one is picked itself.
     pub solids: bool,
+    /// Sheet units to a px of an exact line's width ([`super::Cx::nib`]).
+    pub nib: f64,
 }
 
 /// What a tool says.

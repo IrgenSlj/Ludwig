@@ -240,17 +240,17 @@ impl Pointer {
 
     pub(crate) fn three(&mut self, at: Point2, pick: bool, cx: &mut Cx) -> Outcome {
         let curves = crate::call::curves(cx);
-        let scale = cx.units_per_px;
+        let px = cx.units_per_px;
         let mut draft = Draft::default();
         for p in &self.picks {
             if let Some((_, q)) = curves.curve(&p.curve).and_then(|c| c.nearest(p.near)) {
-                draft.parts.push(mark(q, scale));
+                draft.parts.push(mark(q, px));
             }
         }
-        let Some((curve, q)) = self.nearest(&curves, at, APERTURE_PX * scale) else {
+        let Some((curve, q)) = self.nearest(&curves, at, APERTURE_PX * px) else {
             return Outcome::draft(draft);
         };
-        draft.parts.push(mark(q, scale));
+        draft.parts.push(mark(q, px));
         if let [a, b] = self.picks.as_slice() {
             if let (Some(a_edge), Some(b_edge), Some(c_edge)) =
                 (curves.curve(&a.curve), curves.curve(&b.curve), curves.curve(&curve))
@@ -264,7 +264,7 @@ impl Pointer {
                 }
                 let body = model::Path::new(path, cx.nib());
                 draft.parts = vec![paint::path(&body, pen, model::Place::IDENTITY)];
-                draft.parts.extend(contacts.map(|p| mark(p, scale)));
+                draft.parts.extend(contacts.map(|p| mark(p, px)));
             }
         } else if pick {
             self.picks.push(Pick { curve, near: at });

@@ -104,7 +104,10 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         }
         // The format wants a sheet of paper in every file, so an empty one.
         let paper = Paper { name: "Layout1".into(), size: Vec2::new(210.0, 297.0), first: false };
-        return Ok(Dxf { bytes: draw.out.finish(&paper, shown_at(book, sheet)), lost: draw.lost });
+        return Ok(Dxf {
+            bytes: draw.out.finish(&paper, crate::nib::shown_at(book, sheet).unwrap_or(crate::scale::USUAL)),
+            lost: draw.lost,
+        });
     }
     if sheet.head.anchor.paper_per_unit() != Some(1.0) {
         return Err(Unwritten::NoDrawing);
@@ -224,16 +227,6 @@ fn behind<'a>(book: &'a Book, page: &Sheet) -> Vec<Behind<'a>> {
         taken = Some(middle + b.shift.x + reach);
     }
     all
-}
-
-/// N of the first view at 1:N that shows the figure, for the length of its dashes; the usual one when none does.
-fn shown_at(book: &Book, figure: &Sheet) -> f64 {
-    let live = book.sheets.iter().filter(|s| !s.head.meta.deleted).flat_map(Sheet::live);
-    let mut views = live.filter_map(|i| match &i.body {
-        Body::View(v) if v.of == figure.id() && !v.copy => Some(v.scale),
-        _ => None,
-    });
-    views.next().unwrap_or(crate::scale::USUAL)
 }
 
 /// The sheet's name as the format takes it: without the marks it keeps for itself, and never the model's.

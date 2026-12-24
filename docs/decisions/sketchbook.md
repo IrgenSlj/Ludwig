@@ -65,7 +65,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - The families are kept, not looked up: a book draws the same after the catalogue changes, and a module without the
   catalogue (the pad) draws a section hatch with no table. The name is kept for a legend and for matching.
 - The span is set when laid, from the paper: on a page, paper mm; on a sheet that is not paper (a view plane), the
-  screen at the zoom it was laid, as the light hatch does, until a view knows its print scale. The density follows
+  figure's own scale (G3, DECISIONS "An exact pen is as wide as its paper says"). The density follows
   the area on that paper (`material::catalogue::Density`). A section hatch takes the pen's colour, opacity and
   outline, as the light hatch does.
 - File: `"section": {"material", "families": [{"angle", "pitch", "origin"?, "shift"?, "dashes"?}], "unit"}` in

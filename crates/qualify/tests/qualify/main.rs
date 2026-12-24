@@ -5,3 +5,4 @@ mod farnsworth;
 mod layering;
 mod ours;
 mod runner_detects_failure;
+mod sizes;

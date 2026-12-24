@@ -243,6 +243,12 @@ impl Kind {
         Some((Control::Size, px))
     }
 
+    /// Whether what it draws is as large as its paper says ([`super::Cx::nib`]), not as the zoom shows it.
+    pub fn exact(self) -> bool {
+        let words = matches!(self, Kind::Text | Kind::Label(_) | Kind::Typed(_) | Kind::Sticky | Kind::Dimension);
+        words || matches!(self, Kind::Polyline | Kind::Hatch | Kind::Sweep(Sweep::Window) | Kind::Plug(_))
+    }
+
     /// Whether it draws lines that take a layer's weight and dash.
     pub fn rules(self) -> bool {
         match self {

@@ -14,7 +14,6 @@ use ludwig_book::edit::Edit;
 use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, NOTE_LINE, Note, Place, Sticky};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
-use ludwig_book::pen::em_px;
 use ludwig_book::typed;
 use ludwig_plane::letter;
 
@@ -113,9 +112,8 @@ impl Writer {
         let sticky = (self.writes == Writes::Sticky).then_some(cx.style.sticky);
         let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
         let em = match (self.writes, paper) {
-            (Writes::Label, _) => cx.em(),
             (Writes::Typed, Some(k)) => typed::em(cx.style.pen.size) / k,
-            _ => em_px(cx.style.pen.size) * cx.units_per_px,
+            _ => cx.em(),
         };
         let m = Note::margin(sticky) * em;
         let at = Point2::new(p.x - m, p.y + m);

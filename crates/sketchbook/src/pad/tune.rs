@@ -148,7 +148,7 @@ impl Pad {
         let (Some(t), Some((control, px))) = (self.tune, self.entry.kind.sized(&self.style())) else { return };
         let units_per_px = 1.0 / self.view.px_per_unit;
         let c = self.view.to_sheet(t.from);
-        let r = px * units_per_px / 2.0;
+        let r = px * if self.entry.kind.exact() { self.nib() } else { units_per_px } / 2.0;
         let mut parts = Vec::new();
         if control == Control::Size && self.entry.kind.sample_line().is_some() {
             parts.push(Part { geom: Geom::Dots { at: vec![c], r }, colour: paint::colour(self.style().pen) });
@@ -160,8 +160,7 @@ impl Pad {
 
     /// The size as it lands on the paper and, where the tool reads one, the opacity: text below right of `at`.
     fn readout(&self, at: Point2, px: f64) -> Part {
-        let scope = self.scope();
-        let mm = (px * scope.paper_per_unit * scope.units_per_px * 100.0).round() as u64;
+        let mm = (self.on_paper(px) * 100.0).round() as u64;
         let mut text = format!("{}.{:02} mm", mm / 100, mm % 100);
         if self.entry.kind.controls().contains(&Control::Opacity) {
             let percent = (self.style.pen.opacity.fraction() * 100.0).round() as u32;

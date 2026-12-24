@@ -159,17 +159,19 @@ fn lettering_set_by_hand_on_a_page_has_a_standard_height() {
     paper(&mut r, "One");
     r.cmd(r#"{"do":"zoom","k":0.4}"#);
     let mut seen = Vec::new();
-    for _ in 0..8 {
+    for size in [0.5, 1.0, 1.0, 1.5, 2.0, 3.0] {
+        r.cmd(&format!(r#"{{"do":"style","size":{size:?}}}"#));
         let [label, number] = heights(&mut r, 1.3);
         let nearest = LETTERING.into_iter().find(|h| (h - label).abs() < 1e-9);
         assert!(nearest.is_some() && (label - number).abs() < 1e-9, "{label} {number}");
         seen.extend(nearest.filter(|h| !seen.contains(h)));
     }
-    assert!(seen.len() >= 4, "it follows the zoom: {seen:?}");
-    // On a figure the height is as it stood on the screen, in model mm.
+    assert!(seen.len() >= 4, "it follows the pen's size: {seen:?}");
+    // On a figure it is one of the same heights at the figure's scale, in model mm.
+    r.cmd(r#"{"do":"style","size":1.0}"#);
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     let [_, number] = heights(&mut r, 1.0);
-    assert!(number > 11.0, "{number}");
+    assert!((number - 3.5 * 50.0).abs() < 1e-9, "{number}");
 }
 
 /// Edit paper on a page of a set: the page starts at 0, 0 however it is dragged, and on the screen nothing jumps.

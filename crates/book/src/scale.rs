@@ -14,6 +14,18 @@ pub fn ratio(n: f64) -> String {
     format!("1:{}", n.strip_suffix(".0").unwrap_or(&n))
 }
 
+/// The standard scale nearest N, by how many times it is larger or smaller; finer than 1:1 it is 2:1, 5:1 and on.
+pub fn near(n: f64) -> f64 {
+    if !(n.is_finite() && n > 0.0) {
+        return USUAL;
+    }
+    if n < 1.0 {
+        return 1.0 / near(1.0 / n);
+    }
+    let off = |s: f64| (s / n).max(n / s);
+    STOPS.into_iter().fold(STOPS[0], |a, b| if off(b) < off(a) { b } else { a })
+}
+
 /// Zoom steps for a sheet that is not to scale, as a fraction of paper size on screen.
 pub const ZOOMS: [f64; 12] = [0.1, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0];
 

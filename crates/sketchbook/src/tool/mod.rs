@@ -53,7 +53,8 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
 use ludwig_book::level::LevelId;
 use ludwig_book::light::Glow;
-use ludwig_book::model::{Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
+use ludwig_book::model::{Anchor, Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
+use ludwig_book::nib;
 use ludwig_book::paint::Part;
 use ludwig_book::paper;
 use ludwig_book::pen::{Change, Outline, Pen, Size, em_px};
@@ -226,6 +227,12 @@ impl Ids {
     }
 }
 
+/// Sheet units to a px of a pen's width on `sheet`, seen at `zoom` to a screen px: by the paper in Ludwig, as it is seen in
+/// the pad's Sketch.
+pub(crate) fn nib_on(book: &Book, sheet: &SheetId, layered: bool, zoom: f64) -> f64 {
+    book.sheet(sheet).filter(|_| layered).map_or(zoom, |s| nib::nib(book, s, zoom))
+}
+
 /// What a tool may read while it handles an event.
 pub struct Cx<'a> {
     pub book: &'a Book,
@@ -256,7 +263,7 @@ impl Cx<'_> {
 
     /// Sheet units to a px of an exact line's width, and so how large what goes with it is: lettering, a hatch's pitch.
     pub fn nib(&self) -> f64 {
-        self.units_per_px
+        nib_on(self.book, self.sheet, self.layered, self.units_per_px)
     }
 
     /// The same for what is made of the sheet's own stuff, as a piece of paper or a print: as fine as the paper it lies on; a
@@ -271,12 +278,14 @@ impl Cx<'_> {
         self.book.print_on(self.sheet)
     }
 
-    /// The em of new lettering: as high on the screen as the pen's size says, but on a page of Ludwig's the nearest height
-    /// that drawings are lettered in (V103).
+    /// The em of new lettering: as high on the screen as the pen's size says, but in Ludwig the nearest height on paper that
+    /// drawings are lettered in (V103).
     pub fn em(&self) -> f64 {
         let em = em_px(self.style.pen.size) * self.nib();
-        let page = self.active().filter(|_| self.layered).and_then(|s| s.head.anchor.paper_per_unit());
-        page.map_or(em, |k| paper::lettering(em * CAPITAL * k) / (CAPITAL * k))
+        let sheet = self.active().filter(|s| self.layered && !matches!(s.head.anchor, Anchor::Table { .. }));
+        let of_figure = || 1.0 / (CSS_PX_PER_MM * self.nib());
+        let paper = sheet.map(|s| s.head.anchor.paper_per_unit().unwrap_or_else(of_figure));
+        paper.map_or(em, |k| paper::lettering(em * CAPITAL * k) / (CAPITAL * k))
     }
 
     /// What a new mark is drawn with, and the layer it goes on.
