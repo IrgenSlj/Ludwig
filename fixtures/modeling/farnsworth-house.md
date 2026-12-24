@@ -25,7 +25,7 @@ details. No sheet is copied here; the drawings Ludwig makes are its own.
 | `written` | printed on a sheet | 1/8 in; `off` is what a chain's sum has over its printed total, 7/8 in at most. The glass on the north side has no printed total: its total is the house less the first span |
 | `derived` | sums of written sizes | 1/2 in |
 | `scaled` | measured on the scan, as no sheet writes it | about 1/2 in for positions, 1/16 in for what sheet 8 draws at 1:4 and 1:2 (the column, the channel, the floor's and the roof's edge, the glass's bars), a few inches for the ground |
-| `assumed` | not on any sheet: the open joint between two paving stones | a guess, to be replaced when a source says it |
+| `assumed` | not on any sheet, or not read off one: the open joint between two paving stones, and in the core the inner walls' thickness, the boxes behind the fronts, the bath's wall and the wardrobe's foot | a guess, to be replaced when a source says it |
 
 ## Elements
 
@@ -51,8 +51,11 @@ and 20 east make the 28. So a stone is up to 1/2" shorter than the 2'-9" the pla
 ceiling. By sheet 8 its edge would then end 5/8" lower than the printed 13'-6"; the file keeps the printed level.
 The two bars behind a column leave a gap that the column's own flange closes.
 
+**The core** (sheet 6) is written as boxes, `[west, south, east, north, from, to]`, from its south-west corner and the main floor. The
+living room looks at eight panels over an open hearth, the kitchen at a counter 16'-0" long between two tall cupboards; a door
+in each side wall leads to a bathroom, and the mechanical room lies between them.
+
 **A trap:** the plan (sheet 3) leaves out the terrace's north-west column. The north elevation (sheet 4)
 and the landmark form both have it, so it is in the file.
 
-Not read yet: the roof's machinery, the utility shaft, the
-bathrooms and the kitchen.
+Not read yet: the roof's machinery, the utility shaft, the basins, and the stove and the sink.

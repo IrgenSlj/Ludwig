@@ -3,6 +3,7 @@
 //! survey (`fixtures/modeling/farnsworth-house.md`).
 
 mod build;
+mod core;
 mod floors;
 mod glass;
 mod steel;
@@ -11,7 +12,7 @@ mod survey;
 use build::House;
 
 /// The chapters in their order.
-const CHAPTERS: [fn(&mut House); 3] = [steel::build, floors::build, glass::build];
+const CHAPTERS: [fn(&mut House); 4] = [steel::build, floors::build, glass::build, core::build];
 
 fn whole() -> House {
     let mut h = House::new();

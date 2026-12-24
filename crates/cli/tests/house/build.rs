@@ -97,6 +97,18 @@ impl House {
         id
     }
 
+    /// Changes a part that is made: cut by others, joined with them, or hollowed out.
+    pub fn change(&mut self, row: &str, name: &str, mut fields: Value) {
+        fields["part"] = json!(self.part(name).id().0);
+        self.call(row, &fields);
+    }
+
+    /// Cut by another part, or joined with it: the other is then used up.
+    pub fn combine(&mut self, row: &str, name: &str, with: &str) {
+        let with = self.part(with).id().0;
+        self.change(row, name, json!({ "with": [with] }));
+    }
+
     pub fn part(&self, name: &str) -> &Part {
         self.pad.book().parts.iter().find(|p| p.def.name == name).unwrap_or_else(|| panic!("no part {name}"))
     }
@@ -124,8 +136,11 @@ impl House {
     /// Every two parts that share room, or that the kernel cannot judge: at each part's first place and its last.
     pub fn clashes(&mut self) -> Vec<String> {
         self.solids.follow(self.pad.book());
+        let parts = &self.pad.book().parts;
+        let used: BTreeSet<&str> = parts.iter().flat_map(|p| &p.def.with).map(|w| w.part.0.as_str()).collect();
+        let whole = parts.iter().filter(|p| !used.contains(p.id().0.as_str()));
         let names: Vec<(PartId, String, usize)> =
-            self.pad.book().parts.iter().map(|p| (p.id(), p.def.name.clone(), p.def.places.len())).collect();
+            whole.map(|p| (p.id(), p.def.name.clone(), p.def.places.len())).collect();
         let name = |id: &PartId| names.iter().find(|n| n.0 == *id).map_or("", |n| n.1.as_str());
         let mut found = Vec::new();
         for (id, own, places) in &names {

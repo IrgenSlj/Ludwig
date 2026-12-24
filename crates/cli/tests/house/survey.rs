@@ -29,6 +29,25 @@ impl Survey {
         list.iter().map(|n| mm(n.as_f64().expect("a number"))).collect()
     }
 
+    /// The names in a group, and a box each.
+    pub fn boxes(&self, path: &str) -> Vec<(String, Box3)> {
+        let group = self.at(path).as_object().unwrap_or_else(|| panic!("{path} is no group"));
+        group.keys().map(|name| (name.clone(), self.cuboid(&format!("{path}/{name}")))).collect()
+    }
+
+    pub fn cuboid(&self, path: &str) -> Box3 {
+        let [w, s, e, n, from, to] = self.sizes(path)[..] else { panic!("{path} is no box") };
+        Box3 { plan: Rect(w, s, e, n), from, to }
+    }
+
+    pub fn has(&self, path: &str) -> bool {
+        self.0.pointer(path).is_some()
+    }
+
+    pub fn count(&self, path: &str) -> usize {
+        self.at(path).as_u64().unwrap_or_else(|| panic!("{path} is no count")) as usize
+    }
+
     /// How many, each way.
     pub fn counts(&self, path: &str) -> [usize; 2] {
         [0, 1].map(|i| self.at(path)[i].as_u64().expect("a count") as usize)
@@ -45,7 +64,25 @@ impl Survey {
 #[derive(Clone, Copy, Debug)]
 pub struct Rect(pub f64, pub f64, pub f64, pub f64);
 
+/// A box: its plan, and the levels it stands between.
+#[derive(Clone, Copy, Debug)]
+pub struct Box3 {
+    pub plan: Rect,
+    pub from: f64,
+    pub to: f64,
+}
+
+impl Box3 {
+    pub fn volume(self) -> f64 {
+        self.plan.area() * (self.to - self.from)
+    }
+}
+
 impl Rect {
+    pub fn moved(self, x: f64, y: f64) -> Rect {
+        Rect(self.0 + x, self.1 + y, self.2 + x, self.3 + y)
+    }
+
     pub fn inset(self, by: f64) -> Rect {
         Rect(self.0 + by, self.1 + by, self.2 - by, self.3 - by)
     }
