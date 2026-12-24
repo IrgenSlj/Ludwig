@@ -7,7 +7,6 @@ use crate::call::curves;
 use crate::fields;
 use crate::refs::{CurveRef, Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
-use crate::tool::{picked, target};
 use crate::transform::carried_item;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
@@ -25,7 +24,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool, under};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool, under};
 
 pub(crate) const MAKE_BLOCK_COMMAND: Command = Command::new(
     "Makes one block of items, to be placed many times.",
@@ -274,13 +273,6 @@ pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
 pub(crate) fn apart_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let id: String = Fields::of(args).and_then(|f| f.req("item")).map_err(|e| e.to_string())?;
     apart(cx, &ItemId(id))
-}
-
-/// Where a pick goes: on the target by the pointer, or there.
-pub(crate) fn pick(at: Point2, last: Option<Point2>, cx: &mut Cx) -> (Point2, Draft) {
-    let (curves, hit) = target(at, cx, last, &[]);
-    let parts = hit.iter().map(|s| crate::mark::mark(s, cx.units_per_px)).collect();
-    (picked(at, &curves, hit.as_ref()).0, Draft { parts, hidden: Vec::new() })
 }
 
 /// One pick gives the base; what is selected becomes the block.

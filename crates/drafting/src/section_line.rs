@@ -4,10 +4,11 @@
 //! a line of the plan").
 
 use crate::Command;
-use crate::block::{named, pick};
+use crate::block::named;
 use crate::call::curves;
 use crate::fields;
 use crate::refs::{Ref, TOL};
+use crate::steps::{Found, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
@@ -21,7 +22,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Cx, GUIDE, Outcome, Status, Tool};
 
 pub(crate) const SECTION_COMMAND: Command = Command::new(
     "Cuts the solids along a line of a plan: a drawing that follows them.",
@@ -150,11 +151,11 @@ fn along(args: &Value, cx: &mut Cx, kind: &Kind) -> Result<Vec<Edit>, String> {
 struct Cutter(Vec<Point2>, &'static Kind);
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Cutter(Vec::new(), &SECTION))
+    hand(Cutter(Vec::new(), &SECTION))
 }
 
 pub(crate) fn elevation_tool() -> Box<dyn Tool> {
-    Box::new(Cutter(Vec::new(), &ELEVATION))
+    hand(Cutter(Vec::new(), &ELEVATION))
 }
 
 /// The line as it runs with `side` on its left.
@@ -163,7 +164,7 @@ fn seen([a, b]: [Point2; 2], side: Point2) -> [Point2; 2] {
 }
 
 /// The line, with an arrow at each end to the side that is looked at.
-fn shown([a, b]: [Point2; 2], looked: bool, units_per_px: f64) -> Part {
+fn arrowed([a, b]: [Point2; 2], looked: bool, units_per_px: f64) -> Part {
     let along = b - a;
     let long = along.length();
     let mut segs = vec![[a, b]];
@@ -178,49 +179,40 @@ fn shown([a, b]: [Point2; 2], looked: bool, units_per_px: f64) -> Part {
     Part { geom: Geom::Lines { segs, width: 1.5 * units_per_px }, colour: GUIDE }
 }
 
-impl Cutter {
-    fn hover(&self, at: Point2, cx: &mut Cx) -> Outcome {
-        Outcome::draft(match self.0[..] {
-            [a, b] => Draft { parts: vec![shown(seen([a, b], at), true, cx.units_per_px)], hidden: Vec::new() },
-            _ => {
-                let (at, mut draft) = pick(at, self.0.first().copied(), cx);
-                draft.parts.splice(0..0, self.0.first().map(|a| shown([*a, at], false, cx.units_per_px)));
-                draft
-            }
-        })
+impl Steps for Cutter {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        if self.0.len() == 2 { Takes::Side } else { Takes::Place(self.0.first().copied()) }
     }
 
-    fn choose(&mut self, at: Point2, cx: &mut Cx) -> Outcome {
-        if let [a, b] = self.0[..] {
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if take && let [a, b] = self.0[..] {
             self.0.clear();
             let made = stand(cx, self.1, seen([a, b], at), None);
             return made.map_or_else(|_| Outcome::refusal(self.1.no_plane), Outcome::done);
         }
-        // What would refuse the third pick refuses the first.
-        if let Err(why) = ready(cx, self.1) {
-            return Outcome::refusal(why);
+        if take {
+            // What would refuse the third pick refuses the first.
+            if let Err(why) = ready(cx, self.1) {
+                return Outcome::refusal(why);
+            }
+            if self.0.first().is_some_and(|a| a.distance(at) <= TOL.mm()) {
+                return Outcome::refusal(self.1.no_plane);
+            }
+            self.0.push(at);
         }
-        let (at, mut draft) = pick(at, self.0.first().copied(), cx);
-        if self.0.first().is_some_and(|a| a.distance(at) <= TOL.mm()) {
-            return Outcome::refusal(self.1.no_plane);
+        match self.0[..] {
+            [a, b] => shown(None, [arrowed(seen([a, b], at), true, cx.units_per_px)]),
+            [a] => shown(mark, [arrowed([a, at], false, cx.units_per_px)]),
+            _ => shown(mark, None),
         }
-        self.0.push(at);
-        if self.0.len() == 2 {
-            return self.hover(at, cx);
-        }
-        draft.parts.insert(0, shown([at, at], false, cx.units_per_px));
-        Outcome::draft(draft)
     }
-}
 
-impl Tool for Cutter {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::Hover { p } | Event::Move { p } => self.hover(p.at, cx),
-            Event::End { p, .. } => self.choose(p.at, cx),
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
-        }
+    fn forget(&mut self) {
+        self.0.clear();
+    }
+
+    fn begun(&self) -> bool {
+        !self.0.is_empty()
     }
 
     /// How many of the three picks are made.
@@ -235,13 +227,5 @@ impl Tool for Cutter {
             1 => "Pick where it ends",
             _ => "Pick the side to look at",
         })
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }
