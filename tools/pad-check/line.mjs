@@ -33,6 +33,26 @@ try {
   await until(tab, open, (s) => s, 'line: its key opens it');
   check(await on(tab, () => document.activeElement === document.querySelector('#line input')), 'line: and one can type at once');
 
+  // While letters are typed the commands they may become stand in the window; a press on one starts it.
+  const offers = () => [...document.querySelectorAll('#line .options button')].map((b) => b.textContent);
+  await type('spline');
+  await until(tab, offers, (s) => s.includes('Smooth curve SPL'), 'line: an everyday word offers the command it means');
+  await shot('offers');
+  await tab.key('Escape');
+  await until(tab, offers, (s) => !s.length, 'line: Esc clears the word and what it offered');
+  await type('rec');
+  await until(tab, offers, (s) => s[0] === 'Rectangle REC', 'line: letters offer the commands that begin so');
+  const first = await box('#line .options button');
+  await tab.click((first.left + first.right) / 2, (first.top + first.bottom) / 2);
+  await until(tab, tool, (s) => s === 'rectangle', 'line: a press on an offer starts it');
+  check((await on(tab, field)) === '', 'line: and the letters are gone');
+  await tab.key('Escape');
+  await until(tab, tool, (s) => s === 'select', 'line: Esc puts it down');
+  await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
+  await until(tab, open, (s) => !s, 'line: its key closes it');
+  await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
+  await until(tab, open, (s) => s, 'line: and opens it');
+
   // By its short name and the space bar; then the hand draws, and Enter on the sheet ends it and starts it again.
   await type('l ');
   await until(tab, tool, (s) => s === 'line', 'line: a short name and a space start the command');

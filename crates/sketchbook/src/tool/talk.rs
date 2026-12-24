@@ -207,6 +207,12 @@ impl Talk {
         near.next().is_none().then_some(first.0)
     }
 
+    /// Whether a word of its begins with these letters.
+    pub fn begins(&self, typed: &str) -> bool {
+        let word = plain(typed);
+        !word.is_empty() && self.words().any(|(_, name)| plain(name).starts_with(&word))
+    }
+
     /// The fewest letters that mean `word`.
     pub fn short(&self, word: Word) -> String {
         let Some((_, name)) = self.words().find(|(w, _)| *w == word) else { return String::new() };

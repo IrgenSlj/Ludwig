@@ -52,7 +52,7 @@ const LITTLE: [&str; 12] = ["the", "and", "for", "with", "from", "into", "make",
 
 /// The words of a text that say something; "3d" and "a4" are not too short.
 fn parts(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| !c.is_alphanumeric())
+    text.split(|c: char| c.is_ascii() && !c.is_ascii_alphanumeric())
         .filter(|w| w.len() > 2 || w.contains(|c: char| c.is_ascii_digit()))
         .filter(|w| !LITTLE.iter().any(|little| w.eq_ignore_ascii_case(little)))
 }

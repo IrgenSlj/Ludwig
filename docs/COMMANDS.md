@@ -85,6 +85,8 @@ commands in one mode.
 - **Enter or the space bar** runs the word. With nothing typed they do as a right click: they finish the command and leave it, and at
   rest start the last one again.
 - **Esc** clears a word being typed; with none it is Esc on the sheet.
+- **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, then what everyday words mean, as
+  `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones.
 - **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
 - **With a tool in hand** the window says what the tool wants next and what can be set of it, the letters that are enough underlined: `d`
   for Diameter, `r20` for a radius of 20, `1:50` for a scale. A press on it does the same, and Tab goes through the ways. A number's name

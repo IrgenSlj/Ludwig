@@ -7,13 +7,15 @@ use super::{Pad, PadError};
 use crate::tool::talk::plain;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_ops::modes::Mode;
-use ludwig_ops::table::pad as p;
+use ludwig_ops::table::{self, pad as p};
 use ludwig_ops::{CommandSpec, REST};
 
 /// How many lines it keeps to read back.
 const KEPT: usize = 50;
 /// How many near names a wrong word is answered with.
 const NEAR: usize = 3;
+/// How many commands are offered while a word is typed.
+const OFFERS: usize = 6;
 
 /// What is kept of it between visits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -49,6 +51,20 @@ impl ToJson for Spoken {
     }
 }
 
+/// A command that the letters typed so far may become.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Offer {
+    pub name: &'static str,
+    /// Its short name; empty for none.
+    pub short: &'static str,
+}
+
+impl ToJson for Offer {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("short", &self.short);
+    }
+}
+
 /// The line as it stands; the client draws it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LineView {
@@ -59,6 +75,8 @@ pub struct LineView {
     pub asks: Option<&'static str>,
     /// What can be typed now, for the empty line to say.
     pub takes: String,
+    /// What the letters typed so far may become.
+    pub offers: Vec<Offer>,
     /// The latest lines, the oldest first.
     pub said: Vec<Spoken>,
     /// A command only the client can run, by id: saving, or 3D's own zoom. Its number grows, so each is run once.
@@ -71,6 +89,7 @@ impl ToJson for LineView {
         o.field("open", &self.open)
             .field("command", &self.command)
             .field("takes", &self.takes)
+            .field("offers", &self.offers)
             .field("said", &self.said);
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         if let Some((seq, id)) = &self.ask {
@@ -84,6 +103,8 @@ pub(super) struct Line {
     pub kept: LineKept,
     /// The number of the tool in hand it asks for, by name.
     pub asks: Option<&'static str>,
+    /// The letters typed so far.
+    typing: String,
     /// What the chrome last said can be typed.
     pub takes: String,
     said: Vec<Spoken>,
@@ -119,6 +140,15 @@ struct Named {
 impl Named {
     fn is(&self, word: &str) -> bool {
         [self.row.alias, self.id, self.name].iter().any(|n| !n.is_empty() && plain(n) == word)
+    }
+
+    fn begins(&self, word: &str) -> bool {
+        [self.row.alias, self.id, self.name].iter().any(|n| plain(n).starts_with(word))
+    }
+
+    /// Its short name, where it is the row's own and no variant of it.
+    fn short(&self) -> &'static str {
+        if self.id == self.row.id { self.row.alias } else { "" }
     }
 
     /// How far a wrong word is from it: 0 where a name begins with it, else how many letters differ; `None` for far.
@@ -168,9 +198,46 @@ impl Pad {
             command: (self.life.current() != REST).then(|| self.current().name),
             asks: self.line.asks,
             takes: self.takes(&self.talk()),
+            offers: self.offers(),
             said: self.line.said.clone(),
             ask: self.line.ask,
         })
+    }
+
+    /// The letters typed so far; Enter comes as [`Pad::typed`].
+    pub(super) fn typing(&mut self, text: &str) {
+        text.trim().clone_into(&mut self.line.typing);
+        self.changed.chrome = true;
+    }
+
+    /// The commands that the letters typed so far may become: the one of that name, those that begin so, then those that
+    /// everyday words mean. None for a number or a place, nor where the tool in hand has a word that begins so.
+    fn offers(&self) -> Vec<Offer> {
+        let word = plain(&self.line.typing);
+        if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
+            return Vec::new();
+        }
+        let here = self.typeable(self.mode);
+        let named = here.iter().filter(|n| n.is(&word)).chain(here.iter().filter(|n| n.begins(&word)));
+        let mut offers: Vec<Offer> = Vec::new();
+        for n in named.copied().chain(Self::meant(&self.line.typing, &here, OFFERS)) {
+            if offers.len() < OFFERS && !offers.iter().any(|o| o.name == n.name) {
+                offers.push(Offer { name: n.name, short: n.short() });
+            }
+        }
+        offers
+    }
+
+    /// Those of `here` that everyday words mean, the likeliest first.
+    fn meant(text: &str, here: &[Named], most: usize) -> Vec<Named> {
+        let rows: Vec<_> = here.iter().map(|n| n.row).collect();
+        let found = table::search(text, &rows, most);
+        found.iter().filter_map(|row| here.iter().find(|n| n.row.id == row.id)).copied().collect()
+    }
+
+    /// Whether what is typed starts as a number or a place does.
+    fn is_place(text: &str) -> bool {
+        matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+', ..])
     }
 
     pub(super) fn set_line(&mut self, open: Option<bool>, everywhere: Option<bool>) {
@@ -196,6 +263,7 @@ impl Pad {
     /// finishes the command and leaves it, and at rest it starts the last one again.
     pub(super) fn typed(&mut self, text: &str) -> Result<(), PadError> {
         self.changed.chrome = true;
+        self.line.typing.clear();
         let text = text.trim();
         if let Some(answer) = self.rest_of_place(text) {
             self.line.answer(text, answer);
@@ -259,7 +327,7 @@ impl Pad {
 
     /// The answer to a word that is no command here.
     fn unknown(&self, text: &str, word: &str) -> String {
-        if matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+', ..]) {
+        if Self::is_place(text) {
             return FORMS.into();
         }
         let elsewhere = self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake);
@@ -268,20 +336,23 @@ impl Pad {
                 return format!("{} works in {}.", n.name, self.program.word(mode));
             }
         }
-        let mut near: Vec<(usize, Named)> = Vec::new();
-        for n in self.typeable(self.mode) {
-            if let Some(off) = n.off(word)
-                && !near.iter().any(|(_, o)| o.name == n.name)
-            {
-                near.push((off, n));
+        let here = self.typeable(self.mode);
+        // A name that begins so, then what everyday words mean, then a slip of the keys.
+        let spelled = here.iter().filter_map(|n| n.off(word).map(|off| (2 * off, *n)));
+        let meant = Self::meant(text, &here, NEAR).into_iter().map(|n| (1, n));
+        let mut all: Vec<(usize, Named)> = spelled.chain(meant).collect();
+        ludwig_math::sorted::sort_by(&mut all, |(a, _), (b, _)| a.cmp(b));
+        let mut near: Vec<Named> = Vec::new();
+        for (_, n) in all {
+            if !near.iter().any(|o| o.name == n.name) {
+                near.push(n);
             }
         }
-        ludwig_math::sorted::sort_by(&mut near, |(a, _), (b, _)| a.cmp(b));
         let names: Vec<String> = near
             .iter()
             .take(NEAR)
-            .map(|(_, n)| {
-                let short = if n.id == n.row.id { n.row.alias } else { "" };
+            .map(|n| {
+                let short = n.short();
                 if short.is_empty() { n.name.to_owned() } else { format!("{} ({short})", n.name) }
             })
             .collect();

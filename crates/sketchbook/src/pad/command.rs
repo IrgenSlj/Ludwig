@@ -229,6 +229,10 @@ pub enum Command {
     Typed {
         text: String,
     },
+    /// The letters typed so far at the command line: what they may become is offered.
+    Typing {
+        text: String,
+    },
     /// Opens or closes the command line, and gives it to Sketch and Art too; what is absent stays.
     Line {
         open: Option<bool>,
@@ -399,6 +403,7 @@ impl Pad {
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.enter(),
             Command::Typed { text } => self.typed(&text)?,
+            Command::Typing { text } => self.typing(&text),
             Command::Line { open, everywhere } => self.set_line(open, everywhere),
             Command::Cancel => self.esc(),
             Command::Resize { width, height, from } => {

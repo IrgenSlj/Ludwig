@@ -41,10 +41,10 @@ export class CommandLine {
     row.append(this.now, this.field);
     el.append(this.log, this.wants, this.options, row);
     // A space ends a word as Enter does; read here, as a phone's keyboard names no key.
-    this.field.addEventListener('input', () => this.field.value.includes(' ') && this.enter());
+    this.field.addEventListener('input', () => (this.field.value.includes(' ') ? this.enter() : this.letters()));
     this.field.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.enter();
-      else if (e.key === 'Escape' && this.field.value) this.field.value = '';
+      else if (e.key === 'Escape' && this.field.value) this.letters('');
       else return;
       e.preventDefault();
       e.stopPropagation();
@@ -64,6 +64,12 @@ export class CommandLine {
     const text = this.field.value;
     this.field.value = '';
     this.send({ do: 'typed', text });
+  }
+
+  /** Tells what is typed so far, for what it may become; with `text`, that stands in the field. */
+  letters(text = this.field.value) {
+    this.field.value = text;
+    this.send({ do: 'typing', text });
   }
 
   /** Takes a key pressed outside the field, if it is the line's: a character goes into the field, and Enter is sent from
@@ -88,10 +94,10 @@ export class CommandLine {
     return e.ctrlKey || e.metaKey || ['Escape', 'Tab', 'Delete'].includes(e.key);
   }
 
-  /** What the tool in hand wants, and what can be set of it: each a key that types its name, the letters that are enough
-   * underlined. */
-  offer(say, settings) {
-    const now = JSON.stringify([say, settings]);
+  /** What the tool in hand wants, and what can be set of it, or while a word is typed the commands it may become: each a
+   * key that types its name, the letters that are enough underlined. */
+  offer(say, settings, offers) {
+    const now = JSON.stringify([say, settings, offers]);
     if (now === this.offered) return;
     this.offered = now;
     this.wants.textContent = say;
@@ -101,7 +107,12 @@ export class CommandLine {
       b.innerHTML = `${underlined(name, short)}${esc(value)}`;
       return b;
     };
-    this.options.replaceChildren(...settings.flatMap((t) => {
+    const commands = offers.map((o) => {
+      const b = option(o.name, '', null, o.short && ` ${o.short}`);
+      b.addEventListener('click', () => { this.field.value = ''; });
+      return b;
+    });
+    this.options.replaceChildren(...commands.length ? commands : settings.flatMap((t) => {
       if (t.ways) return t.ways.map((w, i) => option(w.name, w.short, i === t.on));
       if (!t.unit) return option(t.name, t.short, t.is);
       const n = t.number == null ? '…' : Number(t.number.toPrecision(10));
@@ -125,7 +136,7 @@ export class CommandLine {
     document.body.classList.toggle('has-line', Boolean(line));
     document.body.classList.toggle('line-open', open);
     if (!line) return;
-    this.offer(say, s.talk.settings);
+    this.offer(say, s.talk.settings, line.offers);
     this.now.textContent = line.asks || line.command ? `${line.asks ?? line.command}:` : '›';
     this.field.placeholder = line.takes;
     const said = line.said.map((l) => l.text).join('\n');

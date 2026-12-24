@@ -86,6 +86,49 @@ fn a_wrong_word_changes_nothing_and_says_what_is_near() {
     assert_eq!(answer(&r), "No command “qqqqqq”.");
 }
 
+fn offered(r: &mut Rig, letters: &str) -> Vec<&'static str> {
+    r.cmd(&format!(r#"{{"do":"typing","text":"{letters}"}}"#));
+    r.pad.chrome().line.unwrap().offers.iter().map(|o| o.name).collect()
+}
+
+/// While a word is typed the commands it may become are offered: those whose name begins so, then those that everyday
+/// words mean, never more than fit.
+#[test]
+fn words_are_offered_while_typing() {
+    let mut r = ludwig("design");
+    assert_eq!(offered(&mut r, "rec")[0], "Rectangle");
+    let l = offered(&mut r, "l");
+    assert_eq!((l[0], l.len()), ("Line", 6), "a short name in full comes first: {l:?}");
+    assert!(offered(&mut r, "spline").contains(&"Smooth curve"));
+    assert!(offered(&mut r, "facade").contains(&"Elevation"));
+    let twice = offered(&mut r, "floor plan");
+    assert_eq!(twice.iter().filter(|n| **n == "Floor plan").count(), 1, "{twice:?}");
+    for none in ["", " ", "3000", "@20,30", "1:50", "qqqq"] {
+        assert_eq!(offered(&mut r, none), Vec::<&str>::new(), "{none}");
+    }
+    offered(&mut r, "rec");
+    typed(&mut r, "rectangle");
+    assert_eq!(r.pad.chrome().line.unwrap().offers.len(), 0, "a word that ran is offered no more");
+    let solid = offered(&mut ludwig("3d"), "sub");
+    assert_eq!(solid, ["Subtract"]);
+}
+
+/// The options of the tool in hand come before the commands of the same letters, as they do when Enter is pressed.
+#[test]
+fn a_tools_own_word_is_offered_no_command() {
+    let mut r = ludwig("design");
+    typed(&mut r, "circle");
+    assert_eq!(offered(&mut r, "dia"), Vec::<&str>::new());
+    assert_eq!(offered(&mut r, "mirr"), ["Mirror"]);
+}
+
+#[test]
+fn an_everyday_word_is_answered_with_what_it_may_mean() {
+    let mut r = ludwig("design");
+    typed(&mut r, "spline");
+    assert!(answer(&r).contains("Smooth curve (SPL)"), "{}", answer(&r));
+}
+
 #[test]
 fn a_command_of_another_mode_is_named_with_its_mode() {
     let mut r = ludwig("3d");
