@@ -36,7 +36,7 @@ our words, how, its stage and its state.
 |---|---|---|---|---|
 | N1 | Bring the Pad's round keys to Ludwig: lightly coloured or black and white, sized by importance, moving aside or resting while another command runs | Board on the design canvas, then the shell (B5) | D5 | planned |
 | N2 | The Ludwig+ mark floats top left; a click opens a row of pill keys (rounded rectangles with the round keys' rim) | Same board | D5 | planned |
-| N3 | The command line and chat at the bottom drawn as a typewriter's platen rolling the paper | Same board | D5 | In PLAN, "The agent's panel" |
+| N3 | The command line and chat at the bottom drawn as a typewriter's platen rolling the paper | Same board | D5 | Two windows of their own instead (V150): PLAN T1 to T6. The roller may come back as a look |
 | N4 | Place every command group's keys round the screen to see the clutter, then decide what to fold | Same board, every group from the command list | D5 | planned |
 | N5 | A first version of Ludwig in 2D: x and y only, sharing coordinates and data with the pad; the pad's UI and graphics and canvas draft 3 (floating keys, the mark's row of pill keys, the platen) | A 2D client over the engine's plan view: the pad's rail and keys, the file key, the command line as the platen; the pad opens over it on the same sheet frame (O2) | R7 | Done with N6 and N11; the platen is N3 |
 

@@ -13,7 +13,7 @@ joints come first now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: FH1**, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
+- **Next step: T1**, the command line; then FH1, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -42,6 +42,20 @@ damaged books and damaged DXF, some in every run and 400,000 in the nightly one;
 | X17 | Area and Hatch on many outlines that all overlap are slow: 34 ellipses over each other take 2 s in release, 26,000 parts, and each asks five times for the nearest point | Under 0.3 s: a part that is halved keeps the two looks of its parent that it shares, and the count of asks is in a test |
 | X18 | Two free curves of which one folds back close to itself take long to meet: the worst of 20,000 random pairs 0.38 s in release, 0.18 s before the missed meetings were mended; the middle one 0.6 ms | The worst under 0.05 s with the same meetings, both ways round: ask nearest only on the lengths that are near |
 
+### 1b. The command line, the shortcuts and the AI window (V150)
+
+Ahead of the joints, as the owner asked for it while testing. Functions first; the look is designed once they are there. One
+table owns a command's name, short name, key and options: neither window keeps a list of its own.
+
+| Step | Work | Done when |
+|---|---|---|
+| T1 | **The command line's window:** a key with `>_` at the bottom right in 2D and 3D, off in Sketch and Art but for a setting. A small floating window as the layers' is, which stays until its key is pressed. Names and short names run by Enter; Enter on an empty line runs the last command again; Esc cancels. While it is open, letters go to it and the one-key shortcuts rest; chords such as undo work in both | Every command a hand can start starts by its typed name and its short name; a wrong word says what is near; the hand and the line take turns inside one command |
+| T2 | **A command talks back:** the line says what it wants next, and its options with their values, such as Fillet's radius and whether Mirror keeps the original; an option is typed by its short name or clicked | The options come from the command's own fields; a test fails on a field with no option or reason |
+| T3 | **Typed places and lengths:** `3000`, `500,200`, `@500,200`, a length and an angle | The same drawing by hand, by line and by call is the same to the bit |
+| T4 | **Shortcuts in two states:** with the line closed one key acts at once, by mode and program | A row owns its key and its modes; a test refuses one key twice in a mode; the keys on the screen follow the state |
+| T5 | **The AI window:** a key above the line's, an old computer with a keyboard; a floating window at the right, about a quarter wide and as high as the screen, full width on a phone. Tabs No AI (the start), Local model, MCP. It takes in the panel of proposals | With No AI nothing is loaded, asked or sent, and a test counts the requests; MCP shows whether a program is connected and its proposals, with yes, no and a word back |
+| T6 | **The local model's tab:** a person chats, through the loop that `ludwig draft open` and `draft agent` have. The public page says in one line that it has no such process | A question changes the drawing after a yes, with a model on this computer. Hosted services come after the owner says T5 and T6 work |
+
 ### 2. Joints: the engines, the agent, the command line and the window
 
 | Step | Gap | Done when |
@@ -62,7 +76,7 @@ damaged books and damaged DXF, some in every run and 400,000 in the nightly one;
 | Step | Work | Done when |
 |---|---|---|
 | N3.7f | The order of the keys (V139, V16, V13): exact 2D and 3D from drawings first | The keys a working day uses most are reached first, in both modes; the owner looks |
-| N3.7g | The rest of the panel: the chat (O6), the platen (N3), a proposal shown in 3D, where only its words show now | A person asks, sees the change in 2D and 3D, and says yes or no in one place. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104) |
+| N3.7g | The rest of the panel: the chat is T6 now; a proposal shown in 3D, where only its words show now | A person asks, sees the change in 2D and 3D, and says yes or no in one place. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104) |
 | D1d | Any language: a person's own fonts (V102). Designed: a font only fills in labels our lettering can't write | A font file read by our own code, the outlines of the letters used kept in the book, a list to add and remove fonts. A font that forbids embedding is refused by name |
 | O4 | Drawing sets: the shared plot (O4a), Ludwig's views to trace in the pad (P4, V45) | Pinned plans, sections and elevations are issued as a set; a revision is checked across it; the same job gives the same files twice |
 | R5b | The agent guesses a family from two or three drawn sizes (V111) | One block with values and types, checked as any family |
