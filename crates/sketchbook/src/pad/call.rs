@@ -290,7 +290,9 @@ impl Pad {
         let paper = edits
             .iter()
             .find_map(|e| match e {
-                Edit::StyleSheet { sheet, .. } | Edit::ScaleSheet { sheet, .. } => copy.sheet(sheet),
+                Edit::StyleSheet { sheet, .. } | Edit::ScaleSheet { sheet, .. } | Edit::SetShows { sheet, .. } => {
+                    copy.sheet(sheet)
+                }
                 _ => None,
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
@@ -409,6 +411,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::RebuildPath { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. }
+        | Edit::SetShows { sheet, .. }
         | Edit::RenameSheet { sheet, .. }
         | Edit::TitleSheet { sheet, .. }
         | Edit::Lay { sheet, .. }

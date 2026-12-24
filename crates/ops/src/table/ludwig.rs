@@ -27,7 +27,8 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
 const IN_3D: &[Mode] = &[Mode::Solid];
 
 pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O").keys(&[Key::canvas("o")]);
-/// Keeps a view of the solids by its name. By hand it is beside the places to look from, in 3D, and no key.
+/// Keeps a view of the solids by its name, or switches what the section, elevation or floor plan in hand shows. By hand it is
+/// in the list of views, and no key.
 pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant).alias("V").needs(Needs::WRITE);
 pub static WORK_PLANE: C =
     C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").keys(&[Key::canvas("w")]);

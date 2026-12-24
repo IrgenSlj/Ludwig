@@ -415,6 +415,16 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             let anchor = section::anchor(&id, frame);
             added(book, SheetHead { shows: Some(shows), ..head(id, name, anchor, stamp) })?
         }
+        Edit::SetShows { sheet, beyond, hidden } => {
+            let mut head = live_sheet(book, &sheet)?.head.clone();
+            let before = Some(State::Head(head.clone()));
+            let Some(shows) = &mut head.shows else {
+                return Err(EditError::Invalid("only a view of the solids shows what lies beyond its cut"));
+            };
+            (shows.beyond, shows.hidden) = (beyond, hidden);
+            bump(&mut head.meta, stamp);
+            Change { before, after: State::Head(head) }
+        }
         Edit::SetHome { sheet, home } => {
             if let Some(h) = &home {
                 h.check().map_err(EditError::Invalid)?;

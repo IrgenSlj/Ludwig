@@ -74,6 +74,11 @@ impl Proposal {
         for edit in &self.edits {
             match edit {
                 Edit::RenameSheet { name, .. } => effects.push(format!("names the sheet {name}")),
+                Edit::SetShows { beyond, hidden, .. } => effects.push(match (beyond, hidden) {
+                    (true, true) => "shows what lies beyond the cut, and shows hidden lines".into(),
+                    (true, false) => "shows what lies beyond the cut, without hidden lines".into(),
+                    (false, _) => "shows the cut alone".into(),
+                }),
                 Edit::TitleSheet { title: Some(_), .. } => effects.push("sets the title block".into()),
                 Edit::TitleSheet { title: None, .. } => effects.push("takes off the title block".into()),
                 Edit::SetLayer { def, .. } if !layers.contains(&&*def.name) => {

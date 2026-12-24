@@ -1,6 +1,8 @@
 //! Kept views by call (PLAN W2a): a place to look at the solids from is kept, changed or removed by its name. By hand the
-//! same call is made beside the places to look from, in 3D.
+//! same call is made beside the places to look from, in 3D. And what the view in hand shows of the solids (V155), by hand in
+//! the list of views.
 
+use crate::section_line;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::{EyeDef, Stand};
 use ludwig_book::json::{Error, Fields, Value};
@@ -8,9 +10,21 @@ use ludwig_sketchbook::tool::Cx;
 
 /// `{"kept": "From the street", "stand": {"middle": [x, y, z], "turn", "tilt", "height", "perspective"}}` keeps a view, or
 /// has the kept one of that name look from there; `"name"` calls it otherwise. `{"kept", "remove": true}` removes it.
+/// `{"beyond": true, "hidden_lines": false}`, one or both, is for the section, elevation or floor plan in hand.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no 3D".into());
+    }
+    let switches = || {
+        let f = Fields::of(args)?;
+        Ok((f.opt::<bool>("beyond")?, f.opt::<bool>("hidden_lines")?, f.get("kept")?.is_some()))
+    };
+    match switches().map_err(|e: Error| e.to_string())? {
+        (None, None, _) => {}
+        (.., true) => {
+            return Err("`beyond` and `hidden_lines` are for the drawing in hand, given without `kept`".into());
+        }
+        (beyond, hidden, false) => return section_line::switch(cx, beyond, hidden),
     }
     let read = || {
         let f = Fields::of(args)?;

@@ -80,6 +80,18 @@ try {
   await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'the views are listed by kind');
   await tab.click(...(await on(tab, viewKey, 'Section 1')));
   await until(tab, views, (v) => v === 'Plans: Plan,Frame; Sections: Section 1*', 'one tap opens the section');
+  // What it shows is switched there: between the rails the stile stands behind the cut, its two long edges in sight.
+  const switches = () => [...document.querySelectorAll('#views [aria-label=Shows] button')]
+    .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+  const seen = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Section 1').items
+    .filter((i) => !i.meta.deleted && i.meta.id.startsWith('seen/')).length;
+  await until(tab, switches, (v) => v === 'Beyond the cut,Hidden lines', 'the section has its two switches');
+  await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
+  await until(tab, switches, (v) => v === 'Beyond the cut*,Hidden lines', 'one tap shows what lies beyond the cut');
+  await until(tab, seen, (n) => n === 2, 'section: the stile behind the rails');
+  if (process.env.SHOT3) (await import('node:fs')).writeFileSync(process.env.SHOT3, Buffer.from(await tab.shot(), 'base64'));
+  await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
+  await until(tab, seen, (n) => n === 0, 'section: and one takes it off');
   await tab.click(...(await on(tab, viewKey, 'Frame')));
   await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'and one goes back');
 

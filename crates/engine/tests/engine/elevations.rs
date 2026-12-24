@@ -313,3 +313,25 @@ fn what_a_view_is_called_changes_no_line_of_it() {
     let [[cut, 0, 0], [same, seen, 0], [again, still, hidden]] = held[..] else { panic!("{held:?}") };
     assert!(cut == 1 && same == cut && again == cut && seen > 0 && still == seen && hidden > 0, "{held:?}");
 }
+
+#[test]
+fn a_switch_in_a_view_brings_and_takes_its_lines() {
+    let mut r = rig();
+    // Through the low wall, the house behind it.
+    r.edit(vec![facade("through", p(0.0, 1100.0), p(6000.0, 1100.0))]);
+    assert!(r.recut());
+    let kinds = |r: &Rig| {
+        let all = lines(&r.book, "through");
+        ["cut/", "seen/", "hidden/"].map(|kind| all.iter().filter(|l| l.0.starts_with(kind)).count())
+    };
+    let all = kinds(&r);
+    let [cut, seen, hidden] = all;
+    assert!(cut > 0 && seen > 0 && hidden > 0, "{all:?}");
+    for (beyond, with, held) in
+        [(true, false, [cut, seen, 0]), (false, false, [cut, 0, 0]), (false, true, [cut, 0, 0]), (true, true, all)]
+    {
+        r.edit(vec![Edit::SetShows { sheet: sid("through"), beyond, hidden: with }]);
+        assert!(r.recut() || held == kinds(&r));
+        assert_eq!(kinds(&r), held, "beyond {beyond}, hidden {with}");
+    }
+}

@@ -69,12 +69,38 @@ pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>)
     let add = Edit::AddView { id: id.clone(), name, frame, shows: kind.shows };
     // Under all others: a book opens on the topmost sheet.
     let mut edits = vec![add, Edit::MoveSheet { sheet: id, above: None }];
-    // One layer for all the hidden lines of the project, so one tap shows or hides them.
-    if kind.shows.hidden && cx.layered && cx.book.layer_named(section::HIDDEN_LAYER, None).is_none() {
-        let new = LayerDef::new(section::HIDDEN_LAYER.into());
-        let def = LayerDef { weight: HIDDEN_WEIGHT, dash: Dash::Dashed, ..new };
-        edits.push(Edit::AddLayer { id: cx.ids.layer(cx.book), def });
+    edits.extend(kind.shows.hidden.then(|| hidden_layer(cx)).flatten());
+    Ok(edits)
+}
+
+/// The one layer for all the hidden lines of the project, so one tap shows or hides them; none when it is there.
+fn hidden_layer(cx: &mut Cx) -> Option<Edit> {
+    let new = cx.layered && cx.book.layer_named(section::HIDDEN_LAYER, None).is_none();
+    let def = LayerDef::new(section::HIDDEN_LAYER.into());
+    let def = LayerDef { weight: HIDDEN_WEIGHT, dash: Dash::Dashed, ..def };
+    new.then(|| Edit::AddLayer { id: cx.ids.layer(cx.book), def })
+}
+
+/// What the view in hand shows of the solids from now on: what lies beyond its cut, and the lines hidden there. What is not
+/// said stays, but hidden lines come and go with what lies beyond.
+pub(crate) fn switch(cx: &mut Cx, beyond: Option<bool>, hidden: Option<bool>) -> Result<Vec<Edit>, String> {
+    let sheet = cx.book.sheet(cx.sheet);
+    let Some(now) = sheet.and_then(|s| s.head.shows) else {
+        return Err("the drawing in hand is no view of the solids: open a section, an elevation or a floor plan".into());
+    };
+    if (beyond, hidden) == (Some(false), Some(true)) {
+        return Err("hidden lines lie beyond the cut: show that too".into());
     }
+    if now.seen == Seen::Elevation && beyond == Some(false) {
+        return Err("an elevation is what lies beyond its line: a section shows its cut alone".into());
+    }
+    let beyond = beyond.unwrap_or(now.beyond || hidden == Some(true));
+    let hidden = beyond && hidden.unwrap_or(now.hidden);
+    if (beyond, hidden) == (now.beyond, now.hidden) {
+        return Ok(vec![]);
+    }
+    let mut edits = vec![Edit::SetShows { sheet: cx.sheet.clone(), beyond, hidden }];
+    edits.extend(hidden.then(|| hidden_layer(cx)).flatten());
     Ok(edits)
 }
 

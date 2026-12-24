@@ -215,6 +215,25 @@ fn a_sheet_is_told_as_the_view_it_is() {
     assert_eq!(seen, all, "no page, camera, block or trace is one of the views");
 }
 
+#[test]
+fn only_a_view_of_the_solids_has_its_switches() {
+    let (cut, plain) = (SheetId("cut".into()), SheetId("plain".into()));
+    let shows = Shows { seen: Seen::Section, beyond: false, hidden: false };
+    let anchor = Anchor::View { view: "plan".into(), frame: section() };
+    let (mut b, mut h) = (Book::new("Views"), History::default());
+    let edits = vec![
+        Edit::AddView { id: cut.clone(), name: "cut".into(), frame: section(), shows },
+        Edit::AddSheet { id: plain.clone(), name: "plain".into(), kind: SheetKind::Paper, anchor },
+    ];
+    commit(&mut b, &mut h, edits, st(1)).unwrap();
+    let switch = |sheet: &SheetId| vec![Edit::SetShows { sheet: sheet.clone(), beyond: true, hidden: true }];
+    commit(&mut b, &mut h, switch(&cut), st(2)).unwrap();
+    let now = Shows { beyond: true, hidden: true, ..shows };
+    assert_eq!(b.sheet(&cut).unwrap().head.shows, Some(now), "what it is called stays");
+    assert!(commit(&mut b, &mut h, switch(&plain), st(3)).is_err());
+    assert_eq!(b.sheet(&plain).unwrap().head.shows, None);
+}
+
 /// Before views were one record, the name of the anchor said what an engine draws on the sheet.
 #[test]
 fn a_view_of_an_older_file_shows_what_it_showed() {

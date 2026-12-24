@@ -135,6 +135,7 @@ export class ViewKeys {
       ...KINDS.map(([kind, label]) => [label, held.filter((sh) => sh.seen === kind)])
         .filter(([, of]) => of.length)
         .map(([label, of]) => row(label, ...of.map((sh) => shows(sh.name, { sheet: sh.id }, at.sheet === sh.id)))),
+      ...this.switches(row, key, held),
       row('3D', ...PLACES.map((name, place) => shows(name, { place }, at.place === place, TITLES[place]))),
       this.kepts(row, key, shows),
     );
@@ -142,6 +143,20 @@ export class ViewKeys {
     const { width, height } = this.list.getBoundingClientRect();
     this.list.style.left = `${Math.max(8, right - width)}px`;
     this.list.style.top = `${Math.max(8, Math.min(bottom + 4, innerHeight - height - 8))}px`;
+  }
+
+  /** What a drawing made from the solids shows of them, each switched by a tap. */
+  switches(row, key, held) {
+    const { at, windows } = this;
+    const shows = held.find((sh) => sh.id === at.sheet)?.shows;
+    if (!shows) return [];
+    const one = (text, is, field, title) => is === undefined ? [] : [key(text, () => {
+      if (windows.worked !== at) windows.work(this.i); // the row works on the drawing in hand
+      windows.row({ [field]: !is });
+    }, { 'aria-pressed': String(is), title })];
+    return [row('Shows',
+      ...one('Beyond the cut', shows.beyond, 'beyond', 'What lies behind the cut, in fine lines'),
+      ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed'))];
   }
 
   /** The views a person kept, and in a 3D part the keys that keep one, rename it and remove it. */

@@ -22,6 +22,7 @@ use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
 use ludwig_book::placed::{Seen, is_block, is_figure, seen_as};
 use ludwig_book::scale::{Bar, STOPS};
+use ludwig_book::section::Shows;
 use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
@@ -79,6 +80,8 @@ pub struct SheetView {
     pub figure: bool,
     /// What it is a view of the building as; none for a block or a trace.
     pub seen: Option<Seen>,
+    /// What of the solids it shows, when an engine draws it from them.
+    pub shows: Option<Shows>,
     /// Whether that drawing is a block, made to be placed as copies.
     pub block: bool,
     pub hidden: bool,
@@ -139,6 +142,7 @@ impl SheetView {
             scale,
             figure: is_figure(sheet),
             seen: seen_as(sheet),
+            shows: h.shows,
             block: is_block(sheet),
             hidden: h.hidden,
             locked: h.locked,
@@ -335,8 +339,19 @@ impl ToJson for SheetView {
             .field_if(self.legend, "legend", &self.legend)
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
             .field_if(self.seen.is_some(), "seen", &self.seen)
+            .field_if(self.shows.is_some(), "shows", &self.shows.map(Switches))
             .field_if(self.block, "block", &self.block)
             .field_if(self.family.is_some(), "family", &self.family);
+    }
+}
+
+/// What can be switched in a view: an elevation is what lies beyond its line, so there only its hidden lines.
+struct Switches(Shows);
+
+impl ToJson for Switches {
+    fn write(&self, out: &mut Out) {
+        let Shows { seen, beyond, hidden } = self.0;
+        out.obj().field_if(seen != Seen::Elevation, "beyond", &beyond).field("hidden", &hidden);
     }
 }
 

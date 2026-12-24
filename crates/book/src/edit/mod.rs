@@ -61,6 +61,12 @@ pub enum Edit {
         frame: crate::frame::Frame,
         shows: crate::section::Shows,
     },
+    /// What a view of the solids draws beside its cut: what lies beyond it, and the lines hidden there.
+    SetShows {
+        sheet: SheetId,
+        beyond: bool,
+        hidden: bool,
+    },
     RenameSheet {
         sheet: SheetId,
         name: String,
