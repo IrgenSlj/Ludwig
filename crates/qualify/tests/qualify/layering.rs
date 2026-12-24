@@ -58,7 +58,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
     // The model stream: no workspace crate.
     ("llm", &[]),
     // The agent loop over a drawing: the stream, and the 2D session it drives through the drafting rows.
-    ("agent", &["ludwig-book", "ludwig-llm", "ludwig-sketchbook"]),
+    ("agent", &["ludwig-book", "ludwig-llm", "ludwig-ops", "ludwig-sketchbook"]),
 ];
 
 // An adapter or session used by a fixture must not become a runtime import.

@@ -4,9 +4,10 @@
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::{CallError, Table, Tool};
 use ludwig_book::model::SheetKind;
+use ludwig_drafting::ARGUMENTS;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 fn pad() -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
@@ -67,24 +68,67 @@ fn the_table_is_five_tools_with_object_schemas() {
 }
 
 #[test]
-fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
+fn rows_lists_every_row_by_what_it_does() {
     let mut pad = pad();
     let mut doc = PadDocument::new(&mut pad);
     let answer = call(&mut table(), &mut doc, "rows", Value::Null);
-    let example = json!({"refs": [[0, 0], [3000, 0]]});
-    let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
-    assert_eq!(answer["rows"][0], line);
-    let row = |id: &str| answer["rows"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap();
-    assert_eq!(answer["rows"].as_array().unwrap().len(), ludwig_drafting::ARGUMENTS.rows.len());
-    assert_eq!(
-        *row("edit_paper"),
-        json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":null},
-               "fields":["format","landscape","scale"],"tool":"propose"})
-    );
-    let area = json!({"id": "area", "name": "Area", "example": {"at": [50, 50]}, "fields": ["at"], "tool": "measure"});
-    assert_eq!(*row("area"), area);
+    let does: Value = ARGUMENTS.rows.iter().map(|r| (r.id.to_owned(), json!(r.does))).collect::<Map<_, _>>().into();
+    assert_eq!(answer, json!({ "does": does }));
+    assert_eq!(does["circle"], "A circle by its middle and radius, by points on it, or touching curves.");
+}
+
+#[test]
+fn rows_gives_the_rows_named_whole() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let answer = call(&mut table(), &mut doc, "rows", json!({"ids": ["edit_paper", "area"]}));
+    let ids: Vec<_> = answer["rows"].as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, ["edit_paper", "area"]);
+    let paper = &answer["rows"][0];
+    assert_eq!((&paper["name"], &paper["tool"]), (&json!("Edit paper"), &json!("propose")));
+    assert_eq!(paper["example"], json!({"format": "A4", "scale": null}));
+    assert_eq!(paper["args"]["additionalProperties"], false);
+    assert_eq!(paper["args"]["properties"]["landscape"]["type"], "boolean");
+    assert_eq!(paper["args"]["properties"].as_object().unwrap().len(), 3);
+    assert_eq!(answer["rows"][1]["tool"], "measure");
+    // The parts that the fields name, and those that these name; and in words how a point is written.
+    let parts: Vec<_> = answer["$defs"].as_object().unwrap().keys().collect();
+    assert_eq!(parts, ["construction", "curve", "curve_or_guide", "guide", "point", "ref"]);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
+    let plain = call(&mut table(), &mut doc, "rows", json!({"ids": ["edit_paper"]}));
+    assert_eq!((plain.get("$defs"), plain.get("references")), (None, None));
+}
+
+#[test]
+fn rows_finds_by_everyday_words() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let answer = call(&mut table(), &mut doc, "rows", json!({"find": "a window in a wall"}));
+    let rows = answer["rows"].as_array().unwrap();
+    assert!(rows.len() <= 4 && rows.iter().any(|r| r["id"] == "subtract"), "{rows:?}");
+    // Nothing found is no dead end: the whole list comes instead.
+    let none = call(&mut table(), &mut doc, "rows", json!({"find": "xyzzy"}));
+    assert_eq!(none, call(&mut table(), &mut doc, "rows", Value::Null));
     assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"all": true})).0, "bad_arguments");
+    assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"ids": ["line"], "find": "line"})).0, "bad_arguments");
+    let (code, said) = refused(&mut table(), &mut doc, "rows", json!({"ids": ["bezier"]}));
+    assert_eq!(code, "unknown_row");
+    assert!(said.contains("smooth_curve"), "{said}");
+}
+
+/// What a model reads before its first line (PLAN X11): the tools, the list and one row; an MCP host sends an answer twice,
+/// as text and as a record.
+#[test]
+fn an_agent_reads_less_than_25_kb_before_it_draws() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let tools: usize =
+        t.tools().iter().map(|tool| tool.description.len() + t.input(tool).to_string().len() + tool.output.len()).sum();
+    let list = call(&mut t, &mut doc, "rows", Value::Null).to_string().len();
+    let one = call(&mut t, &mut doc, "rows", json!({"ids": ["rectangle"]})).to_string().len();
+    let read = tools + 2 * (list + one);
+    assert!(read < 25_000, "tools {tools}, list {list}, a row {one}: {read} bytes");
 }
 
 #[test]

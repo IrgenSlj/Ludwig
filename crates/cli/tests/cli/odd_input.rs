@@ -270,7 +270,8 @@ fn books(calls: usize, seed: u64) -> Vec<String> {
         let mut pad = pad(r.below(1 << 30) as u32);
         let mut doc = PadDocument::new(&mut pad);
         let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
-        let rows = table.call(&mut doc, "rows", &json!({})).ok().unwrap()["rows"].clone();
+        let all: Vec<_> = ludwig_drafting::ARGUMENTS.rows.iter().map(|r| r.id).collect();
+        let rows = table.call(&mut doc, "rows", &json!({ "ids": all })).ok().unwrap()["rows"].clone();
         let rows = rows.as_array().unwrap();
         let mut on: Option<String> = None;
         for step in 0..STEPS.min(calls - done) {

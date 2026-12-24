@@ -29,7 +29,7 @@ The live graph for a host depends on its selected features.
 | engine | 4 | The solids of a book's parts, kept up with the book, each face named by the curve that swept it, and the view they are seen and picked in. Exact sections of the parts where they stand, as paths the book keeps. It holds no document and saves nothing | book, geometry, math, plane | kernel |
 | sketchbook | 4 | [The Pad](SKETCHBOOK.md#layers). The session that is a book's one writer, tools and instruments, scene and wire records | book, material, math, ops, plane | — |
 | drafting | 5 | 2D tools plugged into the book session, typed calls, reference resolution, transforms, hatches and dimensions. Local analysis by default | book, material, math, ops, plane, sketchbook | — |
-| agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, sketchbook | drafting |
+| agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, ops, sketchbook | drafting |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
 | cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, engine, geometry, geometry-occt, kernel, llm, local, mcp, qualify, sketchbook | math, plane |
 | sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |

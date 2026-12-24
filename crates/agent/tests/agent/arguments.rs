@@ -3,7 +3,7 @@
 
 use ludwig_agent::check::{audit, check};
 use ludwig_agent::pad::PadDocument;
-use ludwig_agent::tools::{CallError, PROPOSE, Table};
+use ludwig_agent::tools::{CallError, MEASURE, PROPOSE, Table};
 use ludwig_drafting::ARGUMENTS;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -59,17 +59,14 @@ fn the_catalogue_and_its_arguments_name_the_same_rows_and_fields() {
 }
 
 #[test]
-fn propose_serves_one_closed_args_whose_fields_name_their_rows() {
+fn args_are_closed_over_the_names_of_the_fields() {
     let input = Table::new(&ARGUMENTS).input(&PROPOSE);
     let args = &input["properties"]["args"];
     let names: BTreeSet<_> = ARGUMENTS.rows.iter().flat_map(|r| r.fields).map(|(name, _)| *name).collect();
-    assert_eq!(args["properties"].as_object().unwrap().len(), names.len());
-    assert_eq!(args["properties"]["radius"]["description"], "Rows: circle, arc, fillet.");
-    assert_eq!(
-        args["properties"]["refs"]["description"],
-        "The points in order. Rows: line, polyline, smooth_curve, cut_paper, scissors, screen_print, laser, neon, leds."
-    );
-    assert!(input["$defs"]["ref"].is_object());
+    let served: BTreeSet<_> = args["properties"].as_object().unwrap().keys().map(String::as_str).collect();
+    assert_eq!(served, names);
+    let measured = &Table::new(&ARGUMENTS).input(&MEASURE)["properties"]["args"]["properties"];
+    assert_eq!(*measured, json!({"at": {}}));
     for (row, example) in examples() {
         let call = json!({"revision": 0, "sheet": "sheet-1", "row": row, "args": example});
         check(&input, &call).unwrap_or_else(|e| panic!("{row}: {e}"));

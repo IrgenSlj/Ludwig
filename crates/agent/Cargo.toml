@@ -19,6 +19,7 @@ test = false
 
 [dependencies]
 ludwig-llm = { path = "../llm" }
+ludwig-ops = { path = "../ops" }
 ludwig-book = { path = "../book" }
 ludwig-sketchbook = { path = "../sketchbook" }
 serde_json = { version = "1", features = ["float_roundtrip"] }

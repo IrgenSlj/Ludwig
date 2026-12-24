@@ -17,15 +17,17 @@ pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool};
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope};
+use ludwig_ops::table;
 use serde_json::{Map, Value, json};
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 static TOOLS: [Tool; 5] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT];
 
 /// What a direct host tells its model before the task, for a table that asks the person ([`Table::asking`]).
 pub const GUIDE: &str = "You draw in Ludwig, a precise 2D drawing program, on the book's active sheet. Lengths and \
 coordinates are millimetres, x to the right and y up; angles are degrees counter-clockwise. Work with the tools:\n\
-1. rows lists the rows you can draw with, an example of each, and how to write a point.\n\
+1. rows lists the rows you can draw with, by what each does. Call it again with the ids you need (or with \
+everyday words in find) for their arguments, an example of each, and how to write a point.\n\
 2. inspect with what=items gives the items already drawn, and the revision and sheet the next call needs. Its \
 record.since names what the person drew, changed or removed since you last read: keep their work.\n\
 3. propose runs one row dry. Add a check for each length the task states. A passed check is the measurement: do \
@@ -114,30 +116,17 @@ impl Table {
             .collect()
     }
 
-    /// The tool's input schema as served. The `args` of `measure` and `propose` is one closed object of every field
-    /// the rows read, each naming its rows, with the parts they share as `$defs`; each call is checked against its
-    /// own row's fields.
+    /// The tool's input schema as served. The `args` of `measure` and `propose` is closed over the names of the fields
+    /// that their rows read; what each field means is the answer of `rows`, and each call is checked against its own
+    /// row's fields. Without the names a host that closes open objects would leave none.
     pub fn input(&self, tool: &Tool) -> Value {
         let mut input: Value = serde_json::from_str(tool.input).expect("a tool's input schema is JSON (tested)");
         if tool.name == PROPOSE.name || tool.name == MEASURE.name {
-            let mut fields = Map::new();
-            let mut read_by: BTreeMap<&str, (&str, Vec<&str>)> = BTreeMap::new();
-            for row in self.arguments.rows {
-                for &(name, schema) in row.fields {
-                    read_by.entry(name).or_insert((schema, Vec::new())).1.push(row.id);
-                }
-            }
-            for (name, (schema, rows)) in read_by {
-                let mut field = self.field(name, schema);
-                let said =
-                    field.get("description").and_then(Value::as_str).map(|d| format!("{d} ")).unwrap_or_default();
-                field["description"] = json!(format!("{said}Rows: {}.", rows.join(", ")));
-                fields.insert(name.to_owned(), field);
-            }
+            let reads = tool.name == MEASURE.name;
+            let fields = self.arguments.rows.iter().filter(|r| r.reads == reads).flat_map(|r| r.fields);
             let args = &mut input["properties"]["args"];
-            args["properties"] = Value::Object(fields);
+            args["properties"] = fields.map(|(name, _)| ((*name).to_owned(), json!({}))).collect::<Map<_, _>>().into();
             args["additionalProperties"] = json!(false);
-            input["$defs"] = self.parts.clone();
         }
         if tool.name == INSPECT.name {
             // The one question, written as the rows that read it write it.
@@ -175,19 +164,69 @@ impl Table {
         Ok(json!({"proposal": proposal, "revision": revision}))
     }
 
+    /// With nothing asked, every row by what it does; with `ids` or `find`, those rows whole.
     fn rows(&self, doc: &dyn Document, args: &Value) -> Result<Value, Refusal> {
-        Args::of(args, &[])?;
-        let rows = doc
-            .rows()
-            .into_iter()
-            .map(|row| {
-                let example: Value = serde_json::from_str(row.example)
-                    .map_err(|e| refuse("bad_record", format!("row `{}`: example: {e}", row.id)))?;
-                let tool = if row.reads { MEASURE.name } else { PROPOSE.name };
-                Ok(json!({"id": row.id, "name": row.name, "example": example, "fields": self.fields_of(row.id), "tool": tool}))
-            })
-            .collect::<Result<Vec<_>, Refusal>>()?;
-        Ok(json!({"rows": rows, "references": self.arguments.references}))
+        let a = Args::of(args, &["ids", "find"])?;
+        let rows = doc.rows();
+        let specs: Vec<_> = rows.iter().filter_map(|r| table::find(r.id)).collect();
+        let near =
+            |asked: &str| -> Vec<&'static str> { table::search(asked, &specs, 4).iter().map(|c| c.id).collect() };
+        let ids: Vec<&str> = match (args.get("ids"), a.text("find")?) {
+            (None, None) => Vec::new(),
+            (None, Some(asked)) => near(asked),
+            (Some(_), Some(_)) => return Err(bad("`ids` or `find`: one of the two")),
+            (Some(ids), None) => {
+                let ids = ids.as_array().and_then(|ids| ids.iter().map(Value::as_str).collect::<Option<Vec<_>>>());
+                ids.ok_or_else(|| bad("`ids`: a list of row ids"))?
+            }
+        };
+        if ids.is_empty() {
+            let does = |id: &str| self.arguments.rows.iter().find(|r| r.id == id).map_or("", |r| r.does);
+            let list: Map<_, _> = rows.iter().map(|r| (r.id.to_owned(), json!(does(r.id)))).collect();
+            return Ok(json!({ "does": list }));
+        }
+        let mut whole = Vec::new();
+        let mut parts = BTreeSet::new();
+        for id in ids {
+            let row = rows.iter().find(|r| r.id == id).ok_or_else(|| {
+                let near = near(&id.replace('_', " ")).join(", ");
+                let near = if near.is_empty() { String::new() } else { format!("; near it: {near}") };
+                refuse("unknown_row", format!("no row `{id}`{near}. rows without ids lists them all"))
+            })?;
+            let example: Value = serde_json::from_str(row.example)
+                .map_err(|e| refuse("bad_record", format!("row `{}`: example: {e}", row.id)))?;
+            let args = self.args_of(id).unwrap_or_else(|| json!({"type": "object"}));
+            self.parts_in(&args, &mut parts);
+            let tool = if row.reads { MEASURE.name } else { PROPOSE.name };
+            whole.push(json!({"id": row.id, "name": row.name, "tool": tool, "example": example, "args": args}));
+        }
+        let mut answer = json!({ "rows": whole });
+        if parts.contains("ref") {
+            answer["references"] = json!(self.arguments.references);
+        }
+        if !parts.is_empty() {
+            let parts = parts.into_iter().map(|name| (name.to_owned(), self.parts[name].clone()));
+            answer["$defs"] = parts.collect::<Map<_, _>>().into();
+        }
+        Ok(answer)
+    }
+
+    /// The names of the shared parts that `schema` names, and of those that these name.
+    fn parts_in<'a>(&'a self, schema: &Value, found: &mut BTreeSet<&'a str>) {
+        match schema {
+            Value::Object(fields) => {
+                let named = fields.get("$ref").and_then(Value::as_str).and_then(|r| r.strip_prefix("#/$defs/"));
+                let part = named.and_then(|name| self.parts.as_object()?.get_key_value(name));
+                if let Some((name, part)) = part
+                    && found.insert(name)
+                {
+                    self.parts_in(part, found);
+                }
+                fields.values().for_each(|v| self.parts_in(v, found));
+            }
+            Value::Array(items) => items.iter().for_each(|v| self.parts_in(v, found)),
+            _ => {}
+        }
     }
 
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
@@ -285,9 +324,7 @@ impl Table {
         let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
         let row = a.text("row")?.ok_or_else(|| bad("`row`: required"))?;
         let call_args = a.0.get("args").filter(|v| v.is_object()).ok_or_else(|| bad("`args`: required, an object"))?;
-        if let Some(takes) = self.arguments.rows.iter().find(|r| r.id == row) {
-            let fields: Map<_, _> = takes.fields.iter().map(|(n, s)| ((*n).to_owned(), self.field(n, s))).collect();
-            let schema = json!({"type": "object", "properties": fields, "additionalProperties": false});
+        if let Some(schema) = self.args_of(row) {
             check::check_at(Some(&self.parts), &schema, call_args, "args").map_err(bad)?;
         }
         Ok((revision, sheet, row, call_args))
@@ -301,9 +338,11 @@ impl Table {
         Ok(Scope { session, revision, sheet: sheet.to_owned() })
     }
 
-    fn fields_of(&self, row: &str) -> Vec<&'static str> {
-        let takes = self.arguments.rows.iter().find(|r| r.id == row);
-        takes.map_or_else(Vec::new, |r| r.fields.iter().map(|(name, _)| *name).collect())
+    /// The closed schema of a row's arguments.
+    fn args_of(&self, row: &str) -> Option<Value> {
+        let takes = self.arguments.rows.iter().find(|r| r.id == row)?;
+        let fields: Map<_, _> = takes.fields.iter().map(|(n, s)| ((*n).to_owned(), self.field(n, s))).collect();
+        Some(json!({"type": "object", "properties": fields, "additionalProperties": false}))
     }
 
     fn field(&self, name: &str, schema: &str) -> Value {

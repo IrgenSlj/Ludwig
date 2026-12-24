@@ -356,23 +356,23 @@ fn refused(refusal: &Refusal) -> Value {
 fn instructions(approval: Approval) -> &'static str {
     match approval {
         Approval::Checked => {
-            "Ludwig draws on the book's active sheet. Call rows first: the rows you can call and how to write a \
-             point. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \
+            "Ludwig draws on the book's active sheet. Call rows first: what each row does, and with ids or everyday words, how to call \
+             it. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \
              reads a row such as area and keeps nothing. propose runs a row dry, with a check on each length you \
              intend; commit applies the proposal you name, and only when all \
              its checks passed. When a call is refused, read its code: after stale or sheet_changed, inspect again."
         }
         Approval::Ask => {
-            "Ludwig draws on the book's active sheet. Call rows first: the rows you can call and how to write a \
-             point. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \
+            "Ludwig draws on the book's active sheet. Call rows first: what each row does, and with ids or everyday words, how to call \
+             it. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \
              reads a row such as area and keeps nothing. propose runs a row dry, with a check on each length you \
              intend; commit shows the person the proposal you name and applies \
              it only on their yes. When a call is refused, read its code: after declined, ask the person what to \
              change; after stale or sheet_changed, inspect again."
         }
         Approval::Window => {
-            "Ludwig draws on the sheet the person has open, beside their hand. Call rows first: the rows you can call \
-             and how to write a point. inspect reads the drawing and gives the revision and sheet to measure and \
+            "Ludwig draws on the sheet the person has open, beside their hand. Call rows first: what each row does, and with ids \
+             or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and \
              propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
              each length you intend, and shows the person the result over their drawing; commit waits for their yes in \
              Ludwig's window. When a call is refused, read its code: after not_answered, commit the same proposal again \
@@ -381,7 +381,7 @@ fn instructions(approval: Approval) -> &'static str {
         }
         Approval::Never => {
             "Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. \
-             Call rows first: the rows you can call and how to write a point. inspect reads the drawing and gives \
+             Call rows first: what each row does, and with ids or everyday words, how to call it. inspect reads the drawing and gives \
              the revision and sheet to measure and propose on. measure reads a row such as area and keeps nothing. \
              propose runs a row dry, with a check on each length you intend."
         }

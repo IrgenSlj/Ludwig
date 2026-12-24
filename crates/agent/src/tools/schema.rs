@@ -20,10 +20,12 @@ pub struct Tool {
 pub const ROWS: Tool = Tool {
     name: "rows",
     title: "Drawing rows",
-    description: "List the rows you can call, each with the tool that runs it (measure or propose), the argument \
-                  fields it reads and an example, and how to write a point reference. Call it first.",
-    input: r#"{"type":"object","additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"example":{"type":"object"},"fields":{"type":"array","items":{"type":"string"}},"tool":{"enum":["measure","propose"]}},"required":["id","name","example","fields","tool"]}},"references":{"type":"string"}},"required":["rows","references"]}"#,
+    description: "The rows you can draw with. Without arguments: every row's id and what it does. With ids: those \
+                  rows whole, each with the tool that runs it (measure or propose), the schema of its args and an \
+                  example, and how to write a point reference. With find: the rows that everyday words mean, whole. \
+                  Ask for a row before you first call it.",
+    input: r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"Row ids."},"find":{"type":"string","description":"What you want to do, in everyday words."}},"additionalProperties":false}"#,
+    output: r#"{"type":"object","properties":{"does":{"type":"object"},"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"tool":{"enum":["measure","propose"]},"example":{"type":"object"},"args":{"type":"object"}},"required":["id","name","tool","example","args"]}},"references":{"type":"string"},"$defs":{"type":"object"}}}"#,
     read_only: true,
     idempotent: true,
 };
@@ -46,7 +48,7 @@ pub const MEASURE: Tool = Tool {
     title: "Measure the drawing",
     description: "Run a reading row, such as area, on the revision and sheet you inspected. The answer gives each \
                   exact value with its units; the drawing and your latest proposal stay as they are.",
-    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"The revision your inspection returned."},"sheet":{"type":"string","description":"The sheet your inspection returned."},"row":{"type":"string","description":"A row id from rows whose tool is measure."},"args":{"type":"object","description":"The row's arguments: the fields rows lists for it, shaped as its example."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"The revision your inspection returned."},"sheet":{"type":"string","description":"The sheet your inspection returned."},"row":{"type":"string","description":"A row id from rows whose tool is measure."},"args":{"type":"object","description":"The row's arguments: what rows gives for it, and no other field."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"values":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"anyOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}]},"units":{"type":"string"},"method":{"enum":["exact"]}},"required":["name","value","units","method"]}}},"required":["revision","sheet","values"]}"#,
     read_only: true,
     idempotent: true,
@@ -59,7 +61,7 @@ pub const PROPOSE: Tool = Tool {
                   lists what the call would make and change, exact lengths, and a verdict per check. Send a check \
                   for each length you intend: a proposal with a failed check cannot be committed. A newer proposal \
                   replaces this one.",
-    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"The revision your inspection returned."},"sheet":{"type":"string","description":"The sheet your inspection returned."},"row":{"type":"string","description":"A row id from rows whose tool is propose."},"args":{"type":"object","description":"The row's arguments: the fields rows lists for it, shaped as its example."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"Which of the items this call makes, counted from 0 within this call, not the sheet. A rectangle or any polyline is one item, not one per side; its length is that of all its sides together."},"length":{"type":"number","description":"Its intended length in the sheet's units."}},"required":["item","length"],"additionalProperties":false}},"layer":{"type":"string","minLength":1,"description":"The layer the call's new marks go on, by name; the row layer makes one. Leave it out for the layer kept for what the row makes, or else the one the person has picked."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"The revision your inspection returned."},"sheet":{"type":"string","description":"The sheet your inspection returned."},"row":{"type":"string","description":"A row id from rows whose tool is propose."},"args":{"type":"object","description":"The row's arguments: what rows gives for it, and no other field."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"Which of the items this call makes, counted from 0 within this call, not the sheet. A rectangle or any polyline is one item, not one per side; its length is that of all its sides together."},"length":{"type":"number","description":"Its intended length in the sheet's units."}},"required":["item","length"],"additionalProperties":false}},"layer":{"type":"string","minLength":1,"description":"The layer the call's new marks go on, by name; the row layer makes one. Leave it out for the layer kept for what the row makes, or else the one the person has picked."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"ok":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["proposal","ok","revision","sheet","record"]}"#,
     read_only: true,
     idempotent: false,
