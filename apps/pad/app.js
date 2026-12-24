@@ -428,7 +428,10 @@ async function main() {
     const link = new Beside({ token: program, page, answer, say });
     // The person ran the program that opened this page, so its tab is on until they choose another.
     if (!pad.chrome().ai.tab) send({ do: 'ai', tab: 'mcp' });
-    chrome.agent.follow((tab) => (tab === 'mcp' ? link.run() : link.stop()));
+    const call = (path, body) => fetch(path, {
+      method: body ? 'POST' : 'GET', headers: { 'X-Ludwig-Session': program }, body: body && JSON.stringify({ page, ...body }),
+    });
+    chrome.agent.follow((tab) => (tab === 'none' ? link.stop() : link.run(tab)), call);
   }
   window.pad = { pad, painter, send, solids, windows, answer }; // for the console and checks
 }

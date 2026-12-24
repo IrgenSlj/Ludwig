@@ -1,6 +1,7 @@
 //! The native loopback transport for one streaming model request, and the reading of its response.
 
 use ludwig_llm::{CHAT_PATH, ChatDecoder, Event, Failure, Message, Request, StopReason, chat_error, encode_chat};
+use serde::Deserialize;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
@@ -10,7 +11,7 @@ const MAX_REPLY: usize = 8 * 1024 * 1024;
 const MAX_REFUSAL: u64 = 64 * 1024;
 
 /// A chat server on this machine.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Endpoint {
     socket: SocketAddr,
     host: String,
@@ -30,25 +31,70 @@ impl Endpoint {
 
     /// Sends the request and reads the reply to its end marker. Every failure is a reply that says so.
     pub(super) fn request(&self, request: &Request, deadline: Instant) -> Message {
-        settled(self.exchange(request, deadline))
+        self.request_held(request, deadline, |_| true)
     }
 
-    fn exchange(&self, request: &Request, deadline: Instant) -> io::Result<Message> {
+    /// The same, with the open connection shown to `hold` before anything is sent: closing it ends the reply, and a no
+    /// ends it at once.
+    pub(super) fn request_held(
+        &self,
+        request: &Request,
+        deadline: Instant,
+        hold: impl FnOnce(&TcpStream) -> bool,
+    ) -> Message {
+        let accept = "text/event-stream";
+        let stream = self.send("POST", &self.target, accept, &encode_chat(request), deadline, hold);
+        settled(stream.and_then(|stream| response(BufReader::new(stream))))
+    }
+
+    /// The names of the models the server has, in its order.
+    pub(super) fn models(&self, deadline: Instant) -> io::Result<Vec<String>> {
+        #[derive(Deserialize)]
+        struct List {
+            data: Vec<Model>,
+        }
+        #[derive(Deserialize)]
+        struct Model {
+            id: String,
+        }
+        let base = self.target.strip_suffix(CHAT_PATH).unwrap_or_default();
+        let stream = self.send("GET", &format!("{base}/models"), "application/json", &[], deadline, |_| true)?;
+        let mut reader = BufReader::new(stream);
+        let (code, framing) = head(&mut reader)?;
+        let mut text = Vec::new();
+        Body { reader, framing }.take(MAX_REFUSAL).read_to_end(&mut text)?;
+        if code != "200" {
+            return Err(io::Error::other(format!("the model server returned HTTP {code}")));
+        }
+        let list: List = serde_json::from_slice(&text).map_err(|e| invalid(&format!("the list of models: {e}")))?;
+        Ok(list.data.into_iter().map(|model| model.id).collect())
+    }
+
+    fn send(
+        &self,
+        method: &str,
+        target: &str,
+        accept: &str,
+        payload: &[u8],
+        deadline: Instant,
+        hold: impl FnOnce(&TcpStream) -> bool,
+    ) -> io::Result<TimedStream> {
         let socket = TcpStream::connect_timeout(&self.socket, remaining(deadline)?).map_err(|error| {
             io::Error::new(error.kind(), format!("connecting to the model server at {}: {error}", self.host))
         })?;
+        if !hold(&socket) {
+            return Err(io::Error::new(ErrorKind::ConnectionAborted, "stopped"));
+        }
         let mut stream = TimedStream { socket, deadline };
-        let payload = encode_chat(request);
         let head = format!(
-            "POST {} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\n\
+            "{method} {target} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/json\r\nAccept: {accept}\r\n\
              Content-Length: {}\r\nConnection: close\r\n\r\n",
-            self.target,
             self.host,
             payload.len()
         );
         stream.write_all(head.as_bytes())?;
-        stream.write_all(&payload)?;
-        response(BufReader::new(stream))
+        stream.write_all(payload)?;
+        Ok(stream)
     }
 }
 

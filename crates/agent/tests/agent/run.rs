@@ -43,14 +43,26 @@ fn a_reply_cut_at_the_output_limit_cannot_emit_a_commit() {
     assert!(matches!(step(&mut run, answer).as_slice(), [Effect::Done(Outcome::Answered(_))]));
 }
 
-/// A model that ends its turn with nothing has not answered: a person would read "answered" as done.
+/// A model that ends its turn with nothing is asked to go on, twice; then it has not answered: a person would read
+/// "answered" as done.
 #[test]
 fn a_reply_with_no_text_and_no_call_is_a_failure() {
     let empty = |parts| Script { parts, stop: StopReason::Stop, usage: Usage::default(), cut: false };
     for parts in [vec![], vec![Part::Text(" \n".into())], vec![Part::Thinking("A circle, then.".into())]] {
         let mut run = Run::new(Request::default(), Limits::default());
         let request = step(&mut run, Input::Start("Draw a circle".into()));
-        let done = step(&mut run, reply(&request, &mut ScriptedModel::new([empty(parts)])));
+        let mut model = ScriptedModel::new([empty(parts.clone()), empty(parts.clone()), empty(parts)]);
+        let again = step(&mut run, reply(&request, &mut model));
+        let last = step(&mut run, reply(&again, &mut model));
+        let asked = [&again, &last].map(|effects| match effects.as_slice() {
+            [Effect::Request { request, .. }] => match request.messages.last() {
+                Some(ludwig_llm::Input::User(text)) => text.contains("empty"),
+                _ => false,
+            },
+            _ => false,
+        });
+        assert_eq!(asked, [true; 2]);
+        let done = step(&mut run, reply(&last, &mut model));
         assert!(matches!(done.as_slice(), [Effect::Done(Outcome::Failed(Failure::Malformed(_)))]), "{done:?}");
     }
 }

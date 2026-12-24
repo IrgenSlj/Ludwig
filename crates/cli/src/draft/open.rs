@@ -2,6 +2,7 @@
 //! (docs/AGENT-MODEL.md "Hosts"). The page holds the drawing and makes every change; this program gives it the file,
 //! writes the file back, and passes an agent's calls (MCP over HTTP POST) to it.
 
+use super::agent::chat::Chat;
 use super::relay::{PATIENCE, Relay, taken};
 use ludwig_agent::page::PageDocument;
 use ludwig_book::model::Book;
@@ -18,6 +19,8 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// The largest book taken from the page, pictures included.
 const MAX_BOOK: u64 = 256 << 20;
+/// Where the page's chat looks for a model on this computer, unless `--models` says.
+const MODELS: &str = "http://localhost:11434/v1";
 /// What a saved file with pictures is called: the book is a text inside it (`apps/pad/pictures.js`).
 const WITH_PICTURES: &str = "ludwig.sketch-file/1";
 
@@ -28,6 +31,8 @@ struct Options<'a> {
     new_token: bool,
     approval: Approval,
     page: &'a str,
+    /// The model server the page's chat talks to.
+    models: &'a str,
     /// End when standard input closes, which it does when the program that started this one is gone, killed or not.
     with_caller: bool,
 }
@@ -36,7 +41,8 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
     let usage = || super::USAGE.to_owned();
     let (book, mut rest) = args.split_first().ok_or_else(usage)?;
     let approval = Approval::Window;
-    let mut options = Options { book, port: None, new_token: false, approval, page: "apps/pad", with_caller: false };
+    let mut options =
+        Options { book, port: None, new_token: false, approval, page: "apps/pad", models: MODELS, with_caller: false };
     loop {
         if rest.first().is_some_and(|flag| flag == "--new-token") {
             options.new_token = true;
@@ -50,6 +56,7 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
             }
             "--approve" => options.approval = super::mcp::approval(value)?,
             "--page" => options.page = value,
+            "--models" => options.models = value,
             "--until" if value == "stdin-closes" => options.with_caller = true,
             _ => return Err(usage()),
         }
@@ -60,6 +67,7 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let options = options(args)?;
+    let chat = Chat::new(options.models)?;
     let path = Path::new(options.book);
     let files = page(Path::new(options.page))?;
     let file = opened(path)?;
@@ -104,9 +112,11 @@ pub fn run(args: &[String]) -> Result<(), String> {
     }
     let relay = Relay::new(PATIENCE);
     let (calls, asked) = channel();
-    let mut host = Host { path, file, files, relay: &relay, calls };
+    let (texts, written) = channel();
+    let mut host = Host { path, file, files, relay: &relay, calls, chat: &chat, texts };
     std::thread::scope(|s| {
         s.spawn(|| agent(&relay, options.approval, asked));
+        s.spawn(|| chat.serve(&relay, written));
         let served = serve_local(wanted, rules, ready, |call, _| match call {
             Some(call) => host.take(call),
             None => relay.tidy(),
@@ -183,6 +193,8 @@ struct Host<'a> {
     files: BTreeMap<String, Vec<u8>>,
     relay: &'a Relay,
     calls: Sender<Call>,
+    chat: &'a Chat,
+    texts: Sender<Call>,
 }
 
 impl Host<'_> {
@@ -192,6 +204,12 @@ impl Host<'_> {
             ("POST", "/page/next") => {
                 let body = std::mem::take(&mut request.body);
                 return self.relay.next(&body, Box::new(|reply| call.answer(reply)));
+            }
+            ("GET", "/page/models") => return self.chat.list(call),
+            ("POST", "/page/chat") => return drop(self.texts.send(call)),
+            ("POST", "/page/stop") => {
+                self.chat.stop();
+                Reply::json(200, &serde_json::json!({}))
             }
             ("GET", "/page/book") => self.give(&request.query),
             ("POST", "/page/book") => {
@@ -221,6 +239,9 @@ impl Host<'_> {
         match opened(self.path) {
             Ok(file) => self.file = file,
             Err(why) => return Reply::error(500, "unreadable", &why),
+        }
+        if !self.relay.holds(page) {
+            self.chat.stop();
         }
         self.relay.claim(page);
         let body = self.file.bytes().expect("checked when opened").to_vec();

@@ -240,10 +240,11 @@ pub enum Command {
         open: Option<bool>,
         everywhere: Option<bool>,
     },
-    /// Opens or shuts the AI window, or chooses its tab; what is absent stays.
+    /// Opens or shuts the AI window, or chooses its tab or model; what is absent stays.
     Ai {
         open: Option<bool>,
         tab: Option<Tab>,
+        model: Option<String>,
     },
     /// The person's yes or no to a program's proposal; `words` go back to it with a no.
     Answer {
@@ -523,7 +524,7 @@ impl Pad {
             Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
-            Command::Ai { open, tab } => self.set_ai(open, tab)?,
+            Command::Ai { open, tab, model } => self.set_ai(open, tab, model)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
             _ => unreachable!("`exec` carries out every other command"),

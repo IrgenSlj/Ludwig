@@ -1,8 +1,10 @@
 // The AI window (docs/AGENT-MODEL.md "The open drawing"): its key stands over the command line's, and it stays open until
 // that is pressed. A tab says who it is for. With No AI nothing is loaded, asked or sent. Under MCP it shows whether a program
-// is connected, and what it proposes: that is on the drawing too, in the same colour, with the person's yes or no and a word
-// back to it, over what became of the ones before. The pad keeps the list and decides what a yes does; this file only shows it.
+// is connected; under Local model is the chat (chat.js). What either proposes stands here and on the drawing, in the same
+// colour, with the person's yes or no and a word back, over what became of the ones before. The pad keeps the list and
+// decides what a yes does; this file only shows it.
 
+import { Chat } from './chat.js';
 import { esc, h } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
@@ -14,7 +16,7 @@ const TABS = [['none', 'No AI'], ['local', 'Local model'], ['mcp', 'MCP']];
 /** What a tab says for itself. */
 const SAYS = {
   none: () => 'Nothing is loaded, asked or sent.',
-  local: () => 'To talk to a model on this computer. This is not built yet.',
+  local: () => 'This page cannot reach a model on this computer. The program can: open the drawing with ludwig draft open.',
   mcp: (link) => LINK[link] ?? LINK.none,
 };
 /** How the program that opened this page stands. */
@@ -37,6 +39,9 @@ export class Agent {
   constructor(el, send) {
     Object.assign(this, { el, send, link: null });
     this.shown = '';
+    this.tabs = h('div', { class: 'tabs' });
+    this.list = h('div', { class: 'proposed' });
+    el.append(this.tabs, this.list);
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
     document.body.append(this.key);
   }
@@ -45,10 +50,18 @@ export class Agent {
     this.send({ do: 'ai', open: !this.el.classList.contains('on') });
   }
 
-  /** `chosen(tab)` hears which tab is on, now and at each change: only the program's own page has a link to make. */
-  follow(chosen) {
-    this.chosen = chosen;
-    chosen(this.tab);
+  /** For the page a program opened: `chosen(tab)` hears which tab is on, now and at each change, and `call` asks the program. */
+  follow(chosen, call) {
+    const model = (model) => this.send({ do: 'ai', model });
+    this.chat = new Chat({ call, model, stop: () => this.state?.ai.waits && this.send({ do: 'answer', proposal: this.asked, yes: false, words: '' }) });
+    this.chosen = (tab) => {
+      chosen(tab);
+      if (tab === 'local') this.chat.find(this.state?.prefs.ai?.model);
+      else this.chat.end();
+    };
+    this.chosen(this.tab ?? 'none');
+    this.shown = '';
+    if (this.state) this.render(this.state);
   }
 
   /** The link to the program stands so now. */
@@ -77,7 +90,8 @@ export class Agent {
     this.el.classList.toggle('on', ai.open);
     document.body.style.setProperty('--agent', s.accent ?? 'var(--ink)');
     if (!ai.open) return;
-    const all = tab === 'mcp' ? (s.agent ?? []) : [];
+    const chat = tab === 'local' ? this.chat : null;
+    const all = tab === 'none' ? [] : (s.agent ?? []);
     const now = JSON.stringify([tab, this.link, all, s.sheet]);
     if (now === this.shown) return;
     this.shown = now;
@@ -85,19 +99,24 @@ export class Agent {
     const open = last?.stand === 'open' ? last : null;
     const before = all.filter((one) => one !== open).reverse();
     const kept = this.el.querySelector('details')?.open;
-    const words = open?.proposal === this.asked ? this.el.querySelector('input') : null;
+    const words = open?.proposal === this.asked ? this.list.querySelector('input') : null;
     this.asked = open?.proposal;
-    this.el.replaceChildren(
+    this.tabs.replaceChildren(
       keys('', TABS.map(([value, text]) => ({ value, text, pressed: value === tab })), (value) => this.send({ do: 'ai', tab: value })),
-      h('p', { class: 'note', role: 'status' }, esc(SAYS[tab](this.link))),
+      ...(chat ? [] : [h('p', { class: 'note', role: 'status' }, esc(SAYS[tab](this.link)))]),
     );
-    if (open) this.el.append(...this.asks(open, s.sheet, words?.value ?? ''));
-    if (words) this.el.querySelector('input').focus();
+    // The chat keeps its place, or what is typed in it would lose the caret.
+    if (this.chatOn !== chat) {
+      this.chatOn = chat;
+      this.el.replaceChildren(this.tabs, ...(chat?.head ?? []), this.list, ...(chat ? [chat.foot] : []));
+    }
+    this.list.replaceChildren(...(open ? this.asks(open, s.sheet, words?.value ?? '') : []));
+    if (words) this.list.querySelector('input').focus();
     if (before.length) {
       const list = before.map((one) => `<li>${esc(one.summary)}<small>${ENDED[one.stand](one)}</small></li>`).join('');
       const old = h('details', {}, `<summary>${open ? 'Before' : ENDED[before[0].stand](before[0])}</summary><ul>${list}</ul>`);
       old.open = !!kept;
-      this.el.append(old);
+      this.list.append(old);
     }
   }
 

@@ -29,8 +29,11 @@ export class Beside {
     if (!this.over) this.stands(null);
   }
 
-  async run() {
-    if (this.turn || this.over) return;
+  /** Asks for whom its questions are taken: another program (`mcp`) or the model the person talks to (`local`). */
+  async run(who = 'mcp') {
+    if (this.over || (this.turn && this.who === who)) return;
+    this.turn?.abort();
+    this.who = who;
     const { signal } = (this.turn = new AbortController());
     let said = {};
     let tries = 0;
@@ -40,7 +43,7 @@ export class Beside {
         reply = await this.ask('/page/next', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Ludwig-Session': this.token },
-          body: JSON.stringify({ page: this.page, ...said }),
+          body: JSON.stringify({ page: this.page, who, ...said }),
           signal,
         });
         if (signal.aborted) return;

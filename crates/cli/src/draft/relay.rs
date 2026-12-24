@@ -17,7 +17,7 @@ pub const PATIENCE: Duration = Duration::from_secs(15);
 
 /// How often the page is asked whether the person has answered a proposal, and how many times for one call: 40 s in all,
 /// before a client gives the call up.
-const REST: Duration = Duration::from_millis(400);
+pub const REST: Duration = Duration::from_millis(400);
 const RESTS: u32 = 100;
 
 /// Answers a waiting request.
@@ -29,12 +29,24 @@ pub struct Relay {
     patience: Duration,
 }
 
+/// Whom the page lets ask: its AI window has a tab for each, and one is on at a time.
+#[derive(Clone, Copy, Default, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Who {
+    /// Another program.
+    #[default]
+    Mcp,
+    /// The model the person talks to in the page.
+    Local,
+}
+
 #[derive(Default)]
 struct Desk {
     /// The window that has the drawing.
     page: Option<String>,
-    waiting: Option<(Out, Instant)>,
-    question: Option<Question>,
+    waiting: Option<(Out, Instant, Who)>,
+    /// The open one of each.
+    questions: [Option<Question>; 2],
     asked: u64,
 }
 
@@ -46,11 +58,13 @@ struct Question {
     answer: Option<String>,
 }
 
-/// A page's request: which page, and what the pad said to question `id`, if it had one.
+/// A page's request: which page, whose questions it takes, and what the pad said to question `id`, if it had one.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Next {
     page: String,
+    #[serde(default)]
+    who: Who,
     id: Option<u64>,
     answer: Option<String>,
 }
@@ -69,7 +83,7 @@ impl Relay {
         let mut desk = self.desk();
         if desk.page.as_deref() != Some(page) {
             desk.page = Some(page.to_owned());
-            if let Some((out, _)) = desk.waiting.take() {
+            if let Some((out, ..)) = desk.waiting.take() {
                 out(taken());
             }
         }
@@ -90,13 +104,13 @@ impl Relay {
             return out(taken());
         }
         if let (Some(id), Some(answer)) = (next.id, next.answer)
-            && let Some(open) = desk.question.as_mut().filter(|q| q.id == id && q.answer.is_none())
+            && let Some(open) = desk.questions.iter_mut().flatten().find(|q| q.id == id && q.answer.is_none())
         {
             open.answer = Some(answer);
             self.said.notify_all();
         }
         // The page keeps one request here: an older one lost its line.
-        if let Some((old, _)) = desk.waiting.replace((out, Instant::now())) {
+        if let Some((old, ..)) = desk.waiting.replace((out, Instant::now(), next.who)) {
             old(again());
         }
         desk.hand_out();
@@ -104,8 +118,8 @@ impl Relay {
 
     /// Tells a page whose request has waited long to ask again.
     pub fn tidy(&self) {
-        let waiting = self.desk().waiting.take_if(|(_, since)| since.elapsed() >= HOLD);
-        if let Some((out, _)) = waiting {
+        let waiting = self.desk().waiting.take_if(|(_, since, _)| since.elapsed() >= HOLD);
+        if let Some((out, ..)) = waiting {
             out(again());
         }
     }
@@ -114,8 +128,9 @@ impl Relay {
 impl Desk {
     /// Gives the open question to the waiting page. One it had before goes out again: it may never have arrived.
     fn hand_out(&mut self) {
-        if let Some(open) = self.question.as_mut().filter(|q| q.answer.is_none())
-            && let Some((out, _)) = self.waiting.take()
+        if let Some((_, _, who)) = self.waiting
+            && let Some(open) = self.questions[who as usize].as_mut().filter(|q| q.answer.is_none())
+            && let Some((out, ..)) = self.waiting.take()
         {
             open.out = true;
             out(Reply::json(200, &json!({"id": open.id, "question": open.text})));
@@ -123,16 +138,17 @@ impl Desk {
     }
 }
 
-impl Page for &Relay {
-    fn ask(&mut self, question: &str) -> Result<String, Refusal> {
+impl Relay {
+    /// Carries one question of `who` to the page. Each has one open at a time.
+    pub fn ask_for(&self, who: Who, question: &str) -> Result<String, Refusal> {
         let mut desk = self.desk();
         desk.asked += 1;
         let id = desk.asked;
-        desk.question = Some(Question { id, text: question.to_owned(), out: false, answer: None });
+        desk.questions[who as usize] = Some(Question { id, text: question.to_owned(), out: false, answer: None });
         desk.hand_out();
-        let open = |desk: &mut Desk| desk.question.as_ref().is_some_and(|q| q.answer.is_none());
+        let open = |desk: &mut Desk| desk.questions[who as usize].as_ref().is_some_and(|q| q.answer.is_none());
         let (mut desk, _) = self.said.wait_timeout_while(desk, self.patience, open).expect("as in `desk`");
-        match desk.question.take() {
+        match desk.questions[who as usize].take() {
             Some(Question { answer: Some(answer), .. }) => Ok(answer),
             Some(Question { out: true, .. }) => Err(Refusal {
                 code: "no_answer",
@@ -142,10 +158,17 @@ impl Page for &Relay {
             }),
             _ => Err(Refusal {
                 code: "no_page",
-                message: "no window has the drawing open, so nothing was done: ask the person to open it, then inspect"
+                message: "no window with the drawing answers, so nothing was done: ask the person to open it, with the tab MCP in \
+                          its AI window, then inspect"
                     .into(),
             }),
         }
+    }
+}
+
+impl Page for &Relay {
+    fn ask(&mut self, question: &str) -> Result<String, Refusal> {
+        self.ask_for(Who::Mcp, question)
     }
 
     fn rest(&mut self, asked: u32) -> bool {
@@ -219,12 +242,28 @@ mod tests {
         relay.claim("a");
         std::thread::scope(|s| {
             let asked = s.spawn(|| (&relay).ask("early"));
-            while relay.desk().question.is_none() {
+            while relay.desk().questions[0].is_none() {
                 std::thread::yield_now();
             }
             assert_eq!(got(&next(&relay, json!({"page": "a"}))).1["question"], "early");
             next(&relay, json!({"page": "a", "id": 1, "answer": "ok"}));
             assert_eq!(asked.join().unwrap().unwrap(), "ok");
+        });
+    }
+
+    #[test]
+    fn the_page_answers_only_whom_its_tab_is_for() {
+        let relay = Relay::new(Duration::from_millis(60));
+        relay.claim("a");
+        let line = next(&relay, json!({"page": "a", "who": "local"}));
+        assert_eq!((&relay).ask("a program's").unwrap_err().code, "no_page");
+        assert!(line.try_recv().is_err());
+        std::thread::scope(|s| {
+            let asked = s.spawn(|| relay.ask_for(Who::Local, "the model's"));
+            let question = got(&line).1;
+            assert_eq!(question["question"], "the model's");
+            next(&relay, json!({"page": "a", "who": "local", "id": question["id"], "answer": "said"}));
+            assert_eq!(asked.join().unwrap().unwrap(), "said");
         });
     }
 

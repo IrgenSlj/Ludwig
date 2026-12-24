@@ -1,6 +1,6 @@
 # The model, drawings and agent
 
-**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback, and one local model has run them (4 of 5 books right). A hosted model runs through the same loop (N3.6); the panel is next (N3.7).
+**Now:** [N3 in PLAN](../PLAN.md#now-and-next). The five tasks replay from a script and over loopback, and one local model has run them (4 of 5 books right). A hosted model runs through the same loop (N3.6); the AI window has a chat with a local model and shows what programs propose (T5, T6).
 [PLAN](../PLAN.md#now-and-next) owns the queue. The [project architecture](ARCHITECTURE.md#project-architecture)
 shows how the existing 2D tools can reach a linked model. [PLANE](PLANE.md) and [KERNEL](KERNEL.md) own
 geometry qualification.
@@ -80,10 +80,11 @@ file reader and catalogue in a build with no 3D backend.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
-`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--until stdin-closes]` opens the
+`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--models URL] [--until stdin-closes]` opens the
 book in a window of this computer's browser, with an agent beside the hand. It prints the window's address, and the
 address and header an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`,
-or from `--page`. A drawing keeps its address and token from one run to the next (V105), so an agent is set up
+or from `--page`. The AI window's chat talks to the model server at `--models`, on this computer only
+(`http://localhost:11434/v1` unless said). A drawing keeps its address and token from one run to the next (V105), so an agent is set up
 once; `--port` gives it another port, `--new-token` another token. A port that is taken is said. A program that starts it
 adds `--until stdin-closes` and holds its input open: when that program ends, however it ends, this one does too.
 

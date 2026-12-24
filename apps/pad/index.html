@@ -273,6 +273,14 @@ body.line-open #agent{bottom:calc(12px + var(--line) + var(--gap))}
   #agent{right:12px;left:12px;width:auto;bottom:calc(12px + var(--s) + var(--gap))}
   body.line-open #agent{bottom:calc(12px + var(--line) + var(--s) + 2*var(--gap))}
 }
+#agent :is(.tabs,.proposed){display:flex;flex-direction:column;gap:8px}
+#agent .proposed:empty{display:none}
+#agent .talk{flex:1 1 60px;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:8px;-webkit-user-select:text;user-select:text}
+#agent .talk p{margin:0;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+#agent .talk .typed{align-self:flex-end;max-width:88%;padding:5px 9px;border-radius:10px;background:rgba(30,32,38,.07)}
+#agent .talk .waits{color:var(--muted)}
+#agent .write{flex-wrap:nowrap;align-items:flex-end}
+#agent .write textarea{flex:1;min-width:0;font:inherit;resize:none}
 #agent .asks{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #agent .row input{flex:1 1 120px}
 #agent .row button{padding:5px 12px}

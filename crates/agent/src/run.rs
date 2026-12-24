@@ -104,8 +104,14 @@ pub struct Run {
     rounds: u32,
     tokens: u64,
     tool_calls: u32,
+    /// How often an empty reply was answered with [`GO_ON`].
+    nudged: u32,
     waiting: VecDeque<Call>,
 }
+
+/// Small models end a turn with thoughts alone, some after most tasks (measured 2026-12-24: 4 of 5 with one of 9B).
+const GO_ON: &str = "Your reply was empty. Go on with the next tool call, or say in one short sentence what is done.";
+const NUDGES: u32 = 2;
 
 impl Run {
     pub fn new(request: Request, limits: Limits) -> Self {
@@ -118,6 +124,7 @@ impl Run {
             rounds: 0,
             tokens: 0,
             tool_calls: 0,
+            nudged: 0,
             waiting: VecDeque::new(),
         }
     }
@@ -247,6 +254,12 @@ impl Run {
             })
             .collect();
         if calls.is_empty() {
+            let silent = message.text().trim().is_empty() && message.stop == StopReason::Stop;
+            if silent && self.nudged < NUDGES {
+                self.nudged += 1;
+                self.request.messages.push(MessageInput::User(GO_ON.into()));
+                return self.next_model();
+            }
             let end = match message.stop {
                 StopReason::Length => Outcome::Truncated(message.text()),
                 StopReason::ToolUse => Outcome::Failed(Failure::Malformed("tool stop without calls".into())),

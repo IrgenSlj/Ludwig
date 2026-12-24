@@ -1,5 +1,6 @@
 //! Runs the direct drawing agent on a local book.
 
+pub mod chat;
 mod hosted;
 mod http;
 mod live;
@@ -46,6 +47,22 @@ pub(super) fn run(args: &[String]) -> Result<ExitCode, String> {
 trait Host {
     fn model(&self) -> &str;
     fn task(&self) -> &str;
+
+    /// What the model is told of its work.
+    fn system(&self) -> String {
+        GUIDE.into()
+    }
+
+    /// What was said before this task.
+    fn before(&self) -> Vec<MessageInput> {
+        Vec::new()
+    }
+
+    /// The part of the time so far that the person took inside a call.
+    fn away(&self) -> Duration {
+        Duration::ZERO
+    }
+
     fn reply(&mut self, request: &Request, deadline: Instant) -> Message;
     fn decide(&mut self, summary: &str) -> Result<Decision, String>;
 }
@@ -163,28 +180,37 @@ fn drive(
     limits: Limits,
     mut out: impl Write,
 ) -> Result<ExitCode, String> {
-    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
+    let table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
+    let outcome = work(book, table, &mut host, limits, &mut out)?;
+    finish(outcome, &mut out)
+}
+
+/// The model's rounds on one task, each step written to `out`, up to how it ended.
+fn work(
+    book: &mut dyn Document,
+    mut table: Table,
+    host: &mut impl Host,
+    limits: Limits,
+    out: &mut impl Write,
+) -> Result<Outcome, String> {
     let request = Request {
         model: host.model().into(),
-        system: Some(GUIDE.into()),
+        system: Some(host.system()),
+        messages: host.before(),
         tools: table.model_tools(),
         max_tokens: Some(MAX_REPLY_TOKENS),
-        ..Request::default()
     };
     let mut run = Run::new(request, limits);
     let mut next = Input::Start(host.task().into());
     let start = Instant::now();
-    let mut reported = 0;
+    let mut reported = run.messages().len();
     loop {
-        let elapsed_ms = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let elapsed_ms = u64::try_from(start.elapsed().saturating_sub(host.away()).as_millis()).unwrap_or(u64::MAX);
         let effects = run.step(next, Meter { elapsed_ms, cost_micros: 0 });
         for message in &run.messages()[reported..] {
             if let MessageInput::ToolResult { call_id, name, content, is_error } = message {
                 let answer: Value = serde_json::from_str(content).map_err(|e| format!("reading tool result: {e}"))?;
-                record(
-                    &mut out,
-                    json!({"event":"tool_result","id":call_id,"name":name,"answer":answer,"error":is_error}),
-                )?;
+                record(out, json!({"event":"tool_result","id":call_id,"name":name,"answer":answer,"error":is_error}))?;
             }
         }
         reported = run.messages().len();
@@ -192,14 +218,14 @@ fn drive(
         next = match effect {
             Effect::Request { turn, request } => {
                 let message = host.reply(&request, Instant::now() + Duration::from_millis(run.time_left_ms()));
-                record(&mut out, said(turn, &message))?;
+                record(out, said(turn, &message))?;
                 Input::ModelDone { turn, message }
             }
             Effect::Call { sequence, call } => {
                 Input::ToolDone { sequence, result: table.call(book, &call.name, &call.arguments) }
             }
             Effect::Ask { sequence, pending } => {
-                record(&mut out, json!({"event":"approval","proposal":pending.id,"summary":pending.summary}))?;
+                record(out, json!({"event":"approval","proposal":pending.id,"summary":pending.summary}))?;
                 match host.decide(&pending.summary)? {
                     Decision::Cancel => Input::Cancel,
                     decision => {
@@ -210,7 +236,7 @@ fn drive(
             Effect::Apply { sequence, proposal } => {
                 Input::Applied { sequence, result: table.approved(book, &proposal) }
             }
-            Effect::Done(outcome) => return finish(outcome, &mut out),
+            Effect::Done(outcome) => return Ok(outcome),
             _ => return Err("the agent host was interrupted without a terminal result".into()),
         };
     }
@@ -255,16 +281,21 @@ fn record(out: &mut impl Write, value: Value) -> Result<(), String> {
 }
 
 fn finish(outcome: Outcome, out: &mut impl Write) -> Result<ExitCode, String> {
-    let (status, text) = match outcome {
+    let (status, text) = told(outcome);
+    record(out, json!({"event":"done","outcome":status,"text":text}))?;
+    Ok(if status == "answered" { ExitCode::SUCCESS } else { ExitCode::from(1) })
+}
+
+/// How a run ended, in a word, and what was said.
+fn told(outcome: Outcome) -> (&'static str, String) {
+    match outcome {
         Outcome::Answered(text) => ("answered", text),
         Outcome::Truncated(text) => ("truncated", text),
         Outcome::Refused(text) => ("refused", text),
         Outcome::Cancelled => ("cancelled", String::new()),
         Outcome::Budget(limit) => ("budget", budget_name(limit).to_owned()),
         Outcome::Failed(failure) => ("failed", failure.to_string()),
-    };
-    record(out, json!({"event":"done","outcome":status,"text":text}))?;
-    Ok(if status == "answered" { ExitCode::SUCCESS } else { ExitCode::from(1) })
+    }
 }
 
 fn budget_name(limit: Budget) -> &'static str {

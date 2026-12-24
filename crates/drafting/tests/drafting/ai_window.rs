@@ -55,3 +55,16 @@ fn a_proposal_opens_it_until_the_person_shuts_it() {
     assert_eq!(r.pad.chrome().agent.last().unwrap().stand, Stand::Declined, "with No AI what waited is turned down");
     assert_eq!(r.sheet().live().count(), drawn);
 }
+
+#[test]
+fn a_model_on_this_computer_proposes_in_its_own_tab() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"ai","open":true,"tab":"local","model":"small:4b"}"#);
+    propose(&mut r);
+    assert_eq!(window(&r), (true, Some(Tab::Local), true));
+    r.cmd(r#"{"do":"ai","open":true,"tab":"local"}"#);
+    assert_eq!(window(&r), (true, Some(Tab::Local), true), "the same tab again turns nothing down");
+    assert_eq!(r.pad.chrome().prefs.ai.model.as_deref(), Some("small:4b"), "and the model stays");
+    r.cmd(r#"{"do":"ai","tab":"mcp"}"#);
+    assert_eq!(window(&r), (true, Some(Tab::Mcp), false), "another tab does");
+}

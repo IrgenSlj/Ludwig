@@ -1,5 +1,7 @@
 //! `ludwig draft open` as a program: a pad session here plays the page over real sockets, and an agent calls.
 
+mod chat;
+
 use ludwig_book::model::Book;
 use ludwig_sketchbook::pad::{Command as Act, Config, Pad, Stand};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -185,10 +187,15 @@ impl Program {
 
     /// The page's side, for as long as this window has the drawing.
     fn answer(&self, window: &Window) {
-        let mut said = json!({"page": window.name});
+        self.answer_whom(window, "mcp");
+    }
+
+    /// The same with another tab of its AI window on.
+    fn answer_whom(&self, window: &Window, who: &str) {
+        let mut said = json!({"page": window.name, "who": who});
         loop {
             let got = self.page("POST", "/page/next", &said.to_string());
-            said = json!({"page": window.name});
+            said = json!({"page": window.name, "who": who});
             match got.status {
                 200 => {
                     let next = got.json();

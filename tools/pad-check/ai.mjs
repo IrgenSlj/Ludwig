@@ -6,11 +6,19 @@ import { on, ready, served, until, wait } from './page.mjs';
 const TOKEN = '0123456789abcdef0123456789abcdef';
 let book = '';
 const waiting = [];
+const talks = [];
+let stops = 0;
+const json = (a, body) => a.writeHead(200).end(JSON.stringify(body));
 /** A program on this computer that opened the page: it gives the drawing, takes it back, and has no question. */
 const host = (name, q, a) => {
   if (name === 'page/book') return a.writeHead(200).end(q.method === 'GET' ? book : '{}'), true;
   if (name === 'page/next') return waiting.push(a), true;
-  return false;
+  if (name === 'page/models') return json(a, { models: ['small', 'large'] }), true;
+  if (name === 'page/stop') return stops++, json(a, {}), true;
+  if (name !== 'page/chat') return false;
+  let body = '';
+  q.on('data', (part) => (body += part)).on('end', () => talks.push({ ...JSON.parse(body), a }));
+  return true;
 };
 const { url, browser, asked, close } = await served(host);
 const look = () => {
@@ -100,6 +108,54 @@ try {
   await choose(other, 'MCP');
   await patient(3);
   check(next() === 3, 'MCP asks again');
+
+  // The chat with a model on this computer.
+  const talk = () => {
+    const p = document.querySelector('#agent');
+    return {
+      models: [...p.querySelectorAll('option')].map((o) => o.value).join(), model: p.querySelector('select')?.value, key: p.querySelector('.say')?.textContent,
+      said: [...p.querySelectorAll('.talk p')].map((l) => `${l.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.yes'),
+    };
+  };
+  await choose(other, 'Local model');
+  await until(other, talk, (t) => t.models === 'small,large' && t.key === 'Send', 'the models on this computer');
+  await on(other, () => {
+    const s = document.querySelector('#agent select');
+    s.value = 'large';
+    s.dispatchEvent(new Event('change'));
+    document.querySelector('#agent textarea').focus();
+  });
+  await other.type('a wall');
+  await until(other, () => window.pad.pad.chrome().prefs.ai.model, (m) => m === 'large', 'the choice is kept');
+  const enter = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await on(other, enter);
+  let t = await until(other, talk, (t) => t.key === 'Stop', 'sent, it can be stopped');
+  check(t.said[0] === 'typed: a wall' && t.said[1].startsWith('waits:'), `what was typed stands: ${t.said}`);
+  for (let i = 0; i < 100 && !talks.length; i++) await wait(20);
+  check(talks[0]?.model === 'large' && talks[0].text === 'a wall' && talks[0].page, `the program hears it: ${talks[0]?.text}`);
+  // Its proposal stands between the log and the field, and the caret stays.
+  await on(other, () => {
+    const ask = (q) => JSON.parse(window.pad.answer(JSON.stringify(q)));
+    const { session, revision, sheet } = ask({ ask: 'read' });
+    ask({ ask: 'propose', at: { session, revision, sheet }, request: { id: 'line', args: { refs: [[0, 0], [60, 40]] } } });
+  });
+  t = await until(other, talk, (t) => t.yes, 'its proposal stands in the chat');
+  check(t.caret === 'TEXTAREA' && (await on(other, look)).tab === 'Local model', `the caret and the tab stay: ${t.caret}`);
+  await shoot(other, 'chat');
+  await on(other, () => document.querySelector('#agent .yes').click());
+  json(talks[0].a, { outcome: 'answered', text: 'Drawn <b>.' });
+  t = await until(other, talk, (t) => t.key === 'Send', 'its answer comes');
+  check(t.said[1] === 'said: Drawn <b>.', `as text: ${t.said[1]}`);
+  await other.type('and');
+  await on(other, enter);
+  await until(other, talk, (t) => t.key === 'Stop', 'another');
+  for (let i = 0; i < 100 && talks.length < 2; i++) await wait(20);
+  await on(other, () => document.querySelector('#agent .say').click());
+  for (let i = 0; i < 100 && !stops; i++) await wait(20);
+  check(stops === 1, 'Stop tells the program');
+  json(talks[1].a, { outcome: 'cancelled', text: '' });
+  t = await until(other, talk, (t) => t.key === 'Send', 'and it ends');
+  check(t.said.at(-1) === 'said: Stopped.', `the log says so: ${t.said.at(-1)}`);
 } finally {
   waiting.forEach((a) => a.end());
   await close();

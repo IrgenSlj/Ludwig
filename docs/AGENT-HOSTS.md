@@ -58,8 +58,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   file's layers come in too, and one whose name is there already keeps the look it has here. A big file goes in by the terminal, or by hand in the page: a model
   would have to write out its text.
 - **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the
-  page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, id, answer}` for the
-  question before, `{page}` alone at first; the reply is the next question `{id, question}`, 204 (none yet, ask
+  page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, who, id, answer}` for the
+  question before, `{page, who}` alone at first, where `who` is `mcp` or `local`: whose questions the open tab takes; the reply is the next question `{id, question}`, 204 (none yet, ask
   again), 409 (another window holds the drawing) or 403 (token not known), and the last two end it. An answer whose
   request failed is sent again, so the program tells a repeat by its `id`. A commit may land while the hand is in the
   middle of a line, a stroke or a drag: the hand goes on, and each undo takes back one of the two.
@@ -79,9 +79,13 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     the stateless version here.
   - *The person's yes* (N3.7d, `sketchbook/src/pad/agent.rs`, `apps/pad/agent.js`). With `--approve window`, the default here, a
     proposal shows on the drawing in one accent colour, and what it would remove or change goes faded, in every part of a split
-    window. The panel at the side says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
+    window. The AI window says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
     undo; `commit` waits up to 40 s for that, then says `not_answered`, and is called again to wait on. A no is `declined` with the
     person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
+  - *The chat* (T6, `draft/agent/chat.rs`, `apps/pad/chat.js`). `GET /page/models` names the models of the server at `--models`, a
+    loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text}` is answered when the run ends:
+    `{outcome, text}`, as `draft agent` ends. Its calls reach the page over the same relay, as `local`, and each commit waits
+    for the person as long as they need. `POST /page/stop` ends the run and the model's reply; so does another window.
   - *Who is let in.* Everything but the page's own files needs the drawing's token (`X-Ludwig-Session`, or
     `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
     body is read. The server is our own, one request a connection (`crates/local/src/http.rs`).

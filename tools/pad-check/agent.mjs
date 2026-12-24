@@ -78,7 +78,7 @@ try {
     await on(tab, propose, room);
     await until(tab, panel, (p) => p.yes === 'Yes', 'a room');
     await on(tab, () => document.querySelector('#agent .yes').click());
-    await until(tab, panel, (p) => p.items === 1 && p.yes === null, 'drawn');
+    await until(tab, panel, (p) => p.items === 2 && p.yes === null, 'drawn');
     await on(tab, () => window.pad.send({ do: 'run', id: 'zoom_fit' }));
     const [{ meta }] = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).filter((i) => !i.meta.deleted));
     await on(tab, propose, { id: 'move', args: { items: [meta.id], base: [0, 0], target: [60, 40] } });

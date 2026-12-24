@@ -74,23 +74,29 @@ pub enum Tab {
 names!(Tab { None: "none", Local: "local", Mcp: "mcp" });
 
 /// What is kept of the AI window between visits (PLAN T5).
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AiKept {
     pub open: bool,
     /// The person's choice; none yet is [`Tab::None`] to them.
     pub tab: Option<Tab>,
+    /// The model on this computer they talked to last.
+    pub model: Option<String>,
 }
 
 impl ToJson for AiKept {
     fn write(&self, out: &mut Out) {
-        out.obj().field("open", &self.open).field("tab", &self.tab);
+        out.obj().field("open", &self.open).field("tab", &self.tab).field_if(
+            self.model.is_some(),
+            "model",
+            &self.model,
+        );
     }
 }
 
 impl FromJson for AiKept {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { open: f.or("open", false)?, tab: f.opt("tab")? })
+        Ok(Self { open: f.or("open", false)?, tab: f.opt("tab")?, model: f.opt("model")? })
     }
 }
 
@@ -114,14 +120,22 @@ impl Pad {
         AiView { open: self.ai.open, tab: self.ai.tab, waits: self.waiting().is_some() }
     }
 
-    /// Opens or shuts the AI window and chooses its tab; what is absent stays. Without a program in it nothing can wait, so what
-    /// waited is turned down.
-    pub(super) fn set_ai(&mut self, open: Option<bool>, tab: Option<Tab>) -> Result<(), PadError> {
+    /// Opens or shuts the AI window and chooses its tab and model; what is absent stays. Whoever waited under another tab
+    /// is gone from the window, so what waited is turned down.
+    pub(super) fn set_ai(
+        &mut self,
+        open: Option<bool>,
+        tab: Option<Tab>,
+        model: Option<String>,
+    ) -> Result<(), PadError> {
         self.ai_shut = open.map_or(self.ai_shut, |open| !open);
-        self.ai = AiKept { open: open.unwrap_or(self.ai.open), tab: tab.or(self.ai.tab) };
+        let left = tab.is_some() && tab != self.ai.tab;
+        self.ai.open = open.unwrap_or(self.ai.open);
+        self.ai.tab = tab.or(self.ai.tab);
+        self.ai.model = model.or(self.ai.model.take());
         self.changed.chrome = true;
         match self.waiting().map(|s| s.proposal.clone()) {
-            Some(id) if tab.is_some_and(|t| t != Tab::Mcp) => self.answer_proposal(&id, false, ""),
+            Some(id) if left => self.answer_proposal(&id, false, ""),
             _ => Ok(()),
         }
     }
@@ -146,7 +160,10 @@ impl Pad {
         }
         self.said.push(said);
         // It comes to the person once; shut by them, the window stays so and its key says that something waits.
-        self.ai = AiKept { open: self.ai.open || !self.ai_shut, tab: Some(Tab::Mcp) };
+        self.ai.open |= !self.ai_shut;
+        if self.ai.tab != Some(Tab::Local) {
+            self.ai.tab = Some(Tab::Mcp);
+        }
         self.changed.chrome = true;
     }
 

@@ -168,7 +168,7 @@ impl Pad {
             layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
             line: self.line.kept,
-            ai: self.ai,
+            ai: self.ai.clone(),
             settings: self.settings.clone(),
         }
     }

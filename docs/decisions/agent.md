@@ -2,6 +2,34 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The AI window: no AI at first, a model on this computer, or another program (T5, T6, 2026-12-24)
+
+- **Decision:** a key over the command line's opens a window at the right, which stays until the key is pressed. Its tab
+  says who may ask the drawing, one at a time:
+  - *No AI*, on at first: nothing is loaded, asked or sent (`tools/pad-check/ai.mjs` counts the requests);
+  - *Local model*: the person writes, and a model on this computer answers through the loop of `draft agent`, run by the
+    program that opened the page. The public page has no such program and says so in one line;
+  - *MCP*: whether another program is connected, and what it proposes.
+
+  Every proposal has its yes, its no and a word back in this one place, and a model asks for each change whatever
+  `--approve` allows programs. Another tab turns down what waits.
+- **Kept small:** the page asks the program for the models there are and never names an address, so no page can send the
+  program elsewhere. The model hears the last eight texts and answers again, not the calls between: it reads the drawing anew.
+  An empty reply is answered twice with a request to go on, since small models often end on thoughts alone.
+- **Decided without the owner:** a page that a program opened starts on MCP until the person chooses.
+- **Would reverse:** a person who needs a program and a chat at once; hosted models, which come after the owner has
+  tried these two.
+
+## An agent reads a short list first, and a command's fields when it asks (X11, 2026-12-24)
+
+- **Decision:** `rows` with nothing asked lists each command's id, name and what it does; with ids or everyday words it
+  gives those commands whole. A tool's `args` stay closed, over the names of the fields alone. What an agent reads before
+  it draws went from 83 KB to under 25 KB, and a test holds it there.
+- **Measured:** five tasks with one local model of 9B, once each on a busy computer: 3 of 5 books right after, 1 of 5 before,
+  with 117,011 tokens read and written in place of 234,889. Three of the runs before ended for want of time, so this shows
+  that it is no worse, not by how much it is better.
+- **Would reverse:** a host that shows its model the list and never the fields.
+
 ## Every change can be made by hand and by a program (G4, V146, V155, 2026-12-24)
 
 - **Decision:** the book's kinds of edit are one list, and each has a way by hand and a row for a program, or a written reason why
