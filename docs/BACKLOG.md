@@ -62,6 +62,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
   to put it on a page. Until you say otherwise it stays.
 - **Elevations (K4).** On the test site: with a part made, the key Elevation on a plan. To look at: its icon; the same three picks as Section; hidden
   lines dashed on a layer of their own; a line that goes through a part cuts it. Until you say otherwise they stay.
+- **Floor plans (X12).** On the test site: with a part made, the key Floor plan on a plan. To look at: its icon; a click cuts at 1000 mm over the
+  plan, a number typed is another height; what lies below the cut in thin lines. Until you say otherwise it stays.
+- **Looks for 3D (VC2).** To answer: which lines you mean in 3D (the solids' edges and outlines, or the drawn figures in their place too);
+  which looks to start with, of white, by element, ghosted and lines; and whether "by element" goes by a part's role, such as wall or column.
 - **Stretch and Align (F2).** On the test site: Stretch beside Move edge, Align beside Scale. To look at: both icons, and Stretch taking a
   window dragged either way.
 - **Combine, and Offset of a region (F2).** On the test site, beside Join: pick the closed shape to keep, then each other. To look at: the

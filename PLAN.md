@@ -2,14 +2,14 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-23).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
+**Status (2026-12-24).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
 bottom left. The two engines work and follow each other. The faults the review of 2026-12-23 found are mended; its missing
 joints come first now.
 
 - **2D** (`plane`, `drafting`): lines, arcs, ellipses and smooth curves, snapped, cut, combined, dimensioned and placed on
   pages, by hand and by call; out as SVG, PDF and DXF, DXF in.
 - **3D** (`kernel`, `engine`): extruded and turned bodies, joined, cut, hollowed, their ends rounded; sections,
-  elevations with hidden lines, distances, STEP out. A change of an outline rebuilds only the parts that rest on it.
+  floor plans, elevations with hidden lines, distances, STEP out. A change of an outline rebuilds only the parts that rest on it.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
@@ -58,16 +58,17 @@ table owns a command's name, short name, key and options: neither window keeps a
 |---|---|---|
 | X9 | The book knows 43 kinds of edit, and some no surface can make: nobody can delete a solid but by undo (`DeletePart`), nor use `SetHome` and `Raise`; an agent can't delete, restyle, refill, undo, or hide a page | Rows for them, by hand and by call. **An agent's deletion always waits for a person's yes**, whatever the approval setting; restyling is like any change (V146). A test lists every kind of edit with its row, or the reason it has none. The other way round, nine fields that only a call can set get a way by hand, such as a part's name (`MISSING` in `crates/drafting/tests/drafting/options.rs`) |
 | O11 | Ludwig's own file has no name of its own: the page saves `sketch.json` | **Ludwig saves `.mies`** (V147, for Ludwig Mies van der Rohe). First the name: page and command line write `.mies` with today's text inside, a double click or a drop opens it, and older `.json` books still open. Then the inside, researched first: one file with a list of its named parts (model, pad book, pictures), where a program keeps the parts it can't read. Today a part of a book that Ludwig doesn't know is dropped without a word (tried 2026-12-23: `draft normalize` returns the book without it): refuse the file or keep the part, before the name changes |
-| FH1 | Nothing shows all of Ludwig in one project, and each test makes its own small shapes | **The showpiece is the Farnsworth House** (Ludwig Mies van der Rohe, 1951), faithful first, a variation later (V148), as a book that opens from the file panel at an address of its own. Its measured survey is public domain, and its sizes are in [the fixture](fixtures/modeling/farnsworth-house.md). It is built only through the command table, by a script kept with the tests, in chapters. Built: steel, floors, glass, core, stairs, and the view it opens on. Next: plan, section, elevations and an issued page. Each chapter is a test of its own, which names the commands it proves. It opens outside, looking over the terrace (owner). What the house needs and Ludwig can't do yet becomes a step here. Each new ability that suits it is added to it, and a test opens it, compares its sizes and volumes, and times it |
+| FH1 | Nothing shows all of Ludwig in one project, and each test makes its own small shapes | **The showpiece is the Farnsworth House** (Ludwig Mies van der Rohe, 1951), faithful first, a variation later (V148), as a book that opens from the file panel at an address of its own. Its measured survey is public domain, and its sizes are in [the fixture](fixtures/modeling/farnsworth-house.md). It is built only through the command table, by a script kept with the tests, in chapters. Built: steel, floors, glass, core, stairs, and the view it opens on. Next: the floor plan, section, elevations and an issued page. Each chapter is a test of its own, which names the commands it proves. It opens outside, looking over the terrace (owner). What the house needs and Ludwig can't do yet becomes a step here. Each new ability that suits it is added to it, and a test opens it, compares its sizes and volumes, and times it |
 | FH4 | A solid can't be seen through, so the glass house looks closed | A part has a see-through look, told from its material, in 3D and in the drawings; the exact solid stays the same |
+| VC1 | A view of the model is a camera, but a section, an elevation and a floor plan are drawn again whole after each change: 370 to 400 ms each on the house (V152) | Four views, such as plan, perspective, section and elevation, follow a change together. The solids' own picture shows it at once, cut where the view cuts; the exact lines follow, only for the parts that changed and the views in sight first. Measured on the house |
+| VC2 | 3D has one look (V153) | A view takes a named look from the same record as a page's print look: faces (paper, by element, own material, none), see-through, lines and their widths, hidden lines, shade on the ground. Paper, ink and soft colours. The owner answers first: [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). FH4 is its see-through part |
 | FH5 | An agent can't lay the house's 392 paving stones in one call: the call is small, but the record that answers it names every place and may take 16 KiB | Array takes a solid's places, by hand and by call; a record says how many places there are, and the house is built through the agent's own port |
 | FH6 | Nobody sees what Ludwig can do without drawing it themselves (V151) | The house's chapters play in the page one command at a time, each shown in the command line; a person stops anywhere and draws on. An agent reads the same chapters as its worked example, and has tasks from them with a known answer, such as the terrace, scored by their sizes and kept as a number |
 | FH7 | The long tests grew one by one, each with shapes of its own (V151) | Those that walk through many commands are rebuilt on the house's chapters. An old one goes only after a fault put in on purpose, which it finds, is found by the new one too. The small tests stay: they say what broke, where a house's test says only that the house did |
 | X10 | The command line can't make a drawing or run one command without a script | `ludwig draft new BOOK` and `ludwig draft call BOOK ROW ARGS`, through the same table, checks and save as MCP |
 | X11 | An agent reads 83 KB before it draws (57.7 KB of tools, 25 KB of rows, which are sent twice); 28 KB of it is `measure`, for one row | The five tasks score no worse at under 25 KB; research first (below) |
-| X12 | No floor plan from the solids: a door cut out of a wall leaves the drawn plan as it was | **A cut view of its own** (V145): a plan is cut at a chosen height, such as 1.00 m, follows the solids, goes on a page and takes dimensions; the drawn outlines stay. By hand, by call and on the command line |
 | X13 | No drawing on a face of a solid: a face's name doesn't last through a change (L6), and `WORK_PLANE` has no binding | A picked face carries a figure, which stays on it when the solid changes; a name that is missing or stands for two blocks the write and says which |
-| X14 | Rows without a binding: loft, sweep, grid, level, site, setback, envelope, floors, compare, option, and more | Each is built, planned here with its use, or taken out of the table. Level comes with X12, as a named height |
+| X14 | Rows without a binding: loft, sweep, grid, level, site, setback, envelope, floors, compare, option, and more | Each is built, planned here with its use, or taken out of the table. Level is a named height, which a floor plan could be cut at |
 
 ### 3. The keys and the agent's panel
 
@@ -118,7 +119,7 @@ Each closes with a note in the local lab before its step starts.
 1. **Many outlines at once** (X17): how the areas of some hundred overlapping curves are found without asking for each nearest point five times.
 2. **Names that last** (X13): what a face is called after a cut splits it or a join swallows it, and what is asked of the person.
 3. **What an agent must read first** (X11): schemas a row at a time, or groups of rows; scored on the five tasks with a small model.
-4. **Plans from solids** (X12): what is cut, seen below and seen above, and how levels name the heights.
+4. **Plans from solids**: what is seen above the cut, and how levels name the heights (X14).
 5. **Exchange with other programs** (K6, IFC): which building files a studio is sent most, before any reader is written.
 6. **Free surfaces**: whether a use in a studio's year needs them at all.
 

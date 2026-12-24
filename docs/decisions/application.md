@@ -266,6 +266,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Status:** accepted (owner, 2026-12-12). Canvas board "Main window, draft 4: the Pad's keys"; Ludwig's
   client takes it when it gets its rail.
+- **Changed since (2026-12-14):** keys are square with the corner of the mark's badge, and at rest only the icon shows, without ground or rim.
 - **Decision:** Ludwig's main window uses Ludwig Pad's keys as they are: round, the chrome rim, the grained
   two-stop wash a little translucent over the drawing, the press shadow, the name as a pill beside the key, small
   cream keys for values and at the foot. The rail works as the Pad's does: one key per group shows the tool last
