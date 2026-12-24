@@ -367,7 +367,34 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 | **K3 round** | Cylinders and arcs in profiles; plane–cylinder booleans and sections (lines, circles, ellipses); tessellation by chord tolerance | round columns, curved walls, pipes, rounded corners |
 | **K4 drawings** | Exact hidden-line projection of bodies to a view plane, with visible and hidden edges, silhouettes of cylinders and section cuts with their face tags (for hatching); 2D offsets of loops | plans, sections, elevations, details; drawing sets as a function of a revision |
 | **K5 detail and exchange** | Offset faces and shell (wall layers, linings) and distance and clash (built) and STEP write (built); constant-radius fillets and chamfers between planes and cylinders | layered types, quantities per layer, clash checks, technical design, export to consultants |
-| **K6 later** | Sweep along a path (handrails, profiles), loft, NURBS curves and surfaces, STEP read, unfolding of sheet parts, CNC contours with tool offset | freeform facades, fabrication and shop drawings |
+| **K6 later** | Sweep along a path (handrails, profiles) and turn with a rise ([designed](#shapes-along-a-path-k6a-designed)), loft, NURBS curves and surfaces, STEP read, unfolding of sheet parts, CNC contours with tool offset | freeform facades, fabrication and shop drawings |
+
+## Shapes along a path (K6a, designed)
+
+Designed 2026-12-24 (V195), not built; the order is PLAN's OC15. The aim is one new kind of surface and one new kind of edge,
+and all else out of what is there.
+
+- **Bar.** A profile drawn up from a plane that stands square to the line between two points. It is an extrusion in a place of its
+  own, which the file can hold today at any slant; only a command is missing. The profile's upright side stays as near to
+  upright as the bar lets it; for an upright bar the call says which way it faces.
+- **Along a flat path.** A line of the path gives an extruded piece and an arc a turned one. Where the path has a corner, both
+  pieces end in the plane that halves it. Planes, cylinders and the turned surface are enough. A profile wider than an arc's
+  radius is refused by name.
+- **Turn with a rise.** `turn` gets a rise: the meridian, a line or an arc, goes up evenly while it is carried round. An upright line
+  still gives a cylinder; any other gives the new surface, and each corner the new edge, a helix. Rise 0 is today's surface
+  to the bit. With a rise it may go round more than once, as long as one turn clears the next. The rise moves each upright slice as a whole, so the volume is that of the turn without it: a test in closed form.
+- **Cuts and views of it.** A level cut of a flat ramp is a straight line. Upright cuts, and the helix seen from the side, are no line, arc or
+  ellipse: they are drawn as cubics within 0.01 mm, and the answer says so. A join that crosses the new surface is refused by
+  name at first, as with the turned one; beside it, or touching at a flat end, parts may stand.
+- **Spiral in 2D.** Arcs that run on into each other, each with a centre of its own, so no new curve comes into the plane. The
+  true curve lies within a distance that is told, and more arcs a turn make it smaller.
+- **Along a path that rises.** Lines go up as slanted pieces, arcs as turns with a rise. The profile stands upright, as a ramp's does;
+  a round one on a slope would need a cylinder that is not round, and waits.
+- **Between two outlines.** With sides parallel in pairs every face is flat. A roof is the same from one outline: each side leans by its
+  own slope, and the planes meet in hips and valleys.
+
+**Would change the design:** a model that needs cuts through a rising surface first. Then its crossings are worked out before
+the sweep that rises.
 
 ## Queries the rest of Ludwig relies on
 
