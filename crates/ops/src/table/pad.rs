@@ -39,6 +39,10 @@ pub static TAPE: C = hand("tape", "Paper tape", F::Note).pad(Planned);
 pub static CYCLE: C =
     C::new("cycle", "Next under the pointer", F::View, T::Look, L::Instant).keys(&[Key::canvas("Tab")]).pad(Built);
 
+/// C: the line in progress runs back to its first point and ends, as in the common drafting programs (B25).
+pub static CLOSE: C =
+    C::new("close", "Close the line", F::Sketch, T::Draw, L::Instant).keys(&[Key::canvas("c")]).pad(Built);
+
 /// A drawing value set at once, by the key users know from the common design editors (A15).
 const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C {
     C::new(id, name, F::Media, T::Draw, L::Instant).keys(keys).pad(Built)
@@ -95,6 +99,7 @@ pub static ROWS: &[&C] = &[
     &STICKY,
     &TAPE,
     &CYCLE,
+    &CLOSE,
     &SWAP_COLOURS,
     &DEFAULT_COLOURS,
     &NO_STROKE,

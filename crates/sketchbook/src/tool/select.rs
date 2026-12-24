@@ -332,7 +332,7 @@ impl Tool for Select {
                 Outcome::commit(edits)
             }
             Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),
-            Act::Text { .. } => Outcome::default(),
+            Act::Text { .. } | Act::Close => Outcome::default(),
         }
     }
 

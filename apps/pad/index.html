@@ -95,6 +95,9 @@ button{font:inherit;color:inherit}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
 body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
+/* While the page opens on the mark alone, what stands beside the keys waits too. */
+.view-key,#hint,#bar{transition:opacity .18s ease-out}
+body.opening :is(.view-key,#hint,#bar){opacity:0}
 .key{--f1:#FCFBF7;--f2:#E3E0D6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:var(--key-corner);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
   background:transparent;transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
 .key.s{width:var(--s);height:var(--s)}
@@ -340,7 +343,7 @@ body:not(.presenting) #tool-mode{pointer-events:auto}
 #note.on{display:block}
 </style>
 </head>
-<body>
+<body class="opening rest-modes rest-tools rest-values rest-foot">
 <video id="screen-view" autoplay muted playsinline aria-hidden="true" hidden></video>
 <canvas id="pad" aria-label="Sketch sheet"></canvas>
 <svg id="origin" viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-16 0H16M0-16V16"/></svg>

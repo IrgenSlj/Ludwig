@@ -19,6 +19,7 @@ pub struct Rig {
     pub t: f64,
     /// The keys held with the pointer.
     pub mods: Mods,
+    pub button: Button,
 }
 
 impl Rig {
@@ -47,7 +48,7 @@ impl Rig {
         // Each test picks its tool from Select, so a pick never lands on the tool in hand.
         pad.command(Command::Pick { tool: "select".into() }).unwrap();
         pad.take_scene();
-        Self { pad, t: 1000.0, mods: Mods::default() }
+        Self { pad, t: 1000.0, mods: Mods::default(), button: Button::Primary }
     }
 
     pub fn ev(&mut self, phase: Phase, at: Point2) {
@@ -57,7 +58,7 @@ impl Rig {
             phase,
             pointer: Pointer::Mouse,
             id: 1,
-            button: Button::Primary,
+            button: self.button,
             at,
             pressure: 0.5,
             tilt_deg: 0.0,
@@ -67,6 +68,16 @@ impl Rig {
             resting: Default::default(),
         };
         self.pad.handle(&e);
+    }
+
+    /// The right button, held this long, ms.
+    pub fn right(&mut self, hold_ms: f64) {
+        self.button = Button::Secondary;
+        self.ev(Phase::Down, Point2::new(500.0, 300.0));
+        self.t += hold_ms;
+        self.pad.tick(self.t);
+        self.ev(Phase::Up, Point2::new(500.0, 300.0));
+        self.button = Button::Primary;
     }
 
     /// Taps 2 px off a sheet point and lets the series settle.

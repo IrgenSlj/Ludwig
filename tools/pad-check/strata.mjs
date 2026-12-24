@@ -75,7 +75,7 @@ try {
   const part = (within) => {
     const { pad, send } = window.pad;
     pad.commit(pad.call({ id: 'place_view', args: { view: JSON.parse(pad.book()).sheets.at(-1).items[0].meta.id, within } }));
-    send({ do: 'finish' }); // paints what the call changed
+    send({ do: 'cancel' }); // paints what the call changed; at rest Enter would start the last command again
   };
   const halves = () => {
     const canvas = document.querySelector('canvas'), k = canvas.width / canvas.clientWidth;
@@ -102,7 +102,7 @@ try {
   const call = (id, args) => {
     const { pad, send } = window.pad;
     pad.commit(pad.call({ id, args }));
-    send({ do: 'finish' });
+    send({ do: 'cancel' });
   };
   const layer = (await on(tab, list)).list[0].name;
   await on(tab, call, 'layer', { layer, colour: '#d02020' });

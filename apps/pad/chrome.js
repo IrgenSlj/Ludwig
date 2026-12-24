@@ -271,7 +271,7 @@ export class Chrome {
     else if (s.tool === 'mirror') say.push('Pick two points on the mirror axis');
     else if (s.tool === 'align') say.push('Pick a point, where it goes, a second point, then the way it turns');
     else if (s.tool === 'scale') say.push('Pick a pivot, then points at the original and desired distances');
-    else if (s.tool === 'line' && [...s.modes, ...(s.own_modes ?? [])].some((m) => m.on && ['design', 'art'].includes(m.from ?? m.id))) say.push('Pick two points · Enter finishes the chain');
+    else if (s.tool === 'line' && [...s.modes, ...(s.own_modes ?? [])].some((m) => m.on && ['design', 'art'].includes(m.from ?? m.id))) say.push('Pick two points · right click finishes · C closes');
     else if (s.tool === 'circle') say.push([
       'Pick a centre, then a point on the circle',
       'Pick both ends of a diameter',
@@ -342,7 +342,7 @@ export class Chrome {
     else if (st.selected) say.push(`${st.selected} selected · Delete removes · Alt drag copies`);
     const polylineMode = s.tool === 'polyline' && st.choice;
     if (s.tool === 'polyline' && !polylineMode) say.push('Pick the start, then the next vertex');
-    if (polylineMode) say.push('Pick the next vertex · Enter ends · Tab changes segment type');
+    if (polylineMode) say.push('Pick the next vertex · right click finishes · C closes · Tab changes segment type');
     const hasMode = ['mirror', 'circle', 'arc', 'ellipse', 'rectangle', 'polygon', 'offset', 'combine', 'align', 'move_edge', 'named_value', 'array', 'shell', 'rim'].includes(s.tool) || (s.tool === 'level_mark' && st.choice) || (CRAFT[s.tool] && st.choice) || polylineMode || figure || block;
     if (st.choice && !hasMode && !COMBINE[s.tool] && !['break', 'stretch', 'place_view', 'construction_line', 'part_list', 'place_block', 'section', 'elevation', 'revolve'].includes(s.tool)) say.push(`${st.choice[0] + 1} of ${st.choice[1]} · Tab for the next`);
     if (s.tool === 'edit_paper') say.push('Edit paper · drag a corner, an edge or the sheet · Esc ends');

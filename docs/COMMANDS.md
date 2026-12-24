@@ -20,6 +20,8 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | instant | done at once | — | — | — | undo, zoom fit, delete, save |
 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter repeats the last command.
+- **The right button (B25):** in Design and 3D a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again. In Sketch and Art it keeps what is in progress, and at rest brings the value keys. Held, it brings the value keys to the pointer in every mode.
+- **C closes a line in progress (B25):** the last point joins the first, and the tool stays in hand.
 - **Values follow the command:** a value key shows only while a command that reads it runs. Select reads none; a selection brings the colour, and a pick recolours the selection as one undo step.
 - **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.
 - **Cannot start:** a command that cannot start gives its reason to the hand, the search and the agent alike (`ludwig_ops::Needs`). It never does nothing in silence.

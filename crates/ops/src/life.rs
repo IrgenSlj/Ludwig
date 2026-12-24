@@ -10,6 +10,8 @@
 //!   desk; its key brings it into view if it is already out.
 //! - Enter keeps what is in progress. With nothing in progress it ends the current aid or operator, and at rest
 //!   it repeats the last aid or operator.
+//! - A quick secondary click finishes the command in hand and leaves it: what is in progress is kept, then the
+//!   program rests in select. At rest the host starts [`Lifecycle::again`], whatever kind it is; so does Enter.
 //! - Esc drops what is in progress. With nothing in progress it removes the current aid, cancels the running
 //!   operator, or puts the tool down: the program rests in select ([`REST`]). Esc never removes an aid that is
 //!   not current.
@@ -35,6 +37,8 @@ pub enum Input {
     Again(Cmd),
     /// Enter. `busy`: the command in hand has something in progress.
     Enter { busy: bool },
+    /// A quick secondary click on an exact drawing: the command in hand is finished and left.
+    Finish { busy: bool },
     /// Escape.
     Esc { busy: bool },
     /// An aid was taken off the desk by hand.
@@ -107,6 +111,8 @@ pub struct Lifecycle {
     current: Cmd,
     /// The last aid or operator started, for Enter at rest.
     last: Option<Cmd>,
+    /// The last command started that was not [`REST`], for a program at rest.
+    again: Option<Cmd>,
     /// The aids on the desk, in the order laid.
     out: Vec<Cmd>,
 }
@@ -118,7 +124,7 @@ impl Lifecycle {
     /// If `tool` is not a tool.
     pub fn new(tool: Cmd) -> Self {
         assert!(tool.life == Life::Tool, "a lifecycle starts with a tool in hand");
-        Self { tool, current: tool, last: None, out: Vec::new() }
+        Self { tool, current: tool, last: None, again: (tool != REST).then_some(tool), out: Vec::new() }
     }
 
     /// The tool in hand.
@@ -129,6 +135,11 @@ impl Lifecycle {
     /// The command whose key shows pressed.
     pub fn current(&self) -> Cmd {
         self.current
+    }
+
+    /// The command that a program at rest starts again: the last tool, aid or operator started.
+    pub fn again(&self) -> Option<Cmd> {
+        self.again
     }
 
     /// The aids on the desk, in the order laid.
@@ -163,6 +174,7 @@ impl Lifecycle {
             }
             Input::Again(c) => self.start(c),
             Input::Enter { busy } => self.enter(busy),
+            Input::Finish { busy } => self.finish(busy),
             Input::Esc { busy } => self.esc(busy),
             Input::Removed(aid) => self.removed(aid),
             Input::Done => {
@@ -174,6 +186,9 @@ impl Lifecycle {
 
     fn start(&mut self, c: Cmd) -> Steps {
         let running = self.current.life == Life::Operator;
+        if c.life != Life::Instant && c != REST {
+            self.again = Some(c);
+        }
         match c.life {
             Life::Instant => Steps::one(Step::Run(c)),
             Life::Tool => {
@@ -219,6 +234,18 @@ impl Lifecycle {
                 Some(last) => self.start(last),
                 None => Steps::default(),
             },
+        }
+    }
+
+    fn finish(&mut self, busy: bool) -> Steps {
+        match self.current.life {
+            Life::Operator => self.enter(busy),
+            Life::Tool if self.tool != REST => self.rest(Step::Keep),
+            Life::Tool => Steps::default(),
+            _ => {
+                self.current = self.tool;
+                if busy { Steps::one(Step::Keep) } else { Steps::default() }
+            }
         }
     }
 

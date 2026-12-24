@@ -2,10 +2,10 @@
 //!
 //! Each tap places a vertex; a drag places one where it ends. Between taps a rubber band follows the pen. A double
 //! tap ends the line, a triple tap ends and closes it (decided when the series settles, so the third tap can still
-//! arrive). Enter ends it, Escape drops it. The aids measure from the last vertex, so the next segment snaps to it.
+//! arrive), as C does. Enter ends it, Escape drops it. The aids measure from the last vertex, so the next segment snaps to it.
 //! A line over several papers is kept as one piece a paper, all in one undo step ([`ludwig_book::route`]).
 
-use super::{Cx, Event, Outcome, Tool};
+use super::{Act, Cx, Event, FEW_TO_CLOSE, Outcome, Tool};
 use crate::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Body, Line, SheetId};
@@ -130,6 +130,20 @@ impl Tool for Polyline {
     }
 
     fn busy(&self) -> bool {
+        self.live.is_some()
+    }
+
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match &self.live {
+            Some(live) if *act == Act::Close && live.vertices.len() < 3 => {
+                Outcome { refusal: Some(FEW_TO_CLOSE), ..live.draft(None, cx) }
+            }
+            Some(_) if *act == Act::Close => self.end(true, cx),
+            _ => Outcome::default(),
+        }
+    }
+
+    fn closes(&self) -> bool {
         self.live.is_some()
     }
 

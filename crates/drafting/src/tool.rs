@@ -4,7 +4,7 @@
 //! guides every 15° from the last point; the draft marks the target's kind. A pick is kept as a [`Ref`] and
 //! resolved again on the curves, so the tool builds through the same functions a typed batch does ([`refs`]).
 //! Line keeps a path per segment as it goes and a pick on the chain's start ends it; polyline keeps one path, and
-//! a pick on its start closes it. A double tap ends either, a triple tap closes a polyline, Enter ends, Escape
+//! a pick on its start closes it. A double tap ends either, a triple tap closes a polyline, C closes any, Enter ends, Escape
 //! drops. A zero-length segment is refused: the pick is not taken. A smooth curve is picked as a polyline is, and goes
 //! smoothly through its points.
 //!
@@ -23,7 +23,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, Status, Tool};
 
 /// How far from the cursor a target may lie, in screen px.
 pub const APERTURE_PX: f64 = 10.0;
@@ -199,6 +199,26 @@ impl Drafter {
         }
     }
 
+    /// C: a last segment back to the chain's start, which ends it.
+    fn close(&mut self, cx: &mut Cx) -> Outcome {
+        let Some(live) = &mut self.live else { return Outcome::default() };
+        let (start, last, n) = (live.start, live.last, live.refs.len());
+        if n < 3 {
+            return Outcome { refusal: Some(FEW_TO_CLOSE), ..self.hover(last, cx) };
+        }
+        if self.shape != Shape::Line {
+            if self.tangent {
+                let Ok(index) = u32::try_from(n) else { return Outcome::clear() };
+                live.tangent_ends.push(index);
+            }
+            return self.end(true, cx);
+        }
+        let (pen, scale) = (live.pen, live.scale);
+        self.live = None;
+        let path = refs::link(last, start, None, TOL).ok().and_then(|c| Path::new(last, &[Span::of(&c)], TOL).ok());
+        path.map_or_else(Outcome::clear, |path| Outcome::commit(vec![add(cx, pen, scale, path)]))
+    }
+
     /// The draft: the chain so far, the rubber band to the target and the target's mark.
     fn hover(&self, at: Point2, cx: &Cx) -> Outcome {
         let (_, hit) = self.target(at, cx);
@@ -276,7 +296,11 @@ impl Tool for Drafter {
             self.tangent = !self.tangent;
             return self.hover(last, cx);
         }
-        Outcome::default()
+        if *act == Act::Close { self.close(cx) } else { Outcome::default() }
+    }
+
+    fn closes(&self) -> bool {
+        self.live.is_some()
     }
 
     fn status(&self) -> Status {

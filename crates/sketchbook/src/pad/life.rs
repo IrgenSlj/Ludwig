@@ -3,19 +3,21 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
+use crate::Point2;
 use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
 use crate::tool::{Act, Cx, Outcome, Tool};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::{Change, Opacity, Outline};
+use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
-use ludwig_ops::{CommandSpec, Input, Life, Step, Steps};
+use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps};
 
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
 /// client does it.
 type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 22] = [
+static INSTANTS: [(&CommandSpec, Run); 23] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -41,6 +43,7 @@ static INSTANTS: [(&CommandSpec, Run); 22] = [
     (&s::GROUP, Some(|p, _| p.group(true))),
     (&s::UNGROUP, Some(|p, _| p.group(false))),
     (&p::CYCLE, Some(|p, _| p.act(&Act::Cycle))),
+    (&p::CLOSE, Some(|p, _| p.close())),
     (&p::SWAP_COLOURS, Some(|p, _| p.change(Change::Swap))),
     (&p::DEFAULT_COLOURS, Some(|p, _| p.change(Change::Defaults))),
     (&p::NO_STROKE, Some(|p, _| p.change(Change::Outline(Outline::None)))),
@@ -181,12 +184,37 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
-        if !self.works() {
+        if !self.works() || self.life.current() == REST && !self.tool.busy() && self.again() {
             return;
         }
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
         let _ = self.carry(steps, None, "");
         self.changed.chrome = true;
+    }
+
+    /// A quick secondary click at `at`, screen px. On an exact drawing it finishes the command and leaves it, and at rest starts
+    /// the last one again, on what is selected (B25). Where the hand's medium stays in hand (Sketch and Art) it keeps what is in
+    /// progress as Enter does, and with nothing in progress brings the values, which a held press brings everywhere (C7).
+    pub(super) fn aside(&mut self, at: Point2) {
+        let resting = self.life.current() == REST;
+        match self.mode {
+            _ if !self.works() || self.presenting => {}
+            Mode::Design | Mode::Solid => {
+                if self.values_home() || resting && (self.again() || self.tool.busy()) {
+                    return;
+                }
+                let steps = self.life.step(Input::Finish { busy: self.tool.busy() });
+                let _ = self.carry(steps, None, "");
+                self.changed.chrome = true;
+            }
+            Mode::Sketch | Mode::Art if self.tool.busy() && !resting => self.enter(),
+            Mode::Sketch | Mode::Art => self.values_here(at),
+        }
+    }
+
+    /// Starts the last command again, as it was picked; whether there is one the mode runs.
+    fn again(&mut self) -> bool {
+        self.life.again().is_some_and(|c| self.run_id(c.id, "").is_ok())
     }
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.

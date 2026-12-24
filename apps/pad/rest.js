@@ -6,8 +6,12 @@
 // and only once the others rest, and is the first back on any input. Where a press lands among the resting keys goes
 // to the pad with it, and the pad says whether the press woke them (and draws nothing); focus wakes the group it
 // lands on. Nothing rests while a column or a panel is open, while the values float at the pointer, while
-// presenting (every key is out of sight), under reduced motion, or at a time of 0. The times come from the display settings
-// (`ludwig_ops::display`); this file only shows and hides.
+// presenting (every key is out of sight), under reduced motion, or at a time of 0.
+//
+// The page opens with the file key alone, and soon the others appear, one group after another (B26). They begin to rest
+// only once the person is in the flow of the work: `STEPS` presses on the sheet or keys, none longer than `GAP_MS` after
+// the one before. A pause as long as the file key's time ends the flow: the next input brings every key back, and they stay.
+// The times of rest come from the display settings (`ludwig_ops::display`); this file only shows and hides.
 
 const GROUPS = {
   file: () => document.querySelectorAll('#rail > .key.mark'),
@@ -17,13 +21,22 @@ const GROUPS = {
   foot: () => document.querySelectorAll('#foot > *, #close, #launch'),
 };
 const OTHERS = ['modes', 'tools', 'values', 'foot'];
+const OPEN_MS = 900; // the file key alone, then each group this long after the one before:
+const NEXT_MS = 140;
+const STEPS = 4; // in the flow from this many on
+const GAP_MS = 8000;
+const PAUSE_S = 20; // ends the flow where the file key never rests
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Rest {
   constructor() {
     this.display = null;
     this.on = false; // whether the keys rest, as last rendered
-    this.asleep = new Set();
+    this.asleep = new Set(OTHERS); // as the page's `body` has them, until the keys appear
+    this.opened = false;
+    this.steps = 0; // presses and keys in quick succession
+    this.stepped = -Infinity; // when the last was, and the last input of any kind, ms
+    this.last = Infinity;
     this.due = {}; // when each awake group rests, ms
     this.at = null; // the pointer, while it is over the window
     this.boxes = null; // each group's box, until the keys change
@@ -36,7 +49,7 @@ export class Rest {
     addEventListener('pointerdown', (e) => this.pressed(e), opt);
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.lifted(e), opt);
     addEventListener('pointerout', (e) => e.relatedTarget || (this.at = null), opt);
-    addEventListener('keydown', () => this.input(), opt);
+    addEventListener('keydown', (e) => this.typed(e), opt);
     addEventListener('focusin', (e) => this.focused(e.target), opt);
     addEventListener('resize', () => (this.boxes = null), opt);
     reduced.addEventListener('change', () => this.display && this.render(this.display));
@@ -51,19 +64,47 @@ export class Rest {
     this.on = this.rests();
     if (!this.on) {
       for (const g of [...this.asleep]) this.wake(g);
+      document.body.classList.remove('opening');
       this.due = {};
       clearTimeout(this.timer);
       this.timer = 0;
+    } else if (!this.opened) {
+      this.stay('file');
+      OTHERS.forEach((g, i) => setTimeout(() => this.stay(g), OPEN_MS + i * NEXT_MS));
+      setTimeout(() => document.body.classList.remove('opening'), OPEN_MS + OTHERS.length * NEXT_MS);
     } else if (!was) {
-      for (const g of Object.keys(GROUPS)) this.stay(g); // every group counts from now
+      this.pause(); // every group counts from now
     }
+    this.opened = true;
+  }
+
+  /** Whether the person is in the flow of the work, where the keys may rest. */
+  get flow() {
+    return this.steps >= STEPS;
+  }
+
+  /** A press on the sheet or a key: one more step of the flow, or the first of a new one. */
+  step() {
+    const now = performance.now();
+    if (!this.flow) this.steps = now - this.stepped > GAP_MS ? 1 : this.steps + 1;
+    this.stepped = now;
+    if (this.steps === STEPS) {
+      this.steps++; // once
+      for (const g of Object.keys(GROUPS)) if (!this.asleep.has(g)) this.stay(g);
+    }
+  }
+
+  /** The flow is over: every key shows, and stays until the next. */
+  pause() {
+    this.steps = 0;
+    for (const g of Object.keys(GROUPS)) this.stay(g);
   }
 
   /** The page went behind the other program, or came back: no timer while it sleeps; back, every key shows. */
   sleep(on) {
     clearTimeout(this.timer);
     this.timer = 0;
-    if (!on) for (const g of Object.keys(GROUPS)) this.stay(g);
+    if (!on) this.pause();
   }
 
   /** Whether the keys rest at all. */
@@ -91,6 +132,7 @@ export class Rest {
     );
     this.landed = { id: e.pointerId, on, near: asleep.filter((g) => this.near(g, at)) };
     this.moved(e);
+    if (e.target instanceof Element && e.target.closest('canvas')) this.step();
     if (e.target instanceof Element && e.target.closest('#rail > .key.mark')) this.stay('modes');
   }
 
@@ -114,18 +156,27 @@ export class Rest {
     for (const g of Object.keys(GROUPS)) if ([...GROUPS[g]()].some((k) => k.contains(el))) this.stay(g);
   }
 
-  /** Any input: the file key is first back, and rests `idle_s` after the last. */
-  input() {
-    if (this.on) this.stay('file');
+  typed(e) {
+    this.input();
+    if (!(e.target instanceof Element && e.target.closest('input, textarea'))) this.step();
   }
 
-  /** Wakes a group and puts off its rest. */
+  /** Any input: the file key is first back, and rests `idle_s` after the last; after a pause every key is. */
+  input() {
+    if (!this.on) return;
+    const now = performance.now();
+    if (this.flow && now - this.last > (this.display.rest.idle_s || PAUSE_S) * 1000) this.pause();
+    this.last = now;
+    this.stay('file');
+  }
+
+  /** Wakes a group and puts off its rest, which comes only in the flow. */
   stay(g) {
     if (!this.on) return;
     this.wake(g);
     const r = this.display.rest;
     const s = g === 'file' ? r.idle_s : g === 'tools' || g === 'modes' ? r.group_s : r.plain_s;
-    this.due[g] = s > 0 ? performance.now() + s * 1000 : Infinity;
+    this.due[g] = s > 0 && this.flow ? performance.now() + s * 1000 : Infinity;
     if (!this.timer || this.due[g] < this.next) this.arm(); // else the timer set fires sooner and settles then
   }
 

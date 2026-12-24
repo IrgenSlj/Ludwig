@@ -3,6 +3,7 @@
 mod arc;
 mod arrange;
 mod array;
+mod aside;
 mod beside;
 mod block;
 mod call;

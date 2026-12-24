@@ -85,11 +85,16 @@ pub enum Event {
     },
 }
 
+/// Why a line of one or two points does not close.
+pub const FEW_TO_CLOSE: &str = "a line closes from three points on";
+
 /// A key or text a client passes to the active tool.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
     /// Tab: the next of the overlapping candidates (items under the pointer, regions around it).
     Cycle,
+    /// C: the line in progress runs back to its first point.
+    Close,
     /// Delete or Backspace: remove what is selected.
     Delete,
     /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
@@ -339,6 +344,11 @@ pub trait Tool {
     /// Whether the tool has something in progress that Enter keeps and Escape drops: a stroke, open vertices, a
     /// selection, a note being typed. Escape drops it before it takes away an instrument.
     fn busy(&self) -> bool {
+        false
+    }
+
+    /// Whether a line is in progress that [`Act::Close`] can run back to its first point.
+    fn closes(&self) -> bool {
         false
     }
 

@@ -416,10 +416,11 @@ impl Pad {
         for g in gestures.drain(..) {
             match g {
                 Gesture::View(m) => self.move_view(m),
+                Gesture::Aside { at } => self.aside(at),
                 Gesture::Values { at } => self.values_here(at),
                 _ => {}
             }
-            if matches!(g, Gesture::View(_) | Gesture::Values { .. }) {
+            if matches!(g, Gesture::View(_) | Gesture::Aside { .. } | Gesture::Values { .. }) {
                 continue;
             }
             let Some(ev) = self.event_of(g) else { continue };
@@ -477,7 +478,7 @@ impl Pad {
             }
             Gesture::Settled { count, at } => Event::Settled { count, at: self.view.to_sheet(at) },
             Gesture::Hover { p } => Event::Hover { p: point(p, anchor, &self.aids, &self.view) },
-            Gesture::View(_) | Gesture::Values { .. } => return None,
+            Gesture::View(_) | Gesture::Aside { .. } | Gesture::Values { .. } => return None,
         })
     }
 
@@ -505,6 +506,14 @@ impl Pad {
             Some(ev) => self.tool.on(ev, &mut cx),
             None => self.tool.finish(&mut cx),
         }
+    }
+
+    /// C: the line in progress runs back to its first point and ends.
+    fn close(&mut self) {
+        if !self.tool.closes() {
+            return self.refuse("no line is being drawn to close".into());
+        }
+        self.act(&Act::Close);
     }
 
     /// Passes a key or typed text to the tool.

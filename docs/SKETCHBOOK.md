@@ -89,7 +89,8 @@ Outside the two crates:
       `idle_s` after the last input and only once the groups rest, and any input brings it back. A press carries
       where it lands among the resting keys (clear, near, on a key) to the pad session, which decides: one on a key,
       or near a group but for a touch, wakes them and draws nothing until it lifts (effect bit 32); focus wakes the
-      group it lands on. Nothing
+      group it lands on. The page opens on the file key alone, the others follow, and a group rests only once the
+      person is in the flow of the work (B26). Nothing
       rests while a column, panel or note is open, while presenting, under reduced motion, or at a time of 0. It
       only adds and removes `rest-<group>` classes on the body.
     - `full.js`: full screen (B21) and presenting (V130), as the pad keeps them (`chrome.full`, `chrome.presenting`). A hold on

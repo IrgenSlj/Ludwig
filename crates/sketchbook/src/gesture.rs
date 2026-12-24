@@ -171,8 +171,12 @@ pub enum Gesture {
         p: Point,
     },
     View(ViewMove),
-    /// A secondary click (two fingers on a trackpad, the right button) or two fingers tapped on glass: the
-    /// values the tool reads come to the pointer (C7). Never a contact: it draws nothing.
+    /// A quick secondary click (the right button, two fingers on a trackpad): finishes and leaves the command, or starts
+    /// the last one again (B25). Never a contact: it draws nothing.
+    Aside {
+        at: Point2,
+    },
+    /// The secondary button held, or two fingers tapped on glass: the values the tool reads come to the pointer (C7).
     Values {
         at: Point2,
     },
@@ -180,6 +184,19 @@ pub enum Gesture {
 
 /// Longest two fingers may rest on glass and still be a tap, ms.
 pub const TWO_TAP_MS: f64 = 350.0;
+
+/// From here on a secondary press is held, no click, ms.
+pub const HOLD_MS: f64 = 450.0;
+
+/// A secondary press: its moves are ignored.
+#[derive(Clone, Copy, Debug)]
+struct Aside {
+    id: u32,
+    at: Point2,
+    t_ms: f64,
+    /// It was held long enough to count as such, and its release says nothing more.
+    held: bool,
+}
 
 #[derive(Clone, Copy, Debug)]
 struct Contact {
@@ -216,8 +233,7 @@ pub struct Recognizer {
     touches: Vec<(u32, Point2)>,
     /// A middle-button drag: pointer id and last position.
     pan: Option<(u32, Point2)>,
-    /// A secondary press: its moves and release are ignored.
-    aside: Option<u32>,
+    aside: Option<Aside>,
     /// A press consumed by lifting the pen or ending a pinch; its moves and release are ignored.
     swallowed: Option<u32>,
     last_press: Point2,
@@ -238,9 +254,9 @@ impl Recognizer {
         self.contact.is_none() && self.pinch.is_none() && self.pan.is_none() && self.touches.is_empty()
     }
 
-    /// Whether a tap series is open, so the caller should keep sending ticks until it settles.
+    /// Whether a tap series is open, or a secondary press not yet held: the caller keeps sending ticks until it settles.
     pub fn pending(&self) -> bool {
-        self.taps.pending()
+        self.taps.pending() || self.aside.is_some_and(|a| !a.held)
     }
 
     pub fn set_lift(&mut self, lift: LiftOn) {
@@ -252,6 +268,10 @@ impl Recognizer {
     /// arrive still pairs.
     pub fn tick(&mut self, t_ms: f64, out: &mut Vec<Gesture>) {
         self.settle(t_ms - SETTLE_GRACE_MS, out);
+        if let Some(a) = self.aside.as_mut().filter(|a| !a.held && t_ms - SETTLE_GRACE_MS - a.t_ms >= HOLD_MS) {
+            a.held = true;
+            out.push(Gesture::Values { at: a.at });
+        }
     }
 
     fn settle(&mut self, t_ms: f64, out: &mut Vec<Gesture>) {
@@ -288,8 +308,7 @@ impl Recognizer {
             return;
         }
         if e.button == Button::Secondary {
-            self.aside = Some(e.id);
-            out.push(Gesture::Values { at: e.at });
+            self.aside = Some(Aside { id: e.id, at: e.at, t_ms: e.t_ms, held: false });
             return;
         }
         if self.contact.is_some_and(|c| !c.latched) {
@@ -380,7 +399,7 @@ impl Recognizer {
             *last = e.at;
             return;
         }
-        if self.swallowed == Some(e.id) || self.aside == Some(e.id) {
+        if self.swallowed == Some(e.id) || self.aside.is_some_and(|a| a.id == e.id) {
             return;
         }
         let p = Point::of(e);
@@ -427,8 +446,15 @@ impl Recognizer {
             self.pan = None;
             return;
         }
-        if self.aside == Some(e.id) {
+        if let Some(a) = self.aside.filter(|a| a.id == e.id) {
             self.aside = None;
+            if !cancelled && !a.held {
+                out.push(if e.t_ms - a.t_ms < HOLD_MS {
+                    Gesture::Aside { at: a.at }
+                } else {
+                    Gesture::Values { at: a.at }
+                });
+            }
             return;
         }
         if self.swallowed == Some(e.id) {
