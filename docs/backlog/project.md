@@ -71,7 +71,7 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V151 | The house also as structured tests, in place of some that grew one by one, and as a demonstration, to people and to agents, of how much Ludwig can do (owner, 2026-12-24) | PLAN FH1 (chapters), FH6 (the demonstration), FH7 (the tests) |
 | V152 | Top, perspective, section and elevation side by side, and a change shows in all of them in real time: views are cameras with their settings and positions (owner, 2026-12-24) | Done 2026-12-24 (decision "Every view follows a change at once") |
 | V153 | Viewing styles for 3D, built on the print looks: lines or none and how thick, solids whitish, coloured by element, or see-through; in our sketch aesthetics, humanised, simple and direct, with clear, sharp and soft colours (owner, 2026-12-24) | Researched and tried outside the program; the owner's answers are in PLAN VC2 |
-| V154 | The design system page brought up to the program as it is now, with what changed explained, so that the owner's design studies go on beside the work (owner, 2026-12-24) | Begun, not published: `lab/drafts/next-session.md` |
+| V154 | The design system page brought up to the program as it is now, with what changed explained, so that the owner's design studies go on beside the work (owner, 2026-12-24) | Done 2026-12-24, private to the owner: ten boards with the program's own colours, icons and pictures, what changed since, and seven points open for study |
 | V155 | Features that grew one by one are rewired in seven groups, each with one core, and the comments of the outside test are mended inside them; new Art tools wait, the AI window follows the commands (owner, 2026-12-24) | PLAN, section 1 |
 | V156 | Labels, properties and data of parts are methodical, light, open to more, and connected; colour can go by any of them (owner, 2026-12-24) | PLAN G2 |
 | V157 | An agent opens any view freely; what it changes on a sheet that is not open waits for a yes (owner, 2026-12-24) | PLAN G4 |
@@ -82,4 +82,4 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V162 | A cut part is hatched by its material (owner, 2026-12-24) | PLAN G2 |
 | V163 | When the first three hand tools come out equal and no slower, the other 36 follow without a further word (owner, 2026-12-24) | PLAN G5 |
 | V164 | A project opens in the 3D look it has today; the four looks are chosen in the view (owner, 2026-12-24) | PLAN VC2 |
-| V165 | A first version of the design system page is made after G1, private to the owner, and the other groups go on after it (owner, 2026-12-24) | After G1 |
+| V165 | A first version of the design system page is made after G1, private to the owner, and the other groups go on after it (owner, 2026-12-24) | Done 2026-12-24 (V154) |

@@ -13,7 +13,7 @@ groups of features get one core each now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: a first version of the design system page (V165), then G2**, data with one core. G1, views with one core, is done: its receipt is in
+- **Next step: G2, data with one core**: first each place of a part keeps its own number. G1, views with one core, is done: its receipt is in
   [the views' decisions](docs/decisions/views.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
