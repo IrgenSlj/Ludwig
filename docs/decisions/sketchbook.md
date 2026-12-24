@@ -298,6 +298,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   before they went: `to_lowercase` brings the case table of all scripts (8 KB), and `trim_end_matches` with a text a general search (5 KB).
 - **Raised (K3b, 2026-12-23):** turned faces took the solid module from 243,752 to 255,558 B; their sections, views and command are to
   come. The guard goes to 272 KiB. It loads with 3D only.
+- **Raised (V28, 2026-12-24):** the pad's guards go from 940 to 1,024 KiB raw and from 360 to 392 KiB gzip. The right click that starts a tool again
+  with its colour took it to 962,757 B raw and 366,388 B gzip. Input p99 0.40 ms and a load of 93 ms, both far inside their gates.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)

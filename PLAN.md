@@ -93,7 +93,6 @@ The exact Art tools stay in the drafting module (V142). Where a tool has a real 
   `book/src/edit/change.rs:213`.
 - Nobody uses `DEFAULT_BACKEND` (cli), `vec::max_abs` (math) or `Pad::aids_mut` (sketchbook).
 - 57 test files define their own `p(x, y)`: one test helper a crate, as `drafting` and `kernel` have in `rig`.
-- The pad's module is 0.4 % under its guard: raise the guard with a line in the decision when speed holds (V28), no size pass.
 - Every check runs on Linux. The tests run once a week on macOS too, the system Ludwig is used on.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case,
   and it becomes a fixed test.
