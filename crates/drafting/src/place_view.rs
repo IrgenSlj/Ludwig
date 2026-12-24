@@ -22,6 +22,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Shows a figure on a page at a scale.",
     Entry::tool(&ludwig::PLACE_VIEW, tool, Call::new(call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
     &[
         (

@@ -24,6 +24,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Puts all drawings of the building on the page at one scale.",
     Entry::program(&ludwig::LAY_OUT, Call::new(call, r#"{"figures":["plan"],"scale":100}"#)),
     &[
         (

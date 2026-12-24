@@ -26,6 +26,7 @@ use std::borrow::Cow;
 const PICKS: Field = ("picks", r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":2}"##);
 
 pub(crate) const FILLET_COMMAND: Command = Command::new(
+    "Rounds the corner of two lines.",
     Entry::tool(
         &ludwig::FILLET,
         fillet_tool,
@@ -38,6 +39,7 @@ pub(crate) const FILLET_COMMAND: Command = Command::new(
 );
 
 pub(crate) const CHAMFER_COMMAND: Command = Command::new(
+    "Cuts the corner of two lines off straight.",
     Entry::tool(
         &ludwig::CHAMFER,
         chamfer_tool,

@@ -20,6 +20,7 @@ use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "An ellipse by its middle and axes.",
     Entry::tool(&ludwig::ELLIPSE, tool, Call::new(call, r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#))
         .controls(CONTROLS),
     &[

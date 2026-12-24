@@ -25,6 +25,56 @@ pub fn find(id: &str) -> Option<&'static CommandSpec> {
     all().find(|c| c.id == id)
 }
 
+/// The rows of `among` that `asked` may mean, the likeliest first, at most `most` of them. Words of the row's name, id and
+/// everyday words count; a word that few rows have says more than one that many have.
+pub fn search(asked: &str, among: &[&'static CommandSpec], most: usize) -> Vec<&'static CommandSpec> {
+    let mut found: Vec<(&'static CommandSpec, u32)> = among.iter().map(|row| (*row, 0)).collect();
+    for word in parts(asked) {
+        let hits: Vec<u32> = among.iter().map(|row| hit(row, word)).collect();
+        let rows = hits.iter().filter(|h| **h > 0).count();
+        for ((_, score), hit) in found.iter_mut().zip(hits) {
+            // `rows` is 0 only where every hit is.
+            *score += (hit * 1000).checked_div(u32::try_from(rows).unwrap_or(u32::MAX)).unwrap_or(0);
+        }
+    }
+    let mut best = Vec::new();
+    while best.len() < most {
+        // The first of equals: the table's order.
+        let Some(top) = found.iter().map(|(_, score)| *score).max().filter(|score| *score > 0) else { break };
+        let at = found.iter().position(|(_, score)| *score == top).expect("the highest is there");
+        best.push(found.remove(at).0);
+    }
+    best
+}
+
+/// Words that say nothing of which command is meant.
+const LITTLE: [&str; 12] = ["the", "and", "for", "with", "from", "into", "make", "this", "that", "how", "all", "one"];
+
+/// The words of a text that say something; "3d" and "a4" are not too short.
+fn parts(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.len() > 2 || w.contains(|c: char| c.is_ascii_digit()))
+        .filter(|w| !LITTLE.iter().any(|little| w.eq_ignore_ascii_case(little)))
+}
+
+/// How well `word` fits the row: its name best, then its everyday words, then the start of either.
+fn hit(row: &CommandSpec, word: &str) -> u32 {
+    let starts = |of: &str| {
+        let least = of.len().min(word.len());
+        least >= 4 && of.as_bytes()[..least].eq_ignore_ascii_case(&word.as_bytes()[..least])
+    };
+    let name = || parts(row.id).flat_map(|id| id.split('_')).chain(parts(row.name));
+    if name().any(|n| n.eq_ignore_ascii_case(word)) {
+        4
+    } else if parts(row.words).any(|w| w.eq_ignore_ascii_case(word)) {
+        3
+    } else if name().chain(parts(row.words)).any(starts) {
+        1
+    } else {
+        0
+    }
+}
+
 /// The row with this alias, typed in any case.
 pub fn by_alias(alias: &str) -> Option<&'static CommandSpec> {
     all().find(|c| !c.alias.is_empty() && c.alias.eq_ignore_ascii_case(alias))

@@ -18,6 +18,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, pola
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
+    "Moves items by a vector.",
     Entry::tool(
         &ludwig::MOVE,
         move_tool,
@@ -27,6 +28,7 @@ pub(crate) const MOVE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const COPY_COMMAND: Command = Command::new(
+    "Copies items by a vector.",
     Entry::tool(
         &ludwig::COPY,
         copy_tool,
@@ -36,6 +38,7 @@ pub(crate) const COPY_COMMAND: Command = Command::new(
 );
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
+    "Turns items about a point.",
     Entry::tool(
         &ludwig::ROTATE,
         rotate_tool,
@@ -45,6 +48,7 @@ pub(crate) const ROTATE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
+    "Mirrors items over a line, or a copy of them.",
     Entry::tool(
         &ludwig::MIRROR,
         mirror_tool,
@@ -59,6 +63,7 @@ pub(crate) const MIRROR_COMMAND: Command = Command::new(
 );
 
 pub(crate) const SCALE_COMMAND: Command = Command::new(
+    "Makes items larger or smaller from a point.",
     Entry::tool(
         &ludwig::SCALE,
         scale_tool,
@@ -68,6 +73,7 @@ pub(crate) const SCALE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const ALIGN_COMMAND: Command = Command::new(
+    "Moves and turns items so that their points lie on others.",
     Entry::tool(
         &ludwig::ALIGN,
         align_tool,

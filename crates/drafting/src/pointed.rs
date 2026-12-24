@@ -28,6 +28,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 
 pub(crate) const LEADER_COMMAND: Command = Command::new(
+    "An arrow to a point, with words.",
     Entry::tool(
         &ludwig::LEADER,
         leader_tool,
@@ -42,6 +43,7 @@ pub(crate) const LEADER_COMMAND: Command = Command::new(
 );
 
 pub(crate) const LEVEL_MARK_COMMAND: Command = Command::new(
+    "A mark that gives a point's height.",
     Entry::tool(
         &ludwig::LEVEL_MARK,
         level_tool,

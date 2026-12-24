@@ -36,11 +36,13 @@ use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const BOUNDARY_COMMAND: Command = Command::new(
+    "Keeps the outline of the area round a point as closed paths.",
     Entry::tool(&ludwig::BOUNDARY, boundary_tool, Call::new(boundary_call, r#"{"at":[50,50]}"#)).controls(CONTROLS),
     &[fields::AT],
 );
 
 pub(crate) const AREA_COMMAND: Command = Command::new(
+    "Reads the exact area, perimeter and middle round a point; it draws nothing.",
     Entry::tool(&ludwig::AREA, area_tool, Call::read(area_read, r#"{"at":[50,50]}"#)).controls(CONTROLS),
     &[fields::AT],
 );

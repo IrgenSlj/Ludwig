@@ -25,6 +25,7 @@ use crate::refs::TOL;
 use crate::tool::APERTURE_PX;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Makes a solid of a closed path, by a height.",
     Entry::tool(&ludwig::EXTRUDE, tool, Call::new(call, r#"{"outline":"room","depth":90}"#)),
     &[
         fields::OUTLINE,

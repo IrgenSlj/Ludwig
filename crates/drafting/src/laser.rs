@@ -25,6 +25,7 @@ use crate::refs::{self, Ref, TOL};
 use crate::tool::APERTURE_PX;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Says how a laser works a line, label or area: cut, score or engrave.",
     Entry::tool(&ludwig::LASER, tool, Call::new(call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"job":"score"}"#))
         .controls(&[Control::Size]),
     &[

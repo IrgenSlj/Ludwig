@@ -29,6 +29,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "A copy of a path at an even distance beside it.",
     Entry::tool(&ludwig::OFFSET, tool, Call::new(call, r#"{"item":"wall","side":"left","distance":100}"#)),
     &[
         fields::ITEM,

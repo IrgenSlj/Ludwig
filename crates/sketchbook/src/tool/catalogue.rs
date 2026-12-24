@@ -139,7 +139,7 @@ impl Call {
         Self { run: Run::Read(run), example }
     }
 
-    pub fn reads(&self) -> bool {
+    pub const fn reads(&self) -> bool {
         matches!(self.run, Run::Read(_))
     }
 }
@@ -192,6 +192,10 @@ pub type Field = (&'static str, &'static str);
 #[derive(Clone, Copy, Debug)]
 pub struct Takes {
     pub id: &'static str,
+    /// What the command does, in one line.
+    pub does: &'static str,
+    /// It reads and keeps nothing.
+    pub reads: bool,
     pub fields: &'static [Field],
 }
 
@@ -315,6 +319,11 @@ impl Entry {
     /// The command `cmd` for a program alone: the page has a panel of its own for it.
     pub const fn program(cmd: &'static CommandSpec, call: Call) -> Self {
         Self::of(cmd, Kind::Instant(call))
+    }
+
+    /// A program's call of it reads, and keeps nothing.
+    pub const fn reads(&self) -> bool {
+        matches!(self.kind, Kind::Plug(Plug { call: Some(call), .. }) if call.reads())
     }
 
     /// The style controls its tool reads, in the order they are shown.

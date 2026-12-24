@@ -19,18 +19,28 @@ pub static PRESENT: C = C::new("present", "Present", F::View, T::Look, L::Instan
 pub static ZOOM_IN: C =
     C::new("zoom_in", "Zoom in", F::View, T::Look, L::Instant).keys(&[Key::canvas("="), Key::canvas("+")]);
 pub static ZOOM_OUT: C = C::new("zoom_out", "Zoom out", F::View, T::Look, L::Instant).keys(&[Key::canvas("-")]);
-pub static LINE: C =
-    C::new("line", "Line", F::Sketch, T::Draw, L::Tool).alias("L").needs(Needs::WRITE).keys(&[Key::canvas("l")]);
-pub static TEXT: C =
-    C::new("text", "Text", F::Note, T::Draw, L::Tool).alias("T").needs(Needs::WRITE).keys(&[Key::canvas("t")]);
+pub static LINE: C = C::new("line", "Line", F::Sketch, T::Draw, L::Tool)
+    .alias("L")
+    .needs(Needs::WRITE)
+    .keys(&[Key::canvas("l")])
+    .words("segment stroke wall edge");
+pub static TEXT: C = C::new("text", "Text", F::Note, T::Draw, L::Tool)
+    .alias("T")
+    .needs(Needs::WRITE)
+    .keys(&[Key::canvas("t")])
+    .words("write note words label title name lettering");
 /// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
-pub static HATCH: C =
-    C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool).alias("H").needs(Needs::WRITE).keys(&[Key::canvas("h")]);
+pub static HATCH: C = C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool)
+    .alias("H")
+    .needs(Needs::WRITE)
+    .keys(&[Key::canvas("h")])
+    .words("fill pattern shade concrete brick wood insulation poche");
 /// The pad's is plain: its number is the length where the sheet is to scale, else typed (G4).
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
     .alias("DIM")
     .needs(Needs::WRITE)
-    .keys(&[Key::canvas("d").only(&[Mode::Design])]);
+    .keys(&[Key::canvas("d").only(&[Mode::Design])])
+    .words("measure length size distance angle width");
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")
     .needs(Needs::WRITE)
@@ -43,12 +53,14 @@ pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Insta
 pub static GROUP: C = C::new("group", "Group", F::Change, T::Change, L::Instant)
     .alias("GP")
     .keys(&[Key::primary("g")])
-    .needs(Needs::SELECTION);
+    .needs(Needs::SELECTION)
+    .words("together bind");
 /// Dissolves the groups of what is selected.
 pub static UNGROUP: C = C::new("ungroup", "Ungroup", F::Change, T::Change, L::Instant)
     .alias("UG")
     .keys(&[Key::primary_shift("g")])
-    .needs(Needs::SELECTION);
+    .needs(Needs::SELECTION)
+    .words("separate release");
 pub static UNDO: C =
     C::new("undo", "Undo", F::Document, T::File, L::Instant).alias("U").keys(&[Key::primary("z"), Key::canvas("u")]);
 pub static REDO: C =
@@ -58,7 +70,9 @@ pub static OPEN: C = C::new("open", "Open", F::Document, T::File, L::Instant).ke
 pub static IMPORT: C = C::new("import", "Import", F::Document, T::File, L::Operator).alias("IM");
 pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Instant).alias("EX");
 /// A sheet's paper: resize or move it by hand, or set a format and scale by call.
-pub static EDIT_PAPER: C = C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool).needs(Needs::WRITE);
+pub static EDIT_PAPER: C = C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool)
+    .needs(Needs::WRITE)
+    .words("size a4 a3 a1 landscape portrait sheet");
 pub static PRINT: C = C::new("print", "Print", F::Document, T::File, L::Operator);
 pub static ASK: C = C::new("ask", "Ask", F::Document, T::File, L::Instant);
 

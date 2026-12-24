@@ -16,6 +16,7 @@ use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Cuts the solids level at a height: a plan that follows them.",
     Entry::tool(&ludwig::FLOOR_PLAN, tool, Call::new(call, r#"{"level":1000,"name":"Ground floor"}"#)),
     &[fields::LEVEL, fields::NAME],
 );

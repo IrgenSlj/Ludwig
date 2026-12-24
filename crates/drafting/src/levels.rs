@@ -11,6 +11,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Names a height of the building.",
     Entry::program(&ludwig::LEVEL, Call::new(call, r#"{"name":"First floor","level":2800}"#)),
     &[fields::NAME, fields::LEVEL, fields::RENAME, fields::REMOVE],
 );

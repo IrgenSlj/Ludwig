@@ -25,6 +25,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Fills a closed area with the drawing of a material, as cut.",
     Entry::tool(&shared::HATCH, hatch_tool, Call::new(hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#))
         .controls(HATCH_CONTROLS)
         .makes(layer::Kind::Hatch),

@@ -27,6 +27,7 @@ use crate::region::{Lack, asked};
 use crate::tool::APERTURE_PX;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Makes one closed path of several: together, the first less the others, or what they share.",
     Entry::tool(&ludwig::COMBINE, tool, Call::new(call, r#"{"items":["room","bay"],"how":"union"}"#)),
     &[
         fields::ITEMS,

@@ -23,6 +23,7 @@ use crate::refs::{TOL, segment};
 use crate::tool::APERTURE_PX;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Makes a solid by turning a closed path about an axis.",
     Entry::tool(&ludwig::REVOLVE, tool, Call::new(call, r#"{"outline":"room","axis":{"item":"room"}}"#)),
     &[
         fields::OUTLINE,

@@ -31,6 +31,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, POLAR_DEG, Status, Tool};
 
 pub(crate) const LINE_COMMAND: Command = Command::new(
+    "One straight line between two points.",
     Entry::tool(
         &shared::LINE,
         || Box::new(Drafter::new(Shape::Line)),
@@ -41,6 +42,7 @@ pub(crate) const LINE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const POLYLINE_COMMAND: Command = Command::new(
+    "One path of straight lines and arcs through points, open or closed.",
     Entry::tool(
         &ludwig::POLYLINE,
         || Box::new(Drafter::new(Shape::Polyline)),
@@ -58,6 +60,7 @@ pub(crate) const POLYLINE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const SMOOTH_CURVE_COMMAND: Command = Command::new(
+    "One smooth curve through points.",
     Entry::tool(
         &ludwig::SMOOTH_CURVE,
         || Box::new(Drafter::new(Shape::Smooth)),

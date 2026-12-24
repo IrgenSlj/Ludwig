@@ -10,6 +10,8 @@ pub const ARGUMENTS: Arguments = Arguments { references: crate::call::REFERENCES
 // Rows of the session itself, which have no module here.
 const EDIT_PAPER: Takes = Takes {
     id: "edit_paper",
+    does: "Sets a page's paper format, direction and scale.",
+    reads: false,
     fields: &[
         ("format", r#"{"type":"string","description":"An existing paper format by name, or endless."}"#),
         (
@@ -19,15 +21,26 @@ const EDIT_PAPER: Takes = Takes {
         fields::SCALE,
     ],
 };
-const GROUP: Takes = Takes { id: "group", fields: &[fields::ITEMS] };
-const UNGROUP: Takes = Takes { id: "ungroup", fields: &[fields::ITEMS] };
+const GROUP: Takes = Takes {
+    id: "group",
+    does: "Ties items, so that they are picked and moved as one.",
+    reads: false,
+    fields: &[fields::ITEMS],
+};
+const UNGROUP: Takes =
+    Takes { id: "ungroup", does: "Takes a group apart into its items.", reads: false, fields: &[fields::ITEMS] };
 
 /// In the order of the catalogue: the commands of this crate, then the session's own.
 const ROWS: [Takes; COMMANDS.len() + 3] = {
     let mut rows = [EDIT_PAPER; COMMANDS.len() + 3];
     let mut i = 0;
     while i < COMMANDS.len() {
-        rows[i] = Takes { id: COMMANDS[i].entry.id, fields: COMMANDS[i].fields };
+        rows[i] = Takes {
+            id: COMMANDS[i].entry.id,
+            does: COMMANDS[i].does,
+            reads: COMMANDS[i].entry.reads(),
+            fields: COMMANDS[i].fields,
+        };
         i += 1;
     }
     rows[i + 1] = GROUP;

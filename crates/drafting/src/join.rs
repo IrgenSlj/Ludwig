@@ -16,8 +16,11 @@ use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
 use crate::cut::{placed_path, refusal};
 use crate::refs::{CurveRef, TOL};
 
-pub(crate) const COMMAND: Command =
-    Command::new(Entry::tool(&ludwig::JOIN, tool, Call::new(call, r#"{"items":["wall","next"]}"#)), &[fields::ITEMS]);
+pub(crate) const COMMAND: Command = Command::new(
+    "Makes one path of lines whose ends meet.",
+    Entry::tool(&ludwig::JOIN, tool, Call::new(call, r#"{"items":["wall","next"]}"#)),
+    &[fields::ITEMS],
+);
 
 const FEW: &str = "select two lines or more whose ends meet";
 const OPEN: &str = "only open paths are joined";

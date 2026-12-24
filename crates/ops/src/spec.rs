@@ -160,6 +160,8 @@ pub struct CommandSpec {
     pub life: Life,
     /// Typed at the command line, upper case; empty for none.
     pub alias: &'static str,
+    /// Everyday words for it, with spaces between, by which [`crate::table::search`] finds it.
+    pub words: &'static str,
     /// The default keys.
     pub keys: &'static [Key],
     /// The commands in the other program with the same intent and that program's own result (a hand mark in
@@ -180,11 +182,15 @@ impl Eq for CommandSpec {}
 impl CommandSpec {
     /// A command with no alias, keys, pair or needs.
     pub const fn new(id: &'static str, name: &'static str, family: Family, tone: Tone, life: Life) -> Self {
-        Self { id, name, family, tone, life, alias: "", keys: &[], pair: &[], needs: Needs::NONE }
+        Self { id, name, family, tone, life, alias: "", words: "", keys: &[], pair: &[], needs: Needs::NONE }
     }
 
     pub const fn alias(self, alias: &'static str) -> Self {
         Self { alias, ..self }
+    }
+
+    pub const fn words(self, words: &'static str) -> Self {
+        Self { words, ..self }
     }
 
     pub const fn keys(self, keys: &'static [Key]) -> Self {

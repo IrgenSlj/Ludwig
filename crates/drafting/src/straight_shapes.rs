@@ -20,6 +20,7 @@ use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 pub(crate) const RECTANGLE_COMMAND: Command = Command::new(
+    "A closed rectangle, straight or turned.",
     Entry::tool(&ludwig::RECTANGLE, rectangle_tool, Call::new(rectangle_call, r#"{"corners":[[0,0],[4000,3000]]}"#))
         .controls(CONTROLS),
     &[
@@ -32,6 +33,7 @@ pub(crate) const RECTANGLE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const POLYGON_COMMAND: Command = Command::new(
+    "A closed regular shape of equal sides.",
     Entry::tool(&ludwig::POLYGON, polygon_tool, Call::new(polygon_call, r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#))
         .controls(CONTROLS),
     &[

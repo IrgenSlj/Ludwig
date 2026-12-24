@@ -38,7 +38,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
-pub(crate) const COMMAND: Command = Command::new(Entry::tool(&shared::DIMENSION, tool, Call::new(
+pub(crate) const COMMAND: Command = Command::new("A dimension: a length, radius, diameter, angle or chain, with its number.", Entry::tool(&shared::DIMENSION, tool, Call::new(
                 call,
                 r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
             )).controls(CONTROLS).makes(layer::Kind::Dimension), &[

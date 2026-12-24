@@ -23,16 +23,19 @@ const WITH: Field = (
 );
 
 pub(crate) const UNION_COMMAND: Command = Command::new(
+    "Makes one solid of several.",
     Entry::tool(&ludwig::UNION, union, Call::new(union_call, r#"{"part":"part","with":["other"]}"#)),
     &[fields::PART, WITH, fields::REMOVE],
 );
 
 pub(crate) const SUBTRACT_COMMAND: Command = Command::new(
+    "Takes solids out of a solid: a door, a window, a hole.",
     Entry::tool(&ludwig::SUBTRACT, subtract, Call::new(subtract_call, r#"{"part":"part","with":["other"]}"#)),
     &[fields::PART, WITH, fields::REMOVE],
 );
 
 pub(crate) const INTERSECT_COMMAND: Command = Command::new(
+    "Keeps what solids share.",
     Entry::tool(&ludwig::INTERSECT, intersect, Call::new(intersect_call, r#"{"part":"part","with":["other"]}"#)),
     &[fields::PART, WITH, fields::REMOVE],
 );

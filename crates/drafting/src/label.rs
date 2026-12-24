@@ -20,6 +20,7 @@ const HEIGHT: Field = (
 );
 
 pub(crate) const TYPEWRITER_COMMAND: Command = Command::new(
+    "A label in a typewriter's letters.",
     Entry::of(
         &ludwig::TYPEWRITER,
         Kind::Typed(Call::new(typed_call, r#"{"text":"Dear all,\nthe oak is in.","start":[20,250]}"#)),
@@ -28,6 +29,7 @@ pub(crate) const TYPEWRITER_COMMAND: Command = Command::new(
 );
 
 pub(crate) const TEXT_COMMAND: Command = Command::new(
+    "A label of one or more lines.",
     Entry::of(
         &shared::TEXT,
         Kind::Label(Call::new(call, r#"{"text":"Living room\n24.5 m²","middle":[105,150],"height":3.5}"#)),

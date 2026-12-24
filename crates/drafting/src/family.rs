@@ -26,6 +26,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
 pub(crate) const NAMED_VALUE_COMMAND: Command = Command::new(
+    "Names a length of a block, so that a copy can have another.",
     Entry::tool(
         &ludwig::NAMED_VALUE,
         tool,
@@ -56,11 +57,13 @@ pub(crate) const NAMED_VALUE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const BLOCK_TYPE_COMMAND: Command = Command::new(
+    "Makes or changes a type of a block: a named set of its values.",
     Entry::program(&ludwig::BLOCK_TYPE, Call::new(type_call, r#"{"type":"800","values":[{"name":"width","to":800}]}"#)),
     &[fields::TYPE, fields::VALUES, fields::RENAME, fields::REMOVE],
 );
 
 pub(crate) const COPY_TYPE_COMMAND: Command = Command::new(
+    "Gives copies of a block a type, or values of their own.",
     Entry::program(&ludwig::COPY_TYPE, Call::new(copy_call, r#"{"items":["door"],"type":"800"}"#)),
     &[fields::ITEMS, fields::TYPE, fields::VALUES],
 );

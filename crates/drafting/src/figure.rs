@@ -11,8 +11,11 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
-pub(crate) const COMMAND: Command =
-    Command::new(Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#)), &[fields::NAME]);
+pub(crate) const COMMAND: Command = Command::new(
+    "Adds a figure: a sheet drawn in model mm, to scale, for plans and outlines.",
+    Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#)),
+    &[fields::NAME],
+);
 
 /// `{"name": text}`: an empty figure of that name, on top.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {

@@ -12,6 +12,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Fills in a page's title block: project, studio, number, date.",
     Entry::program(&ludwig::TITLE_BLOCK, Call::new(call, r#"{"project":"House","number":"A-101","revision":"B"}"#)),
     &[
         (

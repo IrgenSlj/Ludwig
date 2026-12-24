@@ -24,6 +24,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Makes a figure of a DXF file.",
     Entry::program(
         &ludwig::IMPORT_DXF,
         Call::new(

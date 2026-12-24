@@ -74,13 +74,15 @@ const HATCH_CONTROLS: &[Control] =
 /// One command, said once in its own module: what the page offers, and the fields a program's call of it takes.
 #[derive(Clone, Copy)]
 struct Command {
+    /// What it does, in one line, for who looks for a command.
+    does: &'static str,
     entry: Entry,
     fields: &'static [Field],
 }
 
 impl Command {
-    const fn new(entry: Entry, fields: &'static [Field]) -> Self {
-        Self { entry, fields }
+    const fn new(does: &'static str, entry: Entry, fields: &'static [Field]) -> Self {
+        Self { does, entry, fields }
     }
 }
 

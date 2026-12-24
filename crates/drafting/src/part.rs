@@ -22,6 +22,7 @@ use crate::refs::{Ref, TOL};
 use crate::tool::{APERTURE_PX, picked, target};
 
 pub(crate) const BREAK_COMMAND: Command = Command::new(
+    "Cuts a path in two, or takes a piece out of it.",
     Entry::tool(
         &ludwig::BREAK,
         break_tool,
@@ -31,6 +32,7 @@ pub(crate) const BREAK_COMMAND: Command = Command::new(
 );
 
 pub(crate) const EQUAL_PARTS_COMMAND: Command = Command::new(
+    "Puts a corner at every even part of a path, to snap to.",
     Entry::tool(&ludwig::EQUAL_PARTS, parts_tool, Call::new(parts_call, r#"{"item":"wall","count":4}"#)),
     &[fields::ITEM, fields::COUNT],
 );

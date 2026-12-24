@@ -21,6 +21,7 @@ use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Part of a circle.",
     Entry::tool(&ludwig::ARC, tool, Call::new(call, r#"{"through":[[0,0],[500,500],[1000,0]]}"#)).controls(CONTROLS),
     &[
         fields::THROUGH,

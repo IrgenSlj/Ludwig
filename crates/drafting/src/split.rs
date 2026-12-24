@@ -20,6 +20,7 @@ use crate::combine::{live, outline, part, under};
 use crate::tool::APERTURE_PX;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Cuts a solid in two along a line of its figure.",
     Entry::tool(&ludwig::SPLIT, tool, Call::new(call, r#"{"part":"part","by_line":"line"}"#)),
     &[
         fields::PART,

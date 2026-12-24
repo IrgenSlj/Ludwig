@@ -26,6 +26,7 @@ const GLOW: Field = (
 );
 
 pub(crate) const NEON_COMMAND: Command = Command::new(
+    "A glowing tube along a line.",
     Entry::tool(
         &ludwig::NEON,
         neon_tool,
@@ -36,6 +37,7 @@ pub(crate) const NEON_COMMAND: Command = Command::new(
 );
 
 pub(crate) const LEDS_COMMAND: Command = Command::new(
+    "Lamps along a line, as a strip or one by one.",
     Entry::tool(&ludwig::LEDS, leds_tool, Call::new(leds_call, r#"{"item":"wall","glow":"warm_white"}"#))
         .controls(&[Control::Glow]),
     &[

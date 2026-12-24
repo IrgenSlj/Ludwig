@@ -27,6 +27,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
 pub(crate) const MAKE_BLOCK_COMMAND: Command = Command::new(
+    "Makes one block of items, to be placed many times.",
     Entry::tool(
         &ludwig::MAKE_BLOCK,
         make_tool,
@@ -36,6 +37,7 @@ pub(crate) const MAKE_BLOCK_COMMAND: Command = Command::new(
 );
 
 pub(crate) const PLACE_BLOCK_COMMAND: Command = Command::new(
+    "Places a copy of a block, which follows it.",
     Entry::tool(
         &ludwig::PLACE_BLOCK,
         place_tool,
@@ -62,6 +64,7 @@ pub(crate) const PLACE_BLOCK_COMMAND: Command = Command::new(
 );
 
 pub(crate) const TAKE_APART_COMMAND: Command = Command::new(
+    "Turns a copy of a block into plain items.",
     Entry::tool(&ludwig::TAKE_APART, apart_tool, Call::new(apart_call, r#"{"item":"door"}"#)),
     &[fields::ITEM],
 );

@@ -17,6 +17,7 @@ use crate::combine::{live, outline, part, under};
 use crate::length::Length;
 
 pub(crate) const SHELL_COMMAND: Command = Command::new(
+    "Hollows a solid out to a wall.",
     Entry::tool(&ludwig::SHELL, shell_tool, Call::new(shell_call, r#"{"part":"part","thick":20,"open":["front"]}"#)),
     &[
         fields::PART,
@@ -32,6 +33,7 @@ pub(crate) const SHELL_COMMAND: Command = Command::new(
 );
 
 pub(crate) const RIM_COMMAND: Command = Command::new(
+    "Rounds or cuts off the edges at one end of a solid.",
     Entry::tool(&ludwig::RIM, rim_tool, Call::new(rim_call, r#"{"part":"part","face":"front","cut":5}"#)),
     &[
         fields::PART,

@@ -21,6 +21,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Repeats items in rows and columns, or round a point.",
     Entry::tool(
         &ludwig::ARRAY,
         tool,

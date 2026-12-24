@@ -23,6 +23,7 @@ use crate::refs::TOL;
 use crate::tool::{picked, target};
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Moves every corner inside a window; the lines to the others follow.",
     Entry::tool(
         &ludwig::STRETCH,
         tool,

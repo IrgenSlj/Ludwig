@@ -18,6 +18,7 @@ use crate::family::given;
 use crate::levels::named;
 
 pub(crate) const COMMAND: Command = Command::new(
+    "Says what a solid is: its name, number, role, material, level and other facts.",
     Entry::program(
         &ludwig::DESCRIBE,
         Call::new(

@@ -3,3 +3,4 @@
 mod lifecycle;
 mod modes;
 mod registry;
+mod search;
