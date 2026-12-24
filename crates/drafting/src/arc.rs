@@ -102,6 +102,7 @@ fn bow(a: Point2, b: Point2, height: f64) -> Result<Arc, Refusal> {
 struct ArcTool {
     mode: usize,
     refs: Vec<Ref>,
+    hover: Option<Point2>,
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
@@ -158,14 +159,8 @@ fn over(a: Point2, b: Point2, at: Point2) -> f64 {
     (b - a).cross(at - a) / a.distance(b)
 }
 
-impl Tool for ArcTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return self.abort(),
-            _ => return Outcome::default(),
-        };
+impl ArcTool {
+    fn choose(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
         let (curves, hit) = target(p, cx, None, &[]);
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let Ok(points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
@@ -192,12 +187,27 @@ impl Tool for ArcTool {
         }
         Outcome::draft(draft)
     }
+}
+
+impl Tool for ArcTool {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        match *ev {
+            Event::End { p, .. } => self.choose(p.at, true, cx),
+            Event::Move { p } | Event::Hover { p } => {
+                self.hover = Some(p.at);
+                self.choose(p.at, false, cx)
+            }
+            Event::Cancel => self.abort(),
+            _ => Outcome::default(),
+        }
+    }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match act {
             Act::Cycle => {
                 self.mode = (self.mode + 1) % 4;
-                self.abort()
+                self.refs.clear();
+                self.hover.map_or_else(Outcome::clear, |at| self.choose(at, false, cx))
             }
             Act::Measure(n) => match self.measured(*n, cx) {
                 Some(arc) => self.keep(arc.and_then(path), cx),
@@ -213,6 +223,7 @@ impl Tool for ArcTool {
 
     fn abort(&mut self) -> Outcome {
         self.refs.clear();
+        self.hover = None;
         Outcome::clear()
     }
 

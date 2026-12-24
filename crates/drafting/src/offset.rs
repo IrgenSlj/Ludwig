@@ -187,7 +187,6 @@ impl OffsetTool {
             Ok((made, ..)) if place && made.is_empty() => Outcome::refusal("pick to one side of the path"),
             Ok((made, ink, scale)) if place => {
                 self.source = None;
-                self.hover = None;
                 Outcome::commit(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
             }
             Ok((made, ink, scale)) => {
@@ -233,11 +232,7 @@ impl Tool for OffsetTool {
                 self.hover = Some(p.at);
                 self.choose(p.at, false, cx)
             }
-            Event::Cancel => {
-                self.source = None;
-                self.hover = None;
-                Outcome::clear()
-            }
+            Event::Cancel => self.abort(),
             _ => Outcome::default(),
         }
     }
@@ -251,6 +246,19 @@ impl Tool for OffsetTool {
             _ => return Outcome::default(),
         }
         self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+    }
+
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        (self.source, self.hover) = (None, None);
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.source.is_some()
     }
 
     fn status(&self) -> Status {

@@ -126,8 +126,12 @@ impl Tool for Liner {
         Status { choice: Some([usize::from(self.one_way), 2]), ..Status::default() }
     }
 
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
     fn abort(&mut self) -> Outcome {
-        self.from = None;
+        (self.from, self.hover) = (None, None);
         Outcome::clear()
     }
 

@@ -1,7 +1,7 @@
 line 0: c42c5 da38e 27b08 41d4b 69609 55e3e 2865f 056f5 4cd22 4d9e6 f4fd8 8ac24
 polyline 0: aa610 30eb7 ca9ed 3cbcd 64933 3e517 e1bd6 74712 a3f2f 8b9ce 655cd a8964
-construction_line 0: d95e3 e7359 d5f47 779e9 67f5d e7359 08862 e7359 e7359 d4236 d06db 117c8
-construction_line 1: 5b4c6 f7d35 3de3d f6850 6b6df f7d35 8a297 f7d35 f7d35 f994d e833a d1114
+construction_line 0: d95e3 e7359 d5f47 779e9 67f5d e7359 08862 e7359 df902 e7359 6bfdb 73ca0
+construction_line 1: 5b4c6 f7d35 3de3d f6850 6b6df f7d35 8a297 f7d35 5caf5 f7d35 64acc 75bc4
 circle 0: b41ff 73625 de5f7 7b5b2 dbab5 73625 aba70 73625 fcf46 73625 28074 ae8e0
 circle 1: 49252 acdf2 3c91f 76959 825fa acdf2 07646 acdf2 6b48d a8f01 bb9a4 82ef1
 circle 2: d9a8f 623ba 94d7c 623ba a739a 54d9f 623ba 623ba 623ba 623ba eb400 d636b
