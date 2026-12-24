@@ -435,7 +435,7 @@ impl ToJson for Chrome {
             .field("prefs", &self.prefs)
             .field("notice", &self.notice)
             .field_if(self.line.is_some(), "line", &self.line)
-            .field_if(!self.agent.is_empty(), "accent", &Colour(ACCENT.0 >> 8).to_string())
+            .field_if(!self.agent.is_empty() || self.ai.away.is_some(), "accent", &Colour(ACCENT.0 >> 8).to_string())
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
             .field_if(LUDWIG, "ai", &self.ai);
     }

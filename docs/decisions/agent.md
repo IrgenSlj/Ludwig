@@ -89,13 +89,25 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 ## An agent opens any sheet, and changes elsewhere wait for a yes (V104, V157, G4, 2026-12-24)
 
 - **Decision:** in an open window an agent works on the sheet it names, and until then on the person's. It reads and measures there
-  freely; the person's window and what they draw stay where they are. What it changes on a sheet that is not open waits for a
+  freely; what the person draws stays as it is. What it changes on a sheet that they did not open themselves waits for a
   yes, as a deletion does, whatever the host allows. The proposal names the sheet and has a key that goes there; going is no yes.
-- **What counts as elsewhere:** another sheet than the open one, when it is proposed or when it is to be saved; a new figure or a file read in;
+- **What counts as elsewhere:** another sheet than the one the person opened last, when it is proposed or when it is to be saved; a new figure or a file read in;
   and taking back a step that was made on another sheet. A section, a plan or a block that a row makes beside its own work is
   told in the proposal and waits for nothing more.
 - **Where:** the pad decides it (`Pad::propose_on`, `Pad::asks`), so no host can leave it out. The refusal `other_sheet` is gone.
-- **Rejected:** turning the person's window to the agent's sheet (it would take the drawing from under their hand).
+- **Since then:** the window goes along with the agent ([below](#the-window-goes-along-with-the-agent-until-the-persons-hand-is-on-it-v166-2026-12-24)).
+
+## The window goes along with the agent until the person's hand is on it (V166, 2026-12-24)
+
+- **Decision:** the window opens the sheet the agent works on, from the start and with no key pressed, so that the person sees what it
+  does. A press, a scroll or a command of theirs keeps the window where it is from then on. A label under the view's name then says
+  where the agent is ("The agent is on Plan"), and a press on it takes the window along again. In a window of several parts the part
+  that shows the agent's sheet is worked on, and each part keeps what it shows.
+- **Why:** the owner, at the first test with an agent: "the user needs to see what the ai is doing in real time, this is team work". The hand that pauses it
+  meets the old objection, a drawing taken from under the hand.
+- **What it does not change:** a yes. A sheet the window went to with the agent is not one the person opened, so a change there still waits for them.
+- **Where:** the pad (`pad/agent.rs`, `Along`); the program says its sheet with every `read` (`on`).
+- **Would reverse:** people who are moved while they only look: then a window follows on request, or again after a quiet while.
 
 ## Several rows are one step in one call, all or none (G4, 2026-12-24)
 

@@ -21,8 +21,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   `bad_answer`.
 - **Another sheet** (L5): `inspect` with a `sheet` works on it from then on, so a program with a saved book draws in a
   figure and on the page that shows it. It stays there when the file is read again. Beside a person it
-  starts where they are, and what it opens leaves their window as it is (`person_on` names their sheet). A change on a sheet they
-  do not have open waits for their yes, whatever the host allows (V157).
+  starts where they are, and their window goes along to what it opens until their own hand is on the drawing (V166; `person_on` names the
+  sheet that is open there). A change on a sheet they did not open themselves waits for their yes, whatever the host allows (V157).
 - **A label** (D1): the row `text` letters a text at a height, its first base line starting at a point or its box centred on
   one; with an `item` that label says something else. A character the lettering lacks is refused by name. A figure's
   label goes on the page that shows it, since a view shows no text.

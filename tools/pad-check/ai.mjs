@@ -81,6 +81,29 @@ try {
   check(got.at.left <= 12 && got.wide - got.at.right <= 12, `a phone's whole width: ${got.at.left} to ${got.at.right} of ${got.wide}`);
   check(apart(got.key, got.line) && apart(got.at, got.key) && apart(got.at, got.line), 'its keys stay free there too');
   await shoot(tab, 'phone');
+
+  // Where the agent is while the window stays on another sheet: under the view's name and over the AI window, at every size.
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    send({ do: 'ai', tab: 'mcp' });
+    send({ do: 'new_figure', name: 'The ground floor with its garden and the street before it' });
+    const { sheets, sheet } = pad.chrome();
+    pad.answer(JSON.stringify({ ask: 'read', known: null, on: sheet }));
+    send({ do: 'select', sheet: sheets.find((s) => s.id !== sheet).id });
+  });
+  const where = () => {
+    const box = (q) => (({ left, right, top, bottom }) => ({ left, right, top, bottom }))(document.querySelector(q).getBoundingClientRect());
+    return { says: document.querySelector('#agent-at').textContent, at: box('#agent-at'), name: box('.view-key'), window: box('#agent'), rail: box('#rail'), wide: innerWidth };
+  };
+  for (const [name, w, h] of [['phone', 390, 844], ['tablet', 912, 1368], ['mac', 1440, 900]]) {
+    await tab.size(w, h);
+    const g = await until(tab, where, (g) => g.wide === w && g.at.right > 0, `where the agent is, on a ${name}`);
+    check(g.says.startsWith('The agent is on The ground floor'), `it names the sheet: ${g.says}`);
+    check(apart(g.at, g.name) && apart(g.at, g.window) && g.at.left > g.rail.right && g.at.right <= w, `and covers nothing on a ${name}: ${JSON.stringify(g)}`);
+    await shoot(tab, `at-${name}`);
+  }
+  await choose(tab, 'No AI');
+  await until(tab, () => document.querySelector('#agent-at').hidden, (gone) => gone, 'with No AI nobody is anywhere');
   await tab.size(1200, 800);
 
   // Opened by a program: the link stands from the start, stops with No AI and comes back with MCP.

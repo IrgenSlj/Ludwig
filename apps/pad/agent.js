@@ -28,6 +28,9 @@ const LINK = {
   refused: 'Not connected: the program no longer knows this window.',
 };
 
+/** With the link so, no program works on this drawing. */
+const APART = ['lost', 'taken', 'refused'];
+
 /** How one before ended, as the list says it. */
 const ENDED = {
   saved: () => 'Saved',
@@ -43,11 +46,18 @@ export class Agent {
     this.list = h('div', { class: 'proposed' });
     el.append(this.tabs, this.list);
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
-    document.body.append(this.key);
+    // Under the view's name: where the agent is while the person's hand keeps the window on another sheet. It takes them there.
+    this.away = h('button', { type: 'button', id: 'agent-at', class: 'flat', hidden: '', onclick: () => this.along() });
+    document.body.append(this.key, this.away);
   }
 
   toggle() {
     this.send({ do: 'ai', open: !this.el.classList.contains('on') });
+  }
+
+  /** The window goes along with the agent from now on. */
+  along() {
+    this.send({ do: 'ai', follow: true });
   }
 
   /** For the page a program opened: `chosen(tab)` hears which tab is on, now and at each change, and `call` asks the program. */
@@ -61,6 +71,7 @@ export class Agent {
     };
     this.chosen(this.tab ?? 'none');
     this.shown = '';
+    this.along();
     if (this.state) this.render(this.state);
   }
 
@@ -89,6 +100,12 @@ export class Agent {
     this.key.setAttribute('aria-pressed', String(ai.open));
     this.el.classList.toggle('on', ai.open);
     document.body.style.setProperty('--agent', s.accent ?? 'var(--ink)');
+    const at = APART.includes(this.link) ? null : s.sheets.find((sh) => sh.id === ai.away);
+    this.away.hidden = !at;
+    if (at) {
+      this.away.textContent = `The agent is on ${at.name}`;
+      this.away.title = `Go to ${at.name}, and along with the agent until you draw or move the view`;
+    }
     if (!ai.open) return;
     const chat = tab === 'local' ? this.chat : null;
     const all = tab === 'none' ? [] : (s.agent ?? []);
@@ -110,7 +127,7 @@ export class Agent {
       this.chatOn = chat;
       this.el.replaceChildren(this.tabs, ...(chat?.head ?? []), this.list, ...(chat ? [chat.foot] : []));
     }
-    this.list.replaceChildren(...(open ? this.asks(open, s.sheet, words?.value ?? '') : []));
+    this.list.replaceChildren(...(open ? this.asks(open, s, words?.value ?? '') : []));
     if (words) this.list.querySelector('input').focus();
     if (before.length) {
       const list = before.map((one) => `<li>${esc(one.summary)}<small>${ENDED[one.stand](one)}</small></li>`).join('');
@@ -120,7 +137,7 @@ export class Agent {
     }
   }
 
-  asks({ proposal, summary, ok, on }, sheet, typed) {
+  asks({ proposal, summary, ok, on }, { sheet, ai }, typed) {
     const words = h('input', {
       type: 'text', maxlength: '500', placeholder: 'What should change?', 'aria-label': 'What should change, for the agent',
       onkeydown: (e) => {
@@ -138,7 +155,7 @@ export class Agent {
     row.append(h('button', { type: 'button', class: 'no', onclick: () => answer(false) }, 'No'), words);
     // It may be on a sheet that is not open: the person can go there to look, which is no yes.
     if (on !== sheet) {
-      const go = () => this.send({ do: 'select', sheet: on });
+      const go = () => (on === ai.away ? this.along() : this.send({ do: 'select', sheet: on }));
       row.append(h('button', { type: 'button', class: 'there', onclick: go }, 'Go to its sheet'));
     }
     return [h('span', { class: 'label' }, 'The agent proposes'), h('p', { class: 'asks', role: 'status' }, esc(summary)), row];

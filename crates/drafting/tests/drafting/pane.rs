@@ -87,6 +87,27 @@ fn the_same_sheet_may_be_seen_twice_near_and_far() {
     assert_eq!((r.pad.viewport().px_per_unit, near.view()[0]), (close, far));
 }
 
+/// The window went along with a program to the sheet that another part shows: that part is worked on from where it shows the
+/// sheet, the other one keeps what the person was on, and no hand of theirs was in it.
+#[test]
+fn a_part_takes_over_where_the_window_went_along_to_its_sheet() {
+    let mut r = rig();
+    let mut other = pane(&r, "frame");
+    other.wheel(p(150.0, 100.0), p(0.0, -200.0), Mods { ctrl: true, ..Mods::default() });
+    let (theirs, mine) = (other.view()[0], r.pad.viewport().px_per_unit);
+    r.cmd(r#"{"do":"ai","follow":true}"#);
+    r.pad.answer(r#"{"ask":"read","known":null,"on":"frame"}"#);
+    assert_eq!((r.pad.active_sheet(), r.pad.chrome().ai.along), (&sid("frame"), true));
+    r.pad.work_in(&mut other);
+    assert_eq!((r.pad.active_sheet(), other.sheet()), (&sid("frame"), &sid("sill")));
+    assert_eq!((r.pad.viewport().px_per_unit, other.view()[0]), (theirs, mine), "each keeps its place");
+    assert!(r.pad.chrome().ai.along, "the window still goes along");
+    r.pad.work_in(&mut other);
+    let ai = r.pad.chrome().ai;
+    assert_eq!((r.pad.active_sheet(), ai.along), (&sid("sill"), false), "a press in the other part is the hand");
+    assert_eq!(ai.away, Some(sid("frame")));
+}
+
 #[test]
 fn a_fit_fills_the_part_of_the_window_that_is_worked_in() {
     let mut r = rig();

@@ -598,6 +598,7 @@ impl Pad {
         self.cache = Default::default();
         self.scene.reset();
         self.away.clear();
+        self.along = Default::default();
         self.places.forget();
         match self.top() {
             Some(top) => self.sheet = top,

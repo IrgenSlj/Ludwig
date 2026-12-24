@@ -11,6 +11,7 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use ludwig_book::keyed::Keyed;
 use ludwig_book::model::SheetId;
 use ludwig_book::paint::Rgba;
+use ludwig_book::view::Viewport;
 
 /// What a proposal is drawn in: no pen's own colour, and not a selection's.
 pub(super) const ACCENT: Rgba = Rgba(0xd614_a8ff);
@@ -109,6 +110,8 @@ pub struct AiView {
     pub waits: bool,
     /// The sheet the program works on, where another one is open.
     pub away: Option<SheetId>,
+    /// The window went along to the program's sheet, and the person's hand has not been on the drawing since.
+    pub along: bool,
 }
 
 impl ToJson for AiView {
@@ -116,7 +119,7 @@ impl ToJson for AiView {
         let away = self.away.as_ref().map(|on| &on.0);
         let mut o = out.obj();
         o.field("open", &self.open).field("tab", &self.tab).field("waits", &self.waits);
-        o.field_if(away.is_some(), "away", &away);
+        o.field_if(away.is_some(), "away", &away).field_if(self.along, "along", &self.along);
     }
 }
 
@@ -130,12 +133,15 @@ pub(super) struct Along {
     stays: bool,
     /// The sheet the person had open when the window went along: still the only one they opened themselves.
     from: Option<SheetId>,
+    /// What was in sight before it went along last, for the part of the window that takes it over ([`Pad::work_in`]).
+    pub(super) before: Option<(SheetId, Viewport)>,
 }
 
 impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
         let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
-        AiView { open: self.ai.open, tab: self.ai.tab, waits: self.waiting().is_some(), away }
+        let (waits, along) = (self.waiting().is_some(), self.along.from.is_some());
+        AiView { open: self.ai.open, tab: self.ai.tab, waits, away, along }
     }
 
     /// The program works on this sheet from now on; with none it is where the person is.
@@ -154,13 +160,14 @@ impl Pad {
     fn go_along(&mut self) {
         let Some(on) = self.ai_view().away else { return };
         self.along.from.get_or_insert_with(|| self.sheet.clone());
+        self.along.before = Some((self.sheet.clone(), self.view));
         self.put_down();
         self.turn_to(on);
     }
 
     /// The person's hand is on the drawing: the sheet that is open is theirs, and the window stays.
     pub(super) fn hand_on(&mut self) {
-        (self.along.stays, self.along.from) = (true, None);
+        self.along = Along { on: self.along.on.take(), stays: true, ..Along::default() };
     }
 
     /// The sheet the person opened themselves last.
@@ -185,6 +192,9 @@ impl Pad {
         }
         self.ai_shut = open.map_or(self.ai_shut, |open| !open);
         let left = tab.is_some() && tab != self.ai.tab;
+        if left {
+            self.along.on = None;
+        }
         self.ai.open = open.unwrap_or(self.ai.open);
         self.ai.tab = tab.or(self.ai.tab);
         self.ai.model = model.or(self.ai.model.take());

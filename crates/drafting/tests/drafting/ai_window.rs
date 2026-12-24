@@ -121,4 +121,10 @@ fn the_window_goes_where_the_program_works_until_the_hand_takes_over() {
     // They go there themselves: nothing more to tell.
     r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
     assert_eq!(seen(&r), at(&plan, None));
+
+    // With No AI nobody is anywhere.
+    works_on(&mut r, &first);
+    assert_eq!(seen(&r), at(&plan, Some(&first)));
+    r.cmd(r#"{"do":"ai","tab":"none"}"#);
+    assert_eq!(seen(&r), at(&plan, None));
 }

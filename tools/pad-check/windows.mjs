@@ -107,6 +107,22 @@ try {
   check((await on(tab, () => window.pad.solids.meshes.size)) === 1, 'windows: two 3D views share one upload of the solid');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-4.png`, Buffer.from(await tab.shot(), 'base64'));
 
+  // An agent opens the sheet of another part: that part is worked on, and each keeps what it shows.
+  await press(tab, '.view-key', 'Frame');
+  await press(tab, '#views button', 'Plan');
+  const now = await until(tab, parts, (p) => p === four.replace('Frame*', 'Plan*').replace('| Plan', '| Frame'), 'windows: another drawing in the first part');
+  const opens = (name) => {
+    const { pad, send } = window.pad;
+    send({ do: 'ai', follow: true });
+    pad.answer(JSON.stringify({ ask: 'read', known: null, on: pad.chrome().sheets.find((s) => s.name === name).id }));
+  };
+  await on(tab, opens, 'Frame');
+  await until(tab, parts, (p) => p === now.replace('Plan*', 'Plan').replace('| Frame', '| Frame*'), 'windows: an agent works in the part that shows its sheet');
+  await on(tab, opens, 'Plan');
+  await until(tab, parts, (p) => p === now, 'windows: and back');
+  await press(tab, '#views button', 'Frame'); // the list is open still
+  await until(tab, parts, (p) => p === four.replace('Plan', 'Frame'), 'windows: as before');
+
   // A 3D view is turned where it lies: the tool and the other views stay.
   const looks = () => window.pad.solids.views.map((v) => [...v.looks].join());
   const [one, two] = await on(tab, looks);

@@ -2,7 +2,8 @@
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
 // The parts, in tools/pad-check/: the pad's module, then the drafting, analysis and files modules, then the
-// page beside a program and, in the system's browser, its proposal and the person's answer, a typed label, a title block, a DXF file read in, the lists of
+// page beside a program and, in the system's browser, its proposal and the person's answer, the program itself with the page
+// and an agent, a typed label, a title block, a DXF file read in, the lists of
 // sheets and layers, where the page keeps its book, its 3D with its looks and the parts of
 // its window, and the house that comes with it.
 
@@ -17,6 +18,7 @@ import './pad-check/autosave.mjs';
 import './pad-check/beside.mjs';
 import './pad-check/agent.mjs';
 import './pad-check/ai.mjs';
+import './pad-check/program.mjs';
 
 // The parts that open a browser come after the timed ones above: six browsers starting beside the pen once made its slowest
 // inputs three times slower (2026-12-22). They run a few at a time. All at once, forty browsers shared the four cores of

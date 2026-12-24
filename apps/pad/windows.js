@@ -92,8 +92,10 @@ export class Windows {
       return this.whole(solid ? this.now.parts.find((p) => !flat(p)) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
     }
     if (worked && worked.sheet !== s.sheet) {
-      // Opened elsewhere, such as in the layers: a part that had it gets what was worked on.
       const other = this.now.parts.find((p) => p !== worked && p.sheet === s.sheet);
+      // The window went along with an agent: the part that shows its sheet is worked on, and each keeps what it shows.
+      if (other && s.ai?.along) return this.work(this.now.parts.indexOf(other));
+      // Opened elsewhere, such as in the layers: a part that had it gets what was worked on.
       if (other) other.sheet = worked.sheet;
       worked.sheet = s.sheet;
       this.set(this.now);

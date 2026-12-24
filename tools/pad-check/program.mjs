@@ -1,0 +1,116 @@
+// The whole of it together: the program opens a drawing in a window, and an agent works on it beside a person. Every other
+// part plays one of the three; here the program, the page and the agent's own messages are real. What the two cannot do in
+// one another's place shows only here: the page's module once read no DXF file, and no check knew (2026-12-24).
+
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { launch } from '../browser.mjs';
+import { check } from './common.mjs';
+import { on, ready, until, wait } from './page.mjs';
+
+const root = new URL('../../', import.meta.url).pathname;
+const PROGRAM = process.env.LUDWIG ?? join(root, 'target/debug/ludwig');
+if (!process.env.LUDWIG) {
+  const { status } = spawnSync('cargo', ['build', '-q', '--locked', '-p', 'ludwig-cli'], { cwd: root, stdio: 'inherit' });
+  check(status === 0, 'program: it builds');
+}
+
+const folder = mkdtempSync(join(tmpdir(), 'ludwig-program-'));
+const drawing = join(folder, 'house.mies');
+// A home of its own: the check neither reads nor writes the settings of who runs it.
+const env = { ...process.env, HOME: folder, XDG_CONFIG_HOME: '' };
+check(spawnSync(PROGRAM, ['draft', 'new', drawing], { env }).status === 0, 'program: a new drawing');
+const program = spawn(PROGRAM, ['draft', 'open', drawing, '--page', join(root, 'apps/pad'), '--until', 'stdin-closes'], {
+  env, stdio: ['pipe', 'ignore', 'pipe'],
+});
+const said = await new Promise((told, fail) => {
+  createInterface({ input: program.stderr }).once('line', told);
+  program.once('exit', (code) => fail(new Error(`the program ended with ${code}`)));
+});
+const link = said.replace(/^drawing: /, '');
+const [address, token] = [new URL(link).origin, link.split('#')[1]];
+
+let session;
+/** What an agent sends, and the program's answer to it. */
+const message = async (method, params, id = 1) => {
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(session && { 'Mcp-Session-Id': session }) };
+  const got = await fetch(`${address}/mcp`, { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', id, method, params }) });
+  session = got.headers.get('mcp-session-id') ?? session;
+  return got.status === 202 ? null : (await got.json()).result;
+};
+/** Calls a tool: what it says, or the refusal. */
+const call = async (name, args) => {
+  const { structuredContent, content, isError } = await message('tools/call', { name, arguments: args });
+  return isError ? { refused: JSON.parse(content[0].text) } : structuredContent;
+};
+const inspect = (args) => call('inspect', { what: 'items', ...args });
+const propose = async (sheet, row, args) => {
+  const { revision } = await inspect({ sheet });
+  return call('propose', { revision, sheet, row, args });
+};
+
+const browser = launch();
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(link);
+  await ready(tab);
+  const window_ = () => {
+    const { sheet, sheets, ai } = window.pad.pad.chrome();
+    const at = document.querySelector('#agent-at');
+    return { on: sheets.find((s) => s.id === sheet).name, tab: ai.tab, yes: !!document.querySelector('#agent .yes'), at: at.hidden ? null : at.textContent };
+  };
+  const press = (selector) => on(tab, (selector) => document.querySelector(selector).click(), selector);
+  const seen = await until(tab, window_, (w) => w.tab === 'mcp', 'program: its page is open to agents');
+  await message('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'check', version: '1' } });
+  await message('notifications/initialized', undefined, undefined);
+  const first = await inspect({});
+  check(first.revision !== undefined && !first.refused, `program: the agent reads the drawing: ${JSON.stringify(first).slice(0, 200)}`);
+
+  /** The agent proposes, the person says yes in the window, and the agent hears it. */
+  const agreed = async (sheet, row, args, what) => {
+    const made = await propose(sheet, row, args);
+    check(made.ok, `program: ${what} is proposed: ${JSON.stringify(made).slice(0, 300)}`);
+    const saved = call('commit', { proposal: made.proposal });
+    await until(tab, window_, (w) => w.yes, `program: ${what} waits for a yes`);
+    await press('#agent .yes');
+    const { revision, refused } = await saved;
+    check(revision !== undefined, `program: ${what} is saved: ${JSON.stringify(refused)}`);
+  };
+  const id = async (name) => (await call('inspect', { what: 'sheets' })).record.rows.find((s) => s.name === name)?.id;
+
+  // A DXF file goes in as a figure, and the window goes to a figure as the agent opens it.
+  const file = readFileSync(join(root, 'crates/book/tests/golden/figure.dxf'), 'utf8');
+  await agreed(first.sheet, 'import_dxf', { dxf: file, name: 'Survey', unit: 'mm' }, 'a DXF file');
+  await agreed(first.sheet, 'new_figure', { name: 'Plan' }, 'a new figure');
+  const [survey, plan] = [await id('Survey'), await id('Plan')];
+  check(survey && plan, `program: both are in the drawing: ${survey}, ${plan}`);
+  check((await on(tab, window_)).on === seen.on, 'program: the window is where it was');
+  await inspect({ sheet: survey });
+  await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: the window goes to the sheet the agent opens');
+  await inspect({ sheet: plan });
+  await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and to the next');
+
+  // The person moves the view: the window stays, says where the agent is, and one press takes it there.
+  await tab.mouse('mouseWheel', 600, 400, { deltaX: 0, deltaY: 60 });
+  await inspect({ sheet: survey });
+  await until(tab, window_, (w) => w.on === 'Plan' && w.at === 'The agent is on Survey', 'program: the hand on the drawing keeps the window');
+  await press('#agent-at');
+  await until(tab, window_, (w) => w.on === 'Survey' && !w.at, 'program: one press goes there');
+  await inspect({ sheet: plan });
+  await until(tab, window_, (w) => w.on === 'Plan', 'program: and along again from then on');
+
+  // All of it is in the file, and a program that is gone leaves the window saying so.
+  const names = () => spawnSync(PROGRAM, ['draft', 'sheets', drawing], { env, encoding: 'utf8' }).stdout;
+  for (let i = 0; i < 100 && !(names().includes('Survey') && names().includes('Plan')); i++) await wait(50);
+  check(names().includes('Survey') && names().includes('Plan'), `program: the file has both: ${names()}`);
+} finally {
+  await browser.close();
+  program.removeAllListeners('exit');
+  program.stdin.end();
+  rmSync(folder, { recursive: true, force: true });
+}
+for (const error of browser.thrown) check(false, `program: the page threw: ${error}`);
