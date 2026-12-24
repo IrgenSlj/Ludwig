@@ -6,6 +6,7 @@ use crate::Command;
 use crate::call::curves;
 use crate::fields;
 use crate::refs::{CurveRef, Ref, TOL};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::tool::{picked, target};
 use crate::transform::carried_item;
 use ludwig_book::cache::Derived;
@@ -24,7 +25,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool, under};
 
 pub(crate) const MAKE_BLOCK_COMMAND: Command = Command::new(
     "Makes one block of items, to be placed many times.",
@@ -286,29 +287,27 @@ pub(crate) fn pick(at: Point2, last: Option<Point2>, cx: &mut Cx) -> (Point2, Dr
 struct Make(Vec<ItemId>);
 
 pub(crate) fn make_tool() -> Box<dyn Tool> {
-    Box::new(Make(Vec::new()))
+    hand(Make(Vec::new()))
 }
 
-impl Tool for Make {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::Hover { p } | Event::Move { p } => Outcome::draft(pick(p.at, None, cx).1),
-            Event::End { p, .. } => {
-                let base = pick(p.at, None, cx).0;
-                match figure(cx).map(|_| make(cx, &self.0, base, None)) {
-                    Ok(Ok(edits)) => Outcome::done(edits),
-                    Ok(Err(_)) => Outcome::refusal(NOTHING),
-                    Err(why) => Outcome::refusal(why),
-                }
-            }
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
+impl Steps for Make {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(None)
+    }
+
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if !take {
+            return shown(mark, None);
+        }
+        match figure(cx).map(|_| make(cx, &self.0, at, None)) {
+            Ok(Ok(edits)) => Outcome::done(edits),
+            Ok(Err(_)) => Outcome::refusal(NOTHING),
+            Err(why) => Outcome::refusal(why),
         }
     }
 
-    fn hand(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
-        self.0 = items;
-        Outcome::clear()
+    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
+        Some(&mut self.0)
     }
 
     fn selection(&self) -> Vec<ItemId> {
@@ -322,14 +321,6 @@ impl Tool for Make {
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new("Pick the base: the point the block is placed by")
     }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
-    }
 }
 
 /// Each pick places a copy; Tab takes the next block, a number turns it.
@@ -338,15 +329,18 @@ struct Placer {
     which: usize,
     count: usize,
     turn: f64,
-    hover: Option<Point2>,
 }
 
 pub(crate) fn place_tool() -> Box<dyn Tool> {
-    Box::new(Placer::default())
+    hand(Placer::default())
 }
 
-impl Placer {
-    fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
+impl Steps for Placer {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(None)
+    }
+
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let book = cx.book;
         let fits: Vec<&Sheet> = placed::figures(book).filter(|s| placed::is_block(s)).collect();
         self.count = fits.len();
@@ -354,50 +348,28 @@ impl Placer {
         let block = figure(cx).and_then(|_| fits.get(self.which).map(|s| s.id()).ok_or(NO_BLOCK));
         let block = match block {
             Ok(block) => block,
-            Err(why) if place => return Outcome::refusal(why),
+            Err(why) if take => return Outcome::refusal(why),
             Err(_) => return Outcome::clear(),
         };
-        let (at, mark) = pick(at, None, cx);
         let laid = Laid { at, turn: self.turn, size: 1.0, mirrored: false };
-        if place {
+        if take {
             let id = cx.ids.item(cx.book.sheet(cx.sheet));
             return copied(cx, id, &block, laid, cx.layer.clone())
                 .map_or_else(|_| Outcome::refusal(NO_BLOCK), Outcome::commit);
         }
-        let mut draft = Draft::default();
-        if let Ok((view, place)) = view(&block, laid) {
-            draft.parts.extend(placed::parts(book, cx.print(), &view, place, cx.style.pen, None));
-        }
-        draft.parts.extend(mark.parts);
-        Outcome::draft(draft)
-    }
-}
-
-impl Tool for Placer {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => {
-                self.hover = None;
-                Outcome::clear()
-            }
-            _ => Outcome::default(),
-        }
+        let copy = view(&block, laid).map(|(view, at)| placed::parts(book, cx.print(), &view, at, cx.style.pen, None));
+        shown(mark, copy.unwrap_or_default())
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
                 self.turn = json::from_str::<f64>(text).ok().filter(|n| n.is_finite()).unwrap_or(0.0);
             }
             Act::Cycle => self.which += 1,
-            _ => return Outcome::default(),
+            _ => return Heard::Not,
         }
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+        Heard::Again
     }
 
     fn status(&self) -> Status {
@@ -414,58 +386,40 @@ impl Tool for Placer {
             .of(&["block"], "Block", self.which % names.len(), names)
             .number(&["degrees"], "Turned", Number::angle(Some(self.turn)))
     }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
-    }
 }
 
 /// A pick on a copy takes it apart.
 struct Apart;
 
 pub(crate) fn apart_tool() -> Box<dyn Tool> {
-    Box::new(Apart)
+    hand(Apart)
 }
 
-impl Tool for Apart {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (at, now) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
+impl Steps for Apart {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let reach = crate::tool::APERTURE_PX * cx.units_per_px;
         let copy = under(cx, at, reach).into_iter().find(|id| {
             let item = cx.active().and_then(|s| s.item(id));
             matches!(item.map(|i| &i.body), Some(Body::View(v)) if v.copy)
         });
         match copy {
-            Some(id) if now => apart(cx, &id).map_or_else(|_| Outcome::refusal(NO_COPY), Outcome::commit),
+            Some(id) if take => apart(cx, &id).map_or_else(|_| Outcome::refusal(NO_COPY), Outcome::commit),
             Some(id) => {
                 // Its box stands round what the pick will take apart.
                 let bounds = cx.active().and_then(|s| s.item(&id)).and_then(|i| Derived::of(cx.book, i).bounds);
                 let ring = bounds.map(|b| paint::window(&Window { from: b.min, to: b.max }, cx.units_per_px, SELECT));
-                Outcome::draft(Draft { parts: ring.into_iter().collect(), hidden: Vec::new() })
+                shown(None, ring)
             }
-            None if now => Outcome::refusal(NO_COPY),
+            None if take => Outcome::refusal(NO_COPY),
             None => Outcome::clear(),
         }
     }
 
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new("Pick a copy of a block: its lines become the sheet\u{2019}s own")
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

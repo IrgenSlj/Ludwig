@@ -2,7 +2,11 @@
 //! and one that stays follow. What lies wholly in the window moves; a dimension follows the edges it was laid on.
 
 use crate::Command;
+use crate::call::two;
+use crate::cut::{placed_path, refusal};
 use crate::fields;
+use crate::refs::TOL;
+use crate::steps::{Found, Steps, Takes, hand};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Window;
@@ -13,15 +17,8 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::edge::pulled;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Cx, Draft, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
-
-use crate::call::two;
-use crate::cut::{placed_path, refusal};
-use crate::mark;
-use crate::refs::TOL;
-use crate::tool::{picked, target};
-use crate::touch::{Touch, then};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Moves every corner inside a window; the lines to the others follow.",
@@ -89,76 +86,58 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Stretch(Vec::new(), Touch::default()))
+    hand(Stretch(Vec::new()))
 }
 
 /// The window's corners, or a drag over it, then from where to where.
-struct Stretch(Vec<Point2>, Touch);
+struct Stretch(Vec<Point2>);
 
-impl Stretch {
-    fn at(&mut self, p: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        if let [] | [_] = self.0[..] {
-            let mut draft = Draft::default();
-            if let Some(&from) = self.0.first() {
-                draft.parts.push(paint::window(&Window { from, to: p }, cx.units_per_px, paint::SELECT));
-            }
-            if place {
-                self.0.push(p);
-                if let [a, b] = self.0[..]
-                    && let Err(why) = stretched(cx, [a, b], Vec2::ZERO)
-                {
-                    self.0.clear();
-                    return Outcome::refusal(why);
-                }
-            }
-            return Outcome::draft(draft);
-        }
-        let (curves, hit) = target(p, cx, self.0.get(2).copied(), &[]);
-        let (at, _) = picked(p, &curves, hit.as_ref());
+impl Steps for Stretch {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        if self.0.len() < 2 { Takes::Side } else { Takes::Place(self.0.get(2).copied()) }
+    }
+
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let mut draft = Draft::default();
-        if let [a, b, base] = self.0[..] {
-            match stretched(cx, [a, b], at - base) {
-                Ok(items) if place => {
-                    self.0.clear();
-                    return Outcome { draft: Some(Draft::default()), ..Outcome::commit(edits(cx, items)) };
+        match self.0[..] {
+            [a, b, base] => match stretched(cx, [a, b], at - base) {
+                Ok(items) if take => {
+                    self.forget();
+                    return Outcome::commit(edits(cx, items));
                 }
-                Ok(items) => {
-                    for item in &items {
+                Err(why) if take => return Outcome::refusal(why),
+                items => {
+                    for item in items.iter().flatten() {
                         draft.parts.extend(Derived::on(cx.book, cx.print(), item).parts);
                         draft.hidden.push(ItemId(item.meta.id.clone()));
                     }
                 }
-                Err(why) if place => return Outcome::refusal(why),
-                Err(_) => {}
+            },
+            [from] => {
+                draft.parts.push(paint::window(&Window { from, to: at }, cx.units_per_px, paint::SELECT));
+                if take && let Err(why) = stretched(cx, [from, at], Vec2::ZERO) {
+                    self.forget();
+                    return Outcome::refusal(why);
+                }
             }
-        } else if place {
+            _ => {}
+        }
+        if take {
             self.0.push(at);
         }
-        draft.parts.extend(hit.map(|s| mark::mark(&s, cx.units_per_px)));
+        draft.parts.extend(mark);
         Outcome::draft(draft)
     }
-}
 
-impl Tool for Stretch {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        if let Event::Cancel = ev {
-            self.1 = Touch::default();
-            return Outcome::clear();
-        }
-        let points = self.1.points(ev, cx.units_per_px).into_iter().flatten();
-        points.fold(Outcome::default(), |out, (at, take)| then(out, self.at(at, take, cx)))
+    fn pressed(&self) -> bool {
+        true
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.0.clear();
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         !self.0.is_empty()
     }
 
@@ -175,13 +154,5 @@ impl Tool for Stretch {
         ];
         let step = if self.0.len() == 1 { Step::Corner } else { Step::default() };
         Talk::new(wants[self.0.len().min(3)]).step(step)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

@@ -6,7 +6,7 @@
 use crate::Command;
 use crate::fields;
 use crate::refs::{Ref, TOL};
-use crate::tool::{picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::hit::{Bounds, Window};
@@ -19,7 +19,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Shows a figure on a page at a scale.",
@@ -112,7 +112,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(PlaceView { which: 0, count: 0, scale: Some(USUAL), hover: None, framing: None })
+    hand(PlaceView { which: 0, count: 0, scale: Some(USUAL) })
 }
 
 /// One pick puts the figure's middle on the page; Tab takes the next figure, a number its scale. A box dragged from a
@@ -122,55 +122,6 @@ struct PlaceView {
     which: usize,
     count: usize,
     scale: Option<f64>,
-    hover: Option<Point2>,
-    /// Where a press began on a placed view, and which: a drag from there frames it.
-    framing: Option<(Point2, ItemId)>,
-}
-
-impl PlaceView {
-    fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        self.count = placed::figures(cx.book).count();
-        self.which = self.which.checked_rem(self.count).unwrap_or(0);
-        let book = cx.book;
-        let ready = on_paper(cx)
-            .and_then(|()| placed::figures(book).nth(self.which).ok_or(NO_FIGURE))
-            .and_then(|figure| self.scale.map(|n| (figure, n)).ok_or(NO_SCALE));
-        let (figure, scale) = match ready {
-            Ok(ready) => ready,
-            Err(message) if place => return Outcome::refusal(message),
-            Err(_) => return Outcome::clear(),
-        };
-        let (curves, hit) = target(at, cx, None, &[]);
-        let (at, _) = picked(at, &curves, hit.as_ref());
-        let view = View { titled: true, ..View::whole(figure.id(), scale) };
-        if place {
-            return Outcome::commit(edits(cx, figure, view, at));
-        }
-        let mut parts =
-            placed::parts(book, cx.print(), &view, placed::centred(book, figure, &view, at), cx.style.pen, None);
-        parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
-        Outcome::draft(Draft { parts, hidden: Vec::new() })
-    }
-
-    /// The box from where the press began, all of the figure shown under it until it is let go.
-    fn frame(&self, to: Point2, keep: bool, cx: &mut Cx) -> Option<Outcome> {
-        let (from, id) = self.framing.as_ref()?;
-        let item = cx.active()?.item(id)?;
-        if keep {
-            let there = placed::onto(item).and_then(|onto| Some([onto.unapply(*from)?, onto.unapply(to)?]));
-            let within = there.and_then(Bounds::of).map(|b| Rect { min: b.min, max: b.max });
-            return Some(Outcome::commit(vec![Edit::ShowWithin { sheet: cx.sheet.clone(), id: id.clone(), within }]));
-        }
-        let Body::View(view) = &item.body else { return None };
-        let whole = View { within: None, ..view.clone() };
-        let mut parts = placed::parts(cx.book, cx.print(), &whole, item.place, cx.book.pen(item), None);
-        parts.push(paint::window(
-            &Window { from: *from, to: Point2::new(to.x.max(from.x), to.y) },
-            cx.units_per_px,
-            SELECT,
-        ));
-        Some(Outcome::draft(Draft { parts, hidden: vec![id.clone()] }))
-    }
 }
 
 /// The topmost placed view whose figure lies at a point, seen there or not.
@@ -180,31 +131,50 @@ fn under(at: Point2, cx: &Cx) -> Option<ItemId> {
     views.into_iter().rev().find(there).map(|item| ItemId(item.meta.id.clone()))
 }
 
-impl Tool for PlaceView {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::Begin { p, .. } => {
-                self.framing = under(p.at, cx).map(|id| (p.at, id));
-                Outcome::default()
-            }
-            Event::End { p, tap } => {
-                let framed = tap.is_none().then(|| self.frame(p.at, true, cx)).flatten();
-                self.framing = None;
-                framed.unwrap_or_else(|| self.choose(p.at, true, cx))
-            }
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.frame(p.at, false, cx).unwrap_or_else(|| self.choose(p.at, false, cx))
-            }
-            Event::Cancel => {
-                (self.hover, self.framing) = (None, None);
-                Outcome::clear()
-            }
-            _ => Outcome::default(),
-        }
+impl Steps for PlaceView {
+    fn takes(&mut self, cx: &Cx) -> Takes {
+        // Where it cannot be used there is nothing to look for.
+        if on_paper(cx).is_ok() { Takes::Place(None) } else { Takes::Side }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        self.count = placed::figures(cx.book).count();
+        self.which = self.which.checked_rem(self.count).unwrap_or(0);
+        let book = cx.book;
+        let ready = on_paper(cx)
+            .and_then(|()| placed::figures(book).nth(self.which).ok_or(NO_FIGURE))
+            .and_then(|figure| self.scale.map(|n| (figure, n)).ok_or(NO_SCALE));
+        let (figure, scale) = match ready {
+            Ok(ready) => ready,
+            Err(message) if take => return Outcome::refusal(message),
+            Err(_) => return Outcome::clear(),
+        };
+        let view = View { titled: true, ..View::whole(figure.id(), scale) };
+        if take {
+            return Outcome::commit(edits(cx, figure, view, at));
+        }
+        let place = placed::centred(book, figure, &view, at);
+        shown(mark, placed::parts(book, cx.print(), &view, place, cx.style.pen, None))
+    }
+
+    /// From a placed view, a box round what of it is shown: all of the figure shows under it until it is let go.
+    fn drag(&mut self, from: Point2, to: Point2, take: bool, cx: &mut Cx) -> Option<Outcome> {
+        let id = under(from, cx)?;
+        let item = cx.active()?.item(&id)?;
+        if take {
+            let there = placed::onto(item).and_then(|onto| Some([onto.unapply(from)?, onto.unapply(to)?]));
+            let within = there.and_then(Bounds::of).map(|b| Rect { min: b.min, max: b.max });
+            return Some(Outcome::commit(vec![Edit::ShowWithin { sheet: cx.sheet.clone(), id, within }]));
+        }
+        let Body::View(view) = &item.body else { return None };
+        let whole = View { within: None, ..view.clone() };
+        let mut parts = placed::parts(cx.book, cx.print(), &whole, item.place, cx.book.pen(item), None);
+        let window = Window { from, to: Point2::new(to.x.max(from.x), to.y) };
+        parts.push(paint::window(&window, cx.units_per_px, SELECT));
+        Some(Outcome::draft(Draft { parts, hidden: vec![id] }))
+    }
+
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
                 self.scale = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0);
@@ -213,9 +183,9 @@ impl Tool for PlaceView {
                 self.count = placed::figures(cx.book).count();
                 self.which = (self.which + 1).checked_rem(self.count).unwrap_or(0);
             }
-            _ => return Outcome::default(),
+            _ => return Heard::Not,
         }
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+        Heard::Again
     }
 
     fn status(&self) -> Status {
@@ -230,13 +200,5 @@ impl Tool for PlaceView {
         Talk::new("Pick where the middle of the figure goes · the number is the N of 1:N · drag a box over a placed one to show only that part")
             .of(&["figure"], "Figure", self.which.min(names.len() - 1), names)
             .number(&["scale"], "Scale", Number::scale(self.scale))
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

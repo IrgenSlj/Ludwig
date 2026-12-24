@@ -6,7 +6,7 @@ use crate::Command;
 use crate::family::given;
 use crate::fields;
 use crate::refs::{Ref, TOL};
-use crate::tool::{picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::about::Role;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
@@ -18,7 +18,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "A table of the building's parts on a page, with sizes and counts.",
@@ -87,18 +87,22 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Lister { which: 0, count: 0, hover: None })
+    hand(Lister { which: 0, count: 0 })
 }
 
 /// One pick puts the list on the page; Tab goes from all the parts to those of each role, material and level the book has.
 struct Lister {
     which: usize,
     count: usize,
-    hover: Option<Point2>,
 }
 
-impl Lister {
-    fn choose(&mut self, at: Point2, keep: bool, cx: &mut Cx) -> Outcome {
+impl Steps for Lister {
+    fn takes(&mut self, cx: &Cx) -> Takes {
+        // Where it cannot be used there is nothing to look for.
+        if paper(cx.book, cx.sheet).is_ok() { Takes::Place(None) } else { Takes::Side }
+    }
+
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let kinds = list::kinds(cx.book);
         self.count = kinds.len();
         self.which = self.which.checked_rem(self.count).unwrap_or(0);
@@ -106,47 +110,24 @@ impl Lister {
             .and_then(|sheet| kinds.get(self.which).map(|of| (sheet, of.clone())).ok_or(NO_PART));
         let (sheet, of) = match ready {
             Ok(ready) => ready,
-            Err(message) if keep => return Outcome::refusal(message),
+            Err(message) if take => return Outcome::refusal(message),
             Err(_) => return Outcome::clear(),
         };
-        let (curves, hit) = target(at, cx, None, &[]);
-        let (at, _) = picked(at, &curves, hit.as_ref());
-        if keep {
+        if take {
             return Outcome::commit(vec![Edit::ListParts { sheet: cx.sheet.clone(), of, at: Some(at) }]);
         }
         let mut there = Sheet { head: sheet.head.clone(), items: Vec::new() };
         there.head.lists = vec![List { of, at }];
-        let shown = list::items(cx.book, &there);
-        let mut parts: Vec<_> = shown.iter().flat_map(|i| Derived::on(cx.book, cx.print(), i).parts).collect();
-        parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
-        Outcome::draft(Draft { parts, hidden: Vec::new() })
-    }
-}
-
-impl Tool for Lister {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => {
-                self.hover = None;
-                Outcome::clear()
-            }
-            _ => Outcome::default(),
-        }
+        let list = list::items(cx.book, &there);
+        shown(mark, list.iter().flat_map(|i| Derived::on(cx.book, cx.print(), i).parts))
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if !matches!(act, Act::Cycle) {
-            return Outcome::default();
-        }
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
+        let Act::Cycle = act else { return Heard::Not };
         self.which += 1;
         self.count = list::kinds(cx.book).len();
         self.which = self.which.checked_rem(self.count).unwrap_or(0);
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+        Heard::Again
     }
 
     fn status(&self) -> Status {
@@ -158,13 +139,5 @@ impl Tool for Lister {
         let names = kinds.iter().map(|k| list::heading(at.book, k)).collect();
         let talk = Talk::new("Pick where the list\u{2019}s top left corner goes · Tab for one kind of part");
         if kinds.len() > 1 { talk.of(&["role", "asks"], "Kind", self.which, names) } else { talk }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

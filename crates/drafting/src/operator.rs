@@ -1,9 +1,8 @@
 //! Two-point motions on the active selection.
 
 use crate::Command;
-use crate::mark;
 use crate::refs::{Fault, TOL};
-use crate::tool::{picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, hand};
 use crate::transform::{carried_item, carry};
 use crate::{call, fields};
 use ludwig_book::cache::Derived;
@@ -14,7 +13,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool, polar};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -135,15 +134,7 @@ struct Transform {
 
 impl Transform {
     fn boxed(op: Operation) -> Box<dyn Tool> {
-        Box::new(Self {
-            op,
-            items: Vec::new(),
-            base: None,
-            length: None,
-            more: Vec::new(),
-            other: false,
-            preview: None,
-        })
+        hand(Self { op, items: Vec::new(), base: None, length: None, more: Vec::new(), other: false, preview: None })
     }
 
     fn motion(&self, base: Point2, at: Point2) -> Option<Motion> {
@@ -237,69 +228,58 @@ pub(crate) fn scale_tool() -> Box<dyn Tool> {
     Transform::boxed(Operation::Scale)
 }
 
-impl Tool for Transform {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            _ => return Outcome::default(),
-        };
-        let (curves, hit) = target(p, cx, self.base, &[]);
-        let (at, _) = picked(p, &curves, hit.as_ref());
+impl Steps for Transform {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(self.base)
+    }
+
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if let Some(base) = self.base {
             self.preview = self.motion(base, at);
-            if pick && self.op == Operation::Scale && self.length.is_none() {
+            if take && self.op == Operation::Scale && self.length.is_none() {
                 self.length = reference_length(at - base);
-            } else if pick && self.op == Operation::Align && self.more.len() < 2 {
+            } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
-            } else if pick && let Some(motion) = self.preview {
+            } else if take && let Some(motion) = self.preview {
                 return self.keep(&motion, cx);
             }
-        } else if pick {
+        } else if take {
             self.base = Some(at);
         }
         let mut draft = self.draft(cx);
-        if let Some(s) = hit {
-            draft.parts.push(mark::mark(&s, cx.units_per_px));
-        }
+        draft.parts.extend(mark);
         Outcome::draft(draft)
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Cycle if matches!(self.op, Operation::Mirror | Operation::Align) => {
                 self.other = !self.other;
-                Outcome::draft(self.draft(cx))
+                Heard::Done(Outcome::draft(self.draft(cx)))
             }
-            Act::Measure(n) => match self.measured(*n) {
+            Act::Measure(n) => Heard::Done(match self.measured(*n) {
                 Some(motion) => self.keep(&motion, cx),
                 None => Outcome::refusal("that changes nothing"),
-            },
-            _ => Outcome::default(),
+            }),
+            _ => Heard::Not,
         }
     }
 
-    fn hand(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
-        self.items = items;
-        Outcome::clear()
+    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
+        Some(&mut self.items)
+    }
+
+    fn forget(&mut self) {
+        (self.base, self.length, self.preview) = (None, None, None);
+        self.more.clear();
+    }
+
+    fn begun(&self) -> bool {
+        self.base.is_some()
     }
 
     fn selection(&self) -> Vec<ItemId> {
         self.items.clone()
-    }
-
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
-        (self.base, self.length, self.preview) = (None, None, None);
-        self.more.clear();
-        Outcome::clear()
-    }
-
-    fn busy(&self) -> bool {
-        self.base.is_some()
     }
 
     fn status(&self) -> Status {
@@ -330,13 +310,5 @@ impl Tool for Transform {
                 self.other,
             ),
         }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

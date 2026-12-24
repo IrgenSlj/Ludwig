@@ -24,6 +24,7 @@ use crate::Command;
 use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{CurveRef, Curves, Ref, TOL};
+use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer;
@@ -35,7 +36,7 @@ use ludwig_plane::curve::Curve;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new("A dimension: a length, radius, diameter, angle or chain, with its number.", Entry::tool(&shared::DIMENSION, tool, Call::new(
@@ -200,7 +201,7 @@ const ROUND: [DimensionKind; 3] = [DimensionKind::Radius, DimensionKind::Diamete
 const ANGLE: usize = 2;
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Dimensioning::default())
+    hand(Dimensioning::default())
 }
 
 /// The picks: an arc or a circle and its place; or points and the line's.
@@ -216,7 +217,6 @@ struct Dimensioning {
     /// radius, its diameter or an arc's length.
     points: usize,
     curve: usize,
-    cursor: Option<Point2>,
     /// The pad's number field, open on a dimension laid where its length cannot be measured.
     typing: Dimensioner,
 }
@@ -298,7 +298,7 @@ impl Dimensioning {
             self.round = round(&look.curves, hit.as_ref());
             if let Some((_, arc)) = self.round {
                 self.curve = if arc { self.curve } else { self.curve.min(1) };
-                return self.hover(p, cx);
+                return self.show(p, cx);
             }
         }
         if self.round.is_none() && self.picks.len() < self.needs() {
@@ -306,7 +306,7 @@ impl Dimensioning {
                 return Outcome::refusal(APART);
             }
             self.picks.push(next);
-            return self.hover(p, cx);
+            return self.show(p, cx);
         }
         let look = match Look::at(cx, self.view.as_ref()) {
             Ok(look) => look,
@@ -315,7 +315,7 @@ impl Dimensioning {
         let Some(Ok(d)) = self.args(next, &look).map(|args| dimension(&args, &look, cx)) else {
             return Outcome::refusal(APART);
         };
-        self.reset();
+        self.forget();
         let pen = cx.style.pen;
         let (id, edit) = add(cx, d.clone());
         let shown = if d.text.is_empty() { self.typing.open(id, d, pen) } else { Outcome::clear() };
@@ -323,8 +323,7 @@ impl Dimensioning {
     }
 
     /// The draft: the dimension as the next pick would lay it, and the target's mark.
-    fn hover(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
-        self.cursor = Some(p);
+    fn show(&self, p: Point2, cx: &mut Cx) -> Outcome {
         let Ok((aimed, hit)) = self.aim(p, cx) else { return Outcome::clear() };
         let next = aimed.taken(p, hit.as_ref());
         let pen = cx.style.pen;
@@ -349,12 +348,6 @@ impl Dimensioning {
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }
 
-    fn reset(&mut self) {
-        self.picks.clear();
-        self.round = None;
-        self.view = None;
-    }
-
     /// Tab: the next kind, on the curve picked or at points.
     fn cycle(&mut self) {
         match self.round {
@@ -367,43 +360,40 @@ impl Dimensioning {
     }
 }
 
-impl Tool for Dimensioning {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        if self.typing.busy() {
-            // A press elsewhere keeps the number typed; its release picks.
-            return match ev {
-                Event::Begin { .. } => self.typing.finish(cx),
-                _ => Outcome::default(),
-            };
-        }
-        match *ev {
-            Event::End { p, .. } => self.pick(p.at, cx),
-            Event::Move { p } | Event::Hover { p } => self.hover(p.at, cx),
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
-        }
+impl Steps for Dimensioning {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
     }
 
-    fn finish(&mut self, cx: &mut Cx) -> Outcome {
-        self.reset();
-        self.typing.finish(cx)
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if take { self.pick(at, cx) } else { self.show(at, cx) }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if self.typing.busy() {
-            return self.typing.act(act, cx);
-        }
-        if !matches!(act, Act::Cycle) {
-            return Outcome::default();
-        }
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Cycle = act else { return Heard::Not };
         self.cycle();
-        self.cursor.map_or_else(Outcome::default, |p| self.hover(p, cx))
+        Heard::Again
+    }
+
+    fn field(&mut self) -> Option<&mut Dimensioner> {
+        Some(&mut self.typing)
+    }
+
+    fn written(&self) -> Option<&Dimensioner> {
+        Some(&self.typing)
+    }
+
+    fn forget(&mut self) {
+        self.picks.clear();
+        self.round = None;
+        self.view = None;
+    }
+
+    fn begun(&self) -> bool {
+        !self.picks.is_empty() || self.round.is_some()
     }
 
     fn status(&self) -> Status {
-        if self.typing.busy() {
-            return self.typing.status();
-        }
         let choice = match self.round {
             Some((_, arc)) => Some([self.curve, if arc { 3 } else { 2 }]),
             None => (!self.picks.is_empty()).then_some([self.points, 3]),
@@ -411,19 +401,7 @@ impl Tool for Dimensioning {
         Status { choice, ..Status::default() }
     }
 
-    fn abort(&mut self) -> Outcome {
-        self.reset();
-        self.typing.abort()
-    }
-
-    fn busy(&self) -> bool {
-        !self.picks.is_empty() || self.round.is_some() || self.typing.busy()
-    }
-
-    fn talk(&self, at: &Where) -> Talk {
-        if self.typing.busy() {
-            return self.typing.talk(at);
-        }
+    fn talk(&self, _at: &Where) -> Talk {
         let fields = &["measures"];
         let ways: &[&str] = &["Radius", "Diameter", "Arc length"];
         match self.round {
@@ -439,14 +417,5 @@ impl Tool for Dimensioning {
                 Talk::new(wants).way(fields, "Kind", self.points, &["Level or upright", "Along the points", "Angle"])
             }
         }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    /// The tool snaps on its own; the pad's aids would move the point first.
-    fn aided(&self) -> bool {
-        false
     }
 }

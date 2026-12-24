@@ -2,10 +2,9 @@
 //! is not copied: it stands once more in each place.
 
 use crate::call::why;
-use crate::mark;
 use crate::operator::carry_selection;
 use crate::refs::{self, TOL};
-use crate::tool::{picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::transform::carried_item;
 use crate::{Command, extrude, fields};
 use ludwig_book::cache::Derived;
@@ -18,7 +17,7 @@ use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2, Vec3};
 
 pub(crate) const COMMAND: Command = Command::new(
@@ -153,7 +152,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(ArrayTool {
+    hand(ArrayTool {
         items: vec![],
         round: false,
         solid: false,
@@ -202,43 +201,34 @@ impl ArrayTool {
     }
 }
 
-impl Tool for ArrayTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            _ => return Outcome::default(),
-        };
-        let (curves, hit) = target(p, cx, self.base, &[]);
-        let (at, _) = picked(p, &curves, hit.as_ref());
-        self.at = Some(at);
-        if pick {
-            match self.motions(at) {
-                Some(motions) => {
-                    let items = self.items.clone();
-                    if self.solid {
-                        let all = solids(cx.book, cx.sheet, &items);
-                        let edits: Result<Vec<_>, _> =
-                            all.into_iter().map(|part| stood(cx, part, motions.clone())).collect();
-                        return edits.map_or_else(Outcome::refusal, Outcome::done);
-                    }
-                    return match copies(cx, &items, motions) {
-                        Ok(edits) => Outcome::done(edits),
-                        Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
-                        Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
-                    };
-                }
-                None => self.base = Some(at),
-            }
-        }
-        let mut draft = self.draft(cx);
-        if let Some(s) = hit {
-            draft.parts.push(mark::mark(&s, cx.units_per_px));
-        }
-        Outcome::draft(draft)
+impl Steps for ArrayTool {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(self.base)
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        self.at = Some(at);
+        if take {
+            let Some(motions) = self.motions(at) else {
+                self.base = Some(at);
+                return shown(mark, self.draft(cx).parts);
+            };
+            let items = self.items.clone();
+            if self.solid {
+                let all = solids(cx.book, cx.sheet, &items);
+                let edits: Result<Vec<_>, _> = all.into_iter().map(|part| stood(cx, part, motions.clone())).collect();
+                return edits.map_or_else(Outcome::refusal, Outcome::done);
+            }
+            return match copies(cx, &items, motions) {
+                Ok(edits) => Outcome::done(edits),
+                Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
+                Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
+            };
+        }
+        shown(mark, self.draft(cx).parts)
+    }
+
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => self.numbers[usize::from(self.round)] = json::from_str(text).unwrap_or_default(),
             Act::Cycle => {
@@ -249,14 +239,21 @@ impl Tool for ArrayTool {
                 self.round = !self.round;
                 self.base = None;
             }
-            _ => return Outcome::default(),
+            _ => return Heard::Not,
         }
-        Outcome::draft(self.draft(cx))
+        Heard::Done(Outcome::draft(self.draft(cx)))
     }
 
-    fn hand(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
-        self.items = items;
-        Outcome::clear()
+    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
+        Some(&mut self.items)
+    }
+
+    fn forget(&mut self) {
+        (self.base, self.at) = (None, None);
+    }
+
+    fn begun(&self) -> bool {
+        self.base.is_some()
     }
 
     fn selection(&self) -> Vec<ItemId> {
@@ -283,13 +280,5 @@ impl Tool for ArrayTool {
             .number(&["columns"], "Columns", Number::count(a, 1))
             .number(&["rows"], "Rows", Number::count(b, 1))
             .way(&["spacing", "base"], "Way", way, ways)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

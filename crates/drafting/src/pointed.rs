@@ -15,6 +15,7 @@ use crate::dimension::{add, kept};
 use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{Ref, TOL};
+use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer;
@@ -25,7 +26,7 @@ use ludwig_plane::snap::Snap;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Outcome, Status, Tool};
 
 pub(crate) const LEADER_COMMAND: Command = Command::new(
     "An arrow to a point, with words.",
@@ -143,11 +144,11 @@ fn made(args: &Args, leader: bool, look: &Look, cx: &Cx) -> Result<Dimension, St
 }
 
 pub(crate) fn leader_tool() -> Box<dyn Tool> {
-    Box::new(Pointing { leader: true, ..Pointing::default() })
+    hand(Pointing { leader: true, ..Pointing::default() })
 }
 
 pub(crate) fn level_tool() -> Box<dyn Tool> {
-    Box::new(Pointing::default())
+    hand(Pointing::default())
 }
 
 /// The picks: what counts as zero if that is chosen, the point, and where the mark stands.
@@ -159,7 +160,6 @@ struct Pointing {
     /// The view the first pick was made in; `None` on the sheet's own curves.
     view: Option<ItemId>,
     picks: Vec<(Point2, Ref)>,
-    cursor: Option<Point2>,
     /// The pad's text field, open on the words or on a height that cannot be measured.
     typing: Dimensioner,
 }
@@ -204,15 +204,15 @@ impl Pointing {
             self.picks.push(next);
             // A point that cannot be marked is refused now, not where the mark would stand.
             if self.placing() && !self.leader && self.laid(Ref::At(p), cx).is_err() {
-                self.reset();
+                self.forget();
                 return Outcome::refusal(NO_ZERO);
             }
-            return self.hover(p, cx);
+            return self.show(p, cx);
         }
         let Ok(d) = self.laid(next.1, cx) else {
             return Outcome::refusal(if self.leader { APART } else { NO_ZERO });
         };
-        self.reset();
+        self.forget();
         let pen = cx.style.pen;
         let (id, edit) = add(cx, d.clone());
         let shown = if d.text.is_empty() { self.typing.open(id, d, pen) } else { Outcome::clear() };
@@ -220,8 +220,7 @@ impl Pointing {
     }
 
     /// The draft: the mark as the next pick would lay it, and the target's mark.
-    fn hover(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
-        self.cursor = Some(p);
+    fn show(&self, p: Point2, cx: &mut Cx) -> Outcome {
         let Ok((aimed, hit)) = self.aim(p, cx) else { return Outcome::clear() };
         let next = aimed.taken(p, hit.as_ref());
         let laid = if self.placing() { self.laid(next.1, cx).ok() } else { None };
@@ -229,70 +228,48 @@ impl Pointing {
         parts.extend(hit.as_ref().map(|s| aimed.mark(s, cx)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }
+}
 
-    fn reset(&mut self) {
+impl Steps for Pointing {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if take { self.pick(at, cx) } else { self.show(at, cx) }
+    }
+
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        if *act != Act::Cycle || self.leader {
+            return Heard::Not;
+        }
+        self.zero = !self.zero;
+        self.forget();
+        Heard::Again
+    }
+
+    fn field(&mut self) -> Option<&mut Dimensioner> {
+        Some(&mut self.typing)
+    }
+
+    fn written(&self) -> Option<&Dimensioner> {
+        Some(&self.typing)
+    }
+
+    fn forget(&mut self) {
         self.picks.clear();
         self.view = None;
     }
-}
 
-impl Tool for Pointing {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        if self.typing.busy() {
-            // A press elsewhere keeps the words typed; its release picks.
-            return match ev {
-                Event::Begin { .. } => self.typing.finish(cx),
-                _ => Outcome::default(),
-            };
-        }
-        match *ev {
-            Event::End { p, .. } => self.pick(p.at, cx),
-            Event::Move { p } | Event::Hover { p } => self.hover(p.at, cx),
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
-        }
-    }
-
-    fn finish(&mut self, cx: &mut Cx) -> Outcome {
-        self.reset();
-        self.typing.finish(cx)
-    }
-
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if self.typing.busy() {
-            return self.typing.act(act, cx);
-        }
-        if *act != Act::Cycle || self.leader {
-            return Outcome::default();
-        }
-        self.zero = !self.zero;
-        self.reset();
-        match self.cursor {
-            Some(p) => self.hover(p, cx),
-            None => Outcome::clear(),
-        }
+    fn begun(&self) -> bool {
+        !self.picks.is_empty()
     }
 
     fn status(&self) -> Status {
-        if self.typing.busy() {
-            return self.typing.status();
-        }
         Status { choice: (!self.leader).then_some([usize::from(self.zero), 2]), ..Status::default() }
     }
 
-    fn abort(&mut self) -> Outcome {
-        self.reset();
-        self.typing.abort()
-    }
-
-    fn busy(&self) -> bool {
-        !self.picks.is_empty() || self.typing.busy()
-    }
-
-    fn talk(&self, at: &Where) -> Talk {
-        if self.typing.busy() {
-            return self.typing.talk(at);
-        }
+    fn talk(&self, _at: &Where) -> Talk {
         if self.leader {
             return Talk::new("Pick what it is about, then where the words stand");
         }
@@ -301,14 +278,5 @@ impl Tool for Pointing {
             false => "Pick the point, then where the mark stands",
         };
         Talk::new(wants).is(&["zero"], "From a zero I pick", self.zero)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    /// The tool snaps on its own; the pad's aids would move the point first.
-    fn aided(&self) -> bool {
-        false
     }
 }
