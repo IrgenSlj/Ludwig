@@ -1,0 +1,262 @@
+//! What every hand tool does, held step by step (G5): the same picks, drags, keys and numbers go to each tool in each of its
+//! ways, and each step's draft, hint, state, refusal and marks are kept as one short number. A tool that comes to share its
+//! steps with the others leaves this file as it was; a change on purpose is written again with `BLESS=1` and read.
+
+use crate::rig::Rig;
+use crate::rig::line::{ludwig, start, talk, tools, typed, ways};
+use ludwig_book::json;
+use ludwig_drafting::ENTRIES;
+use ludwig_ops::modes::Mode;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::Phase;
+use ludwig_sketchbook::pad::Command;
+use ludwig_sketchbook::taps::Pointer;
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+use std::sync::OnceLock;
+
+/// One step of a hand, at places of [`full`]'s sheet, in screen px from its middle as it opens, y up.
+#[derive(Clone, Copy)]
+enum Do {
+    Hover(f64, f64),
+    Tap(f64, f64),
+    Drag([f64; 4]),
+    Type(&'static str),
+    Key(&'static str),
+}
+use Do::{Drag, Hover, Key, Tap, Type};
+
+/// Closed shapes, solids, a block and lettering: on an edge, then inside.
+const THINGS: &[Do] = &[
+    Hover(-160.0, -63.0),
+    Tap(-160.0, -63.0),
+    Hover(60.0, 80.0),
+    Tap(60.0, 80.0),
+    Hover(97.0, 81.0),
+    Tap(97.0, 81.0),
+    Tap(-110.0, -70.0),
+    Tap(150.0, -80.0),
+    Key("finish"),
+    Tap(-150.0, 100.0),
+    Tap(30.0, 70.0),
+    Key("undo"),
+];
+
+/// One line, the other that crosses it, then each side of them; the tool is put down for another and taken again.
+const EDGES: &[Do] = &[
+    Tap(-120.0, 3.0),
+    Hover(-47.0, 80.0),
+    Tap(-47.0, 80.0),
+    Hover(-90.0, 40.0),
+    Tap(-90.0, 40.0),
+    Drag([-120.0, 2.0, -120.0, 50.0]),
+    Type("30"),
+    Tap(60.0, 2.0),
+    Tap(60.0, -30.0),
+    Key("finish"),
+    Key("cancel"),
+];
+
+/// Near ends, a crossing and open ground, each hovered first; then the same tool goes on.
+const PICKS: &[Do] = &[
+    Hover(-197.0, 4.0),
+    Tap(-197.0, 4.0),
+    Hover(-52.0, 3.0),
+    Tap(-52.0, 3.0),
+    Hover(40.0, 90.0),
+    Tap(40.0, 90.0),
+    Hover(130.0, 70.0),
+    Tap(130.0, 70.0),
+    Key("finish"),
+    Tap(20.0, -60.0),
+    Hover(60.0, -90.0),
+    Key("cancel"),
+];
+
+/// Numbers and places typed, and the keys a tool reads.
+const TYPED: &[Do] = &[
+    Tap(-120.0, 8.0),
+    Hover(-80.0, 50.0),
+    Type("25"),
+    Tap(-80.0, 50.0),
+    Type("40"),
+    Hover(10.0, 30.0),
+    Type("0"),
+    Type("@30,20"),
+    Key("close"),
+    Key("delete"),
+    Key("finish"),
+];
+
+/// Off a line by more than one reach and less than another, then dragged with a finger.
+const FINGER: &[Do] = &[
+    Tap(-120.0, 5.0),
+    Tap(-120.0, 9.0),
+    Tap(-120.0, 14.0),
+    Drag([-150.0, -40.0, 60.0, 80.0]),
+    Drag([30.0, 0.0, 30.0, 45.0]),
+    Key("undo"),
+    Key("cancel"),
+];
+
+/// Tab in the middle of the work, undo, and the tool put down.
+const TURNED: &[Do] = &[
+    Tap(100.0, 3.0),
+    Key("cycle"),
+    Hover(60.0, 40.0),
+    Tap(60.0, 40.0),
+    Key("cycle"),
+    Hover(-50.0, 120.0),
+    Tap(-50.0, 120.0),
+    Key("undo"),
+    Tap(-48.0, -100.0),
+    Key("redo"),
+];
+
+/// Millimetres of the sheet in a px of the view it opens in.
+const MM: f64 = 13.229;
+
+fn call(r: &mut Rig, row: &str, args: &str) -> String {
+    let made = r.pad.call(row, &json::parse(args).unwrap(), vec![]).unwrap_or_else(|e| panic!("{row}: {e}"));
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    r.sheet().live().last().unwrap().meta.id.clone()
+}
+
+/// A wall and a beam that crosses it, an arc from the wall's end, a plate, a disc and a slab over it, each a solid too, a
+/// block and a note. Drawn once.
+fn sheet() -> &'static str {
+    static BOOK: OnceLock<String> = OnceLock::new();
+    BOOK.get_or_init(|| {
+        let mut r = ludwig(Mode::Design);
+        let at = |x: f64, y: f64| format!("[{},{}]", x * MM, y * MM);
+        let span = |a: String, b: String| format!(r#"{{"refs":[{a},{b}]}}"#);
+        call(&mut r, "line", &span(at(-200.0, 0.0), at(100.0, 0.0)));
+        call(&mut r, "line", &span(at(-50.0, -150.0), at(-50.0, 150.0)));
+        call(&mut r, "arc", &format!(r#"{{"through":[{},{},{}]}}"#, at(100.0, 0.0), at(142.0, 18.0), at(160.0, 60.0)));
+        let square = |a: String, b: String| format!(r#"{{"corners":[{a},{b}]}}"#);
+        let plate = call(&mut r, "rectangle", &square(at(-160.0, -110.0), at(-70.0, -20.0)));
+        let disc = call(&mut r, "circle", &format!(r#"{{"center":{},"radius":{}}}"#, at(60.0, 80.0), 35.0 * MM));
+        let slab = call(&mut r, "rectangle", &square(at(20.0, 60.0), at(80.0, 130.0)));
+        for (name, outline) in [("Plate", plate), ("Disc", disc), ("Slab", slab)] {
+            call(&mut r, "extrude", &format!(r#"{{"outline":"{outline}","depth":200,"name":"{name}"}}"#));
+        }
+        call(&mut r, "place_block", &format!(r#"{{"block":"Sash","at":{}}}"#, at(150.0, -80.0)));
+        call(&mut r, "text", &format!(r#"{{"start":{},"text":"Hall","height":200}}"#, at(-150.0, 100.0)));
+        r.pad.book().to_json()
+    })
+}
+
+/// Ludwig in a mode, open on that sheet, with the tool taken in hand.
+fn full(mode: Mode, tool: &str) -> Rig {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    r.pad.command(Command::Load { book: sheet().into() }).unwrap();
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let program = if matches!(mode, Mode::Sketch | Mode::Art) { "pad" } else { "ludwig" };
+    r.cmd(&format!(r#"{{"do":"program","program":"{program}"}}"#));
+    r.cmd(&format!(r#"{{"do":"mode","mode":"{}"}}"#, mode.id()));
+    r.cmd(r#"{"do":"line","open":true,"everywhere":true}"#);
+    start(&mut r, tool);
+    r
+}
+
+fn act(r: &mut Rig, step: Do) {
+    let at = |x: f64, y: f64| Point2::new(x * MM, y * MM);
+    match step {
+        Hover(x, y) => {
+            let to = r.pad.viewport().to_screen(at(x, y));
+            r.ev(Phase::Move, to);
+        }
+        Tap(x, y) => {
+            r.tap(at(x, y));
+        }
+        Drag([a, b, c, d]) => r.drag(at(a, b), at(c, d)),
+        Type(text) => typed(r, text),
+        // A key with nothing to do is refused, which is one of the things held.
+        Key(key) => {
+            let does = match key {
+                "close" => r#"{"do":"run","id":"close","key":"c"}"#.into(),
+                _ => format!(r#"{{"do":"{key}"}}"#),
+            };
+            let _ = r.pad.command(json::from_str(&does).unwrap());
+        }
+    }
+}
+
+/// All a person sees of a step, as five digits.
+fn seen(r: &mut Rig) -> String {
+    let scene = r.pad.take_scene();
+    let chrome = r.pad.chrome();
+    let said = chrome.line.and_then(|l| l.said.last().map(|s| s.text.clone()));
+    let what = format!(
+        "{:?}",
+        (scene.draft, scene.over, scene.upserts, scene.removes, chrome.status, chrome.talk, chrome.notice, said)
+    );
+    let sum = what.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+    format!("{:05x}", (sum ^ (sum >> 32)) & 0xf_ffff)
+}
+
+/// Each tool, in each of its ways, through one hand.
+fn held(hand: &str, held: &str, pointer: Pointer, steps: &[Do]) {
+    let mut now = String::new();
+    for (mode, tool) in tools() {
+        let many = ways(&talk(&full(mode, tool.id)));
+        for way in 0..many {
+            let mut r = full(mode, tool.id);
+            (0..way).for_each(|_| act(&mut r, Key("cycle")));
+            r.pointer = pointer;
+            r.pad.take_scene();
+            now += &format!("{} {way}:", tool.id);
+            for &step in steps {
+                act(&mut r, step);
+                now += " ";
+                now += &seen(&mut r);
+            }
+            now += "\n";
+        }
+    }
+    if std::env::var_os("BLESS").is_some() {
+        let path = format!("{}/tests/drafting/held/{hand}.txt", env!("CARGO_MANIFEST_DIR"));
+        return std::fs::write(path, &now).unwrap();
+    }
+    let changed: Vec<String> = now
+        .lines()
+        .zip(held.lines())
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| {
+            let step = a.split(' ').zip(b.split(' ')).skip(2).position(|(a, b)| a != b);
+            format!("{} at step {step:?}", b.split(':').next().unwrap_or_default())
+        })
+        .collect();
+    let same = now.lines().count() == held.lines().count();
+    assert!(changed.is_empty() && same, "BLESS=1 writes them again: {changed:#?}");
+}
+
+#[test]
+fn shapes_and_solids_are_picked_as_they_were() {
+    held("things", include_str!("held/things.txt"), Pointer::Mouse, THINGS);
+}
+
+#[test]
+fn edges_and_sides_do_what_they_did() {
+    held("edges", include_str!("held/edges.txt"), Pointer::Mouse, EDGES);
+}
+
+#[test]
+fn picks_and_open_ground_do_what_they_did() {
+    held("picks", include_str!("held/picks.txt"), Pointer::Mouse, PICKS);
+}
+
+#[test]
+fn typed_numbers_and_keys_do_what_they_did() {
+    held("typed", include_str!("held/typed.txt"), Pointer::Mouse, TYPED);
+}
+
+#[test]
+fn a_finger_does_what_it_did() {
+    held("finger", include_str!("held/finger.txt"), Pointer::Touch, FINGER);
+}
+
+#[test]
+fn tab_in_the_middle_does_what_it_did() {
+    held("turned", include_str!("held/turned.txt"), Pointer::Pen, TURNED);
+}

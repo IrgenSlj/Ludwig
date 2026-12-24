@@ -21,6 +21,7 @@ pub struct Rig {
     /// The keys held with the pointer.
     pub mods: Mods,
     pub button: Button,
+    pub pointer: Pointer,
 }
 
 impl Rig {
@@ -49,7 +50,7 @@ impl Rig {
         // Each test picks its tool from Select, so a pick never lands on the tool in hand.
         pad.command(Command::Pick { tool: "select".into() }).unwrap();
         pad.take_scene();
-        Self { pad, t: 1000.0, mods: Mods::default(), button: Button::Primary }
+        Self { pad, t: 1000.0, mods: Mods::default(), button: Button::Primary, pointer: Pointer::Mouse }
     }
 
     pub fn ev(&mut self, phase: Phase, at: Point2) -> Effects {
@@ -57,7 +58,7 @@ impl Rig {
         let clicks = 0;
         let e = PointerInput {
             phase,
-            pointer: Pointer::Mouse,
+            pointer: self.pointer,
             id: 1,
             button: self.button,
             at,

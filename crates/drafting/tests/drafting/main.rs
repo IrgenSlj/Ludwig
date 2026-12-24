@@ -27,6 +27,7 @@ mod figure;
 mod finish;
 mod floor_plan;
 mod group;
+mod held_hands;
 mod import;
 mod kept_view;
 mod label;
