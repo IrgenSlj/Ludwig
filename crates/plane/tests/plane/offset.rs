@@ -512,8 +512,27 @@ fn blobs() -> impl Strategy<Value = Path> {
             })
             .collect();
         let path = Path::new(points[0], &spans, TOL).ok()?;
-        (!matches!(offset::path(&path, 0.0, Join::Round, TOL), Err(Fault::MeetsItself { .. }))).then_some(path)
+        // Refused in any words, it is not known to be simple.
+        offset::path(&path, 0.0, Join::Round, TOL).is_ok().then_some(path)
     })
+}
+
+/// The arc starts back along the side before it, then goes right round and across two others. A random loop on CI, 2026-12-24.
+#[test]
+fn a_loop_that_runs_back_along_its_side_is_refused_and_not_taken_for_a_simple_one() {
+    let spans = [
+        Span::Line { to: p(34.77, 93.76) },
+        Span::Line { to: p(-57.16, -82.05) },
+        Span::Line { to: p(-51.004796471273444, -256.6378731624566) },
+        Span::Line { to: p(209.14560475292495, -294.0753894235836) },
+        Span::Arc { center: p(293.62369749623974, 293.1361281385716), to: p(809.3999327874019, 0.0), ccw: false },
+        Span::Line { to: p(929.5882639422649, 291.56904320518305) },
+    ];
+    let path = Path::new(p(929.5882639422649, 291.56904320518305), &spans, TOL).unwrap();
+    for d in [0.0, 1.0, -1.0] {
+        let got = offset::path(&path, d, Join::Round, TOL);
+        assert!(matches!(got, Err(Fault::Arranged(_) | Fault::MeetsItself { .. })), "{d}: {got:?}");
+    }
 }
 
 /// Roofline loops on whole millimetres: steps, slots and equal widths, where offsets fall on each other.
