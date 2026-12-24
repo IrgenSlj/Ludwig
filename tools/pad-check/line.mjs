@@ -112,12 +112,12 @@ try {
   await tab.click(...(await on(tab, option, 'Two tangents')));
   await until(tab, chosen, (s) => s === 'Two tangents and radius', 'line: a press sets it');
   await type('r20 ');
-  await until(tab, radius, (s) => s === 'Radius 20', 'line: a letter with a number sets the number');
+  await until(tab, radius, (s) => s === 'Radius 20 mm', 'line: a letter with a number sets the number');
   await shot('number');
   await tab.click(...(await on(tab, option, 'Radius')));
   await until(tab, prompt, (s) => s === 'Radius:', 'line: a press on the number asks for it');
   await type('35 ');
-  await until(tab, radius, (s) => s === 'Radius 35', 'line: and takes it');
+  await until(tab, radius, (s) => s === 'Radius 35 mm', 'line: and takes it');
   await tab.key('Tab');
   await until(tab, chosen, (s) => s === 'All three tangents', 'line: Tab goes to the next way');
   await tab.key('Escape');

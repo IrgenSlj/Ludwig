@@ -104,7 +104,8 @@ export class CommandLine {
     this.options.replaceChildren(...settings.flatMap((t) => {
       if (t.ways) return t.ways.map((w, i) => option(w.name, w.short, i === t.on));
       if (!t.unit) return option(t.name, t.short, t.is);
-      const b = option(t.name, t.short, null, t.number == null ? ' …' : ` ${t.unit === 'scale' ? '1:' : ''}${Number(t.number.toPrecision(10))}`);
+      const n = t.number == null ? '…' : Number(t.number.toPrecision(10));
+      const b = option(t.name, t.short, null, { length: ` ${n} mm`, angle: ` ${n}°`, scale: ` 1:${n}` }[t.unit] ?? ` ${n}`);
       b.addEventListener('click', () => this.field.focus()); // for the number it asks for then
       return b;
     }));

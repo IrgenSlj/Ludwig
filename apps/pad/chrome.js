@@ -241,9 +241,9 @@ export class Chrome {
       const n = numbers[i];
       field.hidden = field.parentElement.hidden = !n;
       if (!n) return;
-      const label = n.unit === 'scale' ? `${n.name} 1:` : n.name;
+      const label = n.name + ({ length: ', mm', angle: ', °', scale: ' 1:' }[n.unit] ?? '');
       field.previousElementSibling.textContent = label;
-      field.title = { length: `${label} in sheet units`, angle: `${label}, degrees` }[n.unit] ?? label;
+      field.title = label;
       field.setAttribute('aria-label', field.title);
       field.min = n.least ?? '';
       field.step = n.unit === 'count' ? '1' : 'any';
