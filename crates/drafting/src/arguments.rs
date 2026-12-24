@@ -55,7 +55,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("print_look", &["look", "rest", "but", "name", "legend", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("view", &["kept", "stand", "name", "remove", "beyond", "hidden_lines"]),
-    ("place_view", &["figure", "scale", "middle", "within", "view"]),
+    ("place_view", &["figure", "scale", "middle", "within", "titled", "view"]),
     ("part_list", &["role", "at", "remove"]),
     ("make_block", &["items", "base", "name"]),
     ("place_block", &["block", "at", "degrees", "size", "mirrored", "type", "values"]),
@@ -132,6 +132,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "view",
         r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet. Curves and points (a, b, c) are then those of the figure it shows, in model mm; a dimension's line stays on the page. For a layer: change only whether this view shows it."}"#,
+    ),
+    (
+        "titled",
+        r#"{"type":"boolean","description":"Whether the figure's name and the scale are written under what the view shows, and follow both. Omit for true on a new view."}"#,
     ),
     (
         "kept",

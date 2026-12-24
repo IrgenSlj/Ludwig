@@ -446,7 +446,8 @@ pub fn views(sheet: &Sheet) -> Vec<&Item> {
 impl View {
     /// All of a figure at 1:`scale`, on paper.
     pub fn whole(of: SheetId, scale: f64) -> Self {
-        Self { of, scale, without: vec![], within: None, copy: false, mirrored: false, fit: Fit::default() }
+        let (copy, mirrored, titled) = (false, false, false);
+        Self { of, scale, without: vec![], within: None, copy, mirrored, fit: Fit::default(), titled }
     }
 
     /// A copy of a block at its own size.

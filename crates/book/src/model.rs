@@ -555,6 +555,8 @@ pub struct View {
     pub mirrored: bool,
     /// Which type of its block a copy is, and the values it has of its own.
     pub fit: crate::family::Fit,
+    /// On paper: the figure's name and the scale are written under what it shows (see [`crate::view_title`]).
+    pub titled: bool,
 }
 
 impl Body {

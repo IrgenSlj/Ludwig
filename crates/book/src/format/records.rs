@@ -458,6 +458,7 @@ impl ToJson for Body {
                     .field_if(v.mirrored, "mirrored", &v.mirrored)
                     .field_if(v.fit.kind.is_some(), "type", &v.fit.kind)
                     .field_if(!v.fit.values.0.is_empty(), "values", &v.fit.values)
+                    .field_if(v.titled, "titled", &v.titled)
             }
         };
     }
@@ -633,6 +634,7 @@ impl FromJson for Body {
                     copy: f.or("copy", false)?,
                     mirrored: f.or("mirrored", false)?,
                     fit: Fit { kind: f.opt("type")?, values: f.or("values", Values::default())? },
+                    titled: f.or("titled", false)?,
                 };
                 if view.within.is_some_and(|r| !r.is_open()) {
                     return Err(Error::new("[least x, least y, most x, most y]").in_field("within"));
@@ -774,6 +776,7 @@ mod tests {
             copy: false,
             mirrored: false,
             fit: Fit { kind: Some("800".into()), values: Values(vec![("width".into(), 820.5)]) },
+            titled: true,
         }));
     }
 

@@ -448,6 +448,7 @@ fn with_a_view_selected_the_list_shows_and_hides_layers_in_that_view_alone() {
     let edge = r.at(12.0, 0.0);
     r.pick(edge);
     assert_eq!(layers(&r).view.as_deref(), Some("frame"));
+    assert_eq!(layers(&r).titled, Some((ItemId("view".into()), false)), "its title is switched in the list");
     r.cmd(&eye(true));
     let l = layers(&r);
     assert!(l.list[0].out && !l.list[0].def.hidden, "left out of the view, shown in the model");

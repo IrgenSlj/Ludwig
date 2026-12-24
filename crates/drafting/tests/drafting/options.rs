@@ -89,6 +89,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("elevation", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("floor_plan", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("make_block", &["name"], "it is a sheet, renamed in the list of sheets"),
+    ("place_view", &["titled"], "the list of layers, while the view is selected"),
     ("part_list", &["remove"], "the settings of its sheet"),
     ("place_block", &["type", "values"], "the fields beside a copy that is picked"),
     ("place_block", &["size", "mirrored"], "Scale and Mirror change a copy as they do a line"),

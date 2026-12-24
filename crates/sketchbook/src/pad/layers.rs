@@ -35,6 +35,8 @@ pub struct LayersView {
     pub own: Own,
     /// The figure that the one selected view shows: the list's eyes are then for that view alone.
     pub view: Option<String>,
+    /// That view, and whether it has its title; `None` for a copy, which has none.
+    pub titled: Option<(ItemId, bool)>,
 }
 
 /// What a command changes of a layer; what is absent stays as it is.
@@ -250,6 +252,7 @@ impl Pad {
             picked: self.picked().map(|l| l.id().0),
             own: self.own_in_hand(),
             view: viewed.and_then(|v| self.book.sheet(&v.of)).map(|s| s.head.name.clone()),
+            titled: self.viewed().filter(|(_, v)| !v.copy).map(|(id, v)| (id, v.titled)),
         })
     }
 
@@ -295,6 +298,8 @@ impl ToJson for LayersView {
             .field("picked", &self.picked)
             .field("own", &self.own)
             .field("view", &self.view)
+            .field_if(self.titled.is_some(), "titled", &self.titled.as_ref().map(|(_, on)| on))
+            .field_if(self.titled.is_some(), "placed", &self.titled.as_ref().map(|(id, _)| &id.0))
             .field("kinds", &Kind::ALL)
             .field("weights", &LayerDef::WEIGHTS.as_slice());
     }

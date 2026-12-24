@@ -92,12 +92,17 @@ fn scale(book: &Book, sheet: &Sheet) -> String {
         if count == 3 {
             return "as shown".into();
         }
-        said.push_str(if count == 0 { "1:" } else { ", 1:" });
-        let n = to_string(&next);
-        said.push_str(n.strip_suffix(".0").unwrap_or(&n));
+        said.push_str(if count == 0 { "" } else { ", " });
+        said.push_str(&ratio(next));
         last = next;
     }
     if said.is_empty() { "not to scale".into() } else { said }
+}
+
+/// 1:`n`, as it is written on a drawing.
+pub(crate) fn ratio(n: f64) -> String {
+    let n = to_string(&n);
+    format!("1:{}", n.strip_suffix(".0").unwrap_or(&n))
 }
 
 /// The size of the paper by name, or in whole mm.

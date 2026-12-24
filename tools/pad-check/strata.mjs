@@ -152,6 +152,11 @@ try {
   await on(tab, open);
   const heading = () => document.querySelector('.strata').previousElementSibling.textContent;
   await until(tab, heading, (t) => t === 'Layers in the view of Plan', 'the heading names the view');
+  // A new view has its name and scale under it, until the key over the list takes them off.
+  const titled = () => document.querySelector('.strata [title^="Its name and scale"]')?.getAttribute('aria-pressed');
+  check((await on(tab, titled)) === 'true', 'a new view has its title');
+  await on(tab, () => document.querySelector('.strata [title^="Its name and scale"]').click());
+  await until(tab, titled, (t) => t === 'false', 'and a tap takes it off');
   await on(tab, title, 'Layer 1', 'Hide in this view');
   await until(tab, list, (l) => l.list[0].out && !l.list[0].hidden, 'left out of the view, shown in the model');
 

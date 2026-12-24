@@ -107,6 +107,8 @@ impl Proposal {
                 Edit::FitView { .. } => effects.push("gives a copy another type or other values".into()),
                 Edit::Resize { .. } => effects.push("shows a figure at another size or mirrored".into()),
                 Edit::ShowWithin { .. } => effects.push("changes which part of its figure a view shows".into()),
+                Edit::TitleView { titled: true, .. } => effects.push("writes a view's name and scale under it".into()),
+                Edit::TitleView { titled: false, .. } => effects.push("takes the title off a view".into()),
                 _ => {}
             }
         }

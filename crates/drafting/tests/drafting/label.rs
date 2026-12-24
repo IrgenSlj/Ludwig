@@ -157,6 +157,11 @@ fn a_figure_s_own_label_stays_on_the_figure() {
     r.cmd(&format!(r#"{{"do":"select","sheet":"{page}"}}"#));
     r.cmd(r#"{"do":"pick","tool":"place_view"}"#);
     r.pick(p(40.0, -60.0));
+    // The view's own title is lettered too, so it is off here.
+    let view = r.sheet().items.last().unwrap().meta.id.clone();
+    let off = json::parse(&format!(r#"{{"view":"{view}","titled":false}}"#)).unwrap();
+    let off = r.pad.call("place_view", &off, vec![]).unwrap().id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &off).unwrap();
     run(&mut r, r#"{"text":"Frame","middle":[40,-90],"height":3.5}"#).unwrap();
     let (page, strokes, lo, hi) = issued(&mut r, 0.35);
     assert_eq!((page.left_out.len(), strokes), (0, strokes_of("Frame")), "the page's own label and no other");

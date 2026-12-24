@@ -49,17 +49,22 @@ fn on_paper(cx: &Cx) -> Result<(), &'static str> {
     cx.active().filter(|s| placed::holds_views(&s.head.anchor)).map(drop).ok_or(NOT_PAPER)
 }
 
-/// `{"figure": sheet id, "scale": N, "middle": ref, "within": [x0, y0, x1, y1]}`: the figure at 1:N, or only the
-/// part in that box of its own model mm, the middle of what it shows at a point. `{"view": id, "within"}` changes the
-/// part a placed one shows, and null shows all of it again.
+/// `{"figure": sheet id, "scale": N, "middle": ref, "within": [x0, y0, x1, y1], "titled": false}`: the figure at 1:N, or
+/// only the part in that box of its own model mm, the middle of what it shows at a point, its name and scale under it unless
+/// that is false. `{"view": id, "within", "titled"}` changes the part a placed one shows, where null shows all of it
+/// again, and whether it has its title.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let within = fields.opt::<[f64; 4]>("within").map_err(|e| e.to_string())?.map(Rect::from);
+    let titled = fields.opt::<bool>("titled").map_err(|e| e.to_string())?;
     if let Some(id) = fields.opt::<String>("view").map_err(|e| e.to_string())? {
         if ["figure", "scale", "middle"].iter().any(|k| args.get(k).is_some()) {
-            return Err("`view` is given alone with `within`".into());
+            return Err("`view` is given alone with `within` and `titled`".into());
         }
-        return Ok(vec![Edit::ShowWithin { sheet: cx.sheet.clone(), id: ItemId(id), within }]);
+        let (sheet, id) = (cx.sheet.clone(), ItemId(id));
+        let title = titled.map(|titled| Edit::TitleView { sheet: sheet.clone(), id: id.clone(), titled });
+        let part = args.get("within").is_some() || title.is_none();
+        return Ok(part.then_some(Edit::ShowWithin { sheet, id, within }).into_iter().chain(title).collect());
     }
     let name: String = fields.req("figure").map_err(|e| e.to_string())?;
     let scale: f64 = fields.req("scale").map_err(|e| e.to_string())?;
@@ -74,7 +79,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Err(NO_SCALE.into());
     }
     let at = crate::call::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
-    let view = View { within, ..View::whole(figure.id(), scale) };
+    let view = View { within, titled: titled.unwrap_or(true), ..View::whole(figure.id(), scale) };
     let off = off_paper(cx, figure, &view, at);
     cx.notes.extend(off);
     Ok(edits(cx, figure, view, at))
@@ -111,7 +116,7 @@ impl PlaceView {
         };
         let (curves, hit) = target(at, cx, None, &[]);
         let (at, _) = picked(at, &curves, hit.as_ref());
-        let view = View::whole(figure.id(), scale);
+        let view = View { titled: true, ..View::whole(figure.id(), scale) };
         if place {
             return Outcome::commit(edits(cx, figure, view, at));
         }

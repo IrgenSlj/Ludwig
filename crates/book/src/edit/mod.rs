@@ -293,6 +293,12 @@ pub enum Edit {
         id: ItemId,
         within: Option<Rect>,
     },
+    /// Whether a placed view writes its name and its scale under what it shows.
+    TitleView {
+        sheet: SheetId,
+        id: ItemId,
+        titled: bool,
+    },
     /// How large a placed view or a copy shows its figure, whether a copy is mirrored, and where it lies then.
     Resize {
         sheet: SheetId,

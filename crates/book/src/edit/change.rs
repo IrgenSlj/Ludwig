@@ -393,6 +393,12 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             check_body(&body, item.size)?;
             item_change(sheet, item, &|i| i.body = body.clone())
         }
+        Edit::TitleView { sheet, id, titled } => {
+            let item = live_item(book, index, &sheet, &id)?;
+            let Body::View(view) = &item.body else { return Err(EditError::Invalid("only a view has a title")) };
+            let body = Body::View(View { titled, ..view.clone() });
+            item_change(sheet, item, &|i| i.body = body.clone())
+        }
         Edit::Resize { sheet, id, scale, mirrored, place } => {
             check_place(&place)?;
             let item = live_item(book, index, &sheet, &id)?;

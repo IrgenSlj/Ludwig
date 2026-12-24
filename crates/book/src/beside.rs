@@ -1,23 +1,24 @@
-//! What a page draws beside its drawing: the title block ([`crate::title`]) the legend of its print look
-//! ([`crate::legend`]) and its lists of parts ([`crate::list`]). Each is derived as plain items, lines, areas and labels, so every painter and writer draws it as it
-//! draws those. They are in no sheet, so no tool picks, moves or erases them, and none can be out of date.
+//! What a page draws beside its drawing: the title block ([`crate::title`]), the legend of its print look
+//! ([`crate::legend`]), its lists of parts ([`crate::list`]) and the titles of its views ([`crate::view_title`]). Each is
+//! derived as plain items, lines, areas and labels, so every painter and writer draws it as it draws those. They are in no sheet, so no tool picks, moves or erases them, and none can be out of date.
 
 use crate::model::{Body, Book, Item, Meta, Path, Place, Sheet};
 use crate::order::OrderKey;
 use crate::pen::{Dash, Medium, Opacity, Outline, Size};
 use crate::placed::PAPER;
-use crate::{Point2, legend, list, title};
+use crate::{Point2, legend, list, title, view_title};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::Span;
 
 /// From the paper's edges to what stands in its corner, in mm.
 pub(crate) const MARGIN: f64 = 10.0;
 
-/// All that `sheet` draws beside its own items, in paint order; none on a sheet that is no paper with a size.
+/// All that `sheet` draws beside its own items, in paint order. Only the titles of its views stand on paper without a size.
 pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
     let mut out = title::items(book, sheet);
     out.extend(legend::items(book, sheet));
     out.extend(list::items(book, sheet));
+    out.extend(view_title::items(book, sheet));
     out
 }
 

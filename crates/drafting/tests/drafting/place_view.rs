@@ -71,6 +71,24 @@ fn a_view_put_on_a_corner_is_equal_to_the_bit_by_hand_and_by_call() {
     assert_eq!((a.len(), &a[0].body, a[0].place), (1, &b[0].body, b[0].place));
 }
 
+/// A new view writes its name and scale under it, by hand and by call; a call for a placed one switches that alone.
+#[test]
+fn a_new_view_has_its_title_until_it_is_switched_off() {
+    let titled = |r: &Rig| match &views(r)[..] {
+        [Item { body: Body::View(view), .. }] => (view.titled, view.within),
+        other => panic!("{other:?}"),
+    };
+    let mut r = rig();
+    run(&mut r, r#"{"figure":"frame","scale":50,"middle":[100,80],"titled":false}"#).unwrap();
+    assert_eq!(titled(&r), (false, None));
+    let id = views(&r)[0].meta.id.clone();
+    run(&mut r, &format!(r#"{{"view":"{id}","within":[0,0,600,1450]}}"#)).unwrap();
+    run(&mut r, &format!(r#"{{"view":"{id}","titled":true}}"#)).unwrap();
+    assert_eq!(titled(&r), (true, Some(Rect::from([0.0, 0.0, 600.0, 1450.0]))), "the part it shows stays");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(!titled(&r).0, "one step");
+}
+
 #[test]
 fn tab_takes_the_next_figure_and_an_empty_one_has_its_origin_there() {
     let mut r = rig();

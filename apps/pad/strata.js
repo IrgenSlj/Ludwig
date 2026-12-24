@@ -37,7 +37,14 @@ export class Strata {
     const head = all.view === null ? 'Layers' : `Layers in the view of ${all.view}`;
     if (this.head.textContent !== head) this.head.textContent = head;
     const none = { id: null, name: 'No layer', holds: false };
-    this.list.replaceChildren(...[none, ...all.list].map((l) => this.row(l, l.id === (all.picked ?? null))));
+    const rows = [none, ...all.list].map((l) => this.row(l, l.id === (all.picked ?? null)));
+    this.list.replaceChildren(...(all.titled === undefined ? [] : [this.title(all)]), ...rows);
+  }
+
+  /** Of the selected view: whether its name and scale are written under it. */
+  title({ titled, placed }) {
+    const run = () => this.send({ do: 'row', id: 'place_view', sheet: this.state.sheet, args: { view: placed, titled: !titled } });
+    return keys('', [{ text: 'Title', title: 'Its name and scale, written under the view', pressed: titled }], run);
   }
 
   row(l, on) {

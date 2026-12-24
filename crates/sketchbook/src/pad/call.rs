@@ -418,6 +418,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Tie { sheet, .. }
         | Edit::LeaveOut { sheet, .. }
         | Edit::ShowWithin { sheet, .. }
+        | Edit::TitleView { sheet, .. }
         | Edit::Resize { sheet, .. }
         | Edit::LegendSheet { sheet, .. }
         | Edit::ListParts { sheet, .. }

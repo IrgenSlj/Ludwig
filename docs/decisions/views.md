@@ -3,6 +3,17 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A placed view says its name and its scale (V160, G1, 2026-12-24)
+
+- **Decision (the owner's answer, 2026-12-24):** a newly placed view writes the figure's name and 1:N under what it shows. It is taken off or
+  brought back view by view: over the list of layers while the view is selected, or by `place_view` with `titled`.
+- **How:** the view keeps only whether it has a title (`View::titled`, in the file only where it is so). The words are made beside the page's
+  drawing, as the title block is, so they follow a new name, a new scale and a move, and every painter and file writes them.
+- **Older pages** stay as they are: their views have no title until someone switches it on.
+- **Decided without the owner:** 3.5 mm letters for the name and 2.5 mm for the scale, from the view's left edge, 5 mm under its lowest line.
+- **Rejected:** a label drawn with the view: it is out of date after a rename, and it has to be moved and deleted with the view.
+- **Evidence:** `view_title.rs` (book), `a_new_view_has_its_title_until_it_is_switched_off` (drafting), `tools/pad-check/strata.mjs`.
+
 ## A page starts at 0, 0 and lies on no other (V155, G1, 2026-12-24)
 
 - **Decision:** paper that Ludwig makes has its lower left corner at 0, 0. All pages start there, so they are no stack: each shows alone
