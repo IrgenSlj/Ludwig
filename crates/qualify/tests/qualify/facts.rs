@@ -1,6 +1,7 @@
 //! What is known of a part is read in one place (G2, V156): the book's `facts` knows that a place answers before its part. Read
 //! straight from the record elsewhere, a place that says something of its own would be passed over.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Who may name a field of the record: the record itself, the one reader, and the row that changes it.
@@ -50,4 +51,13 @@ fn a_part_s_record_is_read_through_its_facts() {
         }
     }
     assert_eq!(knew, KNOWS.len(), "a file of the list is gone");
+}
+
+/// Every source file of a crate by its path in `src`, with its text.
+pub fn texts(krate: &str) -> BTreeMap<String, String> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(krate).join("src");
+    let mut files: Vec<PathBuf> = Vec::new();
+    sources(&src, &mut files);
+    let name = |f: &Path| f.strip_prefix(&src).unwrap().display().to_string();
+    files.iter().map(|f| (name(f), std::fs::read_to_string(f).unwrap())).collect()
 }

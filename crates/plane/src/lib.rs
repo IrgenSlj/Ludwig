@@ -43,6 +43,7 @@ pub mod graph;
 pub mod guide;
 pub mod hit;
 pub mod letter;
+pub mod nest;
 pub mod offset;
 pub mod parts;
 pub mod path;

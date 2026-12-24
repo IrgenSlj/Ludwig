@@ -74,7 +74,7 @@ pub fn arc_near_segment(arc: &Arc, a: Point2, b: Point2, aperture: f64, tol: Tol
 
 // A pair of these curves produces only a handful of points or intervals, including endpoints brought in
 // by tolerance. Keep the order of equal parameters without linking a general stable sort for each record.
-fn order_by_parameter<T>(items: &mut [T], parameter: impl Fn(&T) -> f64) {
+pub(crate) fn order_by_parameter<T>(items: &mut [T], parameter: impl Fn(&T) -> f64) {
     for i in 1..items.len() {
         let mut j = i;
         while j > 0 && parameter(&items[j]).total_cmp(&parameter(&items[j - 1])).is_lt() {

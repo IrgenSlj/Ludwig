@@ -14,6 +14,7 @@ mod graph;
 mod hit;
 mod letter;
 mod nearest;
+mod nest;
 mod offset;
 mod parts;
 mod path;

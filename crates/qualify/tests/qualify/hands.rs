@@ -1,9 +1,7 @@
 //! The hand's tools have one core (G5, V163): a tool lists its steps, and `drafting/src/steps.rs` picks, shows, takes numbers
 //! and lets go. How far a hand reaches is said once, in `sketchbook/src/taps.rs`.
 
-use super::facts::sources;
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use super::facts::texts;
 
 /// The drafting files that read the pointer themselves, each with the reason. A new one is a tool that goes its own way.
 const OWN: [(&str, &str); 6] = [
@@ -14,14 +12,6 @@ const OWN: [(&str, &str); 6] = [
     ("press.rs", "a squeegee is pulled and a stamp is pressed"),
     ("tool.rs", "a line's points are placed as the press goes down"),
 ];
-
-fn texts(krate: &str) -> BTreeMap<String, String> {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(krate).join("src");
-    let mut files: Vec<PathBuf> = Vec::new();
-    sources(&src, &mut files);
-    let name = |f: &Path| f.strip_prefix(&src).unwrap().display().to_string();
-    files.iter().map(|f| (name(f), std::fs::read_to_string(f).unwrap())).collect()
-}
 
 #[test]
 fn a_tool_that_picks_lists_its_steps() {

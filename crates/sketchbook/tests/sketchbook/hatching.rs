@@ -113,3 +113,36 @@ fn the_circle_hatch_reads_the_radius_and_the_hatch_values() {
     let c = r.pad.chrome();
     assert!(!c.controls.contains(&Control::Radius) && c.controls.contains(&Control::Outline));
 }
+
+/// A ring, a wall seen from above, with two faces in its hole that share the hole's edge and each other's.
+fn wall_top() -> Rig {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    square(&mut r, 100.0, 100.0, 400.0);
+    square(&mut r, 150.0, 150.0, 300.0);
+    square(&mut r, 150.0, 150.0, 150.0);
+    square(&mut r, 300.0, 300.0, 150.0);
+    assert_eq!(live(&r).len(), 4);
+    r
+}
+
+#[test]
+fn a_ring_is_hatched_whole_when_the_faces_in_its_hole_share_its_edge() {
+    let mut r = wall_top();
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    vertex(&mut r, 125.0, 300.0);
+    let laid = hatches(&r);
+    assert_eq!(laid.len(), 1, "the tap keeps the ring's hatch");
+    assert_eq!(laid[0].holes.len(), 1, "the ring has one hole, and what lies in the hole is no other");
+}
+
+#[test]
+fn a_hole_that_is_hatched_already_is_cut_out_once() {
+    let mut r = plan();
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    vertex(&mut r, 225.0, 225.0);
+    vertex(&mut r, 150.0, 150.0);
+    let laid = hatches(&r);
+    assert_eq!(laid.len(), 2);
+    assert_eq!(laid.iter().map(|h| h.holes.len()).max(), Some(1), "the square and its hatch are one hole");
+}

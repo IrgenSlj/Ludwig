@@ -8,11 +8,15 @@
 
 use super::Cx;
 use crate::Point2;
-use ludwig_book::cache::Cache;
 use ludwig_book::cut::{self, Rect};
-use ludwig_book::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
-use ludwig_book::model::{Book, Sheet, SheetId};
+use ludwig_book::hit::{Shape, Take, Window, segment_segment, winding};
+use ludwig_book::model::{Path, Place};
 use ludwig_math::area::polygon_area;
+use ludwig_math::tol::Tol;
+use ludwig_plane::nest::{Lies, Outline, outermost};
+use ludwig_plane::place::Motion;
+
+const TOL: Tol = Tol::RESOLUTION;
 
 /// How near a stroke's ends must be, in screen px, for it to close a region.
 const CLOSE_PX: f64 = 12.0;
@@ -24,8 +28,21 @@ pub struct Region {
     pub holes: Vec<Vec<Point2>>,
 }
 
+/// A closed ring of the sheet: its corners, a bow in short chords, and the exact outline they stand for.
+struct Ring {
+    points: Vec<Point2>,
+    outline: Outline,
+}
+
+/// The exact outline of a placed path.
+fn laid(path: &Path, place: Place) -> Option<Outline> {
+    let path = Motion::similar(place.a, place.b, place.t).ok()?.path(&path.path, TOL).ok()?;
+    Outline::of(path.curves(), TOL)
+}
+
 /// The ring a derived shape closes, if it does.
-fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
+fn ring(shape: &Shape, tol: f64) -> Option<Ring> {
+    let mut exact = None;
     let mut ring: Vec<Point2> = match shape {
         Shape::Line(nodes) => {
             let (first, last) = (nodes.first()?.at, nodes.last()?.at);
@@ -38,6 +55,7 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
             if path.path.start().distance(path.path.end()) * place.scale() > tol {
                 return None;
             }
+            exact = laid(path, *place);
             ludwig_book::outline::path_points(path).into_iter().map(|at| place.apply(at)).collect()
         }
         Shape::Area(rings) => rings.first()?.clone(),
@@ -48,23 +66,22 @@ fn ring(shape: &Shape, tol: f64) -> Option<Vec<Point2>> {
     if ring.len() > 1 && ring[0] == ring[ring.len() - 1] {
         ring.pop();
     }
-    (ring.len() >= 3 && polygon_area(&ring).abs() > 0.0).then_some(ring)
+    if ring.len() < 3 || polygon_area(&ring) == 0.0 {
+        return None;
+    }
+    let outline = exact.or_else(|| Outline::through(&ring, TOL))?;
+    Some(Ring { points: ring, outline })
 }
 
 fn inside(ring: &[Point2], p: Point2) -> bool {
     winding(p, ring) != 0
 }
 
-/// Every closed ring on the sheet with its box.
-fn rings(book: &Book, sheet: &Sheet, id: &SheetId, cache: &mut Cache, tol: f64) -> Vec<(Bounds, Vec<Point2>)> {
-    sheet
-        .live()
-        .filter_map(|item| {
-            let d = cache.get(book, id, item);
-            let r = ring(&d.shape, tol)?;
-            Some((Bounds::of(r.iter().copied())?, r))
-        })
-        .collect()
+/// Every closed ring on the sheet.
+fn rings(cx: &mut Cx) -> Vec<Ring> {
+    let tol = CLOSE_PX * cx.units_per_px;
+    let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
+    sheet.live().filter_map(|item| ring(&cx.cache.get(cx.book, cx.sheet, item).shape, tol)).collect()
 }
 
 impl Region {
@@ -75,50 +92,39 @@ impl Region {
 
     /// Every region around `p`, smallest first: the candidates when closed shapes overlap or nest.
     pub fn around(cx: &mut Cx, p: Point2) -> Vec<Region> {
-        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
-        let all = rings(cx.book, sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px);
-        let point = Bounds { min: p, max: p };
-        let mut outers: Vec<&(Bounds, Vec<Point2>)> =
-            all.iter().filter(|(b, r)| b.contains(&point) && inside(r, p)).collect();
-        ludwig_math::sorted::sort_by(&mut outers, |a, b| polygon_area(&a.1).abs().total_cmp(&polygon_area(&b.1).abs()));
-        outers.dedup_by(|a, b| a.1 == b.1);
+        let all = rings(cx);
+        let mut outers: Vec<&Ring> = all.iter().filter(|r| r.outline.holds(p)).collect();
+        ludwig_math::sorted::sort_by(&mut outers, |a, b| {
+            polygon_area(&a.points).abs().total_cmp(&polygon_area(&b.points).abs())
+        });
+        outers.dedup_by(|a, b| a.points == b.points);
         outers.into_iter().map(|outer| Self::with_holes(&all, outer, Some(p))).collect()
     }
 
     /// Every region on the sheet, one per distinct closed ring: what a circle or a window hatch takes from.
     pub fn all(cx: &mut Cx) -> Vec<Region> {
-        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
-        let mut all: Vec<(Bounds, Vec<Point2>)> = Vec::new();
-        for r in rings(cx.book, sheet, cx.sheet, cx.cache, CLOSE_PX * cx.units_per_px) {
-            if !all.iter().any(|a| a.1 == r.1) {
+        let mut all: Vec<Ring> = Vec::new();
+        for r in rings(cx) {
+            if !all.iter().any(|a| a.points == r.points) {
                 all.push(r);
             }
         }
         all.iter().map(|outer| Self::with_holes(&all, outer, None)).collect()
     }
 
-    /// The region inside `outer`: rings within it that are not around `p` are its holes; of nested ones only the
-    /// outermost.
-    fn with_holes(
-        all: &[(Bounds, Vec<Point2>)],
-        (outer_box, outer): &(Bounds, Vec<Point2>),
-        p: Option<Point2>,
-    ) -> Region {
-        let around =
-            |b: &Bounds, r: &[Point2]| p.is_some_and(|p| b.contains(&Bounds { min: p, max: p }) && inside(r, p));
-        let within: Vec<&(Bounds, Vec<Point2>)> = all
-            .iter()
-            .filter(|(b, r)| r != outer && outer_box.contains(b) && r.iter().all(|q| inside(outer, *q)))
-            .filter(|(b, r)| !around(b, r))
-            .collect();
-        let holes = within
-            .iter()
-            .filter(|(b, r)| {
-                !within.iter().any(|(ob, or)| or != r && ob.contains(b) && r.iter().all(|q| inside(or, *q)))
-            })
-            .map(|(_, r)| r.clone())
-            .collect();
-        Region { boundary: outer.clone(), holes }
+    /// The region inside `outer`: of the rings that lie in it, and not around `p`, the outermost are its holes, also
+    /// those that share its edge or each other's.
+    fn with_holes(all: &[Ring], outer: &Ring, p: Option<Point2>) -> Region {
+        let (mut within, mut outlines) = (Vec::new(), Vec::new());
+        for r in all {
+            if matches!(r.outline.lies(&outer.outline, TOL), Lies::In { .. }) && !p.is_some_and(|p| r.outline.holds(p))
+            {
+                within.push(&r.points);
+                outlines.push(&r.outline);
+            }
+        }
+        let holes = (0..within.len()).filter(|&i| outermost(&outlines, i, TOL)).map(|i| within[i].clone()).collect();
+        Region { boundary: outer.points.clone(), holes }
     }
 
     fn rings(&self) -> impl Iterator<Item = &Vec<Point2>> {
