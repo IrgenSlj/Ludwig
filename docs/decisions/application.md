@@ -393,3 +393,18 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Tests:** `crates/ops/tests` (every row valid, ids and aliases unique, pairs resolve, the lifecycle table as
   properties); `crates/sketchbook/tests/sketchbook/life.rs` (Esc, Enter, a new tool, double tap, run by id, the pad hosts
   what the table says it built, the chrome sends their keys).
+
+## Typed commands: a line of their own, in two states with the shortcuts (V150, T1, 2026-12-24)
+
+- **Decision (owner):** a key at the bottom right opens a small window for typed commands. It stays until its key is pressed again. It is
+  in 2D and 3D, and in Sketch and Art only by a setting, as those are drawn in by hand, on small screens. Open, letters go to the line
+  and the one-key shortcuts rest; closed, one key acts at once. The space bar works as Enter. Closed at the first visit, then as it
+  was left.
+- **How:** the pad session looks the word up in the command table and answers (`pad/line.rs`), so the page holds no list and no rule, and a
+  test drives it without a page. The page sends what was typed (`typed`) and shows what comes back (`Chrome::line`).
+- **Decided without the owner:**
+  - Nothing typed and Enter is the right click's own step, not Enter on the sheet: it leaves the command as well as finishing it, so
+    the next one starts it again.
+  - Backspace in the empty field does nothing. It is held to clear a word, and would go on to delete what is selected. Delete does.
+  - A word that begins a longer name does not run it: `rect` is answered with Rectangle. Running it would change what a word means as
+    commands are added.

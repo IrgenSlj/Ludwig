@@ -208,6 +208,8 @@ DRAWN = {
         '<path d="M3 16l9 5 9-5"/><path d="M3 12l9 5 9-5"/>' f'<path d="M12 3 21 8 12 13 3 8Z" fill="wash"{ACT}/>',
         INK,
     ),
+    # The command line: the sign it waits with, and the place where one types.
+    "command_line": (f'<path d="M4 5.5l7.5 6.5L4 18.5"/><path d="M13 19h8"{ACT}/>', INK),
     # Calibrate: a card held to the screen, a ruler's ticks along its edge.
     "calibrate": (
         '<rect x="3" y="5" width="18" height="12"/><path d="M6 9.5h5"/>' f'<path d="M3 21h18M6 21v-2.5M9 21v-1.5M12 21v-2.5M15 21v-1.5M18 21v-2.5"{ACT}/>',

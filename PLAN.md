@@ -13,7 +13,7 @@ joints come first now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: T1**, the command line; then FH1, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
+- **Next step: T2**, a command says its options in the line (T1, the line itself, is in: `docs/COMMANDS.md`); then FH1, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -49,7 +49,6 @@ table owns a command's name, short name, key and options: neither window keeps a
 
 | Step | Work | Done when |
 |---|---|---|
-| T1 | **The command line's window:** a key with `>_` at the bottom right in 2D and 3D, off in Sketch and Art but for a setting. A small floating window as the layers' is, which stays until its key is pressed. Names and short names run by Enter; Enter on an empty line runs the last command again; Esc cancels. While it is open, letters go to it and the one-key shortcuts rest; chords such as undo work in both. Space works as Enter; closed at the first start, then as it was left (owner, 2026-12-24) | Every command a hand can start starts by its typed name and its short name; a wrong word says what is near; the hand and the line take turns inside one command |
 | T2 | **A command talks back:** the line says what it wants next, and its options with their values, such as Fillet's radius and whether Mirror keeps the original; an option is typed by its short name or clicked, and starts as it was last chosen (owner) | The options come from the command's own fields; a test fails on a field with no option or reason |
 | T3 | **Typed places and lengths:** `3000`, `500,200`, `@500,200`, a length and an angle | The same drawing by hand, by line and by call is the same to the bit |
 | T4 | **Shortcuts in two states:** with the line closed one key acts at once, by mode and program | A row owns its key and its modes; a test refuses one key twice in a mode; the keys on the screen follow the state |

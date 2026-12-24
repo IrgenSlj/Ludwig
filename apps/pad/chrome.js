@@ -15,6 +15,7 @@ import { ModeSets } from './modesets.js';
 import { Values } from './values.js';
 import { Import } from './import.js';
 import { Layers } from './layers.js';
+import { CommandLine } from './line.js';
 import { FileMenu } from './file.js';
 import { Settings } from './settings.js';
 import { host, close } from './host.js';
@@ -132,6 +133,7 @@ export class Chrome {
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: () => this.el.rail.querySelector('.mark') });
     this.writer = new Writer($('#note'), send);
     this.agent = new Agent($('#agent'), send);
+    this.line = new CommandLine($('#line'), send, on.act);
     this.rest = new Rest();
     this.state = null;
     this.head();
@@ -217,6 +219,7 @@ export class Chrome {
     this.layers.render(s);
     this.settings.render(s);
     this.agent.render(s);
+    this.line.render(s);
     this.calibrate.render(s);
     const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {

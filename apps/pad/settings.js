@@ -64,6 +64,11 @@ export class Settings extends Panel {
     instruments.addEventListener('change', () => plot.set(instruments.checked));
     const plotOptions = h('label', { class: 'row' });
     plotOptions.append(instruments, 'Include instruments when plotting');
+    // Sketch and Art are drawn in by hand, often on a small screen: there the command line waits to be asked for.
+    this.line = h('input', { type: 'checkbox' });
+    this.line.addEventListener('change', () => send({ do: 'line', everywhere: this.line.checked }));
+    this.lineRow = h('label', { class: 'row' });
+    this.lineRow.append(this.line, 'Command line in Sketch and Art');
     this.sizes = [['template', 'Shaper'], ['protractor', 'Protractor']].map(([kind, name]) => {
       const input = h('input', { type: 'number', step: 'any', 'aria-label': `${name} scale percent` });
       input.addEventListener('change', () => {
@@ -87,6 +92,7 @@ export class Settings extends Panel {
       response,
       ...this.sizes.map(({ row }) => row),
       plotOptions,
+      this.lineRow,
       h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
       h(
         'button',
@@ -107,6 +113,8 @@ export class Settings extends Panel {
     for (const [on, b] of Object.entries(this.lift)) b.setAttribute('aria-pressed', String(s.lift === on));
     for (const [ms, b] of this.gap) b.setAttribute('aria-pressed', String(s.tap_gap_ms === ms));
     this.display = s.display;
+    this.lineRow.hidden = !s.modes.some((m) => m.id === 'sketch');
+    this.line.checked = Boolean(s.prefs.line?.everywhere);
     const r = s.display.rest;
     for (const [t, b] of this.rest) b.setAttribute('aria-pressed', String(Object.keys(t).every((k) => t[k] === r[k])));
     for (const [value, b] of this.alignment) b.setAttribute('aria-pressed', String(s.prefs.instrument_edge === value));

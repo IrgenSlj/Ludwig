@@ -248,9 +248,16 @@ async function main() {
   const launch = LUDWIG ? front(sleep) : null;
   behind(sleep);
 
+  /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
+  const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
+  const act = (id, key) => {
+    const here = (solids.alone && solids.keys[id]) || local[id];
+    here ? here() : send({ do: 'run', id, key });
+  };
+
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
@@ -363,16 +370,17 @@ async function main() {
 
   windows?.start();
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
-  // Keys come from the command table (`chrome.keys`); the page runs only those that need its files or its view of 3D.
-  const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
+  // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
+  // letter typed on the sheet, or on a key just pressed, goes to it.
   window.addEventListener('keydown', (e) => {
     const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
-    if (at.closest('input, textarea')) return;
-    const onSheet = !at.closest('button, label, select');
+    const passed = chrome.line.passes(e);
+    if (at.closest('input, textarea') && !passed) return;
+    const onSheet = passed || !at.closest('button, label, select');
+    if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const k = chord(e);
     const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
-    const here = bound && ((solids.alone && solids.keys[bound.id]) || local[bound.id]);
-    if (bound) here ? here() : send({ do: 'run', id: bound.id, key: k });
+    if (bound) act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Escape') windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;

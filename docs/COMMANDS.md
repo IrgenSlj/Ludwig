@@ -52,6 +52,22 @@ settings, ask. The pad offers Sketch, Design and Art; Ludwig offers Design (its 
 does not show, and the switch shows only with two modes or more. Ludwig opens the pad, its sketch supermode, from
 the launch key at the bottom left: no mode (owner, 2026-12-16; decision "Ludwig is one program").
 
+## The command line
+
+Typed commands are the table's own (V150, T1): there is no second list. A word is a row's short name, its id or its name, or the name of a
+variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a word that means two
+commands in one mode.
+
+- **Enter or the space bar** runs the word. With nothing typed they do as a right click: they finish the command and leave it, and at
+  rest start the last one again.
+- **Esc** clears a word being typed; with none it is Esc on the sheet.
+- **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
+- **While it is open** the keys that type a character rest, as letters go to the line from wherever the caret is. Keys with Ctrl or Cmd,
+  Tab and Delete work on.
+- **Where:** in 2D and 3D; in Sketch and Art once the setting is on. Closed at first, then as it was left.
+
+What only the page can do, saving and 3D's own zoom, the pad asks it for (`LineView::ask`).
+
 ## Which program uses which
 
 Treat this mapping as provisional while the 2D kernel sequence is active. Qualify an operation's model result,

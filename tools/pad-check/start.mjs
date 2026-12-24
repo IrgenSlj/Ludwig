@@ -11,7 +11,7 @@ try {
   // Every state of the keys from the first on, as the page itself saw them.
   await on(tab, () => {
     window.seen = [];
-    const groups = ['modes', 'tools', 'values', 'foot', 'file'];
+    const groups = ['modes', 'tools', 'values', 'foot', 'line', 'file'];
     const look = () => {
       const shown = groups.filter((g) => !document.body.classList.contains(`rest-${g}`)).join(' ');
       if (window.seen.at(-1) !== shown) window.seen.push(shown);
@@ -21,11 +21,11 @@ try {
   });
   await ready(tab);
   const shown = () => on(tab, () => window.seen.at(-1));
-  const ALL = 'modes tools values foot file';
+  const ALL = 'modes tools values foot line file';
   const all = (what) => until(tab, () => window.seen.at(-1), (s) => s === ALL, what);
   await all('the keys soon appear');
   const first = await on(tab, () => window.seen);
-  const opening = ['file', 'modes file', 'modes tools file', 'modes tools values file', ALL];
+  const opening = ['file', 'modes file', 'modes tools file', 'modes tools values file', 'modes tools values foot file', ALL];
   check(opening.join().endsWith(first.join()), `the opening: ${first.join(' | ')}`);
 
   const beside = () => on(tab, () => ['.view-key', '#hint', '#bar'].map((q) => document.querySelector(q)).filter((e) => e && getComputedStyle(e).opacity !== '1').length);
@@ -84,12 +84,17 @@ try {
     const c = window.pad.pad.chrome();
     return `${c.tool} ${c.style.pen.colour} ${c.style.pen.size} ${c.values_at ? 'values' : 'none'}`;
   };
-  for (const [mode, tool] of [['sketch', 'line'], ['art', 'polyline']]) {
-    await on(tab, ([mode, tool]) => {
-      window.pad.send({ do: 'mode', mode });
-      window.pad.send({ do: 'pick', tool });
-      window.pad.send({ do: 'style', colour: '#2050c0', size: 'bold' });
-    }, [mode, tool]);
+  // The pad has these two, Ludwig has not; Art brings its module with it.
+  await tab.open(url('pad'));
+  await ready(tab);
+  for (const [mode, tool] of [['Sketch', 'line'], ['Art', 'polyline']]) {
+    await on(tab, (mode) => [...document.querySelectorAll('#modes button')].find((b) => b.textContent === mode).click(), mode);
+    await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).name, (s) => s === mode, `the pad is in ${mode}`);
+    const took = await on(tab, (tool) => [
+      window.pad.send({ do: 'pick', tool }),
+      window.pad.send({ do: 'style', colour: '#2050c0', size: 'bold' }),
+    ].join(), tool);
+    check(took === 'true,true', `${mode} takes the tool and its looks: ${took}`);
     const had = await on(tab, look);
     check(had.startsWith(`${tool} `) && had.endsWith(' none'), `${mode} begins with its tool: ${had}`);
     await right();

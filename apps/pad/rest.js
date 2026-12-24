@@ -5,8 +5,9 @@
 // beside it (V47). The file key rests on its own, `idle_s` after the last input of any kind
 // and only once the others rest, and is the first back on any input. Where a press lands among the resting keys goes
 // to the pad with it, and the pad says whether the press woke them (and draws nothing); focus wakes the group it
-// lands on. Nothing rests while a column or a panel is open, while the values float at the pointer, while
-// presenting (every key is out of sight), under reduced motion, or at a time of 0.
+// lands on. Nothing rests while a column or a panel is open (the command line's window, which is there to stay, does
+// not count), while the values float at the pointer, while presenting (every key is out of sight), under reduced
+// motion, or at a time of 0.
 //
 // The page opens with the file key alone, and soon the others appear, one group after another (B26). They begin to rest
 // only once the person is in the flow of the work: `STEPS` presses on the sheet or keys, none longer than `GAP_MS` after
@@ -19,8 +20,9 @@ const GROUPS = {
   tools: () => document.querySelectorAll('#tools > *'),
   values: () => document.querySelectorAll('#values > *'),
   foot: () => document.querySelectorAll('#foot > *, #close, #launch'),
+  line: () => document.querySelectorAll('#line-key'), // a corner of its own
 };
-const OTHERS = ['modes', 'tools', 'values', 'foot'];
+const OTHERS = ['modes', 'tools', 'values', 'foot', 'line'];
 const OPEN_MS = 900; // the file key alone, then each group this long after the one before:
 const NEXT_MS = 140;
 const STEPS = 4; // in the flow from this many on
@@ -196,7 +198,7 @@ export class Rest {
     this.timer = 0;
     if (!this.on) return;
     const now = performance.now();
-    const open = document.querySelector('#column.on, .panel.on, #note.on');
+    const open = document.querySelector('#column.on, .panel.on:not(#line), #note.on');
     const order = [...OTHERS, 'file']; // the file key rests last
     for (const g of order) {
       if (this.asleep.has(g) || !(this.due[g] <= now)) continue;
