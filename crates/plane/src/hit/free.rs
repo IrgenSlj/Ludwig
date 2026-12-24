@@ -166,14 +166,18 @@ impl Search<'_> {
         most - least <= FLAT * self.tol && bend(self.free, s, e) * STEP * reach < 0.1
     }
 
-    fn part(&mut self, s: f64, e: f64, halvings: u8) {
+    /// `ends` is how far off it is at `s` and `e`, where the part it is half of was looked at already.
+    fn part(&mut self, [s, e]: [f64; 2], ends: [Option<f64>; 2], halvings: u8) {
         self.parts += 1;
-        let looks = LOOKS.map(|k| s + (e - s) * k);
-        let offs = looks.map(|t| self.off(t));
-        let (mid, reach) = (self.free.at(looks[2]), reach(self.free, s, e));
-        if offs[2].abs() > reach + self.tol {
+        let half = s + (e - s) * LOOKS[2];
+        let (mid, reach, middle) = (self.free.at(half), reach(self.free, s, e), self.off(half));
+        // Most parts end here, after one look.
+        if middle.abs() > reach + self.tol {
             return;
         }
+        let looks = [s, s + (e - s) * LOOKS[1], half, s + (e - s) * LOOKS[3], e];
+        let ends = [(ends[0], s), (ends[1], e)].map(|(known, t)| known.unwrap_or_else(|| self.off(t)));
+        let offs = [ends[0], self.off(looks[1]), middle, self.off(looks[3]), ends[1]];
         let apart = offs.iter().all(|d| *d > self.tol) || offs.iter().all(|d| *d < -self.tol);
         let mut within = self.tol;
         if self.parts > EXACT && self.flat(s, e, reach, offs) {
@@ -202,9 +206,8 @@ impl Search<'_> {
             return self.found.push(Meet { t, crosses: true, run: (t, t) });
         }
         if halvings > 0 {
-            let mid = 0.5 * (s + e);
-            self.part(s, mid, halvings - 1);
-            self.part(mid, e, halvings - 1);
+            self.part([s, half], [Some(offs[0]), Some(middle)], halvings - 1);
+            self.part([half, e], [Some(middle), Some(offs[4])], halvings - 1);
         }
     }
 
@@ -228,7 +231,7 @@ impl Search<'_> {
 fn meets(free: &Free, off: &Off, other: &[Length], ends: Option<(Point2, Point2)>, tol: Tol) -> Vec<Meet> {
     let mut search = Search { free, off, other, ends, tol: tol.mm(), found: Vec::new(), parts: 0 };
     for w in free.stretches().windows(2) {
-        search.part(w[0], w[1], HALVINGS);
+        search.part([w[0], w[1]], [None; 2], HALVINGS);
     }
     let mut found: Vec<Meet> = Vec::new();
     for meet in std::mem::take(&mut search.found) {
@@ -260,9 +263,10 @@ fn meets(free: &Free, off: &Off, other: &[Length], ends: Option<(Point2, Point2)
 
 /// Every hit of the free curve, which is `a`, with `b`.
 fn from_free(free: &Free, a: &Curve, b: &Curve, tol: Tol) -> Vec<Hit> {
+    let near = if let Curve::Free(b) = b { Some(b.near()) } else { None };
     let off = |p: Point2| {
         // From the centre of a circle each point is as near.
-        let (s, q) = b.nearest(p).unwrap_or((0.0, b.at(0.0)));
+        let (s, q) = near.as_ref().map_or_else(|| b.nearest(p), |b| Some(b.nearest(p))).unwrap_or((0.0, b.at(0.0)));
         let way = b.tangent(s).vec();
         (p.distance(q).copysign(way.cross(p - q)), way)
     };
@@ -383,5 +387,53 @@ fn turned(hit: Hit) -> Hit {
         Hit::Touch { at, t1, t2 } => Hit::Touch { at, t1: t2, t2: t1 },
         Hit::Overlap { at, t1, t2 } if t2[0] <= t2[1] => Hit::Overlap { at, t1: t2, t2: t1 },
         Hit::Overlap { at: [p, q], t1: [s, e], t2: [u, v] } => Hit::Overlap { at: [q, p], t1: [v, u], t2: [e, s] },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ludwig_math::free::Way;
+    use std::cell::Cell;
+    use std::f64::consts::PI;
+
+    /// How far off a place is costs a search of the other curve. A part that is far off is dropped after one look, and half a
+    /// part has two looks of its whole: it was five for each part.
+    #[test]
+    fn a_part_is_looked_at_fewer_than_three_times() {
+        let half = |x: f64, y: f64, long: Vec2| {
+            let center = Point2::new(x, y);
+            Free::stored(center + long, Way::Ellipse { center, long, ratio: 0.6, ccw: true }, center - long, 0.0, PI)
+        };
+        let round =
+            |k: u32| half(40.0 * f64::from(k), 25.0 * f64::from(k % 5), Vec2::new(700.0, 90.0 * f64::from(k % 7)));
+        let (mut asks, mut parts) = (0, 0);
+        for (a, b) in (0..12).flat_map(|a| (0..a).map(move |b| (round(a), Curve::from(round(b))))) {
+            let asked = Cell::new(0);
+            let off = |p: Point2| {
+                asked.set(asked.get() + 1);
+                let (s, q) = b.nearest(p).unwrap();
+                let way = b.tangent(s).vec();
+                (p.distance(q).copysign(way.cross(p - q)), way)
+            };
+            let other = lengths(&b);
+            let mut search = Search {
+                free: &a,
+                off: &off,
+                other: &other,
+                ends: b.ends(),
+                tol: Tol::default().mm(),
+                found: Vec::new(),
+                parts: 0,
+            };
+            for w in a.stretches().windows(2) {
+                search.part([w[0], w[1]], [None; 2], HALVINGS);
+            }
+            parts += search.parts;
+            asks += asked.get();
+        }
+        // Finding a crossing to the last digit takes some ten asks more.
+        println!("{asks} asks for {parts} parts");
+        assert!(asks < 3 * parts, "{asks} asks for {parts} parts");
     }
 }

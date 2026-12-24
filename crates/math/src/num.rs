@@ -108,10 +108,10 @@ pub fn quadratic(a: f64, b: f64, c: f64) -> Roots {
     if x1 < x2 { Roots::Two(x1, x2) } else { Roots::Two(x2, x1) }
 }
 
-/// A root of `f` in `[lo, hi]`, where `f(lo)` and `f(hi)` differ in sign,
-/// to within `x_tol`. Regula falsi with the Illinois correction, falling
-/// back to bisection when a step makes too little progress, so it converges
-/// superlinearly on smooth functions and never worse than bisection.
+/// A root of `f` in `[lo, hi]`, where `f(lo)` and `f(hi)` differ in sign, to within `x_tol`, or between two neighbouring
+/// numbers where those lie farther apart. Regula falsi with the Illinois correction. A step that lands close to one end goes
+/// twice as far, so that the root comes to lie between the two; after a step that kept more than half the bracket comes a
+/// bisection. So it converges superlinearly on smooth functions and takes at most twice the steps of a bisection.
 /// `None` when the bracket is invalid.
 pub fn bracketed_root(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, x_tol: f64) -> Option<f64> {
     let (mut flo, mut fhi) = (f(lo), f(hi));
@@ -127,17 +127,21 @@ pub fn bracketed_root(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, x_tol: f
     if flo.signum() == fhi.signum() {
         return None;
     }
-    let mut side = 0i8;
+    let (mut side, mut slow) = (0i8, false);
     for _ in 0..200 {
         let width = hi - lo;
-        if width <= x_tol {
+        let mid = lo + 0.5 * width;
+        if width <= x_tol || mid <= lo || mid >= hi {
             break;
         }
         let mut x = (lo * fhi - hi * flo) / (fhi - flo);
-        // Keep at least an eighth of the bracket on each side of the step.
         let guard = 0.125 * width;
-        if !(x > lo + guard && x < hi - guard) {
-            x = lo + 0.5 * width;
+        if slow || x.is_nan() {
+            x = mid;
+        } else if x <= lo + guard {
+            x = (lo + 2.0 * (x - lo)).max(lo.next_up());
+        } else if x >= hi - guard {
+            x = (hi - 2.0 * (hi - x)).min(hi.next_down());
         }
         let fx = f(x);
         if fx == 0.0 {
@@ -158,6 +162,7 @@ pub fn bracketed_root(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, x_tol: f
             }
             side = 1;
         }
+        slow = hi - lo > 0.5 * width;
     }
     Some(lo + 0.5 * (hi - lo))
 }
@@ -165,6 +170,21 @@ pub fn bracketed_root(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, x_tol: f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Past 0.5 neighbouring numbers lie 1.1e-16 apart: a bracket never gets as narrow as 1e-16, and it was asked 200 times.
+    #[test]
+    fn a_root_is_found_in_few_steps_however_fine_it_is_asked_for() {
+        for k in 1..100 {
+            let asks = std::cell::Cell::new(0);
+            let at = 0.5 + 0.0049 * f64::from(k);
+            let off = |x: f64| {
+                asks.set(asks.get() + 1);
+                sin(x) - sin(at) + 1e-17
+            };
+            let x = bracketed_root(off, 0.25, 1.0, 1e-16).unwrap();
+            assert!((x - at).abs() < 1e-15 && asks.get() < 30, "{x} for {at}, {} asks", asks.get());
+        }
+    }
 
     #[test]
     fn error_free_transformations_are_exact() {

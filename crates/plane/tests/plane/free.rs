@@ -318,6 +318,14 @@ proptest! {
         prop_assert!(c.at(from).distance(c.at(s)) < 1e-5 && c.at(till).distance(c.at(e)) < 1e-5);
     }
 
+    /// Only the lengths that can be nearest are searched, and the answer is that of a search of all, to the bit.
+    #[test]
+    fn the_nearest_place_is_that_of_a_search_of_the_whole(c in any_free(), q in any_point()) {
+        let feet = c.square_from(q).into_iter().chain([1.0]).map(|t| (t, c.at(t)));
+        let all = feet.fold((0.0, c.start()), |best, foot| if foot.1.distance(q) < best.1.distance(q) { foot } else { best });
+        prop_assert_eq!(c.nearest(q), all);
+    }
+
     #[test]
     fn it_moves_with_the_page(c in any_free(), by in any_point(), turn in 0.0..TAU, t in 0.0..1.0f64) {
         let motion = Motion::similar(cos(turn) * 2.0, sin(turn) * 2.0, by.to_vec()).unwrap();

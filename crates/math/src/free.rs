@@ -438,58 +438,55 @@ impl Free {
         if pace > 0.0 { speed.cross(self.gain(t)) / (pace * pace * pace) } else { 0.0 }
     }
 
-    /// Every parameter where `f`, told of the way there from `p`, the speed, passes 0. Between two places looked at a
-    /// pair of zeros may hide, and does only where the slope turns: there `f` is asked where it comes nearest to 0.
-    fn zeros(&self, p: Point2, f: fn(Vec2, Vec2) -> f64, own: f64) -> Vec<f64> {
-        let of = |t: f64| f(self.at(t) - p, self.speed(t));
-        let slope = |t: f64| f(self.at(t) - p, self.gain(t)) + own * self.speed(t).length_squared();
-        let mut out: Vec<f64> = Vec::new();
-        let mut find = |s: f64, e: f64| {
-            if let Some(t) = bracketed_root(of, s, e, 1e-16)
-                && out.last() != Some(&t)
-            {
-                out.push(t);
-            }
+    /// The point and the speed at `t`, an ellipse's from one sine and one cosine.
+    fn place(&self, t: f64) -> (Point2, Vec2) {
+        let Way::Ellipse { center, long, ratio, .. } = self.way else { return (self.at(t), self.speed(t)) };
+        let (angle, wide) = (self.from + self.sweep * t, short(long, ratio));
+        let (c, s) = (cos(angle), sin(angle));
+        let at = if t <= 0.0 {
+            self.start
+        } else if t >= 1.0 {
+            self.end
+        } else {
+            center + (long * c + wide * s)
         };
+        (at, (wide * c + -long * s) * self.sweep)
+    }
+
+    /// The curve made ready to be asked for its nearest point many times.
+    pub fn near(&self) -> Near<'_> {
+        let mut parts = Vec::new();
+        let look = |t: f64| {
+            let (at, speed) = self.place(t);
+            Look { t, at, speed, gain: self.gain(t) }
+        };
+        let mut before = look(0.0);
         for w in self.stretches().windows(2) {
-            for k in 0..LOOKS {
-                let [s, e] = [k, k + 1].map(|k| w[0] + (w[1] - w[0]) * f64::from(k) / f64::from(LOOKS));
-                let side = of(s).signum();
-                if side == of(e).signum()
-                    && slope(s) * side < 0.0
-                    && slope(e) * side > 0.0
-                    && let Some(mid) = bracketed_root(slope, s, e, 1e-12)
-                {
-                    find(s, mid);
-                    find(mid, e);
-                } else {
-                    find(s, e);
-                }
+            for k in 1..=LOOKS {
+                let after = look(w[0] + (w[1] - w[0]) * f64::from(k) / f64::from(LOOKS));
+                let (mid, speed) = self.place(0.5 * (before.t + after.t));
+                // From its middle no place of a part is farther off: a stretch runs at most at twice the pace it has there.
+                let reach = 0.5 * PACE * speed.length() * (after.t - before.t);
+                parts.push(Part { ends: [before, after], mid, reach });
+                before = after;
             }
         }
-        out
+        Near { free: self, parts }
     }
 
     /// Where a line from `p` meets the curve at a right angle.
     pub fn square_from(&self, p: Point2) -> Vec<f64> {
-        self.zeros(p, Vec2::dot, 1.0)
+        self.near().zeros(p, Vec2::dot, 1.0, f64::INFINITY)
     }
 
     /// Where a line from `p` touches the curve.
     pub fn touched_from(&self, p: Point2) -> Vec<f64> {
-        self.zeros(p, Vec2::cross, 0.0)
+        self.near().zeros(p, Vec2::cross, 0.0, f64::INFINITY)
     }
 
     /// The parameter and point nearest to `p`, the first of several as near.
     pub fn nearest(&self, p: Point2) -> (f64, Point2) {
-        let mut best = (0.0, self.start);
-        for t in self.square_from(p).into_iter().chain([1.0]) {
-            let at = self.at(t);
-            if at.distance(p) < best.1.distance(p) {
-                best = (t, at);
-            }
-        }
-        best
+        self.near().nearest(p)
     }
 
     /// The piece from `s` to `t` between the points `a` and `b`, which lie there within the tolerance.
@@ -514,5 +511,81 @@ impl Free {
             return Err(Refusal::Degenerate);
         }
         Ok((self.piece([0.0, t], self.start, m), self.piece([t, 1.0], m, self.end)))
+    }
+}
+
+/// A place looked at, with how fast the speed changes there.
+#[derive(Clone, Copy)]
+struct Look {
+    t: f64,
+    at: Point2,
+    speed: Vec2,
+    gain: Vec2,
+}
+
+/// The curve between two places looked at. All of it lies within `reach` of `mid`.
+struct Part {
+    ends: [Look; 2],
+    mid: Point2,
+    reach: f64,
+}
+
+/// A curve with its parts looked at, to be asked for its nearest point many times.
+pub struct Near<'a> {
+    free: &'a Free,
+    parts: Vec<Part>,
+}
+
+impl Near<'_> {
+    /// Every parameter where `f`, told of the way there from `p` and the speed, passes 0, on the parts that come within `most`
+    /// of `p`. Between two places looked at a pair of zeros may hide, and does only where the slope turns: there `f` is asked
+    /// where it comes nearest to 0.
+    fn zeros(&self, p: Point2, f: fn(Vec2, Vec2) -> f64, own: f64, most: f64) -> Vec<f64> {
+        let of = |t: f64| {
+            let (at, speed) = self.free.place(t);
+            f(at - p, speed)
+        };
+        let slope = |at: Point2, speed: Vec2, gain: Vec2| f(at - p, gain) + own * speed.length_squared();
+        let slope_at = |t: f64| {
+            let (at, speed) = self.free.place(t);
+            slope(at, speed, self.free.gain(t))
+        };
+        let mut out: Vec<f64> = Vec::new();
+        let mut find = |s: f64, e: f64| {
+            if let Some(t) = bracketed_root(of, s, e, 1e-16)
+                && out.last() != Some(&t)
+            {
+                out.push(t);
+            }
+        };
+        for Part { ends: [s, e], mid, reach } in &self.parts {
+            if mid.distance(p) - reach > most {
+                continue;
+            }
+            let (side, last) = (f(s.at - p, s.speed), f(e.at - p, e.speed));
+            if side.signum() != last.signum() || side == 0.0 || last == 0.0 {
+                find(s.t, e.t);
+            } else if slope(s.at, s.speed, s.gain) * side.signum() < 0.0
+                && slope(e.at, e.speed, e.gain) * side.signum() > 0.0
+                && let Some(mid) = bracketed_root(slope_at, s.t, e.t, 1e-12)
+            {
+                find(s.t, mid);
+                find(mid, e.t);
+            }
+        }
+        out
+    }
+
+    /// As [`Free::nearest`]. Only the parts that can come as near as the nearest middle are searched.
+    pub fn nearest(&self, p: Point2) -> (f64, Point2) {
+        let most = self.parts.iter().fold(f64::INFINITY, |m, part| m.min(part.mid.distance(p)));
+        let mut best = (0.0, self.free.start);
+        for t in self.zeros(p, Vec2::dot, 1.0, most).into_iter().chain([1.0]) {
+            let at = self.free.at(t);
+            if at.distance(p) < best.1.distance(p) {
+                best = (t, at);
+            }
+        }
+        best
     }
 }
