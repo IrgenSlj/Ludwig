@@ -22,8 +22,8 @@ in the browser, so save a file of anything you want to keep.
   - Issue: drawings placed to scale on a page with a title block, out as SVG, PDF or DXF. DXF files come in too.
 - **3D**, by the switch at the top: a closed outline and a depth make a solid, or a turn about a line does; it follows the drawing and its undo.
   A part is taken out of another, hollowed out, or gets rounded rims.
-  Look from the top, the front, the side, above or eye level, and keep a view by its name. A section through the solids
-  and an elevation of them are drawn in 2D. The window splits into two, three or four views, 2D and 3D side by side.
+  Look from the top, the front, the side, above or eye level, and keep a view by its name. A section through the solids,
+  an elevation and a floor plan of them are drawn in 2D. The window splits into two, three or four views, 2D and 3D side by side.
 - **The pad**, by the key at the bottom left or at `/Ludwig/?program=pad`: pencil, pen, technical pen, brush and marker
   on paper; hatches, text and sticky notes; a rule, set squares, a drafting head, a protractor, templates and a compass.
   Its Art mode cuts and tears paper, lights lines as neon and LEDs, types, prints through a screen, and gives lines and areas a job

@@ -99,6 +99,9 @@ pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC");
 /// Shows the parts as seen from a line of a figure, hidden lines too: a figure of its own, which follows them and a page can
 /// show.
 pub static ELEVATION: C = op("elevation", "Elevation", F::Sheet, T::Draw, "EL");
+/// Cuts the parts level at a height over the plan, as seen from above: a figure of its own, which follows them and a page can
+/// show. The drawn outlines stay.
+pub static FLOOR_PLAN: C = op("floor_plan", "Floor plan", F::Sheet, T::Draw, "FP");
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
 pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL").keys(&[Key::canvas_shift("b")]);
 /// Places a copy of a block, which follows it.
@@ -235,6 +238,7 @@ pub static ROWS: &[&C] = &[
     &MEASURE,
     &SECTION,
     &ELEVATION,
+    &FLOOR_PLAN,
     &CHECK,
     &COMPARE,
     &OPTION,

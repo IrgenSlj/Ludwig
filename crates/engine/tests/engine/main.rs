@@ -5,6 +5,7 @@ mod cuts;
 mod elevations;
 mod exchange;
 mod finish;
+mod floor_plans;
 mod joined;
 mod linked;
 mod section;

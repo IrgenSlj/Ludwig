@@ -22,6 +22,7 @@ mod faces;
 mod family;
 mod figure;
 mod finish;
+mod floor_plan;
 mod group;
 mod import;
 mod kept_view;

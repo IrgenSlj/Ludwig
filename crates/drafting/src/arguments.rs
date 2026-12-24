@@ -65,6 +65,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("copy_type", &["items", "type", "values"]),
     ("section", &["from", "to", "name"]),
     ("elevation", &["from", "to", "name"]),
+    ("floor_plan", &["level", "name"]),
     ("extrude", &["outline", "depth", "holes", "name", "origins"]),
     ("revolve", &["outline", "axis", "degrees", "holes", "name", "origins"]),
     ("union", &["part", "with", "remove"]),
@@ -182,6 +183,10 @@ const FIELDS: &[(&str, &str)] = &[
         r#"{"type":"number","minimum":0,"description":"How far from the edge the slope begins on both sides, in mm; zero leaves the edges as drawn. Sharp corners are fine."}"#,
     ),
     (
+        "level",
+        r#"{"type":"number","description":"How high over the figure's plane the parts are cut, in mm: 1000 when left out."}"#,
+    ),
+    (
         "by_line",
         r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from. It cuts upright and goes on past its ends; both halves follow it."}"#,
     ),
@@ -233,7 +238,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "name",
-        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section, the elevation or the figure is called; which named value; another name for the layer, the print look or the kept view."}"#,
+        r#"{"type":"string","minLength":1,"description":"What the part, the block, the section, the elevation, the floor plan or the figure is called; which named value; another name for the layer, the print look or the kept view."}"#,
     ),
     (
         "origins",

@@ -87,6 +87,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("level_mark", &["text"], "typed on the sheet"),
     ("section", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("elevation", &["name"], "it is a sheet, renamed in the list of sheets"),
+    ("floor_plan", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("make_block", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("part_list", &["remove"], "the settings of its sheet"),
     ("place_block", &["type", "values"], "the fields beside a copy that is picked"),

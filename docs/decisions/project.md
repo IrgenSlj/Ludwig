@@ -400,3 +400,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Why no command:** the question comes with looking at a part, and a second pick would only be needed to ask about one far away.
 - **Refused by name:** how much is in both, when the kernel does not make their common shape (two pins that cross).
 - **Left:** an agent works on the book, where no solid is, so it cannot ask this yet.
+
+## A floor plan is cut from the solids (X12, V145, 2026-12-24)
+
+- **Decision (owner, 2026-12-23):** a view of its own at a chosen height, which follows the solids; the drawn outlines stay.
+- It is a section whose plane lies level, so the engine fills it with the same code, and it goes on a page and takes dimensions as one does.
+- **Decided without the owner:** the height counts from the figure in hand, 1000 mm until said otherwise; what lies below the cut is drawn
+  thin, and what is hidden isn't drawn; it is refused on a page, on another cut and in a book without parts.
+- **Evidence:** `floor_plans.rs` (engine), `floor_plan.rs` (drafting), `tools/pad-check/floor-plan.mjs`.

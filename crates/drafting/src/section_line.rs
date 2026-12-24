@@ -18,13 +18,14 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
-/// What the two commands differ in.
-struct Kind {
-    name: &'static str,
-    anchor: fn(&SheetId, Frame) -> Anchor,
-    not_a_figure: &'static str,
-    no_part: &'static str,
-    no_line: &'static str,
+/// What the commands that cut or look at the parts differ in.
+pub(crate) struct Kind {
+    pub name: &'static str,
+    pub anchor: fn(&SheetId, Frame) -> Anchor,
+    pub not_a_figure: &'static str,
+    pub no_part: &'static str,
+    /// Why there is no plane to do it by.
+    pub no_plane: &'static str,
 }
 
 static SECTION: Kind = Kind {
@@ -32,14 +33,14 @@ static SECTION: Kind = Kind {
     anchor: section::anchor,
     not_a_figure: "a section is cut along a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to cut yet: Extrude makes one",
-    no_line: "a section needs two points apart",
+    no_plane: "a section needs two points apart",
 };
 static ELEVATION: Kind = Kind {
     name: "Elevation",
     anchor: section::elevation,
     not_a_figure: "an elevation is seen from a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to look at yet: Extrude makes one",
-    no_line: "an elevation needs two points apart",
+    no_plane: "an elevation needs two points apart",
 };
 /// How hidden lines are drawn until someone says otherwise, in hundredths of a mm.
 const HIDDEN_WEIGHT: u32 = 13;
@@ -47,14 +48,20 @@ const HIDDEN_WEIGHT: u32 = 13;
 const ARROW_PX: f64 = 18.0;
 
 /// The plane of the figure in hand, when there is something to cut.
-fn ready<'a>(cx: &Cx<'a>, kind: &Kind) -> Result<&'a Frame, &'static str> {
+pub(crate) fn ready<'a>(cx: &Cx<'a>, kind: &Kind) -> Result<&'a Frame, &'static str> {
     let sheet = cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(kind.not_a_figure)?;
     let Anchor::View { frame, .. } = &sheet.head.anchor else { return Err(kind.not_a_figure) };
     if cx.book.parts.iter().all(|p| p.meta.deleted) { Err(kind.no_part) } else { Ok(frame) }
 }
 
-fn make(cx: &mut Cx, kind: &Kind, [from, to]: [Point2; 2], name: Option<String>) -> Result<Vec<Edit>, String> {
-    let frame = section::upright(ready(cx, kind)?, from, to).ok_or(kind.no_line)?;
+/// The parts along the line from `from` to `to`.
+fn stand(cx: &mut Cx, kind: &Kind, [from, to]: [Point2; 2], name: Option<String>) -> Result<Vec<Edit>, String> {
+    let frame = section::upright(ready(cx, kind)?, from, to).ok_or(kind.no_plane)?;
+    make(cx, kind, frame, name)
+}
+
+/// The figure on that plane, for the engine to fill.
+pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>) -> Result<Vec<Edit>, String> {
     let name = named(cx, kind.name, name)?;
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
     let anchor = (kind.anchor)(&id, frame);
@@ -89,7 +96,7 @@ fn along(args: &Value, cx: &mut Cx, kind: &Kind) -> Result<Vec<Edit>, String> {
     };
     let (from, to) = (end("from")?, end("to")?);
     let name = f.opt::<String>("name").map_err(|e| e.to_string())?;
-    make(cx, kind, [from, to], name)
+    stand(cx, kind, [from, to], name)
 }
 
 /// Two picks give the line, a third the side that is looked at.
@@ -139,8 +146,8 @@ impl Cutter {
     fn choose(&mut self, at: Point2, cx: &mut Cx) -> Outcome {
         if let [a, b] = self.0[..] {
             self.0.clear();
-            let made = make(cx, self.1, seen([a, b], at), None);
-            return made.map_or_else(|_| Outcome::refusal(self.1.no_line), Outcome::done);
+            let made = stand(cx, self.1, seen([a, b], at), None);
+            return made.map_or_else(|_| Outcome::refusal(self.1.no_plane), Outcome::done);
         }
         // What would refuse the third pick refuses the first.
         if let Err(why) = ready(cx, self.1) {
@@ -148,7 +155,7 @@ impl Cutter {
         }
         let (at, _) = pick(at, self.0.first().copied(), cx);
         if self.0.first().is_some_and(|a| a.distance(at) <= TOL.mm()) {
-            return Outcome::refusal(self.1.no_line);
+            return Outcome::refusal(self.1.no_plane);
         }
         self.0.push(at);
         self.hover(at, cx)

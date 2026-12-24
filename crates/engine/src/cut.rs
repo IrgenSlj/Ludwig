@@ -3,7 +3,7 @@
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
-use ludwig_book::section::{Cut, Loop, is_elevation, sections};
+use ludwig_book::section::{Cut, Loop, is_elevation, is_plan, sections};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
@@ -29,9 +29,11 @@ impl Solids {
     /// Every live section of `book`, cut from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = sections(book).map(|(sheet, frame)| {
-            let through = is_elevation(sheet);
+            let plan = is_plan(sheet);
+            let through = plan || is_elevation(sheet);
             let made = self.cut(frame, through).and_then(|loops| {
-                let lines = if through { self.elevation(&sheet.id(), frame)? } else { Vec::new() };
+                let mut lines = if through { self.elevation(&sheet.id(), frame)? } else { Vec::new() };
+                lines.retain(|l| !(plan && l.hidden));
                 Ok((loops, lines))
             });
             let (loops, lines, why) = match made {

@@ -1,0 +1,101 @@
+//! Floor plan (X12): the parts cut level over the drawing in hand, by a click, by a number typed and by call alike.
+
+use crate::rig::Rig;
+use crate::rig::framed::{commit, framed, sid};
+use ludwig_book::Point3;
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::json;
+use ludwig_book::model::{Definition, How, ItemId, PartId};
+use ludwig_book::section::{HIDDEN_LAYER, is_plan, sections};
+use ludwig_sketchbook::Point2;
+
+/// The flat frame's figure in hand, and the frame as a part.
+fn rig() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let def = Definition {
+        name: "Frame".into(),
+        of: sid("frame"),
+        outline: ItemId("outline".into()),
+        holes: vec![],
+        how: How::Depth(90.0),
+        places: vec![Frame::plan(Point3::default())],
+        with: vec![],
+        finish: Default::default(),
+        halves: vec![],
+        about: Default::default(),
+    };
+    commit(&mut r, vec![Edit::AddPart { id: PartId("frame".into()), def }]);
+    r
+}
+
+fn call(r: &mut Rig, args: &str) -> Result<(), String> {
+    let made = r.pad.call("floor_plan", &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).map(drop).map_err(|e| e.to_string())
+}
+
+fn made(r: &Rig) -> Vec<(String, Frame)> {
+    sections(r.pad.book()).map(|(s, frame)| (s.head.name.clone(), *frame)).collect()
+}
+
+fn at(height: f64) -> Frame {
+    Frame::plan(Point3::new(0.0, 0.0, height))
+}
+
+fn notice(r: &Rig) -> String {
+    r.pad.chrome().notice.map(|n| n.text).unwrap_or_default()
+}
+
+#[test]
+fn a_click_a_number_and_a_call_cut_the_same_plan() {
+    let mut hand = rig();
+    let drawn = hand.pad.book().sheet(&sid("frame")).unwrap().items.clone();
+    hand.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
+    hand.pick(Point2::new(600.0, 100.0));
+    assert_eq!(made(&hand), [("Floor plan 1".into(), at(1000.0))], "a metre over the drawing: {}", notice(&hand));
+    let sheet = sections(hand.pad.book()).next().unwrap().0;
+    assert!(is_plan(sheet));
+    assert_eq!(hand.pad.book().sheet(&sid("frame")).unwrap().items, drawn, "the drawn outlines stay");
+    assert!(
+        hand.pad.book().layer_named(HIDDEN_LAYER, None).is_none(),
+        "a plan has no hidden lines, so no layer of them"
+    );
+    let mut called = rig();
+    call(&mut called, "{}").unwrap();
+    assert_eq!(made(&called), made(&hand));
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert!(made(&hand).is_empty(), "one undo takes it back");
+
+    // In the command line: its short name, then the height.
+    let mut typed = rig();
+    typed.cmd(r#"{"do":"line","open":true}"#);
+    typed.cmd(r#"{"do":"typed","text":"fp"}"#);
+    typed.cmd(r#"{"do":"typed","text":"1200"}"#);
+    assert_eq!(made(&typed), [("Floor plan 1".into(), at(1200.0))], "{}", notice(&typed));
+    let mut called = rig();
+    call(&mut called, r#"{"level":1200,"name":"Ground floor"}"#).unwrap();
+    assert_eq!(made(&called), [("Ground floor".into(), at(1200.0))]);
+}
+
+#[test]
+fn it_says_why_there_is_no_plan() {
+    let mut r = rig();
+    call(&mut r, r#"{"name":"Ground floor"}"#).unwrap();
+    let why = call(&mut r, r#"{"name":"Ground floor"}"#).unwrap_err();
+    assert!(why.contains("a floor plan needs a name no sheet has"), "{why}");
+    // On a cut one there is nothing to stand on: its own plane hangs in the air.
+    let cut = sections(r.pad.book()).next().unwrap().0.id();
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, cut.0));
+    let why = call(&mut r, "{}").unwrap_err();
+    assert!(why.contains("open the one the parts are drawn on"), "{why}");
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    commit(&mut r, vec![Edit::DeletePart { id: PartId("frame".into()) }]);
+    let why = call(&mut r, "{}").unwrap_err();
+    assert!(why.contains("no part to cut yet"), "{why}");
+    r.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
+    r.pick(Point2::new(600.0, 100.0));
+    assert!(notice(&r).contains("no part to cut yet"), "{}", notice(&r));
+}

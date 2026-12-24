@@ -22,6 +22,7 @@ mod extrude;
 mod family;
 mod figure;
 mod finish;
+mod floor_plan;
 mod import;
 mod join;
 mod kept_view;
@@ -83,7 +84,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 66] = [
+pub static ENTRIES: [Entry; 67] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -807,6 +808,19 @@ pub static ENTRIES: [Entry; 66] = [
                 section_line::elevation_call,
                 r#"{"from":[-100,-500],"to":[1300,-500],"name":"South"}"#,
             )),
+        }),
+        medium: None,
+    },
+    Entry {
+        id: "floor_plan",
+        cmd: &ludwig::FLOOR_PLAN,
+        name: "Floor plan",
+        kind: Kind::Plug(Plug {
+            id: "exact_floor_plan",
+            make: floor_plan::tool,
+            controls: &[],
+            makes: None,
+            call: Some(Call::new(floor_plan::call, r#"{"level":1000,"name":"Ground floor"}"#)),
         }),
         medium: None,
     },

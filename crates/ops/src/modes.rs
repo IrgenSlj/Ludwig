@@ -255,7 +255,7 @@ pub static DESIGN: Profile = Profile {
         &Group {
             id: "issue",
             name: "Issue",
-            rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::PART_LIST, &l::SECTION, &l::ELEVATION],
+            rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::PART_LIST, &l::FLOOR_PLAN, &l::SECTION, &l::ELEVATION],
         },
     ],
     awake: true,

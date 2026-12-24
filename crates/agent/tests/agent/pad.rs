@@ -181,6 +181,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "copy_type",
                 "section",
                 "elevation",
+                "floor_plan",
                 "extrude",
                 "revolve",
                 "union",

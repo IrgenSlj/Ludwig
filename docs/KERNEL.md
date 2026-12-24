@@ -397,7 +397,7 @@ are finished when PLAN's group 7 is; nothing in this table is built before a use
 
 **How the two join.** Neither edits the other: both follow the book. Today an outline goes up into a solid and a section comes
 back as paths. A body seen from a side comes back as paths, each with the names of the faces it lies between (K4).
-Two joints are missing: a level cut as a floor plan (PLAN X12), and a drawing on a face (PLAN X13). A picked face becomes the plane of a new outline, which needs the lasting names of L6.
+A level cut comes back as a floor plan (X12). One joint is missing: a drawing on a face (PLAN X13). A picked face becomes the plane of a new outline, which needs the lasting names of L6.
 
 ## Not in scope
 

@@ -347,6 +347,8 @@ DRAWN = {
     "section": ('<path d="M7 8h10v12H7z"/>' f'<path d="M2 14h20M4 14V7M2 9l2-2.5L6 9M20 14V7M18 9l2-2.5L22 9"{ACT}/>', BLUE),
     # An elevation: a front on the line of the ground, seen from below.
     "elevation": ('<path d="M6 17V9l6-5 6 5v8M10 17v-5h4v5"/>' f'<path d="M2 17h20M12 23v-3.5M10 21.5l2-2.5 2 2.5"{ACT}/>', BLUE),
+    # A floor plan: walls from above with a door's opening, its leaf and swing in the accent.
+    "floor_plan": ('<path d="M10 19H4V4h16v15h-3"/>' f'<path d="M17 19v-7M17 12a7 7 0 0 0-7 7"{ACT}/>', BLUE),
     # A group: two shapes held in one frame; ungroup, the frame open and the shapes apart.
     "group": ('<path d="M7 7h5v5H7z"/><circle cx="15" cy="15" r="2.5"/>' f'<path d="M3 6V3h3M18 3h3v3M21 18v3h-3M6 21H3v-3"{ACT}/>', BLUE),
     "ungroup": ('<path d="M9 10h5v5H9z"/>' f'<path d="M3 6V3h3M6 21H3v-3M15 9l6-6M21 7.5V3h-4.5M15 16l6 5M21 16.5V21h-4.5"{ACT}/>', BLUE),
@@ -446,7 +448,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "group", "ungroup"]
+TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup"]
 
 
 def prepare(svg, act, fill, colour):

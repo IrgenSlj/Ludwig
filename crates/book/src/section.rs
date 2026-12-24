@@ -4,7 +4,8 @@
 //! them as any other, whether an engine is at hand or not. No hand changes where they lie: the drawing of the parts does.
 //!
 //! An elevation (K4) is a section that also shows what lies behind its plane: the lines that are seen, and those that are
-//! hidden, each with the faces it lies between.
+//! hidden, each with the faces it lies between. A floor plan (X12) is the same, cut level and seen from above, without the lines
+//! that are hidden.
 
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -18,6 +19,8 @@ use ludwig_plane::path::Path;
 const SECTION: &str = "section:";
 /// The same for an elevation.
 const ELEVATION: &str = "elevation:";
+/// The same for a floor plan. The plan that is drawn is called `plan`.
+const FLOOR: &str = "floor:";
 /// What the ids of the lines an engine made begin with: those of a cut, those seen behind it, and those hidden there.
 const CUT: &str = "cut/";
 const SEEN: &str = "seen/";
@@ -66,9 +69,21 @@ pub fn elevation(id: &SheetId, frame: Frame) -> Anchor {
     Anchor::View { view: format!("{ELEVATION}{}", id.0), frame }
 }
 
-/// Whether the view is a section's or an elevation's own.
+/// The anchor of a floor plan, cut along `frame`'s plane.
+pub fn plan(id: &SheetId, frame: Frame) -> Anchor {
+    Anchor::View { view: format!("{FLOOR}{}", id.0), frame }
+}
+
+/// Whether the view is a section's, an elevation's or a floor plan's own.
 pub(crate) fn own(view: &str) -> bool {
-    view.starts_with(SECTION) || view.starts_with(ELEVATION)
+    [SECTION, ELEVATION, FLOOR].iter().any(|kind| view.starts_with(kind))
+}
+
+/// The plane that lies `height` mm over the plane of a figure, seen from the same side. `None` on a figure that is no plane.
+pub fn level(on: &Frame, height: f64) -> Option<Frame> {
+    let Frame::Plane { origin, u, v } = *on else { return None };
+    let frame = Frame::Plane { origin: origin + u.cross(v) * height, u, v };
+    frame.check().is_ok().then_some(frame)
 }
 
 /// The plane that stands upright on the plane of a figure along the line from `a` to `b`: x runs from `a` towards `b`, y the
@@ -100,12 +115,17 @@ fn is_own(sheet: &Sheet, kind: &str) -> bool {
     matches!(&sheet.head.anchor, Anchor::View { view, .. } if own(view)) && placed::is_figure(sheet)
 }
 
-/// Whether an engine fills the sheet.
-pub fn follows(sheet: &Sheet) -> bool {
-    is_section(sheet) || is_elevation(sheet)
+/// Whether the sheet is a floor plan of the parts, not one that was drawn.
+pub fn is_plan(sheet: &Sheet) -> bool {
+    is_own(sheet, FLOOR)
 }
 
-/// The live sections and elevations, each with its plane.
+/// Whether an engine fills the sheet.
+pub fn follows(sheet: &Sheet) -> bool {
+    is_section(sheet) || is_elevation(sheet) || is_plan(sheet)
+}
+
+/// The live sections, elevations and floor plans, each with its plane.
 pub fn sections(book: &Book) -> impl Iterator<Item = (&Sheet, &Frame)> {
     let live = book.sheets.iter().filter(|s| !s.head.meta.deleted && follows(s));
     live.filter_map(|s| if let Anchor::View { frame, .. } = &s.head.anchor { Some((s, frame)) } else { None })
