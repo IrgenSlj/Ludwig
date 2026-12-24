@@ -13,7 +13,7 @@ joints come first now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: T3**, places and lengths typed in the command line (the line and the options of each tool are in: `docs/COMMANDS.md`); then T4, then FH1, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
+- **Next step: T4**, one-key shortcuts by mode while the command line is closed (the line, each tool's options and typed places are in: `docs/COMMANDS.md`); then FH1, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -49,7 +49,6 @@ table owns a command's name, short name, key and options: neither window keeps a
 
 | Step | Work | Done when |
 |---|---|---|
-| T3 | **Typed places and lengths:** `3000`, `500,200`, `@500,200`, a length and an angle | The same drawing by hand, by line and by call is the same to the bit |
 | T4 | **Shortcuts in two states:** with the line closed one key acts at once, by mode and program | A row owns its key and its modes; a test refuses one key twice in a mode; the keys on the screen follow the state |
 | T5 | **The AI window:** a key above the line's, an old computer with a keyboard; a floating window at the right, about a quarter wide and as high as the screen, full width on a phone. Tabs No AI (the start), Local model, MCP. It takes in the panel of proposals | With No AI nothing is loaded, asked or sent, and a test counts the requests; MCP shows whether a program is connected and its proposals, with yes, no and a word back |
 | T6 | **The local model's tab:** a person chats, through the loop that `ludwig draft open` and `draft agent` have. The public page says in one line that it has no such process | A question changes the drawing after a yes, with a model on this computer. Hosted services come after the owner says T5 and T6 work |

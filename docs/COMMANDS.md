@@ -65,6 +65,18 @@ commands in one mode.
 - **With a tool in hand** the window says what the tool wants next and what can be set of it, the letters that are enough underlined: `d`
   for Diameter, `r20` for a radius of 20, `1:50` for a scale. A press on it does the same, and Tab goes through the ways. A number's name
   alone asks for the number. A tool's own options come before the commands of the same letters.
+- **Places and lengths** (T3), in the sheet's units, x to the right, y up, angles counter-clockwise from the right:
+
+  | Typed | Means |
+  |---|---|
+  | `500,200` | that place; a space after the comma does no harm |
+  | `@500,200` | that far from the last place; `@` alone is the last place itself |
+  | `3000<45` | that far from the last place, at that angle |
+  | `3000` | that far towards the pointer, or back where it is negative |
+
+  A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
+  what the tool measures itself at that step (a circle's radius, the angle to rotate by, a factor to scale by), then a setting that the
+  pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
 - **A tool starts as it was last set** (owner), but for what belongs to one drawing: the figure or block to place, the line in progress, and
   a number that the pointer gives while nothing is typed.
 - **While it is open** the keys that type a character rest, as letters go to the line from wherever the caret is. Keys with Ctrl or Cmd,

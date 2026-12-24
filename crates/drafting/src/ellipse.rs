@@ -3,7 +3,7 @@
 
 use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::tool::{add, picked, target};
+use crate::tool::{SAME, add, picked, target};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::{model, paint};
@@ -11,7 +11,7 @@ use ludwig_plane::build;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::talk::{Talk, Where};
+use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 /// The ellipse whose first axis goes from `a`, its centre or, with `ends`, its one end, to `b`.
@@ -36,12 +36,14 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
         (None, 2) => (end(0)?, end(1)?),
         _ => return Err(Error::new("give the center and one end of an axis, or both ends and no center")),
     };
-    made(ends.len() == 2, a, b, fields.req("half_width")?).map_err(|why| {
-        Error::new(match why {
-            Refusal::OutOfSpace => "the ellipse leaves model space",
-            _ => "both axes need a length above resolution",
-        })
-    })
+    made(ends.len() == 2, a, b, fields.req("half_width")?).map_err(|why| Error::new(refusal(why)))
+}
+
+fn refusal(why: Refusal) -> &'static str {
+    match why {
+        Refusal::OutOfSpace => "the ellipse leaves model space",
+        _ => "both axes need a length above resolution",
+    }
 }
 
 #[derive(Default)]
@@ -53,6 +55,18 @@ struct EllipseTool {
 
 pub(crate) fn tool() -> Box<dyn Tool> {
     Box::<EllipseTool>::default()
+}
+
+impl EllipseTool {
+    fn keep(&mut self, path: Result<Path, Refusal>, cx: &mut Cx) -> Outcome {
+        match path {
+            Ok(path) => {
+                self.refs.clear();
+                Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+            }
+            Err(why) => Outcome::refusal(refusal(why)),
+        }
+    }
 }
 
 impl Tool for EllipseTool {
@@ -71,18 +85,21 @@ impl Tool for EllipseTool {
         let path = match points[..] {
             [a, b] => {
                 let axis = b - a;
-                made(self.ends, a, b, axis.cross(at - a) / axis.length()).ok()
+                let path = made(self.ends, a, b, axis.cross(at - a) / axis.length());
+                if pick && (path.is_ok() || cx.aim.exact) {
+                    return self.keep(path, cx);
+                }
+                path.ok()
             }
             [a] => line(a, at),
             _ => None,
         };
-        if pick && points.len() == 2 {
-            if let Some(path) = path {
-                self.refs.clear();
-                return Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)]);
+        if pick && points.len() < 2 {
+            if points.iter().all(|a| a.distance(at) > TOL.mm()) {
+                self.refs.push(reference);
+            } else if cx.aim.exact {
+                return Outcome::refusal(SAME);
             }
-        } else if pick && points.iter().all(|a| a.distance(at) > TOL.mm()) {
-            self.refs.push(reference);
         }
         if let Some(path) = path {
             let body = model::Path::new(path, cx.units_per_px);
@@ -91,12 +108,18 @@ impl Tool for EllipseTool {
         Outcome::draft(Draft { parts, hidden: Vec::new() })
     }
 
-    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
-        if *act != Act::Cycle {
-            return Outcome::default();
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match act {
+            Act::Cycle => {
+                self.ends = !self.ends;
+                self.abort()
+            }
+            Act::Measure(half) => match crate::refs::points(&crate::call::curves(cx), &self.refs, TOL).as_deref() {
+                Ok(&[a, b]) => self.keep(made(self.ends, a, b, *half), cx),
+                _ => Outcome::default(),
+            },
+            _ => Outcome::default(),
         }
-        self.ends = !self.ends;
-        self.abort()
     }
 
     fn finish(&mut self, _cx: &mut Cx) -> Outcome {
@@ -122,7 +145,8 @@ impl Tool for EllipseTool {
             false => "Pick the centre, the end of an axis, then how wide it is",
         };
         let fields = &["center", "axis_ends", "half_width"];
-        Talk::new(wants).way(fields, "Way", usize::from(self.ends), &["Centre first", "Axis first"])
+        let step = if self.refs.len() == 2 { Step::Own("Half width") } else { Step::default() };
+        Talk::new(wants).step(step).way(fields, "Way", usize::from(self.ends), &["Centre first", "Axis first"])
     }
 
     fn latching(&self) -> bool {

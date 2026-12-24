@@ -427,3 +427,23 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Tests:** `crates/drafting/tests/drafting/options.rs` goes through every tool: it says what it wants; each field of its call is an option
   or has its reason; Tab, word and number end in the same place; it starts as last set, after a reload too. `tools/pad-check/line.mjs`
   does it with real keys and presses.
+
+## A typed place is a tap exactly there (V150, T3, 2026-12-24)
+
+- **Decision:** a place typed in the command line reaches the tool in hand as a tap, so every tool takes it as it takes the hand's, and the
+  two may alternate inside one command. No tool has a second way in for typing. Only a measure that is no place, such as a radius or a
+  factor, is told to the tool as a number (`Act::Measure`).
+- **How:** a tool notes what it saw by the pointer: where it draws from and the place it would take (`tool/aim.rs`). A length starts and
+  goes as the line on the screen does. For a typed place the same note says that nothing near may draw it aside. What a number
+  alone means at each step is the tool's word (`talk::Step`); the forms are read in `pad/places.rs`.
+- **Exact:** within the snap's 15° directions, and at a typed whole degree, a length runs along the same guide a call names, so x or y
+  stays to the bit where it is level or upright.
+- **Decided without the owner:**
+  - `500,200` counts from the sheet's zero, also inside a command; `@` counts from the last place.
+  - Without `@` an angle counts from the last place too, as nobody measures an angle from the sheet's zero by hand.
+  - `@` is the last place on that sheet, in the next command too. On another sheet there is none.
+  - A place that changes nothing is told, "that is the place it is at"; a hand sees it.
+- **Cost:** the 2D module grew from 614,417 to 620,241 bytes gzip, the pad's from 377,378 to 381,179; both within their guards.
+- **Tests:** `crates/drafting/tests/drafting/typed_places.rs`: for every 2D tool in each of its ways a typed place leaves the same book,
+  words and tool as a tap there; 28 typed drawings equal the call's; lengths, measures, turns between hand and line, and each
+  refusal. `tools/pad-check/line.mjs` types them with real keys.

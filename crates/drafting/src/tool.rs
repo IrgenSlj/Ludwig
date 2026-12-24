@@ -24,12 +24,13 @@ use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, POLAR_DEG, Status, Tool};
 
 /// How far from the cursor a target may lie, in screen px.
 pub const APERTURE_PX: f64 = 10.0;
-/// The polar guides' step from the last point, in degrees.
-pub const POLAR_DEG: u16 = 15;
+
+/// Why a typed place makes nothing. A hand sees that there is no line to it.
+pub(crate) const SAME: &str = "that is the place it is at";
 
 /// What the tool keeps.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,10 +56,12 @@ struct Live {
     tangent_ends: Vec<u32>,
 }
 
-/// Snap against the current sheet, the optional construction origin and a tool's temporary curves.
+/// Snap against the current sheet, the optional construction origin and a tool's temporary curves. A typed place is
+/// where it was typed.
 pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
     let curves = crate::call::curves(cx);
-    let hit = snapped(&curves, at, cx.units_per_px, last, own);
+    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.units_per_px, last, own) };
+    cx.aim.saw(last, picked(at, &curves, hit.as_ref()).0);
     (curves, hit)
 }
 
@@ -149,7 +152,9 @@ impl Drafter {
             return self.hover(at, cx);
         };
         let (start, last, n) = (live.start, live.last, live.refs.len());
-        let Some(curve) = extension(live, p, self.tangent) else { return Outcome::default() };
+        let Some(curve) = extension(live, p, self.tangent) else {
+            return if cx.aim.exact { Outcome::refusal(SAME) } else { Outcome::default() };
+        };
         let closing = p == start && n >= 3;
         if self.shape != Shape::Line {
             if self.tangent {

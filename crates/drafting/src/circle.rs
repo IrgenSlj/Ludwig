@@ -1,7 +1,7 @@
 //! Circle constructions shared by the call and pointer tool.
 use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::tool::{add, picked, target};
+use crate::tool::{SAME, add, picked, target};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model;
 use ludwig_book::paint;
@@ -9,7 +9,7 @@ use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 #[derive(Clone, Copy, Default)]
@@ -91,15 +91,15 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
         }
         _ => return Err(Error::new("choose center and radius, diameter, through, or tangent picks")),
     };
-    path.map_err(|why| {
-        Error::new(match why {
-            Refusal::OutOfSpace => "the circle leaves model space",
-            Refusal::Degenerate => {
-                "the circle needs a positive radius above resolution or distinct noncollinear points"
-            }
-            Refusal::OffCircle => "the circle does not meet its points within model resolution",
-        })
-    })
+    path.map_err(|why| Error::new(refusal(why)))
+}
+
+fn refusal(why: Refusal) -> &'static str {
+    match why {
+        Refusal::OutOfSpace => "the circle leaves model space",
+        Refusal::Degenerate => "the circle needs a positive radius above resolution or distinct noncollinear points",
+        Refusal::OffCircle => "the circle does not meet its points within model resolution",
+    }
 }
 
 impl Mode {
@@ -117,6 +117,18 @@ struct CircleTool {
 
 pub(crate) fn tool() -> Box<dyn Tool> {
     Box::<CircleTool>::default()
+}
+
+impl CircleTool {
+    fn keep(&mut self, path: Result<Path, Refusal>, cx: &mut Cx) -> Outcome {
+        match path {
+            Ok(path) => {
+                self.refs.clear();
+                Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+            }
+            Err(why) => Outcome::refusal(refusal(why)),
+        }
+    }
 }
 
 impl Tool for CircleTool {
@@ -140,20 +152,23 @@ impl Tool for CircleTool {
         if let Some(s) = &hit {
             draft.parts.push(mark::mark(s, cx.units_per_px));
         }
-        if pick && points.len() + 1 < self.mode.count() && points.iter().all(|p| p.distance(at) > TOL.mm()) {
-            self.refs.push(reference);
+        if pick && points.len() + 1 < self.mode.count() {
+            if points.iter().all(|p| p.distance(at) > TOL.mm()) {
+                self.refs.push(reference);
+            } else if cx.aim.exact {
+                return Outcome::refusal(SAME);
+            }
         }
         if points.len() + 1 == self.mode.count() {
             let mut points = points;
             points.push(at);
-            if let Ok(path) = self.mode.path(&points) {
-                let pen = cx.style.pen;
-                if pick {
-                    self.refs.clear();
-                    return Outcome::commit(vec![add(cx, pen, cx.units_per_px, path)]);
-                }
+            let path = self.mode.path(&points);
+            if pick && (path.is_ok() || cx.aim.exact) {
+                return self.keep(path, cx);
+            }
+            if let Ok(path) = path {
                 let body = ludwig_book::model::Path::new(path, cx.units_per_px);
-                draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
+                draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         }
         Outcome::draft(draft)
@@ -167,6 +182,10 @@ impl Tool for CircleTool {
                 self.abort()
             }
             Act::Text { text, .. } if matches!(self.mode, Mode::TangentRadius) => self.tangent.radius(text, cx),
+            Act::Measure(radius) if let (Mode::Center, [center]) = (self.mode, &self.refs[..]) => {
+                let center = crate::call::curves(cx).resolve(center, TOL).ok_or(Refusal::Degenerate);
+                self.keep(center.and_then(|c| Circle::new(c, *radius, TOL)).and_then(circle_path), cx)
+            }
             _ => Outcome::default(),
         }
     }
@@ -198,7 +217,12 @@ impl Tool for CircleTool {
             "Pick three edges on the desired sides near the contacts.",
         ][self.mode.index()];
         let ways = &["Centre and radius", "Diameter", "Three points", "Two tangents and radius", "All three tangents"];
-        let talk = Talk::new(wants);
+        let step = match self.mode {
+            Mode::Center if !self.refs.is_empty() => Step::Own("Radius"),
+            Mode::Diameter if !self.refs.is_empty() => Step::Length("Diameter"),
+            _ => Step::default(),
+        };
+        let talk = Talk::new(wants).step(step);
         let talk = talk.way(&["center", "radius", "diameter", "through", "tangent"], "Way", self.mode.index(), ways);
         match self.mode {
             Mode::TangentRadius => {

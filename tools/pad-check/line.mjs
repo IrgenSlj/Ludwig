@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
 import { on, ready, served, until, wait } from './page.mjs';
 
-const CTRL = 2;
+const [ALT, CTRL] = [1, 2];
 const { url, browser, close } = await served();
 try {
   const tab = await browser.tab();
@@ -127,6 +127,42 @@ try {
   await until(tab, chosen, (s) => s === 'All three tangents', 'line: it starts as it was left');
   await type('c ');
   await until(tab, chosen, (s) => s === 'Centre and radius', 'line: the same letter is now its way');
+  await tab.key('Escape');
+  await until(tab, tool, (s) => s === 'select', 'line: Esc puts it down');
+
+  // Places and lengths, typed with the space bar; the empty field says how. The hand and the line take turns in one line.
+  const hint = () => document.querySelector('#line input').placeholder;
+  const spans = () => {
+    const drawn = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items).at(-1).body;
+    return [drawn.start, ...drawn.spans.map((s) => s.to)];
+  };
+  await until(tab, hint, (s) => s === 'Type a command', 'line: at rest it takes a command');
+  await type('pl ');
+  await until(tab, hint, (s) => s === 'A place, such as 500,200', 'line: a command that starts takes a place');
+  await type('500, 200 ');
+  await until(tab, hint, (s) => s === 'Length, @500,200 or 3000<45', 'line: then a length too');
+  await shot('places');
+  await type('@300,0 ');
+  await type('100<90 ');
+  await type('@');
+  await tab.key('Enter');
+  await until(tab, last, (s) => s === 'Polyline: that is the place it is at', 'line: the last place again is told');
+  await type('sideways ');
+  await until(tab, last, (s) => s.startsWith('No command “sideways”'), 'line: a wrong word leaves the line in progress');
+  await type('500,200 ');
+  const made = await until(tab, spans, (s) => s.length === 4, 'line: typing its first place closes it');
+  check(JSON.stringify(made) === '[[500,200],[800,200],[800,300],[500,200]]', `line: it is what was typed: ${JSON.stringify(made)}`);
+  await tab.click(500, 300);
+  await wait(500);
+  await tab.mouse('mouseMoved', 800, 300);
+  await type('250 ');
+  await tab.key('Enter');
+  const [from, to] = await until(tab, spans, (s) => s.length === 2, 'line: a length after a click goes to the pointer');
+  check(to[0] === from[0] + 250 && to[1] === from[1], `line: as far as was typed: ${JSON.stringify([from, to])}`);
+  // Many keyboards type @ with Alt: the sheet hands it on as any character.
+  await on(tab, () => document.activeElement.blur());
+  await tab.key('@', ALT);
+  check(await on(tab, () => document.activeElement === document.querySelector('#line input')), 'line: @ typed with Alt goes to it');
   await tab.key('Escape');
   await until(tab, tool, (s) => s === 'select', 'line: Esc puts it down');
 

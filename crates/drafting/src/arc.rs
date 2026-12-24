@@ -2,16 +2,17 @@
 
 use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::tool::{add, picked, target};
+use crate::tool::{SAME, add, picked, target};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model;
 use ludwig_book::paint;
+use ludwig_math::angle;
 use ludwig_plane::build::{Side, arc_radius, arc_through};
 use ludwig_plane::curve::{Arc, Refusal};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::talk::{Talk, Where};
+use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 fn path(arc: Arc) -> Result<Path, Refusal> {
@@ -55,13 +56,27 @@ fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
         }
         _ => return Err(Error::new("choose through, start/end/center/ccw or start/end/radius/side")),
     };
-    arc.and_then(path).map_err(|why| {
-        Error::new(match why {
-            Refusal::OutOfSpace => "the arc leaves model space",
-            Refusal::Degenerate => "the arc needs distinct points and a resolvable radius",
-            Refusal::OffCircle => "the arc does not meet its points within model resolution",
-        })
-    })
+    arc.and_then(path).map_err(|why| Error::new(refusal(why)))
+}
+
+fn refusal(why: Refusal) -> &'static str {
+    match why {
+        Refusal::OutOfSpace => "the arc leaves model space",
+        Refusal::Degenerate => "the arc needs distinct points and a resolvable radius",
+        Refusal::OffCircle => "the arc does not meet its points within model resolution",
+    }
+}
+
+/// The arc from `a` to `b` that bows out by `height`, to the left of the chord where that is positive. At half the chord it
+/// is a semicircle, and no more; the radius comes from the right triangle to the circle's centre.
+fn bow(a: Point2, b: Point2, height: f64) -> Result<Arc, Refusal> {
+    let half = a.distance(b) * 0.5;
+    let sagitta = height.abs().min(half);
+    if sagitta <= TOL.mm() {
+        return Err(Refusal::Degenerate);
+    }
+    let radius = (half * (half / sagitta) + sagitta) * 0.5;
+    arc_radius(a, b, radius, if height > 0.0 { Side::Left } else { Side::Right }, TOL)
 }
 
 #[derive(Default)]
@@ -89,23 +104,39 @@ impl ArcTool {
                 let end = if (length - radius).abs() <= TOL.mm() { at } else { b + ray * (radius / length) };
                 Arc::new(b, a, end, self.mode == 1, TOL)
             }
-            _ => {
-                // In chord mode the signed height over the bisector sets the bow. At half the chord it is a
-                // semicircle. The corresponding radius comes from the right triangle to the circle's centre.
-                let chord = b - a;
-                let length = chord.length();
-                let offset = chord.cross(at - a) / length;
-                let half = length * 0.5;
-                let sagitta = offset.abs().min(half);
-                if sagitta <= TOL.mm() {
-                    return Err(Refusal::Degenerate);
-                }
-                let radius = (half * (half / sagitta) + sagitta) * 0.5;
-                let side = if offset > 0.0 { Side::Left } else { Side::Right };
-                arc_radius(a, b, radius, side, TOL)
-            }
+            _ => bow(a, b, over(a, b, at)),
         }
     }
+
+    /// The arc by a number typed for its last step: the direction it ends in from its centre, or how high it bows to
+    /// the side the pointer is on.
+    fn measured(&self, n: f64, cx: &Cx) -> Option<Result<Arc, Refusal>> {
+        let curves = crate::call::curves(cx);
+        let [a, b] = crate::refs::points(&curves, &self.refs, TOL).ok()?.try_into().ok()?;
+        Some(match self.mode {
+            0 => return None,
+            1 | 2 => {
+                let end = angle::direction(n).map(|to| b + to.vec() * a.distance(b));
+                end.ok_or(Refusal::Degenerate).and_then(|end| Arc::new(b, a, end, self.mode == 1, TOL))
+            }
+            _ => bow(a, b, if cx.aim.at().is_some_and(|at| over(a, b, at) < 0.0) { -n } else { n }),
+        })
+    }
+
+    fn keep(&mut self, arc: Result<Path, Refusal>, cx: &mut Cx) -> Outcome {
+        match arc {
+            Ok(arc) => {
+                self.refs.clear();
+                Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, arc)])
+            }
+            Err(why) => Outcome::refusal(refusal(why)),
+        }
+    }
+}
+
+/// How far `at` is over the chord, to its left.
+fn over(a: Point2, b: Point2, at: Point2) -> f64 {
+    (b - a).cross(at - a) / a.distance(b)
 }
 
 impl Tool for ArcTool {
@@ -124,30 +155,37 @@ impl Tool for ArcTool {
             draft.parts.push(mark::mark(s, cx.units_per_px));
         }
         if let [a, b] = points.as_slice() {
-            if let Ok(arc) = self.construct(*a, *b, at).and_then(path) {
-                let pen = cx.style.pen;
-                if pick {
-                    self.refs.clear();
-                    return Outcome::commit(vec![add(cx, pen, cx.units_per_px, arc)]);
-                }
+            let arc = self.construct(*a, *b, at).and_then(path);
+            if pick && (arc.is_ok() || cx.aim.exact) {
+                return self.keep(arc, cx);
+            }
+            if let Ok(arc) = arc {
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
                     draft.parts.clear();
                 }
                 let body = ludwig_book::model::Path::new(arc, cx.units_per_px);
-                draft.parts.push(paint::path(&body, pen, model::Place::IDENTITY));
+                draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         } else if pick && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {
             self.refs.push(reference);
+        } else if pick && cx.aim.exact {
+            return Outcome::refusal(SAME);
         }
         Outcome::draft(draft)
     }
 
-    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
-        if *act != Act::Cycle {
-            return Outcome::default();
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        match act {
+            Act::Cycle => {
+                self.mode = (self.mode + 1) % 4;
+                self.abort()
+            }
+            Act::Measure(n) => match self.measured(*n, cx) {
+                Some(arc) => self.keep(arc.and_then(path), cx),
+                None => Outcome::default(),
+            },
+            _ => Outcome::default(),
         }
-        self.mode = (self.mode + 1) % 4;
-        self.abort()
     }
 
     fn finish(&mut self, _cx: &mut Cx) -> Outcome {
@@ -175,7 +213,12 @@ impl Tool for ArcTool {
             "Pick both ends, then the side and height of the bow",
         ][self.mode];
         let fields = &["through", "center", "start", "end", "ccw", "radius", "side"];
-        Talk::new(wants).way(
+        let step = match (self.refs.len(), self.mode) {
+            (2, 1 | 2) => Step::Own("Angle"),
+            (2, 3) => Step::Own("Height"),
+            _ => Step::default(),
+        };
+        Talk::new(wants).step(step).way(
             fields,
             "Way",
             self.mode,

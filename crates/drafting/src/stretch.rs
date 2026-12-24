@@ -8,7 +8,7 @@ use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Place};
 use ludwig_book::paint;
 use ludwig_plane::edge::pulled;
-use ludwig_sketchbook::tool::talk::{Talk, Where};
+use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -158,7 +158,8 @@ impl Tool for Stretch {
             "Pick where from",
             "Pick where to",
         ];
-        Talk::new(wants[self.0.len().min(3)])
+        let step = if self.0.len() == 1 { Step::Corner } else { Step::default() };
+        Talk::new(wants[self.0.len().min(3)]).step(step)
     }
 
     fn latching(&self) -> bool {

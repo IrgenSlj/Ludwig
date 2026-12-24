@@ -10,7 +10,7 @@ use ludwig_book::model::{Body, Construction, Place};
 use ludwig_book::paint;
 use ludwig_math::angle;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::talk::{Talk, Where};
+use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const NO_LINE: &str = "a construction line needs two points apart";
@@ -86,11 +86,23 @@ impl Tool for Liner {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if !matches!(act, Act::Cycle) {
-            return Outcome::default();
+        match act {
+            Act::Cycle => {
+                self.one_way = !self.one_way;
+                self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+            }
+            Act::Measure(degrees) if let Some(from) = self.from => {
+                let to = angle::direction(*degrees).map(|along| from + along.vec());
+                match to.and_then(|to| Construction::through(from, to, !self.one_way)) {
+                    Some(line) => {
+                        self.from = None;
+                        Outcome::commit(vec![add(cx, line)])
+                    }
+                    None => Outcome::refusal(NO_LINE),
+                }
+            }
+            _ => Outcome::default(),
         }
-        self.one_way = !self.one_way;
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
     }
 
     fn status(&self) -> Status {
@@ -111,14 +123,16 @@ impl Tool for Liner {
             true => "Pick where it starts, then its direction · Tab for both ways",
             false => "Pick a point, then the direction · Tab for one way",
         };
-        Talk::new(wants).is(&["one_way"], "One way", self.one_way)
+        let step = if self.busy() { Step::Own("Angle") } else { Step::default() };
+        Talk::new(wants).step(step).is(&["one_way"], "One way", self.one_way)
     }
 
     fn latching(&self) -> bool {
         false
     }
 
+    /// The tool snaps on its own; the pad's aids would move the point first.
     fn aided(&self) -> bool {
-        true
+        false
     }
 }

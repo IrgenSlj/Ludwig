@@ -11,7 +11,7 @@ use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const DEFAULT_SIDES: u16 = 6;
@@ -103,6 +103,13 @@ fn refusal(why: Refusal) -> &'static str {
     }
 }
 
+/// `height` from `b`, square to the side from `a`, to where the pointer is, else to the side's left.
+fn raised(a: Point2, b: Point2, height: f64, at: Option<Point2>) -> Point2 {
+    let side = b - a;
+    let up = side.perp() * (height / side.length());
+    if at.is_some_and(|at| side.cross(at - a) < 0.0) { b - up } else { b + up }
+}
+
 struct Shapes {
     shape: Shape,
     refs: Vec<Ref>,
@@ -180,8 +187,19 @@ impl Tool for Shapes {
         Outcome::draft(draft)
     }
 
-    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match act {
+            Act::Measure(height) if let Shape::SideHeight = self.shape => {
+                let points = crate::refs::points(&crate::call::curves(cx), &self.refs, TOL);
+                let Ok(&[a, b]) = points.as_deref() else { return Outcome::default() };
+                match self.shape.build(&[a, b, raised(a, b, *height, cx.aim.at())]) {
+                    Ok(path) => {
+                        self.refs.clear();
+                        Outcome::commit(vec![add(cx, cx.style.pen, cx.units_per_px, path)])
+                    }
+                    Err(r) => Outcome::refusal(refusal(r.why)),
+                }
+            }
             Act::Cycle => {
                 self.shape = match self.shape {
                     Shape::Corners => Shape::SideHeight,
@@ -237,7 +255,13 @@ impl Tool for Shapes {
             Shape::Polygon { radius: PolygonRadius::Inscribed, .. } => ("Pick the centre, then a vertex", 0),
             Shape::Polygon { .. } => ("Pick the centre, then a side midpoint", 1),
         };
-        let talk = Talk::new(wants);
+        let step = match (self.shape, self.refs.len()) {
+            (Shape::Corners, 1) => Step::Corner,
+            (Shape::SideHeight, 2) => Step::Own("Height"),
+            (Shape::Polygon { .. }, 1) => Step::Length("Radius"),
+            _ => Step::default(),
+        };
+        let talk = Talk::new(wants).step(step);
         let Shape::Polygon { sides, .. } = self.shape else {
             return talk.way(&["corners", "side_height"], "Way", on, &["Opposite corners", "Side and height"]);
         };

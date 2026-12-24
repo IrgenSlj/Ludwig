@@ -115,10 +115,23 @@ impl Look {
         cx.units_per_px * self.seen.as_ref().map_or(1.0, |s| s.scale)
     }
 
-    /// The target by the pointer, `last` a point of the page picked before.
+    /// The target by the pointer, `last` a point of the page picked before. A typed place has none.
     pub fn target(&self, at: Point2, cx: &Cx, last: Option<Point2>) -> Option<Snap<usize>> {
+        let hit = self.near(at, cx, last);
+        self.saw(at, hit.as_ref(), cx, last);
+        hit
+    }
+
+    fn near(&self, at: Point2, cx: &Cx, last: Option<Point2>) -> Option<Snap<usize>> {
+        if cx.aim.exact {
+            return None;
+        }
         let last = last.map(|p| self.there(p));
         snapped(&self.curves, self.there(at), self.units_per_px(cx), last, &[])
+    }
+
+    fn saw(&self, at: Point2, hit: Option<&Snap<usize>>, cx: &Cx, last: Option<Point2>) {
+        cx.aim.saw(last, self.taken(at, hit).0);
     }
 
     /// The point picked, on the page, and its reference on these curves.
@@ -147,7 +160,7 @@ pub(crate) fn find(at: Point2, cx: &mut Cx, last: Option<Point2>) -> (Look, Opti
     let rank = |s: &Snap<usize>| Kind::ALL.iter().position(|k| *k == s.kind());
     let (mut best, mut own): (Option<(Look, Snap<usize>)>, _) = (None, None);
     for look in Look::all(at, cx) {
-        let Some(s) = look.target(at, cx, last) else {
+        let Some(s) = look.near(at, cx, last) else {
             own = own.or(Some(look).filter(|l| l.seen.is_none()));
             continue;
         };
@@ -159,10 +172,12 @@ pub(crate) fn find(at: Point2, cx: &mut Cx, last: Option<Point2>) -> (Look, Opti
             best = Some((look, s));
         }
     }
-    match best {
+    let (look, hit) = match best {
         Some((look, s)) => (look, Some(s)),
         None => (own.unwrap_or_else(|| Look::own(cx)), None),
-    }
+    };
+    look.saw(at, hit.as_ref(), cx, last);
+    (look, hit)
 }
 
 /// The target of a pick after one made in `view`, on the same curves. An error where the pointer is on others.
@@ -174,7 +189,7 @@ pub(crate) fn again(
 ) -> Result<(Look, Option<Snap<usize>>), &'static str> {
     let look = Look::at(cx, view)?;
     let hit = look.target(at, cx, last);
-    // A guide or a free point gives way to a curve that is somewhere else.
+    // A guide or a free point gives way to a curve that is somewhere else; a typed place finds none.
     let loose = hit.as_ref().is_none_or(|s| s.on.curves().is_empty());
     if loose
         && let (other, Some(s)) = find(at, cx, last)

@@ -2,15 +2,15 @@
 
 use crate::mark;
 use crate::refs::{Fault, TOL};
-use crate::tool::{POLAR_DEG, picked, target};
+use crate::tool::{picked, target};
 use crate::transform::{carried_item, carry};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::ItemId;
 use ludwig_math::angle;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, polar};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, copy: bool) -> Result<Vec<Edit>, Fault> {
@@ -76,13 +76,7 @@ impl Transform {
                 if by.length() <= TOL.mm() {
                     return None;
                 }
-                let degrees = angle::degrees(by);
-                let step = f64::from(POLAR_DEG);
-                let polar = (degrees / step).round() as i32 * i32::from(POLAR_DEG);
-                // A snapped point on a guide can still differ by a rounding unit.
-                let degrees =
-                    if angle::degree(polar).vec().cross(by).abs() <= TOL.mm() { f64::from(polar) } else { degrees };
-                rotation(base, degrees)
+                rotation(base, polar(by).map_or_else(|| angle::degrees(by), f64::from))
             }
             Operation::Move | Operation::Copy => Some(Motion::moved(by)),
             Operation::Align => match self.more[..] {
@@ -92,6 +86,25 @@ impl Transform {
             },
             Operation::Mirror => Motion::mirrored(base, at, TOL).ok(),
             Operation::Scale => scale(base, reference_length(by)? / self.length?),
+        }
+    }
+
+    /// The motion a number typed for its last step makes: an angle from the sheet's x, how many times the size, or the
+    /// length that the one picked becomes.
+    fn measured(&self, n: f64) -> Option<Motion> {
+        let base = self.base?;
+        match (self.op, self.length) {
+            (Operation::Rotate, _) => rotation(base, n),
+            (Operation::Scale, None) => scale(base, n),
+            (Operation::Scale, Some(length)) => scale(base, n / length),
+            _ => None,
+        }
+    }
+
+    fn keep(&self, motion: &Motion, cx: &mut Cx) -> Outcome {
+        match carry_selection(cx, &self.items, motion, self.copies()) {
+            Ok(edits) => Outcome::done(edits),
+            Err(_) => Outcome::clear(),
         }
     }
 
@@ -160,10 +173,7 @@ impl Tool for Transform {
             } else if pick && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
             } else if pick && let Some(motion) = self.preview {
-                return match carry_selection(cx, &self.items, &motion, self.copies()) {
-                    Ok(edits) => Outcome::done(edits),
-                    Err(_) => Outcome::clear(),
-                };
+                return self.keep(&motion, cx);
             }
         } else if pick {
             self.base = Some(at);
@@ -176,11 +186,16 @@ impl Tool for Transform {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if matches!(self.op, Operation::Mirror | Operation::Align) && *act == Act::Cycle {
-            self.other = !self.other;
-            Outcome::draft(self.draft(cx))
-        } else {
-            Outcome::default()
+        match act {
+            Act::Cycle if matches!(self.op, Operation::Mirror | Operation::Align) => {
+                self.other = !self.other;
+                Outcome::draft(self.draft(cx))
+            }
+            Act::Measure(n) => match self.measured(*n) {
+                Some(motion) => self.keep(&motion, cx),
+                None => Outcome::refusal("that changes nothing"),
+            },
+            _ => Outcome::default(),
         }
     }
 
@@ -202,10 +217,16 @@ impl Tool for Transform {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
+        let step = match (self.op, self.base, self.length) {
+            (Operation::Rotate, Some(_), _) => Step::Own("Angle"),
+            (Operation::Scale, Some(_), None) => Step::Own("Factor"),
+            (Operation::Scale, Some(_), Some(_)) => Step::Own("New length"),
+            _ => Step::default(),
+        };
         match self.op {
             Operation::Move | Operation::Copy => Talk::new("Pick a base point, then a destination · Esc cancels"),
-            Operation::Rotate => Talk::new("Pick a pivot, then an angle from sheet +X · Esc cancels"),
-            Operation::Scale => Talk::new("Pick a pivot, then points at the original and desired distances"),
+            Operation::Rotate => Talk::new("Pick a pivot, then an angle from sheet +X · Esc cancels").step(step),
+            Operation::Scale => Talk::new("Pick a pivot, then points at the original and desired distances").step(step),
             Operation::Mirror => {
                 Talk::new("Pick two points on the mirror axis").is(&["copy"], "Keep originals", self.other)
             }
