@@ -74,6 +74,17 @@ Tatlin's Tower need, and what K6 left for later. How each is made: [KERNEL](docs
 
 Free surfaces stay in K6 until a building needs them.
 
+**A project is picked for what Ludwig can't do yet (V197).** Its missing commands come first in the queue, and it is their test.
+
+| Project | What it brings |
+|---|---|
+| Farnsworth House (there) | Extruded steel, sections, levels, properties |
+| Tatlin's Tower | Bars at any slant, spirals, sweeps that rise |
+| A lattice tower of Shukhov | One bar in many places round a point, with a rise |
+| The concrete house, still open | Frames, openings, stairs, upright outlines |
+| A panel block of our own | Blocks with types, floors, long lists of parts |
+| A house of wood or brick | Roofs, joints, walls in layers |
+
 ### 1. Faults
 
 `crates/cli/tests/cli/odd_input.rs` feeds the whole program random calls, damaged books and damaged DXF, some in every run and
