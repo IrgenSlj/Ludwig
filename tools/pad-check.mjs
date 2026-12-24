@@ -10,30 +10,29 @@
 import { availableParallelism } from 'node:os';
 import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
-import { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } from './pad-check/pad.mjs';
-import { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } from './pad-check/drafting.mjs';
-import { fBytes } from './pad-check/files.mjs';
-import { regionBench } from './pad-check/regions.mjs';
-import './pad-check/autosave.mjs';
-import './pad-check/beside.mjs';
-import './pad-check/agent.mjs';
-import './pad-check/ai.mjs';
-import './pad-check/program.mjs';
+
+const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
+  throw new Error(`the part "${part}": ${e.message}`, { cause: e });
+});
+// The timed parts, one after another and before all others. A part waits at its top level, so written as plain imports they ran side by
+// side, and three times in two days the pen's slowest input was timed beside starting browsers: 2 to 3 ms, alone 0.3 (2026-12-25).
+const { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } = await page('pad');
+const { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } = await page('drafting');
+const { fBytes } = await page('files');
+const { regionBench } = await page('regions');
+await page('autosave');
 
 // The parts that open a browser come after the timed ones above: six browsers starting beside the pen once made its slowest
 // inputs three times slower (2026-12-22). They run a few at a time. All at once, forty browsers shared the four cores of
 // the check's machine, and the longest part had its answer after 50 s, or not within the minute it may take (2026-12-24).
 const AT_ONCE = Number(process.env.AT_ONCE) || availableParallelism();
 const PARTS = [
-  'store', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
+  'beside', 'agent', 'ai', 'program', 'store', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'model', 'strata', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'about', 'looks', 'clash', 'revolve', 'bar', 'finish', 'open', 'line', 'shortcuts', 'play', 'wheel', 'live',
   'move-solid',
 ];
-const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
-  throw new Error(`the part "${part}": ${e.message}`, { cause: e });
-});
 const done = {};
 const left = [...PARTS];
 const hand = async () => {
