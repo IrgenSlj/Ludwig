@@ -150,11 +150,12 @@ struct Shapes {
     refs: Vec<Ref>,
     // Invalid text holds placement until the count is completed or corrected.
     count_valid: bool,
+    over: Option<Point2>,
 }
 
 impl Shapes {
     fn boxed(shape: Shape) -> Box<dyn Tool> {
-        Box::new(Self { shape, refs: Vec::new(), count_valid: true })
+        Box::new(Self { shape, refs: Vec::new(), count_valid: true, over: None })
     }
 }
 
@@ -166,21 +167,17 @@ pub(crate) fn polygon_tool() -> Box<dyn Tool> {
     Shapes::boxed(Shape::Polygon { sides: DEFAULT_SIDES, radius: PolygonRadius::Inscribed })
 }
 
-impl Tool for Shapes {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
+impl Shapes {
+    fn again(&mut self, cx: &mut Cx) -> Outcome {
+        self.over.map_or_else(Outcome::clear, |at| self.go(at, false, cx))
+    }
+
+    fn go(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
         let (curves, hit) = target(p, cx, None, &[]);
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let Ok(mut points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
         let mut draft = Draft::default();
-        if let Some(s) = &hit {
-            draft.parts.push(mark::mark(s, cx.units_per_px));
-        }
+        let marked = hit.map(|s| mark::mark(&s, cx.units_per_px));
         let needed = self.shape.witnesses();
         points.push(at);
         let pen = cx.style.pen;
@@ -190,6 +187,7 @@ impl Tool for Shapes {
                 return if pick {
                     Outcome::refusal("enter a polygon side count between 3 and 65535")
                 } else {
+                    draft.parts.extend(marked);
                     Outcome::draft(draft)
                 };
             }
@@ -209,7 +207,10 @@ impl Tool for Shapes {
                         draft.parts.push(paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY))
                     }
                     Err(r) if pick => return Outcome::refusal(refusal(r.why)),
-                    Err(_) => return Outcome::draft(draft),
+                    Err(_) => {
+                        draft.parts.extend(marked);
+                        return Outcome::draft(draft);
+                    }
                 }
             }
             if pick {
@@ -219,7 +220,21 @@ impl Tool for Shapes {
                 self.refs.push(reference);
             }
         }
+        draft.parts.extend(marked);
         Outcome::draft(draft)
+    }
+}
+
+impl Tool for Shapes {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (p, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return Outcome::clear(),
+            _ => return Outcome::default(),
+        };
+        self.over = Some(p);
+        self.go(p, pick, cx)
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
@@ -250,7 +265,7 @@ impl Tool for Shapes {
                         },
                     },
                 };
-                Outcome::clear()
+                self.again(cx)
             }
             Act::Text { text, .. } if let Shape::Polygon { sides, .. } = &mut self.shape => {
                 let count = text.parse::<u16>().ok().filter(|n| *n >= 3);
@@ -258,7 +273,7 @@ impl Tool for Shapes {
                 if let Some(count) = count {
                     *sides = count;
                 }
-                Outcome::clear()
+                self.again(cx)
             }
             _ => Outcome::default(),
         }
@@ -270,6 +285,7 @@ impl Tool for Shapes {
 
     fn abort(&mut self) -> Outcome {
         self.refs.clear();
+        self.over = None;
         Outcome::clear()
     }
 

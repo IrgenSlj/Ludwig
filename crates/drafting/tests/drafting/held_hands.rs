@@ -238,6 +238,33 @@ fn two_fingers_in_the_middle_keep_what_was_picked() {
     assert!(lost.is_empty(), "{lost:#?}");
 }
 
+#[test]
+fn tab_shows_at_once_what_the_pointer_would() {
+    let mut late = Vec::new();
+    for (mode, tool) in tools() {
+        for way in 0..ways(&talk(&full(mode, tool.id))) {
+            let shown = |look: bool| {
+                let mut r = full(mode, tool.id);
+                (0..way).for_each(|_| act(&mut r, Key("cycle")));
+                for step in [Tap(-120.0, 3.0), Hover(-47.0, 80.0), Key("cycle")] {
+                    act(&mut r, step);
+                }
+                if look {
+                    act(&mut r, Hover(-47.0, 80.0));
+                }
+                format!("{:?}", r.take_draft().unwrap_or_default())
+            };
+            if shown(false) != shown(true) {
+                late.push(format!("{} {way}", tool.id));
+            }
+        }
+    }
+    // Not mended yet: these draw nothing new, or lose the mark, until the pointer moves.
+    let known =
+        ["laser 0", "laser 1", "laser 2", "leds 0", "leds 1", "mirror 0", "mirror 1", "align 0", "align 1", "array 0"];
+    assert_eq!(late, known);
+}
+
 /// Each tool, in each of its ways, through one hand.
 fn held(hand: &str, held: &str, pointer: Pointer, steps: &[Do]) {
     let mut now = String::new();

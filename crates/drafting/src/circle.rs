@@ -135,6 +135,7 @@ impl Mode {
 struct CircleTool {
     mode: Mode,
     refs: Vec<Ref>,
+    over: Option<Point2>,
     tangent: crate::tangent_circle::Pointer,
 }
 
@@ -154,14 +155,12 @@ impl CircleTool {
     }
 }
 
-impl Tool for CircleTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
+impl CircleTool {
+    fn again(&mut self, cx: &mut Cx) -> Outcome {
+        self.over.map_or_else(Outcome::clear, |at| self.go(at, false, cx))
+    }
+
+    fn go(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
         if matches!(self.mode, Mode::TangentRadius) {
             return self.tangent.point(p, pick, cx);
         }
@@ -172,9 +171,6 @@ impl Tool for CircleTool {
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let points = crate::refs::points(&curves, &self.refs, TOL).unwrap_or_default();
         let mut draft = Draft::default();
-        if let Some(s) = &hit {
-            draft.parts.push(mark::mark(s, cx.units_per_px));
-        }
         if pick && points.len() + 1 < self.mode.count() {
             if points.iter().all(|p| p.distance(at) > TOL.mm()) {
                 self.refs.push(reference);
@@ -194,7 +190,21 @@ impl Tool for CircleTool {
                 draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
         }
+        draft.parts.extend(hit.iter().map(|s| mark::mark(s, cx.units_per_px)));
         Outcome::draft(draft)
+    }
+}
+
+impl Tool for CircleTool {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (p, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return Outcome::clear(),
+            _ => return Outcome::default(),
+        };
+        self.over = Some(p);
+        self.go(p, pick, cx)
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
@@ -202,7 +212,8 @@ impl Tool for CircleTool {
             Act::Cycle => {
                 self.mode = self.mode.next();
                 self.tangent = crate::tangent_circle::Pointer::default();
-                self.abort()
+                self.refs.clear();
+                self.again(cx)
             }
             Act::Text { text, .. } if matches!(self.mode, Mode::TangentRadius) => self.tangent.radius(text, cx),
             Act::Measure(radius) if let (Mode::Center, [center]) = (self.mode, &self.refs[..]) => {
@@ -220,6 +231,7 @@ impl Tool for CircleTool {
     fn abort(&mut self) -> Outcome {
         self.refs.clear();
         self.tangent.clear();
+        self.over = None;
         Outcome::clear()
     }
 

@@ -73,6 +73,7 @@ struct EllipseTool {
     /// The first two picks are the ends of an axis, not the centre and one end.
     ends: bool,
     refs: Vec<Ref>,
+    over: Option<Point2>,
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
@@ -91,18 +92,16 @@ impl EllipseTool {
     }
 }
 
-impl Tool for EllipseTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
+impl EllipseTool {
+    fn again(&mut self, cx: &mut Cx) -> Outcome {
+        self.over.map_or_else(Outcome::clear, |at| self.go(at, false, cx))
+    }
+
+    fn go(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
         let (curves, hit) = target(p, cx, None, &[]);
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let Ok(points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
-        let mut parts: Vec<_> = hit.iter().map(|s| mark::mark(s, cx.units_per_px)).collect();
+        let mut parts = Vec::new();
         // Before the third point the other axis is not known: the first alone shows, as a line.
         let path = match points[..] {
             [a, b] => {
@@ -127,14 +126,29 @@ impl Tool for EllipseTool {
             let body = model::Path::new(path, cx.nib());
             parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
         }
+        parts.extend(hit.iter().map(|s| mark::mark(s, cx.units_per_px)));
         Outcome::draft(Draft { parts, hidden: Vec::new() })
+    }
+}
+
+impl Tool for EllipseTool {
+    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let (p, pick) = match *ev {
+            Event::End { p, .. } => (p.at, true),
+            Event::Move { p } | Event::Hover { p } => (p.at, false),
+            Event::Cancel => return Outcome::clear(),
+            _ => return Outcome::default(),
+        };
+        self.over = Some(p);
+        self.go(p, pick, cx)
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match act {
             Act::Cycle => {
                 self.ends = !self.ends;
-                self.abort()
+                self.refs.clear();
+                self.again(cx)
             }
             Act::Measure(half) => match crate::refs::points(&crate::call::curves(cx), &self.refs, TOL).as_deref() {
                 Ok(&[a, b]) => self.keep(made(self.ends, a, b, *half), cx),
@@ -150,6 +164,7 @@ impl Tool for EllipseTool {
 
     fn abort(&mut self) -> Outcome {
         self.refs.clear();
+        self.over = None;
         Outcome::clear()
     }
 
