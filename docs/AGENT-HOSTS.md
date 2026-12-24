@@ -100,12 +100,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   makes is never measured (`row_not_reading`).
 - **Argument schemas** (N2.6): every object is closed (`additionalProperties: false`), no root is a combinator,
   and every keyword is in one subset (`ludwig_agent::check::KEYWORDS`), which `check::audit` keeps and
-  `check::check` checks. The catalogue writes its rows' arguments (`Arguments`: each field's schema, the parts
-  they share, each row's fields); `measure` and `propose` serve `args` as one closed object of every field, each
-  naming its rows, with the parts as local `$defs` (point, reference, construction, pick, curve, guide). `rows` lists each
-  row's fields, and a call is checked against its own row's fields before the document sees it, so a misspelt or
-  foreign field is refused by name. Served, `propose` is 28.9 KB (2026-12-23; PLAN X11 cuts it); a host that cannot read `$ref` makes it
-  larger still, so a host should resolve local references rather than copy them.
+  `check::check` checks. Each command's module says what its row does and takes (`Arguments`: the parts the schemas
+  share, and each row's fields). `rows` lists every row by what it does; with `ids`, or everyday words in `find`, it
+  gives those rows whole: their arguments' schema, an example, and as `$defs` the parts these name. `measure` and
+  `propose` serve `args` as one object closed over the names of the fields alone, as some hosts empty an open one; a
+  call is checked against its own row's schema before the document sees it, so a misspelt or foreign field is refused
+  by name. The tools, the list and one row are under 25 KB together, which a test holds (PLAN X11).
 - **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|never]` serves the table over stdio JSON-RPC, in
   both kinds of MCP version, on one connection if the client likes. The stateless one (2026-07-28) needs no
   handshake: each request names its version and the client's capabilities in `_meta`, `server/discover` lists the
@@ -113,6 +113,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   the versions served. The others open with `initialize` (2025-11-25, 2025-06-18, 2025-03-26, each answered in
   its own version). Stdout carries protocol lines only, logs go to stderr. The client owns the model, the
   conversation and the budget. Approval:
+  - whatever the setting, **a deletion waits for the person's yes** (V146): a proposal whose record says `deletes` is
+    asked about as under `ask`, or in Ludwig's window where a page is open, and refused `cannot_ask` where neither can
+    be. An item that gives way to another on its sheet, as two lines joined into one, is no deletion;
   - `checked`, the default: a proposal commits only when all its checks passed; the person's yes is the client's
     own prompt before each call, as for any MCP server;
   - `ask`: a checked proposal's `commit` is answered after the person: the server sends the client a form

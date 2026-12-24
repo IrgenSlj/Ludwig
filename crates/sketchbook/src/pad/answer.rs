@@ -7,7 +7,7 @@
 //! |---|---|
 //! | `{"ask":"read","known":{"session","revision"} or null}` | `AT`, and `"book"` when it is not the one known |
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
-//! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, `{"waiting":true}` until they say yes |
+//! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, and for what deletes, `{"waiting":true}` until they say yes |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`. A question that cannot be met is answered
@@ -101,7 +101,8 @@ impl Pad {
                 let at = at()?;
                 self.ours(&at)?;
                 let id = text("proposal")?;
-                if f.or("person", false).map_err(bad)? {
+                // A deletion waits for the person even where the program was not told to ask (V146).
+                if f.or("person", false).map_err(bad)? || self.deletes(&id) {
                     if let Some(done) = self.receipt(&id) {
                         return Ok((answer(&[("revision", &done)]), effects));
                     }

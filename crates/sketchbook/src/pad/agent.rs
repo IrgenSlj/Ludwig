@@ -39,6 +39,8 @@ pub struct Said {
     pub summary: String,
     /// All its checks passed, so a yes saves it.
     pub ok: bool,
+    /// It takes something out of the project.
+    pub deletes: bool,
     pub stand: Stand,
     /// What the person said with their no.
     pub words: String,
@@ -67,6 +69,7 @@ impl Pad {
             proposal: p.id.clone(),
             summary: p.summary(name, sheet),
             ok: p.ok(),
+            deletes: p.deletes(),
             stand: Stand::Open,
             words: String::new(),
             on: self.sheet.clone(),
@@ -122,6 +125,11 @@ impl Pad {
     /// What the person said no to it with, if they did.
     pub(super) fn declined(&self, id: &str) -> Option<&str> {
         self.said.iter().find(|s| s.proposal == id && s.stand == Stand::Declined).map(|s| &*s.words)
+    }
+
+    /// Whether the listed proposal `id` deletes.
+    pub(super) fn deletes(&self, id: &str) -> bool {
+        self.said.iter().any(|s| s.proposal == id && s.deletes)
     }
 
     /// Whether the program must wait for the person before it commits this one.

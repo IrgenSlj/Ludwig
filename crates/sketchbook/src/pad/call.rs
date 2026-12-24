@@ -196,6 +196,26 @@ impl Proposal {
         })
     }
 
+    /// Whether it takes something out of the project: then a person says yes to it first, whatever a host allows (V146).
+    /// An item that gives way to another on its sheet, as two lines joined into one, is no deletion.
+    pub fn deletes(&self) -> bool {
+        let gives_way = |on: &SheetId| {
+            let makes =
+                |e: &Edit| matches!(e, Edit::Add { sheet, .. } | Edit::RebuildPath { sheet, .. } if sheet == on);
+            self.edits.iter().any(makes)
+        };
+        self.edits.iter().any(|e| match e {
+            Edit::Delete { sheet, .. } => !gives_way(sheet),
+            Edit::DeletePart { .. }
+            | Edit::DeleteSheet { .. }
+            | Edit::DeleteLayer { .. }
+            | Edit::DeletePrint { .. }
+            | Edit::DeleteEye { .. }
+            | Edit::DeleteLevel { .. } => true,
+            _ => false,
+        })
+    }
+
     /// Every check met.
     pub fn ok(&self) -> bool {
         self.verdicts.iter().all(Verdict::ok)
@@ -404,7 +424,6 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
         | Edit::Place { sheet, .. }
-        // What a row takes off it replaces, and the page shows it: no row only removes.
         | Edit::Delete { sheet, .. }
         | Edit::MoveSheet { sheet, .. }
         | Edit::Reshape { sheet, .. }
@@ -523,6 +542,7 @@ impl ToJson for Proposal {
             .field_if(!reset.is_empty(), "changed_parts", &reset)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
+            .field_if(self.deletes(), "deletes", &true)
             .field_if(self.paper.is_some(), "paper", &self.paper)
             .field_if(!self.reach.is_empty(), "reach", &self.reach)
             .field_if(self.layer.is_some(), "layer", &self.layer)

@@ -8,7 +8,8 @@
 //! copy: the connection's session, and the scope of the latest proposal, so `commit` names a proposal only.
 //!
 //! A table that asks first ([`Table::asking`]) answers a `commit` with [`CallError::Approve`]: the host shows the
-//! person the proposal's summary and calls [`Table::approved`] on their yes.
+//! person the proposal's summary and calls [`Table::approved`] on their yes. Every table asks so about a proposal that
+//! deletes (V146), unless the document asks the person itself ([`Document::asks`]).
 
 mod schema;
 
@@ -57,6 +58,8 @@ pub struct Pending {
     /// What it makes, changes and removes, and its checks, in one line.
     pub summary: String,
     ok: bool,
+    /// It takes something out of the project, so it waits for the person whatever the host allows.
+    pub deletes: bool,
     scope: Scope,
 }
 
@@ -286,7 +289,13 @@ impl Table {
         let request = json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?});
         self.proposed = None;
         let p = doc.propose(&scope, &request)?;
-        self.proposed = Some(Pending { id: p.id.clone(), summary: p.summary, ok: p.ok, scope: p.scope.clone() });
+        self.proposed = Some(Pending {
+            id: p.id.clone(),
+            summary: p.summary,
+            ok: p.ok,
+            deletes: p.deletes,
+            scope: p.scope.clone(),
+        });
         Ok(
             json!({"proposal": p.id, "ok": p.ok, "revision": p.scope.revision, "sheet": p.scope.sheet, "record": p.record}),
         )
@@ -302,7 +311,7 @@ impl Table {
             return Ok(json!({"proposal": id, "revision": revision}));
         }
         let pending = self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed to commit"))?;
-        if !self.ask {
+        if !self.ask && (!pending.deletes || doc.asks()) {
             return Ok(self.approved(doc, id)?);
         }
         // Ask the person only about a proposal that can commit.

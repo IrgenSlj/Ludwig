@@ -222,3 +222,26 @@ fn a_commit_waits_for_the_person() {
     assert!(words.ends_with("said: make it 60"), "{words}");
     assert_eq!(live(&mut doc).revision(), before + 1);
 }
+
+/// The page of a host that lets every checked proposal through still holds a deletion until the person has answered it.
+#[test]
+fn a_deletion_waits_in_the_page_whatever_the_host_allows() {
+    let mut doc = open();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
+    let mut call = |doc: &mut PageDocument<Link>, name: &str, args: Value| match table.call(doc, name, &args) {
+        Ok(value) => Ok(value),
+        Err(CallError::Refused(why)) => Err(why.code),
+        Err(_) => panic!("the page asks, not the host"),
+    };
+    let read = call(&mut doc, "inspect", json!({"what": "sheets"})).unwrap();
+    let on = |revision: u64, row: &str, args: Value| json!({"revision": revision, "sheet": read["sheet"], "row": row, "args": args});
+    let now = read["revision"].as_u64().unwrap();
+    let made = call(&mut doc, "propose", on(now, "line", json!({"refs": [[0, 0], [50, 0]]}))).unwrap();
+    call(&mut doc, "commit", json!({"proposal": made["proposal"]})).unwrap();
+    let items = json!({"items": [made["record"]["made"][0]["id"]]});
+    let id = json!({"proposal": call(&mut doc, "propose", on(now + 1, "delete", items)).unwrap()["proposal"]});
+    assert_eq!(call(&mut doc, "commit", id.clone()), Err("not_answered"));
+    assert_eq!(live(&mut doc).revision(), now + 1);
+    doc.page_mut().person = Some((1, true));
+    assert_eq!(call(&mut doc, "commit", id).unwrap()["revision"], now + 2);
+}

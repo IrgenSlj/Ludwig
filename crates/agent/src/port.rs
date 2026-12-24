@@ -60,6 +60,8 @@ pub struct Proposed {
     pub scope: Scope,
     /// Every check met. Only then can it be committed.
     pub ok: bool,
+    /// It takes something out of the project: it waits for the person's yes, whatever the host allows.
+    pub deletes: bool,
     /// The kernel's own record of what it makes and changes, and a verdict per check.
     pub record: Value,
     /// One line for the person who approves it: what it makes, changes and removes, and its checks.
@@ -101,6 +103,11 @@ pub trait Document {
 
     /// Run `{"id": row, "args": {...}, "checks": [...], "layer": name}` dry on the inspected scope.
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal>;
+
+    /// Whether the document itself asks the person before a proposal that deletes is committed, as an open page does.
+    fn asks(&self) -> bool {
+        false
+    }
 
     /// Returns an already-published receipt when the host retains one for this proposal.
     fn receipt(&mut self, _id: &str) -> Result<Option<u64>, Refusal> {

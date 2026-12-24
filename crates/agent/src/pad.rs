@@ -164,7 +164,14 @@ pub(crate) fn proposed(scope: &Scope, mut record: Value, summary: String) -> Res
     record["sheet"] = json!(scope.sheet);
     check_size(&record.to_string())?;
     let id = record["proposal"].as_str().ok_or_else(|| refuse("bad_record", "a proposal without an id"))?.to_owned();
-    Ok(Proposed { id, scope: scope.clone(), ok: record["ok"] == true, record, summary })
+    Ok(Proposed {
+        id,
+        scope: scope.clone(),
+        ok: record["ok"] == true,
+        deletes: record["deletes"] == true,
+        record,
+        summary,
+    })
 }
 
 fn check_size(text: &str) -> Result<(), Refusal> {

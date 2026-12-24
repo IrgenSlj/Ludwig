@@ -231,6 +231,11 @@ impl Server {
     ) -> Result<Reply, Fault> {
         Ok(match self.call(doc, id, params, version)? {
             Called::Answer(answer) => Reply::Answer(answer),
+            Called::Approve(pending) if !self.forms && pending.deletes => Reply::Answer(refused(&ask::refuse(
+                "cannot_ask",
+                "a deletion waits for the person's yes, and this client shows them no forms (elicitation): \
+                 ask them to delete it in Ludwig",
+            ))),
             Called::Approve(_) if !self.forms => Reply::Answer(refused(&ask::refuse(
                 "cannot_ask",
                 "this client shows the person no forms (elicitation), so Ludwig cannot ask for their yes; \

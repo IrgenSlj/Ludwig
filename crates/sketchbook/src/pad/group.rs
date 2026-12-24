@@ -1,4 +1,4 @@
-//! Group and ungroup (R4), by hand on what is selected and by call on the items named ([`ludwig_book::group`]).
+//! Group and ungroup (R4) and delete, by hand on what is selected and by call on the items named ([`ludwig_book::group`]).
 
 use super::Pad;
 use crate::tool::Cx;
@@ -39,6 +39,12 @@ pub(crate) fn tie_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 pub(crate) fn dissolve_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let (sheet, items) = named(args, cx)?;
     Ok(dissolve(sheet, &items)?)
+}
+
+/// `{"items": [ids]}`: they are taken off the sheet, as Delete takes what is selected.
+pub(crate) fn delete_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (_, items) = named(args, cx)?;
+    Ok(items.into_iter().map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect())
 }
 
 impl Pad {

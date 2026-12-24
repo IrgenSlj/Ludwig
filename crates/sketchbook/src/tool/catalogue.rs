@@ -415,7 +415,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 31] = [
+pub static ENTRIES: [Entry; 32] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -445,6 +445,7 @@ pub static ENTRIES: [Entry; 31] = [
     tool(&s::TEXT, Kind::Text),
     tool(&p::STICKY, Kind::Sticky),
     tool(&s::EDIT_PAPER, Kind::Paper),
+    tool(&s::DELETE, Kind::Instant(Call::new(crate::pad::delete_call, r#"{"items":["table"]}"#))),
     tool(&s::GROUP, Kind::Instant(Call::new(crate::pad::tie_call, r#"{"items":["table","chair"]}"#))),
     tool(&s::UNGROUP, Kind::Instant(Call::new(crate::pad::dissolve_call, r#"{"items":["table"]}"#))),
 ];

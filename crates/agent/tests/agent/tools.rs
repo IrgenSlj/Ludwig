@@ -341,6 +341,27 @@ fn an_asking_table_commits_only_what_the_person_said_yes_to() {
     assert_eq!(table().read_only().approved(&mut doc, &id).unwrap_err().code, "read_only");
 }
 
+/// A host may let every checked proposal through; one that deletes still waits for the person (V146).
+#[test]
+fn a_deletion_waits_for_the_person_whatever_the_host_allows() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let on = |revision: u64, row: &str, args: Value| json!({"revision": revision, "sheet": "sheet-1", "row": row, "args": args});
+    let made = call(&mut t, &mut doc, "propose", on(0, "line", line()));
+    let item = made["record"]["made"][0]["id"].clone();
+    assert_eq!(call(&mut t, &mut doc, "commit", json!({"proposal": made["proposal"]}))["revision"], 1);
+
+    let gone = call(&mut t, &mut doc, "propose", on(1, "delete", json!({"items": [item]})));
+    assert_eq!((&gone["record"]["removed"], &gone["record"]["deletes"]), (&json!([item]), &json!(true)));
+    let id = gone["proposal"].as_str().unwrap().to_owned();
+    let Err(CallError::Approve(pending)) = t.call(&mut doc, "commit", &json!({"proposal": id})) else { panic!() };
+    assert_eq!(pending.summary, "delete on sheet-1: removes 1 item; no checks.");
+    assert_eq!(doc.pad().revision(), 1, "nothing is gone yet");
+    assert_eq!(t.approved(&mut doc, &id).unwrap()["revision"], 2);
+}
+
 #[test]
 fn a_summary_names_what_a_proposal_does_and_each_failed_check() {
     use ludwig_agent::port::{Document, Scope};

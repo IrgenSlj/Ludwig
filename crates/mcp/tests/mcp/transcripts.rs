@@ -99,6 +99,11 @@ fn an_asking_connection_commits_on_the_persons_yes() {
 }
 
 #[test]
+fn a_deletion_waits_for_the_person_whatever_the_setting() {
+    replay("delete.txt", Approval::Checked);
+}
+
+#[test]
 fn the_stateless_version_needs_no_handshake() {
     replay("stateless.txt", Approval::Checked);
 }

@@ -186,6 +186,10 @@ impl<P: Page> Document for PageDocument<P> {
         Ok(answer)
     }
 
+    fn asks(&self) -> bool {
+        true
+    }
+
     /// The page remembers what it committed, so an answer lost on the way is found again here.
     fn receipt(&mut self, id: &str) -> Result<Option<u64>, Refusal> {
         Ok(self.ask(&json!({"ask": "receipt", "proposal": id}))?["revision"].as_u64())

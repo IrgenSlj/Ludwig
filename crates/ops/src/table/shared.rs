@@ -48,7 +48,8 @@ pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, 
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
     .alias("DEL")
     .keys(&[Key::canvas("Delete"), Key::canvas("Backspace")])
-    .needs(Needs::SELECTION);
+    .needs(Needs::SELECTION)
+    .words("remove erase take away clear");
 /// Ties what is selected, so that it is picked and moved as one, whatever layers it lies on.
 pub static GROUP: C = C::new("group", "Group", F::Change, T::Change, L::Instant)
     .alias("GP")
