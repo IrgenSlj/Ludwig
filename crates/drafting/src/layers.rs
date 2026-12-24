@@ -1,6 +1,7 @@
 //! Layers by call (PLAN R2b): one is made, changed or removed by its name, items are laid on it, and a placed view leaves
 //! it out or shows it. By hand all of it is in the list of layers.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
@@ -9,16 +10,11 @@ use ludwig_book::model::{Body, ItemId};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::program(&ludwig::LAYER, Call::new(call, r#"{"layer":"Walls","kind":"wall","weight":50}"#));
-
-/// What a program writes to call `layer`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "layer",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::program(&ludwig::LAYER, Call::new(call, r#"{"layer":"Walls","kind":"wall","weight":50}"#)),
+    &[
         fields::LAYER,
         fields::NAME,
         (
@@ -40,7 +36,7 @@ pub(crate) const TAKES: Takes = Takes {
         fields::VIEW,
         fields::REMOVE,
     ],
-};
+);
 
 /// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "locked", "name", "items": [ids]}` makes the layer or
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.

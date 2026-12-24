@@ -1,5 +1,6 @@
 //! Drafting picks and atomic path edits for the kernel's finite trim and extend operations.
 
+use crate::Command;
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
 use ludwig_book::edit::{Edit, Went};
@@ -15,7 +16,7 @@ use ludwig_plane::parts;
 use ludwig_plane::path::{Path, Span};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
@@ -25,22 +26,19 @@ const BOUNDARIES: Field = (
     r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"description":"The curves to cut at; every other curve when left out."}"##,
 );
 
-/// The command as it is offered.
-pub(crate) const TRIM_ENTRY: Entry =
-    Entry::tool(&ludwig::TRIM, trim_tool, Call::new(trim_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]}}"#));
-
-/// What a program writes to call `trim`.
-pub(crate) const TRIM_TAKES: Takes = Takes { id: "trim", fields: &[PICK, BOUNDARIES] };
-
-/// The command as it is offered.
-pub(crate) const EXTEND_ENTRY: Entry = Entry::tool(
-    &ludwig::EXTEND,
-    extend_tool,
-    Call::new(extend_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#),
+pub(crate) const TRIM_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::TRIM, trim_tool, Call::new(trim_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]}}"#)),
+    &[PICK, BOUNDARIES],
 );
 
-/// What a program writes to call `extend`.
-pub(crate) const EXTEND_TAKES: Takes = Takes { id: "extend", fields: &[PICK, BOUNDARIES] };
+pub(crate) const EXTEND_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::EXTEND,
+        extend_tool,
+        Call::new(extend_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#),
+    ),
+    &[PICK, BOUNDARIES],
+);
 
 #[derive(Clone, Copy)]
 enum Operation {

@@ -3,6 +3,7 @@
 //! view"); the view only names it, so each view of it follows every change. It may show a part of the figure alone: a box
 //! dragged over a placed one, or `within` in the call.
 
+use crate::Command;
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::tool::{picked, target};
@@ -16,18 +17,13 @@ use ludwig_book::placed;
 use ludwig_book::scale::USUAL;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::PLACE_VIEW, tool, Call::new(call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#));
-
-/// What a program writes to call `place_view`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "place_view",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::PLACE_VIEW, tool, Call::new(call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
+    &[
         (
             "figure",
             r#"{"type":"string","minLength":1,"description":"The id of a sheet whose units are model_mm. The view shows it and follows its changes."}"#,
@@ -44,7 +40,7 @@ pub(crate) const TAKES: Takes = Takes {
         ),
         fields::VIEW,
     ],
-};
+);
 
 const NO_FIGURE: &str = "the book has no figure yet: a sheet drawn in model mm";
 const NOT_PAPER: &str = "a view lies on paper with no scale of its own, as the scale is the view's; edit_paper with the scale null makes a page so";

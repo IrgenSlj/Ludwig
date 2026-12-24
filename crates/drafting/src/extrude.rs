@@ -2,6 +2,7 @@
 //! plane (PLAN L4). The closed paths that lie in the outline are its holes. The part only names the paths, so the solid
 //! follows every change of the drawing, and one undo takes both back.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
@@ -15,7 +16,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -23,14 +24,9 @@ use crate::cut::placed_path;
 use crate::refs::TOL;
 use crate::tool::APERTURE_PX;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::EXTRUDE, tool, Call::new(call, r#"{"outline":"room","depth":90}"#));
-
-/// What a program writes to call `extrude`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "extrude",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::EXTRUDE, tool, Call::new(call, r#"{"outline":"room","depth":90}"#)),
+    &[
         fields::OUTLINE,
         (
             "depth",
@@ -40,7 +36,7 @@ pub(crate) const TAKES: Takes = Takes {
         fields::NAME,
         fields::ORIGINS,
     ],
-};
+);
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm";
 const NO_DEPTH: &str = "type the depth: a number above zero";

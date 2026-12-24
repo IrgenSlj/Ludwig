@@ -2,6 +2,7 @@
 //! properties, its top left corner where it is put. The sheet keeps which parts and where; the rows are the parts' own
 //! ([`ludwig_book::list`]). In the sheet's settings each kind is put on the page or taken off by the same call.
 
+use crate::Command;
 use crate::family::given;
 use crate::fields;
 use crate::refs::{Ref, TOL};
@@ -15,18 +16,13 @@ use ludwig_book::list::{self, List};
 use ludwig_book::model::{Book, Sheet, SheetId};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::PART_LIST, tool, Call::new(call, r#"{"role":"door","at":[20,280]}"#));
-
-/// What a program writes to call `part_list`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "part_list",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::PART_LIST, tool, Call::new(call, r#"{"role":"door","at":[20,280]}"#)),
+    &[
         fields::ROLE,
         (
             "asks",
@@ -35,7 +31,7 @@ pub(crate) const TAKES: Takes = Takes {
         fields::AT,
         fields::REMOVE,
     ],
-};
+);
 
 const NOT_PAPER: &str = "a list of parts stands on paper with a size; edit_paper gives a page one";
 const NO_PART: &str = "the book has no part to list yet: Extrude makes one";

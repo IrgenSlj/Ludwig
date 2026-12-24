@@ -3,6 +3,7 @@
 //! step and after every change of the parts (decisions "A section is a figure the engine fills" and "An elevation is seen from
 //! a line of the plan").
 
+use crate::Command;
 use crate::block::{named, pick};
 use crate::call::curves;
 use crate::fields;
@@ -18,26 +19,23 @@ use ludwig_book::placed::{self, Seen};
 use ludwig_book::section::{self, Shows};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const SECTION_ENTRY: Entry =
-    Entry::tool(&ludwig::SECTION, tool, Call::new(call, r#"{"from":[600,-100],"to":[600,1600],"name":"Section A"}"#));
-
-/// What a program writes to call `section`.
-pub(crate) const SECTION_TAKES: Takes = Takes { id: "section", fields: &[fields::FROM, fields::TO, fields::NAME] };
-
-/// The command as it is offered.
-pub(crate) const ELEVATION_ENTRY: Entry = Entry::tool(
-    &ludwig::ELEVATION,
-    elevation_tool,
-    Call::new(elevation_call, r#"{"from":[-100,-500],"to":[1300,-500],"name":"South"}"#),
+pub(crate) const SECTION_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::SECTION, tool, Call::new(call, r#"{"from":[600,-100],"to":[600,1600],"name":"Section A"}"#)),
+    &[fields::FROM, fields::TO, fields::NAME],
 );
 
-/// What a program writes to call `elevation`.
-pub(crate) const ELEVATION_TAKES: Takes = Takes { id: "elevation", fields: &[fields::FROM, fields::TO, fields::NAME] };
+pub(crate) const ELEVATION_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::ELEVATION,
+        elevation_tool,
+        Call::new(elevation_call, r#"{"from":[-100,-500],"to":[1300,-500],"name":"South"}"#),
+    ),
+    &[fields::FROM, fields::TO, fields::NAME],
+);
 
 /// What the commands that cut or look at the parts differ in.
 pub(crate) struct Kind {

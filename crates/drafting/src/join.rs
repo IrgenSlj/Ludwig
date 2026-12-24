@@ -1,6 +1,7 @@
 //! Join, on a selection and by call (PLAN F2): lines and arcs whose ends meet become one path, the first one's. Two straight
 //! pieces of one line, and two arcs of one circle, become one, so a broken wall joined again is the wall it was.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::json::{Fields, Value};
@@ -9,17 +10,14 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::{Arc, Curve, Free, Seg, Way};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
 
 use crate::cut::{placed_path, refusal};
 use crate::refs::{CurveRef, TOL};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::tool(&ludwig::JOIN, tool, Call::new(call, r#"{"items":["wall","next"]}"#));
-
-/// What a program writes to call `join`.
-pub(crate) const TAKES: Takes = Takes { id: "join", fields: &[fields::ITEMS] };
+pub(crate) const COMMAND: Command =
+    Command::new(Entry::tool(&ludwig::JOIN, tool, Call::new(call, r#"{"items":["wall","next"]}"#)), &[fields::ITEMS]);
 
 const FEW: &str = "select two lines or more whose ends meet";
 const OPEN: &str = "only open paths are joined";

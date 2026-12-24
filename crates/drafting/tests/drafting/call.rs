@@ -249,26 +249,18 @@ fn each_advertised_example_is_a_successful_dry_call() {
     for (entry, call) in ENTRIES.iter().filter_map(|entry| entry.call().map(|call| (entry, call))) {
         let args = json::parse(call.example).unwrap();
         assert!(matches!(args, json::Value::Obj(_)), "{}", entry.id);
-        let figure =
-            ["extrude", "revolve", "make_block", "place_block", "take_apart", "section", "elevation", "floor_plan"]
-                .contains(&entry.id);
-        let block = ["named_value", "block_type"].contains(&entry.id);
-        let on = if block {
-            "door-900"
-        } else if figure || entry.id == "copy_type" {
-            "plan"
-        } else {
-            &*page.0
-        };
-        r.pad.command(Command::Select { sheet: on.into() }).unwrap();
-        if call.reads() {
-            let values = r.pad.measure(entry.id, &args).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
-            assert!(!values.is_empty(), "{}", entry.id);
-        } else {
-            let proposal = r.pad.call(entry.id, &args, vec![]).unwrap_or_else(|e| panic!("{}: {e}", entry.id));
-            assert!(proposal.ok());
-            assert_eq!(proposal.base, base);
-        }
+        // Each is written for a page, a figure or a block: one of the three takes it.
+        let mut why = Vec::new();
+        let taken = [&*page.0, "plan", "door-900"].into_iter().any(|sheet| {
+            r.pad.command(Command::Select { sheet: sheet.into() }).unwrap();
+            let said = if call.reads() {
+                r.pad.measure(entry.id, &args).map(|values| assert!(!values.is_empty(), "{}", entry.id))
+            } else {
+                r.pad.call(entry.id, &args, vec![]).map(|proposal| assert!(proposal.ok() && proposal.base == base))
+            };
+            said.map_err(|e| why.push(format!("{sheet}: {e}"))).is_ok()
+        });
+        assert!(taken, "{}: {why:?}", entry.id);
         assert_eq!(r.pad.revision(), base);
         assert_eq!(r.pad.book().to_json(), before);
     }

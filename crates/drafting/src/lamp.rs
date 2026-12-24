@@ -1,6 +1,7 @@
 //! Neon and LEDs, by hand and by call (PLAN A3). A line drawn by hand becomes a smooth tube, and a tap on a line that is
 //! there, or on a label, lights it: a second tap puts it out. How it shines is the book's (`ludwig_book::light`).
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -12,7 +13,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path;
 use ludwig_plane::smooth::{smooth, telling};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
@@ -24,27 +25,20 @@ const GLOW: Field = (
     r#"{"enum":["red","ruby","gold","green","turquoise","blue","violet","pink","warm_white","cool_white"],"description":"The colour of the light; red is neon's own."}"#,
 );
 
-/// The command as it is offered.
-pub(crate) const NEON_ENTRY: Entry = Entry::tool(
-    &ludwig::NEON,
-    neon_tool,
-    Call::new(neon_call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"glow":"pink"}"#),
-)
-.controls(&[Control::Glow]);
+pub(crate) const NEON_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::NEON,
+        neon_tool,
+        Call::new(neon_call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"glow":"pink"}"#),
+    )
+    .controls(&[Control::Glow]),
+    &[fields::REFS, fields::CLOSED, fields::ITEM, GLOW, fields::OFF],
+);
 
-/// What a program writes to call `neon`.
-pub(crate) const NEON_TAKES: Takes =
-    Takes { id: "neon", fields: &[fields::REFS, fields::CLOSED, fields::ITEM, GLOW, fields::OFF] };
-
-/// The command as it is offered.
-pub(crate) const LEDS_ENTRY: Entry =
+pub(crate) const LEDS_COMMAND: Command = Command::new(
     Entry::tool(&ludwig::LEDS, leds_tool, Call::new(leds_call, r#"{"item":"wall","glow":"warm_white"}"#))
-        .controls(&[Control::Glow]);
-
-/// What a program writes to call `leds`.
-pub(crate) const LEDS_TAKES: Takes = Takes {
-    id: "leds",
-    fields: &[
+        .controls(&[Control::Glow]),
+    &[
         fields::REFS,
         fields::CLOSED,
         fields::ITEM,
@@ -52,7 +46,7 @@ pub(crate) const LEDS_TAKES: Takes = Takes {
         ("apart", r#"{"type":"boolean","description":"Lamps one by one on a wire, not a strip."}"#),
         fields::OFF,
     ],
-};
+);
 
 const NO_LINE: &str = "draw the tube, or tap a line or a label to light it";
 

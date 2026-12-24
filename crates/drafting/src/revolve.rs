@@ -2,6 +2,7 @@
 //! straight line of the figure, one drawn for it or a side of the outline itself. The part only names them, so the solid
 //! follows the drawing.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
@@ -12,7 +13,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -21,14 +22,9 @@ use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figu
 use crate::refs::{TOL, segment};
 use crate::tool::APERTURE_PX;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::REVOLVE, tool, Call::new(call, r#"{"outline":"room","axis":{"item":"room"}}"#));
-
-/// What a program writes to call `revolve`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "revolve",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::REVOLVE, tool, Call::new(call, r#"{"outline":"room","axis":{"item":"room"}}"#)),
+    &[
         fields::OUTLINE,
         (
             "axis",
@@ -39,7 +35,7 @@ pub(crate) const TAKES: Takes = Takes {
         fields::NAME,
         fields::ORIGINS,
     ],
-};
+);
 
 const NO_LINE: &str = "pick a straight line to turn it about: one drawn beside it, or a side of the outline";
 const ACROSS: &str = "the outline lies on both sides of that line";

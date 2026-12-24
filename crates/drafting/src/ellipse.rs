@@ -2,6 +2,7 @@
 //! goes to the side of that axis.
 
 use crate::CONTROLS;
+use crate::Command;
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
@@ -14,19 +15,14 @@ use ludwig_plane::build;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
+pub(crate) const COMMAND: Command = Command::new(
     Entry::tool(&ludwig::ELLIPSE, tool, Call::new(call, r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#))
-        .controls(CONTROLS);
-
-/// What a program writes to call `ellipse`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "ellipse",
-    fields: &[
+        .controls(CONTROLS),
+    &[
         fields::CENTER,
         (
             "axis_ends",
@@ -37,7 +33,7 @@ pub(crate) const TAKES: Takes = Takes {
             r#"{"type":"number","exclusiveMinimum":0,"description":"How far the ellipse goes to either side of that axis."}"#,
         ),
     ],
-};
+);
 
 /// The ellipse whose first axis goes from `a`, its centre or, with `ends`, its one end, to `b`.
 fn made(ends: bool, a: Point2, b: Point2, half: f64) -> Result<Path, Refusal> {

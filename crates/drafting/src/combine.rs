@@ -2,6 +2,7 @@
 //! has in common with them (PLAN K2c). The part only names the others, so the solid follows both drawings, and one undo
 //! gives each its own solid again.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -9,7 +10,7 @@ use ludwig_book::model::{By, Part, PartId, Path, Place, With};
 use ludwig_book::paint;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -21,26 +22,20 @@ const WITH: Field = (
     r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the parts it is joined with, cut by or compared with, where they stand. They are seen in it alone then, and it follows their drawings too."}"#,
 );
 
-/// The command as it is offered.
-pub(crate) const UNION_ENTRY: Entry =
-    Entry::tool(&ludwig::UNION, union, Call::new(union_call, r#"{"part":"part","with":["other"]}"#));
+pub(crate) const UNION_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::UNION, union, Call::new(union_call, r#"{"part":"part","with":["other"]}"#)),
+    &[fields::PART, WITH, fields::REMOVE],
+);
 
-/// What a program writes to call `union`.
-pub(crate) const UNION_TAKES: Takes = Takes { id: "union", fields: &[fields::PART, WITH, fields::REMOVE] };
+pub(crate) const SUBTRACT_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::SUBTRACT, subtract, Call::new(subtract_call, r#"{"part":"part","with":["other"]}"#)),
+    &[fields::PART, WITH, fields::REMOVE],
+);
 
-/// The command as it is offered.
-pub(crate) const SUBTRACT_ENTRY: Entry =
-    Entry::tool(&ludwig::SUBTRACT, subtract, Call::new(subtract_call, r#"{"part":"part","with":["other"]}"#));
-
-/// What a program writes to call `subtract`.
-pub(crate) const SUBTRACT_TAKES: Takes = Takes { id: "subtract", fields: &[fields::PART, WITH, fields::REMOVE] };
-
-/// The command as it is offered.
-pub(crate) const INTERSECT_ENTRY: Entry =
-    Entry::tool(&ludwig::INTERSECT, intersect, Call::new(intersect_call, r#"{"part":"part","with":["other"]}"#));
-
-/// What a program writes to call `intersect`.
-pub(crate) const INTERSECT_TAKES: Takes = Takes { id: "intersect", fields: &[fields::PART, WITH, fields::REMOVE] };
+pub(crate) const INTERSECT_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::INTERSECT, intersect, Call::new(intersect_call, r#"{"part":"part","with":["other"]}"#)),
+    &[fields::PART, WITH, fields::REMOVE],
+);
 
 const NO_PART: &str = "pick the outline of a part: Extrude makes one";
 const ITSELF: &str = "pick another part: this one is the part to change";

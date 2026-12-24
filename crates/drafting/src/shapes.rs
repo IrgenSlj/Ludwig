@@ -1,6 +1,7 @@
 //! Combine, by pick and by call (PLAN F2): closed paths made one, the first without the others, or what all of them cover. The first
 //! keeps its id and its look, the others are used up, and what was measured on any of them follows the stretch it lies on.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::json::{Error, Fields, Value};
@@ -14,7 +15,7 @@ use ludwig_plane::parts::stretch;
 use ludwig_plane::path::Path;
 use ludwig_plane::shapes::{self, How};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -25,21 +26,16 @@ use crate::refs::{CurveRef, TOL};
 use crate::region::{Lack, asked};
 use crate::tool::APERTURE_PX;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::COMBINE, tool, Call::new(call, r#"{"items":["room","bay"],"how":"union"}"#));
-
-/// What a program writes to call `combine`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "combine",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::COMBINE, tool, Call::new(call, r#"{"items":["room","bay"],"how":"union"}"#)),
+    &[
         fields::ITEMS,
         (
             "how",
             r#"{"enum":["union","cut","common"],"description":"Of closed paths: all of them as one, the first without the others, or only what all of them cover."}"#,
         ),
     ],
-};
+);
 
 /// The ways, in the order Tab goes through them.
 const WAYS: [(&str, How); 3] = [("union", How::Union), ("cut", How::Subtract), ("common", How::Intersect)];

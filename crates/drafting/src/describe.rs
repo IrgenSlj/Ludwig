@@ -1,6 +1,7 @@
 //! Describe: what a part is called, what it is in the building and what is known of it (PLAN K2e). In the page it is
 //! beside a part that is picked in 3D. The solid stays as it is.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::about::{Props, Role, Said};
 use ludwig_book::edit::Edit;
@@ -10,25 +11,21 @@ use ludwig_book::model::PlaceId;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 use crate::combine::part;
 use crate::family::given;
 use crate::levels::named;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::program(
-    &ludwig::DESCRIBE,
-    Call::new(
-        call,
-        r#"{"part":"part","role":"wall","material":"LW-CONCRETE","about":[{"name":"Fire rating","to":"EI 30"}]}"#,
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::program(
+        &ludwig::DESCRIBE,
+        Call::new(
+            call,
+            r#"{"part":"part","role":"wall","material":"LW-CONCRETE","about":[{"name":"Fire rating","to":"EI 30"}]}"#,
+        ),
     ),
-);
-
-/// What a program writes to call `describe`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "describe",
-    fields: &[
+    &[
         fields::PART,
         (
             "place",
@@ -48,7 +45,7 @@ pub(crate) const TAKES: Takes = Takes {
             r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"description":"Such as Fire rating or Supplier."},"to":{"type":["string","number","boolean","null"],"description":"A number with its unit is a measure: 30 min, 2.1 m, 0.18 W/m²K. null takes the property away."}},"required":["name","to"],"additionalProperties":false},"description":"What is known of the part, by name. Those not listed stay."}"#,
         ),
     ],
-};
+);
 
 /// `{"name": "Fire rating", "to": "EI 30"}`; null takes it away. A list of them, as an agent's fields have fixed names.
 struct Change {

@@ -15,6 +15,7 @@
 //! so until that module has loaded.
 
 use crate::CONTROLS;
+use crate::Command;
 use crate::fields;
 use crate::refs::{Curves, Ref, TOL};
 use crate::tool::add;
@@ -28,25 +29,21 @@ use ludwig_plane::curve::{Curve, Refusal as CurveRefusal};
 use ludwig_plane::graph::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
-/// The command as it is offered.
-pub(crate) const BOUNDARY_ENTRY: Entry =
-    Entry::tool(&ludwig::BOUNDARY, boundary_tool, Call::new(boundary_call, r#"{"at":[50,50]}"#)).controls(CONTROLS);
+pub(crate) const BOUNDARY_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::BOUNDARY, boundary_tool, Call::new(boundary_call, r#"{"at":[50,50]}"#)).controls(CONTROLS),
+    &[fields::AT],
+);
 
-/// What a program writes to call `boundary`.
-pub(crate) const BOUNDARY_TAKES: Takes = Takes { id: "boundary", fields: &[fields::AT] };
-
-/// The command as it is offered.
-pub(crate) const AREA_ENTRY: Entry =
-    Entry::tool(&ludwig::AREA, area_tool, Call::read(area_read, r#"{"at":[50,50]}"#)).controls(CONTROLS);
-
-/// What a program writes to call `area`.
-pub(crate) const AREA_TAKES: Takes = Takes { id: "area", fields: &[fields::AT] };
+pub(crate) const AREA_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::AREA, area_tool, Call::read(area_read, r#"{"at":[50,50]}"#)).controls(CONTROLS),
+    &[fields::AT],
+);
 
 /// A host's answer to a region or offset question, all in exact bytes (`ludwig_plane::region` and `offset`), or `None`
 /// while it cannot answer.

@@ -2,6 +2,7 @@
 //! them follow (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows. An edge
 //! seen through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
 
+use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
 use crate::look::{Look, find_edge};
@@ -17,22 +18,18 @@ use ludwig_plane::edge::{self, Fault};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::tool(
-    &ludwig::MOVE_EDGE,
-    tool,
-    Call::new(call, r#"{"edges":[{"item":"room","span":1},{"item":"room","span":3}],"by":10}"#),
-);
-
-/// What a program writes to call `move_edge`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "move_edge",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::MOVE_EDGE,
+        tool,
+        Call::new(call, r#"{"edges":[{"item":"room","span":1},{"item":"room","span":3}],"by":10}"#),
+    ),
+    &[
         (
             "edges",
             r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Edges of one path, straight or arcs. They move together, an arc about its centre to another radius, and the edges beside them grow or shrink on their own lines."}"##,
@@ -43,7 +40,7 @@ pub(crate) const TAKES: Takes = Takes {
         ),
         fields::VIEW,
     ],
-};
+);
 
 const NO_OPPOSITE: &str = "this path has no single edge opposite; move one edge at a time";
 

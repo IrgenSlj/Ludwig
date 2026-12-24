@@ -7,6 +7,7 @@
 //! area on that paper (`Density`). A pick and a call find the face from the point alone, so they lay the same hatch
 //! to the bit.
 
+use crate::Command;
 use crate::HATCH_CONTROLS;
 use crate::fields;
 use crate::region::{region, region_at};
@@ -19,18 +20,16 @@ use ludwig_book::paint::{self, Geom, Part};
 use ludwig_material::catalogue::Material;
 use ludwig_ops::table::shared;
 use ludwig_plane::region::Region;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
+pub(crate) const COMMAND: Command = Command::new(
     Entry::tool(&shared::HATCH, hatch_tool, Call::new(hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#))
         .controls(HATCH_CONTROLS)
-        .makes(layer::Kind::Hatch);
-
-/// What a program writes to call `hatch`.
-pub(crate) const TAKES: Takes = Takes { id: "hatch", fields: &[fields::AT, fields::MATERIAL] };
+        .makes(layer::Kind::Hatch),
+    &[fields::AT, fields::MATERIAL],
+);
 
 /// The material a call names, or why it names none.
 fn material(name: &str) -> Result<Material, String> {

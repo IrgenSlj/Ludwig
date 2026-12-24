@@ -1,6 +1,7 @@
 //! Split, by two picks and by call: a straight line of the figure cuts a part in two (PLAN K2f). Each half is a part with
 //! its own name. Both keep the outline and name the line, so both solids follow the drawing, and one undo makes them one.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
@@ -11,21 +12,16 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
 use crate::tool::APERTURE_PX;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::SPLIT, tool, Call::new(call, r#"{"part":"part","by_line":"line"}"#));
-
-/// What a program writes to call `split`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "split",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::SPLIT, tool, Call::new(call, r#"{"part":"part","by_line":"line"}"#)),
+    &[
         fields::PART,
         (
             "by_line",
@@ -37,7 +33,7 @@ pub(crate) const TAKES: Takes = Takes {
         ),
         fields::NAME,
     ],
-};
+);
 
 const IN_USE: &str = "another part is made with this one: split that one";
 const NO_LINE: &str = "pick one straight line across the part: Line draws it";

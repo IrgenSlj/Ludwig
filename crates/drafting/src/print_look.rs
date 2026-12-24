@@ -1,6 +1,7 @@
 //! The look a page prints in, by call (PLAN P1): one is made or changed by its name, and the page shown in it. The drawing
 //! keeps its colours whatever a look says.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
@@ -11,18 +12,14 @@ use ludwig_book::prints::{Base, How, Of, Print, PrintDef};
 use ludwig_book::starts;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::program(
-    &ludwig::PRINT_LOOK,
-    Call::new(call, r##"{"look":"Fire plan","rest":"black","but":[{"kind":"structure","colour":"#c02020"}]}"##),
-);
-
-/// What a program writes to call `print_look`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "print_look",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::program(
+        &ludwig::PRINT_LOOK,
+        Call::new(call, r##"{"look":"Fire plan","rest":"black","but":[{"kind":"structure","colour":"#c02020"}]}"##),
+    ),
+    &[
         (
             "look",
             r#"{"type":["string","null"],"description":"The name of the print look this page prints in; one not there yet is made. Omit it to change the one the page has. null prints the page as drawn."}"#,
@@ -42,7 +39,7 @@ pub(crate) const TAKES: Takes = Takes {
         ),
         fields::REMOVE,
     ],
-};
+);
 
 /// A line as a call gives it: what it is about, and how that prints.
 struct Line {

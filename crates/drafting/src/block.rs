@@ -2,6 +2,7 @@
 //! view of it on another figure (decision "A block is a figure, and a copy is a view of it"), so what changes in the block
 //! changes in every copy. What was drawn keeps its ids in the block, so a dimension on it goes on, read through the copy.
 
+use crate::Command;
 use crate::call::curves;
 use crate::fields;
 use crate::refs::{CurveRef, Ref, TOL};
@@ -21,32 +22,26 @@ use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
-/// The command as it is offered.
-pub(crate) const MAKE_BLOCK_ENTRY: Entry = Entry::tool(
-    &ludwig::MAKE_BLOCK,
-    make_tool,
-    Call::new(make_call, r#"{"items":["frame","glass"],"base":[0,0],"name":"Window 1200"}"#),
+pub(crate) const MAKE_BLOCK_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::MAKE_BLOCK,
+        make_tool,
+        Call::new(make_call, r#"{"items":["frame","glass"],"base":[0,0],"name":"Window 1200"}"#),
+    ),
+    &[fields::ITEMS, fields::BASE, fields::NAME],
 );
 
-/// What a program writes to call `make_block`.
-pub(crate) const MAKE_BLOCK_TAKES: Takes =
-    Takes { id: "make_block", fields: &[fields::ITEMS, fields::BASE, fields::NAME] };
-
-/// The command as it is offered.
-pub(crate) const PLACE_BLOCK_ENTRY: Entry = Entry::tool(
-    &ludwig::PLACE_BLOCK,
-    place_tool,
-    Call::new(place_call, r#"{"block":"Door 900","at":[1000,0],"degrees":90,"mirrored":true}"#),
-);
-
-/// What a program writes to call `place_block`.
-pub(crate) const PLACE_BLOCK_TAKES: Takes = Takes {
-    id: "place_block",
-    fields: &[
+pub(crate) const PLACE_BLOCK_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::PLACE_BLOCK,
+        place_tool,
+        Call::new(place_call, r#"{"block":"Door 900","at":[1000,0],"degrees":90,"mirrored":true}"#),
+    ),
+    &[
         (
             "block",
             r#"{"type":"string","minLength":1,"description":"The name or sheet id of the block to place. It is a figure of its own: open it to change every copy."}"#,
@@ -64,14 +59,12 @@ pub(crate) const PLACE_BLOCK_TAKES: Takes = Takes {
         fields::TYPE,
         fields::VALUES,
     ],
-};
+);
 
-/// The command as it is offered.
-pub(crate) const TAKE_APART_ENTRY: Entry =
-    Entry::tool(&ludwig::TAKE_APART, apart_tool, Call::new(apart_call, r#"{"item":"door"}"#));
-
-/// What a program writes to call `take_apart`.
-pub(crate) const TAKE_APART_TAKES: Takes = Takes { id: "take_apart", fields: &[fields::ITEM] };
+pub(crate) const TAKE_APART_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::TAKE_APART, apart_tool, Call::new(apart_call, r#"{"item":"door"}"#)),
+    &[fields::ITEM],
+);
 
 const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm; on paper, Place view shows one";
 const NO_BLOCK: &str = "the book has no block to place here yet: Make block makes one from what is selected";

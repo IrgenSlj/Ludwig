@@ -10,6 +10,7 @@
 //!
 //! [`refs`]: crate::refs
 
+use crate::Command;
 use crate::mark;
 use crate::refs::{self, Curves, Ref, TOL};
 use crate::{CONTROLS, call, fields};
@@ -25,33 +26,28 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, POLAR_DEG, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const LINE_ENTRY: Entry = Entry::tool(
-    &shared::LINE,
-    || Box::new(Drafter::new(Shape::Line)),
-    Call::new(call::line, r#"{"refs":[[0,0],[3000,0]]}"#),
-)
-.controls(CONTROLS);
+pub(crate) const LINE_COMMAND: Command = Command::new(
+    Entry::tool(
+        &shared::LINE,
+        || Box::new(Drafter::new(Shape::Line)),
+        Call::new(call::line, r#"{"refs":[[0,0],[3000,0]]}"#),
+    )
+    .controls(CONTROLS),
+    &[fields::REFS],
+);
 
-/// What a program writes to call `line`.
-pub(crate) const LINE_TAKES: Takes = Takes { id: "line", fields: &[fields::REFS] };
-
-/// The command as it is offered.
-pub(crate) const POLYLINE_ENTRY: Entry = Entry::tool(
-    &ludwig::POLYLINE,
-    || Box::new(Drafter::new(Shape::Polyline)),
-    Call::new(call::polyline, r#"{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true}"#),
-)
-.controls(CONTROLS);
-
-/// What a program writes to call `polyline`.
-pub(crate) const POLYLINE_TAKES: Takes = Takes {
-    id: "polyline",
-    fields: &[
+pub(crate) const POLYLINE_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::POLYLINE,
+        || Box::new(Drafter::new(Shape::Polyline)),
+        Call::new(call::polyline, r#"{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true}"#),
+    )
+    .controls(CONTROLS),
+    &[
         fields::REFS,
         fields::CLOSED,
         (
@@ -59,18 +55,17 @@ pub(crate) const POLYLINE_TAKES: Takes = Takes {
             r#"{"type":"array","items":{"type":"integer","minimum":2},"description":"Ascending indices of the points reached by an arc tangent to the segment before; the closing point is refs' length."}"#,
         ),
     ],
-};
+);
 
-/// The command as it is offered.
-pub(crate) const SMOOTH_CURVE_ENTRY: Entry = Entry::tool(
-    &ludwig::SMOOTH_CURVE,
-    || Box::new(Drafter::new(Shape::Smooth)),
-    Call::new(call::smooth_curve, r#"{"refs":[[0,0],[1000,600],[2500,0],[4000,800]]}"#),
-)
-.controls(CONTROLS);
-
-/// What a program writes to call `smooth_curve`.
-pub(crate) const SMOOTH_CURVE_TAKES: Takes = Takes { id: "smooth_curve", fields: &[fields::REFS, fields::CLOSED] };
+pub(crate) const SMOOTH_CURVE_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::SMOOTH_CURVE,
+        || Box::new(Drafter::new(Shape::Smooth)),
+        Call::new(call::smooth_curve, r#"{"refs":[[0,0],[1000,600],[2500,0],[4000,800]]}"#),
+    )
+    .controls(CONTROLS),
+    &[fields::REFS, fields::CLOSED],
+);
 
 /// How far from the cursor a target may lie, in screen px.
 pub const APERTURE_PX: f64 = 10.0;

@@ -1,5 +1,6 @@
 //! Array by pick and by call: copies of the selection in rows and columns, or round a centre (`docs/PLANE.md` M10).
 
+use crate::Command;
 use crate::call::why;
 use crate::fields;
 use crate::mark;
@@ -14,22 +15,18 @@ use ludwig_book::model::ItemId;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::tool(
-    &ludwig::ARRAY,
-    tool,
-    Call::new(call, r#"{"items":["wall"],"columns":4,"rows":3,"spacing":[1200,900]}"#),
-);
-
-/// What a program writes to call `array`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "array",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::ARRAY,
+        tool,
+        Call::new(call, r#"{"items":["wall"],"columns":4,"rows":3,"spacing":[1200,900]}"#),
+    ),
+    &[
         fields::ITEMS,
         ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
         ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),
@@ -41,7 +38,7 @@ pub(crate) const TAKES: Takes = Takes {
         fields::COUNT,
         fields::DEGREES,
     ],
-};
+);
 
 /// The preview draws this many items at most; the array still makes them all.
 const SHOWN: usize = 1_000;

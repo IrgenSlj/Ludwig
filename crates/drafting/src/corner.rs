@@ -1,5 +1,6 @@
 //! Typed and pointer corner edits over the same resolved paths.
 
+use crate::Command;
 use crate::cut::{Piece, nearest, placed_path};
 use crate::fields;
 use crate::length::Length;
@@ -17,47 +18,42 @@ use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 const PICKS: Field = ("picks", r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":2}"##);
 
-/// The command as it is offered.
-pub(crate) const FILLET_ENTRY: Entry = Entry::tool(
-    &ludwig::FILLET,
-    fillet_tool,
-    Call::new(
-        fillet_call,
-        r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"radius":10}"#,
+pub(crate) const FILLET_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::FILLET,
+        fillet_tool,
+        Call::new(
+            fillet_call,
+            r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"radius":10}"#,
+        ),
     ),
+    &[PICKS, fields::RADIUS],
 );
 
-/// What a program writes to call `fillet`.
-pub(crate) const FILLET_TAKES: Takes = Takes { id: "fillet", fields: &[PICKS, fields::RADIUS] };
-
-/// The command as it is offered.
-pub(crate) const CHAMFER_ENTRY: Entry = Entry::tool(
-    &ludwig::CHAMFER,
-    chamfer_tool,
-    Call::new(
-        chamfer_call,
-        r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"setbacks":[8,12]}"#,
+pub(crate) const CHAMFER_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::CHAMFER,
+        chamfer_tool,
+        Call::new(
+            chamfer_call,
+            r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"setbacks":[8,12]}"#,
+        ),
     ),
-);
-
-/// What a program writes to call `chamfer`.
-pub(crate) const CHAMFER_TAKES: Takes = Takes {
-    id: "chamfer",
-    fields: &[
+    &[
         PICKS,
         (
             "setbacks",
             r#"{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2,"description":"Along the first pick's curve, then the second's."}"#,
         ),
     ],
-};
+);
 
 /// The length it starts with, in mm on the drawing's paper: 250 mm at 1:50.
 const START: f64 = 5.0;

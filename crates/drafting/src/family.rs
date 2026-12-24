@@ -3,6 +3,7 @@
 //! crosses it stretches, and a door's swing and its leaf grow. That is written down as plain rules in the block (decision "A
 //! family is a block with named values"), so a person or a program can say each one otherwise.
 
+use crate::Command;
 use crate::cut::{nearest, placed_path};
 use crate::fields;
 use crate::look::Look;
@@ -20,24 +21,20 @@ use ludwig_plane::curve::{Curve, Seg};
 use ludwig_plane::edge;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const NAMED_VALUE_ENTRY: Entry = Entry::tool(
-    &ludwig::NAMED_VALUE,
-    tool,
-    Call::new(
-        value_call,
-        r#"{"name":"width","across":[{"item":"frame","span":3},{"item":"frame","span":1}],"least":600,"most":1200}"#,
+pub(crate) const NAMED_VALUE_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::NAMED_VALUE,
+        tool,
+        Call::new(
+            value_call,
+            r#"{"name":"width","across":[{"item":"frame","span":3},{"item":"frame","span":1}],"least":600,"most":1200}"#,
+        ),
     ),
-);
-
-/// What a program writes to call `named_value`.
-pub(crate) const NAMED_VALUE_TAKES: Takes = Takes {
-    id: "named_value",
-    fields: &[
+    &[
         fields::NAME,
         (
             "across",
@@ -56,23 +53,17 @@ pub(crate) const NAMED_VALUE_TAKES: Takes = Takes {
         fields::RENAME,
         fields::REMOVE,
     ],
-};
+);
 
-/// The command as it is offered.
-pub(crate) const BLOCK_TYPE_ENTRY: Entry =
-    Entry::program(&ludwig::BLOCK_TYPE, Call::new(type_call, r#"{"type":"800","values":[{"name":"width","to":800}]}"#));
+pub(crate) const BLOCK_TYPE_COMMAND: Command = Command::new(
+    Entry::program(&ludwig::BLOCK_TYPE, Call::new(type_call, r#"{"type":"800","values":[{"name":"width","to":800}]}"#)),
+    &[fields::TYPE, fields::VALUES, fields::RENAME, fields::REMOVE],
+);
 
-/// What a program writes to call `block_type`.
-pub(crate) const BLOCK_TYPE_TAKES: Takes =
-    Takes { id: "block_type", fields: &[fields::TYPE, fields::VALUES, fields::RENAME, fields::REMOVE] };
-
-/// The command as it is offered.
-pub(crate) const COPY_TYPE_ENTRY: Entry =
-    Entry::program(&ludwig::COPY_TYPE, Call::new(copy_call, r#"{"items":["door"],"type":"800"}"#));
-
-/// What a program writes to call `copy_type`.
-pub(crate) const COPY_TYPE_TAKES: Takes =
-    Takes { id: "copy_type", fields: &[fields::ITEMS, fields::TYPE, fields::VALUES] };
+pub(crate) const COPY_TYPE_COMMAND: Command = Command::new(
+    Entry::program(&ludwig::COPY_TYPE, Call::new(copy_call, r#"{"items":["door"],"type":"800"}"#)),
+    &[fields::ITEMS, fields::TYPE, fields::VALUES],
+);
 
 type Vec2 = ludwig_math::vec::Vec2;
 

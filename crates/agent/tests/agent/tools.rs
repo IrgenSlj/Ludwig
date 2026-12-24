@@ -74,14 +74,15 @@ fn rows_lists_the_callable_catalogue_and_the_reference_grammar() {
     let example = json!({"refs": [[0, 0], [3000, 0]]});
     let line = json!({"id": "line", "name": "Line", "example": example, "fields": ["refs"], "tool": "propose"});
     assert_eq!(answer["rows"][0], line);
-    assert_eq!(answer["rows"].as_array().unwrap().len(), 72);
+    let row = |id: &str| answer["rows"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap();
+    assert_eq!(answer["rows"].as_array().unwrap().len(), ludwig_drafting::ARGUMENTS.rows.len());
     assert_eq!(
-        answer["rows"][69],
+        *row("edit_paper"),
         json!({"id":"edit_paper","name":"Edit paper","example":{"format":"A4","scale":null},
                "fields":["format","landscape","scale"],"tool":"propose"})
     );
     let area = json!({"id": "area", "name": "Area", "example": {"at": [50, 50]}, "fields": ["at"], "tool": "measure"});
-    assert_eq!(answer["rows"][28], area);
+    assert_eq!(*row("area"), area);
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
     assert_eq!(refused(&mut table(), &mut doc, "rows", json!({"all": true})).0, "bad_arguments");
 }

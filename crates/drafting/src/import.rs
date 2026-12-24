@@ -5,6 +5,7 @@
 //! A native build reads the file's text itself. The page's drafting module is built without the feature `dxf`, so it
 //! does not hold the reader: the files module reads there, and the call takes the drawing it read.
 
+use crate::Command;
 use crate::fields;
 use crate::figure;
 use ludwig_book::Vec2;
@@ -20,21 +21,17 @@ use ludwig_book::pen::{Opacity, Outline};
 use ludwig_book::placed;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::program(
-    &ludwig::IMPORT_DXF,
-    Call::new(
-        call,
-        r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::program(
+        &ludwig::IMPORT_DXF,
+        Call::new(
+            call,
+            r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
+        ),
     ),
-);
-
-/// What a program writes to call `import_dxf`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "import_dxf",
-    fields: &[
+    &[
         ("dxf", r#"{"type":"string","minLength":1,"description":"A DXF file's whole text, in its ASCII form."}"#),
         fields::NAME,
         (
@@ -46,7 +43,7 @@ pub(crate) const TAKES: Takes = Takes {
             r##"{"type":"array","items":{"type":"object","properties":{"colour":{"type":"string","description":"As #rrggbb, or medium for black."},"weight":{"type":"integer","minimum":1,"maximum":211}},"required":["colour","weight"],"additionalProperties":false},"description":"For a file that states no line weights: the weight of each colour's lines, in hundredths of a mm. The first proposal names the colours; ask the person which weight each stands for."}"##,
         ),
     ],
-};
+);
 
 /// Kinds a note spells out: a file may name any number.
 const KINDS: usize = 20;

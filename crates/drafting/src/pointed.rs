@@ -10,6 +10,7 @@
 //! picked first.
 
 use crate::CONTROLS;
+use crate::Command;
 use crate::dimension::{add, kept};
 use crate::fields;
 use crate::look::{self, Look};
@@ -22,36 +23,33 @@ use ludwig_book::paint;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::snap::Snap;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const LEADER_ENTRY: Entry = Entry::tool(
-    &ludwig::LEADER,
-    leader_tool,
-    Call::new(leader_call, r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"at":[-300,400],"text":"Oak, oiled"}"#),
-)
-.controls(CONTROLS)
-.makes(layer::Kind::Dimension);
+pub(crate) const LEADER_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::LEADER,
+        leader_tool,
+        Call::new(
+            leader_call,
+            r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"at":[-300,400],"text":"Oak, oiled"}"#,
+        ),
+    )
+    .controls(CONTROLS)
+    .makes(layer::Kind::Dimension),
+    &[fields::VIEW, fields::A, fields::AT, fields::TEXT],
+);
 
-/// What a program writes to call `leader`.
-pub(crate) const LEADER_TAKES: Takes =
-    Takes { id: "leader", fields: &[fields::VIEW, fields::A, fields::AT, fields::TEXT] };
-
-/// The command as it is offered.
-pub(crate) const LEVEL_MARK_ENTRY: Entry = Entry::tool(
-    &ludwig::LEVEL_MARK,
-    level_tool,
-    Call::new(level_call, r#"{"a":{"on":"end","curve":{"item":"beam"},"t":1},"at":[-300,0],"text":"+2.700"}"#),
-)
-.controls(CONTROLS)
-.makes(layer::Kind::Dimension);
-
-/// What a program writes to call `level_mark`.
-pub(crate) const LEVEL_MARK_TAKES: Takes = Takes {
-    id: "level_mark",
-    fields: &[
+pub(crate) const LEVEL_MARK_COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::LEVEL_MARK,
+        level_tool,
+        Call::new(level_call, r#"{"a":{"on":"end","curve":{"item":"beam"},"t":1},"at":[-300,0],"text":"+2.700"}"#),
+    )
+    .controls(CONTROLS)
+    .makes(layer::Kind::Dimension),
+    &[
         fields::VIEW,
         fields::A,
         fields::AT,
@@ -61,7 +59,7 @@ pub(crate) const LEVEL_MARK_TAKES: Takes = Takes {
         ),
         fields::TEXT,
     ],
-};
+);
 
 /// What a call reads and the hand's picks build.
 struct Args {

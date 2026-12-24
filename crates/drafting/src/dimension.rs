@@ -20,6 +20,7 @@
 //! angle the one its place lies in. Where a length cannot be measured, the pad's number field opens on it.
 
 use crate::CONTROLS;
+use crate::Command;
 use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{CurveRef, Curves, Ref, TOL};
@@ -32,21 +33,15 @@ use ludwig_math::{angle, num};
 use ludwig_ops::table::shared;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::snap::{On, Snap};
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::tool(&shared::DIMENSION, tool, Call::new(
+pub(crate) const COMMAND: Command = Command::new(Entry::tool(&shared::DIMENSION, tool, Call::new(
                 call,
                 r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"b":{"on":"end","curve":{"item":"wall"},"t":1},"line":{"on":"end","curve":{"item":"beam"},"t":0},"along":0,"text":"3000"}"#,
-            )).controls(CONTROLS).makes(layer::Kind::Dimension);
-
-/// What a program writes to call `dimension`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "dimension",
-    fields: &[
+            )).controls(CONTROLS).makes(layer::Kind::Dimension), &[
         fields::VIEW,
         (
             "measures",
@@ -67,8 +62,7 @@ pub(crate) const TAKES: Takes = Takes {
             r#"{"type":"integer","description":"Measure along this direction, in whole degrees counter-clockwise from +x: a linear dimension. Left out, it is aligned with its points."}"#,
         ),
         fields::TEXT,
-    ],
-};
+    ]);
 
 /// What a call reads and the hand's picks build.
 struct Args {

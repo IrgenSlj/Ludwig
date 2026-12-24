@@ -1,6 +1,7 @@
 //! Offset by pick and by call: new paths at a distance from one path, on one side of it (`docs/PLANE.md` M9), or a
 //! region with its islands made narrower or wider (PLAN F2).
 
+use crate::Command;
 use crate::cut::{nearest, placed_path};
 use crate::fields;
 use crate::length::Length;
@@ -22,19 +23,14 @@ use ludwig_plane::path::Path;
 use ludwig_plane::shapes::How;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::OFFSET, tool, Call::new(call, r#"{"item":"wall","side":"left","distance":100}"#));
-
-/// What a program writes to call `offset`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "offset",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::OFFSET, tool, Call::new(call, r#"{"item":"wall","side":"left","distance":100}"#)),
+    &[
         fields::ITEM,
         fields::AT,
         fields::SIDE,
@@ -44,7 +40,7 @@ pub(crate) const TAKES: Takes = Takes {
             r#"{"enum":["miter","round","bevel"],"description":"How the outer side of a corner is filled; miter, sharp, when left out."}"#,
         ),
     ],
-};
+);
 
 /// The length it starts with, in mm on the drawing's paper: 250 mm at 1:50.
 const START: f64 = 5.0;

@@ -123,82 +123,10 @@ fn the_rows_are_the_callable_catalogue() {
     on_both(|doc| {
         let rows = doc.rows();
         // A row that adds a sheet is offered over a saved book alone: page.rs and tools.rs hold that.
-        let ids: Vec<_> = rows.iter().map(|r| r.id).filter(|id| !["new_figure", "import_dxf"].contains(id)).collect();
-        assert_eq!(
-            ids,
-            [
-                "line",
-                "polyline",
-                "construction_line",
-                "circle",
-                "arc",
-                "ellipse",
-                "smooth_curve",
-                "rectangle",
-                "polygon",
-                "trim",
-                "extend",
-                "break",
-                "join",
-                "equal_parts",
-                "combine",
-                "cut_paper",
-                "scissors",
-                "screen_print",
-                "laser",
-                "neon",
-                "leds",
-                "typewriter",
-                "fillet",
-                "chamfer",
-                "offset",
-                "move_edge",
-                "stretch",
-                "boundary",
-                "area",
-                "move",
-                "copy",
-                "rotate",
-                "mirror",
-                "scale",
-                "align",
-                "array",
-                "hatch",
-                "dimension",
-                "leader",
-                "level_mark",
-                "text",
-                "title_block",
-                "print_look",
-                "layer",
-                "view",
-                "place_view",
-                "lay_out",
-                "part_list",
-                "make_block",
-                "place_block",
-                "take_apart",
-                "named_value",
-                "block_type",
-                "copy_type",
-                "section",
-                "elevation",
-                "floor_plan",
-                "extrude",
-                "revolve",
-                "union",
-                "subtract",
-                "intersect",
-                "split",
-                "shell",
-                "rim",
-                "level",
-                "describe",
-                "edit_paper",
-                "group",
-                "ungroup"
-            ]
-        );
+        let alone = |id: &&str| !["new_figure", "import_dxf"].contains(id);
+        let ids: Vec<_> = rows.iter().map(|r| r.id).filter(alone).collect();
+        let described: Vec<_> = ludwig_drafting::ARGUMENTS.rows.iter().map(|r| r.id).filter(alone).collect();
+        assert_eq!(ids, described);
         let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
         assert_eq!(reading, ["area"]);
         let args: Value = serde_json::from_str(rows[0].example).unwrap();

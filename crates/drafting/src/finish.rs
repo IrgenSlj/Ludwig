@@ -1,6 +1,7 @@
 //! Shell and Rim, by one pick and by call: a part is hollowed out to a wall, and the edges round either of its ends are rounded
 //! or cut off (PLAN K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
@@ -8,21 +9,16 @@ use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{End, How, Part, Rim, Shell};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
 use crate::length::Length;
 
-/// The command as it is offered.
-pub(crate) const SHELL_ENTRY: Entry =
-    Entry::tool(&ludwig::SHELL, shell_tool, Call::new(shell_call, r#"{"part":"part","thick":20,"open":["front"]}"#));
-
-/// What a program writes to call `shell`.
-pub(crate) const SHELL_TAKES: Takes = Takes {
-    id: "shell",
-    fields: &[
+pub(crate) const SHELL_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::SHELL, shell_tool, Call::new(shell_call, r#"{"part":"part","thick":20,"open":["front"]}"#)),
+    &[
         fields::PART,
         (
             "thick",
@@ -33,16 +29,11 @@ pub(crate) const SHELL_TAKES: Takes = Takes {
             r#"{"type":"array","items":{"enum":["front","back"]},"description":"The ends with no wall. The back lies on the figure's plane, the front is towards the viewer: the top of what a plan draws. Closed all round when left out."}"#,
         ),
     ],
-};
+);
 
-/// The command as it is offered.
-pub(crate) const RIM_ENTRY: Entry =
-    Entry::tool(&ludwig::RIM, rim_tool, Call::new(rim_call, r#"{"part":"part","face":"front","cut":5}"#));
-
-/// What a program writes to call `rim`.
-pub(crate) const RIM_TAKES: Takes = Takes {
-    id: "rim",
-    fields: &[
+pub(crate) const RIM_COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::RIM, rim_tool, Call::new(rim_call, r#"{"part":"part","face":"front","cut":5}"#)),
+    &[
         fields::PART,
         (
             "face",
@@ -57,7 +48,7 @@ pub(crate) const RIM_TAKES: Takes = Takes {
             r#"{"type":"number","minimum":0,"description":"How far from the edge the slope begins on both sides, in mm; zero leaves the edges as drawn. Sharp corners are fine."}"#,
         ),
     ],
-};
+);
 
 const SIZE: &str = "type a size first; zero takes it away";
 const TURNED: &str = "a turned part has no rim to ease: round the corner of its outline";

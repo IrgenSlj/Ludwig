@@ -1,6 +1,7 @@
 //! Rectangle and regular polygon commands over the same constructors for typed and pointer input.
 
 use crate::CONTROLS;
+use crate::Command;
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
@@ -14,36 +15,26 @@ use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const RECTANGLE_ENTRY: Entry =
+pub(crate) const RECTANGLE_COMMAND: Command = Command::new(
     Entry::tool(&ludwig::RECTANGLE, rectangle_tool, Call::new(rectangle_call, r#"{"corners":[[0,0],[4000,3000]]}"#))
-        .controls(CONTROLS);
-
-/// What a program writes to call `rectangle`.
-pub(crate) const RECTANGLE_TAKES: Takes = Takes {
-    id: "rectangle",
-    fields: &[
+        .controls(CONTROLS),
+    &[
         fields::CORNERS,
         (
             "side_height",
             r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Two ends of a side, then a point that sets the height and the side it lies on."}"##,
         ),
     ],
-};
+);
 
-/// The command as it is offered.
-pub(crate) const POLYGON_ENTRY: Entry =
+pub(crate) const POLYGON_COMMAND: Command = Command::new(
     Entry::tool(&ludwig::POLYGON, polygon_tool, Call::new(polygon_call, r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#))
-        .controls(CONTROLS);
-
-/// What a program writes to call `polygon`.
-pub(crate) const POLYGON_TAKES: Takes = Takes {
-    id: "polygon",
-    fields: &[
+        .controls(CONTROLS),
+    &[
         ("sides", r#"{"type":"integer","minimum":3,"maximum":65535}"#),
         (
             "vertex",
@@ -54,7 +45,7 @@ pub(crate) const POLYGON_TAKES: Takes = Takes {
             r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The centre, then a side's midpoint."}"##,
         ),
     ],
-};
+);
 
 const DEFAULT_SIDES: u16 = 6;
 

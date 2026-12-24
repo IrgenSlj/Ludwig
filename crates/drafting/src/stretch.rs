@@ -1,6 +1,7 @@
 //! Stretch, by hand and by call (PLAN F2): every corner and end in a window goes by one vector, and the lines between a corner that goes
 //! and one that stays follow. What lies wholly in the window moves; a dimension follows the edges it was laid on.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
@@ -10,7 +11,7 @@ use ludwig_book::model::{self, Body, Item, ItemId, Place};
 use ludwig_book::paint;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::edge::pulled;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -21,15 +22,14 @@ use crate::mark;
 use crate::refs::TOL;
 use crate::tool::{picked, target};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::tool(
-    &ludwig::STRETCH,
-    tool,
-    Call::new(call, r#"{"corners":[[55,35],[65,65]],"base":[60,40],"target":[70,40]}"#),
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::STRETCH,
+        tool,
+        Call::new(call, r#"{"corners":[[55,35],[65,65]],"base":[60,40],"target":[70,40]}"#),
+    ),
+    &[fields::CORNERS, fields::BASE, fields::TARGET],
 );
-
-/// What a program writes to call `stretch`.
-pub(crate) const TAKES: Takes = Takes { id: "stretch", fields: &[fields::CORNERS, fields::BASE, fields::TARGET] };
 
 const NOTHING: &str = "no corner and no end lies in the window";
 

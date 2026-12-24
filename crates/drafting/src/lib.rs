@@ -61,7 +61,7 @@ pub mod tool;
 pub mod transform;
 
 pub use arguments::ARGUMENTS;
-use ludwig_sketchbook::tool::catalogue::{Control, Entry};
+use ludwig_sketchbook::tool::catalogue::{Control, Entry, Field};
 pub use region::{Analysis, analysis};
 
 /// What the tools read of the style: the pen's.
@@ -71,75 +71,99 @@ const CONTROLS: &[Control] = &[Control::Size, Control::Opacity, Control::Dash, C
 const HATCH_CONTROLS: &[Control] =
     &[Control::Material, Control::Size, Control::Opacity, Control::Colour, Control::Outline];
 
-/// Drafting catalogue entries for precise drawing and transforms, in the order they are offered.
-pub static ENTRIES: [Entry; 69] = [
-    tool::LINE_ENTRY,
-    tool::POLYLINE_ENTRY,
-    construction_line::ENTRY,
-    circle::ENTRY,
-    arc::ENTRY,
-    ellipse::ENTRY,
-    tool::SMOOTH_CURVE_ENTRY,
-    straight_shapes::RECTANGLE_ENTRY,
-    straight_shapes::POLYGON_ENTRY,
-    cut::TRIM_ENTRY,
-    cut::EXTEND_ENTRY,
-    part::BREAK_ENTRY,
-    join::ENTRY,
-    part::EQUAL_PARTS_ENTRY,
-    shapes::ENTRY,
-    paper::CUT_PAPER_ENTRY,
-    paper::SCISSORS_ENTRY,
-    press::ENTRY,
-    laser::ENTRY,
-    lamp::NEON_ENTRY,
-    lamp::LEDS_ENTRY,
-    label::TYPEWRITER_ENTRY,
-    corner::FILLET_ENTRY,
-    corner::CHAMFER_ENTRY,
-    offset::ENTRY,
-    move_edge::ENTRY,
-    stretch::ENTRY,
-    region::BOUNDARY_ENTRY,
-    region::AREA_ENTRY,
-    operator::MOVE_ENTRY,
-    operator::COPY_ENTRY,
-    operator::ROTATE_ENTRY,
-    operator::MIRROR_ENTRY,
-    operator::SCALE_ENTRY,
-    operator::ALIGN_ENTRY,
-    array::ENTRY,
-    section::ENTRY,
-    dimension::ENTRY,
-    pointed::LEADER_ENTRY,
-    pointed::LEVEL_MARK_ENTRY,
-    label::TEXT_ENTRY,
-    figure::ENTRY,
-    import::ENTRY,
-    title_block::ENTRY,
-    print_look::ENTRY,
-    layers::ENTRY,
-    kept_view::ENTRY,
-    place_view::ENTRY,
-    lay_out::ENTRY,
-    part_list::ENTRY,
-    block::MAKE_BLOCK_ENTRY,
-    block::PLACE_BLOCK_ENTRY,
-    block::TAKE_APART_ENTRY,
-    family::NAMED_VALUE_ENTRY,
-    family::BLOCK_TYPE_ENTRY,
-    family::COPY_TYPE_ENTRY,
-    section_line::SECTION_ENTRY,
-    section_line::ELEVATION_ENTRY,
-    floor_plan::ENTRY,
-    extrude::ENTRY,
-    revolve::ENTRY,
-    combine::UNION_ENTRY,
-    combine::SUBTRACT_ENTRY,
-    combine::INTERSECT_ENTRY,
-    split::ENTRY,
-    finish::SHELL_ENTRY,
-    finish::RIM_ENTRY,
-    levels::ENTRY,
-    describe::ENTRY,
+/// One command, said once in its own module: what the page offers, and the fields a program's call of it takes.
+#[derive(Clone, Copy)]
+struct Command {
+    entry: Entry,
+    fields: &'static [Field],
+}
+
+impl Command {
+    const fn new(entry: Entry, fields: &'static [Field]) -> Self {
+        Self { entry, fields }
+    }
+}
+
+/// Every command, in the order they are offered. Only the lists made from it are kept in a module.
+const COMMANDS: [Command; 69] = [
+    tool::LINE_COMMAND,
+    tool::POLYLINE_COMMAND,
+    construction_line::COMMAND,
+    circle::COMMAND,
+    arc::COMMAND,
+    ellipse::COMMAND,
+    tool::SMOOTH_CURVE_COMMAND,
+    straight_shapes::RECTANGLE_COMMAND,
+    straight_shapes::POLYGON_COMMAND,
+    cut::TRIM_COMMAND,
+    cut::EXTEND_COMMAND,
+    part::BREAK_COMMAND,
+    join::COMMAND,
+    part::EQUAL_PARTS_COMMAND,
+    shapes::COMMAND,
+    paper::CUT_PAPER_COMMAND,
+    paper::SCISSORS_COMMAND,
+    press::COMMAND,
+    laser::COMMAND,
+    lamp::NEON_COMMAND,
+    lamp::LEDS_COMMAND,
+    label::TYPEWRITER_COMMAND,
+    corner::FILLET_COMMAND,
+    corner::CHAMFER_COMMAND,
+    offset::COMMAND,
+    move_edge::COMMAND,
+    stretch::COMMAND,
+    region::BOUNDARY_COMMAND,
+    region::AREA_COMMAND,
+    operator::MOVE_COMMAND,
+    operator::COPY_COMMAND,
+    operator::ROTATE_COMMAND,
+    operator::MIRROR_COMMAND,
+    operator::SCALE_COMMAND,
+    operator::ALIGN_COMMAND,
+    array::COMMAND,
+    section::COMMAND,
+    dimension::COMMAND,
+    pointed::LEADER_COMMAND,
+    pointed::LEVEL_MARK_COMMAND,
+    label::TEXT_COMMAND,
+    figure::COMMAND,
+    import::COMMAND,
+    title_block::COMMAND,
+    print_look::COMMAND,
+    layers::COMMAND,
+    kept_view::COMMAND,
+    place_view::COMMAND,
+    lay_out::COMMAND,
+    part_list::COMMAND,
+    block::MAKE_BLOCK_COMMAND,
+    block::PLACE_BLOCK_COMMAND,
+    block::TAKE_APART_COMMAND,
+    family::NAMED_VALUE_COMMAND,
+    family::BLOCK_TYPE_COMMAND,
+    family::COPY_TYPE_COMMAND,
+    section_line::SECTION_COMMAND,
+    section_line::ELEVATION_COMMAND,
+    floor_plan::COMMAND,
+    extrude::COMMAND,
+    revolve::COMMAND,
+    combine::UNION_COMMAND,
+    combine::SUBTRACT_COMMAND,
+    combine::INTERSECT_COMMAND,
+    split::COMMAND,
+    finish::SHELL_COMMAND,
+    finish::RIM_COMMAND,
+    levels::COMMAND,
+    describe::COMMAND,
 ];
+
+/// Drafting catalogue entries for precise drawing and transforms.
+pub static ENTRIES: [Entry; COMMANDS.len()] = {
+    let mut entries = [COMMANDS[0].entry; COMMANDS.len()];
+    let mut i = 0;
+    while i < entries.len() {
+        entries[i] = COMMANDS[i].entry;
+        i += 1;
+    }
+    entries
+};

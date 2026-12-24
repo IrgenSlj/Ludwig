@@ -5,6 +5,7 @@
 //! one over the other where the first is high, as the short elevations beside a plan. All of a row stand on one line: an
 //! upright drawing with the ground, z = 0 of the model, any other with its lowest line.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::beside::{self, MARGIN};
 use ludwig_book::edit::Edit;
@@ -20,23 +21,18 @@ use ludwig_book::{Point2, Vec2};
 use ludwig_math::sorted::sort_by;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::program(&ludwig::LAY_OUT, Call::new(call, r#"{"figures":["plan"],"scale":100}"#));
-
-/// What a program writes to call `lay_out`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "lay_out",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::program(&ludwig::LAY_OUT, Call::new(call, r#"{"figures":["plan"],"scale":100}"#)),
+    &[
         (
             "figures",
             r#"{"type":"array","items":{"type":"string"},"minItems":1,"description":"The ids of the drawings to lay out, in their order, beside the views on the page. Omit for the page's own views, or on a page without one for all sections, elevations and floor plans."}"#,
         ),
         fields::SCALE,
     ],
-};
+);
 
 const NO_PAGE: &str = "views are laid out on paper with a size and no scale of its own; edit_paper gives a page one";
 const NO_VIEW: &str = "there is no section, elevation or floor plan to lay out yet; `figures` names other drawings";

@@ -2,6 +2,7 @@
 //! it. On bare paper a line drawn round is the stencil. Tab prints in dots, whose tone runs out along the pull.
 //! How a print looks is the book's (`ludwig_book::screen`).
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Bounds;
@@ -13,7 +14,7 @@ use ludwig_book::pen::{Colour, Pen};
 use ludwig_book::screen::{self, Pulled};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::snip::{self, Ring};
-use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -21,19 +22,15 @@ use ludwig_sketchbook::{Point2, Vec2};
 use crate::paper::{EMPTY, points, shape};
 use crate::refs::{Ref, TOL};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::tool(
-    &ludwig::SCREEN_PRINT,
-    tool,
-    Call::new(call, r##"{"refs":[[0,0],[1200,0],[1200,800]],"tone":[[0,0],[1200,800]],"colour":"#2f62ab"}"##),
-)
-.controls(&[Control::Colour, Control::Opacity])
-.makes(layer::Kind::Hatch);
-
-/// What a program writes to call `screen_print`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "screen_print",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(
+        &ludwig::SCREEN_PRINT,
+        tool,
+        Call::new(call, r##"{"refs":[[0,0],[1200,0],[1200,800]],"tone":[[0,0],[1200,800]],"colour":"#2f62ab"}"##),
+    )
+    .controls(&[Control::Colour, Control::Opacity])
+    .makes(layer::Kind::Hatch),
+    &[
         fields::REFS,
         fields::AT,
         (
@@ -42,7 +39,7 @@ pub(crate) const TAKES: Takes = Takes {
         ),
         fields::COLOUR,
     ],
-};
+);
 
 /// How far the squeegee goes, screen px, before it is a pull and no tap; and how far apart a drawn line's points are.
 const PULL_PX: f64 = 12.0;

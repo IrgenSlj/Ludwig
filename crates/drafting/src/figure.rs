@@ -1,6 +1,7 @@
 //! New figure by call: a sheet drawn in model mm, on the plan, as the key in the sheets makes one (PLAN L5). It leaves
 //! every other sheet as it is; whoever calls opens it by its id to draw on it.
 
+use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
@@ -8,13 +9,10 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Anchor, SheetId, SheetKind};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry = Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#));
-
-/// What a program writes to call `new_figure`.
-pub(crate) const TAKES: Takes = Takes { id: "new_figure", fields: &[fields::NAME] };
+pub(crate) const COMMAND: Command =
+    Command::new(Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#)), &[fields::NAME]);
 
 /// `{"name": text}`: an empty figure of that name, on top.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {

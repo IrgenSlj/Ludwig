@@ -1,6 +1,7 @@
 //! Exact arc commands and their pointer constructions.
 
 use crate::CONTROLS;
+use crate::Command;
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
@@ -15,18 +16,13 @@ use ludwig_plane::build::{Side, arc_radius, arc_through};
 use ludwig_plane::curve::{Arc, Refusal};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
-/// The command as it is offered.
-pub(crate) const ENTRY: Entry =
-    Entry::tool(&ludwig::ARC, tool, Call::new(call, r#"{"through":[[0,0],[500,500],[1000,0]]}"#)).controls(CONTROLS);
-
-/// What a program writes to call `arc`.
-pub(crate) const TAKES: Takes = Takes {
-    id: "arc",
-    fields: &[
+pub(crate) const COMMAND: Command = Command::new(
+    Entry::tool(&ludwig::ARC, tool, Call::new(call, r#"{"through":[[0,0],[500,500],[1000,0]]}"#)).controls(CONTROLS),
+    &[
         fields::THROUGH,
         fields::CENTER,
         fields::START,
@@ -35,7 +31,7 @@ pub(crate) const TAKES: Takes = Takes {
         fields::RADIUS,
         fields::SIDE,
     ],
-};
+);
 
 fn path(arc: Arc) -> Result<Path, Refusal> {
     let span = Span::Arc { center: arc.center(), to: arc.end(), ccw: arc.ccw() };
