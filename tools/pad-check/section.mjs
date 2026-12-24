@@ -1,5 +1,6 @@
 // A section in the page, in a real browser (PLAN S1b): the 3D module comes for it though 3D stays closed; three picks cut
-// the part; a page shows it to scale; it follows a change of the drawing in the same step, and a reload brings it back.
+// the part and show what lies beyond the cut, which a tap takes off; a page shows it to scale; it follows a change of the
+// drawing in the same step, and a reload brings it back.
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
@@ -15,13 +16,16 @@ const cut = () => {
   const { sheets } = JSON.parse(window.pad.pad.book());
   const section = sheets.find((s) => s.head.name === 'Section 1' && !s.head.meta.deleted);
   return (section?.items ?? [])
-    .filter((i) => !i.meta.deleted)
+    .filter((i) => !i.meta.deleted && i.meta.id.startsWith('cut/'))
     .map(({ body: { start, spans } }) => {
       const [xs, ys] = [0, 1].map((k) => [start[k], ...spans.map((s) => s.to[k])]);
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].join();
     })
     .join(' ');
 };
+/** How many lines it shows beyond the cut. */
+const seen = () => (JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Section 1')?.items ?? [])
+  .filter((i) => !i.meta.deleted && i.meta.id.startsWith('seen/')).length;
 const hint = () => document.querySelector('#hint span').textContent;
 /** A point of the figure, in model mm, on the screen. */
 const place = (x, y) => {
@@ -47,7 +51,7 @@ try {
   await on(tab, send, { do: 'home' });
   check(!asked.includes('solid.wasm'), 'section: a part alone does not bring the 3D module');
 
-  // Along the opening's left side, from its lower corner to its upper one, and looked at to the left.
+  // Along the opening's left side, from its lower corner to its upper one, and looked at to the right.
   await on(tab, send, { do: 'pick', tool: 'section' });
   await until(tab, hint, (t) => t.includes('where the section line starts'), 'the hint asks for the start');
   await tab.click(...(await on(tab, place, 110, 200)));
@@ -57,16 +61,19 @@ try {
   if (process.env.SHOT) {
     (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   }
-  await tab.click(...(await on(tab, place, 50, 700)));
-  await until(tab, cut, (c) => c === '-200,0,1250,90', 'the stile is cut over its whole length');
+  await tab.click(...(await on(tab, place, 700, 700)));
+  // The two rails go through the plane; between them the far stile is seen: its long edges.
+  const RAILS = '1180,0,1380,90 -70,0,0,90';
+  await until(tab, cut, (c) => c === RAILS, 'the rails are cut');
+  check((await on(tab, seen)) === 2, `section: the far stile is seen beyond the cut: ${await on(tab, seen)}`);
   check(asked.includes('solid.wasm'), 'section: the 3D module came for it');
   check(await on(tab, () => document.getElementById('solid').hidden), 'section: and 3D stays closed');
 
-  // With the opening's side moved out, the plane meets the rails alone; one undo takes the drawing and its section back.
-  await on(tab, call, 'move_edge', { edges: [{ item: outline[1], span: 3 }], by: 30 });
-  check((await on(tab, cut)) === '-200,0,0,90 1180,0,1250,90', `section: it follows in the same call: ${await on(tab, cut)}`);
+  // With the opening's top moved up the rail there is lower; one undo takes the drawing and its section back.
+  await on(tab, call, 'move_edge', { edges: [{ item: outline[1], span: 2 }], by: 30 });
+  check((await on(tab, cut)) === '1180,0,1380,90 -70,0,-30,90', `section: it follows in the same call: ${await on(tab, cut)}`);
   await on(tab, send, { do: 'undo' });
-  check((await on(tab, cut)) === '-200,0,1250,90', 'section: one undo takes both back');
+  check((await on(tab, cut)) === RAILS, 'section: one undo takes both back');
   await on(tab, send, { do: 'redo' });
 
   // The project's views at the top right: one tap to the section, and back to the drawing it is cut from.
@@ -80,18 +87,16 @@ try {
   await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'the views are listed by kind');
   await tab.click(...(await on(tab, viewKey, 'Section 1')));
   await until(tab, views, (v) => v === 'Plans: Plan,Frame; Sections: Section 1*', 'one tap opens the section');
-  // What it shows is switched there: between the rails the stile stands behind the cut, its two long edges in sight.
+  // What it shows is switched there.
   const switches = () => [...document.querySelectorAll('#views [aria-label=Shows] button')]
     .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
-  const seen = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Section 1').items
-    .filter((i) => !i.meta.deleted && i.meta.id.startsWith('seen/')).length;
-  await until(tab, switches, (v) => v === 'Beyond the cut,Hidden lines', 'the section has its two switches');
-  await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
-  await until(tab, switches, (v) => v === 'Beyond the cut*,Hidden lines', 'one tap shows what lies beyond the cut');
-  await until(tab, seen, (n) => n === 2, 'section: the stile behind the rails');
+  await until(tab, switches, (v) => v === 'Beyond the cut*,Hidden lines', 'the section has its two switches');
   if (process.env.SHOT3) (await import('node:fs')).writeFileSync(process.env.SHOT3, Buffer.from(await tab.shot(), 'base64'));
   await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
-  await until(tab, seen, (n) => n === 0, 'section: and one takes it off');
+  await until(tab, switches, (v) => v === 'Beyond the cut,Hidden lines', 'one tap shows the cut alone');
+  check((await on(tab, cut)) === RAILS && (await on(tab, seen)) === 0, `section: the cut alone: ${await on(tab, cut)}`);
+  await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
+  await until(tab, seen, (n) => n === 2, 'section: and one brings back what lies beyond');
   await tab.click(...(await on(tab, viewKey, 'Frame')));
   await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'and one goes back');
 

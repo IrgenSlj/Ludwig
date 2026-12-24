@@ -32,14 +32,14 @@ pub(crate) struct Kind {
 
 static SECTION: Kind = Kind {
     name: "Section",
-    shows: Shows { seen: Seen::Section, beyond: false, hidden: false },
+    shows: Shows { seen: Seen::Section, beyond: true, hidden: false },
     not_a_figure: "a section is cut along a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to cut yet: Extrude makes one",
     no_plane: "a section needs two points apart",
 };
 static ELEVATION: Kind = Kind {
     name: "Elevation",
-    shows: Shows { seen: Seen::Elevation, beyond: true, hidden: true },
+    shows: Shows { seen: Seen::Elevation, beyond: true, hidden: false },
     not_a_figure: "an elevation is seen from a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to look at yet: Extrude makes one",
     no_plane: "an elevation needs two points apart",
@@ -68,9 +68,7 @@ pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>)
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
     let add = Edit::AddView { id: id.clone(), name, frame, shows: kind.shows };
     // Under all others: a book opens on the topmost sheet.
-    let mut edits = vec![add, Edit::MoveSheet { sheet: id, above: None }];
-    edits.extend(kind.shows.hidden.then(|| hidden_layer(cx)).flatten());
-    Ok(edits)
+    Ok(vec![add, Edit::MoveSheet { sheet: id, above: None }])
 }
 
 /// The one layer for all the hidden lines of the project, so one tap shows or hides them; none when it is there.
@@ -104,7 +102,8 @@ pub(crate) fn switch(cx: &mut Cx, beyond: Option<bool>, hidden: Option<bool>) ->
     Ok(edits)
 }
 
-/// `{"from": ref, "to": ref, "name": text}`: the parts cut upright along the line, seen from its right as it runs.
+/// `{"from": ref, "to": ref, "name": text}`: the parts cut upright along the line, and what lies beyond the cut, seen from the
+/// line's right as it runs.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     along(args, cx, &SECTION)
 }

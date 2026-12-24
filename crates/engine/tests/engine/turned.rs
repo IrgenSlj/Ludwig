@@ -6,13 +6,13 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::{By, Definition, How, Place, Turn, WHOLE_TURN, With};
 use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
-use ludwig_book::section::Shows;
+use ludwig_book::section::{Shows, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::section::EdgeKind;
 use ludwig_engine::solids::{Face, Shape};
 use ludwig_geometry::kernel::SectionPlane;
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Curve;
+use ludwig_plane::curve::{Circle, Curve};
 use ludwig_plane::path::{self, Span};
 use std::f64::consts::PI;
 use std::sync::Arc;
@@ -166,6 +166,32 @@ fn a_cone_with_a_ball_on_it_is_drawn_cut_beside_its_axis() {
     }
     // Both sides of the cone, the ball and the foot.
     assert!(kinds[0] >= 2 && kinds[0].is_multiple_of(2) && kinds[1] >= 1 && kinds[2] >= 1, "{kinds:?}");
+}
+
+/// What lies beyond a cut may be a thing that is not drawn yet, a ring seen at a slant: the cut stays, and says so.
+#[test]
+fn a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn() {
+    let mut r = rig(how("knob", 1, WHOLE_TURN));
+    let hoop = path::Path::from_circle(Circle::new(p(1900.0, 20.0), 10.0, Tol::RESOLUTION).unwrap(), Tol::RESOLUTION);
+    let axis = How::Turn(Turn { about: CurveRef { item: iid("line"), span: 0 }, degrees: WHOLE_TURN });
+    let def = Definition {
+        name: "Hoop".into(),
+        outline: iid("hoop"),
+        how: axis,
+        ..r.book.part(&pid("knob")).unwrap().def.clone()
+    };
+    r.edit(vec![add("hoop", hoop.unwrap()), Edit::AddPart { id: pid("hoop"), def }]);
+    // Through the flat frame, looking to the knob and at a slant to the line both are turned about.
+    let on = upright(&Frame::plan(Default::default()), p(600.0, 700.0), p(1200.0, -100.0)).unwrap();
+    let view = |beyond| Shows { seen: Seen::Section, beyond, hidden: false };
+    r.edit(vec![Edit::AddView { id: sid("cut"), name: "Cut".into(), frame: on, shows: view(false) }]);
+    let cut = |r: &mut Rig| r.solids.cuts(&r.book).into_iter().find(|c| c.sheet == sid("cut")).unwrap();
+    let alone = cut(&mut r);
+    assert!(!alone.loops.is_empty() && alone.why.is_none(), "{:?}", alone.why);
+    r.edit(vec![Edit::SetShows { sheet: sid("cut"), beyond: true, hidden: false }]);
+    let both = cut(&mut r);
+    assert_eq!((both.loops, both.lines.len()), (alone.loops, 0));
+    assert!(both.why.as_ref().is_some_and(|why| why.contains("Hoop") && why.contains("slant")), "{:?}", both.why);
 }
 
 /// A board drawn behind the knob's foot is joined to it, and half the room taken out of it leaves half a knob.

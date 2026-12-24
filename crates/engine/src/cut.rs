@@ -29,16 +29,18 @@ impl Solids {
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = views(book).map(|(sheet, frame, shows)| {
-            let made = self.cut(frame, shows.beyond).and_then(|loops| {
-                let mut lines = if shows.beyond { self.elevation(&sheet.id(), frame)? } else { Vec::new() };
-                lines.retain(|l| shows.hidden || !l.hidden);
-                Ok((loops, lines))
-            });
-            let (loops, lines, why) = match made {
-                Ok((loops, lines)) => (loops, lines, None),
-                Err(why) => (Vec::new(), Vec::new(), Some(why.detail)),
+            let sheet = sheet.id();
+            let none = |why: Refusal| (Vec::new(), Some(why.detail));
+            let (loops, uncut) = self.cut(frame, shows.beyond).map_or_else(none, |loops| (loops, None));
+            // What lies beyond may be refused where the cut is not: then the cut is there, and why the rest is not.
+            let (mut lines, unseen) = match &uncut {
+                None if shows.beyond => {
+                    self.elevation(&sheet, frame).map_or_else(|e| (Vec::new(), Some(e.detail)), |l| (l, None))
+                }
+                _ => (Vec::new(), None),
             };
-            Cut { sheet: sheet.id(), loops, lines, why }
+            lines.retain(|l| shows.hidden || !l.hidden);
+            Cut { sheet, loops, lines, why: uncut.or(unseen) }
         });
         let all = all.collect();
         self.elevations.retain(|id, _| book.sheet(id).is_some_and(|s| !s.head.meta.deleted));

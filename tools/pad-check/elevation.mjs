@@ -1,6 +1,6 @@
-// An elevation in the page, in a real browser (PLAN K4): three picks on the plan, and the parts are seen from there, the
-// house behind the wall in dashed lines; it follows the drawing in one step; one layer shows and hides all hidden lines; a
-// page has it to scale; a reload brings it back.
+// An elevation in the page, in a real browser (PLAN K4): three picks on the plan, and the parts are seen from there; it
+// follows the drawing in one step; a tap in the list of views brings the house behind the wall in dashed lines, on a layer
+// of their own; a page has it to scale; a reload brings it back.
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
@@ -60,7 +60,7 @@ try {
 
   const SEEN = '0,0,0,1000 0,0,3000,0 0,1000,3000,1000 1000,1000,1000,2500 1000,2500,5000,2500 3000,0,3000,1000 3000,0,5000,0 5000,0,5000,2500';
   await until(tab, lines, (l) => l === SEEN, 'elevation: the lines that are seen');
-  check((await on(tab, lines, 'hidden')) === '1000,0,1000,1000', `elevation: the house behind the wall: ${await on(tab, lines, 'hidden')}`);
+  check((await on(tab, lines, 'hidden')) === '', `elevation: hidden lines are off: ${await on(tab, lines, 'hidden')}`);
   check(asked.includes('solid.wasm'), 'elevation: the 3D module came for it');
   check(await on(tab, () => document.getElementById('solid').hidden), 'elevation: and 3D stays closed');
 
@@ -77,6 +77,11 @@ try {
   await until(tab, views, (v) => v.endsWith('Elevations: Elevation 1'), 'the views list it');
   await on(tab, () => [...document.querySelectorAll('#views button')].find((b) => b.textContent === 'Elevation 1').click());
   await until(tab, views, (v) => v.endsWith('Elevations: Elevation 1*'), 'one tap opens it');
+  // It is what lies beyond its line, so there is one thing to switch: the house behind the wall.
+  check((await on(tab, () => [...document.querySelectorAll('#views [aria-label=Shows] button')].map((b) => b.textContent).join())) === 'Hidden lines', 'elevation: its one switch');
+  await on(tab, () => document.querySelector('#views [aria-label=Shows] button').click());
+  await until(tab, () => document.querySelector('#views [aria-label=Shows] button').ariaPressed, (p) => p === 'true', 'one tap shows hidden lines');
+  check((await on(tab, lines, 'hidden')) === '1000,0,1000,1000', `elevation: the house behind the wall: ${await on(tab, lines, 'hidden')}`);
   await on(tab, () => document.querySelector('.view-key').click());
   await on(tab, send, { do: 'home' });
 

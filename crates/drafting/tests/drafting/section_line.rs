@@ -136,7 +136,7 @@ fn cut(book: &Book) -> Vec<Cut> {
             sheet: sheet.id(),
             loops: vec![Loop { part: PartId("frame".into()), place: 0, path: path.clone() }],
             lines: vec![],
-            why: None,
+            why: (wide == 1500.0).then(|| "too far".into()),
         },
     };
     views(book).map(|(sheet, ..)| of(sheet)).collect()
@@ -192,6 +192,9 @@ fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
     assert_eq!(r.pad.chrome().notice.unwrap().seq, told);
     widen(&mut r, 1000.0);
     assert_eq!(bar(&r), Some(1000.0));
+    widen(&mut r, 1500.0);
+    assert_eq!((bar(&r), notice(&r)), (Some(1500.0), "Section 1 shows only its cut: too far".into()));
+    widen(&mut r, 1000.0);
 
     // An engine that comes late: what it finds joins the step that is last, whatever undo does then.
     asked.borrow_mut().0 = false;
@@ -223,7 +226,7 @@ fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
 }
 
 #[test]
-fn an_elevation_is_the_same_three_picks_and_brings_the_layer_of_hidden_lines_once() {
+fn an_elevation_is_the_same_three_picks_and_its_switch_brings_the_layer_of_hidden_lines_once() {
     let mut r = rig();
     let (from, to) = (p(0.0, 0.0), p(1200.0, 0.0));
     r.cmd(r#"{"do":"pick","tool":"elevation"}"#);
@@ -238,16 +241,29 @@ fn an_elevation_is_the_same_three_picks_and_brings_the_layer_of_hidden_lines_onc
         let all: Vec<_> = r.pad.book().live_layers().map(|l| l.def.clone()).collect();
         all.into_iter().filter(|l| l.name == section::HIDDEN_LAYER).collect::<Vec<_>>()
     };
-    assert!(matches!(&hidden(&r)[..], [l] if l.dash == Dash::Dashed && l.weight == 13), "{:?}", hidden(&r));
+    assert!(hidden(&r).is_empty(), "hidden lines are off until someone wants them");
+    let shows = |r: &Rig| views(r.pad.book()).map(|(.., s)| [s.beyond, s.hidden]).collect::<Vec<_>>();
+    assert_eq!(shows(&r), [[true, false]]);
 
     let mut typed = rig();
     run(&mut typed, "elevation", r#"{"from":[0,0],"to":[1200,0]}"#).unwrap();
     assert_eq!((made(&typed), hidden(&typed)), (made(&r), hidden(&r)));
     run(&mut r, "elevation", r#"{"from":[1300,2000],"to":[-100,2000],"name":"North"}"#).unwrap();
-    assert_eq!((made(&r).len(), hidden(&r).len()), (2, 1), "one layer for both");
+    let both: Vec<_> = views(r.pad.book()).map(|(s, ..)| s.id()).collect();
+    for id in &both {
+        r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, id.0));
+        run(&mut r, "view", r#"{"hidden_lines":true}"#).unwrap();
+    }
+    assert!(
+        matches!(&hidden(&r)[..], [l] if l.dash == Dash::Dashed && l.weight == 13),
+        "one for both: {:?}",
+        hidden(&r)
+    );
+    assert_eq!(shows(&r), [[true, true]; 2]);
     r.cmd(r#"{"do":"undo"}"#);
     r.cmd(r#"{"do":"undo"}"#);
-    assert!(made(&r).is_empty() && hidden(&r).is_empty(), "one undo takes the layer along");
+    assert!(hidden(&r).is_empty() && made(&r).len() == 2, "one undo takes the layer along");
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
 
     let why = run(&mut r, "elevation", r#"{"from":[600,0],"to":[600,0]}"#).unwrap_err();
     assert!(why.contains("an elevation needs two points apart"), "{why}");

@@ -26,7 +26,7 @@ const place = (x, y) => {
 const cut = () => {
   const { sheets } = JSON.parse(window.pad.pad.book());
   const section = sheets.find((s) => s.head.name === 'Section 1' && !s.head.meta.deleted);
-  return (section?.items ?? []).filter((i) => !i.meta.deleted).map(({ body: { start, spans } }) => {
+  return (section?.items ?? []).filter((i) => !i.meta.deleted && i.meta.id.startsWith('cut/')).map(({ body: { start, spans } }) => {
     const [xs, ys] = [0, 1].map((k) => [start[k], ...spans.map((s) => s.to[k])]);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(Math.round).join();
   }).sort().join(' ');

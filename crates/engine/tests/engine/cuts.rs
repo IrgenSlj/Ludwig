@@ -92,6 +92,26 @@ fn the_side_that_is_looked_at_is_what_a_cut_along_a_face_shows() {
     }
 }
 
+/// Along the left side of the opening. A part that goes through the plane is cut just beyond it: to the right those are its two
+/// rails, and the far stile is seen between them; to the left it is the stile, over its whole length.
+#[test]
+fn a_section_along_an_openings_side_cuts_what_is_beyond_it() {
+    let rails = [[1180.0, 0.0, 1380.0, 90.0], [-70.0, 0.0, 0.0, 90.0]];
+    for (from, to, cut, seen) in [(1380.0, 200.0, &rails[..], 2), (200.0, 1380.0, &[[-200.0, 0.0, 1250.0, 90.0]], 0)] {
+        let mut r = Rig::new();
+        let one = Definition { places: vec![PLAN], ..frame() };
+        let shows = Shows { seen: Seen::Section, beyond: true, hidden: false };
+        let along = upright(&PLAN, p(110.0, from), p(110.0, to)).unwrap();
+        r.edit(vec![
+            Edit::SetPart { id: pid("frame"), def: one },
+            Edit::AddView { id: sid("a"), name: "a".into(), frame: along, shows },
+        ]);
+        assert!(r.recut());
+        let lines = r.book.sheet(&sid("a")).unwrap().live().filter(|i| i.meta.id.starts_with("seen/")).count();
+        assert_eq!((&boxes(&r)[..], lines), (cut, seen));
+    }
+}
+
 #[test]
 fn it_follows_the_drawing_in_the_same_step() {
     let mut r = rig();

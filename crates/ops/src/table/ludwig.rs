@@ -95,10 +95,10 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).al
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
 /// Lists the parts of a role on the page, with their size, count and properties; the list follows the model.
 pub static PART_LIST: C = op("part_list", "List of parts", F::Sheet, T::Draw, "PT");
-/// Cuts the parts along a line of a figure: a figure of its own, which follows them and a page can show.
+/// Cuts the parts along a line of a figure, and shows what lies beyond the cut: a figure of its own, which follows them and a
+/// page can show.
 pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC");
-/// Shows the parts as seen from a line of a figure, hidden lines too: a figure of its own, which follows them and a page can
-/// show.
+/// Shows the parts as seen from a line of a figure: a figure of its own, which follows them and a page can show.
 pub static ELEVATION: C = op("elevation", "Elevation", F::Sheet, T::Draw, "EL");
 /// Cuts the parts level at a height over the plan, as seen from above: a figure of its own, which follows them and a page can
 /// show. The drawn outlines stay.

@@ -64,7 +64,7 @@ pub type Follower = Box<dyn FnMut(&mut Book, &mut History, Stamp) -> Followed>;
 #[derive(Default)]
 pub struct Followed {
     pub changed: bool,
-    /// A section that has no cut since this change, and why, for the person.
+    /// A view that is empty since this change, or shows its cut alone, and why, for the person.
     pub notice: Option<String>,
 }
 
@@ -79,10 +79,13 @@ pub fn follower(mut cut: impl FnMut(&Book) -> Option<Vec<Cut>> + 'static) -> Fol
         let Some(cuts) = cut(book) else { return Followed::default() };
         let changed = recut(book, history, &cuts, stamp);
         let was = std::mem::take(&mut uncut);
-        uncut.extend(cuts.into_iter().filter_map(|c| Some((c.sheet, c.why?))));
+        uncut.extend(cuts.into_iter().filter_map(|c| {
+            let left = if c.loops.is_empty() { "is empty" } else { "shows only its cut" };
+            Some((c.sheet, format!("{left}: {}", c.why?)))
+        }));
         let new = uncut.iter().find(|now| !was.contains(now));
         let name = |id: &SheetId| book.sheet(id).map_or("", |s| &s.head.name).to_owned();
-        Followed { changed, notice: new.map(|(id, why)| format!("{} is empty: {why}", name(id))) }
+        Followed { changed, notice: new.map(|(id, why)| format!("{} {why}", name(id))) }
     })
 }
 

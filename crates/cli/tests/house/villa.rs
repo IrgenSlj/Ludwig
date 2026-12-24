@@ -17,12 +17,12 @@ const EXACT: f64 = 1e-6;
 
 /// Each view, and how many lines of it are cut, seen and hidden.
 const HELD: [(&str, [usize; 3]); 9] = [
-    ("South", [1, 42, 38]),
-    ("North", [1, 38, 37]),
-    ("East", [1, 45, 26]),
-    ("West", [1, 40, 27]),
-    ("Along the ramp", [15, 0, 0]),
-    ("Across the ramp", [14, 0, 0]),
+    ("South", [1, 42, 0]),
+    ("North", [1, 38, 0]),
+    ("East", [1, 45, 0]),
+    ("West", [1, 40, 0]),
+    ("Along the ramp", [15, 39, 0]),
+    ("Across the ramp", [14, 50, 0]),
     ("Ground floor", [31, 7, 0]),
     ("First floor", [5, 22, 0]),
     ("Roof garden", [1, 23, 0]),
@@ -187,7 +187,7 @@ fn every_view_of_the_villa_is_exact() {
     let round = |r: f64| 12500.0 + (r * r - 750.0f64.powi(2)).sqrt();
     // Three tenths up a flight, and where the lowest one passes a height.
     let (low, high) = (1550.0 * 0.3, 6500.0 - 1700.0 * 0.3);
-    let known: [(&str, &str, [f64; 3]); 17] = [
+    let known: [(&str, &str, [f64; 3]); 19] = [
         ("Along the ramp", "the round wall, outside", [8750.0, round(6000.0), 0.0]),
         ("Along the ramp", "the round wall, inside", [8750.0, round(5850.0), 2800.0]),
         ("Along the ramp", "the top of flight 1", [8750.0, 14000.0, 1550.0]),
@@ -200,6 +200,9 @@ fn every_view_of_the_villa_is_exact() {
         ("Across the ramp", "flight 4", [10900.0, 7000.0, high]),
         ("Across the ramp", "the roof's edge", [8100.0, 7000.0, 6500.0]),
         ("Across the ramp", "the box's corner", [20250.0, 7000.0, 3100.0]),
+        // Beyond the cuts: a column's side where it comes up behind flight 1, and the screen over the roof.
+        ("Along the ramp", "a column behind flight 1", [8750.0, 4750.0 - 140.0, 1550.0 * 0.061]),
+        ("Across the ramp", "the roof screen's corner", [6350.0, 7000.0, 8800.0]),
         ("Ground floor", "flight 1 meets the cut", [8100.0, 4000.0 + 10000.0 * 1200.0 / 1550.0, 1200.0]),
         ("Ground floor", "the wall's corner, outside", [3500.0, 1500.0, 1200.0]),
         ("Ground floor", "the wall's corner, inside", [15350.0, 1650.0, 1200.0]),
