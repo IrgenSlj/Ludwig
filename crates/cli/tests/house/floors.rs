@@ -2,6 +2,7 @@
 
 use crate::build::{House, ONCE, Outline, near};
 use crate::survey::{Rect, Survey};
+use serde_json::json;
 
 /// A field of paving that fills its area, and how many stones it has each way.
 struct Paving {
@@ -40,6 +41,10 @@ fn pavings(s: &Survey) -> [Paving; 3] {
 pub fn build(h: &mut House) {
     let (thick, joint) = (h.survey.size("/written/paving/thickness"), h.survey.size("/assumed/paving_joint"));
     let broad = h.survey.size("/scaled/channel/width");
+    for (name, at) in [("Terrace", "terrace/floor_z"), ("House", "house/floor_z"), ("Ceiling", "house/ceiling_z")] {
+        let level = h.survey.size(&format!("/written/{at}"));
+        h.call("level", &json!({ "name": name, "level": level }));
+    }
     h.figure("Floors");
     for (name, floor, edge) in [("House", "house", h.survey.house()), ("Terrace", "terrace", h.survey.terrace())] {
         let levels = (h.survey.girder(floor).0, h.survey.size(&format!("/written/{floor}/floor_z")) - thick);
@@ -83,7 +88,11 @@ pub fn build(h: &mut House) {
 fn the_floors_are_paved_as_the_survey_counts_them() {
     let mut h = House::new();
     build(&mut h);
-    assert_eq!(h.rows(), ["describe", "extrude", "new_figure", "rectangle"], "the commands this chapter proves");
+    assert_eq!(
+        h.rows(),
+        ["describe", "extrude", "level", "new_figure", "rectangle"],
+        "the commands this chapter proves"
+    );
     let [thick, joint] = ["/written/paving/thickness", "/assumed/paving_joint"].map(|at| h.survey.size(at));
     let printed = ["/written/paving/east_west", "/written/paving/north_south"].map(|at| h.survey.size(at));
     let all = pavings(&h.survey);

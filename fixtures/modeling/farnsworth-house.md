@@ -45,6 +45,11 @@ Levels count from the lower terrace's floor: main floor 2'-4", ceiling 11'-9", t
 | Core | 24'-7 1/2" × 12'-6 1/4", top at 10'-4" | primavera; a smaller block above it reaches the ceiling |
 | Wardrobe | 12'-0" × 2'-2 1/2", top at 8'-4" | teak |
 
+**Materials.** Steel for the frame, the channels, the glass's bars, the roof's edge and the stairs' bars and plates; travertine for the
+paving and the treads; plate glass. The floors' and the roof's beds are one body each here and count as concrete, which is an
+assumption. The cupboards and the wardrobe are wood panels round a hollow, but whole blocks here: they say no material, as a cut would
+show them solid. Nor does what is not in this list, such as the chimney.
+
 **The edges** (sheet 8). The floor's steel ends 1/4" below the stone, and the stone stops 1/4" short of the steel. The glass stands
 flush with the outer face of the steel, on a sill of its own in the west, where the paving leaves a gap: 8 rows of stones west of it
 and 20 east make the 28. So a stone is up to 1/2" shorter than the 2'-9" the plan prints. The roof's steel begins 1/2" above the

@@ -31,6 +31,41 @@ pub enum Outline {
     Corners(Vec<(f64, f64)>),
 }
 
+/// What a part is of, by its name in the catalogue, as the survey's table of materials has it. The first word that fits
+/// tells; a part the survey says nothing of has none.
+fn material(name: &str) -> Option<&'static str> {
+    const OF: [(&str, &[&str]); 4] = [
+        ("LW-GLASS", &["Pane", "Hopper pane", "Door panes"]),
+        ("LW-CONCRETE", &["House floor bed", "Terrace floor bed", "Roof bed"]),
+        (
+            "LW-METAL",
+            &[
+                "House column",
+                "Terrace column",
+                "Floor girder",
+                "Roof girder",
+                "Terrace girder",
+                "Cornice",
+                "Rails",
+                "Sill",
+                "Corner bar",
+                "Bars",
+                "Door post",
+                "Hopper",
+                "Door stiles",
+                "Door, ",
+                "Upper stair, bars",
+                "Lower stair, bars",
+                "Upper stair, landing, plate",
+                "Upper stair, treads, plate",
+                "Lower stair, treads, plate",
+            ],
+        ),
+        ("LW-STONE", &["Porch paving", "Room paving", "Terrace paving", "Upper stair, ", "Lower stair, "]),
+    ];
+    OF.iter().find(|(_, names)| names.iter().any(|n| name.starts_with(n))).map(|(of, _)| *of)
+}
+
 impl House {
     pub fn new() -> Self {
         Self::of("Farnsworth House")
@@ -110,7 +145,11 @@ impl House {
             &json!({ "outline": outline, "holes": holes, "depth": to - from, "name": name, "origins": origins }),
         );
         let id = self.part(name).id();
-        self.call("describe", &json!({ "part": id.0, "role": role }));
+        let mut said = json!({ "part": id.0, "role": role });
+        if let Some(material) = material(name) {
+            said["material"] = json!(material);
+        }
+        self.call("describe", &said);
         id
     }
 
