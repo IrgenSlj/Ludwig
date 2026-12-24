@@ -3,6 +3,20 @@
 The kernel and its provenance, the base maths (K0), the numeric model, topology names and drawing
 materials. The index is [DECISIONS.md](../DECISIONS.md).
 
+## G7, one way to write a curve between 2D and 3D: its receipt (V155, 2026-12-24)
+
+- **Done:** a solid's outline is made of the 2D kernel's own curves (`plane::curve::Curve`), so a drawn path hands them over as they are.
+  Gone are a second line and arc with crossings, distances and windings of their own (`Curve2`), the seam's form for a line of a view
+  (`SeenCourse`, now the maths' `Span`) and the engine's for an edge of a cut (`EdgeKind`, now the seam's `CurveKind`).
+- **New below:** `plane/src/gap.rs`, how far two curves are apart, held against a search of 3,000 random pairs.
+- **Two forms kept, with the reason:** `math`'s `Span` is how a loop goes on, and `plane::path::Span` the same with the end it comes to.
+  Only the elevation goes from one to the other, and paths are saved and sent to the page from the second.
+- **What it opens:** a curve of a new kind (K6), or a profile with an ellipse in it, is added in one place and refused by name until a solid
+  can take it. `crates/qualify/tests/qualify/curves.rs` lists every type about a centre.
+- **Files a new command touches:** 11, as after G4: no command changed. **Lines:** 834 out and 658 in, tests counted in. **Speed:** an
+  outline of 1,000 sides is made in 1.1 ms, 5.0 before; its clearance to another takes 4.0 ms, 146 before; one of 8 sides 4.2 µs, 2.0
+  before. **Tests:** 179 s for the workspace, 260 s under wasm, other programs running beside them.
+
 ## Accepted: kernel provenance
 
 - **Rule:** reference kernels may be read to understand algorithms, data

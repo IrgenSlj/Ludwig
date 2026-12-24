@@ -3,8 +3,8 @@
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
 **Status (2026-12-24).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
-bottom left. The two engines work and follow each other. The faults the review of 2026-12-23 found are mended; seven
-groups of features get one core each now.
+bottom left. The two engines work and follow each other. The faults the review of 2026-12-23 found are mended, and seven
+groups of features have one core each.
 
 - **2D** (`plane`, `drafting`): lines, arcs, ellipses and smooth curves, snapped, cut, combined, dimensioned and placed on
   pages, by hand and by call; out as SVG, PDF and DXF, DXF in.
@@ -13,8 +13,8 @@ groups of features get one core each now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: G7, one way to write a curve.** G1, views, G2, data, G3, sizes, G4, commands, G5, hand tools, and G6, inside, are done: their receipts are in the
-  decisions of [the views](docs/decisions/views.md), [the data](docs/decisions/data.md), [the agent](docs/decisions/agent.md) and [the pad](docs/decisions/pad.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
+- **Next step: SC1, the hand's start.** The seven groups G1 to G7 are done: their receipts are in the
+  decisions of [the views](docs/decisions/views.md), [the data](docs/decisions/data.md), [the agent](docs/decisions/agent.md), [the pad](docs/decisions/pad.md) and [the kernel](docs/decisions/kernel.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -45,11 +45,8 @@ the old way from coming back. (6) Then the group's comments are mended, it is pu
 what it does never share a commit. If the third is worse or slower, stop and keep the old. The receipt adds three numbers: the files a new command
 touches (29 for the floor plan; under 12 is the goal), the tests' time, the lines gone.
 
-| Group | Now | Done when |
-|---|---|---|
-| G7 Curves | One arc is described in at least four ways between 2D and 3D | In one. This opens X13, X14's loft and sweep, and K6 |
-
-G1 Views, G2 Data, G3 Sizes, G4 Commands, G5 Hand tools and G6 Inside are done. After G7 come the small comments (SC1 to SC4), then sections 2 to 5 in order.
+All seven are done: G1 Views, G2 Data, G3 Sizes, G4 Commands, G5 Hand tools, G6 Inside and G7 Curves. Now come the small comments (SC1 to SC4), then
+sections 2 to 5 in order.
 
 **The small comments that are left** (V155; each is checked in the code first, and one that is mended already is only struck):
 
