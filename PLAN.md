@@ -13,17 +13,17 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: the faults X21 and X22**, which can turn a full check red by chance. Then FH6's last part: a local model runs the
-  house's five tasks, without and with a worked example.
+- **Next step: OC3**, the edges between the views. The owner's comments from the test (OC1 to OC13) come first; the faults X21 and X22,
+  which can turn a full check red by chance, go between them, then FH6's last part.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
 
 ## Now and next
 
-This queue is the one order of work, and the one place for a step's state. The owner's order (V155, 2026-12-24): faults, then the
-joints, the order of the keys, and more Art last. The seven groups that came first are done; their receipts are in the
-[decisions](docs/DECISIONS.md).
+This queue is the one order of work, and the one place for a step's state. The owner's order (2026-12-24): their comments from the test
+first, then faults, the joints, the order of the keys, and more Art last (V155). The seven groups that came first are done; their
+receipts are in the [decisions](docs/DECISIONS.md).
 
 **Each step.** Its exit only; types and the test first; one crate at a time; the diff reviewed; a three-line receipt (step,
 exit, commit). A geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
@@ -34,6 +34,26 @@ receipt is the commit.
 
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
+
+### The owner's comments (V175 to V190), in this order
+
+A new comment gets its row at once. One is built at a time, pushed and shown before the next.
+
+| Step | Work | Done when |
+|---|---|---|
+| OC1 | Beside an agent the window named the wrong sheet (mended), and a second window opened right after a step lacks it, for the page writes 0.4 s after a change | A window opened right after a step has that step, and both windows go on |
+| OC2 | The size wheel is smooth and finds the usual line weights; a Fine key (V185) | Built; the owner looks |
+| OC3 | Between neighbouring views each edge moves alone; near each other they catch into one line (V187) | Four views stand in rows or in columns with edges of their own, by hand; a kept set-up of before still opens |
+| OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else; a key that can do nothing is not in sight |
+| OC5 | Z and a letter: all, selection, window, home (V190). Home is the view a drawing opens with: what the person set, else a page whole, the main drawing of a model, the whole building in 3D | The four work by key, in the menu of the zoom key and typed; two plans far apart open on one of them |
+| OC6 | The two included houses in Ludwig's own file, and "See it built" on the public site (V175) | Both open from the list and play. Before the villa is public the owner says yes to its rights |
+| OC7 | An agent sees: a picture of any view as an answer; the eye of 3D and hidden parts by command, by hand too (V174) | An agent looks at what it built and finds a fault put in on purpose; the tour of a house is played from commands |
+| OC8 | Pop-up windows move, size and close in one way (V184) | One code for all of them, by mouse, pen and finger |
+| OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, the same list at the start (V176, V177, V179 to V181) | Every button there works; two projects are kept side by side |
+| OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call; the drawings of a house are stacked with no script |
+| OC11 | An agent names a file, and the program reads it from a folder the person allowed once (V168); shorter manuals; only what changed since | The house's 107 calls become half, its 53,500 tokens too |
+| OC12 | The AI window (V178) | N3.8a to g below |
+| OC13 | The window for plotting, with drawing sets (V182) | With O4 |
 
 ### 1. Faults
 
@@ -64,8 +84,13 @@ Neither gives a wrong solid. Two finds in about 59,000 random cases; a full chec
 | N3.7f | The order of the keys (V139, V16, V13): exact 2D and 3D from drawings first | The keys a working day uses most are reached first, in both modes; the owner looks |
 | N3.7g | A proposal shown in 3D, where only its words show now | A person asks, sees the change in 2D and 3D, and says yes or no in one place. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104) |
 | N3.7h | Beside the hand the agent's work is hard to see (V166, V170). Built: the window goes along to its sheet, and an agent sets its views | What it reads or measures lights up for a moment, with one short line; a step comes in softly; its last steps are a list, each a key to its place; after a file is read in the window shows all that came in, and a hatch that was left out says where it lies. What the program tells an agent says: do what is asked, add nothing (V171) |
-| N3.7i | A DXF file reaches an open window only as its whole text, written out by the agent (V168) | An agent names the file, or the person drops it; the program reads it only where the person allows, and the owner says how |
-| N3.7j | An imported plan lies at height 0, and `floor_plan`, `section` and `elevation` need a solid first (V169) | A figure is raised to a level or stood upright by hand and by call, an empty plan or section is made to draw on, and `draft svg` draws a figure, as an agent has no quick picture of one |
+| N3.8a | Undo survives closing the file: what each step changed is a part of the project's own file | A file closed and opened takes its last steps back; what someone else changed since stays as it is, and the answer says so |
+| N3.8b | Three keys: Ask each time, Ask when it matters, Never ask. The pad decides by rule; the key is kept on this computer, never in the file | With Never ask a deletion runs too (V146 changes for this key alone); every step keeps Undo and a field for a word |
+| N3.8c | The record: each request in the person's words, each step with one line from whoever draws it, and Ludwig's own: when, where, what changed | An agent over MCP gives its line with `propose`; a hundred requests take under 8,000 tokens to read whole |
+| N3.8d | The chat: tabs for open talks, one list with search for all, follows only at its end. What is typed there reaches an outside agent with the answer to its next call | A talk of a day scrolls without a stop, and is there after closing; Share and Export leave it out unless ticked |
+| N3.8e | "Back to before this" shows first what would go; "Undo only this" where nothing of it was changed since | Both by hand and by call; the talk is never cut |
+| N3.8f | Finding: one ranked search over pieces of three letters, for the person and for a model | Ten questions about a hundred requests: nine right, each under 1,500 tokens |
+| N3.8g | What holds for this project: up to 20 lines, given to every agent at the start | An agent adds a line only with the person's yes |
 | D1d | Any language: a person's own fonts (V102). Designed: a font only fills in labels our lettering can't write | A font file read by our own code, the outlines of the letters used kept in the book, a list to add and remove fonts. A font that forbids embedding is refused by name |
 | O4 | Drawing sets: the shared plot (O4a), Ludwig's views to trace in the pad (P4, V45) | Pinned plans, sections and elevations are issued as a set; a revision is checked across it; the same job gives the same files twice |
 | R5b | The agent guesses a family from two or three drawn sizes (V111) | One block with values and types, checked as any family |

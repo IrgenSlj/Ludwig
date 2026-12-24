@@ -2,6 +2,32 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
+
+- **Status:** decided, not built; the steps are PLAN N3.8a to g. The owner answered the four open questions on 2026-12-24.
+- **Three keys, the owner's words for them kept:** Ask each time, Ask when it matters, Never ask. The pad decides by rule what
+  matters, as `Pad::asks` does now; no model judges. **Never means never, deletions too** (it changes V146 for this key alone), and so
+  undo must first survive closing the file. The middle key still asks for deletions. Every step keeps Undo and a field for a
+  word, whichever key is on: most refusals steer, few come from fear. The key and the allowed folders are kept on this computer,
+  never in the file, so that no file from a stranger brings "Never ask" with it. The program's `--approve never`, which means that an agent
+  may only propose, gets another name before the key does.
+- **Files:** an agent reads them only in folders the person allowed once, in a window.
+- **The talk is kept whole, in the project's own file.** Share and Export leave it out unless it is ticked. A request is kept in the
+  person's words, a step with one line from whoever draws it, for a line that Ludwig writes alone tells what was done and never why;
+  Ludwig adds when, where, what changed and between which revisions. No model sums it up: what a summary drops, a search still finds.
+- **One search** for people and models, ranked, over pieces of three letters, so that a typing error does no harm. No vectors.
+- **Undo by request:** "Back to before this" shows first what would go, "Undo only this" where nothing of it was changed since. The talk is
+  never cut; going back is one more line in it. What someone else changed since stays as it is.
+- **The chat** follows only while one is at its end, has tabs for open talks and one list with search for all. What is typed there reaches
+  an outside agent with the answer to its next call.
+- **The window follows the agent again only by its label**, as now (V166).
+- **What holds for this project,** up to 20 lines, goes to every agent at the start; an agent adds to it only with the person's yes. An old
+  talk is given to a new agent as a quotation, never as an instruction.
+- **Rejected:** a model that decides what needs a yes (it is wrong in a share of cases that a rule is not); a memory of summaries or of
+  vectors alone; going back that cuts the talk or takes the person's own later work along unasked; talks in a folder beside the file, which are lost
+  when it is sent or moved.
+- **What would change it:** fewer than nine right answers to ten questions about a hundred requests, or more than 1,500 tokens for one.
+
 ## The house is played from a file of its calls (FH6, V151, 2026-12-24)
 
 - **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/farnsworth-house-steps.json`), written by the tests
