@@ -61,6 +61,9 @@ pressure-sensitive ink, paper and physical instruments have their own interactio
 constructions and model-bound measurements establish Ludwig's precision contract. A paired command can
 share a construction without sharing its result or the way it is started.
 
+Whether a row works is no word in the table: it follows from what binds it. The rows that nothing runs yet, each with its
+reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails when it is not exact (X8).
+
 **Shared:** one behaviour, one icon, both programs.
 
 | Command | Ludwig | Pad | Notes |
@@ -68,13 +71,13 @@ share a construction without sharing its result or the way it is started.
 | select | ✓ | ✓ | the pad moves by dragging the selection: Alt copies, Shift held keeps the move level, plumb or diagonal (A9) |
 | pan (hand) | ✓ | ✓ | |
 | zoom fit / home | ✓ | ✓ | Ctrl 0 fits the selection in Pad or returns to home |
-| show selection or all | ✓ | planned | on the zoom key: what is selected in the window, or with nothing selected all that is on the sheet (R1) |
+| show selection or all | ✓ | ✓ | on the zoom key: what is selected in the window, or with nothing selected all that is on the sheet (R1) |
 | full screen | ✓ | ✓ | F, or a hold on the mark key; the whole screen, with the keys as they are in the window; Escape or the same again leaves it (B21, V130) |
 | present | ✓ | ✓ | Shift F, or three quick taps on the mark key; the sheet alone on the whole screen; Escape or the same again brings the keys back (V130) |
 | zoom in, zoom out | ✓ | ✓ | one standard scale finer or coarser on pages |
 | line | ✓ | ✓ | straight segments in the pen's hand in the pad, exact lines and polylines in Ludwig |
 | hatch | ✓ | ✓ | never called fill (H9); the pad's own light hatch by hand, a pattern as a value on one key (H5), by tap, lasso, circle or window (H8); Ludwig's section hatch from the material catalogue |
-| dimension | planned | ✓ | the pad's is plain: a drag lays it, its number the length where the sheet is to scale and typed where it is not; a tap opens the number (G4) |
+| dimension | ✓ | ✓ | the pad's is plain: a drag lays it, its number the length where the sheet is to scale and typed where it is not; a tap opens the number (G4) |
 | undo, redo | ✓ | ✓ | one gesture, one undo |
 | delete | ✓ | ✓ | |
 | save, open | ✓ | ✓ | the pad's page saves and opens the book file |
@@ -86,7 +89,7 @@ share a construction without sharing its result or the way it is started.
 | match properties | ✓ | ✓ | built in the pad (H6): a tap takes an item's style, each tap on another gives it as one undo step; a hatch gives a hatch its pattern; a tap on empty paper or on the source, or Esc, lets it go |
 | text | ✓ | ✓ | a note in the hand's font in Sketch; a label in our lettering in 2D, by hand and by call (D1) |
 | calibrate screen | ✓ | ✓ | true size on screen |
-| ask (chat) | ✓ | ✓ | new (W4); the agent uses this table |
+| ask (chat) | planned | planned | new (W4); the agent uses this table |
 | display settings | ✓ | ✓ | one record, `ludwig_ops::display` (L19): the keys' look and size, when they rest and wake, motion, contrast; the pad's `display` command sets it whole |
 
 **Paired:** the same intent, each program its own result: a hand mark in the pad, an exact entity in Ludwig. The pair is the bridge from a calibrated trace to a model proposal (W5).

@@ -91,11 +91,11 @@ fn programs_offer_their_modes() {
     assert!(Mode::Solid.profile().awake, "3D is a mode of Ludwig's (L5)");
 }
 
-/// Every command the pad hosts as a tool sits in a Sketch or Design group, so a mode loses none.
+/// Every tool of the pad's sits in a Sketch or Design group, so a mode loses none.
 #[test]
 fn every_pad_tool_has_a_group() {
-    use ludwig_ops::{Host, Life};
-    for r in table::all().filter(|r| r.hosts.pad == Host::Built && r.life == Life::Tool) {
+    use ludwig_ops::Life;
+    for r in table::shared::ROWS.iter().chain(table::pad::ROWS).filter(|r| r.life == Life::Tool) {
         let hand = [Mode::Sketch, Mode::Design];
         assert!(hand.iter().any(|m| m.profile().group_of(r).is_some()), "{} has no group", r.id);
     }

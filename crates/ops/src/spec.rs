@@ -47,22 +47,6 @@ pub enum Family {
     Sheet,
 }
 
-/// Whether a program has a command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Host {
-    No,
-    /// Named in the plan, not built yet.
-    Planned,
-    Built,
-}
-
-/// Which program hosts a command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Hosts {
-    pub ludwig: Host,
-    pub pad: Host,
-}
-
 /// What a command needs before it starts; a host refuses it, with the reason, until it holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Needs {
@@ -149,7 +133,6 @@ pub struct CommandSpec {
     pub alias: &'static str,
     /// The default keys.
     pub keys: &'static [Key],
-    pub hosts: Hosts,
     /// The commands in the other program with the same intent and that program's own result (a hand mark in
     /// the pad, an exact entity in Ludwig).
     pub pair: &'static [&'static str],
@@ -166,20 +149,9 @@ impl PartialEq for CommandSpec {
 impl Eq for CommandSpec {}
 
 impl CommandSpec {
-    /// A command hosted nowhere yet, with no alias, keys, pair or needs.
+    /// A command with no alias, keys, pair or needs.
     pub const fn new(id: &'static str, name: &'static str, family: Family, tone: Tone, life: Life) -> Self {
-        Self {
-            id,
-            name,
-            family,
-            tone,
-            life,
-            alias: "",
-            keys: &[],
-            hosts: Hosts { ludwig: Host::No, pad: Host::No },
-            pair: &[],
-            needs: Needs::NONE,
-        }
+        Self { id, name, family, tone, life, alias: "", keys: &[], pair: &[], needs: Needs::NONE }
     }
 
     pub const fn alias(self, alias: &'static str) -> Self {
@@ -188,14 +160,6 @@ impl CommandSpec {
 
     pub const fn keys(self, keys: &'static [Key]) -> Self {
         Self { keys, ..self }
-    }
-
-    pub const fn ludwig(self, host: Host) -> Self {
-        Self { hosts: Hosts { ludwig: host, pad: self.hosts.pad }, ..self }
-    }
-
-    pub const fn pad(self, host: Host) -> Self {
-        Self { hosts: Hosts { ludwig: self.hosts.ludwig, pad: host }, ..self }
     }
 
     pub const fn pair(self, pair: &'static [&'static str]) -> Self {

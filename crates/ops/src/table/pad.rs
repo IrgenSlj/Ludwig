@@ -1,15 +1,15 @@
 //! Commands only the pad hosts: the hand on paper, its media and instruments, notes.
 
-use crate::spec::{CommandSpec as C, Family as F, Host::*, Key, Life as L, Needs, Tone as T};
+use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as T};
 
 /// A pad tool that marks the sheet.
 const fn hand(id: &'static str, name: &'static str, family: F) -> C {
-    C::new(id, name, family, T::Draw, L::Tool).pad(Built).needs(Needs::WRITE)
+    C::new(id, name, family, T::Draw, L::Tool).needs(Needs::WRITE)
 }
 
 /// An instrument laid on the desk.
 const fn instrument(id: &'static str, name: &'static str) -> C {
-    C::new(id, name, F::Instrument, T::Look, L::Aid).pad(Built)
+    C::new(id, name, F::Instrument, T::Look, L::Aid)
 }
 
 pub static FREE: C = hand("free", "Free line", F::Sketch);
@@ -18,9 +18,9 @@ pub static PEN: C = hand("pen", "Pen", F::Media);
 pub static INK: C = hand("ink", "Technical pen", F::Media);
 pub static BRUSH: C = hand("brush", "Brush", F::Media);
 pub static MARKER: C = hand("marker", "Marker", F::Media);
-pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media).pad(Planned);
+pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
 pub static ERASER: C =
-    C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).pad(Built).needs(Needs::WRITE);
+    C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE);
 pub static COMPASS: C = hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]);
 
 pub static RULE: C = instrument("rule", "Scale rule");
@@ -33,19 +33,18 @@ pub static GLASSES: C = instrument("glasses", "Round glasses");
 pub static COCKTAIL: C = instrument("cocktail", "Cocktail glass");
 
 pub static STICKY: C = hand("sticky", "Sticky note", F::Note);
-pub static TAPE: C = hand("tape", "Paper tape", F::Note).pad(Planned);
+pub static TAPE: C = hand("tape", "Paper tape", F::Note);
 
 /// Tab: the next of the items under the pointer.
 pub static CYCLE: C =
-    C::new("cycle", "Next under the pointer", F::View, T::Look, L::Instant).keys(&[Key::canvas("Tab")]).pad(Built);
+    C::new("cycle", "Next under the pointer", F::View, T::Look, L::Instant).keys(&[Key::canvas("Tab")]);
 
 /// C: the line in progress runs back to its first point and ends, as in the common drafting programs (B25).
-pub static CLOSE: C =
-    C::new("close", "Close the line", F::Sketch, T::Draw, L::Instant).keys(&[Key::canvas("c")]).pad(Built);
+pub static CLOSE: C = C::new("close", "Close the line", F::Sketch, T::Draw, L::Instant).keys(&[Key::canvas("c")]);
 
 /// A drawing value set at once, by the key users know from the common design editors (A15).
 const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C {
-    C::new(id, name, F::Media, T::Draw, L::Instant).keys(keys).pad(Built)
+    C::new(id, name, F::Media, T::Draw, L::Instant).keys(keys)
 }
 
 /// X: the fill and the stroke trade colours.

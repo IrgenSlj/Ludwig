@@ -1,33 +1,31 @@
 //! Commands only Ludwig hosts: views, exact construction, solids, transforms, site and building, analysis.
 
-use crate::spec::{CommandSpec as C, Family as F, Host::*, Life as L, Needs, Tone as T};
+use crate::spec::{CommandSpec as C, Family as F, Life as L, Needs, Tone as T};
 
-/// A Ludwig operator, planned.
+/// A Ludwig operator.
 const fn op(id: &'static str, name: &'static str, family: F, tone: T, alias: &'static str) -> C {
-    C::new(id, name, family, tone, L::Operator).alias(alias).ludwig(Planned).needs(Needs::WRITE)
+    C::new(id, name, family, tone, L::Operator).alias(alias).needs(Needs::WRITE)
 }
 
-/// A Ludwig operator on the selection, planned.
+/// A Ludwig operator on the selection.
 const fn on_selection(id: &'static str, name: &'static str, alias: &'static str) -> C {
     op(id, name, F::Change, T::Change, alias).needs(Needs::SELECTION)
 }
 
-/// A Ludwig drawing tool, planned.
+/// A Ludwig drawing tool.
 const fn draw(id: &'static str, name: &'static str, alias: &'static str) -> C {
-    C::new(id, name, F::Sketch, T::Draw, L::Tool).alias(alias).ludwig(Planned).needs(Needs::WRITE)
+    C::new(id, name, F::Sketch, T::Draw, L::Tool).alias(alias).needs(Needs::WRITE)
 }
 
-/// A reading of the model, planned.
+/// A reading of the model.
 const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str) -> C {
-    C::new(id, name, F::Check, T::Look, life).alias(alias).ludwig(Planned)
+    C::new(id, name, F::Check, T::Look, life).alias(alias)
 }
 
-pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O").ludwig(Built);
+pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O");
 /// Keeps a view of the solids by its name. By hand it is beside the places to look from, in 3D, and no key.
-pub static VIEW: C =
-    C::new("view", "View", F::View, T::Look, L::Instant).alias("V").ludwig(Planned).needs(Needs::WRITE);
-pub static WORK_PLANE: C =
-    C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").ludwig(Planned);
+pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant).alias("V").needs(Needs::WRITE);
+pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP");
 
 pub static POLYLINE: C = draw("polyline", "Polyline", "PL");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]);
@@ -74,22 +72,19 @@ pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST");
 pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
 /// Makes a figure: a sheet drawn in model mm, on the plan. By hand it is a key of the sheets.
 pub static NEW_FIGURE: C =
-    C::new("new_figure", "New figure", F::Sheet, T::Make, L::Instant).alias("NF").ludwig(Planned).needs(Needs::WRITE);
+    C::new("new_figure", "New figure", F::Sheet, T::Make, L::Instant).alias("NF").needs(Needs::WRITE);
 /// Makes a figure of a DXF file's model, at true size. By hand the file is opened as a book is, or dropped on the page.
-pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make, L::Instant)
-    .alias("DXFIN")
-    .ludwig(Planned)
-    .needs(Needs::WRITE);
+pub static IMPORT_DXF: C =
+    C::new("import_dxf", "Import DXF", F::Sheet, T::Make, L::Instant).alias("DXFIN").needs(Needs::WRITE);
 /// Fills in the strip at a page's bottom right. By hand it is in the sheet's settings.
 pub static TITLE_BLOCK: C =
-    C::new("title_block", "Title block", F::Sheet, T::Make, L::Instant).alias("TB").ludwig(Planned).needs(Needs::WRITE);
+    C::new("title_block", "Title block", F::Sheet, T::Make, L::Instant).alias("TB").needs(Needs::WRITE);
 /// Says how a page prints: in black, in grey or as drawn, but for the layers and kinds named. By hand it is in the
 /// sheet's settings.
 pub static PRINT_LOOK: C =
-    C::new("print_look", "Print look", F::Sheet, T::Make, L::Instant).alias("PL").ludwig(Planned).needs(Needs::WRITE);
+    C::new("print_look", "Print look", F::Sheet, T::Make, L::Instant).alias("PRL").needs(Needs::WRITE);
 /// Makes, changes or removes a layer, and lays items on one. By hand it is the list of layers.
-pub static LAYER: C =
-    C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").ludwig(Planned).needs(Needs::WRITE);
+pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
 /// Lists the parts of a role on the page, with their size, count and properties; the list follows the model.
@@ -108,13 +103,11 @@ pub static TAKE_APART: C = op("take_apart", "Take apart", F::Change, T::Change, 
 /// Names a length of the open block, so a copy can have another; what goes along is worked out from the drawing.
 pub static NAMED_VALUE: C = op("named_value", "Named value", F::Change, T::Change, "NV");
 /// Makes or changes a type of the open block, a named set of its values. By hand it is in the sheet's settings.
-pub static BLOCK_TYPE: C = C::new("block_type", "Block type", F::Change, T::Change, L::Instant)
-    .alias("BT")
-    .ludwig(Planned)
-    .needs(Needs::WRITE);
+pub static BLOCK_TYPE: C =
+    C::new("block_type", "Block type", F::Change, T::Change, L::Instant).alias("BT").needs(Needs::WRITE);
 /// Gives copies a type, or values of their own. By hand it is beside a copy that is picked.
 pub static COPY_TYPE: C =
-    C::new("copy_type", "Copy type", F::Change, T::Change, L::Instant).alias("CT").ludwig(Planned).needs(Needs::WRITE);
+    C::new("copy_type", "Copy type", F::Change, T::Change, L::Instant).alias("CT").needs(Needs::WRITE);
 pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
 pub static ARRAY: C = on_selection("array", "Array", "AR");
 
@@ -133,7 +126,7 @@ pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN");
 pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP");
 /// Says what a part is called, what it is and what is known of it. By hand it is beside a part that is picked in 3D.
 pub static DESCRIBE: C =
-    C::new("describe", "Describe", F::Solid, T::Change, L::Instant).alias("DE").ludwig(Planned).needs(Needs::WRITE);
+    C::new("describe", "Describe", F::Solid, T::Change, L::Instant).alias("DE").needs(Needs::WRITE);
 
 pub static MOVE: C = on_selection("move", "Move", "M");
 pub static COPY: C = on_selection("copy", "Copy", "CO");
@@ -159,9 +152,9 @@ pub static AREA: C = look("area", "Area", L::Operator, "AA");
 pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::SCALE);
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
-pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT").ludwig(Planned);
+pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT");
 /// Opens Ludwig Pad over the current view, to trace on it (P3, P4).
-pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant).alias("PAD").ludwig(Planned);
+pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant).alias("PAD");
 
 pub static ROWS: &[&C] = &[
     &ORBIT,
@@ -197,6 +190,7 @@ pub static ROWS: &[&C] = &[
     &NEW_FIGURE,
     &IMPORT_DXF,
     &TITLE_BLOCK,
+    &PRINT_LOOK,
     &LAYER,
     &PLACE_VIEW,
     &PART_LIST,

@@ -52,6 +52,7 @@ mod smooth_curve;
 mod split;
 mod straight_shapes;
 mod stretch;
+mod table;
 mod tangent_circle;
 mod tangent_polyline;
 mod through;

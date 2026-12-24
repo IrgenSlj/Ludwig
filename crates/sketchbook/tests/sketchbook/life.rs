@@ -6,7 +6,7 @@
 
 use crate::rig::Rig;
 use ludwig_book::model::Body;
-use ludwig_ops::{Host, table};
+use ludwig_ops::table;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Control, Entry, Kind, Plug};
 use ludwig_sketchbook::tool::{Freehand, Tool};
 
@@ -155,13 +155,14 @@ fn run_starts_a_command_by_its_id() {
     assert!(unknown.is_err(), "not the pad's");
 }
 
+/// What the pad runs follows from what it binds. A row of its own that it doesn't bind stands here; binding one, or
+/// losing one, fails until this list says so.
 #[test]
-fn the_pad_hosts_what_the_table_says_it_built() {
-    let mut hosted: Vec<_> = ludwig_sketchbook::pad::hosted(&Catalogue::pad()).map(|c| c.id).collect();
-    let mut built: Vec<_> = table::all().filter(|c| c.hosts.pad == Host::Built).map(|c| c.id).collect();
-    hosted.sort_unstable();
-    built.sort_unstable();
-    assert_eq!(hosted, built);
+fn the_pad_binds_its_rows_but_these() {
+    let hosted: Vec<_> = ludwig_sketchbook::pad::hosted(&Catalogue::pad()).map(|c| c.id).collect();
+    let rows = table::shared::ROWS.iter().chain(table::pad::ROWS).map(|c| c.id);
+    let waiting: Vec<_> = rows.filter(|id| !hosted.contains(id)).collect();
+    assert_eq!(waiting, ["import", "export", "print", "ask", "watercolour", "tape"]);
 }
 
 fn freehand() -> Box<dyn Tool> {

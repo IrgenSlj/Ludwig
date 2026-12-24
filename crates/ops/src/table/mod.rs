@@ -1,4 +1,4 @@
-//! Every command, one row each, in three sections: [`shared`] (both programs host it, or will), [`ludwig`] and
+//! Every command, one row each, in three sections: [`shared`] (for both programs), [`ludwig`] and
 //! [`pad`] (one program only). A row is a named static, so a host binds the rows it runs and links nothing else:
 //! the pad's wasm carries no Ludwig-only row.
 //!

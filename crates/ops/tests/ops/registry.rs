@@ -1,12 +1,13 @@
 //! The table's own rules: unique ids and aliases, one command per key in each program, pairs that resolve across
-//! programs, sections that say who hosts them.
+//! programs, and no row left out of its section.
 
-use ludwig_ops::spec::{CommandSpec, Host};
+use ludwig_ops::spec::CommandSpec;
 use ludwig_ops::table::{self, ludwig, pad, shared};
 use std::collections::HashMap;
 
-fn hosted(h: Host) -> bool {
-    h != Host::No
+/// Whether the section `rows` or the shared one has `c`: the section says which program a command is for.
+fn within(rows: &[&CommandSpec], c: &CommandSpec) -> bool {
+    shared::ROWS.iter().chain(rows).any(|r| r.id == c.id)
 }
 
 #[test]
@@ -39,13 +40,9 @@ fn aliases_are_unique_upper_case() {
 /// Every key starts one command in each program, and Enter and Escape stay the lifecycle's own.
 #[test]
 fn keys_are_unique_per_program() {
-    for (program, host) in [("ludwig", 0), ("pad", 1)] {
+    for (program, rows) in [("ludwig", ludwig::ROWS), ("pad", pad::ROWS)] {
         let mut seen: HashMap<String, &str> = HashMap::new();
-        for c in table::all() {
-            let h = if host == 0 { c.hosts.ludwig } else { c.hosts.pad };
-            if !hosted(h) {
-                continue;
-            }
+        for c in shared::ROWS.iter().chain(rows) {
             for k in c.keys {
                 assert!(!["Enter", "Escape"].contains(&k.key), "{}: {} is the lifecycle's", c.id, k.key);
                 if let Some(other) = seen.insert(k.chord(), c.id) {
@@ -61,7 +58,7 @@ fn keys_are_unique_per_program() {
 fn the_owners_keys_are_kept() {
     for (chord, id) in [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours")] {
         let rows: Vec<&str> = table::all()
-            .filter(|c| hosted(c.hosts.pad) && c.keys.iter().any(|k| k.canvas && k.chord() == chord))
+            .filter(|c| within(pad::ROWS, c) && c.keys.iter().any(|k| k.canvas && k.chord() == chord))
             .map(|c| c.id)
             .collect();
         assert_eq!(rows, [id], "the pad's {chord}");
@@ -76,7 +73,7 @@ fn pairs_resolve_across_programs() {
             let other = table::find(id).unwrap_or_else(|| panic!("{} pairs unknown {id}", c.id));
             assert_ne!(c, other);
             assert!(other.pair.contains(&c.id), "{} pairs {id}, not back", c.id);
-            let only = |x: &CommandSpec| (hosted(x.hosts.ludwig), hosted(x.hosts.pad));
+            let only = |x: &CommandSpec| (within(ludwig::ROWS, x), within(pad::ROWS, x));
             assert!(
                 matches!((only(c), only(other)), ((true, false), (false, true)) | ((false, true), (true, false))),
                 "{} and {id} are not one in each program",
@@ -86,16 +83,21 @@ fn pairs_resolve_across_programs() {
     }
 }
 
+/// A row that is written and not listed is in no key, menu or answer: every static of a section stands in its list.
 #[test]
-fn sections_say_who_hosts() {
-    for c in shared::ROWS {
-        assert!(hosted(c.hosts.ludwig) && hosted(c.hosts.pad), "{} is shared", c.id);
-        assert!(c.pair.is_empty(), "{} is one command in both programs, not a pair", c.id);
-    }
-    for c in ludwig::ROWS {
-        assert!(hosted(c.hosts.ludwig) && c.hosts.pad == Host::No, "{} is Ludwig's", c.id);
-    }
-    for c in pad::ROWS {
-        assert!(hosted(c.hosts.pad) && c.hosts.ludwig == Host::No, "{} is the pad's", c.id);
+fn every_row_written_is_listed() {
+    let sections = [
+        (include_str!("../../src/table/shared.rs"), shared::ROWS),
+        (include_str!("../../src/table/ludwig.rs"), ludwig::ROWS),
+        (include_str!("../../src/table/pad.rs"), pad::ROWS),
+    ];
+    for (source, rows) in sections {
+        let (written, listed) = source.split_once("pub static ROWS").expect("a section ends in its list");
+        let written: Vec<&str> =
+            written.lines().filter_map(|l| l.strip_prefix("pub static ")?.split_once(": C ").map(|(n, _)| n)).collect();
+        assert_eq!(written.len(), rows.len(), "rows written, and listed");
+        for name in written {
+            assert!(listed.contains(&format!("&{name},")), "{name} is not in ROWS");
+        }
     }
 }
