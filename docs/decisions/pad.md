@@ -266,8 +266,8 @@ drew like a primary one before; no requested gesture used it). On a short window
 - **Status:** accepted (owner, 2026-12-12: "adjustable with a sliding rotating wheel instead of dedicated thickness
   buttons"). Built in `pen::Size`, `Kind::sized`, `pad::WheelView` and `apps/pad/wheel.js`.
 - **Decision:** `Size` is a factor on what the tool draws at size 1, kept in thousandths so a pen stays `Eq`, from
-  1/8 to 16. A wheel turns through 29 stops a quarter octave apart (2^(k/4), k = -12..=16); a command may set any
-  value in range.
+  1/8 to 16. A wheel turns through all of them, past 29 stops a quarter octave apart (2^(k/4), k = -12..=16); a command
+  may set any value in range.
   - Files write the factor (`"size":0.55`) and still read `fine`, `medium` and `bold` as 0.55, 1 and 1.9.
   - What the three sizes set beside the width (hatch density, letter height) runs on straight lines through their
     old values (`Size::through`), so nothing drawn before changes. Density is held between 0.25 and 4, letters
@@ -280,10 +280,20 @@ drew like a primary one before; no requested gesture used it). On a short window
     ends, under a red hairline at the stop in use, and a sample of the line at its width, dash and colour
     (`WheelView.line`, from `dash::sample`). Holding the key and sliding turns it, as does a drag along it, the
     scroll wheel over it or over the key (a notch a stop), or the arrow keys. The key shows the millimetres.
+  - It is smooth (owner, 2026-12-24: "feels very stiff with few increments, shall we make more increments and smoothen it
+    giving also option for fine picking"). The drum follows the hand from the third pixel, and the page sends the place it
+    stands at, in stops with any part of one (`turn`, `Size::at`); the pad says which size that is. Within a tenth of a stop
+    it rests on a size worth finding again: in the pad the stops, in Ludwig the layer's own weight and the eight line weights
+    of drawing practice, which the stops never hit (0.25 mm lay between two). The drum stays with the hand meanwhile and comes
+    to rest when it lets go. The Fine key under the wheel, or Shift, makes the drum ten times as long and rests nowhere;
+    then it says thousandths of a mm. Alt + drag on the paper (C2) turns the same way, Shift included.
+  - In Ludwig a size of letters says how high the capitals will be, one of the six heights of V103. It said the height of the
+    whole line of type: 4.8 mm for letters of 3.5.
 - **Why mm on the paper:** a nib is screen-sized, so the same size lands thinner when zoomed in; the readout says
   what a line drawn now measures on the sheet, the way a pen width is chosen.
-- **Rejected:** a slider with free values (no stops to come back to); a size in absolute mm (a marker and a pen
-  would lose their own widths); labels for every stop (only the current one is read).
+- **Rejected:** a slider with free values and nothing to come back to; more stops, for each would still be a jolt, and twice as
+  many take twice the travel; a field to type the size in (left out until it is missed: Fine finds every thousandth); a size in
+  absolute mm (a marker and a pen would lose their own widths); labels for every stop (only the current one is read).
 
 ## The eraser has three ways and never takes ink outside what it marks; entries differ in kind, not value (B18, E4, H5, 2026-12-12)
 

@@ -117,7 +117,10 @@ export class Values {
     this.send = send;
     this.keys = new Map(); // control -> key
     this.state = null;
-    this.wheel = new Wheel((c, v) => this.send({ do: 'style', [FIELD[c]]: v }));
+    this.wheel = new Wheel({
+      turn: (to, fine) => this.send({ do: 'turn', to, fine }),
+      set: (c, v) => this.send({ do: 'style', [FIELD[c]]: v }),
+    });
   }
 
   render(s) {
@@ -209,7 +212,7 @@ export class Values {
     const s = this.state;
     if (isWheel(c, s)) {
       this.wheel.update(s, TITLE[c]);
-      this.column.show(this.keys.get(c), [this.wheel.el], { focus, label: TITLE[c], wheel: this.wheel });
+      this.column.show(this.keys.get(c), [this.wheel.el, this.wheel.key], { focus, label: TITLE[c], wheel: this.wheel });
       return;
     }
     const v = current(c, s);

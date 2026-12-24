@@ -1,17 +1,25 @@
 // The size wheel: a line beside the rail, turned like a thumb wheel, for a size the pad keeps as a number (a nib's, a
-// note's, the eraser circle's). It turns through the stops the pad lists (`chrome.wheel`), and each stop it rests on is
-// a style command. Drag along it, turn the scroll wheel over it or over its key, or use the arrow keys; a double tap
-// brings the default size back. It shows no roller, only the line as a wedge under a red hairline, each stop scaled by the same factor
-// to fit the drum, so turning it shows the line grow or thin; the readout samples the actual width, dash and
-// colour (a spot for letters, a ring for the eraser's circle) and what the size draws on the paper. Nothing here
-// decides a size: the stops, their widths, the pattern, the default and the readout come from the pad.
+// note's, the eraser circle's). The drum follows the hand: drag along it, or scroll over it or over its key. Each bit it
+// turns is a command with the place it stands at, in stops (`turn`); the pad says which size that is, and rests lightly on
+// the ones worth finding again. The Fine key under it, or Shift, makes the drum ten times as long, for every size between.
+// The arrow keys go a stop, and a double tap brings the default size back. It shows no roller, only the line as a wedge under a
+// red hairline, all its stops scaled by one factor to fit the drum, so turning it shows the line grow or thin; the readout
+// samples the actual width, dash and colour (a spot for letters, a ring for the eraser's circle) and what the size draws on
+// the paper. Nothing here decides a size: the stops, their widths, the pattern, the default and the readout come from the pad.
 
 import { h } from './dom.js';
+import { key } from './keys.js';
 
-/** Travel along the wheel, in CSS px, that turns it one stop. */
+/** Travel of the drum, in CSS px, from one stop to the next. */
 const STEP_PX = 14;
-/** Scroll travel that turns it one stop: a mouse wheel's notch. */
-const NOTCH = 100;
+/** How many times as long the drum is when it is turned finely. */
+const FINE = 10;
+/** What the drum travels for each px scrolled; one notch of a mouse wheel turns it a stop at most. */
+const SCROLLED = 0.5;
+/** A scroll that pauses this long, ms, has ended. */
+const PAUSE_MS = 160;
+/** A press that moves less than this, px, is a tap. */
+const SLOP_PX = 3;
 /** The widest preview spot, px. */
 const SPOT_PX = 40;
 /** Two taps on the wheel this close, ms, bring the default size back. */
@@ -32,11 +40,10 @@ export function mm(s) {
   return x >= 10 ? String(Math.round(x)) : String(Number(x.toPrecision(2)));
 }
 
-/** The stop nearest `v` by ratio. */
-function nearest(stops, v) {
-  const i = stops.findIndex((x) => x >= v);
-  if (i <= 0) return i < 0 ? stops.length - 1 : 0;
-  return stops[i] / v < v / stops[i - 1] ? i : i - 1;
+/** The same as it is turned: hundredths of a mm, and thousandths when it is turned finely. */
+function reading(s, fine) {
+  const x = s.wheel.mm;
+  return x.toFixed((x >= 10 ? 1 : 2) + (fine ? 1 : 0));
 }
 
 /** A stroke at its actual width in CSS pixels. A long dash cannot limit the thickness. */
@@ -57,46 +64,75 @@ function spot(px, c, ink) {
 }
 
 export class Wheel {
-  /** `set(c, v)` sends the size. */
-  constructor(set) {
+  /** `turn(to, fine)` sends where the drum stands, in stops, `set(c, v)` a size. */
+  constructor({ turn, set }) {
+    this.turn = turn;
     this.set = set;
     this.c = null;
     this.s = null;
+    /** Where the hand has the drum, in stops; `null` while it rests on the size. */
+    this.place = null;
     this.walk = null;
-    this.acc = 0;
+    this.pause = 0;
+    this.shift = false;
     this.tapped = -Infinity;
     this.el = h('div', { class: 'wheel', role: 'slider', tabindex: '0', 'aria-valuemin': '0' });
     this.drum = this.el.appendChild(h('div', { class: 'drum' }));
     this.wedge = this.drum.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     this.wedge.setAttribute('class', 'wedge');
     this.wedge.setAttribute('aria-hidden', 'true');
+    this.wedge.setAttribute('preserveAspectRatio', 'none');
     this.out = this.el.appendChild(h('div', { class: 'out' }));
+    const title = 'Fine: ten times slower (Shift)';
+    this.key = key(false, { title, 'aria-label': title, 'aria-pressed': 'false' }, '<span class="read">Fine</span>');
+    this.key.addEventListener('click', () => this.finely(!this.kept));
     this.el.addEventListener('pointerdown', (e) => this.down(e));
-    this.el.addEventListener('pointermove', (e) => this.drag(e.clientX, e.clientY));
+    this.el.addEventListener('pointermove', (e) => this.drag(e.clientX, e.clientY, e.shiftKey));
     this.el.addEventListener('pointerup', (e) => this.release(e.timeStamp));
     this.el.addEventListener('pointercancel', () => this.release());
     this.el.addEventListener('wheel', (e) => this.scroll(e), { passive: false });
     this.el.addEventListener('keydown', (e) => this.keydown(e));
   }
 
+  /** Whether the Fine key is down. */
+  get kept() {
+    return this.key.getAttribute('aria-pressed') === 'true';
+  }
+
+  /** Whether it is turned finely: by its key, or for as long as Shift is held. */
+  get fine() {
+    return this.kept || this.shift;
+  }
+
+  /** Puts the Fine key down, or lets it up. */
+  finely(on) {
+    this.key.setAttribute('aria-pressed', String(on));
+    if (this.s?.wheel) this.show();
+  }
+
   /** Shows the size from chrome `s`. */
   update(s, label) {
     this.c = s.wheel.control;
     this.s = s;
-    const stops = s.wheel.stops;
-    const v = this.value();
-    const i = nearest(stops, v);
-    const text = `${mm(s)} mm`;
     this.el.setAttribute('aria-label', label);
-    this.el.setAttribute('aria-valuemax', String(stops.length - 1));
-    this.el.setAttribute('aria-valuenow', String(i));
-    this.el.setAttribute('aria-valuetext', text);
-    if (!this.walk) this.drum.style.setProperty('--turn', `${-i * STEP_PX}px`);
     this.drawWedge(s);
-    const { line, px } = s.wheel;
-    const opacity = s.style.pen.opacity ?? 1;
-    const ink = s.ink_shown || s.ink;
-    const sig = `${this.c}|${v}|${px}|${text}|${ink}|${opacity}|${line}`;
+    this.show();
+  }
+
+  /** Lays the drum where it stands, and writes the readout. */
+  show() {
+    const { stops, at, line, px } = this.s.wheel;
+    const step = STEP_PX * (this.fine ? FINE : 1);
+    this.el.classList.toggle('turning', this.place !== null);
+    this.wedge.style.height = `${(stops.length - 1) * step}px`;
+    this.drum.style.setProperty('--turn', `${-(this.place ?? at) * step}px`);
+    const text = `${reading(this.s, this.fine)} mm`;
+    this.el.setAttribute('aria-valuemax', String(stops.length - 1));
+    this.el.setAttribute('aria-valuenow', at.toFixed(1));
+    this.el.setAttribute('aria-valuetext', text);
+    const opacity = this.s.style.pen.opacity ?? 1;
+    const ink = this.s.ink_shown || this.s.ink;
+    const sig = `${this.c}|${px}|${text}|${ink}|${opacity}|${line}`;
     if (this.out.dataset.shows !== sig) {
       this.out.dataset.shows = sig;
       this.out.innerHTML = `${line ? sample(px, line, ink, opacity) : spot(px, this.c, ink)}<b>${text}</b>`;
@@ -137,28 +173,33 @@ export class Wheel {
     const ratio = Math.min(1, most / Math.max(...widths));
     const half = widths.map((w) => w * ratio / 2);
     const c = most / 2;
-    // Stop j sits STEP_PX * j below the hairline before the turn; the drum's turn lifts the one it rests on to it.
+    // Stop j sits STEP_PX * j below the hairline before the turn; the drum's turn lifts the place it stands at to it.
     const left = half.map((r, j) => `${(c - r).toFixed(2)},${j * STEP_PX}`);
     const right = half.map((r, j) => `${(c + r).toFixed(2)},${j * STEP_PX}`).reverse();
     const tall = (widths.length - 1) * STEP_PX;
     this.wedge.setAttribute('viewBox', `0 0 ${most} ${tall}`);
     this.wedge.setAttribute('width', String(most));
     this.wedge.style.left = `calc(50% - ${most / 2}px)`;
-    this.wedge.setAttribute('height', String(tall));
     this.wedge.innerHTML = `<polygon points="${[...left, ...right].join(' ')}" fill="${ink}" fill-opacity="${opacity}"/>`;
   }
 
-  value() {
-    return this.c === 'radius' ? this.s.style.radius : this.s.style.pen.size;
+  /** Rolls the drum on by `px` (up is larger) and sends where it stands now. */
+  roll(px, shift) {
+    this.shift = shift;
+    const was = this.place ?? this.s.wheel.at;
+    const last = this.s.wheel.stops.length - 1;
+    this.place = Math.min(Math.max(was + px / (STEP_PX * (this.fine ? FINE : 1)), 0), last);
+    if (Math.round(was) !== Math.round(this.place)) navigator.vibrate?.(4);
+    this.show();
+    if (this.place !== was) this.turn(this.place, this.fine);
   }
 
-  /** Turns `n` stops from the stop nearest the value (up is larger). */
-  turn(n, from = nearest(this.s.wheel.stops, this.value())) {
-    const stops = this.s.wheel.stops;
-    const j = Math.min(Math.max(from + n, 0), stops.length - 1);
-    if (stops[j] === this.value()) return;
-    navigator.vibrate?.(4);
-    this.set(this.c, stops[j]);
+  /** The hand has let go: the drum comes to rest on the size. */
+  settle() {
+    clearTimeout(this.pause);
+    this.place = null;
+    this.shift = false;
+    if (this.s?.wheel) this.show();
   }
 
   down(e) {
@@ -170,59 +211,56 @@ export class Wheel {
 
   /** Starts turning from height `y`: from the wheel itself, or a hold on its key (the column passes it on). */
   grab(y) {
-    this.walk = { y, from: nearest(this.s.wheel.stops, this.value()), moved: false };
+    this.settle(); // a scroll just before may have left the drum elsewhere
+    this.walk = { y, moved: false };
   }
 
-  drag(_x, y) {
+  drag(_x, y, shift = false) {
     const w = this.walk;
     if (!w) return;
-    const dy = w.y - y;
-    w.moved ||= Math.abs(dy) >= STEP_PX / 2;
-    const minTurn = -(this.s.wheel.stops.length - 1) * STEP_PX;
-    const turn = Math.max(minTurn, Math.min(0, -w.from * STEP_PX - dy));
-    this.drum.style.setProperty('--turn', `${turn}px`);
-    this.turn(Math.round(dy / STEP_PX), w.from);
+    if (!w.moved && Math.abs(w.y - y) < SLOP_PX) return;
+    const px = w.moved ? w.y - y : 0;
+    w.moved = true;
+    w.y = y;
+    this.roll(px, shift);
   }
 
   /** Ends a turn; whether the wheel moved. A tap on the wheel itself (at time `t`) that follows another resets it. */
   release(t) {
     const w = this.walk;
-    const moved = !!w?.moved;
     this.walk = null;
-    if (w && !moved && t !== undefined) {
+    if (w && !w.moved && t !== undefined) {
       if (t - this.tapped < TAP_MS) {
         this.tapped = -Infinity;
         this.reset();
       } else this.tapped = t;
     }
-    if (this.s?.wheel) this.update(this.s, this.el.getAttribute('aria-label'));
-    return moved;
+    this.settle();
+    return !!w?.moved;
   }
 
   /** Back to the default size. */
   reset() {
-    const d = this.s.wheel.default;
-    if (d === this.value()) return;
     navigator.vibrate?.(4);
-    this.set(this.c, d);
+    this.set(this.c, this.s.wheel.default);
   }
 
   scroll(e) {
     e.preventDefault();
-    this.acc += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    const n = Math.trunc(this.acc / NOTCH);
-    if (!n) return;
-    this.acc -= n * NOTCH;
-    this.turn(-n);
+    // Shift turns a mouse wheel sideways on some systems.
+    const by = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : 1) * SCROLLED;
+    this.roll(-Math.min(Math.max(by, -STEP_PX), STEP_PX), e.shiftKey);
+    clearTimeout(this.pause);
+    this.pause = setTimeout(() => this.settle(), PAUSE_MS);
   }
 
   keydown(e) {
-    const last = this.s.wheel.stops.length - 1;
-    const i = nearest(this.s.wheel.stops, this.value());
-    const n = { ArrowUp: 1, ArrowDown: -1, PageUp: 4, PageDown: -4, Home: -i, End: last - i }[e.key];
+    const all = this.s.wheel.stops.length * FINE; // past the end, however finely it is turned
+    const n = { ArrowUp: 1, ArrowDown: -1, PageUp: 4, PageDown: -4, Home: -all, End: all }[e.key];
     if (n === undefined) return;
     e.preventDefault();
     e.stopPropagation();
-    this.turn(n);
+    this.roll(n * STEP_PX, e.shiftKey);
+    this.settle();
   }
 }

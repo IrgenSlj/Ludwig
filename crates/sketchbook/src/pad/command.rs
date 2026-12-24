@@ -69,6 +69,12 @@ pub enum Command {
         /// The circle eraser's size.
         radius: Option<Size>,
     },
+    /// Turn the size of the tool in hand to a place on its wheel, in stops from the thin end, any part of one
+    /// (`WheelView::at`); `fine` rests nowhere by itself.
+    Turn {
+        to: f64,
+        fine: bool,
+    },
     /// Tab: the next of the candidates under the pointer.
     Cycle,
     /// A part picked in 3D, for the tool in hand.
@@ -426,6 +432,10 @@ impl Pad {
                 self.style.glow = glow.unwrap_or(self.style.glow);
                 self.style.radius = radius.unwrap_or(self.style.radius);
                 self.changed.chrome = true;
+            }
+            Command::Turn { to, fine } => {
+                let style = self.wheeled(self.style(), to, fine);
+                self.wear(style);
             }
             Command::Cycle => self.act(&Act::Cycle),
             Command::Part { part } => self.act(&Act::Part(PartId(part))),

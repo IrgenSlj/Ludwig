@@ -3,7 +3,7 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
-use crate::tool::catalogue::{Catalogue, Control, Entry, Kind, LUDWIG};
+use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
 use crate::tool::{Act, Outcome, Select, Tool};
 use ludwig_book::model::{ItemId, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
@@ -194,10 +194,8 @@ impl Pad {
     fn resize(&mut self, up: bool) {
         let mut style = self.style();
         let Some((control, _)) = self.entry.kind.sized(&style) else { return };
-        match control {
-            Control::Radius => style.radius = style.radius.step(up),
-            _ => style.pen.size = style.pen.size.step(up),
-        }
+        let size = style.size(control);
+        *size = size.step(up);
         self.wear(style);
         self.changed.chrome = true;
     }

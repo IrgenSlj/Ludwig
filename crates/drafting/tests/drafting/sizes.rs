@@ -122,3 +122,57 @@ fn a_number_starts_as_long_on_paper_at_every_scale() {
         }
     }
 }
+
+/// Where the wheel stands for a line or a letter this many mm large: as far on between two stops as it is wider.
+fn place(r: &Rig, mm: f64) -> f64 {
+    let widths = r.pad.chrome().wheel.unwrap().widths;
+    let px = mm * CSS_PX_PER_MM;
+    let j = widths.windows(2).position(|w| w[0] <= px && px < w[1]).unwrap();
+    j as f64 + (px - widths[j]) / (widths[j + 1] - widths[j])
+}
+
+/// Turns the wheel to a place; what it says it draws there, in mm.
+fn turned(r: &mut Rig, to: f64, fine: bool) -> f64 {
+    r.cmd(&format!(r#"{{"do":"turn","to":{to},"fine":{fine}}}"#));
+    r.pad.chrome().wheel.unwrap().mm
+}
+
+#[test]
+fn the_size_wheel_rests_on_the_line_weights_of_drawing_practice() {
+    let mut r = empty(1.0);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    for mm in [0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4] {
+        let at = place(&r, mm);
+        for near in [at - 0.07, at, at + 0.07] {
+            let is = turned(&mut r, near, false);
+            assert!((is / mm - 1.0).abs() < 0.002, "{is} for {mm} mm");
+        }
+        let is = turned(&mut r, at + 0.07, true);
+        assert!(is / mm > 1.01, "turned finely it takes {is} too");
+    }
+}
+
+#[test]
+fn the_wheel_finds_the_weight_of_the_layer_again() {
+    let mut r = empty(1.0);
+    r.cmd(r#"{"do":"new_layer","name":"Walls"}"#);
+    let id = r.pad.chrome().layers.unwrap().picked.unwrap();
+    r.cmd(&format!(r#"{{"do":"set_layer","layer":"{id}","weight":30}}"#));
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    let own = |r: &Rig| r.pad.chrome().layers.unwrap().own.weight;
+    let home = r.pad.chrome().wheel.unwrap().at;
+    turned(&mut r, home + 0.5, false);
+    assert!(own(&r), "a weight set by hand is the pen's own");
+    turned(&mut r, home - 0.08, false);
+    assert!(!own(&r), "and the layer's again where the wheel rests on it");
+}
+
+#[test]
+fn for_letters_the_wheel_says_how_high_their_capitals_will_be() {
+    let mut r = empty(1.0);
+    r.cmd(r#"{"do":"pick","tool":"text"}"#);
+    for (mm, high) in [(3.5, 3.5), (4.1, 3.5), (4.4, 5.0), (5.0, 5.0), (10.0, 10.0)] {
+        let to = place(&r, mm / CAPITAL);
+        assert_eq!(turned(&mut r, to, false), high, "capitals of {mm} mm");
+    }
+}

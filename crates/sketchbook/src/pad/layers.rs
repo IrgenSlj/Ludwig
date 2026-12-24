@@ -9,7 +9,8 @@ use crate::tool::{Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
-use ludwig_book::model::{Body, ItemId, View};
+use ludwig_book::model::{Body, CAPITAL, ItemId, View};
+use ludwig_book::paper::lettering;
 use ludwig_book::pen::Dash;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_ops::modes::Mode;
@@ -94,10 +95,17 @@ impl Pad {
         nib_on(&self.book, &self.sheet, self.mode != Mode::Sketch, 1.0 / self.view.px_per_unit)
     }
 
-    /// How large on paper the tool in hand draws what is this many px, in mm.
+    /// Whether what the tool in hand draws is as large as the paper says, whatever the zoom.
+    pub(super) fn to_scale(&self) -> bool {
+        self.mode != Mode::Sketch && self.entry.kind.exact()
+    }
+
+    /// How large on paper the tool in hand draws what is this many px, in mm: in Ludwig letters say how high their capitals are
+    /// (V103).
     pub(super) fn on_paper(&self, px: f64) -> f64 {
-        if self.mode != Mode::Sketch && self.entry.kind.exact() {
-            return px / CSS_PX_PER_MM;
+        if self.to_scale() {
+            let mm = px / CSS_PX_PER_MM;
+            return if self.entry.kind.words() { lettering(mm * CAPITAL) } else { mm };
         }
         let scope = self.scope();
         px * scope.paper_per_unit * scope.units_per_px

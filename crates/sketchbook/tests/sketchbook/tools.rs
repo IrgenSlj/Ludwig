@@ -294,6 +294,33 @@ fn a_size_is_any_number_on_the_wheel_and_reads_as_what_it_draws_on_the_paper() {
 }
 
 #[test]
+fn the_wheel_turns_to_any_size_and_rests_lightly_on_its_stops() {
+    let mut r = Rig::new();
+    let size = |r: &Rig| r.pad.style().pen.size.factor();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.cmd(r#"{"do":"turn","to":12.5}"#);
+    assert_eq!(size(&r), 1.095, "half way from one stop to the next");
+    let at = r.pad.chrome().wheel.unwrap().at;
+    assert!((at - 12.5).abs() < 0.01, "and there the wheel stands: {at}");
+    r.cmd(r#"{"do":"turn","to":12.06}"#);
+    assert_eq!(size(&r), 1.0, "this near a stop it rests on it, so that a size is found again");
+    r.cmd(r#"{"do":"turn","to":12.06,"fine":true}"#);
+    assert_eq!(size(&r), 1.011, "turned finely it takes every size");
+    r.cmd(r#"{"do":"turn","to":-3}"#);
+    assert_eq!(size(&r), 0.125);
+    r.cmd(r#"{"do":"turn","to":99}"#);
+    assert_eq!(size(&r), 16.0, "the ends hold");
+    // The eraser's circle has the same wheel; the hand has none.
+    r.cmd(r#"{"do":"pick","tool":"circle_eraser"}"#);
+    r.cmd(r#"{"do":"turn","to":14}"#);
+    assert_eq!((r.pad.style().radius, size(&r)), (Size::LADDER[14], 16.0));
+    r.cmd(r#"{"do":"pick","tool":"pan"}"#);
+    let before = r.pad.style();
+    r.cmd(r#"{"do":"turn","to":3}"#);
+    assert_eq!(r.pad.style(), before);
+}
+
+#[test]
 fn the_wheel_shows_every_stop_as_drawn_and_a_sample_of_the_line() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"pen"}"#);

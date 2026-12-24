@@ -1,8 +1,8 @@
 // What every part of the pad check shares: the budgets and the list of failed checks.
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget": the input and load times are the gates; the size ceilings only
-// catch unusual growth, such as a stray dependency (owner, 2026-12-16).
-export const BUDGET = { rawBytes: 1040 * 1024, gzipBytes: 392 * 1024, inputP99Ms: 1, loadMs: 1500 };
+// catch unusual growth, such as a stray dependency (owner, 2026-12-16). 392 to 394 KiB for the size wheel (V185): 402,135 bytes.
+export const BUDGET = { rawBytes: 1040 * 1024, gzipBytes: 394 * 1024, inputP99Ms: 1, loadMs: 1500 };
 /** Ludwig's 2D module: 602,405 bytes with the typed commands, 614,417 since every tool says itself what it wants and what can be set of it, which the page said before (V150, 2026-12-24), 633,784 since views have titles and lay themselves out on a page (V160, V161), 650,887 since parts have a material, a number and a level, one question finds them, and a cut is hatched (G2). */
 export const DRAFTING_GZIP = 688 * 1024;
 /** The analysis module (docs/PLANE.md 11.4a). */

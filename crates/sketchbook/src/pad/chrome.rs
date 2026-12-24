@@ -166,13 +166,14 @@ impl SheetView {
     }
 }
 
-/// A size wheel: the control it sets, the stops it turns through, the size a double tap brings it back to, and what
-/// the size drawn now comes to, on the screen (px) and as it lands on the paper (mm; screen mm where the sheet is no
-/// paper).
+/// A size wheel: the control it sets, the stops on it and where between them it stands (`Size::place`), the size a double tap
+/// brings it back to, and what the size drawn now comes to, on the screen (px) and as it lands on the paper (mm; screen mm where
+/// the sheet is no paper).
 #[derive(Clone, Debug, PartialEq)]
 pub struct WheelView {
     pub control: Control,
     pub stops: &'static [Size],
+    pub at: f64,
     pub default: Size,
     pub px: f64,
     pub mm: f64,
@@ -497,6 +498,7 @@ impl ToJson for WheelView {
         out.obj()
             .field("control", &self.control)
             .field("stops", &self.stops)
+            .field("at", &self.at)
             .field("default", &self.default)
             .field("px", &self.px)
             .field("mm", &self.mm)
@@ -507,23 +509,14 @@ impl ToJson for WheelView {
 
 impl Pad {
     fn wheel_view(&self) -> Option<WheelView> {
-        let now = self.style();
+        let mut now = self.style();
         let (control, px) = self.entry.kind.sized(&now)?;
         let mm = self.on_paper(px);
-        let kind = self.entry.kind;
-        let widths = Size::LADDER
-            .iter()
-            .map(|&size| {
-                let mut style = now;
-                match control {
-                    Control::Radius => style.radius = size,
-                    _ => style.pen.size = size,
-                }
-                kind.sized(&style).map_or(0.0, |(_, px)| px)
-            })
-            .collect();
-        let line = kind.sample_line().map(|dashed| if dashed { dash::sample(now.pen.dash) } else { Vec::new() });
-        Some(WheelView { control, stops: &Size::LADDER, default: Size::default(), px, mm, widths, line })
+        let at = now.size(control).place();
+        let widths = self.widths(control, now);
+        let line = self.entry.kind.sample_line();
+        let line = line.map(|dashed| if dashed { dash::sample(now.pen.dash) } else { Vec::new() });
+        Some(WheelView { control, stops: &Size::LADDER, at, default: Size::default(), px, mm, widths, line })
     }
 }
 

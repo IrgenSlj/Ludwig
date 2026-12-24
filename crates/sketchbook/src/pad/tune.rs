@@ -1,22 +1,28 @@
-//! Size and opacity by Alt + drag on the paper (C2), the painter's gesture of the common design editors. The press
-//! keeps its place and shows what the tool in hand draws there at its size; right makes it larger a ladder stop at a
-//! time, down more opaque. A drag changes one value, the one its first clear movement points to; a diagonal changes
-//! neither. The whole drag is one change of the pad's style (and, with a selection, one restyle of it); Esc puts the
-//! values back. Shift stays the quick rule's key and Alt is free in every tool that reads a size; only select reads
-//! Alt, to copy, and select reads no size.
+//! The size a wheel turns ([`Pad::wheeled`], C3), and size and opacity by Alt + drag on the paper (C2), the painter's gesture of
+//! the common design editors. The press keeps its place and shows what the tool in hand draws there at its size; right makes it
+//! larger, ten times finer with Shift, down more opaque. A drag changes one value, the one its first clear movement points to;
+//! a diagonal changes neither. The whole drag is one change of the pad's style (and, with a selection, one restyle of it); Esc
+//! puts the values back. On the press Shift stays the quick rule's key and Alt is free in every tool that reads a size; only
+//! select reads Alt, to copy, and select reads no size.
 
 use super::Pad;
 use crate::gesture::{Button, Phase, PointerInput};
 use crate::tool::catalogue::Control;
 use crate::tool::{Draft, Style, circle_guide};
 use crate::{Point2, Vec2};
-use ludwig_book::layer::{Layer, Own};
+use ludwig_book::layer::{Layer, LayerDef, Own};
 use ludwig_book::paint::{self, Geom, Part};
 use ludwig_book::pen::{Change, Opacity, Size};
+use ludwig_book::view::CSS_PX_PER_MM;
+
+/// A size turned this near to one worth finding again, in ladder stops, rests on it.
+const REST: f64 = 0.1;
+/// How much of its travel a size turned finely takes.
+const FINE: f64 = 0.1;
 
 /// Screen px a drag moves before it takes a value.
 const DECIDE_PX: f64 = 6.0;
-/// Screen px right per ladder stop (a quarter octave): the 28 stops take 672 px.
+/// Screen px right per ladder stop (a quarter octave), each size between two stops on the way: the 28 stops take 672 px.
 const STOP_PX: f64 = 24.0;
 /// Opacity per screen px down: from the faintest to full in 360 px.
 const OPACITY_PER_PX: f64 = 1.0 / 400.0;
@@ -40,11 +46,47 @@ pub(super) struct Tune {
     start: Style,
     kept: (Style, Own),
     axis: Option<Axis>,
+    /// Where the size stands on its ladder, and the pointer's x that brought it there.
+    place: f64,
+    x: f64,
     /// Esc ended it: the rest of the contact is kept from the tool and changes nothing.
     spent: bool,
 }
 
 impl Pad {
+    /// What each stop of the ladder draws with the tool in hand, screen px.
+    pub(super) fn widths(&self, control: Control, mut style: Style) -> Vec<f64> {
+        let mut px = |size| {
+            *style.size(control) = size;
+            self.entry.kind.sized(&style).map_or(0.0, |(_, px)| px)
+        };
+        Size::LADDER.iter().map(|&size| px(size)).collect()
+    }
+
+    /// `style` with the size of the tool in hand at a place on its ladder. Unless it is turned finely it rests on the sizes worth
+    /// finding again: the layer's own weight and those of drawing practice where it draws to scale, else the ladder's stops.
+    pub(super) fn wheeled(&self, mut style: Style, to: f64, fine: bool) -> Style {
+        let Some((control, _)) = self.entry.kind.sized(&style) else { return style };
+        let near = |place: &f64| (place - to).abs() < REST;
+        let rest = if fine {
+            None
+        } else if self.to_scale() {
+            let widths = self.widths(control, style);
+            let place = |weight: &u32| {
+                let px = f64::from(*weight) / 100.0 * CSS_PX_PER_MM;
+                let above = widths.partition_point(|w| *w <= px);
+                let (a, b) = (widths.get(above.wrapping_sub(1))?, widths.get(above)?);
+                Some((above - 1) as f64 + (px - a) / (b - a))
+            };
+            let own = self.under(self.entry).map(|l| l.def.weight);
+            own.iter().chain(&LayerDef::WEIGHTS).filter_map(place).find(near)
+        } else {
+            Some(to.round()).filter(near)
+        };
+        *style.size(control) = Size::at(rest.unwrap_or(to));
+        style
+    }
+
     /// Takes an Alt press on the paper, with the contact it begins, from the tool while the tool in hand reads a
     /// size. While a drag is under way every pointer's input is its own.
     pub(super) fn tune_input(&mut self, e: &PointerInput) -> bool {
@@ -56,12 +98,16 @@ impl Pad {
                 && !self.tool.busy()
                 && self.entry.kind.sized(&self.style).is_some();
             if take {
+                let mut start = self.style();
+                let place = self.entry.kind.sized(&start).map_or(0.0, |(control, _)| start.size(control).place());
                 self.tune = Some(Tune {
                     id: e.id,
                     from: e.at,
-                    start: self.style(),
+                    start,
                     kept: (self.style, self.own_in_hand()),
                     axis: None,
+                    place,
+                    x: e.at.x,
                     spent: false,
                 });
                 self.show_tune(e.at);
@@ -70,7 +116,7 @@ impl Pad {
         };
         match e.phase {
             _ if e.id != t.id || t.spent && e.phase == Phase::Move => {}
-            Phase::Move => self.tune_to(t, e.at),
+            Phase::Move => self.tune_to(t, e.at, e.mods.shift),
             Phase::Up => self.tune_end(true),
             Phase::Cancel => self.tune_end(false),
             Phase::Down => {}
@@ -89,7 +135,7 @@ impl Pad {
         true
     }
 
-    fn tune_to(&mut self, mut t: Tune, at: Point2) {
+    fn tune_to(&mut self, mut t: Tune, at: Point2, fine: bool) {
         let d = at - t.from;
         if t.axis.is_none() && d.length() >= DECIDE_PX {
             let opacity = self.entry.kind.controls().contains(&Control::Opacity);
@@ -104,12 +150,10 @@ impl Pad {
         let mut style = t.start;
         match t.axis {
             Some(Axis::Size) => {
-                let n = (d.x / STOP_PX).round() as i32;
-                let step = |s: Size| (0..n.unsigned_abs()).fold(s, |s, _| s.step(n > 0));
-                match self.entry.kind.sized(&style) {
-                    Some((Control::Radius, _)) => style.radius = step(style.radius),
-                    _ => style.pen.size = step(style.pen.size),
-                }
+                let by = (at.x - t.x) / STOP_PX * if fine { FINE } else { 1.0 };
+                t.place = (t.place + by).max(0.0).min((Size::LADDER.len() - 1) as f64);
+                t.x = at.x;
+                style = self.wheeled(style, t.place, fine);
             }
             Some(Axis::Opacity) => {
                 let f = (t.start.pen.opacity.fraction() + d.y * OPACITY_PER_PX).clamp(0.1, 1.0);

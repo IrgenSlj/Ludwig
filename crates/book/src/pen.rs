@@ -81,8 +81,9 @@ impl Size {
     pub const FINE: Size = Size(550);
     pub const MEDIUM: Size = Size(1000);
     pub const BOLD: Size = Size(1900);
-    /// The stops a size wheel turns through: quarter octaves (2^(k/4) for k = -12..=16, rounded to thousandths) from
-    /// an eighth of the medium's width to sixteen times it. Any size in that range is kept as given.
+    /// The stops a size steps through: quarter octaves (2^(k/4) for k = -12..=16, rounded to thousandths) from
+    /// an eighth of the medium's width to sixteen times it. Any size in that range is kept as given, and a wheel turns
+    /// through them all ([`Size::at`]).
     pub const LADDER: [Size; 29] = [
         Size(125),
         Size(149),
@@ -124,6 +125,23 @@ impl Size {
 
     pub fn factor(self) -> f64 {
         f64::from(self.0) / 1000.0
+    }
+
+    /// Where this size stands on the ladder, in stops from its thin end: between two stops, as far on as it is wider.
+    pub fn place(self) -> f64 {
+        let l = &Self::LADDER;
+        let above = l.partition_point(|s| *s <= self).min(l.len() - 1);
+        let (a, b) = (l[above - 1].0, l[above].0);
+        (above - 1) as f64 + f64::from(self.0 - a) / f64::from(b - a)
+    }
+
+    /// The size at a place on the ladder ([`Size::place`]); past an end, the end.
+    pub fn at(place: f64) -> Size {
+        let l = &Self::LADDER;
+        let place = place.max(0.0).min((l.len() - 1) as f64);
+        let below = (place as usize).min(l.len() - 2);
+        let (a, b) = (f64::from(l[below].0), f64::from(l[below + 1].0));
+        Size((a + (b - a) * (place - below as f64)).round() as u32)
     }
 
     /// The next ladder stop above (`up`) or below this size; past the end, the end.
@@ -425,6 +443,19 @@ mod tests {
         assert!(json::from_str::<Size>(r#""huge""#).is_err());
         assert_eq!(json::to_string(&Size::LADDER[13]), "1.189");
         assert_eq!(json::to_string(&Size::MEDIUM), "1.0");
+    }
+
+    #[test]
+    fn every_size_has_its_place_between_two_stops() {
+        for m in 125..=16_000 {
+            assert_eq!(Size::at(Size(m).place()), Size(m));
+        }
+        for (i, stop) in Size::LADDER.into_iter().enumerate() {
+            assert_eq!((stop.place(), Size::at(i as f64)), (i as f64, stop));
+        }
+        assert_eq!(Size::at(12.5), Size(1095), "as far on as it is wider");
+        assert_eq!((Size::at(-3.0), Size::at(40.0)), (Size(125), Size(16_000)), "past an end, the end");
+        assert_eq!(Size::at(f64::NAN), Size(125));
     }
 
     #[test]

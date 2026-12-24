@@ -177,6 +177,13 @@ impl Default for Style {
     }
 }
 
+impl Style {
+    /// The size that control sets: the circle eraser's, or the pen's.
+    pub(crate) fn size(&mut self, control: catalogue::Control) -> &mut Size {
+        if control == catalogue::Control::Radius { &mut self.radius } else { &mut self.pen.size }
+    }
+}
+
 /// New item ids: a per-pad prefix and a counter, skipping ids the sheet already has.
 #[derive(Clone, Debug)]
 pub struct Ids {

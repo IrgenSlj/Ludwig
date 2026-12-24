@@ -32,6 +32,20 @@ fn right_makes_the_line_larger_a_stop_each_24_px_and_left_smaller_drawing_nothin
 }
 
 #[test]
+fn between_two_stops_the_drag_takes_every_size_and_shift_makes_it_ten_times_finer() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"brush"}"#);
+    alt_drag(&mut r, (300.0, 300.0), (318.0, 301.0));
+    assert_eq!(r.pad.style().pen.size.factor(), 1.142, "three quarters of a stop in 18 px");
+    r.cmd(r#"{"do":"style","size":1}"#);
+    r.mods.shift = true;
+    alt_drag(&mut r, (300.0, 300.0), (480.0, 301.0));
+    r.mods.shift = false;
+    assert_eq!(r.pad.style().pen.size.factor(), 1.142, "and in 180 px with Shift");
+    assert_eq!(r.items(), 0);
+}
+
+#[test]
 fn down_makes_it_more_opaque_and_one_drag_changes_one_value() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"pen"}"#);

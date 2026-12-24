@@ -149,6 +149,7 @@ export class Column {
     if (!this.anchor) return false;
     const anchor = this.anchor;
     this.anchor = null;
+    this.wheel?.finely(false);
     this.wheel = null;
     this.previewed = false;
     this.stay();
@@ -177,8 +178,8 @@ export class Column {
   }
 
   /** Follows the held pointer: a key under it wins; else each step of travel up or down moves one row on. */
-  drag(x, y) {
-    if (this.wheel) return this.wheel.drag(x, y);
+  drag(x, y, shift) {
+    if (this.wheel) return this.wheel.drag(x, y, shift);
     const w = this.walk;
     if (!w) return;
     let hot = this.at(x, y);
@@ -282,7 +283,7 @@ export function bind(el, column, { tap, open, preview = null }) {
   el.addEventListener('pointermove', (e) => {
     if (hold && e.pointerId === hold.pointer) {
       hold.y = hold.opened ? hold.y : e.clientY;
-      if (hold.opened) column.drag(e.clientX, e.clientY);
+      if (hold.opened) column.drag(e.clientX, e.clientY, e.shiftKey);
     }
   });
   el.addEventListener('pointerup', (e) => {
