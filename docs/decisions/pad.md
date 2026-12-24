@@ -2,6 +2,34 @@
 
 How the Pad's tools, instruments and keys behave in the hand. The index is [DECISIONS.md](../DECISIONS.md).
 
+## G6, one answer to what lies inside: its receipt (V155, 2026-12-24)
+
+- **Done:** `plane/src/nest.rs` says how one closed outline lies to another, for lines, arcs and free curves: out, inside (touching or
+  not) or the same. The inner outline is cut where it meets the outer one, and one point of each run tells its side. Hatch, cut
+  paper, Extrude and Revolve ask it. 2,000 random pairs agree with the faces of the arrangement.
+- **Mended by it:** a ring is hatched when the faces in its hole share the hole's edge, where nothing was kept and nothing said; a hole
+  hatched already is cut out once, not twice.
+- **A hole is called by the part that stands on the same path**, to the hand and to a program. Extrude still finds its holes itself.
+- **Not moved, with reasons:** the face under a point is the arrangement's own question. A DXF file's outlines overshoot each other a
+  little, so its reader goes by most corners. `crates/qualify/tests/qualify/inside.rs` lists who asks about points alone.
+- **Files a new command touches:** 11, as after G4. **Speed:** a hover over 37 outlines of 200 points takes 2.3 ms, 2.2 before. **Tests:** 154 s in the
+  full check, with other programs running. **Lines:** 523 in and 88 out, tests counted in.
+
+## G5, hand tools with one core: its receipt (V155, V163, 2026-12-24)
+
+- **Done:** a tool that picks lists its steps (`drafting/src/steps.rs`): what it takes next, and what it does with it. One part
+  finds, shows, takes numbers and lets go, so Tab, a typed number, Enter, Esc and undo act alike in every tool. All that pick moved in
+  groups, each held before by a file of what it shows at every step (`tests/drafting/held/`). Six keep their own way, each with
+  its reason in `crates/qualify/tests/qualify/hands.rs`: they are drawn in one stroke, or pick nothing.
+- **One reach** (`sketchbook/src/taps.rs`): 6 px for what lies under the pointer, 10 for what a tool looks for, 20 for a finger.
+- **A finger:** two fingers zoom in the middle of a tool and keep its picks; where a hint names a key of the keyboard, a small key
+  stands there (Done, Cancel, Close, Delete, Next); on a narrow screen the hint wraps. `tools/pad-check/touch.mjs` drives a phone
+  and a tablet with fingers alone.
+- **It says what the drawing does not show:** section, elevation, floor plan, break, equal parts, boundary and laser. Mirror needs no
+  words, as its image is seen.
+- **Files a new command touches:** 11, as after G4; the held steps are written again by one line. **Lines:** 1,741 out and 1,591 in,
+  tests counted in. **Speed:** one step of all the tools 176.6 µs before, 177.3 after.
+
 ## An instrument moves from its body and turns about a centre mark (D15, D16, D17, 2026-12-16)
 
 The owner: no move key, just press anywhere and drag; the rotate key had become small, with a plus; rotation and

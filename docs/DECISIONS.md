@@ -155,6 +155,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## Pad tools, instruments and interaction: [decisions/pad.md](decisions/pad.md)
 
 - The section hatch's material is a value on the hatch key, its choices a grid by group (V29, 2026-12-16)
+- G6, one answer to what lies inside: its receipt (V155, 2026-12-24)
+- G5, hand tools with one core: its receipt (V155, V163, 2026-12-24)
 - An instrument moves from its body and turns about a centre mark (D15, D16, D17, 2026-12-16)
 - Round glasses and a cocktail glass: lenses drawn again, not copied (D10, D11, 2026-12-13)
 - Measure is a plain dimension in the pad (G4, 2026-12-12)

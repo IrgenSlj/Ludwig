@@ -13,8 +13,8 @@ groups of features get one core each now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: G5, hand tools with one core.** G1, views, G2, data, G3, sizes, and G4, commands, are done: their receipts are in the decisions of
-  [the views](docs/decisions/views.md), [the data](docs/decisions/data.md) and [the agent](docs/decisions/agent.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
+- **Next step: G7, one way to write a curve.** G1, views, G2, data, G3, sizes, G4, commands, G5, hand tools, and G6, inside, are done: their receipts are in the
+  decisions of [the views](docs/decisions/views.md), [the data](docs/decisions/data.md), [the agent](docs/decisions/agent.md) and [the pad](docs/decisions/pad.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -47,11 +47,18 @@ touches (29 for the floor plan; under 12 is the goal), the tests' time, the line
 
 | Group | Now | Done when |
 |---|---|---|
-| G5 Hand tools | 39 exact tools run steps of their own; the reach is 10 px in some, 6 or 4 in others | A tool lists its steps; one part picks, hints, takes numbers and says what happened, with a finger's own reach. Three tools move first and are compared, then the other 36 are decided on. Tried by touch on a tablet and a phone, where nothing rests on a pen or on hovering |
-| G6 Inside | Three pieces of code say what lies inside an outline | `plane` answers for every exact shape. Extrude names its holes; a hatch on a ring with faces that share its edge works |
 | G7 Curves | One arc is described in at least four ways between 2D and 3D | In one. This opens X13, X14's loft and sweep, and K6 |
 
-G1 Views, G2 Data, G3 Sizes and G4 Commands are done. After G7 come the small comments that are left, then sections 2 to 5 in order.
+G1 Views, G2 Data, G3 Sizes, G4 Commands, G5 Hand tools and G6 Inside are done. After G7 come the small comments (SC1 to SC4), then sections 2 to 5 in order.
+
+**The small comments that are left** (V155; each is checked in the code first, and one that is mended already is only struck):
+
+| Step | Comments | Done when |
+|---|---|---|
+| SC1 The hand's start | Move and Join with nothing picked refuse; Extrude wants its depth before its outline; Rotate jumps at the first move; a switch reads as a state ("Keep originals"); the page opens with the last tool in hand; words such as "aperture" and "+X" | The tool is taken and asks; pick, then type or drag the height; the turn starts where the drag does; a switch shows on or off; Select is in hand; plain words |
+| SC2 The 3D view | `z` shows nothing more; orbit is fast and slides; nine lines of text over a small model; Revolve refuses a construction line; Shell and Rim call the top "Front" | `z` fits every part, orbit turns about the middle of what is seen, one line until a part is picked, the construction line is an axis, and a side is called as it is seen |
+| SC3 Values and lists | A change of a picked thing changes what is drawn next; a picked fill shows the pen's opacity; the mode bar moves 40 px; a list closes on a slanted move; Share is red | The values are the picked thing's own and change only it; nothing moves under the pointer; lists stay open on the way to them |
+| SC4 Sketch and Art | A fast compass draws corners; the template comes in half; print must start inside; slivers; instruments pile up; notes don't wrap; a fill slides off its outline; a dimension by clicks says nothing | True arcs; the template whole; a pull may start outside; almost no area is nothing; one instrument at a time, put away by its key; notes wrap; a fill moves with its outline; words for the dimension |
 
 **The steps the groups take in:**
 
