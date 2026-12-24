@@ -83,12 +83,17 @@ fn serve(turns: Vec<Value>) -> (String, Requests) {
             log.lock().unwrap().push(request);
             write!(socket, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: text/event-stream\r\n\r\n")
                 .unwrap();
-            for block in stream.as_bytes().chunks(17) {
-                write!(socket, "{:X};step=test\r\n", block.len()).unwrap();
-                socket.write_all(block).unwrap();
-                socket.write_all(b"\r\n").unwrap();
-            }
+            let marked = stream.find("[DONE]").unwrap() + "[DONE]".len();
+            let mut sent = 0;
+            let mut send = |block: &[u8]| {
+                sent += block.len();
+                write!(socket, "{:X};step=test\r\n", block.len())?;
+                socket.write_all(block)?;
+                socket.write_all(b"\r\n")
+            };
+            let end = stream.as_bytes().chunks(17).try_for_each(&mut send);
             // The client may leave at the stream's end marker, before the body's own end.
+            assert!(end.is_ok() || sent >= marked, "the client left before the stream's end: {end:?}");
             let _ = socket.write_all(b"0\r\nX-Test: done\r\n\r\n");
         }
     });
