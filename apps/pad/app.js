@@ -380,7 +380,8 @@ async function main() {
     if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const k = chord(e);
     const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
-    if (bound) act(bound.id, k);
+    // A letter held a little long starts its command once: C would close the line and then start a circle.
+    if (bound) (e.repeat && /^(shift\+)?[a-z]$/.test(k)) || act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Escape') windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;

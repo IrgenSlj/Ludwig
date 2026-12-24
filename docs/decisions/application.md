@@ -447,3 +447,19 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Tests:** `crates/drafting/tests/drafting/typed_places.rs`: for every 2D tool in each of its ways a typed place leaves the same book,
   words and tool as a tap there; 28 typed drawings equal the call's; lengths, measures, turns between hand and line, and each
   refusal. `tools/pad-check/line.mjs` types them with real keys.
+
+## A key belongs to its command and works where the command does (V150, T4, 2026-12-24)
+
+- **Decision (owner):** with the command line closed one key starts a command at once, by mode and program; while it is open letters go to
+  the line. `F` stays full screen in 2D too, so Fillet is `I`.
+- **How:** the key is part of the command's row (`ops` `Key`). The modes already say where a row runs, so no list of keys by mode
+  exists. Where two commands of one mode want a letter, the row names its modes (`only`). The session sends the keys that act now,
+  and the words beside each name on the screen: the letter, or the short name while the line is open.
+- **Decided without the owner:**
+  - Shift with a letter is the command's relative (`L` line, `Shift L` polyline), so one letter is learnt for two commands.
+  - A letter that is also a short name means the same command both ways; `V` and `F` differ, as those keys are the owner's.
+  - `C` closes the line in hand and else starts a circle. A held letter counts once, or C would do both.
+  - `E` starts Extrude in 2D, where there is no eraser. `D` is Dimension there; the default colours keep it in Sketch and Art.
+  - In a mode of one's own with two commands of one letter the first has it, and only that one shows it.
+- **Tests:** `crates/ops/tests/ops/registry.rs` refuses a key twice in a mode and writes the list in `docs/COMMANDS.md`;
+  `crates/drafting/tests/drafting/shortcuts.rs` presses every key in every mode; `tools/pad-check/shortcuts.mjs` does it with real keys.

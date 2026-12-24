@@ -167,7 +167,11 @@ impl Pad {
         for g in Self::all_groups(self.program.modes[0]).filter(|_| self.offering) {
             let built = |r: &CommandSpec| self.seen(r) && self.catalogue.entries().iter().any(|e| e.cmd == r);
             let new = |r: &CommandSpec| !offers.iter().any(|o| o.rows.iter().any(|e| e.id == r.id));
-            let rows = g.rows.iter().filter(|r| built(r) && new(r)).map(|r| EntryView { id: r.id, name: r.name });
+            let rows = g.rows.iter().filter(|r| built(r) && new(r)).map(|r| EntryView {
+                id: r.id,
+                name: r.name,
+                by: String::new(),
+            });
             let rows: Vec<_> = rows.collect();
             match offers.iter_mut().find(|o| o.name == g.name) {
                 Some(same) => same.rows.extend(rows),

@@ -30,7 +30,7 @@ export class Tools {
       k.classList.toggle('latched', on && s.latched);
       k.classList.toggle('out', g.entries.some((e) => s.desk.includes(e.id)));
       k.setAttribute('aria-label', `${g.name}: ${entry.name}`);
-      k.title = `${entry.name} · hold for ${g.name.toLowerCase()}`;
+      k.title = `${entry.name}${entry.by && ` (${entry.by})`} · hold for ${g.name.toLowerCase()}`;
       // The group's own icon (Modify, Issue) until one of its tools is picked, then the tool it gives; the group's
       // icon also where the tool has none.
       const shows = !g.used && keyIcon(g.id, true) ? g.id : g.last;
@@ -73,7 +73,7 @@ export class Tools {
           'aria-pressed': String(e.id === s.current),
           onclick: () => this.pick(e.id),
         },
-        `${keyIcon(e.id)}<span class="name">${esc(e.name)}</span>`,
+        `${keyIcon(e.id)}<span class="name">${esc(e.name)}${e.by && `<kbd>${esc(e.by)}</kbd>`}</span>`,
       ),
     );
     this.column.show(this.keys.get(id), items, { focus, label: g.name, preview });

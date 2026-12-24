@@ -25,14 +25,17 @@ use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
+use crate::tool::catalogue::Entry;
 use crate::tool::talk::Talk;
 use crate::tool::{Status, Style};
-use ludwig_ops::{Display, REST};
+use ludwig_ops::{Display, Key, REST};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EntryView {
     pub id: &'static str,
     pub name: &'static str,
+    /// What starts it now: its key, or its short name while the command line is open. Empty where there is none.
+    pub by: String,
 }
 
 /// A key that runs a command: its chord (`ludwig_ops::Key::chord`), whether it acts only over the canvas.
@@ -294,7 +297,7 @@ pub struct Notice {
 
 impl ToJson for EntryView {
     fn write(&self, out: &mut Out) {
-        out.obj().field("id", &self.id).field("name", &self.name);
+        out.obj().field("id", &self.id).field("name", &self.name).field("by", &self.by);
     }
 }
 
@@ -429,17 +432,40 @@ impl Pad {
         same.then(|| CopiesView { of: block.head.meta.id.clone(), fit: first.fit.clone(), items: items.clone() })
     }
 
-    /// The keys of the commands the pad hosts.
+    /// The keys that act now, each once: what works on the line in hand first. Letters go to the command line while it is
+    /// open. A mode of one's own may hold two commands of one letter; the first has it.
     fn keys(&self) -> Vec<KeyView> {
-        let mut keys = Vec::new();
-        let typing = self.line_open();
-        for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c)) {
-            // Letters go to the command line while it is open.
-            for k in c.keys.iter().filter(|k| !typing || k.primary || k.key.len() > 1) {
-                keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
+        let (typing, drawing) = (self.line_open(), self.tool.closes());
+        let mut keys: Vec<KeyView> = Vec::new();
+        for in_hand in [true, false] {
+            for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c) && self.seen(c)) {
+                let acts = |k: &&Key| {
+                    k.in_hand == in_hand
+                        && (drawing || !in_hand)
+                        && k.acts_in(self.mode)
+                        && (!typing || k.primary || k.key.len() > 1)
+                };
+                for k in c.keys.iter().filter(acts) {
+                    let chord = k.chord();
+                    if keys.iter().all(|other| other.chord != chord) {
+                        keys.push(KeyView { chord, id: c.id, canvas: k.canvas });
+                    }
+                }
             }
         }
         keys
+    }
+
+    /// What starts an entry now, as the screen says it beside the name.
+    fn reach(&self, e: &Entry, keys: &[KeyView]) -> String {
+        if e.id != e.cmd.id {
+            return String::new();
+        }
+        if self.line_open() {
+            return e.cmd.alias.into();
+        }
+        let acts = |k: &&Key| keys.iter().any(|v| v.id == e.cmd.id && v.chord == k.chord());
+        e.cmd.keys.iter().find(acts).map(Key::label).unwrap_or_default()
     }
 }
 
@@ -515,13 +541,17 @@ impl Pad {
     pub fn chrome(&self) -> Chrome {
         let current = self.current();
         let current_group = self.group_of(current);
+        let keys = self.keys();
         let groups = self
             .rail()
             .filter_map(|g| {
                 let last = self.last_in(g)?;
                 let held = current_group.is_some_and(|c| std::ptr::eq(c, g));
                 let on = held && (current.cmd != REST || std::ptr::eq(last, current));
-                let entries = self.entries_of(g).map(|e| EntryView { id: e.id, name: e.name }).collect();
+                let entries = self
+                    .entries_of(g)
+                    .map(|e| EntryView { id: e.id, name: e.name, by: self.reach(e, &keys) })
+                    .collect();
                 let used = self.last.contains_key(g.id);
                 Some(GroupView { id: g.id, name: g.name, last: last.id, on, used, entries })
             })
@@ -551,7 +581,7 @@ impl Pad {
             modes: self.modes(),
             own_modes: self.own_views(),
             offer: self.offer(),
-            launch: self.program.launches.map(|r| EntryView { id: r.id, name: r.name }),
+            launch: self.program.launches.map(|r| EntryView { id: r.id, name: r.name, by: String::new() }),
             style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),
@@ -577,7 +607,7 @@ impl Pad {
                 .filter(|e| e.aid().is_some_and(|a| self.instruments.desk.has(a)))
                 .map(|e| e.id)
                 .collect(),
-            keys: self.keys(),
+            keys,
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),

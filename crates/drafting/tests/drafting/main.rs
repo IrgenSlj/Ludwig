@@ -51,6 +51,7 @@ mod rig;
 mod section;
 mod section_line;
 mod shapes;
+mod shortcuts;
 mod smooth_curve;
 mod split;
 mod straight_shapes;
