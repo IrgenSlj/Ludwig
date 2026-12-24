@@ -304,6 +304,27 @@ proptest! {
     }
 }
 
+/// The edges of this ring are nearer than their chords bow, and get one part more or less: drawn as coarsely as asked, a
+/// triangle looked the wrong way. Found by the case above, about once in 57,000 shapes.
+#[test]
+fn a_shallow_ring_is_drawn_finer_where_its_chords_would_cross() {
+    let r = vec![
+        ((167.30719316348976, 0.0), Span::Line),
+        ((165.75801038850176, 1.0), Span::Line),
+        ((2.0, 1.0), Span::Line),
+        ((2.0, 0.0), Span::Line),
+    ];
+    let body = about_y(&[r], Some(2.960899054062883)).unwrap().body;
+    let drawn = body.draw(Fineness { bow: 3.693843723263473, turn: 0.5 }).unwrap();
+    for f in &drawn.faces {
+        for t in &f.triangles {
+            let [a, b, c] = t.map(|i| f.points[i]);
+            let front = (b - a).cross(c - a);
+            assert!(t.iter().all(|i| front.dot(f.normals[*i].vec()) > 0.0), "{a:?} {b:?} {c:?}");
+        }
+    }
+}
+
 /// A ring a hair from a ball, and a cone a hair from flat or from upright: a ray must not take their far side for a graze.
 #[test]
 fn a_point_is_told_inside_a_shape_a_hair_from_a_simpler_one() {

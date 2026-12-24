@@ -177,7 +177,13 @@ impl Body {
             drawn.points.extend(a.into_iter().chain(b));
             below = above;
         }
-        Some(drawn)
+        // Where two rows are nearer than a chord bows, and one has a part more, the chord may pass under the other row.
+        let turned_over = |t: &[usize; 3]| {
+            let [a, b, c] = t.map(|i| drawn.points[i]);
+            let front = (b - a).cross(c - a);
+            t.iter().any(|i| front.dot(drawn.normals[*i].vec()) < 0.0)
+        };
+        (!drawn.triangles.iter().any(turned_over)).then_some(drawn)
     }
 
     /// How many parts a coedge is drawn in.
