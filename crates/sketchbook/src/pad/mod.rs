@@ -61,6 +61,7 @@ mod steps;
 mod summary;
 mod tune;
 mod zoom;
+mod zooming;
 
 pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
@@ -202,6 +203,10 @@ pub struct Pad {
     own: (Option<LayerId>, Own),
     /// Where the view was on the stacks of sheets left before.
     away: Vec<(sheets::Stack, Viewport)>,
+    /// What the view was fitted to, while it stands so.
+    fitted: Option<zoom::Fitted>,
+    /// Zoom waits for what to show.
+    zooming: Option<zooming::Zooming>,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
     /// How the next paper sheet and the next trace sheet are cut.
@@ -280,6 +285,8 @@ impl Pad {
             sheet: SheetId("sheet-1".into()),
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             room: Vec2::ZERO,
+            fitted: None,
+            zooming: None,
             lift: LiftOn::default(),
             stabilization: None,
             recognizer: Recognizer::new(LiftOn::default()),
@@ -412,7 +419,7 @@ impl Pad {
         if input.phase == Phase::Down {
             self.hand_on();
         }
-        if self.wakes(input) || self.desk_input(input) || self.tune_input(input) {
+        if self.wakes(input) || self.zoom_input(input) || self.desk_input(input) || self.tune_input(input) {
             return self.finish_call();
         }
         // A press that sends the values home, and its series, never latches the pen.

@@ -8,9 +8,18 @@ pub static SELECT: C =
 pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P").keys(&[Key::canvas("p")]);
 pub static ZOOM_FIT: C =
     C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant).alias("ZF").keys(&[Key::primary("0")]);
+/// Waits for a letter, A, S, W or H, for the four below, or for a window drawn by hand; again, or with Enter, it is the
+/// selection or all. The pad does that at once.
+pub static ZOOM: C = C::new("zoom", "Zoom", F::View, T::Look, L::Instant).alias("Z").keys(&[Key::canvas("z")]);
+/// All that is on the sheet, a page with its paper.
+pub static ZOOM_ALL: C = C::new("zoom_all", "Zoom all", F::View, T::Look, L::Instant).alias("ZA");
 /// What is selected in the window, or with nothing selected all that is on the sheet.
 pub static ZOOM_SELECTION: C =
-    C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant).keys(&[Key::canvas("z")]);
+    C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant).alias("ZS").words("zoom selected");
+/// The part of the drawing in a window drawn by hand, as large as it can be seen.
+pub static ZOOM_WINDOW: C = C::new("zoom_window", "Zoom window", F::View, T::Look, L::Instant).alias("ZW");
+/// The view a drawing opens with: what the person set, else a page whole, or the main drawing of a model.
+pub static ZOOM_HOME: C = C::new("zoom_home", "Zoom home", F::View, T::Look, L::Instant).alias("ZH");
 /// Keeps how the sheet stands now as the view it opens with and Zoom fit goes to; the same again lets it go.
 pub static SET_HOME: C = C::new("set_home", "Set home view", F::View, T::Look, L::Instant)
     .alias("HV")
@@ -91,7 +100,11 @@ pub static ROWS: &[&C] = &[
     &SELECT,
     &PAN,
     &ZOOM_FIT,
+    &ZOOM,
+    &ZOOM_ALL,
     &ZOOM_SELECTION,
+    &ZOOM_WINDOW,
+    &ZOOM_HOME,
     &SET_HOME,
     &FULL_SCREEN,
     &PRESENT,

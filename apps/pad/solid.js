@@ -6,6 +6,7 @@
 
 import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
+import { Frame } from './frame.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -14,11 +15,13 @@ const mm = (n) => String(Number(n.toFixed(3)));
 const size = (r) => `${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³`;
 const faulty = (r) => !r.checked || r.apart?.length;
 /** The moves of the view, by the number the module takes (`Move::of`). */
-const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7 };
+const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, PART: 8 };
 /** So far the key turns the solids, degrees: to the next corner. */
 const CORNER = 45;
 /** Two of the places, by their order in `view::From::ALL`: what a view is called once it was turned. */
 export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
+/** The kept view that Home goes to, where a book has one of this name. */
+const HOME = 'Home';
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -126,24 +129,38 @@ export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them, `figures()` the lines drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
-   * `pick(picked)` when a part is picked, `{ part, place }`, or null where nothing lies; `about` is the panel of the part that is picked.
+   * `pick(picked)` when a part is picked, `{ part, place }`, or null where nothing lies; `about` is the panel of the part that is picked;
+   * `framed()` when the window that Zoom waits for is drawn.
    */
-  constructor(doc, { parts, figures, say, came, named, pick, about }) {
+  constructor(doc, { parts, figures, say, came, named, pick, about, framed }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
-    Object.assign(this, { parts, figures, say, came, named, pick, about });
+    Object.assign(this, { parts, figures, say, came, named, pick, about, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
+    this.touched = false; // the last press on a view was on one of 3D's
+    doc.addEventListener('pointerdown', ({ target }) => {
+      if (target.closest?.('.eye')) this.touched = true;
+      else if (target.closest?.('canvas')) this.touched = false;
+    }, true);
+    this.waits = false; // Zoom waits for a window to be drawn, or a letter
+    this.frame = null; // that window, being drawn
     this.names = []; // the kept views, as the module read them from the book
     this.labels = []; // what elements can be coloured by, each with its `id` and `name`
-    /** What the zoom keys do while 3D has the window, by the command's id. */
+    const fit = () => this.move(MOVE.FIT);
+    /** What the zoom keys do in a view of 3D, by the command's id. */
     this.keys = {
       zoom_in: () => this.closer(CLOSER),
       zoom_out: () => this.closer(1 / CLOSER),
-      zoom_fit: () => this.move(MOVE.FIT),
-      zoom_selection: () => this.move(MOVE.FIT),
+      zoom_fit: fit,
+      zoom_all: fit,
+      zoom_selection: () => {
+        const at = this.rows.findIndex((r) => r.id === this.picked?.part);
+        at < 0 ? fit() : this.move(MOVE.PART, at);
+      },
+      zoom_home: () => (this.names.includes(HOME) ? this.go(this.eye, HOME) : fit()),
       orbit: (right = CORNER, up = 0) => this.move(MOVE.TURN, right, up),
     };
     this.x = null; // the module's exports, once it was needed
@@ -162,6 +179,11 @@ export class Solids {
       this.paint();
       this.changed();
     });
+  }
+
+  /** Whether the zoom keys are for a view of 3D: the one last touched, or none of 2D is in sight. */
+  get near() {
+    return this.alone || (this.on && this.touched);
   }
 
   get on() {
@@ -424,6 +446,27 @@ export class Solids {
     const turned = (by[0] === MOVE.ORBIT || by[0] === MOVE.TURN) && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
     if (v.kept !== undefined || turned) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
     this.again();
+  }
+
+  /** What a drag of the zoom key asks of a drawing, for a view of 3D. */
+  steer({ do: what, k, dx, dy }) {
+    what === 'zoom' ? this.closer(k) : this.move(MOVE.PAN, dx, dy);
+  }
+
+  /** Zoom waits in the session for a window (`pad/zooming.rs`), or it does no more. */
+  wait(on) {
+    this.waits = on;
+    if (on) return;
+    this.frame?.remove();
+    this.frame = null;
+  }
+
+  /** The window is drawn: what is in it fills the view. */
+  fill({ size, middle }) {
+    const [, , w, h] = this.eye.box;
+    this.move(MOVE.PAN, w / 2 - middle[0], h / 2 - middle[1]);
+    this.closer(Math.min(w / Math.max(size[0], 1), h / Math.max(size[1], 1)));
+    this.framed();
   }
 
   /** Zooms on the middle of the view. */
@@ -766,11 +809,16 @@ export class Solids {
       if (!touch()) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
+      if (this.waits && e.button === 0) {
+        if (this.frame?.el !== el) this.wait(true), (this.frame = new Frame(el, here(e)));
+        return;
+      }
       pointers.set(e.pointerId, here(e));
       const pan = e.button !== 0 || e.shiftKey;
       press = pointers.size === 1 ? { at: here(e), pan, moved: pan } : { ...press, moved: true };
     });
     el.addEventListener('pointermove', (e) => {
+      if (this.frame?.el === el) return this.frame.to(here(e));
       const was = pointers.get(e.pointerId);
       if (!was) return;
       const now = here(e);
@@ -789,6 +837,7 @@ export class Solids {
       pointers.set(e.pointerId, now);
     });
     const up = (e) => {
+      if (this.frame?.el === el) return this.frame.drawn && this.fill(this.frame);
       if (!pointers.delete(e.pointerId) || pointers.size) return;
       if (e.type === 'pointerup' && !press.moved && this.x) {
         this.x.solid_look(this.eye.n);

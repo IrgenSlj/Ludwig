@@ -3,6 +3,7 @@
 //! drawn aside by nothing, so the same drawing by hand, by line and by call is the same to the bit.
 
 use super::Pad;
+use super::zooming::WANTS;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::talk::{Step, Talk, Val};
@@ -107,7 +108,7 @@ pub(super) struct Places {
     /// The last place taken on this sheet, by hand or typed.
     last: Option<Point2>,
     /// Where the pointer is, screen px: a mouse or a pen, as a finger is nowhere once it is lifted.
-    pointer: Option<Point>,
+    pub(super) pointer: Option<Point>,
     /// What the hand last pointed with.
     hand: Option<Pointer>,
     half: Option<Half>,
@@ -237,6 +238,9 @@ impl Pad {
 
     /// What can be typed now, for the empty line to say.
     pub(super) fn takes(&self, talk: &Talk) -> String {
+        if self.zoom_waiting() {
+            return WANTS.into();
+        }
         if self.life.current() == REST {
             return "Type a command".into();
         }

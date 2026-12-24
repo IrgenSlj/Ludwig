@@ -195,7 +195,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_ne!(host.looks(), was, "turned by degrees, as typed");
     host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
     assert_eq!(host.looks(), was, "and back");
-    assert_eq!(Move::of(8, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(9, 0.0, 0.0, 0.0), None);
 }
 
 /// Four views of a split window: each is moved on its own, over one set of solids.
@@ -290,6 +290,23 @@ fn a_round_opening_shows_as_one() {
     let ends = |p: &Value| ["from", "to", "span"].map(|k| p[k].as_u64().unwrap());
     let [from, to, _] = ends(&picks[0]);
     assert!(picks.iter().all(|p| ends(p) == ends(&picks[0])) && to - from == 3 * round as u64, "{:?}", picks[0]);
+}
+
+#[test]
+fn one_part_fills_the_view_and_one_that_is_not_there_is_all_of_them() {
+    let (mut host, mut book) = opened();
+    let far = frame(&[], vec![Frame::plan(Point3::new(20_000.0, 0.0, 0.0))]);
+    edit(&mut book, vec![Edit::AddPart { id: PartId("far".into()), def: far }]);
+    follow(&mut host, &book);
+    host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap()); // from above
+    let all = host.looks();
+    let amid = |host: &Host| serde_json::from_str::<Value>(&host.pick(400.0, 300.0)).map(|v| v["part"].clone()).ok();
+    assert_eq!(amid(&host), None, "nothing lies between the two");
+    host.turn(Move::of(8, 1.0, 0.0, 0.0).unwrap());
+    assert_eq!(amid(&host), Some(json!("far")));
+    host.turn(Move::of(8, 2.0, 0.0, 0.0).unwrap());
+    assert_eq!(host.looks(), all);
+    assert_eq!(Move::of(8, 0.5, 0.0, 0.0), None);
 }
 
 #[test]

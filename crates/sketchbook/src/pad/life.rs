@@ -2,6 +2,7 @@
 //! module carries out its steps on the pad: keep or drop what the tool has in progress, take a tool in hand, lay
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
+use super::zooming::WAYS;
 use super::{Pad, PadError};
 use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
 use crate::tool::{Act, Outcome, Select, Tool};
@@ -13,9 +14,10 @@ use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps};
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
 /// client does it.
 type Run = Option<fn(&mut Pad, &str)>;
+pub(super) type Instant = (&'static CommandSpec, Run);
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 26] = [
+static INSTANTS: [Instant; 27] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -26,6 +28,7 @@ static INSTANTS: [(&CommandSpec, Run); 26] = [
             }
         }),
     ),
+    (&s::ZOOM, Some(|p, _| p.zoom_key())),
     (&s::ZOOM_SELECTION, Some(|p, _| p.show_all())),
     (&s::SET_HOME, Some(|p, _| p.set_home())),
     (&s::FULL_SCREEN, Some(|p, _| p.full = !p.full)),
@@ -57,6 +60,11 @@ static INSTANTS: [(&CommandSpec, Run); 26] = [
     (&s::OPEN, None),
 ];
 
+/// Those, and the other ways of Zoom.
+fn instants() -> impl Iterator<Item = &'static Instant> {
+    INSTANTS.iter().chain(WAYS.iter().map(|(_, way)| way).filter(|(c, _)| **c != s::ZOOM_SELECTION))
+}
+
 /// What a program's row does by hand with nothing said beside it.
 type Bare = fn(&mut Pad) -> Result<(), PadError>;
 
@@ -75,7 +83,7 @@ pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpe
             rail.push(e.cmd);
         }
     }
-    for (c, _) in &INSTANTS {
+    for (c, _) in instants() {
         if !rail.contains(c) {
             rail.push(c);
         }
@@ -85,7 +93,7 @@ pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpe
 
 /// Whether the pad runs this row at once, and the client does where the mode shows no drawing.
 pub(super) fn is_instant(row: &CommandSpec) -> bool {
-    INSTANTS.iter().any(|(c, _)| *c == row)
+    instants().any(|(c, _)| *c == row)
 }
 
 /// Whether the row is the client's to run: it has the files.
@@ -97,6 +105,7 @@ impl Pad {
     /// Picks an entry by id as the mode takes it, or a group of the mode by id: its last used entry. The key of the
     /// tool in hand, tapped again, puts it down: the pad rests in select.
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
+        self.zoom_ends();
         let entry = self
             .catalogue
             .find_in(self.mode, name)
@@ -116,6 +125,8 @@ impl Pad {
     /// Runs a command of the table by id, or a rail entry by its own. A command the rail offers in variants (the
     /// eraser's ways) runs as the variant last picked.
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
+        // Z twice.
+        let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
         if let Some(e) = row {
             let last = self.group_of(e).and_then(|g| self.last_in(g)).filter(|l| l.cmd == e.cmd);
@@ -126,7 +137,7 @@ impl Pad {
             self.start(e);
             return Ok(());
         }
-        let (cmd, _) = INSTANTS.iter().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
+        let (cmd, _) = instants().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
         let steps = self.life.step(Input::Start(cmd));
         self.carry(steps, None, key)
     }
@@ -248,6 +259,9 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
+        if self.zoom_ends() {
+            return self.show_all();
+        }
         if self.go_on() || !self.works() || self.life.current() == REST && !self.tool.busy() && self.again() {
             return;
         }
@@ -260,7 +274,8 @@ impl Pad {
     /// again, on what is selected (B25, V149). Held, the button brings the values (C7), and a quick click sends them home.
     pub(super) fn aside(&mut self) {
         let resting = self.life.current() == REST;
-        if !self.works()
+        if self.zoom_ends()
+            || !self.works()
             || self.presenting
             || self.values_home()
             || self.go_on()
@@ -289,7 +304,7 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.line.asks.take().is_some() || self.places.let_half_go() {
+        if self.zoom_ends() || self.line.asks.take().is_some() || self.places.let_half_go() {
             return;
         }
         // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
@@ -348,7 +363,7 @@ impl Pad {
                     }
                 }
                 Step::Run(cmd) => {
-                    let run = INSTANTS.iter().find(|(c, _)| *c == cmd).and_then(|(_, run)| *run);
+                    let run = instants().find(|(c, _)| *c == cmd).and_then(|(_, run)| *run);
                     run.ok_or(PadError::Invalid("the page saves and opens files"))?(self, key);
                 }
                 Step::Begin(cmd) => {

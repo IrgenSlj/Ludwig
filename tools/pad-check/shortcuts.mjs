@@ -58,6 +58,42 @@ try {
   await shot('column');
   await tab.key('Escape');
 
+  // Zoom (V190): Z waits, and says for what: a letter, or a window drawn over the sheet. The menu of the zoom key has the same.
+  const zoom = () => window.pad.pad.chrome().zoom;
+  const waits = () => window.pad.pad.chrome().keys.some((k) => k.chord === 'a' && k.id === 'zoom_all');
+  const hint = () => [getComputedStyle(document.getElementById('hint')).opacity, document.getElementById('hint').firstElementChild.textContent];
+  const z = async () => {
+    await tab.key('z');
+    await until(tab, waits, (s) => s, 'shortcuts: Z waits for a letter');
+    await drawn();
+  };
+  await z();
+  await until(tab, hint, ([seen, says]) => seen === '1' && says.includes('Draw a window'), 'shortcuts: the hint says what Z waits for');
+  await tab.key('a');
+  await until(tab, waits, (s) => !s, 'shortcuts: a letter is enough');
+  const whole = await on(tab, zoom);
+  await z();
+  await tab.drag([500, 300], [800, 500]);
+  await until(tab, zoom, (n) => n > 2 * whole, 'shortcuts: a window drawn after Z fills the view');
+  check((await on(tab, tool)) === 'select' && !(await on(tab, waits)), 'shortcuts: then the tool goes on');
+  const choose = async (name) => {
+    // The menu stays open after a choice, for the next one.
+    if (!(await on(tab, () => document.getElementById('column').classList.contains('on')))) await tab.click(...(await middle('#foot .key[aria-haspopup="true"]')));
+    await until(tab, () => [...document.querySelectorAll('#column.on .key')].map((k) => k.getAttribute('aria-label')),
+      (names) => names.some((n) => n?.startsWith(name)), `shortcuts: the zoom key offers ${name}`);
+    await drawn();
+    await tab.click(...(await middle(`#column.on .key[aria-label^="${name}"]`)));
+  };
+  await choose('Home');
+  await until(tab, zoom, (n) => Math.abs(n / whole - 1) < 1e-9, 'shortcuts: Home in the menu');
+  await choose('Window');
+  await until(tab, () => document.getElementById('column').classList.contains('on'), (s) => !s, 'shortcuts: the menu makes way for the window');
+  await tab.drag([800, 500], [500, 300]);
+  await until(tab, zoom, (n) => n > 2 * whole, 'shortcuts: Window in the menu');
+  await z();
+  await tab.key('Escape');
+  await until(tab, waits, (s) => !s, 'shortcuts: Escape lets it go');
+
   // Open, the line takes the letters and the names say the short ones; a chord works on.
   await tab.click(...(await middle('#line-key')));
   await until(tab, () => document.getElementById('line').classList.contains('on'), (s) => s, 'shortcuts: the line opens');

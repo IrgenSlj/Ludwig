@@ -262,18 +262,22 @@ async function main() {
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
   const act = (id, key, numbers = []) => {
-    const here = (solids.alone && solids.keys[id]) || local[id];
-    here ? here(...numbers) : send({ do: 'run', id, key });
+    const here = (solids.near && solids.keys[id]) || local[id];
+    if (!here) return send({ do: 'run', id, key });
+    here(...numbers);
+    if (solids.waits) send({ do: 'cancel' }); // the letter that Zoom waited for in the session
   };
+  /** Zooms and pans the view last touched by a drag. */
+  const steer = (cmd) => (solids.near ? solids.steer(cmd) : send(cmd));
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, act, steer, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
     parts: () => pad.parts(), figures: () => pad.figures(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
-    pick: (picked) => send({ do: 'part', part: picked?.part, place: picked?.place }),
+    pick: (picked) => send({ do: 'part', part: picked?.part, place: picked?.place }), framed: () => send({ do: 'cancel' }),
     about: new PartAbout((args) => send({ do: 'row', id: 'describe', sheet: pad.chrome().sheet, args }), (asked) => pad.card(asked)),
   });
   if (LUDWIG) {
@@ -337,6 +341,7 @@ async function main() {
     if (bits & FX.CHROME) {
       const s = pad.chrome();
       keys = s.keys;
+      solids.wait(Boolean(s.zooming));
       windows?.render(s); // before the keys are placed: 3D shows fewer
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));

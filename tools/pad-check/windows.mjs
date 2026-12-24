@@ -129,6 +129,27 @@ try {
   await tab.drag([300, 700], [380, 720]);
   await until(tab, looks, ([a, b]) => a !== one && b === two, 'windows: a drag turns the 3D view under it alone').then((l) => l, () => null);
   check((await on(tab, () => window.pad.pad.chrome().tool)) === 'line', 'windows: and the tool in hand stays');
+  // The zoom keys are for the view last touched (V190): here a 3D one, and a window is drawn over it.
+  const held = () => Boolean(window.pad.solids.waits);
+  const z = async (...then) => {
+    await tab.key('z');
+    await until(tab, held, (s) => s, 'windows: Z waits over a 3D view as well');
+    for (const key of then) await tab.key(key);
+  };
+  const flat = await on(tab, () => window.pad.pad.chrome().zoom);
+  await z('a');
+  const [fitted, other] = await until(tab, looks, ([, b]) => b === two, 'windows: Z A shows all of the solids');
+  await until(tab, held, (s) => !s, 'windows: and Z is done');
+  await z();
+  await tab.drag([200, 550], [400, 700]);
+  const [near] = await until(tab, looks, ([a, b]) => a !== fitted && b === other, 'windows: a window drawn over a 3D view fills it');
+  await until(tab, () => [window.pad.solids.waits, document.querySelectorAll('.eye .frame').length].join(), (s) => s === 'false,0', 'windows: and is gone then');
+  await z('h');
+  await until(tab, looks, ([a, b]) => a === fitted && a !== near && b === other, 'windows: Z H goes home');
+  await z();
+  await tab.key('Escape');
+  await until(tab, held, (s) => !s, 'windows: Escape lets a 3D view go');
+  check((await on(tab, () => window.pad.pad.chrome().zoom)) === flat, 'windows: the drawings stay as they were');
 
   // The lines between the parts: a drag sizes them, a double tap puts them back.
   await tab.drag([600, 200], [700, 200]);

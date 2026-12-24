@@ -4,6 +4,7 @@ use super::agent::{ACCENT, AiView, Said};
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
+use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::{Control, LUDWIG};
@@ -240,6 +241,8 @@ pub struct Chrome {
     pub full: bool,
     /// Presenting: the client shows the sheet alone on the whole screen.
     pub presenting: bool,
+    /// Zoom waits for a letter, or for a window drawn over a view: the page takes one over the solids.
+    pub zooming: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -412,6 +415,7 @@ impl ToJson for Chrome {
             .field("display", &Stored(self.display))
             .field("full", &self.full)
             .field("presenting", &self.presenting)
+            .field_if(LUDWIG && self.zooming, "zooming", &true)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -461,6 +465,10 @@ impl Pad {
     fn keys(&self) -> Vec<KeyView> {
         let (typing, drawing) = (self.line_open(), self.tool.closes());
         let mut keys: Vec<KeyView> = Vec::new();
+        if self.zoom_waiting() && !typing {
+            let letter = |name: &str| name.chars().take(1).collect();
+            keys.extend(WAYS.iter().map(|(name, (c, _))| KeyView { chord: letter(name), id: c.id, canvas: true }));
+        }
         for in_hand in [true, false] {
             for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c) && self.seen(c)) {
                 let acts = |k: &&Key| {
@@ -622,6 +630,7 @@ impl Pad {
             display: self.display,
             full: self.full,
             presenting: self.presenting,
+            zooming: self.zoom_waiting(),
             current: current.id,
             desk: self
                 .catalogue

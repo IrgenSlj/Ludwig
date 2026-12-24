@@ -6,6 +6,7 @@ use super::Pad;
 use super::command::PadError;
 use super::prefs::PX_PER_MM;
 use crate::gesture::ViewMove;
+use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
@@ -14,6 +15,7 @@ use ludwig_book::model::{Anchor, Book, SheetId};
 use ludwig_book::placed::{is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
 use ludwig_book::view::Viewport;
+use ludwig_math::sorted::sort_by;
 
 /// The longest a scale bar is drawn, screen px.
 const BAR_PX: f64 = 150.0;
@@ -26,6 +28,67 @@ pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bou
     let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent());
     let paper = sheet.head.rect.map(|r| Bounds { min: r.min, max: r.max });
     Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max]))
+}
+
+/// What a sheet opens with where no home was set: all that is on it, a page with its paper; of drawings that lie far apart, the
+/// main one.
+pub(super) fn opening(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
+    let sheet = book.sheet(id)?;
+    if !LUDWIG || sheet.head.rect.is_some() {
+        return extent(book, id, cache);
+    }
+    main_of(sheet.live().filter_map(|item| cache.get(book, id, item).extent()).collect())
+}
+
+/// Across or up.
+type Axis = fn(Point2) -> f64;
+
+/// The one with the most in it of the drawings these boxes are. They are parted, across or up, where the widest empty band
+/// between them is more than a third of the whole.
+fn main_of(mut boxes: Vec<Bounds>) -> Option<Bounds> {
+    loop {
+        let whole = Bounds::of(boxes.iter().flat_map(|b| [b.min, b.max]))?;
+        // The widest band: how wide, on which axis, and the place it begins at.
+        let mut widest: Option<(f64, Axis, f64)> = None;
+        let axes: [Axis; 2] = [|p| p.x, |p| p.y];
+        for axis in axes {
+            sort_by(&mut boxes, |a, b| axis(a.min).total_cmp(&axis(b.min)));
+            let mut reach = axis(whole.min);
+            for b in &boxes {
+                let gap = axis(b.min) - reach;
+                if gap * 3.0 > axis(whole.max) - axis(whole.min) && widest.is_none_or(|(w, ..)| gap > w) {
+                    widest = Some((gap, axis, reach));
+                }
+                reach = reach.max(axis(b.max));
+            }
+        }
+        let Some((_, axis, at)) = widest else { return Some(whole) };
+        let before = boxes.iter().filter(|b| axis(b.min) <= at).count();
+        let first = 2 * before >= boxes.len();
+        boxes.retain(|b| (axis(b.min) <= at) == first);
+    }
+}
+
+/// What a view was fitted to, and how it stood then. While it is left so, another size of its part of the window fits it again.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Fitted {
+    pub to: Bounds,
+    pub view: Viewport,
+}
+
+impl Fitted {
+    /// The pad has one view, and its hand moves it at once.
+    pub fn new(to: Bounds, view: &Viewport) -> Option<Self> {
+        LUDWIG.then_some(Self { to, view: *view })
+    }
+
+    /// What to fit again, where the view still stands so.
+    pub fn again(this: Option<Self>, now: &Viewport) -> Option<Bounds> {
+        if !LUDWIG {
+            return None;
+        }
+        this.filter(|f| f.view == Viewport { at: f.view.at, ..*now }).map(|f| f.to)
+    }
 }
 
 /// The view with `b` in the middle four fifths of a `room` of this many px.
@@ -65,12 +128,20 @@ impl Pad {
         self.commit(vec![Edit::SetHome { sheet: self.sheet.clone(), home }]);
     }
 
-    /// The framing a sheet opens with: the one it keeps, else all that is on it, a page with its paper; home where nothing is.
+    /// The framing a sheet opens with: the one it keeps, else all that is on it or its main drawing ([`opening`]); home where
+    /// nothing is.
     pub(super) fn open_view(&mut self) {
         self.go_home();
         if self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_none())
-            && let Some(b) = extent(&self.book, &self.sheet, &mut self.cache)
+            && let Some(b) = opening(&self.book, &self.sheet, &mut self.cache)
         {
+            self.fit(b);
+        }
+    }
+
+    /// Shows all that is on the sheet, a page with its paper.
+    pub(super) fn show_sheet(&mut self) {
+        if let Some(b) = extent(&self.book, &self.sheet, &mut self.cache) {
             self.fit(b);
         }
     }
@@ -97,11 +168,8 @@ impl Pad {
     /// its paper. The view keeps its rotation.
     #[inline(never)]
     pub(super) fn show_all(&mut self) {
-        if self.zoom_selection() {
-            return;
-        }
-        if let Some(b) = extent(&self.book, &self.sheet, &mut self.cache) {
-            self.fit(b);
+        if !self.zoom_selection() {
+            self.show_sheet();
         }
     }
 
@@ -122,10 +190,11 @@ impl Pad {
     }
 
     /// Shows this part of the sheet in the middle four fifths of the window.
-    fn fit(&mut self, b: Bounds) {
+    pub(super) fn fit(&mut self, b: Bounds) {
         let to = fitted(&self.view, self.room, b);
         self.view.centre = to.centre;
         self.move_view(ViewMove::Zoom { about: self.view.at, k: to.px_per_unit / self.view.px_per_unit });
+        self.fitted = Fitted::new(b, &self.view);
     }
 
     /// N in the 1:N shown, where the sheet is to scale.

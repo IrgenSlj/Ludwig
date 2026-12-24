@@ -309,7 +309,8 @@ covers true-scale vector sheets.
 
 The zoom key takes a vertical drag for continuous zoom or a horizontal drag for pan. It keeps the dominant axis
 chosen at the start of the drag. Double tap fits the selected drawing or returns to the sheet's home framing. The
-zoom key menu has separate **Show selection or all** (with nothing selected, all that is on the sheet) and **Home framing** commands. The size wheel fits the whole size
+zoom key menu has separate **Show selection or all** (with nothing selected, all that is on the sheet) and **Home framing** commands;
+in Ludwig it has **All**, **Selection**, **Window** and **Home**, as Z and a letter do. The size wheel fits the whole size
 ladder with a single scale for its wedge. The floating sample shows the actual nominal stroke width at every stop,
 including 16×, and follows the dash and ink opacity. The wheel follows the hand through every size and rests lightly on
 those worth finding again; its Fine key, or Shift, turns it ten times finer. The wheel's gestures and stops are shared across

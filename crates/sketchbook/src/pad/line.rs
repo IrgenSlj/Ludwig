@@ -9,7 +9,7 @@ use crate::tool::talk::plain;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
 use ludwig_ops::modes::Mode;
-use ludwig_ops::table::{self, ludwig as l, pad as p};
+use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, REST};
 
 /// How many of its latest lines the client is told each time; it keeps the long list itself.
@@ -297,6 +297,11 @@ impl Pad {
         if self.turned(text) {
             return Ok(());
         }
+        if let Some(answer) = self.zoom_typed(text) {
+            self.line.answer(text, answer);
+            return Ok(());
+        }
+        self.zoom_ends();
         if let Some(answer) = self.rest_of_place(text) {
             self.line.answer(text, answer);
             return Ok(());
@@ -344,7 +349,9 @@ impl Pad {
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
-        if super::life::is_clients(row) || !self.profile().on_drawing() && super::life::is_instant(row) {
+        let waits = LUDWIG && (*row == s::ZOOM || *row == s::ZOOM_WINDOW);
+        let paged = !waits && !self.profile().on_drawing() && super::life::is_instant(row);
+        if super::life::is_clients(row) || paged {
             if id == l::ORBIT.id {
                 self.line.turning = true;
             } else {

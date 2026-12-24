@@ -2,12 +2,14 @@
 //! and nothing that writes: no tool, no draft, no desk. It reads the book when it is painted, so the pad knows nothing of
 //! it, and an input on the worked view costs no more with four panes than with none.
 
-use super::zoom::{extent, fitted};
+use super::zoom::{Fitted, fitted, opening};
 use super::{Effects, Pad};
 use crate::gesture::{Mods, ViewMove};
 use crate::scene::{Delta, Scene};
+use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
+use ludwig_book::hit::Bounds;
 use ludwig_book::model::SheetId;
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 
@@ -15,6 +17,7 @@ pub struct Pane {
     sheet: SheetId,
     view: Viewport,
     room: Vec2,
+    fitted: Option<Fitted>,
     scene: Scene,
     cache: Cache,
     /// The revision of the book its scene was made from; none after a change of its sheet.
@@ -27,6 +30,7 @@ impl Default for Pane {
             sheet: SheetId(String::new()),
             view: Viewport::new(Point2::default(), Point2::default(), CSS_PX_PER_MM),
             room: Vec2::ZERO,
+            fitted: None,
             scene: Scene::new(),
             cache: Cache::default(),
             seen: None,
@@ -40,7 +44,15 @@ impl Pane {
         if width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 {
             self.room = Vec2::new(width, height);
             self.view.at = Point2::ORIGIN + self.room * 0.5;
+            if let Some(b) = Fitted::again(self.fitted, &self.view) {
+                self.fit(b);
+            }
         }
+    }
+
+    fn fit(&mut self, b: Bounds) {
+        self.view = fitted(&self.view, self.room, b);
+        self.fitted = Fitted::new(b, &self.view);
     }
 
     /// Shows a sheet of the book, all that is on it in sight; the one it shows already stays as it is. False for a sheet the
@@ -48,8 +60,10 @@ impl Pane {
     pub fn show(&mut self, pad: &Pad, sheet: &str) -> bool {
         let Ok(id) = pad.live_sheet(sheet).map(|s| s.id()) else { return false };
         if id != self.sheet {
-            let home = pad.home_of(&id, self.view.at);
-            self.view = extent(&pad.book, &id, &mut self.cache).map_or(home, |b| fitted(&home, self.room, b));
+            self.view = pad.home_of(&id, self.view.at);
+            if let Some(b) = opening(&pad.book, &id, &mut self.cache) {
+                self.fit(b);
+            }
             self.sheet = id;
             self.seen = None;
         }
@@ -100,6 +114,9 @@ impl Pad {
             self.view = Viewport { at: self.view.at, ..pane.view };
             self.changed.view = true;
             (pane.sheet, pane.view) = (was.0, Viewport { at: pane.view.at, ..was.1 });
+            if LUDWIG {
+                std::mem::swap(&mut pane.fitted, &mut self.fitted);
+            }
             pane.seen = None;
         }
         self.finish_call()

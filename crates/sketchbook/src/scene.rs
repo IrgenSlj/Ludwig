@@ -17,6 +17,7 @@ use std::borrow::Cow;
 
 use crate::instrument::{self, Coat, Posed, Reading};
 use crate::tool::Draft;
+use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::beside;
 use ludwig_book::cache::Cache;
@@ -185,6 +186,8 @@ pub struct Scene {
     framing: Option<Framing>,
     /// The draft queued last: a hover that shows the same thing again sends nothing.
     drafted: Option<(DraftView, Aside)>,
+    /// The last of its parts is a window being drawn over it.
+    windowed: bool,
     suggested: Option<Suggested>,
 }
 
@@ -424,8 +427,24 @@ impl Scene {
         if self.drafted.as_ref().is_some_and(same) {
             return;
         }
+        if LUDWIG {
+            self.windowed = false;
+        }
         let view = DraftView { sheet, parts: parts.into_owned(), hidden };
         let aside: Vec<_> = aside.into_iter().map(|(h, p)| (h, p.into_owned())).collect();
+        self.drafted = Some((view.clone(), aside.clone()));
+        (self.pending.draft, self.pending.aside) = (Some(view), aside);
+    }
+
+    /// Shows a window being drawn over the draft, or takes it away.
+    pub fn window(&mut self, sheet: &SheetId, part: Option<Part>) {
+        let (sheet, dark) = self.sheets.get(&sheet.0).map_or((0, false), |s| (s.handle, s.dark));
+        let bare = || (DraftView { sheet, ..DraftView::default() }, Vec::new());
+        let (mut view, aside) = self.drafted.take().unwrap_or_else(bare);
+        if std::mem::replace(&mut self.windowed, part.is_some()) {
+            view.parts.pop();
+        }
+        view.parts.extend(part.into_iter().flat_map(|p| if dark { ground::on_dark(&[p]) } else { vec![p] }));
         self.drafted = Some((view.clone(), aside.clone()));
         (self.pending.draft, self.pending.aside) = (Some(view), aside);
     }

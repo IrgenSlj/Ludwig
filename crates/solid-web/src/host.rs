@@ -90,6 +90,8 @@ pub enum Move {
     Stand(From),
     /// To the kept view at a place in the report's list.
     Kept(usize),
+    /// One part, by its place in the report's list, in the middle.
+    Part(usize),
     /// By degrees, as typed: the model to the right, the eye up.
     Turn {
         right: f64,
@@ -111,6 +113,7 @@ impl Move {
             5 => Move::Stand(*From::ALL.get(nth(a)?)?),
             6 => Move::Kept(nth(a)?),
             7 => Move::Turn { right: a, up: b },
+            8 => Move::Part(nth(a)?),
             _ => return None,
         })
     }
@@ -219,6 +222,7 @@ impl Host {
             Move::Zoom { x, y, by } => view.zoom([x, y], by),
             Move::Resize { width, height } => view.resize(width, height),
             Move::Fit => view.fit(parts),
+            Move::Part(i) => view.fit(parts.get(i..=i).unwrap_or(parts)),
             Move::Stand(at) => view.stand(at, parts),
             Move::Kept(i) => {
                 let kept = self.book.live_eyes().nth(i).map(|eye| eye.def.clone());

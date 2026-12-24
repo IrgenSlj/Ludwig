@@ -5,6 +5,7 @@
 
 use super::agent::{Ask, Tab};
 use super::mode::{ModeState, OwnMode};
+use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::catalogue::LUDWIG;
@@ -462,6 +463,9 @@ impl Pad {
                 self.room = Vec2::new(width, height);
                 self.view.at = from + self.room * 0.5;
                 self.changed.view = true;
+                if let Some(b) = Fitted::again(self.fitted, &self.view) {
+                    self.fit(b);
+                }
             }
             Command::Zoom { k } => {
                 if !(k.is_finite() && k > 0.0) {

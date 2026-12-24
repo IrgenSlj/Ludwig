@@ -1,5 +1,5 @@
-// The zoom key assigns a drag to one axis. The Rust session owns the view.
-export function bindZoom(button, { tap, close, send, gap }) {
+// The zoom key assigns a drag to one axis; `send` takes it to the view last touched, a drawing's in the Rust session.
+export function bindZoom(button, { tap, close, fit, send, gap }) {
   let drag = null;
   let lastTap = -Infinity;
   button.addEventListener('pointerdown', (e) => {
@@ -31,7 +31,7 @@ export function bindZoom(button, { tap, close, send, gap }) {
     if (e.timeStamp - lastTap <= gap()) {
       lastTap = -Infinity;
       close();
-      send({ do: 'run', id: 'zoom_fit' });
+      fit();
     } else {
       lastTap = e.timeStamp;
       tap(false);

@@ -190,11 +190,13 @@ try {
   const [, blue] = await on(tab, painted);
   check(blue > 0.001, `3D: the picked face is painted (${blue.toFixed(4)} of the view)`);
 
-  // Moved out of sight, `z` brings every part back.
+  // Moved out of sight, `z` and `a` bring every part back (V190).
   await on(tab, () => window.pad.solids.move(1, 5000, 0));
   const [none] = await on(tab, painted);
   check(none < 0.001, `3D: moved aside nothing is seen (${none.toFixed(3)} of the view)`);
   await on(tab, press, 'z');
+  await until(tab, () => window.pad.solids.waits, (s) => s, '3D: z waits for a letter');
+  await on(tab, press, 'a');
   const [all] = await on(tab, painted);
   check(all > 0.05, `3D: z shows every part (${all.toFixed(3)} of the view)`);
 
@@ -233,6 +235,8 @@ try {
   check(['pad', 'origin', 'bar'].every((id) => two.includes(id)) && !two.includes('solid'), `3D: 2D has the whole window again: ${two}`);
   // A tall window is no other case: 3D has all of it too.
   await tab.size(500, 900);
+  // The switch goes to its place with the next frame; a hand is slower than that, a check is not.
+  await on(tab, () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   await go(tab, '3d');
   await until(tab, whole, (w) => w.join(' ') === '500,900 500,900', '3D: a tall window is whole too');
   await go(tab, 'design'); // the next tab opens in the mode this one leaves, and is to open 3D only when told

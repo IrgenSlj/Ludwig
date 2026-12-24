@@ -26,12 +26,20 @@ import { Mies } from './mies.js';
 import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
-/** The zoom key's choices: on a page to scale a step is the next standard scale, else the next zoom. */
-const ZOOM = [
-  ['zoom_in', 'Closer (=)', { do: 'step', by: 1 }],
-  ['zoom_out', 'Farther (-)', { do: 'step', by: -1 }],
-  ['fit', 'Show selection or all', { do: 'run', id: 'zoom_selection' }],
-  ['home', 'Home framing', { do: 'home' }],
+/** The zoom key's choices, each its icon, its name and its command: on a page to scale a step is the next standard scale, else
+ * the next zoom. In Ludwig Z and a letter do the same (`pad/zooming.rs`). */
+const zooms = (ludwig) => [
+  ['zoom_in', 'Closer (=)', 'zoom_in'],
+  ['zoom_out', 'Farther (-)', 'zoom_out'],
+  ...(ludwig ? [
+    ['fit', 'All (Z A)', 'zoom_all'],
+    ['select', 'Selection (Z S)', 'zoom_selection'],
+    ['rectangle', 'Window (Z W)', 'zoom_window'],
+    ['home', 'Home (Z H)', 'zoom_home'],
+  ] : [
+    ['fit', 'Show selection or all', 'zoom_selection'],
+    ['home', 'Home framing', null],
+  ]),
   ['calibrate', 'Screen size', null],
 ];
 
@@ -106,28 +114,25 @@ export class Chrome {
     const layers = plain('layers', 'Layers: paper, trace and Screen', () => this.layers.toggle(layers));
     layers.setAttribute('aria-haspopup', 'dialog');
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
-    const act = (cmd) => () => {
-      if (cmd) return this.send(cmd);
-      this.column.close();
-      this.calibrate.toggle(this.zoom);
+    const act = (id, cmd) => () => {
+      if (cmd && cmd !== 'zoom_window') return this.on.act(cmd);
+      if (id === 'home') return this.send({ do: 'home' });
+      this.column.close(); // for a window it is in the way
+      cmd ? this.on.act(cmd) : this.calibrate.toggle(this.zoom);
     };
     const zoomTo = (focus) =>
       this.column.shows(this.zoom)
         ? this.column.close()
         : this.column.show(
             this.zoom,
-            ZOOM.map(([id, name, cmd]) =>
-              key(false, {
-                'aria-label': name,
-                disabled: id === 'fit' && !this.state?.status.selected ? '' : null,
-                onclick: act(cmd),
-              }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
+            zooms(this.on.ludwig).map(([id, name, cmd]) =>
+              key(false, { 'aria-label': name, onclick: act(id, cmd) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
             ),
             { focus, label: 'Zoom' },
           );
-    bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), send: this.send,
+    bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), fit: () => this.on.act('zoom_fit'), send: this.on.steer,
       gap: () => this.state?.tap_gap_ms ?? 500 });
-    for (const k of [layers, this.zoom]) k.classList.add('flat'); // they work on the drawing, which 3D does not show
+    for (const k of [layers, this.zoom]) k.classList.add('flat'); // they show the drawing's own state, which 3D has none of
     this.el.foot.append(this.redo, this.undo, layers, this.zoom);
     if (!host) return;
     // The close key keeps the very bottom, under the rail, however the rail wraps.
@@ -288,7 +293,7 @@ export class Chrome {
     this.own = here && s.talk.own; // a number alone is the tool's next step
     box.classList.toggle('numeric-tool', numbers.length > 0 || copies);
     // Seen in 3D too, but only beside its key: a command of the drawing waits there.
-    box.classList.toggle('solids', Boolean(s.talk.wants && this.tools.active()));
+    box.classList.toggle('solids', Boolean(s.zooming || (s.talk.wants && this.tools.active())));
     const on = copies || here && say !== '';
     box.classList.toggle('on', on);
     box.classList.toggle('latched', s.latched);
