@@ -102,8 +102,9 @@ A command touches these in order; most steps are a slice of this path, and each 
    (`cache.rs`, `placed.rs`, `paint.rs`, then `page.rs` for SVG and PDF, `dxf.rs` for DXF).
 2. **Row** (`crates/ops/src/table/`): the command's one id, name and key.
 3. **Tool and call** (`crates/drafting`, or `sketchbook/src/tool` for the pad's own): the hand's `Tool` and the typed `call` build
-   the same edits. Bound in `ENTRIES` (`lib.rs`), with the call's fields in `arguments.rs`. The proposal's line for the person
-   is `sketchbook/src/pad/summary.rs`.
+   the same edits. Both stand in the command's own module, as one `Command` record: what it does, its entry and the fields of
+   its call; shared fields are in `fields.rs`. `COMMANDS` (`lib.rs`) lists the records, and the line, the agent's tools and
+   the help are made from it. The proposal's line for the person is `sketchbook/src/pad/summary.rs`.
 4. **Page** (`apps/pad/`): what is no tool, such as a setting, is a `Command` of the session (`pad/command.rs`, read in
    `pad/envelope.rs`), and what the page shows comes back in `pad/chrome.rs`.
 5. **Agents** read the same rows through `crates/agent` and `crates/mcp`: a new row or field changes the transcripts in

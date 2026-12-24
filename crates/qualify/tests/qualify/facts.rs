@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 const KNOWS: [&str; 3] = ["book/src/about.rs", "book/src/facts.rs", "drafting/src/describe.rs"];
 const FIELDS: [&str; 6] = ["number", "role", "material", "layer", "level", "props"];
 
-fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
+pub(super) fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
     for path in std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {
         if path.is_dir() {
             sources(&path, out);
