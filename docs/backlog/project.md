@@ -89,3 +89,5 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V169 | The drawings of a house that stands are stacked: plans at their heights, sections and elevations upright beside them, as the ground for a first 3D (owner, 2026-12-24) | PLAN N3.7j, waits for the owner's word |
 | V170 | The agent's work is shown at an even pace: not nothing for nine tenths of the time and then all at once (owner, 2026-12-24) | Researched in the session beside this one, then a proposal to the owner |
 | V171 | An agent does what is asked, and adds no ideas of its own (owner, 2026-12-24) | Holds for every session; PLAN N3.7h says it in what the program tells an agent |
+| V172 | The view key could not give both the plan and the perspective: a name in it changes one part, and the pictures above that split the window were not found (owner, 2026-12-24) | In the polish round of the view key |
+| V173 | A house is modelled together with an agent, in parallel, and not to the millimetre (owner, 2026-12-24) | In work, in the session beside this one; each step waits for a yes that was not found for ten minutes, so how a step is agreed is the owner's to say |
