@@ -249,6 +249,7 @@ pub struct Pad {
     own_steps: usize,
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
+    along: agent::Along,
     ai: AiKept,
     /// The person shut the AI window on this visit.
     ai_shut: bool,
@@ -323,6 +324,7 @@ impl Pad {
             committed: Vec::new(),
             own_steps: 0,
             said: Vec::new(),
+            along: agent::Along::default(),
             ai: AiKept::default(),
             ai_shut: false,
             session_seed: seed,
@@ -395,6 +397,9 @@ impl Pad {
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
         self.places.point(input);
+        if input.phase == Phase::Down {
+            self.hand_on();
+        }
         if self.wakes(input) || self.desk_input(input) || self.tune_input(input) {
             return self.finish_call();
         }
@@ -430,6 +435,7 @@ impl Pad {
     /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
     pub fn wheel(&mut self, at: Point2, delta: Point2, mods: Mods, t_ms: f64) -> Effects {
         self.now_ms = self.now_ms.max(t_ms);
+        self.hand_on();
         self.move_view(ViewMove::wheel(at, delta, mods));
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.tick(t_ms, &mut gestures);

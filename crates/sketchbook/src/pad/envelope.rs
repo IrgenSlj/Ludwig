@@ -208,7 +208,12 @@ impl FromJson for Command {
                 let args = f.get("args")?.cloned().ok_or_else(|| Error::new("the row's arguments").in_field("args"))?;
                 Command::Row { id: f.req("id")?, sheet: f.req("sheet")?, args }
             }
-            Verb::Ai => Command::Ai { open: f.opt("open")?, tab: f.opt("tab")?, model: f.opt("model")? },
+            Verb::Ai => Command::Ai {
+                open: f.opt("open")?,
+                tab: f.opt("tab")?,
+                model: f.opt("model")?,
+                follow: f.opt("follow")?,
+            },
             Verb::Answer => Command::Answer {
                 proposal: f.req("proposal")?,
                 yes: f.req("yes")?,

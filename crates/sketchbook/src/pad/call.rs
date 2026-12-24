@@ -420,10 +420,10 @@ impl Pad {
     }
 
     /// [`Pad::propose_steps`] on `sheet`, which need not be the one that is open, and whether the person says yes to it
-    /// first: for a deletion, and for a change on a sheet that is not open (V146, V157).
+    /// first: for a deletion, and for a change on a sheet that they did not open themselves (V146, V157).
     pub(super) fn propose_on(&mut self, steps: &Steps, sheet: &str) -> Result<(&Proposal, bool), PadError> {
         let on = self.live_sheet(sheet)?.id();
-        let elsewhere = on != self.sheet;
+        let elsewhere = on != *self.theirs();
         let open = std::mem::replace(&mut self.sheet, on);
         let done = self.propose_steps(steps).map(|p| elsewhere || p.away || p.deletes);
         self.sheet = open;

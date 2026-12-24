@@ -240,11 +240,13 @@ pub enum Command {
         open: Option<bool>,
         everywhere: Option<bool>,
     },
-    /// Opens or shuts the AI window, or chooses its tab or model; what is absent stays.
+    /// Opens or shuts the AI window, or chooses its tab or model, or has the window go along with the program; what is
+    /// absent stays.
     Ai {
         open: Option<bool>,
         tab: Option<Tab>,
         model: Option<String>,
+        follow: Option<bool>,
     },
     /// The person's yes or no to a program's proposal; `words` go back to it with a no.
     Answer {
@@ -261,6 +263,26 @@ pub enum Command {
     PickLayer {
         layer: Option<String>,
     },
+}
+
+impl Command {
+    /// Whether the person's hand is on the drawing with it. The others are the page's own, its settings and its AI window.
+    fn is_hand(&self) -> bool {
+        !matches!(
+            self,
+            Self::Resize { .. }
+                | Self::Program { .. }
+                | Self::Prefs { .. }
+                | Self::OwnModes { .. }
+                | Self::Display { .. }
+                | Self::Calibrate { .. }
+                | Self::Load { .. }
+                | Self::Line { .. }
+                | Self::Ai { .. }
+                | Self::Answer { .. }
+                | Self::TouchPrint { .. }
+        )
+    }
 }
 
 /// A pen colour as a command gives it: `"medium"` for the medium's own, or `"#rrggbb"`.
@@ -351,7 +373,11 @@ impl Pad {
 
     /// Carries out one command.
     pub fn command(&mut self, cmd: Command) -> Result<Effects, PadError> {
+        let hand = cmd.is_hand();
         self.exec(cmd)?;
+        if hand {
+            self.hand_on();
+        }
         Ok(self.finish_call())
     }
 
@@ -520,7 +546,7 @@ impl Pad {
             Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
-            Command::Ai { open, tab, model } => self.set_ai(open, tab, model)?,
+            Command::Ai { open, tab, model, follow } => self.set_ai(open, tab, model, follow)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
             _ => unreachable!("`exec` carries out every other command"),

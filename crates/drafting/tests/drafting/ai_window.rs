@@ -3,6 +3,8 @@
 use crate::rig::Rig;
 use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::{Mods, Phase};
 use ludwig_sketchbook::pad::{Prefs, Stand, Tab};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
@@ -13,6 +15,17 @@ fn rig() -> Rig {
 fn window(r: &Rig) -> (bool, Option<Tab>, bool) {
     let ai = r.pad.chrome().ai;
     (ai.open, ai.tab, ai.waits)
+}
+
+/// The program reads the drawing, and works on this sheet.
+fn works_on(r: &mut Rig, sheet: &str) {
+    let said = r.pad.answer(&format!(r#"{{"ask":"read","known":null,"on":"{sheet}"}}"#)).0;
+    assert!(!said.contains("refused"), "{said}");
+}
+
+/// The sheet that is open, and the one the program is on where the window stays away from it.
+fn seen(r: &Rig) -> (String, Option<String>) {
+    (r.pad.active_sheet().0.clone(), r.pad.chrome().ai.away.map(|on| on.0))
 }
 
 /// A program beside the hand proposes a line, as the page passes it on.
@@ -67,4 +80,45 @@ fn a_model_on_this_computer_proposes_in_its_own_tab() {
     assert_eq!(r.pad.chrome().prefs.ai.model.as_deref(), Some("small:4b"), "and the model stays");
     r.cmd(r#"{"do":"ai","tab":"mcp"}"#);
     assert_eq!(window(&r), (true, Some(Tab::Mcp), false), "another tab does");
+}
+
+/// The person sees what the program works on: the window goes to its sheet, until their own hand is on the drawing.
+#[test]
+fn the_window_goes_where_the_program_works_until_the_hand_takes_over() {
+    let mut r = rig();
+    let first = r.pad.active_sheet().0.clone();
+    r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
+    let plan = r.pad.active_sheet().0.clone();
+    let at = |sheet: &String, away: Option<&String>| (sheet.clone(), away.cloned());
+
+    // The hand made the figure, so the window stays there and says where the program is.
+    works_on(&mut r, &first);
+    assert_eq!(seen(&r), at(&plan, Some(&first)));
+    r.cmd(r#"{"do":"ai","follow":true}"#);
+    assert_eq!(seen(&r), at(&first, None), "one key goes there");
+    works_on(&mut r, &plan);
+    assert_eq!(seen(&r), at(&plan, None), "and from then on the window goes along");
+    works_on(&mut r, &first);
+    assert_eq!(seen(&r), at(&first, None));
+
+    let middle = Point2::new(400.0, 300.0);
+    let hands: [&dyn Fn(&mut Rig); 5] = [
+        &|r| _ = r.ev(Phase::Down, middle),
+        &|r| _ = r.pad.wheel(middle, Point2::new(0.0, 40.0), Mods::default(), r.t),
+        &|r| r.cmd(r#"{"do":"zoom","k":2}"#),
+        &|r| r.cmd(r#"{"do":"pick","tool":"line"}"#),
+        &|r| r.cmd(&format!(r#"{{"do":"select","sheet":"{first}"}}"#)),
+    ];
+    for (n, hand) in hands.into_iter().enumerate() {
+        r.cmd(r#"{"do":"ai","follow":true}"#);
+        works_on(&mut r, &first);
+        assert_eq!(seen(&r), at(&first, None), "hand {n}");
+        hand(&mut r);
+        works_on(&mut r, &plan);
+        assert_eq!(seen(&r), at(&first, Some(&plan)), "hand {n}: it stays");
+        r.ev(Phase::Up, middle);
+    }
+    // They go there themselves: nothing more to tell.
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
+    assert_eq!(seen(&r), at(&plan, None));
 }

@@ -107,7 +107,7 @@ impl<P: Page> PageDocument<P> {
     /// The same, and the sheet the person has open.
     fn read_both(&mut self) -> Result<(Scope, String), Refusal> {
         let known = self.known.as_ref().map(|k| json!({"session": k.session, "revision": k.revision}));
-        let mut now = self.ask(&json!({"ask": "read", "known": known}))?;
+        let mut now = self.ask(&json!({"ask": "read", "known": known, "on": self.on}))?;
         let book = now["book"].take();
         let text = |key: &str| now[key].as_str().map(str::to_owned).ok_or_else(|| garbled(key));
         let (session, open) = (text("session")?, text("sheet")?);
@@ -158,7 +158,7 @@ impl<P: Page> Document for PageDocument<P> {
         rows(&self.copy)
     }
 
-    /// The person's window stays where it is.
+    /// The next question tells the page, whose window goes along until the person's hand is on the drawing.
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
         self.read()?;
         inspect::sheet(self.copy.book(), sheet).ok_or_else(|| no_sheet(sheet))?;

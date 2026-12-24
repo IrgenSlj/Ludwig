@@ -101,33 +101,88 @@ impl FromJson for AiKept {
 }
 
 /// The AI window as it stands.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AiView {
     pub open: bool,
     pub tab: Option<Tab>,
     /// A proposal waits for the person's yes or no.
     pub waits: bool,
+    /// The sheet the program works on, where another one is open.
+    pub away: Option<SheetId>,
 }
 
 impl ToJson for AiView {
     fn write(&self, out: &mut Out) {
-        out.obj().field("open", &self.open).field("tab", &self.tab).field("waits", &self.waits);
+        let away = self.away.as_ref().map(|on| &on.0);
+        let mut o = out.obj();
+        o.field("open", &self.open).field("tab", &self.tab).field("waits", &self.waits);
+        o.field_if(away.is_some(), "away", &away);
     }
+}
+
+/// The two of them at one drawing: the window goes to the sheet the program works on, so that the person sees what it does,
+/// until their own hand is on the drawing. From then on it stays where they are, and one key takes them along again.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Along {
+    /// The sheet the program works on, once it has chosen one.
+    on: Option<SheetId>,
+    /// The person's hand was on the drawing last.
+    stays: bool,
+    /// The sheet the person had open when the window went along: still the only one they opened themselves.
+    from: Option<SheetId>,
 }
 
 impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
-        AiView { open: self.ai.open, tab: self.ai.tab, waits: self.waiting().is_some() }
+        let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
+        AiView { open: self.ai.open, tab: self.ai.tab, waits: self.waiting().is_some(), away }
+    }
+
+    /// The program works on this sheet from now on; with none it is where the person is.
+    pub(super) fn works_on(&mut self, sheet: Option<&str>) {
+        let on = sheet.map(|on| SheetId(on.to_owned()));
+        if self.along.on != on {
+            self.along.on = on;
+            self.changed.chrome = true;
+        }
+        if !self.along.stays {
+            self.go_along();
+        }
+    }
+
+    /// Has the window go to the program's sheet, if that is another one.
+    fn go_along(&mut self) {
+        let Some(on) = self.ai_view().away else { return };
+        self.along.from.get_or_insert_with(|| self.sheet.clone());
+        self.put_down();
+        self.turn_to(on);
+    }
+
+    /// The person's hand is on the drawing: the sheet that is open is theirs, and the window stays.
+    pub(super) fn hand_on(&mut self) {
+        (self.along.stays, self.along.from) = (true, None);
+    }
+
+    /// The sheet the person opened themselves last.
+    pub(super) fn theirs(&self) -> &SheetId {
+        self.along.from.as_ref().unwrap_or(&self.sheet)
     }
 
     /// Opens or shuts the AI window and chooses its tab and model; what is absent stays. Whoever waited under another tab
-    /// is gone from the window, so what waited is turned down.
+    /// is gone from the window, so what waited is turned down. With `follow` the window goes along with the program.
     pub(super) fn set_ai(
         &mut self,
         open: Option<bool>,
         tab: Option<Tab>,
         model: Option<String>,
+        follow: Option<bool>,
     ) -> Result<(), PadError> {
+        if let Some(follow) = follow {
+            self.along.stays = !follow;
+        }
+        if follow == Some(true) {
+            self.go_along();
+        }
         self.ai_shut = open.map_or(self.ai_shut, |open| !open);
         let left = tab.is_some() && tab != self.ai.tab;
         self.ai.open = open.unwrap_or(self.ai.open);
@@ -216,7 +271,7 @@ impl Pad {
     /// Whether the listed proposal `id` waits for the person whatever the host allows. One whose sheet they have left
     /// since is on a sheet that is not open.
     pub(super) fn asks(&self, id: &str) -> bool {
-        self.said.iter().any(|s| s.proposal == id && (s.asks || s.on != self.sheet))
+        self.said.iter().any(|s| s.proposal == id && (s.asks || s.on != *self.theirs()))
     }
 
     /// Whether the program must wait for the person before it commits this one.

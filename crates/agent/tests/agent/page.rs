@@ -172,7 +172,32 @@ fn a_page_loaded_again_is_read_again() {
     assert_eq!(doc.commit(&now, &p.id).unwrap(), now.revision + 1);
 }
 
-/// An agent opens any sheet to read and work on it (V157), and the person's window stays where it is.
+/// The person sees what the agent does: their window goes to its sheet, until their own hand is on the drawing. A change on a
+/// sheet they did not open themselves waits for their yes, though they see it.
+#[test]
+fn the_window_goes_along_to_the_sheet_an_agent_works_on() {
+    let mut doc = open();
+    let page = read(&mut doc).sheet;
+    live(&mut doc).command(Command::NewFigure { name: "Frame".into() }).unwrap();
+    let figure = read(&mut doc).sheet;
+    let follow = Command::Ai { open: None, tab: None, model: None, follow: Some(true) };
+    live(&mut doc).command(follow).unwrap();
+    doc.open(&page).unwrap();
+    let there = doc.inspect(Query::Items { offset: 0 }).unwrap();
+    assert_eq!((&live(&mut doc).active_sheet().0, there.record.get("person_on")), (&page, None));
+    let made = doc.propose(&there.scope, &line(50.0, 50.0)).unwrap();
+    assert_eq!(doc.commit(&there.scope, &made.id).unwrap_err().code, "not_answered");
+
+    // They look at it closer: now it is their sheet, and the window stays there.
+    live(&mut doc).command(Command::Zoom { k: 2.0 }).unwrap();
+    let made = doc.propose(&there.scope, &line(50.0, 50.0)).unwrap();
+    doc.commit(&there.scope, &made.id).unwrap();
+    doc.open(&figure).unwrap();
+    let there = doc.inspect(Query::Items { offset: 0 }).unwrap();
+    assert_eq!((&live(&mut doc).active_sheet().0, &there.record["person_on"]), (&page, &json!(page)));
+}
+
+/// An agent opens any sheet to read and work on it (V157), and a window the person's hand was in stays where it is.
 #[test]
 fn an_agent_works_on_a_sheet_of_its_own_choice_and_the_person_stays_on_theirs() {
     let mut doc = open();

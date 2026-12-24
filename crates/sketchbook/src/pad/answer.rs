@@ -5,13 +5,14 @@
 //!
 //! | Question | Answer |
 //! |---|---|
-//! | `{"ask":"read","known":{"session","revision"} or null}` | `AT`, and `"book"` when it is not the one known |
+//! | `{"ask":"read","known":{"session","revision"} or null,"on":SHEET or null}` | `AT`, and `"book"` when it is not the one known |
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
 //! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, for what deletes and on a sheet that is not open, `{"waiting":true}` until they say yes |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
-//! `{"refused":{"code","message"}}`. The person may answer a proposal in the page before the program asks to commit it:
+//! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window goes there with it until the
+//! person's hand is on the drawing ([`Along`](super::agent::Along)), and `AT` says which sheet is open. The person may answer a proposal in the page before the program asks to commit it:
 //! with `person`, a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
 
@@ -78,6 +79,8 @@ impl Pad {
         let said = match text("ask")?.as_str() {
             "read" => {
                 let known: Option<Known> = f.opt("known").map_err(bad)?;
+                self.works_on(f.opt::<String>("on").map_err(bad)?.as_deref());
+                effects = self.finish_call();
                 let session = self.session();
                 let mut said: Vec<(&str, &dyn ToJson)> =
                     vec![("session", &session), ("revision", &self.revision), ("sheet", &self.sheet.0)];
@@ -90,6 +93,7 @@ impl Pad {
                 let at = at()?;
                 self.still(&at)?;
                 let request: Steps = f.req("request").map_err(bad)?;
+                self.works_on(Some(&at.sheet));
                 let row = request.rows();
                 let (p, asks) = self.propose_on(&request, &at.sheet)?;
                 let said = answer(&[("record", p), ("summary", &p.summary(&row, &at.sheet))]);
