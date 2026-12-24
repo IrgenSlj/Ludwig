@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::process::{Command, Output, Stdio};
 
 use ludwig_book::model::Book;
@@ -15,7 +15,10 @@ pub(crate) fn run(args: &[&str], input: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    // A program that refuses its options goes without reading the book.
+    if let Err(why) = child.stdin.take().unwrap().write_all(input.as_bytes()) {
+        assert_eq!(why.kind(), ErrorKind::BrokenPipe, "{why}");
+    }
     child.wait_with_output().unwrap()
 }
 
@@ -312,6 +315,13 @@ fn the_cli_writes_what_a_laser_is_to_do() {
     assert!(usual.stdout != wide.stdout, "the circle is cut by the beam's width");
     assert_eq!(usual.stdout, made(&["--beam", "0.2"]).stdout, "a beam of 0.2 mm where none is said");
     assert_eq!(made(&["--beam", "wide"]).status.code(), Some(2));
+}
+
+/// More than a pipe holds, so the program has always gone before all of it is written.
+#[test]
+fn a_wrong_option_is_refused_without_waiting_for_the_book() {
+    let refused = run(&["laser", "-", "page", "--beam", "wide"], &" ".repeat(1 << 20));
+    assert_eq!(refused.status.code(), Some(2), "{}", String::from_utf8_lossy(&refused.stderr));
 }
 
 /// Out as DXF and in again: the same curves at true size, on a figure of the saved book, with its losses told.
