@@ -8,6 +8,7 @@ use crate::tool::{picked, target};
 use ludwig_book::about::Role;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
+use ludwig_book::facts::Question;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::list::{self, List};
 use ludwig_book::model::{Book, Sheet, SheetId};
@@ -31,8 +32,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok((given::<Role>(&f, "role")?.flatten(), f.opt::<Ref>("at")?, f.or("remove", false)?))
     };
     let (role, at, remove) = read().map_err(|e: ludwig_book::json::Error| e.to_string())?;
+    let of = Question::from(role);
     let sheet = paper(cx.book, cx.sheet)?;
-    let was = sheet.head.lists.iter().find(|l| l.role == role).map(|l| l.at);
+    let was = sheet.head.lists.iter().find(|l| l.of == of).map(|l| l.at);
     let at = match (&at, was) {
         _ if remove => None,
         (Some(at), _) => {
@@ -46,14 +48,14 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Ok(Vec::new());
     }
     if at.is_some() {
-        let rows = list::rows(cx.book, role);
+        let rows = list::rows(cx.book, &of);
         cx.notes.push(match rows.len() {
             0 => "it has no part yet".into(),
             2 => "it has one row".into(),
             n => format!("it has {} rows", n - 1),
         });
     }
-    Ok(vec![Edit::ListParts { sheet: cx.sheet.clone(), role, at }])
+    Ok(vec![Edit::ListParts { sheet: cx.sheet.clone(), of, at }])
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
@@ -72,9 +74,9 @@ impl Lister {
         let kinds = list::kinds(cx.book);
         self.count = kinds.len();
         self.which = self.which.checked_rem(self.count).unwrap_or(0);
-        let ready =
-            paper(cx.book, cx.sheet).and_then(|sheet| kinds.get(self.which).map(|role| (sheet, *role)).ok_or(NO_PART));
-        let (sheet, role) = match ready {
+        let ready = paper(cx.book, cx.sheet)
+            .and_then(|sheet| kinds.get(self.which).map(|of| (sheet, of.clone())).ok_or(NO_PART));
+        let (sheet, of) = match ready {
             Ok(ready) => ready,
             Err(message) if keep => return Outcome::refusal(message),
             Err(_) => return Outcome::clear(),
@@ -82,10 +84,10 @@ impl Lister {
         let (curves, hit) = target(at, cx, None, &[]);
         let (at, _) = picked(at, &curves, hit.as_ref());
         if keep {
-            return Outcome::commit(vec![Edit::ListParts { sheet: cx.sheet.clone(), role, at: Some(at) }]);
+            return Outcome::commit(vec![Edit::ListParts { sheet: cx.sheet.clone(), of, at: Some(at) }]);
         }
         let mut there = Sheet { head: sheet.head.clone(), items: Vec::new() };
-        there.head.lists = vec![List { role, at }];
+        there.head.lists = vec![List { of, at }];
         let shown = list::items(cx.book, &there);
         let mut parts: Vec<_> = shown.iter().flat_map(|i| Derived::on(cx.book, cx.print(), i).parts).collect();
         parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
@@ -125,7 +127,7 @@ impl Tool for Lister {
 
     fn talk(&self, at: &Where) -> Talk {
         let kinds = list::kinds(at.book);
-        let names = kinds.iter().map(|k| list::heading(*k).to_owned()).collect();
+        let names = kinds.iter().map(|k| list::heading(k).to_owned()).collect();
         let talk = Talk::new("Pick where the list\u{2019}s top left corner goes · Tab for one kind of part");
         if kinds.len() > 1 { talk.of(&["role"], "Kind", self.which, names) } else { talk }
     }

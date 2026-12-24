@@ -566,7 +566,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             bump(&mut head.meta, stamp);
             Change { before, after: State::Head(head) }
         }
-        Edit::ListParts { sheet, role, at } => {
+        Edit::ListParts { sheet, of, at } => {
             let mut head = live_sheet(book, &sheet)?.head.clone();
             if at.is_some() && head.anchor.paper_per_unit() != Some(1.0) {
                 return Err(EditError::Invalid("a list of parts stands on paper"));
@@ -575,9 +575,9 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
                 return Err(EditError::Invalid("a list of parts stands at a finite point"));
             }
             let before = Some(State::Head(head.clone()));
-            match (head.lists.iter().position(|l| l.role == role), at) {
+            match (head.lists.iter().position(|l| l.of == of), at) {
                 (Some(i), Some(at)) => head.lists[i].at = at,
-                (None, Some(at)) => head.lists.push(List { role, at }),
+                (None, Some(at)) => head.lists.push(List { of, at }),
                 (Some(i), None) => drop(head.lists.remove(i)),
                 (None, None) => return Err(EditError::Invalid("the sheet has no such list of parts")),
             }

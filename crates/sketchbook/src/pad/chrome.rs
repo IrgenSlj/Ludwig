@@ -7,9 +7,9 @@ use super::paper::{cut_of, size_name};
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
 use crate::tool::catalogue::Control;
-use ludwig_book::about::Role;
 use ludwig_book::collage::Craft;
 use ludwig_book::dash;
+use ludwig_book::facts::Question;
 use ludwig_book::family::{Fit, Told};
 use ludwig_book::ground;
 use ludwig_book::json::{Out, ToJson};
@@ -103,13 +103,13 @@ pub struct SheetView {
 /// A kind of part a page can list, or all of them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Listed {
-    pub role: Option<Role>,
+    pub of: Question,
     pub on: bool,
 }
 
 impl ToJson for Listed {
     fn write(&self, out: &mut Out) {
-        out.obj().field("role", &self.role).field("name", &list::heading(self.role)).field("on", &self.on);
+        out.obj().field("role", &self.of.role()).field("name", &list::heading(&self.of)).field("on", &self.on);
     }
 }
 
@@ -151,8 +151,8 @@ impl SheetView {
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
             lists: if page && h.rect.is_some() {
-                let on = |role| h.lists.iter().any(|l| l.role == role);
-                list::kinds(book).into_iter().map(|role| Listed { role, on: on(role) }).collect()
+                let on = |of| h.lists.iter().any(|l| l.of == of);
+                list::kinds(book).into_iter().map(|of| Listed { on: on(of.clone()), of }).collect()
             } else {
                 Vec::new()
             },

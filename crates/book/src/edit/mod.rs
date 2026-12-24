@@ -275,11 +275,11 @@ pub enum Edit {
         sheet: SheetId,
         legend: bool,
     },
-    /// List the parts of a role, or all of them, on a sheet of paper, with the list's top left corner at a point; `None`
-    /// takes that list off. A sheet lists a kind of part once, so the same again moves it.
+    /// List the parts a question finds on a sheet of paper, with the list's top left corner at a point; `None` takes that
+    /// list off. A sheet lists the same parts once, so the same again moves it.
     ListParts {
         sheet: SheetId,
-        role: Option<crate::about::Role>,
+        of: crate::facts::Question,
         at: Option<crate::Point2>,
     },
     /// Put an item on a layer, or on none, where it keeps the look it had. `own` is what it does not take from the layer.

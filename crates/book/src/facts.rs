@@ -4,7 +4,7 @@
 //! A place of a part answers first, where it says something of its own, then the part. What nobody said and the drawing
 //! tells is read from the drawing: a part lies on the layer its outline lies on, and stands on the level under its foot.
 
-use crate::about::Said;
+use crate::about::{Role, Said};
 use crate::json::{Error, FromJson, Named, Out, ToJson, Value};
 use crate::layer::Layer;
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
@@ -54,7 +54,25 @@ fn layer<'a>(book: &'a Book, part: &Part, place: Option<&PartPlace>) -> Option<&
     said.and_then(live).or_else(|| book.layer_of(book.sheet(&part.def.of)?.item(&part.def.outline)?))
 }
 
+/// All parts of a role, or without one every part.
+impl From<Option<Role>> for Question {
+    fn from(role: Option<Role>) -> Self {
+        Self(role.map(|r| (Fact::Role, Some(Said::Text(r.name().to_owned())))).into_iter().collect())
+    }
+}
+
 impl Question {
+    /// The role it wants, where it wants one.
+    pub fn role(&self) -> Option<Role> {
+        let (_, said) = self.0.iter().find(|(fact, _)| *fact == Fact::Role)?;
+        Role::ALL.iter().copied().find(|r| *said == Some(Said::Text(r.name().to_owned())))
+    }
+
+    /// Whether it wants a role or nothing, and no more.
+    pub(crate) fn plain(&self) -> bool {
+        *self == Self::from(self.role())
+    }
+
     /// Whether a part answers it at one of its places.
     pub fn holds(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> bool {
         self.0.iter().all(|(fact, wanted)| {

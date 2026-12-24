@@ -1,32 +1,39 @@
 //! A list of parts on a page (K2g): the parts of one role, or all of them, with their size, how many stand in the model and
 //! their properties. A sheet keeps only which parts and where; the rows are the parts' own, so none can be out of date.
 
-use crate::about::{Role, Said};
+use crate::about::Role;
 use crate::beside::{MARGIN, Made};
 pub use crate::extent::size;
+use crate::facts::{Fact, Question};
 use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
-use crate::model::{Body, Book, Item, Note, Part, Sheet};
+use crate::model::{Body, Book, Item, Note, Part, PartPlace, Sheet};
 use crate::pen::Size;
 use crate::{Point2, Vec2, scale};
 
 /// The parts a sheet of paper lists, and where the list's top left corner was put.
 #[derive(Clone, Debug, PartialEq)]
 pub struct List {
-    /// `None` lists every part, with its role.
-    pub role: Option<Role>,
+    /// Which parts, at which of their places. One that asks nothing lists them all.
+    pub of: Question,
     pub at: Point2,
 }
 
+/// A list of one role writes the role alone, as it did before there were other questions.
 impl ToJson for List {
     fn write(&self, out: &mut Out) {
-        out.obj().field_if(self.role.is_some(), "role", &self.role).field("at", &self.at);
+        let (role, plain) = (self.of.role(), self.of.plain());
+        out.obj()
+            .field_if(plain && role.is_some(), "role", &role)
+            .field_if(!plain, "of", &self.of)
+            .field("at", &self.at);
     }
 }
 
 impl FromJson for List {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { role: f.opt("role")?, at: f.req("at")? })
+        let of = f.opt("of")?.map_or_else(|| Ok(f.opt::<Role>("role")?.into()), Ok)?;
+        Ok(Self { of, at: f.req("at")? })
     }
 }
 
@@ -40,8 +47,8 @@ const INSET: f64 = 2.0;
 const NOTHING: &str = "–";
 
 /// What a list is called.
-pub fn heading(role: Option<Role>) -> &'static str {
-    match role {
+pub fn heading(of: &Question) -> &'static str {
+    match of.role() {
         None => "Parts",
         Some(Role::Wall) => "Walls",
         Some(Role::Slab) => "Slabs",
@@ -58,69 +65,63 @@ pub fn heading(role: Option<Role>) -> &'static str {
     }
 }
 
-/// The parts of a role, or all of them, in the project's order.
-fn listed(book: &Book, role: Option<Role>) -> Vec<&Part> {
-    let mut out = Vec::new();
-    for part in &book.parts {
-        if !part.meta.deleted && (role.is_none() || part.def.about.role == role) {
-            out.push(part);
-        }
-    }
-    out
-}
-
 /// What a page can list: all parts, then each role the book has a part of; nothing without a part.
-pub fn kinds(book: &Book) -> Vec<Option<Role>> {
-    let all = listed(book, None);
-    let mut out = Vec::new();
-    if !all.is_empty() {
-        out.push(None);
-    }
-    for role in Role::ALL {
-        if all.iter().any(|p| p.def.about.role == Some(*role)) {
-            out.push(Some(*role));
-        }
-    }
-    out
+pub fn kinds(book: &Book) -> Vec<Question> {
+    let any = |of: &Question| !book.asked(of).is_empty();
+    let roles = Role::ALL.iter().map(|role| Some(*role));
+    std::iter::once(None).chain(roles).map(Question::from).filter(any).collect()
 }
 
-/// The captions, then a row for each kind of part: parts that say the same in every cell are one row, counted together. In
+/// The captions, then a row for each kind of part: places that say the same in every cell are one row, counted together. In
 /// the project's order; empty where the book has no such part.
-pub fn rows(book: &Book, role: Option<Role>) -> Vec<Vec<String>> {
-    let parts = listed(book, role);
-    if parts.is_empty() {
+pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
+    let listed = book.asked(of);
+    let listed: Vec<(&Part, &PartPlace)> = listed
+        .iter()
+        .filter_map(|(id, places)| Some((book.part(id)?, places)))
+        .flat_map(|(part, places)| places.iter().filter_map(move |place| Some((part, part.def.places.find(*place)?))))
+        .collect();
+    if listed.is_empty() {
         return Vec::new();
     }
     let mut captions: Vec<String> = Vec::new();
     for word in ["Name", "Count", "Size in mm", "Kind"] {
         captions.push(word.into());
     }
-    if role.is_some() {
+    if of.role().is_some() {
         captions.pop();
     }
     let own = captions.len();
-    for part in &parts {
-        for (name, _) in &part.def.about.props.0 {
+    for (part, place) in &listed {
+        for (name, _) in part.def.about.props.0.iter().chain(&place.about.props.0) {
             if !captions[own..].contains(name) {
                 captions.push(name.clone());
             }
         }
     }
+    let said = |fact: Fact, part, place| fact.of(book, part, Some(place)).map_or(NOTHING.into(), |s| s.shown());
     let mut out = vec![captions];
     let mut counts = vec![0];
-    for part in parts {
-        let mut row = vec![part.def.name.clone(), String::new(), said_size(book, part)];
-        if role.is_none() {
-            row.push(part.def.about.role.map_or(NOTHING, |r| r.name()).into());
+    let mut sized: Option<(&Part, String)> = None;
+    for (part, place) in listed {
+        // The places of one part follow one another, and all have its size.
+        let size = match sized.take() {
+            Some((was, size)) if std::ptr::eq(was, part) => size,
+            _ => said_size(book, part),
+        };
+        let mut row = vec![part.def.name.clone(), String::new(), size.clone()];
+        sized = Some((part, size));
+        if of.role().is_none() {
+            row.push(said(Fact::Role, part, place));
         }
         for name in &out[0][own..] {
-            row.push(part.def.about.props.get(name).map_or(NOTHING.into(), Said::shown));
+            row.push(said(Fact::Prop(name.clone()), part, place));
         }
         match (1..out.len()).find(|&i| out[i] == row) {
-            Some(i) => counts[i] += part.def.places.len(),
+            Some(i) => counts[i] += 1,
             None => {
                 out.push(row);
-                counts.push(part.def.places.len());
+                counts.push(1);
             }
         }
     }
@@ -153,8 +154,8 @@ struct Table {
     high: f64,
 }
 
-fn table(book: &Book, role: Option<Role>) -> Table {
-    let mut rows = rows(book, role);
+fn table(book: &Book, of: &Question) -> Table {
+    let mut rows = rows(book, of);
     let captioned = !rows.is_empty();
     if !captioned {
         rows.push(vec!["None yet".into()]);
@@ -162,7 +163,7 @@ fn table(book: &Book, role: Option<Role>) -> Table {
     let wide = |text: &str, height: f64| Note::standing(text.to_owned(), Point2::ORIGIN, height).extent.x;
     // The heading is row 0; letters stand in the middle of their row.
     let base = |row: usize, height: f64| (row as f64 + 0.5) * ROW + height / 2.0;
-    let head = heading(role);
+    let head = heading(of);
     let mut words = vec![Word(INSET, base(0, HEADING), HEADING, head.into())];
     let (mut columns, mut left) = (Vec::new(), INSET);
     for column in 0..rows[0].len() {
@@ -190,7 +191,7 @@ pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
     let (min, max) = (rect.min + inset, rect.max - inset);
     let mut out = Vec::new();
     for (n, list) in head.lists.iter().enumerate() {
-        let Table { words, columns, high } = table(book, list.role);
+        let Table { words, columns, high } = table(book, &list.of);
         let wide = columns.last().copied().unwrap_or(0.0);
         let k = ((max.x - min.x) / wide).min((max.y - min.y) / high).min(1.0);
         if k <= 0.0 {

@@ -99,8 +99,8 @@ impl Proposal {
                 Edit::PrintIn { print: None, .. } => effects.push("prints the page as drawn".into()),
                 Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the page".into()),
                 Edit::LegendSheet { legend: false, .. } => effects.push("takes off the legend".into()),
-                Edit::ListParts { role, at, .. } => {
-                    let what = list::heading(*role).to_ascii_lowercase();
+                Edit::ListParts { of, at, .. } => {
+                    let what = list::heading(of).to_ascii_lowercase();
                     effects.push(match at {
                         Some(_) => format!("lists the {what} on the page"),
                         None => format!("takes the list of {what} off the page"),

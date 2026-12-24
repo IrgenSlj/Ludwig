@@ -161,17 +161,17 @@ fn house() -> (Book, History) {
 fn parts_that_say_the_same_are_one_row_and_one_used_in_a_wall_is_still_a_door() {
     let (book, _) = house();
     assert_eq!(
-        rows(&book, Some(Role::Door)),
+        rows(&book, &Some(Role::Door).into()),
         [
             ["Name", "Count", "Size in mm", "Fire rating"],
             ["Door 90", "5", "900 × 62.5 × 2100", "EI 30"],
             ["Door 90", "1", "900 × 62.5 × 2100", "–"],
         ]
     );
-    let all = rows(&book, None);
+    let all = rows(&book, &None.into());
     assert_eq!(all[0], ["Name", "Count", "Size in mm", "Kind", "Fire rating"]);
     assert_eq!(all[3], ["wall", "1", "4000 × 200 × 2500", "wall", "–"]);
-    assert!(rows(&book, Some(Role::Stair)).is_empty());
+    assert!(rows(&book, &Some(Role::Stair).into()).is_empty());
 }
 
 #[test]
@@ -181,12 +181,12 @@ fn a_part_joined_with_another_has_no_size_of_its_own() {
         let (_, mut def) = part("wall", "wall", 2500.0);
         def.with = vec![With { by, part: PartId("d2".into()) }];
         change(&mut book, &mut h, vec![Edit::SetPart { id: PartId("wall".into()), def }]);
-        assert_eq!(rows(&book, None).last().unwrap()[2], "–");
+        assert_eq!(rows(&book, &None.into()).last().unwrap()[2], "–");
     }
 }
 
 fn list(role: Option<Role>, at: Option<Point2>) -> Edit {
-    Edit::ListParts { sheet: sid("page"), role, at }
+    Edit::ListParts { sheet: sid("page"), of: role.into(), at }
 }
 
 /// The words the page lists, and the box of all that is drawn beside it.
@@ -230,7 +230,7 @@ fn a_page_lists_a_kind_once_follows_the_model_and_keeps_the_list_on_the_paper() 
     change(&mut book, &mut h, vec![list(Some(Role::Stair), Some(p(20.0, 200.0)))]);
     assert_eq!(drawn(&book).0[13..], ["Stairs", "None yet"]);
     change(&mut book, &mut h, vec![list(Some(Role::Door), None)]);
-    let left = [List { role: Some(Role::Stair), at: p(20.0, 200.0) }];
+    let left = [List { of: Some(Role::Stair).into(), at: p(20.0, 200.0) }];
     assert_eq!(book.sheet(&sid("page")).unwrap().head.lists, left);
     undo(&mut book, &mut h, Stamp { nonce: 7, at_ms: 1 });
     assert_eq!(drawn(&book).0.len(), 15);
@@ -239,7 +239,7 @@ fn a_page_lists_a_kind_once_follows_the_model_and_keeps_the_list_on_the_paper() 
 
     let refused =
         |book: &mut Book, edit| commit(book, &mut History::default(), vec![edit], Stamp { nonce: 1, at_ms: 1 });
-    let on_plan = Edit::ListParts { sheet: sid("plan"), role: None, at: Some(p(0.0, 0.0)) };
+    let on_plan = Edit::ListParts { sheet: sid("plan"), of: None.into(), at: Some(p(0.0, 0.0)) };
     assert!(format!("{:?}", refused(&mut book, on_plan).unwrap_err()).contains("stands on paper"));
     assert!(format!("{:?}", refused(&mut book, list(None, None)).unwrap_err()).contains("no such list"));
 }

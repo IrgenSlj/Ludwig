@@ -4,6 +4,7 @@ use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
+use ludwig_book::facts::Question;
 use ludwig_book::frame::Frame;
 use ludwig_book::list::List;
 use ludwig_book::model::{Anchor, Definition, How, ItemId, PartId, SheetId};
@@ -54,13 +55,14 @@ fn a_pick_puts_all_parts_on_the_page_and_tab_those_of_one_role() {
     assert!(lists(&r, &page).is_empty() && shown.parts.len() > 5, "it is seen before it is put down");
     assert_eq!(r.pad.chrome().status.choice, Some([0, 2]), "all parts, and doors");
     r.pick(at);
-    let [List { role: None, at: put }] = lists(&r, &page)[..] else { panic!() };
+    let [List { of: Question(ref of), at: put }] = lists(&r, &page)[..] else { panic!() };
+    assert!(of.is_empty());
     assert!(put.distance(at) < 1.0, "{put:?}");
 
     r.cmd(r#"{"do":"pick","tool":"part_list"}"#);
     r.cmd(r#"{"do":"cycle"}"#);
     r.pick(at);
-    assert_eq!(lists(&r, &page).iter().map(|l| l.role).collect::<Vec<_>>(), [None, Some(Role::Door)]);
+    assert_eq!(lists(&r, &page).iter().map(|l| l.of.role()).collect::<Vec<_>>(), [None, Some(Role::Door)]);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(lists(&r, &page).len(), 1);
 }
@@ -71,7 +73,7 @@ fn a_call_puts_it_moves_it_and_takes_it_off() {
     let said = call(&mut r, r#"{"role":"door"}"#).unwrap();
     assert!(said.contains("lists the doors on the page") && said.contains("it has one row"), "{said}");
     call(&mut r, r#"{"role":"door","at":[20,200]}"#).unwrap();
-    let put = List { role: Some(Role::Door), at: Point2::new(20.0, 200.0) };
+    let put = List { of: Some(Role::Door).into(), at: Point2::new(20.0, 200.0) };
     assert_eq!(lists(&r, &page), [put]);
     assert!(call(&mut r, r#"{"role":"stair","at":[20,100]}"#).unwrap().contains("no part yet"));
     let said = call(&mut r, r#"{"role":"door","remove":true}"#).unwrap();
