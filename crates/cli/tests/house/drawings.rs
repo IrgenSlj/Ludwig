@@ -31,8 +31,6 @@ fn round(h: &House) -> Rect {
 }
 
 pub fn build(h: &mut House) {
-    // From here on the drawings are filled as they are made, as in the page.
-    h.cut();
     h.open("Column");
     let floor = h.survey.size("/written/house/floor_z");
     h.call("floor_plan", &json!({ "level": floor + CUT, "name": "Floor plan" }));

@@ -15,14 +15,15 @@ use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::pad::{Command, Config, Pad, Proposal};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub struct House {
     pub survey: Survey,
-    pad: Pad,
+    pub pad: Pad,
     solids: Solids,
     /// The rows used so far.
     rows: BTreeSet<String>,
+    script: Script,
 }
 
 /// An outline on the plan.
@@ -67,6 +68,45 @@ fn material(name: &str) -> Option<&'static str> {
     OF.iter().find(|(_, names)| names.iter().any(|n| name.starts_with(n))).map(|(of, _)| *of)
 }
 
+/// The calls as they are made, written down so that they can be played again (`ludwig_sketchbook::pad::Play`).
+#[derive(Default)]
+struct Script {
+    chapters: Vec<(String, Vec<Value>)>,
+    /// Each thing made, by id, and what a later step calls it.
+    made: BTreeMap<String, String>,
+    steps: usize,
+    /// The figure the last step drew on.
+    on: String,
+}
+
+impl Script {
+    fn step(&mut self, row: &str, args: &Value, on: &str, things: Vec<String>) {
+        let mut step = json!({ "id": row, "args": self.named(args) });
+        if self.on != on {
+            step["sheet"] = json!(on);
+            self.on = on.to_owned();
+        }
+        if let Some((_, steps)) = self.chapters.last_mut() {
+            steps.push(step);
+        }
+        for (nth, id) in things.into_iter().enumerate() {
+            let name = if nth == 0 { format!("step:{}", self.steps) } else { format!("step:{}.{nth}", self.steps) };
+            self.made.insert(id, name);
+        }
+        self.steps += 1;
+    }
+
+    /// The arguments with each id as the step's name that made it.
+    fn named(&self, args: &Value) -> Value {
+        match args {
+            Value::String(s) => json!(self.made.get(s).unwrap_or(s)),
+            Value::Array(all) => all.iter().map(|v| self.named(v)).collect(),
+            Value::Object(all) => Value::Object(all.iter().map(|(k, v)| (k.clone(), self.named(v))).collect()),
+            _ => args.clone(),
+        }
+    }
+}
+
 impl House {
     pub fn new() -> Self {
         Self::of("Farnsworth House")
@@ -74,13 +114,18 @@ impl House {
 
     /// Another project, built the same way.
     pub fn of(project: &str) -> Self {
-        let config =
-            Config { project: project.into(), seed: 1951, epoch_ms: 0.0, catalogue: Catalogue::with(&ENTRIES) };
+        Self::with(project, 1951)
+    }
+
+    /// The same in a session of its own, whose ids begin with `seed`.
+    pub fn with(project: &str, seed: u32) -> Self {
+        let config = Config { project: project.into(), seed, epoch_ms: 0.0, catalogue: Catalogue::with(&ENTRIES) };
         Self {
             survey: Survey::read(),
             pad: Pad::new(config),
             solids: Solids::new(Box::new(SolidKernel::default())),
             rows: BTreeSet::new(),
+            script: Script::default(),
         }
     }
 
@@ -91,7 +136,11 @@ impl House {
         let asked = port.propose(&scope, &json!({ "id": row, "args": args }));
         let id = asked.unwrap_or_else(|e| panic!("{row} {args}: {}", e.message)).id;
         let made = port.pad().proposal().expect("proposed").clone();
+        // As it is before the call, which may name the sheet anew.
+        let (book, things) = (port.pad().book(), made.things(port.pad().book()));
+        let on = book.sheets.iter().find(|s| s.id().0 == scope.sheet).expect("it is open").head.name.clone();
         port.commit(&scope, &id).unwrap_or_else(|e| panic!("{row} {args}: {}", e.message));
+        self.script.step(row, args, &on, things);
         self.rows.insert(row.into());
         made
     }
@@ -244,6 +293,21 @@ impl House {
     pub fn cut(&mut self) {
         self.pad.follow_with(follower(Box::new(SolidKernel::default())));
         self.pad.follow();
+    }
+
+    /// The calls from here on are a chapter of this title.
+    pub fn chapter(&mut self, title: &str) {
+        self.script.chapters.push((title.to_owned(), Vec::new()));
+    }
+
+    /// The chapters as a file that can be played, a step to a line.
+    pub fn script(&self) -> String {
+        let chapter = |(title, steps): &(String, Vec<Value>)| {
+            let steps: Vec<String> = steps.iter().map(Value::to_string).collect();
+            format!("{{\"title\":{},\"steps\":[\n{}\n]}}", json!(title), steps.join(",\n"))
+        };
+        let chapters: Vec<String> = self.script.chapters.iter().map(chapter).collect();
+        format!("{{\"chapters\":[\n{}\n]}}\n", chapters.join(",\n"))
     }
 
     /// The rows the calls went through.

@@ -62,7 +62,7 @@ impl Steps {
 
 /// What a row made, by id, in the order `"step:0"`, `"step:0.1"` names them: items of the sheets there were, then parts,
 /// then sheets, then the rest.
-fn made(edits: &[Edit], before: &Book) -> Vec<String> {
+pub(super) fn made(edits: &[Edit], before: &Book) -> Vec<String> {
     let mut all: Vec<(u8, &str)> = Vec::new();
     for edit in edits {
         all.push(match edit {
@@ -91,7 +91,7 @@ fn named(name: &str, made: &[Vec<String>]) -> Result<Option<String>, String> {
 }
 
 /// The arguments with each such name replaced by the id.
-fn filled(args: &Value, made: &[Vec<String>]) -> Result<Value, String> {
+pub(super) fn filled(args: &Value, made: &[Vec<String>]) -> Result<Value, String> {
     Ok(match args {
         Value::Str(s) => named(s, made)?.map_or_else(|| args.clone(), Value::Str),
         Value::Arr(all) => Value::Arr(all.iter().map(|v| filled(v, made)).collect::<Result<_, _>>()?),

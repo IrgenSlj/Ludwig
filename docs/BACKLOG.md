@@ -19,6 +19,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The small comments (SC1 to SC4, V155).** On the test site. To look at: Move, Join and Align with nothing picked ask for it; Extrude is pulled
   or typed; 3D turns about what is seen; a picked thing shows its own values; the compass turned fast; one instrument at a time, put away by its own
   key; the squeegee started beside a shape; notes that break by themselves; a light hatch dragged with its outline. Until you say otherwise they stay.
+- **Hand tools and what is inside an outline (G5, G6).** On the test site. To look at: the small keys that stand where a hint names a key, for a
+  finger; two fingers that zoom in the middle of a tool; a ring whose hole holds other faces, hatched. Until you say otherwise they stay.
+- **Ludwig's own file (O11, V147).** On the test site: Save gives a `.mies` file; a book dropped on the drawing asks before it opens; a
+  double click opens one once the site is installed from the browser.
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.

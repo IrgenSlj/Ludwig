@@ -21,7 +21,7 @@ use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::Own;
-use ludwig_book::model::{Anchor, Body, Definition, ItemId, PartId, Place, Rect, Sheet, SheetId};
+use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Place, Rect, Sheet, SheetId};
 use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::RESOLUTION;
@@ -190,6 +190,11 @@ impl Proposal {
             Edit::AddSheet { id, name, .. } | Edit::AddView { id, name, .. } => Some((id, name.as_str())),
             _ => None,
         })
+    }
+
+    /// All it makes on `book`, by id, in the order in which later steps name them (`"step:0.1"`).
+    pub fn things(&self, book: &Book) -> Vec<String> {
+        super::steps::made(&self.edits, book)
     }
 
     /// How many items it makes on `on`.
