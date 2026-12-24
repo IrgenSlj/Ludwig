@@ -30,7 +30,9 @@ const PARTS = [
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'about', 'looks', 'clash', 'revolve', 'finish', 'open', 'line', 'shortcuts', 'play',
 ];
-const page = (part) => import(`./pad-check/${part}.mjs`);
+const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
+  throw new Error(`the part "${part}": ${e.message}`, { cause: e });
+});
 const done = {};
 const left = [...PARTS];
 const hand = async () => {
