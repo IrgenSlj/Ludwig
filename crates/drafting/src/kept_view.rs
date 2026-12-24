@@ -29,7 +29,7 @@ pub(crate) const COMMAND: Command = Command::new(
         ),
         (
             "stand",
-            r#"{"type":"object","properties":{"middle":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"The point of the model in the middle of the view, x, y, z in mm; z is up."},"turn":{"type":"number","description":"Degrees the eye stands round the upright axis from +x: -90 looks along +y."},"tilt":{"type":"number","minimum":-90,"maximum":90,"description":"Degrees the eye stands above the middle: 90 looks straight down."},"height":{"type":"number","exclusiveMinimum":0,"description":"How many mm of the model show from top to bottom, at the middle."},"perspective":{"type":"boolean","description":"Omit for a parallel view."}},"required":["middle","turn","tilt","height"],"additionalProperties":false,"description":"Where the solids are looked at from."}"#,
+            r#"{"type":"object","properties":{"middle":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":3,"maxItems":3,"description":"The point of the model in the middle of the view, x, y, z in mm; z is up."},"turn":{"type":"number","description":"Degrees the eye stands round the upright axis from +x: -90 looks along +y."},"tilt":{"type":"number","minimum":-90,"maximum":90,"description":"Degrees the eye stands above the middle: 90 looks straight down."},"height":{"type":"number","exclusiveMinimum":0,"description":"How many mm of the model show from top to bottom, at the middle."},"perspective":{"type":"boolean","description":"Omit for a parallel view."}},"required":["middle","turn","tilt","height"],"additionalProperties":false,"description":"Where the solids are looked at from."}"#,
         ),
         (
             "dress",

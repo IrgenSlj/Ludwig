@@ -39,7 +39,7 @@ pub(crate) const OUTLINE: Field = (
 pub(crate) const PART: Field = ("part", r#"{"type":"string","minLength":1,"description":"The id of the solid."}"#);
 pub(crate) const LEVEL: Field = (
     "level",
-    r#"{"type":"number","description":"In mm. For a floor plan, how high over the figure's plane the parts are cut: 1000 when left out. For a level, how high over the model's zero it lies."}"#,
+    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm. For a floor plan, how high over the figure's plane the parts are cut: 1000 when left out. For a level, how high over the model's zero it lies."}"#,
 );
 pub(crate) const ROLE: Field = (
     "role",
@@ -63,7 +63,7 @@ pub(crate) const NAME: Field = (
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
-    r#"{"type":"array","items":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane."}"#,
+    r#"{"type":"array","items":{"type":"array","items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":3,"maxItems":3},"description":"Where it stands: the figure's origin in the model, [x,y,z] in mm, once for each occurrence. Omit for one, on the figure's own plane."}"#,
 );
 pub(crate) const REFS: Field =
     ("refs", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"description":"The points in order."}"##);

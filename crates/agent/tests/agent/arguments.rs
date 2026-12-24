@@ -124,6 +124,15 @@ fn a_call_is_held_to_the_fields_its_row_reads() {
             json!({"items": ["a"], "base": [0, 0], "target": [1, 0], "copy": true}),
             "unknown argument `args.copy`",
         ),
+        ("cut_paper", json!({"refs": [[0, 0], [1e15, 0], [0, 9]]}), "`args.refs[1][0]`: at most 10000000"),
+        ("text", json!({"middle": [0, -1e300], "text": "a", "height": 3}), "`args.middle[1]`: at least -10000000"),
+        ("extrude", json!({"outline": "a", "depth": 9, "origins": [[0, 1e300, 0]]}), "`args.origins[0][1]`: at most"),
+        ("level", json!({"name": "a", "level": -1e300}), "`args.level`: at least -10000000"),
+        (
+            "place_view",
+            json!({"figure": "a", "scale": 50, "middle": [0, 0], "within": [0, 0, 1e300, 9]}),
+            "`args.within[2]`: at most",
+        ),
     ];
     for (row, args, message) in cases {
         let (code, said) = refusal(row, args.clone());

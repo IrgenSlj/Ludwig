@@ -33,7 +33,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::MIDDLE,
         (
             "within",
-            r#"{"type":["array","null"],"items":{"type":"number"},"minItems":4,"maxItems":4,"description":"Only this part of the figure: a box [least x, least y, most x, most y] in its model mm, as a measurement gives it. With view, given alone with it: that placed view shows this part, null all of it again."}"#,
+            r#"{"type":["array","null"],"items":{"type":"number","minimum":-10000000,"maximum":10000000},"minItems":4,"maxItems":4,"description":"Only this part of the figure: a box [least x, least y, most x, most y] in its model mm, as a measurement gives it. With view, given alone with it: that placed view shows this part, null all of it again."}"#,
         ),
         (
             "titled",
