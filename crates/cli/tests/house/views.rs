@@ -1,4 +1,4 @@
-//! Chapter 6, where the house is looked at from: it opens outside, over the terrace, on the kept view called Home.
+//! Chapter 1, where the house is looked at from: it opens outside, over the terrace, on the kept view called Home.
 
 use crate::build::House;
 use crate::survey::Rect;

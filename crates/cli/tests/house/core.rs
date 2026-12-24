@@ -1,4 +1,4 @@
-//! Chapter 4, the core and the wardrobe: walls cut open for their doors, cabinets, a bath hollowed out, and the block that
+//! Chapter 5, the core and the wardrobe: walls cut open for their doors, cabinets, a bath hollowed out, and the block that
 //! reaches the ceiling.
 
 use crate::build::{House, ONCE, Outline, near};

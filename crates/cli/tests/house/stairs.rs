@@ -1,4 +1,4 @@
-//! Chapter 5, the stairs: treads that float over two bars, the bars drawn on a section through them; and what serves the
+//! Chapter 6, the stairs: treads that float over two bars, the bars drawn on a section through them; and what serves the
 //! house, the shaft below it and the hoods on its roof.
 
 use crate::build::{House, ONCE, Outline, near};

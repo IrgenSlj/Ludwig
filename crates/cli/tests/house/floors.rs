@@ -1,4 +1,4 @@
-//! Chapter 2, the floors: a bed in each ring of steel, travertine on it with open joints, the ceiling, and the roof's edge.
+//! Chapter 3, the floors: a bed in each ring of steel, travertine on it with open joints, the ceiling, and the roof's edge.
 
 use crate::build::{House, ONCE, Outline, near};
 use crate::survey::{Rect, Survey};

@@ -37,12 +37,15 @@ const fresh = async (address) => {
 try {
   const own = await fresh(url('ludwig'));
   await on(own, add, 'Mine');
-  const address = await on(own, () => {
+  const opens = (name) => {
     let to = null;
     window.open = (at) => (to = String(at), null);
-    [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Farnsworth House').click();
+    [...document.querySelectorAll('#file button')].find((b) => b.textContent === name).click();
     return to;
-  });
+  };
+  const built = await on(own, opens, 'See it built');
+  check(built === `${url('ludwig')}&book=farnsworth-house&build=`, `house: the address where it is built: ${built}`);
+  const address = await on(own, opens, 'Farnsworth House');
   check(address === `${url('ludwig')}&book=farnsworth-house`, `house: its address: ${address}`);
   await wait(600); // the drawing is saved
 

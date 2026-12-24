@@ -1,4 +1,4 @@
-//! Chapter 3, the glass: panes from floor to ceiling between steel bars on four sides, the double door in the west side and
+//! Chapter 4, the glass: panes from floor to ceiling between steel bars on four sides, the double door in the west side and
 //! two hopper windows at the foot of the east side.
 
 use crate::build::{House, ONCE, Outline, near};

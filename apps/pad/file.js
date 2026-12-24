@@ -171,7 +171,15 @@ export class FileMenu extends Panel {
 
   /** The key of the project that comes with the page. */
   house(shown) {
-    if (typeof shown === 'function') return h('button', { onclick: () => this.close() || shown() }, 'Farnsworth House');
+    if (typeof shown === 'function') {
+      const both = h('span');
+      both.append(
+        h('button', { onclick: () => this.close() || shown() }, 'Farnsworth House'),
+        h('button', { onclick: () => this.close() || shown(true) }, 'See it built'),
+      );
+      return both;
+    }
+    if (shown.built) return h('span');
     const again = () => read(shown).then((text) => this.load(new TextEncoder().encode(text)), (e) => this.toast(e.message));
     return h('button', { onclick: again }, 'The house as it came');
   }

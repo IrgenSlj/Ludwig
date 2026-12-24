@@ -54,6 +54,8 @@
 
 use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
+#[cfg(feature = "ludwig")]
+use crate::pad::Play;
 use crate::pad::{Command, Config, Effects, Pad, Pane, Request};
 use crate::scene::Delta;
 use crate::taps::Pointer;
@@ -383,6 +385,9 @@ pub struct Bridge {
     pad: Pad,
     /// The other 2D views in the window, by the number the page gives each (W3).
     panes: Vec<Pane>,
+    /// What is being played, once a script is given.
+    #[cfg(feature = "ludwig")]
+    play: Option<Play>,
     io: Vec<u8>,
 }
 
@@ -394,7 +399,13 @@ pub const REFUSED: u32 = 1 << 31;
 
 impl Bridge {
     pub fn new(config: Config) -> Self {
-        Self { pad: Pad::new(config), panes: Vec::new(), io: vec![0; 64 * 1024] }
+        Self {
+            pad: Pad::new(config),
+            panes: Vec::new(),
+            #[cfg(feature = "ludwig")]
+            play: None,
+            io: vec![0; 64 * 1024],
+        }
     }
 
     pub fn pad(&self) -> &Pad {
@@ -536,6 +547,34 @@ impl Bridge {
         match done {
             Ok(fx) => fx.bits(),
             Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
+    }
+
+    /// Opens an empty drawing for the script in the first `len` bytes of the buffer, to be played on it from its first step
+    /// ([`Pad::play`]). Returns the effects' bits, or [`REFUSED`] plus the length of the reason.
+    #[cfg(feature = "ludwig")]
+    pub fn script(&mut self, len: usize) -> u32 {
+        let play = self.text(len).and_then(|text| Play::read(text).map_err(|e| e.to_string()));
+        match play.and_then(|play| Ok((self.pad.stage(&play).map_err(|e| e.to_string())?, play))) {
+            Ok((effects, play)) => {
+                self.play = Some(play);
+                effects.bits()
+            }
+            Err(why) => REFUSED | self.put(why.as_bytes()),
+        }
+    }
+
+    /// Plays the next step: the effects' bits, then the step as JSON. Returns the length of both, 0 once all are played, or
+    /// [`REFUSED`] plus the length of the reason.
+    #[cfg(feature = "ludwig")]
+    pub fn play(&mut self) -> u32 {
+        let Some(play) = &mut self.play else { return 0 };
+        match self.pad.play(play) {
+            Ok(None) => 0,
+            Ok(Some((effects, played))) => {
+                self.put(&[&effects.bits().to_le_bytes(), json::to_string(&played).as_bytes()].concat())
+            }
+            Err(why) => REFUSED | self.put(why.to_string().as_bytes()),
         }
     }
 

@@ -1,4 +1,4 @@
-//! Chapter 1, the steel: twelve columns of one section, and the channels round both floors and the roof.
+//! Chapter 2, the steel: twelve columns of one section, and the channels round both floors and the roof.
 
 use crate::build::{House, Outline, near};
 use crate::survey::Rect;

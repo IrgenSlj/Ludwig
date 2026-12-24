@@ -50,6 +50,7 @@ mod near;
 mod pane;
 mod paper;
 mod places;
+#[cfg(feature = "ludwig")]
 mod play;
 mod prefs;
 mod prints;
@@ -72,6 +73,7 @@ pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle, new_page};
+#[cfg(feature = "ludwig")]
 pub use play::{Play, Played};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};

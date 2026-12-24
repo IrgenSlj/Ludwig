@@ -268,6 +268,26 @@ export class Pad {
     return { text: dec.decode(this.bytes(len).subarray(4)), bits };
   }
 
+  /** The drafting module only: opens an empty drawing for a script of chapters, to be played from its first step; returns
+   *  effect bits. */
+  script(text) {
+    const bytes = enc.encode(text);
+    new Uint8Array(this.x.memory.buffer, this.x.io_reserve(bytes.length), bytes.length).set(bytes);
+    const out = this.x.pad_script(bytes.length);
+    if (out & REFUSED) throw new Error(dec.decode(this.bytes(out & 0x7fffffff)));
+    return out;
+  }
+
+  /** Plays its next step: `{ bits, chapter, title, step, of, said, quiet }`, or null once all are played. */
+  play() {
+    const out = this.x.pad_play();
+    const len = out & 0x7fffffff;
+    if (out & REFUSED) throw new Error(dec.decode(this.bytes(len)));
+    if (!len) return null;
+    const bits = new DataView(this.x.memory.buffer, this.x.io_ptr(), len).getUint32(0, true);
+    return { bits, ...JSON.parse(dec.decode(this.bytes(len).subarray(4))) };
+  }
+
   /** Scene records since the last call, as a DataView valid until the next call. */
   scene() {
     const len = this.x.pad_scene();

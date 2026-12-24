@@ -307,7 +307,7 @@ impl House {
             format!("{{\"title\":{},\"steps\":[\n{}\n]}}", json!(title), steps.join(",\n"))
         };
         let chapters: Vec<String> = self.script.chapters.iter().map(chapter).collect();
-        format!("{{\"chapters\":[\n{}\n]}}\n", chapters.join(",\n"))
+        format!("{{\"project\":{},\"chapters\":[\n{}\n]}}\n", json!(self.book().project), chapters.join(",\n"))
     }
 
     /// The rows the calls went through.

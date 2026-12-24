@@ -14,19 +14,19 @@ mod views;
 mod villa;
 
 use build::House;
-use ludwig_sketchbook::pad::Play;
+use ludwig_sketchbook::pad::{Command, Play};
 
 /// A chapter's title, and what builds it.
 type Chapter = (&'static str, fn(&mut House));
 
 /// The chapters in their order.
 const CHAPTERS: [Chapter; 7] = [
+    ("Where it is looked at from", views::build),
     ("The steel", steel::build),
     ("The floors and the roof", floors::build),
     ("The glass", glass::build),
     ("The core and the wardrobe", core::build),
     ("The stairs", stairs::build),
-    ("Where it is looked at from", views::build),
     ("The drawings", drawings::build),
 ];
 
@@ -78,8 +78,11 @@ fn plain(book: &str, ids: &str) -> String {
 #[test]
 fn the_chapters_play_to_the_same_house() {
     let mut h = whole();
-    let mut other = House::with("Farnsworth House", 7);
+    let mut other = House::with("Another", 7);
     let mut play = Play::read(&h.script()).expect("it reads");
+    other.pad.command(Command::Program { program: "ludwig".into() }).expect("as the page plays it");
+    other.pad.stage(&play).expect("an empty drawing");
+    let start = other.pad.revision();
     other.cut();
     let mut titles = Vec::new();
     let mut last = 0;
@@ -92,7 +95,7 @@ fn the_chapters_play_to_the_same_house() {
         last = played.step;
     }
     assert_eq!(titles, CHAPTERS.map(|(title, _)| title));
-    assert_eq!(other.pad.revision(), last as u64, "a step is a revision, so one undo takes it back");
+    assert_eq!(other.pad.revision(), start + last as u64, "a step is a revision, so one undo takes it back");
     let (want, got) = (plain(&h.file(), "79f-"), plain(&other.file(), "7-"));
     let at = want.bytes().zip(got.bytes()).position(|(a, b)| a != b);
     let near = |s: &str| at.map(|at| s[at.saturating_sub(80)..(at + 80).min(s.len())].to_owned());

@@ -14,6 +14,7 @@ import { PartAbout } from './about.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
 import * as shown from './shown.js';
+import { Player } from './play.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -280,6 +281,34 @@ async function main() {
     windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART });
   }
 
+  /** The project's steps, played on an empty drawing: 3D above the figure drawn on, or 3D alone in a narrow window. */
+  async function build(left) {
+    let steps;
+    try {
+      [steps] = await Promise.all([shown.read(SHOWN), drafting()]);
+    } catch (e) {
+      return chrome.toast(e.message);
+    }
+    const whole = () => send({ do: 'run', id: 'zoom_selection' });
+    const next = () => {
+      const played = pad.play();
+      if (played) fx(played.bits);
+      if (played && !played.quiet) whole();
+      return played;
+    };
+    const again = () => {
+      fx(pad.script(steps));
+      solids.opened();
+      next(); // where it is looked at from
+      windows.stage();
+    };
+    const player = new Player(document, { next, again, end: whole, name: SHOWN.name });
+    canvas.addEventListener('pointerdown', () => player.pause());
+    if (left) return player.rest();
+    again();
+    player.play();
+  }
+
   const keep = (prefs) => {
     const text = JSON.stringify(prefs);
     if (text === kept) return;
@@ -382,7 +411,8 @@ async function main() {
 
   windows?.start();
   if (SHOWN) document.title = `${SHOWN.name} · ${document.title}`;
-  if (SHOWN && !left) {
+  if (SHOWN?.built) await build(left);
+  else if (SHOWN && !left) {
     try {
       fx(pad.command({ do: 'open', book: await shown.read(SHOWN) }) & ~FX.BOOK); // kept once it is drawn on
       solids.opened();

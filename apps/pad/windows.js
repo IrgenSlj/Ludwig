@@ -116,6 +116,13 @@ export class Windows {
     this.set(this.last);
   }
 
+  /** For what is built before one's eyes: 3D from the view called Home above the drawing, or 3D alone where there is room for one. */
+  stage() {
+    const solid = { kept: 'Home' };
+    if (this.painter.canvas.clientWidth < NARROW) return this.set({ shape: 'one', parts: [solid], worked: -1 });
+    this.set(read({ shape: 'above', parts: [solid, { sheet: this.pad.chrome().sheet }], worked: 1 }));
+  }
+
   /** Has the window take another shape, with what it shows now in it. */
   shape(shape) {
     if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;

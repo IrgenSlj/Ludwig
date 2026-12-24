@@ -2,6 +2,22 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The house is played from a file of its calls (FH6, V151, 2026-12-24)
+
+- **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/farnsworth-house-steps.json`), written by the tests
+  that build it. `Pad::play` runs the next one the way of a program's call: checked as one, told in the same words, taken back by one undo.
+  The page adds the beat and a bar (`apps/pad/play.js`); an agent can read the same file as an example.
+- **In the page** the house stands above and the figure drawn on below, all of it in sight; a narrow window has the house alone. Rows with nothing
+  to see are played along with the next one. A press on the drawing pauses. The drawing is an ordinary one, kept apart from the person's own
+  and from the finished house; opened again it rests until it is asked to build.
+- **A script brings its own page.** Ludwig's new drawing starts with a figure and the pad's with a sheet of paper; the steps name what
+  they draw on, so the empty drawing they start from is the script's.
+- **Decided without the owner:** each step is told in the bar, not in the command line's panel, which would cover the drawing.
+- **Evidence:** `crates/cli/tests/house/main.rs` (`the_chapters_play_to_the_same_house`), `tools/pad-check/play.mjs`. Without its pauses the
+  page plays all 311 steps in 3.8 s, a frame for each that shows.
+- **Rejected:** a film (nobody can stop it and draw on); the finished book taken apart (it no longer knows its commands).
+- **Would reverse:** steps that need a person's hand between them.
+
 ## G4, commands with one core: its receipt (V155, 2026-12-24)
 
 - **Done:** a command is one record in its own module: what it does, its entry and the fields of its call. The hand, the command line,

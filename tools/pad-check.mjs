@@ -20,7 +20,7 @@ import './pad-check/ai.mjs';
 // The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
 // starting beside the pen once made its slowest inputs three times slower (2026-12-22).
 const page = (part) => import(`./pad-check/${part}.mjs`);
-const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves', 'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'model', 'strata', 'blocks', 'families', 'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter', 'notes', 'about', 'looks', 'clash', 'revolve', 'finish', 'open', 'line', 'shortcuts'].map(page));
+const [{ storeReport }, { sBytes, solidReport }, { sectionReport }] = await Promise.all(['store', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves', 'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'model', 'strata', 'blocks', 'families', 'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter', 'notes', 'about', 'looks', 'clash', 'revolve', 'finish', 'open', 'line', 'shortcuts', 'play'].map(page));
 // Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const { houseReport } = await page('house');
 

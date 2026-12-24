@@ -203,6 +203,22 @@ pub extern "C" fn pad_commit(len: u32) -> u32 {
     with(|b| b.commit(len as usize))
 }
 
+/// Takes a script to play (`Bridge::script`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_script(len: u32) -> u32 {
+    with(|b| b.script(len as usize))
+}
+
+/// Plays its next step (`Bridge::play`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_play() -> u32 {
+    with(Bridge::play)
+}
+
 /// Answers a program beside the hand (`Bridge::answer`).
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

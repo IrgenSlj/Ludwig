@@ -220,6 +220,15 @@ body.presenting #rail>.key.mark{pointer-events:auto}
 .panel button{background:none;border:0;border-radius:8px;padding:5px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .panel button:hover{background:rgba(30,32,38,.06)}
 .panel button:disabled{opacity:.3;cursor:default;background:none}
+#play{right:calc(var(--k) + 24px);bottom:calc(18px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--k) - 48px));gap:6px}
+#play .line{display:flex;justify-content:space-between;gap:12px}
+#play .count,#play .said{color:var(--graphite)}
+#play .said{height:2lh;overflow:hidden}
+#play progress{width:100%;height:3px;border:0;appearance:none;background:var(--rule)}
+#play progress::-webkit-progress-bar{background:var(--rule)}
+#play progress::-webkit-progress-value{background:var(--ink)}
+#play progress::-moz-progress-bar{background:var(--ink)}
+body.presenting #play{display:none}
 .panel .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .panel .row button{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--rule)}
 .panel .row button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
