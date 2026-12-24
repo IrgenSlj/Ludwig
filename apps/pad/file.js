@@ -180,7 +180,7 @@ export class FileMenu extends Panel {
       this.toast(`The file did not open: ${e.message}`);
       return;
     }
-    if (this.send({ do: 'load', book })) {
+    if (this.send({ do: 'open', book })) {
       this.text.value = '';
       this.close();
     }

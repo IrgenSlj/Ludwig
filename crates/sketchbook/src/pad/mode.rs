@@ -236,7 +236,7 @@ impl Pad {
         self.groups().filter(|g| self.last_in(g).is_some())
     }
 
-    fn state(&self, mode: Mode) -> ModeState {
+    pub(super) fn state(&self, mode: Mode) -> ModeState {
         if !mode.profile().awake {
             ModeState::Asleep
         } else if mode != Mode::Sketch && !self.catalogue.hosted() {

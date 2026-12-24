@@ -3,13 +3,14 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use super::mode::OwnMode;
+use super::mode::{ModeState, OwnMode};
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
 use crate::tool::{Act, Style};
 use crate::{Point2, Vec2};
 use ludwig_book::collage::Craft;
 use ludwig_book::edit;
+use ludwig_book::eye::HOME;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
@@ -17,6 +18,7 @@ use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
+use ludwig_ops::modes::Mode;
 
 /// One request to the pad.
 #[derive(Clone, Debug, PartialEq)]
@@ -124,6 +126,10 @@ pub enum Command {
     },
     /// Replace the book with a `ludwig.sketch/1` document.
     Load {
+        book: String,
+    },
+    /// Replace the book as `Load` does, and look at it: a person opened its file.
+    Open {
         book: String,
     },
     /// Add a sheet on top and make it active.
@@ -439,6 +445,7 @@ impl Pad {
                 self.changed.chrome = true;
             }
             Command::Load { book } => self.load(&book)?,
+            Command::Open { book } => self.open(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
             Command::NewFigure { name } => self.new_figure(name)?,
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
@@ -493,6 +500,23 @@ impl Pad {
             self.work_on(self.sheet.clone());
         }
         self.changed.chrome = true;
+    }
+
+    /// Loads a book and shows its work: the framing its sheet keeps, or else all that is on it; in 3D, where the program
+    /// has it, when the book keeps a view of its solids called Home.
+    fn open(&mut self, text: &str) -> Result<(), PadError> {
+        self.load(text)?;
+        match self.book.sheet(&self.sheet).and_then(|s| s.head.home) {
+            Some(_) => self.go_home(),
+            None => self.show_all(),
+        }
+        if self.book.eye_named(HOME, None).is_some()
+            && self.program.modes.contains(&Mode::Solid)
+            && self.state(Mode::Solid) == ModeState::Ready
+        {
+            self.set_mode(Mode::Solid.id())?;
+        }
+        Ok(())
     }
 
     fn load(&mut self, text: &str) -> Result<(), PadError> {

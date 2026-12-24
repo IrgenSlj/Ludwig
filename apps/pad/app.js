@@ -164,6 +164,7 @@ async function main() {
   const send = (cmd) => {
     try {
       fx(pad.command(cmd));
+      if (cmd.do === 'open') solids.opened();
       return true;
     } catch (e) {
       chrome.toast(e.message);

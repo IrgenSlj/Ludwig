@@ -13,7 +13,7 @@ joints come first now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: FH1**, the showpiece, with FH3 to FH5. **Waiting on the owner:** a look at the changes in
+- **Next step: FH1**, the showpiece, with FH4 and FH5. **Waiting on the owner:** a look at the changes in
   [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -49,7 +49,6 @@ damaged books and damaged DXF, some in every run and 400,000 in the nightly one;
 | X9 | The book knows 43 kinds of edit, and some no surface can make: nobody can delete a solid but by undo (`DeletePart`), nor use `SetHome` and `Raise`; an agent can't delete, restyle, refill, undo, or hide a page | Rows for them, by hand and by call. **An agent's deletion always waits for a person's yes**, whatever the approval setting; restyling is like any change (V146). A test lists every kind of edit with its row, or the reason it has none |
 | O11 | Ludwig's own file has no name of its own: the page saves `sketch.json` | **Ludwig saves `.mies`** (V147, for Ludwig Mies van der Rohe). First the name: page and command line write `.mies` with today's text inside, a double click or a drop opens it, and older `.json` books still open. Then the inside, researched first: one file with a list of its named parts (model, pad book, pictures), where a program keeps the parts it can't read. Today a part of a book that Ludwig doesn't know is dropped without a word (tried 2026-12-23: `draft normalize` returns the book without it): refuse the file or keep the part, before the name changes |
 | FH1 | Nothing shows all of Ludwig in one project, and each test makes its own small shapes | **The showpiece is the Farnsworth House** (Ludwig Mies van der Rohe, 1951), faithful first, a variation later (V148), as a book that opens from the start screen. Its measured survey is public domain, and its sizes are in [the fixture](fixtures/modeling/farnsworth-house.md). It is built only through the command table, by a script kept with the tests, so that every element is a real case: slabs, columns, glass, core, steps, terrace, then plan, section, elevations and an issued page. What the house needs and Ludwig can't do yet becomes a step here. Each new ability that suits it is added to it, and a test opens it, compares its sizes and volumes, and times it |
-| FH3 | A book opens in 2D, off-centre, on the figure made last | A book opens on its kept home view, in 3D too, or else shows all of it in the middle |
 | FH4 | A solid can't be seen through, so the glass house looks closed | A part has a see-through look, told from its material, in 3D and in the drawings; the exact solid stays the same |
 | FH5 | One call takes 16 KiB, so the house's 392 paving stones need 14 calls | Array takes a solid's places, by hand and by call |
 | X10 | The command line can't make a drawing or run one command without a script | `ludwig draft new BOOK` and `ludwig draft call BOOK ROW ARGS`, through the same table, checks and save as MCP |

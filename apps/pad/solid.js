@@ -99,6 +99,7 @@ export class Solids {
     this.broke = false; // it stopped on the book as it is now
     this.opening = null; // the first opening of 3D, until its painter stands
     this.stale = true; // the book changed since the module read it
+    this.anew = false; // a person opened the book, and 3D has not shown it yet
     this.rows = [];
     this.meshes = new Map(); // part id -> its buffers
     this.picked = null;
@@ -248,6 +249,11 @@ export class Solids {
     return len ? JSON.parse(new TextDecoder().decode(this.bytes(len))) : null;
   }
 
+  /** A person opened a book: it is first seen from its view called Home, if it keeps one. */
+  opened() {
+    this.anew = true;
+  }
+
   follow() {
     this.stale = false;
     const book = this.parts();
@@ -268,6 +274,9 @@ export class Solids {
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.free(id);
     // Its triangles are the same while its solid is.
     if (!this.rows.some((r) => r.id === this.picked?.part && !r.anew)) this.picked = null;
+    const home = this.anew && views.find((n) => n.toLowerCase() === 'home');
+    this.anew = false;
+    if (home) this.go(this.eye, home);
     for (const v of this.views) this.stand(v);
     this.tell();
     if (names) this.named();

@@ -7,6 +7,9 @@ use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta};
 
+/// The name of the kept view a book opens on, in any case.
+pub const HOME: &str = "Home";
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EyeId(pub String);
 

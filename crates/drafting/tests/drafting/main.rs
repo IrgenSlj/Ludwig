@@ -31,6 +31,7 @@ mod layers;
 mod move_edge;
 mod new_page;
 mod offset;
+mod open_book;
 mod pane;
 mod paper;
 mod part_list;

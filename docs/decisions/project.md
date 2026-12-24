@@ -49,6 +49,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   and the point one turns about is missing; a sheet over a view will take its frame from the kept view. On a narrower window
   as much shows from top to bottom and less from side to side. The hand and a program keep, rename and remove one by the
   same row, `view`. A book without kept views has the same bytes as before.
+- **Opening a book (FH3, 2026-12-24, decided without the owner):** a book whose file is opened shows its work: the framing its sheet
+  keeps, or else all of the sheet in the middle. One that keeps a view of its solids called Home, in any case, opens in 3D on it. The
+  page's own copy, brought back at its start, stays as it was left.
 - **Built (W2b, 2026-12-23):** in 2D the plans, sections and elevations stand at the top right, a row for each kind, one tap each;
   one view alone is not listed. What a figure is comes from its plane: a section cuts the parts, a level one is a plan, any other
   is an elevation. No key makes an elevation yet, so that row waits for one. **The view worked on always shows:** two plans
