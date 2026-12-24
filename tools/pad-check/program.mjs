@@ -52,7 +52,7 @@ const propose = async (sheet, row, args) => {
   return call('propose', { revision, sheet, row, args });
 };
 
-const browser = launch();
+const [browser, other] = [launch(), launch()];
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
@@ -122,14 +122,29 @@ try {
   await call('views', { show: [plan] });
   await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and one drawing again');
 
+  // Another browser, which was never there, looks at the drawing: what lies far from zero is in sight, and fills the window.
+  const [low, high] = [[3000000, 3300000], [3020000, 3315000]];
+  await agreed(plan, 'polyline', { closed: true, refs: [low, [high[0], low[1]], high, [low[0], high[1]]] }, 'a plan far from zero');
+  const fresh = await other.tab();
+  await fresh.size(1200, 800);
+  await fresh.open(link);
+  await ready(fresh);
+  await until(fresh, window_, (w) => w.on === 'Plan', 'program: a window opens on the sheet on top');
+  const [[left, bottom], [right, top]] = await on(fresh, (...points) => {
+    const [a, b, c, d, e, f] = window.pad.pad.view();
+    return points.map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
+  }, low, high);
+  const share = Math.max((right - left) / 1200, (bottom - top) / 800);
+  check(left >= 0 && right <= 1200 && top >= 0 && bottom <= 800 && share > 0.5, `program: all of it is in sight when it opens: ${JSON.stringify({ left, right, top, bottom })}`);
+
   // All of it is in the file, and a program that is gone leaves the window saying so.
   const names = () => spawnSync(PROGRAM, ['draft', 'sheets', drawing], { env, encoding: 'utf8' }).stdout;
   for (let i = 0; i < 100 && !(names().includes('Survey') && names().includes('Plan')); i++) await wait(50);
   check(names().includes('Survey') && names().includes('Plan'), `program: the file has both: ${names()}`);
 } finally {
-  await browser.close();
+  await Promise.all([browser.close(), other.close()]);
   program.removeAllListeners('exit');
   program.stdin.end();
   rmSync(folder, { recursive: true, force: true });
 }
-for (const error of browser.thrown) check(false, `program: the page threw: ${error}`);
+for (const error of [...browser.thrown, ...other.thrown]) check(false, `program: the page threw: ${error}`);

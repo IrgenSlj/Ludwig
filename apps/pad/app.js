@@ -391,7 +391,7 @@ async function main() {
   const restored = await autosave.restore((book) => {
     left = true;
     try {
-      fx(pad.command({ do: 'load', book }) & ~FX.BOOK);
+      fx(pad.command({ do: program ? 'open' : 'load', book }) & ~FX.BOOK); // a drawing's file is looked at: all of it is in sight
       return true;
     } catch {
       return false;
