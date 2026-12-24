@@ -225,6 +225,15 @@ pub enum Command {
         sheet: String,
         args: Value,
     },
+    /// Enter at the command line, with the words typed in it (V150).
+    Typed {
+        text: String,
+    },
+    /// Opens or closes the command line, and gives it to Sketch and Art too; what is absent stays.
+    Line {
+        open: Option<bool>,
+        everywhere: Option<bool>,
+    },
     /// The person's yes or no to a program's proposal; `words` go back to it with a no.
     Answer {
         proposal: String,
@@ -389,6 +398,8 @@ impl Pad {
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.enter(),
+            Command::Typed { text } => self.typed(&text)?,
+            Command::Line { open, everywhere } => self.set_line(open, everywhere),
             Command::Cancel => self.esc(),
             Command::Resize { width, height, from } => {
                 let from = from.unwrap_or_default();

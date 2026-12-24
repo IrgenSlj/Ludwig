@@ -6,6 +6,7 @@
 
 use super::Pad;
 use super::display::Stored;
+use super::line::LineKept;
 use super::mode::OwnMode;
 use crate::instrument::{Desk, DeskRecord};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
@@ -53,6 +54,8 @@ pub struct Prefs {
     pub layer: Option<String>,
     /// How the chrome is drawn, shared with Ludwig (`ludwig_ops::display`).
     pub display: Display,
+    /// The command line: whether it is open, and in which modes.
+    pub line: LineKept,
 }
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
@@ -113,6 +116,7 @@ impl Default for Prefs {
             sheet: None,
             layer: None,
             display: Display::default(),
+            line: LineKept::default(),
         }
     }
 }
@@ -154,6 +158,7 @@ impl Pad {
             sheet: Some(self.sheet.0.clone()),
             layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
+            line: self.line.kept,
         }
     }
 
@@ -174,6 +179,7 @@ impl Pad {
         }
         self.lift = p.lift;
         self.display = p.display.valid();
+        self.line.kept = p.line;
         self.display.rest = self.display.rest.renewed();
         self.recognizer.set_lift(p.lift);
         if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
@@ -266,7 +272,8 @@ impl ToJson for Prefs {
             .field_if(self.stabilization.is_some(), "stabilization", &self.stabilization)
             .field("sheet", &self.sheet)
             .field_if(self.layer.is_some(), "layer", &self.layer)
-            .field("display", &Stored(self.display));
+            .field("display", &Stored(self.display))
+            .field_if(self.line != LineKept::default(), "line", &self.line);
     }
 }
 
@@ -292,6 +299,7 @@ impl FromJson for Prefs {
             sheet: f.or("sheet", d.sheet)?,
             layer: f.opt("layer")?,
             display: f.or("display", Stored(d.display))?.0,
+            line: f.or("line", d.line)?,
         })
     }
 }

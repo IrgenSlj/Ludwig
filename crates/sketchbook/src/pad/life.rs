@@ -71,6 +71,16 @@ pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpe
     rail.into_iter()
 }
 
+/// Whether the pad runs this row at once, and the client does where the mode shows no drawing.
+pub(super) fn is_instant(row: &CommandSpec) -> bool {
+    INSTANTS.iter().any(|(c, _)| *c == row)
+}
+
+/// Whether the row is the client's to run: it has the files.
+pub(super) fn is_clients(row: &CommandSpec) -> bool {
+    INSTANTS.iter().any(|(c, run)| *c == row && run.is_none())
+}
+
 impl Pad {
     /// Picks an entry by id as the mode takes it, or a group of the mode by id: its last used entry. The key of the
     /// tool in hand, tapped again, puts it down: the pad rests in select.

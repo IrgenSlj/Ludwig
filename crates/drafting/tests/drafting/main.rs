@@ -9,6 +9,7 @@ mod block;
 mod call;
 mod circle;
 mod combine;
+mod command_line;
 mod construction_line;
 mod corner;
 mod cut;

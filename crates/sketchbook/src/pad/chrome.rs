@@ -1,6 +1,7 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
 use super::agent::{ACCENT, Said};
+use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
 use super::{LayersView, Pad, Prefs, PrintsView};
@@ -263,6 +264,8 @@ pub struct Chrome {
     pub prefs: Prefs,
     /// Why the last change was refused. Its number grows with each refusal, so a client shows each one once.
     pub notice: Option<Notice>,
+    /// The command line, in a mode that has it.
+    pub line: Option<LineView>,
     /// What a program beside the hand proposed, the oldest first; none without one.
     pub agent: Vec<Said>,
 }
@@ -402,6 +405,7 @@ impl ToJson for Chrome {
             .field("stops", &self.stops)
             .field("prefs", &self.prefs)
             .field("notice", &self.notice)
+            .field_if(self.line.is_some(), "line", &self.line)
             .field_if(!self.agent.is_empty(), "accent", &Colour(ACCENT.0 >> 8).to_string())
             .field_if(!self.agent.is_empty(), "agent", &self.agent);
     }
@@ -424,8 +428,10 @@ impl Pad {
     /// The keys of the commands the pad hosts.
     fn keys(&self) -> Vec<KeyView> {
         let mut keys = Vec::new();
+        let typing = self.line_open();
         for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c)) {
-            for k in c.keys {
+            // Letters go to the command line while it is open.
+            for k in c.keys.iter().filter(|k| !typing || k.primary || k.key.len() > 1) {
                 keys.push(KeyView { chord: k.chord(), id: c.id, canvas: k.canvas });
             }
         }
@@ -587,6 +593,7 @@ impl Pad {
             stops: &STOPS,
             prefs: self.prefs(),
             notice: self.notice.clone(),
+            line: self.line_view(),
             agent: self.said(),
         }
     }

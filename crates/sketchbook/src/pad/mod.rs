@@ -21,6 +21,7 @@ mod envelope;
 mod group;
 mod layers;
 mod life;
+mod line;
 mod mode;
 mod near;
 mod pane;
@@ -39,6 +40,7 @@ pub use command::{Command, PadError, Tint};
 pub(crate) use group::{dissolve_call, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
+pub use line::{LineKept, LineView, Spoken};
 pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
@@ -166,6 +168,8 @@ pub struct Pad {
     blanks: [Blank; 2],
     /// How the client draws the chrome (`ludwig_ops::display`).
     display: ludwig_ops::Display,
+    /// The command line.
+    line: line::Line,
     /// Full screen, with the keys as they are; not kept for the next session.
     full: bool,
     /// Presenting: the sheet alone, no key in sight. Not kept: a new session opens with its keys.
@@ -245,6 +249,7 @@ impl Pad {
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),
+            line: line::Line::default(),
             full: false,
             presenting: false,
             ids: Ids::new(format!("{seed:x}")),

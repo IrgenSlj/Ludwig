@@ -139,7 +139,7 @@ impl Pad {
     }
 
     /// Whether what makes a solid can be seen, or the row makes none.
-    fn seen(&self, row: &CommandSpec) -> bool {
+    pub(super) fn seen(&self, row: &CommandSpec) -> bool {
         row.family != Family::Solid || self.program.modes.contains(&Mode::Solid)
     }
 
