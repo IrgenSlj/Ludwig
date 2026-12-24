@@ -268,7 +268,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && !program && (SHOWN ?? shown.show), saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
@@ -412,7 +412,9 @@ async function main() {
   windows?.start();
   if (SHOWN) document.title = `${SHOWN.name} · ${document.title}`;
   if (SHOWN?.built) await build(left);
-  else if (SHOWN && !left) {
+  else if (SHOWN?.given) {
+    if (!left) await shown.read(SHOWN).then((bytes) => chrome.file.load(bytes), (e) => chrome.toast(e.message));
+  } else if (SHOWN && !left) {
     try {
       const { book } = await chrome.file.mies.read(await shown.read(SHOWN));
       fx(pad.command({ do: 'open', book }) & ~FX.BOOK); // kept once it is drawn on

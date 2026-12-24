@@ -87,11 +87,13 @@ export function launch() {
   return {
     path,
     thrown,
-    /** A tab: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
+    /** The tabs there are, those a page opened too: any of them can be given to `tab`. */
+    tabs: async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page'),
+    /** A tab, new or one of `tabs`: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
      * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `twice(x, y)` a double tap, `type(text)` goes to the field that has the caret,
      * `key(name, modifiers)` presses a key as a person does (Ctrl is 2, Cmd 4), `tabKey()` is Tab, and `shot()` is the window as a PNG in base64. */
-    async tab() {
-      const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    async tab(opened) {
+      const { targetId } = opened ?? (await send('Target.createTarget', { url: 'about:blank' }));
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       await send('Runtime.enable', {}, sessionId);
       if (SLOWER > 1) await send('Emulation.setCPUThrottlingRate', { rate: SLOWER }, sessionId);

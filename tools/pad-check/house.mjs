@@ -40,6 +40,7 @@ try {
   const opens = (name) => {
     let to = null;
     window.open = (at) => (to = String(at), null);
+    window.pad.chrome.file.key().click(); // the panel stands open, as when a person presses
     [...document.querySelectorAll('#file button')].find((b) => b.textContent === name).click();
     return to;
   };

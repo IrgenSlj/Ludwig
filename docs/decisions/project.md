@@ -360,6 +360,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   back: Open, Save this one, Cancel. Over an empty drawing it opens at once, except a dropped one. Until 2026-12-24 a picked one did not
   ask, and the owner's window lost its drawing to the house. To an agent the window is then another session: `wrong_session`, not a change. A drawing
   (DXF) goes in beside what is there, so it asks only for its unit.
+- **Beside a program (OC1, 2026-12-24)** the window belongs to one file, so another book never takes its place: a picked, dropped or pasted
+  one, and the house, open in a window of their own, at `?book=file-…`, kept by the browser there and never written to the program's file.
+  The new window asks the first for the bytes. Evidence: `tools/pad-check/program.mjs`.
 - **A double click** opens it where the test site is installed as a program (`tools/site.mjs` writes the manifest), in the window that is
   open, with the same question. A page of `ludwig draft open` belongs to one file and can't be installed.
 - The chooser shows every file, because phones grey out an ending they don't know.

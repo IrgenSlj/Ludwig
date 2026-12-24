@@ -163,7 +163,13 @@ fn page(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
     Ok(files)
 }
 
+/// The project that comes with the page: no other file of these kinds in the folder is given out.
+const SHOWN: [&str; 2] = ["steel-house.mies", "steel-house-steps.json"];
+
 fn media(name: &str) -> Option<&'static str> {
+    if SHOWN.contains(&name) {
+        return Some("application/octet-stream");
+    }
     match name.rsplit_once('.')?.1 {
         "html" => Some("text/html; charset=utf-8"),
         "js" => Some("text/javascript; charset=utf-8"),
@@ -172,10 +178,10 @@ fn media(name: &str) -> Option<&'static str> {
     }
 }
 
-/// Everything but the agent's calls, on the thread that takes the requests.
 /// How long a window that asks for the drawing waits for the one that has it to save.
 const LATE: Duration = Duration::from_secs(1);
 
+/// Everything but the agent's calls, on the thread that takes the requests.
 struct Host<'a> {
     path: &'a Path,
     file: OpenedFile,
@@ -222,7 +228,7 @@ impl Host<'_> {
             (_, "/mcp") => Reply { headers: vec![("Allow", "POST".into())], ..Reply::error(405, "post_only", "") },
             ("GET", path) => match self.files.get_key_value(if path == "/" { "/index.html" } else { path }) {
                 Some((name, bytes)) => {
-                    let media = media(name).expect("only files with one are read");
+                    let media = media(&name[1..]).expect("only files with one are read");
                     Reply { status: 200, headers: vec![("Content-Type", media.into())], body: bytes.clone() }
                 }
                 None => Reply::error(404, "not_found", path),

@@ -146,8 +146,61 @@ try {
   const next = await fetch(`${address}/page/book?page=next`, { headers: { 'X-Ludwig-Session': token } });
   check(Buffer.from(await next.arrayBuffer()).includes(`"${made}"`), 'program: a step just made is handed over with the drawing');
 
-  // All of it is in the file, and a program that is gone leaves the window saying so.
+  // Another file, or the house that comes with the page, opens in a window of its own: the drawing stays, in the window and
+  // in its file.
   const names = () => spawnSync(PROGRAM, ['draft', 'sheets', drawing], { env, encoding: 'utf8' }).stdout;
+  const sheets = () => JSON.parse(window.pad.pad.book()).sheets.map((s) => s.head.name).join();
+  await fresh.open('about:blank'); // the same address again would load nothing
+  await fresh.open(link);
+  await ready(fresh);
+  await wait(600);
+  const [mine, before] = [await on(fresh, sheets), names()];
+  const beside = async (what) => {
+    const known = (await other.tabs()).map((t) => t.targetId);
+    await what();
+    let came;
+    for (let i = 0; i < 100 && !came; i++, await wait(50)) came = (await other.tabs()).find((t) => !known.includes(t.targetId));
+    if (!came) throw new Error('program: no window of its own opened');
+    const tab = await other.tab(came);
+    await ready(tab);
+    return tab;
+  };
+  /** A real press: the browser opens a window for nothing less. */
+  const tap = async (box, text) => {
+    const [x, y] = await on(fresh, (box, text) => {
+      const b = [...document.querySelectorAll(`${box} button`)].find((b) => b.textContent === text).getBoundingClientRect();
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    }, box, text);
+    await fresh.click(x, y);
+  };
+  const given = await beside(async () => {
+    await on(fresh, () => {
+      const book = JSON.parse(window.pad.pad.book());
+      book.sheets = book.sheets.slice(0, 1);
+      book.sheets[0].head.name = 'Theirs';
+      window.pad.chrome.file.given(new File([JSON.stringify(book)], 'theirs.mies'));
+    });
+    await until(fresh, () => document.querySelector('#instead.on .title')?.textContent, (t) => t === 'theirs.mies', 'program: it asks first');
+    await tap('#instead.on', 'Open');
+  });
+  await until(given, sheets, (s) => s === 'Theirs', 'program: the file is open there');
+  check((await on(given, () => document.title)).startsWith('theirs.mies'), 'program: and the window has its name');
+  await on(given, () => window.pad.send({ do: 'run', id: 'new_sheet' }));
+  await wait(600);
+  const at = await given.run('location.href');
+  await given.open('about:blank');
+  await given.open(at);
+  await ready(given);
+  await until(given, sheets, (s) => s.startsWith('Theirs,'), 'program: what is drawn there is kept');
+  await given.close(); // a window that lies behind another takes a press only after ten seconds
+  const house = await beside(async () => {
+    await on(fresh, () => window.pad.chrome.file.key().click());
+    await tap('#file', 'Steel house');
+  });
+  await until(house, () => JSON.parse(window.pad.pad.book()).parts?.length, (n) => n >= 88, 'program: the house opens beside the drawing');
+  check((await on(fresh, sheets)) === mine && names() === before, `program: the drawing is as it was, here and in its file: ${await on(fresh, sheets)}`);
+
+  // All of it is in the file, and a program that is gone leaves the window saying so.
   for (let i = 0; i < 100 && !(names().includes('Survey') && names().includes('Plan')); i++) await wait(50);
   check(names().includes('Survey') && names().includes('Plan'), `program: the file has both: ${names()}`);
 } finally {

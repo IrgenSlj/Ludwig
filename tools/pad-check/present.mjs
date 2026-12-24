@@ -52,6 +52,23 @@ try {
   await shows('full keys', 'full screen keeps its keys');
   await on(tab, () => pad.send({ do: 'run', id: 'full_screen' }));
   await shows('keys', 'full screen left');
+  // The same two from the file panel, which stands open as a person presses.
+  const press = async (text) => {
+    await wait(600); // three quick taps on the mark would present
+    await on(tab, (text) => {
+      pad.chrome.file.key().click();
+      [...document.querySelectorAll('#file button')].find((b) => b.textContent === text).click();
+    }, text);
+  };
+  await press('Full screen');
+  await shows('full keys', 'full screen from the file panel');
+  await press('Full screen');
+  await shows('keys', 'and back');
+  await press('Present');
+  await shows('presenting none', 'presenting from the file panel');
+  await on(tab, () => pad.send({ do: 'run', id: 'present' }));
+  await shows('keys', 'presenting left');
+  await wait(600);
 
   await taps(3);
   await shows('presenting none', 'three taps on the mark');

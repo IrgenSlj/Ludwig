@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC1**, its last two faults, then OC15a, a bar between two points with the rough tower, then OC14, the command line. The wheel (OC2) and the edges (OC3) are built; the owner looks. The owner's comments (OC1 to OC15) come first; the faults X21 and X22,
+- **Next step: OC15a**, a bar between two points with the rough tower, then OC14, the command line. OC1 (no drawing is lost), the wheel (OC2) and the edges (OC3) are built; the owner looks. The owner's comments (OC1 to OC15) come first; the faults X21 and X22,
   which can turn a full check red by chance, go between them, then FH6's last part.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -41,7 +41,7 @@ A new comment gets its row at once. One is built at a time, pushed and shown bef
 
 | Step | Work | Done when |
 |---|---|---|
-| OC1 | No drawing is lost. Beside an agent the window named the wrong sheet (mended). A second window opened right after a step lacks it, for the page writes 0.4 s after a change. An included house opened in a program's window took the place of the drawing in its file | A window opened right after a step has that step; an included house opens beside the drawing and never in its file |
+| OC1 | Built 2026-12-24: no drawing is lost. Beside an agent the window names the right sheet. A second window has the step just made, for the first one saves before the drawing is handed on. In a program's window another file, or the house, opens in a window of its own | A window opened right after a step has that step; an included house opens beside the drawing and never in its file |
 | OC2 | The size wheel is smooth and finds the usual line weights; a Fine key (V185) | By check, and the owner looks |
 | OC3 | Between neighbouring views each edge moves alone; near each other they catch into one line (V187) | Four views stand in rows or in columns with edges of their own, by hand; a set-up kept before still opens |
 | OC15a | A bar between two points in space, and through a row of points (V195): the first of the shapes along a path, which needs nothing new of the kernel. Its profile is an outline, or round, or a tube by radius and wall. A rough leaning tower with two spirals stands on it, in short straight pieces (V196) | A bar at any slant has its profile's area times its length; the tower opens, turns, and is cut in a plan and an elevation |
@@ -50,7 +50,7 @@ A new comment gets its row at once. One is built at a time, pushed and shown bef
 | OC5 | Z and a letter: all, selection, window, home (V190). Home is the view a drawing opens with: what the person set, else a page whole, the main drawing of a model, the whole building in 3D | The four work by key, in the menu of the zoom key and typed; two plans far apart open on one of them |
 | OC11 | Any model works well with few words (V192): recipes by intention, each thing told once, short answers, one call to draw, help that grows with mistakes. A picture of any view as an answer. A file named by the agent is read from a folder the person allowed once (V168) | The five tasks (FH6), a small and a large model: as many right or more, half the calls and characters of 2026-12-24 |
 | OC8 | Pop-up windows move, size and close in one way (V184) | One code for all of them, by mouse, pen and finger |
-| OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, the same list at the start (V176, V177, V179 to V181) | Every button there works; two projects are kept side by side |
+| OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, with the files opened in a window of their own (OC1), the same list at the start (V176, V177, V179 to V181) | Every button there works; two projects are kept side by side |
 | OC12 | The AI window (V178) | N3.8a to g below |
 | OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call |
 | OC15 | Shapes along a path, spirals, stairs and roofs (V195) | OC15b to i below |

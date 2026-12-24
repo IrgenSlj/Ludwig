@@ -18,15 +18,16 @@ export class FileMenu extends Panel {
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
-   * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `key()` is
+   * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `beside(name, bytes)`,
+   * where a program keeps the drawing in its file, opens another book in a window of its own. `key()` is
    * the key that opens this panel.
    */
   constructor(panel, {
-    pad, files, step, send, toast, canvas, settings, mies, drawing, shown, key,
+    pad, files, step, send, toast, canvas, settings, mies, drawing, shown, beside, key,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
-    Object.assign(this, { pad, files, step, send, toast, canvas, mies, drawing, saved, key });
+    Object.assign(this, { pad, files, step, send, toast, canvas, mies, drawing, saved, beside, key });
     this.instead = new Popup('instead', 'Open a drawing');
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
@@ -34,6 +35,8 @@ export class FileMenu extends Panel {
       r.append(...keys);
       return r;
     };
+    /** A key that closes the panel and then does its work. */
+    const away = (text, act) => h('button', { onclick: () => (this.close(), act()) }, text);
     const build = document.documentElement.dataset.build;
     this.status = h('p', { class: 'note', role: 'status' });
     this.recoveryButton = h('button', {
@@ -66,9 +69,9 @@ export class FileMenu extends Panel {
       this.recoveryButton,
       h('hr'),
       row(
-        h('button', { onclick: () => this.close() || send({ do: 'run', id: 'full_screen' }) }, 'Full screen'),
-        h('button', { onclick: () => this.close() || send({ do: 'run', id: 'present' }) }, 'Present'),
-        ...(shown ? [this.house(shown)] : []),
+        away('Full screen', () => send({ do: 'run', id: 'full_screen' })),
+        away('Present', () => send({ do: 'run', id: 'present' })),
+        ...(shown ? this.house(shown, away) : []),
       ),
       h(
         'button',
@@ -169,19 +172,12 @@ export class FileMenu extends Panel {
     input.click();
   }
 
-  /** The key of the project that comes with the page. */
-  house(shown) {
-    if (typeof shown === 'function') {
-      const both = h('span');
-      both.append(
-        h('button', { onclick: () => this.close() || shown() }, 'Steel house'),
-        h('button', { onclick: () => this.close() || shown(true) }, 'See it built'),
-      );
-      return both;
-    }
-    if (shown.built) return h('span');
+  /** The keys of the project that comes with the page. */
+  house(shown, away) {
+    if (typeof shown === 'function') return [away('Steel house', () => shown()), away('See it built', () => shown(true))];
+    if (shown.built) return [];
     const again = () => read(shown).then((bytes) => this.replace(shown.name, () => bytes), (e) => this.toast(e.message));
-    return h('button', { onclick: again }, 'The house as it came');
+    return [h('button', { onclick: again }, 'The house as it came')];
   }
 
   /** A picked file: a DXF drawing goes into the book, a book takes its place. */
@@ -200,6 +196,10 @@ export class FileMenu extends Panel {
 
   /** Opens the book in `bytes()`; asks first where something is drawn, which it would take the place of. */
   replace(name, bytes) {
+    if (this.beside) {
+      this.close();
+      return this.ask(name, bytes);
+    }
     const { sheets } = JSON.parse(this.pad.book());
     if (sheets.length === 1 && !sheets[0].items.length) return Promise.resolve(bytes()).then((b) => this.load(b));
     this.close();
@@ -207,6 +207,16 @@ export class FileMenu extends Panel {
   }
 
   ask(name, bytes) {
+    if (this.beside) {
+      const open = () => {
+        this.instead.close();
+        if (!this.beside(name, bytes)) this.toast('The browser did not let a window open: allow it for this page');
+      };
+      return this.instead.show(this.key(), () => name, () => [
+        note('It opens in a window of its own. The drawing here stays as it is, and so does its file.'),
+        actions([{ text: 'Open', icon: 'open', run: open }, { text: 'Cancel', run: () => this.instead.close() }]),
+      ]);
+    }
     const open = async () => (await this.load(await bytes())) && this.instead.close();
     this.instead.show(this.key(), () => name, () => [
       note('It takes the place of the drawing that is open here. Undo does not bring that one back.'),
