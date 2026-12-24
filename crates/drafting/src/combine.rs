@@ -4,6 +4,9 @@
 
 use crate::Command;
 use crate::fields;
+use crate::refs::TOL;
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{By, Part, PartId, Path, Place, With};
@@ -12,10 +15,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-use crate::refs::TOL;
-use crate::tool::APERTURE_PX;
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 const WITH: Field = (
     "with",
@@ -121,15 +121,15 @@ pub(crate) fn intersect_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Str
 }
 
 pub(crate) fn union() -> Box<dyn Tool> {
-    Box::new(Combine { by: By::Join, of: None })
+    hand(Combine { by: By::Join, of: None })
 }
 
 pub(crate) fn subtract() -> Box<dyn Tool> {
-    Box::new(Combine { by: By::Cut, of: None })
+    hand(Combine { by: By::Cut, of: None })
 }
 
 pub(crate) fn intersect() -> Box<dyn Tool> {
-    Box::new(Combine { by: By::Common, of: None })
+    hand(Combine { by: By::Common, of: None })
 }
 
 /// The part to change is picked, then each other one, a step each: by its outline, or in 3D by any face. Escape ends it, as it does any operator.
@@ -166,15 +166,15 @@ pub(crate) fn outline(cx: &Cx, p: &Part) -> Option<paint::Part> {
 }
 
 impl Combine {
-    fn drawn(&self, cx: &Cx, hover: Option<&Part>) -> Draft {
+    fn show(&self, cx: &Cx, hover: Option<&Part>) -> Outcome {
         let of = self.of.as_ref().and_then(|id| cx.book.part(id));
-        Draft { parts: of.into_iter().chain(hover).filter_map(|p| outline(cx, p)).collect(), hidden: Vec::new() }
+        shown(None, of.into_iter().chain(hover).filter_map(|p| outline(cx, p)))
     }
 
     fn choose(&mut self, picked: &Part, cx: &mut Cx) -> Outcome {
         let Some(of) = self.of.as_ref().and_then(|id| live(cx).find(|p| p.meta.id == id.0)) else {
             self.of = Some(picked.id());
-            return Outcome::draft(self.drawn(cx, None));
+            return self.show(cx, None);
         };
         if of.meta.id == picked.meta.id {
             return Outcome::refusal(ITSELF);
@@ -182,43 +182,34 @@ impl Combine {
         // The same again puts it back, as a second tap puts out a light.
         let done = of.def.with.contains(&With { by: self.by, part: picked.id() });
         let edits = with(of, &[picked.id()], (!done).then_some(self.by));
-        Outcome { draft: Some(self.drawn(cx, None)), ..Outcome::commit(edits) }
+        Outcome { edits, ..self.show(cx, None) }
     }
 }
 
-impl Tool for Combine {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => match under(cx, p.at, self.of.as_ref()) {
-                Ok(part) => self.choose(part, cx),
-                Err(why) => Outcome::refusal(why),
-            },
-            Event::Move { p } | Event::Hover { p } => {
-                let hover = under(cx, p.at, self.of.as_ref()).ok();
-                Outcome::draft(self.drawn(cx, hover))
-            }
-            Event::Cancel => Outcome::draft(self.drawn(cx, None)),
-            _ => Outcome::default(),
+impl Steps for Combine {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        match under(cx, at, self.of.as_ref()) {
+            Ok(part) if take => self.choose(part, cx),
+            Err(why) if take => Outcome::refusal(why),
+            hover => self.show(cx, hover.ok()),
         }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        let Act::Part(id) = act else { return Outcome::default() };
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
+        let Act::Part(id) = act else { return Heard::Not };
         let picked = live(cx).find(|p| p.meta.id == id.0);
-        picked.map_or_else(Outcome::default, |part| self.choose(part, cx))
+        picked.map_or(Heard::Not, |part| Heard::Done(self.choose(part, cx)))
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+    fn forget(&mut self) {
         self.of = None;
-        Outcome::clear()
     }
 
-    fn abort(&mut self) -> Outcome {
-        self.of = None;
-        Outcome::clear()
-    }
-
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.of.is_some()
     }
 
@@ -234,13 +225,5 @@ impl Tool for Combine {
             (_, By::Cut) => "Pick each part to take out of it, again to put it back · Esc ends",
             (_, By::Common) => "Pick the part whose common piece stays · Esc ends",
         })
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

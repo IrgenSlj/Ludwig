@@ -2,11 +2,14 @@
 //! its own name. Both keep the outline and name the line, so both solids follow the drawing, and one undo makes them one.
 
 use crate::Command;
+use crate::combine::{live, outline, part, under};
 use crate::fields;
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
+use crate::tool::APERTURE_PX;
 use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{Body, Definition, Half, Item, ItemId, Part, PartId, Path, Place};
+use ludwig_book::model::{Body, Definition, Half, Item, ItemId, Part, PartId, Path};
 use ludwig_book::paint;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
@@ -14,10 +17,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-use crate::combine::{live, outline, part, under};
-use crate::tool::APERTURE_PX;
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Cuts a solid in two along a line of its figure.",
@@ -131,7 +131,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Split { of: None })
+    hand(Split { of: None })
 }
 
 /// The part is picked, then the line. The half on the side where the part was picked keeps its name and its id.
@@ -151,9 +151,9 @@ fn line_at(cx: &Cx, at: Point2) -> Option<(ItemId, [Point2; 2])> {
 }
 
 impl Split {
-    fn drawn(&self, cx: &Cx, hover: Option<&Part>) -> Draft {
+    fn show(&self, cx: &Cx, more: Option<paint::Part>) -> Outcome {
         let of = self.of.as_ref().and_then(|(id, _)| cx.book.part(id));
-        Draft { parts: of.into_iter().chain(hover).filter_map(|p| outline(cx, p)).collect(), hidden: Vec::new() }
+        shown(None, of.and_then(|p| outline(cx, p)).into_iter().chain(more))
     }
 
     fn cut(&mut self, of: &Part, side: Option<Point2>, at: Point2, cx: &mut Cx) -> Outcome {
@@ -162,57 +162,52 @@ impl Split {
         match split(cx, of, &line, left, None) {
             Ok(edits) => {
                 self.of = None;
-                Outcome { draft: Some(Draft::default()), ..Outcome::commit(edits) }
+                Outcome::commit(edits)
             }
             Err(why) => Outcome::refusal(why),
         }
     }
 }
 
-impl Tool for Split {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+impl Steps for Split {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let of = self.of.clone().and_then(|(id, side)| Some((live(cx).find(|p| p.meta.id == id.0)?, side)));
-        match *ev {
-            Event::End { p, .. } => match (of, under(cx, p.at, None)) {
-                (Some((of, side)), _) => self.cut(of, side, p.at, cx),
-                (None, Ok(part)) => {
-                    self.of = Some((part.id(), Some(p.at)));
-                    Outcome::draft(self.drawn(cx, None))
-                }
-                (None, Err(why)) => Outcome::refusal(why),
-            },
-            Event::Move { p } | Event::Hover { p } => {
-                if of.is_none() {
-                    let hover = under(cx, p.at, None).ok();
-                    return Outcome::draft(self.drawn(cx, hover));
-                }
-                let mut draft = self.drawn(cx, None);
-                let line = line_at(cx, p.at).and_then(|(_, [a, b])| crate::refs::segment(a, b, crate::refs::TOL).ok());
-                draft.parts.extend(line.map(|l| paint::path(&Path::new(l, cx.nib()), cx.style.pen, Place::IDENTITY)));
-                Outcome::draft(draft)
+        match (of, take) {
+            (Some((of, side)), true) => self.cut(of, side, at, cx),
+            (Some(_), false) => {
+                let line = line_at(cx, at).and_then(|(_, [a, b])| crate::refs::segment(a, b, crate::refs::TOL).ok());
+                self.show(cx, line.map(|line| drawn(cx, line)))
             }
-            Event::Cancel => Outcome::draft(self.drawn(cx, None)),
-            _ => Outcome::default(),
+            (None, true) => match under(cx, at, None) {
+                Ok(part) => {
+                    self.of = Some((part.id(), Some(at)));
+                    self.show(cx, None)
+                }
+                Err(why) => Outcome::refusal(why),
+            },
+            (None, false) => {
+                let hover = under(cx, at, None).ok().and_then(|p| outline(cx, p));
+                self.show(cx, hover)
+            }
         }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        let Act::Part(id) = act else { return Outcome::default() };
-        let Some(picked) = live(cx).find(|p| p.meta.id == id.0) else { return Outcome::default() };
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
+        let Act::Part(id) = act else { return Heard::Not };
+        let Some(picked) = live(cx).find(|p| p.meta.id == id.0) else { return Heard::Not };
         self.of = Some((picked.id(), None));
-        Outcome::draft(self.drawn(cx, None))
+        Heard::Done(self.show(cx, None))
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.of = None;
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.of.is_some()
     }
 
@@ -226,13 +221,5 @@ impl Tool for Split {
             None => "Pick the outline of the part to change",
             Some(_) => "Pick one straight line across it · Esc ends",
         })
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

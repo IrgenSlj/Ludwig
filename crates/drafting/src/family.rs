@@ -4,11 +4,10 @@
 //! family is a block with named values"), so a person or a program can say each one otherwise.
 
 use crate::Command;
-use crate::cut::{nearest, placed_path};
+use crate::cut::placed_path;
 use crate::fields;
-use crate::look::Look;
 use crate::refs::{CurveRef, Curves, TOL};
-use crate::tool::APERTURE_PX;
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::{Family, Fit, Move, Named, Type, Values};
 use ludwig_book::hit::Bounds;
@@ -23,7 +22,7 @@ use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Status, Tool};
 
 pub(crate) const NAMED_VALUE_COMMAND: Command = Command::new(
     "Names a length of a block, so that a copy can have another.",
@@ -488,7 +487,7 @@ struct Measure {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Measure::default())
+    hand(Measure::default())
 }
 
 fn line(c: Option<Curve>, units_per_px: f64) -> Option<Part> {
@@ -496,31 +495,31 @@ fn line(c: Option<Curve>, units_per_px: f64) -> Option<Part> {
     Some(Part { geom: Geom::Lines { segs: vec![[s.a(), s.b()]], width: 3.0 * units_per_px }, colour: GUIDE })
 }
 
-impl Measure {
-    fn point(&mut self, at: Point2, now: bool, cx: &mut Cx) -> Outcome {
+impl Steps for Measure {
+    fn takes(&mut self, cx: &Cx) -> Takes {
+        // Where it cannot be used there is nothing to look for.
+        if block(cx).is_ok() { Takes::Curve } else { Takes::Side }
+    }
+
+    fn step(&mut self, Found { curve, curves, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let sheet = match block(cx) {
             Ok(sheet) => sheet,
-            Err(why) if now => return Outcome::refusal(why),
+            Err(why) if take => return Outcome::refusal(why),
             Err(_) => return Outcome::clear(),
         };
-        let look = Look::own(cx);
-        let found = nearest(&look.curves, at, APERTURE_PX * cx.units_per_px).cloned();
-        let marked = |key: &CurveRef| line(look.curves.curve(key), cx.units_per_px);
-        if !now {
-            let keys = self.stay.iter().chain(found.as_ref().ok());
-            return Outcome::draft(Draft { parts: keys.filter_map(marked).collect(), hidden: Vec::new() });
-        }
-        let key = match found {
-            Ok(key) => key,
-            Err(why) => return Outcome::refusal(why),
+        let marked = |key: &CurveRef| line(curves.curve(key), cx.units_per_px);
+        let key = match curve {
+            Ok(key) if take => key,
+            Err(why) if take => return Outcome::refusal(why),
+            over => return shown(None, self.stay.iter().chain(over.as_ref().ok()).filter_map(marked)),
         };
-        let straight = matches!(look.curves.curve(&key), Some(Curve::Seg(_)));
+        let straight = matches!(curves.curve(&key), Some(Curve::Seg(_)));
         let across = match (self.stay.take(), straight) {
             (Some(stay), true) => vec![stay, key],
             (None, true) => {
-                let parts = marked(&key).into_iter().collect();
+                let mark = marked(&key);
                 self.stay = Some(key);
-                return Outcome::draft(Draft { parts, hidden: Vec::new() });
+                return shown(mark, None);
             }
             (_, false) => vec![key],
         };
@@ -534,23 +533,19 @@ impl Measure {
             Err(why) => Outcome::refusal(why),
         }
     }
-}
 
-impl Tool for Measure {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::Hover { p } | Event::Move { p } => self.point(p.at, false, cx),
-            Event::End { p, .. } => self.point(p.at, true, cx),
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
-        }
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Cycle = act else { return Heard::Not };
+        self.both = !self.both;
+        Heard::Done(Outcome::default())
     }
 
-    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
-        if let Act::Cycle = act {
-            self.both = !self.both;
-        }
-        Outcome::default()
+    fn forget(&mut self) {
+        self.stay = None;
+    }
+
+    fn begun(&self) -> bool {
+        self.stay.is_some()
     }
 
     fn status(&self) -> Status {
@@ -564,13 +559,5 @@ impl Tool for Measure {
             None => "Pick the edge that stays, or an arc for its radius",
         };
         Talk::new(wants).is(&["both"], "About the middle", self.both)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

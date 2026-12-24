@@ -2,29 +2,27 @@
 //! keeps its id and its look, the others are used up, and what was measured on any of them follows the stretch it lies on.
 
 use crate::Command;
+use crate::cut::placed_path;
 use crate::fields;
+use crate::offset::refusal;
+use crate::refs::{CurveRef, TOL};
+#[cfg(not(feature = "analysis"))]
+use crate::region::{Lack, asked};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use ludwig_book::edit::{Edit, Went};
+use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId, SheetId};
-use ludwig_book::{group, paint};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::offset::Fault;
 use ludwig_plane::parts::stretch;
 use ludwig_plane::path::Path;
 use ludwig_plane::shapes::{self, How};
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-use crate::cut::{nearest, placed_path};
-use crate::offset::refusal;
-use crate::refs::{CurveRef, TOL};
-#[cfg(not(feature = "analysis"))]
-use crate::region::{Lack, asked};
-use crate::tool::APERTURE_PX;
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Makes one closed path of several: together, the first less the others, or what they share.",
@@ -159,78 +157,56 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Combine { first: None, way: 0, hover: None })
+    hand(Combine { first: None, way: 0 })
 }
 
 /// Pick a closed path, then each other one, a step each. What would be made shows under the pointer.
 struct Combine {
     first: Option<(SheetId, ItemId)>,
     way: usize,
-    hover: Option<Point2>,
 }
 
-impl Combine {
-    fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
+impl Steps for Combine {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Curve
+    }
+
+    fn step(&mut self, Found { curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.first.as_ref().is_some_and(|(sheet, id)| sheet != cx.sheet || closed(cx, id).is_err()) {
             self.first = None;
         }
-        let curves = crate::call::curves(cx);
-        let picked = nearest(&curves, at, APERTURE_PX * cx.units_per_px).map(|key| key.item.clone());
         let how = WAYS[self.way].1;
-        let result = picked.and_then(|id| match &self.first {
+        let result = curve.map(|key| key.item).and_then(|id| match &self.first {
             None => closed(cx, &id).map(|shape| (id, vec![shape.path])),
             Some((_, first)) => made(cx, &[first.clone(), id.clone()], how).map(|(_, loops)| (id, loops)),
         });
         let (id, loops) = match result {
             Ok(found) => found,
-            Err(why) if place => return Outcome::refusal(why),
+            Err(why) if take => return Outcome::refusal(why),
             Err(_) => return Outcome::clear(),
         };
-        if place {
+        if take {
             let Some((_, first)) = &self.first else {
                 self.first = Some((cx.sheet.clone(), id));
                 return Outcome::clear();
             };
-            return match combine(cx, &[first.clone(), id], how) {
-                Ok(edits) => Outcome { draft: Some(Draft::default()), ..Outcome::commit(edits) },
-                Err(why) => Outcome::refusal(why),
-            };
+            return combine(cx, &[first.clone(), id], how).map_or_else(Outcome::refusal, Outcome::commit);
         }
-        let part = |path| paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, model::Place::IDENTITY);
         let hidden = self.first.iter().map(|(_, first)| first.clone()).chain([id]).collect();
-        Outcome::draft(Draft { parts: loops.into_iter().map(part).collect(), hidden })
-    }
-}
-
-impl Tool for Combine {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
-        }
+        Outcome::draft(Draft { parts: loops.into_iter().map(|path| drawn(cx, path)).collect(), hidden })
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        let Act::Cycle = act else { return Outcome::default() };
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Cycle = act else { return Heard::Not };
         self.way = (self.way + 1) % WAYS.len();
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+        Heard::Again
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.first = None;
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.first.is_some()
     }
 
@@ -248,13 +224,5 @@ impl Tool for Combine {
             Some(_) => "Pick each other shape · Enter ends",
         };
         Talk::new(wants).way(&["how"], "Way", self.way, &["Together", "Without the others", "What they share"])
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

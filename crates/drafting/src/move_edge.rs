@@ -7,6 +7,7 @@ use crate::cut::placed_path;
 use crate::fields;
 use crate::look::{Look, find_edge};
 use crate::refs::{CurveRef, TOL};
+use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::why;
 use ludwig_book::json::{self, Fields, Value};
@@ -20,7 +21,7 @@ use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
@@ -124,7 +125,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(MoveEdge { edge: None, hover: None, distance: None, both: false })
+    hand(MoveEdge { edge: None, distance: None, both: false })
 }
 
 /// The edge picked: the sheet it was picked on, the view it was seen through, and its name.
@@ -137,7 +138,6 @@ struct Picked {
 /// Pick an edge, then where it goes: it follows the pointer, or lies the typed distance to the pointer's side.
 struct MoveEdge {
     edge: Option<Picked>,
-    hover: Option<Point2>,
     /// The number typed; `None` follows the pointer.
     distance: Option<f64>,
     /// The opposite edge goes as far the other way, so the middle stays.
@@ -241,46 +241,31 @@ impl MoveEdge {
     }
 }
 
-impl Tool for MoveEdge {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, true, cx)
-            }
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => {
-                self.hover = None;
-                Outcome::clear()
-            }
-            _ => Outcome::default(),
-        }
+impl Steps for MoveEdge {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        self.choose(at, take, cx)
+    }
+
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
                 self.distance = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0);
             }
             Act::Cycle => self.both = !self.both,
-            _ => return Outcome::default(),
+            _ => return Heard::Not,
         }
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+        Heard::Again
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
+    fn forget(&mut self) {
+        self.edge = None;
     }
 
-    fn abort(&mut self) -> Outcome {
-        (self.edge, self.hover) = (None, None);
-        Outcome::clear()
-    }
-
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.edge.is_some()
     }
 
@@ -299,13 +284,5 @@ impl Tool for MoveEdge {
         };
         let by = Number::length(self.distance).or_pointer();
         Talk::new(wants).is(&["edges"], "Opposite edge too", self.both).number(&["by"], "Distance", by)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

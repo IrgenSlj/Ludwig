@@ -2,7 +2,10 @@
 //! or cut off (PLAN K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
 
 use crate::Command;
+use crate::combine::{live, outline, part, under};
 use crate::fields;
+use crate::length::Length;
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
@@ -11,10 +14,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-use crate::combine::{live, outline, part, under};
-use crate::length::Length;
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const SHELL_COMMAND: Command = Command::new(
     "Hollows a solid out to a wall.",
@@ -158,11 +158,11 @@ pub(crate) fn rim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn shell_tool() -> Box<dyn Tool> {
-    Box::new(Finish { rim: false, size: Length::Paper(SHELL), way: 0 })
+    hand(Finish { rim: false, size: Length::Paper(SHELL), way: 0 })
 }
 
 pub(crate) fn rim_tool() -> Box<dyn Tool> {
-    Box::new(Finish { rim: true, size: Length::Paper(RIM), way: 0 })
+    hand(Finish { rim: true, size: Length::Paper(RIM), way: 0 })
 }
 
 /// What the page's field starts with, in mm on the drawing's paper: 50 and 25 mm at 1:50.
@@ -193,59 +193,41 @@ impl Finish {
             Some(size) => shell(cx, of, size, OPEN[self.way].to_vec()),
         };
         match made {
-            Ok(edits) => Outcome { draft: Some(Draft::default()), ..Outcome::commit(edits) },
+            Ok(edits) => Outcome::commit(edits),
             Err(why) => Outcome::refusal(why),
         }
     }
 }
 
-impl Tool for Finish {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => match under(cx, p.at, None) {
-                Ok(part) => self.choose(part, cx),
-                Err(why) => Outcome::refusal(why),
-            },
-            Event::Move { p } | Event::Hover { p } => {
-                let hover = under(cx, p.at, None).ok();
-                Outcome::draft(Draft {
-                    parts: hover.and_then(|p| outline(cx, p)).into_iter().collect(),
-                    hidden: Vec::new(),
-                })
-            }
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
+impl Steps for Finish {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        match under(cx, at, None) {
+            Ok(part) if take => self.choose(part, cx),
+            Err(why) if take => Outcome::refusal(why),
+            hover => shown(None, hover.ok().and_then(|p| outline(cx, p))),
         }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
                 self.size = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0));
-                Outcome::default()
+                Heard::Done(Outcome::default())
             }
             Act::Cycle => {
                 self.way = (self.way + 1) % OPEN.len();
-                Outcome::default()
+                Heard::Done(Outcome::default())
             }
             Act::Part(id) => match live(cx).find(|p| p.meta.id == id.0) {
-                Some(of) => self.choose(of, cx),
-                None => Outcome::default(),
+                Some(of) => Heard::Done(self.choose(of, cx)),
+                None => Heard::Not,
             },
-            _ => Outcome::default(),
+            _ => Heard::Not,
         }
-    }
-
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        Outcome::clear()
-    }
-
-    fn abort(&mut self) -> Outcome {
-        Outcome::clear()
-    }
-
-    fn busy(&self) -> bool {
-        false
     }
 
     fn status(&self) -> Status {
@@ -263,13 +245,5 @@ impl Tool for Finish {
         }
         let ways = &["Front open", "Back open", "Both ends open", "Closed all round"];
         talk.number(&["thick"], "Wall", size).way(&["open"], "Opening", self.way, ways)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

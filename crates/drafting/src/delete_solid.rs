@@ -2,6 +2,7 @@
 //! and what was made with it is made without it, in the same step.
 
 use crate::combine::{live, outline, part, under};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::{Command, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -9,11 +10,11 @@ use ludwig_book::model::Part;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Takes a solid out of the project, on the person's yes; its figure stays.",
-    Entry::tool(&ludwig::DELETE_SOLID, || Box::new(DeleteSolid), Call::new(call, r#"{"part":"part"}"#)),
+    Entry::tool(&ludwig::DELETE_SOLID, || hand(DeleteSolid), Call::new(call, r#"{"part":"part"}"#)),
     &[fields::PART],
 );
 
@@ -41,42 +42,26 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 /// Every part that is picked goes, a step each.
 struct DeleteSolid;
 
-impl Tool for DeleteSolid {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => match under(cx, p.at, None) {
-                Ok(part) => Outcome { draft: Some(Draft::default()), ..Outcome::commit(delete(cx, part)) },
-                Err(why) => Outcome::refusal(why),
-            },
-            Event::Move { p } | Event::Hover { p } => {
-                let hover = under(cx, p.at, None).ok();
-                let parts = hover.and_then(|p| outline(cx, p)).into_iter().collect();
-                Outcome::draft(Draft { parts, hidden: Vec::new() })
-            }
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
+impl Steps for DeleteSolid {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        match under(cx, at, None) {
+            Ok(part) if take => Outcome::commit(delete(cx, part)),
+            Err(why) if take => Outcome::refusal(why),
+            hover => shown(None, hover.ok().and_then(|p| outline(cx, p))),
         }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        let Act::Part(id) = act else { return Outcome::default() };
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
+        let Act::Part(id) = act else { return Heard::Not };
         let picked = live(cx).find(|p| p.meta.id == id.0);
-        picked.map_or_else(Outcome::default, |part| Outcome::commit(delete(cx, part)))
-    }
-
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        Outcome::clear()
+        picked.map_or(Heard::Not, |part| Heard::Done(Outcome::commit(delete(cx, part))))
     }
 
     fn talk(&self, at: &Where) -> Talk {
         Talk::new(if at.solids { "Pick each solid to delete" } else { "Pick the outline of each solid to delete" })
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

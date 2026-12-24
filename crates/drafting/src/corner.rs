@@ -1,11 +1,12 @@
 //! Typed and pointer corner edits over the same resolved paths.
 
 use crate::Command;
-use crate::cut::{Piece, nearest, placed_path};
+use crate::cut::{Piece, placed_path};
 use crate::fields;
 use crate::length::Length;
 use crate::refs::{CurveRef, TOL};
-use crate::tool::{APERTURE_PX, add_in};
+use crate::steps::{Found, Heard, Steps, Takes, hand};
+use crate::tool::add_in;
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{self, Fields, Value};
@@ -20,7 +21,7 @@ use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 const PICKS: Field = ("picks", r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":2}"##);
@@ -257,7 +258,7 @@ impl Operation {
     }
 
     fn tool(self) -> Box<dyn Tool> {
-        Box::new(CornerTool { op: self, first: None, hover: None, length: Length::Paper(START), limited_radius: None })
+        hand(CornerTool { op: self, first: None, length: Length::Paper(START), limited_radius: None })
     }
 }
 
@@ -295,63 +296,8 @@ pub(crate) fn chamfer_tool() -> Box<dyn Tool> {
 struct CornerTool {
     op: Operation,
     first: Option<(SheetId, Witness)>,
-    hover: Option<Point2>,
     length: Length,
     limited_radius: Option<f64>,
-}
-
-impl CornerTool {
-    fn choose(&mut self, near: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        if self.first.as_ref().is_some_and(|(sheet, _)| sheet != cx.sheet) {
-            self.first = None;
-        }
-        self.limited_radius = None;
-        let mut draft = Draft::default();
-        let curves = crate::call::curves(cx);
-        let witness =
-            nearest(&curves, near, APERTURE_PX * cx.units_per_px).map(|key| Witness { key: key.clone(), near });
-        let result = (|| {
-            let second = witness?;
-            let Some((_, first)) = &self.first else {
-                if place {
-                    Target::new(
-                        cx,
-                        cx.active()
-                            .filter(|s| !s.head.locked && !s.head.hidden)
-                            .ok_or("choose a visible, unlocked sheet")?,
-                        &second.key,
-                    )?;
-                    self.first = Some((cx.sheet.clone(), second.clone()));
-                }
-                mark(&mut draft, &curves, &second, cx.units_per_px);
-                return Ok(None);
-            };
-            let length = self.length.at(cx.nib()).ok_or("enter a finite, non-negative corner length")?;
-            self.op.changes(cx, [first, &second], [length; 2]).map(Some)
-        })();
-        match result {
-            Ok(Some(edit)) if place => {
-                self.limited_radius = edit.limited_radius;
-                self.first = None;
-                self.hover = None;
-                Outcome::commit(edit.edits(cx))
-            }
-            Ok(Some(edit)) => {
-                self.limited_radius = edit.limited_radius;
-                for change in edit.changes {
-                    change.preview(&mut draft);
-                }
-                Outcome::draft(draft)
-            }
-            Err(message) if place => Outcome::refusal(message),
-            _ => {
-                if let Some((_, first)) = &self.first {
-                    mark(&mut draft, &curves, first, cx.units_per_px);
-                }
-                Outcome::draft(draft)
-            }
-        }
-    }
 }
 
 fn mark(draft: &mut Draft, curves: &crate::refs::Curves, p: &Witness, units_per_px: f64) {
@@ -360,39 +306,63 @@ fn mark(draft: &mut Draft, curves: &crate::refs::Curves, p: &Witness, units_per_
     }
 }
 
-impl Tool for CornerTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
+impl Steps for CornerTool {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Curve
+    }
+
+    fn step(&mut self, Found { at: near, curve, curves, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if self.first.as_ref().is_some_and(|(sheet, _)| sheet != cx.sheet) {
+            self.first = None;
         }
-    }
-
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        if let Act::Text { text, .. } = act {
-            self.length = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0));
-            if let Some(p) = self.hover {
-                return self.choose(p, false, cx);
+        self.limited_radius = None;
+        let mut draft = Draft::default();
+        let result = curve.and_then(|key| {
+            let second = Witness { key, near };
+            let Some((_, first)) = &self.first else {
+                if take {
+                    let sheet = cx.active().filter(|s| !s.head.locked && !s.head.hidden);
+                    Target::new(cx, sheet.ok_or("choose a visible, unlocked sheet")?, &second.key)?;
+                    self.first = Some((cx.sheet.clone(), second.clone()));
+                }
+                mark(&mut draft, &curves, &second, cx.units_per_px);
+                return Ok(None);
+            };
+            let length = self.length.at(cx.nib()).ok_or("enter a finite, non-negative corner length")?;
+            self.op.changes(cx, [first, &second], [length; 2]).map(Some)
+        });
+        match result {
+            Ok(Some(edit)) => {
+                self.limited_radius = edit.limited_radius;
+                if take {
+                    self.first = None;
+                    return Outcome::commit(edit.edits(cx));
+                }
+                for change in edit.changes {
+                    change.preview(&mut draft);
+                }
+            }
+            Err(message) if take => return Outcome::refusal(message),
+            _ => {
+                if let Some((_, first)) = &self.first {
+                    mark(&mut draft, &curves, first, cx.units_per_px);
+                }
             }
         }
-        Outcome::default()
+        Outcome::draft(draft)
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Text { text, .. } = act else { return Heard::Not };
+        self.length = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n >= 0.0));
+        Heard::Again
     }
 
-    fn abort(&mut self) -> Outcome {
-        (self.first, self.hover, self.limited_radius) = (None, None, None);
-        Outcome::clear()
+    fn forget(&mut self) {
+        (self.first, self.limited_radius) = (None, None);
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.first.is_some()
     }
 
@@ -410,13 +380,5 @@ impl Tool for CornerTool {
             Operation::Fillet => Talk::new(wants).number(&["radius"], "Radius", length),
             Operation::Chamfer => Talk::new(wants).number(&["setbacks"], "Setback", length),
         }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

@@ -2,7 +2,7 @@
 
 use crate::Command;
 use crate::refs::{CurveRef, Curves, TOL};
-use crate::tool::APERTURE_PX;
+use crate::steps::{Found, Steps, Takes, hand};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
@@ -18,7 +18,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+use ludwig_sketchbook::tool::{Cx, Draft, Outcome, Tool};
 
 const PICK: Field = ("pick", r##"{"$ref":"#/$defs/pick"}"##);
 const BOUNDARIES: Field = (
@@ -49,11 +49,11 @@ enum Operation {
 }
 
 pub(crate) fn trim_tool() -> Box<dyn Tool> {
-    Box::new(Operation::Trim)
+    hand(Operation::Trim)
 }
 
 pub(crate) fn extend_tool() -> Box<dyn Tool> {
-    Box::new(Operation::Extend)
+    hand(Operation::Extend)
 }
 
 pub(crate) fn trim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -342,37 +342,24 @@ pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&C
     Ok(key)
 }
 
-impl Tool for Operation {
+impl Steps for Operation {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Curve
+    }
+
+    fn step(&mut self, Found { at, curve, curves, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        match curve.and_then(|key| self.change(cx, &curves, &key, at, None)) {
+            Ok(change) if take => Outcome::commit(change.edits(cx)),
+            Ok(change) => change.preview(),
+            Err(message) if take => Outcome::refusal(message),
+            Err(_) => Outcome::clear(),
+        }
+    }
+
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new(match self {
             Operation::Trim => "Pick the portion to remove",
             Operation::Extend => "Pick near the end to extend",
         })
-    }
-
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (near, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
-        let curves = crate::call::curves(cx);
-        let change = nearest(&curves, near, APERTURE_PX * cx.units_per_px)
-            .and_then(|key| self.change(cx, &curves, key, near, None));
-        match change {
-            Ok(change) if pick => Outcome::commit(change.edits(cx)),
-            Ok(change) => change.preview(),
-            Err(message) if pick => Outcome::refusal(message),
-            Err(_) => Outcome::clear(),
-        }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }
