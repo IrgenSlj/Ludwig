@@ -1,12 +1,13 @@
 //! The 3D module as the page meets it: the frame's figure and part go in as a book, and facts, meshes, matrices and
 //! picks come out.
 
+use ludwig_book::dress::{Dress, Style};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{
-    Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, SheetId, SheetKind, With,
+    Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, PlaceId, SheetId, SheetKind, With,
 };
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{Cut, Shows};
@@ -107,7 +108,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 13 * 4);
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 15 * 4);
 }
 
 #[test]
@@ -141,7 +142,11 @@ fn the_mesh_is_whole_and_its_corners_carry_their_normals() {
 fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let (mut host, _) = opened();
     let looks = numbers(&host.looks());
-    assert_eq!(looks.len(), 2 * 35 + 13, "one for each place, the origin's mark, and whether the ground is seen");
+    assert_eq!(
+        looks.len(),
+        2 * 40 + 15,
+        "one for each place, the origin's mark, how the edges are, and whether the ground is seen"
+    );
     assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {
         let text = host.pick(x, y);
@@ -209,7 +214,11 @@ fn each_view_keeps_its_own_place_over_the_same_solids() {
         &mut book,
         vec![Edit::AddEye {
             id: EyeId("e".into()),
-            def: EyeDef { name: "A".into(), stand: json::from_str(&host.stand()).ok().unwrap() },
+            def: EyeDef {
+                name: "A".into(),
+                stand: json::from_str(&host.stand()).ok().unwrap(),
+                dress: Dress::default(),
+            },
         }],
     );
     follow(&mut host, &book);
@@ -222,11 +231,14 @@ fn a_view_is_kept_and_looked_from_again() {
     let (mut host, mut book) = opened();
     host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
     host.turn(Move::of(0, 30.0, 12.0, 0.0).unwrap());
-    let (looks, stand) = (host.looks(), json::from_str::<Stand>(&host.stand()).ok().unwrap());
+    let stand = json::from_str::<Stand>(&host.stand()).ok().unwrap();
     assert!(stand.perspective);
-    let def = EyeDef { name: "Street".into(), stand };
+    host.dress(Some(Dress { style: Style::Lines, ..Dress::default() }));
+    let looks = host.looks();
+    let def = EyeDef { name: "Street".into(), stand, dress: Dress { style: Style::Lines, ..Dress::default() } };
     edit(&mut book, vec![Edit::AddEye { id: EyeId("e".into()), def }]);
     host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
+    host.dress(Some(Dress::default()));
     let report = follow(&mut host, &book);
     assert_eq!((&report["views"], &report["parts"][0]["anew"]), (&json!(["Street"]), &json!(false)));
     assert_ne!(host.looks(), looks);
@@ -358,4 +370,40 @@ fn a_part_made_with_another_is_one_row_that_names_both() {
     let clear = Definition { places: on_plan(5000.0).into(), ..glass };
     edit(&mut book, vec![Edit::SetPart { id: PartId("glass".into()), def: clear }]);
     assert_eq!(follow(&mut host, &book)["parts"][0]["apart"], json!(["Glass"]));
+}
+
+/// Each view has a dress of its own (V153). By element the colours go by any fact, and what is of glass is seen through.
+#[test]
+fn each_view_dresses_the_solids_its_own_way() {
+    let (mut host, mut book) = opened();
+    let tones = |host: &Host| -> Vec<[f32; 5]> {
+        let all = numbers(&host.looks());
+        all[..80].chunks(40).map(|place| place[35..].try_into().unwrap()).collect()
+    };
+    let paper = [252.0 / 255.0, 251.0 / 255.0, 247.0 / 255.0, 1.0, 1.0];
+    assert_eq!(tones(&host), [paper; 2], "as it was from the start");
+    host.look(3);
+    let dressed = |host: &mut Host, text: &str| -> Value {
+        serde_json::from_str(&host.dress(Some(ludwig_book::json::from_str(text).unwrap()))).unwrap()
+    };
+    assert_eq!(dressed(&mut host, r#"{"style": "lines"}"#), json!({"dress": {"style": "lines"}, "key": []}));
+    assert!(tones(&host).iter().all(|t| t[3..] == [0.0, 1.0]));
+
+    // One of the two frames is of glass.
+    let def = |book: &Book| book.part(&PartId("frame".into())).unwrap().def.clone();
+    let mut glass = def(&book);
+    let of = |name: &str| ludwig_book::json::from_str(&format!("\"{name}\"")).ok();
+    glass.about.material = of("LW-STONE");
+    glass.places.about(PlaceId(1)).unwrap().material = of("LW-GLASS");
+    edit(&mut book, vec![Edit::SetPart { id: PartId("frame".into()), def: glass }]);
+    let labels = follow(&mut host, &book)["labels"].clone();
+    assert_eq!(labels[1], json!({"id": "material", "name": "Material"}));
+    let hides = |host: &Host| tones(host).iter().map(|t| t[4]).collect::<Vec<_>>();
+    assert_eq!(hides(&host), [1.0, 0.0]);
+    let key = dressed(&mut host, r#"{"style": "element", "by": "material"}"#)["key"].clone();
+    assert_eq!((&key[0]["name"], key.as_array().unwrap().len()), (&json!("Natural stone"), 1), "glass has no colour");
+    let now = tones(&host);
+    assert!(now[0][3] == 1.0 && now[0] != paper && now[1][3] < 0.5 && now[1][4] == 0.0, "{now:?}");
+    host.look(0);
+    assert_eq!((tones(&host)[0], hides(&host)), (paper, vec![1.0, 0.0]), "the other view keeps its own");
 }

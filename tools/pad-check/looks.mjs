@@ -1,0 +1,97 @@
+// The looks of 3D (PLAN VC2, FH4): chosen in the view's list, painted, kept with the window and with a kept view; and what stands
+// behind glass is seen in each of them.
+
+import { check } from './common.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  return pad.commit(pad.call({ id, args }));
+};
+const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Room').items.at(-1).meta.id;
+/** The keys of one row of the view's list, the ones that are on with a star. */
+const row = (label) =>
+  [...document.querySelectorAll(`#views [aria-label="${label}"] button:not(.does)`)].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+const middle = (selector, text) => {
+  const b = [...document.querySelectorAll(selector)].find((b) => !text || b.textContent === text).getBoundingClientRect();
+  return [b.x + b.width / 2, b.y + b.height / 2];
+};
+const press = async (tab, selector, text) => tab.click(...(await on(tab, middle, selector, text)));
+const list = async (tab) => (await on(tab, () => document.getElementById('views').classList.contains('on'))) || press(tab, '.view-key');
+const facts = () => document.getElementById('solid-facts').innerText;
+/** What is painted: how much of the view is wholly covered, half covered, and has a colour in place of a grey. */
+const painted = () => {
+  const { solids } = window.pad;
+  const { gl } = solids;
+  solids.draw();
+  const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+  const px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let [all, half, hue, sum] = [0, 0, 0, 0];
+  for (let i = 0; i < px.length; i += 4) {
+    if (px[i + 3] === 255) all++;
+    else if (px[i + 3]) half++;
+    if (px[i + 3] === 255 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) > 35) hue++;
+    sum = (sum * 31 + px[i] + px[i + 1] * 3 + px[i + 3]) % 1000003;
+  }
+  return { all: all / (w * h), half: half / (w * h), hue: hue / (w * h), sum, error: gl.getError() };
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Room' });
+  for (const [name, material, corners] of [['Wall', 'LW-CONCRETE', [[0, 2000], [4000, 2300]]], ['Pane', 'LW-GLASS', [[0, 0], [4000, 20]]]]) {
+    await on(tab, call, 'rectangle', { corners });
+    await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name });
+    const id = await on(tab, () => JSON.parse(window.pad.pad.book()).parts.at(-1).meta.id);
+    await on(tab, call, 'describe', { part: id, role: name === 'Wall' ? 'wall' : 'window', material });
+  }
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, facts, (t) => t.includes('Wall') && t.includes('Pane'), 'looks: both stand');
+  await list(tab);
+  check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
+  const paper = await on(tab, painted);
+  check(paper.error === 0 && paper.all > 0.02 && paper.half > 0.02, `looks: the wall is solid, and one sees through the pane: ${JSON.stringify(paper)}`);
+
+  const seen = new Set([paper.sum]);
+  for (const look of ['White', 'See-through', 'Lines', 'By element']) {
+    await press(tab, '#views [aria-label=Look] button', look);
+    await until(tab, () => document.querySelector('#views [aria-label=Look] [aria-pressed=true]').textContent, (t) => t === look, `looks: ${look} is chosen`);
+    const now = await on(tab, painted);
+    if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-${look.replace(' ', '-')}.png`, Buffer.from(await tab.shot(), 'base64'));
+    check(now.error === 0 && !seen.has(now.sum), `looks: ${look} is a picture of its own: ${JSON.stringify(now)}`);
+    if (look === 'See-through' || look === 'Lines') check(now.all < 0.5 * paper.all, `looks: in ${look} no face covers what is behind it: ${now.all}`);
+    seen.add(now.sum);
+  }
+
+  // By element: its colours go by any fact, and the key says which is which. What is of glass has none.
+  check((await on(tab, row, 'Colours')).startsWith('Kind*,Material,Layer,Level'), `looks: by kind first: ${await on(tab, row, 'Colours')}`);
+  check((await on(tab, facts)).startsWith('wall'), `looks: the key: ${await on(tab, facts)}`);
+  const { hue } = await on(tab, painted);
+  check(paper.hue < 0.001 && hue > 0.02, `looks: the wall has a colour: ${hue}`);
+  await press(tab, '#views [aria-label=Colours] button', 'Material');
+  await until(tab, facts, (t) => /^\S*[Cc]oncrete/.test(t), 'looks: then by material');
+
+  // A kept view keeps its look, and a look of another kind is no longer the kept view.
+  await press(tab, '#views .keep');
+  await tab.type('Coloured');
+  await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+  await until(tab, () => JSON.stringify(JSON.parse(window.pad.pad.book()).eyes?.[0]?.dress), (d) => d === '{"style":"element","by":"material"}', 'looks: it is kept with the view');
+  await press(tab, '#views [aria-label=Look] button', 'White');
+  await until(tab, () => document.querySelector('.view-key').textContent, (t) => t !== 'Coloured', 'looks: dressed otherwise it is not the kept view');
+  await press(tab, '#views [aria-label=Kept] button', 'Coloured');
+  await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: which comes back as it was kept');
+  await press(tab, '#views [aria-label="3D"] button', 'Front');
+  await press(tab, '#views [aria-label=Look] button', 'Lines');
+  await wait(600);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await until(tab, () => window.pad.solids.eye?.dress?.style, (s) => s === 'lines', 'looks: a reload has the look of the window');
+} finally {
+  await close();
+}

@@ -1,0 +1,71 @@
+//! What the solids are dressed in where 3D shows them (V153): a style for a view, and a tone for each place of a part.
+
+use crate::facts::columns;
+use crate::parts::{pid, st};
+use ludwig_book::dress::{Dress, Style, Tone, labels};
+use ludwig_book::edit::{Edit, History, commit};
+use ludwig_book::facts::Fact;
+use ludwig_book::json;
+use ludwig_book::model::{Book, PlaceId};
+use ludwig_material::catalogue::Material;
+
+fn by(name: &str) -> Dress {
+    Dress { style: Style::Element, by: Fact::named(name) }
+}
+
+fn tones(book: &Book, part: &str, dress: &Dress) -> Vec<Tone> {
+    dress.tones(book, book.part(&pid(part)).unwrap(), &dress.key(book))
+}
+
+/// The third column says another material and another rating than the rest.
+#[test]
+fn elements_are_coloured_by_any_fact_of_them_and_a_place_by_its_own() {
+    let book = columns();
+    let read = |dress: &Dress| -> Vec<String> {
+        dress.key(&book).iter().map(|(said, _)| dress.by.read(&book, said)).collect()
+    };
+    assert_eq!(read(&by("role")), ["column", "door"]);
+    assert_eq!(read(&by("material")).len(), 2);
+    assert_eq!(read(&by("Fire rating")), ["R 90", "R 30"]);
+    for fact in ["material", "Fire rating"] {
+        let colours: Vec<_> = tones(&book, "columns", &by(fact)).iter().map(|t| t.colour).collect();
+        assert!(colours[2] != colours[0], "{fact}");
+        assert!(colours.iter().enumerate().all(|(i, c)| i == 2 || *c == colours[0]), "{fact}");
+    }
+    // What says nothing of it is as on paper.
+    assert_eq!(tones(&book, "door", &by("material")), tones(&book, "door", &Dress::default()));
+    let names: Vec<String> = labels(&book).into_iter().map(|(_, name)| name).collect();
+    assert_eq!(names[..4], ["Kind", "Material", "Layer", "Level"]);
+    assert!(
+        names.len() == 6 && ["Bolted", "Fire rating"].iter().all(|p| names[4..].iter().any(|n| n == p)),
+        "{names:?}"
+    );
+}
+
+#[test]
+fn what_is_of_glass_is_seen_through_in_every_style() {
+    let mut book = columns();
+    let mut def = book.part(&pid("columns")).unwrap().def.clone();
+    def.places.about(PlaceId(1)).unwrap().material = Some(Material::Glass);
+    commit(&mut book, &mut History::default(), vec![Edit::SetPart { id: pid("columns"), def }], st(3)).unwrap();
+    for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
+        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material });
+        assert!(tones[1].cover < 0.5 && !tones[1].hides, "{style:?}");
+        let through = matches!(style, Style::Clear | Style::Lines);
+        assert!(tones.iter().enumerate().all(|(i, t)| i == 1 || (t.hides && (t.cover < 1.0) == through)), "{style:?}");
+    }
+    assert!(by("material").key(&book).iter().all(|(said, _)| said.shown() != Material::Glass.name()));
+}
+
+#[test]
+fn a_dress_is_kept_in_few_words() {
+    for (dress, text) in [
+        (Dress::default(), r#"{"style":"paper"}"#),
+        (by("material"), r#"{"style":"element","by":"material"}"#),
+        (by("Fire rating"), r#"{"style":"element","by":"Fire rating"}"#),
+    ] {
+        assert_eq!(json::to_string(&dress), text);
+        assert_eq!(json::from_str::<Dress>(text).unwrap(), dress);
+    }
+    assert!(json::from_str::<Dress>(r#"{"style":"velvet"}"#).is_err());
+}

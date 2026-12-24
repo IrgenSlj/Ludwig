@@ -234,7 +234,7 @@ impl Definition {
 impl Book {
     /// The least of the book its parts are made from and cut by: the parts, of their figures only the paths they name, and
     /// the sections without their lines.
-    /// The kept views go with them, to be looked from.
+    /// The kept views go with them, to be looked from, and the layers and levels, which a part's colour may go by.
     /// Following it gives the same solids as following the whole book, however much ink that holds.
     pub fn of_parts(&self) -> Book {
         let parts: Vec<Part> = self.parts.iter().filter(|p| !p.meta.deleted).cloned().collect();
@@ -256,10 +256,10 @@ impl Book {
             project: self.project.clone(),
             sheets,
             parts,
-            layers: Vec::new(),
+            layers: self.layers.clone(),
             prints: Vec::new(),
             eyes: self.live_eyes().cloned().collect(),
-            levels: Vec::new(),
+            levels: self.levels.clone(),
         }
     }
 }

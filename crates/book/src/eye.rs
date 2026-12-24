@@ -1,8 +1,9 @@
 //! Eyes (V125): the places the solids are looked at from that a project keeps, each by its name. An eye says what a view
-//! shows in numbers a view takes back exactly, and nothing of the screen, so it is the same view on another one. The book
+//! shows in numbers a view takes back exactly, what the solids look like there, and nothing of the screen, so it is the same view on another one. The book
 //! stores it; the engine looks through it.
 
 use crate::Point3;
+use crate::dress::Dress;
 use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta};
@@ -31,6 +32,7 @@ pub struct Stand {
 pub struct EyeDef {
     pub name: String,
     pub stand: Stand,
+    pub dress: Dress,
 }
 
 /// An eye, versioned as a layer is.
@@ -104,13 +106,17 @@ impl FromJson for Stand {
 
 impl ToJson for Eye {
     fn write(&self, out: &mut Out) {
-        out.obj().field("meta", &self.meta).field("name", &self.def.name).field("stand", &self.def.stand);
+        let EyeDef { name, stand, dress } = &self.def;
+        let mut o = out.obj();
+        o.field("meta", &self.meta).field("name", name).field("stand", stand);
+        o.field_if(*dress != Dress::default(), "dress", dress);
     }
 }
 
 impl FromJson for Eye {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { meta: f.req("meta")?, def: EyeDef { name: f.req("name")?, stand: f.req("stand")? } })
+        let dress = f.or("dress", Dress::default())?;
+        Ok(Self { meta: f.req("meta")?, def: EyeDef { name: f.req("name")?, stand: f.req("stand")?, dress } })
     }
 }

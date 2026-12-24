@@ -1,6 +1,6 @@
 // The set-ups of the window (PLAN W3): how many views it shows, how they lie and what each shows. No page here, only the
 // arithmetic of it. A part is what one view shows: `{ sheet }`, a sheet's id; `{ place }`, a place 3D is looked at from,
-// by its number in `view::From::ALL`; or `{ kept }`, a kept view's name. A set-up is `{ shape, x, y, parts, worked }`: where
+// by its number in `view::From::ALL`; or `{ kept }`, a kept view's name. One of 3D may say its `dress`, what the solids look like. A set-up is `{ shape, x, y, parts, worked }`: where
 // its upright and its level line lie, as shares of the window, and the part that is drawn in, none (-1) where all are 3D;
 // `own` is its name where a person made it.
 
@@ -72,7 +72,7 @@ export function shaped(shape, now, last, sheet, seen) {
 
 /** A set-up as it is kept, without what the page adds to its parts. */
 export const plain = (setup) =>
-  setup && { ...setup, parts: setup.parts.map(({ sheet, place, kept }) => ({ sheet, place, kept })) };
+  setup && { ...setup, parts: setup.parts.map(({ sheet, place, kept, dress }) => ({ sheet, place, kept, dress })) };
 
 /** A kept set-up read back; null for what is none. */
 export function read(setup) {

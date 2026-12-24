@@ -1,0 +1,158 @@
+//! What the solids are dressed in where 3D shows them (V153, V164): paper as it was from the start, white, see-through, lines
+//! alone, or coloured by element, which goes by any fact of a part. A style says what the faces, the edges, those behind
+//! and the shade on the ground are; the painter knows no style, only what is given here. What is of glass is seen through in
+//! each of them (FH4).
+
+use crate::about::Said;
+use crate::facts::Fact;
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
+use crate::model::{Book, Part, PartPlace};
+use crate::pen::Colour;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Style {
+    #[default]
+    Paper,
+    White,
+    /// All of it as thin as smoke, and the edges behind faint.
+    Clear,
+    Lines,
+    /// Coloured by what a part says.
+    Element,
+}
+
+names!(Style { Paper: "paper", White: "white", Clear: "see-through", Lines: "lines", Element: "element" });
+
+/// A style, and the fact the colours of [`Style::Element`] go by.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Dress {
+    pub style: Style,
+    pub by: Fact,
+}
+
+impl Default for Dress {
+    fn default() -> Self {
+        Self { style: Style::Paper, by: Fact::Role }
+    }
+}
+
+/// What a view paints all its solids with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Drawn {
+    /// How wide the edges are, px; 0 is as thin as the screen has.
+    pub line: f32,
+    /// How strong the edges behind a face are, from 0, not there, to 1.
+    pub behind: f32,
+    /// The shade they cast on the ground.
+    pub shade: bool,
+}
+
+/// What one place of a part is painted with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    pub colour: Colour,
+    /// How much of it there is, from 0, nothing, to 1, all.
+    pub cover: f32,
+    /// Whether the edges behind it are hidden or faint; those behind glass are as any other.
+    pub hides: bool,
+}
+
+const PAPER: Colour = Colour(0xfc_fbf7);
+const WHITE: Colour = Colour(0xff_ffff);
+const GLASS: Tone = Tone { colour: Colour(0xa9_c6d1), cover: 0.22, hides: false };
+const SMOKE: Tone = Tone { colour: Colour(0x7f_8a94), cover: 0.05, hides: true };
+
+/// The colours of elements, one for each kind of part: soft, and next to each other as unlike as soft ones go.
+const SOFT: [Colour; 12] = [
+    Colour(0xc4_d8f2),
+    Colour(0xf8_d9b8),
+    Colour(0xcf_e6bd),
+    Colour(0xfb_edb0),
+    Colour(0xe6_cff0),
+    Colour(0xf8_c9c6),
+    Colour(0xbc_e8e2),
+    Colour(0xe2_d5bd),
+    Colour(0xae_bfd4),
+    Colour(0xe6_eba6),
+    Colour(0xd8_dde3),
+    Colour(0xf3_b99b),
+];
+
+/// The facts that elements can be coloured by beside the properties, and what each is called.
+const LABELS: [(Fact, &str); 4] =
+    [(Fact::Role, "Kind"), (Fact::Material, "Material"), (Fact::Layer, "Layer"), (Fact::Level, "Level")];
+
+impl Dress {
+    pub fn drawn(&self) -> Drawn {
+        match self.style {
+            Style::Paper | Style::White | Style::Element => Drawn { line: 0.0, behind: 0.0, shade: true },
+            Style::Clear => Drawn { line: 0.0, behind: 0.18, shade: false },
+            Style::Lines => Drawn { line: 1.5, behind: 0.14, shade: false },
+        }
+    }
+
+    /// What each place of `part` is painted with, in their order; `key` is what [`Dress::key`] gave.
+    pub fn tones(&self, book: &Book, part: &Part, key: &[(Said, Colour)]) -> Vec<Tone> {
+        let solid = |colour| Tone { colour, cover: 1.0, hides: true };
+        let tone = |place: &PartPlace| match self.style {
+            Style::Clear => Tone { hides: !part.clear(place), ..SMOKE },
+            Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(place) },
+            _ if part.clear(place) => GLASS,
+            Style::Paper => solid(PAPER),
+            Style::White => solid(WHITE),
+            Style::Element => {
+                let said = self.by.of(book, part, Some(place));
+                solid(key.iter().find(|(of, _)| Some(of) == said.as_ref()).map_or(PAPER, |(_, colour)| *colour))
+            }
+        };
+        part.def.places.iter().map(tone).collect()
+    }
+
+    /// What the parts say of the fact the colours go by, each with its colour, in the order it is first said: so a part
+    /// that is added changes no colour. What is seen through has none. Empty in a style without them.
+    pub fn key(&self, book: &Book) -> Vec<(Said, Colour)> {
+        let mut key: Vec<(Said, Colour)> = Vec::new();
+        if self.style != Style::Element {
+            return key;
+        }
+        for part in book.parts.iter().filter(|p| !p.meta.deleted) {
+            let painted = part.def.places.iter().filter(|place| !part.clear(place));
+            for said in painted.filter_map(|place| self.by.of(book, part, Some(place))) {
+                if !key.iter().any(|(of, _)| *of == said) {
+                    key.push((said, SOFT[key.len() % SOFT.len()]));
+                }
+            }
+        }
+        key
+    }
+}
+
+/// The facts of a book's parts that elements can be coloured by, as [`Fact::name`] has each and as a person reads it.
+pub fn labels(book: &Book) -> Vec<(String, String)> {
+    let live = || book.parts.iter().filter(|p| !p.meta.deleted);
+    let mut all: Vec<(String, String)> = LABELS.iter().map(|(f, name)| (f.name().into(), (*name).into())).collect();
+    for about in live().flat_map(|p| p.def.places.iter().map(|place| &place.about).chain([&p.def.about])) {
+        for (name, _) in &about.props.0 {
+            if !all.iter().any(|(id, _)| id == name) {
+                all.push((name.clone(), name.clone()));
+            }
+        }
+    }
+    all
+}
+
+/// `{"style": "element", "by": "material"}`; `by` is a fact, or else the name of a property.
+impl ToJson for Dress {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("style", &self.style).field_if(self.style == Style::Element, "by", &self.by.name());
+    }
+}
+
+impl FromJson for Dress {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let by = f.opt::<String>("by")?.map_or(Fact::Role, |name| Fact::named(&name));
+        Ok(Self { style: f.req("style")?, by })
+    }
+}

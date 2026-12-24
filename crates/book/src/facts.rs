@@ -33,6 +33,18 @@ pub enum Fact {
 pub struct Question(pub Vec<(Fact, Option<Said>)>);
 
 impl Fact {
+    /// The fact of that name, else the property.
+    pub fn named(name: &str) -> Self {
+        NAMES.iter().find(|(of, _)| *of == name).map_or_else(|| Fact::Prop(name.to_owned()), |(_, fact)| fact.clone())
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Fact::Prop(name) => name,
+            known => NAMES.iter().find(|(_, f)| f == known).map_or("", |(name, _)| name),
+        }
+    }
+
     /// What it says of a part at one of its places, or of the part in general.
     pub fn of(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> Option<Said> {
         let (own, all) = (place.map(|p| &p.about), &part.def.about);
@@ -113,12 +125,8 @@ impl Question {
 
     /// What it wants beside a role, as a person reads it: `Concrete, Ground, no Fire rating`.
     pub fn read(&self, book: &Book) -> String {
-        let word = |fact: &Fact| match fact {
-            Fact::Prop(name) => name.clone(),
-            known => NAMES.iter().find(|(_, f)| f == known).map_or(String::new(), |(name, _)| (*name).to_owned()),
-        };
         let wants = self.0.iter().filter(|(fact, _)| *fact != Fact::Role).map(|(fact, wanted)| match (fact, wanted) {
-            (_, None) => format!("no {}", word(fact)),
+            (_, None) => format!("no {}", fact.name()),
             (Fact::Prop(name), Some(said)) => format!("{name} {}", said.shown()),
             (_, Some(said)) => fact.read(book, said),
         });

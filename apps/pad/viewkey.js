@@ -9,6 +9,11 @@ import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Sheets']];
 const TITLES = { 3: 'From the front left and above, with parallel lines', 4: 'From the front left and above, as a camera sees it' };
+/** What the solids look like in 3D, by `dress::Style`. */
+const LOOKS = [
+  ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
+  ['lines', 'Lines', 'Edges alone, those behind faint'], ['element', 'By element', 'Coloured by what each part says'],
+];
 /** Ms between the two taps of a double one, and that the list waits for a pointer that left it. */
 const TWICE = 400;
 const LEAVES = 300;
@@ -137,6 +142,7 @@ export class ViewKeys {
         .map(([label, of]) => row(label, ...of.map((sh) => shows(sh.name, { sheet: sh.id }, at.sheet === sh.id)))),
       ...this.switches(row, key, held),
       row('3D', ...PLACES.map((name, place) => shows(name, { place }, at.place === place, TITLES[place]))),
+      ...this.looks(row, key),
       this.kepts(row, key, shows),
     );
     const { bottom, right } = this.keys[this.i].getBoundingClientRect();
@@ -157,6 +163,21 @@ export class ViewKeys {
     return [row('Shows',
       ...one('Beyond the cut', shows.beyond, 'beyond', 'What lies behind the cut, in fine lines'),
       ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed'))];
+  }
+
+  /** What the solids look like in this part, and what their colours go by where they have some. */
+  looks(row, key) {
+    const { at, windows } = this;
+    if (flat(at)) return [];
+    const { style = 'paper', by = 'role' } = at.dress ?? {};
+    const one = (text, dress, on, title = text) => key(text, () => {
+      windows.solids.dress(at, dress);
+      windows.keep();
+      this.render();
+    }, { 'aria-pressed': String(on), title });
+    const looks = row('Look', ...LOOKS.map(([id, text, title]) => one(text, id === 'element' ? { style: id, by } : { style: id }, style === id, title)));
+    if (style !== 'element') return [looks];
+    return [looks, row('Colours', ...windows.solids.labels.map(({ id, name }) => one(name, { style, by: id }, by === id, `Coloured by ${name}`)))];
   }
 
   /** The views a person kept, and in a 3D part the keys that keep one, rename it and remove it. */
@@ -190,7 +211,7 @@ export class ViewKeys {
     while (names.some((name) => name.toLowerCase() === `view ${n}`)) n++;
     windows.solids.eye = at;
     const as = (name) => {
-      if (!windows.row({ kept: name, stand: windows.solids.stands() })) return;
+      if (!windows.row({ kept: name, stand: windows.solids.stands(), dress: at.dress })) return;
       delete at.place;
       at.kept = at.stood = name;
       windows.keep();

@@ -3,6 +3,22 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
+
+- **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By
+  element goes by any fact of a part: its kind, material, layer, level or a property. A place that says its own has its own colour, and
+  the key under the model says which is which. The colours follow the order things are first said in, so a new part changes none of them.
+- **It belongs to the view,** not to the project: four views may show four looks. The window's set-up keeps it, and a kept view has it
+  as it has where it stands. Dressed otherwise a view is no longer the kept one, as when it is turned.
+- **Rust says what each place is painted with** and how the edges are (`book/src/dress.rs`); the page knows no look, only a colour, how
+  much there is of it, and whether it hides the edges behind.
+- **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
+- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`. Four views of the glass house
+  in four looks paint in 9 to 15 ms.
+- **Rejected:** looks made of loose switches for faces, lines and shade (sixty mixes, most of them ugly); a tint for smoke that is sorted by depth
+  (one tint looks the same in any order).
+- **Would reverse:** a look of one's own, with its own colours; the five are then the ones to begin with, as the print looks are.
+
 ## Views lay themselves out on a page (V161, G1, 2026-12-24)
 
 - **Decision:** "Lay out views" (`lay_out`) puts the page's views, or on a page without one all plans, sections and elevations, in reading

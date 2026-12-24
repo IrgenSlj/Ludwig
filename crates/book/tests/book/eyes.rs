@@ -2,6 +2,7 @@
 //! of it. A book without one keeps its bytes.
 
 use ludwig_book::Point3;
+use ludwig_book::dress::{Dress, Style};
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
 use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::inspect::Changes;
@@ -19,7 +20,7 @@ const STREET: Stand =
     Stand { middle: Point3::new(3000.0, 2000.1, 1600.0), turn: 239.9, tilt: 0.0, height: 6543.21, perspective: true };
 
 fn def(name: &str) -> EyeDef {
-    EyeDef { name: name.into(), stand: STREET }
+    EyeDef { name: name.into(), stand: STREET, dress: Dress::default() }
 }
 
 fn add(id: &str, name: &str) -> Edit {
@@ -39,9 +40,11 @@ fn a_view_is_kept_changed_removed_and_taken_back() {
     assert_eq!(book.eye_named(" from THE street ", None).unwrap().id(), eid("a"));
 
     let from_above = Stand { tilt: 90.0, perspective: false, ..STREET };
-    let above = EyeDef { name: "Roof".into(), stand: from_above };
+    let white = Dress { style: Style::White, ..Dress::default() };
+    let above = EyeDef { name: "Roof".into(), stand: from_above, dress: white };
     commit(&mut book, &mut h, vec![Edit::SetEye { id: eid("a"), def: above.clone() }], st(2)).unwrap();
     assert_eq!(book.eye(&eid("a")).unwrap().def, above);
+    assert_eq!(Book::from_json(&book.to_json()).unwrap(), book, "and what the solids look like");
     commit(&mut book, &mut h, vec![Edit::DeleteEye { id: eid("a") }], st(3)).unwrap();
     assert_eq!((book.live_eyes().count(), book.eye_named("Roof", None)), (0, None));
     assert!(undo(&mut book, &mut h, st(4)));
@@ -73,7 +76,7 @@ fn a_view_that_cannot_be_looked_from_is_refused() {
         Stand { turn: f64::NAN, ..STREET },
         Stand { middle: Point3::new(f64::NAN, 0.0, 0.0), ..STREET },
     ] {
-        let def = EyeDef { name: "B".into(), stand };
+        let def = EyeDef { name: "B".into(), stand, dress: Dress::default() };
         assert!(matches!(refused(Edit::AddEye { id: eid("b"), def }), EditError::Invalid(_)), "{stand:?}");
     }
 }

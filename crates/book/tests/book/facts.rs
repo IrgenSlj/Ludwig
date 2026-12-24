@@ -18,7 +18,7 @@ fn text(s: &str) -> Said {
 
 /// Six columns of concrete in one record, the third of them of steel, with a number of its own; and a door on the layer
 /// of its outline.
-fn columns() -> Book {
+pub fn columns() -> Book {
     let (mut book, mut h) = scene();
     let props = Props(vec![("Fire rating".into(), text("R 90"))]);
     let about = About { role: Some(Role::Column), material: Some(Material::Concrete), props, ..About::default() };

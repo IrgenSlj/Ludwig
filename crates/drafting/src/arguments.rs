@@ -54,7 +54,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("title_block", &["studio", "project", "drawn_by", "number", "revision", "date", "title", "remove"]),
     ("print_look", &["look", "rest", "but", "name", "legend", "remove"]),
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
-    ("view", &["kept", "stand", "name", "remove", "beyond", "hidden_lines"]),
+    ("view", &["kept", "stand", "dress", "name", "remove", "beyond", "hidden_lines"]),
     ("place_view", &["figure", "scale", "middle", "within", "titled", "view"]),
     ("lay_out", &["figures", "scale"]),
     ("part_list", &["role", "asks", "at", "remove"]),
@@ -146,6 +146,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "kept",
         r#"{"type":"string","minLength":1,"description":"The name of a view of the solids that the project keeps: a new one with stand, or one kept before."}"#,
+    ),
+    (
+        "dress",
+        r#"{"type":"object","properties":{"style":{"enum":["paper","white","see-through","lines","element"]},"by":{"type":"string","minLength":1,"description":"For element, what its colours go by: role, material, layer, level or the name of a property. Omit for role."}},"required":["style"],"additionalProperties":false,"description":"What the solids look like in a kept view. Omit it on a new one for paper."}"#,
     ),
     (
         "stand",

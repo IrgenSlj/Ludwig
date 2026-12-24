@@ -17,10 +17,12 @@ export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
-/** Floats for each place of a part: the matrix to clip space, the way to the eye, the matrix to the ground under it. */
-const [EYE, FOOT, LOOK] = [16, 19, 35];
-/** Floats after them all: the origin's mark, four line ends, then whether the ground is seen from above. */
-const CROSS = 12;
+/** Floats for each place of a part (`Host::looks`): the matrix to clip space, the way to the eye, the matrix to the ground
+ * under it, then red, green, blue, how much there is of it and whether it hides what is behind. */
+const [EYE, FOOT, TONE, LOOK] = [16, 19, 35, 40];
+/** Floats after them all: the origin's mark, four line ends; how wide the edges are, how strong those behind, and whether the
+ * shade on the ground is seen. */
+const [CROSS, REST] = [12, 3];
 const WHOLE = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 /** Px a press may wander and still be a tap. */
 const TAP = 4;
@@ -40,6 +42,30 @@ uniform vec4 lit;
 uniform vec4 dark;
 out vec4 colour;
 void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)); }`;
+// An edge wider than a px of the screen, which is all a line can be here: a strip between its two ends.
+const STRIP = `#version 300 es
+layout(location=0) in vec3 from;
+layout(location=1) in vec3 to;
+uniform mat4 clip;
+uniform vec2 size;
+uniform float px;
+void main() {
+  vec4 a = clip * vec4(from, 1.0), b = clip * vec4(to, 1.0);
+  // What lies behind an eye in perspective is cut away.
+  const float NEAR = 0.001;
+  if (a.w < NEAR) a = mix(a, b, (NEAR - a.w) / (b.w - a.w));
+  if (b.w < NEAR) b = mix(b, a, (NEAR - b.w) / (a.w - b.w));
+  vec2 along = normalize((b.xy / b.w - a.xy / a.w) * size + 1e-6);
+  vec2 aside = vec2(-along.y, along.x) * (float(gl_VertexID & 1) * 2.0 - 1.0);
+  bool end = gl_VertexID > 1;
+  gl_Position = end ? b : a;
+  gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * px / size * gl_Position.w;
+}`;
+const FLAT = `#version 300 es
+precision mediump float;
+uniform vec4 ink;
+out vec4 colour;
+void main() { colour = ink; }`;
 // The shade the solids cast on the ground (PLAN M2): their feet, painted flat into a texture, laid softly behind them.
 const WINDOW = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
@@ -64,14 +90,18 @@ void main() {
   colour = vec4(vec3(0.11, 0.106, 0.098) * a, a);
 }`;
 const FEET = [[1, 1, 1, 1], [1, 1, 1, 1]];
-const PAPER = [[0.988, 0.984, 0.969, 1], [0.722, 0.706, 0.655, 1]];
+/** A face that looks away has this share of its colour. */
+const AWAY = [0.7308, 0.7175, 0.676];
 const PICKED = [[0.663, 0.761, 0.941, 1], [0.361, 0.51, 0.78, 1]];
 const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
+/** So much of a colour, as the canvas takes it. */
+const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
 
 /**
  * A 3D view of the window (windows.js makes them): `n` is its number in the module, `el` takes its pointer, `box` is
  * `[x, y, width, height]` in px, and it looks from `place`, a number of `view::From::ALL`, or from the kept view of the name
- * `kept`. This file adds `looks`, what to paint with, and `stood` and `sized`, what the module `by` was last told.
+ * `kept`; `dress` is what the solids look like there (`ludwig_book::dress`), paper where it says none. This file adds `key`, the colours of
+ * elements, `looks`, what to paint with, and `stood` and `sized`, what the module `by` was last told.
  */
 export class Solids {
   /**
@@ -88,6 +118,7 @@ export class Solids {
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
     this.names = []; // the kept views, as the module read them from the book
+    this.labels = []; // what elements can be coloured by, each with its `id` and `name`
     /** What the zoom keys do while 3D has the window, by the command's id. */
     this.keys = {
       zoom_in: () => this.closer(CLOSER),
@@ -103,6 +134,7 @@ export class Solids {
     this.rows = [];
     this.meshes = new Map(); // part id -> its buffers
     this.picked = null;
+    this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.meshes.clear();
@@ -261,7 +293,8 @@ export class Solids {
     new Uint8Array(this.x.memory.buffer, at, book.length).set(book);
     const len = this.x.solid_follow(book.length);
     if (len & REFUSED) return this.say(`The solids did not follow: ${new TextDecoder().decode(this.bytes(len & 0x7fffffff))}`);
-    const { parts, views } = this.json(len);
+    const { parts, views, labels } = this.json(len);
+    this.labels = labels;
     this.rows = parts;
     const names = views.join('\n') !== this.names.join('\n');
     this.names = views;
@@ -300,10 +333,38 @@ export class Solids {
     v.sized = `${w},${h}`;
     // Until there is a solid there is nothing to bring into sight: it is looked at again then.
     const at = this.rows.some((r) => r.places?.length) && (v.kept ?? v.place);
+    const eye = at !== v.stood && v.kept !== undefined;
+    if (eye) this.view(v, MOVE.KEPT, this.names.indexOf(v.kept));
+    this.wear(v, !eye);
     if (at === v.stood) return this.view(v, MOVE.PAN);
     v.stood = at;
-    if (v.kept !== undefined) this.view(v, MOVE.KEPT, this.names.indexOf(v.kept));
-    else this.view(v, MOVE.STAND, v.place);
+    this.view(v, v.kept === undefined ? MOVE.STAND : MOVE.PAN, v.kept === undefined ? v.place : 0);
+  }
+
+  /** Tells the module what the solids look like in a view; or, not to `tell` it, asks, as a kept view has its own look. */
+  wear(v, tell = true) {
+    const ask = (dress) => served(this.x, 'solid_dress', new TextEncoder().encode(dress ? JSON.stringify(dress) : ''));
+    this.x.solid_look(v.n);
+    let said;
+    try {
+      said = ask(tell && (v.dress ?? { style: 'paper' }));
+    } catch (e) {
+      if (!this.x) throw e;
+      said = ask({ style: 'paper' }); // a set-up kept by another version
+    }
+    ({ dress: v.dress, key: v.key } = JSON.parse(new TextDecoder().decode(said)));
+    if (v === this.eye && JSON.stringify(v.key) !== this.told) this.tell();
+  }
+
+  /** Dresses the solids in one view otherwise. A kept view is not the kept one then. */
+  dress(v, dress) {
+    this.eye = v;
+    v.dress = dress;
+    if (!this.x || !this.gl) return;
+    this.wear(v);
+    this.view(v, MOVE.PAN);
+    if (v.kept !== undefined) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
+    this.again();
   }
 
   /** Looks from somewhere else in this view: a place's number, or the name of a kept view. */
@@ -379,6 +440,7 @@ export class Solids {
       return { program, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(program, n)])) };
     };
     this.at = made(VERTEX, FRAGMENT, ['clip', 'eye', 'lit', 'dark']);
+    this.strip = made(STRIP, FLAT, ['clip', 'size', 'px', 'ink']);
     this.shade = made(WINDOW, SHADE, ['feet', 'px']);
     this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer() };
     this.texture();
@@ -430,16 +492,23 @@ export class Solids {
     array(new Uint8Array(data, line, ends * 12), gl.ARRAY_BUFFER);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    // The same ends, both of an edge at once.
+    const strips = gl.createVertexArray();
+    gl.bindVertexArray(strips);
+    for (const k of [0, 1]) {
+      gl.enableVertexAttribArray(k);
+      gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 24, 12 * k);
+      gl.vertexAttribDivisor(k, 1);
+    }
     gl.bindVertexArray(null);
-    return { faces, edges, indices, ends, held };
+    return { faces, edges, strips, indices, ends, held };
   }
 
   free(id) {
     const mesh = this.meshes.get(id);
     if (!mesh) return;
     for (const buffer of mesh.held) this.gl.deleteBuffer(buffer);
-    this.gl.deleteVertexArray(mesh.faces);
-    this.gl.deleteVertexArray(mesh.edges);
+    for (const array of [mesh.faces, mesh.edges, mesh.strips]) this.gl.deleteVertexArray(array);
     this.meshes.delete(id);
   }
 
@@ -476,7 +545,7 @@ export class Solids {
     const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
     const placed = [...this.placed({ looks })];
     gl.disable(gl.DEPTH_TEST);
-    const ground = looks.at(-1) > 0;
+    const [line, behind, ground] = looks.subarray(-REST);
     if (ground) {
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.feet.frame);
@@ -485,8 +554,9 @@ export class Solids {
       gl.useProgram(at.program);
       ink(FEET);
       for (const { mesh, look } of placed) {
+        if (!look[TONE + 4]) continue; // light goes through
         // Flat on the ground, and as deep as nothing: only where it falls counts.
-        const foot = look.slice(FOOT, LOOK);
+        const foot = look.slice(FOOT, TONE);
         for (const k of [2, 6, 10, 14]) foot[k] = 0;
         gl.uniformMatrix4fv(at.clip, false, foot);
         gl.bindVertexArray(mesh.faces);
@@ -507,29 +577,67 @@ export class Solids {
     gl.viewport(...lies);
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(at.program);
-    for (const { row, place, mesh, look } of placed) {
+    const cover = (p) => p.look[TONE + 3];
+    const faces = ({ row, place, mesh, look }) => {
       gl.uniformMatrix4fv(at.clip, false, look.subarray(0, EYE));
       gl.uniform3fv(at.eye, look.subarray(EYE, FOOT));
       gl.bindVertexArray(mesh.faces);
-      gl.enable(gl.POLYGON_OFFSET_FILL);
       const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
       const { from, to } = this.picked?.part === row.id && this.picked.place === place ? this.picked : { from: 0, to: 0 };
-      ink(PAPER);
+      const [r, g, b, much] = look.subarray(TONE);
+      ink([thin([r, g, b], much), thin([r * AWAY[0], g * AWAY[1], b * AWAY[2]], much)]);
       if (from) triangles(0, from);
       if (to < mesh.indices) triangles(to, mesh.indices);
-      if (to > from) (ink(PICKED), triangles(from, to));
-      gl.disable(gl.POLYGON_OFFSET_FILL);
-      ink(INK);
-      gl.bindVertexArray(mesh.edges);
-      gl.drawArrays(gl.LINES, 0, mesh.ends);
+      if (to > from) (ink(PICKED.map((c) => thin(c, Math.max(much, 0.6)))), triangles(from, to));
+    };
+    // The solid ones, then what is seen through over them, which hides nothing yet; then how deep what hides edges lies.
+    const clear = placed.filter((p) => cover(p) < 1);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    placed.filter((p) => cover(p) === 1).forEach(faces);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    clear.forEach(faces);
+    gl.depthMask(true);
+    gl.colorMask(false, false, false, false);
+    clear.filter((p) => p.look[TONE + 4]).forEach(faces);
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    if (behind) {
+      gl.depthFunc(gl.GREATER);
+      gl.depthMask(false);
+      this.edges(placed, 0, thin(INK[0], behind), lies);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LESS);
     }
-    if (looks.length > CROSS) {
+    gl.disable(gl.BLEND);
+    this.edges(placed, line * dpr, INK[0], lies);
+    gl.useProgram(at.program);
+    if (looks.length > CROSS + REST - 1) {
       ink(INK);
       gl.uniformMatrix4fv(at.clip, false, WHOLE);
       gl.bindVertexArray(this.cross.lines);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
-      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(looks.length - CROSS - 1, looks.length - 1), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - REST, -REST), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
+    }
+  }
+
+  /** The edges of each place in one colour, `px` of the screen wide; 0 is as thin as there is. */
+  edges(placed, px, ink, [, , width, height]) {
+    const { gl, at, strip } = this;
+    const { program, clip } = px ? strip : at;
+    gl.useProgram(program);
+    if (px) {
+      gl.uniform2f(strip.size, width, height);
+      gl.uniform1f(strip.px, px);
+      gl.uniform4fv(strip.ink, ink);
+    } else for (const side of [at.lit, at.dark]) gl.uniform4fv(side, ink);
+    for (const { mesh, look } of placed) {
+      gl.uniformMatrix4fv(clip, false, look.subarray(0, EYE));
+      gl.bindVertexArray(px ? mesh.strips : mesh.edges);
+      if (px) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, mesh.ends / 2);
+      else gl.drawArrays(gl.LINES, 0, mesh.ends);
     }
   }
 
@@ -538,6 +646,7 @@ export class Solids {
   /** Each part with its size and volume, how they were measured, and apart from that whether the solid was checked. Of more
    * parts than fit under the model only the picked one is told, and with none picked how many there are and which have a fault. */
   tell() {
+    this.told = JSON.stringify(this.eye?.key ?? []);
     if (!this.rows.length) {
       this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path, or turn one with Revolve.';
       this.about.show(null);
@@ -563,7 +672,8 @@ export class Solids {
     const count = many && !p ? `<p>${this.rows.length} parts, ${faulty.length ? `${faulty.length} with a fault${faulty.length > FEW ? `, the first ${FEW} of them here` : ''}` : 'all passed their checks'}. Pick one to read it.</p>` : '';
     const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
-    this.facts.innerHTML = `${count}<ul>${told.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
+    const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
+    this.facts.innerHTML = `${key && `<p>${key}</p>`}${count}<ul>${told.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
     this.about.show(this.on ? p : null);
   }
 
@@ -588,7 +698,7 @@ export class Solids {
     /** The view that lies there is the one last touched; none where `el` holds no view now. */
     const touch = () => {
       const v = this.views.find((v) => v.el === el);
-      if (v && v !== this.eye) (this.eye = v), this.named();
+      if (v && v !== this.eye) (this.eye = v), this.named(), this.tell();
       return v;
     };
     const here = (e) => {

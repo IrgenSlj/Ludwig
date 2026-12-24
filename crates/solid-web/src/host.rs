@@ -1,9 +1,11 @@
 //! What the exports do: one book's solids and the views of them that share the window, with the answers in the forms a page reads. Facts go
 //! out as JSON, and what a graphics buffer takes as bytes.
 
-use ludwig_book::eye::Stand;
+use ludwig_book::about::Said;
+use ludwig_book::dress::{self, Dress, Tone};
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Book, Definition, PartId, PlaceId, With};
+use ludwig_book::pen::Colour;
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
 use ludwig_engine::solids::{Face, Placed, Solids};
@@ -12,17 +14,40 @@ use ludwig_kernel::SolidKernel;
 
 pub struct Host {
     solids: Solids,
-    /// What each live part is called and made with, by the solids' order first and the ones seen only in others after them.
-    names: Vec<(PartId, Definition)>,
-    /// The kept views: what each is called and where it stands.
-    eyes: Vec<(String, Stand)>,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
     anew: Vec<PartId>,
     /// The last question [`Host::cut`] was asked, and its answer.
     cut: (Vec<u8>, String),
+    /// The least of the book that was followed last.
+    book: Book,
     /// A view for each 3D part of the window, by the number the page gives it, and the one that is moved and read now.
-    views: Vec<View>,
+    views: Vec<Sight>,
     at: usize,
+}
+
+/// A view and what the solids are dressed in there.
+#[derive(Clone)]
+struct Sight {
+    view: View,
+    dress: Dress,
+    /// The colours of elements, and what each place of each part is painted with: found once for a book and a dress.
+    key: Vec<(Said, Colour)>,
+    tones: Vec<Vec<Tone>>,
+}
+
+impl Sight {
+    fn new() -> Self {
+        Self { view: View::new(1.0, 1.0), dress: Dress::default(), key: Vec::new(), tones: Vec::new() }
+    }
+
+    fn paint(&mut self, book: &Book, solids: &Solids) {
+        self.key = self.dress.key(book);
+        let tones = |id: &PartId| book.part(id).map(|part| self.dress.tones(book, part, &self.key));
+        // None for a part without a solid, as `View::looks` has it.
+        let of =
+            |(id, made): &(PartId, Result<Placed, _>)| made.as_ref().ok().and_then(|_| tones(id)).unwrap_or_default();
+        self.tones = solids.parts().iter().map(of).collect();
+    }
 }
 
 impl Default for Host {
@@ -30,11 +55,10 @@ impl Default for Host {
         let solids = Solids::new(Box::new(SolidKernel::default()));
         Self {
             solids,
-            names: Vec::new(),
-            eyes: Vec::new(),
             anew: Vec::new(),
             cut: Default::default(),
-            views: vec![View::new(1.0, 1.0)],
+            book: Book::new(""),
+            views: vec![Sight::new()],
             at: 0,
         }
     }
@@ -93,13 +117,26 @@ impl Host {
     /// ones in each.
     pub fn look(&mut self, i: usize) {
         self.at = i.min(MOST_VIEWS - 1);
-        if self.views.len() <= self.at {
-            self.views.resize(self.at + 1, View::new(1.0, 1.0));
+        while self.views.len() <= self.at {
+            let mut sight = Sight::new();
+            sight.paint(&self.book, &self.solids);
+            self.views.push(sight);
         }
     }
 
     fn view(&self) -> &View {
-        &self.views[self.at]
+        &self.views[self.at].view
+    }
+
+    /// Dresses the solids in this view from now on, or without one leaves them. What they wear as JSON, `{"dress", "key"}`: the
+    /// key has the colours of elements, each `{"name", "colour"}`, for the person to read.
+    pub fn dress(&mut self, dress: Option<Dress>) -> String {
+        let sight = &mut self.views[self.at];
+        if let Some(dress) = dress {
+            sight.dress = dress;
+            sight.paint(&self.book, &self.solids);
+        }
+        json::to_string(&Worn(&self.book, sight))
     }
 
     /// Follows the book in `text` (`Book::of_parts` is enough of it): the parts as JSON, which were built anew, and the names of the kept views. A
@@ -114,20 +151,20 @@ impl Host {
     /// answer at once.
     pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
         if self.cut.0 != text {
-            let book = self.read(text)?;
-            self.cut = (text.to_vec(), json::to_string(&self.solids.cuts(&book)));
+            self.read(text)?;
+            self.cut = (text.to_vec(), json::to_string(&self.solids.cuts(&self.book)));
         }
         Ok(&self.cut.1)
     }
 
     /// The solids of the book in `text` as a STEP file made at `when`, as JSON: the file's `text`, and why each part `left` out is.
     pub fn step(&mut self, when: &str, text: &[u8]) -> Result<String, String> {
-        let book = self.read(text)?;
-        let made = self.solids.step(&book, when).map_err(|why| why.detail)?;
+        self.read(text)?;
+        let made = self.solids.step(&self.book, when).map_err(|why| why.detail)?;
         Ok(json::to_string(&File(made)))
     }
 
-    fn read(&mut self, text: &[u8]) -> Result<Book, String> {
+    fn read(&mut self, text: &[u8]) -> Result<(), String> {
         let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
         let book = Book::from_json(text).map_err(|e| e.to_string())?;
         for part in self.solids.follow(&book) {
@@ -135,17 +172,13 @@ impl Host {
                 self.anew.push(part);
             }
         }
-        let named = |id: &PartId| book.part(id).map(|p| (p.id(), p.def.clone()));
-        let seen = |id: &PartId| self.solids.part(id).is_some();
-        let hidden = book.parts.iter().filter(|p| !p.meta.deleted && !seen(&p.id()));
-        let hidden: Vec<PartId> = hidden.map(|p| p.id()).collect();
-        self.names = self.solids.parts().iter().map(|(id, _)| id).chain(&hidden).filter_map(named).collect();
-        self.eyes = book.live_eyes().map(|e| (e.def.name.clone(), e.def.stand)).collect();
-        Ok(book)
+        self.views.iter_mut().for_each(|sight| sight.paint(&book, &self.solids));
+        self.book = book;
+        Ok(())
     }
 
     fn called<'a>(&'a self, id: &'a PartId) -> &'a str {
-        self.names.iter().find(|(part, _)| part == id).map_or(&id.0, |(_, def)| &def.name)
+        self.book.part(id).map_or(&id.0, |part| &part.def.name)
     }
 
     /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
@@ -171,7 +204,7 @@ impl Host {
     }
 
     pub fn turn(&mut self, by: Move) {
-        let (view, parts) = (&mut self.views[self.at], self.solids.parts());
+        let (Sight { view, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy),
             Move::Pan { dx, dy } => view.pan(dx, dy),
@@ -180,22 +213,34 @@ impl Host {
             Move::Fit => view.fit(parts),
             Move::Stand(at) => view.stand(at, parts),
             Move::Kept(i) => {
-                if let Some((_, stand)) = self.eyes.get(i) {
-                    view.look_from(stand);
+                let kept = self.book.live_eyes().nth(i).map(|eye| eye.def.clone());
+                if let Some(eye) = kept {
+                    view.look_from(&eye.stand);
+                    self.dress(Some(eye.dress));
                 }
             }
         }
     }
 
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
-    /// then the way to the eye, then the 16 numbers to the ground under it, `f32`. After them all the origin's mark, four
-    /// line ends of three numbers, and 1 where the shade on the ground is seen, else 0.
+    /// then the way to the eye, then the 16 numbers to the ground under it, then its tone: red, green, blue and how much there
+    /// is of it, and 1 where it hides the edges behind it, else 0; all `f32`. After them all the origin's mark, four
+    /// line ends of three numbers, how wide the edges are in px and how strong those behind a face, and 1 where the shade on
+    /// the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
-        let looks = self.view().looks(self.solids.parts());
-        let numbers = looks.iter().flatten().flat_map(|look| look.clip.iter().chain(&look.eye).chain(&look.foot));
-        let cross = self.view().cross(self.solids.parts());
-        let above = f32::from(u8::from(self.view().from_above()));
-        numbers.chain(cross.iter().flatten()).chain([&above]).flat_map(|x| x.to_le_bytes()).collect()
+        let Sight { view, dress, tones, .. } = &self.views[self.at];
+        let looks = view.looks(self.solids.parts());
+        let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
+        let one = |yes: bool| f32::from(u8::from(yes));
+        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 15);
+        for (look, tone) in all {
+            numbers.extend(look.clip.iter().chain(&look.eye).chain(&look.foot));
+            let part = |shift: u32| (tone.colour.0 >> shift & 0xff) as f32 / 255.0;
+            numbers.extend([part(16), part(8), part(0), tone.cover, one(tone.hides)]);
+        }
+        numbers.extend(view.cross(self.solids.parts()).iter().flatten());
+        numbers.extend([drawn.line, drawn.behind, one(drawn.shade && view.from_above())]);
+        numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
 
     /// The face under a point of the screen, as JSON; empty when there is none.
@@ -251,6 +296,24 @@ impl ToJson for Near<'_> {
     }
 }
 
+/// What the solids wear in a view.
+struct Worn<'a>(&'a Book, &'a Sight);
+
+impl ToJson for Worn<'_> {
+    fn write(&self, out: &mut Out) {
+        struct One<'a>(&'a Book, &'a Dress, &'a (Said, Colour));
+        impl ToJson for One<'_> {
+            fn write(&self, out: &mut Out) {
+                let One(book, dress, (said, colour)) = self;
+                out.obj().field("name", &dress.by.read(book, said)).field("colour", colour);
+            }
+        }
+        let Worn(book, Sight { dress, key, .. }) = self;
+        let key: Vec<One> = key.iter().map(|one| One(book, dress, one)).collect();
+        out.obj().field("dress", dress).field("key", &key);
+    }
+}
+
 struct Report<'a> {
     host: &'a Host,
     anew: Vec<PartId>,
@@ -258,14 +321,21 @@ struct Report<'a> {
 
 impl ToJson for Report<'_> {
     fn write(&self, out: &mut Out) {
-        let rows = self.host.solids.parts().iter().zip(&self.host.names);
-        let rows = rows.map(|((id, made), (_, def))| {
+        let rows = self.host.solids.parts().iter().filter_map(|(id, made)| {
+            let def = &self.host.book.part(id)?.def;
             let (anew, method) = (self.anew.contains(id), self.host.solids.method());
-            Row { host: self.host, id: id.0.clone(), def, anew, method, made }
+            Some(Row { host: self.host, id: id.0.clone(), def, anew, method, made })
         });
         let rows: Vec<Row> = rows.collect();
-        let eyes: Vec<&String> = self.host.eyes.iter().map(|(name, _)| name).collect();
-        out.obj().field("parts", &rows).field("views", &eyes);
+        let eyes: Vec<&String> = self.host.book.live_eyes().map(|eye| &eye.def.name).collect();
+        struct Label(String, String);
+        impl ToJson for Label {
+            fn write(&self, out: &mut Out) {
+                out.obj().field("id", &self.0).field("name", &self.1);
+            }
+        }
+        let labels: Vec<Label> = dress::labels(&self.host.book).into_iter().map(|(id, name)| Label(id, name)).collect();
+        out.obj().field("parts", &rows).field("views", &eyes).field("labels", &labels);
     }
 }
 

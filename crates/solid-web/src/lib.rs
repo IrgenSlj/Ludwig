@@ -10,6 +10,7 @@
 mod host;
 
 pub use host::{Host, Move};
+use ludwig_book::json::from_str;
 use ludwig_book::model::PlaceId;
 use std::cell::RefCell;
 
@@ -100,6 +101,20 @@ pub extern "C" fn solid_mesh(i: u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn solid_look(i: u32) {
     HOST.with(|h| h.borrow_mut().look(i as usize));
+}
+
+/// Dresses the solids in the view as the JSON in the buffer's first `n` bytes says, or for none only asks ([`Host::dress`]); the
+/// length of what they wear as JSON, or [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_dress(n: u32) -> u32 {
+    let mut dress = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    dress.truncate(n as usize);
+    let said = std::str::from_utf8(&dress).unwrap_or("not text");
+    match (!said.is_empty()).then(|| from_str(said)).transpose().map_err(|e| e.to_string()) {
+        Ok(dress) => put(HOST.with(|h| h.borrow_mut().dress(dress))),
+        Err(why) => REFUSED | put(why),
+    }
 }
 
 /// Moves the view ([`Move::of`]) and leaves what to paint with ([`Host::looks`]); its length.

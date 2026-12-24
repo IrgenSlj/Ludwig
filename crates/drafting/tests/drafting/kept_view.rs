@@ -3,7 +3,9 @@
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
 use ludwig_book::Point3;
+use ludwig_book::dress::{Dress, Style};
 use ludwig_book::edit::Edit;
+use ludwig_book::facts::Fact;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::placed::Seen;
@@ -44,6 +46,11 @@ fn a_program_keeps_a_view_renames_moves_and_removes_it() {
     assert_eq!(r.pad.book().eye_named("From the street", None).unwrap().def.stand, stand);
     call(&mut r, &format!(r#"{{"kept":"From the street",{}}}"#, STAND.replace("240", "60")));
     assert_eq!(r.pad.book().eye_named("From the street", None).unwrap().def.stand.turn, 60.0);
+    // What the solids look like there, which stays when the view is moved.
+    call(&mut r, r#"{"kept":"From the street","dress":{"style":"element","by":"material"}}"#);
+    call(&mut r, &format!(r#"{{"kept":"From the street",{STAND}}}"#));
+    let dress = r.pad.book().eye_named("From the street", None).unwrap().def.dress.clone();
+    assert_eq!(dress, Dress { style: Style::Element, by: Fact::Material });
     let said = call(&mut r, r#"{"kept":"From the street","remove":true}"#);
     assert!(said.contains("removes a kept view"), "{said}");
     assert!(names(&r).is_empty());
