@@ -108,6 +108,7 @@ const MISSING: &[(&str, &[&str])] = &[
     ("subtract", &["remove"]),
     ("intersect", &["remove"]),
     ("laser", &["engraving"]),
+    ("part_list", &["asks"]),
 ];
 
 /// Tools of the free hand: the key says it all.

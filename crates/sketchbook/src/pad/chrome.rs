@@ -109,7 +109,7 @@ pub struct Listed {
 
 impl ToJson for Listed {
     fn write(&self, out: &mut Out) {
-        out.obj().field("role", &self.of.role()).field("name", &list::heading(&self.of)).field("on", &self.on);
+        out.obj().field("role", &self.of.role()).field("name", &list::kind(&self.of)).field("on", &self.on);
     }
 }
 

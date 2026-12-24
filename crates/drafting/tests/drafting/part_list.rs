@@ -86,6 +86,15 @@ fn a_call_puts_it_moves_it_and_takes_it_off() {
             .contains(r#""lists":[{"role":null,"name":"Parts","on":false},{"role":"door","name":"Doors","on":false}]"#)
     );
 
+    // Any question lists its parts, and the line for the person says how the list is headed.
+    let said = call(&mut r, r#"{"asks":{"role":"door","material":null},"at":[20,60]}"#).unwrap();
+    assert!(said.contains("lists the doors on the page") && said.contains("Doors: no material"), "{said}");
+    let said = call(&mut r, r#"{"asks":{"props":[{"name":"Fire rating","to":"30 min"}]},"at":[20,40]}"#).unwrap();
+    assert!(said.contains("Parts: Fire rating 30 min") && said.contains("no part yet"), "{said}");
+    let both = call(&mut r, r#"{"role":"door","asks":{"material":null}}"#).unwrap_err();
+    assert!(both.contains("the role is said in it"), "{both}");
+    assert!(call(&mut r, r#"{"asks":{"colour":"red"}}"#).unwrap_err().contains("no part is asked for its `colour`"));
+
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     assert!(call(&mut r, "{}").unwrap_err().contains("stands on paper"));
 }

@@ -25,14 +25,21 @@ fn paper<'a>(book: &'a Book, active: &SheetId) -> Result<&'a Sheet, &'static str
 }
 
 /// `{"role": role, "at": ref}`: the parts of that role, or without one all of them, listed with the top left corner there,
-/// or at the top left of the page. The same again moves it. `{"role", "remove": true}` takes it off.
+/// or at the top left of the page. `asks` says more of which parts, as a [`Question`]. The same again moves the list, and
+/// `"remove": true` takes it off.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
-        Ok((given::<Role>(&f, "role")?.flatten(), f.opt::<Ref>("at")?, f.or("remove", false)?))
+        let role = given::<Role>(&f, "role")?.flatten();
+        Ok((role, f.opt::<Question>("asks")?, f.opt::<Ref>("at")?, f.or("remove", false)?))
     };
-    let (role, at, remove) = read().map_err(|e: ludwig_book::json::Error| e.to_string())?;
-    let of = Question::from(role);
+    let (role, asks, at, remove) = read().map_err(|e: ludwig_book::json::Error| e.to_string())?;
+    let asked = asks.is_some();
+    let of = match asks {
+        Some(_) if role.is_some() => return Err("with `asks`, the role is said in it".into()),
+        Some(asks) => asks.kept(cx.book),
+        None => Question::from(role),
+    };
     let sheet = paper(cx.book, cx.sheet)?;
     let was = sheet.head.lists.iter().find(|l| l.of == of).map(|l| l.at);
     let at = match (&at, was) {
@@ -49,6 +56,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     if at.is_some() {
         let rows = list::rows(cx.book, &of);
+        if asked {
+            cx.notes.push(format!("it is headed {}", list::heading(cx.book, &of)));
+        }
         cx.notes.push(match rows.len() {
             0 => "it has no part yet".into(),
             2 => "it has one row".into(),
@@ -127,7 +137,7 @@ impl Tool for Lister {
 
     fn talk(&self, at: &Where) -> Talk {
         let kinds = list::kinds(at.book);
-        let names = kinds.iter().map(|k| list::heading(k).to_owned()).collect();
+        let names = kinds.iter().map(|k| list::kind(k).to_owned()).collect();
         let talk = Talk::new("Pick where the list\u{2019}s top left corner goes · Tab for one kind of part");
         if kinds.len() > 1 { talk.of(&["role"], "Kind", self.which, names) } else { talk }
     }

@@ -5,13 +5,17 @@ use ludwig_book::about::{About, Props, Role, Said};
 use ludwig_book::beside;
 use ludwig_book::dxf::dxf;
 use ludwig_book::edit::{Edit, History, Stamp, commit, redo, undo};
+use ludwig_book::facts::Question;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::list::{List, rows, size};
+use ludwig_book::level::{LevelDef, LevelId};
+use ludwig_book::list::{List, heading, rows, size};
 use ludwig_book::model::{
-    Anchor, Body, Book, By, Definition, Edge, Half, How, ItemId, PartId, Path, Pen, Rect, SheetId, SheetKind, With,
+    Anchor, Body, Book, By, Definition, Edge, Half, How, ItemId, PartId, Path, Pen, PlaceId, Rect, SheetId, SheetKind,
+    With,
 };
 use ludwig_book::{Point2, Point3};
+use ludwig_material::catalogue::Material;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{self, Span};
@@ -260,4 +264,51 @@ fn a_long_list_is_drawn_smaller_and_goes_out_to_a_file() {
     let bytes = dxf(&book, book.sheet(&sid("page")).unwrap()).unwrap().bytes;
     let text = String::from_utf8_lossy(&bytes);
     assert!(text.contains("p89") && text.contains("Beams"));
+}
+
+/// A schedule: places with a number, a material or a level of their own are rows of their own, and a list of any question
+/// says in its heading what it asked.
+#[test]
+fn a_list_of_a_question_says_what_it_asked_and_only_what_somebody_said() {
+    let (mut book, mut h) = house();
+    let mut def = book.part(&PartId("d1".into())).unwrap().def.clone();
+    def.about.material = Some(Material::Glass);
+    let own = def.places.about(PlaceId(1)).unwrap();
+    own.number = Some("D-02".into());
+    own.props = Props(vec![("Fire rating".into(), Said::Text("EI 60".into()))]);
+    let first = LevelDef { name: "Ground".into(), height: 0.0 };
+    change(&mut book, &mut h, vec![Edit::SetPart { id: PartId("d1".into()), def }]);
+    let doors = json::from_str::<Question>(r#"{"role":"door"}"#).unwrap();
+    assert_eq!(
+        rows(&book, &doors),
+        [
+            ["Number", "Name", "Count", "Size in mm", "Material", "Fire rating"],
+            ["–", "Door 90", "1", "900 × 62.5 × 2100", "Glass", "EI 30"],
+            ["D-02", "Door 90", "1", "900 × 62.5 × 2100", "Glass", "EI 60"],
+            ["–", "Door 90", "1", "900 × 62.5 × 2100", "–", "–"],
+            ["–", "Door 90", "3", "900 × 62.5 × 2100", "–", "EI 30"],
+        ]
+    );
+    // What the question fixes is in the heading, and in no column.
+    let glass = json::from_str::<Question>(r#"{"material":"LW-GLASS","role":"door"}"#).unwrap();
+    assert_eq!(rows(&book, &glass)[0], ["Number", "Name", "Count", "Size in mm", "Fire rating"]);
+    assert_eq!(heading(&book, &glass), "Doors: Glass");
+    change(&mut book, &mut h, vec![Edit::AddLevel { id: LevelId("g".into()), def: first }]);
+    assert_eq!(rows(&book, &doors)[1][5], "Ground");
+    let named = json::from_str::<Question>(r#"{"level":"g"}"#).unwrap();
+    assert_eq!((heading(&book, &named), named.clone().kept(&book) == named), ("Parts: Ground".into(), true));
+    let by_name = json::from_str::<Question>(r#"{"level":"ground"}"#).unwrap();
+    assert_eq!(by_name.kept(&book), named, "another name later, and it still finds them");
+    let open = json::from_str::<Question>(r#"{"level":"Ground","props":{"Fire rating":null}}"#).unwrap();
+    assert_eq!(heading(&book, &open), "Parts: Ground, no Fire rating");
+
+    // On the page beside the list of all doors, kept in the file, and taken off by the same question.
+    let put = |at| Edit::ListParts { sheet: sid("page"), of: glass.clone(), at };
+    change(&mut book, &mut h, vec![list(Some(Role::Door), Some(p(20.0, 280.0))), put(Some(p(20.0, 200.0)))]);
+    assert_eq!(book.sheet(&sid("page")).unwrap().head.lists.len(), 2);
+    let text = book.to_json();
+    assert!(text.contains(r#"{"of":{"role":"door","material":"LW-GLASS"},"at":[20.0,200.0]}"#), "{text}");
+    assert_eq!(json::from_str::<Book>(&text).unwrap(), book);
+    change(&mut book, &mut h, vec![put(None)]);
+    assert_eq!(book.sheet(&sid("page")).unwrap().head.lists.len(), 1);
 }

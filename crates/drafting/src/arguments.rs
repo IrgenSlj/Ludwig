@@ -57,7 +57,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("view", &["kept", "stand", "name", "remove", "beyond", "hidden_lines"]),
     ("place_view", &["figure", "scale", "middle", "within", "titled", "view"]),
     ("lay_out", &["figures", "scale"]),
-    ("part_list", &["role", "at", "remove"]),
+    ("part_list", &["role", "asks", "at", "remove"]),
     ("make_block", &["items", "base", "name"]),
     ("place_block", &["block", "at", "degrees", "size", "mirrored", "type", "values"]),
     ("take_apart", &["item"]),
@@ -211,6 +211,10 @@ const FIELDS: &[(&str, &str)] = &[
     (
         "role",
         r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"description":"What the part is in the building; null for none of these. For a list, which parts are in it; null or left out, all of them."}"#,
+    ),
+    (
+        "asks",
+        r#"{"type":"object","properties":{"name":{"type":["string","null"]},"number":{"type":["string","null"]},"role":{"type":["string","null"]},"material":{"type":["string","null"],"description":"By its catalogue name, such as LW-CONCRETE."},"layer":{"type":["string","null"]},"level":{"type":["string","null"]},"props":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"to":{"type":["string","number","boolean","null"]}},"required":["name","to"],"additionalProperties":false},"description":"Properties, such as Fire rating, each with what it is to say."}},"additionalProperties":false,"description":"Which parts, where role alone does not say it: each fact with what it is to say, and null where it is to say nothing. A place of a part may answer where its other places do not."}"#,
     ),
     (
         "about",

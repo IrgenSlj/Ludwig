@@ -46,8 +46,14 @@ const INSET: f64 = 2.0;
 /// What a cell says that has nothing to say.
 const NOTHING: &str = "–";
 
-/// What a list is called.
-pub fn heading(of: &Question) -> &'static str {
+/// What a list is called: its kind of part, and what else was asked.
+pub fn heading(book: &Book, of: &Question) -> String {
+    let (kind, wants) = (kind(of), of.read(book));
+    if wants.is_empty() { kind.into() } else { format!("{kind}: {wants}") }
+}
+
+/// The kind of part it lists.
+pub fn kind(of: &Question) -> &'static str {
     match of.role() {
         None => "Parts",
         Some(Role::Wall) => "Walls",
@@ -84,39 +90,45 @@ pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
     if listed.is_empty() {
         return Vec::new();
     }
-    let mut captions: Vec<String> = Vec::new();
-    for word in ["Name", "Count", "Size in mm", "Kind"] {
-        captions.push(word.into());
+    let say = |fact: &Fact, part, place| fact.of(book, part, Some(place)).map(|s| fact.read(book, &s));
+    // What the question fixes is in the heading; what nobody says of any has no column.
+    let fixed = |fact: &Fact| of.0.iter().any(|(f, wanted)| f == fact && wanted.is_some());
+    let shown = |fact: &Fact| !fixed(fact) && listed.iter().any(|(part, place)| say(fact, part, place).is_some());
+    let mut columns = vec![("Name".to_owned(), Cell::Says(Fact::Name)), ("Count".into(), Cell::Count)];
+    columns.push(("Size in mm".into(), Cell::Size));
+    if shown(&Fact::Number) {
+        columns.insert(0, ("Number".into(), Cell::Says(Fact::Number)));
     }
-    if of.role().is_some() {
-        captions.pop();
+    if of.role().is_none() {
+        columns.push(("Kind".into(), Cell::Says(Fact::Role)));
     }
-    let own = captions.len();
+    for (caption, fact) in [("Material", Fact::Material), ("Level", Fact::Level)] {
+        if shown(&fact) {
+            columns.push((caption.into(), Cell::Says(fact)));
+        }
+    }
     for (part, place) in &listed {
         for (name, _) in part.def.about.props.0.iter().chain(&place.about.props.0) {
-            if !captions[own..].contains(name) {
-                captions.push(name.clone());
+            let cell = Cell::Says(Fact::Prop(name.clone()));
+            if !columns.iter().any(|(_, c)| *c == cell) && !fixed(&Fact::Prop(name.clone())) {
+                columns.push((name.clone(), cell));
             }
         }
     }
-    let said = |fact: Fact, part, place| fact.of(book, part, Some(place)).map_or(NOTHING.into(), |s| s.shown());
-    let mut out = vec![captions];
+    let mut out: Vec<Vec<String>> = vec![columns.iter().map(|(caption, _)| caption.clone()).collect()];
     let mut counts = vec![0];
     let mut sized: Option<(&Part, String)> = None;
-    for (part, place) in listed {
+    for (part, place) in &listed {
         // The places of one part follow one another, and all have its size.
-        let size = match sized.take() {
-            Some((was, size)) if std::ptr::eq(was, part) => size,
-            _ => said_size(book, part),
+        if sized.as_ref().is_none_or(|(was, _)| !std::ptr::eq(*was, *part)) {
+            sized = Some((part, said_size(book, part)));
+        }
+        let cell = |(_, cell): &(String, Cell)| match cell {
+            Cell::Count => String::new(),
+            Cell::Size => sized.as_ref().map_or(String::new(), |(_, size)| size.clone()),
+            Cell::Says(fact) => say(fact, part, place).unwrap_or(NOTHING.into()),
         };
-        let mut row = vec![part.def.name.clone(), String::new(), size.clone()];
-        sized = Some((part, size));
-        if of.role().is_none() {
-            row.push(said(Fact::Role, part, place));
-        }
-        for name in &out[0][own..] {
-            row.push(said(Fact::Prop(name.clone()), part, place));
-        }
+        let row: Vec<String> = columns.iter().map(cell).collect();
         match (1..out.len()).find(|&i| out[i] == row) {
             Some(i) => counts[i] += 1,
             None => {
@@ -125,10 +137,19 @@ pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
             }
         }
     }
+    let count = columns.iter().position(|(_, c)| *c == Cell::Count).unwrap_or(0);
     for i in 1..out.len() {
-        out[i][1] = counts[i].to_string();
+        out[i][count] = counts[i].to_string();
     }
     out
+}
+
+/// What a column of a list tells of a place.
+#[derive(PartialEq)]
+enum Cell {
+    Count,
+    Size,
+    Says(Fact),
 }
 
 fn said_size(book: &Book, part: &Part) -> String {
@@ -163,8 +184,8 @@ fn table(book: &Book, of: &Question) -> Table {
     let wide = |text: &str, height: f64| Note::standing(text.to_owned(), Point2::ORIGIN, height).extent.x;
     // The heading is row 0; letters stand in the middle of their row.
     let base = |row: usize, height: f64| (row as f64 + 0.5) * ROW + height / 2.0;
-    let head = heading(of);
-    let mut words = vec![Word(INSET, base(0, HEADING), HEADING, head.into())];
+    let head = heading(book, of);
+    let mut words = vec![Word(INSET, base(0, HEADING), HEADING, head.clone())];
     let (mut columns, mut left) = (Vec::new(), INSET);
     for column in 0..rows[0].len() {
         let mut right = left;
@@ -177,7 +198,7 @@ fn table(book: &Book, of: &Question) -> Table {
         left = right + 2.0 * INSET;
     }
     if let Some(last) = columns.last_mut() {
-        *last = last.max(wide(head, HEADING) + 2.0 * INSET);
+        *last = last.max(wide(&head, HEADING) + 2.0 * INSET);
     }
     Table { words, columns, high: ROW * (1.0 + rows.len() as f64) }
 }

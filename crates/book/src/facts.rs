@@ -5,9 +5,11 @@
 //! tells is read from the drawing: a part lies on the layer its outline lies on, and stands on the level under its foot.
 
 use crate::about::{Role, Said};
-use crate::json::{Error, FromJson, Named, Out, ToJson, Value};
-use crate::layer::Layer;
+use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
+use crate::layer::{Layer, LayerId};
+use crate::level::LevelId;
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
+use ludwig_material::catalogue::Material;
 
 /// One thing that can be known of a part.
 #[derive(Clone, Debug, PartialEq)]
@@ -45,6 +47,19 @@ impl Fact {
             Fact::Prop(name) => own.and_then(|a| a.props.get(name)).or(all.props.get(name)).cloned(),
         }
     }
+
+    /// What it says as a person reads it: a material as it is called, a layer and a level by its name.
+    pub fn read(&self, book: &Book, said: &Said) -> String {
+        let called = match (self, said) {
+            (Fact::Material, Said::Text(name)) => {
+                Material::ALL.into_iter().find(|m| m.name() == name).map(|m| m.description().to_owned())
+            }
+            (Fact::Layer, Said::Text(id)) => book.layer(&LayerId(id.clone())).map(|l| l.def.name.clone()),
+            (Fact::Level, Said::Text(id)) => book.level(&LevelId(id.clone())).map(|l| l.def.name.clone()),
+            _ => None,
+        };
+        called.unwrap_or_else(|| said.shown())
+    }
 }
 
 /// The layer a part lies on at one of its places: the one that was said, or that of its outline.
@@ -66,6 +81,36 @@ impl Question {
     pub fn role(&self) -> Option<Role> {
         let (_, said) = self.0.iter().find(|(fact, _)| *fact == Fact::Role)?;
         Role::ALL.iter().copied().find(|r| *said == Some(Said::Text(r.name().to_owned())))
+    }
+
+    /// The same with its layers and levels by id, so it still finds them under another name.
+    pub fn kept(mut self, book: &Book) -> Self {
+        for (fact, wanted) in &mut self.0 {
+            let Some(Said::Text(name)) = wanted else { continue };
+            let id = match fact {
+                Fact::Layer => book.layer_named(name, None).map(|l| l.id().0),
+                Fact::Level => book.level_named(name, None).map(|l| l.id().0),
+                _ => None,
+            };
+            if let Some(id) = id {
+                *name = id;
+            }
+        }
+        self
+    }
+
+    /// What it wants beside a role, as a person reads it: `Concrete, Ground, no Fire rating`.
+    pub fn read(&self, book: &Book) -> String {
+        let word = |fact: &Fact| match fact {
+            Fact::Prop(name) => name.clone(),
+            known => NAMES.iter().find(|(_, f)| f == known).map_or(String::new(), |(name, _)| (*name).to_owned()),
+        };
+        let wants = self.0.iter().filter(|(fact, _)| *fact != Fact::Role).map(|(fact, wanted)| match (fact, wanted) {
+            (_, None) => format!("no {}", word(fact)),
+            (Fact::Prop(name), Some(said)) => format!("{name} {}", said.shown()),
+            (_, Some(said)) => fact.read(book, said),
+        });
+        wants.collect::<Vec<_>>().join(", ")
     }
 
     /// Whether it wants a role or nothing, and no more.
@@ -113,6 +158,7 @@ const NAMES: [(&str, Fact); 6] = [
 ];
 
 /// `{"role": "column", "material": "LW-CONCRETE", "props": {"Fire rating": null}}`: null is a fact that says nothing.
+/// A program may list the properties, `[{"name": "Fire rating", "to": "30 min"}]`, as its fields have fixed names.
 impl ToJson for Question {
     fn write(&self, out: &mut Out) {
         struct Props<'a>(&'a Question);
@@ -145,6 +191,18 @@ impl FromJson for Question {
         let said = |name: &str, v: &Value| <Option<Said>>::read(v).map_err(|e| e.in_field(name));
         let mut asked = Vec::new();
         for (key, v) in &fields(v)? {
+            if let ("props", Value::Arr(props)) = (key.as_str(), v) {
+                for prop in props {
+                    let f = Fields::of(prop).map_err(|e| e.in_field(key))?;
+                    f.need("to")?;
+                    let to = match f.opt::<Said>("to")? {
+                        Some(Said::Text(typed)) => Said::typed(&typed),
+                        to => to,
+                    };
+                    asked.push((Fact::Prop(f.req("name")?), to));
+                }
+                continue;
+            }
             if key == "props" {
                 for (name, v) in fields(v).map_err(|e| e.in_field(key))? {
                     asked.push((Fact::Prop(name.clone()), said(&name, &v)?));
