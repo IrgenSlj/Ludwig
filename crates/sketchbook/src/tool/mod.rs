@@ -6,6 +6,7 @@
 //! arrive as an [`Act`]; what the chrome shows of a tool's state comes back as its [`Status`]. Adding a tool is one
 //! file here, one entry in [`catalogue`] and its tests.
 
+mod aim;
 pub mod catalogue;
 mod compass;
 mod dimensioner;
@@ -23,6 +24,7 @@ mod sweeper;
 pub mod talk;
 pub(crate) mod writer;
 
+pub use aim::{Aim, POLAR_DEG, Sight, polar};
 pub use compass::Compass;
 pub use dimensioner::Dimensioner;
 pub use eraser::GUIDE;
@@ -100,6 +102,8 @@ pub enum Act {
     Delete,
     /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
     Text { text: String, width: Option<f64> },
+    /// A number typed for what the tool measures itself now ([`talk::Step::Own`]): the radius about a centre picked.
+    Measure(f64),
     /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
     Restyle(Change),
     /// A part picked where it is seen as a solid.
@@ -235,6 +239,7 @@ pub struct Cx<'a> {
     pub stabilization: Option<u32>,
     /// What a call has to say beside its edits, for whoever approves them.
     pub notes: Vec<String>,
+    pub aim: Aim,
 }
 
 impl Cx<'_> {

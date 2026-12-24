@@ -2,6 +2,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
+use crate::rig::line::{answer, typed};
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family};
@@ -16,16 +17,6 @@ fn ludwig(mode: &str) -> Rig {
     r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
     r.cmd(r#"{"do":"line","open":true}"#);
     r
-}
-
-fn typed(r: &mut Rig, text: &str) {
-    r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
-}
-
-/// The line's last answer.
-fn answer(r: &Rig) -> String {
-    let line = r.pad.chrome().line.expect("the mode has a line");
-    line.said.last().filter(|s| !s.typed).map(|s| s.text.clone()).unwrap_or_default()
 }
 
 fn plain(name: &str) -> String {

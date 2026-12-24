@@ -104,7 +104,7 @@ pub struct Point {
 }
 
 impl Point {
-    fn of(e: &PointerInput) -> Self {
+    pub(crate) fn of(e: &PointerInput) -> Self {
         Self { at: e.at, pressure: e.pressure, tilt_deg: e.tilt_deg, t_ms: e.t_ms, pointer: e.pointer, mods: e.mods }
     }
 }

@@ -2,6 +2,7 @@
 //! says back what it did, or what is near a word it does not know. While it is open the keys that type a character
 //! rest, as they are letters for the line; the chords, such as undo, work on (`Pad::keys`).
 
+use super::places::FORMS;
 use super::{Pad, PadError};
 use crate::tool::talk::plain;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -56,6 +57,8 @@ pub struct LineView {
     pub command: Option<&'static str>,
     /// The number it asks for, by name.
     pub asks: Option<&'static str>,
+    /// What can be typed now, for the empty line to say.
+    pub takes: String,
     /// The latest lines, the oldest first.
     pub said: Vec<Spoken>,
     /// A command only the client can run, by id: saving, or 3D's own zoom. Its number grows, so each is run once.
@@ -65,7 +68,10 @@ pub struct LineView {
 impl ToJson for LineView {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("open", &self.open).field("command", &self.command).field("said", &self.said);
+        o.field("open", &self.open)
+            .field("command", &self.command)
+            .field("takes", &self.takes)
+            .field("said", &self.said);
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         if let Some((seq, id)) = &self.ask {
             o.field("ask", id).field("asked", seq);
@@ -78,6 +84,8 @@ pub(super) struct Line {
     pub kept: LineKept,
     /// The number of the tool in hand it asks for, by name.
     pub asks: Option<&'static str>,
+    /// What the chrome last said can be typed.
+    pub takes: String,
     said: Vec<Spoken>,
     ask: Option<(u32, &'static str)>,
 }
@@ -88,6 +96,15 @@ impl Line {
             self.said.remove(0);
         }
         self.said.push(Spoken { typed, text: text.into() });
+    }
+
+    /// What was typed, and what it is answered with where there is something to say.
+    fn answer(&mut self, text: &str, answer: String) {
+        for (typed, text) in [(true, text), (false, &answer)] {
+            if !text.is_empty() {
+                self.say(typed, text);
+            }
+        }
     }
 }
 
@@ -150,6 +167,7 @@ impl Pad {
             open: self.line.kept.open,
             command: (self.life.current() != REST).then(|| self.current().name),
             asks: self.line.asks,
+            takes: self.takes(&self.talk()),
             said: self.line.said.clone(),
             ask: self.line.ask,
         })
@@ -179,6 +197,10 @@ impl Pad {
     pub(super) fn typed(&mut self, text: &str) -> Result<(), PadError> {
         self.changed.chrome = true;
         let text = text.trim();
+        if let Some(answer) = self.rest_of_place(text) {
+            self.line.answer(text, answer);
+            return Ok(());
+        }
         if text.is_empty() {
             // Asked for a number, it keeps the one there is.
             if let Some(name) = self.line.asks.take() {
@@ -194,14 +216,12 @@ impl Pad {
             }
             return Ok(());
         }
-        self.line.say(true, text);
         // What the tool in hand knows comes before a command of the same name.
-        if let Some(answer) = self.answered(text) {
-            if !answer.is_empty() {
-                self.line.say(false, answer);
-            }
+        if let Some(answer) = self.answered(text).or_else(|| self.placed(text)) {
+            self.line.answer(text, answer);
             return Ok(());
         }
+        self.line.say(true, text);
         self.line.asks = None;
         let word = plain(text);
         let found = self.typeable(self.mode).into_iter().find(|n| n.is(&word));
@@ -240,7 +260,7 @@ impl Pad {
     /// The answer to a word that is no command here.
     fn unknown(&self, text: &str, word: &str) -> String {
         if matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+', ..]) {
-            return "Lengths and places cannot be typed here yet.".into();
+            return FORMS.into();
         }
         let elsewhere = self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake);
         for &mode in elsewhere {

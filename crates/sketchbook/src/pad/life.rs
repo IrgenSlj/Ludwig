@@ -4,7 +4,7 @@
 
 use super::{Pad, PadError};
 use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
-use crate::tool::{Act, Cx, Outcome, Tool};
+use crate::tool::{Act, Outcome, Tool};
 use ludwig_book::model::ItemId;
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_ops::table::{pad as p, shared as s};
@@ -239,7 +239,7 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.line.asks.take().is_some() {
+        if self.line.asks.take().is_some() || self.places.let_half_go() {
             return;
         }
         // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
@@ -326,23 +326,10 @@ impl Pad {
         self.apply(Outcome::clear());
         self.values_home();
         self.line.asks = None;
+        self.places.renew();
         self.entry = entry;
         let old = std::mem::replace(&mut self.tool, tool);
-        let (style, layer, layered) = self.on_hand(self.entry);
-        let mut cx = Cx {
-            book: &self.book,
-            cache: &mut self.cache,
-            sheet: &self.sheet,
-            style,
-            units_per_px: 1.0 / self.view.px_per_unit,
-            ids: &mut self.ids,
-            guide: ludwig_book::model::Guide::Hand,
-            edge_ink: None,
-            stabilization: None,
-            notes: Vec::new(),
-            layer,
-            layered,
-        };
+        let mut cx = cx!(self, self.entry);
         let out = self.tool.hand(items, &mut cx);
         self.apply(out);
         self.changed.chrome = true;

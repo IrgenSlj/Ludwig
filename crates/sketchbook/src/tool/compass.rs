@@ -288,6 +288,7 @@ mod tests {
             notes: Vec::new(),
             layered: false,
             layer: None,
+            aim: crate::tool::Aim::default(),
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }

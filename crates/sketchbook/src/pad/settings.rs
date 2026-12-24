@@ -4,7 +4,7 @@
 
 use super::{Cx, Pad};
 use crate::tool::talk::{Number, Setting, Talk, Unit, Val, Where};
-use crate::tool::{Act, Outcome};
+use crate::tool::{Act, Aim, Outcome};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 
 /// One setting of one command, as last chosen.
@@ -79,21 +79,7 @@ impl Pad {
 
     /// Passes a key or text on to the tool.
     pub(super) fn tell(&mut self, act: &Act) -> Outcome {
-        let (style, layer, layered) = self.on_hand(self.entry);
-        let mut cx = Cx {
-            book: &self.book,
-            cache: &mut self.cache,
-            sheet: &self.sheet,
-            style,
-            units_per_px: 1.0 / self.view.px_per_unit,
-            ids: &mut self.ids,
-            guide: ludwig_book::model::Guide::Hand,
-            edge_ink: None,
-            stabilization: None,
-            notes: Vec::new(),
-            layer,
-            layered,
-        };
+        let mut cx = Cx { aim: Aim::after(self.places.sight()), ..cx!(self, self.entry) };
         self.tool.act(act, &mut cx)
     }
 
@@ -170,6 +156,9 @@ impl Pad {
         let scale = text.strip_prefix("1:");
         if let Some(n) = number(scale.unwrap_or(text)) {
             let asked = self.line.asks.take();
+            if asked.is_none() && scale.is_none() {
+                return Some(self.lone(n));
+            }
             let fits = |v: &Val| matches!(v, Val::Number(n) if scale.is_none() || n.unit == Unit::Scale);
             let i = talk.settings.iter().position(|s| asked.is_none_or(|name| s.name == name) && fits(&s.value))?;
             return Some(self.numbered(&talk, i, n));
@@ -200,7 +189,7 @@ impl Pad {
         Some(self.set_to(i))
     }
 
-    fn numbered(&mut self, talk: &Talk, i: usize, n: f64) -> String {
+    pub(super) fn numbered(&mut self, talk: &Talk, i: usize, n: f64) -> String {
         let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return String::new() };
         if number.takes(n) {
             self.type_number(i, n);

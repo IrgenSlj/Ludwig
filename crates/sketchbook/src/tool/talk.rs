@@ -20,7 +20,26 @@ pub struct Where<'a> {
 pub struct Talk {
     /// What it wants next; empty where there is nothing to say.
     pub wants: Cow<'static, str>,
+    /// What a number typed alone means for that.
+    pub step: Step,
     pub settings: Vec<Setting>,
+}
+
+/// What a number typed alone means now (T3), by the name it has here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    /// How far the next place is from the last one, towards the pointer.
+    Length(&'static str),
+    /// A measure the tool makes something of itself ([`super::Act::Measure`]).
+    Own(&'static str),
+    /// Nothing: the next place is the far corner of a box, which takes two numbers.
+    Corner,
+}
+
+impl Default for Step {
+    fn default() -> Self {
+        Self::Length("Length")
+    }
 }
 
 /// One thing that can be set of the tool.
@@ -107,7 +126,12 @@ pub type Word = (usize, Option<usize>);
 
 impl Talk {
     pub fn new(wants: impl Into<Cow<'static, str>>) -> Self {
-        Self { wants: wants.into(), settings: Vec::new() }
+        Self { wants: wants.into(), ..Self::default() }
+    }
+
+    /// The same, where a number typed alone is not just a length.
+    pub fn step(self, step: Step) -> Self {
+        Self { step, ..self }
     }
 
     /// The same, and which of several things under the pointer is meant.

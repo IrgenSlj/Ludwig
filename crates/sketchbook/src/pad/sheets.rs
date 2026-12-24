@@ -119,6 +119,7 @@ impl Pad {
     pub(super) fn turn_to(&mut self, id: SheetId) {
         let was = self.anchor().clone();
         self.sheet = id;
+        self.places.forget();
         self.changed.chrome = true;
         let now = self.anchor().clone();
         if now.lies_with(&was) {

@@ -10,6 +10,28 @@
 //! The pad has no clock. Input carries its time; edits are stamped with the epoch given at start plus that time,
 //! and nonces come from a seeded generator, so an input log replays to the same book.
 
+/// What the tool of `$entry` reads and writes. Each field is borrowed on its own, so the tool itself is free to run.
+macro_rules! cx {
+    ($pad:ident, $entry:expr) => {{
+        let (style, layer, layered) = $pad.on_hand($entry);
+        crate::tool::Cx {
+            book: &$pad.book,
+            cache: &mut $pad.cache,
+            sheet: &$pad.sheet,
+            style,
+            layer,
+            layered,
+            units_per_px: 1.0 / $pad.view.px_per_unit,
+            ids: &mut $pad.ids,
+            guide: ludwig_book::model::Guide::Hand,
+            edge_ink: None,
+            stabilization: None,
+            notes: Vec::new(),
+            aim: crate::tool::Aim::default(),
+        }
+    }};
+}
+
 mod agent;
 mod answer;
 mod call;
@@ -26,6 +48,7 @@ mod mode;
 mod near;
 mod pane;
 mod paper;
+mod places;
 mod prefs;
 mod prints;
 mod settings;
@@ -56,7 +79,7 @@ use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
+use crate::tool::{Act, Aim, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
@@ -173,6 +196,8 @@ pub struct Pad {
     display: ludwig_ops::Display,
     /// The command line.
     line: line::Line,
+    /// Where the tool in hand takes its places from (`places.rs`).
+    places: places::Places,
     /// What the tools were last set to (`settings.rs`).
     settings: Vec<Kept>,
     /// Full screen, with the keys as they are; not kept for the next session.
@@ -256,6 +281,7 @@ impl Pad {
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),
             line: line::Line::default(),
+            places: places::Places::default(),
             settings: Vec::new(),
             full: false,
             presenting: false,
@@ -339,21 +365,7 @@ impl Pad {
         self.show_proposal();
         let busy = self.tool.busy();
         if (!busy || self.changed.book) && self.tune.is_none() {
-            let (style, layer, layered) = self.on_hand(self.entry);
-            let mut cx = Cx {
-                book: &self.book,
-                cache: &mut self.cache,
-                sheet: &self.sheet,
-                style,
-                units_per_px: 1.0 / self.view.px_per_unit,
-                ids: &mut self.ids,
-                guide: ludwig_book::model::Guide::Hand,
-                edge_ink: None,
-                stabilization: None,
-                notes: Vec::new(),
-                layer,
-                layered,
-            };
+            let mut cx = cx!(self, self.entry);
             let shown = if busy { self.tool.follow(&mut cx) } else { self.tool.refresh(&mut cx) };
             if let Some(d) = shown {
                 self.scene.draft(&self.sheet, &d, &[]);
@@ -369,6 +381,7 @@ impl Pad {
     pub fn handle(&mut self, input: &PointerInput) -> Effects {
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
+        self.places.point(input);
         if self.wakes(input) || self.desk_input(input) || self.tune_input(input) {
             return self.finish_call();
         }
@@ -453,7 +466,7 @@ impl Pad {
                 }
                 let kept_off = (self.barred.is_some() || self.homing) && !matches!(ev, Event::Hover { .. });
                 if !kept_off && self.blocked().is_none() {
-                    let out = self.run(Some(&ev));
+                    let out = self.run(Some(&ev), Aim::default());
                     self.apply(out);
                 }
                 if matches!(ev, Event::End { .. } | Event::Cancel) {
@@ -499,30 +512,18 @@ impl Pad {
         })
     }
 
-    fn run(&mut self, ev: Option<&Event>) -> Outcome {
-        let units_per_px = 1.0 / self.view.px_per_unit;
+    fn run(&mut self, ev: Option<&Event>, aim: Aim) -> Outcome {
         let guide = self.guide();
         let edge_ink = self.edge_ink();
         let stabilization = if self.held() { None } else { self.stabilization };
-        let (style, layer, layered) = self.on_hand(self.entry);
-        let mut cx = Cx {
-            book: &self.book,
-            cache: &mut self.cache,
-            sheet: &self.sheet,
-            style,
-            units_per_px,
-            ids: &mut self.ids,
-            guide,
-            edge_ink,
-            stabilization,
-            notes: Vec::new(),
-            layer,
-            layered,
-        };
-        match ev {
-            Some(ev) => self.tool.on(ev, &mut cx),
-            None => self.tool.finish(&mut cx),
+        let mut cx = Cx { guide, edge_ink, stabilization, aim, ..cx!(self, self.entry) };
+        let Some(ev) = ev else { return self.tool.finish(&mut cx) };
+        let out = self.tool.on(ev, &mut cx);
+        // A click at rest selects: it is no place to measure from.
+        if self.life.current() != ludwig_ops::REST {
+            self.places.note(ev, &cx.aim, self.tool.anchor());
         }
+        out
     }
 
     /// C: the line in progress runs back to its first point and ends.
@@ -569,8 +570,9 @@ impl Pad {
             self.changed.view = true;
         }
         let (status, words) = (self.tool.status(), self.talk());
-        if status != self.status || words != self.words {
-            (self.status, self.words) = (status, words);
+        let takes = self.takes(&words);
+        if status != self.status || words != self.words || takes != self.line.takes {
+            (self.status, self.words, self.line.takes) = (status, words, takes);
             self.changed.chrome = true;
         }
         if let Some(message) = out.refusal {
@@ -638,14 +640,19 @@ impl Pad {
         }
     }
 
-    /// Ends any contact (keeping what was drawn) and lets the tool keep what is pending, before a tool change,
-    /// undo, or a sheet switch.
-    fn put_down(&mut self) {
+    /// Ends any contact, keeping what was drawn.
+    fn release(&mut self) {
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.release(&mut gestures);
         self.dispatch(&mut gestures);
         self.gestures = gestures;
-        let out = self.run(None);
+    }
+
+    /// Ends any contact (keeping what was drawn) and lets the tool keep what is pending, before a tool change,
+    /// undo, or a sheet switch.
+    fn put_down(&mut self) {
+        self.release();
+        let out = self.run(None, Aim::default());
         self.apply(out);
     }
 }

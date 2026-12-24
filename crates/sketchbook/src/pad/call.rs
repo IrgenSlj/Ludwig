@@ -352,21 +352,7 @@ impl Pad {
 
     /// What a program's call reads: the active sheet at this zoom, in the hand's guide.
     fn call_cx(&mut self, entry: &Entry) -> Cx<'_> {
-        let (style, layer, layered) = self.on_hand(entry);
-        Cx {
-            book: &self.book,
-            cache: &mut self.cache,
-            sheet: &self.sheet,
-            style,
-            units_per_px: 1.0 / self.view.px_per_unit,
-            ids: &mut self.ids,
-            guide: ludwig_book::model::Guide::Hand,
-            edge_ink: None,
-            stabilization: None,
-            notes: Vec::new(),
-            layer,
-            layered,
-        }
+        cx!(self, entry)
     }
 
     /// The latest dry call's answer on the current revision.

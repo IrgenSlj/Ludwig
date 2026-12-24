@@ -8,6 +8,9 @@ import { key } from './keys.js';
 
 const TITLE = 'Command line: type a command, then Enter or space';
 
+/** The signs of a place that many keyboards type with Alt, which is then no chord. */
+const sign = (e) => e.altKey && ['@', '<'].includes(e.key);
+
 /** A name with the letters it is typed by underlined: `short` counts only letters and digits, as a typed word does. */
 function underlined(name, short) {
   let [left, at] = [[...short].length, 0];
@@ -66,7 +69,7 @@ export class CommandLine {
   /** Takes a key pressed outside the field, if it is the line's: a character goes into the field, and Enter is sent from
    * it. On a button Enter and the space bar are the button's. */
   takes(e, onSheet) {
-    if (!this.typing || e.ctrlKey || e.metaKey || e.altKey) return false;
+    if (!this.typing || (e.ctrlKey || e.metaKey || e.altKey) && !sign(e)) return false;
     if (!onSheet && (e.key === 'Enter' || e.key === ' ')) return false;
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -81,7 +84,7 @@ export class CommandLine {
   /** Whether a key pressed in the field is meant for the sheet: with nothing typed yet, a chord, Esc, Tab or Delete. Not
    * Backspace, which is held to clear a word and would go on to what is selected. */
   passes(e) {
-    if (e.target !== this.field || this.field.value) return false;
+    if (e.target !== this.field || this.field.value || sign(e)) return false;
     return e.ctrlKey || e.metaKey || ['Escape', 'Tab', 'Delete'].includes(e.key);
   }
 
@@ -123,7 +126,7 @@ export class CommandLine {
     if (!line) return;
     this.offer(say, s.talk.settings);
     this.now.textContent = line.asks || line.command ? `${line.asks ?? line.command}:` : '›';
-    this.field.placeholder = line.command ? '' : 'Type a command';
+    this.field.placeholder = line.takes;
     const said = line.said.map((l) => l.text).join('\n');
     if (said !== this.said) {
       this.said = said;
