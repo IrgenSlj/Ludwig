@@ -82,6 +82,7 @@ impl OrderKey {
         if lo.is_none() && hi.is_none() {
             return Ok(Self::first());
         }
+        let under = lo.is_none();
         let lo = lo.map_or(&[][..], |k| k.0.as_bytes());
         let mut hi = hi.map(|k| k.0.as_bytes());
         let digit = |s: &[u8], i: usize| s.get(i).and_then(|c| value(*c)).unwrap_or(0);
@@ -96,7 +97,9 @@ impl OrderKey {
             if d_hi - d_lo > 1 {
                 // Strictly between at this digit and never 0, so no trailing zero. Against an open end step by one
                 // instead of halving, so appending (or prepending) adds a digit only every ~60 keys.
-                let d = if hi.is_none() {
+                let d = if hi.is_none() && under {
+                    BASE - 1
+                } else if hi.is_none() {
                     d_lo + 1
                 } else if i >= lo.len() {
                     d_hi - 1
@@ -157,6 +160,17 @@ mod tests {
             keys.push(next);
         }
         assert!(keys.iter().all(|k| k.as_str().len() <= 20), "{:?}", keys.last());
+    }
+
+    #[test]
+    fn prepending_stays_ordered_and_short() {
+        let mut key = OrderKey::first();
+        for _ in 0..1000 {
+            let next = OrderKey::between(None, Some(&key)).unwrap();
+            assert!(next < key && OrderKey::parse(next.as_str()).is_ok());
+            key = next;
+        }
+        assert!(key.as_str().len() <= 20, "{key:?}");
     }
 
     #[test]
