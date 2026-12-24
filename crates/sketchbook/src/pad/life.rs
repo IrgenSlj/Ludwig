@@ -169,7 +169,8 @@ impl Pad {
             self.last.insert(g.id, entry.id);
         }
         self.changed.chrome = true;
-        let steps = self.life.step(Input::Start(entry.cmd));
+        let out = entry.aid().is_some_and(|kind| self.in_sight(kind));
+        let steps = self.life.step(if out { Input::Again(entry.cmd) } else { Input::Start(entry.cmd) });
         let tool = entry.aid().is_none();
         if tool && steps.is_empty() && !std::ptr::eq(entry, self.entry) {
             // The same command again, as another entry: a preset keeps the tool (and a line in progress), a
@@ -255,7 +256,8 @@ impl Pad {
     /// Starts the last command again, as it was picked and with the colour it had; whether there is one the mode runs.
     fn again(&mut self) -> bool {
         let Some(c) = self.life.again() else { return false };
-        self.run_id(c.id, "").is_ok()
+        // An instrument that is out needs no starting, and its key would take it away.
+        !self.life.is_out(c) && self.run_id(c.id, "").is_ok()
     }
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.

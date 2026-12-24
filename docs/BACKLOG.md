@@ -16,6 +16,9 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **The AI window (V150).** On the test site: the key with the old computer, over the command line's at the bottom right. No AI is
   its start. The chat needs `ludwig draft open` and a model on this computer; the public page says so. Hosted services are built
   when you say that this works.
+- **The small comments (SC1 to SC4, V155).** On the test site. To look at: Move, Join and Align with nothing picked ask for it; Extrude is pulled
+  or typed; 3D turns about what is seen; a picked thing shows its own values; the compass turned fast; one instrument at a time, put away by its own
+  key; the squeegee started beside a shape; notes that break by themselves; a light hatch dragged with its outline. Until you say otherwise they stay.
 - **Review on the test site.** Ten changes built 2026-12-16 wait for the owner's look: V34–V38, V40–V43, V47.
   Since 2026-12-21 also Offset: its icon, and sharp corners as the first choice (Tab gives round, then bevelled);
   and Array: its icon, and three columns by two rows, or six places round a centre, as the first numbers.

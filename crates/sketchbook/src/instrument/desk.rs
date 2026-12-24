@@ -38,16 +38,12 @@ fn mark(parts: Vec<ludwig_book::paint::Part>) -> Coat {
 struct Box2(Point2, Point2);
 
 impl Box2 {
-    fn area(&self) -> f64 {
-        (self.1.x - self.0.x).max(0.0) * (self.1.y - self.0.y).max(0.0)
-    }
-
-    fn overlap(&self, o: &Box2) -> f64 {
-        Box2(
-            Point2::new(self.0.x.max(o.0.x), self.0.y.max(o.0.y)),
-            Point2::new(self.1.x.min(o.1.x), self.1.y.min(o.1.y)),
-        )
-        .area()
+    /// The least move that brings the box whole into `seen`; along a side longer than the view, none.
+    fn shift_into(&self, seen: &Box2) -> Vec2 {
+        let along = |lo: f64, hi: f64, from: f64, to: f64| {
+            if hi - lo > to - from { 0.0 } else { (from - lo).max(0.0) + (to - hi).min(0.0) }
+        };
+        Vec2::new(along(self.0.x, self.1.x, seen.0.x, seen.1.x), along(self.0.y, self.1.y, seen.0.y, seen.1.y))
     }
 }
 
@@ -58,24 +54,6 @@ fn extent(form: &Form, place: &Place) -> Box2 {
     let min = c.iter().fold(c[0], |a, p| Point2::new(a.x.min(p.x), a.y.min(p.y)));
     let max = c.iter().fold(c[0], |a, p| Point2::new(a.x.max(p.x), a.y.max(p.y)));
     Box2(min, max)
-}
-
-/// Where a fresh instrument may be laid: `centre`, then the eight points a quarter of the view from it, nearest
-/// first (sides before corners).
-fn spots(centre: Point2, seen: (Point2, Point2)) -> impl Iterator<Item = Point2> {
-    let q = (seen.1 - seen.0) * 0.25;
-    const STEPS: [(f64, f64); 9] = [
-        (0.0, 0.0),
-        (0.0, -1.0),
-        (-1.0, 0.0),
-        (1.0, 0.0),
-        (0.0, 1.0),
-        (-1.0, -1.0),
-        (1.0, -1.0),
-        (-1.0, 1.0),
-        (1.0, 1.0),
-    ];
-    STEPS.into_iter().map(move |(x, y)| centre + Vec2::new(q.x * x, q.y * y))
 }
 
 /// What a press holds.
@@ -200,35 +178,30 @@ impl Desk {
     }
 
     /// Lays an instrument out on top; one already out comes to the top. It lies where it lay when that is in `seen`
-    /// (the sheet's visible rectangle, low and high corners); else it is laid at its last angle with its body
-    /// centred on the spot in the middle of the view ([`spots`]) where it covers least of the instruments out and
-    /// of the view's edge: `centre` first.
+    /// (the sheet's visible rectangle, low and high corners), else at its last angle with its body centred on
+    /// `centre`; either way it is moved as little as brings it whole into view.
     pub fn lay(&mut self, kind: Kind, centre: Point2, seen: (Point2, Point2), scope: &Scope) {
         self.remove(kind);
         let (last, size, mark) = self.shelf.get(kind).map_or((None, 1.0, None), |&(p, s, c)| (Some(p), s, c));
         let form = Form::sized(kind, size);
         let inside = |p: Point2| p.x >= seen.0.x && p.x <= seen.1.x && p.y >= seen.0.y && p.y <= seen.1.y;
-        let pose = match last {
-            Some(p) if inside(p.at) => p,
-            _ => {
-                let dir = last.map_or(Dir2::X, |p| p.dir);
-                let (lo, hi) = form.bounds();
-                let place = Pose { at: Point2::ORIGIN, dir }.place(scope.k(form.sizing));
-                let mid = place.vector(lo.lerp(hi, 0.5).to_vec());
-                let out: Vec<Box2> = self.laid.iter().map(|l| extent(&l.form, &Self::place(l, scope))).collect();
-                let cost = |at: Point2| {
-                    let b = extent(&form, &Pose { at: at - mid, dir }.place(scope.k(form.sizing)));
-                    let covered: f64 = out.iter().map(|o| b.overlap(o)).sum();
-                    covered + (b.area() - b.overlap(&Box2(seen.0, seen.1)))
-                };
-                let best = spots(centre, seen).fold((centre, f64::MAX), |(at, c), s| {
-                    let k = cost(s);
-                    if k < c - 1e-9 { (s, k) } else { (at, c) }
-                });
-                Pose { at: best.0 - mid, dir }
-            }
-        };
+        let mut pose = last.filter(|p| inside(p.at)).unwrap_or_else(|| {
+            let dir = last.map_or(Dir2::X, |p| p.dir);
+            let (lo, hi) = form.bounds();
+            let place = Pose { at: Point2::ORIGIN, dir }.place(scope.k(form.sizing));
+            Pose { at: centre - place.vector(lo.lerp(hi, 0.5).to_vec()), dir }
+        });
+        let covers = extent(&form, &pose.place(scope.k(form.sizing)));
+        pose.at = pose.at + covers.shift_into(&Box2(seen.0, seen.1));
         self.laid.push(Laid { kind, pose, form, centre: mark });
+    }
+
+    /// Whether an instrument is out and some of it in `seen`.
+    pub fn in_view(&self, kind: Kind, seen: (Point2, Point2), scope: &Scope) -> bool {
+        self.find(kind).is_some_and(|l| {
+            let Box2(lo, hi) = extent(&l.form, &Self::place(l, scope));
+            lo.x < seen.1.x && hi.x > seen.0.x && lo.y < seen.1.y && hi.y > seen.0.y
+        })
     }
 
     /// Takes an instrument off the desk; it keeps its pose for the next time. Returns whether it was out.

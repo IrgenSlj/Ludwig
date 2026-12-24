@@ -6,7 +6,7 @@
 //! colour and density from the pen.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
+use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool, sliver};
 use crate::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, Pattern};
@@ -102,7 +102,7 @@ impl Tool for Hatcher {
                     self.tap = Some(p.at);
                     return Outcome::default();
                 }
-                if lasso.len() < MIN_LASSO {
+                if lasso.len() < MIN_LASSO || sliver(&lasso, cx.units_per_px) {
                     return Outcome::clear();
                 }
                 let body = Self::body(cx.style.pattern, Region { boundary: lasso, holes: Vec::new() }, cx);

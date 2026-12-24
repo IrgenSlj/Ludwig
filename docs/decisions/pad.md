@@ -413,9 +413,9 @@ drew like a primary one before; no requested gesture used it). On a short window
   the screen border, or cycling aids by tapping a grip (both claimed in a 2011 patent on multi-touch drawing aids).
 - An instrument is picked from the Tools key like a tool, but it is laid on the desk (picked again, put away) and
   the tool in hand stays. Straight lines are the same kind of entry: on, every guided stroke runs on the quick rule
-  without Shift; R toggles them. A fresh instrument is laid where it covers least of those out and of the view's
-  edge, among nine spots in the middle half of the view, centre first; one put away comes back where it lay when
-  that is in view.
+  without Shift; R toggles them. One lies out at a time, and the next takes its place (V155: before, they piled
+  up). A fresh one is laid in the middle of the view; one put away comes back where it lay when that is in view, moved as
+  little as shows it whole.
 - **Would reverse:** trials showing that a desk per sheet is needed.
 
 ## The section hatch's material is a value on the hatch key, its choices a grid by group (V29, 2026-12-16)
@@ -431,3 +431,16 @@ drew like a primary one before; no requested gesture used it). On a short window
   catalogue's families.
 - **Rejected:** one column of fifteen (A: long on a laptop); a list with every name written (C: wide and tall).
 - **Would reverse:** a catalogue that outgrows five short rows.
+
+## The small comments: what a person tried and expected (V155, SC1 to SC4, 2026-12-24)
+
+- **A command asks for what it needs** (SC1): started with nothing picked it has things picked first, and it begins where the hand does.
+- **The 3D view turns about what is seen**, and says one line until something is picked (SC2).
+- **Picked things show their own values**, and nothing moves under the pointer (SC3).
+- **Sketch and Art** (SC4): what went round a centre has its points on the arc and is not smoothed, so a fast turn of the compass is round; its
+  reading stands outside the arc. A pull of the squeegee that starts beside a shape prints it. A line with less than some 4 px of width inside it
+  is a pull, not a piece. Notes break between words, at 12 em on a sticky note and 30 em on the sheet; the breaks are kept in the
+  text, as a page can't be asked again how wide its letters were. A light hatch goes where its outline is dragged, and the outline with it; what
+  is picked, coloured or deleted is the picked one alone.
+- **Rejected:** a group made of a fill and its outline (a colour would then change both); a square under a short note.
+- **Would reverse:** a person who wants two instruments out, such as a set square on the rule.

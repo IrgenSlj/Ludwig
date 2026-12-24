@@ -9,8 +9,8 @@
 use super::Cx;
 use crate::Point2;
 use ludwig_book::cut::{self, Rect};
-use ludwig_book::hit::{Shape, Take, Window, segment_segment, winding};
-use ludwig_book::model::{Path, Place};
+use ludwig_book::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
+use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId, Path, Place};
 use ludwig_math::area::polygon_area;
 use ludwig_math::tol::Tol;
 use ludwig_plane::nest::{Lies, Outline, outermost};
@@ -73,6 +73,13 @@ fn ring(shape: &Shape, tol: f64) -> Option<Ring> {
     Some(Ring { points: ring, outline })
 }
 
+/// Whether a line drawn round has hardly anything inside it: less than some 4 px across, as where a hand pulled straight.
+pub fn sliver(ring: &[Point2], units_per_px: f64) -> bool {
+    const LEAST_PX: f64 = 4.0;
+    let round: f64 = (0..ring.len()).map(|i| ring[i].distance(ring[(i + 1) % ring.len()])).sum();
+    2.0 * polygon_area(ring).abs() < LEAST_PX * units_per_px * round
+}
+
 fn inside(ring: &[Point2], p: Point2) -> bool {
     winding(p, ring) != 0
 }
@@ -82,6 +89,53 @@ fn rings(cx: &mut Cx) -> Vec<Ring> {
     let tol = CLOSE_PX * cx.units_per_px;
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
     sheet.live().filter_map(|item| ring(&cx.cache.get(cx.book, cx.sheet, item).shape, tol)).collect()
+}
+
+/// The corners and the area of a ring.
+type Extent = (Bounds, f64);
+
+fn extent(ring: &[Point2]) -> Option<Extent> {
+    Some((Bounds::of(ring.iter().copied())?, polygon_area(ring).abs()))
+}
+
+/// Whether two rings lie on each other, but for what a change of the pen does to a drawn line.
+fn alike(a: &Extent, b: &Extent) -> bool {
+    const SHARE: f64 = 0.02;
+    let near = SHARE * (a.0.max - a.0.min).length();
+    let corners = [(a.0.min, b.0.min), (a.0.max, b.0.max)];
+    corners.iter().all(|(p, q)| p.distance(*q) <= near) && (a.1 - b.1).abs() <= SHARE * a.1.max(b.1)
+}
+
+/// What goes where the `picked` go though it is not picked itself: the light hatches laid in a picked outline, and the
+/// outline a picked one lies in with all that is laid in it. Paper and prints are things of their own.
+pub(super) fn along(cx: &mut Cx, picked: &[ItemId]) -> Vec<ItemId> {
+    let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
+    let id = |item: &Item| ItemId(item.meta.id.clone());
+    let fill = |item: &&Item| matches!(&item.body, Body::Hatch(Hatch { fill: Fill::Pattern(_), .. }));
+    let laid: Vec<(ItemId, Extent)> = sheet
+        .live()
+        .filter(fill)
+        .filter_map(|item| {
+            let Body::Hatch(h) = &item.body else { return None };
+            let ring: Vec<Point2> = h.boundary.iter().map(|p| item.place.apply(*p)).collect();
+            Some((id(item), extent(&ring)?))
+        })
+        .collect();
+    let mut out: Vec<ItemId> = Vec::new();
+    if laid.is_empty() {
+        return out;
+    }
+    let tol = CLOSE_PX * cx.units_per_px;
+    for item in sheet.live().filter(|item| !matches!(item.body, Body::Hatch(_))) {
+        let Some(ring) = ring(&cx.cache.get(cx.book, cx.sheet, item).shape, tol) else { continue };
+        let Some(round) = extent(&ring.points) else { continue };
+        let set = laid.iter().filter(|(_, e)| alike(&round, e)).map(|(id, _)| id.clone());
+        let set: Vec<ItemId> = set.chain([id(item)]).collect();
+        if set.len() > 1 && set.iter().any(|id| picked.contains(id)) {
+            out.extend(set.into_iter().filter(|id| !picked.contains(id)));
+        }
+    }
+    out
 }
 
 impl Region {

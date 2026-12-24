@@ -3,6 +3,7 @@
 //! left empty and opens to be typed (the client's text field, as for a note). A tap on a dimension opens its
 //! number; Enter, a press elsewhere or another tool keeps what was typed as one more step, and Escape drops it.
 
+use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Editing, Event, Outcome, Status, Tool, under};
 use crate::{Point2, Vec2};
 use ludwig_book::dimension;
@@ -126,7 +127,10 @@ impl Tool for Dimensioner {
                 None => Outcome::default(),
             },
             Event::End { p, tap } => match (self.from.take(), tap) {
-                (Some(_), Some(_)) => self.open_at(p.at, cx),
+                (Some(_), Some(_)) => match self.open_at(p.at, cx) {
+                    _ if self.open.is_none() => Outcome::refusal("drag from one point to the other"),
+                    shown => shown,
+                },
                 (Some(a), None) => self.lay(a, p.at, cx),
                 (None, _) => Outcome::default(),
             },
@@ -155,6 +159,13 @@ impl Tool for Dimensioner {
         false
     }
 
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new(match self.open {
+            Some(_) => "Type the number · Enter keeps it",
+            None => "Drag from one point to the other · click a dimension to write its number",
+        })
+    }
+
     fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
         let (Act::Text { text, .. }, Some(open)) = (act, &mut self.open) else { return Outcome::default() };
         open.dim.text = text.clone();
@@ -169,6 +180,7 @@ impl Tool for Dimensioner {
             paper: None,
             line: true,
             cell: None,
+            wrap: None,
         });
         Status { editing, ..Status::default() }
     }

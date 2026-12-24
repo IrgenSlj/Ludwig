@@ -26,8 +26,8 @@ equal_parts 0: 657ba 470c5 4779a 16ba8 60975 f2286 98a17
 combine 0: 92eb7 e5f55 cdd95 7e958 eb89d a52b7 402aa
 combine 1: 77523 35819 fc247 3f7aa 4ecfa cee9c 402aa
 combine 2: 68228 ece8f 688b2 8c846 ee234 1b866 402aa
-cut_paper 0: 137e9 9390c 0fdcf 2543f 8b935 56484 24553
-cut_paper 1: da07a b1bb4 57d73 d1c2f c358c feeda 24553
+cut_paper 0: 137e9 9390c 0fdcf 8b935 83206 1e138 12ba6
+cut_paper 1: da07a b1bb4 57d73 c358c fa38e 08dc1 12ba6
 scissors 0: 3b5a8 9b066 67b5e a8626 1b29f df54d 82515
 scissors 1: 0b6ce 0b6ce 0b6ce 762d9 8d8b0 bc6be 82515
 screen_print 0: 08fa1 d3758 b0788 eef4e ad35a 86c98 39741
@@ -63,7 +63,7 @@ hatch 0: 4f4b2 a16d5 3c825 bdbb1 88277 94a93 2897a
 dimension 0: 08830 632e7 00b17 08ae3 e9ab0 31133 0ab6d
 dimension 1: 85b2c 7c6b3 30801 27758 e9ab0 fcccf 0ab6d
 dimension 2: b38f0 adb9c 611c7 b93ae 16135 e0fc8 0ab6d
-leader 0: bb29c 1587a 2f007 ce01a 557f7 b2ab9 318b4
+leader 0: bb29c 1587a d08e0 ce01a 49ec9 b2ab9 318b4
 level_mark 0: beb68 a8154 7d970 c452a ed7ee e4b5a 8329a
 level_mark 1: c5e3a d4fd6 0db10 89881 b3718 188ac 8329a
 text 0: 5cc29 8cebb 132ec f6cd8 f6cd8 8cebb 8329a
@@ -107,6 +107,6 @@ marker 0: e890a 0aec3 f896b 81ccd bdaa6 9bada 8329a
 eraser 0: 4adc6 4adc6 4adc6 1a1d8 4adc6 d2c65 8329a
 circle_eraser 0: 4adc6 4adc6 4adc6 4adc6 4adc6 8329a 8329a
 window_eraser 0: 4adc6 4adc6 4adc6 d3a71 4adc6 08186 8329a
-compass 0: 9f297 b9909 0bf8c 67f48 90f62 6ef2e 8329a
-sticky 0: ef77f 8cebb e711f 9bf2f 9bf2f 8cebb 8329a
+compass 0: 2bd75 cecfd 633f7 01990 424c4 6ef2e 8329a
+sticky 0: 7a5b9 8cebb 335cf c5f19 c5f19 8cebb 8329a
 edit_paper 0: 62517 62517 62517 62517 62517 62517 8329a

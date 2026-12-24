@@ -16,7 +16,7 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 |---|---|---|---|---|---|
 | operator | runs once; may ask for points | finishes; one undo step | cancels; the document stays byte-identical | finishes it, then starts | extrude, offset |
 | tool | stays in hand across gestures | keeps what is in progress | drops what is in progress; with nothing in progress, puts the tool down | keeps what is in progress, then switches | pencil, select, line, match properties |
-| aid | lays an instrument; it outlives the command | keeps it on the desk, back to the tool in hand | removes it if its own command is current | leaves it on the desk | scale rule, set square, protractor |
+| aid | lays an instrument; it outlives the command | keeps it on the desk, back to the tool in hand | removes it if its own command is current | leaves it on the desk; another aid takes its place | scale rule, set square, protractor |
 | instant | done at once | — | — | — | undo, zoom fit, delete, save |
 
 An operator that works on what is selected, started with nothing selected, has it picked first: each click and each window adds,
@@ -29,7 +29,8 @@ and Enter, or a right click, goes on (SC1, V155). Delete, Group and the like sti
 - **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.
 - **Cannot start:** a command that cannot start gives its reason to the hand, the search and the agent alike (`ludwig_ops::Needs`). It never does nothing in silence.
 - **A typed number wins (not built yet):** a value typed during a drag will replace the pointer's and give that exact result.
-- **Removing an aid:** a double tap on its body. The key of an aid already out brings it into view and does not toggle it off.
+- **Removing an aid:** its key again, or a double tap on its body. One aid lies on the desk at a time. The key of one that is out but
+  out of sight brings it into view.
 - **Esc in turn:** with a line in progress and an aid current, the first Esc drops the line, the second puts the aid away, the third puts the tool down.
 - **The machine:** `ludwig_ops::Lifecycle` holds the tool in hand, the current command and the aids out. A host feeds it what the user did and carries out the steps it returns (keep, drop, hand, lay, remove, run). The pad runs it now; Ludwig's client will run the same machine (W4).
 - **By id:** the pad's command `{do:"run", id}` starts any command it hosts. Its chrome lists the keys of every hosted command as chord strings (`primary+shift+z`), and the client's keymap is a lookup in that list.

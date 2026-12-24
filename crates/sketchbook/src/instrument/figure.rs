@@ -105,7 +105,7 @@ pub fn compass(needle: Point2, lead: Point2, sweep: Option<Sweep>, scope: &Scope
         let deg = (s.turn.abs() * (180.0 / std::f64::consts::PI)).round() as i64;
         text = format!("{text} · {deg}°");
     }
-    coats.push(Coat { look: Look::Mark, parts: look::chip(lead, &text, scope.units_per_px) });
+    coats.push(Coat { look: Look::Mark, parts: look::chip_past(lead, u, &text, scope.units_per_px) });
     Shown { code: 7, at: needle, coats }
 }
 

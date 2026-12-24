@@ -7,7 +7,7 @@
 //!
 //! The rules:
 //! - A new command keeps what is in progress, then takes over. An aid leaves the tool in hand and goes on the
-//!   desk; its key brings it into view if it is already out.
+//!   desk, in place of the one that lay there: one at a time. Started while it is out, it comes into view.
 //! - Enter keeps what is in progress. With nothing in progress it ends the current aid or operator, and at rest
 //!   it repeats the last aid or operator.
 //! - A quick secondary click finishes the command in hand and leaves it: what is in progress is kept, then the
@@ -16,7 +16,7 @@
 //!   operator, or puts the tool down: the program rests in select ([`REST`]). Esc never removes an aid that is
 //!   not current.
 //! - A tap on the pressed key of the tool in hand puts it down too ([`Input::Again`]), so a tool runs until Esc,
-//!   that tap or another command.
+//!   that tap or another command. The key of the aid that is out takes it off the desk the same way.
 //! - An aid taken away by hand (a double tap on its body) leaves the desk; if it was current, the tool is.
 
 use crate::spec::{CommandSpec, Life};
@@ -32,8 +32,8 @@ pub static REST: Cmd = &shared::SELECT;
 pub enum Input {
     /// A command was picked: by key, rail, palette or the agent.
     Start(Cmd),
-    /// The pressed key of a command was tapped again. For the tool in hand it puts the tool down; for anything
-    /// else it is [`Input::Start`].
+    /// The key of a command was tapped again. For the tool in hand it puts the tool down, for the aid that is out it
+    /// takes it away; for anything else it is [`Input::Start`].
     Again(Cmd),
     /// Enter. `busy`: the command in hand has something in progress.
     Enter { busy: bool },
@@ -60,7 +60,7 @@ pub enum Step {
     Begin(Cmd),
     /// Run this at once.
     Run(Cmd),
-    /// Lay this aid on the desk.
+    /// Lay this aid on the desk, in place of the one that is out.
     Lay(Cmd),
     /// Bring this aid, already out, into view.
     Show(Cmd),
@@ -113,8 +113,8 @@ pub struct Lifecycle {
     last: Option<Cmd>,
     /// The last command started that was not [`REST`], for a program at rest.
     again: Option<Cmd>,
-    /// The aids on the desk, in the order laid.
-    out: Vec<Cmd>,
+    /// The aid on the desk.
+    out: Option<Cmd>,
 }
 
 impl Lifecycle {
@@ -124,7 +124,7 @@ impl Lifecycle {
     /// If `tool` is not a tool.
     pub fn new(tool: Cmd) -> Self {
         assert!(tool.life == Life::Tool, "a lifecycle starts with a tool in hand");
-        Self { tool, current: tool, last: None, again: (tool != REST).then_some(tool), out: Vec::new() }
+        Self { tool, current: tool, last: None, again: (tool != REST).then_some(tool), out: None }
     }
 
     /// The tool in hand.
@@ -142,24 +142,19 @@ impl Lifecycle {
         self.again
     }
 
-    /// The aids on the desk, in the order laid.
-    pub fn out(&self) -> &[Cmd] {
-        &self.out
+    /// The aid on the desk.
+    pub fn out(&self) -> Option<Cmd> {
+        self.out
     }
 
     pub fn is_out(&self, aid: &CommandSpec) -> bool {
-        self.out.contains(&aid)
+        self.out.is_some_and(|a| a == aid)
     }
 
-    /// Sets the aids that are out without commands laying them (a desk restored from settings). A current aid no
+    /// Sets the aid that is out without a command laying it (a desk restored from settings). A current aid no
     /// longer out gives the key back to the tool.
-    pub fn restore(&mut self, out: impl IntoIterator<Item = Cmd>) {
-        self.out.clear();
-        for aid in out {
-            if aid.life == Life::Aid && !self.is_out(aid) {
-                self.out.push(aid);
-            }
-        }
+    pub fn restore(&mut self, out: Option<Cmd>) {
+        self.out = out.filter(|aid| aid.life == Life::Aid);
         if self.current.life == Life::Aid && !self.is_out(self.current) {
             self.current = self.tool;
         }
@@ -172,6 +167,7 @@ impl Lifecycle {
             Input::Again(c) if c.life == Life::Tool && c == self.tool && c == self.current && c != REST => {
                 self.rest(Step::Keep)
             }
+            Input::Again(c) if self.is_out(c) => self.removed(c),
             Input::Again(c) => self.start(c),
             Input::Enter { busy } => self.enter(busy),
             Input::Finish { busy } => self.finish(busy),
@@ -207,7 +203,7 @@ impl Lifecycle {
                 if self.is_out(c) {
                     Steps::after_keep(running, Step::Show(c))
                 } else {
-                    self.out.push(c);
+                    self.out = Some(c);
                     Steps::after_keep(running, Step::Lay(c))
                 }
             }
@@ -258,7 +254,7 @@ impl Lifecycle {
             Life::Aid if !busy => {
                 let aid = self.current;
                 self.current = self.tool;
-                self.out.retain(|a| *a != aid);
+                self.out = None;
                 Steps::one(Step::Remove(aid))
             }
             Life::Tool if !busy && self.tool != REST => self.rest(Step::Drop),
@@ -277,7 +273,7 @@ impl Lifecycle {
         if !self.is_out(aid) {
             return Steps::default();
         }
-        self.out.retain(|a| *a != aid);
+        self.out = None;
         if self.current == aid {
             self.current = self.tool;
         }

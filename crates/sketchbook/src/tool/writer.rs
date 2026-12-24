@@ -79,6 +79,11 @@ fn carriage(n: &Note, place: &Place) -> Vec<Part> {
 const SCALE: f64 = 0.3;
 const AHEAD: usize = 12;
 
+/// How wide a line of a sticky note and of plain words may be typed, in em: the one makes a square of some nine lines, the
+/// other holds about as many letters as an eye follows.
+const SQUARE: f64 = 12.0;
+const LINE: f64 = 30.0;
+
 #[derive(Clone, Debug)]
 pub struct Writer {
     writes: Writes,
@@ -216,6 +221,7 @@ impl Tool for Writer {
             paper: o.note.sticky.map(|s: Sticky| paint::sticky(s).to_string()),
             line: false,
             cell: (o.note.typed && typed::has(&o.note.text)).then_some(typed::PITCH * CAPITAL),
+            wrap: (!o.note.lettered && !o.note.typed).then_some(if o.note.sticky.is_some() { SQUARE } else { LINE }),
         });
         Status { editing, ..Status::default() }
     }

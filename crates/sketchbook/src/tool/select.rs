@@ -13,7 +13,7 @@
 
 use super::catalogue::LUDWIG;
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under, within};
+use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, region, under, within};
 use crate::taps::NEAR_PX;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit::Edit;
@@ -35,8 +35,9 @@ fn held(d: Vec2) -> Vec2 {
 
 #[derive(Clone, Debug, PartialEq)]
 enum Grip {
-    /// Dragging the selection from `from`; `added` is what the press itself put into the selection.
-    Move { from: Point2, to: Point2, moved: bool, copy: bool, added: Vec<ItemId> },
+    /// Dragging the selection from `from`; `added` is what the press itself put into the selection, `along` what goes
+    /// with it once it moves.
+    Move { from: Point2, to: Point2, moved: bool, copy: bool, added: Vec<ItemId>, along: Vec<ItemId> },
     /// Drawing a window.
     Window(Window),
     /// Drawing a freehand loop (Shift).
@@ -103,12 +104,12 @@ impl Select {
     fn draft(&self, cx: &mut Cx) -> Draft {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Draft::default() };
         let mut draft = Draft::default();
-        let (d, copy) = match &self.grip {
-            Some(Grip::Move { from, to, moved: true, copy, .. }) => (*to - *from, *copy),
-            _ => (Vec2::ZERO, false),
+        let (d, copy, along) = match &self.grip {
+            Some(Grip::Move { from, to, moved: true, copy, along, .. }) => (*to - *from, *copy, &along[..]),
+            _ => (Vec2::ZERO, false, &[][..]),
         };
         let moving = d != Vec2::ZERO;
-        for item in sheet.live().filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id)) {
+        for item in sheet.live().filter(|i| self.selected.iter().chain(along).any(|s| s.0 == i.meta.id)) {
             let derived = cx.cache.get(cx.book, cx.sheet, item);
             if moving {
                 draft.parts.extend(derived.parts.iter().map(|p| p.moved(d)));
@@ -187,13 +188,13 @@ impl Select {
         self.stack = None;
     }
 
-    /// The edits that move the selection by `d`, or move copies of it.
-    fn moves(&mut self, d: Vec2, copy: bool, cx: &mut Cx) -> Vec<Edit> {
+    /// The edits that move the selection by `d`, with what goes `along`, or move copies of them.
+    fn moves(&mut self, d: Vec2, copy: bool, along: &[ItemId], cx: &mut Cx) -> Vec<Edit> {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
         let shift = Place::translate(d);
         let mut edits = Vec::new();
         let mut copies: Vec<(&Item, ItemId)> = Vec::new();
-        for item in sheet.live().filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id)) {
+        for item in sheet.live().filter(|i| self.selected.iter().chain(along).any(|s| s.0 == i.meta.id)) {
             let place = shift.after(&item.place);
             let id = if copy {
                 let id = cx.ids.item(Some(sheet));
@@ -244,7 +245,14 @@ impl Tool for Select {
                 let held = under(cx, p.at).iter().any(|id| self.selected.contains(id));
                 let ids = within(cx, p.at, NEAR_PX * cx.units_per_px);
                 self.grip = match held {
-                    true => Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added: vec![] }),
+                    true => Some(Grip::Move {
+                        from: p.at,
+                        to: p.at,
+                        moved: false,
+                        copy: p.mods.alt,
+                        added: vec![],
+                        along: vec![],
+                    }),
                     false => match ids.first() {
                         Some(top) => {
                             if !p.mods.shift {
@@ -254,7 +262,14 @@ impl Tool for Select {
                             let mut added = all.unwrap_or_default();
                             added.retain(|id| !self.selected.contains(id));
                             self.selected.extend(added.iter().cloned());
-                            Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added })
+                            Some(Grip::Move {
+                                from: p.at,
+                                to: p.at,
+                                moved: false,
+                                copy: p.mods.alt,
+                                added,
+                                along: vec![],
+                            })
                         }
                         None if p.mods.shift => Some(Grip::Lasso(vec![p.at])),
                         None => Some(Grip::Window(Window { from: p.at, to: p.at })),
@@ -265,9 +280,12 @@ impl Tool for Select {
             Event::Move { p } => {
                 let slop = cx.pointer.slop_px() * cx.units_per_px;
                 match &mut self.grip {
-                    Some(Grip::Move { from, to, moved, .. }) => {
+                    Some(Grip::Move { from, to, moved, along, .. }) => {
                         *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
-                        *moved |= p.at.distance(*from) > slop;
+                        if !*moved && p.at.distance(*from) > slop {
+                            *moved = true;
+                            *along = region::along(cx, &self.selected);
+                        }
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),
                     Some(Grip::Window(w)) => w.to = p.at,
@@ -278,9 +296,9 @@ impl Tool for Select {
             Event::End { p, .. } => {
                 let shift = p.mods.shift || self.gathers();
                 match self.grip.take() {
-                    Some(Grip::Move { from, moved: true, copy, .. }) => {
+                    Some(Grip::Move { from, moved: true, copy, along, .. }) => {
                         let d = if shift { held(p.at - from) } else { p.at - from };
-                        let edits = self.moves(d, copy, cx);
+                        let edits = self.moves(d, copy, &along, cx);
                         self.stack = None;
                         return Outcome { edits, ..self.show(cx) };
                     }

@@ -57,6 +57,12 @@ impl Live {
         live
     }
 
+    /// The points come where they belong: nothing is smoothed.
+    pub(super) fn held(mut self) -> Self {
+        self.tracer = self.tracer.on_edge(true);
+        self
+    }
+
     pub(super) fn push(&mut self, p: &Point) {
         let s = Sample { at: p.at, pressure: p.pressure, tilt_deg: p.tilt_deg, t_ms: (p.t_ms - self.t0).max(0.0) };
         if self.stabilization.is_none() && self.samples.last().is_some_and(|l| l.at == s.at) {

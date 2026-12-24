@@ -146,3 +146,22 @@ fn a_hole_that_is_hatched_already_is_cut_out_once() {
     assert_eq!(laid.len(), 2);
     assert_eq!(laid.iter().map(|h| h.holes.len()).max(), Some(1), "the square and its hatch are one hole");
 }
+
+/// Comment R14: a fill, a thing apart from its outline, slid off it when it was dragged.
+#[test]
+fn a_fill_and_its_outline_go_together_whichever_is_dragged() {
+    let mut r = plan();
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    vertex(&mut r, 550.0, 150.0);
+    assert_eq!(hatches(&r).len(), 1);
+    let at = |r: &Rig| -> Vec<_> { live(r).iter().map(|i| i.place.t).collect() };
+    let rest = at(&r);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.click(550.0, 150.0);
+    assert_eq!(r.pad.chrome().status.selected, 1, "what is picked is picked alone");
+    r.drag((550.0, 150.0), (590.0, 150.0));
+    let gone = |r: &Rig| at(r).iter().zip(&rest).filter(|(a, b)| (**a - **b).length() > 1.0).count();
+    assert_eq!(gone(&r), 2, "the fill, and the outline round it");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(gone(&r), 0, "one step");
+}

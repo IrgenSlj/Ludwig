@@ -1,6 +1,7 @@
 // The note field: a bare text field over the note or the dimension's number being typed, placed and sized from the
 // pad's view. The pad owns the text; the field sends it as it changes, with its widest line measured in em, and ends
-// it on Escape or Ctrl Enter (Enter alone for one line). A tap on the sheet ends it too, through the pad.
+// it on Escape or Ctrl Enter (Enter alone for one line). A tap on the sheet ends it too, through the pad. A line that
+// grows wider than the pad lets it (`editing.wrap`) is broken between two words, or anywhere where there is no space.
 
 import { NOTE_FAMILY, NOTE_LINE } from './parts.js';
 
@@ -19,7 +20,7 @@ export class Writer {
     this.g.font = `${EM}px ${NOTE_FAMILY}`;
     this.editing = null;
     this.m = [1, 0, 0, -1, 0, 0];
-    field.addEventListener('input', () => this.typed());
+    field.addEventListener('input', (e) => this.typed(e.isComposing));
     field.addEventListener('keydown', (e) => {
       const enter = e.key === 'Enter' && (e.ctrlKey || e.metaKey || this.editing?.line);
       if (e.key === 'Escape' || enter) {
@@ -35,7 +36,41 @@ export class Writer {
     return Math.max(0, ...text.split('\n').map((l) => this.g.measureText(l).width)) / EM;
   }
 
-  typed() {
+  /** What each letter lacks, in em, to stand in the field as it is measured and painted: a system's font is spaced wider
+   *  the smaller it is shown. */
+  spacing(px) {
+    const probe = 'nnnnnnnnnn', font = this.g.font, wide = this.width(probe);
+    this.g.font = `${px}px ${NOTE_FAMILY}`;
+    const shown = this.g.measureText(probe).width / px;
+    this.g.font = font;
+    return (wide - shown) / probe.length;
+  }
+
+  /** The line the cursor is in, broken where it is wider than `most` em. */
+  wrap(most) {
+    const at = this.field.selectionStart;
+    let text = this.field.value, caret = at;
+    let from = at && text.lastIndexOf('\n', at - 1) + 1;
+    for (;;) {
+      const end = (text + '\n').indexOf('\n', from), line = text.slice(from, end);
+      if (this.width(line.trimEnd()) <= most) break;
+      const letters = [...line];
+      let fits = letters.length - 1;
+      while (fits > 1 && this.width(letters.slice(0, fits).join('').trimEnd()) > most) fits--;
+      const room = letters.slice(0, fits).join(''), space = line.lastIndexOf(' ', room.length);
+      const cut = from + (space > 0 ? space : room.length);
+      const skip = text[cut] === ' ' ? 1 : 0;
+      text = `${text.slice(0, cut)}\n${text.slice(cut + skip)}`;
+      if (caret > cut) caret += 1 - skip;
+      from = cut + 1;
+    }
+    if (text === this.field.value) return;
+    this.field.value = text;
+    this.field.setSelectionRange(caret, caret);
+  }
+
+  typed(composing) {
+    if (this.editing?.wrap && !composing) this.wrap(this.editing.wrap);
     const text = this.field.value;
     this.send({ do: 'text', text, width: this.width(text) });
     this.place();
@@ -58,7 +93,7 @@ export class Writer {
     s.color = cell ? 'transparent' : ink;
     s.caretColor = ink;
     s.fontFamily = cell ? CELLS : '';
-    s.letterSpacing = cell ? `${cell - this.cell}em` : '';
+    if (cell) s.letterSpacing = `${cell - this.cell}em`;
     this.field.classList.add('on');
     this.place();
     if (fresh) {
@@ -82,6 +117,7 @@ export class Writer {
     s.left = `${a * at[0] + c * at[1] + e}px`;
     s.top = `${b * at[0] + d * at[1] + f}px`;
     s.fontSize = `${px}px`;
+    if (!cell) s.letterSpacing = `${this.spacing(px)}em`;
     s.lineHeight = String(NOTE_LINE);
     const cells = cell && cell * Math.max(...this.field.value.split('\n').map((l) => [...l].length));
     s.width = `${((cell ? cells : this.width(this.field.value)) + 1) * px}px`;

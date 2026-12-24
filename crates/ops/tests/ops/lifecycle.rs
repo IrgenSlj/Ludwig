@@ -11,8 +11,8 @@ fn steps(lc: &mut Lifecycle, input: Input) -> Vec<Step> {
     lc.step(input).into_iter().collect()
 }
 
-fn ids(cs: &[Cmd]) -> Vec<&'static str> {
-    cs.iter().map(|c| c.id).collect()
+fn id(aid: Option<Cmd>) -> Option<&'static str> {
+    aid.map(|c| c.id)
 }
 
 /// Esc ends the instrument's command and it leaves the paper; Enter completes it and it stays; another tool keeps
@@ -28,7 +28,7 @@ fn instruments_follow_esc_and_enter() {
     assert_eq!(steps(&mut lc, Input::Esc { busy: true }), [Step::Drop]);
     assert_eq!(lc.current(), &pad::RULE);
     assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Remove(&pad::RULE)]);
-    assert_eq!((lc.current(), lc.out()), (&pad::PENCIL as Cmd, &[][..]));
+    assert_eq!((lc.current(), lc.out()), (&pad::PENCIL as Cmd, None));
 
     // Enter keeps the rule out and gives the key back to the pencil; Esc then puts the pencil down and leaves the
     // rule alone.
@@ -36,18 +36,20 @@ fn instruments_follow_esc_and_enter() {
     assert_eq!(steps(&mut lc, Input::Enter { busy: false }), []);
     assert_eq!(lc.current(), &pad::PENCIL);
     assert_eq!(steps(&mut lc, Input::Esc { busy: false }), [Step::Drop, Step::Hand(REST)]);
-    assert_eq!(ids(lc.out()), ["rule"]);
+    assert_eq!(id(lc.out()), Some("rule"));
 
-    // Another aid and another tool: both instruments stay.
-    steps(&mut lc, Input::Start(&pad::SQUARE45));
+    // Another aid takes its place; another tool leaves it.
+    assert_eq!(steps(&mut lc, Input::Start(&pad::SQUARE45)), [Step::Lay(&pad::SQUARE45)]);
     assert_eq!(steps(&mut lc, Input::Start(&pad::COMPASS)), [Step::Keep, Step::Hand(&pad::COMPASS)]);
-    assert_eq!(ids(lc.out()), ["rule", "square45"]);
+    assert_eq!(id(lc.out()), Some("square45"));
 
-    // The key of an aid already out brings it into view; it does not take it away.
-    assert_eq!(steps(&mut lc, Input::Start(&pad::RULE)), [Step::Show(&pad::RULE)]);
-    assert_eq!(ids(lc.out()), ["rule", "square45"]);
+    // Started while it is out, as when it is out of sight, it is shown; its key tapped again takes it away.
+    assert_eq!(steps(&mut lc, Input::Start(&pad::SQUARE45)), [Step::Show(&pad::SQUARE45)]);
+    assert_eq!(steps(&mut lc, Input::Again(&pad::SQUARE45)), [Step::Remove(&pad::SQUARE45)]);
+    assert_eq!((lc.current(), lc.out()), (&pad::COMPASS as Cmd, None));
 
     // A double tap on the rule's body.
+    steps(&mut lc, Input::Start(&pad::RULE));
     assert_eq!(steps(&mut lc, Input::Removed(&pad::RULE)), [Step::Remove(&pad::RULE)]);
     assert_eq!(lc.current(), &pad::COMPASS);
     assert_eq!(steps(&mut lc, Input::Removed(&pad::RULE)), [], "gone already");
@@ -135,8 +137,8 @@ fn input() -> impl Strategy<Value = Input> {
     ]
 }
 
-fn state(lc: &Lifecycle) -> (&'static str, &'static str, Vec<&'static str>) {
-    (lc.tool().id, lc.current().id, ids(lc.out()))
+fn state(lc: &Lifecycle) -> (&'static str, &'static str, Option<&'static str>) {
+    (lc.tool().id, lc.current().id, id(lc.out()))
 }
 
 proptest! {
@@ -155,10 +157,7 @@ proptest! {
                 Life::Operator => {}
                 Life::Instant => prop_assert!(false, "an instant is never current"),
             }
-            for (i, a) in lc.out().iter().enumerate() {
-                prop_assert_eq!(a.life, Life::Aid);
-                prop_assert!(!lc.out()[i + 1..].contains(a), "{} out twice", a.id);
-            }
+            prop_assert!(lc.out().is_none_or(|a| a.life == Life::Aid));
 
             // Keep comes first, and only an aid that was current, or was taken away by hand, is removed.
             prop_assert!(out.iter().skip(1).all(|s| *s != Step::Keep && *s != Step::Drop));
@@ -167,7 +166,8 @@ proptest! {
                     Step::Remove(a) => {
                         prop_assert!(before.is_out(a) && !lc.is_out(a));
                         let current = matches!(input, Input::Esc { busy: false }) && before.current() == a;
-                        prop_assert!(current || input == Input::Removed(a), "{} removed by {:?}", a.id, input);
+                        let hand = input == Input::Removed(a) || input == Input::Again(a);
+                        prop_assert!(current || hand, "{} removed by {:?}", a.id, input);
                     }
                     Step::Lay(a) => prop_assert!(!before.is_out(a) && lc.is_out(a)),
                     Step::Show(a) => prop_assert!(before.is_out(a) && lc.is_out(a)),

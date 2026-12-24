@@ -1,5 +1,5 @@
 //! Screen print, by hand and by call (PLAN A5). A closed shape on the sheet is the stencil: pull the squeegee across it, or tap in
-//! it. On bare paper a line drawn round is the stencil. Tab prints in dots, whose tone runs out along the pull.
+//! it; a straight pull that starts beside one takes it as it comes to it. On bare paper a line drawn round is the stencil. Tab prints in dots, whose tone runs out along the pull.
 //! How a print looks is the book's (`ludwig_book::screen`).
 
 use crate::Command;
@@ -16,7 +16,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::snip::{self, Ring};
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool, sliver};
 use ludwig_sketchbook::{Point2, Vec2};
 
 use crate::paper::{EMPTY, points, shape};
@@ -45,6 +45,9 @@ pub(crate) const COMMAND: Command = Command::new(
 /// How far the squeegee goes, screen px, before it is a pull and no tap; and how far apart a drawn line's points are.
 const PULL_PX: f64 = 12.0;
 const APART_PX: f64 = 2.0;
+/// How much longer than straight a pull may go on its way to a shape, and at how many places of a quick one it is asked.
+const STRAIGHT: f64 = 1.06;
+const LOOKS: u32 = 48;
 
 fn print(rings: Vec<Ring>, tone: Option<[Point2; 2]>, cx: &Cx) -> Hatch {
     screen::print(rings, Pulled { tone }, cx.fine())
@@ -109,6 +112,20 @@ struct Press {
 }
 
 impl Press {
+    /// A line that has gone straight so far is a pull, not a stencil being drawn: a shape it comes to under `to` is the
+    /// stencil, and the ink begins there.
+    fn meet(&mut self, to: Point2, cx: &mut Cx) {
+        let Some(&from) = self.line.first() else { return };
+        let gone: f64 = self.line.windows(2).map(|w| w[0].distance(w[1])).sum();
+        if self.stencil.is_some() || gone > STRAIGHT * from.distance(self.at) {
+            return;
+        }
+        if let Some(rings) = shape(cx, to, false) {
+            self.stencil = Some((rings, to));
+            self.line.clear();
+        }
+    }
+
     /// The tone of a pull from where it began to the pointer.
     fn tone(&self, from: Point2) -> Option<[Point2; 2]> {
         self.dots.then_some([from, self.at])
@@ -208,10 +225,17 @@ impl Tool for Press {
                 if self.line.last().is_some_and(|q| q.distance(p.at) >= APART_PX * cx.units_per_px) {
                     self.line.push(p.at);
                 }
+                self.meet(p.at, cx);
                 self.draft(cx)
             }
             Event::End { p, tap } => {
                 self.at = p.at;
+                // A quick pull may have gone over the shape between two of its points.
+                if let Some(&from) = self.line.first().filter(|_| tap.is_none()) {
+                    for i in 1..=LOOKS {
+                        self.meet(from.lerp(p.at, f64::from(i) / f64::from(LOOKS)), cx);
+                    }
+                }
                 let (stencil, mut line) = (self.stencil.take(), std::mem::take(&mut self.line));
                 if let Some((rings, from)) = stencil {
                     let pulled = tap.is_none() && from.distance(p.at) >= PULL_PX * cx.units_per_px;
@@ -219,7 +243,7 @@ impl Tool for Press {
                     return self.keep(rings, tone, cx);
                 }
                 line.push(p.at);
-                match snip::outline(&line).filter(|_| tap.is_none()) {
+                match snip::outline(&line).filter(|out| tap.is_none() && !sliver(out, cx.units_per_px)) {
                     Some(out) => {
                         let rings = vec![out.into_iter().map(|p| (p, false)).collect()];
                         let tone = down(&rings).filter(|_| self.dots);

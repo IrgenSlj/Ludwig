@@ -217,9 +217,14 @@ impl Pad {
         self.instruments.desk = Desk::from_records(&p.desk);
         self.instruments.alignment = p.instrument_edge;
         self.stabilization = p.stabilization.filter(|&n| n <= 100);
-        let desk = &self.instruments.desk;
-        self.life
-            .restore(self.catalogue.entries().iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
+        // One instrument at a time: of a desk kept with several, the top one stays out.
+        let desk = &mut self.instruments.desk;
+        let laid: Vec<_> = desk.kinds().collect();
+        for kind in laid.iter().rev().skip(1) {
+            desk.remove(*kind);
+        }
+        let out = laid.last().and_then(|k| self.catalogue.entries().iter().find(|e| e.aid() == Some(*k)));
+        self.life.restore(out.map(|e| e.cmd));
         if self.pristine() {
             let mut edits = vec![cut(self.sheet.clone(), self.anchor(), &self.blanks[0], Cut::About(self.view.centre))];
             if matches!(self.anchor(), Anchor::Page { .. }) && p.scale.is_some_and(|n| n.is_finite() && n > 0.0) {

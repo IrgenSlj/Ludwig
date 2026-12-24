@@ -48,38 +48,53 @@ fn laying_a_rule_keeps_the_pen_and_sends_its_body_once() {
     assert!(delta.instruments.is_empty() && delta.desk.is_none(), "a pan moves the paper and the desk together");
 
     r.cmd(r#"{"do":"pick","tool":"rule"}"#);
-    assert_eq!(r.pad.chrome().desk, ["rule"], "picked again, it stays out");
+    assert!(r.pad.chrome().desk.is_empty(), "picked again, it is put away");
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    assert_eq!(r.pad.chrome().desk, ["rule"]);
     r.cmd(r#"{"do":"cancel"}"#);
     assert!(r.pad.chrome().desk.is_empty(), "Escape puts it away");
     assert_eq!(r.pad.take_scene().desk, Some(Vec::new()));
+
+    // Out of sight, its key brings it back instead.
+    r.cmd(r#"{"do":"run","id":"rule"}"#);
+    r.wheel_pan(5000.0);
+    r.cmd(r#"{"do":"run","id":"rule"}"#);
+    assert_eq!(r.pad.chrome().desk, ["rule"]);
+    r.cmd(r#"{"do":"run","id":"rule"}"#);
+    assert!(r.pad.chrome().desk.is_empty());
 }
 
+/// Comment P4: a template lay over the glasses, and nothing put either away.
 #[test]
-fn a_fresh_instrument_is_laid_clear_of_those_out() {
-    // A desktop window (423 × 238 mm): wide enough for the rule and the template to lie side by side.
-    let wide = || {
-        let mut r = Rig::new();
-        r.cmd(r#"{"do":"resize","width":1600,"height":900}"#);
-        r
-    };
-    let alone = {
-        let mut r = wide();
-        r.cmd(r#"{"do":"pick","tool":"template"}"#);
-        r.pad.take_scene().desk.unwrap()[0].at
-    };
-    let mut r = wide();
-    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+fn one_instrument_is_out_at_a_time_and_each_comes_back_where_it_lay() {
+    let mut r = with_rule();
+    r.drag((400.0, 300.0), (400.0, 262.0));
     let rule = r.pad.take_scene().desk.unwrap()[0].at;
     r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    assert_eq!(r.pad.chrome().desk, ["template"]);
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
     let desk = r.pad.take_scene().desk.unwrap();
-    assert_eq!(desk.iter().map(|p| p.code).collect::<Vec<_>>(), [1, 6]);
-    assert!(desk[0].at.distance(rule) < 1e-9, "the rule stays put");
-    assert!(desk[1].at.distance(alone) > 10.0, "the template moves off the rule's middle");
+    assert_eq!(desk.iter().map(|p| p.code).collect::<Vec<_>>(), [1]);
+    assert!(desk[0].at.distance(rule) < 1e-9);
+}
 
-    r.cmd(r#"{"do":"cancel"}"#);
+/// Comment P5: the template came half below the screen's edge.
+#[test]
+fn an_instrument_comes_whole_into_view() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"resize","width":1600,"height":900}"#);
     r.cmd(r#"{"do":"pick","tool":"template"}"#);
-    let back = r.pad.take_scene().desk.unwrap();
-    assert!(back[1].at.distance(desk[1].at) < 1e-9, "put away and laid again, it comes back where it lay");
+    let first = r.pad.take_scene().desk.unwrap()[0].at;
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    // Its corner is still in view after a pan, most of it is not.
+    r.wheel_pan(-600.0);
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    let there = r.pad.take_scene().desk.unwrap()[0].at;
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    r.cmd(r#"{"do":"pick","tool":"template"}"#);
+    let again = r.pad.take_scene().desk.unwrap()[0].at;
+    assert!(there.distance(first) > 10.0, "moved into view: {first:?} {there:?}");
+    assert!(again.distance(there) < 1e-9, "and there it stays");
 }
 
 #[test]
@@ -202,17 +217,20 @@ fn the_compass_opens_then_swings_an_arc() {
 
 #[test]
 fn a_glass_rule_reads_the_drawing_at_each_zoom_and_a_template_only_regraduates() {
-    let mut r = with_rule();
-    r.cmd(r#"{"do":"pick","tool":"template"}"#);
-    r.pad.take_scene();
-    let (mut rule, mut template) = (0, 0);
-    for _ in 0..40 {
-        r.cmd(r#"{"do":"zoom","k":1.02}"#);
-        let delta = r.pad.take_scene();
-        assert_eq!(delta.desk.map(|d| d.len()), Some(2), "glass keeps its size on screen, so its pose changes");
-        rule += delta.instruments.iter().filter(|(c, _)| *c == 1).count();
-        template += delta.instruments.iter().filter(|(c, _)| *c == 6).count();
-    }
+    let sent = |tool: &str| {
+        let mut r = Rig::new();
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+        r.pad.take_scene();
+        let mut bodies = 0;
+        for _ in 0..40 {
+            r.cmd(r#"{"do":"zoom","k":1.02}"#);
+            let delta = r.pad.take_scene();
+            assert_eq!(delta.desk.is_some(), tool == "rule", "glass keeps its size on screen, so its pose changes");
+            bodies += delta.instruments.len();
+        }
+        bodies
+    };
+    let (rule, template) = (sent("rule"), sent("template"));
     assert_eq!(rule, 40, "the rule's ticks slide as it covers more of the drawing");
     assert!(template <= 2, "{template}: the template's mm only change their steps");
 }

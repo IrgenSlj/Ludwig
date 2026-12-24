@@ -16,7 +16,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::snip::{self, Ring};
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Region, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Region, Status, Tool, sliver};
 use ludwig_sketchbook::{Point2, Vec2};
 
 use crate::refs::{Ref, TOL};
@@ -192,7 +192,7 @@ impl Cutter {
             let (line, closed) = snip::line(line, near);
             return part(cx, &line, closed, self.torn, None);
         }
-        let out = snip::outline(line).ok_or(EMPTY)?;
+        let out = snip::outline(line).filter(|out| !sliver(out, cx.units_per_px)).ok_or(EMPTY)?;
         Ok(vec![made(vec![ring(out, self.torn)], cx.style.craft, cx)])
     }
 

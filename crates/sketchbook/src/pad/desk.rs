@@ -143,16 +143,30 @@ impl Pad {
         }
     }
 
-    /// Lays an instrument out where it lay if that is in view, else in the middle of the view; one already out
-    /// comes to the top, and into view.
-    pub(super) fn lay(&mut self, kind: instrument::Kind) {
-        let scope = self.scope();
+    /// The rectangle of the active sheet that is in view, its low and high corners.
+    fn window(&self) -> (Point2, Point2) {
         let half = self.room * 0.5;
         let seen = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
             .map(|(x, y)| self.view.to_sheet(self.view.at + Vec2::new(half.x * x, half.y * y)));
         let lo = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.min(c.x), a.y.min(c.y)));
         let hi = seen.iter().fold(seen[0], |a, c| Point2::new(a.x.max(c.x), a.y.max(c.y)));
-        self.instruments.desk.lay(kind, self.view.centre, (lo, hi), &scope);
+        (lo, hi)
+    }
+
+    /// Lays an instrument out where it lay if that is in view, else in the middle of the view, whole; the one that was
+    /// out goes back on the shelf. One already out comes into view.
+    pub(super) fn lay(&mut self, kind: instrument::Kind) {
+        let (seen, scope) = (self.window(), self.scope());
+        let out: Vec<_> = self.instruments.desk.kinds().filter(|k| *k != kind).collect();
+        for other in out {
+            self.instruments.desk.remove(other);
+        }
+        self.instruments.desk.lay(kind, self.view.centre, seen, &scope);
+    }
+
+    /// Whether an instrument is out where it can be seen: its key then takes it away.
+    pub(super) fn in_sight(&self, kind: instrument::Kind) -> bool {
+        self.instruments.desk.in_view(kind, self.window(), &self.scope())
     }
 
     /// Input the desk takes before the recognizer sees it; returns whether it took it.

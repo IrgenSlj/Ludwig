@@ -92,7 +92,7 @@ impl Tracer {
         }
     }
 
-    /// Samples on a physical edge already have their final positions. Pressure still follows the medium.
+    /// Samples on a physical edge, or on a compass's arc, already have their final positions. Pressure still follows the medium.
     pub fn on_edge(mut self, held: bool) -> Self {
         self.held = held;
         self
@@ -254,9 +254,9 @@ pub fn stretch(nodes: &[Node], [from, to]: [f64; 2]) -> Vec<(f64, Node)> {
 
 /// The finished centreline of a stored stroke, all of it, before its item's placement.
 pub fn trace(medium: Medium, size: Size, stroke: &Stroke) -> Vec<Node> {
-    let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale)
-        .on_edge(stroke.edge_ink.is_some())
-        .stabilized(stroke.stabilization);
+    // What went round a centre has every point on the arc already: smoothed, it would cut across.
+    let held = stroke.edge_ink.is_some() || matches!(stroke.guide, Guide::Compass { .. });
+    let mut t = Tracer::new(medium, size, stroke.pressure, stroke.scale).on_edge(held).stabilized(stroke.stabilization);
     for s in &stroke.samples {
         t.push(*s);
     }

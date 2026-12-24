@@ -187,9 +187,24 @@ pub fn held(edge: &Edge, place: &Place, units_per_px: f64) -> Part {
 
 /// A reading on paper beside `at`, upright on the sheet, a fixed size on screen.
 pub fn chip(at: Point2, text: &str, units_per_px: f64) -> Vec<Part> {
+    chip_about(at + chip_half(text, units_per_px) + Vec2::new(CHIP_GAP, CHIP_GAP) * units_per_px, text, units_per_px)
+}
+
+/// The same past `at` as seen along `out`, so that nothing behind `at` is covered: an arc about a centre is free of it.
+pub fn chip_past(at: Point2, out: Dir2, text: &str, units_per_px: f64) -> Vec<Part> {
+    let half = chip_half(text, units_per_px);
+    let reach = out.x().abs() * half.x + out.y().abs() * half.y + CHIP_GAP * units_per_px;
+    chip_about(at + out * reach, text, units_per_px)
+}
+
+fn chip_half(text: &str, units_per_px: f64) -> Vec2 {
     let em = CHIP_EM * units_per_px;
-    let half = Vec2::new(0.5 * FIGURE * em * text.chars().count() as f64 + 0.45 * em, 0.78 * em);
-    let c = at + half + Vec2::new(CHIP_GAP * units_per_px, CHIP_GAP * units_per_px);
+    Vec2::new(0.5 * FIGURE * em * text.chars().count() as f64 + 0.45 * em, 0.78 * em)
+}
+
+fn chip_about(c: Point2, text: &str, units_per_px: f64) -> Vec<Part> {
+    let em = CHIP_EM * units_per_px;
+    let half = chip_half(text, units_per_px);
     let (min, max) = (c - half, c + half);
     let corners = [min, Point2::new(max.x, min.y), max, Point2::new(min.x, max.y)];
     let tl = Point2::new(min.x + 0.45 * em, c.y + 0.68 * em);

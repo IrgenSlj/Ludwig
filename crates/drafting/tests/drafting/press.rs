@@ -58,6 +58,29 @@ fn a_tap_prints_too_and_a_line_round_is_a_stencil() {
     assert!(r.pad.chrome().notice.unwrap().text.starts_with("pull across a closed shape"));
 }
 
+/// Comments P6 and P7: a pull had to start inside the shape, and a straight one on bare paper left a sliver.
+#[test]
+fn a_pull_may_start_beside_the_shape_and_on_bare_paper_leaves_nothing() {
+    let mut r = rig();
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[80,50]]}"#).unwrap();
+    r.cmd(r#"{"do":"mode","mode":"art"}"#);
+    r.cmd(r#"{"do":"pick","tool":"screen_print"}"#);
+    drag(&mut r, &[p(-40.0, 25.0), p(-20.0, 25.5), p(20.0, 25.0), p(60.0, 25.0)]);
+    assert_eq!(prints(&r).len(), 1);
+    assert!((area(&prints(&r)[0].1) - 4_000.0).abs() < 1e-6);
+    // Quick, with no point of it in the shape.
+    drag(&mut r, &[p(-40.0, 25.0), p(110.0, 25.0)]);
+    assert_eq!(prints(&r).len(), 2);
+    drag(&mut r, &[p(-60.0, -60.0), p(-20.0, -59.5), p(20.0, -60.0), p(60.0, -60.0)]);
+    assert_eq!(prints(&r).len(), 2, "nothing there to print");
+    assert!(r.pad.chrome().notice.unwrap().text.starts_with("pull across a closed shape"));
+
+    r.cmd(r#"{"do":"pick","tool":"cut_paper"}"#);
+    let before = r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().count();
+    drag(&mut r, &[p(-60.0, -60.0), p(-20.0, -59.5), p(20.0, -60.0), p(60.0, -60.0)]);
+    assert_eq!(r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().count(), before, "no sliver of paper either");
+}
+
 #[test]
 fn a_call_prints_a_stencil_in_its_ink() {
     let mut r = rig();

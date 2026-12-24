@@ -36,7 +36,7 @@ pub use hand::Hand;
 pub use hatcher::Hatcher;
 pub use matcher::Matcher;
 pub use polyline::Polyline;
-pub use region::Region;
+pub use region::{Region, sliver};
 pub use select::Select;
 pub use sweeper::{Sweep, Sweeper};
 pub use writer::{Writer, Writes};
@@ -128,6 +128,8 @@ pub struct Editing {
     pub line: bool,
     /// A typewriter's cell in em: the page shows each letter struck, and the field only its cursor.
     pub cell: Option<f64>,
+    /// The widest a line may be typed, in em: the field breaks a longer one between two words.
+    pub wrap: Option<f64>,
 }
 
 /// What the chrome shows of the active tool's state.
@@ -550,7 +552,8 @@ impl ToJson for Editing {
             .field("text", &self.text)
             .field("paper", &self.paper)
             .field("line", &self.line)
-            .field("cell", &self.cell);
+            .field("cell", &self.cell)
+            .field_if(self.wrap.is_some(), "wrap", &self.wrap);
     }
 }
 
