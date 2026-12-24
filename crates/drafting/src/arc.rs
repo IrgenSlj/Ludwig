@@ -164,10 +164,8 @@ impl ArcTool {
         let (curves, hit) = target(p, cx, None, &[]);
         let (at, reference) = picked(p, &curves, hit.as_ref());
         let Ok(points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
+        let mut mark = hit.map(|s| mark::mark(&s, cx.units_per_px));
         let mut draft = Draft::default();
-        if let Some(s) = &hit {
-            draft.parts.push(mark::mark(s, cx.units_per_px));
-        }
         if let [a, b] = points.as_slice() {
             let arc = self.construct(*a, *b, at).and_then(path);
             if pick && (arc.is_ok() || cx.aim.exact) {
@@ -175,7 +173,7 @@ impl ArcTool {
             }
             if let Ok(arc) = arc {
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
-                    draft.parts.clear();
+                    mark = None;
                 }
                 let body = ludwig_book::model::Path::new(arc, cx.nib());
                 draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
@@ -185,6 +183,7 @@ impl ArcTool {
         } else if pick && cx.aim.exact {
             return Outcome::refusal(SAME);
         }
+        draft.parts.extend(mark);
         Outcome::draft(draft)
     }
 }
