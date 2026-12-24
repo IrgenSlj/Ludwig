@@ -3,11 +3,15 @@
 //! follows the drawing.
 
 use crate::Command;
+use crate::cut::placed_path;
+use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figure};
 use crate::fields;
+use crate::refs::{TOL, segment};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
+use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
-use ludwig_book::model::{self, Body, How, Item, ItemId, Path, Place, Sheet, Turn, WHOLE_TURN};
-use ludwig_book::paint;
+use ludwig_book::model::{Body, How, Item, ItemId, Path, Sheet, Turn, WHOLE_TURN};
 use ludwig_book::refs::CurveRef;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
@@ -15,12 +19,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-use crate::cut::placed_path;
-use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figure};
-use crate::refs::{TOL, segment};
-use crate::tool::APERTURE_PX;
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Makes a solid by turning a closed path about an axis.",
@@ -72,7 +71,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Revolve { degrees: WHOLE_TURN, of: None, hover: None })
+    hand(Revolve { degrees: WHOLE_TURN, of: None })
 }
 
 /// The outline is picked, then the line. Over a line the image of the outline on its other side shows what comes.
@@ -80,7 +79,6 @@ struct Revolve {
     /// No number where what is typed is none.
     degrees: f64,
     of: Option<ItemId>,
-    hover: Option<Point2>,
 }
 
 /// The nearest curve under the pointer of which `of` makes something. Of two on each other either will do.
@@ -112,72 +110,58 @@ impl Revolve {
         let of = self.of.as_ref().and_then(|id| Some((id.clone(), sheet.item(id).and_then(closed)?)));
         let Some((id, outline)) = of else {
             self.of = Some(outline_at(cx, sheet, at).ok_or(NOT_CLOSED)?);
-            return Ok(Outcome::draft(self.drawn(cx, None)));
+            return Ok(self.show(cx, None));
         };
         let (about, at) = axis_at(cx, sheet, at).ok_or(NO_LINE)?;
         let how = how(self.degrees, &outline, about, at)?;
         let holes = holes(sheet, &id.0, &outline);
         let def = extrude::part(cx, (sheet, frame), id, holes, how);
         self.of = None;
-        Ok(Outcome { draft: Some(Draft::default()), ..Outcome::commit(extrude::edit(cx, def)) })
+        Ok(Outcome::commit(extrude::edit(cx, def)))
     }
 
     /// The outline in hand or under the pointer with its holes, and over a line that line and their image.
-    fn drawn(&self, cx: &Cx, hover: Option<Point2>) -> Draft {
-        let mut shown = Vec::new();
+    fn show(&self, cx: &Cx, hover: Option<Point2>) -> Outcome {
+        let mut paths = Vec::new();
         if let Ok((sheet, _)) = figure(cx)
             && let Some(id) = self.of.clone().or_else(|| outline_at(cx, sheet, hover?))
             && let Some(outline) = sheet.item(&id).and_then(closed)
         {
-            shown.extend(holes(sheet, &id.0, &outline).iter().filter_map(|id| closed(sheet.item(id)?)));
-            shown.push(outline);
+            paths.extend(holes(sheet, &id.0, &outline).iter().filter_map(|id| closed(sheet.item(id)?)));
+            paths.push(outline);
             if self.of.is_some()
                 && let Some((_, [a, b])) = hover.and_then(|at| axis_at(cx, sheet, at))
                 && let Ok(over) = Motion::mirrored(a, b, TOL)
             {
-                let images: Vec<Laid> = shown.iter().filter_map(|path| over.path(path, TOL).ok()).collect();
-                shown.extend(images);
-                shown.extend(segment(a, b, TOL));
+                let images: Vec<Laid> = paths.iter().filter_map(|path| over.path(path, TOL).ok()).collect();
+                paths.extend(images);
+                paths.extend(segment(a, b, TOL));
             }
         }
-        let paint = |path| paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, Place::IDENTITY);
-        Draft { parts: shown.into_iter().map(paint).collect(), hidden: Vec::new() }
+        shown(None, paths.into_iter().map(|path| drawn(cx, path)))
     }
 }
 
-impl Tool for Revolve {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.pick(p.at, cx).unwrap_or_else(Outcome::refusal),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                Outcome::draft(self.drawn(cx, self.hover))
-            }
-            Event::Cancel => {
-                self.hover = None;
-                Outcome::draft(self.drawn(cx, None))
-            }
-            _ => Outcome::default(),
-        }
+impl Steps for Revolve {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
     }
 
-    fn act(&mut self, act: &Act, _cx: &mut Cx) -> Outcome {
-        if let Act::Text { text, .. } = act {
-            self.degrees = if text.is_empty() { WHOLE_TURN } else { json::from_str(text).unwrap_or(f64::NAN) };
-        }
-        Outcome::default()
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if take { self.pick(at, cx).unwrap_or_else(Outcome::refusal) } else { self.show(cx, Some(at)) }
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Text { text, .. } = act else { return Heard::Not };
+        self.degrees = if text.is_empty() { WHOLE_TURN } else { json::from_str(text).unwrap_or(f64::NAN) };
+        Heard::Done(Outcome::default())
     }
 
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.of = None;
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.of.is_some()
     }
 
@@ -193,13 +177,5 @@ impl Tool for Revolve {
         };
         let turned = Some(self.degrees).filter(|n| n.is_finite());
         Talk::new(wants).number(&["degrees"], "Turned", Number::angle(turned))
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

@@ -3,26 +3,24 @@
 //! follows every change of the drawing, and one undo takes both back.
 
 use crate::Command;
+use crate::cut::placed_path;
 use crate::fields;
+use crate::refs::TOL;
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
 use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Kind;
-use ludwig_book::model::{self, Anchor, Body, Definition, How, Item, ItemId, Path, Place, Sheet};
-use ludwig_book::{paint, placed};
+use ludwig_book::model::{Anchor, Body, Definition, How, Item, ItemId, Path, Sheet};
+use ludwig_book::placed;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-
-use crate::cut::placed_path;
-use crate::refs::TOL;
-use crate::tool::APERTURE_PX;
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Makes a solid of a closed path, by a height.",
@@ -168,75 +166,48 @@ pub(crate) fn on_figure(at: &Where) -> bool {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Extrude { depth: None, hover: None })
+    hand(Extrude { depth: None })
 }
 
 /// One pick on the outline makes the part, as deep as the number typed; a hover shows the outline and its holes.
 struct Extrude {
     depth: Option<f64>,
-    hover: Option<Point2>,
 }
 
-impl Extrude {
-    fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
+impl Steps for Extrude {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Curve
+    }
+
+    fn step(&mut self, Found { curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let found = figure(cx).and_then(|(sheet, frame)| {
-            let near = crate::cut::nearest(&crate::call::curves(cx), at, APERTURE_PX * cx.units_per_px).cloned()?;
-            let item = sheet.item(&near.item).ok_or(NOT_CLOSED)?;
-            Ok((sheet, frame, near.item, closed(item).ok_or(NOT_CLOSED)?))
+            let outline = curve?.item;
+            let around = sheet.item(&outline).and_then(closed).ok_or(NOT_CLOSED)?;
+            Ok((sheet, frame, outline, around))
         });
         let (sheet, frame, outline, around) = match found {
             Ok(found) => found,
-            Err(message) if place => return Outcome::refusal(message),
+            Err(message) if take => return Outcome::refusal(message),
             Err(_) => return Outcome::clear(),
         };
         let holes = holes(sheet, &outline.0, &around);
-        if place {
+        if take {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
             let def = part(cx, (sheet, frame), outline, holes, How::Depth(depth));
             return Outcome::commit(edit(cx, def));
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);
-        let shown = rings.map(|path| paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, Place::IDENTITY));
-        Outcome::draft(Draft { parts: shown.collect(), hidden: Vec::new() })
-    }
-}
-
-impl Tool for Extrude {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => {
-                self.hover = None;
-                Outcome::clear()
-            }
-            _ => Outcome::default(),
-        }
+        shown(None, rings.map(|path| drawn(cx, path)))
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        let Act::Text { text, .. } = act else { return Outcome::default() };
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Text { text, .. } = act else { return Heard::Not };
         self.depth = json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0);
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
-    }
-
-    fn status(&self) -> Status {
-        Status::default()
+        Heard::Again
     }
 
     fn talk(&self, at: &Where) -> Talk {
         let wants = if on_figure(at) { "Type the depth, then pick the outline" } else { NO_FIGURE };
         Talk::new(wants).number(&["depth"], "Depth", Number::length(self.depth))
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

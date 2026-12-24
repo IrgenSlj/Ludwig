@@ -6,12 +6,16 @@ use crate::call::curves;
 use crate::cut::nearest;
 use crate::mark;
 use crate::refs::{CurveRef, Curves, Ref};
-use crate::tool::{APERTURE_PX, picked, target};
-use ludwig_book::paint::Part;
+use crate::tool::{APERTURE_PX, add, picked, target};
+use crate::touch::{Touch, then};
+use ludwig_book::model;
+use ludwig_book::model::ItemId;
+use ludwig_book::paint::{self, Part};
+use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 
 /// What a step takes from under the pointer.
 pub(crate) enum Takes {
@@ -82,11 +86,42 @@ pub(crate) trait Steps {
         Heard::Not
     }
 
-    /// Lets go what was picked.
-    fn forget(&mut self);
+    /// Lets go what was picked. A tool that takes one thing at a time holds nothing.
+    fn forget(&mut self) {}
 
     /// Whether anything is picked.
-    fn begun(&self) -> bool;
+    fn begun(&self) -> bool {
+        false
+    }
+
+    /// A drag from `from`, where it does more than a pick at its end; `take` when it ends.
+    fn drag(&mut self, _from: Point2, _to: Point2, _take: bool, _cx: &mut Cx) -> Option<Outcome> {
+        None
+    }
+
+    /// Whether a press picks as it goes down, so a drag picks at both its ends.
+    fn pressed(&self) -> bool {
+        false
+    }
+
+    /// The field the tool types in after its last pick.
+    fn field(&mut self) -> Option<&mut Dimensioner> {
+        None
+    }
+
+    /// The same, to read.
+    fn written(&self) -> Option<&Dimensioner> {
+        None
+    }
+
+    /// What was selected when the tool was taken up.
+    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
+        None
+    }
+
+    fn selection(&self) -> Vec<ItemId> {
+        Vec::new()
+    }
 
     fn status(&self) -> Status {
         Status::default()
@@ -100,15 +135,19 @@ pub(crate) struct Hand<T> {
     steps: T,
     /// Where the pointer was last, or a finger.
     over: Option<Point2>,
+    /// Where the press that is down began.
+    from: Option<Point2>,
+    touch: Touch,
 }
 
 /// A tool of these steps, for the catalogue.
 pub(crate) fn hand<T: Steps + 'static>(steps: T) -> Box<dyn Tool> {
-    Box::new(Hand { steps, over: None })
+    Box::new(Hand { steps, over: None, from: None, touch: Touch::default() })
 }
 
 impl<T: Steps> Hand<T> {
     fn go(&mut self, at: Point2, take: bool, cx: &mut Cx) -> Outcome {
+        self.over = Some(at);
         let found = Found::by(at, &self.steps.takes(cx), cx);
         self.steps.step(found, take, cx)
     }
@@ -119,6 +158,16 @@ impl<T: Steps> Hand<T> {
     }
 }
 
+/// A path as it would be drawn, in the pen in hand.
+pub(crate) fn drawn(cx: &Cx, path: Path) -> Part {
+    paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, model::Place::IDENTITY)
+}
+
+/// The path drawn.
+pub(crate) fn kept(cx: &mut Cx, path: Path) -> Outcome {
+    Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
+}
+
 /// What a step shows: its mark, and what it would make.
 pub(crate) fn shown(mark: Option<Part>, made: impl IntoIterator<Item = Part>) -> Outcome {
     Outcome::draft(Draft { parts: made.into_iter().chain(mark).collect(), hidden: Vec::new() })
@@ -126,14 +175,32 @@ pub(crate) fn shown(mark: Option<Part>, made: impl IntoIterator<Item = Part>) ->
 
 impl<T: Steps> Tool for Hand<T> {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        if let Some(field) = self.steps.field().filter(|f| f.busy()) {
+            // A press elsewhere keeps what is typed; its release picks.
+            return if let Event::Begin { .. } = ev { field.finish(cx) } else { Outcome::default() };
+        }
+        if self.steps.pressed() {
+            let points = self.touch.points(ev, cx.units_per_px).into_iter().flatten();
+            let out = points.fold(Outcome::default(), |out, (at, take)| then(out, self.go(at, take, cx)));
+            return if let Event::Cancel = ev { self.again(cx) } else { out };
+        }
+        let from = self.from;
+        if matches!(ev, Event::End { .. } | Event::Cancel) {
+            self.from = None;
+        }
         match *ev {
-            Event::End { p, .. } => {
-                self.over = Some(p.at);
-                self.go(p.at, true, cx)
+            Event::Begin { p, .. } => {
+                self.from = Some(p.at);
+                Outcome::default()
+            }
+            Event::End { p, tap } => {
+                let dragged = from.filter(|_| tap.is_none()).and_then(|from| self.steps.drag(from, p.at, true, cx));
+                dragged.unwrap_or_else(|| self.go(p.at, true, cx))
             }
             Event::Move { p } | Event::Hover { p } => {
                 self.over = Some(p.at);
-                self.go(p.at, false, cx)
+                let dragged = from.and_then(|from| self.steps.drag(from, p.at, false, cx));
+                dragged.unwrap_or_else(|| self.go(p.at, false, cx))
             }
             // Two fingers to zoom, or a palm: what was picked before stays.
             Event::Cancel => self.again(cx),
@@ -142,6 +209,9 @@ impl<T: Steps> Tool for Hand<T> {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        if let Some(field) = self.steps.field().filter(|f| f.busy()) {
+            return field.act(act, cx);
+        }
         match self.steps.heard(act, cx) {
             Heard::Not => Outcome::default(),
             Heard::Again => self.again(cx),
@@ -149,26 +219,39 @@ impl<T: Steps> Tool for Hand<T> {
         }
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
+    fn hand(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        self.steps.items().map_or_else(Outcome::default, |own| {
+            *own = items;
+            Outcome::clear()
+        })
+    }
+
+    fn selection(&self) -> Vec<ItemId> {
+        self.steps.selection()
+    }
+
+    fn finish(&mut self, cx: &mut Cx) -> Outcome {
+        self.steps.forget();
+        self.over = None;
+        self.steps.field().map_or_else(Outcome::clear, |field| field.finish(cx))
     }
 
     fn abort(&mut self) -> Outcome {
         self.steps.forget();
         self.over = None;
-        Outcome::clear()
+        self.steps.field().map_or_else(Outcome::clear, Tool::abort)
     }
 
     fn busy(&self) -> bool {
-        self.steps.begun()
+        self.steps.begun() || self.steps.written().is_some_and(Tool::busy)
     }
 
     fn status(&self) -> Status {
-        self.steps.status()
+        self.steps.written().filter(|f| f.busy()).map_or_else(|| self.steps.status(), Tool::status)
     }
 
     fn talk(&self, at: &Where) -> Talk {
-        self.steps.talk(at)
+        self.steps.written().filter(|f| f.busy()).map_or_else(|| self.steps.talk(at), |field| field.talk(at))
     }
 
     fn latching(&self) -> bool {

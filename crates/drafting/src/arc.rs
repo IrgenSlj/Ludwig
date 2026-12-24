@@ -4,12 +4,10 @@ use crate::CONTROLS;
 use crate::Command;
 use crate::fields;
 use crate::refs::{Ref, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, kept, shown};
 use crate::tool::{SAME, add};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::model;
-use ludwig_book::paint;
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::build::{Side, arc_radius, arc_through};
@@ -146,7 +144,7 @@ impl ArcTool {
         match arc {
             Ok(arc) => {
                 self.refs.clear();
-                Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), arc)])
+                kept(cx, arc)
             }
             Err(why) => Outcome::refusal(refusal(why)),
         }
@@ -180,8 +178,7 @@ impl Steps for ArcTool {
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
                     mark = None;
                 }
-                let body = ludwig_book::model::Path::new(arc, cx.nib());
-                made = Some(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
+                made = Some(drawn(cx, arc));
             }
         } else if take && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {
             self.refs.push(of);

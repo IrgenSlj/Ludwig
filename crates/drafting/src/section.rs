@@ -11,6 +11,7 @@ use crate::Command;
 use crate::HATCH_CONTROLS;
 use crate::fields;
 use crate::region::{region, region_at};
+use crate::steps::{Found, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
 use ludwig_book::json::{Fields, Value};
@@ -22,7 +23,7 @@ use ludwig_ops::table::shared;
 use ludwig_plane::region::Region;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+use ludwig_sketchbook::tool::{Cx, Outcome, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Fills a closed area with the drawing of a material, as cut.",
@@ -67,7 +68,7 @@ pub(crate) fn hatch_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
 }
 
 pub(crate) fn hatch_tool() -> Box<dyn Tool> {
-    Box::new(SectionHatch::default())
+    hand(SectionHatch::default())
 }
 
 /// A pick inside a region hatches it; the hover shows the hatch it would lay.
@@ -77,45 +78,32 @@ struct SectionHatch {
     shown: Option<(Hatch, Pen, Vec<Part>)>,
 }
 
-impl Tool for SectionHatch {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
-        let f = match region(cx, p) {
+impl Steps for SectionHatch {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        let f = match region(cx, at) {
             Ok(r) => lay(&r, cx.style.material, cx),
-            Err(miss) if pick => return Outcome::refusal(miss.hand()),
+            Err(miss) if take => return Outcome::refusal(miss.hand()),
             Err(_) => return Outcome::clear(),
         };
-        if pick {
-            return match keep(f, cx) {
-                Ok(edit) => Outcome::commit(vec![edit]),
-                Err(why) => Outcome::refusal(why),
-            };
+        if take {
+            return keep(f, cx).map_or_else(Outcome::refusal, |edit| Outcome::commit(vec![edit]));
         }
         let pen = cx.style.pen;
         if let Some((_, _, parts)) = self.shown.as_ref().filter(|(g, p, _)| *g == f && *p == pen) {
-            return Outcome::draft(Draft { parts: parts.clone(), ..Draft::default() });
+            return shown(None, parts.clone());
         }
         let mut parts = paint::hatch(&f, pen, &|p| p, 1.0);
         let colour = paint::colour(pen);
         parts.extend(hatch::drawn(&f, f.scale).into_iter().map(|r| Part { geom: Geom::Frame(r), colour }));
         self.shown = Some((f, pen, parts.clone()));
-        Outcome::draft(Draft { parts, ..Draft::default() })
+        shown(None, parts)
     }
 
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new("Pick inside a closed shape to hatch it")
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

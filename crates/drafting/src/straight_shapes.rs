@@ -3,12 +3,11 @@
 use crate::CONTROLS;
 use crate::Command;
 use crate::fields;
-use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::tool::{add, picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, kept, shown};
+use crate::tool::add;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::{model, paint};
 use ludwig_math::tol::EXTENT;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular_polygon};
@@ -17,7 +16,7 @@ use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const RECTANGLE_COMMAND: Command = Command::new(
     "A closed rectangle, straight or turned.",
@@ -150,12 +149,11 @@ struct Shapes {
     refs: Vec<Ref>,
     // Invalid text holds placement until the count is completed or corrected.
     count_valid: bool,
-    over: Option<Point2>,
 }
 
 impl Shapes {
     fn boxed(shape: Shape) -> Box<dyn Tool> {
-        Box::new(Self { shape, refs: Vec::new(), count_valid: true, over: None })
+        hand(Self { shape, refs: Vec::new(), count_valid: true })
     }
 }
 
@@ -167,88 +165,59 @@ pub(crate) fn polygon_tool() -> Box<dyn Tool> {
     Shapes::boxed(Shape::Polygon { sides: DEFAULT_SIDES, radius: PolygonRadius::Inscribed })
 }
 
-impl Shapes {
-    fn again(&mut self, cx: &mut Cx) -> Outcome {
-        self.over.map_or_else(Outcome::clear, |at| self.go(at, false, cx))
+impl Steps for Shapes {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(None)
     }
 
-    fn go(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
-        let (curves, hit) = target(p, cx, None, &[]);
-        let (at, reference) = picked(p, &curves, hit.as_ref());
-        let Ok(mut points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
-        let mut draft = Draft::default();
-        let marked = hit.map(|s| mark::mark(&s, cx.units_per_px));
-        let needed = self.shape.witnesses();
+    fn step(&mut self, Found { at, of, curves, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        let Ok(mut points) = crate::refs::points(&curves, &self.refs, TOL) else {
+            self.forget();
+            return Outcome::clear();
+        };
         points.push(at);
-        let pen = cx.style.pen;
-        let scale = cx.nib();
-        if points.len() == needed {
-            if !self.count_valid {
-                return if pick {
+        let last = points.len() == self.shape.witnesses();
+        let path = match points[..] {
+            _ if last && !self.count_valid => {
+                return if take {
                     Outcome::refusal("enter a polygon side count between 3 and 65535")
                 } else {
-                    draft.parts.extend(marked);
-                    Outcome::draft(draft)
+                    shown(mark, None)
                 };
             }
-            match self.shape.build(&points) {
-                Ok(path) if pick => {
-                    self.refs.clear();
-                    return Outcome::commit(vec![add(cx, pen, scale, path)]);
-                }
-                Ok(path) => draft.parts.push(paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY)),
-                Err(r) if pick => return Outcome::refusal(refusal(r.why)),
-                Err(_) => {}
-            }
-        } else {
-            if let [a, b] = points.as_slice() {
-                match crate::refs::segment(*a, *b, TOL) {
-                    Ok(path) => {
-                        draft.parts.push(paint::path(&model::Path::new(path, scale), pen, model::Place::IDENTITY))
-                    }
-                    Err(r) if pick => return Outcome::refusal(refusal(r.why)),
-                    Err(_) => {
-                        draft.parts.extend(marked);
-                        return Outcome::draft(draft);
-                    }
-                }
-            }
-            if pick {
-                if !(at.x.abs() <= EXTENT && at.y.abs() <= EXTENT) {
-                    return Outcome::refusal(refusal(Refusal::OutOfSpace));
-                }
-                self.refs.push(reference);
-            }
-        }
-        draft.parts.extend(marked);
-        Outcome::draft(draft)
-    }
-}
-
-impl Tool for Shapes {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
+            _ if last => Some(self.shape.build(&points)),
+            [a, b] => Some(crate::refs::segment(a, b, TOL)),
+            _ => None,
         };
-        self.over = Some(p);
-        self.go(p, pick, cx)
+        let path = match path.transpose() {
+            Ok(Some(path)) if take && last => {
+                self.forget();
+                return kept(cx, path);
+            }
+            Err(r) if take => return Outcome::refusal(refusal(r.why)),
+            path => path.ok().flatten(),
+        };
+        if take {
+            if !(at.x.abs() <= EXTENT && at.y.abs() <= EXTENT) {
+                return Outcome::refusal(refusal(Refusal::OutOfSpace));
+            }
+            self.refs.push(of);
+        }
+        shown(mark, path.map(|path| drawn(cx, path)))
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Measure(height) if let Shape::SideHeight = self.shape => {
                 let points = crate::refs::points(&crate::call::curves(cx), &self.refs, TOL);
-                let Ok(&[a, b]) = points.as_deref() else { return Outcome::default() };
-                match self.shape.build(&[a, b, raised(a, b, *height, cx.aim.at())]) {
+                let Ok(&[a, b]) = points.as_deref() else { return Heard::Not };
+                Heard::Done(match self.shape.build(&[a, b, raised(a, b, *height, cx.aim.at())]) {
                     Ok(path) => {
-                        self.refs.clear();
-                        Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
+                        self.forget();
+                        kept(cx, path)
                     }
                     Err(r) => Outcome::refusal(refusal(r.why)),
-                }
+                })
             }
             Act::Cycle => {
                 self.shape = match self.shape {
@@ -265,31 +234,23 @@ impl Tool for Shapes {
                         },
                     },
                 };
-                self.again(cx)
+                Heard::Again
             }
             Act::Text { text, .. } if let Shape::Polygon { sides, .. } = &mut self.shape => {
                 let count = text.parse::<u16>().ok().filter(|n| *n >= 3);
                 self.count_valid = count.is_some();
-                if let Some(count) = count {
-                    *sides = count;
-                }
-                self.again(cx)
+                *sides = count.unwrap_or(*sides);
+                Heard::Again
             }
-            _ => Outcome::default(),
+            _ => Heard::Not,
         }
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.refs.clear();
-        self.over = None;
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         !self.refs.is_empty()
     }
 
@@ -322,13 +283,5 @@ impl Tool for Shapes {
             "Sides",
             sides,
         )
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

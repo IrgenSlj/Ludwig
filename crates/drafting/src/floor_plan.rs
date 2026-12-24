@@ -5,6 +5,7 @@
 use crate::Command;
 use crate::fields;
 use crate::section_line::{Kind, make, ready};
+use crate::steps::{Found, Heard, Steps, Takes, hand};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
@@ -13,7 +14,7 @@ use ludwig_book::section::{self, Shows};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Cuts the solids level at a height: a plan that follows them.",
@@ -55,7 +56,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 struct FloorPlan(Option<f64>);
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(FloorPlan(Some(USUAL)))
+    hand(FloorPlan(Some(USUAL)))
 }
 
 impl FloorPlan {
@@ -68,36 +69,28 @@ impl FloorPlan {
     }
 }
 
-impl Tool for FloorPlan {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match ev {
-            Event::End { .. } => self.done(self.0, cx),
-            Event::Cancel => Outcome::clear(),
-            _ => Outcome::default(),
-        }
+impl Steps for FloorPlan {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, _found: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if take { self.done(self.0, cx) } else { Outcome::default() }
+    }
+
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
                 self.0 = json::from_str::<f64>(text).ok().filter(|n| n.is_finite());
-                Outcome::default()
+                Heard::Done(Outcome::default())
             }
-            Act::Measure(height) => self.done(Some(*height), cx),
-            _ => Outcome::default(),
+            Act::Measure(height) => Heard::Done(self.done(Some(*height), cx)),
+            _ => Heard::Not,
         }
     }
 
     fn talk(&self, _at: &Where) -> Talk {
         let talk = Talk::new("Click to cut the solids at this height").step(Step::Own("Height"));
         talk.number(&["level"], "Height", Number::length(self.0))
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

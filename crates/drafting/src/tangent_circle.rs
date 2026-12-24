@@ -152,7 +152,6 @@ enum Radius {
 pub(crate) struct Pointer {
     picks: Vec<Pick>,
     radius: Radius,
-    cursor: Option<Point2>,
 }
 
 impl Pointer {
@@ -162,10 +161,9 @@ impl Pointer {
 
     pub(crate) fn clear(&mut self) {
         self.picks.clear();
-        self.cursor = None;
     }
 
-    pub(crate) fn radius(&mut self, text: &str, cx: &mut Cx) -> Outcome {
+    pub(crate) fn radius(&mut self, text: &str) {
         let text = text.trim();
         self.radius = if text.is_empty() {
             Radius::Cursor
@@ -175,7 +173,6 @@ impl Pointer {
                 _ => Radius::Invalid,
             }
         };
-        self.cursor.map_or_else(Outcome::clear, |at| self.point(at, false, cx))
     }
 
     /// The radius typed; none while the pointer says.
@@ -184,7 +181,6 @@ impl Pointer {
     }
 
     pub(crate) fn point(&mut self, at: Point2, pick: bool, cx: &mut Cx) -> Outcome {
-        self.cursor = Some(at);
         let curves = crate::call::curves(cx);
         let mut draft = Draft::default();
         let place = pick && self.picks.len() == 2;

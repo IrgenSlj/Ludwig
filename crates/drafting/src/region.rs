@@ -18,21 +18,20 @@ use crate::CONTROLS;
 use crate::Command;
 use crate::fields;
 use crate::refs::{Curves, Ref, TOL};
+use crate::steps::{Found, Steps, Takes, drawn, hand, shown};
 use crate::tool::add;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Value};
-use ludwig_book::model::{self, Place};
 use ludwig_book::paint;
 use ludwig_book::scale;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::{Curve, Refusal as CurveRefusal};
 use ludwig_plane::graph::Refusal;
-use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+use ludwig_sketchbook::tool::{Cx, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const BOUNDARY_COMMAND: Command = Command::new(
@@ -163,25 +162,23 @@ pub(crate) fn area_read(args: &Value, cx: &mut Cx) -> Result<Vec<Measure>, Strin
 }
 
 pub(crate) fn boundary_tool() -> Box<dyn Tool> {
-    Box::new(Boundary)
+    hand(Boundary)
 }
 
 /// A pick inside a region keeps its loops; the hover shows them.
 struct Boundary;
 
-impl Tool for Boundary {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
+impl Steps for Boundary {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let (pen, scale) = (cx.style.pen, cx.nib());
-        match region(cx, p) {
-            Ok(r) if pick => Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
-            Ok(r) => Outcome::draft(Draft { parts: loops(r.loops, cx), ..Draft::default() }),
-            Err(miss) if pick => Outcome::refusal(miss.hand()),
+        match region(cx, at) {
+            Ok(r) if take => Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()),
+            Ok(r) => shown(None, r.loops.into_iter().map(|path| drawn(cx, path))),
+            Err(miss) if take => Outcome::refusal(miss.hand()),
             Err(_) => Outcome::clear(),
         }
     }
@@ -189,62 +186,37 @@ impl Tool for Boundary {
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new("Pick inside a closed shape to draw its edge")
     }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
-    }
-}
-
-/// A face's loops as a hover draws them, in the pen.
-fn loops(paths: Vec<Path>, cx: &Cx) -> Vec<paint::Part> {
-    let (pen, scale) = (cx.style.pen, cx.nib());
-    paths.into_iter().map(|path| paint::path(&model::Path::new(path, scale), pen, Place::IDENTITY)).collect()
 }
 
 pub(crate) fn area_tool() -> Box<dyn Tool> {
-    Box::new(Area)
+    hand(Area)
 }
 
 /// A hover over a region shows its loops and, where the sheet is to scale, its area beside the pointer; a pick keeps
 /// nothing, and one in no region is refused.
 struct Area;
 
-impl Tool for Area {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
-        let r = match region(cx, p) {
+impl Steps for Area {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Side
+    }
+
+    fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        let r = match region(cx, at) {
             Ok(r) => r,
-            Err(miss) if pick => return Outcome::refusal(miss.hand()),
+            Err(miss) if take => return Outcome::refusal(miss.hand()),
             Err(_) => return Outcome::clear(),
         };
         let real = cx.active().and_then(|s| s.head.anchor.world_per_unit());
-        let mut parts = loops(r.loops, cx);
-        if let Some(k) = real {
+        let text = real.map(|k| {
             let em = 16.0 * cx.units_per_px;
-            let text = scale::area(r.moments.area * k * k);
-            parts.extend(paint::label(text, p + Vec2::new(em, 2.0 * em), cx.style.pen, cx.units_per_px));
-        }
-        Outcome::draft(Draft { parts, ..Draft::default() })
+            let area = scale::area(r.moments.area * k * k);
+            paint::label(area, at + Vec2::new(em, 2.0 * em), cx.style.pen, cx.units_per_px)
+        });
+        shown(None, r.loops.into_iter().map(|path| drawn(cx, path)).chain(text.into_iter().flatten()))
     }
 
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new("Point inside a closed shape to read its area")
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

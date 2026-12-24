@@ -2,12 +2,10 @@
 use crate::CONTROLS;
 use crate::Command;
 use crate::fields;
-use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::tool::{SAME, add, picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, kept, shown};
+use crate::tool::{SAME, add};
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::model;
-use ludwig_book::paint;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
@@ -15,7 +13,7 @@ use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "A circle by its middle and radius, by points on it, or touching curves.",
@@ -135,12 +133,11 @@ impl Mode {
 struct CircleTool {
     mode: Mode,
     refs: Vec<Ref>,
-    over: Option<Point2>,
     tangent: crate::tangent_circle::Pointer,
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::<CircleTool>::default()
+    hand(CircleTool::default())
 }
 
 impl CircleTool {
@@ -148,94 +145,67 @@ impl CircleTool {
         match path {
             Ok(path) => {
                 self.refs.clear();
-                Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
+                kept(cx, path)
             }
             Err(why) => Outcome::refusal(refusal(why)),
         }
     }
 }
 
-impl CircleTool {
-    fn again(&mut self, cx: &mut Cx) -> Outcome {
-        self.over.map_or_else(Outcome::clear, |at| self.go(at, false, cx))
+impl Steps for CircleTool {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        if matches!(self.mode, Mode::TangentRadius | Mode::ThreeTangents) { Takes::Side } else { Takes::Place(None) }
     }
 
-    fn go(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
-        if matches!(self.mode, Mode::TangentRadius) {
-            return self.tangent.point(p, pick, cx);
+    fn step(&mut self, Found { at, of, curves, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        match self.mode {
+            Mode::TangentRadius => return self.tangent.point(at, take, cx),
+            Mode::ThreeTangents => return self.tangent.three(at, take, cx),
+            _ => {}
         }
-        if matches!(self.mode, Mode::ThreeTangents) {
-            return self.tangent.three(p, pick, cx);
-        }
-        let (curves, hit) = target(p, cx, None, &[]);
-        let (at, reference) = picked(p, &curves, hit.as_ref());
-        let points = crate::refs::points(&curves, &self.refs, TOL).unwrap_or_default();
-        let mut draft = Draft::default();
-        if pick && points.len() + 1 < self.mode.count() {
-            if points.iter().all(|p| p.distance(at) > TOL.mm()) {
-                self.refs.push(reference);
-            } else if cx.aim.exact {
+        let mut points = crate::refs::points(&curves, &self.refs, TOL).unwrap_or_default();
+        if points.len() + 1 < self.mode.count() {
+            if take && points.iter().all(|p| p.distance(at) > TOL.mm()) {
+                self.refs.push(of);
+            } else if take && cx.aim.exact {
                 return Outcome::refusal(SAME);
             }
+            return shown(mark, None);
         }
-        if points.len() + 1 == self.mode.count() {
-            let mut points = points;
-            points.push(at);
-            let path = self.mode.path(&points);
-            if pick && (path.is_ok() || cx.aim.exact) {
-                return self.keep(path, cx);
-            }
-            if let Ok(path) = path {
-                let body = ludwig_book::model::Path::new(path, cx.nib());
-                draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
-            }
+        points.push(at);
+        let path = self.mode.path(&points);
+        if take && (path.is_ok() || cx.aim.exact) {
+            return self.keep(path, cx);
         }
-        draft.parts.extend(hit.iter().map(|s| mark::mark(s, cx.units_per_px)));
-        Outcome::draft(draft)
-    }
-}
-
-impl Tool for CircleTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        let (p, pick) = match *ev {
-            Event::End { p, .. } => (p.at, true),
-            Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return Outcome::clear(),
-            _ => return Outcome::default(),
-        };
-        self.over = Some(p);
-        self.go(p, pick, cx)
+        shown(mark, path.ok().map(|path| drawn(cx, path)))
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Cycle => {
                 self.mode = self.mode.next();
                 self.tangent = crate::tangent_circle::Pointer::default();
-                self.refs.clear();
-                self.again(cx)
+                self.forget();
+                Heard::Again
             }
-            Act::Text { text, .. } if matches!(self.mode, Mode::TangentRadius) => self.tangent.radius(text, cx),
+            Act::Text { text, .. } if matches!(self.mode, Mode::TangentRadius) => {
+                self.tangent.radius(text);
+                Heard::Again
+            }
             Act::Measure(radius) if let (Mode::Center, [center]) = (self.mode, &self.refs[..]) => {
                 let center = crate::call::curves(cx).resolve(center, TOL).ok_or(Refusal::Degenerate);
-                self.keep(center.and_then(|c| Circle::new(c, *radius, TOL)).and_then(circle_path), cx)
+                Heard::Done(self.keep(center.and_then(|c| Circle::new(c, *radius, TOL)).and_then(circle_path), cx))
             }
-            _ => Outcome::default(),
+            _ => Heard::Not,
         }
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.refs.clear();
         self.tangent.clear();
-        self.over = None;
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         !self.refs.is_empty() || self.tangent.busy()
     }
 
@@ -265,13 +235,5 @@ impl Tool for CircleTool {
             }
             _ => talk,
         }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }
