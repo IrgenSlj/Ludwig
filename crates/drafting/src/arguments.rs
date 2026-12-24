@@ -75,7 +75,8 @@ const ROWS: &[(&str, &[&str])] = &[
     ("split", &["part", "by_line", "keep", "name"]),
     ("shell", &["part", "thick", "open"]),
     ("rim", &["part", "face", "round", "cut"]),
-    ("describe", &["part", "name", "role", "about"]),
+    ("level", &["name", "level", "rename", "remove"]),
+    ("describe", &["part", "place", "name", "number", "role", "material", "layer", "on_level", "about"]),
     ("edit_paper", &["format", "landscape", "scale"]),
     ("group", &["items"]),
     ("ungroup", &["items"]),
@@ -201,7 +202,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "level",
-        r#"{"type":"number","description":"How high over the figure's plane the parts are cut, in mm: 1000 when left out."}"#,
+        r#"{"type":"number","description":"In mm. For a floor plan, how high over the figure's plane the parts are cut: 1000 when left out. For a level, how high over the model's zero it lies."}"#,
     ),
     (
         "by_line",
@@ -213,7 +214,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "about",
-        r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"description":"Such as Fire rating or Supplier."},"to":{"type":["string","number","boolean","null"],"description":"null takes the property away."}},"required":["name","to"],"additionalProperties":false},"description":"What is known of the part, by name. Those not listed stay."}"#,
+        r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"description":"Such as Fire rating or Supplier."},"to":{"type":["string","number","boolean","null"],"description":"A number with its unit is a measure: 30 min, 2.1 m, 0.18 W/m²K. null takes the property away."}},"required":["name","to"],"additionalProperties":false},"description":"What is known of the part, by name. Those not listed stay."}"#,
     ),
     (
         "keep",
@@ -233,7 +234,18 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     ("project", r#"{"type":"string"}"#),
     ("drawn_by", r#"{"type":"string"}"#),
-    ("number", r#"{"type":"string","description":"The drawing's number, such as A-101."}"#),
+    (
+        "number",
+        r#"{"type":["string","null"],"description":"The drawing's number, such as A-101; for a part or one place of it, its own, such as D-04. null takes a part's away."}"#,
+    ),
+    (
+        "place",
+        r#"{"type":"integer","minimum":0,"description":"The number of one place of the part, as inspect gives it: what is said is of that one alone, and null has it as its part again. Omit it for all of them."}"#,
+    ),
+    (
+        "on_level",
+        r#"{"type":["string","null"],"description":"The name of the level the part stands on. Omit it where the height of its foot tells; null has that tell again."}"#,
+    ),
     ("revision", r#"{"type":"string"}"#),
     (
         "date",
@@ -433,7 +445,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "material",
-        r#"{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"],"description":"The section's material, by its catalogue name."}"#,
+        r#"{"anyOf":[{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"]},{"type":"null"}],"description":"What the section or the part is of, by its catalogue name. For a part, null for none."}"#,
     ),
     ("base", r##"{"$ref":"#/$defs/ref"}"##),
     ("target", r##"{"$ref":"#/$defs/ref"}"##),

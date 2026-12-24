@@ -153,7 +153,8 @@ pub static SETBACK: C = op("setback", "Setback", F::Building, T::Make, "SB");
 pub static ENVELOPE: C = op("envelope", "Envelope", F::Building, T::Make, "ENV");
 pub static FLOORS: C = op("floors", "Floors", F::Building, T::Make, "FL");
 pub static GRID: C = op("grid", "Grid", F::Building, T::Make, "GR");
-pub static LEVEL: C = op("level", "Level", F::Building, T::Make, "LV");
+/// Names a height, on which the parts of a building stand (G2).
+pub static LEVEL: C = C::new("level", "Level", F::Building, T::Make, L::Instant).alias("LV").needs(Needs::WRITE);
 
 /// An arrow to a thing, with words about it.
 pub static LEADER: C = op("leader", "Leader", F::Document, T::Draw, "LE").keys(&[Key::canvas_shift("t")]);

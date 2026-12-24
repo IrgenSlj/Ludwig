@@ -51,6 +51,7 @@ use ludwig_book::eye::EyeId;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
+use ludwig_book::level::LevelId;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::paint::Part;
@@ -206,6 +207,11 @@ impl Ids {
     /// A fresh id for a kept view of `book`.
     pub fn eye(&mut self, book: &Book) -> EyeId {
         EyeId(self.free(|id| book.eye(&EyeId(id.into())).is_none()))
+    }
+
+    /// A fresh id for a level of `book`.
+    pub fn level(&mut self, book: &Book) -> LevelId {
+        LevelId(self.free(|id| book.level(&LevelId(id.into())).is_none()))
     }
 
     fn free(&mut self, free: impl Fn(&str) -> bool) -> String {

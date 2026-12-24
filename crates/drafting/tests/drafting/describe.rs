@@ -81,3 +81,94 @@ fn a_new_part_is_what_the_layer_of_its_outline_says() {
     call(&mut r, "extrude", r#"{"outline":"outline","depth":90,"holes":[]}"#);
     assert_eq!(leaf(&r).1.about.role, Some(Role::Door));
 }
+
+/// Three columns of one record: what is said without a place is said of all of them.
+fn columns() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let origins = "[[0,0,0],[3000,0,0],[0,0,2800]]";
+    let args = r#"{"outline":"outline","depth":90,"holes":[],"name":"Column","origins":AT}"#.replace("AT", origins);
+    call(&mut r, "extrude", &args);
+    r
+}
+
+#[test]
+fn a_part_gets_a_number_a_material_a_layer_and_a_level_and_one_place_what_is_its_own() {
+    let mut r = columns();
+    let id = leaf(&r).0;
+    let say = |r: &mut Rig, more: &str| call(r, "describe", &format!(r#"{{"part":"{id}",{more}}}"#));
+    call(&mut r, "level", r#"{"name":"Ground","level":0}"#);
+    call(&mut r, "level", r#"{"name":"First","level":2800}"#);
+    let said = say(&mut r, r#""number":"C","role":"column","material":"LW-CONCRETE","layer":"Structure""#);
+    for part in ["Column has the number C", "is a column", "is of LW-CONCRETE", "lies on Structure"] {
+        assert!(said.contains(part), "{said}");
+    }
+    let said = say(
+        &mut r,
+        r#""place":1,"number":"C2","material":"LW-METAL","on_level":"first","about":[{"name":"Rating","to":"R 30"}]"#,
+    );
+    assert!(said.contains("Column, place 2, has the number C2"), "{said}");
+    let found = |r: &Rig, question: &str| -> Vec<u32> {
+        let book = r.pad.book();
+        let found = book.asked(&json::from_str(question).unwrap());
+        found.into_iter().flat_map(|(_, at)| at).map(|p| p.0).collect()
+    };
+    assert_eq!(
+        found(&r, r#"{"material":"LW-CONCRETE","layer":"structure"}"#),
+        Vec::<u32>::new(),
+        "a name is as written"
+    );
+    assert_eq!(found(&r, r#"{"material":"LW-CONCRETE","layer":"Structure"}"#), [0, 2]);
+    assert_eq!(found(&r, r#"{"role":"column","level":"First"}"#), [1, 2]);
+    assert_eq!(found(&r, r#"{"number":"C2","props":{"Rating":"R 30"}}"#), [1]);
+
+    // Null takes the place's own away, and it is as its part again.
+    say(&mut r, r#""place":1,"number":null,"material":null,"on_level":null"#);
+    assert_eq!(found(&r, r#"{"number":"C","material":"LW-CONCRETE","level":"Ground"}"#), [0, 1]);
+    let book = r.pad.book();
+    assert_eq!(book.live_layers().filter(|l| l.def.name == "Structure").count(), 1);
+}
+
+#[test]
+fn a_value_is_read_as_it_is_typed_by_a_program_too() {
+    let mut r = rig();
+    let id = leaf(&r).0;
+    let args = r#"{"part":"ID","about":[{"name":"Time","to":"30 min"},{"name":"U","to":{"value":0.18,"unit":"W/m²K"}},{"name":"Glazed","to":"yes"}]}"#;
+    let said = call(&mut r, "describe", &args.replace("ID", &id));
+    assert!(said.contains("Time: 30 min") && said.contains("U: 0.18 W/m²K"), "{said}");
+    let props = leaf(&r).1.about.props;
+    assert_eq!(props.get("Time").map(Said::shown).as_deref(), Some("30 min"));
+    assert!(matches!(props.get("Time"), Some(Said::Measure(_))) && matches!(props.get("U"), Some(Said::Measure(_))));
+    assert_eq!(props.get("Glazed"), Some(&Said::Yes(true)));
+}
+
+#[test]
+fn a_place_a_level_or_a_material_that_is_not_there_is_told() {
+    let mut r = columns();
+    let id = leaf(&r).0;
+    call(&mut r, "level", r#"{"name":"Ground","level":0}"#);
+    for (more, why) in [
+        (r#""place":7,"number":"C""#, "no place 7"),
+        (r#""place":1,"name":"Post""#, "called as its part"),
+        (r#""on_level":"Roof""#, "Ground"),
+        (r#""material":"LW-JELLY""#, "LW-JELLY"),
+        (r#""number":" ""#, "number"),
+    ] {
+        let said = propose(&mut r, "describe", &format!(r#"{{"part":"{id}",{more}}}"#)).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
+}
+
+#[test]
+fn a_level_is_named_moved_and_removed_by_its_name() {
+    let mut r = framed();
+    assert!(call(&mut r, "level", r#"{"name":"First","level":2800}"#).contains("names the level First"));
+    call(&mut r, "level", r#"{"name":"first","level":2900}"#);
+    call(&mut r, "level", r#"{"name":"First","rename":"Upper"}"#);
+    let levels = |r: &Rig| r.pad.book().live_levels().map(|l| (l.def.name.clone(), l.def.height)).collect::<Vec<_>>();
+    assert_eq!(levels(&r), [("Upper".to_owned(), 2900.0)]);
+    let said = propose(&mut r, "level", r#"{"name":"Roof"}"#).unwrap_err();
+    assert!(said.contains("Upper") && said.contains("level"), "{said}");
+    call(&mut r, "level", r#"{"name":"Upper","remove":true}"#);
+    assert_eq!(levels(&r), []);
+}

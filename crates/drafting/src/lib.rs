@@ -31,6 +31,7 @@ mod lamp;
 mod laser;
 mod lay_out;
 mod layers;
+mod levels;
 mod look;
 pub mod mark;
 mod move_edge;
@@ -85,7 +86,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 68] = [
+pub static ENTRIES: [Entry; 69] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -937,12 +938,19 @@ pub static ENTRIES: [Entry; 68] = [
         medium: None,
     },
     Entry {
+        id: "level",
+        cmd: &ludwig::LEVEL,
+        name: "Level",
+        kind: Kind::Instant(Call::new(levels::call, r#"{"name":"First floor","level":2800}"#)),
+        medium: None,
+    },
+    Entry {
         id: "describe",
         cmd: &ludwig::DESCRIBE,
         name: "Describe",
         kind: Kind::Instant(Call::new(
             describe::call,
-            r#"{"part":"part","role":"wall","about":[{"name":"Fire rating","to":"EI 30"}]}"#,
+            r#"{"part":"part","role":"wall","material":"LW-CONCRETE","about":[{"name":"Fire rating","to":"EI 30"}]}"#,
         )),
         medium: None,
     },

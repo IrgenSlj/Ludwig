@@ -191,6 +191,7 @@ fn the_rows_are_the_callable_catalogue() {
                 "split",
                 "shell",
                 "rim",
+                "level",
                 "describe",
                 "edit_paper",
                 "group",
