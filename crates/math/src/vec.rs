@@ -11,6 +11,10 @@ use std::ops::{Add, AddAssign, Mul, Neg, Sub};
 /// has no finite inverse, and a length that is not a number passes every test of being long enough.
 const LEAST: i32 = -1021;
 
+/// The greatest components whose squares neither overflow nor lose a digit that counts. Between these the plain root has
+/// the bits of the scaled one, since scaling by a power of two is exact, and takes a small part of its time.
+const PLAIN: std::ops::RangeInclusive<f64> = 1e-140..=1e140;
+
 macro_rules! scalar_ops {
     ($V:ident { $($f:ident),+ }) => {
         impl Add for $V {
@@ -143,6 +147,9 @@ impl Vec2 {
     /// Length, scaled like [`Vec3::length`]; inside model space it gives the bits of `√(x² + y²)`.
     pub fn length(self) -> f64 {
         let m = self.x.abs().max(self.y.abs());
+        if PLAIN.contains(&m) {
+            return self.length_squared().sqrt();
+        }
         if m == 0.0 || !m.is_finite() {
             return m;
         }
@@ -219,6 +226,9 @@ impl Vec3 {
     /// underflow nor overflow.
     pub fn length(self) -> f64 {
         let m = self.x.abs().max(self.y.abs()).max(self.z.abs());
+        if PLAIN.contains(&m) {
+            return self.length_squared().sqrt();
+        }
         if m == 0.0 || !m.is_finite() {
             return m;
         }

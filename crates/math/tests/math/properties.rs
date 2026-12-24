@@ -10,7 +10,7 @@ use ludwig_math::num::{Roots, quadratic, two_product, two_sum};
 use ludwig_math::predicates::{Orientation, orient2d, orient3d};
 use ludwig_math::tol::{Side, Tol};
 use ludwig_math::transform::{Frame, Transform};
-use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use proptest::prelude::*;
 
 const T: Tol = Tol::RESOLUTION;
@@ -223,5 +223,21 @@ proptest! {
             Orientation::Negative => prop_assert!(matches!(w, Some(-1) | None)),
             Orientation::Zero => prop_assert!(matches!(w, Some(0) | None)),
         }
+    }
+}
+
+proptest! {
+    /// A length has one value, whichever way it is reckoned: times a power of two so great or small that its squares would
+    /// be out of range, it is the same to the last bit.
+    #[test]
+    fn a_length_is_the_same_to_the_bit_at_any_scale(
+        parts in prop::array::uniform3((-1.0..1.0f64, -40..40i32)),
+        far in prop_oneof![-960..-560i32, 560..960i32],
+    ) {
+        let [x, y, z] = parts.map(|(m, e)| m * 2f64.powi(e));
+        let k = 2f64.powi(far);
+        let (flat, solid) = (Vec2::new(x, y), Vec3::new(x, y, z));
+        prop_assert_eq!((flat * k).length().to_bits(), (flat.length() * k).to_bits());
+        prop_assert_eq!((solid * k).length().to_bits(), (solid.length() * k).to_bits());
     }
 }
