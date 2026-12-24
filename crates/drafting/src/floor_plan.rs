@@ -15,7 +15,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, Tool};
 const USUAL: f64 = 1000.0;
 static FLOOR_PLAN: Kind = Kind {
     name: "Floor plan",
-    shows: Shows { seen: Seen::Plan, beyond: true, hidden: false },
+    shows: Shows::new(Seen::Plan),
     not_a_figure: "a floor plan is cut over a plan, a sheet drawn in model mm: open the one the parts are drawn on",
     no_part: "the book has no part to cut yet: Extrude makes one",
     no_plane: "the height is a number of mm over the plan",

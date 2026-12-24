@@ -32,14 +32,14 @@ pub(crate) struct Kind {
 
 static SECTION: Kind = Kind {
     name: "Section",
-    shows: Shows { seen: Seen::Section, beyond: true, hidden: false },
+    shows: Shows::new(Seen::Section),
     not_a_figure: "a section is cut along a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to cut yet: Extrude makes one",
     no_plane: "a section needs two points apart",
 };
 static ELEVATION: Kind = Kind {
     name: "Elevation",
-    shows: Shows { seen: Seen::Elevation, beyond: true, hidden: false },
+    shows: Shows::new(Seen::Elevation),
     not_a_figure: "an elevation is seen from a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to look at yet: Extrude makes one",
     no_plane: "an elevation needs two points apart",

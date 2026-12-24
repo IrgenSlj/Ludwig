@@ -234,9 +234,10 @@ fn only_a_view_of_the_solids_has_its_switches() {
     assert_eq!(b.sheet(&plain).unwrap().head.shows, None);
 }
 
-/// Before views were one record, the name of the anchor said what an engine draws on the sheet.
+/// Before views were one record, the name of the anchor said what an engine draws on the sheet: a section its cut alone, an
+/// elevation the lines hidden in it too.
 #[test]
-fn a_view_of_an_older_file_shows_what_it_showed() {
+fn a_view_of_an_older_file_shows_what_a_new_one_does() {
     let sheet = |id: &str, view: &str| {
         format!(
             r#"{{"head":{{"meta":{{"id":"{id}","version":1,"nonce":1,"order":"V","at_ms":0}},"name":"{id}","kind":"paper",
@@ -255,8 +256,8 @@ fn a_view_of_an_older_file_shows_what_it_showed() {
     let read = Book::from_json(&text).unwrap();
     let shows = |seen, beyond, hidden| Some(Shows { seen, beyond, hidden });
     let want = [
-        shows(Seen::Section, false, false),
-        shows(Seen::Elevation, true, true),
+        shows(Seen::Section, true, false),
+        shows(Seen::Elevation, true, false),
         shows(Seen::Plan, true, false),
         None,
         None,

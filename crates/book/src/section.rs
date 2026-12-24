@@ -18,12 +18,8 @@ use ludwig_plane::path::Path;
 
 /// What the anchor of a view is called, before its sheet's id.
 const VIEW: &str = "view:";
-/// What it was called before 2026-12-24, when the name alone said what is drawn, with what that was.
-const OLD: [(&str, Shows); 3] = [
-    ("section:", Shows { seen: Seen::Section, beyond: false, hidden: false }),
-    ("elevation:", Shows { seen: Seen::Elevation, beyond: true, hidden: true }),
-    ("floor:", Shows { seen: Seen::Plan, beyond: true, hidden: false }),
-];
+/// What it was called before 2026-12-24, when the name alone said what is drawn.
+const OLD: [(&str, Seen); 3] = [("section:", Seen::Section), ("elevation:", Seen::Elevation), ("floor:", Seen::Plan)];
 /// What the ids of the lines an engine made begin with: those of a cut, those seen behind it, and those hidden there.
 const CUT: &str = "cut/";
 const SEEN: &str = "seen/";
@@ -40,6 +36,13 @@ pub struct Shows {
     pub beyond: bool,
     /// The lines hidden there as well.
     pub hidden: bool,
+}
+
+impl Shows {
+    /// What a view shows until someone switches it: what lies beyond its cut, without the lines hidden there.
+    pub const fn new(seen: Seen) -> Self {
+        Self { seen, beyond: true, hidden: false }
+    }
 }
 
 /// One closed line of a cut, in the section's own x and y.
@@ -84,11 +87,12 @@ pub(crate) fn own(view: &str) -> bool {
     view.starts_with(VIEW)
 }
 
-/// The anchor of the sheet `id` as an older file has it, under its name of today, and what that sheet showed by it.
+/// The anchor of the sheet `id` as an older file has it, under its name of today, and what that sheet shows: the same as a new
+/// view of its kind.
 pub(crate) fn of_old(anchor: Anchor, id: &str) -> (Anchor, Option<Shows>) {
     let Anchor::View { view, frame } = anchor else { return (anchor, None) };
     match OLD.iter().find_map(|(kind, shows)| Some((view.strip_prefix(kind)?, *shows))) {
-        Some((of, shows)) => (self::anchor(&SheetId(of.into()), frame), (of == id).then_some(shows)),
+        Some((of, seen)) => (self::anchor(&SheetId(of.into()), frame), (of == id).then_some(Shows::new(seen))),
         None => (Anchor::View { view, frame }, None),
     }
 }

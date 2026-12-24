@@ -24,20 +24,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
   from and where it cuts, and `Shows`, which says what is drawn: what lies beyond the cut, and the lines hidden there. The engine reads
   those alone. What a view is called says only where it is listed.
 - **Decided without the owner:** the record stands on the sheet, not in the name of its anchor. An older file named its views `section:`,
-  `elevation:` and `floor:`; the reader turns each into the record of what it drew, so an old book opens as it was.
+  `elevation:` and `floor:`; the reader turns each into the record.
 - **What a new one shows (PLAN G1):** a section shows what lies beyond its cut, thin; hidden lines are off everywhere. Each is switched in the
   view itself, under the view key, or by the row `view` with `beyond` and `hidden_lines`. Hidden lines lie beyond the cut, so they come
   and go with it. An elevation is what lies beyond its line, so it has the one switch.
 - **A part that begins at the plane is seen, not cut,** as in an elevation. A section drawn along a wall's face showed the wall as cut
   before; it does so still when it shows its cut alone. A part that goes through the plane is cut just beyond it, as before: along an
   opening's side, that takes in the side where it lies beyond.
-- **Decided without the owner:** a section in an older file keeps showing its cut alone, and an elevation its hidden lines, until someone
-  switches them. The layer "Hidden lines" comes with the first view that shows them, not with the first elevation.
+- **Views of an older file** show the same as new ones, from when the file is opened (the owner's answer, 2026-12-24: "Change them all"). A
+  page that such a view is placed on changes with it.
+- **Decided without the owner:** the layer "Hidden lines" comes with the first view that shows them, not with the first elevation.
 - **Where what lies beyond can't be drawn** (a ring seen at a slant) the cut stays, and the notice says "shows only its cut" and why.
 - **Speed:** the kernel keeps the views it drew and finds again only the lines over what changed. Four views of the Farnsworth House
   follow a change in 47 ms, 725 ms before (commit "After a change a view finds again only the lines that lie over it").
 - **Rejected:** a camera record beside the sheet's own plane: the same plane would be written twice.
-- **Evidence:** `a_view_of_an_older_file_shows_what_it_showed` (book), `what_a_view_is_called_changes_no_line_of_it`,
+- **Evidence:** `a_view_of_an_older_file_shows_what_a_new_one_does` (book), `what_a_view_is_called_changes_no_line_of_it`,
   `a_section_along_an_openings_side_cuts_what_is_beyond_it` and `a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn` (engine), `kept_view.rs` (drafting), `villa.rs` (cli), `seen/scene.rs`
   (kernel), `tools/pad-check/{section,elevation}.mjs`.
 
