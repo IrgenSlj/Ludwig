@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC3**, the edges between the views. The owner's comments from the test (OC1 to OC13) come first; the faults X21 and X22,
+- **Next step: OC1**, its last two faults, then OC14, the command line. The wheel (OC2) and the edges (OC3) are built; the owner looks. The owner's comments (OC1 to OC14) come first; the faults X21 and X22,
   which can turn a full check red by chance, go between them, then FH6's last part.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -35,24 +35,24 @@ receipt is the commit.
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
-### The owner's comments (V175 to V190), in this order
+### The owner's comments (V175 to V193), in this order
 
 A new comment gets its row at once. One is built at a time, pushed and shown before the next.
 
 | Step | Work | Done when |
 |---|---|---|
-| OC1 | Beside an agent the window named the wrong sheet (mended), and a second window opened right after a step lacks it, for the page writes 0.4 s after a change | A window opened right after a step has that step, and both windows go on |
-| OC2 | The size wheel is smooth and finds the usual line weights; a Fine key (V185) | Built; the owner looks |
-| OC3 | Between neighbouring views each edge moves alone; near each other they catch into one line (V187) | Four views stand in rows or in columns with edges of their own, by hand; a kept set-up of before still opens |
-| OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else; a key that can do nothing is not in sight |
+| OC1 | No drawing is lost. Beside an agent the window named the wrong sheet (mended). A second window opened right after a step lacks it, for the page writes 0.4 s after a change. An included house opened in a program's window took the place of the drawing in its file | A window opened right after a step has that step; an included house opens beside the drawing and never in its file |
+| OC2 | The size wheel is smooth and finds the usual line weights; a Fine key (V185) | By check, and the owner looks |
+| OC3 | Between neighbouring views each edge moves alone; near each other they catch into one line (V187) | Four views stand in rows or in columns with edges of their own, by hand; a set-up kept before still opens |
+| OC14 | The command line as a terminal (V191): an empty Enter starts any last command again, not only a tool; the log scrolls and stays; arrows up and down through what was typed | A zoom repeated, a line called back and changed, a log read while the drawing goes on |
+| OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else, the standing one the layer too; a key that can do nothing is not in sight |
 | OC5 | Z and a letter: all, selection, window, home (V190). Home is the view a drawing opens with: what the person set, else a page whole, the main drawing of a model, the whole building in 3D | The four work by key, in the menu of the zoom key and typed; two plans far apart open on one of them |
-| OC6 | The two included houses in Ludwig's own file, and "See it built" on the public site (V175) | Both open from the list and play. Before the villa is public the owner says yes to its rights |
-| OC7 | An agent sees: a picture of any view as an answer; the eye of 3D and hidden parts by command, by hand too (V174) | An agent looks at what it built and finds a fault put in on purpose; the tour of a house is played from commands |
+| OC11 | Any model works well with few words (V192): recipes by intention, each thing told once, short answers, one call to draw, help that grows with mistakes. A picture of any view as an answer. A file named by the agent is read from a folder the person allowed once (V168) | The five tasks (FH6), a small and a large model: as many right or more, half the calls and characters of 2026-12-24 |
 | OC8 | Pop-up windows move, size and close in one way (V184) | One code for all of them, by mouse, pen and finger |
 | OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, the same list at the start (V176, V177, V179 to V181) | Every button there works; two projects are kept side by side |
-| OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call; the drawings of a house are stacked with no script |
-| OC11 | An agent names a file, and the program reads it from a folder the person allowed once (V168); shorter manuals; only what changed since | The house's 107 calls become half, its 53,500 tokens too |
 | OC12 | The AI window (V178) | N3.8a to g below |
+| OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call |
+| OC6 | The included houses in Ludwig's own file, detailed step by step as tests need them (V175): the Farnsworth House for steel, with "See it built" on the public site, and one of concrete by the rule of V193, in place of the Villa Savoye, whose rights are held | Both open from the list and play; a build can leave them out; no test needs the Savoye |
 | OC13 | The window for plotting, with drawing sets (V182) | With O4 |
 
 ### 1. Faults
