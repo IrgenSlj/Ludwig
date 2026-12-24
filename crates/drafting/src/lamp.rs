@@ -8,10 +8,11 @@ use ludwig_book::light::{self, Light};
 use ludwig_book::model::{self, Body, Item, ItemId, Note, Place};
 use ludwig_book::paint;
 use ludwig_book::pen::Pen;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path;
 use ludwig_plane::smooth::{smooth, telling};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
@@ -23,9 +24,22 @@ const GLOW: Field = (
     r#"{"enum":["red","ruby","gold","green","turquoise","blue","violet","pink","warm_white","cool_white"],"description":"The colour of the light; red is neon's own."}"#,
 );
 
+/// The command as it is offered.
+pub(crate) const NEON_ENTRY: Entry = Entry::tool(
+    &ludwig::NEON,
+    neon_tool,
+    Call::new(neon_call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"glow":"pink"}"#),
+)
+.controls(&[Control::Glow]);
+
 /// What a program writes to call `neon`.
 pub(crate) const NEON_TAKES: Takes =
     Takes { id: "neon", fields: &[fields::REFS, fields::CLOSED, fields::ITEM, GLOW, fields::OFF] };
+
+/// The command as it is offered.
+pub(crate) const LEDS_ENTRY: Entry =
+    Entry::tool(&ludwig::LEDS, leds_tool, Call::new(leds_call, r#"{"item":"wall","glow":"warm_white"}"#))
+        .controls(&[Control::Glow]);
 
 /// What a program writes to call `leds`.
 pub(crate) const LEDS_TAKES: Takes = Takes {

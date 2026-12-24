@@ -1,6 +1,7 @@
 //! Construction line (F1): a point and a direction make a line without end, or one from the point on, to snap to and to measure
 //! from. It is on no page, view or print.
 
+use crate::CONTROLS;
 use crate::call::curves;
 use crate::fields;
 use crate::refs::{Ref, TOL};
@@ -10,10 +11,16 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, Construction, Place};
 use ludwig_book::paint;
 use ludwig_math::angle;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::CONSTRUCTION_LINE, tool, Call::new(call, r#"{"from":[0,3000],"degrees":0}"#))
+        .controls(CONTROLS);
 
 /// What a program writes to call `construction_line`.
 pub(crate) const TAKES: Takes = Takes {

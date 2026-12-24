@@ -11,12 +11,20 @@ use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::ItemId;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::tool(
+    &ludwig::ARRAY,
+    tool,
+    Call::new(call, r#"{"items":["wall"],"columns":4,"rows":3,"spacing":[1200,900]}"#),
+);
 
 /// What a program writes to call `array`.
 pub(crate) const TAKES: Takes = Takes {

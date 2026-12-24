@@ -18,15 +18,30 @@ use ludwig_book::model::{Anchor, Body, Dimension, Item, ItemId, Path, Place, She
 use ludwig_book::paint::{self, SELECT};
 use ludwig_book::placed;
 use ludwig_math::angle;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
+
+/// The command as it is offered.
+pub(crate) const MAKE_BLOCK_ENTRY: Entry = Entry::tool(
+    &ludwig::MAKE_BLOCK,
+    make_tool,
+    Call::new(make_call, r#"{"items":["frame","glass"],"base":[0,0],"name":"Window 1200"}"#),
+);
 
 /// What a program writes to call `make_block`.
 pub(crate) const MAKE_BLOCK_TAKES: Takes =
     Takes { id: "make_block", fields: &[fields::ITEMS, fields::BASE, fields::NAME] };
+
+/// The command as it is offered.
+pub(crate) const PLACE_BLOCK_ENTRY: Entry = Entry::tool(
+    &ludwig::PLACE_BLOCK,
+    place_tool,
+    Call::new(place_call, r#"{"block":"Door 900","at":[1000,0],"degrees":90,"mirrored":true}"#),
+);
 
 /// What a program writes to call `place_block`.
 pub(crate) const PLACE_BLOCK_TAKES: Takes = Takes {
@@ -50,6 +65,10 @@ pub(crate) const PLACE_BLOCK_TAKES: Takes = Takes {
         fields::VALUES,
     ],
 };
+
+/// The command as it is offered.
+pub(crate) const TAKE_APART_ENTRY: Entry =
+    Entry::tool(&ludwig::TAKE_APART, apart_tool, Call::new(apart_call, r#"{"item":"door"}"#));
 
 /// What a program writes to call `take_apart`.
 pub(crate) const TAKE_APART_TAKES: Takes = Takes { id: "take_apart", fields: &[fields::ITEM] };

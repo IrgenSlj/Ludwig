@@ -11,8 +11,9 @@ use ludwig_book::light;
 use ludwig_book::model::{self, Body, Fill, Hatch, Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_book::pen::{Pen, Size};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::snip::{self, Ring};
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -21,6 +22,11 @@ use crate::lamp;
 use crate::paper::shape;
 use crate::refs::{self, Ref, TOL};
 use crate::tool::APERTURE_PX;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::LASER, tool, Call::new(call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"job":"score"}"#))
+        .controls(&[Control::Size]);
 
 /// What a program writes to call `laser`.
 pub(crate) const TAKES: Takes = Takes {

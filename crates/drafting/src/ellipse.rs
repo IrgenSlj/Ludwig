@@ -1,6 +1,7 @@
 //! Ellipse, by three points and by call (F3): the centre or one end of an axis, an axis's end, then how far the curve
 //! goes to the side of that axis.
 
+use crate::CONTROLS;
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
@@ -8,13 +9,19 @@ use crate::tool::{SAME, add, picked, target};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::{model, paint};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::build;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::ELLIPSE, tool, Call::new(call, r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#))
+        .controls(CONTROLS);
 
 /// What a program writes to call `ellipse`.
 pub(crate) const TAKES: Takes = Takes {

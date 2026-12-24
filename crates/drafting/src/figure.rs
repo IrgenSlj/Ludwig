@@ -6,8 +6,12 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Anchor, SheetId, SheetKind};
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#));
 
 /// What a program writes to call `new_figure`.
 pub(crate) const TAKES: Takes = Takes { id: "new_figure", fields: &[fields::NAME] };

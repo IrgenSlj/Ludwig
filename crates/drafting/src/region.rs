@@ -14,6 +14,7 @@
 //! does not link the arrangement: it asks its host, whose analysis module answers in exact bytes (11.4a), and says
 //! so until that module has loaded.
 
+use crate::CONTROLS;
 use crate::fields;
 use crate::refs::{Curves, Ref, TOL};
 use crate::tool::add;
@@ -22,18 +23,27 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::model::{self, Place};
 use ludwig_book::paint;
 use ludwig_book::scale;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::{Curve, Refusal as CurveRefusal};
 use ludwig_plane::graph::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
+/// The command as it is offered.
+pub(crate) const BOUNDARY_ENTRY: Entry =
+    Entry::tool(&ludwig::BOUNDARY, boundary_tool, Call::new(boundary_call, r#"{"at":[50,50]}"#)).controls(CONTROLS);
+
 /// What a program writes to call `boundary`.
 pub(crate) const BOUNDARY_TAKES: Takes = Takes { id: "boundary", fields: &[fields::AT] };
+
+/// The command as it is offered.
+pub(crate) const AREA_ENTRY: Entry =
+    Entry::tool(&ludwig::AREA, area_tool, Call::read(area_read, r#"{"at":[50,50]}"#)).controls(CONTROLS);
 
 /// What a program writes to call `area`.
 pub(crate) const AREA_TAKES: Takes = Takes { id: "area", fields: &[fields::AT] };

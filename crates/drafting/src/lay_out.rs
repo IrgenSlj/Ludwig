@@ -18,8 +18,13 @@ use ludwig_book::section;
 use ludwig_book::view_title;
 use ludwig_book::{Point2, Vec2};
 use ludwig_math::sorted::sort_by;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::program(&ludwig::LAY_OUT, Call::new(call, r#"{"figures":["plan"],"scale":100}"#));
 
 /// What a program writes to call `lay_out`.
 pub(crate) const TAKES: Takes = Takes {

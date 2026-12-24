@@ -11,20 +11,41 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
 use ludwig_book::paint;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
 use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::{Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 const PICKS: Field = ("picks", r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":2}"##);
 
+/// The command as it is offered.
+pub(crate) const FILLET_ENTRY: Entry = Entry::tool(
+    &ludwig::FILLET,
+    fillet_tool,
+    Call::new(
+        fillet_call,
+        r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"radius":10}"#,
+    ),
+);
+
 /// What a program writes to call `fillet`.
 pub(crate) const FILLET_TAKES: Takes = Takes { id: "fillet", fields: &[PICKS, fields::RADIUS] };
+
+/// The command as it is offered.
+pub(crate) const CHAMFER_ENTRY: Entry = Entry::tool(
+    &ludwig::CHAMFER,
+    chamfer_tool,
+    Call::new(
+        chamfer_call,
+        r#"{"picks":[{"curve":{"item":"wall"},"near":[15,0]},{"curve":{"item":"beam"},"near":[-13,20]}],"setbacks":[8,12]}"#,
+    ),
+);
 
 /// What a program writes to call `chamfer`.
 pub(crate) const CHAMFER_TAKES: Takes = Takes {

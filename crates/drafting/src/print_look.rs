@@ -9,8 +9,15 @@ use ludwig_book::legend;
 use ludwig_book::model::Book;
 use ludwig_book::prints::{Base, How, Of, Print, PrintDef};
 use ludwig_book::starts;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::program(
+    &ludwig::PRINT_LOOK,
+    Call::new(call, r##"{"look":"Fire plan","rest":"black","but":[{"kind":"structure","colour":"#c02020"}]}"##),
+);
 
 /// What a program writes to call `print_look`.
 pub(crate) const TAKES: Takes = Takes {

@@ -7,11 +7,13 @@ use ludwig_book::collage::{self, Craft};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
+use ludwig_book::layer;
 use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::num::{cos, sin};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::snip::{self, Ring};
-use ludwig_sketchbook::tool::catalogue::{Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Region, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -19,6 +21,15 @@ use ludwig_sketchbook::{Point2, Vec2};
 use crate::refs::{Ref, TOL};
 
 const TORN: Field = ("torn", r#"{"type":"boolean","description":"Torn by hand along that line, not cut."}"#);
+
+/// The command as it is offered.
+pub(crate) const CUT_PAPER_ENTRY: Entry = Entry::tool(
+    &ludwig::CUT_PAPER,
+    cut_tool,
+    Call::new(cut_call, r#"{"refs":[[0,0],[4000,0],[4000,3000]],"paper":"kraft"}"#),
+)
+.controls(&[Control::Craft])
+.makes(layer::Kind::Hatch);
 
 /// What a program writes to call `cut_paper`.
 pub(crate) const CUT_PAPER_TAKES: Takes = Takes {
@@ -33,6 +44,11 @@ pub(crate) const CUT_PAPER_TAKES: Takes = Takes {
         TORN,
     ],
 };
+
+/// The command as it is offered.
+pub(crate) const SCISSORS_ENTRY: Entry =
+    Entry::tool(&ludwig::SCISSORS, scissors_tool, Call::new(scissors_call, r#"{"refs":[[2000,-100],[2000,3100]]}"#))
+        .makes(layer::Kind::Hatch);
 
 /// What a program writes to call `scissors`.
 pub(crate) const SCISSORS_TAKES: Takes =

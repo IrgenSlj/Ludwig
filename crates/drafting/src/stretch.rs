@@ -8,8 +8,9 @@ use ludwig_book::hit::Window;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Place};
 use ludwig_book::paint;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::edge::pulled;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -19,6 +20,13 @@ use crate::cut::{placed_path, refusal};
 use crate::mark;
 use crate::refs::TOL;
 use crate::tool::{picked, target};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::tool(
+    &ludwig::STRETCH,
+    tool,
+    Call::new(call, r#"{"corners":[[55,35],[65,65]],"base":[60,40],"target":[70,40]}"#),
+);
 
 /// What a program writes to call `stretch`.
 pub(crate) const TAKES: Takes = Takes { id: "stretch", fields: &[fields::CORNERS, fields::BASE, fields::TARGET] };

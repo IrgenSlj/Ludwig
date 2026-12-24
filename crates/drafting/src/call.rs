@@ -7,7 +7,6 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
-use crate::fields;
 use crate::operator::{Operation, carry_selection, rotation, scale};
 use crate::refs::{self, Curves, Fault, Ref, TOL};
 use ludwig_book::edit::Edit;
@@ -19,67 +18,6 @@ use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
-
-/// What a program writes to call `line`.
-pub(crate) const LINE_TAKES: Takes = Takes { id: "line", fields: &[fields::REFS] };
-
-/// What a program writes to call `polyline`.
-pub(crate) const POLYLINE_TAKES: Takes = Takes {
-    id: "polyline",
-    fields: &[
-        fields::REFS,
-        fields::CLOSED,
-        (
-            "tangent_ends",
-            r#"{"type":"array","items":{"type":"integer","minimum":2},"description":"Ascending indices of the points reached by an arc tangent to the segment before; the closing point is refs' length."}"#,
-        ),
-    ],
-};
-
-/// What a program writes to call `smooth_curve`.
-pub(crate) const SMOOTH_CURVE_TAKES: Takes = Takes { id: "smooth_curve", fields: &[fields::REFS, fields::CLOSED] };
-
-/// What a program writes to call `move`.
-pub(crate) const MOVE_TAKES: Takes = Takes { id: "move", fields: &[fields::ITEMS, fields::BASE, fields::TARGET] };
-
-/// What a program writes to call `copy`.
-pub(crate) const COPY_TAKES: Takes = Takes { id: "copy", fields: &[fields::ITEMS, fields::BASE, fields::TARGET] };
-
-/// What a program writes to call `rotate`.
-pub(crate) const ROTATE_TAKES: Takes = Takes { id: "rotate", fields: &[fields::ITEMS, fields::BASE, fields::DEGREES] };
-
-/// What a program writes to call `mirror`.
-pub(crate) const MIRROR_TAKES: Takes = Takes {
-    id: "mirror",
-    fields: &[
-        fields::ITEMS,
-        fields::BASE,
-        fields::TARGET,
-        ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
-    ],
-};
-
-/// What a program writes to call `scale`.
-pub(crate) const SCALE_TAKES: Takes =
-    Takes { id: "scale", fields: &[fields::ITEMS, fields::BASE, ("factor", r#"{"type":"number"}"#)] };
-
-/// What a program writes to call `align`.
-pub(crate) const ALIGN_TAKES: Takes = Takes {
-    id: "align",
-    fields: &[
-        fields::ITEMS,
-        (
-            "points",
-            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Two points of the items: the first goes onto the first of onto, the second sets the turn."}"##,
-        ),
-        ("onto", r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2}"##),
-        (
-            "fit",
-            r#"{"type":"boolean","description":"Scale too, so that the second point lands on the second of onto."}"#,
-        ),
-    ],
-};
 
 /// Line: `{"refs": [...]}`, a path per segment, each from the point before.
 pub fn line(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {

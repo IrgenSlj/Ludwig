@@ -11,16 +11,21 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Kind;
 use ludwig_book::model::{self, Anchor, Body, Definition, How, Item, ItemId, Path, Place, Sheet};
 use ludwig_book::{paint, placed};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::placed_path;
 use crate::refs::TOL;
 use crate::tool::APERTURE_PX;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::EXTRUDE, tool, Call::new(call, r#"{"outline":"room","depth":90}"#));
 
 /// What a program writes to call `extrude`.
 pub(crate) const TAKES: Takes = Takes {

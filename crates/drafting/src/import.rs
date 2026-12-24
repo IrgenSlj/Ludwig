@@ -18,8 +18,18 @@ use ludwig_book::layer::{LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, Fill, Place, SheetId, SheetKind};
 use ludwig_book::pen::{Opacity, Outline};
 use ludwig_book::placed;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::program(
+    &ludwig::IMPORT_DXF,
+    Call::new(
+        call,
+        r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
+    ),
+);
 
 /// What a program writes to call `import_dxf`.
 pub(crate) const TAKES: Takes = Takes {

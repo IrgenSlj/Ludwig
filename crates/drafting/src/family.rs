@@ -15,13 +15,24 @@ use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::{Body, Book, Item, ItemId, Sheet, View};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::placed;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::{Curve, Seg};
 use ludwig_plane::edge;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const NAMED_VALUE_ENTRY: Entry = Entry::tool(
+    &ludwig::NAMED_VALUE,
+    tool,
+    Call::new(
+        value_call,
+        r#"{"name":"width","across":[{"item":"frame","span":3},{"item":"frame","span":1}],"least":600,"most":1200}"#,
+    ),
+);
 
 /// What a program writes to call `named_value`.
 pub(crate) const NAMED_VALUE_TAKES: Takes = Takes {
@@ -47,9 +58,17 @@ pub(crate) const NAMED_VALUE_TAKES: Takes = Takes {
     ],
 };
 
+/// The command as it is offered.
+pub(crate) const BLOCK_TYPE_ENTRY: Entry =
+    Entry::program(&ludwig::BLOCK_TYPE, Call::new(type_call, r#"{"type":"800","values":[{"name":"width","to":800}]}"#));
+
 /// What a program writes to call `block_type`.
 pub(crate) const BLOCK_TYPE_TAKES: Takes =
     Takes { id: "block_type", fields: &[fields::TYPE, fields::VALUES, fields::RENAME, fields::REMOVE] };
+
+/// The command as it is offered.
+pub(crate) const COPY_TYPE_ENTRY: Entry =
+    Entry::program(&ludwig::COPY_TYPE, Call::new(copy_call, r#"{"items":["door"],"type":"800"}"#));
 
 /// What a program writes to call `copy_type`.
 pub(crate) const COPY_TYPE_TAKES: Takes =

@@ -8,8 +8,18 @@ use ludwig_book::dress::Dress;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::{EyeDef, Stand};
 use ludwig_book::json::{Error, Fields, Value};
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::program(
+    &ludwig::VIEW,
+    Call::new(
+        call,
+        r#"{"kept":"From the street","stand":{"middle":[3000,2000,1600],"turn":240,"tilt":0,"height":9000,"perspective":true}}"#,
+    ),
+);
 
 /// What a program writes to call `view`.
 pub(crate) const TAKES: Takes = Takes {

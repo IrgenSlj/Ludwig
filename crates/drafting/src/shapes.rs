@@ -7,13 +7,14 @@ use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId, SheetId};
 use ludwig_book::{group, paint};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::offset::Fault;
 use ludwig_plane::parts::stretch;
 use ludwig_plane::path::Path;
 use ludwig_plane::shapes::{self, How};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -23,6 +24,10 @@ use crate::refs::{CurveRef, TOL};
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
 use crate::tool::APERTURE_PX;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::COMBINE, tool, Call::new(call, r#"{"items":["room","bay"],"how":"union"}"#));
 
 /// What a program writes to call `combine`.
 pub(crate) const TAKES: Takes = Takes {

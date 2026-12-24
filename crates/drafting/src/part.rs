@@ -5,12 +5,13 @@ use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, ItemId};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::parts::{self, Spot};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -19,8 +20,19 @@ use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{APERTURE_PX, picked, target};
 
+/// The command as it is offered.
+pub(crate) const BREAK_ENTRY: Entry = Entry::tool(
+    &ludwig::BREAK,
+    break_tool,
+    Call::new(break_call, r#"{"item":"wall","at":{"on":"middle","curve":{"item":"wall"}}}"#),
+);
+
 /// What a program writes to call `break`.
 pub(crate) const BREAK_TAKES: Takes = Takes { id: "break", fields: &[fields::ITEM, fields::AT, fields::TO] };
+
+/// The command as it is offered.
+pub(crate) const EQUAL_PARTS_ENTRY: Entry =
+    Entry::tool(&ludwig::EQUAL_PARTS, parts_tool, Call::new(parts_call, r#"{"item":"wall","count":4}"#));
 
 /// What a program writes to call `equal_parts`.
 pub(crate) const EQUAL_PARTS_TAKES: Takes = Takes { id: "equal_parts", fields: &[fields::ITEM, fields::COUNT] };

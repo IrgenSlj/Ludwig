@@ -1,4 +1,5 @@
 //! Circle constructions shared by the call and pointer tool.
+use crate::CONTROLS;
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
@@ -6,13 +7,18 @@ use crate::tool::{SAME, add, picked, target};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model;
 use ludwig_book::paint;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::CIRCLE, tool, Call::new(call, r#"{"center":[0,0],"radius":500}"#)).controls(CONTROLS);
 
 /// What a program writes to call `circle`.
 pub(crate) const TAKES: Takes = Takes {

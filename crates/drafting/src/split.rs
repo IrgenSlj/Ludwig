@@ -7,15 +7,20 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, Definition, Half, Item, ItemId, Part, PartId, Path, Place};
 use ludwig_book::paint;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
 use crate::tool::APERTURE_PX;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::SPLIT, tool, Call::new(call, r#"{"part":"part","by_line":"line"}"#));
 
 /// What a program writes to call `split`.
 pub(crate) const TAKES: Takes = Takes {

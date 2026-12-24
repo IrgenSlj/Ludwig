@@ -5,8 +5,13 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::level::{Level, LevelDef};
 use ludwig_book::model::Book;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::program(&ludwig::LEVEL, Call::new(call, r#"{"name":"First floor","level":2800}"#));
 
 /// What a program writes to call `level`.
 pub(crate) const TAKES: Takes =

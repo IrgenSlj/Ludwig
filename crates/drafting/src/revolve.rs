@@ -8,10 +8,11 @@ use ludwig_book::json::{self, Value};
 use ludwig_book::model::{self, Body, How, Item, ItemId, Path, Place, Sheet, Turn, WHOLE_TURN};
 use ludwig_book::paint;
 use ludwig_book::refs::CurveRef;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
@@ -19,6 +20,10 @@ use crate::cut::placed_path;
 use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figure};
 use crate::refs::{TOL, segment};
 use crate::tool::APERTURE_PX;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::REVOLVE, tool, Call::new(call, r#"{"outline":"room","axis":{"item":"room"}}"#));
 
 /// What a program writes to call `revolve`.
 pub(crate) const TAKES: Takes = Takes {

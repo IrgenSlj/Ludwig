@@ -9,23 +9,44 @@
 //! By hand: the point, then the place. A leader's words are typed there. Tab makes a level mark count from a point that is
 //! picked first.
 
+use crate::CONTROLS;
 use crate::dimension::{add, kept};
 use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{Ref, TOL};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::layer;
 use ludwig_book::model::{Anchor, Dimension, DimensionKind, ItemId, Number, Place};
 use ludwig_book::paint;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::snap::Snap;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const LEADER_ENTRY: Entry = Entry::tool(
+    &ludwig::LEADER,
+    leader_tool,
+    Call::new(leader_call, r#"{"a":{"on":"end","curve":{"item":"wall"},"t":0},"at":[-300,400],"text":"Oak, oiled"}"#),
+)
+.controls(CONTROLS)
+.makes(layer::Kind::Dimension);
 
 /// What a program writes to call `leader`.
 pub(crate) const LEADER_TAKES: Takes =
     Takes { id: "leader", fields: &[fields::VIEW, fields::A, fields::AT, fields::TEXT] };
+
+/// The command as it is offered.
+pub(crate) const LEVEL_MARK_ENTRY: Entry = Entry::tool(
+    &ludwig::LEVEL_MARK,
+    level_tool,
+    Call::new(level_call, r#"{"a":{"on":"end","curve":{"item":"beam"},"t":1},"at":[-300,0],"text":"+2.700"}"#),
+)
+.controls(CONTROLS)
+.makes(layer::Kind::Dimension);
 
 /// What a program writes to call `level_mark`.
 pub(crate) const LEVEL_MARK_TAKES: Takes = Takes {

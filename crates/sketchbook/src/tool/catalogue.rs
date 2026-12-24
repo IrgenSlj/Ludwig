@@ -302,6 +302,37 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The command `cmd` as it stands in the table, run by `kind`.
+    pub const fn of(cmd: &'static CommandSpec, kind: Kind) -> Self {
+        Self { id: cmd.id, cmd, name: cmd.name, kind, medium: None }
+    }
+
+    /// The command `cmd` with a tool for the hand and a call for a program.
+    pub const fn tool(cmd: &'static CommandSpec, make: fn() -> Box<dyn Tool>, call: Call) -> Self {
+        Self::of(cmd, Kind::Plug(Plug { id: cmd.id, make, controls: &[], makes: None, call: Some(call) }))
+    }
+
+    /// The command `cmd` for a program alone: the page has a panel of its own for it.
+    pub const fn program(cmd: &'static CommandSpec, call: Call) -> Self {
+        Self::of(cmd, Kind::Instant(call))
+    }
+
+    /// The style controls its tool reads, in the order they are shown.
+    pub const fn controls(mut self, controls: &'static [Control]) -> Self {
+        if let Kind::Plug(plug) = &mut self.kind {
+            plug.controls = controls;
+        }
+        self
+    }
+
+    /// The kind of layer its items go on.
+    pub const fn makes(mut self, kind: layer::Kind) -> Self {
+        if let Kind::Plug(plug) = &mut self.kind {
+            plug.makes = Some(kind);
+        }
+        self
+    }
+
     /// The batch call this entry hosts.
     pub fn call(&self) -> Option<Call> {
         match self.kind {

@@ -13,10 +13,15 @@ use ludwig_book::facts::Question;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::list::{self, List};
 use ludwig_book::model::{Book, Sheet, SheetId};
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::PART_LIST, tool, Call::new(call, r#"{"role":"door","at":[20,280]}"#));
 
 /// What a program writes to call `part_list`.
 pub(crate) const TAKES: Takes = Takes {

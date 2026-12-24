@@ -16,13 +16,25 @@ use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{self, Seen};
 use ludwig_book::section::{self, Shows};
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
+/// The command as it is offered.
+pub(crate) const SECTION_ENTRY: Entry =
+    Entry::tool(&ludwig::SECTION, tool, Call::new(call, r#"{"from":[600,-100],"to":[600,1600],"name":"Section A"}"#));
+
 /// What a program writes to call `section`.
 pub(crate) const SECTION_TAKES: Takes = Takes { id: "section", fields: &[fields::FROM, fields::TO, fields::NAME] };
+
+/// The command as it is offered.
+pub(crate) const ELEVATION_ENTRY: Entry = Entry::tool(
+    &ludwig::ELEVATION,
+    elevation_tool,
+    Call::new(elevation_call, r#"{"from":[-100,-500],"to":[1300,-500],"name":"South"}"#),
+);
 
 /// What a program writes to call `elevation`.
 pub(crate) const ELEVATION_TAKES: Takes = Takes { id: "elevation", fields: &[fields::FROM, fields::TO, fields::NAME] };

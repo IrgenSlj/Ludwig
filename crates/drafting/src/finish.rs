@@ -6,13 +6,18 @@ use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{End, How, Part, Rim, Shell};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
 use crate::length::Length;
+
+/// The command as it is offered.
+pub(crate) const SHELL_ENTRY: Entry =
+    Entry::tool(&ludwig::SHELL, shell_tool, Call::new(shell_call, r#"{"part":"part","thick":20,"open":["front"]}"#));
 
 /// What a program writes to call `shell`.
 pub(crate) const SHELL_TAKES: Takes = Takes {
@@ -29,6 +34,10 @@ pub(crate) const SHELL_TAKES: Takes = Takes {
         ),
     ],
 };
+
+/// The command as it is offered.
+pub(crate) const RIM_ENTRY: Entry =
+    Entry::tool(&ludwig::RIM, rim_tool, Call::new(rim_call, r#"{"part":"part","face":"front","cut":5}"#));
 
 /// What a program writes to call `rim`.
 pub(crate) const RIM_TAKES: Takes = Takes {

@@ -7,18 +7,27 @@
 //! area on that paper (`Density`). A pick and a call find the face from the point alone, so they lay the same hatch
 //! to the bit.
 
+use crate::HATCH_CONTROLS;
 use crate::fields;
 use crate::region::{region, region_at};
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
 use ludwig_book::json::{Fields, Value};
+use ludwig_book::layer;
 use ludwig_book::model::{Body, Hatch, Pen};
 use ludwig_book::paint::{self, Geom, Part};
 use ludwig_material::catalogue::Material;
+use ludwig_ops::table::shared;
 use ludwig_plane::region::Region;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&shared::HATCH, hatch_tool, Call::new(hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#))
+        .controls(HATCH_CONTROLS)
+        .makes(layer::Kind::Hatch);
 
 /// What a program writes to call `hatch`.
 pub(crate) const TAKES: Takes = Takes { id: "hatch", fields: &[fields::AT, fields::MATERIAL] };

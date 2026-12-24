@@ -1,5 +1,6 @@
 //! Rectangle and regular polygon commands over the same constructors for typed and pointer input.
 
+use crate::CONTROLS;
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
@@ -8,13 +9,19 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::{model, paint};
 use ludwig_math::tol::EXTENT;
+use ludwig_ops::table::ludwig;
 use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular_polygon};
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const RECTANGLE_ENTRY: Entry =
+    Entry::tool(&ludwig::RECTANGLE, rectangle_tool, Call::new(rectangle_call, r#"{"corners":[[0,0],[4000,3000]]}"#))
+        .controls(CONTROLS);
 
 /// What a program writes to call `rectangle`.
 pub(crate) const RECTANGLE_TAKES: Takes = Takes {
@@ -27,6 +34,11 @@ pub(crate) const RECTANGLE_TAKES: Takes = Takes {
         ),
     ],
 };
+
+/// The command as it is offered.
+pub(crate) const POLYGON_ENTRY: Entry =
+    Entry::tool(&ludwig::POLYGON, polygon_tool, Call::new(polygon_call, r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#))
+        .controls(CONTROLS);
 
 /// What a program writes to call `polygon`.
 pub(crate) const POLYGON_TAKES: Takes = Takes {

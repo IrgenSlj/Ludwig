@@ -8,12 +8,22 @@ use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model::PlaceId;
 use ludwig_material::catalogue::Material;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 
 use crate::combine::part;
 use crate::family::given;
 use crate::levels::named;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::program(
+    &ludwig::DESCRIBE,
+    Call::new(
+        call,
+        r#"{"part":"part","role":"wall","material":"LW-CONCRETE","about":[{"name":"Fire rating","to":"EI 30"}]}"#,
+    ),
+);
 
 /// What a program writes to call `describe`.
 pub(crate) const TAKES: Takes = Takes {

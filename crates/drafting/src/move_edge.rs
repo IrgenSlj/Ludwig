@@ -11,15 +11,23 @@ use ludwig_book::family::why;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
 use ludwig_book::{paint, placed};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::edge::{self, Fault};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry = Entry::tool(
+    &ludwig::MOVE_EDGE,
+    tool,
+    Call::new(call, r#"{"edges":[{"item":"room","span":1},{"item":"room","span":3}],"by":10}"#),
+);
 
 /// What a program writes to call `move_edge`.
 pub(crate) const TAKES: Takes = Takes {

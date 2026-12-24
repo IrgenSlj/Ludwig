@@ -14,10 +14,15 @@ use ludwig_book::model::{Body, Item, ItemId, Rect, Sheet, SheetId, View};
 use ludwig_book::paint::{self, SELECT};
 use ludwig_book::placed;
 use ludwig_book::scale::USUAL;
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::tool(&ludwig::PLACE_VIEW, tool, Call::new(call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#));
 
 /// What a program writes to call `place_view`.
 pub(crate) const TAKES: Takes = Takes {

@@ -6,9 +6,14 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
 use ludwig_book::layer::{LayerDef, LayerId, Own, mm};
 use ludwig_book::model::{Body, ItemId};
+use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::program(&ludwig::LAYER, Call::new(call, r#"{"layer":"Walls","kind":"wall","weight":50}"#));
 
 /// What a program writes to call `layer`.
 pub(crate) const TAKES: Takes = Takes {

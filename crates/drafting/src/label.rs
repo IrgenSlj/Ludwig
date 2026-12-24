@@ -7,9 +7,10 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, Note};
 use ludwig_book::typed::HIGH;
+use ludwig_ops::table::{ludwig, shared};
 use ludwig_plane::letter::{self, Unset};
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Field, Takes};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Kind, Takes};
 use ludwig_sketchbook::{Point2, Vec2};
 
 const HEIGHT: Field = (
@@ -17,9 +18,21 @@ const HEIGHT: Field = (
     r#"{"type":"number","exclusiveMinimum":0,"description":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. Label a figure on the page that shows it: a view shows no text."}"#,
 );
 
+/// The command as it is offered.
+pub(crate) const TYPEWRITER_ENTRY: Entry = Entry::of(
+    &ludwig::TYPEWRITER,
+    Kind::Typed(Call::new(typed_call, r#"{"text":"Dear all,\nthe oak is in.","start":[20,250]}"#)),
+);
+
 /// What a program writes to call `typewriter`.
 pub(crate) const TYPEWRITER_TAKES: Takes =
     Takes { id: "typewriter", fields: &[fields::TEXT, HEIGHT, fields::START, fields::MIDDLE] };
+
+/// The command as it is offered.
+pub(crate) const TEXT_ENTRY: Entry = Entry::of(
+    &shared::TEXT,
+    Kind::Label(Call::new(call, r#"{"text":"Living room\n24.5 m²","middle":[105,150],"height":3.5}"#)),
+);
 
 /// What a program writes to call `text`.
 pub(crate) const TEXT_TAKES: Takes =

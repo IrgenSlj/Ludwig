@@ -5,9 +5,14 @@ use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::title::{self, FIELDS};
+use ludwig_ops::table::ludwig;
 use ludwig_plane::letter::{self, Unset};
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::Takes;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Takes};
+
+/// The command as it is offered.
+pub(crate) const ENTRY: Entry =
+    Entry::program(&ludwig::TITLE_BLOCK, Call::new(call, r#"{"project":"House","number":"A-101","revision":"B"}"#));
 
 /// What a program writes to call `title_block`.
 pub(crate) const TAKES: Takes = Takes {
