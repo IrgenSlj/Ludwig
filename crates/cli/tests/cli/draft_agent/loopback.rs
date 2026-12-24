@@ -161,12 +161,12 @@ fn a_loopback_chat_stream_saves_only_after_terminal_approval() {
     assert_eq!(asked, 1);
     assert_ne!(saved, EMPTY);
     let requests = requests.lock().unwrap();
-    assert_eq!(requests.len(), 4);
+    assert_eq!(requests.len(), 3);
     for request in requests.iter() {
         assert_eq!(request["model"], "fixture");
         assert_eq!(request["stream"], true);
         assert_eq!(request["max_tokens"], 4096);
-        assert_eq!(request["tools"].as_array().unwrap().len(), 5);
+        assert_eq!(request["tools"].as_array().unwrap().len(), 4);
         assert_eq!(request["messages"][0]["role"], "system");
         assert_eq!(request["messages"][1]["content"], "Draw a 3000 mm horizontal line and check its length.");
     }
@@ -196,9 +196,9 @@ fn writes_once() -> impl FnMut(&Path) {
 
 fn both_lines((saved, events, ok): Ran) {
     assert!(ok, "{events:#?}");
-    let commits: Vec<_> = events.iter().filter(|event| event["name"] == "commit").collect();
-    assert_eq!(commits[0]["answer"]["refused"]["code"], "file_changed");
-    assert_eq!(commits[1]["error"], false);
+    let steps: Vec<_> = events.iter().filter(|event| event["name"] == "draw").collect();
+    assert_eq!(steps[0]["answer"]["refused"]["code"], "file_changed");
+    assert_eq!(steps[1]["error"], false);
     let book = Book::from_json(&saved).unwrap();
     let ys: Vec<_> = book.sheets[0]
         .items
@@ -215,13 +215,13 @@ fn both_lines((saved, events, ok): Ran) {
 fn a_stale_approval_alone_leaves_the_other_writers_file_bytes() {
     let mut script: Value = serde_json::from_str(RETRY).unwrap();
     let turns = script["turns"].as_array_mut().unwrap();
-    turns.drain(3..turns.len() - 1);
+    turns.drain(2..turns.len() - 1);
     let mut theirs = String::new();
     let ((saved, events, _), _) = draw(&script.to_string(), |book| {
         another_writer(book);
         theirs = fs::read_to_string(book).unwrap();
     });
     assert_eq!(saved, theirs);
-    let commit = events.iter().find(|event| event["name"] == "commit").unwrap();
-    assert_eq!(commit["answer"]["refused"]["code"], "file_changed");
+    let step = events.iter().find(|event| event["name"] == "draw").unwrap();
+    assert_eq!(step["answer"]["refused"]["code"], "file_changed");
 }

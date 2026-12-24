@@ -16,6 +16,10 @@ fn pad() -> Pad {
 }
 
 fn replay(name: &str, approval: Approval) {
+    replay_with(name, || Server::new(&ludwig_drafting::ARGUMENTS, approval));
+}
+
+fn replay_with(name: &str, server: impl Fn() -> Server) {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/mcp").join(name);
     let text = std::fs::read_to_string(&path).unwrap();
     let lines: Vec<&str> = text.lines().collect();
@@ -24,7 +28,7 @@ fn replay(name: &str, approval: Approval) {
     for connection in text.split("\n---\n") {
         let mut pad = pad();
         let mut doc = PadDocument::new(&mut pad);
-        let mut server = Server::new(&ludwig_drafting::ARGUMENTS, approval);
+        let mut server = server();
         let end = start + connection.lines().count();
         for i in start..end {
             let line = lines[i];
@@ -111,4 +115,15 @@ fn the_stateless_version_needs_no_handshake() {
 #[test]
 fn a_stateless_commit_asks_the_person_in_its_answer() {
     replay("stateless-ask.txt", Approval::Ask);
+}
+
+/// PLAN OC11f: each answer gives the next call its revision and sheet.
+#[test]
+fn a_step_is_drawn_in_one_call() {
+    replay_with("draw.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Checked).in_one());
+}
+
+#[test]
+fn a_step_in_one_call_waits_for_the_persons_yes() {
+    replay_with("draw-ask.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Ask).in_one());
 }

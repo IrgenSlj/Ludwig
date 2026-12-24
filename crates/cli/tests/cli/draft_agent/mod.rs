@@ -66,16 +66,16 @@ fn a_script_draws_a_checked_line_and_reopens_the_saved_book() {
         assert!(ok);
         let approval = events.iter().find(|event| event["event"] == "approval").unwrap();
         assert!(approval["summary"].as_str().unwrap().contains("3000"));
-        let commit = events.iter().find(|event| event["name"] == "commit").unwrap();
-        assert_eq!(commit["answer"]["proposal"], approval["proposal"]);
+        let drawn = events.iter().find(|event| event["name"] == "draw").unwrap();
         let inspected = events.iter().find(|event| event["name"] == "inspect").unwrap();
         assert_eq!(
-            commit["answer"]["revision"].as_u64().unwrap(),
+            drawn["answer"]["revision"].as_u64().unwrap(),
             inspected["answer"]["revision"].as_u64().unwrap() + 1
         );
         assert_eq!(events.last().unwrap()["outcome"], "answered");
         let disk: Value = serde_json::from_str(&saved).unwrap();
-        assert_eq!(disk["ludwig_saved_commits"][0], commit["answer"]);
+        let receipt = json!({"proposal": approval["proposal"], "revision": drawn["answer"]["revision"]});
+        assert_eq!(disk["ludwig_saved_commits"][0], receipt);
         let reopened = Book::from_json(&saved).unwrap();
         let items = &reopened.sheets[0].items;
         assert_eq!(items.len(), 1);
@@ -95,7 +95,7 @@ fn cancelling_the_approval_leaves_the_original_file_bytes() {
         assert!(!ok);
         assert_eq!(saved, EMPTY);
         assert!(events.iter().any(|event| event["event"] == "approval"));
-        assert!(!events.iter().any(|event| event["name"] == "commit"));
+        assert!(!events.iter().any(|event| event["name"] == "draw"));
         assert_eq!(events.last().unwrap()["outcome"], "cancelled");
     }
 }
@@ -103,12 +103,12 @@ fn cancelling_the_approval_leaves_the_original_file_bytes() {
 fn reopened(replay: fn(&str) -> Ran, script: &str, writes: usize) -> Book {
     let (saved, events, ok) = replay(script);
     assert!(ok, "{events:#?}");
-    let commits: Vec<_> = events.iter().filter(|event| event["name"] == "commit").collect();
-    assert_eq!(commits.len(), writes);
-    assert!(commits.iter().all(|commit| commit["error"] == false), "{commits:#?}");
+    let drawn: Vec<_> = events.iter().filter(|event| event["name"] == "draw").collect();
+    assert_eq!(drawn.len(), writes);
+    assert!(drawn.iter().all(|step| step["error"] == false), "{drawn:#?}");
     let disk: Value = serde_json::from_str(&saved).unwrap();
     let receipts = disk["ludwig_saved_commits"].as_array().unwrap();
-    assert!(receipts.iter().eq(commits.into_iter().map(|commit| &commit["answer"])));
+    assert!(receipts.iter().map(|r| &r["revision"]).eq(drawn.into_iter().map(|step| &step["answer"]["revision"])));
     Book::from_json(&saved).unwrap()
 }
 
@@ -171,7 +171,7 @@ fn a_declined_proposal_leaves_the_original_file_bytes_and_the_model_hears_no() {
         let (saved, events, ok) = replay(&script.to_string());
         assert!(ok);
         assert_eq!(saved, EMPTY);
-        let commit = events.iter().find(|event| event["name"] == "commit").unwrap();
-        assert_eq!(commit["answer"]["refused"]["code"], "declined");
+        let step = events.iter().find(|event| event["name"] == "draw").unwrap();
+        assert_eq!(step["answer"]["refused"]["code"], "declined");
     }
 }

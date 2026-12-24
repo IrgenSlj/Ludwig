@@ -53,14 +53,15 @@ fn a_stale_approval_reinspects_before_committing_beside_the_other_writer() {
     let events: Vec<Value> =
         String::from_utf8(out.lines).unwrap().lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     let event = |id| events.iter().find(|event| event["id"] == id).unwrap();
-    assert_eq!(event("first-save")["answer"]["refused"]["code"], "file_changed");
+    assert_eq!(event("line")["answer"]["refused"]["code"], "file_changed");
     assert_eq!(event("fresh-scope")["answer"]["record"]["rows"].as_array().unwrap().len(), 1);
-    assert_eq!(event("retry")["error"], false);
+    assert_eq!(event("fresh-line")["error"], false);
     let disk: Value = serde_json::from_str(&text).unwrap();
     let receipts = disk["ludwig_saved_commits"].as_array().unwrap();
     assert_eq!(receipts.len(), 2);
-    assert_eq!(receipts[1], event("retry")["answer"]);
-    assert!(receipts.iter().all(|receipt| receipt["proposal"] != event("line")["answer"]["proposal"]));
+    assert_eq!(receipts[1]["revision"], event("fresh-line")["answer"]["revision"]);
+    let stale = events.iter().find(|event| event["event"] == "approval").unwrap();
+    assert!(receipts.iter().all(|receipt| receipt["proposal"] != stale["proposal"]));
     let reopened = Book::from_json(&text).unwrap();
     let items = &reopened.sheets[0].items;
     assert_eq!(items.len(), 2);

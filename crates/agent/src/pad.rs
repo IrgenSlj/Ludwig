@@ -5,6 +5,7 @@ use crate::since::Told;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
+use ludwig_book::model::{Book, PartId, Sheet};
 use ludwig_book::solids;
 use ludwig_sketchbook::pad::{Command, InShort, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
@@ -59,6 +60,10 @@ impl<'a> PadDocument<'a> {
 impl Document for PadDocument<'_> {
     fn rows(&self) -> Vec<Row> {
         rows(self.pad)
+    }
+
+    fn sheet(&self) -> String {
+        self.pad.active_sheet().0.clone()
     }
 
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
@@ -137,8 +142,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
         Query::Levels { offset } => decode_record(&inspect::levels(book, offset))?,
         Query::Layers { offset } => decode_record(&inspect::layers(book, offset))?,
         Query::Item { id } => {
-            let detail = inspect::item(book, &sheet.0, id)
-                .map_err(|_| refuse("no_item", "no live item with that ID on the active sheet"))?;
+            let detail = inspect::item(book, &sheet.0, id).map_err(|_| refuse("no_item", not_here(book, id)))?;
             let measurement = match detail.item.measure() {
                 Ok(m) => json!({"length": m.length, "bounds": m.bounds}),
                 Err(MeasureError::UnsupportedBody) => json!({"unavailable": "unsupported_body"}),
@@ -164,6 +168,20 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     check_size(&record.to_string())?;
     told.knows(scope, book);
     Ok(record)
+}
+
+/// What an id is that names no item of the sheet worked on, and how to come to it.
+fn not_here(book: &Book, id: &str) -> String {
+    let there = |sheet: &&Sheet| !sheet.head.meta.deleted && sheet.live().any(|item| item.meta.id == id);
+    if book.part(&PartId(id.into())).is_some_and(|part| !part.meta.deleted) {
+        format!("`{id}` is a solid: `what` as `parts` tells of the solids")
+    } else if inspect::sheet(book, id).is_some() {
+        format!("`{id}` is a sheet: `what` as `items`, with `{id}` as `sheet`, tells what lies on it")
+    } else if let Some(sheet) = book.sheets.iter().find(there) {
+        format!("`{id}` lies on `{0}`: name `{0}` as `sheet`", sheet.head.meta.id)
+    } else {
+        format!("no item `{id}` on this sheet: `what` as `items` gives the ids")
+    }
 }
 
 /// The reading row `row` on the book the pad holds.

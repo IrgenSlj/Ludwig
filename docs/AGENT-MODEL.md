@@ -76,11 +76,11 @@ file reader and catalogue in a build with no 3D backend.
 
 `ludwig draft serve BOOK [--port PORT]` opens the same book as a snapshot and prints a loopback URL and session token. Send the fragment value as `X-Ludwig-Session` with the loopback host printed in that URL. `GET /api/draft/capabilities` lists the drafting catalogue's batch operations. `POST /api/draft/inspect` accepts `{"kind":"sheets"}`, `{"kind":"items","sheet":"p1","offset":0}` or `{"kind":"item","sheet":"p1","id":"item-id"}` and returns the CLI's read results. The server loads the book once. This slice exposes inspection and discovery. Live writes belong to a future document session with explicit revision and proposal checks.
 
-`ludwig draft mcp BOOK [--approve checked|ask|never]` draws on the book over stdio MCP and saves each commit (see
+`ludwig draft mcp BOOK [--approve checked|ask|propose] [--steps one|two]` draws on the book over stdio MCP and saves each commit (see
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
-`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--models URL] [--until stdin-closes]` opens the
+`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|propose] [--steps one|two] [--page FOLDER] [--models URL] [--until stdin-closes]` opens the
 book in a window of this computer's browser, with an agent beside the hand. It prints the window's address, and the
 address and header an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`,
 or from `--page`. The AI window's chat talks to the model server at `--models`, on this computer only

@@ -29,6 +29,8 @@ struct Options<'a> {
     port: Option<u16>,
     new_token: bool,
     approval: Approval,
+    /// An agent draws a step in one call.
+    one: bool,
     page: &'a str,
     /// The model server the page's chat talks to.
     models: &'a str,
@@ -40,8 +42,16 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
     let usage = || super::USAGE.to_owned();
     let (book, mut rest) = args.split_first().ok_or_else(usage)?;
     let approval = Approval::Window;
-    let mut options =
-        Options { book, port: None, new_token: false, approval, page: "apps/pad", models: MODELS, with_caller: false };
+    let mut options = Options {
+        book,
+        port: None,
+        new_token: false,
+        approval,
+        one: true,
+        page: "apps/pad",
+        models: MODELS,
+        with_caller: false,
+    };
     loop {
         if rest.first().is_some_and(|flag| flag == "--new-token") {
             options.new_token = true;
@@ -54,6 +64,7 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
                 options.port = Some(value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?);
             }
             "--approve" => options.approval = super::mcp::approval(value)?,
+            "--steps" => options.one = super::mcp::one(value)?,
             "--page" => options.page = value,
             "--models" => options.models = value,
             "--until" if value == "stdin-closes" => options.with_caller = true,
@@ -114,7 +125,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (texts, written) = channel();
     let mut host = Host { path, file, files, relay: &relay, calls, chat: &chat, texts, line: None, coming: None };
     std::thread::scope(|s| {
-        s.spawn(|| agent(&relay, options.approval, asked));
+        s.spawn(|| agent(&relay, options.approval, options.one, asked));
         s.spawn(|| chat.serve(&relay, written));
         let served = serve_local(wanted, rules, ready, |call, _| match call {
             Some(call) => host.take(call),
@@ -308,10 +319,11 @@ fn no_window() -> Reply {
 }
 
 /// Answers an agent's calls one at a time, each through the page.
-fn agent(relay: &Relay, approval: Approval, calls: Receiver<Call>) {
+fn agent(relay: &Relay, approval: Approval, one: bool, calls: Receiver<Call>) {
     let doc = PageDocument::new(relay, super::book::pad());
     let mut doc = if approval == Approval::Window { doc.asking() } else { doc };
-    let mut http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token).beside_window();
+    let http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token).beside_window();
+    let mut http = if one { http.in_one() } else { http };
     for call in calls {
         let post = Post {
             version: call.header("MCP-Protocol-Version"),

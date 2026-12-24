@@ -2,17 +2,15 @@
   "task": "Draw a 3000 mm line at y=1000. Refresh the drawing if it changes before saving.",
   "turns": [
     {"id":"scope", "tool":"inspect", "args":{"what":"items"}},
-    {"id":"line", "tool":"propose", "args":{
+    {"id":"line", "tool":"draw", "args":{
       "revision":{"$result":["scope","/revision"]}, "sheet":{"$result":["scope","/sheet"]},
       "row":"line", "args":{"refs":[[0,1000],[3000,1000]]}, "checks":[{"item":0,"length":3000}]
     }},
-    {"id":"first-save", "tool":"commit", "args":{"proposal":{"$result":["line","/proposal"]}}},
     {"id":"fresh-scope", "tool":"inspect", "args":{"what":"items"}},
-    {"id":"fresh-line", "tool":"propose", "args":{
+    {"id":"fresh-line", "tool":"draw", "args":{
       "revision":{"$result":["fresh-scope","/revision"]}, "sheet":{"$result":["fresh-scope","/sheet"]},
       "row":"line", "args":{"refs":[[0,1000],[3000,1000]]}, "checks":[{"item":0,"length":3000}]
     }},
-    {"id":"retry", "tool":"commit", "args":{"proposal":{"$result":["fresh-line","/proposal"]}}},
     {"text":"The line was saved after reading the revised drawing."}
   ],
   "approvals": ["yes", "yes"]

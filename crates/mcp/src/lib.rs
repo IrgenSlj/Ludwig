@@ -11,7 +11,7 @@
 //! refusal is a tool result with `isError`, for the model to read; a malformed message, an unknown method or an
 //! unknown tool is a JSON-RPC error.
 //!
-//! With [`Approval::Ask`] a `commit` asks the person first. After `initialize` it is answered later: the line
+//! With [`Approval::Ask`] a `commit`, or a `draw` ([`Server::in_one`]), asks the person first. After `initialize` it is answered later: the line
 //! returned asks them (`elicitation/create`), and the client's response to it is the line that answers the call.
 //! Stateless, the call is answered with the question, and the client calls again with the person's answer.
 
@@ -22,6 +22,7 @@ pub mod http;
 mod rpc;
 mod stateless;
 mod stdio;
+mod words;
 
 pub use stdio::serve;
 
@@ -36,6 +37,7 @@ use ludwig_agent::tools::{Arguments, CallError, Pending, Table, Tool};
 use rpc::{Fault, Message};
 use serde_json::{Map, Value, json};
 use stateless::Client;
+use words::instructions;
 
 /// The protocol versions served, latest first: the stateless one, then those that open with `initialize`.
 pub const VERSIONS: [&str; 4] = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
@@ -63,6 +65,8 @@ pub struct Server {
     approval: Approval,
     /// The person has the drawing open in a window.
     window: bool,
+    /// A step is one call, `draw`.
+    one: bool,
     version: Option<&'static str>,
     /// The client shows the person a form (`elicitation`, form mode).
     forms: bool,
@@ -102,7 +106,7 @@ impl Server {
             Approval::Propose => table.read_only(),
         };
         let (version, forms, asking, issued) = (None, false, None, None);
-        let server = Self { table, approval, window: false, version, forms, asking, issued, asked: 0 };
+        let server = Self { table, approval, window: false, one: false, version, forms, asking, issued, asked: 0 };
         if approval == Approval::Window { server.beside_window() } else { server }
     }
 
@@ -111,6 +115,12 @@ impl Server {
     #[must_use]
     pub fn beside_window(self) -> Self {
         Self { table: self.table.beside_window(), window: true, ..self }
+    }
+
+    /// A step is drawn in one call, `draw`, in place of `propose` and `commit`.
+    #[must_use]
+    pub fn in_one(self) -> Self {
+        Self { table: self.table.in_one(), one: true, ..self }
     }
 
     /// The version agreed at `initialize`, if the client sent it.
@@ -208,7 +218,7 @@ impl Server {
             "protocolVersion": version,
             "capabilities": {"tools": {"listChanged": false}},
             "serverInfo": server,
-            "instructions": instructions(self.approval, self.window),
+            "instructions": instructions(self.approval, self.window, self.one),
         }))
     }
 
@@ -222,7 +232,7 @@ impl Server {
         client: &Client,
     ) -> Result<Value, Fault> {
         match method {
-            "server/discover" => Ok(stateless::discover(instructions(self.approval, self.window))),
+            "server/discover" => Ok(stateless::discover(&instructions(self.approval, self.window, self.one))),
             "tools/list" => Ok(stateless::kept(self.list(stateless::VERSION))),
             "tools/call" => match self.call(doc, id, params, stateless::VERSION)? {
                 Called::Answer(answer) => Ok(stateless::complete(answer)),
@@ -310,7 +320,7 @@ impl Server {
             Some(args @ Value::Object(_)) => args,
             Some(_) => return Err(Fault::new(id, INVALID_PARAMS, "`arguments` must be an object")),
         };
-        if self.asking.is_some() && matches!(name, "propose" | "commit") {
+        if self.asking.is_some() && matches!(name, "propose" | "commit" | "draw") {
             let pending = "the person is still answering about the last proposal: wait for that call's answer";
             return Ok(Called::Answer(refused(&ask::refuse("approval_pending", pending))));
         }
@@ -367,52 +377,6 @@ fn answered(answer: Value, version: &str) -> Value {
 fn refused(refusal: &Refusal) -> Value {
     let text = json!({"code": refusal.code, "message": refusal.message}).to_string();
     json!({"content": [{"type": "text", "text": text}], "isError": true})
-}
-
-fn instructions(approval: Approval, window: bool) -> &'static str {
-    match approval {
-        Approval::Checked if window => {
-            "Ludwig draws on the sheet the person has open, beside their hand. Call rows first: what each row does, and with ids \
-             or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and \
-             propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
-             each length you intend; commit draws the proposal you name at once, only when all its checks passed, and the \
-             person can undo it. They watch you work: commit each part as soon as you have worked it out, one thing at a \
-             time. What deletes, or changes a sheet they do not have open, waits for their yes in Ludwig's window, unless their key there says otherwise. views \
-             sets what that window shows: keep what you work on in sight. When a call is refused, read its code: after \
-             not_answered, commit the same proposal again to go on waiting; after declined, do what the person's words \
-             ask; after stale or sheet_changed, they drew on: inspect again."
-        }
-        Approval::Checked => {
-            "Ludwig draws on the book's active sheet. Call rows first: what each row does, and with ids or everyday words, how to call \
-             it. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \
-             reads a row such as area and keeps nothing. propose runs a row dry, with a check on each length you \
-             intend; commit applies the proposal you name, and only when all \
-             its checks passed. When a call is refused, read its code: after stale or sheet_changed, inspect again."
-        }
-        Approval::Ask => {
-            "Ludwig draws on the book's active sheet. Call rows first: what each row does, and with ids or everyday words, how to call \
-             it. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \
-             reads a row such as area and keeps nothing. propose runs a row dry, with a check on each length you \
-             intend; commit shows the person the proposal you name and applies \
-             it only on their yes. When a call is refused, read its code: after declined, ask the person what to \
-             change; after stale or sheet_changed, inspect again."
-        }
-        Approval::Window => {
-            "Ludwig draws on the sheet the person has open, beside their hand. Call rows first: what each row does, and with ids \
-             or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and \
-             propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
-             each length you intend, and shows the person the result over their drawing; commit waits for their yes in \
-             Ludwig's window, unless their key there says otherwise. views sets what that window shows: keep what you work on in sight. When a call is \
-             refused, read its code: after not_answered, commit the same proposal again to go on waiting; after \
-             declined, do what the person's words ask; after stale or sheet_changed, they drew on: inspect again."
-        }
-        Approval::Propose => {
-            "Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. \
-             Call rows first: what each row does, and with ids or everyday words, how to call it. inspect reads the drawing and gives \
-             the revision and sheet to measure and propose on. measure reads a row such as area and keeps nothing. \
-             propose runs a row dry, with a check on each length you intend."
-        }
-    }
 }
 
 fn too_long() -> String {

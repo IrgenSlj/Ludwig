@@ -55,11 +55,15 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
         match (given("items"), given("parts")) {
             (true, false) => {}
             (false, true) => return solids::call(args, cx, op),
-            _ => return Err("give `items`, or `parts` for solids".into()),
+            (true, true) => return Err("give `items` or `parts`, not both: solids go by `parts` alone".into()),
+            (false, false) => return Err("give `items`, or `parts` for solids".into()),
         }
     }
     let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
-    let edits = carry_selection(cx, &items, &motion, copy).map_err(why)?;
+    let edits = carry_selection(cx, &items, &motion, copy).map_err(|fault| match fault {
+        Fault::Missing(i) if i < items.len() => format!("`{}` is not on this sheet", items[i].0),
+        fault => why(fault),
+    })?;
     if copy {
         solids::tell(cx, &items, "copy takes `parts` for solids");
     }

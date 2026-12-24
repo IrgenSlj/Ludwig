@@ -7,7 +7,7 @@ use super::{Decision, Host, told, work};
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::Refusal;
 use ludwig_agent::run::Limits;
-use ludwig_agent::tools::{GUIDE, Table};
+use ludwig_agent::tools::GUIDE;
 use ludwig_llm::{Input, Message, Part, Request, StopReason};
 use ludwig_local::{Call, Reply};
 use serde::Deserialize;
@@ -28,7 +28,7 @@ const MAX_TEXT: usize = 16 * 1024;
 const REMEMBERED: usize = 8;
 /// What the model is told beside the guide every agent gets.
 const HERE: &str = "\nThe person writes to you beside the open drawing and sees each proposal there. When they decline \
-one and say what should change, propose it again with that change.";
+one and say what should change, draw it again with that change.";
 
 /// The model server, and the answer being worked on.
 pub struct Chat {
@@ -121,8 +121,7 @@ impl Chat {
             doc.begin();
             let mut talk = Talk { chat: self, model: &asked.model, text: &asked.text, before: &before };
             let limits = Limits { elapsed_ms: LIMIT_MS, ..Limits::default() };
-            let table = Table::new(&ludwig_drafting::ARGUMENTS);
-            let (outcome, text) = match work(&mut doc, table, &mut talk, limits, &mut io::sink()) {
+            let (outcome, text) = match work(&mut doc, super::table(), &mut talk, limits, &mut io::sink()) {
                 Ok(outcome) => told(outcome),
                 Err(why) => ("failed", why),
             };

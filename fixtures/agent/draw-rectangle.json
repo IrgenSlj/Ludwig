@@ -2,12 +2,11 @@
   "task": "Draw a closed 4000 by 3000 mm rectangle as one polyline.",
   "turns": [
     {"id":"scope", "tool":"inspect", "args":{"what":"items"}},
-    {"id":"outline", "tool":"propose", "args":{
+    {"id":"outline", "tool":"draw", "args":{
       "revision":{"$result":["scope","/revision"]}, "sheet":{"$result":["scope","/sheet"]},
       "row":"polyline", "args":{"refs":[[0,0],[4000,0],[4000,3000],[0,3000]],"closed":true},
       "checks":[{"item":0,"length":14000}]
     }},
-    {"id":"commit", "tool":"commit", "args":{"proposal":{"$result":["outline","/proposal"]}}},
     {"text":"The rectangle was saved as a closed outline."}
   ],
   "approvals": ["yes"]

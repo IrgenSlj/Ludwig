@@ -83,7 +83,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   - *The person's yes* (N3.7d, `sketchbook/src/pad/agent.rs`, `apps/pad/agent.js`). With `--approve window`, the default here, a
     proposal shows on the drawing in one accent colour, and what it would remove or change goes faded, in every part of a split
     window. The AI window says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
-    undo; `commit` waits up to 40 s for that, then says `not_answered`, and is called again to wait on. A no is `declined` with the
+    undo; the call waits up to 40 s for that, then says `not_answered`, and is made again to wait on. A no is `declined` with the
     person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
   - *Three keys* (N3.8b, V204), under MCP and Local model alike, say which steps wait: **Ask each time**, **Ask when it
     matters** (what deletes, makes a figure or changes a sheet the person did not open) and **Never ask** (only a deletion, until undo
@@ -108,11 +108,15 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     (`--until stdin-closes`); a log gets the name of the file instead. A drawing that is moved gets a new address. Where the system
     is no Unix nothing is kept yet, and each run has its own address. The window's link holds the token after `#`, so the browser's
     history has it; it opens nothing from another computer.
-- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, and `views` beside a
+- **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure` and `draw`, and `views` beside a
   window, each with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every
   host through `rows`, which names the tool that runs it and says each field in one line; `find` gives the two likeliest rows whole and
-  others near them by what they do. `commit` names only the proposal: the host keeps its
+  others near them by what they do. `draw` (OC11f, `tools/draw.rs`) is a `propose` and its `commit` in
+  one call, with the same rules: it works on the sheet the call names, draws nothing when a check fails, waits for the person where a
+  commit would, and answers with what was made, changed (`was`, and now) and removed and with the revision and sheet for the next call.
+  The same call sent again goes on waiting, or gives its first answer: it never draws twice. With `--steps two` a host is served
+  `propose` and `commit` in its place; so is a script, and one that only proposes. `commit` names only the proposal: the host keeps its
   scope and the port refuses it once stale. `measure` (11.4) runs a reading row such as `area` on the scope
   inspected and keeps nothing, not even a change to the latest proposal: each value has its name, its units (the
   sheet's, `^2` for an area) and its method, `exact`. A reading is never proposed (`row_reads`), and a row that
@@ -122,10 +126,10 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   `check::check` checks. Each command's module says what its row does and takes (`Arguments`: the parts the schemas
   share, and each row's fields). `rows` lists every row by what it does; with `ids`, or everyday words in `find`, it
   gives those rows whole: their arguments' schema, an example, and as `$defs` the parts these name. `measure` and
-  `propose` serve `args` as one object closed over the names of the fields alone, as some hosts empty an open one; a
+  `draw` serve `args` as one object closed over the names of the fields alone, as some hosts empty an open one; a
   call is checked against its own row's schema before the document sees it, so a misspelt or foreign field is refused
   by name. The tools, the list and one row are under 25 KB together, which a test holds (PLAN X11).
-- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|propose]` serves the table over stdio JSON-RPC, in
+- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|propose] [--steps one|two]` serves the table over stdio JSON-RPC, in
   both kinds of MCP version, on one connection if the client likes. The stateless one (2026-07-28) needs no
   handshake: each request names its version and the client's capabilities in `_meta`, `server/discover` lists the
   versions, results carry `resultType`, lists `ttlMs` and `cacheScope`, an unknown version is refused -32022 with
@@ -148,7 +152,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     with the person's answer and that state. A state is spent once and names its proposal; any other state, or
     none, gets a new form. A client that declared no forms is refused -32021 with the capability it lacks. The
     file is read again before the commit, as below;
-  - `never`: inspect and propose only.
+  - `propose`: inspect and propose only.
+
+  What is said here of `commit` holds for `draw`, which holds one.
 
   The first inspection page reads the latest complete save. Further pages require the same revision.
   A saved-book commit checks its disk base under the local file lock. A changed base gives `file_changed`.

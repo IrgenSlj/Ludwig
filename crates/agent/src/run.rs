@@ -1,7 +1,7 @@
 //! The direct agent loop. The host supplies model replies and carries out effects in order.
 
 use crate::port::Refusal;
-use crate::tools::{COMMIT, CallError, Pending};
+use crate::tools::{COMMIT, CallError, DRAW, Pending};
 use ludwig_llm::{Failure, Input as MessageInput, Message, Part, Request, StopReason};
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, VecDeque};
@@ -312,7 +312,8 @@ impl Run {
             Err(CallError::Refused(refusal)) => Err(refusal),
             Err(CallError::UnknownTool) => Err(refuse("unknown_tool", "the drawing table does not serve this tool")),
             Err(CallError::Approve(pending)) => {
-                if call.name != COMMIT.name || call.arguments["proposal"].as_str() != Some(&pending.id) {
+                let commits = call.name == COMMIT.name && call.arguments["proposal"].as_str() == Some(&pending.id);
+                if !commits && call.name != DRAW.name {
                     return self.finish(Outcome::Failed(Failure::Malformed("approval is for a different call".into())));
                 }
                 self.state = State::Approval(sequence, call, pending.clone());

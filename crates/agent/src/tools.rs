@@ -10,12 +10,15 @@
 //! A table that asks first ([`Table::asking`]) answers a `commit` with [`CallError::Approve`]: the host shows the
 //! person the proposal's summary and calls [`Table::approved`] on their yes. Every table asks so about a proposal that
 //! deletes (V146), unless the document asks the person itself ([`Document::asks`]).
+//!
+//! A table of steps in one call ([`Table::in_one`]) serves `draw` in place of `propose` and `commit`, with the same rules.
 
+mod draw;
 mod schema;
 mod short;
 
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
-pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool, VIEWS};
+pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, Tool, VIEWS};
 
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope};
@@ -24,6 +27,8 @@ use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
 
 static TOOLS: [Tool; 6] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS];
+/// The same with a step in one call.
+static IN_ONE: [Tool; 5] = [ROWS, INSPECT, MEASURE, DRAW, VIEWS];
 /// The shapes of the window with how many views each has, as `apps/pad/setup.js` lays them out.
 const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("three", 3), ("four", 4)];
 
@@ -41,13 +46,13 @@ everyday words in find) for their arguments, an example of each, and how to writ
 2. inspect with what=items gives the items already drawn, the solids made from them (alike ones in one row: how many, \
 whether they stand upright, their ids), and the revision and sheet the next call needs. Its \
 record.since names what the person drew, changed or removed since you last read: keep their work.\n\
-3. propose runs one row dry, and with then more rows in the same step. Add a check for each length the task states. A passed check is the measurement: do \
-not measure that length again.\n\
-4. commit with the proposal's id saves it, after the person's yes where they want to be asked.\n\
-A saved commit changes the revision, so inspect again before the next proposal. When a call is refused, read its \
-code and message and correct that call; after stale or file_changed, inspect again; after declined, stop. Say \
-something is drawn only when commit returned a revision. The person's words may be loose: take their likeliest meaning and propose \
-it, for they see a proposal before it is saved and can say what to change; ask only when nothing sensible can be proposed. When the task is done, answer in one short sentence.";
+3. draw runs one row, and with then more rows in the same step, after the person's yes where they want to be asked. Add a \
+check for each length the task states: where one fails nothing is drawn. A passed check is the measurement: do not measure \
+that length again. The answer says what stands now, and gives the revision and sheet for your next call.\n\
+When a call is refused, read its code and message and correct that call; after stale or file_changed, inspect again; \
+after declined, stop. Say something is drawn only when draw answered so. The person's words may be loose: take their \
+likeliest meaning and draw it, for they see a step before it is saved, or can undo it, and can say what to change; ask only \
+when nothing sensible can be drawn. When the task is done, answer in one short sentence.";
 
 /// Why a call has no answer for the model yet.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -89,8 +94,11 @@ pub struct Table {
     commit: bool,
     window: bool,
     ask: bool,
+    /// A step is one call.
+    one: bool,
     session: Option<u64>,
     proposed: Option<Pending>,
+    drawing: Option<draw::Drawing>,
     /// What was looked at last, and what was seen.
     looked: Option<(Value, Value)>,
 }
@@ -103,12 +111,19 @@ impl Table {
     pub fn new(arguments: &'static Arguments) -> Self {
         let parts =
             serde_json::from_str(arguments.parts).ok().filter(Value::is_object).expect("the parts are an object");
-        Self { arguments, parts, commit: true, window: false, ask: false, session: None, proposed: None, looked: None }
+        let (window, ask, one) = (false, false, false);
+        let (session, proposed, drawing, looked) = (None, None, None, None);
+        Self { arguments, parts, commit: true, window, ask, one, session, proposed, drawing, looked }
     }
 
     /// Inspect and propose only: `commit` is not served.
     pub fn read_only(self) -> Self {
         Self { commit: false, ..self }
+    }
+
+    /// `draw` checks a row and draws it in one call, in place of `propose` and `commit`.
+    pub fn in_one(self) -> Self {
+        Self { one: true, ..self }
     }
 
     /// The person has the drawing open in a window, so `views` is served too.
@@ -124,6 +139,7 @@ impl Table {
     /// The tools served, in the order a model meets them.
     pub fn tools(&self) -> &'static [Tool] {
         match (self.commit, self.window) {
+            (true, window) if self.one => &IN_ONE[..if window { 5 } else { 4 }],
             (false, _) => &TOOLS[..4],
             (true, false) => &TOOLS[..5],
             (true, true) => &TOOLS,
@@ -147,7 +163,7 @@ impl Table {
     /// row's fields. Without the names a host that closes open objects would leave none.
     pub fn input(&self, tool: &Tool) -> Value {
         let mut input: Value = serde_json::from_str(tool.input).expect("a tool's input schema is JSON (tested)");
-        if tool.name == PROPOSE.name || tool.name == MEASURE.name {
+        if [PROPOSE.name, DRAW.name, MEASURE.name].contains(&tool.name) {
             let reads = tool.name == MEASURE.name;
             let fields = self.arguments.rows.iter().filter(|r| r.reads == reads).flat_map(|r| r.fields);
             let named: Value = fields.map(|(name, _)| ((*name).to_owned(), json!({}))).collect::<Map<_, _>>().into();
@@ -182,6 +198,7 @@ impl Table {
             "measure" => self.measure(doc, args)?,
             "propose" => self.propose(doc, args)?,
             "views" => views(doc, args)?,
+            "draw" => self.draw(doc, args)?,
             _ => self.commit(doc, args)?,
         })
     }
@@ -194,7 +211,7 @@ impl Table {
         let pending = self.proposed.as_ref().ok_or_else(|| refuse("nothing_proposed", "nothing proposed to commit"))?;
         let revision = doc.commit(&pending.scope, proposal)?;
         self.proposed = None;
-        Ok(json!({"proposal": proposal, "revision": revision}))
+        Ok(self.committed(doc, proposal, revision))
     }
 
     /// With nothing asked, every row by what it does; with `ids` those rows whole, with `find` the likeliest whole and some others by
@@ -255,7 +272,8 @@ impl Table {
                 self.parts_in(&schema, &mut parts);
                 args.insert((*name).into(), json!(short::line(&schema, &self.parts)));
             }
-            let tool = if row.reads { MEASURE.name } else { PROPOSE.name };
+            let draws = if self.one && self.commit { DRAW.name } else { PROPOSE.name };
+            let tool = if row.reads { MEASURE.name } else { draws };
             whole.push(json!({"id": row.id, "name": row.name, "tool": tool, "example": example, "args": args}));
         }
         let mut answer = json!({ "rows": whole });
@@ -289,8 +307,9 @@ impl Table {
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["what", "asks", "offset", "id", "sheet"])?;
         let what = a.text("what")?;
-        if what != Some("parts") {
-            a.absent("asks", "is only for `parts`")?;
+        // Beside the one item it asks for nothing: it is no fault there.
+        if !matches!(what, Some("parts" | "item")) {
+            a.absent("asks", "finds solids: send it with `what` as `parts`")?;
         }
         let query = match what {
             Some(what @ ("sheets" | "items" | "parts" | "layers" | "levels")) => {
@@ -319,7 +338,9 @@ impl Table {
         }
         let inspection = doc.inspect(query)?;
         let Scope { session, revision, sheet } = inspection.scope;
-        self.session = Some(session);
+        if self.session.replace(session) != Some(session) {
+            self.drawing = None;
+        }
         let mut seen = json!({"revision": revision, "sheet": sheet, "record": inspection.record});
         let looked = (args.clone(), seen.clone());
         if self.looked.as_ref() == Some(&looked) {
@@ -411,9 +432,25 @@ impl Table {
         let args = a.0.get("args").filter(|v| v.is_object());
         let args = args.ok_or_else(|| bad(format!("`{at}args`: required, an object")))?;
         if let Some(schema) = self.args_of(row) {
-            check::check_at(Some(&self.parts), &schema, args, &format!("{at}args")).map_err(bad)?;
+            check::check_at(Some(&self.parts), &schema, args, &format!("{at}args"))
+                .map_err(|why| bad(self.way_on(row, args, why)))?;
         }
         Ok((row, args))
+    }
+
+    /// A field that `row` does not take is told with those it does.
+    fn way_on(&self, row: &str, args: &Value, why: String) -> String {
+        let fields = self.arguments.rows.iter().find(|r| r.id == row).map_or(&[][..], |r| r.fields);
+        let stray = args.as_object().and_then(|a| a.keys().find(|key| !fields.iter().any(|(name, _)| name == key)));
+        match stray.map(String::as_str) {
+            Some(key @ ("layer" | "sheet" | "checks" | "then" | "revision")) if why.starts_with("unknown") => {
+                format!("`{key}` stands beside `args`, not in it")
+            }
+            Some(_) if why.starts_with("unknown") => {
+                format!("{why}: {row} takes {}", fields.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", "))
+            }
+            _ => why,
+        }
     }
 
     /// The `i`th row after the first, as the document reads it.

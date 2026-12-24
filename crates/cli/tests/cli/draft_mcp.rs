@@ -38,6 +38,7 @@ impl Client {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ludwig"))
             .args(["draft", "mcp"])
             .arg(book)
+            .args(if extra.contains(&"--steps") { &[][..] } else { &["--steps", "two"] })
             .args(extra)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

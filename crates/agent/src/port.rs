@@ -93,6 +93,9 @@ impl Refusal {
 pub trait Document {
     fn rows(&self) -> Vec<Row>;
 
+    /// The sheet worked on, as last read.
+    fn sheet(&self) -> String;
+
     /// Work on another sheet from here on. In a drawing a person has open, their window stays where it is.
     fn open(&mut self, sheet: &str) -> Result<(), Refusal>;
 

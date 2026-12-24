@@ -94,7 +94,7 @@ fn unquoted(value: &str) -> String {
 fn the_client_is_told_its_limits_on_a_fixed_command_line() {
     let run = draw(DRAW_LINE, |_| ());
     assert!(run.ran.2);
-    assert_eq!(run.seen.len(), 4);
+    assert_eq!(run.seen.len(), 3);
     for (seen, _) in &run.seen {
         // First, or the client reads the person's own settings.
         assert!(seen.starts_with("--disable\n"), "{seen}");

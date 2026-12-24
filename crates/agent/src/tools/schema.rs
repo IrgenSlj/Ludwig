@@ -21,11 +21,11 @@ pub const ROWS: Tool = Tool {
     name: "rows",
     title: "Drawing rows",
     description: "The rows you can draw with. Without arguments: every row's id and what it does. With ids: those \
-                  rows whole, each with the tool that runs it (measure or propose), its args, each said in a line, an \
+                  rows whole, each with the tool that runs it, its args, each said in a line, an \
                   example, and how to write a point. With find: the two rows that everyday words mean most, whole, and what others near them do. \
                   Ask for a row before you first call it.",
     input: r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"Row ids."},"find":{"type":"string","description":"What you want to do, in everyday words."}},"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"does":{"type":"object"},"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"tool":{"enum":["measure","propose"]},"example":{"type":"object"},"args":{"type":"object"}},"required":["id","name","tool","example","args"]}},"others":{"type":"object"},"references":{"type":"string"}}}"#,
+    output: r#"{"type":"object","properties":{"does":{"type":"object"},"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"tool":{"enum":["measure","propose","draw"]},"example":{"type":"object"},"args":{"type":"object"}},"required":["id","name","tool","example","args"]}},"others":{"type":"object"},"references":{"type":"string"}}}"#,
     read_only: true,
     idempotent: true,
 };
@@ -36,7 +36,7 @@ pub const INSPECT: Tool = Tool {
     description: "Read the sheets, the active sheet's items, one item with its exact length and bounds, the solids, or \
                   those that `asks` finds, the layers or the levels. `solids` with the items or sheets is \
                   the short list, alike ones in one row. Every \
-                  answer gives the revision and the active sheet to propose on, and the sheet's units; \
+                  answer gives the revision and the active sheet to draw on, and the sheet's units; \
                   `since` in the record names what others drew, changed or removed since you last read.",
     input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts","layers","levels"],"description":"sheets: the stack, each page with its paper's corners, [x0, y0, x1, y1]; items: those of the active sheet, sizes rounded, a view and a copy of a block with the sheet it shows; item: one of them; parts: the solids, by the paths they are made from; layers: each with its kind and look; levels: named heights, in mm"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."},"sheet":{"type":"string","minLength":1,"description":"The sheet to work on, by its id. A person's window goes along until they draw; changes on a sheet not open there wait for a yes."}},"required":["what"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
@@ -48,7 +48,7 @@ pub const MEASURE: Tool = Tool {
     name: "measure",
     title: "Measure the drawing",
     description: "Run a reading row, such as area, on the revision and sheet you inspected. The answer gives each \
-                  exact value with its units; the drawing and your latest proposal stay as they are.",
+                  exact value with its units, and nothing changes.",
     input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last inspect."},"sheet":{"type":"string","description":"From your last inspect."},"row":{"type":"string","description":"A row id from rows whose tool is measure."},"args":{"type":"object","description":"What rows gives for it, and no other field."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"values":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"anyOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}]},"units":{"type":"string"},"method":{"enum":["exact"]}},"required":["name","value","units","method"]}}},"required":["revision","sheet","values"]}"#,
     read_only: true,
@@ -61,7 +61,7 @@ pub const PROPOSE: Tool = Tool {
     description: "Run a row dry on the revision and sheet you inspected; the drawing does not change. The answer \
                   lists what the call would make and change, exact lengths, and a verdict per check. Send a check \
                   for each length you intend: a proposal with a failed check cannot be committed.",
-    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last inspect."},"sheet":{"type":"string","description":"From your last inspect."},"row":{"type":"string","description":"A row id from rows whose tool is propose."},"args":{"type":"object","description":"What rows gives for it, and no other field."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"Which item of those this call makes, from 0; where it makes none, of those it changes. A rectangle or polyline is one item, not one per side, as long as all its sides together."},"length":{"type":"number","description":"Its intended length in the sheet's units."}},"required":["item","length"],"additionalProperties":false}},"layer":{"type":"string","minLength":1,"description":"The layer for its new marks, by name; the row layer makes one. Left out: the one kept for what the row makes, or the person's."},"then":{"type":"array","items":{"type":"object","properties":{"row":{"type":"string"},"args":{"type":"object"},"layer":{"type":"string"},"sheet":{"type":"string","description":"A figure an earlier step makes: step:0."}},"required":["row","args"],"additionalProperties":false},"description":"More rows for the same step: all happen or none. In them step:0 is the id of the first thing this row makes, step:0.1 of its second, step:1 of what then's first row makes."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last answer that gives one."},"sheet":{"type":"string","description":"From the same answer."},"row":{"type":"string","description":"A row id from rows, of one that draws."},"args":{"type":"object","description":"What rows gives for it, and no other field."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"Which item of those this call makes, from 0; where it makes none, of those it changes. A rectangle or polyline is one item, not one per side, as long as all its sides together."},"length":{"type":"number","description":"Its intended length in the sheet's units."}},"required":["item","length"],"additionalProperties":false}},"layer":{"type":"string","minLength":1,"description":"The layer for its new marks, by name; the row layer makes one. Left out: the one kept for what the row makes, or the person's."},"then":{"type":"array","items":{"type":"object","properties":{"row":{"type":"string"},"args":{"type":"object"},"layer":{"type":"string"},"sheet":{"type":"string","description":"A figure an earlier step makes: step:0."}},"required":["row","args"],"additionalProperties":false},"description":"More rows for the same step: all happen or none. In them step:0 is the id of the first thing this row makes, step:0.1 of its second, step:1 of what then's first row makes."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"ok":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["proposal","ok","revision","sheet","record"]}"#,
     read_only: true,
     idempotent: false,
@@ -75,6 +75,21 @@ pub const COMMIT: Tool = Tool {
                   The answer is the new revision.",
     input: r#"{"type":"object","properties":{"proposal":{"type":"string","minLength":1,"description":"The id propose returned."}},"required":["proposal"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"revision":{"type":"integer","minimum":0}},"required":["proposal","revision"]}"#,
+    read_only: false,
+    idempotent: true,
+};
+
+/// A step in one call: what `propose` takes, and `commit` with it.
+pub const DRAW: Tool = Tool {
+    name: "draw",
+    title: "Draw",
+    description: "Draw: run a row on the revision and sheet of your last answer, and with then more rows in the same \
+                  step. It is checked first: send a check for each length you intend, and where one fails, or the row \
+                  refuses, nothing is drawn. The answer is what stands now: what the step made and changed, each with \
+                  its exact length and the box it was in before, and the revision and sheet for your next call, so \
+                  you need no look in between.",
+    input: PROPOSE.input,
+    output: r#"{"type":"object","properties":{"drawn":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"made":{"type":"array","items":{"type":"object"}},"changed":{"type":"array","items":{"type":"object"}},"removed":{"type":"array","items":{"type":"string"}},"again":{"type":"string"}},"required":["drawn","revision","sheet"]}"#,
     read_only: false,
     idempotent: true,
 };

@@ -6,16 +6,25 @@ use ludwig_mcp::{Approval, Server};
 use std::io;
 
 pub fn run(args: &[String]) -> Result<(), String> {
-    let (path, approval) = match args {
-        [path] => (path, Approval::Checked),
-        [path, flag, mode] if flag == "--approve" => (path, approval(mode)?),
-        _ => return Err(super::USAGE.to_owned()),
-    };
+    let Some((path, mut rest)) = args.split_first() else { return Err(super::USAGE.to_owned()) };
+    let (mut approval, mut one) = (Approval::Checked, true);
+    while let [flag, value, after @ ..] = rest {
+        match flag.as_str() {
+            "--approve" => approval = self::approval(value)?,
+            "--steps" => one = self::one(value)?,
+            _ => return Err(super::USAGE.to_owned()),
+        }
+        rest = after;
+    }
+    if !rest.is_empty() {
+        return Err(super::USAGE.to_owned());
+    }
     if path == "-" {
         return Err("draft mcp needs a book file: standard input carries the protocol".into());
     }
     with_book(path, |book| {
-        let mut server = Server::new(&ludwig_drafting::ARGUMENTS, approval);
+        let server = Server::new(&ludwig_drafting::ARGUMENTS, approval);
+        let mut server = if one { server.in_one() } else { server };
         let commits = match approval {
             Approval::Checked => "commits checked proposals",
             Approval::Ask => "commits checked proposals the person says yes to",
@@ -26,6 +35,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         ludwig_mcp::serve(&mut server, book, io::stdin().lock(), io::stdout().lock())
             .map_err(|e| format!("draft mcp: {e}"))
     })
+}
+
+/// Whether an agent draws a step in one call, or proposes it and commits it in two.
+pub(super) fn one(steps: &str) -> Result<bool, String> {
+    match steps {
+        "one" => Ok(true),
+        "two" => Ok(false),
+        _ => Err(format!("--steps takes one or two, got {steps:?}")),
+    }
 }
 
 pub(super) fn approval(mode: &str) -> Result<Approval, String> {

@@ -2,8 +2,10 @@
 
 mod arguments;
 mod check;
+mod draw;
 mod look;
 mod pad;
 mod page;
+mod refusals;
 mod run;
 mod tools;

@@ -174,14 +174,18 @@ fn resolve(value: &mut Value, messages: &[MessageInput]) -> Result<(), String> {
     Ok(())
 }
 
+/// The tools a model works with here: a step is one call.
+fn table() -> Table {
+    Table::new(&ludwig_drafting::ARGUMENTS).in_one()
+}
+
 fn drive(
     book: &mut dyn Document,
     mut host: impl Host,
     limits: Limits,
     mut out: impl Write,
 ) -> Result<ExitCode, String> {
-    let table = Table::new(&ludwig_drafting::ARGUMENTS).asking();
-    let outcome = work(book, table, &mut host, limits, &mut out)?;
+    let outcome = work(book, table().asking(), &mut host, limits, &mut out)?;
     finish(outcome, &mut out)
 }
 

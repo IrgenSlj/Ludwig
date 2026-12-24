@@ -241,7 +241,7 @@ fn a_solid_keeps_every_place_and_its_height() {
 fn what_cannot_be_is_refused_and_says_what_to_do() {
     let mut r = rig();
     for (row, args, why) in [
-        ("move", r#"{"parts":["Leaf"],"items":["outline"],"base":[0,0],"target":[1,0]}"#, "`items`, or `parts`"),
+        ("move", r#"{"parts":["Leaf"],"items":["outline"],"base":[0,0],"target":[1,0]}"#, "not both"),
         ("move", r#"{"base":[0,0],"target":[1,0]}"#, "`items`, or `parts`"),
         ("move", r#"{"parts":["Wall"],"base":[0,0],"target":[1,0]}"#, "there are Leaf, Hole, Post (2)"),
         ("copy", r#"{"parts":[],"base":[0,0],"target":[1,0]}"#, "name a solid"),

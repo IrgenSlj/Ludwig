@@ -177,13 +177,12 @@ impl Program {
         Ok(result["structuredContent"].clone())
     }
 
-    /// Draws a line and commits it: the new revision.
+    /// Draws a line: the new revision.
     fn line(&self, session: &str) -> Result<Value, String> {
         let at = self.call(session, "inspect", json!({"what": "items"}))?;
         let line = json!({"revision": at["revision"], "sheet": at["sheet"], "row": "line",
             "args": {"refs": [[0, 0], [30, 40]]}, "checks": [{"item": 0, "length": 50}]});
-        let proposal = self.call(session, "propose", line)?["proposal"].clone();
-        Ok(self.call(session, "commit", json!({"proposal": proposal}))?["revision"].clone())
+        Ok(self.call(session, "draw", line)?["revision"].clone())
     }
 
     /// The page's side, for as long as this window has the drawing.
@@ -283,13 +282,12 @@ fn an_agent_draws_in_the_open_window_and_the_window_saves_the_file() {
         // The drawing goes to a second window; the agent goes on there, with nothing carried over.
         let at = json!({"revision": seen["revision"], "sheet": seen["sheet"], "row": "line",
             "args": {"refs": [[0, 0], [30, 40]]}});
-        let proposal = program.call(&other, "propose", at).unwrap()["proposal"].clone();
         assert_eq!(program.save(&window).0, 200);
         let second = program.window("b", 12);
         assert_eq!(program.save(&window), (409, "taken".into()));
         let shown = &program;
         s.spawn(move || shown.answer(&second));
-        assert_eq!(program.call(&other, "commit", json!({"proposal": proposal})), Err("wrong_session".into()));
+        assert_eq!(program.call(&other, "draw", at), Err("wrong_session".into()));
         program.line(&other).unwrap();
         program.page("GET", "/page/book?page=end", ""); // lets the second window go
     });

@@ -29,6 +29,20 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   when it is sent or moved.
 - **What would change it:** fewer than nine right answers to ten questions about a hundred requests, or more than 1,500 tokens for one.
 
+## An agent draws a step in one call (OC11f, V211, 2026-12-24)
+
+- **Status:** built; the direct loop and both MCP servers serve it.
+- **Decision:** `draw` checks a row, draws it and answers with what stands now, in place of `propose` and `commit`. The rules are
+  the same: a failed check draws nothing, a step waits for the person where a commit would, and a deletion always does. The answer names
+  the revision and the sheet, so the next step needs no look in between. The same call sent again never draws twice.
+  `--steps two` keeps the two calls for a host that has its own window for a proposal.
+- **Measured** with one program both ways, the smallest hosted model, medians. Twelve runs on the jobs it was tuned on: all right both
+  ways, 7 calls against 10, 104,786 tokens against 176,722, 19 s against 24 s. Six runs on the jobs kept apart: all right both ways, and
+  no real difference (56,336 tokens against 58,225).
+- **Rejected:** two calls for all (each step is read twice, and a small model loses the thread between them); one call without the
+  person's yes (the yes belongs to the step, not to the number of calls).
+- **Would reverse:** more wrong drawings with one call than with two on the same jobs.
+
 ## A solid goes with its outline: moved, copied and deleted with it (OC11d, V211, 2026-12-24)
 
 - **Decision:** the outline on a plan is the solid seen from above, so what is done to the outline is done to the solid. An outline
@@ -228,7 +242,7 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   - a direct model loop in the app later, the transport at the host;
   - the owner's agent host, which spawns the MCP server or links `ludwig-agent` in process.
 
-  Approval is the server's policy (`checked` by default, `ask` through the client, `never` for read-only). The host
+  Approval is the server's policy (`checked` by default, `ask` through the client, `propose` for read-only). The host
   saves after each commit and refuses a file another writer changed.
 - **Rejected:** copying an agent loop into Ludwig first (a model client and HTTP before any host needs it); linking
   the owner's host by path dependency first (ties two repositories' versions and toolchains); tool schemas inside

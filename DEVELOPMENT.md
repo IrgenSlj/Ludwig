@@ -66,7 +66,7 @@ On the test site, or locally (above), with a browser that has WebGL2:
 cargo run -p ludwig-cli -- draft open BOOK.mies [--new-token]   # after tools/pad.sh: a window and an agent on one drawing
 cargo run -p ludwig-cli -- draft new BOOK.mies       # an empty drawing; prints its sheet's id
 cargo run -p ludwig-cli -- draft call BOOK.mies line '{"refs":[[0,0],[100,0]]}' [--sheet ID] [--then ROWS]   # one row, or several as one step, checked and saved
-cargo run -p ludwig-cli -- draft mcp BOOK.mies [--approve checked|ask|never]   # stdio MCP; each commit saved
+cargo run -p ludwig-cli -- draft mcp BOOK.mies [--approve checked|ask|propose]   # stdio MCP; each commit saved
 cargo run -p ludwig-cli -- draft agent BOOK.mies --script fixtures/agent/draw-line.json
 cargo run -p ludwig-cli -- draft agent BOOK.mies --model NAME --url http://localhost:PORT/v1 --task "Draw a 3 m line"
 cargo run -p ludwig-cli -- draft agent BOOK.mies --model NAME --url https://SERVER/v1 --task "Draw a 3 m line"  # key in LUDWIG_MODEL_KEY

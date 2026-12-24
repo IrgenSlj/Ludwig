@@ -153,6 +153,38 @@ fn a_commit_whose_answer_is_lost_is_not_made_twice() {
     assert_eq!(doc.receipt("another").unwrap(), None);
 }
 
+/// A step in one call that was drawn while its answer was lost: the same call again tells what stands, and draws nothing more.
+/// One the person said no to is over: the same call again is a new step for them to look at.
+#[test]
+fn a_step_in_one_call_goes_on_where_it_was_left() {
+    let mut doc = open();
+    let mut table = Table::new(&ludwig_drafting::ARGUMENTS).in_one();
+    let mut call = |doc: &mut PageDocument<Link>, name: &str, args: &Value| match table.call(doc, name, args) {
+        Err(CallError::Refused(r)) => Err((r.code, r.message)),
+        other => Ok(other.unwrap()),
+    };
+    let read = call(&mut doc, "inspect", &json!({"what": "sheets"})).unwrap();
+    let line = json!({"revision": read["revision"], "sheet": read["sheet"], "row": "line",
+        "args": {"refs": [[0, 0], [50, 0]]}});
+    doc.page_mut().way = Way::Lost;
+    assert_eq!(call(&mut doc, "draw", &line).unwrap_err().0, "no_answer");
+    doc.page_mut().way = Way::Clear;
+    let drawn = call(&mut doc, "draw", &line).unwrap();
+    assert_eq!((&drawn["drawn"], &drawn["made"][0]["length"]), (&json!(true), &json!(50.0)));
+    assert_eq!(live(&mut doc).revision(), drawn["revision"], "one line, not two");
+
+    let figure = json!({"revision": drawn["revision"], "sheet": drawn["sheet"], "row": "new_figure",
+        "args": {"name": "Frame"}});
+    doc.page_mut().person = Some((1, false));
+    let (code, words) = call(&mut doc, "draw", &figure).unwrap_err();
+    assert_eq!(code, "declined");
+    assert!(words.ends_with("said: make it 60"), "{words}");
+    assert_eq!(call(&mut doc, "draw", &figure).unwrap_err().0, "not_answered", "it is asked about anew");
+    doc.page_mut().person = Some((1, true));
+    assert_eq!(call(&mut doc, "draw", &figure).unwrap()["drawn"], true);
+    assert_eq!(live(&mut doc).book().sheets.len(), 2);
+}
+
 /// Another book opened in the window is no change of the one that was read: it is another drawing, whose sheets may have
 /// the same ids.
 #[test]

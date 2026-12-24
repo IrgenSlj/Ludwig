@@ -159,6 +159,10 @@ impl<P: Page> Document for PageDocument<P> {
         rows(&self.copy)
     }
 
+    fn sheet(&self) -> String {
+        self.copy.active_sheet().0.clone()
+    }
+
     /// The next question tells the page, whose window goes along until the person's hand is on the drawing.
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
         self.read()?;
@@ -235,8 +239,7 @@ impl<P: Page> Document for PageDocument<P> {
         let mut made = self.ask(&question)?;
         while made["waiting"] == true {
             if !self.page.rest(asked) {
-                let why =
-                    "the person has not answered yet, and still sees the proposal: commit it again to go on waiting";
+                let why = "the person has not answered yet, and still sees the proposal: make the same call again to go on waiting";
                 return Err(refuse("not_answered", why));
             }
             asked += 1;

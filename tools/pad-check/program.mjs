@@ -47,9 +47,9 @@ const call = async (name, args) => {
   return isError ? { refused: JSON.parse(content[0].text) } : structuredContent;
 };
 const inspect = (args) => call('inspect', { what: 'items', ...args });
-const propose = async (sheet, row, args) => {
+const draw = async (sheet, row, args) => {
   const { revision } = await inspect({ sheet });
-  return call('propose', { revision, sheet, row, args });
+  return call('draw', { revision, sheet, row, args });
 };
 
 const [browser, other] = [launch(), launch()];
@@ -72,11 +72,9 @@ try {
   const first = await inspect({});
   check(first.revision !== undefined && !first.refused, `program: the agent reads the drawing: ${JSON.stringify(first).slice(0, 200)}`);
 
-  /** The agent proposes, the person says yes in the window, and the agent hears it. */
+  /** The agent draws a step, the person says yes in the window, and the agent hears it. */
   const agreed = async (sheet, row, args, what) => {
-    const made = await propose(sheet, row, args);
-    check(made.ok, `program: ${what} is proposed: ${JSON.stringify(made).slice(0, 300)}`);
-    const saved = call('commit', { proposal: made.proposal });
+    const saved = draw(sheet, row, args);
     await until(tab, window_, (w) => w.yes, `program: ${what} waits for a yes`);
     await press('#agent .yes');
     const { revision, refused } = await saved;
@@ -130,10 +128,9 @@ try {
   check((await on(tab, pressed)) === 'Ask each time', 'program: it asks each time until the person says otherwise');
   await ask('Never ask');
   await until(tab, pressed, (text) => text === 'Never ask', 'program: the key is pressed');
-  const drawn = await propose(plan, 'line', { refs: [[0, 0], [3000, 0]] });
-  const done = await call('commit', { proposal: drawn.proposal });
-  check(done.revision > 0, `program: with Never ask a step is drawn at once: ${JSON.stringify(done)}`);
-  await agreed(plan, 'delete', { items: [drawn.record.made[0].id] }, 'with Never ask a deletion');
+  const drawn = await draw(plan, 'line', { refs: [[0, 0], [3000, 0]] });
+  check(drawn.revision > 0, `program: with Never ask a step is drawn at once: ${JSON.stringify(drawn)}`);
+  await agreed(plan, 'delete', { items: [drawn.made[0].id] }, 'with Never ask a deletion');
   await ask('Ask each time');
   await until(tab, pressed, (text) => text === 'Ask each time', 'program: and back');
 

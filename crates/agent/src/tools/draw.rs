@@ -1,0 +1,109 @@
+//! `draw`: a step in one call (PLAN OC11f). It proposes and commits in one, waits for the person where a commit would, and
+//! answers with what stands now, the revision and the sheet, so that the next step needs no look in between.
+
+use super::{CallError, Table, refuse};
+use crate::port::Document;
+use serde_json::{Value, json};
+
+/// The last step asked for, kept so that the same call sent again goes on with it: an answer can be lost on its way, or the
+/// person still be thinking, and it must never be drawn twice.
+#[derive(Clone, Debug)]
+pub(super) struct Drawing {
+    args: Value,
+    proposal: String,
+    /// What the step makes and changes.
+    record: Value,
+    /// What was answered once it was drawn.
+    answer: Option<Value>,
+}
+
+/// The refusals after which a step may still be drawn, or be drawn already. After any other the same call is a new step.
+const OPEN: [&str; 5] = ["not_answered", "no_answer", "no_page", "bad_answer", "save_uncertain"];
+
+impl Table {
+    pub(super) fn draw(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, CallError> {
+        let asked = self.drawing.take_if(|d| d.args == *args);
+        if let Some(answer) = asked.as_ref().and_then(|d| d.answer.clone()) {
+            self.drawing = asked;
+            let mut answer = answer;
+            answer["again"] = json!(
+                "This very call was drawn before and is not drawn twice: for another like it, name the new revision."
+            );
+            return Ok(answer);
+        }
+        let step = match asked {
+            Some(step) => step,
+            None => {
+                // The call names its sheet: that is where it works.
+                if let Some(sheet) = args["sheet"].as_str()
+                    && self.session.is_some()
+                    && sheet != doc.sheet()
+                {
+                    doc.open(sheet)?;
+                }
+                let mut proposed = self.propose(doc, args)?;
+                let pending = self.proposed.as_ref().expect("just proposed");
+                if !pending.ok {
+                    let why = format!("nothing is drawn: {}", pending.summary);
+                    self.proposed = None;
+                    return Err(refuse("check_failed", why).into());
+                }
+                Drawing {
+                    args: args.clone(),
+                    proposal: pending.id.clone(),
+                    record: proposed["record"].take(),
+                    answer: None,
+                }
+            }
+        };
+        let commit = json!({"proposal": step.proposal});
+        self.drawing = Some(step);
+        let done = self.commit(doc, &commit).inspect_err(|e| {
+            if matches!(e, CallError::Refused(r) if !OPEN.contains(&r.code)) {
+                self.drawing = None;
+            }
+        })?;
+        // A document that kept the receipt of a lost answer gives the revision alone.
+        Ok(if done["drawn"] == true { done } else { self.drawn(doc, &done) })
+    }
+
+    /// What is answered when `proposal` is committed: for a step in one call, all that stands now.
+    pub(super) fn committed(&mut self, doc: &dyn Document, proposal: &str, revision: u64) -> Value {
+        let done = json!({"proposal": proposal, "revision": revision});
+        if self.drawing.as_ref().is_some_and(|d| d.proposal == proposal) { self.drawn(doc, &done) } else { done }
+    }
+
+    fn drawn(&mut self, doc: &dyn Document, done: &Value) -> Value {
+        let Some(step) = &mut self.drawing else { return done.clone() };
+        let mut answer = json!({"drawn": true, "revision": done["revision"], "sheet": doc.sheet()});
+        for (key, said) in step.record.as_object_mut().map(std::mem::take).into_iter().flatten() {
+            let said = if key == "reach" { further(said, &answer) } else { said };
+            let news = match &said {
+                Value::Array(list) => !list.is_empty(),
+                Value::Object(fields) => !fields.is_empty(),
+                _ => true,
+            };
+            // The checks all passed, or nothing would have been drawn.
+            if news && !matches!(key.as_str(), "base" | "proposal" | "sheet" | "ok" | "checks" | "deletes") {
+                answer[key] = said;
+            }
+        }
+        step.answer = Some(answer.clone());
+        answer
+    }
+}
+
+/// What a step reaches beyond the items the answer tells of already.
+fn further(mut reach: Value, answer: &Value) -> Value {
+    let told = |id: &Value| {
+        ["made", "changed"].iter().any(|k| answer[k].as_array().is_some_and(|a| a.iter().any(|i| i["id"] == *id)))
+            || answer["removed"].as_array().is_some_and(|a| a.contains(id))
+    };
+    if let Some(edges) = reach["edges"].as_array_mut() {
+        edges.retain(|edge| !told(&edge["item"]));
+    }
+    if let Some(fields) = reach.as_object_mut() {
+        fields.retain(|_, v| v.as_array().is_none_or(|a| !a.is_empty()));
+    }
+    reach
+}

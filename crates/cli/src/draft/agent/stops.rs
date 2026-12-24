@@ -26,7 +26,7 @@ impl Host for Costly {
 
     fn reply(&mut self, request: &Request, deadline: Instant) -> Message {
         self.replies += 1;
-        if self.replies == 3 {
+        if self.replies == 2 {
             thread::sleep(self.wait);
         }
         let mut message = self.task.reply(request, deadline);
@@ -48,11 +48,11 @@ fn a_spent_budget_leaves_the_original_file_bytes() {
     let whole = Limits::default();
     let late = Duration::from_millis(50);
     for (limits, wait, stop) in [
-        (Limits { rounds: 2, ..whole }, Duration::ZERO, "rounds"),
-        (Limits { tool_calls: 2, ..whole }, Duration::ZERO, "tool_calls"),
-        (Limits { tokens: 30, ..whole }, Duration::ZERO, "tokens"),
+        (Limits { rounds: 1, ..whole }, Duration::ZERO, "rounds"),
+        (Limits { tool_calls: 1, ..whole }, Duration::ZERO, "tool_calls"),
+        (Limits { tokens: 20, ..whole }, Duration::ZERO, "tokens"),
         (Limits { elapsed_ms: 50, ..whole }, late, "time"),
-        (Limits { rounds: 4, tool_calls: 3, tokens: 41, ..whole }, Duration::ZERO, ""),
+        (Limits { rounds: 3, tool_calls: 2, tokens: 31, ..whole }, Duration::ZERO, ""),
     ] {
         fs::write(&path, EMPTY).unwrap();
         let host = Costly { task: serde_json::from_str(DRAW_LINE).unwrap(), replies: 0, wait };

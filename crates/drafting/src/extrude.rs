@@ -39,7 +39,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm";
+const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm, and this sheet is none: name a figure's, or make one first with `new_figure`";
 const NO_DEPTH: &str = "that is no depth: type a number above zero";
 pub(crate) const NOT_CLOSED: &str = "pick a closed path, the outline of the part";
 

@@ -94,6 +94,10 @@ impl Document for FileBook<'_> {
         self.doc.open(sheet)
     }
 
+    fn sheet(&self) -> String {
+        self.doc.sheet()
+    }
+
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
         self.reread()?;
         let (base, offset) = match query {

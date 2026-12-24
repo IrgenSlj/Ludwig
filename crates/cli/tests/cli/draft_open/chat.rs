@@ -60,9 +60,8 @@ const LOOK: Turn = |_| Err(("inspect", json!({"what": "items"})));
 const LINE: Turn = |request| {
     let at = last(request);
     let args = json!({"refs": [[0, 0], [30, 40]]});
-    Err(("propose", json!({"revision": at["revision"], "sheet": at["sheet"], "row": "line", "args": args})))
+    Err(("draw", json!({"revision": at["revision"], "sheet": at["sheet"], "row": "line", "args": args})))
 };
-const SAVE: Turn = |request| Err(("commit", json!({"proposal": last(request)["proposal"]})));
 
 impl Program {
     fn write(&self, page: &str, text: &str) -> Value {
@@ -86,7 +85,7 @@ fn person(window: &Window, yes: bool, words: &str) {
 
 #[test]
 fn a_text_changes_the_drawing_after_a_yes() {
-    let (url, sent) = model(vec![LOOK, LINE, SAVE, |_| Ok("Drawn."), |_| Ok("50 mm.")]);
+    let (url, sent) = model(vec![LOOK, LINE, |_| Ok("Drawn."), |_| Ok("50 mm.")]);
     // A model asks the person whatever a program may do alone.
     let program = Program::start(Program::folder("chat", &new_book()), &["--models", &url, "--approve", "checked"]);
     let window = program.window("a", 11);
@@ -113,7 +112,7 @@ fn a_text_changes_the_drawing_after_a_yes() {
 
 #[test]
 fn a_no_and_its_word_go_to_the_model_and_a_stop_ends_it() {
-    let (url, sent) = model(vec![LOOK, LINE, SAVE]);
+    let (url, sent) = model(vec![LOOK, LINE]);
     let program = Program::start(Program::folder("chat-no", &new_book()), &["--models", &url]);
     let window = program.window("a", 11);
     let start = window.with(|pad| pad.revision());
@@ -121,8 +120,8 @@ fn a_no_and_its_word_go_to_the_model_and_a_stop_ends_it() {
         s.spawn(|| program.answer_whom(&window, "local"));
         s.spawn(|| person(&window, false, "longer"));
         let written = s.spawn(|| program.write("a", "Draw a line"));
-        // After its third turn the model keeps silent.
-        let heard = sent.iter().nth(3).unwrap();
+        // After its second turn the model keeps silent.
+        let heard = sent.iter().nth(2).unwrap();
         let refused = last(&heard)["refused"].clone();
         assert_eq!(refused["code"], "declined");
         assert!(refused["message"].as_str().unwrap().ends_with("said: longer"), "{refused}");

@@ -2,19 +2,16 @@
   "task": "Draw a 3000 mm line, then a 500 mm radius circle centred on its end.",
   "turns": [
     {"id":"scope", "tool":"inspect", "args":{"what":"items"}},
-    {"id":"line", "tool":"propose", "args":{
+    {"id":"line", "tool":"draw", "args":{
       "revision":{"$result":["scope","/revision"]}, "sheet":{"$result":["scope","/sheet"]},
       "row":"line", "args":{"refs":[[0,0],[3000,0]]}, "checks":[{"item":0,"length":3000}]
     }},
-    {"id":"keep-line", "tool":"commit", "args":{"proposal":{"$result":["line","/proposal"]}}},
-    {"id":"circle-scope", "tool":"inspect", "args":{"what":"items"}},
-    {"id":"circle", "tool":"propose", "args":{
-      "revision":{"$result":["circle-scope","/revision"]}, "sheet":{"$result":["circle-scope","/sheet"]},
+    {"id":"circle", "tool":"draw", "args":{
+      "revision":{"$result":["line","/revision"]}, "sheet":{"$result":["line","/sheet"]},
       "row":"circle", "args":{
-        "center":{"on":"end","curve":{"item":{"$result":["line","/record/made/0/id"]}},"t":1}, "radius":500
+        "center":{"on":"end","curve":{"item":{"$result":["line","/made/0/id"]}},"t":1}, "radius":500
       }, "checks":[{"item":0,"length":3141.592653589793}]
     }},
-    {"id":"keep-circle", "tool":"commit", "args":{"proposal":{"$result":["circle","/proposal"]}}},
     {"text":"The circle was saved at the line's end."}
   ],
   "approvals": ["yes", "yes"]
