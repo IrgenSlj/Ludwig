@@ -1,14 +1,16 @@
 //! Commands for both programs.
 
+use crate::modes::Mode;
 use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as T};
 
 pub static SELECT: C =
     C::new("select", "Select", F::View, T::Look, L::Tool).alias("SEL").keys(&[Key::canvas("v")]).needs(Needs::WRITE);
-pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P");
+pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P").keys(&[Key::canvas("p")]);
 pub static ZOOM_FIT: C =
     C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant).alias("ZF").keys(&[Key::primary("0")]);
 /// What is selected in the window, or with nothing selected all that is on the sheet.
-pub static ZOOM_SELECTION: C = C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant);
+pub static ZOOM_SELECTION: C =
+    C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant).keys(&[Key::canvas("z")]);
 /// The whole screen, with the keys as they are in the window; Escape or the same command leaves it.
 pub static FULL_SCREEN: C =
     C::new("full_screen", "Full screen", F::View, T::Look, L::Instant).keys(&[Key::canvas("f")]);
@@ -17,15 +19,22 @@ pub static PRESENT: C = C::new("present", "Present", F::View, T::Look, L::Instan
 pub static ZOOM_IN: C =
     C::new("zoom_in", "Zoom in", F::View, T::Look, L::Instant).keys(&[Key::canvas("="), Key::canvas("+")]);
 pub static ZOOM_OUT: C = C::new("zoom_out", "Zoom out", F::View, T::Look, L::Instant).keys(&[Key::canvas("-")]);
-pub static LINE: C = C::new("line", "Line", F::Sketch, T::Draw, L::Tool).alias("L").needs(Needs::WRITE);
-pub static TEXT: C = C::new("text", "Text", F::Note, T::Draw, L::Tool).alias("T").needs(Needs::WRITE);
+pub static LINE: C =
+    C::new("line", "Line", F::Sketch, T::Draw, L::Tool).alias("L").needs(Needs::WRITE).keys(&[Key::canvas("l")]);
+pub static TEXT: C =
+    C::new("text", "Text", F::Note, T::Draw, L::Tool).alias("T").needs(Needs::WRITE).keys(&[Key::canvas("t")]);
 /// Hatch a closed region: the pad's own light hatch by hand, Ludwig's section hatch from the material catalogue.
-pub static HATCH: C = C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool).alias("H").needs(Needs::WRITE);
+pub static HATCH: C =
+    C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool).alias("H").needs(Needs::WRITE).keys(&[Key::canvas("h")]);
 /// The pad's is plain: its number is the length where the sheet is to scale, else typed (G4).
-pub static DIMENSION: C =
-    C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool).alias("DIM").needs(Needs::WRITE);
-pub static MATCH: C =
-    C::new("match", "Match properties", F::Change, T::Change, L::Tool).alias("MA").needs(Needs::WRITE);
+pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
+    .alias("DIM")
+    .needs(Needs::WRITE)
+    .keys(&[Key::canvas("d").only(&[Mode::Design])]);
+pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
+    .alias("MA")
+    .needs(Needs::WRITE)
+    .keys(&[Key::canvas_shift("p")]);
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
     .alias("DEL")
     .keys(&[Key::canvas("Delete"), Key::canvas("Backspace")])
@@ -40,7 +49,8 @@ pub static UNGROUP: C = C::new("ungroup", "Ungroup", F::Change, T::Change, L::In
     .alias("UG")
     .keys(&[Key::primary_shift("g")])
     .needs(Needs::SELECTION);
-pub static UNDO: C = C::new("undo", "Undo", F::Document, T::File, L::Instant).alias("U").keys(&[Key::primary("z")]);
+pub static UNDO: C =
+    C::new("undo", "Undo", F::Document, T::File, L::Instant).alias("U").keys(&[Key::primary("z"), Key::canvas("u")]);
 pub static REDO: C =
     C::new("redo", "Redo", F::Document, T::File, L::Instant).keys(&[Key::primary_shift("z"), Key::primary("y")]);
 pub static SAVE: C = C::new("save", "Save", F::Document, T::File, L::Instant).keys(&[Key::primary("s")]);

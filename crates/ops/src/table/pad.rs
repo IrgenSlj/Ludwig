@@ -1,5 +1,6 @@
 //! Commands only the pad hosts: the hand on paper, its media and instruments, notes.
 
+use crate::modes::Mode;
 use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as T};
 
 /// A pad tool that marks the sheet.
@@ -12,27 +13,28 @@ const fn instrument(id: &'static str, name: &'static str) -> C {
     C::new(id, name, F::Instrument, T::Look, L::Aid)
 }
 
-pub static FREE: C = hand("free", "Free line", F::Sketch);
-pub static PENCIL: C = hand("pencil", "Pencil", F::Media);
-pub static PEN: C = hand("pen", "Pen", F::Media);
-pub static INK: C = hand("ink", "Technical pen", F::Media);
-pub static BRUSH: C = hand("brush", "Brush", F::Media);
-pub static MARKER: C = hand("marker", "Marker", F::Media);
-pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
+pub static FREE: C = hand("free", "Free line", F::Sketch).keys(&[Key::canvas("q")]);
+pub static PENCIL: C = hand("pencil", "Pencil", F::Media).keys(&[Key::canvas("n")]);
+pub static PEN: C = hand("pen", "Pen", F::Media).keys(&[Key::canvas_shift("n")]);
+pub static INK: C = hand("ink", "Technical pen", F::Media).keys(&[Key::canvas("i")]);
+pub static BRUSH: C = hand("brush", "Brush", F::Media).keys(&[Key::canvas("b")]);
+pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas("m")]);
+pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media).keys(&[Key::canvas("w")]);
 pub static ERASER: C =
     C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE);
-pub static COMPASS: C = hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]);
+pub static COMPASS: C =
+    hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]).keys(&[Key::canvas("c").only(&[Mode::Sketch])]);
 
-pub static RULE: C = instrument("rule", "Scale rule");
-pub static SQUARE45: C = instrument("square45", "45° set square");
-pub static SQUARE60: C = instrument("square60", "30/60° set square");
+pub static RULE: C = instrument("rule", "Scale rule").keys(&[Key::canvas("r").only(&[Mode::Sketch])]);
+pub static SQUARE45: C = instrument("square45", "45° set square").keys(&[Key::canvas("s")]);
+pub static SQUARE60: C = instrument("square60", "30/60° set square").keys(&[Key::canvas_shift("s")]);
 pub static HEAD: C = instrument("head", "Drafting head");
 pub static PROTRACTOR: C = instrument("protractor", "Protractor");
 pub static TEMPLATE: C = instrument("template", "Shape template").pair(&["rectangle"]);
 pub static GLASSES: C = instrument("glasses", "Round glasses");
 pub static COCKTAIL: C = instrument("cocktail", "Cocktail glass");
 
-pub static STICKY: C = hand("sticky", "Sticky note", F::Note);
+pub static STICKY: C = hand("sticky", "Sticky note", F::Note).keys(&[Key::canvas_shift("t")]);
 pub static TAPE: C = hand("tape", "Paper tape", F::Note);
 
 /// Tab: the next of the items under the pointer.
@@ -40,7 +42,8 @@ pub static CYCLE: C =
     C::new("cycle", "Next under the pointer", F::View, T::Look, L::Instant).keys(&[Key::canvas("Tab")]);
 
 /// C: the line in progress runs back to its first point and ends, as in the common drafting programs (B25).
-pub static CLOSE: C = C::new("close", "Close the line", F::Sketch, T::Draw, L::Instant).keys(&[Key::canvas("c")]);
+pub static CLOSE: C =
+    C::new("close", "Close the line", F::Sketch, T::Draw, L::Instant).keys(&[Key::canvas("c").in_hand()]);
 
 /// A drawing value set at once, by the key users know from the common design editors (A15).
 const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C {
@@ -49,8 +52,9 @@ const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C 
 
 /// X: the fill and the stroke trade colours.
 pub static SWAP_COLOURS: C = value("swap_colours", "Swap fill and stroke", &[Key::canvas("x")]);
-/// D: the medium's own colour for both.
-pub static DEFAULT_COLOURS: C = value("default_colours", "Default colours", &[Key::canvas("d")]);
+/// D, where the hand draws: the medium's own colour for both.
+pub static DEFAULT_COLOURS: C =
+    value("default_colours", "Default colours", &[Key::canvas("d").only(&[Mode::Sketch, Mode::Art])]);
 /// /: no stroke.
 pub static NO_STROKE: C = value("no_stroke", "No stroke", &[Key::canvas("/")]);
 /// [ and ]: the size a stop down or up.

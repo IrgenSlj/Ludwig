@@ -1,6 +1,7 @@
 //! Commands only Ludwig hosts: views, exact construction, solids, transforms, site and building, analysis.
 
-use crate::spec::{CommandSpec as C, Family as F, Life as L, Needs, Tone as T};
+use crate::modes::Mode;
+use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as T};
 
 /// A Ludwig operator.
 const fn op(id: &'static str, name: &'static str, family: F, tone: T, alias: &'static str) -> C {
@@ -22,38 +23,42 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
     C::new(id, name, F::Check, T::Look, life).alias(alias)
 }
 
-pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O");
+/// In 2D these letters are the drawing tools'.
+const IN_3D: &[Mode] = &[Mode::Solid];
+
+pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O").keys(&[Key::canvas("o")]);
 /// Keeps a view of the solids by its name. By hand it is beside the places to look from, in 3D, and no key.
 pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant).alias("V").needs(Needs::WRITE);
-pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP");
+pub static WORK_PLANE: C =
+    C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").keys(&[Key::canvas("w")]);
 
-pub static POLYLINE: C = draw("polyline", "Polyline", "PL");
-pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]);
-pub static POLYGON: C = draw("polygon", "Polygon", "POL");
+pub static POLYLINE: C = draw("polyline", "Polyline", "PL").keys(&[Key::canvas_shift("l")]);
+pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC").pair(&["template"]).keys(&[Key::canvas("r")]);
+pub static POLYGON: C = draw("polygon", "Polygon", "POL").keys(&[Key::canvas_shift("r")]);
 /// A line without end, or from a point on, to snap to and measure from; it never prints.
-pub static CONSTRUCTION_LINE: C = draw("construction_line", "Construction line", "XL");
-pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]);
-pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]);
-pub static ELLIPSE: C = draw("ellipse", "Ellipse", "ELL");
+pub static CONSTRUCTION_LINE: C = draw("construction_line", "Construction line", "XL").keys(&[Key::canvas_shift("x")]);
+pub static ARC: C = draw("arc", "Arc", "A").pair(&["compass"]).keys(&[Key::canvas("a")]);
+pub static CIRCLE: C = draw("circle", "Circle", "C").pair(&["compass"]).keys(&[Key::canvas("c")]);
+pub static ELLIPSE: C = draw("ellipse", "Ellipse", "ELL").keys(&[Key::canvas_shift("c")]);
 /// A curve through every point picked, with one direction and one curvature at each.
-pub static SMOOTH_CURVE: C = draw("smooth_curve", "Smooth curve", "SPL");
-pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF");
-pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR");
-pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT");
-pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F");
-pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA");
+pub static SMOOTH_CURVE: C = draw("smooth_curve", "Smooth curve", "SPL").keys(&[Key::canvas_shift("a")]);
+pub static OFFSET: C = op("offset", "Offset", F::Sketch, T::Draw, "OF").keys(&[Key::canvas("o")]);
+pub static TRIM: C = op("trim", "Trim", F::Sketch, T::Draw, "TR").keys(&[Key::canvas("k")]);
+pub static EXTEND: C = op("extend", "Extend", F::Sketch, T::Draw, "EXT").keys(&[Key::canvas_shift("k")]);
+pub static FILLET: C = op("fillet", "Fillet", F::Sketch, T::Draw, "F").keys(&[Key::canvas("i")]);
+pub static CHAMFER: C = op("chamfer", "Chamfer", F::Sketch, T::Draw, "CHA").keys(&[Key::canvas_shift("i")]);
 /// Cuts a path in two at a point, or takes out what lies between two.
-pub static BREAK: C = op("break", "Break", F::Sketch, T::Draw, "BR");
+pub static BREAK: C = op("break", "Break", F::Sketch, T::Draw, "BR").keys(&[Key::canvas("g")]);
 /// Gives a path a corner at every even part of its length, to snap to.
-pub static EQUAL_PARTS: C = op("equal_parts", "Equal parts", F::Sketch, T::Draw, "DIV");
+pub static EQUAL_PARTS: C = op("equal_parts", "Equal parts", F::Sketch, T::Draw, "DIV").keys(&[Key::canvas_shift("g")]);
 /// Makes one path of the selected lines whose ends meet.
-pub static JOIN: C = on_selection("join", "Join", "J");
+pub static JOIN: C = on_selection("join", "Join", "J").keys(&[Key::canvas("j")]);
 /// Makes one of closed paths, takes the others out of the first, or keeps what they share.
-pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB");
+pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB").keys(&[Key::canvas_shift("j")]);
 /// A piece out of a drawer of papers, cut or torn to a closed line.
-pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP");
+pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP").keys(&[Key::canvas_shift("k")]);
 /// Parts the paper under a line, or cuts a window out of it.
-pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI");
+pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").keys(&[Key::canvas("k")]);
 /// Ink through a screen: a closed shape is the stencil, and the squeegee is pulled across it.
 pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP");
 /// A laser's three jobs on a line, a label or an area: cut, score, engrave.
@@ -63,13 +68,13 @@ pub static NEON: C = draw("neon", "Neon", "NEO");
 /// Lamps along a line: a strip, or one by one.
 pub static LEDS: C = draw("leds", "LEDs", "LED");
 /// A label on a typewriter's type: a cell to each letter, struck unevenly.
-pub static TYPEWRITER: C = C { family: F::Note, ..draw("typewriter", "Typewriter", "TYP") };
+pub static TYPEWRITER: C = C { family: F::Note, ..draw("typewriter", "Typewriter", "TYP").keys(&[Key::canvas("t")]) };
 /// Moves straight edges of a path along their normals; the edges beside them follow.
-pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG");
+pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG").keys(&[Key::canvas_shift("o")]);
 /// Moves every corner and end in a window; the lines to the others follow.
-pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST");
+pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST").keys(&[Key::canvas("s")]);
 /// Keeps the loops of the region under a point as closed paths.
-pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO");
+pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO").keys(&[Key::canvas("n")]);
 /// Makes a figure: a sheet drawn in model mm, on the plan. By hand it is a key of the sheets.
 pub static NEW_FIGURE: C =
     C::new("new_figure", "New figure", F::Sheet, T::Make, L::Instant).alias("NF").needs(Needs::WRITE);
@@ -95,9 +100,9 @@ pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC");
 /// show.
 pub static ELEVATION: C = op("elevation", "Elevation", F::Sheet, T::Draw, "EL");
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
-pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL");
+pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL").keys(&[Key::canvas_shift("b")]);
 /// Places a copy of a block, which follows it.
-pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB");
+pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB").keys(&[Key::canvas("b")]);
 /// Turns a copy into items of the sheet's own.
 pub static TAKE_APART: C = op("take_apart", "Take apart", F::Change, T::Change, "TA");
 /// Names a length of the open block, so a copy can have another; what goes along is worked out from the drawing.
@@ -108,32 +113,32 @@ pub static BLOCK_TYPE: C =
 /// Gives copies a type, or values of their own. By hand it is beside a copy that is picked.
 pub static COPY_TYPE: C =
     C::new("copy_type", "Copy type", F::Change, T::Change, L::Instant).alias("CT").needs(Needs::WRITE);
-pub static MIRROR: C = on_selection("mirror", "Mirror", "MI");
-pub static ARRAY: C = on_selection("array", "Array", "AR");
+pub static MIRROR: C = on_selection("mirror", "Mirror", "MI").keys(&[Key::canvas("y")]);
+pub static ARRAY: C = on_selection("array", "Array", "AR").keys(&[Key::canvas_shift("y")]);
 
-pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "E");
-pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV");
+pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "E").keys(&[Key::canvas("e")]);
+pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV").keys(&[Key::canvas_shift("e")]);
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
 pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW");
 /// Hollows a part out to a wall, open at either end or closed.
-pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH");
+pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH").keys(&[Key::canvas("h").only(IN_3D)]);
 /// Rounds or cuts off the edges round one end of a part.
-pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI");
-pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN");
-pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU");
-pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN");
+pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI").keys(&[Key::canvas("r").only(IN_3D)]);
+pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN").keys(&[Key::canvas("n").only(IN_3D)]);
+pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU").keys(&[Key::canvas("s").only(IN_3D)]);
+pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN").keys(&[Key::canvas("i").only(IN_3D)]);
 /// Cuts a part in two along a line of its figure, each half a part of its own.
 pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP");
 /// Says what a part is called, what it is and what is known of it. By hand it is beside a part that is picked in 3D.
 pub static DESCRIBE: C =
     C::new("describe", "Describe", F::Solid, T::Change, L::Instant).alias("DE").needs(Needs::WRITE);
 
-pub static MOVE: C = on_selection("move", "Move", "M");
-pub static COPY: C = on_selection("copy", "Copy", "CO");
-pub static ROTATE: C = on_selection("rotate", "Rotate", "RO");
+pub static MOVE: C = on_selection("move", "Move", "M").keys(&[Key::canvas("m")]);
+pub static COPY: C = on_selection("copy", "Copy", "CO").keys(&[Key::canvas_shift("m")]);
+pub static ROTATE: C = on_selection("rotate", "Rotate", "RO").keys(&[Key::canvas("q")]);
 /// Scales the selection; the pad's sheet scale is a value of the sheet, not this command.
-pub static SCALE: C = on_selection("scale", "Scale", "SC");
-pub static ALIGN: C = on_selection("align", "Align", "AL");
+pub static SCALE: C = on_selection("scale", "Scale", "SC").keys(&[Key::canvas_shift("s")]);
+pub static ALIGN: C = on_selection("align", "Align", "AL").keys(&[Key::canvas_shift("q")]);
 
 pub static SITE: C = op("site", "Site", F::Building, T::Make, "SITE");
 pub static SETBACK: C = op("setback", "Setback", F::Building, T::Make, "SB");
@@ -143,11 +148,11 @@ pub static GRID: C = op("grid", "Grid", F::Building, T::Make, "GR");
 pub static LEVEL: C = op("level", "Level", F::Building, T::Make, "LV");
 
 /// An arrow to a thing, with words about it.
-pub static LEADER: C = op("leader", "Leader", F::Document, T::Draw, "LE");
+pub static LEADER: C = op("leader", "Leader", F::Document, T::Draw, "LE").keys(&[Key::canvas_shift("t")]);
 /// The height of a point, by a mark that stands level with it.
-pub static LEVEL_MARK: C = op("level_mark", "Level mark", F::Document, T::Draw, "LM");
+pub static LEVEL_MARK: C = op("level_mark", "Level mark", F::Document, T::Draw, "LM").keys(&[Key::canvas_shift("d")]);
 
-pub static AREA: C = look("area", "Area", L::Operator, "AA");
+pub static AREA: C = look("area", "Area", L::Operator, "AA").keys(&[Key::canvas_shift("n")]);
 /// A reading that keeps nothing; the pad lays a plain dimension instead (G4).
 pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::SCALE);
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");

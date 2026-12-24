@@ -1,5 +1,7 @@
 //! One command, declared once.
 
+use crate::modes::Mode;
+
 /// How a command lives once started (`docs/COMMANDS.md` "Lifecycle").
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Life {
@@ -77,27 +79,54 @@ pub struct Key {
     pub shift: bool,
     /// Only while the drawing area has the focus, not a field or a button.
     pub canvas: bool,
+    /// The modes it acts in, of those its row runs in; empty for all of them.
+    pub modes: &'static [Mode],
+    /// Works on the line in hand: it acts only while there is one, and goes before a key that starts a command.
+    pub in_hand: bool,
 }
 
 impl Key {
     /// A plain key, on the drawing area.
     pub const fn canvas(key: &'static str) -> Key {
-        Key { key, primary: false, shift: false, canvas: true }
+        Key { key, primary: false, shift: false, canvas: true, modes: &[], in_hand: false }
     }
 
     /// Shift and the key, on the drawing area.
     pub const fn canvas_shift(key: &'static str) -> Key {
-        Key { key, primary: false, shift: true, canvas: true }
+        Key { shift: true, ..Key::canvas(key) }
     }
 
     /// Ctrl (Cmd) and the key, anywhere.
     pub const fn primary(key: &'static str) -> Key {
-        Key { key, primary: true, shift: false, canvas: false }
+        Key { primary: true, canvas: false, ..Key::canvas(key) }
     }
 
     /// Ctrl (Cmd), Shift and the key, anywhere.
     pub const fn primary_shift(key: &'static str) -> Key {
-        Key { key, primary: true, shift: true, canvas: false }
+        Key { shift: true, ..Key::primary(key) }
+    }
+
+    /// The key in these modes alone, as another command has it in the row's others.
+    pub const fn only(self, modes: &'static [Mode]) -> Key {
+        Key { modes, ..self }
+    }
+
+    /// The key only while a line is being drawn that it works on.
+    pub const fn in_hand(self) -> Key {
+        Key { in_hand: true, ..self }
+    }
+
+    /// Whether it acts in a mode where its row runs.
+    pub fn acts_in(&self, mode: Mode) -> bool {
+        self.modes.is_empty() || self.modes.contains(&mode)
+    }
+
+    /// The key as a person reads it: `Shift L`, `Ctrl Shift Z`.
+    pub fn label(&self) -> String {
+        let shift = if self.shift && Self::shift_counts(self.key) { "Shift " } else { "" };
+        let ctrl = if self.primary { "Ctrl " } else { "" };
+        let key = if self.key.len() > 1 { self.key.into() } else { self.key.to_ascii_uppercase() };
+        format!("{ctrl}{shift}{key}")
     }
 
     /// Whether Shift is part of this key: letters and named keys, not typed characters.

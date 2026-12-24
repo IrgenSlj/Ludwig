@@ -52,6 +52,29 @@ settings, ask. The pad offers Sketch, Design and Art; Ludwig offers Design (its 
 does not show, and the switch shows only with two modes or more. Ludwig opens the pad, its sketch supermode, from
 the launch key at the bottom left: no mode (owner, 2026-12-16; decision "Ludwig is one program").
 
+## Shortcuts
+
+With the command line closed one key starts a command at once; while it is open letters go to it, and only the chords, such as undo,
+work on. A key belongs to its command's row in the table, and works wherever the command does. Where two commands share a letter the row
+names the modes. A test refuses a key that starts two commands in one mode, and writes this list.
+
+- The letter is the first of the name where that is free. Shift with it is the command's relative: `L` line, `Shift L` polyline.
+- A letter that is also a short name means the same command, typed or pressed.
+- `C` closes the line being drawn; with none it starts a circle.
+- `V`, `E`, `F` and `X` are the owner's and stay. `W` in Design is kept for walls.
+- A command that is listed here and not built yet, such as watercolour, keeps its letter.
+- The keys on the screen say their letter, and their short name while the line is open.
+
+<!-- keys: written by the test -->
+| Mode | Keys |
+|---|---|
+| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `D` Default colours (Sketch, Art) · `F` Full screen · `Shift F` Present · `U` Undo · `X` Swap fill and stroke · `Z` Show selection or all · `{` Fainter · `}` Stronger · `Delete` `Backspace` Delete · `Tab` Next under the pointer |
+| Sketch | `B` Brush · `C` Compass · `E` Eraser · `H` Hatch · `I` Technical pen · `M` Marker · `N` Pencil · `Shift N` Pen · `P` Pan · `Shift P` Match properties · `Q` Free line · `R` Scale rule · `S` 45° set square · `Shift S` 30/60° set square · `T` Text · `Shift T` Sticky note · `V` Select · `W` Watercolour |
+| Design | `A` Arc · `Shift A` Smooth curve · `B` Place block · `Shift B` Make block · `C` Circle · `Shift C` Ellipse · `D` Dimension · `Shift D` Level mark · `E` Extrude · `Shift E` Revolve · `G` Break · `Shift G` Equal parts · `H` Hatch · `I` Fillet · `Shift I` Chamfer · `J` Join · `Shift J` Combine · `K` Trim · `Shift K` Extend · `L` Line · `Shift L` Polyline · `M` Move · `Shift M` Copy · `N` Boundary · `Shift N` Area · `O` Offset · `Shift O` Move edge · `P` Pan · `Shift P` Match properties · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Polygon · `S` Stretch · `Shift S` Scale · `T` Text · `Shift T` Leader · `V` Select · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
+| Art | `A` Arc · `Shift A` Smooth curve · `B` Brush · `C` Circle · `Shift C` Ellipse · `E` Eraser · `I` Technical pen · `K` Scissors · `Shift K` Cut paper · `L` Line · `Shift L` Polyline · `M` Marker · `N` Pencil · `Shift N` Pen · `P` Pan · `Shift P` Match properties · `Q` Free line · `R` Rectangle · `Shift R` Polygon · `S` 45° set square · `Shift S` 30/60° set square · `T` Typewriter · `V` Select · `W` Watercolour · `Shift X` Construction line |
+| 3D | `H` Shell · `I` Intersect · `N` Union · `O` Orbit · `R` Rim · `S` Subtract · `W` Work plane |
+<!-- keys: end -->
+
 ## The command line
 
 Typed commands are the table's own (V150, T1): there is no second list. A word is a row's short name, its id or its name, or the name of a

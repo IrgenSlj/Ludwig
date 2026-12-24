@@ -1,9 +1,10 @@
-//! The table's own rules: unique ids and aliases, one command per key in each program, pairs that resolve across
+//! The table's own rules: unique ids and aliases, one command per key in each mode, pairs that resolve across
 //! programs, and no row left out of its section.
 
-use ludwig_ops::spec::CommandSpec;
+use ludwig_ops::modes::Mode;
+use ludwig_ops::spec::{CommandSpec, Key};
 use ludwig_ops::table::{self, ludwig, pad, shared};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Whether the section `rows` or the shared one has `c`: the section says which program a command is for.
 fn within(rows: &[&CommandSpec], c: &CommandSpec) -> bool {
@@ -37,31 +38,98 @@ fn aliases_are_unique_upper_case() {
     }
 }
 
-/// Every key starts one command in each program, and Enter and Escape stay the lifecycle's own.
+/// The keys that act in a mode with the command line closed: of the rows that run there, each in the modes it names.
+fn keys_in(mode: Mode) -> impl Iterator<Item = (&'static CommandSpec, &'static Key)> {
+    let runs = move |c: &&CommandSpec| mode.profile().runs(c);
+    table::all().filter(runs).flat_map(|c| c.keys.iter().map(move |k| (c, k))).filter(move |(_, k)| k.acts_in(mode))
+}
+
+/// A key starts one command in a mode, and Enter and Escape stay the lifecycle's own. A key that works on the line in
+/// hand may share one that starts a command: it goes first while there is such a line.
 #[test]
-fn keys_are_unique_per_program() {
-    for (program, rows) in [("ludwig", ludwig::ROWS), ("pad", pad::ROWS)] {
-        let mut seen: HashMap<String, &str> = HashMap::new();
-        for c in shared::ROWS.iter().chain(rows) {
-            for k in c.keys {
-                assert!(!["Enter", "Escape"].contains(&k.key), "{}: {} is the lifecycle's", c.id, k.key);
-                if let Some(other) = seen.insert(k.chord(), c.id) {
-                    panic!("{program}: {} starts {other} and {}", k.chord(), c.id);
-                }
+fn a_key_starts_one_command_in_a_mode() {
+    for mode in Mode::ALL {
+        let mut seen: HashMap<(String, bool), &str> = HashMap::new();
+        for (c, k) in keys_in(mode) {
+            assert!(!["Enter", "Escape", " "].contains(&k.key), "{}: {} is the lifecycle's", c.id, k.key);
+            if let Some(other) = seen.insert((k.chord(), k.in_hand), c.id) {
+                panic!("{}: {} starts {other} and {}", mode.id(), k.chord(), c.id);
             }
         }
     }
 }
 
-/// The owner's bindings (BACKLOG A14, 2026-12-16): no row may take them over, and they stay where they are.
+/// The owner's bindings (BACKLOG A14, 2026-12-16): where their row runs no other may take them over.
 #[test]
 fn the_owners_keys_are_kept() {
-    for (chord, id) in [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours")] {
-        let rows: Vec<&str> = table::all()
-            .filter(|c| within(pad::ROWS, c) && c.keys.iter().any(|k| k.canvas && k.chord() == chord))
-            .map(|c| c.id)
-            .collect();
-        assert_eq!(rows, [id], "the pad's {chord}");
+    for (chord, id) in OWNERS {
+        let modes: Vec<Mode> = Mode::ALL.into_iter().filter(|m| m.profile().runs(table::find(id).unwrap())).collect();
+        assert!(!modes.is_empty(), "{id} runs somewhere");
+        for mode in modes {
+            let rows: Vec<&str> = keys_in(mode).filter(|(_, k)| k.chord() == chord).map(|(c, _)| c.id).collect();
+            assert_eq!(rows, [id], "{chord} in {}", mode.id());
+        }
+    }
+}
+
+const OWNERS: [(&str, &str); 4] = [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours")];
+
+/// A letter means one command, typed with Enter or pressed alone: where a one-letter short name runs, that letter is its
+/// key or no one's, but for the owner's.
+#[test]
+fn a_letter_means_the_same_typed_and_pressed() {
+    for mode in [Mode::Design, Mode::Solid] {
+        for (c, k) in keys_in(mode).filter(|(_, k)| !k.in_hand && !OWNERS.iter().any(|(o, _)| *o == k.chord())) {
+            let typed = table::by_alias(&k.chord()).filter(|t| mode.profile().runs(t));
+            assert!(typed.is_none_or(|t| t == c), "{} in {}: pressed {}, typed {typed:?}", k.key, mode.id(), c.id);
+        }
+    }
+}
+
+/// The tools of a working day are one key away: every key of a mode's rail but the slow work of issuing has one.
+#[test]
+fn every_group_of_a_mode_has_a_key() {
+    for mode in Mode::ALL {
+        for g in mode.profile().groups.iter().filter(|g| !["issue", "paper", "light", "dimension"].contains(&g.id)) {
+            let has = |c: &CommandSpec| keys_in(mode).any(|(r, k)| r == c && !k.primary);
+            assert!(g.rows.iter().any(|c| has(c)), "{}: no key starts a command of {}", mode.id(), g.name);
+        }
+    }
+}
+
+/// `docs/COMMANDS.md` lists the keys as the table has them: `BLESS=1` writes them again.
+#[test]
+fn the_documented_keys_are_the_tables() {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/COMMANDS.md");
+    let text = std::fs::read_to_string(path).expect("the document");
+    let (start, end) = ("<!-- keys: written by the test -->\n", "<!-- keys: end -->");
+    let (from, to) = (text.find(start).expect("the keys begin") + start.len(), text.find(end).expect("the keys end"));
+    let list = |rows: &mut dyn Iterator<Item = &'static CommandSpec>, mode: Option<Mode>| {
+        let mut keys: BTreeMap<(bool, &str, bool), String> = BTreeMap::new();
+        for c in rows {
+            let own: Vec<&Key> = c.keys.iter().filter(|k| !k.primary && mode.is_none_or(|m| k.acts_in(m))).collect();
+            let Some(first) = own.first() else { continue };
+            let labels: Vec<String> = own.iter().map(|k| format!("`{}`", k.label())).collect();
+            let modes: Vec<&str> = first.modes.iter().map(|m| m.name()).collect();
+            let only = if mode.is_none() && !modes.is_empty() { format!(" ({})", modes.join(", ")) } else { "".into() };
+            keys.insert(
+                (first.key.len() > 1, first.key, first.shift),
+                format!("{} {}{only}", labels.join(" "), c.name),
+            );
+        }
+        keys.into_values().collect::<Vec<_>>().join(" · ")
+    };
+    let free = |c: &&CommandSpec| ludwig_ops::modes::modes(c).next().is_none();
+    let mut list_of =
+        format!("| Mode | Keys |\n|---|---|\n| On every drawing | {} |\n", list(&mut table::all().filter(free), None));
+    for mode in Mode::ALL {
+        let shown = |c: &&CommandSpec| mode.profile().group_of(c).is_some();
+        list_of += &format!("| {} | {} |\n", mode.name(), list(&mut table::all().filter(shown), Some(mode)));
+    }
+    if std::env::var_os("BLESS").is_some() {
+        std::fs::write(path, format!("{}{list_of}{}", &text[..from], &text[to..])).expect("written");
+    } else {
+        assert_eq!(&text[from..to], list_of, "run it with BLESS=1 and read the diff");
     }
 }
 
