@@ -17,6 +17,7 @@ mod values;
 mod write;
 
 pub use read::parse;
+use std::cell::Cell;
 pub use write::{Obj, Out};
 
 /// A parsed value. Numbers keep whether they were written as integers, so a count can refuse `1.5` and a large
@@ -34,10 +35,79 @@ pub enum Value {
     Str(String),
     Arr(Vec<Value>),
     /// Fields in the order written. A name may repeat here; [`Fields`] refuses it when a record reads it.
-    Obj(Vec<(String, Value)>),
+    Obj(Vec<(Key, Value)>),
+}
+
+/// The name of a field, which remembers whether a record asked for it.
+#[derive(Clone, Debug)]
+pub struct Key {
+    name: String,
+    asked: Cell<bool>,
+}
+
+impl From<String> for Key {
+    fn from(name: String) -> Self {
+        Self { name, asked: Cell::new(false) }
+    }
+}
+
+impl From<&str> for Key {
+    fn from(name: &str) -> Self {
+        name.to_owned().into()
+    }
+}
+
+impl std::ops::Deref for Key {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.name
+    }
+}
+
+impl PartialEq<str> for Key {
+    fn eq(&self, other: &str) -> bool {
+        self.name == other
+    }
+}
+
+impl PartialEq for Key {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name
+    }
 }
 
 impl Value {
+    /// Every field with its name, for an object whose names a person gives; `None` for any other value.
+    pub fn by_name(&self) -> Option<&[(Key, Value)]> {
+        let Value::Obj(fields) = self else { return None };
+        fields.iter().for_each(|(key, _)| key.asked.set(true));
+        Some(fields)
+    }
+
+    /// Refuses the first field that no record asked for, by its path.
+    pub fn all_read(&self) -> Result<(), Error> {
+        match self {
+            Value::Arr(all) => {
+                for (i, v) in all.iter().enumerate() {
+                    v.all_read().map_err(|e| e.in_element(i))?;
+                }
+            }
+            Value::Obj(fields) => {
+                for (key, v) in fields {
+                    let read = if key.asked.get() {
+                        v.all_read()
+                    } else {
+                        Err(Error::new("a newer Ludwig may have written this"))
+                    };
+                    read.map_err(|e| e.in_field(key))?;
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// What kind of value this is, for messages.
     pub fn kind(&self) -> &'static str {
         match self {
@@ -53,7 +123,7 @@ impl Value {
     /// The first field named `key`, for a loose look into an object.
     pub fn get(&self, key: &str) -> Option<&Value> {
         match self {
-            Value::Obj(fields) => fields.iter().find(|(k, _)| k == key).map(|(_, v)| v),
+            Value::Obj(fields) => fields.iter().find(|(k, _)| k.name == key).map(|(_, v)| v),
             _ => None,
         }
     }
@@ -259,10 +329,10 @@ fn unknown(s: &str, names: &[&'static str]) -> Error {
     Error::new(text)
 }
 
-/// An object read as a record: each field by name. A field the record does not read is ignored, so what a newer
-/// writer adds passes an older reader; a field it reads must be there once.
+/// An object read as a record: each field by name. A field it reads must be there once. One it does not read stays unasked,
+/// and [`Value::all_read`] finds it: a book is refused for it, a command passes.
 #[derive(Clone, Copy)]
-pub struct Fields<'a>(&'a [(String, Value)]);
+pub struct Fields<'a>(&'a [(Key, Value)]);
 
 impl<'a> Fields<'a> {
     pub fn of(v: &'a Value) -> Result<Self, Error> {
@@ -277,7 +347,8 @@ impl<'a> Fields<'a> {
     pub fn get(&self, key: &str) -> Result<Option<&'a Value>, Error> {
         let mut found = None;
         for (k, v) in self.0 {
-            if k == key {
+            if k.name == key {
+                k.asked.set(true);
                 if found.is_some() {
                     return Err(Error::new(format!("duplicate field `{key}`")));
                 }

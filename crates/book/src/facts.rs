@@ -231,7 +231,8 @@ impl FromJson for Question {
         let said = |name: &str, v: &Value| <Option<Said>>::read(v).map_err(|e| e.in_field(name));
         let mut asked = Vec::new();
         for (key, v) in &fields(v)? {
-            if let ("props", Value::Arr(props)) = (key.as_str(), v) {
+            let key = &**key;
+            if let ("props", Value::Arr(props)) = (key, v) {
                 for prop in props {
                     let f = Fields::of(prop).map_err(|e| e.in_field(key))?;
                     f.need("to")?;
@@ -245,12 +246,12 @@ impl FromJson for Question {
             }
             if key == "props" {
                 for (name, v) in fields(v).map_err(|e| e.in_field(key))? {
-                    asked.push((Fact::Prop(name.clone()), said(&name, &v)?));
+                    asked.push((Fact::Prop(name.to_string()), said(&name, &v)?));
                 }
                 continue;
             }
             // Passed over, a fact that is misspelt would find every part.
-            let known = NAMES.iter().find(|(name, _)| name == key);
+            let known = NAMES.iter().find(|(name, _)| *name == key);
             let (_, fact) = known.ok_or_else(|| Error::new(format!("no part is asked for its `{key}`")))?;
             asked.push((fact.clone(), said(key, v)?));
         }

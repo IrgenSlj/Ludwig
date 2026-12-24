@@ -218,8 +218,8 @@ impl ToJson for Props {
 
 impl FromJson for Props {
     fn read(v: &Value) -> Result<Self, Error> {
-        let Value::Obj(fields) = v else { return Err(Error::expected("properties by name", v)) };
-        let each = fields.iter().map(|(name, v)| Ok((name.clone(), Said::read(v).map_err(|e| e.in_field(name))?)));
+        let fields = v.by_name().ok_or_else(|| Error::expected("properties by name", v))?;
+        let each = fields.iter().map(|(name, v)| Ok((name.to_string(), Said::read(v).map_err(|e| e.in_field(name))?)));
         Ok(Props(each.collect::<Result<_, Error>>()?))
     }
 }

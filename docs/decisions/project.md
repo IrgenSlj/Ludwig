@@ -333,3 +333,17 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Why no command:** the question comes with looking at a part, and a second pick would only be needed to ask about one far away.
 - **Refused by name:** how much is in both, when the kernel does not make their common shape (two pins that cross).
 - **Left:** an agent works on the book, where no solid is, so it cannot ask this yet.
+
+## A book is read whole or not at all (O11, 2026-12-24)
+
+- **Decision.** A field that no record reads refuses the file, and the refusal gives its place (`sheets[0].items[2].glass`). It was
+  passed over before: the book opened, and the next save lost it without a word.
+- **How.** A parsed field remembers whether a record asked for it (`json::Key`). So the records stay the one list of what a book
+  holds, and a new field needs nothing more. Names a person gives (properties, a family's values) are read by name and all count.
+- What a host keeps of its own saves stands beside the book (`format::SAVED_COMMITS`). It is known, and set aside.
+- Calls and settings still pass over a field they don't know: nothing is saved from them that a person drew.
+- **Evidence:** `crates/book/tests/book/unread.rs` puts a field into every object of the small book and 400 of the house. All 14 books
+  in this repository's history open.
+- **Rejected:** keeping the field in its record. Every edit would carry it on unseen, and an item changed beside a field that no longer
+  fits it says something false. Whole parts of the file that a program can't read are another matter: the `.mies` file keeps those.
+- **Would reverse:** two versions of Ludwig in use side by side on one file, where the older must still save.

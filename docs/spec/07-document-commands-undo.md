@@ -55,7 +55,7 @@ measure; import/export; undo/redo.
 ## 5. Versioned persistence
 
 - The file names its schema version. An older file is upgraded on read and gets defaults for new fields.
-- An unknown field is kept or dropped with a recorded warning, never read as something else.
+- A file with an unknown field is refused, and the refusal says where the field stands (O11). Read without it, the next save would lose it.
 - Exact geometry, stable IDs, units and tolerance are stored. GPU buffers, tessellations and caches are not.
 - Follow the [save protocol](../ARCHITECTURE.md#evaluation-recovery-and-growth): check the base under the document's lock, and
   test interruption, lost acknowledgement and retries.

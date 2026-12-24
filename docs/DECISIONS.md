@@ -50,6 +50,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A construction line is an item without end (F1, 2026-12-23)
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)
 - Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
+- A book is read whole or not at all (O11, 2026-12-24)
 
 ## What is known of a part: [decisions/data.md](decisions/data.md)
 

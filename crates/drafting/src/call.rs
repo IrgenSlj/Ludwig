@@ -100,7 +100,7 @@ fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<I
         }
         Operation::Scale => {
             if let Value::Obj(fields) = args
-                && fields.iter().any(|(key, _)| !matches!(key.as_str(), "items" | "base" | "factor"))
+                && fields.iter().any(|(key, _)| !matches!(&**key, "items" | "base" | "factor"))
             {
                 return Err(Error::new("uniform scale accepts items, base and one factor"));
             }

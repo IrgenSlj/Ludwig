@@ -177,7 +177,7 @@ impl Change {
 impl Operation {
     fn call(self, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if let Value::Obj(keys) = args
-            && keys.iter().any(|(key, _)| !matches!(key.as_str(), "pick" | "boundaries"))
+            && keys.iter().any(|(key, _)| !matches!(&**key, "pick" | "boundaries"))
         {
             return Err("expected pick and optional boundaries".into());
         }

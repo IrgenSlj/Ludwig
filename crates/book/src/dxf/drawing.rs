@@ -237,7 +237,7 @@ fn counts(v: &Value) -> Result<Keyed<String, usize>, Error> {
     let Value::Obj(all) = v else { return Err(Error::expected("an object", v)) };
     let mut out = Keyed::new();
     for (what, n) in all {
-        out.insert(what.clone(), u32::read(n).map_err(|e| e.in_field(what))? as usize);
+        out.insert(what.to_string(), u32::read(n).map_err(|e| e.in_field(what))? as usize);
     }
     Ok(out)
 }

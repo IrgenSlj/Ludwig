@@ -5,11 +5,15 @@ mod fill;
 mod records;
 
 use crate::Point2;
-use crate::json;
+use crate::json::{self, FromJson, Value};
 use crate::model::{Body, Book, FORMAT, Item};
 use crate::placed::{self, Source};
 use crate::refs::Curves;
 use ludwig_math::tol::Tol;
+
+/// Beside the book's own fields: what a program that saves the file keeps of its last saves. It is no part of the drawing, and
+/// that program reads it itself.
+pub const SAVED_COMMITS: &str = "ludwig_saved_commits";
 
 /// Why a file was refused.
 #[derive(Debug)]
@@ -18,6 +22,8 @@ pub enum FormatError {
     /// The `format` field names another format or version.
     Format(String),
     DuplicateId(String),
+    /// Something in the file that no record reads: opened without it, the next save would lose it.
+    Unread(json::Error),
 }
 
 impl std::fmt::Display for FormatError {
@@ -26,6 +32,7 @@ impl std::fmt::Display for FormatError {
             FormatError::Json(e) => write!(f, "not a sketchbook: {e}"),
             FormatError::Format(v) => write!(f, "expected {FORMAT}, found `{v}`"),
             FormatError::DuplicateId(id) => write!(f, "id `{id}` appears twice"),
+            FormatError::Unread(e) => write!(f, "this Ludwig cannot read {e}"),
         }
     }
 }
@@ -37,12 +44,19 @@ impl Book {
         json::to_string(self)
     }
 
-    /// Reads a book; order keys are checked as they are read, ids for uniqueness after.
+    /// Reads a book, all of it or none; order keys are checked as they are read, ids for uniqueness after.
     pub fn from_json(text: &str) -> Result<Book, FormatError> {
-        let mut book: Book = json::from_str(text).map_err(FormatError::Json)?;
+        let mut file = json::parse(text).map_err(FormatError::Json)?;
+        if let Value::Obj(fields) = &mut file
+            && let Some(i) = fields.iter().position(|(name, _)| *name == *SAVED_COMMITS)
+        {
+            fields.remove(i);
+        }
+        let mut book = Book::read(&file).map_err(FormatError::Json)?;
         if book.format != FORMAT {
             return Err(FormatError::Format(book.format));
         }
+        file.all_read().map_err(FormatError::Unread)?;
         let twice = twice(book.sheets.iter().map(|s| s.head.meta.id.as_str()))
             .or_else(|| book.sheets.iter().find_map(|s| twice(s.items.iter().map(|i| i.meta.id.as_str()))))
             .or_else(|| twice(book.parts.iter().map(|p| p.meta.id.as_str())))

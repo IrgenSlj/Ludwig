@@ -115,7 +115,7 @@ impl Reader<'_> {
             if !self.eat(b':') {
                 return Err(self.fail("expected `:`"));
             }
-            fields.push((key, self.value()?));
+            fields.push((key.into(), self.value()?));
             self.space();
             if self.eat(b'}') {
                 return Ok(Value::Obj(fields));

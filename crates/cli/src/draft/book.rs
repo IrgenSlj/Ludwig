@@ -168,7 +168,8 @@ impl Document for FileBook<'_> {
     }
 }
 
-/// Native save metadata in the same JSON object as the book. Plain book readers ignore the field.
+/// Native save metadata in the same JSON object as the book, under `ludwig_book::format::SAVED_COMMITS`, which readers of the
+/// book set aside.
 #[derive(Clone, Deserialize, Serialize)]
 struct Receipts {
     #[serde(default, rename = "ludwig_saved_commits")]

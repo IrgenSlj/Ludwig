@@ -96,7 +96,7 @@ fn restyle_edit(head: &SheetHead, fallback_centre: Point2, r: Restyle) -> Result
 
 /// Set the active page's paper and scale in one batch, independently of the current view.
 pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    if matches!(args, Value::Obj(keys) if keys.iter().any(|(key, _)| !matches!(key.as_str(), "format" | "landscape" | "scale")))
+    if matches!(args, Value::Obj(keys) if keys.iter().any(|(key, _)| !matches!(&**key, "format" | "landscape" | "scale")))
     {
         return Err("expected format, scale and optional landscape".into());
     }

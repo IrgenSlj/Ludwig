@@ -5,7 +5,7 @@
 use super::call::{Ran, Request};
 use super::{Pad, PadError};
 use ludwig_book::edit::{self, Edit, History, Stamp};
-use ludwig_book::json::{Error, Fields, FromJson, Value};
+use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
 use ludwig_book::model::{Book, SheetId};
 
 /// What begins the name of a thing that an earlier row of the call makes.
@@ -96,8 +96,8 @@ fn filled(args: &Value, made: &[Vec<String>]) -> Result<Value, String> {
         Value::Str(s) => named(s, made)?.map_or_else(|| args.clone(), Value::Str),
         Value::Arr(all) => Value::Arr(all.iter().map(|v| filled(v, made)).collect::<Result<_, _>>()?),
         Value::Obj(all) => {
-            let field = |(k, v): &(String, Value)| -> Result<_, String> {
-                let words = WORDS.contains(&k.as_str());
+            let field = |(k, v): &(Key, Value)| -> Result<_, String> {
+                let words = WORDS.contains(&&**k);
                 Ok((k.clone(), if words { v.clone() } else { filled(v, made)? }))
             };
             Value::Obj(all.iter().map(field).collect::<Result<_, _>>()?)

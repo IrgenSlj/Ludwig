@@ -49,6 +49,7 @@ mod screen;
 mod section;
 mod title;
 mod typed;
+mod unread;
 mod view_part;
 mod view_title;
 mod views;

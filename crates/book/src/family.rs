@@ -392,13 +392,13 @@ impl ToJson for Values {
 
 impl FromJson for Values {
     fn read(v: &Value) -> Result<Self, Error> {
-        let Value::Obj(fields) = v else { return Err(Error::expected("values by name", v)) };
+        let fields = v.by_name().ok_or_else(|| Error::expected("values by name", v))?;
         let mut values = Vec::new();
         for (i, (name, value)) in fields.iter().enumerate() {
             if fields[..i].iter().any(|(n, _)| n == name) {
                 return Err(Error::new("named twice").in_field(name));
             }
-            values.push((name.clone(), f64::read(value).map_err(|e| e.in_field(name))?));
+            values.push((name.to_string(), f64::read(value).map_err(|e| e.in_field(name))?));
         }
         Ok(Values(values))
     }

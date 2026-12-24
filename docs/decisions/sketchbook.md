@@ -296,7 +296,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   before they went: `to_lowercase` brings the case table of all scripts (8 KB), and `trim_end_matches` with a text a general search (5 KB).
 - **Raised (K3b, 2026-12-23):** turned faces took the solid module from 243,752 to 255,558 B. The guard goes to 272 KiB. It loads with 3D only.
 - **Raised (V28, 2026-12-24):** the pad's guards go from 940 to 1,024 KiB raw and from 360 to 392 KiB gzip. The right click that starts a tool again
-  with its colour took it to 962,757 B raw and 366,388 B gzip. Input p99 0.40 ms and a load of 93 ms, both far inside their gates. Raw to 1,032 KiB (SC4): 1,048,028 to 1,052,700 B.
+  with its colour took it to 962,757 B raw and 366,388 B gzip. Input p99 0.40 ms and a load of 93 ms, both far inside their gates. Raw to 1,032 KiB (SC4), then 1,040 (O11: 1,055,225 to 1,056,478 B, and CI's build is 750 B larger).
 - **The pad alone is built without Ludwig's commands (G4, 2026-12-24):** calls, layers, print looks and the search by everyday words had taken it over
   its guards. The feature `ludwig` of `ludwig-sketchbook` leaves them out: 1,060,137 to 1,037,395 B raw, 401,936 to 393,828 B gzip.
 - **Raised (G4, 2026-12-24):** every change by hand and by a program, solids laid in many places and several rows in one call took the drafting
