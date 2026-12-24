@@ -5,6 +5,7 @@ use crate::family::Told;
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
 use crate::layer::Layer;
+use crate::level::Level;
 use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet, View};
 use crate::prints::Print;
 use ludwig_math::interval::Box2;
@@ -188,6 +189,8 @@ pub struct Changes {
     pub layers: Vec<String>,
     /// Kept views of the solids, by name.
     pub views: Vec<String>,
+    /// Levels, by name.
+    pub levels: Vec<String>,
     /// The print looks new or changed, by name.
     pub prints: Vec<String>,
 }
@@ -220,6 +223,8 @@ impl Changes {
         out.layers = after.layers.iter().filter(kept).map(|l| l.def.name.clone()).collect();
         let kept = |e: &&Eye| !before.eyes.iter().any(|b| b.meta.id == e.meta.id && b.meta.same(&e.meta));
         out.views = after.eyes.iter().filter(kept).map(|e| e.def.name.clone()).collect();
+        let kept = |l: &&Level| !before.levels.iter().any(|b| b.meta.id == l.meta.id && b.meta.same(&l.meta));
+        out.levels = after.levels.iter().filter(kept).map(|l| l.def.name.clone()).collect();
         let kept = |p: &&Print| !before.prints.iter().any(|b| b.meta.id == p.meta.id && b.meta.same(&p.meta));
         out.prints = after.prints.iter().filter(kept).map(|p| p.def.name.clone()).collect();
         out
@@ -242,6 +247,7 @@ impl ToJson for Changes {
             ("layers", &self.layers),
             ("prints", &self.prints),
             ("views", &self.views),
+            ("levels", &self.levels),
         ];
         for (name, ids) in lists {
             o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(PAGE_SIZE)]);

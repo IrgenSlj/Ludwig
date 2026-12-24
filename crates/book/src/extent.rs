@@ -1,5 +1,6 @@
-//! How big a part is as it is drawn: from its outline, its depth and the lines it is split by, without making its solid.
+//! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
+use crate::frame::{AXIS_TOL, Frame};
 use crate::model::{Body, Book, How, ItemId, Part};
 use crate::part::By;
 use crate::{Point2, Vec2};
@@ -28,23 +29,11 @@ impl Side {
 /// then its depth. What a line splits off is left out. `None` where the drawing gives no such size: a part joined with others
 /// or left with what they have in common, one that is turned about a line, or one whose outline is gone.
 pub fn size(book: &Book, part: &Part) -> Option<[f64; 3]> {
-    let def = &part.def;
-    let How::Depth(depth) = def.how else { return None };
-    if def.with.iter().any(|w| w.by != By::Cut) {
+    let How::Depth(depth) = part.def.how else { return None };
+    if part.def.with.iter().any(|w| w.by != By::Cut) {
         return None;
     }
-    let figure = book.sheet(&def.of).filter(|s| !s.head.meta.deleted)?;
-    let drawn = |id: &ItemId| match figure.item(id).filter(|i| !i.meta.deleted).map(|i| &i.body) {
-        Some(Body::Path(p)) => Some(p),
-        _ => None,
-    };
-    let outline = &drawn(&def.outline)?.path;
-    let mut sides = Vec::new();
-    for half in &def.halves {
-        let [at, to] = drawn(&half.line)?.straight()?;
-        let along = Dir2::new(to - at)?.vec();
-        sides.push(Side { at, along, kept: if half.left { along.perp() } else { -along.perp() } });
-    }
+    let (outline, sides) = drawn(book, part)?;
     let mut long = Vec2::ZERO;
     for curve in outline.curves() {
         // As good as equal goes to the first, so a rectangle's size does not hang on rounding.
@@ -57,17 +46,71 @@ pub fn size(book: &Book, part: &Part) -> Option<[f64; 3]> {
     let u = Dir2::new(long).map_or(Vec2::new(1.0, 0.0), Dir2::vec);
     let ends = ends(outline, &sides, u);
     let across = |d: Vec2| {
-        let (mut least, mut most) = (f64::INFINITY, f64::NEG_INFINITY);
-        for p in &ends {
-            if sides.iter().all(|s| (*p - s.at).dot(s.kept) >= -RESOLUTION) {
-                let x = p.to_vec().dot(d);
-                (least, most) = (least.min(x), most.max(x));
-            }
-        }
+        let [least, most] = reach(&ends, &sides, d);
         Some(most - least).filter(|w| *w > RESOLUTION)
     };
     let (a, b) = (across(u)?, across(u.perp())?);
     Some([a.max(b), a.min(b), depth])
+}
+
+/// How low and how high a part reaches where it lies on `frame`, in mm over the model's zero: by its own outline, whatever
+/// it is made with. `None` where its outline is gone, or where it is turned about a line that is not upright.
+pub fn heights(book: &Book, part: &Part, frame: &Frame) -> Option<[f64; 2]> {
+    let Frame::Plane { origin, u, v } = *frame else { return None };
+    let (outline, sides) = drawn(book, part)?;
+    // How much a step on the drawing goes up.
+    let up = Vec2::new(u.z, v.z);
+    let through = match &part.def.how {
+        How::Depth(depth) => u.cross(v).z * depth,
+        How::Turn(turn) => {
+            let axis = path(book, part, &turn.about.item)?.side(turn.about.span)?;
+            let along = Dir2::new(axis[1] - axis[0])?.vec();
+            if (along.dot(up).abs() - 1.0).abs() > AXIS_TOL {
+                return None;
+            }
+            0.0
+        }
+    };
+    let [low, high] = match Dir2::new(up) {
+        // It lies flat.
+        None => [0.0, 0.0],
+        Some(d) => reach(&ends(outline, &sides, d.vec()), &sides, up),
+    };
+    let [low, high] = [low + through.min(0.0), high + through.max(0.0)].map(|h| origin.z + h);
+    (low.is_finite() && high.is_finite()).then_some([low, high])
+}
+
+/// A path of the figure a part is drawn on, while both are there.
+fn path<'a>(book: &'a Book, part: &Part, id: &ItemId) -> Option<&'a crate::model::Path> {
+    let figure = book.sheet(&part.def.of).filter(|s| !s.head.meta.deleted)?;
+    match figure.item(id).filter(|i| !i.meta.deleted).map(|i| &i.body) {
+        Some(Body::Path(p)) => Some(p),
+        _ => None,
+    }
+}
+
+/// A part's outline and the lines it is split by.
+fn drawn<'a>(book: &'a Book, part: &Part) -> Option<(&'a Path, Vec<Side>)> {
+    let outline = &path(book, part, &part.def.outline)?.path;
+    let mut sides = Vec::new();
+    for half in &part.def.halves {
+        let [at, to] = path(book, part, &half.line)?.straight()?;
+        let along = Dir2::new(to - at)?.vec();
+        sides.push(Side { at, along, kept: if half.left { along.perp() } else { -along.perp() } });
+    }
+    Some((outline, sides))
+}
+
+/// From where to where those of the `ends` that are kept lie along `d`.
+fn reach(ends: &[Point2], sides: &[Side], d: Vec2) -> [f64; 2] {
+    let [mut least, mut most] = [f64::INFINITY, f64::NEG_INFINITY];
+    for p in ends {
+        if sides.iter().all(|s| (*p - s.at).dot(s.kept) >= -RESOLUTION) {
+            let x = p.to_vec().dot(d);
+            [least, most] = [least.min(x), most.max(x)];
+        }
+    }
+    [least, most]
 }
 
 /// Where an outline can be widest along `u` or across it once it is split: at a corner, where an arc turns back, where a

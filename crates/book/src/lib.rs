@@ -51,6 +51,7 @@ pub mod keyed;
 pub mod laser;
 pub mod layer;
 pub mod legend;
+pub mod level;
 pub mod light;
 pub mod list;
 pub mod media;

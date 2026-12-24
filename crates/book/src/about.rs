@@ -4,6 +4,7 @@
 use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::LayerId;
+use crate::level::LevelId;
 use crate::model::Book;
 use ludwig_material::catalogue::Material;
 
@@ -60,17 +61,23 @@ pub struct About {
     pub material: Option<Material>,
     /// The layer it lies on where that is not its outline's.
     pub layer: Option<LayerId>,
+    /// The level it stands on where that is not what its foot tells.
+    pub level: Option<LevelId>,
     pub props: Props,
 }
 
 impl About {
-    /// Whether the book can take it. A layer that is gone since is no fault: the part is on its outline's again.
+    /// Whether the book can take it. A layer or a level that is gone since is no fault: the drawing
+    /// tells again.
     pub(crate) fn check(&self, book: &Book) -> Result<(), EditError> {
         if self.number.as_ref().is_some_and(|n| n.trim().is_empty() || n.trim() != n) {
             return Err(EditError::Invalid("a part's number says something, or is taken away"));
         }
         if let Some(why) = self.props.fault() {
             return Err(EditError::Invalid(why));
+        }
+        if let Some(id) = self.level.as_ref().filter(|id| book.level(id).is_none()) {
+            return Err(EditError::NoLevel(id.clone()));
         }
         match &self.layer {
             Some(id) if book.layer(id).is_none() => Err(EditError::NoLayer(id.clone())),
@@ -84,6 +91,7 @@ impl About {
             .field_if(self.role.is_some(), "role", &self.role)
             .field_if(self.material.is_some(), "material", &self.material)
             .field_if(self.layer.is_some(), "layer", &self.layer.as_ref().map(|l| &l.0))
+            .field_if(self.level.is_some(), "level", &self.level.as_ref().map(|l| &l.0))
             .field_if(!self.props.0.is_empty(), "props", &self.props);
     }
 
@@ -93,6 +101,7 @@ impl About {
             role: f.opt("role")?,
             material: f.opt("material")?,
             layer: f.opt("layer")?.map(LayerId),
+            level: f.opt("level")?.map(LevelId),
             props: f.or("props", Props::default())?,
         })
     }

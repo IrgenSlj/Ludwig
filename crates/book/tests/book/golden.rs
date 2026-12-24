@@ -249,6 +249,7 @@ fn book() -> Book {
         layers: Vec::new(),
         prints: Vec::new(),
         eyes: Vec::new(),
+        levels: Vec::new(),
     }
 }
 

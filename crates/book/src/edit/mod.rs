@@ -15,6 +15,7 @@ use crate::eye::{Eye, EyeDef, EyeId};
 use crate::family::{Family, Fit};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
+use crate::level::{Level, LevelDef, LevelId};
 use crate::model::{
     Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
     SheetKind,
@@ -251,6 +252,19 @@ pub enum Edit {
     DeleteEye {
         id: EyeId,
     },
+    /// Name a height, by a name no other has.
+    AddLevel {
+        id: LevelId,
+        def: LevelDef,
+    },
+    SetLevel {
+        id: LevelId,
+        def: LevelDef,
+    },
+    /// Parts it was said of stand on what their foot tells again.
+    DeleteLevel {
+        id: LevelId,
+    },
     /// The look a sheet of paper prints in; `None` is as drawn.
     PrintIn {
         sheet: SheetId,
@@ -318,6 +332,7 @@ pub enum EditError {
     NoLayer(LayerId),
     NoPrint(PrintId),
     NoEye(EyeId),
+    NoLevel(LevelId),
     /// The sheet or the layer is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
@@ -337,6 +352,7 @@ impl std::fmt::Display for EditError {
             EditError::NoLayer(l) => write!(f, "no layer `{}`", l.0),
             EditError::NoPrint(p) => write!(f, "no print look `{}`", p.0),
             EditError::NoEye(e) => write!(f, "no kept view `{}`", e.0),
+            EditError::NoLevel(l) => write!(f, "no level `{}`", l.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
@@ -363,6 +379,7 @@ enum State {
     Layer(Layer),
     Print(Print),
     Eye(Eye),
+    Level(Level),
 }
 
 impl State {
@@ -374,6 +391,7 @@ impl State {
             State::Layer(l) => &l.meta,
             State::Print(p) => &p.meta,
             State::Eye(e) => &e.meta,
+            State::Level(l) => &l.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
@@ -384,6 +402,7 @@ impl State {
             State::Layer(l) => &mut l.meta,
             State::Print(p) => &mut p.meta,
             State::Eye(e) => &mut e.meta,
+            State::Level(l) => &mut l.meta,
         }
     }
 }
@@ -414,7 +433,7 @@ impl History {
         let after = self.undo.last().map_or(&[][..], |step| step.get(edits..).unwrap_or_default());
         after.iter().filter_map(|c| match &c.after {
             State::Item(sheet, item) => Some((sheet, item)),
-            State::Head(_) | State::Part(_) | State::Layer(_) | State::Print(_) | State::Eye(_) => None,
+            _ => None,
         })
     }
 }
@@ -430,6 +449,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::Layer(l) => book.layer(&l.id()).map(|l| State::Layer(l.clone())),
         State::Print(p) => book.print(&p.id()).map(|p| State::Print(p.clone())),
         State::Eye(e) => book.eye(&e.id()).map(|e| State::Eye(e.clone())),
+        State::Level(l) => book.level(&l.id()).map(|l| State::Level(l.clone())),
     }
 }
 
@@ -479,6 +499,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(e) => *e = eye,
             None => book.eyes.push(eye),
         },
+        State::Level(level) => match book.levels.iter_mut().find(|l| l.meta.id == level.meta.id) {
+            Some(l) => *l = level,
+            None => book.levels.push(level),
+        },
     }
 }
 
@@ -496,6 +520,7 @@ fn remove(book: &mut Book, state: &State) {
         State::Layer(layer) => book.layers.retain(|l| l.meta.id != layer.meta.id),
         State::Print(print) => book.prints.retain(|p| p.meta.id != print.meta.id),
         State::Eye(eye) => book.eyes.retain(|e| e.meta.id != eye.meta.id),
+        State::Level(level) => book.levels.retain(|l| l.meta.id != level.meta.id),
     }
 }
 
@@ -662,6 +687,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.layers, &remote.layers, |l| &l.meta);
     taken += join(&mut local.prints, &remote.prints, |p| &p.meta);
     taken += join(&mut local.eyes, &remote.eyes, |e| &e.meta);
+    taken += join(&mut local.levels, &remote.levels, |l| &l.meta);
     local.sort();
     taken
 }

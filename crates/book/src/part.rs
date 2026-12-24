@@ -259,6 +259,7 @@ impl Book {
             layers: Vec::new(),
             prints: Vec::new(),
             eyes: self.live_eyes().cloned().collect(),
+            levels: Vec::new(),
         }
     }
 }

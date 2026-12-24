@@ -2,7 +2,7 @@
 //! hatch, a check and a program all ask it, so they mean the same by "all concrete columns".
 //!
 //! A place of a part answers first, where it says something of its own, then the part. What nobody said and the drawing
-//! tells is read from the drawing: a part lies on the layer its outline lies on.
+//! tells is read from the drawing: a part lies on the layer its outline lies on, and stands on the level under its foot.
 
 use crate::about::Said;
 use crate::json::{Error, FromJson, Named, Out, ToJson, Value};
@@ -19,6 +19,8 @@ pub enum Fact {
     Material,
     /// By its name.
     Layer,
+    /// By its name.
+    Level,
     /// A property, by its name.
     Prop(String),
 }
@@ -39,6 +41,7 @@ impl Fact {
             Fact::Role => own.and_then(|a| a.role).or(all.role).and_then(|r| text(r.name())),
             Fact::Material => own.and_then(|a| a.material).or(all.material).and_then(|m| text(m.name())),
             Fact::Layer => layer(book, part, place).and_then(|l| text(&l.def.name)),
+            Fact::Level => book.level_of(part, place).and_then(|l| text(&l.def.name)),
             Fact::Prop(name) => own.and_then(|a| a.props.get(name)).or(all.props.get(name)).cloned(),
         }
     }
@@ -56,9 +59,13 @@ impl Question {
     pub fn holds(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> bool {
         self.0.iter().all(|(fact, wanted)| {
             let said = fact.of(book, part, place);
-            // A program knows a layer by its id, a person by its name.
-            let by_id = || *fact == Fact::Layer && layer(book, part, place).map(|l| Said::Text(l.id().0)) == *wanted;
-            said == *wanted || (wanted.is_some() && by_id())
+            // A program knows a layer and a level by its id, a person by its name.
+            let id = || match fact {
+                Fact::Layer => layer(book, part, place).map(|l| Said::Text(l.id().0)),
+                Fact::Level => book.level_of(part, place).map(|l| Said::Text(l.id().0)),
+                _ => None,
+            };
+            said == *wanted || (wanted.is_some() && id() == *wanted)
         })
     }
 }
@@ -75,12 +82,13 @@ impl Book {
     }
 }
 
-const NAMES: [(&str, Fact); 5] = [
+const NAMES: [(&str, Fact); 6] = [
     ("name", Fact::Name),
     ("number", Fact::Number),
     ("role", Fact::Role),
     ("material", Fact::Material),
     ("layer", Fact::Layer),
+    ("level", Fact::Level),
 ];
 
 /// `{"role": "column", "material": "LW-CONCRETE", "props": {"Fire rating": null}}`: null is a fact that says nothing.

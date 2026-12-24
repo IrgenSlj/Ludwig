@@ -12,6 +12,7 @@ use crate::frame::Frame;
 use crate::hatch::Pattern;
 use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
+use crate::level::Level;
 use crate::light::Light;
 pub use crate::list::List;
 pub use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note, Sticky};
@@ -827,12 +828,22 @@ pub struct Book {
     pub prints: Vec<Print>,
     /// The views of its solids that are kept.
     pub eyes: Vec<Eye>,
+    pub levels: Vec<Level>,
 }
 
 impl Book {
     pub fn new(project: impl Into<String>) -> Self {
         let (sheets, parts, layers, prints) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        Self { format: FORMAT.to_owned(), project: project.into(), sheets, parts, layers, prints, eyes: Vec::new() }
+        Self {
+            format: FORMAT.to_owned(),
+            project: project.into(),
+            sheets,
+            parts,
+            layers,
+            prints,
+            eyes: Vec::new(),
+            levels: Vec::new(),
+        }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
         self.sheets.iter().find(|s| s.head.meta.id == id.0)
@@ -900,6 +911,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.eyes, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.levels, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.prints, |a, b| {

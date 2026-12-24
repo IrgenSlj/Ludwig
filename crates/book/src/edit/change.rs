@@ -8,6 +8,7 @@ use crate::family::{Family, Fit};
 use crate::frame::Frame;
 use crate::hatch;
 use crate::layer::{Layer, LayerId, Layered};
+use crate::level::{Level, LevelId};
 use crate::list::List;
 use crate::model::{
     Anchor, Body, Book, DEFAULT_VEIL, Dimension, DimensionKind, Edge, Hatch, Item, ItemId, MAX_VEIL, MIN_OPACITY,
@@ -283,6 +284,14 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         bump(&mut after.meta, stamp);
         Change { before: Some(State::Eye(eye.clone())), after: State::Eye(after) }
     };
+    let live_level =
+        |id: &LevelId| book.live_levels().find(|l| l.meta.id == id.0).ok_or_else(|| EditError::NoLevel(id.clone()));
+    let level_change = |level: &Level, f: &dyn Fn(&mut Level)| {
+        let mut after = level.clone();
+        f(&mut after);
+        bump(&mut after.meta, stamp);
+        Change { before: Some(State::Level(level.clone())), after: State::Level(after) }
+    };
     Ok(match edit {
         Edit::AddPart { id, def } => {
             if book.part(&id).is_some() {
@@ -344,6 +353,20 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             eye_change(eye, &|e| e.def = def.clone())
         }
         Edit::DeleteEye { id } => eye_change(live_eye(&id)?, &|e| e.meta.deleted = true),
+        Edit::AddLevel { id, def } => {
+            if book.level(&id).is_some() {
+                return Err(EditError::Exists(id.0));
+            }
+            def.check(book, None)?;
+            let order = OrderKey::between(book.levels.last().map(|l| &l.meta.order), None)?;
+            Change { before: None, after: State::Level(Level { meta: fresh(&id.0, order, stamp), def }) }
+        }
+        Edit::SetLevel { id, def } => {
+            let level = live_level(&id)?;
+            def.check(book, Some(&id))?;
+            level_change(level, &|l| l.def = def.clone())
+        }
+        Edit::DeleteLevel { id } => level_change(live_level(&id)?, &|l| l.meta.deleted = true),
         Edit::PrintIn { sheet, print } => {
             let mut head = live_sheet(book, &sheet)?.head.clone();
             if let Some(id) = &print {

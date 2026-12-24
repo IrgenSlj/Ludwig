@@ -28,6 +28,7 @@ mod kinds;
 mod laser;
 mod layers;
 mod legend;
+mod levels;
 mod light;
 mod list;
 mod many;

@@ -436,6 +436,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,
         // So are the kept views, which no sheet shows.
         Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } => true,
+        // And the levels, which the parts stand on.
+        Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
         _ => false,
     }
 }
