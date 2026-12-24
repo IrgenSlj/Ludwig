@@ -2,6 +2,7 @@
 //! and lets go. How far a hand reaches is said once, in `sketchbook/src/taps.rs`.
 
 use super::facts::sources;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// The drafting files that read the pointer themselves, each with the reason. A new one is a tool that goes its own way.
@@ -14,11 +15,10 @@ const OWN: [(&str, &str); 6] = [
     ("tool.rs", "a line's points are placed as the press goes down"),
 ];
 
-fn texts(krate: &str) -> Vec<(String, String)> {
+fn texts(krate: &str) -> BTreeMap<String, String> {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(krate).join("src");
     let mut files: Vec<PathBuf> = Vec::new();
     sources(&src, &mut files);
-    files.sort_unstable();
     let name = |f: &Path| f.strip_prefix(&src).unwrap().display().to_string();
     files.iter().map(|f| (name(f), std::fs::read_to_string(f).unwrap())).collect()
 }
