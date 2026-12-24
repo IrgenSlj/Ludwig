@@ -292,6 +292,61 @@ struct Rings {
     prev: Vec<usize>,
 }
 
+/// Points sorted into the squares of a grid, so that one corner is held only against those near it.
+struct Grid {
+    low: Point2,
+    /// Squares to a unit, along x and y.
+    per: [f64; 2],
+    side: usize,
+    /// Where each square's points begin in `points`, row by row, and where the last ends.
+    first: Vec<usize>,
+    points: Vec<Point2>,
+}
+
+impl Grid {
+    fn new(points: &[Point2]) -> Grid {
+        let (mut low, mut high) =
+            (Point2::new(f64::INFINITY, f64::INFINITY), Point2::new(-f64::INFINITY, -f64::INFINITY));
+        for p in points {
+            (low.x, low.y) = (low.x.min(p.x), low.y.min(p.y));
+            (high.x, high.y) = (high.x.max(p.x), high.y.max(p.y));
+        }
+        // About four squares to a point: along a curve few of them share one.
+        let side = 2 * points.len().isqrt() + 1;
+        let per = [high.x - low.x, high.y - low.y].map(|wide| if wide > 0.0 { side as f64 / wide } else { 0.0 });
+        let mut grid = Grid { low, per, side, first: vec![0; side * side + 1], points: points.to_vec() };
+        let squares: Vec<usize> = points.iter().map(|p| grid.square(*p)).map(|[x, y]| y * side + x).collect();
+        for s in &squares {
+            grid.first[s + 1] += 1;
+        }
+        for s in 0..side * side {
+            grid.first[s + 1] += grid.first[s];
+        }
+        let mut next = grid.first.clone();
+        for (p, s) in points.iter().zip(squares) {
+            grid.points[next[s]] = *p;
+            next[s] += 1;
+        }
+        grid
+    }
+
+    /// The square of a point, the nearest for one outside. It never falls as x or y grows, so what lies between two points
+    /// lies between their squares.
+    fn square(&self, p: Point2) -> [usize; 2] {
+        let at = |x: f64, low: f64, per: f64| (((x - low) * per) as usize).min(self.side - 1);
+        [at(p.x, self.low.x, self.per[0]), at(p.y, self.low.y, self.per[1])]
+    }
+
+    /// Whether `is` holds for a point of the squares from `low` to `high`; those have every point between the two.
+    fn any(&self, low: Point2, high: Point2, is: impl Fn(Point2) -> bool) -> bool {
+        let ([x0, y0], [x1, y1]) = (self.square(low), self.square(high));
+        (y0..=y1).any(|y| {
+            let row = y * self.side;
+            self.points[self.first[row + x0]..self.first[row + x1 + 1]].iter().any(|p| is(*p))
+        })
+    }
+}
+
 fn left(a: Point2, b: Point2, c: Point2) -> bool {
     orient2d(a, b, c) == Orientation::Positive
 }
@@ -381,15 +436,16 @@ impl Rings {
     }
 
     /// Whether the triangle at a corner can be cut off: the corner is sharp, and no blunt one lies in the triangle or
-    /// on its sides. A sharp one there would have a blunt one with it.
-    fn ear(&self, n: usize, blunt: &[usize]) -> bool {
+    /// on its sides. A sharp one there would have a blunt one with it. `any` asks whether a blunt corner between two points,
+    /// the lowest and the highest of the triangle, is held by it.
+    fn ear(&self, n: usize, any: impl FnOnce(Point2, Point2, &dyn Fn(Point2) -> bool) -> bool) -> bool {
         let [a, b, c] = [self.prev[n], n, self.next[n]].map(|i| self.at[i]);
         let (x, y) = ((a.x.min(b.x).min(c.x), a.x.max(b.x).max(c.x)), (a.y.min(b.y).min(c.y), a.y.max(b.y).max(c.y)));
         let holds = |p: Point2| {
             let near = p.x >= x.0 && p.x <= x.1 && p.y >= y.0 && p.y <= y.1;
             near && p != a && p != b && p != c && !left(b, a, p) && !left(c, b, p) && !left(a, c, p)
         };
-        left(a, b, c) && !blunt.iter().any(|i| holds(self.at[*i]))
+        left(a, b, c) && !any(Point2::new(x.0, y.0), Point2::new(x.1, y.1), &holds)
     }
 
     /// Loops that neither cross nor touch, the first the outline and the others its holes, bridged into one ring.
@@ -432,12 +488,13 @@ impl Rings {
 
     /// The triangles of the ring. `None` when its loops do cross, as chords of arcs close to each other may.
     fn split(mut self) -> Option<Vec<[usize; 3]>> {
-        let blunt = self.blunt();
+        let blunt: Vec<Point2> = self.blunt().into_iter().map(|n| self.at[n]).collect();
+        let grid = Grid::new(&blunt);
         let mut left_over = self.ring(0).count();
         let mut triangles = Vec::with_capacity(left_over);
         let (mut n, mut tried) = (0, 0);
         while left_over > 3 && tried < left_over {
-            if self.ear(n, &blunt) {
+            if self.ear(n, |low, high, holds| grid.any(low, high, holds)) {
                 let (t, _, c) = self.cut(n);
                 triangles.push(t);
                 left_over -= 1;
@@ -478,7 +535,7 @@ impl Rings {
             let (from, to) = (xs[0].min(xs[1]).min(xs[2]), xs[0].max(xs[1]).max(xs[2]));
             let first = blunt.partition_point(|i| self.at[*i].x < from);
             let last = blunt.partition_point(|i| self.at[*i].x <= to);
-            if !self.ear(n, &blunt[first..last]) {
+            if !self.ear(n, |_, _, holds| blunt[first..last].iter().any(|i| holds(self.at[*i]))) {
                 hidden.push(corner);
                 continue;
             }

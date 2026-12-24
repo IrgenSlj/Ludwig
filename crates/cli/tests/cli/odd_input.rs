@@ -2,7 +2,8 @@
 //! files with places changed. Every one is answered or refused, in time; what is saved opens again and says the same.
 //!
 //! `ODD_CALLS` and `ODD_SEED` ask for more, or for others. The same two always make the same calls, so a failure comes
-//! back by its seed.
+//! back by its seed. `ODD_ONLY` damages the same books and files but opens only the one of that number, writes it to the
+//! folder for temporary files, and says how long each step took: run it with the test of the share that failed.
 
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::Table;
@@ -16,7 +17,7 @@ use serde_json::{Map, Value, json};
 use std::io::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{RecvTimeoutError, channel};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Longer than any answer takes on a busy machine without optimisation; a call without an end takes minutes.
 const LIMIT: Duration = Duration::from_secs(30);
@@ -222,6 +223,16 @@ fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
     })
 }
 
+/// What `f` gives; says how long it took when `only` one book is asked for.
+fn timed<T>(only: Option<usize>, step: &str, f: impl FnOnce() -> T) -> T {
+    let began = Instant::now();
+    let out = f();
+    if only.is_some() {
+        eprintln!("{step} in {:?}", began.elapsed());
+    }
+    out
+}
+
 fn pad(seed: u32) -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
     let mut pad = Pad::new(Config { project: String::new(), seed, epoch_ms: 1.7e12, catalogue });
@@ -395,7 +406,9 @@ fn odd(share: u64) {
             files.map(|f| f.bytes.iter().map(|b| char::from(*b)).collect()).collect::<Vec<String>>()
         })
         .collect();
+    let only = std::env::var("ODD_ONLY").is_ok().then(|| asked("ODD_ONLY", 0) as usize);
     for turn in 0..calls {
+        let asked_for = only.is_none_or(|n| n == turn);
         let mut tree = trees[r.below(trees.len())].clone();
         for _ in 0..=r.below(3) {
             harm(&mut r, &mut tree, 0);
@@ -405,18 +418,28 @@ fn odd(share: u64) {
             text.truncate(text.floor_char_boundary(r.below(text.len())));
         }
         let what = || format!("seed {seed}, damaged book {turn}");
-        if let Ok(book) = answered(&what, || Book::from_json(&text)) {
+        if asked_for && only.is_some() {
+            let path = std::env::temp_dir().join(format!("odd-{seed}-{turn}.json"));
+            std::fs::write(&path, &text).unwrap();
+            eprintln!("{} holds {}", path.display(), what());
+        }
+        if asked_for && let Ok(book) = timed(only, "read", || answered(&what, || Book::from_json(&text))) {
             if turn % 16 == 0 {
-                answered(&what, || drawn(&book));
+                timed(only, "drawn", || answered(&what, || drawn(&book)));
             }
-            let _ = answered(&what, || self::pad(7).command(Command::Load { book: text }));
+            let _ = timed(only, "loaded", || answered(&what, || self::pad(7).command(Command::Load { book: text })));
         }
         let mut lines: Vec<String> = files[r.below(files.len())].lines().map(str::to_owned).collect();
         for _ in 0..=r.below(6) {
             harm_line(&mut r, &mut lines);
         }
-        let _ = answered(&|| format!("seed {seed}, damaged DXF {turn}"), || {
-            ludwig_book::dxf::read::read(&lines.join("\n"), Some(1.0))
+        if !asked_for {
+            continue;
+        }
+        let _ = timed(only, "DXF read", || {
+            answered(&|| format!("seed {seed}, damaged DXF {turn}"), || {
+                ludwig_book::dxf::read::read(&lines.join("\n"), Some(1.0))
+            })
         });
     }
 }

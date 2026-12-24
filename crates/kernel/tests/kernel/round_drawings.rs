@@ -1,6 +1,6 @@
 //! Round faces with cuts in them, drawn.
 
-use crate::rig::{arc, moved, prism, rect, round_prism};
+use crate::rig::{arc, circle, moved, prism, rect, round_prism};
 use crate::round_cuts::closed_but;
 use ludwig_kernel::{Body, Draft, Drawing, Fineness, Join, Surface, join};
 use ludwig_math::area::Span;
@@ -83,4 +83,17 @@ fn a_round_wall_of_many_windows_takes() {
         let count: usize = d.faces.iter().map(|f| f.triangles.len()).sum();
         println!("{n} windows: {count} triangles in {:?}", start.elapsed());
     }
+}
+
+/// A damaged book asked for a shell 20 mm thick, 4 km across: 16,384 corners in one face. Each corner was held against all
+/// 8,192 of the inner circle: 140 s without optimisation, now 7 s. The limit lies well between, for a slow or busy machine.
+#[test]
+fn a_very_wide_thin_ring_is_drawn_in_time() {
+    let ring =
+        Body::new(round_prism(&circle(0.0, 0.0, 2.05e6), &[circle(0.0, 0.0, 2.05e6 - 20.0)], 0.0, 90.0)).unwrap();
+    let began = std::time::Instant::now();
+    let d = ring.draw(Fineness { bow: 0.1, turn: 0.3 }).expect("a ring that can be drawn");
+    let took = began.elapsed();
+    assert!(d.faces.iter().any(|f| f.triangles.len() == 16_384), "both circles in as many parts as an arc may have");
+    assert!(took.as_secs() < 60, "drawn in {took:?}");
 }
