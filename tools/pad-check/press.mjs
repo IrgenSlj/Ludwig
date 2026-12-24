@@ -49,7 +49,7 @@ try {
   await tab.drag([760, 220], [760, 300], [760, 420]);
   await until(tab, prints, (p) => p === '0 0', 'and one over it');
   await on(tab, send, { do: 'cycle' });
-  await until(tab, () => document.getElementById('tool-mode').textContent + document.getElementById('tool-mode').getAttribute('aria-pressed'), (v) => v === 'In dotstrue', 'in dots');
+  await until(tab, () => document.getElementById('tool-mode').textContent + document.getElementById('tool-mode').getAttribute('aria-pressed'), (v) => v === 'In dots: yestrue', 'in dots');
   await on(tab, send, { do: 'style', colour: '#c9432f' });
   // Half way the ink lies behind the squeegee and the paper before it is bare.
   const left = { button: 'left', clickCount: 1 };
