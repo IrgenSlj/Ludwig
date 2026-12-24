@@ -4,6 +4,7 @@
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
+use ludwig_agent::tools::{CallError, Table};
 use ludwig_book::model::{Body, SheetKind};
 use ludwig_sketchbook::pad::{Command, Config, Pad, Relayer};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -449,5 +450,38 @@ fn a_call_draws_on_a_layer_and_the_lists_name_it() {
         doc.pad().command(Command::SetLayer { layer: id, change }).unwrap();
         let now = doc.inspect(Query::Items { offset: 0 }).unwrap().record;
         assert_eq!(now["since"]["layers"], json!(["Walls"]));
+    });
+}
+
+/// One question finds parts for a program, with the places that answer it; the levels are a list of their own.
+#[test]
+fn a_program_asks_for_parts_and_reads_the_levels() {
+    on_both(|doc| {
+        let run = |doc: &mut dyn Desk, id: &str, args: Value| {
+            let base = scope(doc);
+            let p = doc.propose(&base, &json!({"id": id, "args": args})).unwrap();
+            doc.commit(&p.scope, &p.id).unwrap();
+        };
+        doc.pad().command(Command::NewFigure { name: "Plan".into() }).unwrap();
+        run(doc, "rectangle", json!({"corners": [[0, 0], [300, 300]]}));
+        let outline = items(doc)[0]["id"].clone();
+        let origins = json!([[0, 0, 0], [0, 0, 3000]]);
+        run(doc, "extrude", json!({"outline": outline, "depth": 2500, "name": "Post", "origins": origins}));
+        run(doc, "level", json!({"name": "First", "level": 3000}));
+        run(doc, "level", json!({"name": "Ground", "level": 0}));
+        let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
+        let mut ask = |asked: Value| table.call(&mut *doc, "inspect", &asked);
+        let levels = ask(json!({"what": "levels"})).ok().unwrap()["record"]["rows"].clone();
+        assert_eq!((&levels[1]["name"], &levels[1]["height"]), (&json!("First"), &json!(3000.0)));
+        let parts = |answer: Value| answer["record"]["rows"].clone();
+        let up = parts(ask(json!({"what": "parts", "asks": {"level": "First", "role": null}})).ok().unwrap());
+        assert_eq!((&up[0]["name"], &up[0]["answers"]), (&json!("Post"), &json!([1])));
+        assert_eq!(up.as_array().unwrap().len(), 1);
+        assert_eq!(parts(ask(json!({"what": "parts", "asks": {"role": "door"}})).ok().unwrap()), json!([]));
+        assert!(parts(ask(json!({"what": "parts"})).ok().unwrap())[0].get("answers").is_none());
+        for wrong in [json!({"what": "parts", "asks": {"colour": "red"}}), json!({"what": "items", "asks": {}})] {
+            let Err(CallError::Refused(refusal)) = ask(wrong) else { panic!() };
+            assert_eq!(refusal.code, "bad_arguments");
+        }
     });
 }

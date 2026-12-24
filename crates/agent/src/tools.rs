@@ -134,6 +134,13 @@ impl Table {
             args["additionalProperties"] = json!(false);
             input["$defs"] = self.parts.clone();
         }
+        if tool.name == INSPECT.name {
+            // The one question, written as the rows that read it write it.
+            let asks = self.arguments.fields.iter().find(|(name, _)| *name == "asks");
+            if let Some((name, schema)) = asks {
+                input["properties"][name] = self.field(name, schema);
+            }
+        }
         input
     }
 
@@ -179,9 +186,13 @@ impl Table {
     }
 
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["what", "offset", "id", "sheet"])?;
-        let query = match a.text("what")? {
-            Some(what @ ("sheets" | "items" | "parts" | "layers")) => {
+        let a = Args::of(args, &["what", "asks", "offset", "id", "sheet"])?;
+        let what = a.text("what")?;
+        if what != Some("parts") {
+            a.absent("asks", "is only for `parts`")?;
+        }
+        let query = match what {
+            Some(what @ ("sheets" | "items" | "parts" | "layers" | "levels")) => {
                 a.absent("id", "is only for `item`")?;
                 let offset = a.uint("offset")?.unwrap_or(0);
                 let offset = usize::try_from(offset).map_err(|_| bad("`offset`: out of range"))?;
@@ -189,14 +200,17 @@ impl Table {
                     "sheets" => Query::Sheets { offset },
                     "items" => Query::Items { offset },
                     "layers" => Query::Layers { offset },
-                    _ => Query::Parts { offset },
+                    "levels" => Query::Levels { offset },
+                    _ => Query::Parts { offset, asks: args.get("asks") },
                 }
             }
             Some("item") => {
-                a.absent("offset", "is only for `sheets`, `items`, `parts` and `layers`")?;
+                a.absent("offset", "is only for `sheets`, `items`, `parts`, `layers` and `levels`")?;
                 Query::Item { id: a.text("id")?.filter(|id| !id.is_empty()).ok_or_else(|| bad("`id`: required"))? }
             }
-            Some(other) => return Err(bad(format!("`what`: `{other}` is not sheets, items, item, parts or layers"))),
+            Some(other) => {
+                return Err(bad(format!("`what`: `{other}` is not sheets, items, item, parts, layers or levels")));
+            }
             None => return Err(bad("`what`: required")),
         };
         if let Some(sheet) = a.text("sheet")? {

@@ -2,6 +2,7 @@
 
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::since::Told;
+use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal, Request};
@@ -121,7 +122,12 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(book, offset))?,
-        Query::Parts { offset } => decode_record(&inspect::parts(book, offset))?,
+        Query::Parts { offset, asks } => {
+            let read = |v: &Value| json::from_str::<Question>(&v.to_string());
+            let asks = asks.map(read).transpose().map_err(|e| refuse("bad_arguments", format!("`asks`: {e}")))?;
+            decode_record(&inspect::parts(book, asks.as_ref(), offset))?
+        }
+        Query::Levels { offset } => decode_record(&inspect::levels(book, offset))?,
         Query::Layers { offset } => decode_record(&inspect::layers(book, offset))?,
         Query::Item { id } => {
             let detail = inspect::item(book, &sheet.0, id)

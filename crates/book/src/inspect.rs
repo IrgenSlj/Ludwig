@@ -1,12 +1,13 @@
 //! Read-only inspection shared by the saved-book CLI and live sessions.
 
 use crate::eye::Eye;
+use crate::facts::Question;
 use crate::family::Told;
 use crate::frame::Frame;
 use crate::json::{Out, ToJson};
 use crate::layer::Layer;
-use crate::level::Level;
-use crate::model::{Anchor, Body, Book, Item, Meta, Part, Sheet, View};
+use crate::level::{Level, LevelDef};
+use crate::model::{Anchor, Body, Book, Item, Meta, Part, PlaceId, Sheet, View};
 use crate::prints::Print;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
@@ -53,9 +54,32 @@ pub fn sheets(book: &Book, offset: usize) -> Page<SheetRow<'_>> {
     page("ludwig.draft-sheets/1", offset, book.sheets.iter().filter(|s| !s.head.meta.deleted).map(SheetRow))
 }
 
-/// The book's parts: what each is made from and where it stands. Its measures are the engine's to give.
-pub fn parts(book: &Book, offset: usize) -> Page<PartRow<'_>> {
-    page("ludwig.draft-parts/1", offset, book.parts.iter().filter(|p| !p.meta.deleted).map(PartRow))
+/// The book's parts, or those that answer a question: what each is made from and where it stands. Its measures are the
+/// engine's to give.
+pub fn parts<'a>(book: &'a Book, asks: Option<&Question>, offset: usize) -> Page<PartRow<'a>> {
+    const FORMAT: &str = "ludwig.draft-parts/1";
+    let Some(asks) = asks else {
+        let all = book.parts.iter().filter(|p| !p.meta.deleted);
+        return page(FORMAT, offset, all.map(|part| PartRow { part, answers: None }));
+    };
+    let found = book.asked(asks).into_iter();
+    page(FORMAT, offset, found.filter_map(|(id, at)| Some(PartRow { part: book.part(&id)?, answers: Some(at) })))
+}
+
+/// The project's levels, from the lowest.
+pub fn levels(book: &Book, offset: usize) -> Page<LevelRow<'_>> {
+    let mut levels: Vec<&Level> = book.live_levels().collect();
+    ludwig_math::sorted::sort_by(&mut levels, |a, b| a.def.height.total_cmp(&b.def.height));
+    page("ludwig.draft-levels/1", offset, levels.into_iter().map(LevelRow))
+}
+
+pub struct LevelRow<'a>(pub &'a Level);
+
+impl ToJson for LevelRow<'_> {
+    fn write(&self, out: &mut Out) {
+        let LevelDef { name, height } = &self.0.def;
+        out.obj().field("id", &self.0.meta.id).field("name", name).field("height", height);
+    }
 }
 
 /// The project's layers, in the order they were made.
@@ -71,11 +95,17 @@ impl ToJson for LayerRow<'_> {
     }
 }
 
-pub struct PartRow<'a>(pub &'a Part);
+pub struct PartRow<'a> {
+    pub part: &'a Part,
+    /// Its places that answer the question, where one was asked.
+    pub answers: Option<Vec<PlaceId>>,
+}
 
 impl ToJson for PartRow<'_> {
     fn write(&self, out: &mut Out) {
-        self.0.def.fields(out.obj().field("id", &self.0.meta.id));
+        let mut o = out.obj();
+        self.part.def.fields(o.field("id", &self.part.meta.id));
+        o.field_if(self.answers.is_some(), "answers", &self.answers);
     }
 }
 

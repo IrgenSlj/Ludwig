@@ -33,8 +33,13 @@ pub enum Query<'a> {
     Item {
         id: &'a str,
     },
-    /// The parts of the whole book.
+    /// The parts of the whole book, or those that answer a question, as `ludwig_book::facts::Question` reads it.
     Parts {
+        offset: usize,
+        asks: Option<&'a Value>,
+    },
+    /// The levels of the whole book.
+    Levels {
         offset: usize,
     },
     /// The layers of the whole book.

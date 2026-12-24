@@ -115,7 +115,7 @@ enum Query {
 fn inspect(book: &Book, query: Query) -> Result<String, String> {
     Ok(match query {
         Query::Sheets { offset } => json::to_string(&inspect::sheets(book, offset)),
-        Query::Parts { offset } => json::to_string(&inspect::parts(book, offset)),
+        Query::Parts { offset } => json::to_string(&inspect::parts(book, None, offset)),
         Query::Layers { offset } => json::to_string(&inspect::layers(book, offset)),
         Query::Items { sheet, offset } => {
             let sheet = inspect::sheet(book, &sheet).ok_or_else(|| format!("no live sheet {sheet:?}"))?;
