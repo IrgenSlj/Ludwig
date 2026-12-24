@@ -7,7 +7,7 @@ use crate::scene::Suggested;
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, History, Stamp};
 use ludwig_book::ground;
-use ludwig_book::json::{Out, ToJson, names};
+use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use ludwig_book::keyed::Keyed;
 use ludwig_book::model::SheetId;
 use ludwig_book::paint::Rgba;
@@ -60,7 +60,72 @@ impl ToJson for Said {
     }
 }
 
+/// Who the AI window is for: a tab each.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Tab {
+    /// Nobody: nothing is loaded, asked or sent.
+    None,
+    /// A model on this computer, to talk to in the window.
+    Local,
+    /// Another program that drives, and whose proposals the window shows.
+    Mcp,
+}
+
+names!(Tab { None: "none", Local: "local", Mcp: "mcp" });
+
+/// What is kept of the AI window between visits (PLAN T5).
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AiKept {
+    pub open: bool,
+    /// The person's choice; none yet is [`Tab::None`] to them.
+    pub tab: Option<Tab>,
+}
+
+impl ToJson for AiKept {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("open", &self.open).field("tab", &self.tab);
+    }
+}
+
+impl FromJson for AiKept {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { open: f.or("open", false)?, tab: f.opt("tab")? })
+    }
+}
+
+/// The AI window as it stands.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct AiView {
+    pub open: bool,
+    pub tab: Option<Tab>,
+    /// A proposal waits for the person's yes or no.
+    pub waits: bool,
+}
+
+impl ToJson for AiView {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("open", &self.open).field("tab", &self.tab).field("waits", &self.waits);
+    }
+}
+
 impl Pad {
+    pub(super) fn ai_view(&self) -> AiView {
+        AiView { open: self.ai.open, tab: self.ai.tab, waits: self.waiting().is_some() }
+    }
+
+    /// Opens or shuts the AI window and chooses its tab; what is absent stays. Without a program in it nothing can wait, so what
+    /// waited is turned down.
+    pub(super) fn set_ai(&mut self, open: Option<bool>, tab: Option<Tab>) -> Result<(), PadError> {
+        self.ai_shut = open.map_or(self.ai_shut, |open| !open);
+        self.ai = AiKept { open: open.unwrap_or(self.ai.open), tab: tab.or(self.ai.tab) };
+        self.changed.chrome = true;
+        match self.waiting().map(|s| s.proposal.clone()) {
+            Some(id) if tab.is_some_and(|t| t != Tab::Mcp) => self.answer_proposal(&id, false, ""),
+            _ => Ok(()),
+        }
+    }
+
     /// The program proposed what now stands: it is listed, and shown from the next [`Pad::show_proposal`] on.
     pub(super) fn list_proposal(&mut self, row: &str, on: &str, asks: bool) {
         let Some(p) = self.proposal() else { return };
@@ -80,6 +145,8 @@ impl Pad {
             self.said.remove(0);
         }
         self.said.push(said);
+        // It comes to the person once; shut by them, the window stays so and its key says that something waits.
+        self.ai = AiKept { open: self.ai.open || !self.ai_shut, tab: Some(Tab::Mcp) };
         self.changed.chrome = true;
     }
 

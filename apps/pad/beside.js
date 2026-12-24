@@ -15,32 +15,44 @@ export class Beside {
   /**
    * `page` names this window, which has loaded the drawing. `answer` gives a question to the pad and returns its
    * words. `say` hears how the link stands when that changes: `open`, `lost` (tried again), `taken` (another window
-   * has the drawing) or `refused`; after the last two it is over.
+   * has the drawing) or `refused`; after the last two it is over. The person may stop it, which `say` hears as null.
    */
   constructor({ token, page, answer, say, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
     Object.assign(this, { token, page, answer, say, ask, wait });
     this.state = null;
   }
 
+  /** Asks no more: what waits there is dropped. */
+  stop() {
+    this.turn?.abort();
+    this.turn = null;
+    if (!this.over) this.stands(null);
+  }
+
   async run() {
+    if (this.turn || this.over) return;
+    const { signal } = (this.turn = new AbortController());
     let said = {};
     let tries = 0;
-    for (;;) {
+    while (!signal.aborted) {
       let reply = null;
       try {
         reply = await this.ask('/page/next', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Ludwig-Session': this.token },
           body: JSON.stringify({ page: this.page, ...said }),
+          signal,
         });
-        if (reply.status === 409) return this.stands('taken');
-        if (reply.status === 403) return this.stands('refused');
+        if (signal.aborted) return;
+        this.over = { 409: 'taken', 403: 'refused' }[reply.status];
+        if (this.over) return this.stands(this.over);
         if (!reply.ok) throw new Error(`status ${reply.status}`);
         const next = reply.status === 204 ? null : await reply.json();
         tries = 0;
         this.stands('open');
         said = next ? { id: next.id, answer: this.answer(next.question) } : {};
       } catch {
+        if (signal.aborted) return;
         // What the pad said is kept and sent again: the program knows its question by the id.
         this.stands('lost');
         await this.wait(AGAIN[Math.min(tries++, AGAIN.length - 1)]);

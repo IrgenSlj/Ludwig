@@ -15,6 +15,7 @@ import { regionBench } from './pad-check/regions.mjs';
 import './pad-check/autosave.mjs';
 import './pad-check/beside.mjs';
 import './pad-check/agent.mjs';
+import './pad-check/ai.mjs';
 
 // The parts that open a browser come after the timed ones above: parts imported together run together, and six browsers
 // starting beside the pen once made its slowest inputs three times slower (2026-12-22).

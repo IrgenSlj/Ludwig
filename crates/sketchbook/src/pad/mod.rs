@@ -58,7 +58,7 @@ mod summary;
 mod tune;
 mod zoom;
 
-pub use agent::{Said, Stand};
+pub use agent::{AiKept, AiView, Said, Stand, Tab};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
@@ -243,6 +243,9 @@ pub struct Pad {
     own_steps: usize,
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
+    ai: AiKept,
+    /// The person shut the AI window on this visit.
+    ai_shut: bool,
     session_seed: u32,
     /// Brings the sections up to the parts, where the host has an engine ([`Pad::follow_with`]).
     follower: Option<Follower>,
@@ -313,6 +316,8 @@ impl Pad {
             committed: Vec::new(),
             own_steps: 0,
             said: Vec::new(),
+            ai: AiKept::default(),
+            ai_shut: false,
             session_seed: seed,
             follower: None,
         };

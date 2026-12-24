@@ -4,6 +4,7 @@
 //! record; a client keeps it between visits and passes it back at start. The pad never reads storage itself, and a
 //! stored record from another version is taken for what in it is still valid.
 
+use super::agent::AiKept;
 use super::display::Stored;
 use super::line::LineKept;
 use super::mode::OwnMode;
@@ -58,6 +59,8 @@ pub struct Prefs {
     pub display: Display,
     /// The command line: whether it is open, and in which modes.
     pub line: LineKept,
+    /// The AI window.
+    pub ai: AiKept,
     /// What each tool was last set to.
     pub settings: Vec<Kept>,
 }
@@ -121,6 +124,7 @@ impl Default for Prefs {
             layer: None,
             display: Display::default(),
             line: LineKept::default(),
+            ai: AiKept::default(),
             settings: Vec::new(),
         }
     }
@@ -164,6 +168,7 @@ impl Pad {
             layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
             line: self.line.kept,
+            ai: self.ai,
             settings: self.settings.clone(),
         }
     }
@@ -189,6 +194,7 @@ impl Pad {
         self.lift = p.lift;
         self.display = p.display.valid();
         self.line.kept = p.line;
+        self.ai = p.ai;
         self.display.rest = self.display.rest.renewed();
         self.recognizer.set_lift(p.lift);
         if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
@@ -289,6 +295,7 @@ impl ToJson for Prefs {
             .field_if(self.layer.is_some(), "layer", &self.layer)
             .field("display", &Stored(self.display))
             .field_if(self.line != LineKept::default(), "line", &self.line)
+            .field_if(self.ai != AiKept::default(), "ai", &self.ai)
             .field_if(!self.settings.is_empty(), "settings", &self.settings);
     }
 }
@@ -316,6 +323,7 @@ impl FromJson for Prefs {
             layer: f.opt("layer")?,
             display: f.or("display", Stored(d.display))?.0,
             line: f.or("line", d.line)?,
+            ai: f.or("ai", d.ai)?,
             settings: f.or("settings", d.settings)?,
         })
     }

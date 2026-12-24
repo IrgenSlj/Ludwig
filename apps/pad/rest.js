@@ -20,7 +20,7 @@ const GROUPS = {
   tools: () => document.querySelectorAll('#tools > *'),
   values: () => document.querySelectorAll('#values > *'),
   foot: () => document.querySelectorAll('#foot > *, #close, #launch'),
-  line: () => document.querySelectorAll('#line-key'), // a corner of its own
+  line: () => document.querySelectorAll('#line-key, #ai-key:not(.waits)'), // a corner of its own
 };
 const OTHERS = ['modes', 'tools', 'values', 'foot', 'line'];
 const OPEN_MS = 900; // the file key alone, then each group this long after the one before:
@@ -198,7 +198,7 @@ export class Rest {
     this.timer = 0;
     if (!this.on) return;
     const now = performance.now();
-    const open = document.querySelector('#column.on, .panel.on:not(#line), #note.on');
+    const open = document.querySelector('#column.on, .panel.on:not(#line, #agent), #note.on');
     const order = [...OTHERS, 'file']; // the file key rests last
     for (const g of order) {
       if (this.asleep.has(g) || !(this.due[g] <= now)) continue;

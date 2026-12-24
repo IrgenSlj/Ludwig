@@ -58,6 +58,30 @@ check(sent.every((s) => s.page === 'p1') && sent[2].id === 7, 'the page and the 
 check(states.join() === 'open,lost,open,lost,taken', `the person hears each change once: ${states}`);
 check(waits.join() === '250,1000,4000,4000,250', `it waits longer each time, and short again after an answer: ${waits}`);
 check((await run([[403]])).states.join() === 'refused', 'a token no longer known ends it');
+{
+  // The person stops it (No AI) and lets it go on: the request that waits is dropped, and nothing is asked meanwhile.
+  const [log, states] = [[], []];
+  const link = new Beside({
+    token: key, page: 'p1', answer: (q) => q, say: (s) => states.push(s),
+    ask: (path, { signal }) => new Promise((ok, no) => {
+      log.push(signal);
+      if (log.length === 1) return ok({ status: 204, ok: true });
+      signal.addEventListener('abort', () => no(new Error('dropped')));
+    }),
+  });
+  const later = () => new Promise((r) => setTimeout(r, 5));
+  link.run();
+  link.run();
+  await later();
+  check(log.length === 2 && states.join() === 'open', `one request at a time, however often it is started: ${log.length}`);
+  link.stop();
+  await later();
+  check(log[1].aborted && log.length === 2 && states.length === 2 && states[1] === null, `stopped, it asks no more: ${states}`);
+  link.run();
+  await later();
+  check(log.length === 3, 'and goes on when asked to');
+  link.stop();
+}
 
 /** A file-backed book against a program that gives these replies in turn. */
 function filed(replies) {

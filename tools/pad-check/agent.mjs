@@ -19,7 +19,7 @@ const panel = () => {
   const text = (q) => p.querySelector(q)?.textContent ?? null;
   const shown = getComputedStyle(p).display !== 'none';
   const items = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).filter((i) => !i.meta.deleted).length;
-  return { shown, asks: text('p'), yes: text('.yes'), no: text('.no'), before: text('details'), items };
+  return { shown, asks: text('.asks'), yes: text('.yes'), no: text('.no'), before: text('details'), items };
 };
 const line = { id: 'line', args: { refs: [[0, 0], [60, 40]] } };
 try {

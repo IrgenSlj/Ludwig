@@ -9,12 +9,14 @@ import { check } from './common.mjs';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const files = new URL('../../apps/pad/', import.meta.url);
 
-/** Serves the page's own files and starts a browser: `url(program)`, `browser`, `asked` (every file so far), `close()`. */
-export async function served() {
+/** Serves the page's own files and starts a browser: `url(program)`, `browser`, `asked` (every file so far), `close()`.
+ * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. */
+export async function served(host = () => false) {
   const asked = [];
   const server = createServer(async (q, a) => {
     const name = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html';
     asked.push(name);
+    if (await host(name, q, a)) return;
     try {
       if (!/^[\w-]+\.\w+$/.test(name)) throw new Error('not a file of the page');
       const body = await readFile(new URL(name, files));

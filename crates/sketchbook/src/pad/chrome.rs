@@ -1,6 +1,6 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
-use super::agent::{ACCENT, Said};
+use super::agent::{ACCENT, AiView, Said};
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
@@ -283,6 +283,8 @@ pub struct Chrome {
     pub line: Option<LineView>,
     /// What a program beside the hand proposed, the oldest first; none without one.
     pub agent: Vec<Said>,
+    /// The window for it.
+    pub ai: AiView,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -434,7 +436,8 @@ impl ToJson for Chrome {
             .field("notice", &self.notice)
             .field_if(self.line.is_some(), "line", &self.line)
             .field_if(!self.agent.is_empty(), "accent", &Colour(ACCENT.0 >> 8).to_string())
-            .field_if(!self.agent.is_empty(), "agent", &self.agent);
+            .field_if(!self.agent.is_empty(), "agent", &self.agent)
+            .field_if(LUDWIG, "ai", &self.ai);
     }
 }
 
@@ -649,6 +652,7 @@ impl Pad {
             notice: self.notice.clone(),
             line: self.line_view(),
             agent: self.said(),
+            ai: self.ai_view(),
         }
     }
 }

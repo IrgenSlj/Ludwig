@@ -424,7 +424,11 @@ async function main() {
     return text;
   };
   if (program && restored) {
-    new Beside({ token: program, page, answer, say: (state) => LINK[state] && chrome.toast(LINK[state]) }).run();
+    const say = (state) => (chrome.agent.stands(state), LINK[state] && chrome.toast(LINK[state]));
+    const link = new Beside({ token: program, page, answer, say });
+    // The person ran the program that opened this page, so its tab is on until they choose another.
+    if (!pad.chrome().ai.tab) send({ do: 'ai', tab: 'mcp' });
+    chrome.agent.follow((tab) => (tab === 'mcp' ? link.run() : link.stop()));
   }
   window.pad = { pad, painter, send, solids, windows, answer }; // for the console and checks
 }

@@ -95,7 +95,7 @@ button{font:inherit;color:inherit}
 #foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2;pointer-events:none}
 #foot>*{pointer-events:auto}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
-body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch),body.rest-line #line-key{opacity:0;pointer-events:none;
+body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch),body.rest-line :is(#line-key,#ai-key:not(.waits)){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
 /* While the page opens on the mark alone, what stands beside the keys waits too. */
 .view-key,#hint,#bar{transition:opacity .18s ease-out}
@@ -179,7 +179,7 @@ body.opening :is(.view-key,#hint,#bar),body:has(#column.on) #hint{opacity:0}
 .mode-tools button{min-height:24px;padding:0 8px;font-size:12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
 .mode-tools button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.presenting :is(#rail,#modes,#foot,#close,#launch,#line-key,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.presenting :is(#rail,#modes,#foot,#close,#launch,#line-key,#ai-key,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.presenting #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
@@ -261,16 +261,23 @@ body{--line:172px}
 #line .now{white-space:nowrap;font-weight:600}
 #line input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--ink);-webkit-user-select:text;user-select:text}
 @media (max-width:640px){#line{right:12px;left:calc(24px + var(--m));bottom:calc(12px + var(--s) + var(--gap));width:auto}}
-/* What a program beside the hand proposes (agent.js), at the side, in the colour the drawing shows it in. */
-#agent{right:12px;bottom:12px;width:264px;max-height:50vh;overflow:auto;box-sizing:border-box}
-body.has-line #agent{bottom:calc(12px + var(--s) + var(--gap))}
+/* The AI window (agent.js): its key over the line's (beside it on a narrow screen), and beside the keys a quarter of the screen, from under the view's key
+   down to the line. What is proposed is in the colour the drawing shows it in. On a narrow screen it has the whole width. */
+#ai-key{position:fixed;right:12px;bottom:12px;z-index:2}
+body.has-line #ai-key{bottom:calc(12px + var(--s) + var(--gap))}
+#ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--paper)}
+#agent{right:calc(12px + var(--s) + var(--gap));top:calc(12px + var(--m));bottom:12px;width:clamp(264px,25vw,420px);overflow:auto;box-sizing:border-box}
 body.line-open #agent{bottom:calc(12px + var(--line) + var(--gap))}
-@media (max-width:640px){body.line-open #agent{bottom:calc(12px + var(--line) + var(--s) + 2*var(--gap))}}
-#agent p{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#agent .row{flex-wrap:nowrap}
+@media (max-width:640px){
+  body.has-line #ai-key{right:calc(12px + var(--s) + var(--gap));bottom:12px}
+  #agent{right:12px;left:12px;width:auto;bottom:calc(12px + var(--s) + var(--gap))}
+  body.line-open #agent{bottom:calc(12px + var(--line) + var(--s) + 2*var(--gap))}
+}
+#agent .asks{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#agent .row input{flex:1 1 120px}
 #agent .row button{padding:5px 12px}
 #agent .row .yes{background:var(--agent);color:#fff;box-shadow:none}
-#agent input{flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
+#agent input{min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
 #agent summary{cursor:pointer;color:var(--muted);font-size:12px}
 #agent ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 #agent li{overflow-wrap:anywhere;line-height:1.35}

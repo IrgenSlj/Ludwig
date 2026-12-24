@@ -210,6 +210,12 @@ DRAWN = {
     ),
     # The command line: the sign it waits with, and the place where one types.
     "command_line": (f'<path d="M4 5.5l7.5 6.5L4 18.5"/><path d="M13 19h8"{ACT}/>', INK),
+    # The AI window: an old desktop computer, its screen lit, and the keyboard before it.
+    "ai": (
+        '<path d="M5.5 2.5H18.5C19.3 2.5 20 3.2 20 4V13.5C20 14.3 19.3 15 18.5 15H5.5C4.7 15 4 14.3 4 13.5V4C4 3.2 4.7 2.5 5.5 2.5Z"/>'
+        f'<path d="M7 5.2H17V11.5H7Z" fill="wash"{ACT}/>' '<path d="M14.5 13.3h2.5"/><path d="M4.8 17.8H19.2L21.5 21.8H2.5Z"/><path d="M7 19.9h10"/>',
+        INK,
+    ),
     # Calibrate: a card held to the screen, a ruler's ticks along its edge.
     "calibrate": (
         '<rect x="3" y="5" width="18" height="12"/><path d="M6 9.5h5"/>' f'<path d="M3 21h18M6 21v-2.5M9 21v-1.5M12 21v-2.5M15 21v-1.5M18 21v-2.5"{ACT}/>',

@@ -59,6 +59,7 @@ enum Verb {
     PickLayer,
     LeaveOut,
     Row,
+    Ai,
     Answer,
     TouchPrint,
 }
@@ -113,6 +114,7 @@ names!(Verb {
     PickLayer: "pick_layer",
     LeaveOut: "leave_out",
     Row: "row",
+    Ai: "ai",
     Answer: "answer",
     TouchPrint: "touch_print",
 });
@@ -206,6 +208,7 @@ impl FromJson for Command {
                 let args = f.get("args")?.cloned().ok_or_else(|| Error::new("the row's arguments").in_field("args"))?;
                 Command::Row { id: f.req("id")?, sheet: f.req("sheet")?, args }
             }
+            Verb::Ai => Command::Ai { open: f.opt("open")?, tab: f.opt("tab")? },
             Verb::Answer => Command::Answer {
                 proposal: f.req("proposal")?,
                 yes: f.req("yes")?,
