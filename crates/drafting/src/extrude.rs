@@ -13,10 +13,10 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Kind;
-use ludwig_book::model::{Anchor, Body, Definition, How, Item, ItemId, Path, Sheet};
+use ludwig_book::model::{Anchor, Body, Definition, How, Item, ItemId, Part, Path, Sheet};
 use ludwig_book::placed;
 use ludwig_ops::table::ludwig;
-use ludwig_plane::hit::hits;
+use ludwig_plane::nest::{Lies, Outline, outermost};
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
@@ -55,15 +55,19 @@ pub(crate) fn closed(item: &Item) -> Option<Laid> {
     (!item.meta.deleted && laid.closed()).then_some(laid)
 }
 
-/// The closed paths that lie wholly in the outline and in no other of them, in the order of the sheet.
+/// The closed paths that lie wholly in the outline, clear of it, and in no other of them, in the order of the sheet.
 pub(crate) fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId> {
-    let others = figure.live().filter(|i| i.meta.id != outline).filter_map(|i| Some((i, closed(i)?)));
-    // An arc may bulge out between ends that lie inside.
-    let meets = |p: &Laid| p.curves().iter().any(|a| around.curves().iter().any(|b| !hits(a, b, TOL).is_empty()));
-    let within = |p: &Laid| p.spans().all(|s| around.holds(s.to())) && !meets(p);
-    let inside: Vec<_> = others.filter(|(_, p)| within(p)).collect();
-    let deeper = |i: usize| inside.iter().enumerate().any(|(j, (_, p))| i != j && p.holds(inside[i].1.start()));
-    (0..inside.len()).filter(|&i| !deeper(i)).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
+    let of = |path: &Laid| Outline::of(path.curves(), TOL);
+    let Some(around) = of(around) else { return Vec::new() };
+    let inside: Vec<(&Item, Outline)> = figure
+        .live()
+        .filter(|i| i.meta.id != outline)
+        .filter_map(|i| Some((i, of(&closed(i)?)?)))
+        .filter(|(_, o)| o.lies(&around, TOL) == Lies::In { touching: false })
+        .collect();
+    let outlines: Vec<&Outline> = inside.iter().map(|(_, o)| o).collect();
+    let clear = |i: &usize| outermost(&outlines, *i, TOL);
+    (0..inside.len()).filter(clear).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
 }
 
 /// The part a region of the figure makes, standing where that lies, under the next name.
@@ -87,6 +91,28 @@ pub(crate) fn part(
         halves: Vec::new(),
     }
 }
+
+/// `a hole where Column stands`: a hole is called by the part that stands on the same path. None for holes without a name.
+fn pierced(cx: &Cx, def: &Definition) -> Option<String> {
+    let stands = |hole: &ItemId| {
+        let on = |p: &&Part| !p.meta.deleted && p.def.of == def.of && p.def.outline == *hole;
+        cx.book.parts.iter().find(on).map(|p| p.def.name.as_str())
+    };
+    match def.holes.iter().filter_map(stands).collect::<Vec<_>>()[..] {
+        [] => None,
+        [one] => Some(format!("a hole where {one} stands")),
+        [ref more @ .., last] => Some(format!("holes where {} and {last} stand", more.join(", "))),
+    }
+}
+
+/// The part made by hand, and the words for it: it shows in 3D and not on the drawing in hand.
+pub(crate) fn made(cx: &mut Cx, def: Definition) -> Outcome {
+    let with = pierced(cx, &def).map(|holes| format!(", with {holes}")).unwrap_or_default();
+    let said = format!("{} is made{with}: {IN_3D}", def.name);
+    Outcome::commit(edit(cx, def)).saying(said)
+}
+
+pub(crate) const IN_3D: &str = "it shows in 3D";
 
 pub(crate) fn edit(cx: &mut Cx, def: Definition) -> Vec<Edit> {
     vec![Edit::AddPart { id: cx.ids.part(cx.book), def }]
@@ -143,6 +169,9 @@ pub(crate) fn called(
     if let Some(name) = name {
         def.name = name;
     }
+    if let Some(holes) = pierced(cx, &def) {
+        cx.notes.push(holes);
+    }
     if let Some(all) = origins {
         def.places = all.into_iter().map(|p| moved(frame, p)).collect();
     }
@@ -194,7 +223,7 @@ impl Steps for Extrude {
         if take {
             let Some(depth) = self.depth else { return Outcome::refusal(NO_DEPTH) };
             let def = part(cx, (sheet, frame), outline, holes, How::Depth(depth));
-            return Outcome::commit(edit(cx, def));
+            return made(cx, def);
         }
         let rings = holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]);
         shown(None, rings.map(|path| drawn(cx, path)))

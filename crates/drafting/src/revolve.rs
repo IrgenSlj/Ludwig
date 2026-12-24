@@ -116,7 +116,7 @@ impl Revolve {
         let holes = holes(sheet, &id.0, &outline);
         let def = extrude::part(cx, (sheet, frame), id, holes, how);
         self.of = None;
-        Ok(Outcome::commit(extrude::edit(cx, def)))
+        Ok(extrude::made(cx, def))
     }
 
     /// The outline in hand or under the pointer with its holes, and over a line that line and their image.

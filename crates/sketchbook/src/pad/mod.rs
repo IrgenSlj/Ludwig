@@ -563,15 +563,11 @@ impl Pad {
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
     fn apply(&mut self, out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
-        if !out.edits.is_empty() {
-            let part =
-                out.edits.iter().find_map(|e| if let Edit::AddPart { def, .. } = e { Some(&def.name) } else { None });
-            let said = part.map(|name| format!("{name} is made: it shows in 3D")).or(out.said);
-            if self.commit(out.edits)
-                && let Some(said) = said
-            {
-                self.refuse(said);
-            }
+        if !out.edits.is_empty()
+            && self.commit(out.edits)
+            && let Some(said) = out.said
+        {
+            self.refuse(said);
         }
         if let Some(d) = out.draft {
             self.scene.draft(&self.sheet, &d, &out.aside);

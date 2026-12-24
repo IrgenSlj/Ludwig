@@ -161,7 +161,10 @@ impl Split {
         match split(cx, of, &line, left, None) {
             Ok(edits) => {
                 self.of = None;
-                Outcome::commit(edits)
+                let new =
+                    edits.iter().find_map(|e| if let Edit::AddPart { def, .. } = e { Some(&def.name) } else { None });
+                let said = new.map(|name| format!("{name} is made: {}", crate::extrude::IN_3D)).unwrap_or_default();
+                Outcome::commit(edits).saying(said)
             }
             Err(why) => Outcome::refusal(why),
         }

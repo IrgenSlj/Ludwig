@@ -213,3 +213,44 @@ fn a_part_is_made_in_2d_and_the_hand_is_told_where_it_shows() {
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     assert_eq!(r.pad.chrome().tool, "extrude");
 }
+
+/// Two faces drawn in the opening, on its edge and on each other's: the opening is one hole.
+#[test]
+fn faces_on_the_edge_of_a_hole_are_no_holes_of_their_own() {
+    let mut r = rig();
+    let opening = corners(&r, "opening");
+    let (a, b) = (opening[0], opening[1]);
+    let mid = Point2::new(0.5 * (a.x + b.x), a.y);
+    draw(&mut r, "left_face", &[a, mid, Point2::new(mid.x, b.y), Point2::new(a.x, b.y), a]);
+    draw(&mut r, "right_face", &[mid, Point2::new(b.x, a.y), b, Point2::new(mid.x, b.y), mid]);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    call(&mut r, r#"{"outline":"outline","depth":90}"#).unwrap();
+    assert_eq!(parts(&r)[0].holes, [iid("opening")]);
+}
+
+/// The lowest and the highest corner of a drawn rectangle.
+fn corners(r: &Rig, id: &str) -> [Point2; 2] {
+    let book = r.pad.book();
+    let Body::Path(path) = &book.sheet(&sid("frame")).unwrap().item(&iid(id)).unwrap().body else { panic!() };
+    let at: Vec<Point2> = path.path.spans().map(|s| s.to()).collect();
+    let (x, y) = (|p: &Point2| p.x, |p: &Point2| p.y);
+    let ends = |of: &dyn Fn(&Point2) -> f64| {
+        at.iter().map(of).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)))
+    };
+    let ((x0, x1), (y0, y1)) = (ends(&x), ends(&y));
+    [p(x0, y0), p(x1, y1)]
+}
+
+/// A roof over a column came out with a hole the column's size, and only an id in the answer showed it.
+#[test]
+fn a_hole_where_another_part_stands_is_called_by_its_name() {
+    let mut r = rig();
+    call(&mut r, r#"{"outline":"opening","depth":300,"name":"Column"}"#).unwrap();
+    let ask = r.pad.call("extrude", &json::parse(r#"{"outline":"outline","depth":90}"#).unwrap(), vec![]).unwrap();
+    let said = ask.summary("extrude", "frame");
+    assert!(said.contains("with 1 hole") && said.contains("a hole where Column stands"), "{said}");
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    by_hand(&mut r, "90", p(1200.0, 700.0));
+    assert_eq!(notice(&r), "Part 2 is made, with a hole where Column stands: it shows in 3D");
+}
