@@ -7,7 +7,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::placed::{Seen, seen_as};
-use ludwig_book::section;
+use ludwig_book::section::{self, Shows};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, Tool};
 
@@ -15,7 +15,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, Tool};
 const USUAL: f64 = 1000.0;
 static FLOOR_PLAN: Kind = Kind {
     name: "Floor plan",
-    anchor: section::plan,
+    shows: Shows { seen: Seen::Plan, beyond: true, hidden: false },
     not_a_figure: "a floor plan is cut over a plan, a sheet drawn in model mm: open the one the parts are drawn on",
     no_part: "the book has no part to cut yet: Extrude makes one",
     no_plane: "the height is a number of mm over the plan",

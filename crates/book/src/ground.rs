@@ -238,6 +238,7 @@ mod tests {
             legend: false,
             lists: Vec::new(),
             family: None,
+            shows: None,
         }
     }
 

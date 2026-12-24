@@ -10,8 +10,9 @@ use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Anchor, Body, Book, Definition, Dimension, How, Number, Path, Pen, Place, Rect};
 use ludwig_book::model::{Item, SheetKind, View};
 use ludwig_book::pen::Size;
+use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
-use ludwig_book::section::{self, Cut, anchor, upright};
+use ludwig_book::section::{self, Cut, Shows, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Way};
@@ -22,8 +23,8 @@ const PLAN: Frame =
     Frame::Plane { origin: Point3::new(0.0, 0.0, 0.0), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 1.0, 0.0) };
 
 fn section(id: &str, frame: Frame) -> Edit {
-    let anchor = anchor(&sid(id), frame);
-    Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor }
+    let shows = Shows { seen: Seen::Section, beyond: false, hidden: false };
+    Edit::AddView { id: sid(id), name: id.into(), frame, shows }
 }
 
 /// The frame cut upright across the middle of the first column, from below it upwards.
@@ -196,7 +197,7 @@ fn a_cut_line_is_moved_by_its_part_alone() {
     r.edit(vec![Edit::Place { sheet: sheet.clone(), id: iid("mine"), place: shift }]);
     let anchor = r.book.sheet(&sheet).unwrap().head.anchor.clone();
     r.edit(vec![Edit::AddSheet { id: sid("trace"), name: "Trace".into(), kind: SheetKind::Trace, anchor }]);
-    assert_eq!(section::sections(&r.book).count(), 1);
+    assert_eq!(section::views(&r.book).count(), 1);
     assert!(!r.recut());
 }
 

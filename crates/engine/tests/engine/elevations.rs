@@ -13,19 +13,19 @@ use ludwig_book::model::{
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::refs::CurveRef;
-use ludwig_book::section::{self, Cut, elevation, upright};
+use ludwig_book::section::{self, Cut, Shows, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
 
+const ALL: Shows = Shows { seen: Seen::Elevation, beyond: true, hidden: true };
 const PLAN: Frame =
     Frame::Plane { origin: Point3::new(0.0, 0.0, 0.0), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 1.0, 0.0) };
 
 fn facade(id: &str, from: Point2, to: Point2) -> Edit {
-    let anchor = elevation(&sid(id), upright(&PLAN, from, to).unwrap());
-    Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor }
+    Edit::AddView { id: sid(id), name: id.into(), frame: upright(&PLAN, from, to).unwrap(), shows: ALL }
 }
 
 fn part(name: &str, outline: &str, depth: f64) -> Edit {
@@ -206,11 +206,11 @@ fn a_round_part_shows_its_outline_and_one_that_leans_shows_ellipses() {
     r.edit(vec![
         add("disc", path::Path::from_circle(round, Tol::RESOLUTION).unwrap()),
         part("Column", "disc", 2000.0),
-        Edit::AddSheet {
+        Edit::AddView {
             id: sid("top"),
             name: "top".into(),
-            kind: SheetKind::Paper,
-            anchor: elevation(&sid("top"), Frame::plan(Point3::new(0.0, 0.0, 9000.0))),
+            frame: Frame::plan(Point3::new(0.0, 0.0, 9000.0)),
+            shows: ALL,
         },
     ]);
     assert!(r.recut());
@@ -288,4 +288,28 @@ fn its_lines_are_as_wide_as_on_paper_at_the_scale_that_suits_its_size() {
     ]);
     assert!(r.recut());
     assert_eq!(scales(&r), [1000.0]);
+}
+
+/// Sections, elevations and floor plans were three kinds, each asked for by name. What a view is called draws nothing now:
+/// only its plane and its two switches do.
+#[test]
+fn what_a_view_is_called_changes_no_line_of_it() {
+    let mut r = rig();
+    let called = [Seen::Plan, Seen::Section, Seen::Elevation];
+    // Through the low wall: the house stands behind it, a part of it hidden.
+    let frame = upright(&PLAN, p(0.0, 1100.0), p(6000.0, 1100.0)).unwrap();
+    let mut held = Vec::new();
+    for (n, (beyond, hidden)) in [(false, false), (true, false), (true, true)].into_iter().enumerate() {
+        let id = |seen| sid(&format!("{n} {seen:?}"));
+        let view =
+            |seen| Edit::AddView { id: id(seen), name: id(seen).0, frame, shows: Shows { seen, beyond, hidden } };
+        r.edit(called.map(view).to_vec());
+        let cuts = r.solids.cuts(&r.book);
+        let of = |seen| cuts.iter().find(|c| c.sheet == id(seen)).map(|c| (c.loops.clone(), c.lines.clone())).unwrap();
+        assert!(called.iter().all(|seen| of(*seen) == of(Seen::Plan)), "{n}");
+        let (loops, lines) = of(Seen::Plan);
+        held.push([loops.len(), lines.iter().filter(|l| !l.hidden).count(), lines.iter().filter(|l| l.hidden).count()]);
+    }
+    let [[cut, 0, 0], [same, seen, 0], [again, still, hidden]] = held[..] else { panic!("{held:?}") };
+    assert!(cut == 1 && same == cut && again == cut && seen > 0 && still == seen && hidden > 0, "{held:?}");
 }

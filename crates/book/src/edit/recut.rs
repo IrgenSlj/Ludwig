@@ -73,7 +73,7 @@ pub struct Followed {
 pub fn follower(mut cut: impl FnMut(&Book) -> Option<Vec<Cut>> + 'static) -> Follower {
     let mut uncut: Vec<(SheetId, String)> = Vec::new();
     Box::new(move |book, history, stamp| {
-        if section::sections(book).next().is_none() {
+        if section::views(book).next().is_none() {
             return Followed::default();
         }
         let Some(cuts) = cut(book) else { return Followed::default() };

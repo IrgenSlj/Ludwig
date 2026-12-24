@@ -140,25 +140,15 @@ pub fn is_figure(sheet: &Sheet) -> bool {
     matches!(sheet.head.anchor, Anchor::View { frame: Frame::Plane { .. }, .. })
 }
 
-/// What a figure of the project is a view of the building as, by the plane it is drawn on.
+/// What a figure of the project is a view of the building as: as it was made, else by the plane it is drawn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seen {
     /// It lies level.
     Plan,
-    /// An engine cuts the parts by its plane.
+    /// It stands, and was made to show what its plane cuts.
     Section,
-    /// It stands, and what is on it was drawn.
+    /// It stands, and shows what is seen from there, or was drawn.
     Elevation,
-}
-
-impl Seen {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Seen::Plan => "plan",
-            Seen::Section => "section",
-            Seen::Elevation => "elevation",
-        }
-    }
 }
 
 /// What a sheet is a view of the building as. `None` for a page, a block, and a trace, which stands with what it lies over.
@@ -167,15 +157,12 @@ pub fn seen_as(sheet: &Sheet) -> Option<Seen> {
     if is_block(sheet) || sheet.head.kind == SheetKind::Trace {
         return None;
     }
+    if let Some(shows) = sheet.head.shows {
+        return Some(shows.seen);
+    }
     // Level when neither axis climbs, to what a stored axis may be off.
     let level = u.z.abs() <= AXIS_TOL && v.z.abs() <= AXIS_TOL;
-    Some(if section::is_section(sheet) {
-        Seen::Section
-    } else if level {
-        Seen::Plan
-    } else {
-        Seen::Elevation
-    })
+    Some(if level { Seen::Plan } else { Seen::Elevation })
 }
 
 /// Whether a sheet can hold a view: paper with no scale of its own, as the scale is the view's.

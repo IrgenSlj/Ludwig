@@ -7,7 +7,8 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Definition, How, ItemId, PartId};
-use ludwig_book::section::{HIDDEN_LAYER, is_plan, sections};
+use ludwig_book::placed::{Seen, seen_as};
+use ludwig_book::section::{HIDDEN_LAYER, views};
 use ludwig_sketchbook::Point2;
 
 /// The flat frame's figure in hand, and the frame as a part.
@@ -38,7 +39,7 @@ fn call(r: &mut Rig, args: &str) -> Result<(), String> {
 }
 
 fn made(r: &Rig) -> Vec<(String, Frame)> {
-    sections(r.pad.book()).map(|(s, frame)| (s.head.name.clone(), *frame)).collect()
+    views(r.pad.book()).map(|(s, frame, _)| (s.head.name.clone(), *frame)).collect()
 }
 
 fn at(height: f64) -> Frame {
@@ -56,8 +57,8 @@ fn a_click_a_number_and_a_call_cut_the_same_plan() {
     hand.cmd(r#"{"do":"pick","tool":"floor_plan"}"#);
     hand.pick(Point2::new(600.0, 100.0));
     assert_eq!(made(&hand), [("Floor plan 1".into(), at(1000.0))], "a metre over the drawing: {}", notice(&hand));
-    let sheet = sections(hand.pad.book()).next().unwrap().0;
-    assert!(is_plan(sheet));
+    let sheet = views(hand.pad.book()).next().unwrap().0;
+    assert_eq!(seen_as(sheet), Some(Seen::Plan));
     assert_eq!(hand.pad.book().sheet(&sid("frame")).unwrap().items, drawn, "the drawn outlines stay");
     assert!(
         hand.pad.book().layer_named(HIDDEN_LAYER, None).is_none(),
@@ -87,7 +88,7 @@ fn it_says_why_there_is_no_plan() {
     let why = call(&mut r, r#"{"name":"Ground floor"}"#).unwrap_err();
     assert!(why.contains("a floor plan needs a name no sheet has"), "{why}");
     // On a cut one there is nothing to stand on: its own plane hangs in the air.
-    let cut = sections(r.pad.book()).next().unwrap().0.id();
+    let cut = views(r.pad.book()).next().unwrap().0.id();
     r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, cut.0));
     let why = call(&mut r, "{}").unwrap_err();
     assert!(why.contains("open the one the parts are drawn on"), "{why}");

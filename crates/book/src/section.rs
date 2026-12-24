@@ -5,28 +5,42 @@
 //!
 //! An elevation (K4) is a section that also shows what lies behind its plane: the lines that are seen, and those that are
 //! hidden, each with the faces it lies between. A floor plan (X12) is the same, cut level and seen from above, without the lines
-//! that are hidden.
+//! that are hidden. All three are one thing, a view (V155): its plane is where it is looked at from and where it cuts, and
+//! [`Shows`] says what of the solids is drawn.
 
 use crate::frame::Frame;
-use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, Sheet, SheetId};
-use crate::placed;
+use crate::placed::{self, Seen};
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::Path;
 
-/// What the view of a section's own sheet is called, before the sheet's id.
-const SECTION: &str = "section:";
-/// The same for an elevation.
-const ELEVATION: &str = "elevation:";
-/// The same for a floor plan. The plan that is drawn is called `plan`.
-const FLOOR: &str = "floor:";
+/// What the anchor of a view is called, before its sheet's id.
+const VIEW: &str = "view:";
+/// What it was called before 2026-12-24, when the name alone said what is drawn, with what that was.
+const OLD: [(&str, Shows); 3] = [
+    ("section:", Shows { seen: Seen::Section, beyond: false, hidden: false }),
+    ("elevation:", Shows { seen: Seen::Elevation, beyond: true, hidden: true }),
+    ("floor:", Shows { seen: Seen::Plan, beyond: true, hidden: false }),
+];
 /// What the ids of the lines an engine made begin with: those of a cut, those seen behind it, and those hidden there.
 const CUT: &str = "cut/";
 const SEEN: &str = "seen/";
 const HIDDEN: &str = "hidden/";
 /// The layer hidden lines go on, by its name, when the book has it: one tap shows or hides them all.
 pub const HIDDEN_LAYER: &str = "Hidden lines";
+
+/// What an engine draws on a sheet from the solids, cut along its plane and looked at there, x to the right and y up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shows {
+    /// What it is called and listed as. It changes nothing that is drawn.
+    pub seen: Seen,
+    /// What lies behind the plane too, not only what is cut.
+    pub beyond: bool,
+    /// The lines hidden there as well.
+    pub hidden: bool,
+}
 
 /// One closed line of a cut, in the section's own x and y.
 #[derive(Clone, Debug, PartialEq)]
@@ -59,24 +73,24 @@ pub struct Cut {
     pub why: Option<String>,
 }
 
-/// The anchor of a section that cuts along `frame`'s plane. It names its sheet, so a trace over it is no second section.
+/// The anchor of a view on `frame`'s plane. It names its sheet, as no other figure on that plane lies with it but a trace
+/// over it.
 pub fn anchor(id: &SheetId, frame: Frame) -> Anchor {
-    Anchor::View { view: format!("{SECTION}{}", id.0), frame }
+    Anchor::View { view: format!("{VIEW}{}", id.0), frame }
 }
 
-/// The anchor of an elevation, seen on `frame`'s plane.
-pub fn elevation(id: &SheetId, frame: Frame) -> Anchor {
-    Anchor::View { view: format!("{ELEVATION}{}", id.0), frame }
-}
-
-/// The anchor of a floor plan, cut along `frame`'s plane.
-pub fn plan(id: &SheetId, frame: Frame) -> Anchor {
-    Anchor::View { view: format!("{FLOOR}{}", id.0), frame }
-}
-
-/// Whether the view is a section's, an elevation's or a floor plan's own.
+/// Whether an anchor of that name is a view's own.
 pub(crate) fn own(view: &str) -> bool {
-    [SECTION, ELEVATION, FLOOR].iter().any(|kind| view.starts_with(kind))
+    view.starts_with(VIEW)
+}
+
+/// The anchor of the sheet `id` as an older file has it, under its name of today, and what that sheet showed by it.
+pub(crate) fn of_old(anchor: Anchor, id: &str) -> (Anchor, Option<Shows>) {
+    let Anchor::View { view, frame } = anchor else { return (anchor, None) };
+    match OLD.iter().find_map(|(kind, shows)| Some((view.strip_prefix(kind)?, *shows))) {
+        Some((of, shows)) => (self::anchor(&SheetId(of.into()), frame), (of == id).then_some(shows)),
+        None => (Anchor::View { view, frame }, None),
+    }
 }
 
 /// The plane that lies `height` mm over the plane of a figure, seen from the same side. `None` on a figure that is no plane.
@@ -100,35 +114,18 @@ pub fn upright(on: &Frame, a: Point2, b: Point2) -> Option<Frame> {
     frame.check().is_ok().then_some(frame)
 }
 
-/// Whether the sheet is a section.
-pub fn is_section(sheet: &Sheet) -> bool {
-    is_own(sheet, SECTION)
-}
-
-/// Whether the sheet is an elevation of the parts, not one that was drawn.
-pub fn is_elevation(sheet: &Sheet) -> bool {
-    is_own(sheet, ELEVATION)
-}
-
-fn is_own(sheet: &Sheet, kind: &str) -> bool {
-    let own = |view: &str| view.strip_prefix(kind) == Some(&*sheet.head.meta.id);
-    matches!(&sheet.head.anchor, Anchor::View { view, .. } if own(view)) && placed::is_figure(sheet)
-}
-
-/// Whether the sheet is a floor plan of the parts, not one that was drawn.
-pub fn is_plan(sheet: &Sheet) -> bool {
-    is_own(sheet, FLOOR)
-}
-
 /// Whether an engine fills the sheet.
 pub fn follows(sheet: &Sheet) -> bool {
-    is_section(sheet) || is_elevation(sheet) || is_plan(sheet)
+    sheet.head.shows.is_some() && placed::is_figure(sheet)
 }
 
-/// The live sections, elevations and floor plans, each with its plane.
-pub fn sections(book: &Book) -> impl Iterator<Item = (&Sheet, &Frame)> {
+/// The live views an engine fills, each with its plane and what it shows.
+pub fn views(book: &Book) -> impl Iterator<Item = (&Sheet, &Frame, Shows)> {
     let live = book.sheets.iter().filter(|s| !s.head.meta.deleted && follows(s));
-    live.filter_map(|s| if let Anchor::View { frame, .. } = &s.head.anchor { Some((s, frame)) } else { None })
+    live.filter_map(|s| match &s.head.anchor {
+        Anchor::View { frame, .. } => Some((s, frame, s.head.shows?)),
+        _ => None,
+    })
 }
 
 /// Whether an engine made this line of a section or an elevation.
@@ -146,6 +143,23 @@ pub(crate) fn loop_id(l: &Loop) -> String {
 /// from seen to hidden is another one, as it is drawn in another way.
 pub(crate) fn line_id(l: &Line) -> String {
     format!("{}{}/{}/{}", if l.hidden { HIDDEN } else { SEEN }, l.part.0, l.place, l.faces.join("+"))
+}
+
+names!(Seen { Plan: "plan", Section: "section", Elevation: "elevation" });
+
+/// `{"seen", "beyond", "hidden"}`.
+impl ToJson for Shows {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("seen", &self.seen).field_if(self.beyond, "beyond", &true).field_if(self.hidden, "hidden", &true);
+    }
+}
+
+impl FromJson for Shows {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { seen: f.req("seen")?, beyond: f.or("beyond", false)?, hidden: f.or("hidden", false)? })
+    }
 }
 
 /// `{"sheet", "loops": [{"part", "place", "line"}], "lines": [{"part", "place", "faces", "hidden", "line"}], "why"}`, each

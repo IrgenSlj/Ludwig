@@ -762,6 +762,8 @@ pub struct SheetHead {
     pub lists: Vec<List>,
     /// A block's named values and types ([`crate::family`]).
     pub family: Option<crate::family::Family>,
+    /// What an engine draws on it from the solids; `None` for a sheet that is drawn by hand.
+    pub shows: Option<crate::section::Shows>,
 }
 
 impl SheetHead {

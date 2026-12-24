@@ -225,6 +225,7 @@ fn drawing(jobs: [Vec<(ItemId, Body, Place)>; 3]) -> Book {
         legend: false,
         lists: Vec::new(),
         family: None,
+        shows: None,
     };
     book.sheets.push(Sheet { head, items });
     book

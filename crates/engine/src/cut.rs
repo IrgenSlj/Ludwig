@@ -3,7 +3,7 @@
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
-use ludwig_book::section::{Cut, Loop, is_elevation, is_plan, sections};
+use ludwig_book::section::{Cut, Loop, views};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
@@ -26,14 +26,12 @@ pub fn follower(kernel: Box<dyn KernelAdapter>) -> Follower {
 }
 
 impl Solids {
-    /// Every live section of `book`, cut from the solids as of the last [`Solids::follow`].
+    /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
-        let all = sections(book).map(|(sheet, frame)| {
-            let plan = is_plan(sheet);
-            let through = plan || is_elevation(sheet);
-            let made = self.cut(frame, through).and_then(|loops| {
-                let mut lines = if through { self.elevation(&sheet.id(), frame)? } else { Vec::new() };
-                lines.retain(|l| !(plan && l.hidden));
+        let all = views(book).map(|(sheet, frame, shows)| {
+            let made = self.cut(frame, shows.beyond).and_then(|loops| {
+                let mut lines = if shows.beyond { self.elevation(&sheet.id(), frame)? } else { Vec::new() };
+                lines.retain(|l| shows.hidden || !l.hidden);
                 Ok((loops, lines))
             });
             let (loops, lines, why) = match made {
@@ -47,7 +45,7 @@ impl Solids {
         all
     }
 
-    /// An elevation is cut where a part reaches through its plane; one that begins there is only seen.
+    /// A view that shows what lies `through` its plane is cut where a part reaches through; one that begins there is only seen.
     fn cut(&mut self, frame: &Frame, through: bool) -> Result<Vec<Loop>, Refusal> {
         let Frame::Plane { origin, u, v } = *frame else {
             return Err(Refusal::new("not_a_plane", "a section cuts by a plane"));

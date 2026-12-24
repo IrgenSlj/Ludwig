@@ -54,6 +54,13 @@ pub enum Edit {
         kind: SheetKind,
         anchor: Anchor,
     },
+    /// A sheet that an engine fills from the solids, cut along a plane and looked at there.
+    AddView {
+        id: SheetId,
+        name: String,
+        frame: crate::frame::Frame,
+        shows: crate::section::Shows,
+    },
     RenameSheet {
         sheet: SheetId,
         name: String,

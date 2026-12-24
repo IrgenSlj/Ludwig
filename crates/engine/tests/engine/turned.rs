@@ -3,9 +3,10 @@
 use crate::linked::{Rig, add, frame, iid, p, pid, polyline, rectangle, sid, side};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{By, Definition, How, Place, SheetKind, Turn, WHOLE_TURN, With};
+use ludwig_book::model::{By, Definition, How, Place, Turn, WHOLE_TURN, With};
+use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
-use ludwig_book::section::anchor;
+use ludwig_book::section::Shows;
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::section::EdgeKind;
 use ludwig_engine::solids::{Face, Shape};
@@ -140,12 +141,8 @@ fn a_cone_with_a_ball_on_it_is_drawn_cut_beside_its_axis() {
         u: Vec3::new(0.0, 0.0, 1.0),
         v: Vec3::new(0.0, 1.0, 0.0),
     };
-    r.edit(vec![Edit::AddSheet {
-        id: sid("cut"),
-        name: "Cut".into(),
-        kind: SheetKind::Paper,
-        anchor: anchor(&sid("cut"), on),
-    }]);
+    let shows = Shows { seen: Seen::Section, beyond: false, hidden: false };
+    r.edit(vec![Edit::AddView { id: sid("cut"), name: "Cut".into(), frame: on, shows }]);
     let cuts = r.solids.cuts(&r.book);
     let cut = cuts.iter().find(|c| c.sheet == sid("cut")).unwrap();
     assert_eq!(cut.why, None);

@@ -4,7 +4,7 @@ use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
 use ludwig_book::placed::{self, Seen};
-use ludwig_book::section;
+use ludwig_book::section::{self, Shows};
 use ludwig_book::view::{CSS_PX_PER_MM, Home, Viewport};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 
@@ -194,10 +194,11 @@ fn a_sheet_is_told_as_the_view_it_is() {
     let leans = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.6, 0.8) };
     let paper = SheetKind::Paper;
     let cut = section::anchor(&SheetId("cut".into()), section());
+    let shows = Shows { seen: Seen::Section, beyond: false, hidden: false };
     let edits = vec![
         on("first floor", paper, view(first)),
         on("ceiling", paper, view(below)),
-        on("cut", paper, cut.clone()),
+        Edit::AddView { id: SheetId("cut".into()), name: "cut".into(), frame: section(), shows },
         on("north", paper, view(section())),
         on("roof", paper, view(leans)),
         on("page", paper, Anchor::PAGE),
@@ -212,4 +213,38 @@ fn a_sheet_is_told_as_the_view_it_is() {
     let (plan, cut, drawn) = (Seen::Plan, Seen::Section, Seen::Elevation);
     let all = [("first floor", plan), ("ceiling", plan), ("cut", cut), ("north", drawn), ("roof", drawn)];
     assert_eq!(seen, all, "no page, camera, block or trace is one of the views");
+}
+
+/// Before views were one record, the name of the anchor said what an engine draws on the sheet.
+#[test]
+fn a_view_of_an_older_file_shows_what_it_showed() {
+    let sheet = |id: &str, view: &str| {
+        format!(
+            r#"{{"head":{{"meta":{{"id":"{id}","version":1,"nonce":1,"order":"V","at_ms":0}},"name":"{id}","kind":"paper",
+            "anchor":{{"on":"view","view":"{view}","frame":{{"kind":"plane","origin":[0,0,0],"u":[1,0,0],"v":[0,0,1]}}}}}},
+            "items":[]}}"#
+        )
+    };
+    let all = [
+        sheet("a", "section:a"),
+        sheet("b", "elevation:b"),
+        sheet("c", "floor:c"),
+        sheet("d", "north"),
+        sheet("over b", "elevation:b"),
+    ];
+    let text = format!(r#"{{"format":"ludwig.sketch/1","project":"p","sheets":[{}]}}"#, all.join(","));
+    let read = Book::from_json(&text).unwrap();
+    let shows = |seen, beyond, hidden| Some(Shows { seen, beyond, hidden });
+    let want = [
+        shows(Seen::Section, false, false),
+        shows(Seen::Elevation, true, true),
+        shows(Seen::Plan, true, false),
+        None,
+        None,
+    ];
+    assert_eq!(read.sheets.iter().map(|s| s.head.shows).collect::<Vec<_>>(), want);
+    let on = |i: usize| &read.sheets[i].head.anchor;
+    assert!(on(1).lies_with(on(4)), "what was laid over it still is");
+    assert!(!on(0).lies_with(on(1)) && !on(1).lies_with(on(3)), "each view is a space of its own");
+    assert_eq!(Book::from_json(&read.to_json()).unwrap(), read, "it is written as it is read");
 }

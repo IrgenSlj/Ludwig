@@ -49,6 +49,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A picked part says what it stands beside (K5a, V136, 2026-12-23)
 - An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
 - A floor plan is cut from the solids (X12, V145, 2026-12-24)
+- A view is one record (V155, G1, 2026-12-24)
 - A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 - A construction line is an item without end (F1, 2026-12-23)
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)

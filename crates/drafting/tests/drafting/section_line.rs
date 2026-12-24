@@ -9,7 +9,8 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Sheet};
 use ludwig_book::pen::Dash;
-use ludwig_book::section::{self, Cut, Loop, is_section, sections};
+use ludwig_book::placed::{Seen, seen_as};
+use ludwig_book::section::{self, Cut, Loop, views};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path, Span};
@@ -55,7 +56,7 @@ fn run(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
 }
 
 fn made(r: &Rig) -> Vec<(String, Frame)> {
-    sections(r.pad.book()).map(|(s, frame)| (s.head.name.clone(), *frame)).collect()
+    views(r.pad.book()).map(|(s, frame, _)| (s.head.name.clone(), *frame)).collect()
 }
 
 fn notice(r: &Rig) -> String {
@@ -78,7 +79,7 @@ fn three_picks_and_a_call_make_the_same_section_in_one_step() {
     assert_eq!(made(&r), [("Section 1".into(), up)], "{}", notice(&r));
     assert_eq!(r.pad.active_sheet(), &sid("frame"), "the figure stays in hand");
     let first = &r.pad.book().sheets.iter().filter(|s| !s.head.meta.deleted).min_by_key(|s| s.head.meta.order.clone());
-    assert!(is_section(first.unwrap()), "under all others");
+    assert_eq!(seen_as(first.unwrap()), Some(Seen::Section), "under all others");
 
     let mut typed = rig();
     call(&mut typed, r#"{"from":[110,200],"to":[110,1380]}"#).unwrap();
@@ -138,7 +139,7 @@ fn cut(book: &Book) -> Vec<Cut> {
             why: None,
         },
     };
-    sections(book).map(|(sheet, _)| of(sheet)).collect()
+    views(book).map(|(sheet, ..)| of(sheet)).collect()
 }
 
 fn wide(book: &Book) -> f64 {
@@ -155,7 +156,7 @@ fn widen(r: &mut Rig, to: f64) {
 
 /// How long the bar in the one section is; none when it is empty.
 fn bar(r: &Rig) -> Option<f64> {
-    let (sheet, _) = sections(r.pad.book()).next().unwrap();
+    let (sheet, ..) = views(r.pad.book()).next().unwrap();
     let item = sheet.live().next()?;
     let Body::Path(path) = &item.body else { panic!() };
     Some(path.path.spans().map(|s| s.to().x).fold(0.0, f64::max))
@@ -231,8 +232,8 @@ fn an_elevation_is_the_same_three_picks_and_brings_the_layer_of_hidden_lines_onc
     }
     let at = section::upright(&Frame::plan(Point3::default()), from, to).unwrap();
     assert_eq!(made(&r), [("Elevation 1".into(), at)], "{}", notice(&r));
-    let sheet = sections(r.pad.book()).next().unwrap().0;
-    assert!(section::is_elevation(sheet) && !is_section(sheet));
+    let sheet = views(r.pad.book()).next().unwrap().0;
+    assert_eq!(seen_as(sheet), Some(Seen::Elevation));
     let hidden = |r: &Rig| {
         let all: Vec<_> = r.pad.book().live_layers().map(|l| l.def.clone()).collect();
         all.into_iter().filter(|l| l.name == section::HIDDEN_LAYER).collect::<Vec<_>>()

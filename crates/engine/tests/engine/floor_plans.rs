@@ -4,9 +4,9 @@ use crate::linked::{Rig, add, iid, p, pid, rectangle, sid};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::Bounds;
-use ludwig_book::model::{Body, Book, By, Definition, How, Item, SheetKind, Size, With};
+use ludwig_book::model::{Body, Book, By, Definition, How, Item, Size, With};
 use ludwig_book::placed::{Seen, seen_as};
-use ludwig_book::section::{is_plan, level, plan};
+use ludwig_book::section::{Shows, follows, level};
 use ludwig_book::{Point3, Vec3};
 
 const GROUND: Frame =
@@ -29,8 +29,8 @@ fn part(name: &str, [from, to]: [f64; 2]) -> Edit {
 }
 
 fn floor(id: &str, height: f64) -> Edit {
-    let anchor = plan(&sid(id), level(&GROUND, height).unwrap());
-    Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor }
+    let shows = Shows { seen: Seen::Plan, beyond: true, hidden: false };
+    Edit::AddView { id: sid(id), name: id.into(), frame: level(&GROUND, height).unwrap(), shows }
 }
 
 /// A room 4 by 3 m with a wall 2.5 m high in the front, a door 0.9 m wide and 2 m high in it; beside the wall a bench, half a
@@ -75,7 +75,7 @@ fn lines(book: &Book, sheet: &str, kind: &str) -> Vec<([f64; 4], Size)> {
 fn a_level_cut_shows_the_walls_with_their_doors_and_what_lies_below() {
     let r = rig();
     let sheet = r.book.sheet(&sid("ground")).unwrap();
-    assert!(is_plan(sheet));
+    assert!(follows(sheet));
     assert_eq!(seen_as(sheet), Some(Seen::Plan), "it is listed with the plans");
     let cut = lines(&r.book, "ground", "cut/");
     let boxes: Vec<_> = cut.iter().map(|c| c.0).collect();

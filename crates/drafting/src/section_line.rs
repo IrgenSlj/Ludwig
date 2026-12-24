@@ -10,10 +10,11 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::LayerDef;
-use ludwig_book::model::{Anchor, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, SheetId};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::Dash;
-use ludwig_book::{placed, section};
+use ludwig_book::placed::{self, Seen};
+use ludwig_book::section::{self, Shows};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
@@ -21,7 +22,8 @@ use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 /// What the commands that cut or look at the parts differ in.
 pub(crate) struct Kind {
     pub name: &'static str,
-    pub anchor: fn(&SheetId, Frame) -> Anchor,
+    /// What of the parts the figure shows.
+    pub shows: Shows,
     pub not_a_figure: &'static str,
     pub no_part: &'static str,
     /// Why there is no plane to do it by.
@@ -30,14 +32,14 @@ pub(crate) struct Kind {
 
 static SECTION: Kind = Kind {
     name: "Section",
-    anchor: section::anchor,
+    shows: Shows { seen: Seen::Section, beyond: false, hidden: false },
     not_a_figure: "a section is cut along a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to cut yet: Extrude makes one",
     no_plane: "a section needs two points apart",
 };
 static ELEVATION: Kind = Kind {
     name: "Elevation",
-    anchor: section::elevation,
+    shows: Shows { seen: Seen::Elevation, beyond: true, hidden: true },
     not_a_figure: "an elevation is seen from a line of a figure, a sheet drawn in model mm",
     no_part: "the book has no part to look at yet: Extrude makes one",
     no_plane: "an elevation needs two points apart",
@@ -64,12 +66,11 @@ fn stand(cx: &mut Cx, kind: &Kind, [from, to]: [Point2; 2], name: Option<String>
 pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>) -> Result<Vec<Edit>, String> {
     let name = named(cx, kind.name, name)?;
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
-    let anchor = (kind.anchor)(&id, frame);
-    let add = Edit::AddSheet { id: id.clone(), name, kind: SheetKind::Paper, anchor };
+    let add = Edit::AddView { id: id.clone(), name, frame, shows: kind.shows };
     // Under all others: a book opens on the topmost sheet.
     let mut edits = vec![add, Edit::MoveSheet { sheet: id, above: None }];
     // One layer for all the hidden lines of the project, so one tap shows or hides them.
-    if std::ptr::eq(kind, &ELEVATION) && cx.layered && cx.book.layer_named(section::HIDDEN_LAYER, None).is_none() {
+    if kind.shows.hidden && cx.layered && cx.book.layer_named(section::HIDDEN_LAYER, None).is_none() {
         let new = LayerDef::new(section::HIDDEN_LAYER.into());
         let def = LayerDef { weight: HIDDEN_WEIGHT, dash: Dash::Dashed, ..new };
         edits.push(Edit::AddLayer { id: cx.ids.layer(cx.book), def });

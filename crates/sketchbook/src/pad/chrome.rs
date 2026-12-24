@@ -334,7 +334,7 @@ impl ToJson for SheetView {
             .field("print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
-            .field_if(self.seen.is_some(), "seen", &self.seen.map(Seen::name))
+            .field_if(self.seen.is_some(), "seen", &self.seen)
             .field_if(self.block, "block", &self.block)
             .field_if(self.family.is_some(), "family", &self.family);
     }

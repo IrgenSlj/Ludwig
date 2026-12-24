@@ -408,3 +408,13 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Decided without the owner:** the height counts from the figure in hand, 1000 mm until said otherwise; what lies below the cut is drawn
   thin, and what is hidden isn't drawn; it is refused on a page, on another cut and in a book without parts.
 - **Evidence:** `floor_plans.rs` (engine), `floor_plan.rs` (drafting), `tools/pad-check/floor-plan.mjs`.
+
+## A view is one record (V155, G1, 2026-12-24)
+
+- **Decision (the owner's plan of seven groups):** a section, an elevation and a floor plan are one thing: a plane, which is where the view looks
+  from and where it cuts, and `Shows`, which says what is drawn: what lies beyond the cut, and the lines hidden there. The engine reads
+  those alone. What a view is called says only where it is listed.
+- **Decided without the owner:** the record stands on the sheet, not in the name of its anchor. An older file named its views `section:`,
+  `elevation:` and `floor:`; the reader turns each into the record of what it drew, so an old book opens as it was.
+- **Rejected:** a camera record beside the sheet's own plane: the same plane would be written twice.
+- **Evidence:** `a_view_of_an_older_file_shows_what_it_showed` (book), `what_a_view_is_called_changes_no_line_of_it` (engine).

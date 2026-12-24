@@ -15,6 +15,7 @@ use crate::model::{
 use crate::pen::{Opacity, Outline, StoredMedium};
 use crate::refs::{CurveRef, Ref};
 use crate::screen::Pulled;
+use crate::section;
 use crate::spans::SpanNames;
 use crate::title::{FIELDS, Title};
 use crate::view::Home;
@@ -110,18 +111,22 @@ impl ToJson for SheetHead {
             .field_if(self.print.is_some(), "print", &self.print)
             .field_if(self.legend, "legend", &self.legend)
             .field_if(!self.lists.is_empty(), "lists", &self.lists)
-            .field_if(self.family.is_some(), "family", &self.family);
+            .field_if(self.family.is_some(), "family", &self.family)
+            .field_if(self.shows.is_some(), "shows", &self.shows);
     }
 }
 
 impl FromJson for SheetHead {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
+        let meta: Meta = f.req("meta")?;
+        let (anchor, old) = section::of_old(f.req("anchor")?, &meta.id);
         Ok(Self {
-            meta: f.req("meta")?,
+            meta,
             name: f.req("name")?,
             kind: f.req("kind")?,
-            anchor: f.req("anchor")?,
+            anchor,
+            shows: f.opt("shows")?.or(old),
             paper: f.opt("paper")?,
             veil: f.or("veil", DEFAULT_VEIL)?,
             edge: f.or("edge", Edge::Cut)?,

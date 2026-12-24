@@ -178,7 +178,7 @@ impl Proposal {
     /// The figures it makes, by id and name.
     pub fn figures(&self) -> impl Iterator<Item = (&SheetId, &str)> {
         self.edits.iter().filter_map(|e| match e {
-            Edit::AddSheet { id, name, .. } => Some((id, name.as_str())),
+            Edit::AddSheet { id, name, .. } | Edit::AddView { id, name, .. } => Some((id, name.as_str())),
             _ => None,
         })
     }
@@ -426,6 +426,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         // A part made with others may be of another figure than they are.
         Edit::SetPart { .. } => true,
         Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
+        Edit::AddView { .. } => true,
         // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
         Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,

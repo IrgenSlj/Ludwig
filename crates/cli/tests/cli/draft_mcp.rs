@@ -189,7 +189,7 @@ fn a_line_drawn_over_mcp_is_saved_and_reopens() {
 /// The lines of the book's one section, each as long as it is wide.
 fn cut_on(path: &Path) -> Vec<f64> {
     let book = Book::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let (sheet, _) = ludwig_book::section::sections(&book).next().unwrap();
+    let (sheet, ..) = ludwig_book::section::views(&book).next().unwrap();
     let wide = |i: &ludwig_book::model::Item| {
         let Body::Path(line) = &i.body else { panic!() };
         let x = || line.path.spans().map(|s| s.to().x);

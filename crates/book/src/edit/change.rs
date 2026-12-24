@@ -5,6 +5,7 @@ use super::{Change, Edit, EditError, MAX_NOTE, Stamp, State, bump, fresh};
 use crate::Point2;
 use crate::eye::{Eye, EyeId};
 use crate::family::{Family, Fit};
+use crate::frame::Frame;
 use crate::hatch;
 use crate::layer::{Layer, LayerId, Layered};
 use crate::list::List;
@@ -17,6 +18,7 @@ use crate::part::{Part, PartId};
 use crate::pen::{Pen, Size};
 use crate::placed;
 use crate::prints::{Print, PrintId};
+use crate::section;
 use crate::spans;
 
 /// How far from 1 the scale of a view's place may lie: turns are composed in floating point.
@@ -37,6 +39,40 @@ fn open_sheet<'a>(book: &'a Book, id: &SheetId) -> Result<&'a Sheet, EditError> 
 fn drafted(item: &Item) -> Result<&Path, EditError> {
     let Body::Path(p) = &item.body else { return Err(EditError::Invalid("only a drafted path is reshaped")) };
     Ok(p)
+}
+
+/// A new sheet of paper with nothing on it, its place in the stack still to be given.
+fn head(id: SheetId, name: String, anchor: Anchor, stamp: Stamp) -> SheetHead {
+    SheetHead {
+        meta: fresh(&id.0, OrderKey::first(), stamp),
+        name,
+        kind: SheetKind::Paper,
+        anchor,
+        paper: None,
+        veil: DEFAULT_VEIL,
+        edge: Edge::Cut,
+        rect: None,
+        home: None,
+        hidden: false,
+        locked: false,
+        opacity: 1.0,
+        title: None,
+        print: None,
+        legend: false,
+        lists: Vec::new(),
+        family: None,
+        shows: None,
+    }
+}
+
+/// The change that puts a new sheet over all others.
+fn added(book: &Book, mut head: SheetHead) -> Result<Change, EditError> {
+    if book.sheet(&SheetId(head.meta.id.clone())).is_some() {
+        return Err(EditError::Exists(head.meta.id));
+    }
+    head.anchor.check().map_err(EditError::Invalid)?;
+    head.meta.order = OrderKey::between(book.sheets.last().map(|s| &s.head.meta.order), None)?;
+    Ok(Change { before: None, after: State::Head(head) })
 }
 
 fn live_item(book: &Book, index: &mut Index, sheet: &SheetId, id: &ItemId) -> Result<Item, EditError> {
@@ -371,34 +407,13 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
             item_change(sheet, item, &|i| (i.body, i.place) = (body.clone(), place))
         }
         Edit::DeletePart { id } => part_change(live_part(&id)?, &|p| p.meta.deleted = true),
-        Edit::AddSheet { id, name, kind, anchor } => {
-            if book.sheet(&id).is_some() {
-                return Err(EditError::Exists(id.0));
+        Edit::AddSheet { id, name, kind, anchor } => added(book, SheetHead { kind, ..head(id, name, anchor, stamp) })?,
+        Edit::AddView { id, name, frame, shows } => {
+            if !matches!(frame, Frame::Plane { .. }) {
+                return Err(EditError::Invalid("a view of the solids lies on a plane"));
             }
-            anchor.check().map_err(EditError::Invalid)?;
-            let order = OrderKey::between(book.sheets.last().map(|s| &s.head.meta.order), None)?;
-            Change {
-                before: None,
-                after: State::Head(SheetHead {
-                    meta: fresh(&id.0, order, stamp),
-                    name,
-                    kind,
-                    anchor,
-                    paper: None,
-                    veil: DEFAULT_VEIL,
-                    edge: Edge::Cut,
-                    rect: None,
-                    home: None,
-                    hidden: false,
-                    locked: false,
-                    opacity: 1.0,
-                    title: None,
-                    print: None,
-                    legend: false,
-                    lists: Vec::new(),
-                    family: None,
-                }),
-            }
+            let anchor = section::anchor(&id, frame);
+            added(book, SheetHead { shows: Some(shows), ..head(id, name, anchor, stamp) })?
         }
         Edit::SetHome { sheet, home } => {
             if let Some(h) = &home {
