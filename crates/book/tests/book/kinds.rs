@@ -58,15 +58,7 @@ fn book(pen: Pen, body: &Body) -> Book {
     let plan = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
     let sheet = |id: &str, anchor| Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor };
     let on = |s: &str, id: &str, pen, body| Edit::Add { sheet: sid(s), id: ItemId(id.into()), pen, layer: None, body };
-    let half = View {
-        of: sid("figure"),
-        scale: 2.0,
-        without: vec![],
-        within: None,
-        copy: false,
-        mirrored: false,
-        fit: Default::default(),
-    };
+    let half = View::whole(sid("figure"), 2.0);
     let a4 = Some(Rect { min: Point2::ORIGIN, max: p(210.0, 297.0) });
     let size = |id: &str| Edit::StyleSheet {
         sheet: sid(id),

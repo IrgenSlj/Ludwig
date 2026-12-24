@@ -45,7 +45,7 @@ fn book(things: Vec<(&str, Option<Burn>, Body)>, view: Option<View>) -> Book {
 }
 
 fn view(scale: f64, within: Option<Rect>) -> View {
-    View { of: sid("plate"), scale, without: vec![], within, copy: false, mirrored: false, fit: Default::default() }
+    View { within, ..View::whole(sid("plate"), scale) }
 }
 
 type Drawn = (String, String, [f64; 2]);

@@ -75,19 +75,7 @@ fn scene() -> (Book, History) {
         Edit::AddLayer { id: lid("walls"), def: walls() },
         lay("a", Some("walls")),
         sheet("page", Anchor::PAGE),
-        add(
-            "page",
-            "view",
-            Body::View(View {
-                of: plan(),
-                scale: 50.0,
-                without: vec![],
-                within: None,
-                copy: false,
-                mirrored: false,
-                fit: Default::default(),
-            }),
-        ),
+        add("page", "view", Body::View(View::whole(plan(), 50.0))),
     ];
     commit(&mut book, &mut h, edits, st(1)).unwrap();
     (book, h)

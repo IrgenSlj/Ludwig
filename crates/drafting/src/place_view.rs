@@ -74,8 +74,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Err(NO_SCALE.into());
     }
     let at = crate::call::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
-    let view =
-        View { of: figure.id(), scale, without: vec![], within, copy: false, mirrored: false, fit: Default::default() };
+    let view = View { within, ..View::whole(figure.id(), scale) };
     let off = off_paper(cx, figure, &view, at);
     cx.notes.extend(off);
     Ok(edits(cx, figure, view, at))
@@ -112,15 +111,7 @@ impl PlaceView {
         };
         let (curves, hit) = target(at, cx, None, &[]);
         let (at, _) = picked(at, &curves, hit.as_ref());
-        let view = View {
-            of: figure.id(),
-            scale,
-            without: vec![],
-            within: None,
-            copy: false,
-            mirrored: false,
-            fit: Default::default(),
-        };
+        let view = View::whole(figure.id(), scale);
         if place {
             return Outcome::commit(edits(cx, figure, view, at));
         }

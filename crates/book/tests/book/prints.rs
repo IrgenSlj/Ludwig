@@ -73,15 +73,7 @@ fn scene() -> (Book, History) {
             edits.push(Edit::Lay { sheet: sid("plan"), id: ItemId(id.into()), layer, own: Own::default() });
         }
     }
-    let view = Body::View(View {
-        of: sid("plan"),
-        scale: 50.0,
-        without: vec![],
-        within: None,
-        copy: false,
-        mirrored: false,
-        fit: Default::default(),
-    });
+    let view = Body::View(View::whole(sid("plan"), 50.0));
     edits.push(Edit::Add {
         sheet: sid("page"),
         id: ItemId("view".into()),

@@ -400,15 +400,7 @@ fn a_call_lays_items_on_a_layer_and_takes_them_off() {
 fn a_call_leaves_a_layer_out_of_one_view() {
     let mut r = framed();
     let pen = r.pad.style().pen;
-    let body = Body::View(View {
-        of: sid("frame"),
-        scale: 50.0,
-        without: vec![],
-        within: None,
-        copy: false,
-        mirrored: false,
-        fit: Default::default(),
-    });
+    let body = Body::View(View::whole(sid("frame"), 50.0));
     let sheet = r.pad.active_sheet().clone();
     commit(&mut r, vec![Edit::Add { sheet, id: ItemId("view".into()), pen, layer: None, body }]);
     layer(&mut r, r#"{"layer":"Walls"}"#).unwrap();
@@ -442,15 +434,7 @@ fn a_call_leaves_a_layer_out_of_one_view() {
 fn with_a_view_selected_the_list_shows_and_hides_layers_in_that_view_alone() {
     let mut r = framed();
     let pen = r.pad.style().pen;
-    let body = Body::View(View {
-        of: sid("frame"),
-        scale: 50.0,
-        without: vec![],
-        within: None,
-        copy: false,
-        mirrored: false,
-        fit: Default::default(),
-    });
+    let body = Body::View(View::whole(sid("frame"), 50.0));
     let sheet = r.pad.active_sheet().clone();
     commit(&mut r, vec![Edit::Add { sheet, id: ItemId("view".into()), pen, layer: None, body }]);
     r.cmd(r#"{"do":"new_layer","name":"Walls"}"#);

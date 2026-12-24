@@ -50,21 +50,7 @@ impl Drawn {
             let line = path::Path::new(p(0.0, 0.0), &[Span::Line { to: p(5000.0, 0.0) }], Tol::RESOLUTION).unwrap();
             self.edit(vec![new, add("figure", "wall", Body::Path(Path::new(line, 1.0)))]);
         }
-        let view = |(i, &scale)| {
-            add(
-                page,
-                &format!("{page}{i}"),
-                Body::View(View {
-                    of: sid("figure"),
-                    scale,
-                    without: vec![],
-                    within: None,
-                    copy: false,
-                    mirrored: false,
-                    fit: Default::default(),
-                }),
-            )
-        };
+        let view = |(i, &scale)| add(page, &format!("{page}{i}"), Body::View(View::whole(sid("figure"), scale)));
         self.edit(scales.iter().enumerate().map(view).collect())
     }
 
