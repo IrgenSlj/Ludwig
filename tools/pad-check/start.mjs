@@ -64,9 +64,10 @@ try {
   });
   const right = async (hold = 0) => {
     await tab.mouse('mouseMoved', 700, 600);
-    await tab.mouse('mousePressed', 700, 600, { button: 'right', clickCount: 1, buttons: 2 });
-    if (hold) await wait(hold);
-    await tab.mouse('mouseReleased', 700, 600, { button: 'right', clickCount: 1 });
+    const down = tab.mouse('mousePressed', 700, 600, { button: 'right', clickCount: 1, buttons: 2 });
+    if (hold) await down.then(() => wait(hold));
+    // A click's two halves are sent together: a slow machine that answers the first late would make it a hold.
+    await Promise.all([down, tab.mouse('mouseReleased', 700, 600, { button: 'right', clickCount: 1 })]);
   };
   const state = () => {
     const c = window.pad.pad.chrome();

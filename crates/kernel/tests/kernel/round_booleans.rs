@@ -153,8 +153,9 @@ fn agrees(first: &Upright, steps: &[(Upright, Join)], place: &Transform, whole: 
         let tool = body(u);
         let all = [Join::Union, Join::Cut, Join::Common].map(|h| volume(join(&now, &tool, h)));
         for e in all.iter().filter_map(|v| v.as_ref().err()) {
-            prop_assert!(matches!(e, Refusal::Unsound { .. }), "{e} after {taken:?}, with {u:?}");
             // Shapes in no special place meet a corner to a millionth of a mm once in many thousands.
+            let hair = !whole && matches!(e, Refusal::Lost { .. });
+            prop_assert!(hair || matches!(e, Refusal::Unsound { .. }), "{e} after {taken:?}, with {u:?}");
             if !whole {
                 return Err(TestCaseError::reject("a hair apart"));
             }
@@ -402,5 +403,31 @@ fn a_sliver_has_a_side() {
             Join::Union,
         );
         assert!(join(&two.unwrap().body, &Body::new(moved(block.draft(), &place)).unwrap(), Join::Union).is_ok());
+    }
+}
+
+/// A box whose corner stands four millionths of a mm outside a pin, which the random test above found. The piece between
+/// them is too narrow to tell its side, so a join is refused by name, and never wrong.
+#[test]
+fn a_corner_a_hair_off_a_pin_is_refused_by_name() {
+    let first = Upright {
+        plan: Plan::Pin { x: 6.380_459_238_773_806, y: 0.593_251_836_217_692_6, r: 1.053_160_100_943_759_2 },
+        z: (0.01, 3.01),
+    };
+    let wall = Plan::Wall {
+        x: 3.917_447_637_544_552,
+        y: 0.811_810_486_441_991_8,
+        r: (1.01, 3.569_232_038_612_406_6),
+        from: 1,
+        quarters: 3,
+    };
+    let block = Plan::Box { x: (3.01, 7.402_753_059_743_743), y: (0.340_132_766_190_277_7, 1.91) };
+    let [first, wall, block] =
+        [first, Upright { plan: wall, z: (0.756_465_423_151_996_5, 1.01) }, Upright { plan: block, z: (0.01, 1.01) }]
+            .map(|u| Body::new(u.draft()).unwrap());
+    let both = join(&first, &wall, Join::Union).unwrap().body;
+    for how in [Join::Union, Join::Cut, Join::Common] {
+        let made = join(&both, &block, how);
+        assert!(matches!(made, Err(Refusal::Lost { .. })), "{:?}", made.map(|j| j.body.measures()));
     }
 }
