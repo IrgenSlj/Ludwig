@@ -477,6 +477,11 @@ pub trait Tool {
         Vec::new()
     }
 
+    /// The first of the things picked at rest: the value keys show its look, and change it and nothing else.
+    fn held(&self) -> Option<&ItemId> {
+        None
+    }
+
     /// Takes the selection of the tool it replaces and shows it; a tool that keeps none lets it go.
     fn hand(&mut self, _items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
         Outcome::default()

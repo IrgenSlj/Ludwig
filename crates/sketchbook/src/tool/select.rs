@@ -340,7 +340,7 @@ impl Tool for Select {
         self.prune(cx);
         match act {
             Act::Part(_) => Outcome::default(),
-            Act::Delete | Act::Restyle(_) if self.gathers() => Outcome::default(),
+            Act::Delete if self.gathers() => Outcome::default(),
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };
                 let at = s.at;
@@ -393,6 +393,10 @@ impl Tool for Select {
 
     fn selection(&self) -> Vec<ItemId> {
         self.selected.clone()
+    }
+
+    fn held(&self) -> Option<&ItemId> {
+        self.selected.first().filter(|_| !self.gathers())
     }
 
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {

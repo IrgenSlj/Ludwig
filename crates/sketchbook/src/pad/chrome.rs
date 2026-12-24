@@ -555,9 +555,17 @@ impl Pad {
     /// The style controls the tool in hand reads; a selection brings opacity and colour, which restyle it.
     pub(super) fn controls(&self) -> &'static [Control] {
         match self.entry.kind.controls() {
-            [] if self.status.selected > 0 => &[Control::Opacity, Control::Colour],
+            [] if self.tool.held().is_some() => &[Control::Opacity, Control::Colour],
             controls => controls,
         }
+    }
+
+    /// The style the value keys show: with something picked its own look, else what new marks are made with.
+    pub(super) fn shown(&self) -> Style {
+        let style = self.style();
+        let sheet = self.book.sheet(&self.sheet);
+        let item = self.tool.held().and_then(|id| sheet?.item(id));
+        item.map_or(style, |item| Style { pen: self.book.pen(item), ..style })
     }
 
     pub fn chrome(&self) -> Chrome {
@@ -580,7 +588,7 @@ impl Pad {
             .collect();
         let sheets =
             self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&self.book, s)).collect();
-        let style = self.style();
+        let style = self.shown();
         let ink = paint::colour(style.pen);
         let dark = self.book.sheet(&self.sheet).is_some_and(|s| s.head.stock().look().dark);
         let shown = if dark {

@@ -198,8 +198,9 @@ In Ludwig the item also goes on the layer the style came from; in the pad it doe
 The pen carries `pen::Outline`, none or a colour (`"medium"`, `"#rrggbb"`), written only when set. Only a hatch keeps
 it (`Body::keeps`); every other mark drops it on add and on restyle. A new hatch is outlined in its medium's colour.
 The painter draws each ring of the boundary as a closed solid line at the pen's size, over the fill. Every change to
-the pen is a `pen::Change` (colour, opacity, outline, swap, defaults) that applies to the style and, as one edit
-(`Act::Restyle`), to the selection; marks it leaves unchanged get no new version. X swaps the fill and outline colours
+the pen is a `pen::Change` (colour, opacity, outline, swap, defaults). With something picked it changes that alone, as one
+edit (`Act::Restyle`), and the keys show the look of the first thing picked; else it applies to the style (V155: before, the
+next mark took it too). Marks it leaves unchanged get no new version. X swaps the fill and outline colours
 (nothing to swap without an outline), D sets both to the medium's own, `/` takes the outline off, `[` `]` step the size
 the tool reads, and a digit sets the opacity in tens (0 is full). They are rows of the command table, so the keys
 list carries them, and `run` takes the chord that ran it. Tool letters stay out: H, L and T are the owner's hatch,

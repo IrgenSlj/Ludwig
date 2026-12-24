@@ -166,6 +166,16 @@ export class Chrome {
     return this.import.close() || this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
+  /** The switch of the modes stands beside the tools, and stays there as the value keys come and go: where a short window
+   * gives those a column of their own, it begins under the switch. */
+  besides() {
+    const { tray } = this.values;
+    const tools = railEdge('#rail .key.mark, #tools .key, #foot .key');
+    tray.classList.remove('under');
+    tray.classList.toggle('under', !tray.classList.contains('near') && tray.getBoundingClientRect().left >= tools);
+    this.modes.place(tools + 12);
+  }
+
   render(s) {
     this.state = s;
     // Undo and redo show only when there is something to take back or bring back.
@@ -176,8 +186,7 @@ export class Chrome {
     this.modeSets.render();
     if (s.launch && !this.launchKey) this.launcher(s.launch);
     this.values.render(s);
-    // After the value keys, which may wrap the rail into a second column.
-    this.modes.place(railEdge() + 12);
+    this.besides();
     this.layers.render(s);
     this.settings.render(s);
     this.agent.render(s);

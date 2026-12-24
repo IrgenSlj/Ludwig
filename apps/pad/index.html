@@ -91,6 +91,8 @@ button{font:inherit;color:inherit}
    together, never one alone. */
 #values{display:flex;flex-direction:column;align-items:center;gap:var(--gap);order:1000}
 #rail>#values{pointer-events:none}
+/* In a column of their own they begin under the switch of the modes, which stays where it is. */
+#rail>#values.under{margin-top:calc(var(--m) + var(--gap))}
 #rail .gap{flex:none;height:3px;pointer-events:none;order:999}
 #foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2;pointer-events:none}
 #foot>*{pointer-events:auto}
@@ -351,8 +353,7 @@ body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
 .sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
 .screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--rule)}
 .screen-status{display:block;color:var(--graphite);padding:3px 8px 0}
-.panel .row .screen-share{background:#B63832;color:white;box-shadow:none}
-.panel .row .screen-share.sharing{background:#1E2026}
+.panel .row .screen-share.sharing{background:#1E2026;color:white;box-shadow:none}
 #screen-stop{position:fixed;top:10px;right:10px;z-index:5;padding:4px 10px;border:0;border-radius:8px;
   color:#fff;background:#1E2026;font-size:12px;cursor:pointer}
 .panel button.ib{position:relative;width:28px;height:28px;padding:0;justify-content:center;border-radius:var(--key-corner)}

@@ -30,6 +30,7 @@ export class Column {
     this.wheel = null;
     this.previewed = false;
     this.leave = 0;
+    this.coming = null; // listens while the pointer is on its way to a preview
     el.addEventListener('keydown', (e) => this.keydown(e));
     el.addEventListener('pointerenter', () => {
       this.stay();
@@ -76,12 +77,26 @@ export class Column {
   /** The pointer is back on the previewed key or its column. */
   stay() {
     clearTimeout(this.leave);
+    this.coming?.abort();
   }
 
   /** The pointer has left the key or the column: a preview closes unless it comes back. */
   away() {
     this.stay();
-    if (this.previewed) this.leave = setTimeout(() => this.previewed && this.close(), LEAVE_MS);
+    if (!this.previewed) return;
+    const late = () => (this.leave = setTimeout(() => this.previewed && this.close(), LEAVE_MS));
+    late();
+    // On its way to the column, however slanted, the pointer comes nearer to it with each move, and it stays open.
+    const r = this.el.getBoundingClientRect();
+    let least = Infinity;
+    this.coming = new AbortController();
+    addEventListener('pointermove', ({ clientX: x, clientY: y }) => {
+      const off = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+      if (off < least - 1) {
+        if (least < Infinity) clearTimeout(this.leave), late();
+        least = off;
+      }
+    }, { signal: this.coming.signal });
   }
 
   /** Marks the column's keys pressed where `on(key)` says so. */

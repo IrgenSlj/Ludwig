@@ -99,6 +99,45 @@ fn a_selection_brings_opacity_and_colour_and_a_pick_restyles_it_as_one_edit() {
     assert_eq!(blue(&r), 0);
 }
 
+/// The values are those of the thing that is picked, and a change of them is its own: the pen keeps what it had, after an undo too.
+#[test]
+fn a_picked_thing_shows_its_own_values_and_they_change_it_alone() {
+    let mut r = Rig::new();
+    r.cmd(r##"{"do":"style","colour":"#b33a2b","opacity":0.3}"##);
+    r.drag((100.0, 100.0), (200.0, 100.0));
+    r.cmd(r##"{"do":"style","colour":"#2b4c8c","opacity":0.5}"##);
+    r.drag((100.0, 300.0), (200.0, 300.0));
+    r.settle();
+    r.cmd(r#"{"do":"cancel"}"#);
+    let shown = |r: &Rig| {
+        let pen = r.pad.chrome().style.pen;
+        (pen.colour.map(|c| c.0), pen.opacity.fraction())
+    };
+    let (red, blue) = ((Some(0xb3_3a2b), 0.3), (Some(0x2b_4c8c), 0.5));
+    let pen = r.pad.style().pen;
+    assert_eq!(shown(&r), blue, "with nothing picked, the pen's");
+    r.click(150.0, 100.0);
+    r.settle();
+    assert_eq!(shown(&r), red);
+    // From one to another as many are picked, yet the page hears of it.
+    r.click(150.0, 300.0);
+    r.settle();
+    assert_eq!(shown(&r), blue);
+    r.click(150.0, 100.0);
+    r.settle();
+    r.cmd(r#"{"do":"style","opacity":0.8}"#);
+    assert_eq!((shown(&r), r.pad.style().pen), ((red.0, 0.8), pen), "the pen keeps its own");
+    // The next tenth goes from what is shown.
+    r.cmd(r#"{"do":"run","id":"stronger"}"#);
+    assert_eq!((shown(&r).1, r.pad.style().pen), (0.9, pen));
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((shown(&r), r.pad.style().pen), (blue, pen), "an undo lets it go, and the pen is as it was");
+    r.click(150.0, 100.0);
+    r.settle();
+    assert_eq!(shown(&r), red);
+}
+
 #[test]
 fn escape_drops_the_line_in_progress_before_the_instrument() {
     let mut r = Rig::new();

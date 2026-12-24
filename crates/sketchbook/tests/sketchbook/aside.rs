@@ -50,7 +50,7 @@ fn the_tool_comes_back_with_the_colour_and_width_it_had() {
     assert_eq!(r.pad.chrome().status.selected, 1);
     r.cmd(r##"{"do":"style","colour":"#c02020"}"##);
     r.cmd(r#"{"do":"style","opacity":1}"#);
-    assert_ne!(r.pad.style().pen, had);
+    assert_eq!(r.pad.style().pen, had);
     right(&mut r);
     assert_eq!((hand(&r), r.pad.style().pen), ("pencil", had), "what the selection was given stays with the selection");
 }

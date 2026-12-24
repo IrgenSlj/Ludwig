@@ -224,9 +224,8 @@ pub struct Pad {
     barred: Option<String>,
     /// Where the value keys were brought, screen px (C7, `near.rs`).
     values_at: Option<Point2>,
-    /// The pen, and what of it was set by hand, before a selection at rest was given other values: the tool that starts again
-    /// takes them back (V149).
-    put_by: Option<(ludwig_book::pen::Pen, (Option<LayerId>, Own))>,
+    /// The first thing picked, whose look the values show ([`Tool::held`]).
+    held: Option<ludwig_book::model::ItemId>,
     /// The last press sent them home: it and its tap series are kept from the tool.
     homing: bool,
     /// An Alt drag on the paper setting size or opacity (C2, `tune.rs`).
@@ -308,7 +307,7 @@ impl Pad {
             notice: None,
             barred: None,
             values_at: None,
-            put_by: None,
+            held: None,
             homing: false,
             tune: None,
             status: Status::default(),
@@ -581,7 +580,11 @@ impl Pad {
         }
         let (status, words) = (self.tool.status(), self.talk());
         let takes = self.takes(&words);
-        if status != self.status || words != self.words || takes != self.line.takes {
+        let anew = self.held.as_ref() != self.tool.held();
+        if anew {
+            self.held = self.tool.held().cloned();
+        }
+        if anew || status != self.status || words != self.words || takes != self.line.takes {
             (self.status, self.words, self.line.takes) = (status, words, takes);
             self.changed.chrome = true;
         }

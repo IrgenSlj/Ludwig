@@ -185,7 +185,6 @@ impl Pad {
         }
         let _ = self.carry(steps, Some(entry), "");
         if tool {
-            self.put_by = None;
             self.style = entry.preset(self.style);
         }
     }
@@ -204,10 +203,11 @@ impl Pad {
 
     /// Shift+`[` or Shift+`]`: the opacity to the next tenth down or up, 10 % to full.
     fn step_opacity(&mut self, up: bool) {
-        let tenths = self.style.pen.opacity.fraction() * 10.0;
+        let is = self.shown().pen.opacity;
+        let tenths = is.fraction() * 10.0;
         let next = if up { tenths.floor() + 1.0 } else { tenths.ceil() - 1.0 };
         if let Some(o) = Opacity::new(next.clamp(1.0, 10.0) / 10.0)
-            && o != self.style.pen.opacity
+            && o != is
         {
             self.change(Change::Opacity(o));
         }
@@ -255,17 +255,7 @@ impl Pad {
     /// Starts the last command again, as it was picked and with the colour it had; whether there is one the mode runs.
     fn again(&mut self) -> bool {
         let Some(c) = self.life.again() else { return false };
-        let now = (self.style, self.own.clone(), self.put_by.clone());
-        if let Some((pen, own)) = self.put_by.take() {
-            let p = &mut self.style.pen;
-            (p.colour, p.opacity, p.outline) = (pen.colour, pen.opacity, pen.outline);
-            self.own.1.colour = own.0 == self.own.0 && own.1.colour;
-        }
-        let ran = self.run_id(c.id, "").is_ok();
-        if !ran {
-            (self.style, self.own, self.put_by) = now;
-        }
-        ran
+        self.run_id(c.id, "").is_ok()
     }
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
