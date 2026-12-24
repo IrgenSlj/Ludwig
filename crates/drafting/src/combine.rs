@@ -179,10 +179,9 @@ impl Combine {
         if of.meta.id == picked.meta.id {
             return Outcome::refusal(ITSELF);
         }
-        let edits = with(of, &[picked.id()], Some(self.by));
-        if edits.is_empty() {
-            return Outcome::refusal("that is done already: it shows in 3D");
-        }
+        // The same again puts it back, as a second tap puts out a light.
+        let done = of.def.with.contains(&With { by: self.by, part: picked.id() });
+        let edits = with(of, &[picked.id()], (!done).then_some(self.by));
         Outcome { draft: Some(self.drawn(cx, None)), ..Outcome::commit(edits) }
     }
 }
@@ -231,8 +230,8 @@ impl Tool for Combine {
         Talk::new(match (&self.of, self.by) {
             (None, _) if at.solids => "Pick the part to change",
             (None, _) => "Pick the outline of the part to change",
-            (_, By::Join) => "Pick each part to join to it · Esc ends",
-            (_, By::Cut) => "Pick each part to take out of it · Esc ends",
+            (_, By::Join) => "Pick each part to join to it, again to part them · Esc ends",
+            (_, By::Cut) => "Pick each part to take out of it, again to put it back · Esc ends",
             (_, By::Common) => "Pick the part whose common piece stays · Esc ends",
         })
     }

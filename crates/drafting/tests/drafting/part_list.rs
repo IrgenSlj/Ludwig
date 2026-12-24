@@ -81,10 +81,9 @@ fn a_call_puts_it_moves_it_and_takes_it_off() {
     assert_eq!(lists(&r, &page).len(), 1);
     // The settings of the sheet read what it can list, and what it does.
     let chrome = json::to_string(&r.pad.chrome());
-    assert!(
-        chrome
-            .contains(r#""lists":[{"role":null,"name":"Parts","on":false},{"role":"door","name":"Doors","on":false}]"#)
-    );
+    let can = r#""lists":[{"role":null,"name":"Parts","on":false},{"role":"door","name":"Doors","on":false},"#;
+    let has = r#"{"role":"stair","name":"Stairs","on":true}]"#;
+    assert!(chrome.contains(&format!("{can}{has}")), "{chrome}");
 
     // Any question lists its parts, and the line for the person says how the list is headed.
     let said = call(&mut r, r#"{"asks":{"role":"door","material":null},"at":[20,60]}"#).unwrap();
@@ -97,4 +96,37 @@ fn a_call_puts_it_moves_it_and_takes_it_off() {
 
     r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     assert!(call(&mut r, "{}").unwrap_err().contains("stands on paper"));
+}
+
+#[test]
+fn the_hand_lists_the_parts_of_a_material_or_a_level_and_takes_any_list_off() {
+    let (mut r, page) = rig();
+    let run = |r: &mut Rig, row: &str, args: &str| {
+        let made = r.pad.call(row, &json::parse(args).unwrap(), vec![]).unwrap();
+        let (base, id) = (made.base, made.id.clone());
+        r.pad.commit_proposal(base, &id).unwrap();
+    };
+    run(&mut r, "describe", r#"{"part":"frame","material":"LW-TIMBER"}"#);
+    run(&mut r, "level", r#"{"name":"Ground floor","level":0}"#);
+    r.cmd(r#"{"do":"pick","tool":"part_list"}"#);
+    assert_eq!(r.pad.chrome().status.choice, Some([0, 0]));
+    let mut heads = Vec::new();
+    for i in 0..4 {
+        r.pick(Point2::new(60.0, 200.0 - 20.0 * f64::from(i)));
+        r.cmd(r#"{"do":"cycle"}"#);
+        heads.push(ludwig_book::list::heading(r.pad.book(), &lists(&r, &page).last().unwrap().of));
+    }
+    let (timber, level) = (&heads[2], &heads[3]);
+    assert!(timber.starts_with("Parts: ") && level == "Parts: Ground floor", "{heads:?}");
+    // Each is a key of the sheet's settings, and so is a list only a call could ask for.
+    run(&mut r, "part_list", r#"{"asks":{"name":"Frame"},"at":[20,40]}"#);
+    let view = json::to_string(&r.pad.chrome());
+    assert!(view.contains(r#""name":"Parts: Ground floor","on":true"#), "{view}");
+    let own = r#"{"role":null,"asks":{"name":"Frame"},"name":"Parts: Frame","on":true}"#;
+    assert!(view.contains(own), "{view}");
+    r.cmd(&format!(
+        r#"{{"do":"row","id":"part_list","sheet":"{}","args":{{"asks":{{"name":"Frame"}},"remove":true}}}}"#,
+        page.0
+    ));
+    assert_eq!(lists(&r, &page).len(), 4);
 }

@@ -90,7 +90,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(Lister { which: 0, count: 0, hover: None })
 }
 
-/// One pick puts the list on the page; Tab goes from all the parts to those of each role the book has.
+/// One pick puts the list on the page; Tab goes from all the parts to those of each role, material and level the book has.
 struct Lister {
     which: usize,
     count: usize,
@@ -155,9 +155,9 @@ impl Tool for Lister {
 
     fn talk(&self, at: &Where) -> Talk {
         let kinds = list::kinds(at.book);
-        let names = kinds.iter().map(|k| list::kind(k).to_owned()).collect();
+        let names = kinds.iter().map(|k| list::heading(at.book, k)).collect();
         let talk = Talk::new("Pick where the list\u{2019}s top left corner goes · Tab for one kind of part");
-        if kinds.len() > 1 { talk.of(&["role"], "Kind", self.which, names) } else { talk }
+        if kinds.len() > 1 { talk.of(&["role", "asks"], "Kind", self.which, names) } else { talk }
     }
 
     fn latching(&self) -> bool {

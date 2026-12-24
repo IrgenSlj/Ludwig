@@ -219,7 +219,7 @@ export class SheetSettings {
    * it anywhere. */
   lists(sh) {
     const kinds = sh.lists.map((l) => ({ value: l, text: l.name, pressed: l.on }));
-    return keys('Lists', kinds, (l) => this.send({ do: 'row', id: 'part_list', sheet: sh.id, args: { role: l.role, remove: l.on } }));
+    return keys('Lists', kinds, (l) => this.send({ do: 'row', id: 'part_list', sheet: sh.id, args: { ...(l.asks ? { asks: l.asks } : { role: l.role }), remove: l.on } }));
   }
 
   /** Every drawing of the building on the page, or its own views in order again. */

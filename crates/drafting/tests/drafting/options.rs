@@ -93,6 +93,13 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("make_block", &["name"], "it is a sheet, renamed in the list of sheets"),
     ("place_view", &["titled"], "the list of layers, while the view is selected"),
     ("part_list", &["remove"], "the settings of its sheet"),
+    ("extrude", &["name"], "the fields beside a part that is picked"),
+    ("revolve", &["name"], "the fields beside a part that is picked"),
+    ("split", &["name"], "the fields beside a part that is picked"),
+    ("laser", &["engraving"], "the size key"),
+    ("union", &["remove"], "the same part picked again"),
+    ("subtract", &["remove"], "the same part picked again"),
+    ("intersect", &["remove"], "the same part picked again"),
     ("place_block", &["type", "values"], "the fields beside a copy that is picked"),
     ("place_block", &["size", "mirrored"], "Scale and Mirror change a copy as they do a line"),
     ("named_value", &["name", "least", "most", "rename", "remove"], "the settings of the block's sheet"),
@@ -101,17 +108,8 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("edit_paper", &["format", "landscape", "scale"], "the settings of the sheet"),
 ];
 
-/// What only a program can say today: the hand has no way to it yet (PLAN X9).
-const MISSING: &[(&str, &[&str])] = &[
-    ("extrude", &["name", "origins"]),
-    ("revolve", &["name", "origins"]),
-    ("split", &["name"]),
-    ("union", &["remove"]),
-    ("subtract", &["remove"]),
-    ("intersect", &["remove"]),
-    ("laser", &["engraving"]),
-    ("part_list", &["asks"]),
-];
+/// What only a program can say today: the hand has no way to it yet (PLAN FH5).
+const MISSING: &[(&str, &[&str])] = &[("extrude", &["origins"]), ("revolve", &["origins"])];
 
 /// Tools of the free hand: the key says it all.
 const PLAIN: [&str; 12] = [

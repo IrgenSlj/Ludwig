@@ -65,7 +65,11 @@ fn the_hand_and_the_call_take_one_part_out_of_another_in_one_step() {
     r.pick(p(1200.0, 700.0));
     assert!(notice(&r).contains("another part"), "{}", notice(&r));
     r.pick(p(1090.0, 700.0));
-    assert_eq!((step(&r), with(&r)), (1, cut), "more can be taken out of it");
+    assert_eq!((step(&r), with(&r)), (1, cut.clone()), "more can be taken out of it");
+    r.pick(p(1090.0, 700.0));
+    assert_eq!((step(&r), with(&r)), (1, vec![]), "the same again puts it back");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(with(&r), cut);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(with(&r), []);
     r.cmd(r#"{"do":"cancel"}"#);

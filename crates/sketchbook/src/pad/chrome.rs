@@ -104,12 +104,15 @@ pub struct SheetView {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Listed {
     pub of: Question,
+    pub name: String,
     pub on: bool,
 }
 
 impl ToJson for Listed {
     fn write(&self, out: &mut Out) {
-        out.obj().field("role", &self.of.role()).field("name", &list::kind(&self.of)).field("on", &self.on);
+        let mut o = out.obj();
+        o.field("role", &self.of.role()).field_if(!self.of.plain(), "asks", &self.of);
+        o.field("name", &self.name).field("on", &self.on);
     }
 }
 
@@ -151,8 +154,10 @@ impl SheetView {
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
             lists: if page && h.rect.is_some() {
-                let on = |of| h.lists.iter().any(|l| l.of == of);
-                list::kinds(book).into_iter().map(|of| Listed { on: on(of.clone()), of }).collect()
+                let mut all = list::kinds(book);
+                all.extend(h.lists.iter().map(|l| l.of.clone()).filter(|of| !all.contains(of)).collect::<Vec<_>>());
+                let on = |of: &Question| h.lists.iter().any(|l| l.of == *of);
+                all.into_iter().map(|of| Listed { on: on(&of), name: list::heading(book, &of), of }).collect()
             } else {
                 Vec::new()
             },

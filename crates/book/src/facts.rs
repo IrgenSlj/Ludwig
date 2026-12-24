@@ -154,7 +154,7 @@ impl Question {
     }
 
     /// Whether it wants a role or nothing, and no more.
-    pub(crate) fn plain(&self) -> bool {
+    pub fn plain(&self) -> bool {
         *self == Self::from(self.role())
     }
 

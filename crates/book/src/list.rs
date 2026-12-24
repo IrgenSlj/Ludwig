@@ -1,7 +1,7 @@
 //! A list of parts on a page (K2g): the parts of one role, or all of them, with their size, how many stand in the model and
 //! their properties. A sheet keeps only which parts and where; the rows are the parts' own, so none can be out of date.
 
-use crate::about::Role;
+use crate::about::{Role, Said};
 use crate::beside::{MARGIN, Made};
 pub use crate::extent::size;
 use crate::facts::{self, Fact, Question};
@@ -9,6 +9,7 @@ use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use crate::model::{Body, Book, Item, Note, Part, PartPlace, Sheet};
 use crate::pen::Size;
 use crate::{Point2, Vec2, scale};
+use ludwig_material::catalogue::Material;
 
 /// The parts a sheet of paper lists, and where the list's top left corner was put.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,11 +72,14 @@ pub fn kind(of: &Question) -> &'static str {
     }
 }
 
-/// What a page can list: all parts, then each role the book has a part of; nothing without a part.
+/// What a page can list: all parts, then those of each role, each material and each level; nothing without a part.
 pub fn kinds(book: &Book) -> Vec<Question> {
     let any = |of: &Question| !book.asked(of).is_empty();
     let roles = Role::ALL.iter().map(|role| Some(*role));
-    std::iter::once(None).chain(roles).map(Question::from).filter(any).collect()
+    let says = |fact: Fact, name: &str| Question(vec![(fact, Some(Said::Text(name.to_owned())))]);
+    let materials = Material::ALL.into_iter().map(|m| says(Fact::Material, m.name()));
+    let levels = book.levels.iter().filter(|l| !l.meta.deleted).map(|l| says(Fact::Level, &l.meta.id));
+    std::iter::once(None).chain(roles).map(Question::from).chain(materials).chain(levels).filter(any).collect()
 }
 
 /// The captions, then a row for each kind of part: places that say the same in every cell are one row, counted together. In
