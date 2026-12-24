@@ -196,7 +196,10 @@ impl Pad {
     /// Adds a sheet on top, cut as the last sheet of its kind was, and makes it active. It lies on what the active
     /// sheet lies on, but paper asked for on a figure is a page, to show the figure on.
     pub(super) fn new_sheet(&mut self, kind: SheetKind, name: String) -> Result<(), PadError> {
-        let name = self.or_next(name, if kind == SheetKind::Trace { "Trace" } else { "Sheet" });
+        let name = match kind {
+            SheetKind::Trace => self.or_next(name, "Trace", |s| s.head.kind == SheetKind::Trace),
+            _ => self.or_next(name, "Sheet", |s| s.head.kind != SheetKind::Trace && !is_figure(s)),
+        };
         let anchor = match self.book.sheet(&self.sheet) {
             Some(s) if kind == SheetKind::Trace || !is_figure(s) => s.head.anchor.clone(),
             _ => Anchor::PAGE,
@@ -223,17 +226,21 @@ impl Pad {
 
     /// Adds a figure on top, on the plan, and makes it active.
     pub(super) fn new_figure(&mut self, name: String) -> Result<(), PadError> {
-        let name = self.or_next(name, "Figure");
+        let name = self.or_next(name, "Figure", |s| s.head.kind != SheetKind::Trace && is_figure(s));
         self.add_sheet(SheetKind::Paper, name, plan())
     }
 
-    /// The name given, or else the first of `Sheet 1`, `Sheet 2` and so on that no sheet has.
-    fn or_next(&self, name: String, word: &str) -> String {
+    /// The name given, or else its kind and number: the third page is `Sheet 3`, or the next number that is free.
+    fn or_next(&self, name: String, word: &str, alike: fn(&Sheet) -> bool) -> String {
         if !name.trim().is_empty() {
             return name;
         }
-        let taken = |name: &String| self.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == *name);
-        (1u32..).map(|n| format!("{word} {n}")).find(|name| !taken(name)).unwrap_or_default()
+        let live = || self.book.sheets.iter().filter(|s| !s.head.meta.deleted);
+        let mut n = live().filter(|s| alike(s)).count() + 1;
+        while live().any(|s| s.head.name == format!("{word} {n}")) {
+            n += 1;
+        }
+        format!("{word} {n}")
     }
 
     fn add_sheet(&mut self, kind: SheetKind, name: String, anchor: Anchor) -> Result<(), PadError> {

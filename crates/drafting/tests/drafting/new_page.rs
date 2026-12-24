@@ -225,7 +225,7 @@ fn a_page_is_made_by_its_name_and_by_a_call() {
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     r.cmd(r#"{"do":"line","open":true}"#);
     let named = |r: &Rig| r.sheet().head.name.clone();
-    for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Figure 1")] {
+    for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Figure 3")] {
         r.cmd(&format!(r#"{{"do":"typed","text":"{typed}"}}"#));
         assert_eq!(named(&r), name);
     }
