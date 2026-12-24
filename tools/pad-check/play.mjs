@@ -71,18 +71,27 @@ try {
   await until(tab, parts, (p) => p.length > 0, 'play: it starts afresh');
   check(!(await on(tab, names)).includes('Mine'), 'play: on an empty drawing');
   await on(tab, press, 'Pause');
-  const took = await on(tab, async () => {
+  // A few seconds at a time: a slow machine may play for longer than one question to the browser may last.
+  const some = async () => {
     const from = performance.now();
     const next = [...document.querySelectorAll('#play button')].find((b) => b.textContent === 'Next step');
-    while (!next.hidden && !/no longer/.test(document.querySelector('#play .said').textContent)) {
+    const more = () => !next.hidden && !/no longer/.test(document.querySelector('#play .said').textContent);
+    while (more() && performance.now() - from < 5000) {
       next.click();
       await new Promise((r) => requestAnimationFrame(r));
     }
-    return Math.round(performance.now() - from);
-  });
+    return { more: more(), ms: performance.now() - from };
+  };
+  let took = 0;
+  for (let part = { more: true }, at = -1; part.more; took += part.ms) {
+    const now = await on(tab, step);
+    if (now === at) throw new Error(`play: it stands still at step ${at}`);
+    at = now;
+    part = await on(tab, some);
+  }
   const end = await on(tab, bar);
   check(end.title === 'Farnsworth House is built', `play: to the end: ${JSON.stringify(end)}`);
-  console.log(`the house is played in ${took} ms without its pauses`);
+  console.log(`the house is played in ${Math.round(took)} ms without its pauses`);
   const house = JSON.parse(readFileSync(new URL('../../apps/pad/farnsworth-house.json', import.meta.url), 'utf8'));
   const [made, want] = [await on(tab, parts), house.parts.map((p) => p.def?.name ?? p.name)];
   check(JSON.stringify(made) === JSON.stringify(want), `play: it is the house: ${made.length} of ${want.length} parts`);

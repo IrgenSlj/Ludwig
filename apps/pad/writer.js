@@ -70,7 +70,8 @@ export class Writer {
   }
 
   typed(composing) {
-    if (this.editing?.wrap && !composing) this.wrap(this.editing.wrap);
+    if (!this.editing) return; // what was put together from two keys may arrive once the field is shut
+    if (this.editing.wrap && !composing) this.wrap(this.editing.wrap);
     const text = this.field.value;
     this.send({ do: 'text', text, width: this.width(text) });
     this.place();

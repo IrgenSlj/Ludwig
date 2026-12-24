@@ -243,7 +243,7 @@ export class Rest {
 
   /** Whether `at` is within the wake distance of group `g`. */
   near(g, at) {
-    const box = this.boxOf(g);
+    const box = this.display && this.boxOf(g); // the pointer may move before the pad has sent its settings
     if (!box) return false;
     const dx = Math.max(box.l - at.x, 0, at.x - box.r);
     const dy = Math.max(box.t - at.y, 0, at.y - box.b);

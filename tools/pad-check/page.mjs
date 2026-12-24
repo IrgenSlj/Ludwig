@@ -10,7 +10,8 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'applic
 const files = new URL('../../apps/pad/', import.meta.url);
 
 /** Serves the page's own files and starts a browser: `url(program)`, `browser`, `asked` (every file so far), `close()`.
- * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. */
+ * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. An error that the page
+ * threw and nobody caught fails the check, whatever the part looked at. */
 export async function served(host = () => false) {
   const asked = [];
   const server = createServer(async (q, a) => {
@@ -30,6 +31,7 @@ export async function served(host = () => false) {
   const close = async () => {
     await browser.close();
     server.close();
+    for (const error of browser.thrown) check(false, `the page threw: ${error}`);
   };
   return { url: (program) => `http://127.0.0.1:${server.address().port}/?program=${program}`, browser, asked, close };
 }

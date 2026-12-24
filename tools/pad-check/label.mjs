@@ -30,6 +30,8 @@ try {
   await tab.type('Living room');
   await tab.click(800, 600);
   await until(tab, false);
+  // A letter put together from two keys may arrive once the field is shut; there is nothing left to write in.
+  await on(tab, () => document.getElementById('note').dispatchEvent(new InputEvent('input')));
   let [label, ...more] = await on(tab, labels);
   check(label?.text === 'Living room' && label.lettered === true && more.length === 0, 'a tap beside it keeps one label');
   const wide = label.extent[0];
