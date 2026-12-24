@@ -1,0 +1,113 @@
+//! The house as it is built: a session that takes the table's calls, one after the other, and the solids that follow.
+
+use crate::survey::{Rect, Survey};
+use ludwig_book::json;
+use ludwig_book::model::{Part, PartId};
+use ludwig_drafting::ENTRIES;
+use ludwig_engine::solids::{Shape, Solids};
+use ludwig_kernel::SolidKernel;
+use ludwig_sketchbook::pad::{Command, Config, Pad, Proposal};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+
+pub struct House {
+    pub survey: Survey,
+    pad: Pad,
+    solids: Solids,
+    /// The rows used so far.
+    rows: BTreeSet<String>,
+}
+
+/// An outline on the plan.
+pub enum Outline {
+    Rect(Rect),
+    /// Corners in order.
+    Corners(Vec<(f64, f64)>),
+}
+
+impl House {
+    pub fn new() -> Self {
+        let config = Config {
+            project: "Farnsworth House".into(),
+            seed: 1951,
+            epoch_ms: 0.0,
+            catalogue: Catalogue::with(&ENTRIES),
+        };
+        Self {
+            survey: Survey::read(),
+            pad: Pad::new(config),
+            solids: Solids::new(Box::new(SolidKernel::default())),
+            rows: BTreeSet::new(),
+        }
+    }
+
+    /// Runs a row of the table as a program does: a proposal, then its yes.
+    fn call(&mut self, row: &str, args: &Value) -> Proposal {
+        let text = json::parse(&args.to_string()).expect("JSON");
+        let made = self.pad.call(row, &text, vec![]).unwrap_or_else(|e| panic!("{row} {args}: {e}")).clone();
+        self.pad.commit_proposal(made.base, &made.id).unwrap_or_else(|e| panic!("{row} {args}: {e}"));
+        self.rows.insert(row.into());
+        made
+    }
+
+    /// A new figure on the plan, to draw on.
+    pub fn figure(&mut self, name: &str) {
+        self.call("new_figure", &json!({ "name": name }));
+        let made = self.pad.book().sheets.iter().find(|s| s.head.name == name).expect("the figure").id();
+        self.pad.command(Command::Select { sheet: made.0 }).expect("it opens");
+    }
+
+    fn outline(&mut self, outline: &Outline) -> String {
+        let made = match outline {
+            Outline::Rect(Rect(w, s, e, n)) => self.call("rectangle", &json!({ "corners": [[w, s], [e, n]] })),
+            Outline::Corners(at) => self.call("polyline", &json!({ "refs": at, "closed": true })),
+        };
+        made.edits
+            .iter()
+            .find_map(|e| match e {
+                ludwig_book::edit::Edit::Add { id, .. } => Some(id.0.clone()),
+                _ => None,
+            })
+            .expect("a path")
+    }
+
+    /// A solid from level to level, its outline drawn on the open figure: once, or at each offset from there.
+    pub fn solid(
+        &mut self,
+        name: &str,
+        role: &str,
+        outline: &Outline,
+        hole: Option<Rect>,
+        (from, to): (f64, f64),
+        at: &[(f64, f64, f64)],
+    ) -> PartId {
+        let hole = hole.map(|h| self.outline(&Outline::Rect(h)));
+        let outline = self.outline(outline);
+        let origins: Vec<[f64; 3]> = at.iter().map(|&(x, y, z)| [x, y, from + z]).collect();
+        let holes: Vec<String> = hole.into_iter().collect();
+        self.call(
+            "extrude",
+            &json!({ "outline": outline, "holes": holes, "depth": to - from, "name": name, "origins": origins }),
+        );
+        let id = self.part(name).id();
+        self.call("describe", &json!({ "part": id.0, "role": role }));
+        id
+    }
+
+    pub fn part(&self, name: &str) -> &Part {
+        self.pad.book().parts.iter().find(|p| p.def.name == name).unwrap_or_else(|| panic!("no part {name}"))
+    }
+
+    /// The part's exact solid, before it is placed.
+    pub fn shape(&mut self, name: &str) -> &Shape {
+        self.solids.follow(self.pad.book());
+        let id = self.part(name).id();
+        &self.solids.part(&id).expect("followed").as_ref().unwrap_or_else(|e| panic!("{name}: {e}")).shape
+    }
+
+    /// The rows the calls went through.
+    pub fn rows(&self) -> Vec<&str> {
+        self.rows.iter().map(String::as_str).collect()
+    }
+}

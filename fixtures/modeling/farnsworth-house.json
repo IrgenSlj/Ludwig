@@ -36,5 +36,9 @@
     "upper_stair": { "treads": 5, "landing_run": 30, "tread_run": 14, "riser": 5.6 },
     "lower_stair": { "treads": 4, "tread_run": 14.15625, "riser": 5.8, "tread_thickness": 2 },
     "ground_z": -35
+  },
+  "assumed": {
+    "channel": { "width": 3.4, "web": 0.4, "flange": 0.65 },
+    "roof_girder_z": [142, 157]
   }
 }
