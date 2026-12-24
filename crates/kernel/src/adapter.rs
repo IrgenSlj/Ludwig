@@ -8,7 +8,7 @@ use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
 use crate::section::{CutArc, CutLoop, Unclear};
-use crate::seen::{Unseen, seen};
+use crate::seen::{Scene, Unseen};
 use crate::step::{Exported, step};
 use crate::sweep::{Source, Sweep, sweep};
 use crate::triangles::Fineness;
@@ -45,7 +45,13 @@ struct Shape {
 pub struct SolidKernel {
     shapes: HashMap<u32, Shape>,
     last: u32,
+    /// The views that were looked at, the last one at the end: after a change only what lies over it is found again. A shape
+    /// never changes under its key, and a key is never given twice.
+    views: Vec<(Placement, Scene<(ShapeKey, Placement)>)>,
 }
+
+/// How many views are kept to be looked at again; more than these are looked at anew each time.
+const VIEWS: usize = 16;
 
 fn unsupported<T>(op: &str, what: &str) -> Result<T, KernelError> {
     Err(KernelError::new(Code::Unsupported, op, what))
@@ -383,20 +389,26 @@ impl KernelAdapter for SolidKernel {
         if view.is_mirrored() {
             return Err(refused(None, Code::InvalidInput, "nobody looks at a view from behind".into()));
         }
+        let kept = self.views.iter().position(|(v, _)| v == view).map(|i| self.views.remove(i).1);
         let body = |(i, (shape, at)): (usize, &(ShapeKey, Placement))| {
             let of = self.get(*shape, "seen").map_err(|why| NotSeen { of: Some(i), why })?;
-            Ok((&of.body, standing(at)))
+            Ok(((*shape, *at), &of.body, standing(at)))
         };
         let bodies: Vec<_> = shapes.iter().enumerate().map(body).collect::<Result<_, _>>()?;
         let stands = standing(view);
         let at =
             Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
-        let lines = seen(&bodies, &at).map_err(|e| match e {
+        let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
+        let lines = scene.look(&bodies).map_err(|e| match e {
             Unseen::Slanting { body, .. } | Unseen::Uncut { body, why: Unclear::Slanting { .. } } => {
                 refused(Some(body), Code::Unsupported, e.to_string())
             }
             Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
         })?;
+        if self.views.len() == VIEWS {
+            self.views.remove(0);
+        }
+        self.views.push((*view, scene));
         let flat = |p: Point2| [p.x, p.y];
         let line = |l: crate::seen::Seen| SeenLine {
             of: l.body,

@@ -9,12 +9,13 @@
 //! refused by name.
 
 mod oval;
+mod scene;
 mod tilted;
 mod turned;
 
 use crate::body::{Body, Course};
 use crate::draft::{Cylinder, Surface};
-use crate::near::close;
+use crate::near::each_close;
 use crate::section::{CutArc, Unclear};
 use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
@@ -30,6 +31,8 @@ use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
 use std::fmt;
+
+pub use scene::Scene;
 
 /// A line of the view, or a part of a circle or an ellipse, seen or hidden all along.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,31 +78,31 @@ const SMOOTH: f64 = 1e-6;
 
 /// Every line of the bodies that lie behind the plane of the view, where they stand. The view's z points to the eye.
 pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Unseen> {
-    let to_view = Transform::from_frame(view).inverse();
-    let mut all = vec![];
-    let mut placed = vec![];
-    for (i, (body, at)) in bodies.iter().enumerate() {
-        let p = Placed::new(i, body, at.then(&to_view), &mut all)?;
-        placed.push(p);
-    }
-    let (cuts, beside) = meetings(&all);
+    let all: Vec<_> = bodies.iter().enumerate().map(|(i, (body, at))| (i, *body, *at)).collect();
+    Scene::new(view).look(&all)
+}
+
+/// What the lines at the places `wanted` show, each one's pieces in order; the others only cross and cover them.
+fn shown(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> Vec<Vec<Seen>> {
+    let (cuts, beside) = meetings(all, boxes, wanted);
     let mut pieces = vec![];
-    for (i, cuts) in cuts.into_iter().enumerate().filter(|(i, _)| !all[*i].cut) {
-        let s = &all[i];
+    for (n, cuts) in cuts.into_iter().enumerate().filter(|(n, _)| !all[wanted[*n]].cut) {
+        let s = all[wanted[n]];
         let mut from = 0.0;
         for to in cuts {
             let (at, depth) = (s.at(0.5 * (from + to)), s.depth(0.5 * (from + to)));
-            pieces.push(Piece { of: i, from, to, at, depth });
+            pieces.push(Piece { of: n, from, to, at, depth });
             from = to;
         }
     }
-    let covered = covered(&placed, &all, &pieces);
-    let mut lines: Vec<Seen> = vec![];
+    let covered = covered(placed, all, wanted, &pieces);
+    let mut lines: Vec<Vec<Seen>> = vec![vec![]; wanted.len()];
     // The strand and the place on it where the last line ends, to go on from there.
     let mut open: Option<(usize, f64, f64)> = None;
     for (piece, hidden) in pieces.iter().zip(covered) {
-        let s = &all[piece.of];
-        if piece.depth > NEAR || beside[piece.of].iter().any(|&o| all[o].stands_for(o, piece)) {
+        let (s, lines) = (all[wanted[piece.of]], &mut lines[piece.of]);
+        let instead = |o: &usize| all[*o].stands_for(*o, wanted[piece.of], piece);
+        if piece.depth > NEAR || beside[piece.of].iter().any(instead) {
             open = None;
             continue;
         }
@@ -113,14 +116,13 @@ pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Un
             _ => piece.from,
         };
         open = Some((piece.of, from, piece.to));
-        lines.push(Seen { body: s.body, faces: s.faces, ends: [s.at(from), s.at(piece.to)], span: s.span(), hidden });
+        lines.push(Seen { body: 0, faces: s.faces, ends: [s.at(from), s.at(piece.to)], span: s.span(), hidden });
     }
-    Ok(lines)
+    lines
 }
 
 /// A line of the view before it is known how much of it shows, from 0 at its start to 1 at its end.
 struct Strand {
-    body: usize,
     faces: [usize; 2],
     ends: [Point2; 2],
     bend: Option<Bend>,
@@ -160,9 +162,9 @@ enum Depth {
 }
 
 impl Strand {
-    fn line(body: usize, faces: [usize; 2], [a, b]: [Point3; 2]) -> Strand {
+    fn line(faces: [usize; 2], [a, b]: [Point3; 2]) -> Strand {
         let depth = Depth::Straight([a.z, b.z]);
-        Strand { body, faces, ends: [flat(a), flat(b)], bend: None, depth, cut: false }
+        Strand { faces, ends: [flat(a), flat(b)], bend: None, depth, cut: false }
     }
 
     fn at(&self, t: f64) -> Point2 {
@@ -263,12 +265,12 @@ impl Strand {
         }
     }
 
-    /// Whether this strand is drawn in place of a piece of another: it runs along it and lies nearer, or as near and is the
-    /// earlier of the two (`own` is its number).
-    fn stands_for(&self, own: usize, piece: &Piece) -> bool {
+    /// Whether this strand is drawn in place of a piece of another, the strand `of`: it runs along it and lies nearer, or as
+    /// near and is the earlier of the two (`own` is its number).
+    fn stands_for(&self, own: usize, of: usize, piece: &Piece) -> bool {
         self.on(piece.at).is_some_and(|t| {
             let nearer = self.depth(t) - piece.depth;
-            self.depth(t) <= NEAR && (nearer > NEAR || nearer >= -NEAR && (self.cut || own < piece.of))
+            self.depth(t) <= NEAR && (nearer > NEAR || nearer >= -NEAR && (self.cut || own < of))
         })
     }
 
@@ -296,6 +298,7 @@ impl Strand {
 
 /// A part of a strand that no other line crosses.
 struct Piece {
+    /// Which of the wanted strands.
     of: usize,
     from: f64,
     to: f64,
@@ -308,27 +311,38 @@ fn flat(p: Point3) -> Point2 {
     Point2::new(p.x, p.y)
 }
 
-/// Where each strand has to be split, its end last, and which others it meets.
-fn meetings(all: &[Strand]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
-    let mut cuts: Vec<Vec<f64>> = all.iter().map(Strand::through).collect();
-    let mut beside = vec![vec![]; all.len()];
-    let boxes: Vec<Box3> = all.iter().map(Strand::bounds).collect();
-    for (i, j) in close(&boxes, &boxes).into_iter().filter(|(i, j)| i < j) {
-        let (a, b) = (&all[i], &all[j]);
+/// Where each of the wanted strands has to be split, its end last, and which others it meets.
+fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+    let mut cuts: Vec<Vec<f64>> = wanted.iter().map(|i| all[*i].through()).collect();
+    let mut beside = vec![vec![]; wanted.len()];
+    let mut nth = vec![None; all.len()];
+    for (n, i) in wanted.iter().enumerate() {
+        nth[*i] = Some(n);
+    }
+    let own: Vec<Box3> = wanted.iter().map(|i| boxes[*i]).collect();
+    each_close(&own, boxes, |n, other| {
+        let one = wanted[n];
+        // Two that are both wanted are found twice.
+        if one == other || nth[other].is_some() && other < one {
+            return;
+        }
+        let (i, j) = (one.min(other), one.max(other));
+        let (a, b) = (all[i], all[j]);
         let mut met = false;
         for p in crossings(a, b).into_iter().chain(a.ends).chain(b.ends) {
             if let (Some(s), Some(t)) = (a.on(p), b.on(p)) {
-                cuts[i].push(s);
-                cuts[j].push(t);
+                nth[i].into_iter().for_each(|n: usize| cuts[n].push(s));
+                nth[j].into_iter().for_each(|n: usize| cuts[n].push(t));
                 met = true;
             }
         }
         if met {
-            beside[i].push(j);
-            beside[j].push(i);
+            nth[i].into_iter().for_each(|n: usize| beside[n].push(j));
+            nth[j].into_iter().for_each(|n: usize| beside[n].push(i));
         }
-    }
-    for (s, cuts) in all.iter().zip(&mut cuts) {
+    });
+    for (i, cuts) in wanted.iter().zip(&mut cuts) {
+        let s = all[*i];
         let gap = 2.0 * BESIDE / s.length();
         cuts.retain(|t| *t > gap && *t < 1.0 - gap);
         sort_by(cuts, f64::total_cmp);
@@ -375,9 +389,8 @@ fn crossings(a: &Strand, b: &Strand) -> Vec<Point2> {
     }
 }
 
-/// A body where it stands before the eye.
-struct Placed<'a> {
-    body: &'a Body,
+/// Where a body stands before the eye.
+struct Placed {
     /// From the view to the body's own coordinates, and the way to the eye there.
     own: Transform,
     eye: Vec3,
@@ -388,9 +401,10 @@ struct Placed<'a> {
     cut: Vec<Flat>,
 }
 
-impl<'a> Placed<'a> {
-    /// Adds the body's lines to `all`.
-    fn new(number: usize, body: &'a Body, to: Transform, all: &mut Vec<Strand>) -> Result<Self, Unseen> {
+impl Placed {
+    /// It with all the body's lines. `number` says which body it is where it cannot be drawn.
+    fn new(number: usize, body: &Body, to: Transform) -> Result<(Self, Vec<Strand>), Unseen> {
+        let mut all = vec![];
         let own = to.inverse();
         let eye = own.apply_vec(Vec3::new(0.0, 0.0, 1.0));
         let mut edges = vec![];
@@ -404,7 +418,7 @@ impl<'a> Placed<'a> {
             edges.push((j, course));
         }
         let boxes: Vec<Box3> = boxes.into_iter().map(|b| b.expect("a face has edges")).collect();
-        let mut placed = Placed { body, own, eye, flats: vec![], boxes, cut: vec![] };
+        let mut placed = Placed { own, eye, flats: vec![], boxes, cut: vec![] };
         placed.flats = body.faces.iter().map(|f| body.flat(f)).collect();
         for (face, f) in body.faces.iter().enumerate() {
             if let Surface::Turned(_) = &f.surface {
@@ -422,7 +436,7 @@ impl<'a> Placed<'a> {
         // All of it before the plane.
         if whole.min.z >= -NEAR {
             placed.boxes.clear();
-            return Ok(placed);
+            return Ok((placed, all));
         }
         for (j, course) in &edges {
             let front = |f: usize, p: Point3| outward(&body.faces[f].surface, p);
@@ -433,34 +447,34 @@ impl<'a> Placed<'a> {
                 continue;
             }
             match course {
-                Course::Straight(ends) => all.push(Strand::line(number, j.faces, ends.map(|p| to.apply_point(p)))),
+                Course::Straight(ends) => all.push(Strand::line(j.faces, ends.map(|p| to.apply_point(p)))),
                 Course::Round(arc) => {
-                    all.extend(round(number, j.faces, arc, &to, eye));
+                    all.extend(round(j.faces, arc, &to, eye));
                 }
-                Course::Oval(arc) => all.extend(oval::strands(number, j.faces, arc, &to)),
+                Course::Oval(arc) => all.extend(oval::strands(j.faces, arc, &to)),
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
             if let Surface::Turned(_) = &f.surface {
-                let lines = turned::outline(number, face, &f.surface, &placed.flats[face], &to, eye);
+                let lines = turned::outline(face, &f.surface, &placed.flats[face], &to, eye);
                 all.extend(lines.ok_or(Unseen::Slanting { body: number, face })?);
             }
             if let Surface::Cylinder(c) = &f.surface {
                 let lines = outline(c, &placed.flats[face], eye);
-                all.extend(lines.into_iter().map(|l| Strand::line(number, [face; 2], l.map(|p| to.apply_point(p)))));
+                all.extend(lines.into_iter().map(|l| Strand::line([face; 2], l.map(|p| to.apply_point(p)))));
             }
         }
         if whole.max.z > NEAR {
-            placed.cut_open(number, &to, all).map_err(|why| Unseen::Uncut { body: number, why })?;
+            placed.cut_open(body, &to, &mut all).map_err(|why| Unseen::Uncut { body: number, why })?;
         }
         all.retain(|s| s.length() > 2.0 * BESIDE);
-        Ok(placed)
+        Ok((placed, all))
     }
 
     /// Cuts it by the plane of the view.
-    fn cut_open(&mut self, number: usize, to: &Transform, all: &mut Vec<Strand>) -> Result<(), Unclear> {
+    fn cut_open(&mut self, body: &Body, to: &Transform, all: &mut Vec<Strand>) -> Result<(), Unclear> {
         let away = Dir3::new(-self.eye).expect("a way to look");
-        let section = self.body.section(&Plane::new(self.own.apply_point(Point3::ORIGIN), away))?;
+        let section = body.section(&Plane::new(self.own.apply_point(Point3::ORIGIN), away))?;
         for l in &section.loops {
             let points: Vec<Point2> = l.points.iter().map(|p| flat(to.apply_point(*p))).collect();
             let mut spans = vec![];
@@ -479,7 +493,7 @@ impl<'a> Placed<'a> {
                     }
                 });
                 let depth = Depth::Straight([0.0; 2]);
-                let strand = Strand { body: number, faces: [l.faces[i]; 2], ends, bend, depth, cut: true };
+                let strand = Strand { faces: [l.faces[i]; 2], ends, bend, depth, cut: true };
                 spans.push(strand.span());
                 all.push(strand);
             }
@@ -489,8 +503,8 @@ impl<'a> Placed<'a> {
     }
 
     /// Whether a face lies before the point `p` of a line, as seen a little beside it at `q`. All in the body's coordinates.
-    fn before(&self, face: usize, p: Point3, q: Point3, depth: f64) -> bool {
-        let surface = &self.body.faces[face].surface;
+    fn before(&self, body: &Body, face: usize, p: Point3, q: Point3, depth: f64) -> bool {
+        let surface = &body.faces[face].surface;
         // It is no longer there before the plane of the view.
         let there = |t: f64| depth + t <= NEAR && covers(surface, &self.flats[face], q + self.eye * t);
         match surface {
@@ -570,7 +584,7 @@ fn bend(arc: &Arc3, to: &Transform, ends: [Point2; 2]) -> Bend {
 
 /// The strands of an arc: one when it is seen face on or at a slant, or straight ones when it is seen edge on, each all
 /// near or all far.
-fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) -> Vec<Strand> {
+fn round(faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) -> Vec<Strand> {
     let frame = &arc.circle.frame;
     let place = |angle: f64| to.apply_point(arc.at(angle));
     let across = frame.z().vec().cross(eye);
@@ -578,9 +592,9 @@ fn round(body: usize, faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) 
         let [a, b] = [place(0.0), place(arc.sweep)];
         let ends = [flat(a), flat(b)];
         let depth = Depth::Straight([a.z, b.z]);
-        return vec![Strand { body, faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }];
+        return vec![Strand { faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }];
     }
-    oval::strands(body, faces, &oval::laid(arc, across), to)
+    oval::strands(faces, &oval::laid(arc, across), to)
 }
 
 /// The upright lines along which a round face turns away from the eye, in the body's coordinates.
@@ -615,10 +629,10 @@ fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Vec<[Point3; 2]> {
 }
 
 /// For each piece whether it is covered on both its sides.
-fn covered(placed: &[Placed], all: &[Strand], pieces: &[Piece]) -> Vec<bool> {
+fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], pieces: &[Piece]) -> Vec<bool> {
     let mut faces = vec![];
     let mut boxes = vec![];
-    for (i, p) in placed.iter().enumerate() {
+    for (i, (_, p)) in placed.iter().enumerate() {
         faces.extend((0..p.boxes.len()).map(|f| (i, f)));
         boxes.extend(p.boxes.iter().map(|b| b.expand(BESIDE)));
     }
@@ -629,21 +643,23 @@ fn covered(placed: &[Placed], all: &[Strand], pieces: &[Piece]) -> Vec<bool> {
         .map(|p| Box3 { min: Point3::new(p.at.x, p.at.y, p.depth), max: Point3::new(p.at.x, p.at.y, top.max(p.depth)) })
         .collect();
     let sides = |p: &Piece| {
-        let w = all[p.of].aside(0.5 * (p.from + p.to)) * BESIDE;
+        let w = all[wanted[p.of]].aside(0.5 * (p.from + p.to)) * BESIDE;
         [p.at + w, p.at - w]
     };
-    let cut = |q: Point2| placed.iter().any(|b| !b.cut.is_empty() && holds(&b.cut, q));
+    let cuts: Vec<&Vec<Flat>> = placed.iter().map(|(_, p)| &p.cut).filter(|c| !c.is_empty()).collect();
+    let cut = |q: Point2| cuts.iter().any(|c| holds(c, q));
     let mut found: Vec<[bool; 2]> = pieces.iter().map(|p| sides(p).map(cut)).collect();
-    for (i, k) in close(&rays, &boxes) {
+    each_close(&rays, &boxes, |i, k| {
         if found[i] == [true; 2] {
-            continue;
+            return;
         }
         let ((b, face), piece) = (faces[k], &pieces[i]);
-        let own = |q: Point2| placed[b].own.apply_point(Point3::new(q.x, q.y, piece.depth));
+        let (body, placed) = placed[b];
+        let own = |q: Point2| placed.own.apply_point(Point3::new(q.x, q.y, piece.depth));
         let q = sides(piece);
         for side in 0..2 {
-            found[i][side] |= placed[b].before(face, own(piece.at), own(q[side]), piece.depth);
+            found[i][side] |= placed.before(body, face, own(piece.at), own(q[side]), piece.depth);
         }
-    }
+    });
     found.into_iter().map(|s| s == [true; 2]).collect()
 }

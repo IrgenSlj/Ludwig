@@ -23,7 +23,7 @@ pub(super) fn laid(arc: &Arc3, across: Vec3) -> OvalArc {
 
 /// The strands of a part of a circle or an ellipse seen at a slant: one, or straight ones when it is seen edge on, along each of which
 /// it only comes nearer or only goes away on one side of its centre.
-pub(super) fn strands(body: usize, faces: [usize; 2], arc: &OvalArc, to: &Transform) -> Vec<Strand> {
+pub(super) fn strands(faces: [usize; 2], arc: &OvalArc, to: &Transform) -> Vec<Strand> {
     let center = to.apply_point(arc.center);
     let [u, v] = [arc.long, arc.short].map(|w| to.apply_vec(w));
     let [seen, aside] = [u, v].map(|w| Vec2::new(w.x, w.y));
@@ -46,7 +46,7 @@ pub(super) fn strands(body: usize, faces: [usize; 2], arc: &OvalArc, to: &Transf
             let rise = if sin(from + 0.5 * (w[0] + w[1])) > 0.0 { rise } else { -rise };
             let depth = Depth::Round { centre: center.z, wide, lean, rise, along };
             let ends = [w[0], w[1]].map(|a| place(arc.from + a));
-            Strand { body, faces, ends, bend: None, depth, cut: false }
+            Strand { faces, ends, bend: None, depth, cut: false }
         };
         return stops.windows(2).map(strand).collect();
     }
@@ -65,7 +65,7 @@ pub(super) fn strands(body: usize, faces: [usize; 2], arc: &OvalArc, to: &Transf
         (Bend::Oval(Free::stored(ends[0], ellipse, ends[1], from, sweep)), [lean, rise])
     };
     let depth = Depth::Swing { centre: center.z, rise: turned };
-    vec![Strand { body, faces, ends, bend: Some(bend), depth, cut: false }]
+    vec![Strand { faces, ends, bend: Some(bend), depth, cut: false }]
 }
 
 /// The angles at which `centre + lean · cos + rise · sin` is zero.

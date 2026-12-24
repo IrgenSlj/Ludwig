@@ -53,7 +53,7 @@ pub use gap::{Gap, Stand, gap, stand};
 pub use measure::Measures;
 pub use moved::Unmoved;
 pub use section::{CutArc, CutLoop, Section, Unclear};
-pub use seen::{Seen, Unseen, seen};
+pub use seen::{Scene, Seen, Unseen, seen};
 pub use step::{Exported, step};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};

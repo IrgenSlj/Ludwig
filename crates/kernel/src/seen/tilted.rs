@@ -92,7 +92,6 @@ impl Turned {
 
 /// The lines along which a face turns away from an eye that looks at a slant to its axis. `None` for a ring.
 pub(super) fn outline(
-    body: usize,
     face: usize,
     surface: &Surface,
     flats: &[Flat],
@@ -114,7 +113,7 @@ pub(super) fn outline(
         let lines = [acos(side), -acos(side)].into_iter().filter_map(|a| {
             let angle = first + normalize_angle(atan2(y, x) + a - first);
             let ends = [low.y, high.y].map(|s| to.apply_point(t.at(angle, s)));
-            (angle * RADIAN <= high.x).then(|| Strand::line(body, [face; 2], ends))
+            (angle * RADIAN <= high.x).then(|| Strand::line([face; 2], ends))
         });
         return Some(lines.collect());
     }
@@ -152,5 +151,5 @@ pub(super) fn outline(
     }
     let axis = Dir3::new(eye)?;
     let lines = parts.into_iter().filter_map(|[a, b]| Arc3::between(center, axis, at(a), at(b)));
-    Some(lines.flat_map(|arc| round(body, [face; 2], &arc, to, eye)).collect())
+    Some(lines.flat_map(|arc| round([face; 2], &arc, to, eye)).collect())
 }

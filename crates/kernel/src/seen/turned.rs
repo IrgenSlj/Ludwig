@@ -14,7 +14,6 @@ use std::f64::consts::PI;
 
 /// The lines along which a face turns away from the eye. `None` for a ring seen at a slant.
 pub(super) fn outline(
-    body: usize,
     face: usize,
     surface: &Surface,
     flats: &[Flat],
@@ -25,7 +24,7 @@ pub(super) fn outline(
     let z = t.axis.z();
     let along = z.vec().cross(eye).length() <= SLANT;
     if !along && z.vec().dot(eye).abs() > SLANT {
-        return tilted::outline(body, face, surface, flats, to, eye);
+        return tilted::outline(face, surface, flats, to, eye);
     }
     let (low, high) = corners(&flats[0]);
     let mut all = vec![];
@@ -40,7 +39,7 @@ pub(super) fn outline(
             }
             let ends = [low.x, high.x].map(|x| t.at(x / RADIAN, s));
             let arc = Arc3::between(t.axis.origin + z * q.y, z, ends[0], ends[1])?;
-            all.extend(round(body, [face; 2], &arc, to, eye));
+            all.extend(round([face; 2], &arc, to, eye));
         }
     }
     if along {
@@ -56,13 +55,13 @@ pub(super) fn outline(
         }
         let ends = [low.y, high.y].map(|s| t.at(angle, s));
         match &t.meridian {
-            Meridian::Line(_) => all.push(Strand::line(body, [face; 2], ends.map(|p| to.apply_point(p)))),
+            Meridian::Line(_) => all.push(Strand::line([face; 2], ends.map(|p| to.apply_point(p)))),
             Meridian::Arc { circle, ccw } => {
                 let out = spoke(&t.axis, angle);
                 let up = Dir3::new(out.cross(z.vec()))?;
                 let center = t.axis.origin + out * circle.center.x + z * circle.center.y;
                 let arc = Arc3::between(center, if *ccw { up } else { -up }, ends[0], ends[1])?;
-                all.extend(round(body, [face; 2], &arc, to, eye));
+                all.extend(round([face; 2], &arc, to, eye));
             }
         }
     }

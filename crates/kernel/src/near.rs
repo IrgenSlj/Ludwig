@@ -12,20 +12,41 @@ use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 
 /// Every pair of a box of the first list and one of the second that meet, by their places, in the order of the lists.
-/// Found by going along x.
 pub(crate) fn close(first: &[Box3], second: &[Box3]) -> Vec<(usize, usize)> {
-    let mut all: Vec<(usize, &Box3)> = first.iter().chain(second).enumerate().collect();
-    sort_by(&mut all, |a, b| a.1.min.x.total_cmp(&b.1.min.x));
     let mut pairs = vec![];
-    for (k, (i, a)) in all.iter().enumerate() {
-        for (j, b) in all[k + 1..].iter().take_while(|o| o.1.min.x <= a.max.x + RESOLUTION) {
-            if (*i < first.len()) != (*j < first.len()) && a.intersects(**b, Tol::RESOLUTION) {
-                pairs.push((*i.min(j), i.max(j) - first.len()));
-            }
-        }
-    }
+    each_close(first, second, |i, j| pairs.push((i, j)));
     sort_by(&mut pairs, Ord::cmp);
     pairs
+}
+
+/// The same pairs one by one, in no order that means anything. Found by going along x, in both lists at once.
+pub(crate) fn each_close(first: &[Box3], second: &[Box3], mut met: impl FnMut(usize, usize)) {
+    let order = |list: &[Box3]| {
+        let mut all: Vec<usize> = (0..list.len()).collect();
+        sort_by(&mut all, |a, b| list[*a].min.x.total_cmp(&list[*b].min.x));
+        all
+    };
+    let (one, two) = (order(first), order(second));
+    let (mut i, mut j) = (0, 0);
+    while i < one.len() && j < two.len() {
+        let (a, b) = (&first[one[i]], &second[two[j]]);
+        // Whichever begins first meets those of the other list that begin before it ends.
+        if a.min.x <= b.min.x {
+            for &k in two[j..].iter().take_while(|k| second[**k].min.x <= a.max.x + RESOLUTION) {
+                if a.intersects(second[k], Tol::RESOLUTION) {
+                    met(one[i], k);
+                }
+            }
+            i += 1;
+        } else {
+            for &k in one[i..].iter().take_while(|k| first[**k].min.x <= b.max.x + RESOLUTION) {
+                if first[k].intersects(*b, Tol::RESOLUTION) {
+                    met(k, two[j]);
+                }
+            }
+            j += 1;
+        }
+    }
 }
 
 /// Where along `a → b` the nearest point to `p` lies, from 0 to 1.

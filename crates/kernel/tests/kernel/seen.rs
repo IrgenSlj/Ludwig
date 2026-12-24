@@ -1,7 +1,7 @@
 //! What is seen of bodies from one side, and what they hide.
 
 use crate::rig::{arc, circle, moved, prism, rect, round_prism};
-use ludwig_kernel::{Body, Draft, Join, Seen, join, seen};
+use ludwig_kernel::{Body, Draft, Join, Scene, Seen, join, seen};
 use ludwig_math::area::Span;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::transform::{Frame, Transform};
@@ -274,6 +274,66 @@ proptest! {
                 };
                 prop_assert!(lines.iter().any(there), "no line at {:?} of {:?}", p, &boxes);
             }
+        }
+    }
+}
+
+#[test]
+fn a_small_change_finds_only_the_lines_over_it_again() {
+    let wall = block([0.0, 900.0], [0.0, 200.0], [0.0, 3_000.0]);
+    let row = |n: u32| (n, &wall, Transform::translation(Vec3::new(1_000.0 * f64::from(n), 0.0, 0.0)));
+    let mut all: Vec<_> = (0..100).map(row).collect();
+    let mut scene = Scene::new(&front(-1_000.0));
+    let first = scene.look(&all).unwrap();
+    assert_eq!((first.len(), scene.anew()), (400, 100 * 8), "each edge of each wall that is no point from here");
+    assert_eq!((scene.look(&all).unwrap(), scene.anew()), (first, 0), "nothing has changed");
+    // One is taken out: nothing else lies where it stood.
+    let gone = all.remove(40);
+    assert_eq!((scene.look(&all).unwrap().len(), scene.anew()), (396, 0));
+    // Put before two others, it hides a part of both. The upright edge of each that is not behind it stays as it was.
+    all.push((1_000, gone.1, Transform::translation(Vec3::new(10_500.0, -500.0, 0.0))));
+    let lines = scene.look(&all).unwrap();
+    assert_eq!(scene.anew(), 8 + 2 * 6);
+    assert_eq!(lines, seen(&all.iter().map(|(_, b, at)| (*b, *at)).collect::<Vec<_>>(), &front(-1_000.0)).unwrap());
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(24))]
+
+    /// Boxes and columns that come, go, move and change places, a few at a time: looked at again, a view is equal to the bit
+    /// to one that is looked at for the first time, lines, order and all. The plane cuts some of them.
+    #[test]
+    fn a_view_looked_at_again_is_the_view(
+        steps in prop::collection::vec((0..9usize, 0..4u8, (0..8i8, 0..8i8, 0..6i8), 0..5usize), 1..10), aside in 0..3u8,
+    ) {
+        let kinds = [
+            block([0.0, 2.0], [0.0, 2.0], [0.0, 3.0]),
+            block([0.0, 6.0], [0.0, 1.0], [0.0, 1.0]),
+            block([0.0, 1.0], [0.0, 5.0], [0.0, 4.0]),
+            body(&round_prism(&circle(0.0, 0.0, 1.0), &[], 0.0, 4.0)),
+            body(&round_prism(&circle(0.0, 0.0, 2.0), &[circle(0.0, 0.0, 1.5)], 1.0, 1.0)),
+        ];
+        // From the front, from a corner, and from the front a little from above.
+        let way = [Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, -3.0, 0.0), Vec3::new(0.0, -2.0, 1.0)][usize::from(aside)];
+        let view = Frame::new(Point3::new(0.0, 1.5, 0.0), Dir3::new(way).unwrap(), None);
+        let mut scene = Scene::new(&view);
+        type Key = (usize, [i8; 3]);
+        let mut all: Vec<(Key, &Body, Transform)> = vec![];
+        for (place, what, (x, y, z), kind) in steps {
+            let at = Transform::translation(Vec3::new(f64::from(x), f64::from(y), f64::from(z)));
+            let one = ((kind, [x, y, z]), &kinds[kind], at);
+            let n = place.min(all.len());
+            match what {
+                0 if n < all.len() => drop(all.remove(n)),
+                1 if n < all.len() => all[n] = one,
+                2 if n < all.len() => {
+                    let moved = all.remove(n);
+                    all.push(moved);
+                }
+                _ => all.insert(n, one),
+            }
+            let plain: Vec<_> = all.iter().map(|(_, b, at)| (*b, *at)).collect();
+            prop_assert_eq!(scene.look(&all), seen(&plain, &view));
         }
     }
 }
