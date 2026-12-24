@@ -45,7 +45,8 @@ coordinates are millimetres, x to the right and y up, z above the ground; angles
 everyday words in find) for their arguments, an example of each, and how to write a point.\n\
 2. inspect with what=items gives the items already drawn, the solids made from them (alike ones in one row: how many, \
 whether they stand upright, their ids), and the revision and sheet the next call needs. Its \
-record.since names what the person drew, changed or removed since you last read: keep their work.\n\
+record.since names what the person drew, changed or removed since you last read: keep their work. record.person says what \
+they have selected or picked: that is their \"this\" and \"these\".\n\
 3. draw runs one row, and with then more rows in the same step, after the person's yes where they want to be asked. Add a \
 check for each length the task states: where one fails nothing is drawn. A passed check is the measurement: do not measure \
 that length again. The answer says what stands now, and gives the revision and sheet for your next call.\n\

@@ -77,9 +77,10 @@ pub enum Command {
     },
     /// Tab: the next of the candidates under the pointer.
     Cycle,
-    /// A part picked in 3D, for the tool in hand.
+    /// A part picked in 3D, at which of its places, for the tool in hand and for a program beside it; none: nothing is picked.
     Part {
-        part: String,
+        part: Option<String>,
+        place: u32,
     },
     /// Delete what the tool has selected.
     Delete,
@@ -439,7 +440,13 @@ impl Pad {
                 self.wear(style);
             }
             Command::Cycle => self.act(&Act::Cycle),
-            Command::Part { part } => self.act(&Act::Part(PartId(part))),
+            Command::Part { part, place } => {
+                let part = part.map(PartId);
+                self.picked = part.clone().map(|part| (part, place));
+                if let Some(part) = part {
+                    self.act(&Act::Part(part));
+                }
+            }
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.enter(),

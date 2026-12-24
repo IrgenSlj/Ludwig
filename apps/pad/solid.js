@@ -126,7 +126,7 @@ export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them, `figures()` the lines drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
-   * `pick(part)` when a part is picked, by its id; `about` is the panel of the part that is picked.
+   * `pick(picked)` when a part is picked, `{ part, place }`, or null where nothing lies; `about` is the panel of the part that is picked.
    */
   constructor(doc, { parts, figures, say, came, named, pick, about }) {
     this.canvas = doc.getElementById('solid');
@@ -232,7 +232,8 @@ export class Solids {
   stopped() {
     const again = this.broke;
     this.broke = true;
-    this.x = this.loading = this.picked = null;
+    this.unpick();
+    this.x = this.loading = null;
     this.rows = [];
     for (const id of [...this.meshes.keys()]) this.free(id);
     this.stale = true;
@@ -328,7 +329,7 @@ export class Solids {
     });
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.free(id);
     // Its triangles are the same while its solid is.
-    if (!this.rows.some((r) => r.id === this.picked?.part && !r.anew)) this.picked = null;
+    if (!this.rows.some((r) => r.id === this.picked?.part && !r.anew)) this.unpick();
     const home = this.anew && views.find((n) => n.toLowerCase() === 'home');
     this.anew = false;
     if (home) this.go(this.eye, home);
@@ -726,6 +727,13 @@ export class Solids {
     this.about.show(this.on ? p : null);
   }
 
+  /** Nothing is picked any more, and whoever works beside the person is told so. */
+  unpick() {
+    if (!this.picked) return;
+    this.picked = null;
+    this.pick(null);
+  }
+
   /** What the picked part clashes with, and what stands nearest to it. */
   beside({ part, place }) {
     const i = this.rows.findIndex((r) => r.id === part);
@@ -787,7 +795,7 @@ export class Solids {
         this.picked = this.json(this.x.solid_pick(...here(e)));
         this.tell();
         this.again();
-        if (this.picked) this.pick(this.picked.part);
+        this.pick(this.picked);
       }
     };
     el.addEventListener('pointerup', up);

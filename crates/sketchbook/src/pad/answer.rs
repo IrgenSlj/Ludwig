@@ -12,6 +12,9 @@
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
 //! | `{"ask":"look","mode":MODE or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
 //!
+//! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"holds":COMMAND}`, what they have selected, the solid
+//! picked in 3D and the command in their hand, each left out where there is none.
+//!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
 //! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window goes there with it until the
 //! person's hand is on the drawing ([`Along`](super::agent::Along)), and `AT` says which sheet is open. The person may answer a proposal in the page before the program asks to commit it:
@@ -21,6 +24,7 @@
 use super::record::InShort;
 use super::{Effects, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::model::{ItemId, PartId};
 
 /// The book a program has a copy of.
 struct Known {
@@ -59,6 +63,36 @@ impl ToJson for Answer<'_> {
     }
 }
 
+/// The most items told of a selection.
+const TOLD: usize = 24;
+
+/// What the person has selected and in hand: what they mean by "this".
+struct Hand<'a> {
+    items: Vec<ItemId>,
+    solid: Option<(&'a PartId, u32)>,
+    holds: &'a str,
+}
+
+impl<'a> Hand<'a> {
+    fn of(pad: &'a Pad) -> Self {
+        let live = |(part, _): &&(PartId, u32)| pad.book.part(part).is_some_and(|p| !p.meta.deleted);
+        let solid = pad.picked.as_ref().filter(live).map(|(part, place)| (part, *place));
+        Self { items: pad.tool.selection(), solid, holds: pad.entry.cmd.id }
+    }
+}
+
+impl ToJson for Hand<'_> {
+    fn write(&self, out: &mut Out) {
+        let ids: Vec<&str> = self.items.iter().take(TOLD).map(|id| id.0.as_str()).collect();
+        let mut o = out.obj();
+        o.field_if(!ids.is_empty(), "items", &ids).field_if(self.items.len() > TOLD, "count", &self.items.len());
+        if let Some((part, place)) = self.solid {
+            o.field("solid", &Answer(&[("part", &part.0), ("place", &place)]));
+        }
+        o.field_if(self.holds != "select", "holds", &self.holds);
+    }
+}
+
 fn answer(fields: &[(&str, &dyn ToJson)]) -> String {
     json::to_string(&Answer(fields))
 }
@@ -86,8 +120,13 @@ impl Pad {
                 self.works_on(f.opt::<String>("on").map_err(bad)?.as_deref());
                 effects = self.finish_call();
                 let session = self.session();
-                let mut said: Vec<(&str, &dyn ToJson)> =
-                    vec![("session", &session), ("revision", &self.revision), ("sheet", &self.sheet.0)];
+                let hand = Hand::of(self);
+                let mut said: Vec<(&str, &dyn ToJson)> = vec![
+                    ("session", &session),
+                    ("revision", &self.revision),
+                    ("sheet", &self.sheet.0),
+                    ("hand", &hand),
+                ];
                 if known.is_none_or(|k| k.session != session || k.revision != self.revision) {
                     said.push(("book", &self.book));
                 }

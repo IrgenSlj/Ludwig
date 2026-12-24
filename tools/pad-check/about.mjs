@@ -52,6 +52,8 @@ try {
   });
   await tab.click(...at);
   await until(tab, panel, (t) => t === 'Wall', 'about: the picked part is there to describe');
+  const told = () => JSON.parse(window.pad.pad.answer('{"ask":"read","known":null,"on":null}').text).hand.solid ?? null;
+  check((await on(tab, told))?.place === 0, 'about: a program beside the person is told what they picked');
   await on(tab, role, 'wall');
   await until(tab, panel, (t) => t === 'Wall|wall', 'about: it is a wall');
   await on(tab, type, 'Add', 'Fire rating: EI 30');

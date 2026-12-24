@@ -148,7 +148,7 @@ impl FromJson for Command {
             },
             Verb::Turn => Command::Turn { to: f.req("to")?, fine: f.or("fine", false)? },
             Verb::Cycle => Command::Cycle,
-            Verb::Part => Command::Part { part: f.req("part")? },
+            Verb::Part => Command::Part { part: f.opt("part")?, place: f.or("place", 0)? },
             Verb::Delete => Command::Delete,
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },
             Verb::Typed => Command::Typed { text: f.req("text")? },

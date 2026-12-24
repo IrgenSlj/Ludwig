@@ -5,6 +5,7 @@
 //! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
 
 use crate::pad::{inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
+use crate::person;
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::since::Told;
 use ludwig_book::{inspect, json as own};
@@ -105,8 +106,8 @@ impl<P: Page> PageDocument<P> {
         self.read_both().map(|(scope, _)| scope)
     }
 
-    /// The same, and the sheet the person has open.
-    fn read_both(&mut self) -> Result<(Scope, String), Refusal> {
+    /// The same, with the sheet the person has open and what their hand holds there.
+    fn read_both(&mut self) -> Result<(Scope, (String, Value)), Refusal> {
         let known = self.known.as_ref().map(|k| json!({"session": k.session, "revision": k.revision}));
         let mut now = self.ask(&json!({"ask": "read", "known": known, "on": self.on, "person": self.person}))?;
         let book = now["book"].take();
@@ -129,7 +130,7 @@ impl<P: Page> PageDocument<P> {
         if self.copy.active_sheet().0 != sheet {
             self.copy.command(Command::Select { sheet: sheet.clone() }).map_err(|e| garbled(&e.to_string()))?;
         }
-        Ok((Scope { session: self.session, revision, sheet }, open))
+        Ok((Scope { session: self.session, revision, sheet }, (open, now["hand"].take())))
     }
 
     /// The step with what its file holds in place of the text ([`FileText`]), which the page cannot read.
@@ -172,8 +173,12 @@ impl<P: Page> Document for PageDocument<P> {
     }
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
-        let (scope, open) = self.read_both()?;
+        let (scope, (open, hand)) = self.read_both()?;
         let mut record = inspected(&self.copy, query, &scope, &mut self.told)?;
+        let person = person::told(self.copy.book(), &open, &hand)?;
+        if !person.is_null() {
+            record["person"] = person;
+        }
         if open != scope.sheet {
             record["person_on"] = open.into();
         }

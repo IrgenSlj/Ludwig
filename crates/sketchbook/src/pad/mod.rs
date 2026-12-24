@@ -192,6 +192,8 @@ pub struct Pad {
     program: &'static Program,
     /// What new marks are made with where no layer says otherwise ([`Pad::style`]).
     style: Style,
+    /// The part picked in 3D, and at which of its places.
+    picked: Option<(ludwig_book::model::PartId, u32)>,
     /// The layer picked for what is drawn.
     layer: Option<LayerId>,
     /// The layer last touched to ask how it prints, and the page.
@@ -296,6 +298,7 @@ impl Pad {
             offering: false,
             program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
+            picked: None,
             layer: None,
             touched: None,
             own: Default::default(),

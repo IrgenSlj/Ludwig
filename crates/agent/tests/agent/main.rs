@@ -6,6 +6,7 @@ mod draw;
 mod look;
 mod pad;
 mod page;
+mod person;
 mod refusals;
 mod run;
 mod tools;

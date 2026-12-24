@@ -23,6 +23,8 @@ fn in_one(approval: Approval, window: bool) -> String {
         }
     };
     let views = if window { " views sets what that window shows: keep what you work on in sight." } else { "" };
+    let this =
+        if window { " Its `person` says what they have selected or picked: that is their \"this\"." } else { "" };
     let codes = match approval {
         _ if window => {
             "after not_answered, make the same call again to go on waiting; after declined, do what the person's words ask; \
@@ -33,7 +35,7 @@ fn in_one(approval: Approval, window: bool) -> String {
     };
     format!(
         "Ludwig draws on {on}. Call rows first: what each row does, and with ids or everyday words, how to call it. inspect \
-         reads the drawing and gives the revision and sheet to measure and draw on. measure reads a row such as area and \
+         reads the drawing and gives the revision and sheet to measure and draw on.{this} measure reads a row such as area and \
          keeps nothing. draw runs a row, with a check on each length you intend: where a check fails nothing is drawn. {yes} \
          Its answer says what stands now and gives the revision and sheet for your next call.{views} When a call is refused, \
          read its code: {codes}"

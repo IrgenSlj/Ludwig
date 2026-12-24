@@ -35,7 +35,7 @@ impl Page for Open {
 }
 
 /// A port, and the hand on the same drawing.
-trait Desk: Document {
+pub trait Desk: Document {
     fn pad(&mut self) -> &mut Pad;
 }
 
@@ -60,7 +60,7 @@ fn items(doc: &mut dyn Desk) -> Value {
     doc.inspect(Query::Items { offset: 0 }).unwrap().record["rows"].clone()
 }
 
-fn scope(doc: &mut dyn Desk) -> Scope {
+pub fn scope(doc: &mut dyn Desk) -> Scope {
     doc.inspect(Query::Sheets { offset: 0 }).unwrap().scope
 }
 

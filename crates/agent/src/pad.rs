@@ -215,7 +215,7 @@ fn check_size(text: &str) -> Result<(), Refusal> {
     Ok(())
 }
 
-fn decode_record(record: &impl ToJson) -> Result<Value, Refusal> {
+pub(crate) fn decode_record(record: &impl ToJson) -> Result<Value, Refusal> {
     let text = json::to_string(record);
     check_size(&text)?;
     serde_json::from_str(&text).map_err(|e| refuse("bad_record", e.to_string()))

@@ -17,7 +17,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   catalogue. `then` adds rows to the same proposal, all or none. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and
   makes every change, this side asks it (`Pad::answer`) and keeps a copy of the book only to read from. The same
   tests run on both. An inspection's `since` names what the hand drew, changed or removed since the agent last read,
-  and never the agent's own commits. A refusal has a stable code: `wrong_session` (the drawing was opened anew, or
+  and never the agent's own commits. In an open page `person` says what the person has `selected`, the `solid` they picked in 3D, with its place
+  where it has several, and the command their hand `holds` (OC17a, `person.rs`): their "this". A refusal has a stable code: `wrong_session` (the drawing was opened anew, or
   another in its place: nothing read before holds), `stale`, `sheet_changed`, `superseded`,
   `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the call's own; for a page also
   `no_page`, `no_answer` (the question may still have been met: commit again and the page gives its receipt) and
