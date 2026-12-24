@@ -13,8 +13,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rust says what each place is painted with** and how the edges are (`book/src/dress.rs`); the page knows no look, only a colour, how
   much there is of it, and whether it hides the edges behind.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
-- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`. Four views of the glass house
-  in four looks paint in 9 to 15 ms.
+- **The drawn figures are one switch beside the looks** (`figures` in `dress`), off as a project opens. Every line of a plan, section or elevation
+  then stands where it lies in the model, in its colour and with its dashes, and hidden by what is before it. A dot, a picture and hand
+  lettering have no line, so they are not there. The 2D module gives the points, as it has the whole book; the 3D module knows only the parts.
+- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`. Four views of the glass house
+  in four looks paint in 9 to 15 ms, one in about 5.5 ms, the same with its figures.
 - **Rejected:** looks made of loose switches for faces, lines and shade (sixty mixes, most of them ugly); a tint for smoke that is sorted by depth
   (one tint looks the same in any order).
 - **Would reverse:** a look of one's own, with its own colours; the five are then the ones to begin with, as the print looks are.

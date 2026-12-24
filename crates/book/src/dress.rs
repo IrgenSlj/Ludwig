@@ -23,16 +23,18 @@ pub enum Style {
 
 names!(Style { Paper: "paper", White: "white", Clear: "see-through", Lines: "lines", Element: "element" });
 
-/// A style, and the fact the colours of [`Style::Element`] go by.
+/// A style, the fact the colours of [`Style::Element`] go by, and whether the drawn figures stand among the solids.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dress {
     pub style: Style,
     pub by: Fact,
+    /// Whether what is drawn on the views of the building is seen in its place ([`crate::figures`]).
+    pub figures: bool,
 }
 
 impl Default for Dress {
     fn default() -> Self {
-        Self { style: Style::Paper, by: Fact::Role }
+        Self { style: Style::Paper, by: Fact::Role, figures: false }
     }
 }
 
@@ -139,11 +141,12 @@ pub fn labels(book: &Book) -> Vec<(String, String)> {
     all
 }
 
-/// `{"style": "element", "by": "material"}`; `by` is a fact, or else the name of a property.
+/// `{"style": "element", "by": "material", "figures": true}`; `by` is a fact, or else the name of a property.
 impl ToJson for Dress {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("style", &self.style).field_if(self.style == Style::Element, "by", &self.by.name());
+        o.field_if(self.figures, "figures", &self.figures);
     }
 }
 
@@ -151,6 +154,6 @@ impl FromJson for Dress {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let by = f.opt::<String>("by")?.map_or(Fact::Role, |name| Fact::named(&name));
-        Ok(Self { style: f.req("style")?, by })
+        Ok(Self { style: f.or("style", Style::Paper)?, by, figures: f.or("figures", false)? })
     }
 }

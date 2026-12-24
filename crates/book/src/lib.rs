@@ -39,6 +39,7 @@ mod extent;
 pub mod eye;
 pub mod facts;
 pub mod family;
+pub mod figures;
 pub mod finish;
 pub mod format;
 pub mod frame;

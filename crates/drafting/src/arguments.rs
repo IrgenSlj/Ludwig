@@ -149,7 +149,7 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "dress",
-        r#"{"type":"object","properties":{"style":{"enum":["paper","white","see-through","lines","element"]},"by":{"type":"string","minLength":1,"description":"For element, what its colours go by: role, material, layer, level or the name of a property. Omit for role."}},"required":["style"],"additionalProperties":false,"description":"What the solids look like in a kept view. Omit it on a new one for paper."}"#,
+        r#"{"type":"object","properties":{"style":{"enum":["paper","white","see-through","lines","element"]},"by":{"type":"string","minLength":1,"description":"For element, what its colours go by: role, material, layer, level or the name of a property. Omit for role."},"figures":{"type":"boolean","description":"Whether the lines drawn on the plans, sections and elevations are seen in their place among the solids. Omit for false."}},"required":["style"],"additionalProperties":false,"description":"What the solids look like in a kept view. Omit it on a new one for paper."}"#,
     ),
     (
         "stand",

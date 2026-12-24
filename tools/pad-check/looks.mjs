@@ -54,7 +54,7 @@ try {
   await on(tab, send, { do: 'mode', mode: '3d' });
   await until(tab, facts, (t) => t.includes('Wall') && t.includes('Pane'), 'looks: both stand');
   await list(tab);
-  check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
+  check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element,Drawn figures', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
   const paper = await on(tab, painted);
   check(paper.error === 0 && paper.all > 0.02 && paper.half > 0.02, `looks: the wall is solid, and one sees through the pane: ${JSON.stringify(paper)}`);
 
@@ -88,10 +88,18 @@ try {
   await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: which comes back as it was kept');
   await press(tab, '#views [aria-label="3D"] button', 'Front');
   await press(tab, '#views [aria-label=Look] button', 'Lines');
+  // What is drawn on the plan stands on the ground among the solids, in every look, and the window keeps it.
+  await on(tab, call, 'line', { refs: [[-3000, -2000], [7000, 5000]] });
+  await until(tab, () => window.pad.solids.stale, (stale) => !stale, 'looks: 3D follows the line');
+  const plain = await on(tab, painted);
+  await press(tab, '#views [aria-label=Look] button', 'Drawn figures');
+  const drawn = await on(tab, painted);
+  check(drawn.error === 0 && drawn.sum !== plain.sum && drawn.half + drawn.all > plain.half + plain.all, `looks: the figures are seen: ${JSON.stringify([plain, drawn])}`);
+  check((await on(tab, row, 'Look')).endsWith('Lines*,By element,Drawn figures*'), `looks: beside the look: ${await on(tab, row, 'Look')}`);
   await wait(600);
   await tab.open(url('ludwig'));
   await ready(tab);
-  await until(tab, () => window.pad.solids.eye?.dress?.style, (s) => s === 'lines', 'looks: a reload has the look of the window');
+  await until(tab, () => JSON.stringify(window.pad.solids.eye?.dress), (d) => d === '{"style":"lines","figures":true}', 'looks: a reload has the look of the window');
 } finally {
   await close();
 }

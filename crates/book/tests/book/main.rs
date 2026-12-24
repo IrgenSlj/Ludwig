@@ -22,6 +22,7 @@ mod dxf_words;
 mod eyes;
 mod facts;
 mod families;
+mod figures;
 mod frames;
 mod free;
 mod golden;

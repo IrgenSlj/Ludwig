@@ -255,33 +255,41 @@ impl View {
 
     /// For each part, in order, what to paint each of its places with; none for a part with no solid.
     pub fn looks(&self, parts: &Parts) -> Vec<Vec<Look>> {
-        let axes = self.axes();
-        let (deep, front) = self.deep(parts);
-        // What a point's share of the way to the eye takes from how far off it is.
-        let nearer = self.away().map_or(0.0, |away| -1.0 / away);
+        let (eye, rows) = (self.axes().eye, self.rows(parts));
         let ground = DVec3::new(1.0, 1.0, 0.0);
         let look = |place: &Placement| {
             let basis = place.basis();
             // Each height of the model taken so many times.
             let clip = |keep: DVec3| -> [f32; 16] {
                 let off = place.origin() * keep - self.middle;
-                let row = |axis: DVec3, k: f64, add: f64| {
+                by_columns(rows.map(|(axis, k, add)| {
                     let own = basis.transpose() * (axis * keep) * k;
                     [own.x, own.y, own.z, axis.dot(off) * k + add]
-                };
-                let rows = [
-                    row(axes.right, 2.0 * self.px_per_mm / self.size[0], 0.0),
-                    row(axes.up, 2.0 * self.px_per_mm / self.size[1], 0.0),
-                    row(axes.eye, deep, front),
-                    row(axes.eye, nearer, 1.0),
-                ];
-                std::array::from_fn(|i| rows[i % 4][i / 4] as f32)
+                }))
             };
-            let eye = basis.transpose() * axes.eye;
+            let eye = basis.transpose() * eye;
             Look { clip: clip(DVec3::ONE), eye: [eye.x as f32, eye.y as f32, eye.z as f32], foot: clip(ground) }
         };
         let of = |placed: &Placed| placed.places.iter().map(|s| look(&s.at)).collect();
         parts.iter().map(|(_, made)| made.as_ref().map(of).unwrap_or_default()).collect()
+    }
+
+    /// Each number of a point in clip space from where it lies off the middle: along an axis, so many times, and so much more.
+    fn rows(&self, parts: &Parts) -> [(DVec3, f64, f64); 4] {
+        let (Axes { right, up, eye }, (deep, front)) = (self.axes(), self.deep(parts));
+        // What a point's share of the way to the eye takes from how far off it is.
+        let nearer = self.away().map_or(0.0, |away| -1.0 / away);
+        let [across, high] = self.size.map(|px| 2.0 * self.px_per_mm / px);
+        [(right, across, 0.0), (up, high, 0.0), (eye, deep, front), (eye, nearer, 1.0)]
+    }
+
+    /// The matrix from the model to clip space, by columns, for what is drawn in it beside the solids. It may lie before or
+    /// behind all of them: its depth is then past the ends.
+    pub fn model(&self, parts: &Parts) -> [f32; 16] {
+        by_columns(self.rows(parts).map(|(axis, k, add)| {
+            let own = axis * k;
+            [own.x, own.y, own.z, add - own.dot(self.middle)]
+        }))
     }
 
     /// The depth of a point on the screen, before it is divided by how far off it is: so much for each mm nearer the eye
@@ -385,4 +393,8 @@ fn extent(parts: &Parts, of: impl Fn(DVec3) -> DVec3) -> Option<[DVec3; 2]> {
         p.places.iter().flat_map(move |s| (0..8).map(move |i| s.at.transform_point(corner(i))))
     });
     corners.map(of).map(|p| [p, p]).reduce(|[a, b], [c, d]| [a.min(c), b.max(d)])
+}
+
+fn by_columns(rows: [[f64; 4]; 4]) -> [f32; 16] {
+    std::array::from_fn(|i| rows[i % 4][i / 4] as f32)
 }

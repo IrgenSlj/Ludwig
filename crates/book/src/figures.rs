@@ -1,0 +1,87 @@
+//! What is drawn on the views of the building, where it lies in the model (V153, VC2): the lines alone, for 3D to show among
+//! the solids. A section or an elevation stands there with the lines it got from the solids, as any other figure.
+//!
+//! A mark is as it is on the 2D view, on its layer and in its colour, with its dashes. What has no line is not there: a dot, a
+//! picture, and a text in the hand's font. An area shows its rim, or the lines it is hatched with.
+
+use crate::cache::Derived;
+use crate::dash::{self, Piece};
+use crate::frame::Frame;
+use crate::hit::Shape;
+use crate::model::{Anchor, Book, Sheet};
+use crate::outline::{self, Node};
+use crate::paint::{self, Geom, Part, Rgba};
+use crate::pen::Dash;
+use crate::placed;
+use crate::{Point2, Point3};
+
+/// One straight piece in the model, mm, and its colour.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Piece3 {
+    pub ends: [Point3; 2],
+    pub colour: Rgba,
+}
+
+/// The pieces of every live view of the building, in the order of the stack.
+pub fn pieces(book: &Book) -> Vec<Piece3> {
+    let mut out = Vec::new();
+    let shown = placed::figures(book).filter(|s| placed::seen_as(s).is_some());
+    shown.for_each(|sheet| of(book, sheet, &mut out));
+    out
+}
+
+/// The same as a painter takes it: for each end x, y, z as `f32`, then the colour's red, green, blue and alpha, a byte each.
+pub fn bytes(book: &Book) -> Vec<u8> {
+    let mut out = Vec::new();
+    for piece in pieces(book) {
+        for end in piece.ends {
+            [end.x, end.y, end.z].iter().for_each(|n| out.extend((*n as f32).to_le_bytes()));
+            out.extend(piece.colour.0.to_be_bytes());
+        }
+    }
+    out
+}
+
+fn of(book: &Book, sheet: &Sheet, out: &mut Vec<Piece3>) {
+    let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { return };
+    let mut put = |ends: [Point2; 2], colour| {
+        if let [Some(a), Some(b)] = ends.map(|p| frame.to_world(p)) {
+            out.push(Piece3 { ends: [a, b], colour });
+        }
+    };
+    for item in sheet.live() {
+        let derived = Derived::of(book, item);
+        // A line of the hand by its middle, not round its ink.
+        if let Shape::Line(nodes) = &derived.shape {
+            let pen = book.dressed(item, None).pen();
+            along(nodes, pen.dash, &mut |ends| put(ends, paint::colour(pen)));
+            continue;
+        }
+        for Part { geom, colour } in &derived.parts {
+            let mut put = |ends| put(ends, *colour);
+            match geom {
+                Geom::Lines { segs, .. } => segs.iter().for_each(|ends| put(*ends)),
+                Geom::Path { path, place, width, dash } => {
+                    let node = |p: Point2| Node { at: place.apply(p), r: width / 2.0 };
+                    let nodes: Vec<Node> = outline::points(path).into_iter().map(node).collect();
+                    along(&nodes, *dash, &mut put);
+                }
+                Geom::Ink(ring) => round(ring, &mut put),
+                Geom::Rings(rings) | Geom::Stretches { rings, .. } => rings.iter().for_each(|r| round(r, &mut put)),
+                _ => {}
+            }
+        }
+    }
+}
+
+fn along(nodes: &[Node], dash: Dash, put: &mut impl FnMut([Point2; 2])) {
+    for piece in dash::split(nodes, dash) {
+        if let Piece::Run(run) = piece {
+            run.windows(2).for_each(|pair| put([pair[0].at, pair[1].at]));
+        }
+    }
+}
+
+fn round(ring: &[Point2], put: &mut impl FnMut([Point2; 2])) {
+    (0..ring.len()).for_each(|i| put([ring[i], ring[(i + 1) % ring.len()]]));
+}

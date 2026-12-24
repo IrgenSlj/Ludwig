@@ -71,6 +71,27 @@ fn fitted_all_six_frames_are_on_the_screen_and_fill_it() {
     assert!((x.1 - x.0) / SIZE[0] > 0.8 || (y.1 - y.0) / SIZE[1] > 0.8, "{x:?} {y:?}");
 }
 
+/// What is drawn in the model beside the solids is painted where a solid there would be, also past them (VC2).
+#[test]
+fn the_model_itself_is_painted_as_the_solids_in_it_are() {
+    let (r, mut view) = seen();
+    for perspective in [false, true] {
+        if perspective {
+            view.stand(From::Perspective, r.solids.parts());
+        }
+        let model = Look { clip: view.model(r.solids.parts()), eye: [0.0; 3], foot: [0.0; 16] };
+        let looks = view.looks(r.solids.parts());
+        for (i, look) in looks[0].iter().enumerate() {
+            let [x, y] = [1350.0 * (i % 3) as f64, 1750.0 * (i / 3) as f64];
+            for own in [[0.0; 3], [1200.0, 1450.0, 90.0], [-9000.0, 300.0, 40.0]] {
+                let ((at, deep, _), (to, far, _)) =
+                    (divided(look, own), divided(&model, [own[0] + x, own[1] + y, own[2]]));
+                assert!(near(at, to, 1e-2) && (deep - far).abs() < 1e-4, "{i} {own:?}: {at:?} {to:?} {deep} {far}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_wide_screen_is_filled_by_height_and_a_tall_one_by_width() {
     let r = Rig::new();

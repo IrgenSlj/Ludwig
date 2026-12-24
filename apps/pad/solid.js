@@ -20,9 +20,9 @@ const REFUSED = 0x80000000;
 /** Floats for each place of a part (`Host::looks`): the matrix to clip space, the way to the eye, the matrix to the ground
  * under it, then red, green, blue, how much there is of it and whether it hides what is behind. */
 const [EYE, FOOT, TONE, LOOK] = [16, 19, 35, 40];
-/** Floats after them all: the origin's mark, four line ends; how wide the edges are, how strong those behind, and whether the
+/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space; how wide the edges are, how strong those behind, and whether the
  * shade on the ground is seen. */
-const [CROSS, REST] = [12, 3];
+const [CROSS, MODEL, REST] = [12, 16, 3];
 const WHOLE = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 /** Px a press may wander and still be a tap. */
 const TAP = 4;
@@ -61,6 +61,20 @@ void main() {
   gl_Position = end ? b : a;
   gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * px / size * gl_Position.w;
 }`;
+// A line that is drawn in the model may lie before or behind all of the solids: it stays at the end of their depth then.
+const DRAWN = `#version 300 es
+layout(location=0) in vec3 at;
+layout(location=1) in vec4 colour;
+uniform mat4 clip;
+out vec4 ink;
+out vec2 deep;
+void main() { vec4 p = clip * vec4(at, 1.0); deep = p.zw; ink = colour; gl_Position = vec4(p.xy, 0.0, p.w); }`;
+const DEEP = `#version 300 es
+precision highp float;
+in vec4 ink;
+in vec2 deep;
+out vec4 colour;
+void main() { gl_FragDepth = clamp(deep.x / deep.y * 0.5 + 0.5, 0.0, 1.0); colour = vec4(ink.rgb * ink.a, ink.a); }`;
 const FLAT = `#version 300 es
 precision mediump float;
 uniform vec4 ink;
@@ -105,15 +119,15 @@ const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them; `say(text)` tells the person something; `came()` is called
+   * `parts()` gives the book's parts as the module takes them, `figures()` the lines drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(part)` when a part is picked, by its id; `about` is the panel of the part that is picked.
    */
-  constructor(doc, { parts, say, came, named, pick, about }) {
+  constructor(doc, { parts, figures, say, came, named, pick, about }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
-    Object.assign(this, { parts, say, came, named, pick, about });
+    Object.assign(this, { parts, figures, say, came, named, pick, about });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -288,6 +302,7 @@ export class Solids {
 
   follow() {
     this.stale = false;
+    this.drawn.ends = null;
     const book = this.parts();
     const at = this.x.io_reserve(book.length);
     new Uint8Array(this.x.memory.buffer, at, book.length).set(book);
@@ -441,6 +456,7 @@ export class Solids {
     };
     this.at = made(VERTEX, FRAGMENT, ['clip', 'eye', 'lit', 'dark']);
     this.strip = made(STRIP, FLAT, ['clip', 'size', 'px', 'ink']);
+    this.pens = made(DRAWN, DEEP, ['clip']);
     this.shade = made(WINDOW, SHADE, ['feet', 'px']);
     this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer() };
     this.texture();
@@ -449,6 +465,13 @@ export class Solids {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+    this.drawn = { lines: gl.createVertexArray(), held: gl.createBuffer(), ends: null };
+    gl.bindVertexArray(this.drawn.lines);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.drawn.held);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
     gl.bindVertexArray(null);
     // Faces lie a hair behind their edges, so an edge is never half hidden by its own face.
     gl.polygonOffset(1, 1);
@@ -535,7 +558,7 @@ export class Solids {
   }
 
   /** Paints one view into its part of the canvas. */
-  part({ box: [x, y, w, h], looks }) {
+  part({ box: [x, y, w, h], looks, dress }) {
     const { gl, at } = this;
     const dpr = this.canvas.width / this.canvas.clientWidth;
     const { width, height } = this.canvas;
@@ -610,17 +633,33 @@ export class Solids {
       gl.depthMask(true);
       gl.depthFunc(gl.LESS);
     }
+    if (dress?.figures) this.lines(looks.subarray(-MODEL - REST, -REST));
     gl.disable(gl.BLEND);
     this.edges(placed, line * dpr, INK[0], lies);
     gl.useProgram(at.program);
-    if (looks.length > CROSS + REST - 1) {
+    if (looks.length >= CROSS + MODEL + REST) {
       ink(INK);
       gl.uniformMatrix4fv(at.clip, false, WHOLE);
       gl.bindVertexArray(this.cross.lines);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
-      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - REST, -REST), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - MODEL - REST, -MODEL - REST), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
     }
+  }
+
+  /** What is drawn on the views of the building, in its place (`figures::bytes`); read again only where the book changed. */
+  lines(clip) {
+    const { gl, drawn } = this;
+    gl.bindVertexArray(drawn.lines);
+    if (drawn.ends === null) {
+      const ends = this.figures();
+      gl.bindBuffer(gl.ARRAY_BUFFER, drawn.held);
+      gl.bufferData(gl.ARRAY_BUFFER, ends, gl.STATIC_DRAW);
+      drawn.ends = ends.length / 16;
+    }
+    gl.useProgram(this.pens.program);
+    gl.uniformMatrix4fv(this.pens.clip, false, clip);
+    gl.drawArrays(gl.LINES, 0, drawn.ends);
   }
 
   /** The edges of each place in one colour, `px` of the screen wide; 0 is as thin as there is. */

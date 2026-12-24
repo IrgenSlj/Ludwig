@@ -187,6 +187,11 @@ export class Pad {
     return this.bytes(this.x.pad_parts()).slice();
   }
 
+  /** The drafting module only: the lines drawn on the views of the building, in the model (`figures::bytes`). */
+  figures() {
+    return this.bytes(this.x.pad_figures()).slice();
+  }
+
   /** The drafting module only: what the book tells of a part, `{ part, place }`; null where there is no such one. */
   card(asked) {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_card, asked))));

@@ -480,6 +480,12 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
+    /// Writes the lines drawn on the views of the building, in the model ([`ludwig_book::figures::bytes`]); returns the length.
+    pub fn figures(&mut self) -> u32 {
+        let lines = ludwig_book::figures::bytes(self.pad.book());
+        self.put(&lines)
+    }
+
     /// Writes the card of the part named by `{"part", "place"}` in the first `len` bytes of the buffer
     /// ([`ludwig_book::card::Card`]), or `null` where there is no such one; returns its length. Without a place it is of all.
     pub fn card(&mut self, len: usize) -> u32 {

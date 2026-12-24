@@ -226,20 +226,21 @@ impl Host {
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
     /// then the way to the eye, then the 16 numbers to the ground under it, then its tone: red, green, blue and how much there
     /// is of it, and 1 where it hides the edges behind it, else 0; all `f32`. After them all the origin's mark, four
-    /// line ends of three numbers, how wide the edges are in px and how strong those behind a face, and 1 where the shade on
+    /// line ends of three numbers, the 16 numbers from the model to clip space, how wide the edges are in px and how strong those behind a face, and 1 where the shade on
     /// the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
         let Sight { view, dress, tones, .. } = &self.views[self.at];
         let looks = view.looks(self.solids.parts());
         let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
         let one = |yes: bool| f32::from(u8::from(yes));
-        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 15);
+        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 31);
         for (look, tone) in all {
             numbers.extend(look.clip.iter().chain(&look.eye).chain(&look.foot));
             let part = |shift: u32| (tone.colour.0 >> shift & 0xff) as f32 / 255.0;
             numbers.extend([part(16), part(8), part(0), tone.cover, one(tone.hides)]);
         }
         numbers.extend(view.cross(self.solids.parts()).iter().flatten());
+        numbers.extend(view.model(self.solids.parts()));
         numbers.extend([drawn.line, drawn.behind, one(drawn.shade && view.from_above())]);
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }

@@ -10,7 +10,7 @@ use ludwig_book::model::{Book, PlaceId};
 use ludwig_material::catalogue::Material;
 
 fn by(name: &str) -> Dress {
-    Dress { style: Style::Element, by: Fact::named(name) }
+    Dress { style: Style::Element, by: Fact::named(name), figures: false }
 }
 
 fn tones(book: &Book, part: &str, dress: &Dress) -> Vec<Tone> {
@@ -49,7 +49,7 @@ fn what_is_of_glass_is_seen_through_in_every_style() {
     def.places.about(PlaceId(1)).unwrap().material = Some(Material::Glass);
     commit(&mut book, &mut History::default(), vec![Edit::SetPart { id: pid("columns"), def }], st(3)).unwrap();
     for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
-        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material });
+        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, figures: false });
         assert!(tones[1].cover < 0.5 && !tones[1].hides, "{style:?}");
         let through = matches!(style, Style::Clear | Style::Lines);
         assert!(tones.iter().enumerate().all(|(i, t)| i == 1 || (t.hides && (t.cover < 1.0) == through)), "{style:?}");
@@ -63,6 +63,7 @@ fn a_dress_is_kept_in_few_words() {
         (Dress::default(), r#"{"style":"paper"}"#),
         (by("material"), r#"{"style":"element","by":"material"}"#),
         (by("Fire rating"), r#"{"style":"element","by":"Fire rating"}"#),
+        (Dress { figures: true, ..Dress::default() }, r#"{"style":"paper","figures":true}"#),
     ] {
         assert_eq!(json::to_string(&dress), text);
         assert_eq!(json::from_str::<Dress>(text).unwrap(), dress);

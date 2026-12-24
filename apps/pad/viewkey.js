@@ -169,13 +169,14 @@ export class ViewKeys {
   looks(row, key) {
     const { at, windows } = this;
     if (flat(at)) return [];
-    const { style = 'paper', by = 'role' } = at.dress ?? {};
+    const { style = 'paper', by = 'role', figures } = at.dress ?? {};
     const one = (text, dress, on, title = text) => key(text, () => {
-      windows.solids.dress(at, dress);
+      windows.solids.dress(at, { figures, ...dress });
       windows.keep();
       this.render();
     }, { 'aria-pressed': String(on), title });
-    const looks = row('Look', ...LOOKS.map(([id, text, title]) => one(text, id === 'element' ? { style: id, by } : { style: id }, style === id, title)));
+    const looks = row('Look', ...LOOKS.map(([id, text, title]) => one(text, id === 'element' ? { style: id, by } : { style: id }, style === id, title)),
+      one('Drawn figures', { style, by, figures: !figures }, !!figures, 'What is drawn on the plans, sections and elevations, in its place'));
     if (style !== 'element') return [looks];
     return [looks, row('Colours', ...windows.solids.labels.map(({ id, name }) => one(name, { style, by: id }, by === id, `Coloured by ${name}`)))];
   }

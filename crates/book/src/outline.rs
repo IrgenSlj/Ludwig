@@ -339,9 +339,14 @@ pub fn line_nodes(medium: Medium, size: Size, line: &Line) -> Vec<Node> {
 
 /// Samples a path for the sketch hatch's polygon rings. Display and picking use the analytic spans.
 pub fn path_points(path: &Path) -> Vec<Point2> {
-    let mut at = path.path.start();
+    points(&path.path)
+}
+
+/// The same of the curve alone.
+pub fn points(path: &ludwig_plane::path::Path) -> Vec<Point2> {
+    let mut at = path.start();
     let mut out = vec![at];
-    for span in path.path.spans() {
+    for span in path.spans() {
         if let Span::Arc { center, to, ccw } = span {
             let radius = at.distance(center);
             let radial = |p: Point2| Dir2::new(p - center).expect("an arc's ends are off its centre");

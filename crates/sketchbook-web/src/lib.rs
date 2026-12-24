@@ -171,6 +171,14 @@ pub extern "C" fn pad_parts() -> u32 {
     with(|b| b.parts())
 }
 
+/// Writes the drawn figures' lines for the 3D view (`Bridge::figures`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_figures() -> u32 {
+    with(|b| b.figures())
+}
+
 /// Writes the card of a part (`Bridge::card`), asked for in the first `len` bytes of the buffer.
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
