@@ -1,10 +1,12 @@
-//! A second house, for what the first has not: the Villa Savoye (Le Corbusier, 1931), very abstract, with round walls, ramps
+//! A second house, for what the first has not: one of concrete, very abstract, with round walls, ramps
 //! at a slant, ribbon windows and a view of every kind. Its columns stand 4.75 m apart, as built; every other size is a round
 //! number of ours, so where each corner lies is known, and each view is held against that.
 //!
 //! What the views hold is written down in [`HELD`]. A change of how views are made shows there first.
 
+use crate::Chapter;
 use crate::build::{House, path};
+use ludwig_book::eye::HOME;
 use ludwig_book::model::{Anchor, Body};
 use ludwig_book::{Point2, Point3};
 use serde_json::{Value, json};
@@ -12,6 +14,10 @@ use serde_json::{Value, json};
 const GRID: f64 = 4750.0;
 /// The first floor, mm: a box round the columns, west, south, east and north.
 const BOX: [f64; 4] = [-1250.0, -250.0, 20250.0, 19250.0];
+/// The frame: columns, slabs and ramps of reinforced concrete.
+const CONCRETE: &str = "LW-RC";
+/// The walls it carries.
+const RENDER: &str = "LW-PLASTER";
 /// How far a point of a view may lie from where it is known to be, mm: the arithmetic's last digits.
 const EXACT: f64 = 1e-6;
 
@@ -50,13 +56,30 @@ fn solid(h: &mut House, name: &str, outline: &str, holes: &[&str], depth: f64, o
     h.call("extrude", &args);
 }
 
+/// What a part is of, and what it is in the building where there is a word for it.
+fn say(h: &mut House, name: &str, material: &str, role: Option<&str>) {
+    let mut said = json!({ "part": h.part(name).id().0, "material": material });
+    if let Some(role) = role {
+        said["role"] = json!(role);
+    }
+    h.call("describe", &said);
+}
+
+/// From the north-west, a little above a person's head.
+fn home(h: &mut House) {
+    let stand = json!({ "middle": [9500, 9500, 3600], "turn": 218, "tilt": 9, "height": 15000, "perspective": true });
+    h.view(HOME, &stand);
+}
+
 fn columns(h: &mut House) {
+    h.figure("Plan");
     let one = draw(h, "circle", &json!({ "center": [0, 0], "radius": 140 }));
     // Five by five, but where the ramp goes up; there the columns stand in pairs beside it.
     let all = (0..25).map(|n| (n / 5, n % 5)).filter(|(i, j)| *i != 2 || *j == 0 || *j == 4);
     let grid = all.map(|(i, j)| [f64::from(i) * GRID, f64::from(j) * GRID, 0.0]);
     let pairs = [7850.0, 11150.0].into_iter().flat_map(|x| [1.0, 2.0, 3.0].map(|j| [x, j * GRID, 0.0]));
     solid(h, "Column", &one, &[], 2800.0, &grid.chain(pairs).collect::<Vec<_>>());
+    say(h, "Column", CONCRETE, Some("column"));
 }
 
 fn floors_and_box(h: &mut House) {
@@ -91,6 +114,10 @@ fn floors_and_box(h: &mut House) {
         solid(h, name, &air, &[], 1200.0, &[[0.0, 0.0, 4200.0]]);
         h.combine("subtract", "Box", name);
     }
+    say(h, "Ground", "LW-GROUND", None);
+    say(h, "First floor", CONCRETE, Some("slab"));
+    say(h, "Roof", CONCRETE, Some("roof"));
+    say(h, "Box", RENDER, Some("wall"));
 }
 
 fn round_walls(h: &mut House) {
@@ -113,6 +140,9 @@ fn round_walls(h: &mut House) {
     let outer = arc(h, [[6500.0, 15150.0], bend(2500.0), [4000.0, 17650.0]]);
     h.call("join", &json!({ "items": [west, inner, south, outer] }));
     solid(h, "Roof screen", &west, &[], 2300.0, &[[0.0, 0.0, 6500.0]]);
+    for name in ["Ground floor wall", "Roof screen"] {
+        say(h, name, RENDER, Some("wall"));
+    }
 }
 
 /// Four flights and two landings, drawn from the side.
@@ -131,6 +161,7 @@ fn ramp(h: &mut House) {
     for (name, corners, x, wide) in runs {
         let side = closed(h, &corners);
         solid(h, name, &side, &[], wide, &[[x, 0.0, 0.0]]);
+        say(h, name, CONCRETE, Some("slab"));
     }
 }
 
@@ -154,16 +185,28 @@ fn views(h: &mut House) {
     }
 }
 
-fn villa() -> House {
-    let mut h = House::of("Villa Savoye");
-    h.figure("Plan");
-    columns(&mut h);
-    floors_and_box(&mut h);
-    round_walls(&mut h);
-    ramp(&mut h);
-    views(&mut h);
-    h.cut();
-    h
+/// All the views on one sheet, laid out by one command.
+fn sheet(h: &mut House) {
+    h.open("Sheet 1");
+    h.call("edit_paper", &json!({ "format": "A1", "landscape": true, "scale": null }));
+    let title = json!({ "project": "Concrete house", "title": "Plans, sections, elevations", "number": "1" });
+    h.call("title_block", &title);
+    h.call("lay_out", &json!({}));
+}
+
+/// The chapters in their order.
+pub const CHAPTERS: [Chapter; 7] = [
+    ("Where it is looked at from", home),
+    ("The columns", columns),
+    ("The floors and the box", floors_and_box),
+    ("The round walls", round_walls),
+    ("The ramp", ramp),
+    ("The views", views),
+    ("The sheet", sheet),
+];
+
+pub fn house() -> House {
+    crate::built(House::of("Concrete house"), &CHAPTERS)
 }
 
 /// Every end of a line on a view, where it lies in the house.
@@ -181,8 +224,8 @@ fn off(ends: &[Point3], [x, y, z]: [f64; 3]) -> f64 {
 }
 
 #[test]
-fn every_view_of_the_villa_is_exact() {
-    let h = villa();
+fn every_view_of_the_concrete_house_is_exact() {
+    let h = house();
     // Where the cut at x 8750 meets the round wall, 6000 and 5850 from its middle.
     let round = |r: f64| 12500.0 + (r * r - 750.0f64.powi(2)).sqrt();
     // Three tenths up a flight, and where the lowest one passes a height.
@@ -219,8 +262,8 @@ fn every_view_of_the_villa_is_exact() {
 }
 
 #[test]
-fn every_view_of_the_villa_holds_what_it_held() {
-    let h = villa();
+fn every_view_of_the_concrete_house_holds_what_it_held() {
+    let h = house();
     let count = |view: &str, kind: &str| h.sheet(view).live().filter(|i| i.meta.id.starts_with(kind)).count();
     let held = HELD.map(|(view, _)| (view, ["cut/", "seen/", "hidden/"].map(|kind| count(view, kind))));
     assert_eq!(held, HELD);
@@ -228,7 +271,7 @@ fn every_view_of_the_villa_holds_what_it_held() {
 
 #[test]
 fn a_longer_box_reaches_every_view_that_shows_it() {
-    let mut h = villa();
+    let mut h = house();
     let east = |h: &House, view: &str| ends(h, view).iter().map(|p| p.x).fold(f64::NEG_INFINITY, f64::max);
     assert_eq!(east(&h, "Across the ramp"), 25000.0, "the ground");
     let corner = [20250.0, 7000.0, 3100.0];

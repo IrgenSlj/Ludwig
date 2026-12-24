@@ -377,7 +377,7 @@ and all else out of what is there.
 - **Bar.** A profile drawn up from a plane that stands square to the line between two points. It is an extrusion in a place of its
   own, which the file can hold today at any slant; only a command is missing. The profile's upright side stays as near to
   upright as the bar lets it; for an upright bar the call says which way it faces.
-- **Along a flat path.** A line of the path gives an extruded piece and an arc a turned one. Where the path has a corner, both
+- **Along a flat path.** The profile stands upright, or keeps its angle to the path; on a flat path the two are one. A line of the path gives an extruded piece and an arc a turned one. Where the path has a corner, both
   pieces end in the plane that halves it. Planes, cylinders and the turned surface are enough. A profile wider than an arc's
   radius is refused by name.
 - **Turn with a rise.** `turn` gets a rise: the meridian, a line or an arc, goes up evenly while it is carried round. An upright line
@@ -390,8 +390,16 @@ and all else out of what is there.
   true curve lies within a distance that is told, and more arcs a turn make it smaller.
 - **Along a path that rises.** Lines go up as slanted pieces, arcs as turns with a rise. The profile stands upright, as a ramp's does;
   a round one on a slope would need a cylinder that is not round, and waits.
-- **Between two outlines.** With sides parallel in pairs every face is flat. A roof is the same from one outline: each side leans by its
+- **Between two paths.** The profile's two ends run on an inner and an outer path of as many pieces, so a ramp may widen. Arcs in pairs
+  round one centre keep to the surfaces above; other pairs wait for free surfaces.
+- **Through outlines.** Straight from one outline to the next, corner to corner, or to a point. With sides parallel in pairs every face is flat, and
+  two arcs round one axis give a cylinder or a cone; a twisted face is refused by name. The first corners are matched by the shortest way. A roof is the same from one outline: each side leans by its
   own slope, and the planes meet in hips and valleys.
+
+- **From lines.** Three or four corners, or a closed line in space, give an outline in a plane of its own, and a thickness makes the body. Corners off the
+  plane by more than 0.01 mm are refused, with the distance.
+- **Left to free surfaces (K6).** A twisted panel, a smooth loft, a surface through a net of lines or laid over points. These are fitted: they need a
+  tolerance that is told, and a body that carries it.
 
 **Would change the design:** a model that needs cuts through a rising surface first. Then its crossings are worked out before
 the sweep that rises.

@@ -44,9 +44,9 @@ try {
     return to;
   };
   const built = await on(own, opens, 'See it built');
-  check(built === `${url('ludwig')}&book=farnsworth-house&build=`, `house: the address where it is built: ${built}`);
-  const address = await on(own, opens, 'Farnsworth House');
-  check(address === `${url('ludwig')}&book=farnsworth-house`, `house: its address: ${address}`);
+  check(built === `${url('ludwig')}&book=steel-house&build=`, `house: the address where it is built: ${built}`);
+  const address = await on(own, opens, 'Steel house');
+  check(address === `${url('ludwig')}&book=steel-house`, `house: its address: ${address}`);
   await wait(600); // the drawing is saved
 
   const asked = Date.now();
@@ -63,7 +63,7 @@ try {
   check(!card || took < SOON, `house: it opened in ${took} ms`);
   check((await on(tab, mode)) === '3d', 'house: it opens in 3D');
   await until(tab, () => document.querySelector('.view-key').textContent, (k) => k === 'Home', 'house: from the view called Home');
-  check((await on(tab, () => document.title)).startsWith('Farnsworth House'), 'house: the tab says what it is');
+  check((await on(tab, () => document.title)).startsWith('Steel house'), 'house: the tab says what it is');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 
   // Looked at only, it is kept nowhere, so the next look is at the newest house; and the own drawing's window is its own.
@@ -80,7 +80,7 @@ try {
   await ready(tab);
   await until(tab, names, (n) => n.includes('Drawn on it'), 'house: what was drawn on it is kept');
   await on(tab, press, 'The house as it came');
-  await until(tab, () => document.querySelector('#instead.on .title')?.textContent, (a) => a === 'Farnsworth House', 'house: it asks, as what was drawn on it goes');
+  await until(tab, () => document.querySelector('#instead.on .title')?.textContent, (a) => a === 'Steel house', 'house: it asks, as what was drawn on it goes');
   await on(tab, () => [...document.querySelectorAll('#instead.on button')].find((b) => b.textContent === 'Open').click());
   await until(tab, names, (n) => n.length > 1 && !n.includes('Drawn on it'), 'house: as it came');
   check((await on(tab, parts)) >= 88, 'house: with its parts');

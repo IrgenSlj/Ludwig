@@ -4,7 +4,7 @@
 // Every file a page loads carries ?v=<build>, so a device never mixes files of two builds from its cache.
 // Serve the result with: python3 -m http.server -d target/site
 
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -20,25 +20,31 @@ const v = `?v=${build}`;
  */
 function app(from, to, files, attrs = '') {
   mkdirSync(`${out}/${to}`, { recursive: true });
+  const named = new Set();
   for (const f of readdirSync(`${root}${from}`).filter(files)) {
     const src = `${root}${from}/${f}`;
-    if (f.endsWith('.wasm')) {
+    if (/\.(wasm|mies)$/.test(f)) {
       cpSync(src, `${out}/${to}/${f}`);
       continue;
     }
     let text = readFileSync(src, 'utf8');
-    text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm|json))\1/g, `$1$2${v}$1`);
+    text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm|json|mies))\1/g, (_, quote, file) => {
+      named.add(file.slice(2));
+      return `${quote}${file}${v}${quote}`;
+    });
     if (f.endsWith('.html')) {
       text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace('<html', `<html data-build="${build}"${attrs}`);
     }
     writeFileSync(`${out}/${to}/${f}`, text);
   }
+  const missing = [...named].filter((f) => !existsSync(`${out}/${to}/${f}`));
+  if (missing.length) throw new Error(`the page names files the site leaves out: ${missing.join(', ')}`);
 }
 
 rmSync(out, { recursive: true, force: true });
 // One Ludwig (decision "Ludwig is one program"): the root is Ludwig 2D, and the same page gives the pad on
 // `?program=pad`.
-app('apps/pad', '.', (f) => /\.(js|html|wasm)$|^farnsworth-house\.json$/.test(f), ' data-program="ludwig"');
+app('apps/pad', '.', (f) => /\.(js|html|wasm|mies)$|-steps\.json$/.test(f), ' data-program="ludwig"');
 
 // The page can be installed as a program, and then a `.mies` file opens in it with a double click (PLAN O11), in the window that is
 // open. Only the site says so: a page opened by `ludwig draft open` belongs to one file.

@@ -1,4 +1,4 @@
-{"project":"Farnsworth House","chapters":[
+{"project":"Steel house","chapters":[
 {"title":"Where it is looked at from","steps":[
 {"args":{"kept":"Home","stand":{"height":13500,"middle":[5089.525,-215.9,1422.4],"perspective":true,"tilt":8,"turn":226}},"id":"view","sheet":"Sheet 1"}
 ]},
@@ -321,7 +321,7 @@
 {"args":{"from":[-7686.55,9953.5],"name":"West elevation","to":[-7686.55,-9561.706]},"id":"elevation"},
 {"args":{"from":[24574.375,-9561.706],"name":"East elevation","to":[24574.375,9953.5]},"id":"elevation"},
 {"args":{"format":"A1","landscape":true,"scale":null},"id":"edit_paper","sheet":"Sheet 1"},
-{"args":{"number":"1","project":"Farnsworth House","title":"Plan, section and elevations"},"id":"title_block"},
+{"args":{"number":"1","project":"Steel house","title":"Plan, section and elevations"},"id":"title_block"},
 {"args":{},"id":"lay_out","sheet":"Plan, section and elevations"}
 ]}
 ]}

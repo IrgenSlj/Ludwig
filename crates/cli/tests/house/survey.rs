@@ -11,7 +11,7 @@ pub fn mm(inches: f64) -> f64 {
 
 impl Survey {
     pub fn read() -> Self {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/modeling/farnsworth-house.json");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/modeling/steel-house.json");
         Self(serde_json::from_str(&std::fs::read_to_string(path).expect("the survey")).expect("JSON"))
     }
 

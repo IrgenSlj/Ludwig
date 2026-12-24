@@ -1,17 +1,16 @@
-# The Farnsworth House, as surveyed
+# The steel house, as surveyed
 
-The sizes for Ludwig's showpiece (PLAN FH1): Ludwig Mies van der Rohe, Plano, Illinois, 1951. The
-machine-readable form is `farnsworth-house.json`, in inches as the survey writes them; 1 in = 25.4 mm
-exactly. `cargo test -p ludwig-qualify farnsworth` checks that the sizes agree with each other.
+The sizes for Ludwig's showpiece (PLAN FH1), a house of 1951. The
+machine-readable form is `steel-house.json`, in inches as the survey writes them; 1 in = 25.4 mm
+exactly. `cargo test -p ludwig-qualify steel_house` checks that the sizes agree with each other.
 
 ## Source
 
-Historic American Buildings Survey, *Edith Farnsworth House*, IL-1105, eight measured sheets, drawn in
+Historic American Buildings Survey, record IL-1105, eight measured sheets, drawn in
 summer 2009 by Jenna Cellini, Elizabeth Milnarik and Brad Roeder, National Park Service. Public domain;
 the sheets ask for a credit to the survey, the National Park Service, the drafters and the date.
 
 - Record: <https://www.loc.gov/item/il0323/>
-- Scans, 7200 × 4800: <https://commons.wikimedia.org/wiki/Category:Plans_of_Farnsworth_House>
 - The house in words: its landmark form,
   <https://npgallery.nps.gov/GetAsset/bdafd4cc-bd13-457f-92d5-24df171df7b6>
 

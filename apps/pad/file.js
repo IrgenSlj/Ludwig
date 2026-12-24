@@ -174,13 +174,13 @@ export class FileMenu extends Panel {
     if (typeof shown === 'function') {
       const both = h('span');
       both.append(
-        h('button', { onclick: () => this.close() || shown() }, 'Farnsworth House'),
+        h('button', { onclick: () => this.close() || shown() }, 'Steel house'),
         h('button', { onclick: () => this.close() || shown(true) }, 'See it built'),
       );
       return both;
     }
     if (shown.built) return h('span');
-    const again = () => read(shown).then((text) => this.replace(shown.name, () => new TextEncoder().encode(text)), (e) => this.toast(e.message));
+    const again = () => read(shown).then((bytes) => this.replace(shown.name, () => bytes), (e) => this.toast(e.message));
     return h('button', { onclick: again }, 'The house as it came');
   }
 

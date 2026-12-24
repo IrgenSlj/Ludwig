@@ -35,7 +35,7 @@ receipt is the commit.
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
-### The owner's comments (V175 to V196), in this order
+### The owner's comments (V175 to V199), in this order
 
 A new comment gets its row at once. One is built at a time, pushed and shown before the next.
 
@@ -44,7 +44,7 @@ A new comment gets its row at once. One is built at a time, pushed and shown bef
 | OC1 | No drawing is lost. Beside an agent the window named the wrong sheet (mended). A second window opened right after a step lacks it, for the page writes 0.4 s after a change. An included house opened in a program's window took the place of the drawing in its file | A window opened right after a step has that step; an included house opens beside the drawing and never in its file |
 | OC2 | The size wheel is smooth and finds the usual line weights; a Fine key (V185) | By check, and the owner looks |
 | OC3 | Between neighbouring views each edge moves alone; near each other they catch into one line (V187) | Four views stand in rows or in columns with edges of their own, by hand; a set-up kept before still opens |
-| OC15a | A bar between two points in space, and through a row of points (V195): the first of the shapes along a path, which needs nothing new of the kernel. The rough Tatlin's Tower stands on it, its spirals in short straight pieces (V196) | A bar at any slant has its profile's area times its length; the tower opens, turns, and is cut in a plan and an elevation |
+| OC15a | A bar between two points in space, and through a row of points (V195): the first of the shapes along a path, which needs nothing new of the kernel. Its profile is an outline, or round, or a tube by radius and wall. A rough leaning tower with two spirals stands on it, in short straight pieces (V196) | A bar at any slant has its profile's area times its length; the tower opens, turns, and is cut in a plan and an elevation |
 | OC14 | The command line as a terminal (V191): an empty Enter starts any last command again, not only a tool; the log scrolls and stays; arrows up and down through what was typed | A zoom repeated, a line called back and changed, a log read while the drawing goes on |
 | OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else, the standing one the layer too; a key that can do nothing is not in sight |
 | OC5 | Z and a letter: all, selection, window, home (V190). Home is the view a drawing opens with: what the person set, else a page whole, the main drawing of a model, the whole building in 3D | The four work by key, in the menu of the zoom key and typed; two plans far apart open on one of them |
@@ -53,34 +53,38 @@ A new comment gets its row at once. One is built at a time, pushed and shown bef
 | OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, the same list at the start (V176, V177, V179 to V181) | Every button there works; two projects are kept side by side |
 | OC12 | The AI window (V178) | N3.8a to g below |
 | OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call |
-| OC15 | Shapes along a path, spirals, stairs and roofs (V195) | OC15b to h below |
-| OC6 | The included houses in Ludwig's own file, detailed step by step as tests need them (V175): the Farnsworth House for steel, with "See it built" on the public site, Tatlin's Tower for steel in space once its rights are clear (V196), and one of concrete by the rule of V193, in place of the Villa Savoye, whose rights are held | Both open from the list and play; a build can leave them out; no test needs the Savoye |
+| OC15 | Shapes along a path, spirals, stairs and roofs (V195) | OC15b to i below |
+| OC6 | The included houses in Ludwig's own file, detailed step by step as tests need them (V175): the steel house, whose "See it built" works on the public site again, the leaning tower for steel in space once its rights are clear (V196), and one of concrete by the rule of V193, in place of the one the tests build | They open from the list and play; a build can leave them out; no test needs the concrete house of now |
 | OC13 | The window for plotting, with drawing sets (V182) | With O4 |
 
-### Shapes along a path, spirals, stairs and roofs (OC15, V195)
+### Shapes along a path, spirals, stairs and roofs (OC15, V195, V198)
 
-What Ludwig has no command for, found by three questions: which rows have a name and nothing behind them, what the houses and
-Tatlin's Tower need, and what K6 left for later. How each is made: [KERNEL](docs/KERNEL.md#shapes-along-a-path-k6a-designed).
+What Ludwig has no command for, found by four questions: which rows have a name and nothing behind them, what the houses and the
+leaning tower need, what K6 left for later, and what a modelling program is expected to have. How each is made:
+[KERNEL](docs/KERNEL.md#shapes-along-a-path-k6a-designed). Every one makes a part with a body, never a skin without thickness.
 
 | Step | Work | Done when |
 |---|---|---|
 | OC15b | Array with a rise: each place as much higher as is said, in a row or round a point | The treads of a spiral stair are one part in many places |
 | OC15c | Stair: straight, turning or spiral, from one level to another. The height gives the number of steps | A changed level changes the steps; a step too high or too short is told, not refused |
-| OC15d | Sweep along a flat path of lines and arcs: a handrail, a gutter, a skirting, a frame | The volume is the profile's area times the way its centre goes; OCCT agrees |
-| OC15e | Revolve with a rise: a ramp, a round stair's rail, a spring | The volume is that of the same turn without the rise; what can't be cut yet is refused by name |
-| OC15f | Spiral, drawn in 2D as arcs that run on into each other, by turns, first radius and growth | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
-| OC15g | Sweep along a path that rises: d, e and f together | Tatlin's Tower with smooth spirals; a ramp that widens as it climbs |
-| OC15h | Taper and loft between two outlines whose sides are parallel, and a roof with a slope for each side; then rounding any one edge | Flat faces only, exact; a twisted face is refused by name. With the first house of wood or brick |
+| OC15d | Sweep along a flat path of lines and arcs: a handrail, a gutter, a frame. The profile stands upright or follows the path; corners are mitred | The volume is the profile's area times the way its centre goes; OCCT agrees |
+| OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring | The volume is that of the same turn without the rise; what can't be cut yet is refused by name |
+| OC15f | Spiral, drawn in 2D as arcs that run on into each other: first and last radius, turns or the way between them, left or right | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
+| OC15g | Sweep along a path that rises, and between two paths, the inner and the outer edge | The leaning tower with smooth spirals; a ramp that widens as it climbs |
+| OC15h | Loft: through two or more outlines, straight from one to the next, or to a point; taper is the short way to it. A roof with a slope for each side. Then rounding any one edge | Flat, cylinder and cone faces, exact; a twisted face is refused by name; the outlines' first corners are matched, and one key turns the match. With the first house of wood or brick |
+| OC15i | Panel from lines: three or four corners, or a closed line in space, and a thickness | A glazed roof of flat panes; corners that are not in one plane are told, with how far off they are |
 
-Free surfaces stay in K6 until a building needs them.
+**With free surfaces (K6), when a building needs them:** a four-sided twisted panel, a smooth loft, a surface through a net of lines, and
+a surface laid over points and height lines, such as the ground of a site. The last two never pass exactly through all they are
+given, so each says how far off it is.
 
 **A project is picked for what Ludwig can't do yet (V197).** Its missing commands come first in the queue, and it is their test.
 
 | Project | What it brings |
 |---|---|
-| Farnsworth House (there) | Extruded steel, sections, levels, properties |
-| Tatlin's Tower | Bars at any slant, spirals, sweeps that rise |
-| A lattice tower of Shukhov | One bar in many places round a point, with a rise |
+| The steel house (there) | Extruded steel, sections, levels, properties |
+| The leaning tower | Bars at any slant, spirals, sweeps that rise |
+| A lattice tower | One bar in many places round a point, with a rise |
 | The concrete house, still open | Frames, openings, stairs, upright outlines |
 | A panel block of our own | Blocks with types, floors, long lists of parts |
 | A house of wood or brick | Roofs, joints, walls in layers |

@@ -109,7 +109,7 @@ impl Script {
 
 impl House {
     pub fn new() -> Self {
-        Self::of("Farnsworth House")
+        Self::of("Steel house")
     }
 
     /// Another project, built the same way.

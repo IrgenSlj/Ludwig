@@ -414,7 +414,8 @@ async function main() {
   if (SHOWN?.built) await build(left);
   else if (SHOWN && !left) {
     try {
-      fx(pad.command({ do: 'open', book: await shown.read(SHOWN) }) & ~FX.BOOK); // kept once it is drawn on
+      const { book } = await chrome.file.mies.read(await shown.read(SHOWN));
+      fx(pad.command({ do: 'open', book }) & ~FX.BOOK); // kept once it is drawn on
       solids.opened();
     } catch (e) {
       chrome.toast(e.message);

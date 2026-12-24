@@ -1,10 +1,10 @@
-//! The surveyed sizes of the Farnsworth House agree with each other, so that a drawing built from them can be judged
-//! by them (`fixtures/modeling/farnsworth-house.md`).
+//! The surveyed sizes of the steel house agree with each other, so that a drawing built from them can be judged
+//! by them (`fixtures/modeling/steel-house.md`).
 
 use serde_json::Value;
 
 fn survey() -> Value {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/modeling/farnsworth-house.json");
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../fixtures/modeling/steel-house.json");
     serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
 }
 

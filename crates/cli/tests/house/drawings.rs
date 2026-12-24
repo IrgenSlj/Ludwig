@@ -48,7 +48,7 @@ pub fn build(h: &mut House) {
     }
     h.open(PAGE);
     h.call("edit_paper", &json!({ "format": "A1", "landscape": true, "scale": null }));
-    let title = json!({ "project": "Farnsworth House", "title": SHEET, "number": "1" });
+    let title = json!({ "project": "Steel house", "title": SHEET, "number": "1" });
     h.call("title_block", &title);
     h.call("lay_out", &json!({}));
 }

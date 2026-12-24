@@ -81,7 +81,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Speed:** below, "Every view follows a change at once".
 - **Rejected:** a camera record beside the sheet's own plane: the same plane would be written twice.
 - **Evidence:** `a_view_of_an_older_file_shows_what_a_new_one_does` (book), `what_a_view_is_called_changes_no_line_of_it`,
-  `a_section_along_an_openings_side_cuts_what_is_beyond_it` and `a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn` (engine), `kept_view.rs` (drafting), `villa.rs` (cli), `seen/scene.rs`
+  `a_section_along_an_openings_side_cuts_what_is_beyond_it` and `a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn` (engine), `kept_view.rs` (drafting), `concrete.rs` (cli), `seen/scene.rs`
   (kernel), `tools/pad-check/{section,elevation}.mjs`.
 
 ## Every view follows a change at once (V152, VC1, 2026-12-24)
@@ -93,7 +93,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   matters only along the edges that are seen elsewhere, and to what lies between its old depth and its new one. A line wholly
   behind another on the very same line of the view, as in rows of tiles, is left out from the start. What is found is equal to the
   bit to a first look.
-- **Measured** in the browser on the Farnsworth House with other programs running, an edge of the floor moved by 10 mm: the plan, the stair section and the
+- **Measured** in the browser on the steel house with other programs running, an edge of the floor moved by 10 mm: the plan, the stair section and the
   south elevation follow in 44 ms, 247 to 255 before; all six drawings in 62 ms, 608 to 680 before. Painting adds about 20 ms. The book opens in
   0.3 s, 2.5 before (in Node).
 - **Reason to reverse:** a project whose views take more than 100 ms. Then the views in sight go first, and the others follow.

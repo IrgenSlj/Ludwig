@@ -4,7 +4,7 @@
 use ludwig_book::model::Book;
 
 const GOLDEN: &str = include_str!("../golden/book.json");
-const HOUSE: &str = include_str!("../../../../fixtures/modeling/farnsworth-house.json");
+const HOUSE: &str = include_str!("../../../../fixtures/modeling/steel-house.json");
 
 #[test]
 fn an_unknown_field_is_refused_by_its_place() {

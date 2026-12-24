@@ -1,6 +1,6 @@
 {
   "schema": "ludwig.survey/1",
-  "name": "farnsworth-house",
+  "name": "steel-house",
   "length_unit": "in",
   "mm_per_unit": 25.4,
   "axes": "x east from the house's west edge, y north from the house's south edge, z up from the lower terrace's floor",

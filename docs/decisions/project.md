@@ -53,8 +53,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   keeps, or else all of the sheet in the middle. One that keeps a view of its solids called Home, in any case, opens in 3D on it. The
   page's own copy, brought back at its start, stays as it was left.
 - **The house has an address of its own (FH1, 2026-12-24, decided without the owner):** Ludwig has no start screen, and opening a book
-  takes the place of the one that is there, with no way back. So the Farnsworth House stands in the file panel and opens in a tab
-  of its own, at `?book=farnsworth-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
+  takes the place of the one that is there, with no way back. So the steel house stands in the file panel and opens in a tab
+  of its own, at `?book=steel-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
   the person's own. Looked at only, nothing is kept, so the next look is at the newest house; drawn on, it is kept until "The house
   as it came" is pressed. The file is what its chapters build (`crates/cli/tests/house`), and a test holds the two together.
 - **Built (W2b, 2026-12-23):** in 2D the plans, sections and elevations stand at the top right, a row for each kind, one tap each;
@@ -354,7 +354,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Ludwig's own file is `.mies` (O11, V147, 2026-12-24)
 
-- **Decision.** Every book Ludwig saves ends in `.mies`, for Ludwig Mies van der Rohe (owner). A
+- **Decision.** Every book Ludwig saves ends in `.mies`, a name the owner chose. A
   `.json` book opens as before, and one opened by `ludwig draft open` keeps its name.
 - **A book that is opened asks first**, dropped, picked or pasted, as it takes the place of the open one and undo does not bring that
   back: Open, Save this one, Cancel. Over an empty drawing it opens at once, except a dropped one. Until 2026-12-24 a picked one did not

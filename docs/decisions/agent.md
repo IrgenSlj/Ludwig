@@ -30,7 +30,7 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 
 ## The house is played from a file of its calls (FH6, V151, 2026-12-24)
 
-- **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/farnsworth-house-steps.json`), written by the tests
+- **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/steel-house-steps.json`), written by the tests
   that build it. `Pad::play` runs the next one the way of a program's call: checked as one, told in the same words, taken back by one undo.
   The page adds the beat and a bar (`apps/pad/play.js`); an agent can read the same file as an example.
 - **In the page** the house stands above and the figure drawn on below, all of it in sight; a narrow window has the house alone. Rows with nothing
