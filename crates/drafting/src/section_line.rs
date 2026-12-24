@@ -15,6 +15,7 @@ use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::Dash;
 use ludwig_book::{placed, section};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
 /// What the two commands differ in.
@@ -170,6 +171,15 @@ impl Tool for Cutter {
     /// How many of the three picks are made.
     fn status(&self) -> Status {
         Status { choice: (!self.0.is_empty()).then_some([self.0.len(), 3]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new(match self.0.len() {
+            0 if std::ptr::eq(self.1, &ELEVATION) => "Pick where the line starts that you look from",
+            0 => "Pick where the section line starts",
+            1 => "Pick where it ends",
+            _ => "Pick the side to look at",
+        })
     }
 
     fn latching(&self) -> bool {

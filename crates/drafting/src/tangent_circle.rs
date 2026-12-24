@@ -178,6 +178,11 @@ impl Pointer {
         self.cursor.map_or_else(Outcome::clear, |at| self.point(at, false, cx))
     }
 
+    /// The radius typed; none while the pointer says.
+    pub(crate) fn typed(&self) -> Option<f64> {
+        if let Radius::Fixed(r) = self.radius { Some(r) } else { None }
+    }
+
     pub(crate) fn point(&mut self, at: Point2, pick: bool, cx: &mut Cx) -> Outcome {
         self.cursor = Some(at);
         let curves = crate::call::curves(cx);

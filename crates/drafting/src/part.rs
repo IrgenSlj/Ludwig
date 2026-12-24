@@ -9,6 +9,7 @@ use ludwig_plane::parts::{self, Spot};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::{Change, Piece, nearest, placed_path, refusal};
@@ -212,6 +213,17 @@ impl Tool for Break {
         }
     }
 
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match (self.gap, self.item.is_some(), self.from.is_some()) {
+            (false, false, _) => "Pick the path to break · Tab takes a piece out",
+            (false, ..) => "Pick where it breaks",
+            (true, false, _) => "Pick the path to take a piece out of · Tab for one point",
+            (true, _, false) => "Pick where the piece starts",
+            (true, ..) => "Pick where it ends",
+        };
+        Talk::new(wants).is(&["to"], "Take a piece out", self.gap)
+    }
+
     fn latching(&self) -> bool {
         false
     }
@@ -256,6 +268,11 @@ impl Tool for Parts {
         let Act::Text { text, .. } = act else { return Outcome::default() };
         self.count = text.parse().ok();
         Outcome::clear()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let count = Number::count(self.count.map(f64::from), 2);
+        Talk::new("Type how many parts, then pick the path").number(&["count"], "Parts", count)
     }
 
     fn latching(&self) -> bool {

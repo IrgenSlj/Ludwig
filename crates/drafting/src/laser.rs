@@ -11,6 +11,7 @@ use ludwig_book::model::{self, Body, Fill, Hatch, Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_book::pen::{Pen, Size};
 use ludwig_plane::snip::{self, Ring};
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -263,6 +264,11 @@ impl Tool for Laser {
     fn abort(&mut self) -> Outcome {
         self.line.clear();
         Outcome::clear()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = "Tap a line, a label or, to engrave, in a closed shape; or draw · Tab for the next job";
+        Talk::new(wants).way(&["job"], "Job", self.job, &["Cut", "Score", "Engrave"])
     }
 
     fn latching(&self) -> bool {

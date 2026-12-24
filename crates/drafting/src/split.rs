@@ -9,6 +9,7 @@ use ludwig_book::paint;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
@@ -198,6 +199,14 @@ impl Tool for Split {
 
     fn status(&self) -> Status {
         Status { choice: Some([usize::from(self.of.is_some()), 2]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        Talk::new(match self.of {
+            None if at.solids => "Pick the part to change",
+            None => "Pick the outline of the part to change",
+            Some(_) => "Pick one straight line across it · Esc ends",
+        })
     }
 
     fn latching(&self) -> bool {

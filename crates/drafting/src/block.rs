@@ -19,6 +19,7 @@ use ludwig_book::placed;
 use ludwig_math::angle;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
 const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm; on paper, Place view shows one";
@@ -271,6 +272,10 @@ impl Tool for Make {
         Status { selected: self.0.len(), ..Status::default() }
     }
 
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new("Pick the base: the point the block is placed by")
+    }
+
     fn latching(&self) -> bool {
         false
     }
@@ -350,6 +355,17 @@ impl Tool for Placer {
         Status { choice: Some([self.which, self.count]), ..Status::default() }
     }
 
+    fn talk(&self, at: &Where) -> Talk {
+        let fits = placed::figures(at.book).filter(|s| placed::is_block(s));
+        let names: Vec<String> = fits.map(|s| s.head.name.clone()).collect();
+        if names.is_empty() {
+            return Talk::new("No block yet: select some lines, then Make block");
+        }
+        Talk::new("Pick where the base of the block goes · the number turns it, in degrees")
+            .of(&["block"], "Block", self.which % names.len(), names)
+            .number(&["degrees"], "Turned", Number::angle(Some(self.turn)))
+    }
+
     fn latching(&self) -> bool {
         false
     }
@@ -390,6 +406,10 @@ impl Tool for Apart {
             None if now => Outcome::refusal(NO_COPY),
             None => Outcome::clear(),
         }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new("Pick a copy of a block: its lines become the sheet\u{2019}s own")
     }
 
     fn latching(&self) -> bool {

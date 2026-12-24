@@ -19,6 +19,7 @@ use ludwig_plane::path::Path;
 use ludwig_plane::shapes::How;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
@@ -237,6 +238,19 @@ impl Tool for OffsetTool {
             choice: Some([self.join, JOINS.len()]),
             ..Status::default()
         }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.source {
+            Some(_) => "Pick the side to offset to",
+            None => "Pick the path to offset, or inside a region",
+        };
+        Talk::new(wants).number(&["distance"], "Distance", Number::length(self.distance)).way(
+            &["join"],
+            "Corners",
+            self.join,
+            &["Sharp corners", "Round corners", "Bevelled corners"],
+        )
     }
 
     fn latching(&self) -> bool {

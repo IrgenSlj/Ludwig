@@ -17,6 +17,7 @@ use ludwig_material::catalogue::{Density, Material};
 use ludwig_material::hatch::Placement;
 use ludwig_plane::path::Span as Edge;
 use ludwig_plane::region::Region;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
 /// The material a call names, or why it names none.
@@ -118,6 +119,10 @@ impl Tool for SectionHatch {
         parts.extend(hatch::drawn(&f, f.scale).into_iter().map(|r| Part { geom: Geom::Frame(r), colour }));
         self.shown = Some((f, pen, parts.clone()));
         Outcome::draft(Draft { parts, ..Draft::default() })
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new("Pick inside a closed shape to hatch it")
     }
 
     fn latching(&self) -> bool {

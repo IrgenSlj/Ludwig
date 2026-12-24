@@ -12,6 +12,7 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::list::{self, List};
 use ludwig_book::model::{Book, Sheet, SheetId};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const NOT_PAPER: &str = "a list of parts stands on paper with a size; edit_paper gives a page one";
@@ -120,6 +121,13 @@ impl Tool for Lister {
 
     fn status(&self) -> Status {
         Status { choice: Some([self.which, self.count]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        let kinds = list::kinds(at.book);
+        let names = kinds.iter().map(|k| list::heading(*k).to_owned()).collect();
+        let talk = Talk::new("Pick where the list\u{2019}s top left corner goes · Tab for one kind of part");
+        if kinds.len() > 1 { talk.of(&["role"], "Kind", self.which, names) } else { talk }
     }
 
     fn latching(&self) -> bool {

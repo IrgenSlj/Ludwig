@@ -14,6 +14,7 @@ use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
@@ -349,6 +350,18 @@ impl Tool for CornerTool {
 
     fn status(&self) -> Status {
         Status { selected: usize::from(self.first.is_some()), limited_length: self.limited_radius, ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.first {
+            Some(_) => "Pick the second side to keep",
+            None => "Pick the first side to keep",
+        };
+        let length = Number::length(self.length);
+        match self.op {
+            Operation::Fillet => Talk::new(wants).number(&["radius"], "Radius", length),
+            Operation::Chamfer => Talk::new(wants).number(&["setbacks"], "Setback", length),
+        }
     }
 
     fn latching(&self) -> bool {

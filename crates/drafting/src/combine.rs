@@ -7,6 +7,7 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{By, Part, PartId, Path, Place, With};
 use ludwig_book::paint;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::refs::TOL;
@@ -197,6 +198,16 @@ impl Tool for Combine {
 
     fn status(&self) -> Status {
         Status { choice: Some([usize::from(self.of.is_some()), 2]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        Talk::new(match (&self.of, self.by) {
+            (None, _) if at.solids => "Pick the part to change",
+            (None, _) => "Pick the outline of the part to change",
+            (_, By::Join) => "Pick each part to join to it · Esc ends",
+            (_, By::Cut) => "Pick each part to take out of it · Esc ends",
+            (_, By::Common) => "Pick the part whose common piece stays · Esc ends",
+        })
     }
 
     fn latching(&self) -> bool {

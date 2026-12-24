@@ -8,6 +8,7 @@ use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Place};
 use ludwig_book::paint;
 use ludwig_plane::edge::pulled;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -148,6 +149,16 @@ impl Tool for Stretch {
 
     fn status(&self) -> Status {
         Status { choice: Some([self.0.len(), 4]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = [
+            "Drag a window over the corners to move",
+            "Pick the window\u{2019}s other corner",
+            "Pick where from",
+            "Pick where to",
+        ];
+        Talk::new(wants[self.0.len().min(3)])
     }
 
     fn latching(&self) -> bool {

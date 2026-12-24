@@ -10,10 +10,11 @@ use ludwig_book::refs::CurveRef;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::placed_path;
-use crate::extrude::{self, NOT_CLOSED, closed, figure, holes};
+use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figure};
 use crate::refs::{TOL, segment};
 use crate::tool::APERTURE_PX;
 
@@ -162,6 +163,16 @@ impl Tool for Revolve {
 
     fn status(&self) -> Status {
         Status { choice: Some([usize::from(self.of.is_some()), 2]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        let wants = match self.of {
+            _ if !on_figure(at) => NO_FIGURE,
+            Some(_) => "Pick the straight line it turns about, or a side of it · Esc ends",
+            None => "Pick the outline, then the line it turns about",
+        };
+        let turned = Some(self.degrees).filter(|n| n.is_finite());
+        Talk::new(wants).number(&["degrees"], "Turned", Number::angle(turned))
     }
 
     fn latching(&self) -> bool {

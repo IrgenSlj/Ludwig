@@ -10,6 +10,7 @@ use ludwig_book::pen::Pen;
 use ludwig_plane::path::Path;
 use ludwig_plane::smooth::{smooth, telling};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
 use crate::refs::{self, Ref, TOL};
@@ -193,6 +194,14 @@ impl Tool for Lamp {
     fn abort(&mut self) -> Outcome {
         self.line.clear();
         Outcome::clear()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        if self.leds {
+            let wants = "Draw a strip, or click a line or a label to light it";
+            return Talk::new(wants).is(&["apart"], "Lamps apart", self.apart);
+        }
+        Talk::new("Draw a tube, or click a line or a label to light it")
     }
 
     fn latching(&self) -> bool {

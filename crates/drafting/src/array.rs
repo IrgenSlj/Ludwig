@@ -12,6 +12,7 @@ use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::ItemId;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -77,7 +78,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(ArrayTool {
         items: vec![],
         round: false,
-        numbers: [Some([3.0, 2.0]), Some([6.0, 360.0])],
+        numbers: [[Some(3.0), Some(2.0)], [Some(6.0), Some(360.0)]],
         base: None,
         at: None,
     })
@@ -88,8 +89,8 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 struct ArrayTool {
     items: Vec<ItemId>,
     round: bool,
-    /// Columns and rows, then places and degrees, as typed; nothing while what is typed makes no numbers.
-    numbers: [Option<[f64; 2]>; 2],
+    /// Columns and rows, then places and degrees, as typed; nothing where what is typed is no number.
+    numbers: [[Option<f64>; 2]; 2],
     base: Option<Point2>,
     at: Option<Point2>,
 }
@@ -98,7 +99,7 @@ impl ArrayTool {
     /// The copies with the pointer at `at`; `None` before the base point is picked.
     fn motions(&self, at: Point2) -> Option<Result<Vec<Motion>, Fault>> {
         let whole = |n: f64| if n.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&n) { n as u32 } else { 0 };
-        let [a, b] = self.numbers[usize::from(self.round)].unwrap_or_default();
+        let [a, b] = self.numbers[usize::from(self.round)].map(Option::unwrap_or_default);
         if self.round {
             return Some(array::ring(at, whole(a), b));
         }
@@ -152,7 +153,7 @@ impl Tool for ArrayTool {
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match act {
-            Act::Text { text, .. } => self.numbers[usize::from(self.round)] = json::from_str(text).ok(),
+            Act::Text { text, .. } => self.numbers[usize::from(self.round)] = json::from_str(text).unwrap_or_default(),
             Act::Cycle => {
                 self.round = !self.round;
                 self.base = None;
@@ -173,6 +174,21 @@ impl Tool for ArrayTool {
 
     fn status(&self) -> Status {
         Status { selected: self.items.len(), choice: Some([usize::from(self.round), 2]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let ways = &["Grid", "Ring"];
+        let [a, b] = self.numbers[usize::from(self.round)];
+        if self.round {
+            return Talk::new("Pick the centre")
+                .number(&["count"], "Places", Number::count(a, 2))
+                .number(&["degrees"], "Degrees", Number::angle(b))
+                .way(&["base", "count"], "Way", 1, ways);
+        }
+        Talk::new("Pick a base point, then the place of the next copy across and up")
+            .number(&["columns"], "Columns", Number::count(a, 1))
+            .number(&["rows"], "Rows", Number::count(b, 1))
+            .way(&["spacing", "base"], "Way", 0, ways)
     }
 
     fn latching(&self) -> bool {

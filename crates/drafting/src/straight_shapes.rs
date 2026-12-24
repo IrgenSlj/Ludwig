@@ -11,6 +11,7 @@ use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const DEFAULT_SIDES: u16 = 6;
@@ -227,6 +228,25 @@ impl Tool for Shapes {
         let alternate =
             matches!(self.shape, Shape::SideHeight | Shape::Polygon { radius: PolygonRadius::Circumscribed, .. });
         Status { choice: Some([usize::from(alternate), 2]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let (wants, on) = match self.shape {
+            Shape::Corners => ("Pick opposite corners", 0),
+            Shape::SideHeight => ("Pick a side, then its height", 1),
+            Shape::Polygon { radius: PolygonRadius::Inscribed, .. } => ("Pick the centre, then a vertex", 0),
+            Shape::Polygon { .. } => ("Pick the centre, then a side midpoint", 1),
+        };
+        let talk = Talk::new(wants);
+        let Shape::Polygon { sides, .. } = self.shape else {
+            return talk.way(&["corners", "side_height"], "Way", on, &["Opposite corners", "Side and height"]);
+        };
+        let sides = Number::count(self.count_valid.then_some(f64::from(sides)), 3);
+        talk.way(&["vertex", "side_midpoint"], "Way", on, &["Vertex radius", "Midpoint radius"]).number(
+            &["sides"],
+            "Sides",
+            sides,
+        )
     }
 
     fn latching(&self) -> bool {

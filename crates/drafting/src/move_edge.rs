@@ -15,6 +15,7 @@ use ludwig_plane::edge::{self, Fault};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
 
@@ -251,6 +252,15 @@ impl Tool for MoveEdge {
             choice: Some([usize::from(self.both), 2]),
             ..Status::default()
         }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.edge {
+            Some(_) => "Pick where it goes to",
+            None => "Pick the edge to move",
+        };
+        let by = Number::length(self.distance).or_pointer();
+        Talk::new(wants).is(&["edges"], "Opposite edge too", self.both).number(&["by"], "Distance", by)
     }
 
     fn latching(&self) -> bool {

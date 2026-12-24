@@ -11,6 +11,7 @@ use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::num::{cos, sin};
 use ludwig_plane::snip::{self, Ring};
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Region, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -264,6 +265,14 @@ impl Tool for Cutter {
         self.line.clear();
         self.at = None;
         Outcome::clear()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.scissors {
+            true => "Cut right across the paper, or round for a window · Tab tears",
+            false => "Draw round a piece, or click in a closed shape · Tab tears",
+        };
+        Talk::new(wants).is(&["torn"], "Torn by hand", self.torn)
     }
 
     fn latching(&self) -> bool {

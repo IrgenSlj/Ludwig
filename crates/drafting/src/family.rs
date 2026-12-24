@@ -18,6 +18,7 @@ use ludwig_plane::curve::{Curve, Seg};
 use ludwig_plane::edge;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 
 type Vec2 = ludwig_math::vec::Vec2;
@@ -511,6 +512,14 @@ impl Tool for Measure {
     fn status(&self) -> Status {
         let choice = Some([usize::from(self.both), 2]);
         Status { selected: usize::from(self.stay.is_some()), choice, ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.stay {
+            Some(_) => "Pick the edge that goes, parallel to it",
+            None => "Pick the edge that stays, or an arc for its radius",
+        };
+        Talk::new(wants).is(&["both"], "About the middle", self.both)
     }
 
     fn latching(&self) -> bool {

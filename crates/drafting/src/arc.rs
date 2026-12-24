@@ -11,6 +11,7 @@ use ludwig_plane::build::{Side, arc_radius, arc_through};
 use ludwig_plane::curve::{Arc, Refusal};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 fn path(arc: Arc) -> Result<Path, Refusal> {
@@ -164,6 +165,22 @@ impl Tool for ArcTool {
 
     fn status(&self) -> Status {
         Status { choice: Some([self.mode, 4]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = [
+            "Pick the start, a point on the arc, then the end",
+            "Pick the start, centre, then end direction",
+            "Pick the start, centre, then end direction",
+            "Pick both ends, then the side and height of the bow",
+        ][self.mode];
+        let fields = &["through", "center", "start", "end", "ccw", "radius", "side"];
+        Talk::new(wants).way(
+            fields,
+            "Way",
+            self.mode,
+            &["Three points", "Counterclockwise", "Clockwise", "Bow on a chord"],
+        )
     }
 
     fn latching(&self) -> bool {

@@ -14,6 +14,7 @@ use ludwig_plane::parts;
 use ludwig_plane::path::{Path, Span};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 
 #[derive(Clone, Copy)]
@@ -317,6 +318,13 @@ pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&C
 }
 
 impl Tool for Operation {
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new(match self {
+            Operation::Trim => "Pick the portion to remove",
+            Operation::Extend => "Pick near the end to extend",
+        })
+    }
+
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         let (near, pick) = match *ev {
             Event::End { p, .. } => (p.at, true),

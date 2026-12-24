@@ -10,6 +10,7 @@ use ludwig_book::model::{Body, Construction, Place};
 use ludwig_book::paint;
 use ludwig_math::angle;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const NO_LINE: &str = "a construction line needs two points apart";
@@ -103,6 +104,14 @@ impl Tool for Liner {
 
     fn busy(&self) -> bool {
         self.from.is_some()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.one_way {
+            true => "Pick where it starts, then its direction · Tab for both ways",
+            false => "Pick a point, then the direction · Tab for one way",
+        };
+        Talk::new(wants).is(&["one_way"], "One way", self.one_way)
     }
 
     fn latching(&self) -> bool {

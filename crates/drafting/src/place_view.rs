@@ -14,6 +14,7 @@ use ludwig_book::paint::{self, SELECT};
 use ludwig_book::placed;
 use ludwig_book::scale::USUAL;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 const NO_FIGURE: &str = "the book has no figure yet: a sheet drawn in model mm";
@@ -197,6 +198,16 @@ impl Tool for PlaceView {
 
     fn status(&self) -> Status {
         Status { choice: Some([self.which, self.count]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        let names: Vec<String> = placed::figures(at.book).map(|s| s.head.name.clone()).collect();
+        if names.is_empty() {
+            return Talk::new("No figure to show yet: New figure, in the sheets, makes one");
+        }
+        Talk::new("Pick where the middle of the figure goes · the number is the N of 1:N · drag a box over a placed one to show only that part")
+            .of(&["figure"], "Figure", self.which.min(names.len() - 1), names)
+            .number(&["scale"], "Scale", Number::scale(self.scale))
     }
 
     fn latching(&self) -> bool {

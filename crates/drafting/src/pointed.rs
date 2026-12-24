@@ -18,6 +18,7 @@ use ludwig_book::model::{Anchor, Dimension, DimensionKind, ItemId, Number, Place
 use ludwig_book::paint;
 use ludwig_plane::snap::Snap;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 
 /// What a call reads and the hand's picks build.
@@ -244,6 +245,20 @@ impl Tool for Pointing {
 
     fn busy(&self) -> bool {
         !self.picks.is_empty() || self.typing.busy()
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        if self.typing.busy() {
+            return self.typing.talk(at);
+        }
+        if self.leader {
+            return Talk::new("Pick what it is about, then where the words stand");
+        }
+        let wants = match self.zero {
+            true => "Pick what counts as zero, the point, then where the mark stands",
+            false => "Pick the point, then where the mark stands",
+        };
+        Talk::new(wants).is(&["zero"], "From a zero I pick", self.zero)
     }
 
     fn latching(&self) -> bool {

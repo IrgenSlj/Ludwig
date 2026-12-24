@@ -9,6 +9,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::model::ItemId;
 use ludwig_math::angle;
 use ludwig_plane::place::Motion;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -197,6 +198,22 @@ impl Tool for Transform {
             selected: self.items.len(),
             choice: matches!(self.op, Operation::Mirror | Operation::Align).then_some([usize::from(self.other), 2]),
             ..Status::default()
+        }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        match self.op {
+            Operation::Move | Operation::Copy => Talk::new("Pick a base point, then a destination · Esc cancels"),
+            Operation::Rotate => Talk::new("Pick a pivot, then an angle from sheet +X · Esc cancels"),
+            Operation::Scale => Talk::new("Pick a pivot, then points at the original and desired distances"),
+            Operation::Mirror => {
+                Talk::new("Pick two points on the mirror axis").is(&["copy"], "Keep originals", self.other)
+            }
+            Operation::Align => Talk::new("Pick a point, where it goes, a second point, then the way it turns").is(
+                &["fit"],
+                "To size",
+                self.other,
+            ),
         }
     }
 

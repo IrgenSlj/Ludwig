@@ -9,6 +9,7 @@ use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 #[derive(Clone, Copy, Default)]
@@ -186,6 +187,25 @@ impl Tool for CircleTool {
 
     fn status(&self) -> Status {
         Status { choice: Some([self.mode.index(), 5]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = [
+            "Pick a centre, then a point on the circle",
+            "Pick both ends of a diameter",
+            "Pick three points on the circle",
+            "Pick both edges on the desired sides. Move or type the radius, then tap to place.",
+            "Pick three edges on the desired sides near the contacts.",
+        ][self.mode.index()];
+        let ways = &["Centre and radius", "Diameter", "Three points", "Two tangents and radius", "All three tangents"];
+        let talk = Talk::new(wants);
+        let talk = talk.way(&["center", "radius", "diameter", "through", "tangent"], "Way", self.mode.index(), ways);
+        match self.mode {
+            Mode::TangentRadius => {
+                talk.number(&["radius"], "Radius", Number::length(self.tangent.typed()).or_pointer())
+            }
+            _ => talk,
+        }
     }
 
     fn latching(&self) -> bool {

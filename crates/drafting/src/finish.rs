@@ -6,6 +6,7 @@ use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{End, How, Part, Rim, Shell};
 use ludwig_plane::path::Path as Laid;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
@@ -208,6 +209,19 @@ impl Tool for Finish {
 
     fn status(&self) -> Status {
         Status { choice: Some([self.way, OPEN.len()]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        let (what, of) =
+            (if self.rim { "size" } else { "wall" }, if at.solids { "the part" } else { "the outline of the part" });
+        let talk = Talk::new(format!("Type the {what}, then pick {of} · 0 takes it away"));
+        let size = Number::length(self.size);
+        if self.rim {
+            let ways = &["Front, rounded", "Front, cut off", "Back, rounded", "Back, cut off"];
+            return talk.number(&["round", "cut"], "Size", size).way(&["face", "round", "cut"], "Way", self.way, ways);
+        }
+        let ways = &["Front open", "Back open", "Both ends open", "Closed all round"];
+        talk.number(&["thick"], "Wall", size).way(&["open"], "Opening", self.way, ways)
     }
 
     fn latching(&self) -> bool {

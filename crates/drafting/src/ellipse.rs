@@ -11,6 +11,7 @@ use ludwig_plane::build;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 /// The ellipse whose first axis goes from `a`, its centre or, with `ends`, its one end, to `b`.
@@ -113,6 +114,15 @@ impl Tool for EllipseTool {
 
     fn status(&self) -> Status {
         Status { choice: Some([usize::from(self.ends), 2]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.ends {
+            true => "Pick both ends of an axis, then how wide it is",
+            false => "Pick the centre, the end of an axis, then how wide it is",
+        };
+        let fields = &["center", "axis_ends", "half_width"];
+        Talk::new(wants).way(fields, "Way", usize::from(self.ends), &["Centre first", "Axis first"])
     }
 
     fn latching(&self) -> bool {

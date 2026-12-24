@@ -12,6 +12,7 @@ use ludwig_plane::parts::stretch;
 use ludwig_plane::path::Path;
 use ludwig_plane::shapes::{self, How};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::{nearest, placed_path};
@@ -223,6 +224,14 @@ impl Tool for Combine {
             choice: Some([self.way, WAYS.len()]),
             ..Status::default()
         }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = match self.first {
+            None => "Pick the closed shape to keep · Tab for the way",
+            Some(_) => "Pick each other shape · Enter ends",
+        };
+        Talk::new(wants).way(&["how"], "Way", self.way, &["Together", "Without the others", "What they share"])
     }
 
     fn latching(&self) -> bool {

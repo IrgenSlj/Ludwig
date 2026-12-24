@@ -23,6 +23,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, Status, Tool};
 
 /// How far from the cursor a target may lie, in screen px.
@@ -316,6 +317,17 @@ impl Tool for Drafter {
 
     fn busy(&self) -> bool {
         self.live.is_some()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let talk = Talk::new(match self.shape {
+            Shape::Line => "Pick two points · right click finishes · C closes",
+            Shape::Smooth => "Pick the points it goes through · Enter ends · the first point closes it",
+            Shape::Polyline if self.bends().is_none() => "Pick the start, then the next vertex",
+            Shape::Polyline => "Pick the next vertex · right click finishes · C closes · Tab changes segment type",
+        });
+        let talk = if self.bends().is_some() { talk.now(&["tangent_ends"], "Tangent arc", self.tangent) } else { talk };
+        if self.closes() { talk.does(&["closed"], "Close") } else { talk }
     }
 
     fn latching(&self) -> bool {

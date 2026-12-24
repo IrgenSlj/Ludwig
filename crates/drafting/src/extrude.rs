@@ -13,6 +13,7 @@ use ludwig_book::{paint, placed};
 use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::placed_path;
@@ -139,6 +140,14 @@ fn moved(frame: Frame, origin: Point3) -> Frame {
     }
 }
 
+/// What a tool that makes a part says on a sheet that is no figure.
+pub(crate) const NO_FIGURE: &str =
+    "A part is made from a figure: open one in the sheets, or make one there with New figure";
+
+pub(crate) fn on_figure(at: &Where) -> bool {
+    at.book.sheet(at.sheet).is_some_and(ludwig_book::placed::is_figure)
+}
+
 pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(Extrude { depth: None, hover: None })
 }
@@ -198,6 +207,11 @@ impl Tool for Extrude {
 
     fn status(&self) -> Status {
         Status::default()
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        let wants = if on_figure(at) { "Type the depth, then pick the outline" } else { NO_FIGURE };
+        Talk::new(wants).number(&["depth"], "Depth", Number::length(self.depth))
     }
 
     fn latching(&self) -> bool {

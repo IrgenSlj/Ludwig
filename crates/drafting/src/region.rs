@@ -26,6 +26,7 @@ use ludwig_plane::graph::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -168,6 +169,10 @@ impl Tool for Boundary {
         }
     }
 
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new("Pick inside a closed shape to draw its edge")
+    }
+
     fn latching(&self) -> bool {
         false
     }
@@ -212,6 +217,10 @@ impl Tool for Area {
             parts.extend(paint::label(text, p + Vec2::new(em, 2.0 * em), cx.style.pen, cx.units_per_px));
         }
         Outcome::draft(Draft { parts, ..Draft::default() })
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new("Point inside a closed shape to read its area")
     }
 
     fn latching(&self) -> bool {

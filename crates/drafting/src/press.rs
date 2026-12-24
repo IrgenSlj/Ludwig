@@ -11,6 +11,7 @@ use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_book::pen::{Colour, Pen};
 use ludwig_book::screen::{self, Pulled};
 use ludwig_plane::snip::{self, Ring};
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -232,6 +233,11 @@ impl Tool for Press {
         self.line.clear();
         self.stencil = None;
         Outcome::clear()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let wants = "Pull the squeegee across a closed shape, or draw round one · Tab for dots";
+        Talk::new(wants).is(&["tone"], "In dots", self.dots)
     }
 
     fn latching(&self) -> bool {

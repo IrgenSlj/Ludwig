@@ -28,6 +28,7 @@ use ludwig_book::paint;
 use ludwig_math::{angle, num};
 use ludwig_plane::curve::Curve;
 use ludwig_plane::snap::{On, Snap};
+use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -360,13 +361,11 @@ impl Tool for Dimensioning {
         if self.typing.busy() {
             return self.typing.act(act, cx);
         }
-        match (act, self.cursor) {
-            (Act::Cycle, Some(p)) => {
-                self.cycle();
-                self.hover(p, cx)
-            }
-            _ => Outcome::default(),
+        if !matches!(act, Act::Cycle) {
+            return Outcome::default();
         }
+        self.cycle();
+        self.cursor.map_or_else(Outcome::default, |p| self.hover(p, cx))
     }
 
     fn status(&self) -> Status {
@@ -387,6 +386,27 @@ impl Tool for Dimensioning {
 
     fn busy(&self) -> bool {
         !self.picks.is_empty() || self.round.is_some() || self.typing.busy()
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        if self.typing.busy() {
+            return self.typing.talk(at);
+        }
+        let fields = &["measures"];
+        let ways: &[&str] = &["Radius", "Diameter", "Arc length"];
+        match self.round {
+            Some((_, arc)) => {
+                let ways = if arc { ways } else { &ways[..2] };
+                Talk::new("Pick where the number stands").way(fields, "Kind", self.curve, ways)
+            }
+            None => {
+                let wants = match self.points {
+                    ANGLE => "Pick the corner, a point on each side, then where the number stands",
+                    _ => "Pick two points, or a circle or an arc, then where the number stands",
+                };
+                Talk::new(wants).way(fields, "Kind", self.points, &["Level or upright", "Along the points", "Angle"])
+            }
+        }
     }
 
     fn latching(&self) -> bool {
