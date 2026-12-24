@@ -56,6 +56,22 @@ try {
   await on(tab, send, { do: 'undo' });
   await on(tab, send, { do: 'undo' });
   await until(tab, facts, (t) => t.includes('Clashes with Column') && !t.includes('Bench'), 'clash: without the bench there is no nearest part');
+  // More parts than have room under the model: one line with none picked, the picked one alone, and a fault is never hidden.
+  const id = (name) => JSON.parse(window.pad.pad.book()).parts.findLast((p) => p.name === name).meta.id;
+  // A call made past the page is seen by it at the next step it takes itself.
+  const seen = async () => (await on(tab, send, { do: 'undo' }), await on(tab, send, { do: 'redo' }));
+  await block('Bench', [[0, 500], [400, 900]]);
+  await block('Table', [[1000, 1500], [1800, 2300]]);
+  await seen();
+  await until(tab, facts, (t) => t.includes('Wall in one place') && !/Table|Column in|Bench in/.test(t), 'clash: of four parts the picked one alone is told');
+  await tab.click(1190, 790);
+  await until(tab, facts, (t) => t.trim() === '4 parts, all passed their checks. Pick one to read it.', 'clash: with none picked one line counts the parts');
+  await block('Stool', [[3000, 1500], [3400, 1900]]);
+  await on(tab, call, 'subtract', { part: await on(tab, id, 'Table'), with: [await on(tab, id, 'Bench')] });
+  await seen();
+  const fault = await until(tab, facts, (t) => t.startsWith('4 parts, 1 with a fault') && t.includes('Cut by Bench, which does not touch it'), 'clash: a part with a fault is told');
+  check(!/Wall|Column/.test(fault), `clash: and no part without one: ${fault}`);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 } finally {
   await close();
 }

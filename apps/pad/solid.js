@@ -8,6 +8,8 @@ import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
+/** As many parts as have room for their notes under the model. */
+const FEW = 3;
 /** The moves of the view, by the number the module takes (`Move::of`). */
 const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6 };
 /** Two of the places, by their order in `view::From::ALL`: what a view is called once it was turned. */
@@ -523,7 +525,8 @@ export class Solids {
 
   // ---- what is said
 
-  /** Each part with its size and volume, how they were measured, and apart from that whether the solid was checked. */
+  /** Each part with its size and volume, how they were measured, and apart from that whether the solid was checked. Of more
+   * parts than fit under the model only the picked one is told, and with none picked how many there are and which have a fault. */
   tell() {
     if (!this.rows.length) {
       this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path, or turn one with Revolve.';
@@ -544,9 +547,13 @@ export class Solids {
         ${withs(r)}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
     };
     const p = this.picked;
+    const many = this.rows.length > FEW;
+    const faulty = many && !p ? this.rows.filter((r) => !r.checked || r.apart?.length) : [];
+    const told = many ? (p ? this.rows.filter((r) => r.id === p.part) : faulty.slice(0, FEW)) : this.rows;
+    const count = many && !p ? `<p>${this.rows.length} parts, ${faulty.length ? `${faulty.length} with a fault${faulty.length > FEW ? `, the first ${FEW} of them here` : ''}` : 'all passed their checks'}. Pick one to read it.</p>` : '';
     const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
-    this.facts.innerHTML = `<ul>${this.rows.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
+    this.facts.innerHTML = `${count}<ul>${told.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
     this.about.show(this.on && p ? this.rows.find((r) => r.id === p.part) : null);
   }
 
