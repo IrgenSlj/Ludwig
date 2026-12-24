@@ -23,6 +23,7 @@ mod eyes;
 mod facts;
 mod families;
 mod figures;
+mod file;
 mod frames;
 mod free;
 mod golden;

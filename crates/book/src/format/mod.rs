@@ -114,7 +114,7 @@ fn check_constructions(book: &mut Book) {
 }
 
 /// An id that appears more than once, the least such in byte order.
-fn twice<'a>(ids: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+pub(crate) fn twice<'a>(ids: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let mut ids: Vec<&str> = ids.collect();
     ludwig_math::sorted::sort_by(&mut ids, |a, b| a.cmp(b));
     ids.windows(2).find(|w| w[0] == w[1]).map(|w| w[0])
