@@ -8,6 +8,9 @@
 use std::fmt;
 use std::path::Path;
 
+use ludwig_math::area::Span;
+use ludwig_math::vec::Point2;
+
 use crate::DVec2;
 use crate::placement::Placement;
 use crate::profile::Profile;
@@ -131,12 +134,17 @@ pub struct Bounds {
     pub max: [f64; 3],
 }
 
+/// What an edge follows from its start to its end.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CurveKind {
     Line,
-    Circle,
-    /// About the edge's centre, by its half axes: it runs from the long one to the short one.
+    Circle {
+        center: [f64; 3],
+        radius: f64,
+    },
+    /// By its half axes: it runs from the long one to the short one.
     Ellipse {
+        center: [f64; 3],
         long: [f64; 3],
         short: [f64; 3],
     },
@@ -145,14 +153,32 @@ pub enum CurveKind {
         near: [f64; 3],
         far: [f64; 3],
     },
+    /// A curve the kernel only gives a name.
     Other(String),
 }
 
 impl CurveKind {
+    pub fn radius(&self) -> Option<f64> {
+        if let Self::Circle { radius, .. } = self { Some(*radius) } else { None }
+    }
+
+    /// The same where a part stands: `p` places a point and `v` turns a direction.
+    pub fn placed(&self, p: impl Fn([f64; 3]) -> [f64; 3], v: impl Fn([f64; 3]) -> [f64; 3]) -> Self {
+        match *self {
+            Self::Line => Self::Line,
+            Self::Circle { center, radius } => Self::Circle { center: p(center), radius },
+            Self::Ellipse { center, long, short } => {
+                Self::Ellipse { center: p(center), long: v(long), short: v(short) }
+            }
+            Self::Cubic { near, far } => Self::Cubic { near: p(near), far: p(far) },
+            Self::Other(ref name) => Self::Other(name.clone()),
+        }
+    }
+
     pub fn as_str(&self) -> &str {
         match self {
             Self::Line => "line",
-            Self::Circle => "circle",
+            Self::Circle { .. } => "circle",
             Self::Ellipse { .. } => "ellipse",
             Self::Cubic { .. } => "cubic",
             Self::Other(s) => s,
@@ -167,8 +193,6 @@ pub struct EdgeInfo {
     pub start: [f64; 3],
     pub mid: [f64; 3],
     pub end: [f64; 3],
-    pub radius: Option<f64>,
-    pub center: Option<[f64; 3]>,
     pub length: f64,
 }
 
@@ -368,27 +392,10 @@ pub struct SeenLine {
     pub of: usize,
     pub faces: [usize; 2],
     /// In the view's own x and y.
-    pub ends: [[f64; 2]; 2],
-    pub course: SeenCourse,
+    pub ends: [Point2; 2],
+    /// How it goes from the one to the other: straight, or along a circle or an ellipse.
+    pub course: Span,
     pub hidden: bool,
-}
-
-/// How a line of a view goes from its one end to the other.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum SeenCourse {
-    Line,
-    /// About a centre, counter-clockwise or clockwise.
-    Arc {
-        center: [f64; 2],
-        ccw: bool,
-    },
-    /// Along an ellipse: `long` goes from its centre to an end of one axis, and the other axis is `ratio` times as long.
-    Ellipse {
-        center: [f64; 2],
-        long: [f64; 2],
-        ratio: f64,
-        ccw: bool,
-    },
 }
 
 /// How two shapes stand to each other, and at which two points when they do not overlap. Lengths are in mm.

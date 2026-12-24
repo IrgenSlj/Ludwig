@@ -24,33 +24,13 @@ const PARALLEL_COS: f64 = 1.0 - 1e-9;
 /// of the placement, far below any tolerance of the model.
 const ON_PLANE_MM: f64 = 1e-6;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum EdgeKind {
-    Line,
-    Arc,
-    /// About the edge's centre, by its half axes: it runs from the long one to the short one.
-    Ellipse {
-        long: [f64; 3],
-        short: [f64; 3],
-    },
-    /// By its two control points, the one its start points to first.
-    Cubic {
-        near: [f64; 3],
-        far: [f64; 3],
-    },
-    /// A curve the section reports without an analytic form; its polyline
-    /// passes through three exact points only.
-    Other,
-}
-
 /// One section edge in world coordinates.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CutEdge {
-    pub kind: EdgeKind,
+    pub kind: CurveKind,
     pub length_mm: f64,
-    pub radius_mm: Option<f64>,
-    pub center: Option<[f64; 3]>,
-    /// Display polyline from start to end, within [`ARC_CHORD_MM`] of an arc or an ellipse.
+    /// Display polyline from start to end, within [`ARC_CHORD_MM`] of an arc or an ellipse. A curve with no more than a
+    /// name has three exact points only.
     pub points: Vec<[f64; 3]>,
 }
 
@@ -158,7 +138,9 @@ fn same_plane(a: &SectionPlane, b: &SectionPlane) -> bool {
 fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
     let (n, o) = (DVec3::from_array(world.normal), DVec3::from_array(world.origin));
     let on = |p: &[f64; 3]| n.dot(DVec3::from_array(*p) - o).abs() <= ON_PLANE_MM;
-    loops.iter().all(|l| l.closed && l.edges.iter().all(|e| e.kind != EdgeKind::Other && e.points.iter().all(on)))
+    loops
+        .iter()
+        .all(|l| l.closed && l.edges.iter().all(|e| !matches!(e.kind, CurveKind::Other(_)) && e.points.iter().all(on)))
 }
 
 /// Carries kernel loops cut by `local` from the part's frame to where it stands.
@@ -185,43 +167,14 @@ fn world_edge(
     p: &impl Fn([f64; 3]) -> [f64; 3],
     v: &impl Fn([f64; 3]) -> [f64; 3],
 ) -> CutEdge {
-    match (&e.kind, e.radius, e.center) {
-        (CurveKind::Line, ..) => CutEdge {
-            kind: EdgeKind::Line,
-            length_mm: e.length,
-            radius_mm: None,
-            center: None,
-            points: vec![p(e.start), p(e.end)],
-        },
-        (CurveKind::Circle, Some(r), Some(c)) => CutEdge {
-            kind: EdgeKind::Arc,
-            length_mm: e.length,
-            radius_mm: Some(r),
-            center: Some(p(c)),
-            points: arc_points(c, e.start, e.mid, r, normal).into_iter().map(p).collect(),
-        },
-        (&CurveKind::Ellipse { long, short }, _, Some(c)) => CutEdge {
-            kind: EdgeKind::Ellipse { long: v(long), short: v(short) },
-            length_mm: e.length,
-            radius_mm: None,
-            center: Some(p(c)),
-            points: ellipse_points(c, [long, short], e.start, e.mid).into_iter().map(p).collect(),
-        },
-        (&CurveKind::Cubic { near, far }, ..) => CutEdge {
-            kind: EdgeKind::Cubic { near: p(near), far: p(far) },
-            length_mm: e.length,
-            radius_mm: None,
-            center: None,
-            points: cubic_points([e.start, near, far, e.end]).into_iter().map(p).collect(),
-        },
-        _ => CutEdge {
-            kind: EdgeKind::Other,
-            length_mm: e.length,
-            radius_mm: None,
-            center: None,
-            points: vec![p(e.start), p(e.mid), p(e.end)],
-        },
-    }
+    let points = match e.kind {
+        CurveKind::Line => vec![e.start, e.end],
+        CurveKind::Circle { center, radius } => arc_points(center, e.start, e.mid, radius, normal),
+        CurveKind::Ellipse { center, long, short } => ellipse_points(center, [long, short], e.start, e.mid),
+        CurveKind::Cubic { near, far } => cubic_points([e.start, near, far, e.end]),
+        CurveKind::Other(_) => vec![e.start, e.mid, e.end],
+    };
+    CutEdge { kind: e.kind.placed(p, v), length_mm: e.length, points: points.into_iter().map(p).collect() }
 }
 
 /// Samples the arc from `start` through `mid` in the plane with `normal`.
@@ -275,12 +228,10 @@ fn dimensions(loops: &[CutLoop]) -> Vec<Dimension> {
         for e in &l.edges {
             let mid = e.points[e.points.len() / 2];
             match e.kind {
-                EdgeKind::Arc => out.push(Dimension {
-                    kind: DimensionKind::Radius,
-                    value_mm: e.radius_mm.unwrap_or_default(),
-                    at: mid,
-                }),
-                EdgeKind::Line => {
+                CurveKind::Circle { radius, .. } => {
+                    out.push(Dimension { kind: DimensionKind::Radius, value_mm: radius, at: mid });
+                }
+                CurveKind::Line => {
                     let (a, b) = (DVec3::from_array(e.points[0]), DVec3::from_array(e.points[1]));
                     let dir = (b - a).normalize_or_zero();
                     let repeat = shown.iter().any(|(len, d)| {
@@ -295,7 +246,7 @@ fn dimensions(loops: &[CutLoop]) -> Vec<Dimension> {
                         });
                     }
                 }
-                EdgeKind::Ellipse { .. } | EdgeKind::Cubic { .. } | EdgeKind::Other => {}
+                CurveKind::Ellipse { .. } | CurveKind::Cubic { .. } | CurveKind::Other(_) => {}
             }
         }
     }
@@ -308,7 +259,7 @@ mod tests {
 
     fn line(a: [f64; 3], b: [f64; 3]) -> CutEdge {
         let length_mm = (DVec3::from_array(b) - DVec3::from_array(a)).length();
-        CutEdge { kind: EdgeKind::Line, length_mm, radius_mm: None, center: None, points: vec![a, b] }
+        CutEdge { kind: CurveKind::Line, length_mm, points: vec![a, b] }
     }
 
     #[test]
@@ -386,7 +337,7 @@ mod tests {
         assert!(is_exact(std::slice::from_ref(&good), &world));
         assert!(!is_exact(&[CutLoop { closed: false, ..good.clone() }], &world));
         let mut free = good.clone();
-        free.edges[1].kind = EdgeKind::Other;
+        free.edges[1].kind = CurveKind::Other("spline".into());
         assert!(!is_exact(&[good.clone(), free], &world));
         let mut off = good.clone();
         off.edges[2].points[0][2] = 45.0005;

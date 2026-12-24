@@ -35,6 +35,17 @@ pub enum Span {
     },
 }
 
+impl Span {
+    /// The same from the other end.
+    pub fn reversed(self) -> Span {
+        match self {
+            Span::Line => Span::Line,
+            Span::Arc { center, ccw } => Span::Arc { center, ccw: !ccw },
+            Span::Free { way } => Span::Free { way: way.reversed() },
+        }
+    }
+}
+
 /// Why a loop has no area.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LoopError {

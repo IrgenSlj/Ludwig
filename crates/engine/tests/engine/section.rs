@@ -5,8 +5,9 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
 use ludwig_book::{Point3, Vec3};
-use ludwig_engine::section::{DimensionKind, EdgeKind, Section};
+use ludwig_engine::section::{DimensionKind, Section};
 use ludwig_geometry::DVec3;
+use ludwig_geometry::kernel::CurveKind;
 use ludwig_geometry::kernel::SectionPlane;
 
 fn plane(origin: [f64; 3], normal: [f64; 3]) -> SectionPlane {
@@ -55,7 +56,7 @@ fn a_slanted_cut_is_exact_and_a_plane_that_meets_nothing_is_empty() {
     let cut = r.solids.section(&plane(o.to_array(), [0.3e9, -0.5e9, 0.2e9])).unwrap();
     assert!(cut.exact && cut.loops.iter().any(|l| l.place.0 == 0), "{:?}", cut.loops);
     let edges = || cut.loops.iter().flat_map(|l| &l.edges);
-    assert!(edges().all(|e| e.kind == EdgeKind::Line));
+    assert!(edges().all(|e| e.kind == CurveKind::Line));
     assert!(edges().flat_map(|e| &e.points).all(|q| (DVec3::from_array(*q) - o).dot(n).abs() < 1e-9));
     let none = r.solids.section(&plane([5000.0, 0.0, 0.0], [1.0, 0.0, 0.0])).unwrap();
     assert_eq!((none.loops.len(), none.dimensions.len(), none.exact), (0, 0, true));

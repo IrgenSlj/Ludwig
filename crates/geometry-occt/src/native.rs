@@ -168,19 +168,10 @@ fn err(operation: &str, e: cxx::Exception) -> KernelError {
 fn edge(e: ffi::EdgeOut) -> EdgeInfo {
     let kind = match e.kind.as_str() {
         "line" => CurveKind::Line,
-        "circle" => CurveKind::Circle,
+        "circle" if e.radius >= 0.0 => CurveKind::Circle { center: e.center, radius: e.radius },
         _ => CurveKind::Other(e.kind),
     };
-    let circle = e.radius >= 0.0;
-    EdgeInfo {
-        kind,
-        start: e.start,
-        mid: e.mid,
-        end: e.end,
-        radius: circle.then_some(e.radius),
-        center: circle.then_some(e.center),
-        length: e.length,
-    }
+    EdgeInfo { kind, start: e.start, mid: e.mid, end: e.end, length: e.length }
 }
 
 fn segs(profile: &Profile) -> Vec<ffi::Seg> {

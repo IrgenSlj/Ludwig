@@ -8,8 +8,8 @@ use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::{Shows, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
-use ludwig_engine::section::EdgeKind;
 use ludwig_engine::solids::{Face, Shape};
+use ludwig_geometry::kernel::CurveKind;
 use ludwig_geometry::kernel::SectionPlane;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Curve};
@@ -124,8 +124,8 @@ fn a_turned_part_is_cut_along_its_axis() {
     let [knob] = cut.loops.iter().filter(|l| l.part == pid("knob")).collect::<Vec<_>>()[..] else { panic!("{cut:?}") };
     assert!(cut.exact && knob.closed);
     let edges = &knob.edges;
-    let round: f64 = edges.iter().filter(|e| e.kind == EdgeKind::Arc).map(|e| e.length_mm).sum();
-    let straight: f64 = edges.iter().filter(|e| e.kind == EdgeKind::Line).map(|e| e.length_mm).sum();
+    let round: f64 = edges.iter().filter(|e| e.kind.radius().is_some()).map(|e| e.length_mm).sum();
+    let straight: f64 = edges.iter().filter(|e| e.kind == CurveKind::Line).map(|e| e.length_mm).sum();
     assert!((round - 20.0 * PI).abs() < 1e-9 && (straight - 100.0).abs() < 1e-9, "{edges:?}");
 }
 

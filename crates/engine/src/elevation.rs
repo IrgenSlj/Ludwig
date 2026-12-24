@@ -5,13 +5,14 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::{PartId, PlaceId, SheetId};
 use ludwig_book::section::Line;
 use ludwig_geometry::DVec3;
-use ludwig_geometry::kernel::{SeenCourse, SeenLine};
+use ludwig_geometry::kernel::SeenLine;
 use ludwig_geometry::placement::Placement;
+use ludwig_math::area::Span as Course;
+use ludwig_math::free::Way;
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Way;
 use ludwig_plane::path::{Path, Span};
 
-use ludwig_book::{Point2, Vec2};
+use ludwig_book::Point2;
 
 use crate::region::Refusal;
 use crate::solids::{Face, Solids};
@@ -68,17 +69,17 @@ fn called(face: &Face) -> String {
 
 /// The line from its left end, or its lower one, however the kernel runs it, so that what is measured on it stays.
 fn path(l: &SeenLine) -> Option<Path> {
-    let on = |[x, y]: [f64; 2]| Point2::new(x + 0.0, y + 0.0); // no zero below zero
+    let on = |p: Point2| Point2::new(p.x + 0.0, p.y + 0.0); // no zero below zero
     let [a, b] = l.ends.map(on);
     let turned = b.x.total_cmp(&a.x).then(b.y.total_cmp(&a.y)).is_lt();
     let (from, to) = if turned { (b, a) } else { (a, b) };
-    let span = match l.course {
-        SeenCourse::Line => Span::Line { to },
-        SeenCourse::Arc { center, ccw } => Span::Arc { center: on(center), to, ccw: ccw != turned },
-        SeenCourse::Ellipse { center, long, ratio, ccw } => {
-            let way = Way::Ellipse { center: on(center), long: Vec2::new(long[0], long[1]), ratio, ccw: ccw != turned };
-            Span::Free { way, to }
+    let span = match if turned { l.course.reversed() } else { l.course } {
+        Course::Line => Span::Line { to },
+        Course::Arc { center, ccw } => Span::Arc { center: on(center), to, ccw },
+        Course::Free { way: Way::Ellipse { center, long, ratio, ccw } } => {
+            Span::Free { way: Way::Ellipse { center: on(center), long, ratio, ccw }, to }
         }
+        Course::Free { way } => Span::Free { way, to },
     };
     Path::new(from, &[span], Tol::RESOLUTION).ok()
 }

@@ -310,7 +310,7 @@ fn an_arched_top_and_a_round_opening_follow_the_drawing() {
     near(measured(&r).volume_mm3, 63_457_819.064_210);
     // A cut shows the arc as an arc, with its radius.
     let cut = r.solids.section(&SectionPlane { origin: [0.0, 0.0, 45.0], normal: [0.0, 0.0, 1.0] }).unwrap();
-    let radii: Vec<f64> = cut.loops.iter().flat_map(|l| &l.edges).filter_map(|e| e.radius_mm).collect();
+    let radii: Vec<f64> = cut.loops.iter().flat_map(|l| &l.edges).filter_map(|e| e.kind.radius()).collect();
     assert!(cut.exact && radii.len() == 6 && radii.iter().all(|x| (x - 1275.0).abs() < 1e-9), "{radii:?}");
 
     let round = Circle::new(p(600.0, 700.0), 200.0, Tol::RESOLUTION).unwrap();

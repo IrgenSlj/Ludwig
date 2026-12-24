@@ -5,13 +5,13 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
 use ludwig_book::section::{Cut, Loop, views};
 use ludwig_book::{Point2, Vec2};
-use ludwig_geometry::kernel::{KernelAdapter, SectionPlane};
+use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{Path, Span};
 
 use crate::region::Refusal;
-use crate::section::{CutEdge, CutLoop, EdgeKind};
+use crate::section::{CutEdge, CutLoop};
 use crate::solids::Solids;
 
 const TOL: Tol = Tol::RESOLUTION;
@@ -85,22 +85,22 @@ fn path(of: &CutLoop, frame: &Frame) -> Option<Path> {
     };
     let start = on(of.edges.first()?.points.first()?)?;
     let mut spans = Vec::new();
-    for (i, CutEdge { kind, points, center, .. }) in of.edges.iter().enumerate() {
+    for (i, CutEdge { kind, points, .. }) in of.edges.iter().enumerate() {
         // The last ends where the first starts, to the bit.
         let to = if i + 1 == of.edges.len() { start } else { on(points.last()?)? };
-        spans.push(match (kind, center) {
-            (EdgeKind::Arc, Some(c)) => {
+        spans.push(match kind {
+            CurveKind::Circle { center: c, .. } => {
                 // The middle lies less than half a turn on.
                 let (center, from, mid) = (on(c)?, on(points.first()?)?, on(&points[points.len() / 2])?);
                 Span::Arc { center, to, ccw: (from - center).cross(mid - center) > 0.0 }
             }
-            (EdgeKind::Ellipse { long, short }, Some(c)) => {
+            CurveKind::Ellipse { center: c, long, short } => {
                 let (long, short) = (own(long), own(short));
                 let ratio = short.length() / long.length();
                 Span::Free { way: Way::Ellipse { center: on(c)?, long, ratio, ccw: long.cross(short) > 0.0 }, to }
             }
-            (EdgeKind::Cubic { near, far }, _) => Span::Free { way: Way::Cubic { a: on(near)?, b: on(far)? }, to },
-            _ => Span::Line { to },
+            CurveKind::Cubic { near, far } => Span::Free { way: Way::Cubic { a: on(near)?, b: on(far)? }, to },
+            CurveKind::Line | CurveKind::Other(_) => Span::Line { to },
         });
     }
     Path::new(start, &spans, TOL).ok()
@@ -108,7 +108,10 @@ fn path(of: &CutLoop, frame: &Frame) -> Option<Path> {
 
 /// The circle a loop is, however many arcs it is cut in.
 fn whole(of: &CutLoop, on: impl Fn(&[f64; 3]) -> Option<Point2>) -> Option<Circle> {
-    let round = |e: &CutEdge| Some((on(e.center.as_ref()?)?, e.radius_mm?));
+    let round = |e: &CutEdge| {
+        let CurveKind::Circle { center, radius } = &e.kind else { return None };
+        Some((on(center)?, *radius))
+    };
     let (center, radius) = round(of.edges.first()?)?;
     let near =
         |e: &CutEdge| round(e).is_some_and(|(c, r)| c.distance(center) <= TOL.mm() && (r - radius).abs() <= TOL.mm());

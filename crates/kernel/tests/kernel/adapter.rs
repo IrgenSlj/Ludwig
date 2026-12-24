@@ -1,14 +1,16 @@
 //! The kernel through Ludwig's 3D seam only, as the engine sees it.
 
 use ludwig_geometry::kernel::{
-    CurveKind, Deflection, FaceSource, KernelAdapter, KernelErrorCode, SectionPlane, SeenCourse, SeenLine, ShapeKey,
-    Shown, Surface, Validity,
+    CurveKind, Deflection, FaceSource, KernelAdapter, KernelErrorCode, SectionPlane, SeenLine, ShapeKey, Shown,
+    Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
+use ludwig_math::area::Span;
+use ludwig_math::free::Way;
 
 const DRAW: Deflection = Deflection { linear_mm: 0.1, angular_rad: 0.2 };
 
@@ -161,13 +163,13 @@ fn a_round_side_through_the_seam() {
     let edges = k.edges(shape).unwrap();
     let cut = k.section(shape, &SectionPlane { origin: [0.0, 0.0, 3.0], normal: [0.0, 0.0, 1.0] }).unwrap();
     assert_eq!((edges.len(), cut.len(), cut[0].edges.len()), (6, 1, 2));
-    let arcs: Vec<_> = edges.iter().chain(&cut[0].edges).filter(|e| e.kind == CurveKind::Circle).collect();
+    let arcs: Vec<_> = edges.iter().chain(&cut[0].edges).filter(|e| e.kind.radius().is_some()).collect();
     assert_eq!(arcs.len(), 3);
     for e in arcs {
         near(e.length, 5.0 * PI);
         near(e.mid[1], 5.0);
         near((e.start[0] - e.end[0]).abs(), 10.0);
-        assert_eq!((e.radius, e.center.map(|c| [c[0], c[1]])), (Some(5.0), Some([5.0, 0.0])));
+        assert!(matches!(e.kind, CurveKind::Circle { center: [5.0, 0.0, _], radius: 5.0 }), "{e:?}");
     }
     // Drawn with normals that turn round the side.
     let (coarse, fine) = (k.tessellate(shape, DRAW).unwrap(), Deflection { linear_mm: 1e-3, angular_rad: 0.2 });
@@ -249,7 +251,7 @@ fn what_it_cannot_do_it_says() {
     // A slanting cut is an ellipse, by its half axes.
     let cut = k.section(pin, &slant(1.0)).unwrap();
     let round: Vec<_> = cut[0].edges.iter().filter(|e| e.kind.as_str() == "ellipse").collect();
-    let CurveKind::Ellipse { long, short } = &round[0].kind else { panic!("{round:?}") };
+    let CurveKind::Ellipse { long, short, .. } = &round[0].kind else { panic!("{round:?}") };
     let near = |a: [f64; 3], long: f64| (DVec3::from_array(a).length() - long).abs() < 1e-9;
     assert!(round.len() == 1 && near(*long, 50.0f64.sqrt()) && near(*short, 5.0), "{round:?}");
     k.release(shape);
@@ -273,7 +275,7 @@ fn a_view_from_a_side_through_the_seam() {
             .iter()
             .filter(|l| l.of == of && l.hidden == hidden)
             .map(|l| {
-                let mut e = l.ends.map(|p| p.map(|v| v.round() as i64));
+                let mut e = l.ends.map(|p| [p.x, p.y].map(|v| v.round() as i64));
                 ludwig_math::sorted::sort_by(&mut e, Ord::cmp);
                 e
             })
@@ -291,7 +293,7 @@ fn a_view_from_a_side_through_the_seam() {
     // Each says which faces it lies between: the outline's first side is the front.
     let faces = k.faces(shape).unwrap();
     let front =
-        all.iter().find(|l| l.of == 0 && !l.hidden && l.ends.iter().all(|e| (e[1] - 95.0).abs() < 1e-9)).unwrap();
+        all.iter().find(|l| l.of == 0 && !l.hidden && l.ends.iter().all(|e| (e.y - 95.0).abs() < 1e-9)).unwrap();
     let mut of = front.faces.map(|f| faces[f].source.unwrap());
     ludwig_math::sorted::sort_by(&mut of, |a, b| {
         matches!(a, FaceSource::Side { .. }).cmp(&matches!(b, FaceSource::Side { .. }))
@@ -304,10 +306,10 @@ fn a_view_from_a_side_through_the_seam() {
     let lean =
         Placement::from_axes(DVec3::X, DVec3::new(0.0, 0.8, 0.6), DVec3::new(0.0, -0.6, 0.8), DVec3::Y * 90.0).unwrap();
     let all = k.seen(&[solid(shape, here), solid(round, lean)], &view).unwrap();
-    let ovals: Vec<_> = all.iter().filter(|l| matches!(l.course, SeenCourse::Ellipse { .. })).collect();
+    let ovals: Vec<_> = all.iter().filter(|l| matches!(l.course, Span::Free { .. })).collect();
     let right = |l: &&SeenLine| {
-        matches!(l.course, SeenCourse::Ellipse { long: [x, y], ratio, .. }
-            if (x.hypot(y) - 20.0).abs() < 1e-9 && (ratio - 0.6).abs() < 1e-9)
+        matches!(l.course, Span::Free { way: Way::Ellipse { long, ratio, .. } }
+            if (long.length() - 20.0).abs() < 1e-9 && (ratio - 0.6).abs() < 1e-9)
     };
     assert!(ovals.len() >= 3 && ovals.iter().all(right), "{ovals:?}");
 }

@@ -17,7 +17,7 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
-    SectionPlane, SeenCourse, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
+    SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -67,7 +67,7 @@ fn single(v: [f64; 3]) -> [f32; 3] {
 
 fn line(a: Point3, b: Point3) -> EdgeInfo {
     let (start, mid, end) = (xyz(a), xyz(a.lerp(b, 0.5)), xyz(b));
-    EdgeInfo { kind: CurveKind::Line, start, mid, end, radius: None, center: None, length: a.distance(b) }
+    EdgeInfo { kind: CurveKind::Line, start, mid, end, length: a.distance(b) }
 }
 
 /// Where an occurrence stands.
@@ -86,10 +86,8 @@ fn standing(at: &Placement) -> Transform {
 fn edge(a: Point3, b: Point3, arc: Option<&Arc3>) -> EdgeInfo {
     let Some(arc) = arc else { return line(a, b) };
     EdgeInfo {
-        kind: CurveKind::Circle,
+        kind: CurveKind::Circle { center: xyz(arc.circle.frame.origin), radius: arc.circle.radius },
         mid: xyz(arc.middle()),
-        radius: Some(arc.circle.radius),
-        center: Some(xyz(arc.circle.frame.origin)),
         length: arc.circle.radius * arc.sweep,
         ..line(a, b)
     }
@@ -99,9 +97,8 @@ fn edge(a: Point3, b: Point3, arc: Option<&Arc3>) -> EdgeInfo {
 fn bowed(a: Point3, b: Point3, arc: &OvalArc) -> EdgeInfo {
     let along = |v: Vec3| [v.x, v.y, v.z];
     EdgeInfo {
-        kind: CurveKind::Ellipse { long: along(arc.long), short: along(arc.short) },
+        kind: CurveKind::Ellipse { center: xyz(arc.center), long: along(arc.long), short: along(arc.short) },
         mid: xyz(arc.middle()),
-        center: Some(xyz(arc.center)),
         length: arc.length(),
         ..line(a, b)
     }
@@ -409,19 +406,11 @@ impl KernelAdapter for SolidKernel {
             self.views.remove(0);
         }
         self.views.push((*view, scene));
-        let flat = |p: Point2| [p.x, p.y];
         let line = |l: crate::seen::Seen| SeenLine {
             of: l.body,
             faces: l.faces,
-            ends: l.ends.map(flat),
-            course: match l.span {
-                Span::Line => SeenCourse::Line,
-                Span::Arc { center, ccw } => SeenCourse::Arc { center: flat(center), ccw },
-                Span::Free { way: Way::Ellipse { center, long, ratio, ccw } } => {
-                    SeenCourse::Ellipse { center: flat(center), long: [long.x, long.y], ratio, ccw }
-                }
-                Span::Free { way: Way::Cubic { .. } } => unreachable!("no view has a cubic"),
-            },
+            ends: l.ends,
+            course: l.span,
             hidden: l.hidden,
         };
         Ok(lines.into_iter().map(line).collect())
