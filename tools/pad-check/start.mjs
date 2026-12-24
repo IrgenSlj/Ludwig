@@ -89,6 +89,9 @@ try {
   await tab.open(url('pad'));
   await ready(tab);
   for (const [mode, tool] of [['Sketch', 'line'], ['Art', 'polyline']]) {
+    // On a busy computer the switch is drawn a moment after the page is ready.
+    const offered = () => [...document.querySelectorAll('#modes button')].map((b) => b.textContent);
+    await until(tab, offered, (all) => all.includes(mode), `the switch offers ${mode}`);
     await on(tab, (mode) => [...document.querySelectorAll('#modes button')].find((b) => b.textContent === mode).click(), mode);
     await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).name, (s) => s === mode, `the pad is in ${mode}`);
     const took = await on(tab, (tool) => [
