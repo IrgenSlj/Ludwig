@@ -7,7 +7,7 @@
 import { Painter } from './paint.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
-import { PLACES, SHAPES, SHAPE_FOR, boxes, edges, flat, named, plain, read, same, shaped } from './setup.js';
+import { PLACES, SHAPES, SHAPE_FOR, boxes, dragged, edges, flat, named, plain, read, same, shaped, straightened } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
 const STORE = 'ludwig.window/1';
@@ -44,7 +44,7 @@ export class Windows {
     this.own = []; // the set-ups a person made: `{ name, setup }`
     this.hidden = []; // those the view key does not offer: a shape's id, or `own:` and a name
     this.keys = new ViewKeys(doc, this);
-    this.lines = ['x', 'y'].map((of) => this.line(of));
+    this.lines = ['both', 'x', 'y', 'below', 'right'].map((of) => this.line(of)); // the first lies over the others
   }
 
   /** The book is there: the set-up of last time, or one view. */
@@ -377,23 +377,24 @@ export class Windows {
 
   /** A line between parts, which a drag moves and a double tap puts back. */
   line(of) {
-    const el = h('div', { class: `edge ${of}`, role: 'separator', 'aria-label': 'Line between views', title: 'Drag to size the views · double tap to put back', hidden: '' });
-    const move = (share) => {
-      this.now[of] = share;
+    const way = of === 'both' ? of : of === 'x' || of === 'below' ? 'x' : 'y';
+    const title = `Drag to size ${of === 'both' ? 'all four views' : 'the views beside it'} · double tap to put back`;
+    const el = h('div', { class: `edge ${way}`, role: 'separator', 'aria-label': 'Line between views', title, hidden: '' });
+    const lie = ({ x, y, below, right }) => {
+      Object.assign(this.now, { x, y, below, right });
       const own = this.own.find((o) => o.name === this.now.own); // a set-up of one's own keeps its sizes
-      if (own) own.setup[of] = share;
+      if (own) Object.assign(own.setup, { x, y, below, right });
       this.layout();
     };
-    let off = null; // from the pointer to the line, while it is held
-    const at = (e) => (of === 'x' ? e.clientX / innerWidth : e.clientY / innerHeight);
+    let held = null; // the set-up and the pointer as they were when it was taken
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
-      off = this.now[of] - at(e);
+      held = { setup: { ...this.now }, x: e.clientX, y: e.clientY };
     });
-    el.addEventListener('pointermove', (e) => off !== null && move(Math.max(0.05, Math.min(0.95, at(e) + off))));
-    for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => ((off = null), this.keep()));
-    el.addEventListener('dblclick', () => (move(SHAPES[this.now.shape][of]), this.keep()));
+    el.addEventListener('pointermove', (e) => held && lie(dragged(held.setup, of, [e.clientX - held.x, e.clientY - held.y], this.painter.canvas.clientWidth, this.painter.canvas.clientHeight)));
+    for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => ((held = null), this.keep()));
+    el.addEventListener('dblclick', () => (lie(straightened(this.now, of)), this.keep()));
     this.el.after(el);
     return { of, el };
   }

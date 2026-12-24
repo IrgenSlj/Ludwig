@@ -71,6 +71,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
   stand under it. Custom opens the views manager: set-ups of one's own, with a shape, a view for each part and a name. A
   double tap on the name gives the part the whole window, and again brings the last set-up back. The line between two parts
   drags; a double tap puts it back.
+- **Each edge its own way (V187, owner, 2026-12-24).** Of four parts an edge between two of them moves alone and its two neighbours follow. So
+  one of the two lines may be in two pieces, and the other is whole then: two rows with an edge each, or two columns. Within 8 px of the other
+  piece an edge catches into one line with it. Where the lines cross, a drag moves both. A double tap on a piece brings it in line. Rejected: both
+  lines in pieces at once, which leaves a hole in the middle or a part that lies over another.
 - **One part is worked in.** The pad stays the one writer with one tool. Every other 2D part follows: a sheet, a view and a
   scene of its own, fed from the same book. A press in another 2D part only chooses it, so no stray line is drawn. All 3D
   parts are painted by one graphics context from one upload. Rejected: a session for each part (two writers on one

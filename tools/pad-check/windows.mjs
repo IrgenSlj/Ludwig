@@ -135,6 +135,21 @@ try {
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,700,400 | Frame 700,0,500,400'), 'windows: a drag of the upright line sizes the parts');
   await tab.drag([300, 400], [300, 500]);
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,700,500'), 'windows: and of the level one');
+  // Each edge goes its own way: the row below kept its places, and moves alone too (V187).
+  const wide = () => window.pad.windows.parts.map((p) => p.box.join()).join(' ');
+  const lies = (boxes, is) => until(tab, wide, (b) => b === boxes, `windows: ${is}`);
+  await lies('0,0,700,500 700,0,500,500 0,500,600,300 600,500,600,300', 'the row below stays where it was');
+  await tab.drag([600, 650], [400, 650]);
+  await lies('0,0,700,500 700,0,500,500 0,500,400,300 400,500,800,300', 'and its edge moves alone');
+  check((await on(tab, () => JSON.parse(localStorage['ludwig.window/1']).now.below)) === 1 / 3, 'windows: the edges are kept');
+  await tab.drag([400, 650], [695, 650]);
+  await lies('0,0,700,500 700,0,500,500 0,500,700,300 700,500,500,300', 'near the edge above it catches into one line');
+  await tab.drag([700, 500], [600, 400]);
+  await lies('0,0,600,400 600,0,600,400 0,400,600,400 600,400,600,400', 'where the lines cross both move');
+  await tab.drag([900, 400], [900, 300]);
+  await lies('0,0,600,400 600,0,600,300 0,400,600,400 600,300,600,500', 'the level line moves in two pieces as well');
+  await tab.drag([600, 600], [500, 600]);
+  await lies('0,0,500,400 500,0,700,300 0,400,500,400 500,300,700,500', 'and the upright one is whole then');
   const { twice } = tab;
   await on(tab, () => document.querySelectorAll('.edge').forEach((e) => e.dispatchEvent(new MouseEvent('dblclick'))));
   await until(tab, parts, (p) => p.startsWith('Frame* 0,0,600,400'), 'windows: a double tap puts a line back');

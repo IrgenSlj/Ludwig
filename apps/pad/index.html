@@ -41,7 +41,10 @@ body.solid #values{display:none}
 .edge.y{cursor:row-resize}
 .edge.y::before{top:-.5px;height:1px;width:100%}
 .edge.y::after{top:-6px;height:12px;width:100%}
-.edge:hover::before{background:var(--ink)}
+.edge.both{cursor:move}
+.edge.both::before{left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;opacity:0}
+.edge.both::after{left:-9px;top:-9px;width:18px;height:18px}
+.edge:hover::before{background:var(--ink);opacity:1}
 .view-key{position:fixed;margin:calc(12px + var(--m)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:#F7F6F2D9;color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 .view-key:hover{background:#ECEAE3}
 .view-key.worked{background:var(--ink);color:#FDFCF8}
