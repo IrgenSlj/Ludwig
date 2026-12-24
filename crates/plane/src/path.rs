@@ -6,7 +6,6 @@
 //! Its data form, the start and the spans, is what a file keeps, and [`Path::spans`] gives it back unchanged.
 
 use crate::curve::{Arc, Circle, Curve, Free, Refusal, Seg, Way};
-use crate::nest;
 use ludwig_math::area;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -133,7 +132,7 @@ impl Path {
     /// path holds nothing.
     pub fn holds(&self, p: Point2) -> bool {
         let points: Vec<Point2> = self.curves.iter().map(|c| ends(c).0).collect();
-        let spans: Vec<_> = self.curves.iter().map(nest::span).collect();
+        let spans: Vec<_> = self.curves.iter().map(Curve::way).collect();
         self.closed() && area::loop_winding(&points, &spans, p) != 0
     }
 

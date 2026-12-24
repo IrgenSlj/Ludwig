@@ -8,7 +8,7 @@
 //! The nearest point is unique except from the centre of an arc or circle, where every point is equally near: there
 //! `nearest` answers `None` and the caller decides (a snap offers the centre itself).
 
-use ludwig_math::area::arc_sweep;
+use ludwig_math::area::{self, arc_sweep};
 pub use ludwig_math::curve::Refusal;
 pub use ludwig_math::free::{Free, Way};
 use ludwig_math::interval::Box2;
@@ -400,6 +400,15 @@ impl Curve {
             Curve::Arc(s) => Some((s.start, s.end)),
             Curve::Circle(_) => None,
             Curve::Free(s) => Some((s.start(), s.end())),
+        }
+    }
+
+    /// How it goes on from where it starts, as a loop of the maths has it.
+    pub fn way(&self) -> area::Span {
+        match self {
+            Curve::Arc(a) => area::Span::Arc { center: a.center, ccw: a.ccw },
+            Curve::Free(f) => area::Span::Free { way: f.way() },
+            _ => area::Span::Line,
         }
     }
 

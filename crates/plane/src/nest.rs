@@ -43,7 +43,7 @@ impl Outline {
         w.max = Point2::new(w.max.x.max(b.max.x), w.max.y.max(b.max.y));
         self.curves.push((c, b));
         self.corners.push(from);
-        self.spans.push(span(&c));
+        self.spans.push(c.way());
     }
 
     /// Adds the straight line to the start, where there is a gap; none for an outline of nothing.
@@ -148,13 +148,4 @@ pub fn outermost(outlines: &[&Outline], i: usize, tol: Tol) -> bool {
 fn near(a: &Box2, b: &Box2, tol: Tol) -> bool {
     let gap = tol.mm();
     a.min.x <= b.max.x + gap && b.min.x <= a.max.x + gap && a.min.y <= b.max.y + gap && b.min.y <= a.max.y + gap
-}
-
-/// A curve's span for the winding, from where the curve starts.
-pub(crate) fn span(c: &Curve) -> area::Span {
-    match c {
-        Curve::Arc(a) => area::Span::Arc { center: a.center(), ccw: a.ccw() },
-        Curve::Free(f) => area::Span::Free { way: f.way() },
-        _ => area::Span::Line,
-    }
 }

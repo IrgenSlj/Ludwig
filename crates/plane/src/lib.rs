@@ -22,6 +22,8 @@
 //!   the axes.
 //! - [`array`]: copies in rows and columns or round a centre, each from the original.
 //! - [`graph`]: the arrangement: curves cut at every meeting into vertices, exact edges and faces with their holes.
+//! - [`nest`]: what lies inside a closed outline.
+//! - [`gap`]: how far two curves are apart.
 //! - [`region`]: the face under a point as closed paths with its moments, and its question and answer as exact bytes
 //!   for the page's analysis module.
 //!
@@ -39,6 +41,7 @@ pub mod corner;
 pub mod curve;
 pub mod cut;
 pub mod edge;
+pub mod gap;
 pub mod graph;
 pub mod guide;
 pub mod hit;
