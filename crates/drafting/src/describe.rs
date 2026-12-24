@@ -1,6 +1,7 @@
 //! Describe: what a part is called, what it is in the building and what is known of it (PLAN K2e). In the page it is
 //! beside a part that is picked in 3D. The solid stays as it is.
 
+use crate::fields;
 use ludwig_book::about::{Props, Role, Said};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
@@ -8,10 +9,36 @@ use ludwig_book::layer::LayerDef;
 use ludwig_book::model::PlaceId;
 use ludwig_material::catalogue::Material;
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::Takes;
 
 use crate::combine::part;
 use crate::family::given;
 use crate::levels::named;
+
+/// What a program writes to call `describe`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "describe",
+    fields: &[
+        fields::PART,
+        (
+            "place",
+            r#"{"type":"integer","minimum":0,"description":"The number of one place of the part, as inspect gives it: what is said is of that one alone, and null has it as its part again. Omit it for all of them."}"#,
+        ),
+        fields::NAME,
+        fields::NUMBER,
+        fields::ROLE,
+        fields::MATERIAL,
+        fields::LAYER,
+        (
+            "on_level",
+            r#"{"type":["string","null"],"description":"The name of the level the part stands on. Omit it where the height of its foot tells; null has that tell again."}"#,
+        ),
+        (
+            "about",
+            r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"description":"Such as Fire rating or Supplier."},"to":{"type":["string","number","boolean","null"],"description":"A number with its unit is a measure: 30 min, 2.1 m, 0.18 W/m²K. null takes the property away."}},"required":["name","to"],"additionalProperties":false},"description":"What is known of the part, by name. Those not listed stay."}"#,
+        ),
+    ],
+};
 
 /// `{"name": "Fire rating", "to": "EI 30"}`; null takes it away. A list of them, as an agent's fields have fixed names.
 struct Change {

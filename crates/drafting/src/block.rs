@@ -3,6 +3,7 @@
 //! changes in every copy. What was drawn keeps its ids in the block, so a dimension on it goes on, read through the copy.
 
 use crate::call::curves;
+use crate::fields;
 use crate::refs::{CurveRef, Ref, TOL};
 use crate::tool::{picked, target};
 use crate::transform::carried_item;
@@ -19,8 +20,39 @@ use ludwig_book::placed;
 use ludwig_math::angle;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
+
+/// What a program writes to call `make_block`.
+pub(crate) const MAKE_BLOCK_TAKES: Takes =
+    Takes { id: "make_block", fields: &[fields::ITEMS, fields::BASE, fields::NAME] };
+
+/// What a program writes to call `place_block`.
+pub(crate) const PLACE_BLOCK_TAKES: Takes = Takes {
+    id: "place_block",
+    fields: &[
+        (
+            "block",
+            r#"{"type":"string","minLength":1,"description":"The name or sheet id of the block to place. It is a figure of its own: open it to change every copy."}"#,
+        ),
+        fields::AT,
+        fields::DEGREES,
+        (
+            "size",
+            r#"{"type":"number","exclusiveMinimum":0,"description":"How many times as large as drawn; 1 when left out."}"#,
+        ),
+        (
+            "mirrored",
+            r#"{"type":"boolean","description":"Mirrored across its own upright line first, then turned: a door that opens the other way."}"#,
+        ),
+        fields::TYPE,
+        fields::VALUES,
+    ],
+};
+
+/// What a program writes to call `take_apart`.
+pub(crate) const TAKE_APART_TAKES: Takes = Takes { id: "take_apart", fields: &[fields::ITEM] };
 
 const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm; on paper, Place view shows one";
 const NO_BLOCK: &str = "the book has no block to place here yet: Make block makes one from what is selected";

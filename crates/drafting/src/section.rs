@@ -7,6 +7,7 @@
 //! area on that paper (`Density`). A pick and a call find the face from the point alone, so they lay the same hatch
 //! to the bit.
 
+use crate::fields;
 use crate::region::{region, region_at};
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
@@ -15,8 +16,12 @@ use ludwig_book::model::{Body, Hatch, Pen};
 use ludwig_book::paint::{self, Geom, Part};
 use ludwig_material::catalogue::Material;
 use ludwig_plane::region::Region;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+
+/// What a program writes to call `hatch`.
+pub(crate) const TAKES: Takes = Takes { id: "hatch", fields: &[fields::AT, fields::MATERIAL] };
 
 /// The material a call names, or why it names none.
 fn material(name: &str) -> Result<Material, String> {

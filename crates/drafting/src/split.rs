@@ -1,6 +1,7 @@
 //! Split, by two picks and by call: a straight line of the figure cuts a part in two (PLAN K2f). Each half is a part with
 //! its own name. Both keep the outline and name the line, so both solids follow the drawing, and one undo makes them one.
 
+use crate::fields;
 use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -9,11 +10,29 @@ use ludwig_book::paint;
 use ludwig_plane::path::Path as Laid;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
 use crate::tool::APERTURE_PX;
+
+/// What a program writes to call `split`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "split",
+    fields: &[
+        fields::PART,
+        (
+            "by_line",
+            r#"{"type":"string","minLength":1,"description":"The id of one straight line on the figure the part is made from. It cuts upright and goes on past its ends; both halves follow it."}"#,
+        ),
+        (
+            "keep",
+            r#"{"enum":["left","right"],"description":"The side of the line, as it runs, that the part keeps: left when omitted. The other half is the new part, called name."}"#,
+        ),
+        fields::NAME,
+    ],
+};
 
 const IN_USE: &str = "another part is made with this one: split that one";
 const NO_LINE: &str = "pick one straight line across the part: Line draws it";

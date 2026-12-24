@@ -1,6 +1,7 @@
 //! Labels by call: text in the lettering, new at a point or said again (PLAN D1). By hand the text tool of a drawing
 //! mode types one ([`ludwig_sketchbook::tool::Writer`]).
 
+use crate::fields;
 use crate::refs::{Ref, TOL};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -8,7 +9,21 @@ use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, Note};
 use ludwig_book::typed::HIGH;
 use ludwig_plane::letter::{self, Unset};
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::{Field, Takes};
 use ludwig_sketchbook::{Point2, Vec2};
+
+const HEIGHT: Field = (
+    "height",
+    r#"{"type":"number","exclusiveMinimum":0,"description":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. Label a figure on the page that shows it: a view shows no text."}"#,
+);
+
+/// What a program writes to call `typewriter`.
+pub(crate) const TYPEWRITER_TAKES: Takes =
+    Takes { id: "typewriter", fields: &[fields::TEXT, HEIGHT, fields::START, fields::MIDDLE] };
+
+/// What a program writes to call `text`.
+pub(crate) const TEXT_TAKES: Takes =
+    Takes { id: "text", fields: &[fields::TEXT, HEIGHT, fields::START, fields::MIDDLE, fields::ITEM] };
 
 /// `{"text", "height", "start"}` or `"middle"` in its place: a label whose capitals are `height` high, its first
 /// line's base line starting at a point or its box centred on one. `{"item", "text"}`: a label says something else.

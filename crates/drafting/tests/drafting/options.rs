@@ -144,7 +144,8 @@ fn every_command_in_hand_says_what_it_wants() {
 
 #[test]
 fn each_field_of_a_call_is_an_option_of_the_hand_or_has_its_reason() {
-    let rows: BTreeMap<&str, &[&str]> = ARGUMENTS.rows.iter().copied().collect();
+    let names = |fields: &[(&'static str, &str)]| fields.iter().map(|(name, _)| *name).collect::<Vec<_>>();
+    let rows: BTreeMap<&str, Vec<&str>> = ARGUMENTS.rows.iter().map(|r| (r.id, names(r.fields))).collect();
     let mut options: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for (mode, e) in tools() {
         let mut r = ludwig(mode);

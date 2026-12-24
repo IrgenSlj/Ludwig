@@ -1,4 +1,5 @@
 //! Circle constructions shared by the call and pointer tool.
+use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{SAME, add, picked, target};
@@ -9,8 +10,27 @@ use ludwig_plane::build::{circle_diameter, circle_through};
 use ludwig_plane::curve::{Circle, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `circle`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "circle",
+    fields: &[
+        fields::CENTER,
+        fields::RADIUS,
+        (
+            "diameter",
+            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The diameter's two ends."}"##,
+        ),
+        fields::THROUGH,
+        (
+            "tangent",
+            r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":3,"description":"Curves it touches: two with a radius, or three."}"##,
+        ),
+    ],
+};
 
 #[derive(Clone, Copy, Default)]
 enum Mode {

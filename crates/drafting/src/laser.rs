@@ -2,6 +2,7 @@
 //! takes the beam off again; a line drawn by hand is burnt as it is drawn; and a closed shape is engraved from within.
 //! How it looks is the book's (`ludwig_book::burn`).
 
+use crate::fields;
 use ludwig_book::burn::Burn;
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, Pattern};
@@ -11,6 +12,7 @@ use ludwig_book::model::{self, Body, Fill, Hatch, Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_book::pen::{Pen, Size};
 use ludwig_plane::snip::{self, Ring};
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -19,6 +21,26 @@ use crate::lamp;
 use crate::paper::shape;
 use crate::refs::{self, Ref, TOL};
 use crate::tool::APERTURE_PX;
+
+/// What a program writes to call `laser`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "laser",
+    fields: &[
+        fields::ITEM,
+        fields::REFS,
+        fields::CLOSED,
+        fields::AT,
+        (
+            "job",
+            r#"{"type":"string","enum":["cut","score","engrave"],"description":"Cut is through, along the line; score is a thin line into the face; engrave burns an area away, or a line."}"#,
+        ),
+        (
+            "engraving",
+            r#"{"type":"string","enum":["shallow","medium","deep"],"description":"How deep an engraving goes. Power and speed are set at the machine."}"#,
+        ),
+        fields::OFF,
+    ],
+};
 
 const NO_LINE: &str = "tap a line or a label, or draw one";
 const NO_AREA: &str = "tap in a closed shape, on a line or a label, or draw one";

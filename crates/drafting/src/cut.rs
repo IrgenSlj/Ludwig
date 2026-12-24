@@ -14,8 +14,21 @@ use ludwig_plane::parts;
 use ludwig_plane::path::{Path, Span};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::{Field, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
+
+const PICK: Field = ("pick", r##"{"$ref":"#/$defs/pick"}"##);
+const BOUNDARIES: Field = (
+    "boundaries",
+    r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"description":"The curves to cut at; every other curve when left out."}"##,
+);
+
+/// What a program writes to call `trim`.
+pub(crate) const TRIM_TAKES: Takes = Takes { id: "trim", fields: &[PICK, BOUNDARIES] };
+
+/// What a program writes to call `extend`.
+pub(crate) const EXTEND_TAKES: Takes = Takes { id: "extend", fields: &[PICK, BOUNDARIES] };
 
 #[derive(Clone, Copy)]
 enum Operation {

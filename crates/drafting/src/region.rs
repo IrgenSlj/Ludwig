@@ -14,6 +14,7 @@
 //! does not link the arrangement: it asks its host, whose analysis module answers in exact bytes (11.4a), and says
 //! so until that module has loaded.
 
+use crate::fields;
 use crate::refs::{Curves, Ref, TOL};
 use crate::tool::add;
 use ludwig_book::edit::Edit;
@@ -25,10 +26,17 @@ use ludwig_plane::curve::{Curve, Refusal as CurveRefusal};
 use ludwig_plane::graph::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
+
+/// What a program writes to call `boundary`.
+pub(crate) const BOUNDARY_TAKES: Takes = Takes { id: "boundary", fields: &[fields::AT] };
+
+/// What a program writes to call `area`.
+pub(crate) const AREA_TAKES: Takes = Takes { id: "area", fields: &[fields::AT] };
 
 /// A host's answer to a region or offset question, all in exact bytes (`ludwig_plane::region` and `offset`), or `None`
 /// while it cannot answer.

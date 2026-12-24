@@ -1,12 +1,41 @@
 //! Layers by call (PLAN R2b): one is made, changed or removed by its name, items are laid on it, and a placed view leaves
 //! it out or shows it. By hand all of it is in the list of layers.
 
+use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
 use ludwig_book::layer::{LayerDef, LayerId, Own, mm};
 use ludwig_book::model::{Body, ItemId};
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::Takes;
+
+/// What a program writes to call `layer`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "layer",
+    fields: &[
+        fields::LAYER,
+        fields::NAME,
+        (
+            "kind",
+            r#"{"enum":["none","wall","door","window","stair","structure","furniture","site","axis","dimension","text","hatch"],"description":"What lies on it. New dimensions, text and hatches find the layer of their kind by themselves."}"#,
+        ),
+        (
+            "weight",
+            r#"{"type":"integer","minimum":1,"maximum":211,"description":"How wide its lines are on paper, in hundredths of a mm: 13, 18, 25, 35, 50, 70 and 100 are usual."}"#,
+        ),
+        ("dash", r#"{"enum":["solid","dashed","dotted","dash_dot"]}"#),
+        fields::COLOUR,
+        (
+            "hidden",
+            r#"{"type":"boolean","description":"Not shown where it is drawn. With view: that view leaves it out."}"#,
+        ),
+        ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#),
+        fields::ITEMS,
+        fields::VIEW,
+        fields::REMOVE,
+    ],
+};
 
 /// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "locked", "name", "items": [ids]}` makes the layer or
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.

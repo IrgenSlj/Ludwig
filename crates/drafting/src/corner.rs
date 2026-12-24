@@ -1,6 +1,7 @@
 //! Typed and pointer corner edits over the same resolved paths.
 
 use crate::cut::{Piece, nearest, placed_path};
+use crate::fields;
 use crate::length::Length;
 use crate::refs::{CurveRef, TOL};
 use crate::tool::{APERTURE_PX, add_in};
@@ -15,9 +16,27 @@ use ludwig_plane::curve::{Curve, Refusal};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::{Field, Takes};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
+
+const PICKS: Field = ("picks", r##"{"type":"array","items":{"$ref":"#/$defs/pick"},"minItems":2,"maxItems":2}"##);
+
+/// What a program writes to call `fillet`.
+pub(crate) const FILLET_TAKES: Takes = Takes { id: "fillet", fields: &[PICKS, fields::RADIUS] };
+
+/// What a program writes to call `chamfer`.
+pub(crate) const CHAMFER_TAKES: Takes = Takes {
+    id: "chamfer",
+    fields: &[
+        PICKS,
+        (
+            "setbacks",
+            r#"{"type":"array","items":{"type":"number","exclusiveMinimum":0},"minItems":2,"maxItems":2,"description":"Along the first pick's curve, then the second's."}"#,
+        ),
+    ],
+};
 
 /// The length it starts with, in mm on the drawing's paper: 250 mm at 1:50.
 const START: f64 = 5.0;

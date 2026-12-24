@@ -1,16 +1,54 @@
 //! Shell and Rim, by one pick and by call: a part is hollowed out to a wall, and the edges round either of its ends are rounded
 //! or cut off (PLAN K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
 
+use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{End, How, Part, Rim, Shell};
 use ludwig_plane::path::Path as Laid;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::combine::{live, outline, part, under};
 use crate::length::Length;
+
+/// What a program writes to call `shell`.
+pub(crate) const SHELL_TAKES: Takes = Takes {
+    id: "shell",
+    fields: &[
+        fields::PART,
+        (
+            "thick",
+            r#"{"type":"number","minimum":0,"description":"How thick the wall is that stays, in mm, inside the faces as drawn; zero makes the part solid again."}"#,
+        ),
+        (
+            "open",
+            r#"{"type":"array","items":{"enum":["front","back"]},"description":"The ends with no wall. The back lies on the figure's plane, the front is towards the viewer: the top of what a plan draws. Closed all round when left out."}"#,
+        ),
+    ],
+};
+
+/// What a program writes to call `rim`.
+pub(crate) const RIM_TAKES: Takes = Takes {
+    id: "rim",
+    fields: &[
+        fields::PART,
+        (
+            "face",
+            r#"{"enum":["front","back"],"description":"The end whose edges all change, round its holes too. The back lies on the figure's plane, the front is towards the viewer: the top of what a plan draws."}"#,
+        ),
+        (
+            "round",
+            r#"{"type":"number","minimum":0,"description":"The radius in mm; zero leaves the edges as drawn. The outline has no sharp corner: fillet it first."}"#,
+        ),
+        (
+            "cut",
+            r#"{"type":"number","minimum":0,"description":"How far from the edge the slope begins on both sides, in mm; zero leaves the edges as drawn. Sharp corners are fine."}"#,
+        ),
+    ],
+};
 
 const SIZE: &str = "type a size first; zero takes it away";
 const TURNED: &str = "a turned part has no rim to ease: round the corner of its outline";

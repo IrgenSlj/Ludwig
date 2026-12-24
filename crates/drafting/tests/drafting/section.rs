@@ -157,7 +157,7 @@ fn an_unknown_material_and_a_point_in_no_face_are_refused() {
 
 #[test]
 fn the_material_argument_names_the_catalogue() {
-    let schema = ARGUMENTS.fields.iter().find(|(name, _)| *name == "material").unwrap().1;
+    let schema = ARGUMENTS.rows.iter().flat_map(|r| r.fields).find(|(name, _)| *name == "material").unwrap().1;
     let names: Vec<String> = Material::ALL.iter().map(|m| format!("\"{}\"", m.name())).collect();
     assert!(schema.contains(&format!("[{}]", names.join(","))), "{schema}");
 }

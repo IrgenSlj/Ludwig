@@ -1,6 +1,7 @@
 //! Ellipse, by three points and by call (F3): the centre or one end of an axis, an axis's end, then how far the curve
 //! goes to the side of that axis.
 
+use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{SAME, add, picked, target};
@@ -11,8 +12,25 @@ use ludwig_plane::build;
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `ellipse`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "ellipse",
+    fields: &[
+        fields::CENTER,
+        (
+            "axis_ends",
+            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":1,"maxItems":2,"description":"One end of an axis of the ellipse with its center, or both ends without it."}"##,
+        ),
+        (
+            "half_width",
+            r#"{"type":"number","exclusiveMinimum":0,"description":"How far the ellipse goes to either side of that axis."}"#,
+        ),
+    ],
+};
 
 /// The ellipse whose first axis goes from `a`, its centre or, with `ends`, its one end, to `b`.
 fn made(ends: bool, a: Point2, b: Point2, half: f64) -> Result<Path, Refusal> {

@@ -2,6 +2,7 @@
 //! from. It is on no page, view or print.
 
 use crate::call::curves;
+use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::tool::{picked, target};
 use ludwig_book::edit::Edit;
@@ -10,8 +11,20 @@ use ludwig_book::model::{Body, Construction, Place};
 use ludwig_book::paint;
 use ludwig_math::angle;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `construction_line`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "construction_line",
+    fields: &[
+        fields::FROM,
+        fields::TO,
+        fields::DEGREES,
+        ("one_way", r#"{"type":"boolean","description":"From its point on, not both ways."}"#),
+    ],
+};
 
 const NO_LINE: &str = "a construction line needs two points apart";
 

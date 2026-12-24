@@ -2,6 +2,7 @@
 //! Scissors part the paper that lies uppermost under a line, or cut a window where the line comes round. Tab tears instead.
 //! What is cut is an exact outline (`ludwig_plane::snip`); how it looks is the book's (`ludwig_book::collage`).
 
+use crate::fields;
 use ludwig_book::collage::{self, Craft};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
@@ -10,11 +11,32 @@ use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::num::{cos, sin};
 use ludwig_plane::snip::{self, Ring};
+use ludwig_sketchbook::tool::catalogue::{Field, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Region, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 use crate::refs::{Ref, TOL};
+
+const TORN: Field = ("torn", r#"{"type":"boolean","description":"Torn by hand along that line, not cut."}"#);
+
+/// What a program writes to call `cut_paper`.
+pub(crate) const CUT_PAPER_TAKES: Takes = Takes {
+    id: "cut_paper",
+    fields: &[
+        fields::REFS,
+        fields::AT,
+        (
+            "paper",
+            r#"{"enum":["white","black","red","orange","yellow","green","blue","pink","kraft","newsprint","rose_tissue","sky_tissue"],"description":"From the drawer; tissue is seen through."}"#,
+        ),
+        TORN,
+    ],
+};
+
+/// What a program writes to call `scissors`.
+pub(crate) const SCISSORS_TAKES: Takes =
+    Takes { id: "scissors", fields: &[fields::REFS, fields::CLOSED, TORN, fields::ITEM] };
 
 pub(crate) const EMPTY: &str = "there is nothing inside that line: bring it round";
 const WHOLE: &str = "the paper stays in one piece: cut right across it";

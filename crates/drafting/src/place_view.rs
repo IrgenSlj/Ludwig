@@ -3,6 +3,7 @@
 //! view"); the view only names it, so each view of it follows every change. It may show a part of the figure alone: a box
 //! dragged over a placed one, or `within` in the call.
 
+use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::tool::{picked, target};
 use ludwig_book::edit::Edit;
@@ -14,8 +15,31 @@ use ludwig_book::paint::{self, SELECT};
 use ludwig_book::placed;
 use ludwig_book::scale::USUAL;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `place_view`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "place_view",
+    fields: &[
+        (
+            "figure",
+            r#"{"type":"string","minLength":1,"description":"The id of a sheet whose units are model_mm. The view shows it and follows its changes."}"#,
+        ),
+        fields::SCALE,
+        fields::MIDDLE,
+        (
+            "within",
+            r#"{"type":["array","null"],"items":{"type":"number"},"minItems":4,"maxItems":4,"description":"Only this part of the figure: a box [least x, least y, most x, most y] in its model mm, as a measurement gives it. With view, given alone with it: that placed view shows this part, null all of it again."}"#,
+        ),
+        (
+            "titled",
+            r#"{"type":"boolean","description":"Whether the figure's name and the scale are written under what the view shows, and follow both. Omit for true on a new view."}"#,
+        ),
+        fields::VIEW,
+    ],
+};
 
 const NO_FIGURE: &str = "the book has no figure yet: a sheet drawn in model mm";
 const NOT_PAPER: &str = "a view lies on paper with no scale of its own, as the scale is the view's; edit_paper with the scale null makes a page so";

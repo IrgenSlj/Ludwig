@@ -3,6 +3,7 @@
 //! seen through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
 
 use crate::cut::placed_path;
+use crate::fields;
 use crate::look::{Look, find_edge};
 use crate::refs::{CurveRef, TOL};
 use ludwig_book::edit::Edit;
@@ -15,9 +16,26 @@ use ludwig_plane::edge::{self, Fault};
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
+
+/// What a program writes to call `move_edge`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "move_edge",
+    fields: &[
+        (
+            "edges",
+            r##"{"type":"array","items":{"$ref":"#/$defs/curve"},"minItems":1,"description":"Edges of one path, straight or arcs. They move together, an arc about its centre to another radius, and the edges beside them grow or shrink on their own lines."}"##,
+        ),
+        (
+            "by",
+            r#"{"type":"number","description":"How far, in the sheet's units: above zero out of a closed path, or to the left of an open one as it runs; below zero the other way. Both sides of an opening by 10 make it 20 wider about its centre."}"#,
+        ),
+        fields::VIEW,
+    ],
+};
 
 const NO_OPPOSITE: &str = "this path has no single edge opposite; move one edge at a time";
 

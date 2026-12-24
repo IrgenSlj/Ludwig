@@ -2,12 +2,43 @@
 //! same call is made beside the places to look from, in 3D. And what the view in hand shows of the solids (V155), by hand in
 //! the list of views.
 
+use crate::fields;
 use crate::section_line;
 use ludwig_book::dress::Dress;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::{EyeDef, Stand};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::Takes;
+
+/// What a program writes to call `view`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "view",
+    fields: &[
+        (
+            "kept",
+            r#"{"type":"string","minLength":1,"description":"The name of a view of the solids that the project keeps: a new one with stand, or one kept before."}"#,
+        ),
+        (
+            "stand",
+            r#"{"type":"object","properties":{"middle":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"The point of the model in the middle of the view, x, y, z in mm; z is up."},"turn":{"type":"number","description":"Degrees the eye stands round the upright axis from +x: -90 looks along +y."},"tilt":{"type":"number","minimum":-90,"maximum":90,"description":"Degrees the eye stands above the middle: 90 looks straight down."},"height":{"type":"number","exclusiveMinimum":0,"description":"How many mm of the model show from top to bottom, at the middle."},"perspective":{"type":"boolean","description":"Omit for a parallel view."}},"required":["middle","turn","tilt","height"],"additionalProperties":false,"description":"Where the solids are looked at from."}"#,
+        ),
+        (
+            "dress",
+            r#"{"type":"object","properties":{"style":{"enum":["paper","white","see-through","lines","element"]},"by":{"type":"string","minLength":1,"description":"For element, what its colours go by: role, material, layer, level or the name of a property. Omit for role."},"figures":{"type":"boolean","description":"Whether the lines drawn on the plans, sections and elevations are seen in their place among the solids. Omit for false."}},"required":["style"],"additionalProperties":false,"description":"What the solids look like in a kept view. Omit it on a new one for paper."}"#,
+        ),
+        fields::NAME,
+        fields::REMOVE,
+        (
+            "beyond",
+            r#"{"type":"boolean","description":"Whether the section or floor plan in hand shows what lies beyond its cut, not the cut alone. Given without kept."}"#,
+        ),
+        (
+            "hidden_lines",
+            r#"{"type":"boolean","description":"Whether the section, elevation or floor plan in hand shows, dashed, the lines that are hidden from there; true shows what lies beyond the cut too. Given without kept."}"#,
+        ),
+    ],
+};
 
 /// `{"kept": "From the street", "stand": {"middle": [x, y, z], "turn", "tilt", "height", "perspective"}}` keeps a view, or
 /// has the kept one of that name look from there; `"name"` calls it otherwise, and `"dress": {"style", "by"}` says what the solids

@@ -1,5 +1,6 @@
 //! Exact arc commands and their pointer constructions.
 
+use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{SAME, add, picked, target};
@@ -12,8 +13,23 @@ use ludwig_plane::build::{Side, arc_radius, arc_through};
 use ludwig_plane::curve::{Arc, Refusal};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `arc`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "arc",
+    fields: &[
+        fields::THROUGH,
+        fields::CENTER,
+        fields::START,
+        ("end", r##"{"$ref":"#/$defs/ref"}"##),
+        ("ccw", r#"{"type":"boolean","description":"Counter-clockwise from start to end."}"#),
+        fields::RADIUS,
+        fields::SIDE,
+    ],
+};
 
 fn path(arc: Arc) -> Result<Path, Refusal> {
     let span = Span::Arc { center: arc.center(), to: arc.end(), ccw: arc.ccw() };

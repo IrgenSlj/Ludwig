@@ -1,11 +1,34 @@
 //! The title block by call: the words of the strip at the page's bottom right (PLAN D1b). By hand they are typed in the
 //! sheet's settings. The strip itself is drawn from the sheet ([`ludwig_book::title`]).
 
+use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::title::{self, FIELDS};
 use ludwig_plane::letter::{self, Unset};
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::Takes;
+
+/// What a program writes to call `title_block`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "title_block",
+    fields: &[
+        (
+            "studio",
+            r#"{"type":"string","description":"Whose drawing it is. Studio, project and drawn_by are typed on one page: left empty, a page shows those of the book's first page that has them. The scale and the paper's size are read from the page."}"#,
+        ),
+        ("project", r#"{"type":"string"}"#),
+        ("drawn_by", r#"{"type":"string"}"#),
+        fields::NUMBER,
+        ("revision", r#"{"type":"string"}"#),
+        (
+            "date",
+            r#"{"type":"string","description":"As it is to be read, such as 2026-12-22. Ask the person rather than guess it."}"#,
+        ),
+        ("title", r#"{"type":"string","minLength":1,"description":"What the drawing shows. It is the sheet's name."}"#),
+        fields::REMOVE,
+    ],
+};
 
 const NOT_PAPER: &str = "a title block stands on paper with a size; edit_paper gives a page one";
 

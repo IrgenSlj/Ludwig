@@ -1,6 +1,7 @@
 //! The look a page prints in, by call (PLAN P1): one is made or changed by its name, and the page shown in it. The drawing
 //! keeps its colours whatever a look says.
 
+use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::{Kind, LayerId};
@@ -9,6 +10,32 @@ use ludwig_book::model::Book;
 use ludwig_book::prints::{Base, How, Of, Print, PrintDef};
 use ludwig_book::starts;
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::Takes;
+
+/// What a program writes to call `print_look`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "print_look",
+    fields: &[
+        (
+            "look",
+            r#"{"type":["string","null"],"description":"The name of the print look this page prints in; one not there yet is made. Omit it to change the one the page has. null prints the page as drawn."}"#,
+        ),
+        (
+            "rest",
+            r#"{"enum":["black","grey","drawn"],"description":"How all that but does not name prints. A new look's is black."}"#,
+        ),
+        (
+            "but",
+            r##"{"type":"array","minItems":1,"items":{"type":"object","properties":{"layer":{"type":"string","description":"A layer's name. It beats its kind."},"kind":{"enum":["wall","door","window","stair","structure","furniture","site","axis","dimension","text","hatch"]},"colour":{"type":["string","null"],"description":"As #rrggbb, drawn for the colour it is drawn in, or null to print as the rest."}},"required":["colour"],"additionalProperties":false},"description":"What prints otherwise, a layer or a kind of layer each. What the look said of others stays. The drawing keeps its colours."}"##,
+        ),
+        fields::NAME,
+        (
+            "legend",
+            r#"{"type":"boolean","description":"Whether the page has a legend, in its bottom right corner over the title block: a sample and the name of each layer on it that its look prints otherwise."}"#,
+        ),
+        fields::REMOVE,
+    ],
+};
 
 /// A line as a call gives it: what it is about, and how that prints.
 struct Line {

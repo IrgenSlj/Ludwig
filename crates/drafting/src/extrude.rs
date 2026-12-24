@@ -2,6 +2,7 @@
 //! plane (PLAN L4). The closed paths that lie in the outline are its holes. The part only names the paths, so the solid
 //! follows every change of the drawing, and one undo takes both back.
 
+use crate::fields;
 use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
@@ -13,12 +14,28 @@ use ludwig_book::{paint, placed};
 use ludwig_plane::hit::hits;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 
 use crate::cut::placed_path;
 use crate::refs::TOL;
 use crate::tool::APERTURE_PX;
+
+/// What a program writes to call `extrude`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "extrude",
+    fields: &[
+        fields::OUTLINE,
+        (
+            "depth",
+            r#"{"type":"number","exclusiveMinimum":0,"description":"How far the solid goes from the figure's plane, in model mm."}"#,
+        ),
+        fields::HOLES,
+        fields::NAME,
+        fields::ORIGINS,
+    ],
+};
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm";
 const NO_DEPTH: &str = "type the depth: a number above zero";

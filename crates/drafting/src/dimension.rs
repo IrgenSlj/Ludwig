@@ -19,6 +19,7 @@
 //! points; aligned after Tab; an angle after another, its vertex, a point on each arm and then its place, the
 //! angle the one its place lies in. Where a length cannot be measured, the pad's number field opens on it.
 
+use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{CurveRef, Curves, Ref, TOL};
 use ludwig_book::edit::Edit;
@@ -28,9 +29,37 @@ use ludwig_book::paint;
 use ludwig_math::{angle, num};
 use ludwig_plane::curve::Curve;
 use ludwig_plane::snap::{On, Snap};
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
+
+/// What a program writes to call `dimension`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "dimension",
+    fields: &[
+        fields::VIEW,
+        (
+            "measures",
+            r#"{"enum":["angle","radius","diameter","arc_length"],"description":"A round dimension, a its centre. Left out, it is straight."}"#,
+        ),
+        fields::A,
+        ("b", r##"{"$ref":"#/$defs/ref","description":"The second point measured; on the curve of a round one."}"##),
+        (
+            "c",
+            r##"{"$ref":"#/$defs/ref","description":"An angle's second arm, counter-clockwise from b's; an arc length's end, counter-clockwise from b."}"##,
+        ),
+        (
+            "line",
+            r##"{"$ref":"#/$defs/ref","description":"A point the dimension line passes through, off the points; where a round one's number stands."}"##,
+        ),
+        (
+            "along",
+            r#"{"type":"integer","description":"Measure along this direction, in whole degrees counter-clockwise from +x: a linear dimension. Left out, it is aligned with its points."}"#,
+        ),
+        fields::TEXT,
+    ],
+};
 
 /// What a call reads and the hand's picks build.
 struct Args {

@@ -1,10 +1,16 @@
 //! Levels by call (G2, V156): a height gets a name, by which the parts that stand on it are found.
 
+use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::level::{Level, LevelDef};
 use ludwig_book::model::Book;
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::catalogue::Takes;
+
+/// What a program writes to call `level`.
+pub(crate) const TAKES: Takes =
+    Takes { id: "level", fields: &[fields::NAME, fields::LEVEL, fields::RENAME, fields::REMOVE] };
 
 /// The level of that name, or what to say when there is none.
 pub(crate) fn named<'a>(book: &'a Book, name: &str) -> Result<&'a Level, String> {

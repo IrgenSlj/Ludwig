@@ -179,12 +179,20 @@ pub enum Quantity {
 pub struct Arguments {
     /// How a point reference is written, in words.
     pub references: &'static str,
-    /// Each argument field a row reads, with its JSON Schema (2020-12): one meaning per name in the catalogue.
-    pub fields: &'static [(&'static str, &'static str)],
     /// A JSON object of the shared schemas the fields name as `{"$ref": "#/$defs/<name>"}`.
     pub parts: &'static str,
-    /// Each callable row and the fields it reads; the row itself says which combinations it takes.
-    pub rows: &'static [(&'static str, &'static [&'static str])],
+    /// Each callable row and what it takes, in the catalogue's order.
+    pub rows: &'static [Takes],
+}
+
+/// A field of a call and its JSON Schema (2020-12): one meaning per name in the catalogue.
+pub type Field = (&'static str, &'static str);
+
+/// What one callable row takes; the row itself says which combinations.
+#[derive(Clone, Copy, Debug)]
+pub struct Takes {
+    pub id: &'static str,
+    pub fields: &'static [Field],
 }
 
 /// Plugs are the same when their ids are: a factory has no identity to compare.

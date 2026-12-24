@@ -4,6 +4,7 @@
 //! family is a block with named values"), so a person or a program can say each one otherwise.
 
 use crate::cut::{nearest, placed_path};
+use crate::fields;
 use crate::look::Look;
 use crate::refs::{CurveRef, Curves, TOL};
 use crate::tool::APERTURE_PX;
@@ -18,8 +19,41 @@ use ludwig_plane::curve::{Curve, Seg};
 use ludwig_plane::edge;
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, GUIDE, Outcome, Status, Tool};
+
+/// What a program writes to call `named_value`.
+pub(crate) const NAMED_VALUE_TAKES: Takes = Takes {
+    id: "named_value",
+    fields: &[
+        fields::NAME,
+        (
+            "across",
+            r##"{"type":"array","minItems":1,"maxItems":2,"items":{"$ref":"#/$defs/curve"},"description":"What the value is measured on: two parallel straight edges of the open block, first the one that stays and then the one that goes, or one arc or circle for its radius."}"##,
+        ),
+        (
+            "both",
+            r#"{"type":"boolean","description":"Both edges go half the way each, so the middle stays, as a window about its middle."}"#,
+        ),
+        (
+            "moves",
+            r##"{"type":"array","minItems":1,"items":{"type":"object","properties":{"item":{"type":"string"},"span":{"type":"integer","minimum":0},"by":{"type":"number","description":"An edge: how far out of a closed path, or to the left of an open one, for each mm the value grows."},"end":{"enum":["first","last"],"description":"A free end of an open path."},"along":{"$ref":"#/$defs/point","description":"An end, or without one the whole item: how far it goes for each mm."}},"required":["item"],"additionalProperties":false},"description":"What goes along with the value. Leave it out to have it worked out from the drawing: what lies past the middle slides, what crosses it stretches, a door's swing and leaf grow."}"##,
+        ),
+        ("least", r#"{"type":["number","null"],"description":"The least a copy may have; null for no limit."}"#),
+        ("most", r#"{"type":["number","null"],"description":"The most a copy may have; null for no limit."}"#),
+        fields::RENAME,
+        fields::REMOVE,
+    ],
+};
+
+/// What a program writes to call `block_type`.
+pub(crate) const BLOCK_TYPE_TAKES: Takes =
+    Takes { id: "block_type", fields: &[fields::TYPE, fields::VALUES, fields::RENAME, fields::REMOVE] };
+
+/// What a program writes to call `copy_type`.
+pub(crate) const COPY_TYPE_TAKES: Takes =
+    Takes { id: "copy_type", fields: &[fields::ITEMS, fields::TYPE, fields::VALUES] };
 
 type Vec2 = ludwig_math::vec::Vec2;
 

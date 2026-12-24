@@ -1,6 +1,7 @@
 //! Array by pick and by call: copies of the selection in rows and columns, or round a centre (`docs/PLANE.md` M10).
 
 use crate::call::why;
+use crate::fields;
 use crate::mark;
 use crate::operator::carry_selection;
 use crate::refs::{self, TOL};
@@ -12,9 +13,27 @@ use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::ItemId;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
+
+/// What a program writes to call `array`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "array",
+    fields: &[
+        fields::ITEMS,
+        ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
+        ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),
+        (
+            "spacing",
+            r#"{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2,"description":"From one column to the next along x, then from one row to the next along y, in the sheet's units. One row or one column alone follows both as a slanted line."}"#,
+        ),
+        fields::BASE,
+        fields::COUNT,
+        fields::DEGREES,
+    ],
+};
 
 /// The preview draws this many items at most; the array still makes them all.
 const SHOWN: usize = 1_000;

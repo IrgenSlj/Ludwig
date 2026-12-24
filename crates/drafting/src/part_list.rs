@@ -3,6 +3,7 @@
 //! ([`ludwig_book::list`]). In the sheet's settings each kind is put on the page or taken off by the same call.
 
 use crate::family::given;
+use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::tool::{picked, target};
 use ludwig_book::about::Role;
@@ -13,8 +14,23 @@ use ludwig_book::json::{Fields, Value};
 use ludwig_book::list::{self, List};
 use ludwig_book::model::{Book, Sheet, SheetId};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `part_list`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "part_list",
+    fields: &[
+        fields::ROLE,
+        (
+            "asks",
+            r#"{"type":"object","properties":{"name":{"type":["string","null"]},"number":{"type":["string","null"]},"role":{"type":["string","null"]},"material":{"type":["string","null"],"description":"By its catalogue name, such as LW-CONCRETE."},"layer":{"type":["string","null"]},"level":{"type":["string","null"]},"props":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string","minLength":1},"to":{"type":["string","number","boolean","null"]}},"required":["name","to"],"additionalProperties":false},"description":"Properties, such as Fire rating, each with what it is to say."}},"additionalProperties":false,"description":"Which parts, where role alone does not say it: each fact with what it is to say, and null where it is to say nothing. A place of a part may answer where its other places do not."}"#,
+        ),
+        fields::AT,
+        fields::REMOVE,
+    ],
+};
 
 const NOT_PAPER: &str = "a list of parts stands on paper with a size; edit_paper gives a page one";
 const NO_PART: &str = "the book has no part to list yet: Extrude makes one";

@@ -20,6 +20,7 @@ mod dimension;
 mod ellipse;
 mod extrude;
 mod family;
+mod fields;
 mod figure;
 mod finish;
 mod floor_plan;

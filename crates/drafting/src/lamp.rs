@@ -1,6 +1,7 @@
 //! Neon and LEDs, by hand and by call (PLAN A3). A line drawn by hand becomes a smooth tube, and a tap on a line that is
 //! there, or on a label, lights it: a second tap puts it out. How it shines is the book's (`ludwig_book::light`).
 
+use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::light::{self, Light};
@@ -10,11 +11,34 @@ use ludwig_book::pen::Pen;
 use ludwig_plane::path::Path;
 use ludwig_plane::smooth::{smooth, telling};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::{Field, Takes};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
 use crate::refs::{self, Ref, TOL};
 use crate::tool::APERTURE_PX;
+
+const GLOW: Field = (
+    "glow",
+    r#"{"enum":["red","ruby","gold","green","turquoise","blue","violet","pink","warm_white","cool_white"],"description":"The colour of the light; red is neon's own."}"#,
+);
+
+/// What a program writes to call `neon`.
+pub(crate) const NEON_TAKES: Takes =
+    Takes { id: "neon", fields: &[fields::REFS, fields::CLOSED, fields::ITEM, GLOW, fields::OFF] };
+
+/// What a program writes to call `leds`.
+pub(crate) const LEDS_TAKES: Takes = Takes {
+    id: "leds",
+    fields: &[
+        fields::REFS,
+        fields::CLOSED,
+        fields::ITEM,
+        GLOW,
+        ("apart", r#"{"type":"boolean","description":"Lamps one by one on a wire, not a strip."}"#),
+        fields::OFF,
+    ],
+};
 
 const NO_LINE: &str = "draw the tube, or tap a line or a label to light it";
 

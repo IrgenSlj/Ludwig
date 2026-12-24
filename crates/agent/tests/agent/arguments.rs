@@ -8,6 +8,7 @@ use ludwig_drafting::ARGUMENTS;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
+use std::collections::{BTreeMap, BTreeSet};
 
 fn pad() -> Pad {
     let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
@@ -46,15 +47,11 @@ fn the_catalogue_and_its_arguments_name_the_same_rows_and_fields() {
     let mut pad = pad();
     let doc = PadDocument::new(&mut pad);
     let callable: Vec<_> = ludwig_agent::port::Document::rows(&doc).iter().map(|r| r.id).collect();
-    let described: Vec<_> = ARGUMENTS.rows.iter().map(|(id, _)| *id).collect();
+    let described: Vec<_> = ARGUMENTS.rows.iter().map(|r| r.id).collect();
     assert_eq!(callable, described);
-    let fields: Vec<_> = ARGUMENTS.fields.iter().map(|(name, _)| *name).collect();
-    for name in &fields {
-        assert!(ARGUMENTS.rows.iter().any(|(_, f)| f.contains(name)), "`{name}` is read by no row");
-        assert_eq!(fields.iter().filter(|n| *n == name).count(), 1, "`{name}` has one meaning");
-    }
-    for (row, names) in ARGUMENTS.rows {
-        assert!(names.iter().all(|n| fields.contains(n)), "{row}");
+    let mut meanings = BTreeMap::new();
+    for (name, schema) in ARGUMENTS.rows.iter().flat_map(|r| r.fields) {
+        assert_eq!(meanings.entry(*name).or_insert(schema), &schema, "`{name}` has one meaning");
     }
     let parts: Value = serde_json::from_str(ARGUMENTS.parts).unwrap();
     let kinds: Vec<_> = ludwig_drafting::call::reference_kinds().collect();
@@ -65,7 +62,8 @@ fn the_catalogue_and_its_arguments_name_the_same_rows_and_fields() {
 fn propose_serves_one_closed_args_whose_fields_name_their_rows() {
     let input = Table::new(&ARGUMENTS).input(&PROPOSE);
     let args = &input["properties"]["args"];
-    assert_eq!(args["properties"].as_object().unwrap().len(), ARGUMENTS.fields.len());
+    let names: BTreeSet<_> = ARGUMENTS.rows.iter().flat_map(|r| r.fields).map(|(name, _)| *name).collect();
+    assert_eq!(args["properties"].as_object().unwrap().len(), names.len());
     assert_eq!(args["properties"]["radius"]["description"], "Rows: circle, arc, fillet.");
     assert_eq!(
         args["properties"]["refs"]["description"],

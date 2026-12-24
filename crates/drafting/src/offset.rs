@@ -2,6 +2,7 @@
 //! region with its islands made narrower or wider (PLAN F2).
 
 use crate::cut::{nearest, placed_path};
+use crate::fields;
 use crate::length::Length;
 use crate::refs::TOL;
 #[cfg(not(feature = "analysis"))]
@@ -20,9 +21,25 @@ use ludwig_plane::path::Path;
 use ludwig_plane::shapes::How;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
 use std::borrow::Cow;
+
+/// What a program writes to call `offset`.
+pub(crate) const TAKES: Takes = Takes {
+    id: "offset",
+    fields: &[
+        fields::ITEM,
+        fields::AT,
+        fields::SIDE,
+        ("distance", r#"{"type":"number","exclusiveMinimum":0,"description":"In the sheet's units."}"#),
+        (
+            "join",
+            r#"{"enum":["miter","round","bevel"],"description":"How the outer side of a corner is filled; miter, sharp, when left out."}"#,
+        ),
+    ],
+};
 
 /// The length it starts with, in mm on the drawing's paper: 250 mm at 1:50.
 const START: f64 = 5.0;

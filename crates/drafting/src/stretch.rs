@@ -1,6 +1,7 @@
 //! Stretch, by hand and by call (PLAN F2): every corner and end in a window goes by one vector, and the lines between a corner that goes
 //! and one that stays follow. What lies wholly in the window moves; a dimension follows the edges it was laid on.
 
+use crate::fields;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Window;
@@ -8,6 +9,7 @@ use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{self, Body, Item, ItemId, Place};
 use ludwig_book::paint;
 use ludwig_plane::edge::pulled;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
@@ -17,6 +19,9 @@ use crate::cut::{placed_path, refusal};
 use crate::mark;
 use crate::refs::TOL;
 use crate::tool::{picked, target};
+
+/// What a program writes to call `stretch`.
+pub(crate) const TAKES: Takes = Takes { id: "stretch", fields: &[fields::CORNERS, fields::BASE, fields::TARGET] };
 
 const NOTHING: &str = "no corner and no end lies in the window";
 

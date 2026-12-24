@@ -2,14 +2,19 @@
 //! as a figure of its own. The host's engine cuts it, in the same step and after every change of the parts, as it does a
 //! section; the outlines that were drawn stay as they are (decision "A floor plan is cut from the solids").
 
+use crate::fields;
 use crate::section_line::{Kind, make, ready};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{self, Shows};
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, Tool};
+
+/// What a program writes to call `floor_plan`.
+pub(crate) const TAKES: Takes = Takes { id: "floor_plan", fields: &[fields::LEVEL, fields::NAME] };
 
 /// How high over its floor a plan is cut until someone says otherwise, in mm: through the doors and most windows.
 const USUAL: f64 = 1000.0;

@@ -18,6 +18,7 @@ pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool};
 use crate::check;
 use crate::port::{Document, Query, Refusal, Scope};
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 
 static TOOLS: [Tool; 5] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT];
 
@@ -120,10 +121,14 @@ impl Table {
         let mut input: Value = serde_json::from_str(tool.input).expect("a tool's input schema is JSON (tested)");
         if tool.name == PROPOSE.name || tool.name == MEASURE.name {
             let mut fields = Map::new();
-            for &(name, schema) in self.arguments.fields {
+            let mut read_by: BTreeMap<&str, (&str, Vec<&str>)> = BTreeMap::new();
+            for row in self.arguments.rows {
+                for &(name, schema) in row.fields {
+                    read_by.entry(name).or_insert((schema, Vec::new())).1.push(row.id);
+                }
+            }
+            for (name, (schema, rows)) in read_by {
                 let mut field = self.field(name, schema);
-                let rows: Vec<_> =
-                    self.arguments.rows.iter().filter(|(_, f)| f.contains(&name)).map(|(r, _)| *r).collect();
                 let said =
                     field.get("description").and_then(Value::as_str).map(|d| format!("{d} ")).unwrap_or_default();
                 field["description"] = json!(format!("{said}Rows: {}.", rows.join(", ")));
@@ -136,8 +141,8 @@ impl Table {
         }
         if tool.name == INSPECT.name {
             // The one question, written as the rows that read it write it.
-            let asks = self.arguments.fields.iter().find(|(name, _)| *name == "asks");
-            if let Some((name, schema)) = asks {
+            let mut fields = self.arguments.rows.iter().flat_map(|row| row.fields);
+            if let Some((name, schema)) = fields.find(|(name, _)| *name == "asks") {
                 input["properties"][name] = self.field(name, schema);
             }
         }
@@ -280,8 +285,8 @@ impl Table {
         let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
         let row = a.text("row")?.ok_or_else(|| bad("`row`: required"))?;
         let call_args = a.0.get("args").filter(|v| v.is_object()).ok_or_else(|| bad("`args`: required, an object"))?;
-        if let Some(&(_, names)) = self.arguments.rows.iter().find(|(id, _)| *id == row) {
-            let fields: Map<_, _> = names.iter().map(|&n| (n.to_owned(), self.field_named(n))).collect();
+        if let Some(takes) = self.arguments.rows.iter().find(|r| r.id == row) {
+            let fields: Map<_, _> = takes.fields.iter().map(|(n, s)| ((*n).to_owned(), self.field(n, s))).collect();
             let schema = json!({"type": "object", "properties": fields, "additionalProperties": false});
             check::check_at(Some(&self.parts), &schema, call_args, "args").map_err(bad)?;
         }
@@ -296,13 +301,9 @@ impl Table {
         Ok(Scope { session, revision, sheet: sheet.to_owned() })
     }
 
-    fn fields_of(&self, row: &str) -> &'static [&'static str] {
-        self.arguments.rows.iter().find(|(id, _)| *id == row).map_or(&[], |(_, fields)| fields)
-    }
-
-    fn field_named(&self, name: &str) -> Value {
-        let schema = self.arguments.fields.iter().find(|(n, _)| *n == name).map_or("{}", |(_, s)| s);
-        self.field(name, schema)
+    fn fields_of(&self, row: &str) -> Vec<&'static str> {
+        let takes = self.arguments.rows.iter().find(|r| r.id == row);
+        takes.map_or_else(Vec::new, |r| r.fields.iter().map(|(name, _)| *name).collect())
     }
 
     fn field(&self, name: &str, schema: &str) -> Value {

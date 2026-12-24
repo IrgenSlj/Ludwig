@@ -10,6 +10,7 @@
 //! picked first.
 
 use crate::dimension::{add, kept};
+use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{Ref, TOL};
 use ludwig_book::edit::Edit;
@@ -18,8 +19,28 @@ use ludwig_book::model::{Anchor, Dimension, DimensionKind, ItemId, Number, Place
 use ludwig_book::paint;
 use ludwig_plane::snap::Snap;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `leader`.
+pub(crate) const LEADER_TAKES: Takes =
+    Takes { id: "leader", fields: &[fields::VIEW, fields::A, fields::AT, fields::TEXT] };
+
+/// What a program writes to call `level_mark`.
+pub(crate) const LEVEL_MARK_TAKES: Takes = Takes {
+    id: "level_mark",
+    fields: &[
+        fields::VIEW,
+        fields::A,
+        fields::AT,
+        (
+            "zero",
+            r##"{"$ref":"#/$defs/ref","description":"A point of a curve whose height counts as zero; left out, the figure's own zero."}"##,
+        ),
+        fields::TEXT,
+    ],
+};
 
 /// What a call reads and the hand's picks build.
 struct Args {

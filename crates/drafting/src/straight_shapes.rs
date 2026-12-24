@@ -1,5 +1,6 @@
 //! Rectangle and regular polygon commands over the same constructors for typed and pointer input.
 
+use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::tool::{add, picked, target};
@@ -11,8 +12,37 @@ use ludwig_plane::build::{PolygonRadius, rectangle, rectangle_from_side, regular
 use ludwig_plane::curve::Refusal;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::Takes;
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+
+/// What a program writes to call `rectangle`.
+pub(crate) const RECTANGLE_TAKES: Takes = Takes {
+    id: "rectangle",
+    fields: &[
+        fields::CORNERS,
+        (
+            "side_height",
+            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Two ends of a side, then a point that sets the height and the side it lies on."}"##,
+        ),
+    ],
+};
+
+/// What a program writes to call `polygon`.
+pub(crate) const POLYGON_TAKES: Takes = Takes {
+    id: "polygon",
+    fields: &[
+        ("sides", r#"{"type":"integer","minimum":3,"maximum":65535}"#),
+        (
+            "vertex",
+            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The centre, then a vertex."}"##,
+        ),
+        (
+            "side_midpoint",
+            r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"The centre, then a side's midpoint."}"##,
+        ),
+    ],
+};
 
 const DEFAULT_SIDES: u16 = 6;
 
