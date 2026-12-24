@@ -3,14 +3,18 @@
 
 use ludwig_geometry::kernel::{EdgeInfo, KernelAdapter, KernelErrorCode, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
+use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
 
-fn profile(curves: Vec<Curve2>) -> Profile {
-    let segment = |(i, curve): (usize, Curve2)| Segment { id: SegmentId::new(i.to_string()), curve };
+fn profile(curves: Vec<Curve>) -> Profile {
+    let segment = |(i, curve): (usize, Curve)| Segment { id: SegmentId::new(i.to_string()), curve };
     Profile::new(curves.into_iter().enumerate().map(segment).collect(), 1e-6).unwrap()
+}
+
+fn arc(ends: [DVec2; 2], center: DVec2, ccw: bool) -> Curve {
+    Segment::arc("", ends, center, ccw, 1e-6).unwrap().curve
 }
 
 fn block(a: (f64, f64), b: (f64, f64)) -> Profile {
@@ -21,16 +25,15 @@ fn block(a: (f64, f64), b: (f64, f64)) -> Profile {
 fn pin(x: f64, y: f64, r: f64, from: f64) -> Profile {
     let center = DVec2::new(x, y);
     let at = |a: f64| center + DVec2::new(a.cos(), a.sin()) * r;
-    let half = |a: f64| Curve2::Arc { from: at(a), to: at(a + std::f64::consts::PI), center, radius: r, ccw: true };
+    let half = |a: f64| arc([at(a), at(a + std::f64::consts::PI)], center, true);
     profile(vec![half(from), half(from + std::f64::consts::PI)])
 }
 
 /// Part of a round wall about the origin.
 fn wall(inner: f64, outer: f64, from: f64, to: f64) -> Profile {
     let at = |r: f64, a: f64| DVec2::new(a.cos(), a.sin()) * r;
-    let round =
-        |r, from, to, ccw| Curve2::Arc { from: at(r, from), to: at(r, to), center: DVec2::ZERO, radius: r, ccw };
-    let line = |from, to| Curve2::Line { from, to };
+    let round = |r, from, to, ccw| arc([at(r, from), at(r, to)], DVec2::ZERO, ccw);
+    let line = |from, to| Segment::line("", from, to, 1e-6).unwrap().curve;
     profile(vec![
         round(outer, from, to, true),
         line(at(outer, to), at(inner, to)),

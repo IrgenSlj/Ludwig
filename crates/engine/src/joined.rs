@@ -11,7 +11,7 @@ use ludwig_geometry::kernel::{
     Bounds, Combine, Combined, FaceInfo, FaceSource, KernelAdapter, KernelError, KernelErrorCode, Operand, ShapeKey,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
+use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DMat3, DVec2, DVec3};
 
@@ -127,11 +127,8 @@ fn block([from, to]: [DVec2; 2], left: bool, bounds: &Bounds) -> Option<(Profile
     let (a, b) = (foot - along * reach, foot + along * reach);
     let out = along.perp() * wide;
     let corners = if left { [a, b, b + out, a + out] } else { [b, a, a - out, b - out] };
-    let side = |i: usize| Segment {
-        id: SegmentId::new(i.to_string()),
-        curve: Curve2::Line { from: corners[i], to: corners[(i + 1) % 4] },
-    };
-    let outline = Profile::new((0..4).map(side).collect(), 1e-3).ok()?;
+    let side = |i: usize| Segment::line(i.to_string(), corners[i], corners[(i + 1) % 4], 1e-3).ok();
+    let outline = Profile::new((0..4).map(side).collect::<Option<_>>()?, 1e-3).ok()?;
     Some((outline, min.z - reach, PositiveDepthMm::from_mm(max.z - min.z + 2.0 * reach).ok()?))
 }
 

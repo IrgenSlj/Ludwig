@@ -3,7 +3,7 @@
 #![cfg(feature = "occt")]
 
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane, ShapeKey};
-use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
+use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
@@ -13,18 +13,21 @@ pub(crate) fn p(x: f64, y: f64) -> DVec2 {
     DVec2::new(x, y)
 }
 
-pub(crate) fn profile(curves: Vec<Curve2>) -> Profile {
-    let segment = |(i, curve): (usize, Curve2)| Segment { id: SegmentId::new(i.to_string()), curve };
+pub(crate) fn profile(curves: Vec<Curve>) -> Profile {
+    let segment = |(i, curve): (usize, Curve)| Segment { id: SegmentId::new(i.to_string()), curve };
     Profile::new(curves.into_iter().enumerate().map(segment).collect(), 1e-6).unwrap()
 }
 
 pub(crate) fn polygon(at: &[DVec2]) -> Profile {
-    let line = |i: usize| Curve2::Line { from: at[i], to: at[(i + 1) % at.len()] };
-    profile((0..at.len()).map(line).collect())
+    profile((0..at.len()).map(|i| line(at[i], at[(i + 1) % at.len()])).collect())
 }
 
-pub(crate) fn arc(from: DVec2, to: DVec2, center: DVec2, ccw: bool) -> Curve2 {
-    Curve2::Arc { from, to, center, radius: from.distance(center), ccw }
+pub(crate) fn line(from: DVec2, to: DVec2) -> Curve {
+    Segment::line("", from, to, 1e-6).unwrap().curve
+}
+
+pub(crate) fn arc(from: DVec2, to: DVec2, center: DVec2, ccw: bool) -> Curve {
+    Segment::arc("", [from, to], center, ccw, 1e-6).unwrap().curve
 }
 
 pub(crate) fn pin(x: f64, y: f64, r: f64) -> Profile {
@@ -34,7 +37,6 @@ pub(crate) fn pin(x: f64, y: f64, r: f64) -> Profile {
 
 /// A baluster beside the y axis: a flat foot, a cove, a bulge, a cone and a round top that ends on the axis.
 pub(crate) fn baluster() -> Profile {
-    let line = |from, to| Curve2::Line { from, to };
     profile(vec![
         line(p(0.0, 0.0), p(60.0, 0.0)),
         line(p(60.0, 0.0), p(60.0, 20.0)),
@@ -145,7 +147,7 @@ fn turned_solids_are_cut_by_others_as_the_independent_kernel_cuts_them() {
             "a ball in its bulge",
             Box::new(turned(profile(vec![
                 arc(p(0.0, 30.0), p(0.0, 150.0), p(0.0, 90.0), true),
-                Curve2::Line { from: p(0.0, 150.0), to: p(0.0, 30.0) },
+                line(p(0.0, 150.0), p(0.0, 30.0)),
             ]))),
         ),
         ("a hole from below", Box::new(turned(block(p(0.0, -10.0), p(15.0, 300.0))))),
@@ -174,7 +176,6 @@ fn turned_solids_are_cut_by_others_as_the_independent_kernel_cuts_them() {
 /// to 5. So this finds a piece too many or too few; the kernel's own tests hold each piece to its face.
 #[test]
 fn slanting_planes_cut_cones_and_balls_as_the_independent_kernel_has_it() {
-    let line = |from, to| Curve2::Line { from, to };
     let shape = profile(vec![
         line(p(0.0, 0.0), p(60.0, 0.0)),
         line(p(60.0, 0.0), p(20.0, 120.0)),

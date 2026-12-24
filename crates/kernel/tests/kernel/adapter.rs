@@ -5,7 +5,7 @@ use ludwig_geometry::kernel::{
     Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
+use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
@@ -34,8 +34,7 @@ fn polygon(corners: &[[f64; 2]], gap: f64) -> Profile {
     let n = corners.len();
     let segment = |i: usize| {
         let to = corners[(i + 1) % n];
-        let curve = Curve2::Line { from: DVec2::from_array(corners[i]), to: DVec2::new(to[0], to[1] - gap) };
-        Segment { id: SegmentId::new(i.to_string()), curve }
+        Segment::line(i.to_string(), DVec2::from_array(corners[i]), DVec2::new(to[0], to[1] - gap), 1e-3).unwrap()
     };
     Profile::new((0..n).map(segment).collect(), 1e-3).unwrap()
 }
@@ -139,10 +138,8 @@ fn segments_that_join_loosely_make_corners_of_that_tolerance() {
 /// Half a disc of radius 5 over a base from 0 to 10; the arc starts so far above its centre's level.
 fn half_disc(off: f64) -> Profile {
     let (a, b) = (DVec2::new(0.0, 0.0), DVec2::new(10.0, off));
-    let arc = Curve2::Arc { from: b, to: a, center: DVec2::new(5.0, 0.0), radius: 5.0, ccw: true };
-    let half = [("base", Curve2::Line { from: a, to: b }), ("bow", arc)];
-    let half = half.map(|(id, curve)| Segment { id: SegmentId::new(id), curve });
-    Profile::new(half.to_vec(), 1e-3).unwrap()
+    let half = [Segment::line("base", a, b, 1e-3), Segment::arc("bow", [b, a], DVec2::new(5.0, 0.0), true, 1e-3)];
+    Profile::new(half.map(Result::unwrap).to_vec(), 1e-3).unwrap()
 }
 
 #[test]
@@ -317,10 +314,7 @@ fn a_view_from_a_side_through_the_seam() {
 /// A disc of 20 mm, in two halves.
 fn disc() -> Profile {
     let (a, b) = (DVec2::new(20.0, 0.0), DVec2::new(-20.0, 0.0));
-    let half = |(i, from, to)| Segment {
-        id: SegmentId::new(i),
-        curve: Curve2::Arc { from, to, center: DVec2::ZERO, radius: 20.0, ccw: true },
-    };
+    let half = |(i, from, to)| Segment::arc(i, [from, to], DVec2::ZERO, true, 1e-3).unwrap();
     Profile::new([("0", a, b), ("1", b, a)].map(half).to_vec(), 1e-3).unwrap()
 }
 

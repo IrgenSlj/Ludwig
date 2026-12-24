@@ -2,11 +2,11 @@
 //! names they were given.
 #![cfg(feature = "occt")]
 
-use crate::turns_occt::{arc, baluster, p, pin, polygon, profile};
+use crate::turns_occt::{arc, baluster, line, p, pin, polygon, profile};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{Combine, KernelAdapter, ShapeKey, StepPart};
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile};
+use ludwig_geometry::profile::Profile;
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_kernel::SolidKernel;
 
@@ -106,7 +106,6 @@ fn slanting_ends_come_back_as_they_went() {
 #[test]
 fn turned_parts_come_back_as_they_went() {
     let k = &mut SolidKernel::default();
-    let line = |from, to| Curve2::Line { from, to };
     let whole = |x: f64, r: f64| {
         profile(vec![
             arc(p(x + r, 0.0), p(x - r, 0.0), p(x, 0.0), true),

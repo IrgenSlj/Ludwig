@@ -11,7 +11,7 @@ use std::path::Path;
 use ludwig_geometry::budget::{AcceptanceBudget, Quantity};
 use ludwig_geometry::georef::MapConversion;
 use ludwig_geometry::kernel::Bounds;
-use ludwig_geometry::profile::{Curve2, Segment, SegmentId};
+use ludwig_geometry::profile::Segment;
 use ludwig_geometry::units::LengthUnit;
 use ludwig_geometry::{DVec2, DVec3};
 use serde::Deserialize;
@@ -323,6 +323,9 @@ impl Fixture {
     }
 }
 
+/// How far a segment's ends may be off its radius, mm.
+const SEGMENT_MM: f64 = 1e-3;
+
 fn v2(a: [f64; 2]) -> DVec2 {
     DVec2::new(a[0], a[1])
 }
@@ -335,23 +338,28 @@ fn n3(a: [NumberDto; 3]) -> DVec3 {
     DVec3::new(a[0].value(), a[1].value(), a[2].value())
 }
 
-fn segments(dto: &[SegmentDto]) -> Vec<Segment> {
+fn segments(dto: &[SegmentDto]) -> Result<Vec<Segment>, FixtureError> {
     dto.iter()
-        .map(|s| Segment {
-            id: SegmentId::new(s.id.clone()),
-            curve: match s.curve {
-                CurveDto::Line { from, to } => Curve2::Line { from: v2(from), to: v2(to) },
+        .map(|s| {
+            let id = s.id.clone();
+            let made = match s.curve {
+                CurveDto::Line { from, to } => Segment::line(id, v2(from), v2(to), SEGMENT_MM),
                 CurveDto::Arc { from, to, center, radius, ccw } => {
-                    Curve2::Arc { from: v2(from), to: v2(to), center: v2(center), radius, ccw }
+                    let off = v2(from).distance(v2(center)) - radius;
+                    if off.abs() > SEGMENT_MM {
+                        return err(format!("segment {id}: its start is {off} mm off its radius"));
+                    }
+                    Segment::arc(id, [v2(from), v2(to)], v2(center), ccw, SEGMENT_MM)
                 }
-            },
+            };
+            made.map_err(|e| FixtureError(format!("part: {e}")))
         })
         .collect()
 }
 
-fn edit(dto: EditDto) -> Edit {
-    match dto {
-        EditDto::SetOuter { segments: s } => Edit::SetOuter(segments(&s)),
+fn edit(dto: EditDto) -> Result<Edit, FixtureError> {
+    Ok(match dto {
+        EditDto::SetOuter { segments: s } => Edit::SetOuter(segments(&s)?),
         EditDto::SetOpening { min, max } => Edit::SetOpening { min: n2(min), max: n2(max) },
         EditDto::SetOpeningWidth { width_mm, about_x_mm } => {
             Edit::SetOpeningWidth { width_mm: width_mm.value(), about_x_mm: about_x_mm.value() }
@@ -360,7 +368,7 @@ fn edit(dto: EditDto) -> Edit {
         EditDto::SetOccurrence { index, x_axis, y_axis, z_axis, origin } => {
             Edit::SetOccurrence { index, axes: [n3(x_axis), n3(y_axis), n3(z_axis)], origin: n3(origin) }
         }
-    }
+    })
 }
 
 fn expected_value(field: &str, v: f64) -> Result<f64, FixtureError> {
@@ -403,7 +411,7 @@ impl FixtureDto {
 
         let p = &self.part;
         let input = PartInput {
-            outer: segments(&p.outer),
+            outer: segments(&p.outer)?,
             base_z_mm: p.base_z_mm,
             depth_mm: p.depth_mm,
             opening_min: v2(p.opening.min),
@@ -488,8 +496,8 @@ impl FixtureDto {
         let failure_cases = self
             .failure_cases
             .into_iter()
-            .map(|c| FailureCase { id: c.id, edit: edit(c.edit), expect_error: c.expect_error })
-            .collect();
+            .map(|c| Ok(FailureCase { id: c.id, edit: edit(c.edit)?, expect_error: c.expect_error }))
+            .collect::<Result<Vec<_>, FixtureError>>()?;
         let valid_cases = self
             .valid_cases
             .into_iter()
@@ -498,7 +506,7 @@ impl FixtureDto {
                     net_area_mm2: expected_value(&format!("{}.net_area_mm2", c.id), c.net_area_mm2)?,
                     volume_mm3: expected_value(&format!("{}.volume_mm3", c.id), c.volume_mm3)?,
                     id: c.id,
-                    edit: edit(c.edit),
+                    edit: edit(c.edit)?,
                 })
             })
             .collect::<Result<Vec<_>, FixtureError>>()?;

@@ -15,7 +15,7 @@ use ludwig_geometry::kernel::{
     KernelErrorCode, MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile};
+use ludwig_geometry::profile::{Curve, Profile};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 
 #[cxx::bridge(namespace = "ludwig_occt")]
@@ -178,8 +178,9 @@ fn segs(profile: &Profile) -> Vec<ffi::Seg> {
     profile
         .segments()
         .iter()
-        .map(|s| match s.curve {
-            Curve2::Line { from, to } => ffi::Seg {
+        .map(|s| {
+            let [from, to] = s.ends();
+            let straight = ffi::Seg {
                 is_arc: false,
                 x0: from.x,
                 y0: from.y,
@@ -189,18 +190,10 @@ fn segs(profile: &Profile) -> Vec<ffi::Seg> {
                 cy: 0.0,
                 radius: 0.0,
                 ccw: true,
-            },
-            Curve2::Arc { from, to, center, radius, ccw } => ffi::Seg {
-                is_arc: true,
-                x0: from.x,
-                y0: from.y,
-                x1: to.x,
-                y1: to.y,
-                cx: center.x,
-                cy: center.y,
-                radius,
-                ccw,
-            },
+            };
+            let Curve::Arc(arc) = &s.curve else { return straight };
+            let (center, radius, ccw) = (arc.center(), arc.radius(), arc.ccw());
+            ffi::Seg { is_arc: true, cx: center.x, cy: center.y, radius, ccw, ..straight }
         })
         .collect()
 }

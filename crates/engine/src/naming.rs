@@ -7,7 +7,7 @@
 //! their candidates. [`crate::solids`] turns a source into the curve of the figure.
 
 use ludwig_geometry::kernel::{FaceInfo, FaceSource, Surface};
-use ludwig_geometry::profile::Curve2;
+use ludwig_geometry::profile::{Curve, Segment};
 use ludwig_geometry::{DVec2, DVec3};
 
 use crate::region::{How, PartGeometry};
@@ -25,15 +25,15 @@ pub(crate) fn sources(g: &PartGeometry, faces: &[FaceInfo], tol: f64) -> Vec<Vec
         return faces.iter().map(|f| f.source.into_iter().collect()).collect();
     };
     let depth = depth.mm();
-    let sides: Vec<(FaceSource, &Curve2)> = std::iter::once(&g.outer)
+    let sides: Vec<(FaceSource, &Segment)> = std::iter::once(&g.outer)
         .chain(&g.openings)
         .enumerate()
         .flat_map(|(profile, p)| {
             let side = move |segment| FaceSource::Side { profile, segment };
-            p.segments().iter().enumerate().map(move |(i, s)| (side(i), &s.curve))
+            p.segments().iter().enumerate().map(move |(i, s)| (side(i), s))
         })
         .collect();
-    let carried = |on: &dyn Fn(&Curve2) -> bool| sides.iter().filter(|(_, c)| on(c)).map(|(s, _)| *s).collect();
+    let carried = |on: &dyn Fn(&Segment) -> bool| sides.iter().filter(|(_, c)| on(c)).map(|(s, _)| *s).collect();
     let by_surface = |f: &FaceInfo| match &f.surface {
         Surface::Plane { origin, normal } => {
             let (o, n) = (DVec3::from_array(*origin), DVec3::from_array(*normal).normalize());
@@ -42,7 +42,7 @@ pub(crate) fn sources(g: &PartGeometry, faces: &[FaceInfo], tol: f64) -> Vec<Vec
                 caps.iter().filter(|(_, z)| (o.z - z).abs() <= tol).map(|(s, _)| *s).collect()
             } else if n.z.abs() < AXIS_EPS {
                 let on = |p: DVec2| (DVec3::new(p.x, p.y, o.z) - o).dot(n).abs() <= tol;
-                carried(&|c| matches!(c, Curve2::Line { from, to } if on(*from) && on(*to)))
+                carried(&|s| matches!(s.curve, Curve::Seg(_)) && s.ends().into_iter().all(on))
             } else {
                 Vec::new()
             }
@@ -52,11 +52,12 @@ pub(crate) fn sources(g: &PartGeometry, faces: &[FaceInfo], tol: f64) -> Vec<Vec
             if a.z.abs() < 1.0 - AXIS_EPS {
                 return Vec::new();
             }
-            carried(&|c| match c {
-                Curve2::Arc { center, radius: r, .. } => {
-                    (r - radius).abs() <= tol && (center - o.truncate()).length() <= tol
+            carried(&|s| match &s.curve {
+                Curve::Arc(arc) => {
+                    let center = DVec2::new(arc.center().x, arc.center().y);
+                    (arc.radius() - radius).abs() <= tol && (center - o.truncate()).length() <= tol
                 }
-                Curve2::Line { .. } => false,
+                _ => false,
             })
         }
         Surface::Other(_) => Vec::new(),

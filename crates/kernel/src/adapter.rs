@@ -20,7 +20,7 @@ use ludwig_geometry::kernel::{
     SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile};
+use ludwig_geometry::profile::Profile;
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane};
@@ -109,17 +109,14 @@ fn ring(profile: &Profile) -> (Ring, f64) {
     let segments = profile.segments();
     let mut gap = 0.0f64;
     let corner = |(i, s): (usize, &ludwig_geometry::profile::Segment)| {
-        let before = &segments[(i + segments.len() - 1) % segments.len()].curve;
-        gap = gap.max(before.end().distance(s.curve.start()));
-        match s.curve {
-            Curve2::Line { from, .. } => (Point2::new(from.x, from.y), Span::Line),
-            Curve2::Arc { from, center, ccw, .. } => {
-                // The arc has its start's radius, and the next corner may lie a little off it.
-                let next = segments[(i + 1) % segments.len()].curve.start();
-                gap = gap.max((from.distance(center) - next.distance(center)).abs());
-                (Point2::new(from.x, from.y), Span::Arc { center: Point2::new(center.x, center.y), ccw })
-            }
+        let (from, way) = (s.start(), s.curve.way());
+        gap = gap.max(segments[(i + segments.len() - 1) % segments.len()].end().distance(from));
+        if let Span::Arc { center, .. } = way {
+            // The arc has its start's radius, and the next corner may lie a little off it.
+            let (center, next) = (DVec2::new(center.x, center.y), segments[(i + 1) % segments.len()].start());
+            gap = gap.max((from.distance(center) - next.distance(center)).abs());
         }
+        (Point2::new(from.x, from.y), way)
     };
     (segments.iter().enumerate().map(corner).collect(), gap)
 }

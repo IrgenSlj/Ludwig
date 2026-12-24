@@ -4,7 +4,7 @@
 //! half of that. The code may add no more than rounding of its own.
 
 use glam::DVec2;
-use ludwig_geometry::profile::{Curve2, Profile, ProfileError, Segment, SegmentId, loop_signed_area, section_area};
+use ludwig_geometry::profile::{Curve, Profile, ProfileError, Segment, SegmentId, loop_signed_area, section_area};
 
 const TOL: f64 = 1e-3;
 /// 8.5 km from the origin, near the edge of the project.
@@ -16,7 +16,16 @@ fn at(o: DVec2, x: f64, y: f64) -> DVec2 {
     o + DVec2::new(x, y)
 }
 
-fn named(curves: Vec<Curve2>) -> Vec<Segment> {
+fn line(from: DVec2, to: DVec2) -> Curve {
+    Segment::line("", from, to, TOL).unwrap().curve
+}
+
+/// Counter-clockwise.
+fn arc(from: DVec2, to: DVec2, center: DVec2, tol: f64) -> Curve {
+    Segment::arc("", [from, to], center, true, tol).unwrap().curve
+}
+
+fn named(curves: Vec<Curve>) -> Vec<Segment> {
     curves.into_iter().enumerate().map(|(i, curve)| Segment { id: SegmentId::new(format!("s{i}")), curve }).collect()
 }
 
@@ -25,10 +34,10 @@ fn square(o: DVec2, side: f64) -> Profile {
 }
 
 /// A chord of length 2 `half` along x, closed by an arc over it.
-fn cap(o: DVec2, half: f64, radius: f64) -> Vec<Curve2> {
+fn cap(o: DVec2, half: f64, radius: f64) -> Vec<Curve> {
     let (a, b) = (at(o, 0.0, 0.0), at(o, 2.0 * half, 0.0));
     let below = -((radius - half) * (radius + half)).sqrt();
-    vec![Curve2::Line { from: a, to: b }, Curve2::Arc { from: b, to: a, center: at(o, half, below), radius, ccw: true }]
+    vec![line(a, b), arc(b, a, at(o, half, below), TOL)]
 }
 
 /// The cap's area, by its angle's series: no cancellation when the arc is shallow.
@@ -42,12 +51,8 @@ fn cap_area(half: f64, radius: f64) -> f64 {
     0.5 * radius * radius * theta * series
 }
 
-fn reversed(curves: &[Curve2]) -> Vec<Curve2> {
-    let back = |c: &Curve2| match *c {
-        Curve2::Line { from, to } => Curve2::Line { from: to, to: from },
-        Curve2::Arc { from, to, center, radius, ccw } => Curve2::Arc { from: to, to: from, center, radius, ccw: !ccw },
-    };
-    curves.iter().rev().map(back).collect()
+fn reversed(curves: &[Curve]) -> Vec<Curve> {
+    curves.iter().rev().map(Curve::reversed).collect()
 }
 
 #[test]
@@ -91,9 +96,9 @@ fn a_hole_far_out_is_inside_and_leaves_the_right_area() {
     let hole = square(at(FAR, 0.2, 0.2), 0.1);
     assert!((outer.area() - hole.area() - 0.24).abs() <= 2.4 * SPACING);
     for s in hole.segments() {
-        assert!(outer.contains_point(s.curve.start()));
+        assert!(outer.contains_point(s.start()));
     }
-    assert!(!hole.contains_point(outer.segments()[0].curve.start()));
+    assert!(!hole.contains_point(outer.segments()[0].start()));
     assert!((outer.clearance_to(&hole, TOL).distance_mm - 0.2).abs() <= 2.0 * SPACING);
 }
 
@@ -104,7 +109,7 @@ fn joints_within_the_tolerance_do_not_change_the_area_with_the_place() {
         let c = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
         let side = |i: usize| {
             let (a, b) = (c[i], c[(i + 1) % 4]);
-            Curve2::Line { from: at(o, a.0 + 0.0005, a.1), to: at(o, b.0, b.1) }
+            line(at(o, a.0 + 0.0005, a.1), at(o, b.0, b.1))
         };
         Profile::new(named((0..4).map(side).collect()), TOL).unwrap().signed_area()
     };
@@ -117,16 +122,15 @@ fn an_arc_with_both_ends_and_its_joint_off_by_the_tolerance_is_measured() {
     // One end 0.9 of the tolerance outside the circle, the other as far inside, and the next side starts lower.
     let off = 0.9 * TOL;
     let (a, b) = (DVec2::new(-off, 0.0), DVec2::new(20.0 - off, 0.0));
-    let arc = Curve2::Arc { from: b, to: a, center: DVec2::new(10.0, 0.0), radius: 10.0, ccw: true };
-    let base = Curve2::Line { from: a - DVec2::new(0.0, off), to: b };
-    let p = Profile::new(named(vec![base, arc]), TOL).unwrap();
+    let arc = arc(b, a, DVec2::new(10.0, 0.0), 2.0 * TOL);
+    let p = Profile::new(named(vec![line(a - DVec2::new(0.0, off), b), arc]), TOL).unwrap();
     assert!((p.area() - 50.0 * std::f64::consts::PI).abs() < 20.0 * TOL, "{}", p.area());
 }
 
 #[test]
 fn a_boundary_without_area_is_still_refused_far_out() {
     let (a, b, c) = (at(FAR, 0.0, 0.0), at(FAR, 10.0, 0.0), at(FAR, 20.0, 0.0));
-    let lines = [(a, b), (b, c), (c, a)].map(|(from, to)| Curve2::Line { from, to });
+    let lines = [(a, b), (b, c), (c, a)].map(|(from, to)| line(from, to));
     let refused = Profile::new(named(lines.to_vec()), TOL).unwrap_err();
     assert!(matches!(refused, ProfileError::SelfIntersection { .. } | ProfileError::ZeroArea { .. }), "{refused}");
 }
@@ -134,10 +138,11 @@ fn a_boundary_without_area_is_still_refused_far_out() {
 type Edge = (bool, DVec2, DVec2, DVec2, Option<f64>);
 
 /// A profile's boundary as a kernel reports a section: ends, middle and radius.
-fn cut(curves: &[Curve2]) -> Vec<Edge> {
-    let edge = |c: &Curve2| {
-        let r = if let Curve2::Arc { radius, .. } = *c { Some(radius) } else { None };
-        (r.is_some(), c.start(), c.point_at(0.5), c.end(), r)
+fn cut(curves: &[Curve]) -> Vec<Edge> {
+    let edge = |c: &Curve| {
+        let r = if let Curve::Arc(arc) = c { Some(arc.radius()) } else { None };
+        let [start, mid, end] = [0.0, 0.5, 1.0].map(|t| c.at(t)).map(|p| DVec2::new(p.x, p.y));
+        (r.is_some(), start, mid, end, r)
     };
     curves.iter().map(edge).collect()
 }
@@ -161,10 +166,7 @@ fn a_section_loop_has_its_area_wherever_it_lies() {
         }
         // More than half a circle, either way round.
         let (r, a, b) = (100.0, at(o, 0.0, 0.0), at(o, 60.0, 0.0));
-        let big = [
-            Curve2::Line { from: a, to: b },
-            Curve2::Arc { from: b, to: a, center: at(o, 30.0, (r * r - 900.0_f64).sqrt()), radius: r, ccw: true },
-        ];
+        let big = [line(a, b), arc(b, a, at(o, 30.0, (r * r - 900.0_f64).sqrt()), TOL)];
         let must = std::f64::consts::PI * r * r - cap_area(30.0, r);
         assert!((loop_signed_area(&cut(&big)).unwrap() - must).abs() < 1e-5, "a major arc at {o}");
         assert!((loop_signed_area(&cut(&reversed(&big))).unwrap() + must).abs() < 1e-5, "and back");

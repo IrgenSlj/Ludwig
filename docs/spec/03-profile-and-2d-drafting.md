@@ -34,32 +34,10 @@ Rules:
 Profiles are ordered boundary segments. Keep curves analytic — never replace an
 arc with a polyline in the exact model.
 
-```rust
-pub enum Curve2 {
-    Line   { a: Vec2, b: Vec2 },
-    Arc    { center: Vec2, radius: f64, start_angle: f64, sweep_angle: f64, ccw: bool },
-    Circle { center: Vec2, radius: f64 },
-    Ellipse{ center: Vec2, x_axis: Vec2, y_axis: Vec2, start: f64, sweep: f64 }, // half-axes vectors
-    Bezier { p: [Vec2; 4] },                 // cubic
-    Spline { degree: u8, ctrl: Vec<Vec2>, knots: Vec<f64>, weights: Option<Vec<f64>> }, // NURBS
-}
-```
-
-Each curve exposes:
-
-```rust
-impl Curve2 {
-    pub fn start(&self) -> Vec2;
-    pub fn end(&self) -> Vec2;
-    pub fn point_at(&self, t: f64) -> Vec2;          // t in [0,1]
-    pub fn tangent_at(&self, t: f64) -> Vec2;        // unnormalised ok
-    pub fn length(&self) -> f64;                     // analytic where possible
-    pub fn bbox(&self) -> Bounds;
-    pub fn reversed(&self) -> Self;
-    pub fn split(&self, t: f64) -> (Self, Self);     // exact split
-    pub fn is_circular_arc(&self) -> bool;
-}
-```
+The curve is the 2D kernel's own (`plane::curve::Curve`): a segment, an arc, a circle, or a free curve, which is a piece of an
+ellipse or a cubic. Drawing and solids share it, so an arc is described and measured once. It answers its ends, the point and
+the direction at a parameter, its length, its box, its reverse, a split and the nearest point; `plane::hit` says where two
+curves meet and `plane::gap` how far apart they are. A profile takes segments and arcs today. NURBS come with K6.
 
 Requirements:
 
@@ -83,7 +61,7 @@ pub struct Profile {
 }
 
 pub struct Segment {
-    pub curve: Curve2,
+    pub curve: Curve,
     pub start_vertex: StablePointId,  // identity for constraints/dimensions
     pub end_vertex: StablePointId,
     pub reversed: bool,

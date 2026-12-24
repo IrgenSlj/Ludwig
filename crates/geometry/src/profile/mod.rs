@@ -1,28 +1,33 @@
 //! Authored planar profiles: analytic lines and circular arcs with persistent
 //! segment identities, validated before any kernel sees them.
 //!
-//! Decisions that change topology (do two segments cross?) use the adaptive
-//! `orient2d` predicate for line pairs and an explicit, declared coincidence
-//! tolerance for curved pairs.
-//!
-//! The curves are in `curve`, the predicates and intersections in `intersect`,
-//! the areas of boundaries and sections in `area`; this file validates and
-//! measures whole profiles.
+//! A segment is a curve of the 2D kernel, which also says where two of them cross and how far apart they are. The
+//! areas of boundaries and sections are in `area`; this file validates and measures whole profiles.
 
 mod area;
-mod curve;
-mod intersect;
 
 use std::collections::BTreeSet;
-use std::f64::consts::TAU;
 use std::fmt;
 
 use glam::DVec2;
-use ludwig_math::area::LoopError;
+use ludwig_math::area::{LoopError, Span, loop_winding};
+use ludwig_math::interval::Box2;
+use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
+use ludwig_math::vec::Point2;
+use ludwig_plane::curve::{Arc, Refusal, Seg};
+use ludwig_plane::gap::gap;
+use ludwig_plane::hit::{Hit, hits};
 
 pub use area::{SectionEdge, loop_signed_area, section_area};
-pub use curve::Curve2;
-pub use intersect::segments_intersect_exact;
+pub use ludwig_plane::curve::Curve;
+
+fn point(p: DVec2) -> Point2 {
+    Point2::new(p.x, p.y)
+}
+
+fn tolerance(mm: f64) -> Tol {
+    Tol::new(mm.clamp(RESOLUTION, MAX_TOL)).unwrap_or(Tol::RESOLUTION)
+}
 
 /// Persistent identity of an authored segment. Survives regeneration and save.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -48,20 +53,93 @@ impl fmt::Display for SegmentId {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {
     pub id: SegmentId,
-    pub curve: Curve2,
+    pub curve: Curve,
+}
+
+impl Segment {
+    pub fn line(id: impl Into<String>, from: DVec2, to: DVec2, tol_mm: f64) -> Result<Self, ProfileError> {
+        let id = SegmentId::new(id);
+        match Seg::new(point(from), point(to), tolerance(tol_mm)) {
+            Ok(seg) => Ok(Self { id, curve: seg.into() }),
+            Err(Refusal::Degenerate) => Err(ProfileError::Degenerate { segment: id, length_mm: from.distance(to) }),
+            Err(_) => Err(ProfileError::NonFinite { segment: id }),
+        }
+    }
+
+    /// About `center`, its radius the distance from there to where it starts.
+    pub fn arc(
+        id: impl Into<String>,
+        [from, to]: [DVec2; 2],
+        center: DVec2,
+        ccw: bool,
+        tol_mm: f64,
+    ) -> Result<Self, ProfileError> {
+        let id = SegmentId::new(id);
+        let radius = from.distance(center);
+        match Arc::new(point(center), point(from), point(to), ccw, tolerance(tol_mm)) {
+            Ok(arc) => Ok(Self { id, curve: arc.into() }),
+            Err(Refusal::Degenerate) => {
+                Err(ProfileError::Degenerate { segment: id, length_mm: radius.min(from.distance(to)) })
+            }
+            Err(Refusal::OffCircle) => {
+                Err(ProfileError::ArcRadiusMismatch { segment: id, deviation_mm: (to.distance(center) - radius).abs() })
+            }
+            Err(_) => Err(ProfileError::NonFinite { segment: id }),
+        }
+    }
+
+    /// Where it starts and ends; a profile takes no curve without ends.
+    pub fn ends(&self) -> [DVec2; 2] {
+        let (a, b) = self.curve.ends().unwrap_or((self.curve.at(0.0), self.curve.at(1.0)));
+        [a, b].map(|p| DVec2::new(p.x, p.y))
+    }
+
+    pub fn start(&self) -> DVec2 {
+        self.ends()[0]
+    }
+
+    pub fn end(&self) -> DVec2 {
+        self.ends()[1]
+    }
 }
 
 /// Validation failures, named in the order the checks run.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProfileError {
-    NonFinite { segment: SegmentId },
-    TooFewSegments { count: usize },
-    DuplicateSegmentId { segment: SegmentId },
-    ArcRadiusMismatch { segment: SegmentId, deviation_mm: f64 },
-    OpenBoundary { after: SegmentId, before: SegmentId, gap_mm: f64 },
-    Degenerate { segment: SegmentId, length_mm: f64 },
-    SelfIntersection { a: SegmentId, b: SegmentId, at: DVec2 },
-    ZeroArea { area_mm2: f64 },
+    NonFinite {
+        segment: SegmentId,
+    },
+    TooFewSegments {
+        count: usize,
+    },
+    DuplicateSegmentId {
+        segment: SegmentId,
+    },
+    ArcRadiusMismatch {
+        segment: SegmentId,
+        deviation_mm: f64,
+    },
+    OpenBoundary {
+        after: SegmentId,
+        before: SegmentId,
+        gap_mm: f64,
+    },
+    Degenerate {
+        segment: SegmentId,
+        length_mm: f64,
+    },
+    SelfIntersection {
+        a: SegmentId,
+        b: SegmentId,
+        at: DVec2,
+    },
+    ZeroArea {
+        area_mm2: f64,
+    },
+    /// A whole circle or a free curve.
+    Unsupported {
+        segment: SegmentId,
+    },
 }
 
 impl ProfileError {
@@ -75,6 +153,7 @@ impl ProfileError {
             Self::Degenerate { .. } => "degenerate_segment",
             Self::SelfIntersection { .. } => "self_intersection",
             Self::ZeroArea { .. } => "zero_area",
+            Self::Unsupported { .. } => "curve_unsupported",
         }
     }
 }
@@ -82,7 +161,9 @@ impl ProfileError {
 impl fmt::Display for ProfileError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NonFinite { segment } => write!(f, "segment {segment} has a non-finite value"),
+            Self::NonFinite { segment } => {
+                write!(f, "segment {segment} has a value that is not finite or lies outside the model")
+            }
             Self::TooFewSegments { count } => write!(f, "a closed profile needs at least 2 segments, got {count}"),
             Self::DuplicateSegmentId { segment } => write!(f, "segment id {segment} is used twice"),
             Self::ArcRadiusMismatch { segment, deviation_mm } => {
@@ -96,31 +177,39 @@ impl fmt::Display for ProfileError {
                 write!(f, "segments {a} and {b} intersect at ({}, {})", at.x, at.y)
             }
             Self::ZeroArea { area_mm2 } => write!(f, "profile encloses no area ({area_mm2} mm2)"),
+            Self::Unsupported { segment } => write!(f, "segment {segment} is neither a line nor an arc"),
         }
     }
 }
 
 impl std::error::Error for ProfileError {}
 
+/// The least that things in two boxes can be apart, along x or y.
+fn apart(a: &Box2, b: &Box2) -> f64 {
+    let x = (a.min.x - b.max.x).max(b.min.x - a.max.x);
+    x.max(a.min.y - b.max.y).max(b.min.y - a.max.y)
+}
+
+/// The corners, and how the boundary goes on from each.
+fn ring(segments: &[Segment]) -> (Vec<Point2>, Vec<Span>) {
+    segments.iter().map(|s| (point(s.start()), s.curve.way())).unzip()
+}
+
 /// A validated, closed, simple planar profile. Construct with [`Profile::new`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Profile {
     segments: Vec<Segment>,
+    /// What each segment lies in: most pairs are far apart, and their curves need not be asked.
+    boxes: Vec<Box2>,
     signed_area: f64,
 }
 
 impl Profile {
     /// Validates the segments with coincidence tolerance `tol_mm` and returns the profile.
     ///
-    /// Checks, in order: finite values, segment count, unique ids, arc radius
-    /// consistency, closure, non-degenerate segments, no self-intersection,
-    /// non-zero area.
+    /// Checks, in order: segment count, unique ids, lines and arcs only, closure, segments longer than the
+    /// tolerance, no self-intersection, non-zero area.
     pub fn new(segments: Vec<Segment>, tol_mm: f64) -> Result<Self, ProfileError> {
-        for s in &segments {
-            if s.curve.values().iter().any(|v| !v.is_finite()) {
-                return Err(ProfileError::NonFinite { segment: s.id.clone() });
-            }
-        }
         if segments.len() < 2 {
             return Err(ProfileError::TooFewSegments { count: segments.len() });
         }
@@ -130,97 +219,70 @@ impl Profile {
                 return Err(ProfileError::DuplicateSegmentId { segment: s.id.clone() });
             }
         }
-        for s in &segments {
-            if let Curve2::Arc { from, to, center, radius, .. } = s.curve {
-                if radius <= tol_mm {
-                    return Err(ProfileError::Degenerate { segment: s.id.clone(), length_mm: radius });
-                }
-                let dev = (from.distance(center) - radius).abs().max((to.distance(center) - radius).abs());
-                if dev > tol_mm {
-                    return Err(ProfileError::ArcRadiusMismatch { segment: s.id.clone(), deviation_mm: dev });
-                }
-            }
+        if let Some(s) = segments.iter().find(|s| !matches!(s.curve, Curve::Seg(_) | Curve::Arc(_))) {
+            return Err(ProfileError::Unsupported { segment: s.id.clone() });
         }
         let n = segments.len();
         for i in 0..n {
-            let a = &segments[i];
-            let b = &segments[(i + 1) % n];
-            let gap = a.curve.end().distance(b.curve.start());
-            if gap > tol_mm {
-                return Err(ProfileError::OpenBoundary { after: a.id.clone(), before: b.id.clone(), gap_mm: gap });
+            let (a, b) = (&segments[i], &segments[(i + 1) % n]);
+            let gap_mm = a.end().distance(b.start());
+            if gap_mm > tol_mm {
+                return Err(ProfileError::OpenBoundary { after: a.id.clone(), before: b.id.clone(), gap_mm });
             }
         }
         for s in &segments {
-            let len = s.curve.length();
-            if len <= tol_mm {
-                return Err(ProfileError::Degenerate { segment: s.id.clone(), length_mm: len });
+            let radius = if let Curve::Arc(a) = &s.curve { a.radius() } else { f64::INFINITY };
+            let length_mm = s.curve.length().min(radius);
+            if length_mm <= tol_mm {
+                return Err(ProfileError::Degenerate { segment: s.id.clone(), length_mm });
             }
         }
+        let tol = tolerance(tol_mm);
+        let boxes: Vec<Box2> = segments.iter().map(|s| s.curve.bbox()).collect();
         for i in 0..n {
             for j in (i + 1)..n {
-                let adjacent_next = j == i + 1;
-                let adjacent_prev = i == 0 && j == n - 1;
-                let pts = segments[i].curve.intersections(&segments[j].curve, tol_mm);
-                let shared: Vec<DVec2> = {
-                    let mut v = Vec::new();
-                    if adjacent_next {
-                        v.push(segments[i].curve.end());
-                    }
-                    if adjacent_prev {
-                        v.push(segments[i].curve.start());
-                    }
-                    v
-                };
-                let offending = pts.into_iter().find(|p| !shared.iter().any(|q| q.distance(*p) <= tol_mm));
-                if let Some(at) = offending {
-                    return Err(ProfileError::SelfIntersection {
-                        a: segments[i].id.clone(),
-                        b: segments[j].id.clone(),
-                        at,
-                    });
+                if apart(&boxes[i], &boxes[j]) > tol.mm() {
+                    continue;
                 }
-                // Collinear back-tracking between neighbours is an overlap, not a junction.
-                if (adjacent_next || adjacent_prev)
-                    && let (Curve2::Line { from: a0, to: a1 }, Curve2::Line { from: b0, to: b1 }) =
-                        (segments[i].curve, segments[j].curve)
-                {
-                    let (u, v) = if adjacent_next { (a1 - a0, b1 - b0) } else { (b1 - b0, a1 - a0) };
-                    if u.perp_dot(v) == 0.0 && u.dot(v) < 0.0 {
-                        let at = if adjacent_next { a1 } else { a0 };
-                        return Err(ProfileError::SelfIntersection {
-                            a: segments[i].id.clone(),
-                            b: segments[j].id.clone(),
-                            at,
-                        });
-                    }
+                let (a, b) = (&segments[i], &segments[j]);
+                // Neighbours meet where they join, and a pair of two segments at both ends.
+                let next = (j == i + 1).then(|| a.end());
+                let last = (i == 0 && j == n - 1).then(|| a.start());
+                let joint = |p: Point2| [next, last].into_iter().flatten().any(|q| point(q).distance(p) <= tol_mm);
+                let off = hits(&a.curve, &b.curve, tol).into_iter().find_map(|h| match h {
+                    Hit::Cross { at, .. } | Hit::Touch { at, .. } => (!joint(at)).then_some(at),
+                    Hit::Overlap { at, .. } => Some(at.into_iter().find(|&p| !joint(p)).unwrap_or(at[0])),
+                });
+                if let Some(at) = off {
+                    let at = DVec2::new(at.x, at.y);
+                    return Err(ProfileError::SelfIntersection { a: a.id.clone(), b: b.id.clone(), at });
                 }
             }
         }
-        let curves: Vec<_> = segments.iter().map(|s| s.curve).collect();
-        let signed_area = area::signed_area(&curves, tol_mm).map_err(|e| match e {
-            LoopError::ArcRadius { index } => ProfileError::ArcRadiusMismatch {
-                segment: segments[index].id.clone(),
-                deviation_mm: curves[index].distance_to_point(curves[(index + 1) % n].start()),
-            },
-            LoopError::Shape | LoopError::NonFinite => ProfileError::NonFinite { segment: segments[0].id.clone() },
+        let signed_area = area::signed_area(&ring(&segments), tol_mm).map_err(|e| {
+            let of = if let LoopError::ArcRadius { index } = e { index } else { 0 };
+            let (segment, next) = (segments[of].id.clone(), segments[(of + 1) % n].start());
+            match e {
+                LoopError::ArcRadius { .. } => {
+                    let deviation_mm =
+                        segments[of].curve.nearest(point(next)).map_or(0.0, |q| q.1.distance(point(next)));
+                    ProfileError::ArcRadiusMismatch { segment, deviation_mm }
+                }
+                LoopError::Shape | LoopError::NonFinite => ProfileError::NonFinite { segment },
+            }
         })?;
         if signed_area.abs() <= tol_mm * tol_mm {
             return Err(ProfileError::ZeroArea { area_mm2: signed_area });
         }
-        Ok(Self { segments, signed_area })
+        Ok(Self { segments, boxes, signed_area })
     }
 
     /// Axis-aligned rectangle, counter-clockwise, with ids `<prefix>.bottom|right|top|left`.
     pub fn rectangle(prefix: &str, min: DVec2, max: DVec2, tol_mm: f64) -> Result<Self, ProfileError> {
         let p = [min, DVec2::new(max.x, min.y), max, DVec2::new(min.x, max.y)];
         let names = ["bottom", "right", "top", "left"];
-        let segments = (0..4)
-            .map(|i| Segment {
-                id: SegmentId::new(format!("{prefix}.{}", names[i])),
-                curve: Curve2::Line { from: p[i], to: p[(i + 1) % 4] },
-            })
-            .collect();
-        Self::new(segments, tol_mm)
+        let side = |i: usize| Segment::line(format!("{prefix}.{}", names[i]), p[i], p[(i + 1) % 4], tol_mm);
+        Self::new((0..4).map(side).collect::<Result<_, _>>()?, tol_mm)
     }
 
     pub fn segments(&self) -> &[Segment] {
@@ -251,8 +313,8 @@ impl Profile {
     /// Strict interior test by winding number. Points on the boundary are
     /// undefined; callers establish a positive clearance first.
     pub fn contains_point(&self, p: DVec2) -> bool {
-        let total: f64 = self.segments.iter().map(|s| s.curve.winding_angle(p)).sum();
-        (total / TAU).round() != 0.0
+        let (vertices, ways) = ring(&self.segments);
+        loop_winding(&vertices, &ways, point(p)) != 0
     }
 
     /// Minimum distance between this boundary and another, with the nearest segment pair.
@@ -262,9 +324,12 @@ impl Profile {
             segment: self.segments[0].id.clone(),
             other_segment: other.segments[0].id.clone(),
         };
-        for a in &self.segments {
-            for b in &other.segments {
-                let d = a.curve.distance_to_curve(&b.curve, tol_mm);
+        for (a, of) in self.segments.iter().zip(&self.boxes) {
+            for (b, by) in other.segments.iter().zip(&other.boxes) {
+                if apart(of, by) >= best.distance_mm {
+                    continue;
+                }
+                let d = gap(&a.curve, &b.curve, tolerance(tol_mm)).unwrap_or(0.0);
                 if d < best.distance_mm {
                     best = Clearance { distance_mm: d, segment: a.id.clone(), other_segment: b.id.clone() };
                 }
@@ -288,23 +353,21 @@ mod tests {
     const TOL: f64 = 0.001;
 
     fn line(id: &str, a: (f64, f64), b: (f64, f64)) -> Segment {
-        Segment { id: SegmentId::new(id), curve: Curve2::Line { from: a.into(), to: b.into() } }
+        Segment::line(id, a.into(), b.into(), TOL).unwrap()
     }
 
     fn fixture_outer() -> Vec<Segment> {
         vec![
             line("seg-base", (0.0, 0.0), (1200.0, 0.0)),
             line("seg-right", (1200.0, 0.0), (1200.0, 1450.0)),
-            Segment {
-                id: SegmentId::new("seg-arc"),
-                curve: Curve2::Arc {
-                    from: DVec2::new(1200.0, 1450.0),
-                    to: DVec2::new(0.0, 1450.0),
-                    center: DVec2::new(600.0, 325.0),
-                    radius: 1275.0,
-                    ccw: true,
-                },
-            },
+            Segment::arc(
+                "seg-arc",
+                [DVec2::new(1200.0, 1450.0), DVec2::new(0.0, 1450.0)],
+                DVec2::new(600.0, 325.0),
+                true,
+                TOL,
+            )
+            .unwrap(),
             line("seg-left", (0.0, 1450.0), (0.0, 0.0)),
         ]
     }
@@ -318,8 +381,8 @@ mod tests {
         let arc_len = 1275.0 * 2.0 * (600.0_f64 / 1275.0).asin();
         assert!((p.perimeter() - (1200.0 + 2.0 * 1450.0 + arc_len)).abs() < 1e-9);
         // The arc passes through the apex.
-        let apex = p.segment("seg-arc").unwrap().curve.point_at(0.5);
-        assert!(apex.distance(DVec2::new(600.0, 1600.0)) < 1e-9);
+        let apex = p.segment("seg-arc").unwrap().curve.at(0.5);
+        assert!(apex.distance(Point2::new(600.0, 1600.0)) < 1e-9);
     }
 
     #[test]
@@ -368,8 +431,8 @@ mod tests {
     fn arc_crossing_a_line_is_found() {
         // A chord across the arc cap.
         let arc = fixture_outer()[2].curve;
-        let chord = Curve2::Line { from: DVec2::new(0.0, 1500.0), to: DVec2::new(1200.0, 1500.0) };
-        let pts = arc.intersections(&chord, TOL);
+        let chord = line("chord", (0.0, 1500.0), (1200.0, 1500.0)).curve;
+        let pts: Vec<Point2> = hits(&arc, &chord, tolerance(TOL)).iter().map(|h| arc.at(h.t1())).collect();
         assert_eq!(pts.len(), 2);
         // Chord at y = 1500 is 989.949 mm long between the crossings.
         assert!((pts[0].distance(pts[1]) - 989.949).abs() < 1e-3);
@@ -377,10 +440,14 @@ mod tests {
 
     #[test]
     fn non_finite_and_degenerate_are_typed() {
+        let code = |to: DVec2| Segment::line("seg-base", DVec2::ZERO, to, TOL).unwrap_err().code();
+        assert_eq!((code(DVec2::new(f64::NAN, 0.0)), code(DVec2::ZERO)), ("non_finite", "degenerate_segment"));
+        let bow = |to| Segment::arc("bow", [DVec2::X, to], DVec2::ZERO, true, TOL).unwrap_err().code();
+        assert_eq!((bow(DVec2::Y * 1.1), bow(DVec2::X)), ("arc_radius_mismatch", "degenerate_segment"));
+        // One that is long enough for its own tolerance but not for the profile's.
         let mut segs = fixture_outer();
-        segs[0] = line("seg-base", (0.0, 0.0), (f64::NAN, 0.0));
-        assert_eq!(Profile::new(segs, TOL).unwrap_err().code(), "non_finite");
-        let segs = vec![line("a", (0.0, 0.0), (0.0, 0.0)), line("b", (0.0, 0.0), (0.0, 0.0))];
+        segs[0] = line("seg-base", (0.0, 0.0), (1199.9995, 0.0));
+        segs.insert(1, Segment::line("short", DVec2::new(1199.9995, 0.0), DVec2::new(1200.0, 0.0), 1e-6).unwrap());
         assert_eq!(Profile::new(segs, TOL).unwrap_err().code(), "degenerate_segment");
     }
 
@@ -412,11 +479,9 @@ mod tests {
             .segments()
             .iter()
             .map(|s| {
-                let r = match s.curve {
-                    Curve2::Arc { radius, .. } => Some(radius),
-                    Curve2::Line { .. } => None,
-                };
-                (r.is_some(), s.curve.start(), s.curve.point_at(0.5), s.curve.end(), r)
+                let r = if let Curve::Arc(a) = &s.curve { Some(a.radius()) } else { None };
+                let mid = s.curve.at(0.5);
+                (r.is_some(), s.start(), DVec2::new(mid.x, mid.y), s.end(), r)
             })
             .collect();
         let a = loop_signed_area(&edges).unwrap();

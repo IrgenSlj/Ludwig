@@ -3,7 +3,7 @@
 use std::fmt;
 
 use ludwig_geometry::DVec2;
-use ludwig_geometry::profile::{Curve2, Profile};
+use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
 
 /// Why a part has no solid, or a cut no answer. `code` is stable for clients to match.
@@ -70,7 +70,7 @@ pub(crate) fn check_region(
     policy: Policy,
 ) -> Result<(), Refusal> {
     let (tol, band) = (policy.coincidence_tol_mm, policy.near_coincident_reject_band_mm);
-    let starts = |p: &Profile| p.segments().iter().map(|s| s.curve.start()).collect::<Vec<_>>();
+    let starts = |p: &Profile| p.segments().iter().map(Segment::start).collect::<Vec<_>>();
     // Most pairs of holes are settled by their boxes; only near ones are compared curve by curve.
     let reach: Vec<_> = holes.iter().map(reach).collect();
     let apart = |a: &(DVec2, DVec2), b: &(DVec2, DVec2), by: f64| {
@@ -103,15 +103,12 @@ pub(crate) fn check_region(
     Ok(())
 }
 
-/// A box that holds the whole boundary; an arc counts as its full circle.
+/// A box that holds the whole boundary.
 fn reach(p: &Profile) -> (DVec2, DVec2) {
     let (mut lo, mut hi) = (DVec2::INFINITY, DVec2::NEG_INFINITY);
     for s in p.segments() {
-        let (a, b) = match s.curve {
-            Curve2::Line { from, to } => (from.min(to), from.max(to)),
-            Curve2::Arc { center, radius, .. } => (center - radius, center + radius),
-        };
-        (lo, hi) = (lo.min(a), hi.max(b));
+        let of = s.curve.bbox();
+        (lo, hi) = (lo.min(DVec2::new(of.min.x, of.min.y)), hi.max(DVec2::new(of.max.x, of.max.y)));
     }
     (lo, hi)
 }

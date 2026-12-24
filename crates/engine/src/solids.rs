@@ -21,11 +21,10 @@ use ludwig_geometry::kernel::{
     DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
+use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_math::tol::{RESOLUTION, Tol};
-use ludwig_plane::path::Span;
 use ludwig_plane::place::Motion;
 
 use crate::build::{self, Solid};
@@ -456,22 +455,13 @@ fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<Curv
     let path = laid(drafted, place).ok_or_else(|| bad("path_unusable", "cannot be laid where it is placed"))?;
     // A full circle is drawn as arcs and is one span.
     let round = path.circle().is_some();
-    let v = |p: Point2| DVec2::new(p.x, p.y);
-    let (mut from, mut segments, mut keys) = (path.start(), Vec::new(), Vec::new());
-    for (i, span) in path.spans().enumerate() {
-        let to = span.to();
-        let curve = match span {
-            Span::Line { .. } => Curve2::Line { from: v(from), to: v(to) },
-            Span::Free { .. } => {
-                return Err(bad("curve_unsupported", "has an ellipse or a smooth curve, which no solid takes yet"));
-            }
-            Span::Arc { center, ccw, .. } => {
-                Curve2::Arc { from: v(from), to: v(to), center: v(center), radius: from.distance(center), ccw }
-            }
-        };
-        segments.push(Segment { id: SegmentId::new(i.to_string()), curve });
+    let (mut segments, mut keys) = (Vec::new(), Vec::new());
+    for (i, curve) in path.curves().iter().enumerate() {
+        if matches!(curve, Curve::Free(_)) {
+            return Err(bad("curve_unsupported", "has an ellipse or a smooth curve, which no solid takes yet"));
+        }
+        segments.push(Segment { id: SegmentId::new(i.to_string()), curve: *curve });
         keys.push(CurveRef { item: id.clone(), span: drafted.names.name(if round { 0 } else { i }) });
-        from = to;
     }
     let profile = Profile::new(segments, policy.coincidence_tol_mm)
         .map_err(|e| Refusal::new(e.code(), format!("path {}: {e}", id.0)))?;
