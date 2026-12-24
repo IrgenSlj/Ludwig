@@ -17,7 +17,7 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
-    SectionPlane, SeenCourse, SeenLine, ShapeKey, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
+    SectionPlane, SeenCourse, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile};
@@ -47,7 +47,7 @@ pub struct SolidKernel {
     last: u32,
     /// The views that were looked at, the last one at the end: after a change only what lies over it is found again. A shape
     /// never changes under its key, and a key is never given twice.
-    views: Vec<(Placement, Scene<(ShapeKey, Placement)>)>,
+    views: Vec<(Placement, Scene<Shown>)>,
 }
 
 /// How many views are kept to be looked at again; more than these are looked at anew each time.
@@ -384,22 +384,22 @@ impl KernelAdapter for SolidKernel {
         })
     }
 
-    fn seen(&mut self, shapes: &[(ShapeKey, Placement)], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+    fn seen(&mut self, shapes: &[Shown], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         let refused = |of, code, detail: String| NotSeen { of, why: KernelError::new(code, "seen", detail) };
         if view.is_mirrored() {
             return Err(refused(None, Code::InvalidInput, "nobody looks at a view from behind".into()));
         }
         let kept = self.views.iter().position(|(v, _)| v == view).map(|i| self.views.remove(i).1);
-        let body = |(i, (shape, at)): (usize, &(ShapeKey, Placement))| {
-            let of = self.get(*shape, "seen").map_err(|why| NotSeen { of: Some(i), why })?;
-            Ok(((*shape, *at), &of.body, standing(at)))
+        let body = |(i, shown): (usize, &Shown)| {
+            let of = self.get(shown.shape, "seen").map_err(|why| NotSeen { of: Some(i), why })?;
+            Ok((*shown, &of.body, standing(&shown.at)))
         };
         let bodies: Vec<_> = shapes.iter().enumerate().map(body).collect::<Result<_, _>>()?;
         let stands = standing(view);
         let at =
             Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
         let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
-        let lines = scene.look(&bodies).map_err(|e| match e {
+        let lines = scene.look_through(&bodies, |shown| shown.clear).map_err(|e| match e {
             Unseen::Slanting { body, .. } | Unseen::Uncut { body, why: Unclear::Slanting { .. } } => {
                 refused(Some(body), Code::Unsupported, e.to_string())
             }

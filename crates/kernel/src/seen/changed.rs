@@ -19,10 +19,10 @@ use ludwig_math::vec::{Point2, Point3};
 const STEEP: f64 = 0.01;
 
 /// Boxes round all of the view that the body's faces and its cut cover in the one state and not in the other, each from the
-/// nearest place where that can matter to the farthest. `None` when it stands elsewhere, or lies before the plane of the
-/// view in one of them.
+/// nearest place where that can matter to the farthest. `None` when it stands elsewhere, is clear in one of them or lies
+/// before the plane of the view in one.
 pub(super) fn covers(old: &Placed, new: &Placed) -> Option<Vec<Box3>> {
-    if old.own != new.own || old.boxes.is_empty() || new.boxes.is_empty() {
+    if old.own != new.own || old.clear != new.clear || old.boxes.is_empty() || new.boxes.is_empty() {
         return None;
     }
     let to = new.own.inverse();

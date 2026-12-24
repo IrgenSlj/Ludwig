@@ -52,6 +52,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 ## What is known of a part: [decisions/data.md](decisions/data.md)
 
 - A cut is hatched by the material of its part (V162, G2, 2026-12-24)
+- What is of glass is seen through (FH4, 2026-12-24)
 - One question finds parts (G2, V156, 2026-12-24)
 - A part's record is small, and a place says only what differs (G2, V156, 2026-12-24)
 - A project names its levels (G2, X14, 2026-12-24)

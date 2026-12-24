@@ -297,6 +297,29 @@ fn a_small_change_finds_only_the_lines_over_it_again() {
     assert_eq!(lines, seen(&all.iter().map(|(_, b, at)| (*b, *at)).collect::<Vec<_>>(), &front(-1_000.0)).unwrap());
 }
 
+/// What stands behind glass is seen through it. Glass that is cut hides what is behind the cut, as any body.
+#[test]
+fn a_clear_body_hides_nothing_but_where_it_is_cut() {
+    let (pane, wall) = (block([0.0, 4.0], [2.0, 2.1], [0.0, 3.0]), block([1.0, 2.0], [5.0, 6.0], [1.0, 2.0]));
+    let clear = |key: (u8, bool)| key.1;
+    let all = |glass: bool| [((0, glass), &pane, HERE), ((1, false), &wall, HERE)];
+    let mut scene = Scene::new(&front(0.0));
+    let of_wall = |lines: &[Seen], hidden| lines.iter().filter(|l| l.body == 1 && l.hidden == hidden).count();
+    let shut = scene.look_through(&all(false), clear).unwrap();
+    assert_eq!((of_wall(&shut, false), of_wall(&shut, true)), (0, 4));
+    let open = scene.look_through(&all(true), clear).unwrap();
+    assert_eq!((of_wall(&open, false), of_wall(&open, true)), (4, 0), "found again when it became glass");
+    assert_eq!(Scene::new(&front(0.0)).look_through(&all(true), clear).unwrap(), open);
+    assert_eq!(scene.look_through(&all(false), clear).unwrap(), shut);
+
+    // From the back the wall stands before the glass, whose lines run round it.
+    let back = Frame::new(Point3::new(0.0, 10.0, 0.0), Dir3::Y, Some(-Dir3::X));
+    let lines = Scene::new(&back).look_through(&all(true), clear).unwrap();
+    assert!(lines.iter().all(|l| !l.hidden) && lines.len() == 8, "{lines:?}");
+    let cut = Scene::new(&front(2.05)).look_through(&all(true), clear).unwrap();
+    assert_eq!((of_wall(&cut, false), of_wall(&cut, true)), (0, 4));
+}
+
 /// A wide floor reaches past an edge that moves a little: of all that stands on it and hangs under it only what lies at that
 /// edge is found again.
 #[test]

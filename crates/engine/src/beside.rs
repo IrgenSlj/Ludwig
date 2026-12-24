@@ -42,8 +42,8 @@ impl Solids {
         let mut others = Vec::new();
         for (id, _, places) in &all {
             let Some(shape) = shape(id) else { continue };
-            for (n, at) in places.iter().filter(|(n, _)| id != part || *n != place) {
-                others.push((apart(around, room(&shape, at)), id.clone(), *n, *at));
+            for s in places.iter().filter(|s| id != part || s.id != place) {
+                others.push((apart(around, room(&shape, &s.at)), id.clone(), s.id, s.at));
             }
         }
         sort_by(&mut others, |a, b| a.0.total_cmp(&b.0));

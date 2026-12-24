@@ -12,12 +12,13 @@ use std::sync::Arc;
 use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
-    Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, Path, Place, PlaceId, SheetId, WHOLE_TURN,
+    Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
+    WHOLE_TURN,
 };
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
 use ludwig_geometry::kernel::{
-    DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Standing, StepPart,
+    DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
@@ -100,7 +101,13 @@ impl Shape {
 }
 
 /// A place of a part by the number it keeps, and how the solid lies there.
-pub type Stood = (PlaceId, Placement);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stood {
+    pub id: PlaceId,
+    pub at: Placement,
+    /// It is of what one sees through, as glass is.
+    pub clear: bool,
+}
 
 /// A part's solid and where it stands.
 pub struct Placed {
@@ -110,7 +117,7 @@ pub struct Placed {
 
 impl Placed {
     pub fn at(&self, place: PlaceId) -> Option<&Placement> {
-        self.places.iter().find(|(id, _)| *id == place).map(|(_, at)| at)
+        self.places.iter().find(|s| s.id == place).map(|s| &s.at)
     }
 }
 
@@ -227,7 +234,8 @@ impl Solids {
             let (id, def) = (part.id(), &part.def);
             let (made, serial) = self.made(&id).expect("every live part is made or refused");
             let placed = made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
-                let places = def.places.iter().map(|s| Ok((s.id, stand(&s.frame)?))).collect::<Result<_, _>>()?;
+                let place = |s: &PartPlace| Ok(Stood { id: s.id, at: stand(&s.frame)?, clear: part.clear(s) });
+                let places = def.places.iter().map(place).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })
             });
             let named = |e: Refusal| Refusal::new(e.code, format!("{}: {}", def.name, e.detail));
@@ -313,9 +321,9 @@ impl Solids {
         let (mut all, mut whose) = (Vec::new(), Vec::new());
         for (i, (id, _, places)) in parts.iter().enumerate() {
             let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
-            for (place, at) in places {
-                all.push((*shape, *at));
-                whose.push((i, *place));
+            for s in places {
+                all.push(Shown { shape: *shape, at: s.at, clear: s.clear });
+                whose.push((i, s.id));
             }
         }
         let lines = self.kernel.seen(&all, view).map_err(|e| (e.of.map(|of| whose[of].0), e.why));

@@ -2,7 +2,7 @@
 
 use ludwig_geometry::kernel::{
     CurveKind, Deflection, FaceSource, KernelAdapter, KernelErrorCode, SectionPlane, SeenCourse, SeenLine, ShapeKey,
-    Surface, Validity,
+    Shown, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve2, Profile, Segment, SegmentId};
@@ -256,6 +256,10 @@ fn what_it_cannot_do_it_says() {
     assert_eq!(k.mass(shape).unwrap_err().code, KernelErrorCode::InvalidInput);
 }
 
+fn solid(shape: ShapeKey, at: Placement) -> Shown {
+    Shown { shape, at, clear: false }
+}
+
 #[test]
 fn a_view_from_a_side_through_the_seam() {
     let (mut k, shape) = frame();
@@ -263,7 +267,7 @@ fn a_view_from_a_side_through_the_seam() {
     let view = Placement::from_axes(DVec3::X, DVec3::Z, -DVec3::Y, DVec3::new(0.0, -10.0, 0.0)).unwrap();
     let here = Placement::from_axes(DVec3::X, DVec3::Y, DVec3::Z, DVec3::ZERO).unwrap();
     let mirrored = Placement::from_axes(-DVec3::X, DVec3::Y, DVec3::Z, DVec3::new(1300.0, 2000.0, 45.0)).unwrap();
-    let all = k.seen(&[(shape, here), (shape, mirrored)], &view).unwrap();
+    let all = k.seen(&[solid(shape, here), solid(shape, mirrored)], &view).unwrap();
     let ends = |of: usize, hidden: bool| {
         let mut on: Vec<_> = all
             .iter()
@@ -294,12 +298,12 @@ fn a_view_from_a_side_through_the_seam() {
     });
     assert_eq!(of, [FaceSource::End, FaceSource::Side { profile: 0, segment: 0 }]);
 
-    let e = k.seen(&[(shape, here), (ShapeKey(99), here)], &view).unwrap_err();
+    let e = k.seen(&[solid(shape, here), solid(ShapeKey(99), here)], &view).unwrap_err();
     assert_eq!((e.of, e.why.code), (Some(1), KernelErrorCode::InvalidInput));
     let round = k.prism(&disc(), 0.0, depth(50.0)).unwrap();
     let lean =
         Placement::from_axes(DVec3::X, DVec3::new(0.0, 0.8, 0.6), DVec3::new(0.0, -0.6, 0.8), DVec3::Y * 90.0).unwrap();
-    let all = k.seen(&[(shape, here), (round, lean)], &view).unwrap();
+    let all = k.seen(&[solid(shape, here), solid(round, lean)], &view).unwrap();
     let ovals: Vec<_> = all.iter().filter(|l| matches!(l.course, SeenCourse::Ellipse { .. })).collect();
     let right = |l: &&SeenLine| {
         matches!(l.course, SeenCourse::Ellipse { long: [x, y], ratio, .. }

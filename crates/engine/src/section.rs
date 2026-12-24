@@ -11,7 +11,7 @@ use ludwig_geometry::kernel::{CurveKind, EdgeInfo, KernelAdapter, SectionLoop, S
 use ludwig_geometry::placement::Placement;
 
 use crate::region::Refusal;
-use crate::solids::{Measures, Placed};
+use crate::solids::{Measures, Placed, Stood};
 
 /// Most chord-to-arc distance of a display polyline, mm.
 const ARC_CHORD_MM: f64 = 0.05;
@@ -103,7 +103,7 @@ pub(crate) fn cut<'a>(
     for (part, shape, placed) in parts {
         // The part's own plane, and the loops there, of each distinct cut.
         let mut cuts: Vec<(SectionPlane, Vec<SectionLoop>)> = Vec::new();
-        for (place, placement) in &placed.places {
+        for Stood { id: place, at: placement, .. } in &placed.places {
             let (lo, hi) = span(placement, &placed.shape.measures, n);
             if offset < lo - tol || offset > hi + tol {
                 continue;

@@ -83,6 +83,27 @@ fn line(book: &Book, id: &str) -> [f64; 4] {
     all.iter().find(|l| l.0 == id).unwrap_or_else(|| panic!("no {id} in {all:?}")).1
 }
 
+/// What stands behind a part of glass is seen through it (FH4). The material alone tells, so the wall and the house stay the
+/// solids they were, and the view follows.
+#[test]
+fn what_stands_behind_glass_is_seen() {
+    let mut r = rig();
+    let hidden = |r: &Rig| {
+        let sheet = r.book.sheet(&sid("a")).unwrap();
+        sheet.live().filter(|i| i.meta.id.starts_with("hidden/house/")).count()
+    };
+    let before = hidden(&r);
+    assert!(before > 0);
+    let def = r.book.part(&pid("wall")).unwrap().def.clone();
+    let glass = Definition { about: crate::hatched::of_a("LW-GLASS"), ..def.clone() };
+    r.edit(vec![Edit::SetPart { id: pid("wall"), def: glass }]);
+    assert!(r.recut());
+    assert_eq!(hidden(&r), 0);
+    r.edit(vec![Edit::SetPart { id: pid("wall"), def }]);
+    assert!(r.recut());
+    assert_eq!(hidden(&r), before);
+}
+
 #[test]
 fn a_line_on_the_plan_shows_what_is_seen_and_what_is_hidden_by_the_names_of_the_faces() {
     let r = rig();

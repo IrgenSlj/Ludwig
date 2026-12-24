@@ -113,6 +113,11 @@ impl Material {
         }
     }
 
+    /// Whether one sees through it.
+    pub fn clear(self) -> bool {
+        self == Material::Glass
+    }
+
     fn families(self) -> Vec<Family> {
         let dash = [3.0, -1.5];
         match self {

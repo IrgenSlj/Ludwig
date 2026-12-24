@@ -56,7 +56,7 @@ impl Solids {
                         _ => String::new(),
                     };
                     let faces: Vec<String> = placed.shape.faces.iter().map(only).collect();
-                    let places = placed.places.iter().map(|(_, at)| *at).collect();
+                    let places = placed.places.iter().map(|s| s.at).collect();
                     rows.push((id.clone(), name.clone(), faces, places));
                 }
             }

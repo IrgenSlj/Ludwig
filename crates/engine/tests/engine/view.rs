@@ -6,7 +6,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Definition;
 use ludwig_book::{Point3, Vec3};
-use ludwig_engine::solids::Face;
+use ludwig_engine::solids::{Face, Stood};
 use ludwig_engine::view::{EYE_LEVEL, From, Look, Pick, View};
 use ludwig_geometry::DVec3;
 
@@ -144,7 +144,7 @@ fn a_foot_lies_on_the_ground_straight_under_its_part() {
     let (_, view) = seen();
     let looks = view.looks(r.solids.parts());
     let places = &r.solids.parts()[0].1.as_ref().unwrap().places;
-    for (look, (_, place)) in looks[0].iter().zip(places) {
+    for (look, Stood { at: place, .. }) in looks[0].iter().zip(places) {
         for own in [[0.0, 0.0, 0.0], [110.0, 200.0, 90.0], [1200.0, 1450.0, 90.0]] {
             let at = place.transform_point(DVec3::from_array(own));
             let on = view.screen(DVec3::new(at.x, at.y, 0.0));
@@ -261,7 +261,7 @@ fn a_frame_stood_upright_far_from_the_origin_is_painted_and_picked_as_exactly() 
     let mut view = View::new(SIZE[0], SIZE[1]);
     view.fit(r.solids.parts());
     let looks = view.looks(r.solids.parts());
-    let place = r.solids.parts()[0].1.as_ref().unwrap().places[0].1;
+    let place = r.solids.parts()[0].1.as_ref().unwrap().places[0].at;
     for own in [[55.0, 700.0, 90.0], [55.0, 700.0, 0.0], [1150.0, 60.0, 90.0]] {
         let at = view.screen(place.transform_point(DVec3::from_array(own)));
         assert!(near(painted(&looks[0][0], own).0, at, 1e-3), "{own:?}");

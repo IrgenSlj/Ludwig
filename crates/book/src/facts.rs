@@ -67,6 +67,13 @@ pub(crate) fn material(part: &Part, place: Option<&PartPlace>) -> Option<Materia
     place.and_then(|p| p.about.material).or(part.def.about.material)
 }
 
+impl Part {
+    /// Whether one sees through it where it stands at `place`: its material tells.
+    pub fn clear(&self, place: &PartPlace) -> bool {
+        material(self, Some(place)).is_some_and(Material::clear)
+    }
+}
+
 /// The layer a part lies on at one of its places: the one that was said, or that of its outline.
 fn layer<'a>(book: &'a Book, part: &Part, place: Option<&PartPlace>) -> Option<&'a Layer> {
     let live = |id| book.layer(id).filter(|l| !l.meta.deleted);

@@ -6,11 +6,11 @@ use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Path, Pen, Place, SheetId, SheetKind};
 use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
-use ludwig_engine::solids::{Face, Placed, Shape, Solids};
+use ludwig_engine::solids::{Face, Placed, Shape, Solids, Stood};
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, Ease, Eased, EdgeInfo, FaceInfo, KernelAdapter,
-    KernelError, MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Standing, StepPart, StepRead,
-    StepWrite, Validity,
+    KernelError, MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
+    StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::Profile;
@@ -276,7 +276,7 @@ fn only_a_change_of_shape_builds_a_part_again() {
     let stood = Definition { name: "Window".into(), places: vec![wall].into(), ..frame() };
     assert_eq!(r.edit(vec![Edit::SetPart { id: pid("frame"), def: stood }]), [""; 0], "it only stands elsewhere");
     // Upright, the drawing's y goes up, and the depth comes towards whoever looks at the figure.
-    let [(_, at)] = &r.part("frame").places[..] else { panic!("one place") };
+    let [Stood { at, .. }] = &r.part("frame").places[..] else { panic!("one place") };
     assert_eq!(at.transform_point(DVec3::new(10.0, 20.0, 90.0)), DVec3::new(10.0, -90.0, 720.0));
     assert_eq!(r.edit(vec![widen()]), ["frame"], "the panel has no opening");
     let deep = Definition { how: How::Depth(100.0), ..frame() };
@@ -488,7 +488,7 @@ impl KernelAdapter for Counted {
     fn step(&mut self, title: &str, when: &str, parts: &[StepPart]) -> Result<String, KernelError> {
         self.kernel.step(title, when, parts)
     }
-    fn seen(&mut self, shapes: &[(ShapeKey, Placement)], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+    fn seen(&mut self, shapes: &[Shown], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         self.kernel.seen(shapes, view)
     }
 

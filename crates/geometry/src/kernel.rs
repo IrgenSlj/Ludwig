@@ -351,6 +351,15 @@ pub struct Eased {
     pub from: Vec<Vec<usize>>,
 }
 
+/// A shape where it stands in a view.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shown {
+    pub shape: ShapeKey,
+    pub at: Placement,
+    /// What stands behind it is seen through it, as through glass.
+    pub clear: bool,
+}
+
 /// One line of a view, straight or bent, seen or hidden all along.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeenLine {
@@ -490,8 +499,8 @@ pub trait KernelAdapter {
     fn section(&mut self, shape: ShapeKey, plane: &SectionPlane) -> Result<Vec<SectionLoop>, KernelError>;
 
     /// Every line of the shapes where they stand, as seen from the plane of `view` along its z from above: its x to the
-    /// right and its y up. What lies above the plane is cut away.
-    fn seen(&mut self, _shapes: &[(ShapeKey, Placement)], _view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+    /// right and its y up. What lies above the plane is cut away. A clear shape hides nothing but where it is cut.
+    fn seen(&mut self, _shapes: &[Shown], _view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
         let why = KernelError::new(KernelErrorCode::Unsupported, "seen", "this kernel draws no view from a side");
         Err(NotSeen { of: None, why })
     }

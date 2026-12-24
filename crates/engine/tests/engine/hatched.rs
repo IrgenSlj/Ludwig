@@ -28,7 +28,7 @@ fn rig(material: Option<&str>) -> Rig {
 }
 
 /// Of a material, by its catalogue name.
-fn of_a(material: &str) -> About {
+pub fn of_a(material: &str) -> About {
     About { material: Some(json::from_str(&format!("{material:?}")).unwrap()), ..About::default() }
 }
 

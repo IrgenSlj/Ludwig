@@ -16,6 +16,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** painted by the page and kept nowhere (each writer would have to know it, and nobody could give it a pen).
 - **Would reverse:** layers inside one part, such as a wall’s plaster and brick, each with a hatch of its own.
 
+## What is of glass is seen through (FH4, 2026-12-24)
+
+- **Decision.** Whether one sees through a part is told from its material, at each of its places (`Part::clear`). In a section, an elevation
+  and a floor plan such a part hides nothing behind it; its own edges are drawn as any. Where it is cut it is closed, as any cut.
+- **The exact solid stays as it is,** with its volume, its checks and its file: only what is hidden is found otherwise.
+- **It has no switch.** A part of glass that should hide what is behind it, such as a blind pane, says another material at that place.
+- **Evidence:** `crates/kernel/tests/kernel/seen.rs`, `crates/engine/tests/engine/elevations.rs`; the elevations of the glass house.
+- **Rejected:** a mark of its own on a part (two answers to one question, and one of them forgotten).
+- **Would reverse:** glass that is milky or coloured, and has to say how much is seen.
+
 ## One question finds parts (G2, V156, 2026-12-24)
 
 - **Decision.** Each fact of a part is read in one place (`Fact::of`), and one question, facts with what each is to say, finds the parts and

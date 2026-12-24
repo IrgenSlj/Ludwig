@@ -12,7 +12,7 @@ use ludwig_math::transform::{Frame, Transform};
 /// How far round what changed its change can reach in the view, mm: well over what is looked at beside a line.
 pub(super) const REACH: f64 = 10.0 * BESIDE;
 
-/// A view of bodies, each called by a key that is another one when its shape or its place is.
+/// A view of bodies, each called by a key that is another one when its shape or its place is, or whether it is clear.
 pub struct Scene<K> {
     to_view: Transform,
     bodies: Vec<Kept<K>>,
@@ -36,6 +36,15 @@ impl<K: PartialEq + Copy> Scene<K> {
 
     /// Every line of the bodies that lie behind the plane of the view, where they stand.
     pub fn look(&mut self, bodies: &[(K, &Body, Transform)]) -> Result<Vec<Seen>, Unseen> {
+        self.look_through(bodies, |_| false)
+    }
+
+    /// The same, where what stands behind a `clear` body is seen through it, as through glass.
+    pub fn look_through(
+        &mut self,
+        bodies: &[(K, &Body, Transform)],
+        clear: impl Fn(K) -> bool,
+    ) -> Result<Vec<Seen>, Unseen> {
         let mut old: Vec<Option<Kept<K>>> = std::mem::take(&mut self.bodies).into_iter().map(Some).collect();
         let (mut now, mut fresh) = (vec![], vec![]);
         // The earlier of two lines that lie on each other is drawn, so what is kept stays in its order.
@@ -51,7 +60,7 @@ impl<K: PartialEq + Copy> Scene<K> {
             now.push(match kept {
                 Some(kept) => kept,
                 None => {
-                    let (placed, strands) = Placed::new(i, body, at.then(&self.to_view))?;
+                    let (placed, strands) = Placed::new(i, body, at.then(&self.to_view), clear(*key))?;
                     let (boxes, lines) = (strands.iter().map(Strand::bounds).collect(), vec![vec![]; strands.len()]);
                     Kept { key: *key, placed, strands, boxes, lines }
                 }

@@ -470,11 +470,13 @@ struct Placed {
     boxes: Vec<Box3>,
     /// The loops the plane of the view cuts from it.
     cut: Vec<Flat>,
+    /// Its faces hide nothing, as those of glass; where it is cut it hides as any other.
+    clear: bool,
 }
 
 impl Placed {
     /// It with all the body's lines. `number` says which body it is where it cannot be drawn.
-    fn new(number: usize, body: &Body, to: Transform) -> Result<(Self, Vec<Strand>), Unseen> {
+    fn new(number: usize, body: &Body, to: Transform, clear: bool) -> Result<(Self, Vec<Strand>), Unseen> {
         let mut all = vec![];
         let own = to.inverse();
         let eye = own.apply_vec(Vec3::new(0.0, 0.0, 1.0));
@@ -491,7 +493,7 @@ impl Placed {
         let boxes: Vec<Box3> = boxes.into_iter().map(|b| b.expect("a face has edges")).collect();
         let surfaces = body.faces.iter().map(|f| f.surface).collect();
         let flats = body.faces.iter().map(|f| body.flat(f)).collect();
-        let mut placed = Placed { own, eye, surfaces, flats, boxes, cut: vec![] };
+        let mut placed = Placed { own, eye, surfaces, flats, boxes, cut: vec![], clear };
         for (face, f) in body.faces.iter().enumerate() {
             if let Surface::Turned(_) = &f.surface {
                 // It may bulge past its edges.
@@ -704,7 +706,7 @@ fn outline(c: &Cylinder, flats: &[Flat], eye: Vec3) -> Vec<[Point3; 2]> {
 fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], pieces: &[Piece]) -> Vec<bool> {
     let mut faces = vec![];
     let mut boxes = vec![];
-    for (i, (_, p)) in placed.iter().enumerate() {
+    for (i, (_, p)) in placed.iter().enumerate().filter(|(_, (_, p))| !p.clear) {
         faces.extend((0..p.boxes.len()).map(|f| (i, f)));
         boxes.extend(p.boxes.iter().map(|b| b.expand(BESIDE)));
     }

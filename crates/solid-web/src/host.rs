@@ -301,7 +301,7 @@ impl ToJson for Row<'_> {
             Ok(Placed { shape, places }) => {
                 let m = &shape.measures;
                 let size: [f64; 3] = std::array::from_fn(|k| m.max[k] - m.min[k]);
-                o.field("places", &places.iter().map(|(id, _)| *id).collect::<Vec<_>>())
+                o.field("places", &places.iter().map(|s| s.id).collect::<Vec<_>>())
                     .field("size", &size)
                     .field("volume", &m.volume_mm3)
                     .field("area", &m.area_mm2)
