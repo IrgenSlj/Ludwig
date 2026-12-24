@@ -166,6 +166,8 @@ pub struct Pad {
     entry: &'static Entry,
     /// The tool an operator in hand runs over, with its entry; it comes back when the operator ends.
     beneath: Option<(&'static Entry, Box<dyn Tool>)>,
+    /// The operator in hand waits for what it works on: the select tool picks it.
+    gathering: bool,
     catalogue: Catalogue,
     /// Which command has the turn and which instruments are out (`ludwig_ops::life`).
     life: ludwig_ops::Lifecycle,
@@ -272,6 +274,7 @@ impl Pad {
             tool: entry.make().expect("the first entry is a tool"),
             entry,
             beneath: None,
+            gathering: false,
             catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),

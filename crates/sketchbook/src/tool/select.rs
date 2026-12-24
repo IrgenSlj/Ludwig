@@ -7,7 +7,11 @@
 //! originals and moves copies; Shift held while moving keeps the move level, plumb or on a diagonal ([`held`]). A move
 //! is one undo step. The selection is outlined in the draft and lives only in
 //! the tool: undo drops what no longer exists.
+//!
+//! A command that works on things, started with none selected, first has them picked by this same tool ([`Select::for_command`]):
+//! each tap and each window adds, nothing moves, and Enter goes on.
 
+use super::catalogue::LUDWIG;
 use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under, within};
 use crate::taps::NEAR_PX;
@@ -52,6 +56,8 @@ pub struct Select {
     selected: Vec<ItemId>,
     grip: Option<Grip>,
     stack: Option<Stack>,
+    /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
+    gathers: bool,
 }
 
 /// What a tap at `p` can pick.
@@ -75,6 +81,16 @@ fn same(a: &[Vec<ItemId>], b: &[Vec<ItemId>]) -> bool {
 impl Select {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same, for a command that waits for what it works on.
+    pub(crate) fn for_command() -> Self {
+        Self { gathers: true, ..Self::default() }
+    }
+
+    /// Only Ludwig has commands that wait for their things.
+    fn gathers(&self) -> bool {
+        LUDWIG && self.gathers
     }
 
     /// Drop selected ids that are no longer live (an undo, a peer's delete).
@@ -218,6 +234,10 @@ impl Tool for Select {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match *ev {
+            Event::Begin { p, .. } if self.gathers() => {
+                self.grip = Some(Grip::Window(Window { from: p.at, to: p.at }));
+                self.show(cx)
+            }
             Event::Begin { p, .. } => {
                 // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
                 // still draws a window between lines; a tap picks from as far as it reaches.
@@ -256,7 +276,7 @@ impl Tool for Select {
                 self.show(cx)
             }
             Event::End { p, .. } => {
-                let shift = p.mods.shift;
+                let shift = p.mods.shift || self.gathers();
                 match self.grip.take() {
                     Some(Grip::Move { from, moved: true, copy, .. }) => {
                         let d = if shift { held(p.at - from) } else { p.at - from };
@@ -320,6 +340,7 @@ impl Tool for Select {
         self.prune(cx);
         match act {
             Act::Part(_) => Outcome::default(),
+            Act::Delete | Act::Restyle(_) if self.gathers() => Outcome::default(),
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };
                 let at = s.at;
@@ -328,7 +349,12 @@ impl Tool for Select {
                 {
                     return Outcome::default();
                 }
-                self.tap(at, false, cx);
+                if self.gathers() {
+                    // The next one in place of this one, beside what was picked elsewhere.
+                    let last = s.choices[s.pick].clone();
+                    self.selected.retain(|id| !last.contains(id));
+                }
+                self.tap(at, self.gathers(), cx);
                 self.show(cx)
             }
             Act::Delete => {
@@ -349,6 +375,8 @@ impl Tool for Select {
 
     fn talk(&self, _at: &Where) -> Talk {
         let talk = match self.selected.len() {
+            0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
+            n if self.gathers() => Talk::new(format!("{n} picked · pick more, or Enter goes on")),
             0 => Talk::default(),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };

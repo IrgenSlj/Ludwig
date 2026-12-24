@@ -115,7 +115,11 @@ fn art_draws_by_hand_and_exactly() {
     let mut next = Rig::with(Catalogue::with(&HOST));
     next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
     let c = next.pad.chrome();
-    assert_eq!((c.modes[2].on, c.current), (true, "line"));
+    assert_eq!((c.modes[2].on, c.current), (true, "select"), "with Select in hand: a click begins no line");
+    r.cmd(r#"{"do":"pick","tool":"marker"}"#);
+    let prefs = json::to_string(&r.pad.chrome().prefs);
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    assert_eq!(next.pad.chrome().current, "marker", "a pen comes back");
 }
 
 /// A tool two of our modes list under different keys shows under one in a mode of one's own.

@@ -83,7 +83,7 @@ struct Target<'a> {
 impl<'a> Target<'a> {
     fn new(cx: &Cx, sheet: &'a Sheet, key: &CurveRef) -> Result<Self, &'static str> {
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
-        let Body::Path(body) = &item.body else { return Err("pick an exact path") };
+        let Body::Path(body) = &item.body else { return Err("pick an exact line") };
         if body.path.circle().is_some() {
             return Err("pick a segment or an open arc span");
         }

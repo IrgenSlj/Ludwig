@@ -72,7 +72,7 @@ impl<'a> Source<'a> {
             return Err(FITTED);
         }
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
-        let Body::Path(body) = &item.body else { return Err("pick an exact path") };
+        let Body::Path(body) = &item.body else { return Err("pick an exact line") };
         let path = if item.place.is_identity() {
             Cow::Borrowed(&body.path)
         } else {

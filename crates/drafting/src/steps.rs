@@ -86,6 +86,11 @@ pub(crate) trait Steps {
         Heard::Not
     }
 
+    /// Enter: what was picked is kept where that is enough for something. Letting go comes after it.
+    fn enter(&mut self, _cx: &mut Cx) -> Option<Outcome> {
+        None
+    }
+
     /// Lets go what was picked. A tool that takes one thing at a time holds nothing.
     fn forget(&mut self) {}
 
@@ -231,8 +236,12 @@ impl<T: Steps> Tool for Hand<T> {
     }
 
     fn finish(&mut self, cx: &mut Cx) -> Outcome {
+        let made = self.steps.enter(cx);
         self.steps.forget();
         self.over = None;
+        if let Some(made) = made {
+            return made;
+        }
         self.steps.field().map_or_else(Outcome::clear, |field| field.finish(cx))
     }
 

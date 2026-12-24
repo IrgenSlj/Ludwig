@@ -14,7 +14,7 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool, polar};
-use ludwig_sketchbook::{Point2, Vec2};
+use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
     "Moves items by a vector.",
@@ -100,7 +100,7 @@ pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, co
 /// Build the same rigid rotation from a numeric argument or a picked bearing.
 pub(crate) fn rotation(base: Point2, degrees: f64) -> Option<Motion> {
     let dir = angle::direction(degrees)?;
-    (dir != ludwig_sketchbook::Dir2::X).then(|| Motion::turned(base, dir))
+    (dir != Dir2::X).then(|| Motion::turned(base, dir))
 }
 
 pub(crate) fn scale(base: Point2, factor: f64) -> Option<Motion> {
@@ -124,7 +124,8 @@ struct Transform {
     op: Operation,
     items: Vec<ItemId>,
     base: Option<Point2>,
-    length: Option<f64>,
+    /// Rotate and Scale: the point whose way from the base is turned, or whose distance grows.
+    from: Option<Point2>,
     /// Align: where the base goes, and then the point that sets the turn.
     more: Vec<Point2>,
     /// Mirror keeps the originals; Align scales as well.
@@ -133,7 +134,7 @@ struct Transform {
 
 impl Transform {
     fn boxed(op: Operation) -> Box<dyn Tool> {
-        hand(Self { op, items: Vec::new(), base: None, length: None, more: Vec::new(), other: false })
+        hand(Self { op, items: Vec::new(), base: None, from: None, more: Vec::new(), other: false })
     }
 
     fn motion(&self, base: Point2, at: Point2) -> Option<Motion> {
@@ -143,10 +144,15 @@ impl Transform {
         }
         match self.op {
             Operation::Rotate => {
-                if by.length() <= TOL.mm() {
-                    return None;
+                let was = self.from? - base;
+                reference_length(by)?;
+                match (polar(was), polar(by)) {
+                    (Some(was), Some(by)) => rotation(base, f64::from(by) - f64::from(was)),
+                    _ => {
+                        let turn = Dir2::new(Vec2::new(was.dot(by), was.cross(by)))?;
+                        (turn != Dir2::X).then(|| Motion::turned(base, turn))
+                    }
                 }
-                rotation(base, polar(by).map_or_else(|| angle::degrees(by), f64::from))
             }
             Operation::Move | Operation::Copy => Some(Motion::moved(by)),
             Operation::Align => match self.more[..] {
@@ -155,18 +161,18 @@ impl Transform {
                 _ => Some(Motion::moved(by)),
             },
             Operation::Mirror => Motion::mirrored(base, at, TOL).ok(),
-            Operation::Scale => scale(base, reference_length(by)? / self.length?),
+            Operation::Scale => scale(base, reference_length(by)? / (self.from? - base).length()),
         }
     }
 
-    /// The motion a number typed for its last step makes: an angle from the sheet's x, how many times the size, or the
-    /// length that the one picked becomes.
+    /// The motion a number typed for its last step makes: how far it turns, how many times the size, or the length that the
+    /// one picked becomes.
     fn measured(&self, n: f64) -> Option<Motion> {
         let base = self.base?;
-        match (self.op, self.length) {
+        match (self.op, self.from) {
             (Operation::Rotate, _) => rotation(base, n),
             (Operation::Scale, None) => scale(base, n),
-            (Operation::Scale, Some(length)) => scale(base, n / length),
+            (Operation::Scale, Some(from)) => scale(base, n / (from - base).length()),
             _ => None,
         }
     }
@@ -235,8 +241,8 @@ impl Steps for Transform {
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let motion = self.base.and_then(|base| self.motion(base, at));
         if let Some(base) = self.base {
-            if take && self.op == Operation::Scale && self.length.is_none() {
-                self.length = reference_length(at - base);
+            if take && matches!(self.op, Operation::Rotate | Operation::Scale) && self.from.is_none() {
+                self.from = reference_length(at - base).map(|_| at);
             } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
             } else if take && let Some(motion) = motion {
@@ -269,12 +275,17 @@ impl Steps for Transform {
     }
 
     fn forget(&mut self) {
-        (self.base, self.length) = (None, None);
+        (self.base, self.from) = (None, None);
         self.more.clear();
     }
 
     fn begun(&self) -> bool {
         self.base.is_some()
+    }
+
+    /// A drag picks at both its ends: a thing is moved from where it is pressed, and a turn starts there.
+    fn pressed(&self) -> bool {
+        true
     }
 
     fn selection(&self) -> Vec<ItemId> {
@@ -290,24 +301,53 @@ impl Steps for Transform {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let step = match (self.op, self.base, self.length) {
-            (Operation::Rotate, Some(_), _) => Step::Own("Angle"),
-            (Operation::Scale, Some(_), None) => Step::Own("Factor"),
-            (Operation::Scale, Some(_), Some(_)) => Step::Own("New length"),
-            _ => Step::default(),
+        let says = |begun, base: &'static str, from, to| match (self.base, begun) {
+            (None, _) => Talk::new(base),
+            (_, false) => Talk::new(from),
+            (_, true) => Talk::new(to),
         };
         match self.op {
-            Operation::Move | Operation::Copy => Talk::new("Pick a base point, then a destination · Esc cancels"),
-            Operation::Rotate => Talk::new("Pick a pivot, then an angle from sheet +X · Esc cancels").step(step),
-            Operation::Scale => Talk::new("Pick a pivot, then points at the original and desired distances").step(step),
-            Operation::Mirror => {
-                Talk::new("Pick two points on the mirror axis").is(&["copy"], "Keep originals", self.other)
+            Operation::Move | Operation::Copy => {
+                let to = "Pick where that point goes · Esc cancels";
+                says(true, "Pick a point to hold it by, or drag it from there", to, to)
             }
-            Operation::Align => Talk::new("Pick a point, where it goes, a second point, then the way it turns").is(
-                &["fit"],
-                "To size",
-                self.other,
-            ),
+            Operation::Rotate => says(
+                self.from.is_some(),
+                "Pick the point it turns about",
+                "Pick where the turn starts, or drag from there, or type the angle · Esc cancels",
+                "Pick where the turn ends, or type the angle · Esc cancels",
+            )
+            .step(self.base.map_or_else(Step::default, |_| Step::Own("Angle"))),
+            Operation::Scale => says(
+                self.from.is_some(),
+                "Pick the point that stays where it is",
+                "Pick a point of it, or drag from there, or type how many times the size · Esc cancels",
+                "Pick how far out that point goes, or type its new distance · Esc cancels",
+            )
+            .step(match (self.base, self.from) {
+                (None, _) => Step::default(),
+                (_, None) => Step::Own("Factor"),
+                _ => Step::Own("New length"),
+            }),
+            Operation::Mirror => {
+                let to = "Pick a second point of the line · Esc cancels";
+                says(true, "Pick two points of the line it is mirrored over", to, to).is(
+                    &["copy"],
+                    "Keep originals",
+                    self.other,
+                )
+            }
+            Operation::Align => says(
+                !self.more.is_empty(),
+                "Pick a point of it, where that goes, a second point, then where that goes",
+                "Pick where that point goes · Esc cancels",
+                if self.more.len() < 2 {
+                    "Pick a second point of it · Esc cancels"
+                } else {
+                    "Pick where the second point goes · Esc cancels"
+                },
+            )
+            .is(&["fit"], "Scale to fit", self.other),
         }
     }
 }

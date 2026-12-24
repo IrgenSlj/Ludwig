@@ -37,7 +37,7 @@ pub(crate) const EQUAL_PARTS_COMMAND: Command = Command::new(
 );
 
 const NOT_THERE: &str = "the item is not on the sheet";
-const NO_PATH: &str = "pick an exact path";
+const NO_PATH: &str = "pick an exact line";
 const OFF: &str = "pick a point on the path";
 const AT_END: &str = "pick a point between the ends of the path";
 const CLOSED: &str = "a closed outline is broken at two places: Tab takes a piece out";

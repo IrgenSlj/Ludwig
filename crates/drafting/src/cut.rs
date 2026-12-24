@@ -202,7 +202,7 @@ impl Operation {
         let sheet =
             cx.active().filter(|s| !s.head.locked && !s.head.hidden).ok_or("choose a visible, unlocked sheet")?;
         let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
-        let Body::Path(body) = &item.body else { return Err("pick an exact path") };
+        let Body::Path(body) = &item.body else { return Err("pick an exact line") };
         let placed;
         let path = if item.place.is_identity() {
             &body.path
@@ -335,7 +335,7 @@ pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&C
             next = next.min(distance);
         }
     }
-    let key = best.filter(|_| closest <= aperture).ok_or("pick an exact path within the cursor aperture")?;
+    let key = best.filter(|_| closest <= aperture).ok_or("no exact line is near enough: point closer to one")?;
     if next - closest <= TOL.mm() {
         return Err("pick where one span is clearly nearer");
     }

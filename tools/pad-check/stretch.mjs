@@ -1,4 +1,5 @@
-// Stretch and Align in a real browser (PLAN F2): a window dragged over a room's end wall, and a room put on a line, to size.
+// Stretch and Align in a real browser (PLAN F2): a window dragged over a room's end wall, and a room put on a
+// line, to size; then Extrude, its depth typed after the outline.
 
 import { writeFileSync } from 'node:fs';
 import { on, ready, served, until } from './page.mjs';
@@ -42,12 +43,25 @@ try {
   await pick(5000, 0);
   await until(tab, corners, (v) => v === '5000,0 5000,3000 0,3000 0,0', 'the end wall gone out, its neighbours longer');
 
-  await on(tab, send, { do: 'pick', tool: 'select' });
-  await tab.drag(await at(-300, -300), await at(5300, 3300));
+  // With nothing selected Align asks for it, and Enter goes on.
   await on(tab, send, { do: 'run', id: 'align' });
-  await until(tab, choice, (v) => v === 'To size', 'the choice to scale');
+  await until(tab, hint, (v) => v.startsWith('Pick what to work on'), 'the words that ask what to align');
+  await tab.drag(await at(-300, -300), await at(5300, 3300));
+  await until(tab, hint, (v) => v.startsWith('1 picked'), 'the room picked');
+  await tab.key('Enter');
+  await until(tab, choice, (v) => v === 'Scale to fit: no', 'the choice to scale');
   for (const [x, y] of [[0, 0], [5000, 0], [0, 3000], [5000, 6000]]) await pick(x, y);
   await until(tab, corners, (v) => v === '10000,0 10000,3000 5000,3000 5000,0', 'the room beside the line');
+
+  // Extrude: the outline first, then its depth in the field, and Enter there makes the part.
+  await on(tab, send, { do: 'pick', tool: 'extrude' });
+  await pick(7000, 0);
+  await until(tab, hint, (v) => v.startsWith('Type its depth'), 'the outline held');
+  await on(tab, () => document.getElementById('corner-length').focus());
+  await tab.type('600');
+  await tab.key('Enter');
+  const depth = () => JSON.parse(window.pad.pad.book()).parts?.map((p) => JSON.stringify(p)).join();
+  await until(tab, depth, (v) => v?.includes('600'), 'a part 600 deep');
   if (process.env.SHOT) writeFileSync(`${process.env.SHOT}.png`, Buffer.from(await tab.shot(), 'base64'));
 } finally {
   await close();

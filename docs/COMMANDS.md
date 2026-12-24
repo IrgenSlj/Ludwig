@@ -19,6 +19,9 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 | aid | lays an instrument; it outlives the command | keeps it on the desk, back to the tool in hand | removes it if its own command is current | leaves it on the desk | scale rule, set square, protractor |
 | instant | done at once | — | — | — | undo, zoom fit, delete, save |
 
+An operator that works on what is selected, started with nothing selected, has it picked first: each click and each window adds,
+and Enter, or a right click, goes on (SC1, V155). Delete, Group and the like still say that nothing is selected.
+
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter repeats the last command.
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.
 - **C closes a line in progress (B25):** the last point joins the first, and the tool stays in hand.

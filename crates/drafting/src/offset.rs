@@ -68,7 +68,7 @@ impl<'a> Source<'a> {
             .filter(|s| !s.head.locked && !s.head.hidden)
             .ok_or("choose a visible, unlocked sheet")?;
         let item = sheet.item(id).filter(|i| !i.meta.deleted).ok_or("the item is not on the sheet")?;
-        let Body::Path(body) = &item.body else { return Err("pick an exact path") };
+        let Body::Path(body) = &item.body else { return Err("pick an exact line") };
         let path = if item.place.is_identity() {
             Cow::Borrowed(&body.path)
         } else {

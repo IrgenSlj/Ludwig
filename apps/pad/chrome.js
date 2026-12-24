@@ -76,6 +76,7 @@ export class Chrome {
         if (event.key !== 'Enter' && event.key !== 'Escape') return;
         field.blur();
         if (event.key === 'Escape') send({ do: 'cancel' });
+        else if (this.own && field.value !== '' && this.numbers.filter((f) => !f.hidden).length === 1) send({ do: 'typed', text: field.value });
         event.preventDefault();
         event.stopPropagation();
       });
@@ -233,7 +234,7 @@ export class Chrome {
     const way = here && settings.find((t) => t.ways || 'is' in t);
     this.toolMode.hidden = !way;
     if (way) {
-      this.toolMode.textContent = way.ways ? way.ways[way.on].name : way.name;
+      this.toolMode.textContent = way.ways ? way.ways[way.on].name : `${way.name}: ${way.is ? 'yes' : 'no'}`;
       if (way.ways) this.toolMode.removeAttribute('aria-pressed');
       else this.toolMode.setAttribute('aria-pressed', String(way.is));
     }
@@ -260,6 +261,7 @@ export class Chrome {
       if (field !== document.activeElement || this.numbersOf !== s.tool) field.value = shown(n.number);
     });
     this.numbersOf = s.tool;
+    this.own = here && s.talk.own; // a number alone is the tool's next step
     box.classList.toggle('numeric-tool', numbers.length > 0 || copies);
     // Seen in 3D too, but only beside its key: a command of the drawing waits there.
     box.classList.toggle('solids', Boolean(s.talk.wants && this.tools.active()));

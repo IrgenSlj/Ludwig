@@ -98,6 +98,48 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
     );
 }
 
+/// The outline first, then its depth: typed alone, typed in the field and kept by Enter or a click, or pulled.
+#[test]
+fn the_depth_may_come_after_the_outline() {
+    let (edge, away) = (p(1200.0, 700.0), p(1800.0, 700.0));
+    let ways: [&dyn Fn(&mut Rig); 5] = [
+        &|r| {
+            r.pick(edge);
+            r.cmd(r#"{"do":"typed","text":"600"}"#);
+        },
+        &|r| {
+            r.pick(edge);
+            r.cmd(r#"{"do":"text","text":"600"}"#);
+            r.cmd(r#"{"do":"finish"}"#);
+        },
+        &|r| {
+            r.pick(edge);
+            r.cmd(r#"{"do":"text","text":"600"}"#);
+            r.pick(p(-800.0, 0.0));
+        },
+        &|r| {
+            r.pick(edge);
+            r.pick(away);
+        },
+        &|r| r.drag(edge, away),
+    ];
+    for (i, way) in ways.iter().enumerate() {
+        let mut r = rig();
+        r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+        way(&mut r);
+        let made: Vec<How> = parts(&r).into_iter().map(|p| p.how).collect();
+        assert_eq!(made, [How::Depth(600.0)], "way {i}: {}", notice(&r));
+        let hand = if i == 1 { "select" } else { "extrude" };
+        assert_eq!(r.pad.chrome().current, hand, "way {i}: Enter leaves it, else the next outline is asked for");
+    }
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+    r.pick(edge);
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.pick(away);
+    assert_eq!(parts(&r), vec![], "Escape lets the outline go");
+}
+
 #[test]
 fn the_holes_are_the_closed_paths_directly_in_the_outline() {
     let mut r = rig();
@@ -154,8 +196,11 @@ fn what_cannot_be_extruded_is_refused_by_reason() {
         let said = call(&mut r, args).unwrap_err();
         assert!(said.contains(why), "{said}");
     }
-    by_hand(&mut r, "", p(1200.0, 700.0));
-    assert!(notice(&r).contains("type the depth"), "{}", notice(&r));
+    r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+    r.pick(p(1200.0, 700.0));
+    r.cmd(r#"{"do":"typed","text":"-90"}"#);
+    assert!(notice(&r).contains("no depth"), "{}", notice(&r));
+    r.cmd(r#"{"do":"cancel"}"#);
     by_hand(&mut r, "90", p(-500.0, 450.0));
     assert!(notice(&r).contains("closed path"), "{}", notice(&r));
     let mut page = framed();

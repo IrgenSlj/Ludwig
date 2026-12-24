@@ -383,6 +383,35 @@ fn move_and_copy_by_hand_match_snapped_calls_and_undo_as_one_edit() {
     }
 }
 
+/// A thing is moved by a drag, and turned by one: the turn starts where the drag does, so nothing jumps at the first move.
+#[test]
+fn a_drag_moves_and_turns_from_where_it_starts() {
+    let wall = ludwig_book::model::ItemId("wall".into());
+    let at = |r: &Rig| path(r.sheet().item(&wall).unwrap()).start();
+    let dragged = |id: &str, pivot: Option<[f64; 2]>, [from, to]: [[f64; 2]; 2]| {
+        let mut r = rig();
+        r.cmd(r#"{"do":"pick","tool":"select"}"#);
+        r.pick(r.at(-130.0, 0.0));
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{id}"}}"#));
+        if let Some([x, y]) = pivot {
+            r.pick(r.at(x, y));
+        }
+        let [from, to] = [from, to].map(|[x, y]| r.at(x, y));
+        let was = at(&r);
+        r.drag(from, to);
+        assert_eq!(r.pad.chrome().current, "select", "{id}: one drag does it");
+        (was, at(&r))
+    };
+    let (was, now) = dragged("move", None, [[-130.0, 300.0], [-130.0, 400.0]]);
+    assert!((now.y - was.y).abs() > 1.0 && (now.x - was.x).abs() < 1e-6, "{was:?} {now:?}");
+    let pivot = [-50.0, 0.0];
+    let (was, now) = dragged("rotate", Some(pivot), [[250.0, 300.0], [-350.0, 300.0]]);
+    let r = rig();
+    let c = r.at(pivot[0], pivot[1]);
+    let (a, b) = (was - c, now - c);
+    assert!(a.dot(b).abs() < 1e-6 * a.length() * b.length() && a.cross(b) > 0.0, "a quarter turn: {a:?} {b:?}");
+}
+
 #[test]
 fn a_snapped_quarter_turn_matches_the_numeric_call_and_undoes_in_one_step() {
     let mut hand = rig();
@@ -395,6 +424,7 @@ fn a_snapped_quarter_turn_matches_the_numeric_call_and_undoes_in_one_step() {
     hand.pick(hand.at(-130.0, 0.0));
     hand.cmd(r#"{"do":"pick","tool":"rotate"}"#);
     hand.pick(pivot);
+    hand.pick(hand.at(100.0, 0.0));
     hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(north));
     assert!(hand.take_draft().is_some_and(|p| p.iter().any(|part| part.colour != ludwig_sketchbook::tool::GUIDE)));
     assert_eq!(hand.sheet().item(&wall), Some(&original));

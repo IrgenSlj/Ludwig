@@ -4,7 +4,7 @@
 
 use super::{Pad, PadError};
 use crate::tool::catalogue::{Catalogue, Control, Entry, Kind, LUDWIG};
-use crate::tool::{Act, Outcome, Tool};
+use crate::tool::{Act, Outcome, Select, Tool};
 use ludwig_book::model::{ItemId, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
@@ -131,9 +131,27 @@ impl Pad {
         self.carry(steps, None, key)
     }
 
+    /// Whether an entry's command has what it works on picked, when it starts with nothing selected.
+    fn gathers(entry: &Entry) -> bool {
+        LUDWIG && entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
+    }
+
+    /// The command in hand goes on with what was picked for it, when it waits for that and something is.
+    fn go_on(&mut self) -> bool {
+        if !LUDWIG || !self.gathering || self.tool.selection().is_empty() {
+            return false;
+        }
+        let items = self.tool.selection();
+        let Some(tool) = self.entry.make() else { return false };
+        self.swap(self.entry, tool, items);
+        self.recall();
+        self.surface();
+        true
+    }
+
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
     pub(super) fn start(&mut self, entry: &'static Entry) {
-        if entry.cmd.needs.selection && self.tool.selection().is_empty() {
+        if entry.cmd.needs.selection && !Self::gathers(entry) && self.tool.selection().is_empty() {
             return self.refuse("nothing is selected".into());
         }
         if matches!(entry.kind, Kind::Instant(_)) {
@@ -209,7 +227,7 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
-        if !self.works() || self.life.current() == REST && !self.tool.busy() && self.again() {
+        if self.go_on() || !self.works() || self.life.current() == REST && !self.tool.busy() && self.again() {
             return;
         }
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
@@ -221,7 +239,12 @@ impl Pad {
     /// again, on what is selected (B25, V149). Held, the button brings the values (C7), and a quick click sends them home.
     pub(super) fn aside(&mut self) {
         let resting = self.life.current() == REST;
-        if !self.works() || self.presenting || self.values_home() || resting && (self.again() || self.tool.busy()) {
+        if !self.works()
+            || self.presenting
+            || self.values_home()
+            || self.go_on()
+            || resting && (self.again() || self.tool.busy())
+        {
             return;
         }
         let steps = self.life.step(Input::Finish { busy: self.tool.busy() });
@@ -323,7 +346,10 @@ impl Pad {
                         .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
                     if let Some((e, op)) = e.and_then(|e| Some((e, e.make()?))) {
                         let was = self.entry;
+                        let bare = handed.is_empty() && Self::gathers(e);
+                        let op = if bare { Box::new(Select::for_command()) } else { op };
                         let under = self.swap(e, op, std::mem::take(&mut handed));
+                        self.gathering = bare;
                         self.recall();
                         self.beneath.get_or_insert((was, under));
                     }
@@ -342,6 +368,7 @@ impl Pad {
         self.values_home();
         self.line.asks = None;
         self.places.renew();
+        self.gathering = false;
         self.entry = entry;
         let old = std::mem::replace(&mut self.tool, tool);
         let mut cx = cx!(self, self.entry);

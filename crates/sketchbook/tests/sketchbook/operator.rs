@@ -1,5 +1,5 @@
 //! An operator through the pad (`docs/COMMANDS.md`, `docs/PLANE.md` 3.3b): a host's plug brings it, and it runs
-//! over the tool in hand with that tool's selection. It is refused while nothing is selected. Done by itself, kept
+//! over the tool in hand with that tool's selection. With nothing selected it has that picked first. Done by itself, kept
 //! by Enter or dropped by Escape, it hands the selection back to the tool beneath; a new tool takes its place.
 
 use crate::rig::Rig;
@@ -91,11 +91,34 @@ fn the_catalogue_takes_a_plugged_operator() {
 }
 
 #[test]
-fn an_operator_with_nothing_selected_is_refused_by_name() {
+fn an_operator_with_nothing_selected_asks_for_it_and_goes_on_at_enter() {
     let mut r = rig();
     r.cmd(r#"{"do":"pick","tool":"move"}"#);
-    assert_eq!(turn(&r), ("select", "select", 0), "the select tool stays in hand");
-    assert_eq!(r.pad.chrome().notice.map(|n| n.text).as_deref(), Some("nothing is selected"));
+    assert_eq!(turn(&r), ("move", "move", 0), "it is in hand");
+    assert_eq!(r.pad.chrome().notice, None);
+    assert!(r.pad.chrome().talk.wants.starts_with("Pick what to work on"));
+    r.click(120.0, 200.0);
+    assert_eq!(turn(&r), ("move", "move", 1));
+    assert!(r.pad.chrome().talk.wants.starts_with("1 picked"));
+    r.cmd(r#"{"do":"delete"}"#);
+    assert_eq!(shifts(&r), [0.0, 0.0], "what is picked for a command is not deleted");
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!((turn(&r), shifts(&r)), (("move", "move", 1), vec![0.0, 0.0]), "Enter goes on: now it moves");
+    r.click(500.0, 500.0);
+    assert_eq!(shifts(&r), [10.0, 0.0]);
+    assert_eq!(turn(&r), ("select", "select", 1), "done, with the stroke still selected");
+}
+
+#[test]
+fn an_operator_that_waits_for_its_things_is_left_by_escape_or_an_empty_enter() {
+    for leave in ["cancel", "finish"] {
+        let mut r = rig();
+        r.cmd(r#"{"do":"pick","tool":"move"}"#);
+        r.cmd(&format!(r#"{{"do":"{leave}"}}"#));
+        assert_eq!(turn(&r), ("select", "select", 0), "{leave}");
+        r.click(500.0, 500.0);
+        assert_eq!(shifts(&r), [0.0, 0.0]);
+    }
 }
 
 #[test]
