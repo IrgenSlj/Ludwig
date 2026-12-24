@@ -3,6 +3,17 @@
 A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## G2, data with one core: its receipt (V156, 2026-12-24)
+
+- **Done:** the small record of a part and what a place says of its own; levels; a number that knows what it measures; one question for lists,
+  the agent and the panel; cuts hatched by material; glass seen through in 3D and in the drawings; the looks of 3D, by any fact, with the drawn
+  figures. The entries below and "A 3D view has a look of its own" (`views.md`) say how. `crates/qualify/tests/qualify/facts.rs` keeps every
+  reader of a part's record at the one place.
+- **Left:** a print look goes by layer and kind of line, not yet by a fact (PLAN VC3). No older book says a material, so none looks otherwise.
+- **Files a new command touches:** Level, 17 for its record and 14 for its row, which it shares with Describe (29 for the floor plan before).
+- **The tests in the full check,** on `98037879`, other programs running beside it: 176 s for the workspace, 291 s under wasm, 441 s for the browser's.
+- **Lines,** from `60fce511` to the drawn figures: 4,229 in, 778 out, goldens and the house's book counted in.
+
 ## A cut is hatched by the material of its part (V162, G2, 2026-12-24)
 
 - **Decision.** What a view cuts of a part that says its material is filled with that material's hatch. A place may say another. A part
