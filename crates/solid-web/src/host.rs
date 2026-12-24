@@ -3,7 +3,7 @@
 
 use ludwig_book::eye::Stand;
 use ludwig_book::json::{self, Out, ToJson};
-use ludwig_book::model::{Book, Definition, PartId, With};
+use ludwig_book::model::{Book, Definition, PartId, PlaceId, With};
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
 use ludwig_engine::solids::{Face, Placed, Solids};
@@ -219,7 +219,7 @@ impl Host {
     }
 
     /// What the part at `i` stands beside at one of its places, as a JSON list; empty when it has no solid.
-    pub fn beside(&mut self, i: usize, place: usize) -> String {
+    pub fn beside(&mut self, i: usize, place: PlaceId) -> String {
         let part = self.solids.parts().get(i).map(|(id, _)| id.clone());
         let found = part.and_then(|part| self.solids.beside(&part, place).ok()).unwrap_or_default();
         let rows: Vec<Near> = found.iter().map(|b| Near(self, b)).collect();
@@ -305,7 +305,7 @@ impl ToJson for Row<'_> {
             Ok(Placed { shape, places }) => {
                 let m = &shape.measures;
                 let size: [f64; 3] = std::array::from_fn(|k| m.max[k] - m.min[k]);
-                o.field("places", &places.len())
+                o.field("places", &places.iter().map(|(id, _)| *id).collect::<Vec<_>>())
                     .field("size", &size)
                     .field("volume", &m.volume_mm3)
                     .field("area", &m.area_mm2)
@@ -323,7 +323,7 @@ impl ToJson for Row<'_> {
 struct Picked<'a> {
     host: &'a Host,
     part: &'a PartId,
-    place: usize,
+    place: PlaceId,
     /// The face's triangles, from one index of the mesh to before another, to paint it picked.
     from: usize,
     to: usize,

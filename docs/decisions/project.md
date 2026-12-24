@@ -293,6 +293,21 @@ The index is [DECISIONS.md](../DECISIONS.md).
   name until a list has to add them up); roles of the person's own (an exchange file could not say them; a property can).
 - **Would reverse:** a list that must sum a property across units.
 
+## A place of a part keeps its number (G2, V156, 2026-12-24)
+
+- **Decision.** A part's places are a list, and each has a number of its own, from 0 in the order they were made. It keeps the number when
+  others are taken away, and no other place of the part ever gets it. A cut line, a pick and a distance name a place by it, so a look, a
+  dimension or a word put on one copy never lands on the next.
+- **In the file** a place says its `id` only where that is not its order in the list, and the part says `next_place` only where the numbers
+  that are there do not tell it. Every book made before reads as it did, and is written to the same bytes. Two places with one number
+  are refused.
+- **Evidence:** `crates/book/tests/book/parts.rs`, `crates/engine/tests/engine/cuts.rs`.
+- **Rejected:** ids made as those of items are (they are long, and stand in the id of every line of every view); a list of numbers beside
+  the list of planes (the two could disagree).
+- **Open:** a part made with others is made as they stand at its first place. Whoever takes that place away changes the solid: the row that
+  takes places away (FH5) has to refuse it or say so.
+- **Would reverse:** places that move from one part to another and must be known there.
+
 ## A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 
 - **Decision.** A sheet of paper keeps which parts it lists, one role or all, and where the list's top left corner was put. The rows are made

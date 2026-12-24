@@ -240,7 +240,13 @@ names!(FrameKind { Plane: "plane", Camera: "camera" });
 
 impl ToJson for Frame {
     fn write(&self, out: &mut Out) {
-        let mut o = out.obj();
+        self.fields(&mut out.obj());
+    }
+}
+
+impl Frame {
+    /// Writes its fields into a record that says more than where it lies.
+    pub(crate) fn fields(&self, o: &mut Obj) {
         match self {
             Frame::Plane { origin, u, v } => {
                 o.field("kind", &FrameKind::Plane).field("origin", origin).field("u", u).field("v", v)

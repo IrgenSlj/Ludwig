@@ -269,7 +269,7 @@ export class Solids {
       const old = this.meshes.get(row.id);
       if (old && !row.anew) return;
       this.free(row.id);
-      if (row.places) this.meshes.set(row.id, this.upload(this.bytes(this.x.solid_mesh(i)).slice().buffer));
+      if (row.places?.length) this.meshes.set(row.id, this.upload(this.bytes(this.x.solid_mesh(i)).slice().buffer));
     });
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.free(id);
     // Its triangles are the same while its solid is.
@@ -299,7 +299,7 @@ export class Solids {
     if (v.sized !== `${w},${h}`) this.view(v, MOVE.RESIZE, w, h);
     v.sized = `${w},${h}`;
     // Until there is a solid there is nothing to bring into sight: it is looked at again then.
-    const at = this.rows.some((r) => r.places) && (v.kept ?? v.place);
+    const at = this.rows.some((r) => r.places?.length) && (v.kept ?? v.place);
     if (at === v.stood) return this.view(v, MOVE.PAN);
     v.stood = at;
     if (v.kept !== undefined) this.view(v, MOVE.KEPT, this.names.indexOf(v.kept));
@@ -448,8 +448,9 @@ export class Solids {
     let look = 0;
     for (const row of this.rows) {
       const mesh = this.meshes.get(row.id);
-      for (let place = 0; place < (row.places ?? 0); place++, look += LOOK) {
+      for (const place of row.places ?? []) {
         if (mesh && look + LOOK <= looks.length) yield { row, place, mesh, look: looks.subarray(look, look + LOOK) };
+        look += LOOK;
       }
     }
   }
@@ -549,10 +550,10 @@ export class Solids {
       return `<span${apart ? ' class="bad"' : ''}>${how} ${esc(w.name)}${apart ? ', which does not touch it' : ''}</span>`;
     }).join('');
     const row = (r) => {
-      if (!r.places && r.refused) return `<li><b>${esc(r.name)}</b><span class="bad">Not built: ${esc(r.why)}</span></li>`;
+      if (r.refused) return `<li><b>${esc(r.name)}</b><span class="bad">Not built: ${esc(r.why)}</span></li>`;
       const how = { brep: 'measured on the exact surfaces', tessellation: 'measured on triangles, about right' }[r.measured] ?? 'measured in an unknown way';
-      const times = r.places === 1 ? 'one place' : `${r.places} places`;
-      return `<li><b>${esc(r.name)}</b>${r.role ? `, ${esc(r.role)},` : ''} in ${times}<span>${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³${r.places > 1 ? ' each' : ''}, ${how}</span>
+      const times = r.places.length === 1 ? 'one place' : `${r.places.length} places`;
+      return `<li><b>${esc(r.name)}</b>${r.role ? `, ${esc(r.role)},` : ''} in ${times}<span>${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³${r.places.length > 1 ? ' each' : ''}, ${how}</span>
         ${withs(r)}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
     };
     const p = this.picked;
@@ -570,7 +571,7 @@ export class Solids {
   beside({ part, place }, mm) {
     const i = this.rows.findIndex((r) => r.id === part);
     const said = (b) => {
-      const name = `${esc(b.name)}${this.rows.find((r) => r.id === b.part)?.places > 1 ? `, place ${b.place + 1}` : ''}`;
+      const name = `${esc(b.name)}${this.rows.find((r) => r.id === b.part)?.places?.length > 1 ? `, place ${b.place + 1}` : ''}`;
       if (b.clash !== undefined) return `<p class="bad">Clashes with ${name}: ${Number((b.clash / 1e9).toPrecision(3))} m³ in both</p>`;
       if (b.unjudged !== undefined) return `<p class="bad">Meets ${name}; how much is in both is not known: ${esc(b.unjudged)}</p>`;
       return `<p>${b.apart > 1e-6 ? `Nearest: ${name}, ${mm(b.apart)} mm away` : `Touches ${name}`}</p>`;

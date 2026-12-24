@@ -21,7 +21,7 @@ fn on_plan(name: &str, outline: &str, depth: f64, with: Vec<With>) -> Definition
         outline: iid(outline),
         holes: vec![],
         how: How::Depth(depth),
-        places,
+        places: places.into(),
         with,
         ..frame()
     }
@@ -99,7 +99,7 @@ fn a_door_is_taken_out_of_a_wall_and_the_wall_follows_both_drawings() {
     near(volume(&r), WALL - DOOR);
     let stood = Definition {
         name: "Wall A".into(),
-        places: vec![],
+        places: vec![].into(),
         ..on_plan("", "wall line", 2700.0, vec![with(By::Cut, "door")])
     };
     r.edit(vec![Edit::SetPart { id: pid("wall"), def: stood }]);
@@ -129,11 +129,11 @@ fn every_place_of_the_door_is_cut_and_every_place_of_the_wall_shows_it() {
     let mut r = wall();
     let at = |x: f64, y: f64| Frame::plan(Point3::new(x, y, 0.0));
     let door = Definition {
-        places: vec![at(100.0, 700.0), at(1500.0, 700.0)],
+        places: vec![at(100.0, 700.0), at(1500.0, 700.0)].into(),
         ..on_plan("Door", "door line", 2100.0, vec![])
     };
     let wall = Definition {
-        places: vec![at(0.0, 700.0), at(0.0, 9000.0)],
+        places: vec![at(0.0, 700.0), at(0.0, 9000.0)].into(),
         ..on_plan("Wall", "wall line", 2700.0, vec![with(By::Cut, "door")])
     };
     r.edit(vec![Edit::SetPart { id: pid("door"), def: door.clone() }, Edit::SetPart { id: pid("wall"), def: wall }]);
@@ -145,11 +145,11 @@ fn every_place_of_the_door_is_cut_and_every_place_of_the_wall_shows_it() {
         v: ludwig_book::Vec3::new(-1.0, 0.0, 0.0),
     };
     let wall = Definition {
-        places: vec![turned(Point3::new(0.0, 0.0, 0.0))],
+        places: vec![turned(Point3::new(0.0, 0.0, 0.0))].into(),
         ..on_plan("Wall", "wall line", 2700.0, vec![with(By::Cut, "door")])
     };
     r.edit(vec![
-        Edit::SetPart { id: pid("door"), def: Definition { places: vec![turned(Point3::default())], ..door } },
+        Edit::SetPart { id: pid("door"), def: Definition { places: vec![turned(Point3::default())].into(), ..door } },
         Edit::SetPart { id: pid("wall"), def: wall },
     ]);
     near(volume(&r), WALL - DOOR);

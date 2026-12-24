@@ -9,6 +9,7 @@ use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::placed;
+use crate::places::Places;
 use crate::refs::CurveRef;
 use crate::section;
 
@@ -113,8 +114,7 @@ pub struct Definition {
     pub how: How,
     /// What is done to its own solid before it is made with others.
     pub finish: Finish,
-    /// Each occurrence: the plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
-    pub places: Vec<Frame>,
+    pub places: Places,
     /// The parts it is made with, one after another, as it and they stand at its first place. Every place shows that solid.
     pub with: Vec<With>,
     /// The halves that are left of it, taken one after another when all else is made.
@@ -187,7 +187,7 @@ impl Definition {
             }
             _ => {}
         }
-        if !self.places.iter().all(|f| matches!(f, Frame::Plane { .. }) && f.check().is_ok()) {
+        if !self.places.iter().all(|s| matches!(s.frame, Frame::Plane { .. }) && s.frame.check().is_ok()) {
             return bad("a part stands on planes with a finite origin and unit, square axes");
         }
         let figure = book.sheet(&self.of).filter(|s| !s.head.meta.deleted);
@@ -299,6 +299,7 @@ impl Definition {
             .field_if(turn.is_some(), "turn", &turn)
             .field_if(d.finish != Finish::default(), "finish", &d.finish)
             .field("places", &d.places)
+            .field_if(d.places.next().is_some(), "next_place", &d.places.next())
             .field_if(!d.with.is_empty(), "with", &d.with)
             .field_if(!d.halves.is_empty(), "halves", &d.halves)
             .field_if(d.about.role.is_some(), "role", &d.about.role)
@@ -319,7 +320,7 @@ impl FromJson for Part {
                 None => How::Depth(f.req("depth")?),
             },
             finish: f.or("finish", Finish::default())?,
-            places: f.req("places")?,
+            places: Places::read(f.need("places")?, f.opt("next_place")?).map_err(|e| e.in_field("places"))?,
             with: f.or("with", Vec::new())?,
             halves: f.or("halves", Vec::new())?,
             about: About { role: f.opt("role")?, props: f.or("props", Props::default())? },

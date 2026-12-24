@@ -83,7 +83,7 @@ impl Rig {
             outline: item("outline"),
             holes,
             how: How::Depth(90.0),
-            places,
+            places: places.into(),
             with: vec![],
             finish: Default::default(),
             halves: vec![],
@@ -147,7 +147,7 @@ fn near(got: &[f64], expected: &[f64]) -> bool {
 
 fn sizes(cut: &Section, kind: DimensionKind) -> Vec<f64> {
     let mut v: Vec<f64> = cut.dimensions.iter().filter(|d| d.kind == kind).map(|d| d.value_mm).collect();
-    v.sort_by(f64::total_cmp);
+    ludwig_math::sorted::sort_by(&mut v, f64::total_cmp);
     v
 }
 
@@ -239,7 +239,7 @@ fn a_place_near_another_is_cut_on_the_plane_and_not_borrowed() {
         assert!(!all.exact, "{order:?}");
         assert_eq!(all.loops.len(), 2 * order.len());
         for (n, &i) in order.iter().enumerate() {
-            let own: Vec<&CutLoop> = all.loops.iter().filter(|l| l.place == n).collect();
+            let own: Vec<&CutLoop> = all.loops.iter().filter(|l| l.place.0 as usize == n).collect();
             assert_eq!(own.len(), alone[i].loops.len());
             for (a, b) in own.iter().zip(&alone[i].loops) {
                 assert!(a.closed && b.closed);

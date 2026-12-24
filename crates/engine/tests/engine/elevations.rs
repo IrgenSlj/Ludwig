@@ -35,7 +35,7 @@ fn part(name: &str, outline: &str, depth: f64) -> Edit {
         outline: iid(outline),
         holes: vec![],
         how: How::Depth(depth),
-        places: vec![PLAN],
+        places: vec![PLAN].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],
@@ -227,7 +227,7 @@ fn a_round_part_shows_its_outline_and_one_that_leans_shows_ellipses() {
 
     let leans = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.8, 0.6) };
     let Edit::AddPart { id, def } = part("Column", "disc", 2000.0) else { unreachable!() };
-    r.edit(vec![Edit::SetPart { id, def: Definition { places: vec![leans], ..def } }]);
+    r.edit(vec![Edit::SetPart { id, def: Definition { places: vec![leans].into(), ..def } }]);
     assert!(r.recut());
     let cuts = r.solids.cuts(&r.book);
     assert!(cuts.iter().all(|c| c.why.is_none()), "{:?}", cuts.iter().map(|c| &c.why).collect::<Vec<_>>());

@@ -19,7 +19,7 @@ fn part(name: &str, [from, to]: [f64; 2]) -> Edit {
         outline: iid(name),
         holes: vec![],
         how: How::Depth(to - from),
-        places: vec![Frame::plan(Point3::new(0.0, 0.0, from))],
+        places: vec![Frame::plan(Point3::new(0.0, 0.0, from))].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],

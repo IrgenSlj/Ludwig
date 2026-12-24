@@ -7,7 +7,7 @@ use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, Sheet};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, ItemId, PartId, PlaceId, Sheet};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{Seen, seen_as};
 use ludwig_book::section::{self, Cut, Loop, views};
@@ -35,7 +35,7 @@ fn rig() -> Rig {
         outline: ItemId("outline".into()),
         holes: vec![],
         how: How::Depth(90.0),
-        places: vec![Frame::plan(Point3::default())],
+        places: vec![Frame::plan(Point3::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],
@@ -134,7 +134,7 @@ fn cut(book: &Book) -> Vec<Cut> {
         true => Cut { sheet: sheet.id(), loops: vec![], lines: vec![], why: Some("too wide".into()) },
         false => Cut {
             sheet: sheet.id(),
-            loops: vec![Loop { part: PartId("frame".into()), place: 0, path: path.clone() }],
+            loops: vec![Loop { part: PartId("frame".into()), place: PlaceId(0), path: path.clone() }],
             lines: vec![],
             why: (wide == 1500.0).then(|| "too far".into()),
         },

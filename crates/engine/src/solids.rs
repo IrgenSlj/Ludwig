@@ -12,7 +12,7 @@ use std::sync::Arc;
 use ludwig_book::Point2;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
-    Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, Path, Place, SheetId, WHOLE_TURN,
+    Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, Path, Place, PlaceId, SheetId, WHOLE_TURN,
 };
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
@@ -99,10 +99,19 @@ impl Shape {
     }
 }
 
+/// A place of a part by the number it keeps, and how the solid lies there.
+pub type Stood = (PlaceId, Placement);
+
 /// A part's solid and where it stands.
 pub struct Placed {
     pub shape: Arc<Shape>,
-    pub places: Vec<Placement>,
+    pub places: Vec<Stood>,
+}
+
+impl Placed {
+    pub fn at(&self, place: PlaceId) -> Option<&Placement> {
+        self.places.iter().find(|(id, _)| *id == place).map(|(_, at)| at)
+    }
 }
 
 /// All that a part's shape is made from, as the book has it: the same again gives the same shape or refusal.
@@ -154,7 +163,7 @@ pub struct Solids {
 }
 
 /// What an elevation is made from: its plane, and each part with the number of its solid and its places.
-pub(crate) type From = (Frame, Vec<(PartId, u64, Vec<Placement>)>);
+pub(crate) type From = (Frame, Vec<(PartId, u64, Vec<Stood>)>);
 pub(crate) type Drawn = (From, Result<Vec<Line>, Refusal>);
 
 impl Solids {
@@ -218,7 +227,7 @@ impl Solids {
             let (id, def) = (part.id(), &part.def);
             let (made, serial) = self.made(&id).expect("every live part is made or refused");
             let placed = made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
-                let places = def.places.iter().map(stand).collect::<Result<_, _>>()?;
+                let places = def.places.iter().map(|s| Ok((s.id, stand(&s.frame)?))).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })
             });
             let named = |e: Refusal| Refusal::new(e.code, format!("{}: {}", def.name, e.detail));
@@ -269,17 +278,14 @@ impl Solids {
     /// One part another is made with, as it is now, and where it stands as seen from that one's first place.
     fn with(&self, live: &[&Part], of: &Definition, with: &ludwig_book::model::With) -> With {
         let part = live.iter().find(|p| p.meta.id == with.part.0);
-        let places = part.map_or(&[][..], |p| &p.def.places);
-        let from = of.places.first();
+        let places = part.map_or(&[][..], |p| &p.def.places).iter().map(|s| &s.frame);
+        let from = of.places.first().map(|s| &s.frame);
         With {
             by: with.by,
             part: with.part.clone(),
             name: part.map_or_else(|| with.part.0.clone(), |p| p.def.name.clone()),
             serial: self.made(&with.part).map(|(_, serial)| serial),
-            at: places
-                .iter()
-                .map(|place| Ok(joined::seen_from(&stand(from.unwrap_or(place))?, &stand(place)?)))
-                .collect(),
+            at: places.map(|place| Ok(joined::seen_from(&stand(from.unwrap_or(place))?, &stand(place)?))).collect(),
         }
     }
 
@@ -290,7 +296,7 @@ impl Solids {
     }
 
     /// The parts that have a solid, each with its places and the number of what it is now.
-    pub(crate) fn standing(&self) -> Vec<(PartId, u64, Vec<Placement>)> {
+    pub(crate) fn standing(&self) -> Vec<(PartId, u64, Vec<Stood>)> {
         let of = |(id, placed): &(PartId, Result<Placed, Refusal>)| {
             Some((id.clone(), *self.shown.get(id)?, placed.as_ref().ok()?.places.clone()))
         };
@@ -301,15 +307,15 @@ impl Solids {
     /// which of its places it is of.
     pub(crate) fn seen(
         &mut self,
-        parts: &[(PartId, u64, Vec<Placement>)],
+        parts: &[(PartId, u64, Vec<Stood>)],
         view: &Placement,
-    ) -> Result<Vec<(usize, usize, SeenLine)>, Refusal> {
+    ) -> Result<Vec<(usize, PlaceId, SeenLine)>, Refusal> {
         let (mut all, mut whose) = (Vec::new(), Vec::new());
         for (i, (id, _, places)) in parts.iter().enumerate() {
             let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
-            for (n, place) in places.iter().enumerate() {
-                all.push((*shape, *place));
-                whose.push((i, n));
+            for (place, at) in places {
+                all.push((*shape, *at));
+                whose.push((i, *place));
             }
         }
         let lines = self.kernel.seen(&all, view).map_err(|e| (e.of.map(|of| whose[of].0), e.why));

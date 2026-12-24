@@ -36,7 +36,14 @@ fn knob() -> path::Path {
 fn rig(turn: How) -> Rig {
     let mut r = Rig::new();
     let places = vec![Frame::plan(Default::default())];
-    let def = Definition { name: "Knob".into(), outline: iid("knob"), holes: vec![], how: turn, places, ..frame() };
+    let def = Definition {
+        name: "Knob".into(),
+        outline: iid("knob"),
+        holes: vec![],
+        how: turn,
+        places: places.into(),
+        ..frame()
+    };
     let line = add("line", polyline(&[p(2000.0, 0.0), p(2000.0, 10.0)]));
     r.edit(vec![add("knob", knob()), line, Edit::AddPart { id: pid("knob"), def }]);
     r
@@ -205,7 +212,7 @@ fn a_turned_part_is_made_with_another() {
             outline: iid(name),
             holes: vec![],
             how: How::Depth(100.0),
-            places: places.clone(),
+            places: places.clone().into(),
             ..frame()
         };
         [add(name, rectangle(low, high)), Edit::AddPart { id: pid(name), def }]

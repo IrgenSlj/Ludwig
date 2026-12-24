@@ -76,7 +76,7 @@ pub fn frame() -> Definition {
         outline: iid("outline"),
         holes,
         how: How::Depth(90.0),
-        places: places(),
+        places: places().into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],
@@ -268,15 +268,15 @@ fn openings_in_line_keep_names_of_their_own() {
 #[test]
 fn only_a_change_of_shape_builds_a_part_again() {
     let mut r = Rig::new();
-    let small = Definition { name: "Panel".into(), holes: vec![], places: vec![], ..frame() };
+    let small = Definition { name: "Panel".into(), holes: vec![], places: vec![].into(), ..frame() };
     assert_eq!(r.edit(vec![Edit::AddPart { id: pid("panel"), def: small }]), ["panel"]);
     assert_eq!(r.edit(vec![add("note", polyline(&[p(0.0, 0.0), p(5.0, 5.0)]))]), [""; 0]);
     let wall =
         Frame::Plane { origin: Point3::new(0.0, 0.0, 700.0), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
-    let stood = Definition { name: "Window".into(), places: vec![wall], ..frame() };
+    let stood = Definition { name: "Window".into(), places: vec![wall].into(), ..frame() };
     assert_eq!(r.edit(vec![Edit::SetPart { id: pid("frame"), def: stood }]), [""; 0], "it only stands elsewhere");
     // Upright, the drawing's y goes up, and the depth comes towards whoever looks at the figure.
-    let [at] = &r.part("frame").places[..] else { panic!("one place") };
+    let [(_, at)] = &r.part("frame").places[..] else { panic!("one place") };
     assert_eq!(at.transform_point(DVec3::new(10.0, 20.0, 90.0)), DVec3::new(10.0, -90.0, 720.0));
     assert_eq!(r.edit(vec![widen()]), ["frame"], "the panel has no opening");
     let deep = Definition { how: How::Depth(100.0), ..frame() };

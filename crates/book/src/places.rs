@@ -1,0 +1,127 @@
+//! Where a part stands: once, or many times over. Each of its places has a number of its own, which it keeps when others are
+//! taken away and which none is given again: what is drawn, measured or said of a place still finds that one.
+
+use crate::frame::Frame;
+use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+
+/// The number a place keeps, from 0, in the order the places of its part were made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct PlaceId(pub u32);
+
+impl ToJson for PlaceId {
+    fn write(&self, out: &mut Out) {
+        out.uint(self.0.into());
+    }
+}
+
+impl FromJson for PlaceId {
+    fn read(v: &Value) -> Result<Self, Error> {
+        u32::read(v).map(Self)
+    }
+}
+
+/// One of a part's places.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PartPlace {
+    pub id: PlaceId,
+    /// The plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
+    pub frame: Frame,
+}
+
+/// The places of a part, in the order they are painted and counted. No two have one number.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Places {
+    all: Vec<PartPlace>,
+    /// The number the next one gets: over every number that was ever given.
+    next: u32,
+}
+
+impl Places {
+    /// Stands the part once more.
+    pub fn add(&mut self, frame: Frame) -> PlaceId {
+        let id = PlaceId(self.next);
+        self.next = self.next.saturating_add(1);
+        self.all.push(PartPlace { id, frame });
+        id
+    }
+
+    /// Takes a place away. The others keep their numbers.
+    pub fn take(&mut self, id: PlaceId) -> Option<PartPlace> {
+        let at = self.all.iter().position(|s| s.id == id)?;
+        Some(self.all.remove(at))
+    }
+
+    pub fn find(&self, id: PlaceId) -> Option<&PartPlace> {
+        self.all.iter().find(|s| s.id == id)
+    }
+
+    /// The number the next one gets, when the places that are there do not tell it.
+    pub(crate) fn next(&self) -> Option<u32> {
+        (self.next != over(&self.all)).then_some(self.next)
+    }
+
+    /// The places a file has, and the number it says the next one gets.
+    pub(crate) fn read(all: &Value, next: Option<u32>) -> Result<Self, Error> {
+        let rows = all.as_array().ok_or_else(|| Error::expected("a list", all))?;
+        let mut places = Self::default();
+        for (i, row) in rows.iter().enumerate() {
+            let stand = || {
+                // A place that says no number has that of its order, as in every book before 2026-12-24.
+                let id = Fields::of(row)?.opt("id")?.unwrap_or(PlaceId(i as u32));
+                if places.find(id).is_some() || id.0 == u32::MAX {
+                    return Err(Error::new("each place of a part has a number of its own").in_field("id"));
+                }
+                Ok(PartPlace { id, frame: Frame::read(row)? })
+            };
+            let stand = stand().map_err(|e| e.in_element(i))?;
+            places.all.push(stand);
+        }
+        places.next = over(&places.all).max(next.unwrap_or(0));
+        Ok(places)
+    }
+}
+
+/// The least number above all that are there.
+fn over(all: &[PartPlace]) -> u32 {
+    all.iter().map(|s| s.id.0 + 1).max().unwrap_or(0)
+}
+
+impl std::ops::Deref for Places {
+    type Target = [PartPlace];
+
+    fn deref(&self) -> &[PartPlace] {
+        &self.all
+    }
+}
+
+impl FromIterator<Frame> for Places {
+    fn from_iter<I: IntoIterator<Item = Frame>>(frames: I) -> Self {
+        let mut places = Self::default();
+        for frame in frames {
+            places.add(frame);
+        }
+        places
+    }
+}
+
+impl From<Vec<Frame>> for Places {
+    fn from(frames: Vec<Frame>) -> Self {
+        frames.into_iter().collect()
+    }
+}
+
+/// A list of planes, each with its `"id"` where that is not its place in the list.
+impl ToJson for Places {
+    fn write(&self, out: &mut Out) {
+        struct Row<'a>(usize, &'a PartPlace);
+        impl ToJson for Row<'_> {
+            fn write(&self, out: &mut Out) {
+                let Row(i, stand) = self;
+                let mut o = out.obj();
+                o.field_if(stand.id.0 as usize != *i, "id", &stand.id);
+                stand.frame.fields(&mut o);
+            }
+        }
+        out.list(&self.all.iter().enumerate().map(|(i, s)| Row(i, s)).collect::<Vec<_>>());
+    }
+}

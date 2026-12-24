@@ -8,7 +8,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Anchor, Body, Book, Definition, Dimension, How, Number, Path, Pen, Place, Rect};
-use ludwig_book::model::{Item, SheetKind, View};
+use ludwig_book::model::{Item, PlaceId, SheetKind, View};
 use ludwig_book::pen::Size;
 use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
@@ -83,7 +83,7 @@ fn the_side_that_is_looked_at_is_what_a_cut_along_a_face_shows() {
     // The line lies on the right side of the frame: with the frame on its left there is something, turned round nothing.
     for (from, to, shown) in [(-100.0, 1500.0, 1), (1500.0, -100.0, 0)] {
         let mut r = Rig::new();
-        let one = Definition { places: vec![PLAN], ..frame() };
+        let one = Definition { places: vec![PLAN].into(), ..frame() };
         r.edit(vec![
             Edit::SetPart { id: pid("frame"), def: one },
             section("a", upright(&PLAN, p(1200.0, from), p(1200.0, to)).unwrap()),
@@ -99,7 +99,7 @@ fn a_section_along_an_openings_side_cuts_what_is_beyond_it() {
     let rails = [[1180.0, 0.0, 1380.0, 90.0], [-70.0, 0.0, 0.0, 90.0]];
     for (from, to, cut, seen) in [(1380.0, 200.0, &rails[..], 2), (200.0, 1380.0, &[[-200.0, 0.0, 1250.0, 90.0]], 0)] {
         let mut r = Rig::new();
-        let one = Definition { places: vec![PLAN], ..frame() };
+        let one = Definition { places: vec![PLAN].into(), ..frame() };
         let shows = Shows { seen: Seen::Section, beyond: true, hidden: false };
         let along = upright(&PLAN, p(110.0, from), p(110.0, to)).unwrap();
         r.edit(vec![
@@ -144,7 +144,7 @@ fn it_follows_the_drawing_in_the_same_step() {
     r.undo();
     assert_eq!(lines(&r.book, "a"), drawn);
     // Moved off the plane and back, it is there again.
-    let away = Definition { places: vec![Frame::plan(Point3::new(9000.0, 0.0, 0.0))], ..frame() };
+    let away = Definition { places: vec![Frame::plan(Point3::new(9000.0, 0.0, 0.0))].into(), ..frame() };
     for (def, shown) in [(away, 0), (frame(), 4)] {
         r.edit(vec![Edit::SetPart { id: pid("frame"), def }]);
         assert_eq!((r.recut(), lines(&r.book, "a").len()), (true, shown));
@@ -189,6 +189,32 @@ fn what_is_measured_on_it_follows_and_its_look_stays() {
     let Body::Path(Path { path, .. }) = &side.body else { panic!() };
     let new = path.start().distance(path.spans().next().unwrap().to());
     assert!(new != long && !d.unresolved && d.text == format!("{new}"), "{long} is {new} and reads {}", d.text);
+}
+
+/// Taken out of a part, a place takes only its own lines along: those of the others stay the lines they were, with their look
+/// and what is measured on them.
+#[test]
+fn a_place_that_is_taken_away_leaves_the_others_their_lines() {
+    let mut r = rig();
+    let second = iid("cut/frame/3/0");
+    r.edit(vec![Edit::Restyle {
+        sheet: sid("a"),
+        id: second.clone(),
+        pen: Pen { size: Size::BOLD, ..Pen::default() },
+    }]);
+    let of = |r: &Rig| {
+        let item = r.book.sheet(&sid("a")).unwrap().item(&second).filter(|i| !i.meta.deleted).unwrap();
+        let Body::Path(Path { path, .. }) = &item.body else { panic!("{item:?}") };
+        (path.clone(), item.size)
+    };
+    let was = of(&r);
+    let mut def = frame();
+    assert!(def.places.take(PlaceId(0)).is_some());
+    r.edit(vec![Edit::SetPart { id: pid("frame"), def }]);
+    assert!(r.recut());
+    let ids: Vec<String> = lines(&r.book, "a").into_iter().map(|(id, _)| id).collect();
+    assert_eq!(ids, ["cut/frame/3/0", "cut/frame/3/1"]);
+    assert_eq!((&of(&r), was.1), (&was, Size::BOLD));
 }
 
 #[test]

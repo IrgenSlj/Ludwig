@@ -2,7 +2,7 @@
 //! lies between. They are made again only when a solid, where it stands or the plane has changed.
 
 use ludwig_book::frame::Frame;
-use ludwig_book::model::SheetId;
+use ludwig_book::model::{PartId, PlaceId, SheetId};
 use ludwig_book::section::Line;
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{SeenCourse, SeenLine};
@@ -32,7 +32,7 @@ impl Solids {
         lines
     }
 
-    fn line(&self, part: &ludwig_book::model::PartId, place: usize, l: &SeenLine) -> Result<Line, Refusal> {
+    fn line(&self, part: &PartId, place: PlaceId, l: &SeenLine) -> Result<Line, Refusal> {
         let shape = self.part(part).and_then(|p| p.as_ref().ok()).map(|p| &p.shape);
         let called = |f: usize| shape.and_then(|s| s.faces.get(f)?.first()).map_or_else(|| "?".into(), called);
         let mut faces = l.faces.map(called).to_vec();

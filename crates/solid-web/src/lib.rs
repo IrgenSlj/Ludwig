@@ -10,6 +10,7 @@
 mod host;
 
 pub use host::{Host, Move};
+use ludwig_book::model::PlaceId;
 use std::cell::RefCell;
 
 /// Set in a returned length when the answer is a refusal.
@@ -133,5 +134,5 @@ pub extern "C" fn solid_pick(x: f64, y: f64) -> u32 {
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn solid_beside(i: u32, place: u32) -> u32 {
-    put(HOST.with(|h| h.borrow_mut().beside(i as usize, place as usize)))
+    put(HOST.with(|h| h.borrow_mut().beside(i as usize, PlaceId(place))))
 }

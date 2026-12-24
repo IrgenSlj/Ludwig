@@ -10,7 +10,7 @@
 
 use ludwig_book::Point3;
 use ludwig_book::eye::Stand;
-use ludwig_book::model::PartId;
+use ludwig_book::model::{PartId, PlaceId};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::placement::Placement;
 use ludwig_math::angle::direction;
@@ -107,8 +107,7 @@ pub struct Look {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pick {
     pub part: PartId,
-    /// Which of its places, in the part's order.
-    pub place: usize,
+    pub place: PlaceId,
     /// In the mesh's order: [`Shape::faces`] has its name.
     pub face: usize,
     /// Where on it, in the model.
@@ -281,7 +280,7 @@ impl View {
             let eye = basis.transpose() * axes.eye;
             Look { clip: clip(DVec3::ONE), eye: [eye.x as f32, eye.y as f32, eye.z as f32], foot: clip(ground) }
         };
-        let of = |placed: &Placed| placed.places.iter().map(look).collect();
+        let of = |placed: &Placed| placed.places.iter().map(|(_, at)| look(at)).collect();
         parts.iter().map(|(_, made)| made.as_ref().map(of).unwrap_or_default()).collect()
     }
 
@@ -334,13 +333,13 @@ impl View {
         };
         let mut best: Option<(f64, Pick)> = None;
         for (id, placed) in parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?))) {
-            for (n, place) in placed.places.iter().enumerate() {
-                let own = place.basis().transpose();
-                let line = Line { from: own * (through - place.origin()), eye: own * eye, reach };
+            for (place, stands) in &placed.places {
+                let own = stands.basis().transpose();
+                let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach };
                 let Some((height, face)) = line.meets(&placed.shape) else { continue };
                 if best.as_ref().is_none_or(|(most, _)| height > *most) {
                     let at = through + eye * height;
-                    best = Some((height, Pick { part: id.clone(), place: n, face, at }));
+                    best = Some((height, Pick { part: id.clone(), place: *place, face, at }));
                 }
             }
         }
@@ -383,7 +382,7 @@ fn extent(parts: &Parts, of: impl Fn(DVec3) -> DVec3) -> Option<[DVec3; 2]> {
         let (min, max) = (p.shape.measures.min, p.shape.measures.max);
         let corner =
             move |i: usize| DVec3::from_array(std::array::from_fn(|k| if i >> k & 1 == 0 { min[k] } else { max[k] }));
-        p.places.iter().flat_map(move |place| (0..8).map(move |i| place.transform_point(corner(i))))
+        p.places.iter().flat_map(move |(_, at)| (0..8).map(move |i| at.transform_point(corner(i))))
     });
     corners.map(of).map(|p| [p, p]).reduce(|[a, b], [c, d]| [a.min(c), b.max(d)])
 }

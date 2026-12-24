@@ -51,7 +51,7 @@ fn part(id: &str, outline: &str, depth: f64) -> (String, Definition) {
         outline: ItemId(outline.into()),
         holes: vec![],
         how: How::Depth(depth),
-        places: vec![Frame::plan(Point3::default())],
+        places: vec![Frame::plan(Point3::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],

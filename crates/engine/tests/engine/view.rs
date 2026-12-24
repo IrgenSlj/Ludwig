@@ -91,11 +91,11 @@ fn what_stands_in_front_is_picked_not_what_it_hides() {
     // Low over the ground, the first row hides the foot of the second: we see the opening's far edge in between.
     view.orbit(0.0, -62.5);
     let met = pick(&view, 600.0, 1750.0, 45.0).unwrap();
-    assert_eq!((met.place, face(&r, &met)), (0, vec![side("opening", 2)]));
+    assert_eq!((met.place.0, face(&r, &met)), (0, vec![side("opening", 2)]));
     // Lower still, a frame's own sill hides that edge.
     view.orbit(0.0, -7.5);
     let met = pick(&view, 1000.0, 1380.0, 10.0).unwrap();
-    assert_eq!((met.place, face(&r, &met)), (0, vec![side("outline", 0)]));
+    assert_eq!((met.place.0, face(&r, &met)), (0, vec![side("outline", 0)]));
 }
 
 #[test]
@@ -139,12 +139,12 @@ fn a_foot_lies_on_the_ground_straight_under_its_part() {
     let mut r = Rig::new();
     let (u, v) = (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0));
     let stands = Frame::Plane { origin: Point3::new(300.0, 40.0, 700.0), u, v };
-    let def = Definition { places: vec![Frame::plan(Default::default()), stands], ..frame() };
+    let def = Definition { places: vec![Frame::plan(Default::default()), stands].into(), ..frame() };
     r.edit(vec![Edit::SetPart { id: pid("frame"), def }]);
     let (_, view) = seen();
     let looks = view.looks(r.solids.parts());
     let places = &r.solids.parts()[0].1.as_ref().unwrap().places;
-    for (look, place) in looks[0].iter().zip(places) {
+    for (look, (_, place)) in looks[0].iter().zip(places) {
         for own in [[0.0, 0.0, 0.0], [110.0, 200.0, 90.0], [1200.0, 1450.0, 90.0]] {
             let at = place.transform_point(DVec3::from_array(own));
             let on = view.screen(DVec3::new(at.x, at.y, 0.0));
@@ -193,13 +193,13 @@ fn a_face_is_picked_by_the_name_of_the_curve_that_swept_it() {
     let pick = |x: f64, y: f64, z: f64| view.pick(r.solids.parts(), view.screen(DVec3::new(x, y, z)));
     // The top of the fourth frame, in the second row.
     let top = pick(50.0, 1800.0, 90.0).unwrap();
-    assert_eq!((&top.part, top.place, face(&r, &top)), (&pid("frame"), 3, vec![Face::End]));
+    assert_eq!((&top.part, top.place.0, face(&r, &top)), (&pid("frame"), 3, vec![Face::End]));
     assert!(top.at.distance(DVec3::new(50.0, 1800.0, 90.0)) < 1e-6, "{:?}", top.at);
     // The front, low on it: the outline's first edge. Then the opening's far edge, seen through the opening.
     let front = pick(600.0, 0.0, 45.0).unwrap();
-    assert_eq!((front.place, face(&r, &front)), (0, vec![side("outline", 0)]));
+    assert_eq!((front.place.0, face(&r, &front)), (0, vec![side("outline", 0)]));
     let head = pick(600.0, 1380.0, 80.0).unwrap();
-    assert_eq!((head.place, face(&r, &head)), (0, vec![side("opening", 2)]));
+    assert_eq!((head.place.0, face(&r, &head)), (0, vec![side("opening", 2)]));
     // The underside is behind the solid, so the top is what is met there.
     assert_eq!(face(&r, &pick(600.0, 190.0, 0.0).unwrap()), [Face::End]);
     // Through the opening's middle there is nothing, nor beside the model.
@@ -212,7 +212,7 @@ fn turned_over_the_foot_is_what_we_see() {
     let (r, mut view) = seen();
     view.orbit(0.0, -1000.0);
     let under = view.pick(r.solids.parts(), view.screen(DVec3::new(50.0, 700.0, 0.0))).unwrap();
-    assert_eq!((under.place, face(&r, &under)), (0, vec![Face::Start]));
+    assert_eq!((under.place.0, face(&r, &under)), (0, vec![Face::Start]));
 }
 
 #[test]
@@ -256,12 +256,12 @@ fn a_frame_stood_upright_far_from_the_origin_is_painted_and_picked_as_exactly() 
     let mut r = Rig::new();
     // 40 km out, on an upright plane that is seen from behind: its x runs to the left.
     let (origin, u, v) = (Point3::new(4.0e7, 0.0, 0.0), Vec3::new(-1.0, 0.0, 0.0), Vec3::new(0.0, 0.0, 1.0));
-    let def = Definition { places: vec![Frame::Plane { origin, u, v }], ..frame() };
+    let def = Definition { places: vec![Frame::Plane { origin, u, v }].into(), ..frame() };
     r.edit(vec![Edit::SetPart { id: pid("frame"), def }]);
     let mut view = View::new(SIZE[0], SIZE[1]);
     view.fit(r.solids.parts());
     let looks = view.looks(r.solids.parts());
-    let place = r.solids.parts()[0].1.as_ref().unwrap().places[0];
+    let place = r.solids.parts()[0].1.as_ref().unwrap().places[0].1;
     for own in [[55.0, 700.0, 90.0], [55.0, 700.0, 0.0], [1150.0, 60.0, 90.0]] {
         let at = view.screen(place.transform_point(DVec3::from_array(own)));
         assert!(near(painted(&looks[0][0], own).0, at, 1e-3), "{own:?}");
@@ -355,9 +355,9 @@ fn in_perspective_what_is_painted_is_what_is_picked() {
             let Some(pick) = view.pick(r.solids.parts(), at) else { continue };
             met += 1;
             assert!(near(view.screen(pick.at), at, 1e-6), "{at:?} {pick:?}");
-            let place = r.part(&pick.part.0).places[pick.place];
+            let place = r.part(&pick.part.0).at(pick.place).unwrap();
             let own = place.basis().transpose() * (pick.at - place.origin());
-            assert!(near(divided(&looks[0][pick.place], own.to_array()).0, at, 0.01), "{at:?} {pick:?}");
+            assert!(near(divided(&looks[0][pick.place.0 as usize], own.to_array()).0, at, 0.01), "{at:?} {pick:?}");
         }
     }
     assert!(met > 200, "the frames are on the screen: {met}");
@@ -367,9 +367,9 @@ fn in_perspective_what_is_painted_is_what_is_picked() {
     for pick in
         [[10.0, 10.0], [400.0, 300.0], [790.0, 590.0]].map(|at| close.pick(r.solids.parts(), at)).into_iter().flatten()
     {
-        let place = r.part(&pick.part.0).places[pick.place];
+        let place = r.part(&pick.part.0).at(pick.place).unwrap();
         let own = place.basis().transpose() * (pick.at - place.origin());
-        assert!(divided(&close.looks(r.solids.parts())[0][pick.place], own.to_array()).2 > 0.0, "{pick:?}");
+        assert!(divided(&close.looks(r.solids.parts())[0][pick.place.0 as usize], own.to_array()).2 > 0.0, "{pick:?}");
     }
 }
 

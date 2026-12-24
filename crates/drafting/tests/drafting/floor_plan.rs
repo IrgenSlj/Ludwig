@@ -22,7 +22,7 @@ fn rig() -> Rig {
         outline: ItemId("outline".into()),
         holes: vec![],
         how: How::Depth(90.0),
-        places: vec![Frame::plan(Point3::default())],
+        places: vec![Frame::plan(Point3::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],

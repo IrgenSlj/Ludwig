@@ -73,7 +73,7 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
         outline: iid("outline"),
         holes: vec![iid("opening")],
         how: How::Depth(90.0),
-        places: vec![Frame::plan(Point3::default())],
+        places: vec![Frame::plan(Point3::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],
@@ -94,7 +94,7 @@ fn the_hand_and_the_call_make_the_same_part_in_one_step() {
     let places = [Point3::default(), Point3::new(1350.0, 0.0, 40.0)].map(Frame::plan).to_vec();
     assert_eq!(
         parts(&typed)[1],
-        Definition { name: "Panel".into(), holes: vec![], how: How::Depth(12.5), places, ..frame }
+        Definition { name: "Panel".into(), holes: vec![], how: How::Depth(12.5), places: places.into(), ..frame }
     );
 }
 

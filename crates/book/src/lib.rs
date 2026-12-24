@@ -63,6 +63,7 @@ pub mod part;
 pub mod pen;
 mod place;
 pub mod placed;
+pub mod places;
 pub mod prints;
 pub mod reach;
 pub mod refs;

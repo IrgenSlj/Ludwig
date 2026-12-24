@@ -4,7 +4,7 @@ use crate::survey::{Rect, Survey};
 
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Book, Part, PartId, Sheet};
+use ludwig_book::model::{Book, Part, PartId, PlaceId, Sheet};
 use ludwig_drafting::ENTRIES;
 use ludwig_engine::beside::Standing;
 use ludwig_engine::cut::follower;
@@ -139,7 +139,9 @@ impl House {
 
     /// Where a part stands once more: the origin of its figure there.
     pub fn origin(&self, name: &str, nth: usize) -> [f64; 3] {
-        let Frame::Plane { origin, .. } = self.part(name).def.places[nth] else { panic!("{name} stands on no plane") };
+        let Frame::Plane { origin, .. } = self.part(name).def.places[nth].frame else {
+            panic!("{name} stands on no plane")
+        };
         [origin.x, origin.y, origin.z]
     }
 
@@ -156,15 +158,16 @@ impl House {
         let parts = &self.pad.book().parts;
         let used: BTreeSet<&str> = parts.iter().flat_map(|p| &p.def.with).map(|w| w.part.0.as_str()).collect();
         let whole = parts.iter().filter(|p| !used.contains(p.id().0.as_str()));
-        let names: Vec<(PartId, String, usize)> =
-            whole.map(|p| (p.id(), p.def.name.clone(), p.def.places.len())).collect();
+        let ends = |p: &Part| BTreeSet::from([p.def.places[0].id, p.def.places[p.def.places.len() - 1].id]);
+        let names: Vec<(PartId, String, BTreeSet<PlaceId>)> =
+            whole.map(|p| (p.id(), p.def.name.clone(), ends(p))).collect();
         let name = |id: &PartId| names.iter().find(|n| n.0 == *id).map_or("", |n| n.1.as_str());
         let mut found = Vec::new();
         for (id, own, places) in &names {
-            for place in BTreeSet::from([0, places - 1]) {
-                for b in self.solids.beside(id, place).unwrap_or_else(|e| panic!("{own}: {e}")) {
+            for place in places {
+                for b in self.solids.beside(id, *place).unwrap_or_else(|e| panic!("{own}: {e}")) {
                     if matches!(b.how, Standing::Clashing { .. } | Standing::Unjudged(_)) {
-                        found.push(format!("{own} {place} and {} {}: {:?}", name(&b.part), b.place, b.how));
+                        found.push(format!("{own} {} and {} {}: {:?}", place.0, name(&b.part), b.place.0, b.how));
                     }
                 }
             }

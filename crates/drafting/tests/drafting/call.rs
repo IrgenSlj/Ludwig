@@ -207,7 +207,7 @@ fn each_advertised_example_is_a_successful_dry_call() {
         outline: id.clone(),
         holes: vec![],
         how: How::Depth(90.0),
-        places: vec![Frame::plan(Default::default())],
+        places: vec![Frame::plan(Default::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],

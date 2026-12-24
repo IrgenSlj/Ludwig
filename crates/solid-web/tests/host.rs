@@ -43,7 +43,7 @@ fn frame(holes: &[&str], places: Vec<Frame>) -> Definition {
         outline: ItemId("outline".into()),
         holes,
         how: How::Depth(90.0),
-        places,
+        places: places.into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],
@@ -98,7 +98,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     row["area"].take();
     assert_eq!(
         row,
-        json!({"id": "frame", "name": "Frame", "anew": true, "places": 2, "size": [1200.0, 1450.0, 90.0],
+        json!({"id": "frame", "name": "Frame", "anew": true, "places": [0, 1], "size": [1200.0, 1450.0, 90.0],
             "volume": "read above", "area": null, "measured": "brep", "checked": true})
     );
     // Only what changed is built again. A part that cannot be built says why, and the page still has its row.
@@ -330,7 +330,10 @@ fn a_part_made_with_another_is_one_row_that_names_both() {
     let leaf = |with| Definition { with, ..frame(&[], on_plan(0.0)) };
     edit(
         &mut book,
-        vec![Edit::AddPart { id: PartId("glass".into()), def: Definition { places: on_plan(0.0), ..glass.clone() } }],
+        vec![Edit::AddPart {
+            id: PartId("glass".into()),
+            def: Definition { places: on_plan(0.0).into(), ..glass.clone() },
+        }],
     );
     edit(&mut book, vec![Edit::SetPart { id: PartId("frame".into()), def: leaf(with.clone()) }]);
     let said = follow(&mut host, &book);
@@ -352,7 +355,7 @@ fn a_part_made_with_another_is_one_row_that_names_both() {
     assert!(picked.iter().all(|p| p["of"] == "Glass" && p["name"] == "Frame" && p["item"] == "opening"), "{picked:?}");
 
     // Moved clear, the glass takes nothing out, and that is said.
-    let clear = Definition { places: on_plan(5000.0), ..glass };
+    let clear = Definition { places: on_plan(5000.0).into(), ..glass };
     edit(&mut book, vec![Edit::SetPart { id: PartId("glass".into()), def: clear }]);
     assert_eq!(follow(&mut host, &book)["parts"][0]["apart"], json!(["Glass"]));
 }

@@ -4,8 +4,8 @@
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
-    Anchor, Body, Book, By, Definition, End, Finish, How, ItemId, PartId, Path, Pen, Rim, SheetId, SheetKind, Shell,
-    Turn, WHOLE_TURN, With,
+    Anchor, Body, Book, By, Definition, End, Finish, How, ItemId, PartId, Path, Pen, PlaceId, Rim, SheetId, SheetKind,
+    Shell, Turn, WHOLE_TURN, With,
 };
 use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec3};
@@ -57,7 +57,7 @@ fn frame() -> Definition {
         outline: iid("outline"),
         holes: vec![iid("opening")],
         how: How::Depth(90.0),
-        places: places(),
+        places: places().into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],
@@ -120,6 +120,36 @@ fn a_book_without_parts_keeps_its_bytes_and_one_with_them_reads_back() {
     assert!(Book::from_json(&twice).unwrap_err().to_string().contains("`b` appears twice"));
 }
 
+/// A place keeps its number when others go, also in the file, which says a number only where the order does not tell it. No
+/// number is given twice, whichever place went last.
+#[test]
+fn a_place_keeps_its_number_and_no_other_gets_it() {
+    let numbers = |def: &Definition| def.places.iter().map(|s| s.id.0).collect::<Vec<_>>();
+    let written = |def: Definition| {
+        let (mut book, mut h) = scene();
+        commit(&mut book, &mut h, vec![Edit::AddPart { id: pid("a"), def }], st(2)).unwrap();
+        let text = book.to_json();
+        let back = Book::from_json(&text).unwrap();
+        assert_eq!((&back, back.to_json()), (&book, text.clone()));
+        (text, back.part(&pid("a")).unwrap().def.clone())
+    };
+    let (as_ever, mut def) = written(frame());
+    assert_eq!(numbers(&def), [0, 1, 2, 3, 4, 5]);
+    let stood = def.places.find(PlaceId(3)).unwrap().frame;
+    def.places.take(PlaceId(1)).unwrap();
+    assert!(def.places.take(PlaceId(1)).is_none());
+    let (text, mut def) = written(def);
+    assert_eq!((numbers(&def), def.places.find(PlaceId(3)).unwrap().frame), (vec![0, 2, 3, 4, 5], stood));
+    def.places.take(PlaceId(5)).unwrap();
+    let (_, mut def) = written(def);
+    assert_eq!(def.places.add(stood), PlaceId(6), "5 was given before");
+    assert_eq!(numbers(&written(def).1), [0, 2, 3, 4, 6]);
+
+    assert!(!as_ever.contains("next_place") && !as_ever.contains(r#""id":0"#), "written as it was before: {as_ever}");
+    let twice = text.replace(r#"{"id":2,"#, r#"{"id":3,"#);
+    assert!(twice != text && Book::from_json(&twice).unwrap_err().to_string().contains("a number of its own"));
+}
+
 #[test]
 fn copies_of_a_part_join_the_same_way_round_either_way() {
     let (base, _) = scene();
@@ -158,8 +188,8 @@ fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
         (Definition { name: " ".into(), ..frame() }, "needs a name"),
         (Definition { how: How::Depth(0.0), ..frame() }, "depth must be positive"),
         (Definition { how: How::Depth(f64::NAN), ..frame() }, "depth must be positive"),
-        (Definition { places: vec![edge_on], ..frame() }, "square axes"),
-        (Definition { places: vec![eye], ..frame() }, "stands on planes"),
+        (Definition { places: vec![edge_on].into(), ..frame() }, "square axes"),
+        (Definition { places: vec![eye].into(), ..frame() }, "stands on planes"),
         (Definition { of: sid("none"), ..frame() }, "no sheet `none`"),
         (Definition { of: sid("page"), ..frame() }, "a sheet on a plane"),
         (Definition { outline: iid("none"), ..frame() }, "no item `none`"),

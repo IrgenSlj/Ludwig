@@ -42,7 +42,7 @@ fn part(outline: &str) -> Edit {
         outline: iid(outline),
         holes: Vec::new(),
         how: How::Depth(40.0),
-        places: vec![Frame::plan(Default::default())],
+        places: vec![Frame::plan(Default::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],

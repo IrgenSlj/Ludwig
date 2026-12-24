@@ -78,7 +78,7 @@ fn the_hand_and_the_call_turn_the_same_part_in_one_step() {
         outline: iid("outline"),
         holes: vec![iid("opening")],
         how: about("axis", 0, WHOLE_TURN),
-        places: vec![Frame::plan(Point3::default())],
+        places: vec![Frame::plan(Point3::default())].into(),
         with: vec![],
         finish: Default::default(),
         halves: vec![],

@@ -10,7 +10,7 @@
 
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
-use crate::model::{self, Anchor, Body, Book, Item, PartId, Sheet, SheetId};
+use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};
 use crate::{Point2, Vec2};
 use ludwig_math::tol::Tol;
@@ -49,8 +49,7 @@ impl Shows {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Loop {
     pub part: PartId,
-    /// Which of the part's places, from 0.
-    pub place: usize,
+    pub place: PlaceId,
     pub path: Path,
 }
 
@@ -58,7 +57,7 @@ pub struct Loop {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Line {
     pub part: PartId,
-    pub place: usize,
+    pub place: PlaceId,
     /// What the faces it lies between are called, one of them where a round face turns away. They are in its id, so a line
     /// keeps what is measured on it while its faces are there.
     pub faces: Vec<String>,
@@ -140,13 +139,13 @@ pub fn is_cut(sheet: &Sheet, item: &Item) -> bool {
 /// What the ids of a loop begin with: its part and the part's place. Which loop it is there follows, so while the cut has the
 /// same loops they keep their ids.
 pub(crate) fn loop_id(l: &Loop) -> String {
-    format!("{CUT}{}/{}", l.part.0, l.place)
+    format!("{CUT}{}/{}", l.part.0, l.place.0)
 }
 
 /// What the ids of an elevation's line begin with: whether it is hidden, its part and place, and its faces. A line that goes
 /// from seen to hidden is another one, as it is drawn in another way.
 pub(crate) fn line_id(l: &Line) -> String {
-    format!("{}{}/{}/{}", if l.hidden { HIDDEN } else { SEEN }, l.part.0, l.place, l.faces.join("+"))
+    format!("{}{}/{}/{}", if l.hidden { HIDDEN } else { SEEN }, l.part.0, l.place.0, l.faces.join("+"))
 }
 
 names!(Seen { Plan: "plan", Section: "section", Elevation: "elevation" });
@@ -215,7 +214,7 @@ impl ToJson for Line {
 impl FromJson for Line {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        let (part, place) = (PartId(f.req("part")?), f.req::<u32>("place")? as usize);
+        let (part, place) = (PartId(f.req("part")?), f.req("place")?);
         Ok(Self { part, place, faces: f.req("faces")?, hidden: f.or("hidden", false)?, path: path(&f)? })
     }
 }
@@ -223,6 +222,6 @@ impl FromJson for Line {
 impl FromJson for Loop {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { part: PartId(f.req("part")?), place: f.req::<u32>("place")? as usize, path: path(&f)? })
+        Ok(Self { part: PartId(f.req("part")?), place: f.req("place")?, path: path(&f)? })
     }
 }

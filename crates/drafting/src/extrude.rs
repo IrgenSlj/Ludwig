@@ -64,7 +64,7 @@ pub(crate) fn part(
         outline,
         holes,
         how,
-        places: vec![frame],
+        places: vec![frame].into(),
         with: Vec::new(),
         finish: Default::default(),
         halves: Vec::new(),

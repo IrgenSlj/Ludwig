@@ -1,7 +1,7 @@
 //! What one part stands beside: every part it clashes with, and how near the nearest of the others is. Measured on the
 //! solids where they stand, each time it is asked.
 
-use ludwig_book::model::PartId;
+use ludwig_book::model::{PartId, PlaceId};
 use ludwig_geometry::DVec3;
 pub use ludwig_geometry::kernel::Standing;
 use ludwig_geometry::placement::Placement;
@@ -14,7 +14,7 @@ use crate::solids::{Shape, Solids};
 #[derive(Clone, Debug, PartialEq)]
 pub struct Beside {
     pub part: PartId,
-    pub place: usize,
+    pub place: PlaceId,
     pub how: Standing,
 }
 
@@ -32,17 +32,18 @@ fn apart([a, b]: [DVec3; 2], [c, d]: [DVec3; 2]) -> f64 {
 impl Solids {
     /// Everything that a part, at one of its places, clashes with or cannot be judged against, and then the one nearest to it
     /// among the rest.
-    pub fn beside(&mut self, part: &PartId, place: usize) -> Result<Vec<Beside>, Refusal> {
+    pub fn beside(&mut self, part: &PartId, place: PlaceId) -> Result<Vec<Beside>, Refusal> {
         let all = self.standing();
-        let shape = |id: &PartId| self.part(id).and_then(|p| p.as_ref().ok()).map(|p| p.shape.clone());
-        let own = all.iter().find(|(id, ..)| id == part).and_then(|(id, _, at)| Some((shape(id)?, *at.get(place)?)));
+        let solid = |id: &PartId| self.part(id).and_then(|p| p.as_ref().ok());
+        let shape = |id: &PartId| solid(id).map(|p| p.shape.clone());
+        let own = solid(part).and_then(|p| Some((p.shape.clone(), *p.at(place)?)));
         let Some((own, here)) = own else { return Err(Refusal::new("no_part", "there is no such solid")) };
         let around = room(&own, &here);
         let mut others = Vec::new();
         for (id, _, places) in &all {
             let Some(shape) = shape(id) else { continue };
-            for (n, at) in places.iter().enumerate().filter(|(n, _)| id != part || *n != place) {
-                others.push((apart(around, room(&shape, at)), id.clone(), n, *at));
+            for (n, at) in places.iter().filter(|(n, _)| id != part || *n != place) {
+                others.push((apart(around, room(&shape, at)), id.clone(), *n, *at));
             }
         }
         sort_by(&mut others, |a, b| a.0.total_cmp(&b.0));

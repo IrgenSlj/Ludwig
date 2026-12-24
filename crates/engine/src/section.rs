@@ -5,7 +5,7 @@
 //! the first of them is dimensioned: the others are the same cut. A plane that is only near another is cut again: a
 //! small tilt moves the far end of a long part well off the plane.
 
-use ludwig_book::model::PartId;
+use ludwig_book::model::{PartId, PlaceId};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{CurveKind, EdgeInfo, KernelAdapter, SectionLoop, SectionPlane, ShapeKey};
 use ludwig_geometry::placement::Placement;
@@ -57,8 +57,7 @@ pub struct CutEdge {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CutLoop {
     pub part: PartId,
-    /// Which of the part's places, from 0.
-    pub place: usize,
+    pub place: PlaceId,
     pub closed: bool,
     pub edges: Vec<CutEdge>,
 }
@@ -104,13 +103,13 @@ pub(crate) fn cut<'a>(
     for (part, shape, placed) in parts {
         // The part's own plane, and the loops there, of each distinct cut.
         let mut cuts: Vec<(SectionPlane, Vec<SectionLoop>)> = Vec::new();
-        for (place, placement) in placed.places.iter().enumerate() {
+        for (place, placement) in &placed.places {
             let (lo, hi) = span(placement, &placed.shape.measures, n);
             if offset < lo - tol || offset > hi + tol {
                 continue;
             }
             let local = local_plane(placement, &world);
-            let lay = |raw: &[SectionLoop]| place_loops((part, place, placement), &local, raw);
+            let lay = |raw: &[SectionLoop]| place_loops((part, *place, placement), &local, raw);
             if let Some((_, raw)) = cuts.iter().find(|(seen, _)| same_plane(seen, &local)) {
                 loops.extend(lay(raw));
                 continue;
@@ -163,7 +162,7 @@ fn is_exact(loops: &[CutLoop], world: &SectionPlane) -> bool {
 }
 
 /// Carries kernel loops cut by `local` from the part's frame to where it stands.
-fn place_loops(at: (&PartId, usize, &Placement), local: &SectionPlane, loops: &[SectionLoop]) -> Vec<CutLoop> {
+fn place_loops(at: (&PartId, PlaceId, &Placement), local: &SectionPlane, loops: &[SectionLoop]) -> Vec<CutLoop> {
     let (part, place, placement) = at;
     let normal = DVec3::from_array(local.normal);
     let p = |a: [f64; 3]| placement.transform_point(DVec3::from_array(a)).to_array();
@@ -341,7 +340,7 @@ mod tests {
         let (a, b, c, d) = ([0.0, 0.0, 0.0], [0.0, 90.0, 0.0], [0.0, 90.0, 40.0], [0.0, 0.0, 40.0]);
         let l = CutLoop {
             part: PartId("frame".into()),
-            place: 0,
+            place: PlaceId(0),
             closed: true,
             edges: vec![line(a, b), line(b, c), line(c, d), line(d, a)],
         };
@@ -380,7 +379,7 @@ mod tests {
         let (a, b, c) = ([0.0, 0.0, 45.0], [90.0, 0.0, 45.0], [90.0, 40.0, 45.0]);
         let good = CutLoop {
             part: PartId("frame".into()),
-            place: 0,
+            place: PlaceId(0),
             closed: true,
             edges: vec![line(a, b), line(b, c), line(c, a)],
         };

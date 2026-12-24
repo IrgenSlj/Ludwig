@@ -33,7 +33,7 @@ fn what_a_cut_left_goes_by_the_part_that_cut_and_what_has_no_solid_is_told() {
         outline: iid(line),
         holes: vec![],
         how: How::Depth(100.0),
-        places: vec![Frame::plan(Point3::new(0.0, 0.0, 0.0)); places],
+        places: vec![Frame::plan(Point3::new(0.0, 0.0, 0.0)); places].into(),
         with: by.map(|id| With { by: By::Cut, part: pid(id) }).into_iter().collect(),
         finish: Default::default(),
         halves: vec![],

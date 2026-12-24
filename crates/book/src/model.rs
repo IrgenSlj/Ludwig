@@ -21,6 +21,7 @@ pub use crate::part::{By, Definition, Half, How, Part, PartId, Turn, WHOLE_TURN,
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
 pub use crate::place::Place;
 use crate::placed;
+pub use crate::places::{PartPlace, PlaceId, Places};
 use crate::prints::{Print, PrintId};
 use crate::refs::CurveRef;
 use crate::screen::Pulled;

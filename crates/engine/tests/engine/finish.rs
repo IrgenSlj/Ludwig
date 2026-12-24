@@ -20,7 +20,7 @@ fn part(outline: &str, how: How, finish: Finish) -> Definition {
         holes: vec![],
         how,
         finish,
-        places: vec![Frame::plan(Point3::new(0.0, 0.0, 0.0))],
+        places: vec![Frame::plan(Point3::new(0.0, 0.0, 0.0))].into(),
         with: vec![],
         halves: vec![],
         about: Default::default(),
