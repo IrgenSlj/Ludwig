@@ -83,3 +83,9 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V163 | When the first three hand tools come out equal and no slower, the other 36 follow without a further word (owner, 2026-12-24) | Done: decisions/pad.md "G5, hand tools with one core" |
 | V164 | A project opens in the 3D look it has today; the four looks are chosen in the view (owner, 2026-12-24) | Built 2026-12-24 (decision "A 3D view has a look of its own") |
 | V165 | A first version of the design system page is made after G1, private to the owner, and the other groups go on after it (owner, 2026-12-24) | Done 2026-12-24 (V154) |
+| V166 | The person sees on the Ludwig screen what an agent does, as it does it: "this is team work" (owner, 2026-12-24) | Built 2026-12-24: the window goes along to the agent's sheet (decision "The window goes along with the agent"); what it reads, its last steps and what came in are PLAN N3.7h |
+| V167 | An agent sets the window's views, four at once above all (owner, 2026-12-24) | In work, in a session beside this one |
+| V168 | A DXF file goes in by naming it: "import the dxf of glyka nera that's in my dir" (owner, 2026-12-24) | The import into an open window is mended 2026-12-24; by its path or dropped is PLAN N3.7i, and waits for the owner's word |
+| V169 | The drawings of a house that stands are stacked: plans at their heights, sections and elevations upright beside them, as the ground for a first 3D (owner, 2026-12-24) | PLAN N3.7j, waits for the owner's word |
+| V170 | The agent's work is shown at an even pace: not nothing for nine tenths of the time and then all at once (owner, 2026-12-24) | Researched in the session beside this one, then a proposal to the owner |
+| V171 | An agent does what is asked, and adds no ideas of its own (owner, 2026-12-24) | Holds for every session; PLAN N3.7h says it in what the program tells an agent |
