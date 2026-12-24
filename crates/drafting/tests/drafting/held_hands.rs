@@ -259,10 +259,7 @@ fn tab_shows_at_once_what_the_pointer_would() {
             }
         }
     }
-    // Not mended yet: these draw nothing new, or lose the mark, until the pointer moves.
-    let known =
-        ["laser 0", "laser 1", "laser 2", "leds 0", "leds 1", "mirror 0", "mirror 1", "align 0", "align 1", "array 0"];
-    assert_eq!(late, known);
+    assert!(late.is_empty(), "{late:#?}");
 }
 
 /// Each tool, in each of its ways, through one hand.

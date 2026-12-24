@@ -198,7 +198,7 @@ impl Steps for Break {
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         let Act::Cycle = act else { return Heard::Not };
         (self.gap, self.from) = (!self.gap, None);
-        Heard::Done(Outcome::clear())
+        Heard::Again
     }
 
     fn forget(&mut self) {
@@ -260,7 +260,7 @@ impl Steps for Parts {
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         let Act::Text { text, .. } = act else { return Heard::Not };
         self.count = text.parse().ok();
-        Heard::Done(Outcome::clear())
+        Heard::Again
     }
 
     fn talk(&self, _at: &Where) -> Talk {

@@ -129,12 +129,11 @@ struct Transform {
     more: Vec<Point2>,
     /// Mirror keeps the originals; Align scales as well.
     other: bool,
-    preview: Option<Motion>,
 }
 
 impl Transform {
     fn boxed(op: Operation) -> Box<dyn Tool> {
-        hand(Self { op, items: Vec::new(), base: None, length: None, more: Vec::new(), other: false, preview: None })
+        hand(Self { op, items: Vec::new(), base: None, length: None, more: Vec::new(), other: false })
     }
 
     fn motion(&self, base: Point2, at: Point2) -> Option<Motion> {
@@ -183,9 +182,9 @@ impl Transform {
         self.op == Operation::Copy || self.op == Operation::Mirror && self.other
     }
 
-    fn draft(&self, cx: &Cx) -> Draft {
+    fn draft(&self, motion: Option<Motion>, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
-        if let (Some(motion), Some(sheet)) = (self.preview, cx.active()) {
+        if let (Some(motion), Some(sheet)) = (motion, cx.active()) {
             for (index, id) in self.items.iter().enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
                 let Ok(placed) = carried_item(item, &motion, index, TOL) else { return Draft::default() };
@@ -234,19 +233,19 @@ impl Steps for Transform {
     }
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        let motion = self.base.and_then(|base| self.motion(base, at));
         if let Some(base) = self.base {
-            self.preview = self.motion(base, at);
             if take && self.op == Operation::Scale && self.length.is_none() {
                 self.length = reference_length(at - base);
             } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
-            } else if take && let Some(motion) = self.preview {
+            } else if take && let Some(motion) = motion {
                 return self.keep(&motion, cx);
             }
         } else if take {
             self.base = Some(at);
         }
-        let mut draft = self.draft(cx);
+        let mut draft = self.draft(motion, cx);
         draft.parts.extend(mark);
         Outcome::draft(draft)
     }
@@ -255,7 +254,7 @@ impl Steps for Transform {
         match act {
             Act::Cycle if matches!(self.op, Operation::Mirror | Operation::Align) => {
                 self.other = !self.other;
-                Heard::Done(Outcome::draft(self.draft(cx)))
+                Heard::Again
             }
             Act::Measure(n) => Heard::Done(match self.measured(*n) {
                 Some(motion) => self.keep(&motion, cx),
@@ -270,7 +269,7 @@ impl Steps for Transform {
     }
 
     fn forget(&mut self) {
-        (self.base, self.length, self.preview) = (None, None, None);
+        (self.base, self.length) = (None, None);
         self.more.clear();
     }
 

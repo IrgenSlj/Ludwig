@@ -151,6 +151,8 @@ struct Lamp {
     /// Lamps one by one, not a strip.
     apart: bool,
     line: Vec<Point2>,
+    /// Where the pointer was last.
+    over: Option<Point2>,
 }
 
 impl Lamp {
@@ -172,6 +174,17 @@ impl Lamp {
     fn draft(&self, cx: &Cx) -> Outcome {
         let body = bent(&self.line, cx.units_per_px).map(|path| model::Path::new(path, cx.nib()));
         let parts = body.map_or(Vec::new(), |b| light::path(&b, self.pen(cx), Place::IDENTITY));
+        Outcome::draft(Draft { parts, ..Draft::default() })
+    }
+
+    /// The thing under the pointer as a tap would leave it, over what is there.
+    fn lit(&self, at: Point2, cx: &mut Cx) -> Outcome {
+        let Some(item) = Self::at(at, cx) else { return Outcome::clear() };
+        let Edit::Restyle { pen, .. } = switch(cx, item, self.pen(cx)) else { return Outcome::default() };
+        let mut shown = item.clone();
+        (shown.colour, shown.light) = (pen.colour, pen.light);
+        (shown.medium, shown.size, shown.dash) = (pen.medium, pen.size, pen.dash);
+        let parts = if pen.light.is_some() { paint::item(&shown, &[]) } else { Vec::new() };
         Outcome::draft(Draft { parts, ..Draft::default() })
     }
 }
@@ -203,14 +216,8 @@ impl Tool for Lamp {
             }
             Event::Hover { p } => {
                 self.line.clear();
-                let Some(item) = Self::at(p.at, cx) else { return Outcome::draft(Draft::default()) };
-                // As a tap would leave it, over what is there.
-                let Edit::Restyle { pen, .. } = switch(cx, item, self.pen(cx)) else { return Outcome::default() };
-                let mut shown = item.clone();
-                (shown.colour, shown.light) = (pen.colour, pen.light);
-                (shown.medium, shown.size, shown.dash) = (pen.medium, pen.size, pen.dash);
-                let parts = if pen.light.is_some() { paint::item(&shown, &[]) } else { Vec::new() };
-                Outcome::draft(Draft { parts, ..Draft::default() })
+                self.over = Some(p.at);
+                self.lit(p.at, cx)
             }
             Event::Cancel => self.abort(),
             Event::Settled { .. } => Outcome::default(),
@@ -222,7 +229,10 @@ impl Tool for Lamp {
             return Outcome::default();
         }
         self.apart = !self.apart;
-        self.draft(cx)
+        match self.over {
+            Some(at) if self.line.is_empty() => self.lit(at, cx),
+            _ => self.draft(cx),
+        }
     }
 
     fn abort(&mut self) -> Outcome {

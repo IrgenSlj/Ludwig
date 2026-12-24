@@ -158,7 +158,6 @@ pub(crate) fn tool() -> Box<dyn Tool> {
         solid: false,
         numbers: [[Some(3.0), Some(2.0)], [Some(6.0), Some(360.0)]],
         base: None,
-        at: None,
     })
 }
 
@@ -172,7 +171,6 @@ struct ArrayTool {
     /// Columns and rows, then places and degrees, as typed; nothing where what is typed is no number.
     numbers: [[Option<f64>; 2]; 2],
     base: Option<Point2>,
-    at: Option<Point2>,
 }
 
 impl ArrayTool {
@@ -186,9 +184,9 @@ impl ArrayTool {
         self.base.map(|base| array::grid(whole(a), whole(b), at - base, TOL))
     }
 
-    fn draft(&self, cx: &Cx) -> Draft {
+    fn draft(&self, at: Point2, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
-        let (Some(Some(Ok(motions))), Some(sheet)) = (self.at.map(|at| self.motions(at)), cx.active()) else {
+        let (Some(Ok(motions)), Some(sheet)) = (self.motions(at), cx.active()) else {
             return draft;
         };
         let items: Vec<_> = self.items.iter().filter_map(|id| sheet.item(id).filter(|i| !i.meta.deleted)).collect();
@@ -207,11 +205,10 @@ impl Steps for ArrayTool {
     }
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        self.at = Some(at);
         if take {
             let Some(motions) = self.motions(at) else {
                 self.base = Some(at);
-                return shown(mark, self.draft(cx).parts);
+                return shown(mark, self.draft(at, cx).parts);
             };
             let items = self.items.clone();
             if self.solid {
@@ -225,7 +222,7 @@ impl Steps for ArrayTool {
                 Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
             };
         }
-        shown(mark, self.draft(cx).parts)
+        shown(mark, self.draft(at, cx).parts)
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
@@ -241,7 +238,7 @@ impl Steps for ArrayTool {
             }
             _ => return Heard::Not,
         }
-        Heard::Done(Outcome::draft(self.draft(cx)))
+        Heard::Again
     }
 
     fn items(&mut self) -> Option<&mut Vec<ItemId>> {
@@ -249,7 +246,7 @@ impl Steps for ArrayTool {
     }
 
     fn forget(&mut self) {
-        (self.base, self.at) = (None, None);
+        self.base = None;
     }
 
     fn begun(&self) -> bool {

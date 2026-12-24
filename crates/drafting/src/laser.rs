@@ -152,6 +152,8 @@ struct Laser {
     /// Which of [`Burn::ALL`].
     job: usize,
     line: Vec<Point2>,
+    /// Where the pointer was last.
+    over: Option<Point2>,
 }
 
 impl Laser {
@@ -239,6 +241,9 @@ fn head(p: Point2, px: f64, on: usize) -> Vec<Part> {
 
 impl Tool for Laser {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        if let Event::Hover { p } | Event::Move { p } = ev {
+            self.over = Some(p.at);
+        }
         match *ev {
             Event::Begin { p, .. } => {
                 self.line = vec![p.at];
@@ -278,11 +283,12 @@ impl Tool for Laser {
         }
     }
 
-    fn act(&mut self, act: &Act, _: &mut Cx) -> Outcome {
-        if *act == Act::Cycle {
-            self.job = (self.job + 1) % Burn::ALL.len();
+    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+        if *act != Act::Cycle {
+            return Outcome::default();
         }
-        Outcome::default()
+        self.job = (self.job + 1) % Burn::ALL.len();
+        self.over.map_or_else(Outcome::default, |at| self.draft(at, cx))
     }
 
     fn abort(&mut self) -> Outcome {
