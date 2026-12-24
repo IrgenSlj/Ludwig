@@ -79,6 +79,7 @@ damaged books and damaged DXF, some in every run and 400,000 in the nightly one;
 |---|---|---|
 | X17 | Area and Hatch on many outlines that all overlap are slow: 34 ellipses over each other take 2 s in release, 26,000 parts, and each asks five times for the nearest point | Under 0.3 s: a part that is halved keeps the two looks of its parent that it shares, and the count of asks is in a test |
 | X18 | Two free curves of which one folds back close to itself take long to meet: the worst of 20,000 random pairs 0.38 s in release, 0.18 s before the missed meetings were mended; the middle one 0.6 ms | The worst under 0.05 s with the same meetings, both ways round: ask nearest only on the lengths that are near |
+| X19 | A join is refused where a piece is too narrow to tell its side: a box's corner 4 millionths of a mm outside a pin (`31ece262`) | The piece takes its side from its neighbours: over an edge of its own body that lies off the other body, the side stays, and all neighbours agree or it is refused. `a_corner_a_hair_off_a_pin_is_refused_by_name` becomes a join, and the random test accepts no such refusal. Not urgent |
 
 ### 3. Joints: the engines, the agent, the command line and the window
 
