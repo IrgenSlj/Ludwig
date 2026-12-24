@@ -326,17 +326,13 @@ fn joined(split: &mut Split, a: Half, b: Half) -> Option<Half> {
     let near = p.tol + q.tol + r.tol;
     let turn = match (split.arc(a), split.arc(b)) {
         (None, None) if point_segment(q.at, [p.at, r.at]) <= near => None,
-        (Some((c, back)), Some((d, forward))) => {
+        (Some((c, _)), Some((d, forward))) => {
             let middle = c.middle();
-            let (c, d) = (Turn::of(&c, !back), Turn::of(&d, forward));
-            // Both pass this node, so with one centre they are one circle.
-            if c.oval.is_some() || d.oval.is_some() {
-                let passes = |x: &Course| x.distance(q.at) <= near && x.distance(middle) <= near;
-                d.between(p.at, r.at).filter(passes)?;
-                Some(d)
-            } else {
-                Some((c.center.distance(d.center) <= near).then_some(d)?)
-            }
+            let d = Turn::of(&d, forward);
+            // One centre is not enough: on a ball the equator and a meridian have the same.
+            let passes = |x: &Course| x.distance(q.at) <= near && x.distance(middle) <= near;
+            d.between(p.at, r.at).filter(passes)?;
+            Some(d)
         }
         _ => return None,
     };

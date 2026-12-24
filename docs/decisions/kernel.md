@@ -36,7 +36,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   The owner confirmed on 2026-12-18 that comparison backends are temporary. Each capability earns its
   place in the product through independent tests. Follow the [retirement criteria](../KERNEL.md#retiring-the-comparison-backends).
 - **Fixture:** `fixtures/modeling/frame-detail.md`.
-- **Evidence required:** the plan's kernel checklist in PLAN.md section 1,
+- **Evidence required:** the kernel's checks (`docs/KERNEL.md`),
   run twice with identical numbers.
 - **Recorded tradeoffs:** license and redistribution obligations, import
   fidelity, near-coincident cuts, open shells, section curves, peak memory,
@@ -345,6 +345,14 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   **Closed 2026-12-22 (K2a)** on our own kernel, which says what made each face. The comparison kernels still match
   by surface and report such faces as ambiguous.
   Revisit the naming scheme when a new operation cannot express its history through the adapter.
+
+## A corner between two great circles stays (X20, 2026-12-24)
+
+- After a join, two pieces of an edge that run on along one curve become one again. Two arcs did so when their centres agreed. On a ball
+  the equator and a meridian have one centre and are two circles, so a corner between them was lost and the arc left its ends.
+- Now the arc made must pass the corner and the middle of the other piece, as an ellipse's already had to. The case found is refused still, for
+  a face with more than four sides on a ball, which is a known limit (`a_corner_between_two_great_circles_stays`).
+- **Would reverse:** nothing known. The hunt after it found two older refusals, X21 and X22 in PLAN.
 
 ## Parts a hair apart touch, where a join else has no answer (X19, 2026-12-24)
 

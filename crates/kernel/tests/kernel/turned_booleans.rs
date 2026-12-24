@@ -312,3 +312,19 @@ fn a_ball_in_parts_and_a_sunk_hole() {
     near(&made, 16000.0 - PI * (9.0 * 8.0 + 2.0 / 3.0 * (9.0 + 15.0 + 25.0)));
     assert_eq!((made.genus(), made.counts().faces), (1, 6 + 2 + 2));
 }
+
+/// X20: on a ball the equator and a meridian have one centre, and are two circles. A corner between them stays where pieces of the
+/// ball are joined again: what is refused is a face with too many sides, and not an arc torn from its ends.
+#[test]
+fn a_corner_between_two_great_circles_stays() {
+    let by = Transform::IDENTITY;
+    let side = Shape::Side { degrees: 0.0 }.body(&by);
+    let ball = Shape::Ball { z: 4.0, r: 5.0 }.body(&by);
+    let ring = Shape::Ring { z: 6.0, wide: 5.0, r: 2.0 }.body(&by);
+    let both = join(&ring, &side, Join::Union).unwrap().body;
+    let all = join(&both, &ball, Join::Union).unwrap().body;
+    let again = join(&all, &ball, Join::Union).unwrap().body;
+    near(&again, all.measures().volume);
+    let shared = join(&all, &ball, Join::Common).unwrap_err();
+    assert!(patch(&shared), "{shared}");
+}
