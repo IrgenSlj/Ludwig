@@ -64,6 +64,7 @@ names the modes. A test refuses a key that starts two commands in one mode, and 
 - `V`, `E`, `F` and `X` are the owner's and stay. `W` in Design is kept for walls.
 - A command that is listed here and not built yet, such as watercolour, keeps its letter.
 - The keys on the screen say their letter, and their short name while the line is open.
+- A button or a slider just pressed keeps the focus and needs only Enter, the space bar and the arrows: letters still start commands.
 
 <!-- keys: written by the test -->
 | Mode | Keys |

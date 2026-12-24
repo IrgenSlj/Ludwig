@@ -29,6 +29,8 @@ const STORE = LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1';
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
 const PREFS = LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1';
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
+/** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
+const TYPED = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])';
 /** Ms between frames of a liquid's moving light. */
 const FLOW_MS = 66;
 
@@ -375,13 +377,16 @@ async function main() {
   window.addEventListener('keydown', (e) => {
     const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
     const passed = chrome.line.passes(e);
-    if (at.closest('input, textarea') && !passed) return;
-    const onSheet = passed || !at.closest('button, label, select');
+    if (at.closest(TYPED) && !passed) return;
+    const onSheet = passed || !at.closest('button, label, select, input');
     if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const k = chord(e);
-    const bound = keys.find((b) => b.chord === k && (onSheet || !b.canvas));
+    const letter = /^(shift\+)?[a-z]$/.test(k);
+    // A button just pressed keeps the focus, and needs only Enter and the space bar: a letter goes on to its command.
+    const free = onSheet || (letter && !at.closest('select'));
+    const bound = keys.find((b) => b.chord === k && (free || !b.canvas));
     // A letter held a little long starts its command once: C would close the line and then start a circle.
-    if (bound) (e.repeat && /^(shift\+)?[a-z]$/.test(k)) || act(bound.id, k);
+    if (bound) (e.repeat && letter) || act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (e.key === 'Escape') windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;

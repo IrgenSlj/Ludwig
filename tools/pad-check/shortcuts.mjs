@@ -11,7 +11,11 @@ try {
   const tab = await browser.tab();
   const shot = async (name) => process.env.SHOT && writeFileSync(`${process.env.SHOT}-${name}.png`, Buffer.from(await tab.shot(), 'base64'));
   const tool = () => window.pad.pad.chrome().current;
+  // The page draws its keys, and takes a mode's letters, with its next frame; a hand is slower than that, a check is not.
+  const drawn = () => on(tab, () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true)))));
   const press = async (key, wanted, modifiers = 0) => {
+    await until(tab, () => window.pad.pad.chrome().keys.map((k) => k.id), (ids) => ids.includes(wanted), `shortcuts: ${wanted} has a key here`);
+    await drawn();
     await tab.key(key, modifiers);
     await until(tab, tool, (s) => s === wanted, `shortcuts: ${modifiers ? 'Shift ' : ''}${key} starts ${wanted}`);
   };
@@ -46,9 +50,11 @@ try {
   await press('v', 'select');
 
   // The names beside an open column say the letters.
+  await drawn();
   await on(tab, () => document.querySelector('#rail .key[data-hue="modify"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
-  const says = () => [...document.querySelectorAll('#column .key')].map((k) => `${k.dataset.pick} ${k.querySelector('kbd')?.textContent ?? ''}`);
+  const says = () => [...document.querySelectorAll('#column.on .key')].map((k) => `${k.dataset.pick} ${k.querySelector('kbd')?.textContent ?? ''}`);
   await until(tab, says, (s) => s.includes('trim K') && s.includes('extend Shift K'), 'shortcuts: the column says the letters');
+  await until(tab, () => getComputedStyle(document.getElementById('hint')).opacity, (s) => s === '0', 'shortcuts: the hint does not lie over the column');
   await shot('column');
   await tab.key('Escape');
 
@@ -58,14 +64,28 @@ try {
   await tab.key('m');
   check((await on(tab, tool)) === 'select' && (await on(tab, () => document.querySelector('#line input').value)) === 'm', 'shortcuts: an open line takes the letter');
   await tab.key('Escape');
-  check((await on(tab, () => document.querySelector('#rail .key[data-hue="modify"]').title)).includes('(TR)'), 'shortcuts: a key says its short name');
+  await until(tab, () => document.querySelector('#rail .key[data-hue="modify"]').title, (s) => s.includes('(TR)'), 'shortcuts: a key says its short name');
   const undone = await on(tab, () => window.pad.pad.chrome().can_redo);
   await tab.key('z', CTRL);
   await until(tab, () => window.pad.pad.chrome().can_redo, (s) => s && !undone, 'shortcuts: undo works with the line open');
+  // Closed by its key, or after any button or slider is pressed, the letters start commands again.
   await tab.click(...(await middle('#line-key')));
+  check((await on(tab, () => document.activeElement.id)) === 'line-key', 'shortcuts: the key just pressed has the focus');
+  await press('r', 'rectangle');
+  await on(tab, () => {
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    document.body.append(slider);
+    slider.focus();
+  });
+  await press('v', 'select');
+  await on(tab, () => document.activeElement.remove());
 
-  // 3D has its own letters.
-  await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
+  // 3D has its own letters, right after its key is pressed.
+  await tab.click(...(await on(tab, () => {
+    const r = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '3D').getBoundingClientRect();
+    return [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+  })));
   await until(tab, () => window.pad.solids.alone, (s) => s, 'shortcuts: 3D has the window');
   await press('s', 'subtract');
   await tab.key('Escape');
