@@ -3,7 +3,7 @@
 
 use crate::rig::{Rig, bits, on, path, typed};
 use ludwig_book::json::{self, FromJson, Value};
-use ludwig_book::model::{Body, Definition, Edge, How, Item, PartId, Rect};
+use ludwig_book::model::{Body, Definition, Edge, How, Item, ItemId, PartId, Rect};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::{CurveRef, Ref, TOL};
 use ludwig_plane::guide::Guide;
@@ -339,6 +339,28 @@ fn a_call_that_makes_nothing_says_why() {
     assert!(refused(&mut r, "line", r#"{"refs":[[1,1],{"on":"end"}]}"#).contains("refs"));
     assert!(refused(&mut r, "polyline", r#"{"points":[]}"#).contains("refs"));
     assert!(r.drawn().is_empty() && r.pad.proposal().is_none());
+}
+
+/// A row that only changes items is checked on those: a small model that moved a beam and checked its length was told
+/// `"is":null`, and gave up (PLAN OC11e).
+#[test]
+fn a_check_reads_what_a_call_changes_when_it_makes_nothing() {
+    let mut r = rig();
+    let beam = path(r.sheet().item(&ItemId("beam".into())).unwrap()).curves().iter().map(|c| c.length()).sum::<f64>();
+    let by = |item: usize, length: f64| vec![Check { item, length }];
+    let moved = args(r#"{"items":["beam"],"base":[0,0],"target":[10,0]}"#);
+    let p = r.pad.call("move", &moved, by(0, beam)).unwrap();
+    assert!(p.ok(), "{}", json::to_string(p));
+    // One that is wrong says what it is, and one of an item that is not there says which there are.
+    let p = r.pad.call("move", &moved, by(0, beam + 1.0)).unwrap();
+    assert!(!p.ok() && json::to_string(p).contains(r#""ok":false"#) && !json::to_string(p).contains(r#""why""#));
+    let p = json::to_string(r.pad.call("move", &moved, by(1, beam)).unwrap());
+    assert!(p.contains(r#""why":"no item 1: the call changes 1 item, counted from 0""#), "{p}");
+    // A copy is made, so the check is of it and not of what stays.
+    let copy = args(r#"{"items":["beam"],"base":[0,0],"target":[10,0]}"#);
+    assert!(r.pad.call("copy", &copy, by(0, beam)).unwrap().ok());
+    let gone = json::to_string(r.pad.call("delete", &args(r#"{"items":["beam"]}"#), by(0, beam)).unwrap());
+    assert!(gone.contains(r#""why":"the call makes and changes no item: leave the check out""#), "{gone}");
 }
 
 #[test]

@@ -201,9 +201,11 @@ impl Proposal {
 }
 
 fn failure(v: &Verdict) -> String {
-    match v.is {
-        Some(is) => format!("item {} is {} long, not {}", v.check.item, number(is), number(v.check.length)),
-        None => format!("item {} has no length", v.check.item),
+    match (&v.why, v.is) {
+        (Some(why), _) => why.clone(),
+        (None, is) => {
+            format!("item {} is {} long, not {}", v.check.item, number(is.unwrap_or(0.0)), number(v.check.length))
+        }
     }
 }
 
@@ -218,6 +220,6 @@ fn number(x: f64) -> String {
     text.strip_suffix(".0").map(str::to_owned).unwrap_or(text)
 }
 
-fn count(n: usize, noun: &str) -> String {
+pub(super) fn count(n: usize, noun: &str) -> String {
     if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
 }

@@ -111,7 +111,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **The tool table** (`ludwig_agent::tools`, N2.1): `rows`, `inspect`, `measure`, `propose` and `commit`, and `views` beside a
   window, each with a JSON Schema for its input and its output, and one dispatcher. A refusal is a result the model reads, never
   a protocol error. Every host uses this table and none describes a tool again; a new drafting row reaches every
-  host through `rows`, which names the tool that runs it. `commit` names only the proposal: the host keeps its
+  host through `rows`, which names the tool that runs it and says each field in one line; `find` gives the two likeliest rows whole and
+  others near them by what they do. `commit` names only the proposal: the host keeps its
   scope and the port refuses it once stale. `measure` (11.4) runs a reading row such as `area` on the scope
   inspected and keeps nothing, not even a change to the latest proposal: each value has its name, its units (the
   sheet's, `^2` for an area) and its method, `exact`. A reading is never proposed (`row_reads`), and a row that

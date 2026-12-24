@@ -89,16 +89,47 @@ fn rows_gives_the_rows_named_whole() {
     let paper = &answer["rows"][0];
     assert_eq!((&paper["name"], &paper["tool"]), (&json!("Edit paper"), &json!("propose")));
     assert_eq!(paper["example"], json!({"format": "A4", "scale": null}));
-    assert_eq!(paper["args"]["additionalProperties"], false);
-    assert_eq!(paper["args"]["properties"]["landscape"]["type"], "boolean");
-    assert_eq!(paper["args"]["properties"].as_object().unwrap().len(), 3);
+    assert!(paper["args"]["landscape"].as_str().unwrap().starts_with("true | false: Lying or standing."));
+    assert!(paper["args"]["scale"].as_str().unwrap().starts_with("number above 0 or null: N in 1:N"));
+    assert_eq!(paper["args"].as_object().unwrap().len(), 3);
     assert_eq!(answer["rows"][1]["tool"], "measure");
-    // The parts that the fields name, and those that these name; and in words how a point is written.
-    let parts: Vec<_> = answer["$defs"].as_object().unwrap().keys().collect();
-    assert_eq!(parts, ["construction", "curve", "curve_or_guide", "guide", "point", "ref"]);
+    assert!(answer["rows"][1]["args"]["at"].as_str().unwrap().starts_with("point: A point inside the region"));
+    // How a point is written comes once, and only with a row that takes one.
     assert_eq!(answer["references"], ludwig_drafting::call::REFERENCES);
     let plain = call(&mut table(), &mut doc, "rows", json!({"ids": ["edit_paper"]}));
-    assert_eq!((plain.get("$defs"), plain.get("references")), (None, None));
+    assert_eq!(plain.as_object().unwrap().len(), 1);
+}
+
+/// Each field is one line: how it is written, then what it means (PLAN OC11e). A call is still checked against its schema.
+#[test]
+fn a_field_is_said_in_one_line_whatever_its_schema() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let all: Vec<_> = ARGUMENTS.rows.iter().map(|r| r.id).collect();
+    let answer = call(&mut table(), &mut doc, "rows", json!({"ids": all}));
+    let rows = answer["rows"].as_array().unwrap();
+    let line = |row: &str, field: &str| {
+        let args = &rows.iter().find(|r| r["id"] == row).unwrap()["args"];
+        args[field].as_str().unwrap_or_else(|| panic!("{row}.{field}: {args}")).to_owned()
+    };
+    for (row, field, start) in [
+        ("copy", "items", "[text, ...]: The ids of the items"),
+        ("copy", "base", "point"),
+        ("rectangle", "corners", "[point, point]: Opposite corners"),
+        ("polyline", "refs", "[point, point, ...]: The points in order."),
+        ("circle", "radius", "number above 0"),
+        ("extrude", "origins", "[[number, number, number], ...]: Where it stands"),
+        ("offset", "side", "left | right | inside | outside: Seen from"),
+        ("layer", "weight", "whole number, 1 to 211: How wide"),
+        ("fillet", "picks", "[{curve: curve, near: [x, y]}, {curve: curve, near: [x, y]}]"),
+        ("revolve", "axis", "curve"),
+    ] {
+        assert!(line(row, field).starts_with(start), "{row}.{field}: {}", line(row, field));
+    }
+    for (row, (field, said)) in rows.iter().flat_map(|r| r["args"].as_object().unwrap().iter().map(move |f| (r, f))) {
+        let said = said.as_str().unwrap();
+        assert!(!said.is_empty() && !said.contains(['$', '\n', '"']), "{}.{field}: {said}", row["id"]);
+    }
 }
 
 #[test]
@@ -106,8 +137,17 @@ fn rows_finds_by_everyday_words() {
     let mut pad = pad();
     let mut doc = PadDocument::new(&mut pad);
     let answer = call(&mut table(), &mut doc, "rows", json!({"find": "a window in a wall"}));
+    // The likeliest two whole, and what a few more do: one more question, for few.
     let rows = answer["rows"].as_array().unwrap();
-    assert!(rows.len() <= 4 && rows.iter().any(|r| r["id"] == "subtract"), "{rows:?}");
+    assert_eq!(rows.len(), 2, "{rows:?}");
+    let others = answer["others"].as_object().unwrap();
+    assert!((1..=4).contains(&others.len()) && others.contains_key("subtract"), "{others:?}");
+    assert!(rows.iter().all(|r| !others.contains_key(r["id"].as_str().unwrap())));
+    let named = call(&mut table(), &mut doc, "rows", json!({"find": "move a beam"}));
+    assert_eq!(named["rows"][0]["id"], "move");
+    // Words in a list are after several things: each has its two.
+    let several = call(&mut table(), &mut doc, "rows", json!({"find": ["move a beam", "a circle"]}));
+    assert!(several["rows"].as_array().unwrap().len() >= 3 && several.get("others").is_none(), "{several}");
     // Nothing found is no dead end: the whole list comes instead.
     let none = call(&mut table(), &mut doc, "rows", json!({"find": "xyzzy"}));
     assert_eq!(none, call(&mut table(), &mut doc, "rows", Value::Null));
@@ -375,7 +415,7 @@ fn a_summary_names_what_a_proposal_does_and_each_failed_check() {
     let p = doc.propose(&scope, &json!({"id": "line", "args": line(), "checks": checks})).unwrap();
     assert_eq!(
         p.summary,
-        "line on sheet-1: makes 1 item (length 50); 2 of 3 checks failed: item 0 is 50 long, not 49; item 3 has no length."
+        "line on sheet-1: makes 1 item (length 50); 2 of 3 checks failed: item 0 is 50 long, not 49; no item 3: the call makes 1 item, counted from 0."
     );
 }
 

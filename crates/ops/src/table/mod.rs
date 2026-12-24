@@ -26,7 +26,7 @@ pub fn find(id: &str) -> Option<&'static CommandSpec> {
 }
 
 /// The rows of `among` that `asked` may mean, the likeliest first, at most `most` of them. Words of the row's name, id and
-/// everyday words count; a word that few rows have says more than one that many have.
+/// everyday words count; a word that few rows have says more than one that many have. A row whose whole name is said comes first.
 pub fn search(asked: &str, among: &[&'static CommandSpec], most: usize) -> Vec<&'static CommandSpec> {
     let mut found: Vec<(&'static CommandSpec, u32)> = among.iter().map(|row| (*row, 0)).collect();
     for word in parts(asked) {
@@ -37,6 +37,11 @@ pub fn search(asked: &str, among: &[&'static CommandSpec], most: usize) -> Vec<&
             *score += (hit * 1000).checked_div(u32::try_from(rows).unwrap_or(u32::MAX)).unwrap_or(0);
         }
     }
+    let said = |name: &str| asked.split(|c: char| !c.is_alphanumeric()).any(|word| word.eq_ignore_ascii_case(name));
+    for (row, score) in found.iter_mut().filter(|(row, _)| row.id.split('_').all(said)) {
+        // Of two named ones, the longer name says more.
+        *score += NAMED * u32::try_from(row.id.split('_').count()).unwrap_or(1);
+    }
     let mut best = Vec::new();
     while best.len() < most {
         // The first of equals: the table's order.
@@ -46,6 +51,9 @@ pub fn search(asked: &str, among: &[&'static CommandSpec], most: usize) -> Vec<&
     }
     best
 }
+
+/// More than words that are only like a name can add up to.
+const NAMED: u32 = 1 << 20;
 
 /// Words that say nothing of which command is meant.
 const LITTLE: [&str; 12] = ["the", "and", "for", "with", "from", "into", "make", "this", "that", "how", "all", "one"];

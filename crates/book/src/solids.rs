@@ -5,7 +5,7 @@ use crate::extent;
 use crate::frame::Frame;
 use crate::inspect::Short;
 use crate::json::{Out, ToJson, names};
-use crate::model::{Book, Part, SheetId};
+use crate::model::{Body, Book, Item, ItemId, Part, SheetId};
 use ludwig_math::num::acos;
 
 /// The most rows told, and the most ids beside them: what is left out is in the list of parts.
@@ -81,6 +81,21 @@ pub fn kinds<'a>(book: &'a Book, sheet: Option<&SheetId>) -> Kinds<'a> {
         room -= kind.ids.len();
     }
     Kinds { rows, left }
+}
+
+/// The names of the solids that most closed outlines of `sheet` make, where an outline drawn since lies flat among them; none
+/// where flat is how the figure is drawn.
+pub fn flat(was: &Book, now: &Book, sheet: &SheetId) -> Option<String> {
+    let made = |book: &Book, id: &str| {
+        book.parts.iter().any(|p| !p.meta.deleted && p.def.of == *sheet && p.def.drawn().any(|of| of.0 == id))
+    };
+    let closed = |i: &&Item| matches!(&i.body, Body::Path(p) if p.path.closed());
+    let old = was.sheet(sheet)?;
+    let new = |i: &Item| old.item(&ItemId(i.meta.id.clone())).is_none();
+    let (solid, lie): (Vec<_>, Vec<_>) = old.live().filter(closed).partition(|i| made(was, &i.meta.id));
+    let left = || now.sheet(sheet).is_some_and(|s| s.live().filter(closed).any(|i| new(i) && !made(now, &i.meta.id)));
+    let parts = was.parts.iter().filter(|p| !p.meta.deleted && p.def.of == *sheet);
+    (solid.len() > lie.len() && left()).then(|| said(parts, false))
 }
 
 /// How many solids stand in the project beside those drawn on `sheet`.

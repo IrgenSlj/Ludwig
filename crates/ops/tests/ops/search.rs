@@ -43,3 +43,28 @@ fn what_no_row_has_finds_nothing_and_the_most_is_kept() {
     assert!(search("é", 5).is_empty());
     assert_eq!(search("wall", 2).len(), 2);
 }
+
+/// Who says a command's whole name means it, whatever else is in the sentence. What models asked on the bench (PLAN OC11e).
+#[test]
+fn a_command_that_is_named_comes_before_one_that_shares_a_word() {
+    for (asked, id) in [
+        ("move a beam", "move"),
+        ("copy a solid part to another place", "copy"),
+        ("draw a straight horizontal line of a given length", "line"),
+        ("delete windows", "delete"),
+        ("move an edge of the wall", "move_edge"),
+        ("turn: rotate items about a point", "rotate"),
+        ("bring it to the front", "to_front"),
+    ] {
+        assert_eq!(search(asked, 2)[0], id, "{asked}: {:?}", search(asked, 4));
+    }
+    assert_ne!(search("front view of the house", 1)[0], "to_front", "half a name is no name");
+    for (asked, id) in [
+        ("copy an item by an offset distance", "copy"),
+        ("place a copy of an existing item at a point", "copy"),
+        ("delete or remove an item from the sheet", "delete"),
+        ("add a beam between two posts, copy a solid", "copy"),
+    ] {
+        assert!(search(asked, 2).contains(&id), "{asked}: {:?}", search(asked, 4));
+    }
+}

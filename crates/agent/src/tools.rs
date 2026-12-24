@@ -12,6 +12,7 @@
 //! deletes (V146), unless the document asks the person itself ([`Document::asks`]).
 
 mod schema;
+mod short;
 
 pub use ludwig_sketchbook::tool::catalogue::Arguments;
 pub use schema::{COMMIT, INSPECT, MEASURE, PROPOSE, ROWS, Tool, VIEWS};
@@ -28,6 +29,9 @@ const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("t
 
 /// What a look says that is the same as the one before.
 const AGAIN: &str = "You looked at this before and nothing has changed: use what you read, or look at something else.";
+
+/// How many of the rows found are said whole; of the others only what they do.
+const WHOLE: usize = 2;
 
 /// What a direct host tells its model before the task, for a table that asks the person ([`Table::asking`]).
 pub const GUIDE: &str = "You draw in Ludwig, a precise 2D and 3D program, on the book's active sheet. Lengths and \
@@ -193,38 +197,46 @@ impl Table {
         Ok(json!({"proposal": proposal, "revision": revision}))
     }
 
-    /// With nothing asked, every row by what it does; with `ids` or `find`, those rows whole.
+    /// With nothing asked, every row by what it does; with `ids` those rows whole, with `find` the likeliest whole and some others by
+    /// what they do.
     fn rows(&self, doc: &dyn Document, args: &Value) -> Result<Value, Refusal> {
         let a = Args::of(args, &["ids", "find"])?;
         let rows = doc.rows();
         let specs: Vec<_> = rows.iter().filter_map(|r| table::find(r.id)).collect();
         let near =
-            |asked: &str| -> Vec<&'static str> { table::search(asked, &specs, 4).iter().map(|c| c.id).collect() };
+            |asked: &str| -> Vec<&'static str> { table::search(asked, &specs, 6).iter().map(|c| c.id).collect() };
         // Small models send the words as a list as well, a few for each thing they are after.
         let find = match args.get("find") {
             Some(list @ Value::Array(_)) => texts(list).ok_or_else(|| bad("`find`: words"))?,
             _ => a.text("find")?.into_iter().collect(),
         };
         let find = args.get("find").map(|_| find);
+        let mut others = Vec::new();
         let ids: Vec<&str> = match (args.get("ids"), find) {
             (None, None) => Vec::new(),
             (None, Some(asked)) if asked.len() > 1 => {
                 let mut ids: Vec<&str> = Vec::new();
-                for id in asked.iter().flat_map(|words| near(words).into_iter().take(2)) {
+                for id in asked.iter().flat_map(|words| near(words).into_iter().take(WHOLE)) {
                     if !ids.contains(&id) {
                         ids.push(id);
                     }
                 }
                 ids
             }
-            (None, Some(asked)) => near(&asked.concat()),
+            (None, Some(asked)) => {
+                let mut ids = near(&asked.concat());
+                others = ids.split_off(ids.len().min(WHOLE));
+                ids
+            }
             (Some(_), Some(_)) => return Err(bad("`ids` or `find`: one of the two")),
             (Some(ids), None) => texts(ids).ok_or_else(|| bad("`ids`: a list of row ids"))?,
         };
+        let does = |id: &str| {
+            let does = self.arguments.rows.iter().find(|r| r.id == id).map_or("", |r| r.does);
+            (id.to_owned(), json!(does))
+        };
         if ids.is_empty() {
-            let does = |id: &str| self.arguments.rows.iter().find(|r| r.id == id).map_or("", |r| r.does);
-            let list: Map<_, _> = rows.iter().map(|r| (r.id.to_owned(), json!(does(r.id)))).collect();
-            return Ok(json!({ "does": list }));
+            return Ok(json!({ "does": rows.iter().map(|r| does(r.id)).collect::<Map<_, _>>() }));
         }
         let mut whole = Vec::new();
         let mut parts = BTreeSet::new();
@@ -236,18 +248,22 @@ impl Table {
             })?;
             let example: Value = serde_json::from_str(row.example)
                 .map_err(|e| refuse("bad_record", format!("row `{}`: example: {e}", row.id)))?;
-            let args = self.args_of(id).unwrap_or_else(|| json!({"type": "object"}));
-            self.parts_in(&args, &mut parts);
+            let takes = self.arguments.rows.iter().find(|r| r.id == id).map_or(&[][..], |r| r.fields);
+            let mut args = Map::new();
+            for (name, schema) in takes {
+                let schema = self.field(name, schema);
+                self.parts_in(&schema, &mut parts);
+                args.insert((*name).into(), json!(short::line(&schema, &self.parts)));
+            }
             let tool = if row.reads { MEASURE.name } else { PROPOSE.name };
             whole.push(json!({"id": row.id, "name": row.name, "tool": tool, "example": example, "args": args}));
         }
         let mut answer = json!({ "rows": whole });
-        if parts.contains("ref") {
-            answer["references"] = json!(self.arguments.references);
+        if !others.is_empty() {
+            answer["others"] = others.into_iter().map(does).collect::<Map<_, _>>().into();
         }
-        if !parts.is_empty() {
-            let parts = parts.into_iter().map(|name| (name.to_owned(), self.parts[name].clone()));
-            answer["$defs"] = parts.collect::<Map<_, _>>().into();
+        if parts.contains("curve") {
+            answer["references"] = json!(self.arguments.references);
         }
         Ok(answer)
     }

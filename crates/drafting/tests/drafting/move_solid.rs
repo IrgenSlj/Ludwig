@@ -110,6 +110,31 @@ fn a_copy_is_solids_of_their_own_under_a_name_of_their_own() {
     assert_eq!(names(&r)[8..], ["Post copy 2", "Post copy 2"]);
 }
 
+/// A small model drew the missing beam as a rectangle and said it was done, three times of three (PLAN OC11e).
+#[test]
+fn an_outline_left_flat_among_solids_is_told() {
+    let mut r = rig();
+    let flat = "flat, where most outlines here make solids (Leaf, Hole, Post): extrude makes it one";
+    let ask = r#"{"id":"rectangle","args":{"corners":[[4000,0],[5000,200]]}"#;
+    let steps = |r: &mut Rig, then: &str| {
+        r.pad
+            .propose_steps(&json::from_str::<Steps>(&format!("{ask}{then}}}")).unwrap())
+            .unwrap()
+            .summary("rectangle", "Frame")
+    };
+    let said = steps(&mut r, "");
+    assert!(said.contains(flat), "{said}");
+    let said = steps(&mut r, r#","then":[{"id":"extrude","args":{"outline":"step:0","depth":300,"name":"Beam"}}]"#);
+    assert!(!said.contains("flat"), "it is made a solid in the same step: {said}");
+    let said = call(&mut r, "line", r#"{"refs":[[4000,0],[5000,0]]}"#);
+    assert!(!said.contains("flat"), "a line is no outline: {said}");
+    // Where as many lie flat, that is how this figure is drawn.
+    for n in 1..4 {
+        assert!(call(&mut r, "rectangle", &format!(r#"{{"corners":[[4000,{n}000],[5000,{n}200]]}}"#)).contains(flat));
+    }
+    assert!(!call(&mut r, "circle", r#"{"center":[7000,0],"radius":50}"#).contains("flat"));
+}
+
 /// The outlines of the solids, in their order.
 fn outlines(r: &Rig) -> Vec<String> {
     live(r).iter().map(|p| p.def.outline.0.clone()).collect()
