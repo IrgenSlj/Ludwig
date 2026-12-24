@@ -88,3 +88,34 @@ fn the_paving_and_the_stairs_fit_their_floors() {
         0.01,
     );
 }
+
+#[test]
+fn the_door_and_the_hopper_windows_fit_their_glass() {
+    let s = survey();
+    let (floor, ceiling) = (number(&s, "/written/house/floor_z"), number(&s, "/written/house/ceiling_z"));
+    let door = &s["scaled"]["entrance"];
+    let (bars, leaves, glass) = (numbers(&door["bars"]), numbers(&door["leaves"]), numbers(&door["glass_z"]));
+    assert!(0.0 < bars[0] && bars[1] < number(&s, "/written/house/width"), "in the west side");
+    near("a bar on each side", leaves[0] - bars[0], bars[1] - leaves[1], 0.25);
+    assert!(floor < glass[0] && glass[1] < ceiling, "the leaves reach from floor to ceiling, the glass within");
+    let cross = numbers(s.pointer("/scaled/hopper/cross_bar_z").unwrap());
+    assert!(floor < cross[0] && cross[0] < cross[1] && cross[1] < ceiling, "the bar lies above the hoppers");
+}
+
+#[test]
+fn the_edges_of_the_detail_sheet_fit_the_written_levels() {
+    let s = survey();
+    let roof = |name: &str| number(&s, &format!("/scaled/roof_edge/{name}"));
+    let depth = number(&s, "/written/house/girder_depth");
+    let steel = number(&s, "/written/house/ceiling_z") + roof("steel_above_ceiling") + depth;
+    // The guard ends at the printed level, 5/8 in above where sheet 8 alone would have it.
+    let drawn = steel + 4.875;
+    near("the top of the cornice", drawn, number(&s, "/written/house/cornice_z"), 0.65);
+    assert!(roof("plate/to") == roof("face/to") && roof("face/to") < roof("guard/to"), "each covers the one below");
+    // The stones start beyond the steel, and the glass stands on the steel and in the paving's gap.
+    let floor = |name: &str| number(&s, &format!("/scaled/floor_edge/{name}"));
+    assert!(number(&s, "/scaled/channel/width") < floor("paving_inset"));
+    let glass = number(&s, "/scaled/glazing/depth");
+    assert!(glass < number(&s, "/scaled/channel/width") && glass < floor("sill_width"));
+    assert!(floor("sill_width") < floor("paving_gap_at_glass"));
+}

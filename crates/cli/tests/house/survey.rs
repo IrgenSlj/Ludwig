@@ -65,4 +65,27 @@ impl Survey {
         let (x, y) = (self.sizes("/derived/terrace_x"), self.sizes("/derived/terrace_y"));
         Rect(x[0], y[0], x[1], y[1])
     }
+
+    /// The levels a floor's ring of steel stands between, and the roof's.
+    pub fn girder(&self, floor: &str) -> (f64, f64) {
+        let top = self.size(&format!("/written/{floor}/floor_z")) - self.size("/scaled/floor_edge/steel_below_floor");
+        (top - self.size("/written/house/girder_depth"), top)
+    }
+
+    pub fn roof(&self) -> (f64, f64) {
+        let from = self.size("/written/house/ceiling_z") + self.size("/scaled/roof_edge/steel_above_ceiling");
+        (from, from + self.size("/written/house/girder_depth"))
+    }
+
+    /// The middle of the west glass. The written chain ends at its outer face, as the other end does at the house's edge.
+    pub fn west_glass(&self) -> f64 {
+        self.size("/derived/entrance_glass_x") + self.size("/scaled/glazing/depth") / 2.0
+    }
+
+    /// The house's floor within its steel, west and east of the glass: where the paving lies, and the ceiling.
+    pub fn porch_and_room(&self) -> [Rect; 2] {
+        let all = self.house().inset(self.size("/scaled/floor_edge/paving_inset"));
+        let (glass, half) = (self.west_glass(), self.size("/scaled/floor_edge/paving_gap_at_glass") / 2.0);
+        [Rect(all.0, all.1, glass - half, all.3), Rect(glass + half, all.1, all.2, all.3)]
+    }
 }

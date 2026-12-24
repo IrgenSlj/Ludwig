@@ -34,7 +34,7 @@ fn channels(h: &mut House, name: &str, edge: Rect, from: f64) {
 }
 
 fn channel(h: &House) -> [f64; 4] {
-    ["/written/house/girder_depth", "/assumed/channel/width", "/assumed/channel/web", "/assumed/channel/flange"]
+    ["/written/house/girder_depth", "/scaled/channel/width", "/scaled/channel/web", "/scaled/channel/flange"]
         .map(|at| h.survey.size(at))
 }
 
@@ -53,18 +53,18 @@ pub fn build(h: &mut House) {
     let (xs, ys) = (h.survey.sizes("/derived/house_columns_x"), h.survey.sizes("/derived/house_columns_y"));
     let house: Vec<_> = xs.iter().flat_map(|&x| ys.iter().map(move |&y| (x, y, 0.0))).collect();
     let terrace: Vec<_> = h.survey.points("/derived/terrace_columns").into_iter().map(|(x, y)| (x, y, 0.0)).collect();
-    let roof = h.survey.sizes("/assumed/roof_girder_z");
+    let [floor, low] = ["house", "terrace"].map(|f| h.survey.girder(f));
+    let roof = h.survey.roof();
 
     h.figure("Column");
-    let (long, short) = (stands(h, roof[1]), stands(h, h.survey.size("/written/terrace/floor_z")));
+    let (long, short) = (stands(h, roof.1), stands(h, low.1));
     h.solid("House column", "column", &profile, None, long, &house);
     h.solid("Terrace column", "column", &profile, None, short, &terrace);
 
     h.figure("Girders");
-    let deep = h.survey.size("/written/house/girder_depth");
-    channels(h, "Floor girder", h.survey.house(), h.survey.size("/written/house/floor_z") - deep);
-    channels(h, "Roof girder", h.survey.house(), roof[0]);
-    channels(h, "Terrace girder", h.survey.terrace(), h.survey.size("/written/terrace/floor_z") - deep);
+    channels(h, "Floor girder", h.survey.house(), floor.0);
+    channels(h, "Roof girder", h.survey.house(), roof.0);
+    channels(h, "Terrace girder", h.survey.terrace(), low.0);
 }
 
 #[test]
@@ -80,9 +80,8 @@ fn the_steel_stands_where_the_survey_has_it() {
     // One section for all twelve columns: eight of the house, which carry the terrace's edge too, and the terrace's four.
     let [depth, width, flange, web] = section(&h);
     let area = 2.0 * width * flange + (depth - 2.0 * flange) * web;
-    let roof = h.survey.sizes("/assumed/roof_girder_z");
-    let tall = stands(&h, roof[1]);
-    for (name, count, (from, to)) in [("House column", 8, tall), ("Terrace column", 4, stands(&h, 0.0))] {
+    let (tall, low) = (stands(&h, h.survey.roof().1), stands(&h, h.survey.girder("terrace").1));
+    for (name, count, (from, to)) in [("House column", 8, tall), ("Terrace column", 4, low)] {
         assert_eq!(h.part(name).def.places.len(), count, "{name}");
         let made = h.shape(name).measures;
         near(name, made.volume_mm3, area * (to - from));

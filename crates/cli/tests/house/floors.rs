@@ -1,67 +1,82 @@
-//! Chapter 2, the floors: a bed in each ring of steel, travertine slabs on it with open joints, the ceiling and the roof.
+//! Chapter 2, the floors: a bed in each ring of steel, travertine on it with open joints, the ceiling, and the roof's edge.
 
-use crate::build::{House, Outline, near};
-use crate::survey::Rect;
+use crate::build::{House, ONCE, Outline, near};
+use crate::survey::{Rect, Survey};
 
-/// A paved floor, and how many slabs it has each way.
+/// A field of paving that fills its area, and how many stones it has each way.
 struct Paving {
-    edge: Rect,
-    /// The top of the floor.
-    level: f64,
-    across: usize,
-    up: usize,
+    name: &'static str,
+    area: Rect,
+    top: f64,
+    count: [usize; 2],
 }
 
-const FLOORS: [&str; 2] = ["House", "Terrace"];
-
-fn paving(h: &House, floor: &str) -> Paving {
-    let at = format!("/written/{}", floor.to_lowercase());
-    let edge = if floor == "House" { h.survey.house() } else { h.survey.terrace() };
-    let [across, up] = h.survey.counts(&format!("/written/paving/{}", floor.to_lowercase()));
-    Paving { edge, level: h.survey.size(&format!("{at}/floor_z")), across, up }
+impl Paving {
+    /// One stone with its joint.
+    fn stone(&self) -> [f64; 2] {
+        let Rect(west, south, east, north) = self.area;
+        [(east - west) / self.count[0] as f64, (north - south) / self.count[1] as f64]
+    }
 }
 
-/// One slab with its joint, east to west and north to south, its thickness, and the joint.
-fn slab(h: &House) -> [f64; 4] {
-    ["/written/paving/east_west", "/written/paving/north_south", "/written/paving/thickness", "/assumed/paving_joint"]
-        .map(|at| h.survey.size(at))
+/// The house's two fields share its written count: as many stones of the written length as come nearest.
+fn pavings(s: &Survey) -> [Paving; 3] {
+    let (long, top) = (s.size("/written/paving/east_west"), s.size("/written/house/floor_z"));
+    let up = s.counts("/written/paving/house")[1];
+    let [porch, room] = s.porch_and_room();
+    let in_house = |name, area: Rect| {
+        let across = ((area.2 - area.0) / long).round() as usize;
+        Paving { name, area, top, count: [across, up] }
+    };
+    let low = s.terrace().inset(s.size("/scaled/floor_edge/paving_inset"));
+    let count = s.counts("/written/paving/terrace");
+    [
+        in_house("Porch paving", porch),
+        in_house("Room paving", room),
+        Paving { name: "Terrace paving", area: low, top: s.size("/written/terrace/floor_z"), count },
+    ]
 }
 
 pub fn build(h: &mut House) {
-    let [wide, long, thick, joint] = slab(h);
-    let deep = h.survey.size("/written/house/girder_depth");
-    let broad = h.survey.size("/assumed/channel/width");
+    let (thick, joint) = (h.survey.size("/written/paving/thickness"), h.survey.size("/assumed/paving_joint"));
+    let broad = h.survey.size("/scaled/channel/width");
     h.figure("Floors");
-    for name in FLOORS {
-        let p = paving(h, name);
-        let bed = Outline::Rect(p.edge.inset(broad));
-        h.solid(
-            &format!("{name} floor bed"),
-            "slab",
-            &bed,
-            None,
-            (p.level - deep, p.level - thick),
-            &[(0.0, 0.0, 0.0)],
-        );
-        // The field of slabs lies in the middle; what is left is a margin all round.
-        let (west, south) = (margin(p.edge.0, p.edge.2, wide, p.across), margin(p.edge.1, p.edge.3, long, p.up));
-        let one = Rect(west, south, west + wide, south + long).inset(joint / 2.0);
-        let at: Vec<_> =
-            (0..p.up).flat_map(|j| (0..p.across).map(move |i| (wide * i as f64, long * j as f64, 0.0))).collect();
-        h.solid(&format!("{name} paving"), "covering", &Outline::Rect(one), None, (p.level - thick, p.level), &at);
+    for (name, floor, edge) in [("House", "house", h.survey.house()), ("Terrace", "terrace", h.survey.terrace())] {
+        let levels = (h.survey.girder(floor).0, h.survey.size(&format!("/written/{floor}/floor_z")) - thick);
+        h.solid(&format!("{name} floor bed"), "slab", &Outline::Rect(edge.inset(broad)), None, levels, &ONCE);
     }
-    h.figure("Roof");
-    let (edge, once) = (h.survey.house(), [(0.0, 0.0, 0.0)]);
-    let within = Outline::Rect(edge.inset(broad));
-    let (ceiling, roof) = (h.survey.size("/written/house/ceiling_z"), h.survey.sizes("/assumed/roof_girder_z"));
-    h.solid("Ceiling", "covering", &within, None, (ceiling, roof[0]), &once);
-    h.solid("Roof bed", "roof", &within, None, (roof[0], roof[1]), &once);
-    let top = h.survey.size("/written/house/cornice_z");
-    h.solid("Cornice", "roof", &Outline::Rect(edge), Some(edge.inset(broad)), (roof[1], top), &once);
-}
+    for p in pavings(&h.survey) {
+        let ([long, short], [across, up]) = (p.stone(), p.count);
+        let one = Rect(p.area.0, p.area.1, p.area.0 + long, p.area.1 + short).inset(joint / 2.0);
+        let at: Vec<_> =
+            (0..up).flat_map(|j| (0..across).map(move |i| (long * i as f64, short * j as f64, 0.0))).collect();
+        h.solid(p.name, "covering", &Outline::Rect(one), None, (p.top - thick, p.top), &at);
+    }
 
-fn margin(from: f64, to: f64, one: f64, count: usize) -> f64 {
-    (from + to - one * count as f64) / 2.0
+    h.figure("Roof");
+    let (edge, (under, top)) = (h.survey.house(), h.survey.roof());
+    let ceiling = h.survey.size("/written/house/ceiling_z");
+    for (name, area) in ["Porch ceiling", "Room ceiling"].into_iter().zip(h.survey.porch_and_room()) {
+        h.solid(name, "covering", &Outline::Rect(area), None, (ceiling, under), &ONCE);
+    }
+    h.solid("Roof bed", "roof", &Outline::Rect(edge.inset(broad)), None, (under, top), &ONCE);
+
+    // The edge: a plate on the steel, a face that stands proud of it, and a guard over the face's top.
+    let size = |name: &str| h.survey.size(&format!("/scaled/roof_edge/{name}"));
+    let ring = |name: &str| [format!("{name}/from"), format!("{name}/to")].map(|n| edge.inset(-size(&n)));
+    let ([plate, face, guard], last) =
+        (["plate", "face", "guard"].map(ring), h.survey.size("/written/house/cornice_z"));
+    let (on, cap) = (top + size("plate/thickness"), last - size("guard/thickness"));
+    let (foot, leg) = (top - size("face/below_steel_top"), last - size("guard/leg"));
+    let roofing = (on, top + size("roofing_above_steel"));
+    let mut rim = |name: &str, [inner, outer]: [Rect; 2], levels: (f64, f64)| {
+        h.solid(name, "roof", &Outline::Rect(outer), Some(inner), levels, &ONCE);
+    };
+    rim("Cornice, plate", [plate[0], face[0]], (top, on));
+    rim("Cornice, face", face, (foot, cap));
+    rim("Cornice, guard", guard, (cap, last));
+    rim("Cornice, guard's leg", [face[1], guard[1]], (leg, cap));
+    h.solid("Roofing", "roof", &Outline::Rect(face[0]), None, roofing, &ONCE);
 }
 
 #[test]
@@ -69,21 +84,25 @@ fn the_floors_are_paved_as_the_survey_counts_them() {
     let mut h = House::new();
     build(&mut h);
     assert_eq!(h.rows(), ["describe", "extrude", "new_figure", "rectangle"], "the commands this chapter proves");
-    let [wide, long, thick, joint] = slab(&h);
-    let stone = (wide - joint) * (long - joint) * thick;
-    for (name, count) in [("House", 392), ("Terrace", 220)] {
-        let (paving, p) = (format!("{name} paving"), paving(&h, name));
-        assert_eq!(h.part(&paving).def.places.len(), count, "{name}: one solid, stood {count} times");
-        let made = h.shape(&paving).measures;
-        near(&paving, made.volume_mm3, stone);
-        // The first slab and the last stand as far from their edges, on both sides.
-        let last = h.origin(&paving, count - 1);
-        near("east and west", made.min[0] - p.edge.0, p.edge.2 - (made.max[0] + last[0]));
-        near("north and south", made.min[1] - p.edge.1, p.edge.3 - (made.max[1] + last[1]));
-        let ends = h.levels(&paving);
-        near("the floor's level", ends[1], p.level);
-        near("the bed carries it", h.levels(&format!("{name} floor bed"))[1], ends[0]);
+    let [thick, joint] = ["/written/paving/thickness", "/assumed/paving_joint"].map(|at| h.survey.size(at));
+    let printed = ["/written/paving/east_west", "/written/paving/north_south"].map(|at| h.survey.size(at));
+    let all = pavings(&h.survey);
+    assert_eq!(all[0].count[0] + all[1].count[0], h.survey.counts("/written/paving/house")[0], "28 across");
+    for (p, count) in all.iter().zip([8 * 14, 20 * 14, 20 * 11]) {
+        let [long, short] = p.stone();
+        for (stone, printed) in p.stone().into_iter().zip(printed) {
+            assert!((stone - printed).abs() < 0.6 * 25.4, "{}: {stone}, printed {printed}", p.name);
+        }
+        assert_eq!(h.part(p.name).def.places.len(), count, "{}: one solid, stood so many times", p.name);
+        let made = h.shape(p.name).measures;
+        near(p.name, made.volume_mm3, (long - joint) * (short - joint) * thick);
+        // The last stone ends where the field does, as the first begins.
+        let last = h.origin(p.name, count - 1);
+        near("east", p.area.2 - (made.max[0] + last[0]), made.min[0] - p.area.0);
+        near("north", p.area.3 - (made.max[1] + last[1]), made.min[1] - p.area.1);
+        near("the floor's level", h.levels(p.name)[1], p.top);
     }
-    near("the ceiling", h.levels("Ceiling")[0], h.survey.size("/written/house/ceiling_z"));
-    near("the top of the house", h.levels("Cornice")[1], h.survey.size("/written/house/cornice_z"));
+    near("the bed carries it", h.levels("House floor bed")[1], h.levels("Room paving")[0]);
+    near("the ceiling", h.levels("Room ceiling")[0], h.survey.size("/written/house/ceiling_z"));
+    near("the top of the house", h.levels("Cornice, guard")[1], h.survey.size("/written/house/cornice_z"));
 }

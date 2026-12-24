@@ -5,6 +5,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Part, PartId};
 use ludwig_drafting::ENTRIES;
+use ludwig_engine::beside::Standing;
 use ludwig_engine::solids::{Shape, Solids};
 use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::pad::{Command, Config, Pad, Proposal};
@@ -120,11 +121,37 @@ impl House {
         [foot + made.min[2], foot + made.max[2]]
     }
 
+    /// Every two parts that share room, or that the kernel cannot judge: at each part's first place and its last.
+    pub fn clashes(&mut self) -> Vec<String> {
+        self.solids.follow(self.pad.book());
+        let names: Vec<(PartId, String, usize)> =
+            self.pad.book().parts.iter().map(|p| (p.id(), p.def.name.clone(), p.def.places.len())).collect();
+        let name = |id: &PartId| names.iter().find(|n| n.0 == *id).map_or("", |n| n.1.as_str());
+        let mut found = Vec::new();
+        for (id, own, places) in &names {
+            for place in BTreeSet::from([0, places - 1]) {
+                for b in self.solids.beside(id, place).unwrap_or_else(|e| panic!("{own}: {e}")) {
+                    if matches!(b.how, Standing::Clashing { .. } | Standing::Unjudged(_)) {
+                        found.push(format!("{own} {place} and {} {}: {:?}", name(&b.part), b.place, b.how));
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    pub fn file(&self) -> String {
+        self.pad.book().to_json()
+    }
+
     /// The rows the calls went through.
     pub fn rows(&self) -> Vec<&str> {
         self.rows.iter().map(String::as_str).collect()
     }
 }
+
+/// Where a solid stands that stands once.
+pub const ONCE: [(f64, f64, f64); 1] = [(0.0, 0.0, 0.0)];
 
 /// Two sizes in mm, volumes too, agree but for the arithmetic's last digits.
 pub fn near(what: &str, got: f64, want: f64) {

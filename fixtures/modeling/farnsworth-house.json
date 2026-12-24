@@ -35,11 +35,23 @@
     "column": { "depth": 8.5, "flange_width": 8.1875, "flange": 0.6875, "web": 0.4375, "top_below_girder_top": 3 },
     "upper_stair": { "treads": 5, "landing_run": 30, "tread_run": 14, "riser": 5.6 },
     "lower_stair": { "treads": 4, "tread_run": 14.15625, "riser": 5.8, "tread_thickness": 2 },
-    "ground_z": -35
+    "ground_z": -35,
+    "entrance": { "bars": [123.7, 208.2], "leaves": [126.3, 205.5], "stile": 2, "glass_z": [30.6, 139.8] },
+    "hopper": { "cross_bar_z": [56.2, 58.4] },
+    "channel": { "width": 4, "web": 0.74, "flange": 0.65 },
+    "floor_edge": { "steel_below_floor": 0.25, "paving_inset": 4.28, "paving_gap_at_glass": 4.5, "sill_width": 4 },
+    "roof_edge": {
+      "steel_above_ceiling": 0.5, "roofing_above_steel": 3.4,
+      "plate": { "from": -2.75, "to": 2, "thickness": 0.28 },
+      "face": { "from": 1.45, "to": 2, "below_steel_top": 0.75 },
+      "guard": { "from": 0.43, "to": 2.45, "thickness": 0.4, "leg": 2 }
+    },
+    "glazing": {
+      "bar": 2, "depth": 3, "rail": 1.375, "pane": 0.25, "bars_at_column": [3.8, 5.42],
+      "corner": [[0, 0], [3, 0], [3, 0.625], [2.5, 0.625], [2.5, 1.375], [1.375, 1.375], [1.375, 2.5], [0.625, 2.5], [0.625, 3], [0, 3]]
+    }
   },
   "assumed": {
-    "channel": { "width": 3.4, "web": 0.4, "flange": 0.65 },
-    "roof_girder_z": [142, 157],
     "paving_joint": 0.25
   }
 }
