@@ -148,6 +148,14 @@ try {
   await until(tab, legend, (l) => !l, 'and one undo takes it off');
   await on(tab, choose, 'Prints', 'Grey');
   await until(tab, red, (r) => !r, 'and another look has no such line');
+  // As drawn, the page needs no look: one that no page prints in is taken off the project.
+  const looks = () => [...document.querySelectorAll('#sheet-settings [aria-label=Looks] button')].map((b) => b.textContent);
+  await on(tab, choose, 'Prints', '');
+  await until(tab, looks, (l) => l.includes('Remove Grey'), 'as drawn, its settings offer to remove a look');
+  await on(tab, press, 'Remove Grey', '#sheet-settings');
+  await until(tab, looks, (l) => !l.includes('Remove Grey'), 'and one press removes it');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await on(tab, () => window.pad.send({ do: 'undo' }));
   await on(tab, () => window.pad.send({ do: 'undo' }));
   await on(tab, () => window.pad.send({ do: 'undo' }));
   await on(tab, () => document.querySelector('#foot [title^=Layers]').click());
