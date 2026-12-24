@@ -58,10 +58,10 @@ export function railEdge(these = '#rail .key, #foot .key') {
   return right;
 }
 
-/** Places a panel beside the rail, its foot level with the anchor's, inside the window. */
+/** Places a panel beside the rail, its foot level with the anchor's, inside the window: on a phone it lies over the rail. */
 export function beside(panel, anchor) {
   const a = anchor.getBoundingClientRect();
   const p = panel.getBoundingClientRect();
-  panel.style.left = `${railEdge() + 14}px`;
+  panel.style.left = `${Math.max(8, Math.min(railEdge() + 14, innerWidth - p.width - 8))}px`;
   panel.style.top = `${Math.max(8, Math.min(a.bottom - p.height, innerHeight - p.height - 8))}px`;
 }

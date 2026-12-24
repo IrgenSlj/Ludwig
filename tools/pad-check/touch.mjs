@@ -36,6 +36,13 @@ try {
     await on(tab, call, 'rectangle', { corners: [[2000, 0], [4000, 3000]] });
     await on(tab, call, 'rectangle', { corners: [[3000, 1000], [6000, 4000]] });
     await on(tab, send, { do: 'home' });
+    await on(tab, () => document.querySelector('#rail .key.mark').click());
+    const file = () => {
+      const { left, right, top, bottom, width } = document.getElementById('file').getBoundingClientRect();
+      return width > 0 && left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+    };
+    await until(tab, file, (inside) => inside, `${name}: the file panel is on the screen whole`);
+    await on(tab, () => document.querySelector('#rail .key.mark').click());
     // A finger lands beside what it means. Between two taps it rests longer than a double tap takes.
     const tap = async (x, y, off = [0, 0]) => {
       const [a, b] = await on(tab, place, x, y);
