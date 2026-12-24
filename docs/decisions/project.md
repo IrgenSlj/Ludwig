@@ -291,7 +291,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **The names** match the element classes of the building exchange standard one to one, so a file can carry them later.
 - **Rejected:** a table of properties fixed for each role (each office has its own); numbers with units in the record (a unit is said in the
   name until a list has to add them up); roles of the person's own (an exchange file could not say them; a property can).
-- **Would reverse:** a list that must sum a property across units.
+- **Would reverse:** a list that must sum a property across units. **Turned in part (G2, V156, 2026-12-24):** a number may carry its
+  unit, `30 min` or `0.18 W/m²K`, kept as it was given and compared across units; one without a unit stays as it is.
 
 ## A place of a part keeps its number (G2, V156, 2026-12-24)
 

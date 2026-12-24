@@ -114,15 +114,7 @@ pub fn rows(book: &Book, role: Option<Role>) -> Vec<Vec<String>> {
             row.push(part.def.about.role.map_or(NOTHING, |r| r.name()).into());
         }
         for name in &out[0][own..] {
-            row.push(match part.def.about.props.get(name) {
-                None => NOTHING.into(),
-                Some(Said::Text(text)) => text.clone(),
-                Some(Said::Number(n)) => {
-                    let n = crate::json::to_string(n);
-                    n.strip_suffix(".0").unwrap_or(&n).to_owned()
-                }
-                Some(Said::Yes(yes)) => if *yes { "yes" } else { "no" }.into(),
-            });
+            row.push(part.def.about.props.get(name).map_or(NOTHING.into(), Said::shown));
         }
         match (1..out.len()).find(|&i| out[i] == row) {
             Some(i) => counts[i] += part.def.places.len(),

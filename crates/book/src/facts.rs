@@ -65,7 +65,10 @@ impl Question {
                 Fact::Level => book.level_of(part, place).map(|l| Said::Text(l.id().0)),
                 _ => None,
             };
-            said == *wanted || (wanted.is_some() && id() == *wanted)
+            match (&said, wanted) {
+                (Some(said), Some(wanted)) => said.means(wanted) || id().as_ref() == Some(wanted),
+                _ => said == *wanted,
+            }
         })
     }
 }

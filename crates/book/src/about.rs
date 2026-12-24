@@ -5,6 +5,7 @@ use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::LayerId;
 use crate::level::LevelId;
+use crate::measure::{Measure, plain};
 use crate::model::Book;
 use ludwig_material::catalogue::Material;
 
@@ -45,7 +46,45 @@ names!(Role {
 pub enum Said {
     Text(String),
     Number(f64),
+    Measure(Measure),
     Yes(bool),
+}
+
+impl Said {
+    /// What a text says as it is typed: yes and no, a number, a number with a unit, else its words; `None` for nothing.
+    pub fn typed(text: &str) -> Option<Self> {
+        let text = text.trim();
+        let number = || text.parse::<f64>().ok().filter(|n| n.is_finite()).map(Said::Number);
+        match text {
+            "" => None,
+            _ if text.eq_ignore_ascii_case("yes") => Some(Said::Yes(true)),
+            _ if text.eq_ignore_ascii_case("no") => Some(Said::Yes(false)),
+            _ => number()
+                .or_else(|| Measure::typed(text).map(Said::Measure))
+                .or_else(|| Some(Said::Text(text.to_owned()))),
+        }
+    }
+
+    /// As it is read, and could be typed again.
+    pub fn shown(&self) -> String {
+        match self {
+            Said::Text(text) => text.clone(),
+            Said::Number(n) => plain(*n),
+            Said::Measure(m) => m.shown(),
+            Said::Yes(yes) => if *yes { "yes" } else { "no" }.into(),
+        }
+    }
+
+    /// Whether this is what was wanted: a measure in any unit, and words as they would be typed.
+    pub fn means(&self, wanted: &Said) -> bool {
+        match (self, wanted) {
+            (Said::Measure(a), Said::Measure(b)) => a.same(b),
+            (Said::Measure(_) | Said::Number(_) | Said::Yes(_), Said::Text(text)) => {
+                Said::typed(text).is_some_and(|w| !matches!(w, Said::Text(_)) && self.means(&w))
+            }
+            _ => self == wanted,
+        }
+    }
 }
 
 /// Properties by name, in the order they were given.
@@ -127,7 +166,9 @@ impl Props {
         let bad = |(name, said): &(String, Said)| match said {
             _ if blank(name) => Some("a property needs a name"),
             Said::Text(text) if text.is_empty() => Some("a property says something, or is taken away"),
-            Said::Number(n) if !n.is_finite() => Some("a property's number is finite"),
+            Said::Number(n) | Said::Measure(Measure { value: n, .. }) if !n.is_finite() => {
+                Some("a property's number is finite")
+            }
             _ => None,
         };
         let twice = |i: usize| self.0[..i].iter().any(|(n, _)| *n == self.0[i].0);
@@ -141,6 +182,7 @@ impl ToJson for Said {
         match self {
             Said::Text(text) => out.str(text),
             Said::Number(n) => n.write(out),
+            Said::Measure(m) => m.write(out),
             Said::Yes(yes) => out.bool(*yes),
         }
     }
@@ -151,7 +193,11 @@ impl FromJson for Said {
         match v {
             Value::Str(text) => Ok(Said::Text(text.clone())),
             Value::Bool(yes) => Ok(Said::Yes(*yes)),
-            _ => v.as_f64().map(Said::Number).ok_or_else(|| Error::expected("text, a number, or true or false", v)),
+            Value::Obj(_) => Measure::read(v).map(Said::Measure),
+            _ => v
+                .as_f64()
+                .map(Said::Number)
+                .ok_or_else(|| Error::expected("text, a number, a value with its unit, or true or false", v)),
         }
     }
 }

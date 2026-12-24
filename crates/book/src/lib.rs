@@ -54,6 +54,7 @@ pub mod legend;
 pub mod level;
 pub mod light;
 pub mod list;
+pub mod measure;
 pub mod media;
 pub mod model;
 pub mod note;

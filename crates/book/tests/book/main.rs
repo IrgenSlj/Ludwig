@@ -33,6 +33,7 @@ mod light;
 mod list;
 mod many;
 mod marks;
+mod measures;
 mod page;
 mod parts;
 mod paths;
