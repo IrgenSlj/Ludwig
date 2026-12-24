@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-files-web"
-description = "The files module of Ludwig's page: a sheet of the open book as an SVG, a PDF or a DXF file, or as one for a laser, and a DXF file read in; loaded after first paint."
+description = "The files module of Ludwig's page: a sheet of the open book as an SVG, a PDF or a DXF file, or as one for a laser, and a DXF file read in; Ludwig's own file taken apart and put together. Loaded after first paint."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
