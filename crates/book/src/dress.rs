@@ -4,7 +4,7 @@
 //! each of them (FH4).
 
 use crate::about::Said;
-use crate::facts::Fact;
+use crate::facts::{self, Fact};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{Book, Part, PartPlace};
 use crate::pen::Colour;
@@ -131,11 +131,9 @@ impl Dress {
 pub fn labels(book: &Book) -> Vec<(String, String)> {
     let live = || book.parts.iter().filter(|p| !p.meta.deleted);
     let mut all: Vec<(String, String)> = LABELS.iter().map(|(f, name)| (f.name().into(), (*name).into())).collect();
-    for about in live().flat_map(|p| p.def.places.iter().map(|place| &place.about).chain([&p.def.about])) {
-        for (name, _) in &about.props.0 {
-            if !all.iter().any(|(id, _)| id == name) {
-                all.push((name.clone(), name.clone()));
-            }
+    for name in live().flat_map(|p| p.def.places.iter().flat_map(move |place| facts::props(p, place))) {
+        if !all.iter().any(|(id, _)| id == name) {
+            all.push((name.clone(), name.clone()));
         }
     }
     all

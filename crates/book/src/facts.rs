@@ -4,7 +4,7 @@
 //! A place of a part answers first, where it says something of its own, then the part. What nobody said and the drawing
 //! tells is read from the drawing: a part lies on the layer its outline lies on, and stands on the level under its foot.
 
-use crate::about::{Role, Said};
+use crate::about::{About, Role, Said};
 use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
@@ -47,16 +47,15 @@ impl Fact {
 
     /// What it says of a part at one of its places, or of the part in general.
     pub fn of(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> Option<Said> {
-        let (own, all) = (place.map(|p| &p.about), &part.def.about);
         let text = |s: &str| Some(Said::Text(s.to_owned()));
         match self {
             Fact::Name => text(&part.def.name),
-            Fact::Number => own.and_then(|a| a.number.as_ref()).or(all.number.as_ref()).and_then(|n| text(n)),
-            Fact::Role => own.and_then(|a| a.role).or(all.role).and_then(|r| text(r.name())),
+            Fact::Number => said(part, place, |a| a.number.as_ref()).and_then(|n| text(n)),
+            Fact::Role => role(part, place).and_then(|r| text(r.name())),
             Fact::Material => material(part, place).and_then(|m| text(m.name())),
             Fact::Layer => layer(book, part, place).and_then(|l| text(&l.def.name)),
             Fact::Level => book.level_of(part, place).and_then(|l| text(&l.def.name)),
-            Fact::Prop(name) => own.and_then(|a| a.props.get(name)).or(all.props.get(name)).cloned(),
+            Fact::Prop(name) => said(part, place, |a| a.props.get(name)).cloned(),
         }
     }
 
@@ -74,9 +73,29 @@ impl Fact {
     }
 }
 
+/// What was said of a part at one of its places: there, or else of the part. All that reads a part's record reads it here, or a
+/// place that differs is forgotten (`crates/qualify/tests/qualify/facts.rs` holds the rest to it).
+fn said<'a, T>(part: &'a Part, place: Option<&'a PartPlace>, of: impl Fn(&'a About) -> Option<&'a T>) -> Option<&'a T> {
+    place.and_then(|p| of(&p.about)).or_else(|| of(&part.def.about))
+}
+
 /// What a part is of at one of its places.
 pub(crate) fn material(part: &Part, place: Option<&PartPlace>) -> Option<Material> {
-    place.and_then(|p| p.about.material).or(part.def.about.material)
+    said(part, place, |a| a.material.as_ref()).copied()
+}
+
+pub(crate) fn role(part: &Part, place: Option<&PartPlace>) -> Option<Role> {
+    said(part, place, |a| a.role.as_ref()).copied()
+}
+
+/// The level that was said, else none.
+pub(crate) fn level<'a>(part: &'a Part, place: Option<&'a PartPlace>) -> Option<&'a LevelId> {
+    said(part, place, |a| a.level.as_ref())
+}
+
+/// The names of the properties that are said at one of its places, the part's first; one that both say comes twice.
+pub(crate) fn props<'a>(part: &'a Part, place: &'a PartPlace) -> impl Iterator<Item = &'a String> {
+    part.def.about.props.0.iter().chain(&place.about.props.0).map(|(name, _)| name)
 }
 
 impl Part {
@@ -89,8 +108,9 @@ impl Part {
 /// The layer a part lies on at one of its places: the one that was said, or that of its outline.
 fn layer<'a>(book: &'a Book, part: &Part, place: Option<&PartPlace>) -> Option<&'a Layer> {
     let live = |id| book.layer(id).filter(|l| !l.meta.deleted);
-    let said = place.and_then(|p| p.about.layer.as_ref()).or(part.def.about.layer.as_ref());
-    said.and_then(live).or_else(|| book.layer_of(book.sheet(&part.def.of)?.item(&part.def.outline)?))
+    said(part, place, |a| a.layer.as_ref())
+        .and_then(live)
+        .or_else(|| book.layer_of(book.sheet(&part.def.of)?.item(&part.def.outline)?))
 }
 
 /// All parts of a role, or without one every part.

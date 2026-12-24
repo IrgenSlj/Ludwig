@@ -134,6 +134,11 @@ impl About {
             .field_if(!self.props.0.is_empty(), "props", &self.props);
     }
 
+    /// Its role and no more: that tells the level of a slab.
+    pub(crate) fn bare(&self) -> Self {
+        Self { role: self.role, ..Self::default() }
+    }
+
     pub(crate) fn read(f: &Fields) -> Result<Self, Error> {
         Ok(Self {
             number: f.opt("number")?,

@@ -3,8 +3,9 @@
 
 use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
+use ludwig_book::facts::Fact;
 use ludwig_book::json::{self, Out, ToJson};
-use ludwig_book::model::{Book, Definition, PartId, PlaceId, With};
+use ludwig_book::model::{Book, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
@@ -322,9 +323,9 @@ struct Report<'a> {
 impl ToJson for Report<'_> {
     fn write(&self, out: &mut Out) {
         let rows = self.host.solids.parts().iter().filter_map(|(id, made)| {
-            let def = &self.host.book.part(id)?.def;
+            let part = self.host.book.part(id)?;
             let (anew, method) = (self.anew.contains(id), self.host.solids.method());
-            Some(Row { host: self.host, id: id.0.clone(), def, anew, method, made })
+            Some(Row { host: self.host, id: id.0.clone(), part, anew, method, made })
         });
         let rows: Vec<Row> = rows.collect();
         let eyes: Vec<&String> = self.host.book.live_eyes().map(|eye| &eye.def.name).collect();
@@ -343,7 +344,7 @@ impl ToJson for Report<'_> {
 struct Row<'a> {
     host: &'a Host,
     id: String,
-    def: &'a Definition,
+    part: &'a Part,
     anew: bool,
     method: &'static str,
     made: &'a Result<Placed, ludwig_engine::Refusal>,
@@ -362,10 +363,10 @@ impl ToJson for Other<'_> {
 impl ToJson for Row<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        o.field("id", &self.id).field("name", &self.def.name).field("anew", &self.anew);
-        let role = &self.def.about.role;
-        o.field_if(role.is_some(), "role", role);
-        let with: Vec<Other> = self.def.with.iter().map(|w| Other(self.host, w)).collect();
+        o.field("id", &self.id).field("name", &self.part.def.name).field("anew", &self.anew);
+        let role = Fact::Role.of(&self.host.book, self.part, None);
+        o.field_if(role.is_some(), "role", &role);
+        let with: Vec<Other> = self.part.def.with.iter().map(|w| Other(self.host, w)).collect();
         o.field_if(!with.is_empty(), "with", &with);
         match self.made {
             Ok(Placed { shape, places }) => {

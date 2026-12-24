@@ -4,6 +4,7 @@
 use crate::about::Role;
 use crate::edit::EditError;
 use crate::extent::heights;
+use crate::facts;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta, Part, PartPlace};
 use ludwig_math::tol::RESOLUTION;
@@ -85,10 +86,10 @@ impl Book {
             let first = all.next()??;
             return all.all(|l| l.is_some_and(|l| l.meta.id == first.meta.id)).then_some(first);
         };
-        let said = place.about.level.as_ref().or(part.def.about.level.as_ref());
-        said.and_then(|id| self.level(id)).filter(|l| !l.meta.deleted).or_else(|| {
+        let at = Some(place);
+        facts::level(part, at).and_then(|id| self.level(id)).filter(|l| !l.meta.deleted).or_else(|| {
             let [foot, top] = heights(self, part, &place.frame)?;
-            let slab = place.about.role.or(part.def.about.role) == Some(Role::Slab);
+            let slab = facts::role(part, at) == Some(Role::Slab);
             self.level_under(if slab { top } else { foot })
         })
     }

@@ -4,7 +4,7 @@
 use crate::about::Role;
 use crate::beside::{MARGIN, Made};
 pub use crate::extent::size;
-use crate::facts::{Fact, Question};
+use crate::facts::{self, Fact, Question};
 use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use crate::model::{Body, Book, Item, Note, Part, PartPlace, Sheet};
 use crate::pen::Size;
@@ -108,7 +108,7 @@ pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
         }
     }
     for (part, place) in &listed {
-        for (name, _) in part.def.about.props.0.iter().chain(&place.about.props.0) {
+        for name in facts::props(part, place) {
             let cell = Cell::Says(Fact::Prop(name.clone()));
             if !columns.iter().any(|(_, c)| *c == cell) && !fixed(&Fact::Prop(name.clone())) {
                 columns.push((name.clone(), cell));

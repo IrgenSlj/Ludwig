@@ -50,12 +50,12 @@ impl<'a> Card<'a> {
 fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
     let all = &part.def.about;
     let own: &About = one.map_or(all, |p| &p.about);
-    // What holds without the words that are said here; the role stays, as it tells the level of a slab.
+    // What holds without the words that are said here.
     let mut bare = part.clone();
     let mut alone = one.cloned();
     match &mut alone {
-        Some(place) => place.about = About { role: place.about.role, ..About::default() },
-        None => bare.def.about = About { role: all.role, ..About::default() },
+        Some(place) => place.about = place.about.bare(),
+        None => bare.def.about = all.bare(),
     }
     let else_ = |fact: Fact| read(fact.of(book, &bare, alone.as_ref()));
 
