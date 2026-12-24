@@ -58,7 +58,9 @@ try {
   await tab.size(1200, 800);
   await tab.open(link);
   await ready(tab);
-  const window_ = () => {
+  // Read once the page has painted: before that the pad has the new state and the window still shows the old one.
+  const window_ = async () => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     const { sheet, sheets, ai } = window.pad.pad.chrome();
     const at = document.querySelector('#agent-at');
     return { on: sheets.find((s) => s.id === sheet).name, tab: ai.tab, yes: !!document.querySelector('#agent .yes'), at: at.hidden ? null : at.textContent };
@@ -125,6 +127,10 @@ try {
   // Another browser, which was never there, looks at the drawing: what lies far from zero is in sight, and fills the window.
   const [low, high] = [[3000000, 3300000], [3020000, 3315000]];
   await agreed(plan, 'polyline', { closed: true, refs: [low, [high[0], low[1]], high, [low[0], high[1]]] }, 'a plan far from zero');
+  // The page writes the file a moment after the change, and a window that opens before that has the drawing without it.
+  const inFile = () => readFileSync(drawing, 'latin1').includes('3020000');
+  for (let i = 0; i < 200 && !inFile(); i++) await wait(50);
+  check(inFile(), 'program: the plan is in the file');
   const fresh = await other.tab();
   await fresh.size(1200, 800);
   await fresh.open(link);

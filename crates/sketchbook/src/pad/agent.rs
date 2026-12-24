@@ -184,9 +184,12 @@ impl Pad {
         if let Some(mode) = mode.filter(|_| set) {
             self.set_mode(mode)?;
         }
-        if let Some(on) = on.filter(|on| set && *on != self.sheet) {
-            self.take_along(on);
-            self.along.before = None; // the page says itself what its other parts show
+        if let Some(on) = on.filter(|_| set) {
+            if on != self.sheet {
+                self.take_along(on.clone());
+                self.along.before = None; // the page says itself what its other parts show
+            }
+            self.along.on = Some(on); // it is where it has the window look, no longer on the sheet it read before
         }
         self.along.views = !set;
         self.changed.chrome = true;

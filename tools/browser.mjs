@@ -17,6 +17,8 @@ const CANDIDATES = [
 /** Ms a browser may take over one answer: a page that hangs fails by name instead of holding the check. It is no speed
  * limit: on a Mac with a busy disk a saved book of 8 MB once took 19 s. */
 const PATIENCE = 60_000;
+/** SLOWER=6 runs the pages six times slower: what only the check's machine finds shows here too (2026-12-24). */
+const SLOWER = Number(process.env.SLOWER) || 1;
 const runs = (c, flag) => c && spawnSync(c, [flag]).status === 0;
 
 /** The keys with names, by the number a browser knows them by, and the character they type. */
@@ -92,6 +94,7 @@ export function launch() {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       await send('Runtime.enable', {}, sessionId);
+      if (SLOWER > 1) await send('Emulation.setCPUThrottlingRate', { rate: SLOWER }, sessionId);
       const run = async (expression) => {
         const got = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
         if (got.exceptionDetails) throw new Error(JSON.stringify(got.exceptionDetails));

@@ -157,6 +157,11 @@ fn the_program_sets_the_views_until_the_hand_takes_over() {
     assert!(look(&mut r, &first, "none").contains("invalid"));
     assert_eq!(stands(&r), (plan.clone(), "design", false), "a refused one changes nothing");
 
+    // The program is where it has the window look: nothing says that it is elsewhere, on the sheet it read before.
+    works_on(&mut r, &first);
+    assert_eq!(look(&mut r, &plan, "design"), r#"{"set":true}"#);
+    assert_eq!(r.pad.chrome().ai.away, None, "it is on the sheet it shows");
+
     // The program cannot make a sheet the person's own by showing it: a change there still waits for their yes.
     assert_eq!(look(&mut r, &first, "design"), r#"{"set":true}"#);
     propose(&mut r);
