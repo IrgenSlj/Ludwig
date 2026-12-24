@@ -14,7 +14,7 @@ export class Player {
     this.timer = 0;
     this.over = false;
     const key = (text, onclick) => h('button', { type: 'button', onclick }, text);
-    this.go = key('Pause', () => (this.over ? this.restart() : this.timer ? this.pause() : this.play()));
+    this.go = key('Pause', () => (this.over ? this.ask() : this.timer ? this.pause() : this.play()));
     this.one = key('Next step', () => (this.pause(), this.step()));
     this.leave = key('Draw on', () => this.close());
     this.title = h('strong');
@@ -83,7 +83,15 @@ export class Player {
     this.title.textContent = `${this.name}, as you left it`;
   }
 
+  /** Built again it takes the place of this drawing and what was drawn on it, so that takes a second press. */
+  ask() {
+    if (this.asked) return this.restart();
+    this.asked = true;
+    this.go.textContent = 'Replace this drawing';
+  }
+
   restart() {
+    this.asked = false;
     this.over = false;
     this.one.hidden = false;
     this.again();

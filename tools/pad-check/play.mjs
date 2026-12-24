@@ -65,6 +65,9 @@ try {
 
   // From the start again, to the end without waiting for the beat.
   await on(tab, press, 'Build it again');
+  await wait(500);
+  check((await on(tab, names)).includes('Mine'), 'play: one press takes no drawing away');
+  await on(tab, press, 'Replace this drawing');
   await until(tab, parts, (p) => p.length > 0, 'play: it starts afresh');
   check(!(await on(tab, names)).includes('Mine'), 'play: on an empty drawing');
   await on(tab, press, 'Pause');
@@ -103,6 +106,7 @@ try {
   await ready(phone);
   await until(phone, bar, (b) => b?.keys[0] === 'Build it again', 'play: the house of the other visit, at rest');
   await on(phone, press, 'Build it again');
+  await on(phone, press, 'Replace this drawing');
   await until(phone, bar, (b) => /The steel/.test(b.title), 'play: it plays on a phone');
   await until(phone, parts, (p) => p.length > 1, 'play: and its solids stand there');
   check((await on(phone, halves)) === 'Home 0,0,390,780', `play: the house alone on a phone: ${await on(phone, halves)}`);

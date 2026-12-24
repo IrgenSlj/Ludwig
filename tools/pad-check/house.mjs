@@ -1,4 +1,4 @@
-// The house that comes with the page (PLAN FH1): it opens from the file panel at an address of its own, outside over the
+// The house that comes with the page (FH1): it opens from the file panel at an address of its own, outside over the
 // terrace, and the person's own drawing stays as it was.
 
 import { check } from './common.mjs';

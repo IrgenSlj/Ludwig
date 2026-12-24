@@ -1,4 +1,4 @@
-// The project that comes with the page (PLAN FH1): the Farnsworth House, built through the command table by the tests in
+// The project that comes with the page (FH1): the Farnsworth House, built through the command table by the tests in
 // `crates/cli/tests/house`. It has an address of its own, so it opens beside the drawing a person works on and is kept
 // apart from it: only a copy that was drawn on is kept, and until then the newest house opens.
 
