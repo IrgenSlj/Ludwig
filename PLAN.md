@@ -13,8 +13,8 @@ groups of features get one core each now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: G4, commands with one core.** G1, views, G2, data, and G3, sizes, are done: their receipts are in [the views' decisions](docs/decisions/views.md)
-  and [the data's](docs/decisions/data.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
+- **Next step: G5, hand tools with one core.** G1, views, G2, data, G3, sizes, and G4, commands, are done: their receipts are in the decisions of
+  [the views](docs/decisions/views.md), [the data](docs/decisions/data.md) and [the agent](docs/decisions/agent.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -47,21 +47,17 @@ touches (29 for the floor plan; under 12 is the goal), the tests' time, the line
 
 | Group | Now | Done when |
 |---|---|---|
-| G4 Commands | One new command touched 29 files | A command says once what it needs, does and answers; the hand, the command line, the agent and the help are made from that. Built: every change by hand and by a program, a drawing made from the terminal, a solid laid in many places, several rows in one call, an agent on any sheet with a yes for changes elsewhere, words offered while typing (DECISIONS "Agents"). New sheet, New figure and Orbit by name too. Left: X11. Then T5 and T6 |
 | G5 Hand tools | 39 exact tools run steps of their own; the reach is 10 px in some, 6 or 4 in others | A tool lists its steps; one part picks, hints, takes numbers and says what happened, with a finger's own reach. Three tools move first and are compared, then the other 36 are decided on. Tried by touch on a tablet and a phone, where nothing rests on a pen or on hovering |
 | G6 Inside | Three pieces of code say what lies inside an outline | `plane` answers for every exact shape. Extrude names its holes; a hatch on a ring with faces that share its edge works |
 | G7 Curves | One arc is described in at least four ways between 2D and 3D | In one. This opens X13, X14's loft and sweep, and K6 |
 
-G1 Views, G2 Data and G3 Sizes are done; G3 needed no change of the file. After G7 come the small comments that are left, then sections 2 to 5 in order.
+G1 Views, G2 Data, G3 Sizes and G4 Commands are done. After G7 come the small comments that are left, then sections 2 to 5 in order.
 
 **The steps the groups take in:**
 
 | Step | Work or gap | Done when |
 |---|---|---|
 | VC3 | A page's print look goes by layer and by kind of line, not by what a part says (left of G2) | A print look colours a cut or seen part by any fact of it, as 3D does by element, and a check can ask the same question. Planned for a later session |
-| X11 | An agent reads 83 KB before it draws (57.7 KB of tools, 25 KB of rows, which are sent twice); 28 KB of it is `measure`, for one row | The five tasks score no worse at under 25 KB; research first (below) |
-| T5 | **The AI window:** a key above the line's, an old computer with a keyboard; a floating window at the right, about a quarter wide and as high as the screen, full width on a phone. Tabs No AI (the start), Local model, MCP. It takes in the panel of proposals | With No AI nothing is loaded, asked or sent, and a test counts the requests; MCP shows whether a program is connected and its proposals, with yes, no and a word back |
-| T6 | **The local model's tab:** a person chats, through the loop that `ludwig draft open` and `draft agent` have. The public page says in one line that it has no such process | A question changes the drawing after a yes, with a model on this computer. Hosted services come after the owner says T5 and T6 work |
 
 ### 2. Faults
 
@@ -90,7 +86,7 @@ damaged books and damaged DXF, some in every run and 400,000 in the nightly one;
 | Step | Work | Done when |
 |---|---|---|
 | N3.7f | The order of the keys (V139, V16, V13): exact 2D and 3D from drawings first | The keys a working day uses most are reached first, in both modes; the owner looks |
-| N3.7g | The rest of the panel: the chat is T6 now; a proposal shown in 3D, where only its words show now | A person asks, sees the change in 2D and 3D, and says yes or no in one place. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104) |
+| N3.7g | A proposal shown in 3D, where only its words show now | A person asks, sees the change in 2D and 3D, and says yes or no in one place. On another sheet than the open one an agent may propose, naming the sheet, and never write (V104) |
 | D1d | Any language: a person's own fonts (V102). Designed: a font only fills in labels our lettering can't write | A font file read by our own code, the outlines of the letters used kept in the book, a list to add and remove fonts. A font that forbids embedding is refused by name |
 | O4 | Drawing sets: the shared plot (O4a), Ludwig's views to trace in the pad (P4, V45) | Pinned plans, sections and elevations are issued as a set; a revision is checked across it; the same job gives the same files twice |
 | R5b | The agent guesses a family from two or three drawn sizes (V111) | One block with values and types, checked as any family |
@@ -133,10 +129,9 @@ Each closes with a note in the local lab before its step starts.
 
 1. **Many outlines at once** (X17): how the areas of some hundred overlapping curves are found without asking for each nearest point five times.
 2. **Names that last** (X13): what a face is called after a cut splits it or a join swallows it, and what is asked of the person.
-3. **What an agent must read first** (X11): schemas a row at a time, or groups of rows; scored on the five tasks with a small model.
-4. **Plans from solids**: what is seen above the cut, and how levels name the heights (X14).
-5. **Exchange with other programs** (K6, IFC): which building files a studio is sent most, before any reader is written.
-6. **Free surfaces**: whether a use in a studio's year needs them at all.
+3. **Plans from solids**: what is seen above the cut, and how levels name the heights (X14).
+4. **Exchange with other programs** (K6, IFC): which building files a studio is sent most, before any reader is written.
+5. **Free surfaces**: whether a use in a studio's year needs them at all.
 
 ## Milestones beyond the queue
 

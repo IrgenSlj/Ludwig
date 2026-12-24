@@ -107,6 +107,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- G4, commands with one core: its receipt (V155, 2026-12-24)
 - The AI window: no AI at first, a model on this computer, or another program (T5, T6, 2026-12-24)
 - An agent reads a short list first, and a command's fields when it asks (X11, 2026-12-24)
 - Every change can be made by hand and by a program (G4, V146, V155, 2026-12-24)

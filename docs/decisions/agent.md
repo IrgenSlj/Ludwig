@@ -2,6 +2,17 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## G4, commands with one core: its receipt (V155, 2026-12-24)
+
+- **Done:** a command is one record in its own module: what it does, its entry and the fields of its call. The hand, the command line,
+  the agent's tools and the help are made from it. Every change of the book has a way by hand and by a program, or a reason why
+  not; several rows go in one call; an agent works on any sheet; New sheet, New figure and Orbit have names; words are offered while
+  typing; an agent reads under 25 KB before it draws; and the AI window. The entries below say how.
+  `crates/qualify/tests/qualify/commands.rs` keeps a command in one module.
+- **Files a new command touches:** 11, and 3 of them are generated (29 for the floor plan before; the goal was under 12).
+- **The tests in the full check,** on `112f519d`, other programs running: the workspace done 195 s after the start, wasm 378 s after it; the browser checks 75 s alone.
+- **Lines,** from `71c3612b`: 6,089 in, 2,101 out, tests and goldens counted in.
+
 ## The AI window: no AI at first, a model on this computer, or another program (T5, T6, 2026-12-24)
 
 - **Decision:** a key over the command line's opens a window at the right, which stays until the key is pressed. Its tab
