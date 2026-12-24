@@ -7,11 +7,11 @@ use super::command::PadError;
 use super::prefs::Blank;
 use super::prints::BLACK;
 use crate::Point2;
-use crate::tool::Cx;
+use crate::tool::{Cx, Ids};
 use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{Anchor, Body, Edge, Image, Rect, Sheet, SheetHead, SheetId, SheetKind};
+use ludwig_book::model::{Anchor, Body, Book, Edge, Image, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
 use ludwig_book::pen::Pen;
 use ludwig_book::placed::is_figure;
@@ -110,6 +110,43 @@ pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     Ok(vec![size, Edit::ScaleSheet { sheet: sheet.id(), scale }])
 }
 
+/// A page of Ludwig's is to be issued, so it has a size from the start: this one where none is given (V114d).
+const PAGE: (&str, bool) = ("A3", true);
+
+/// It prints in black until it is told otherwise (V121).
+fn in_black(book: &Book, ids: &mut Ids, sheet: &SheetId) -> Vec<Edit> {
+    let mut edits = Vec::new();
+    let print = book.print_named(BLACK, None).map(Print::id).unwrap_or_else(|| {
+        let id = ids.print(book);
+        let def = PrintDef { name: BLACK.into(), base: Base::Black, but: Vec::new() };
+        edits.push(Edit::AddPrint { id: id.clone(), def });
+        id
+    });
+    edits.push(Edit::PrintIn { sheet: sheet.clone(), print: Some(print) });
+    edits
+}
+
+/// A new page by a call: as the hand's is made, and of its first one's size where the call names none.
+pub fn new_page(
+    name: String,
+    format: Option<String>,
+    landscape: Option<bool>,
+    cx: &mut Cx,
+) -> Result<Vec<Edit>, String> {
+    let (id, anchor) = (SheetId(format!("sheet-{}", cx.ids.item(None).0)), Anchor::PAGE);
+    let (size, lies) = PAGE;
+    let format = format.unwrap_or_else(|| size.into());
+    if Format::find(&format).is_none() {
+        return Err(format!("no paper size {format}"));
+    }
+    let blank =
+        Blank { format: Some(format), landscape: landscape.unwrap_or(lies), ..Blank::for_kind(SheetKind::Paper) };
+    let cut = cut(id.clone(), &anchor, &blank, Cut::AtNought);
+    let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind: SheetKind::Paper, anchor }, cut];
+    edits.extend(in_black(cx.book, cx.ids, &id));
+    Ok(edits)
+}
+
 /// The plan of the modelling space, seen from above, 0,0,0 its origin.
 fn plan() -> Anchor {
     Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }
@@ -159,6 +196,7 @@ impl Pad {
     /// Adds a sheet on top, cut as the last sheet of its kind was, and makes it active. It lies on what the active
     /// sheet lies on, but paper asked for on a figure is a page, to show the figure on.
     pub(super) fn new_sheet(&mut self, kind: SheetKind, name: String) -> Result<(), PadError> {
+        let name = self.or_next(name, if kind == SheetKind::Trace { "Trace" } else { "Sheet" });
         let anchor = match self.book.sheet(&self.sheet) {
             Some(s) if kind == SheetKind::Trace || !is_figure(s) => s.head.anchor.clone(),
             _ => Anchor::PAGE,
@@ -185,7 +223,17 @@ impl Pad {
 
     /// Adds a figure on top, on the plan, and makes it active.
     pub(super) fn new_figure(&mut self, name: String) -> Result<(), PadError> {
+        let name = self.or_next(name, "Figure");
         self.add_sheet(SheetKind::Paper, name, plan())
+    }
+
+    /// The name given, or else the first of `Sheet 1`, `Sheet 2` and so on that no sheet has.
+    fn or_next(&self, name: String, word: &str) -> String {
+        if !name.trim().is_empty() {
+            return name;
+        }
+        let taken = |name: &String| self.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == *name);
+        (1u32..).map(|n| format!("{word} {n}")).find(|name| !taken(name)).unwrap_or_default()
     }
 
     fn add_sheet(&mut self, kind: SheetKind, name: String, anchor: Anchor) -> Result<(), PadError> {
@@ -193,9 +241,8 @@ impl Pad {
         let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
         let page = std::ptr::eq(self.program, &LUDWIG) && kind == SheetKind::Paper && anchor.paper_per_unit().is_some();
         let mut blank = self.blank(kind).clone();
-        // A page of Ludwig's is to be issued, so it has a size from the start (V114d).
         if page && blank.format.is_none() {
-            (blank.format, blank.landscape) = (Some("A3".into()), true);
+            (blank.format, blank.landscape) = (Some(PAGE.0.into()), PAGE.1);
         }
         let place = if page { Cut::AtNought } else { Cut::About(self.view.centre) };
         let cut = cut(id.clone(), &anchor, &blank, place);
@@ -207,16 +254,8 @@ impl Pad {
         if over.is_some() {
             edits.push(Edit::MoveSheet { sheet: id.clone(), above: over });
         }
-        // It prints in black until it is told otherwise (V121).
         if page {
-            let black = self.book.print_named(BLACK, None).map(Print::id);
-            let print = black.unwrap_or_else(|| {
-                let id = self.ids.print(&self.book);
-                let def = PrintDef { name: BLACK.into(), base: Base::Black, but: Vec::new() };
-                edits.push(Edit::AddPrint { id: id.clone(), def });
-                id
-            });
-            edits.push(Edit::PrintIn { sheet: id.clone(), print: Some(print) });
+            edits.extend(in_black(&self.book, &mut self.ids, &id));
         }
         self.commit_or_refuse(edits)?;
         self.turn_to(id);

@@ -185,9 +185,14 @@ impl View {
 
     /// Turns the model under the pointer: across round the upright axis, up and down from below to straight above.
     pub fn orbit(&mut self, dx: f64, dy: f64) {
-        if dx.is_finite() && dy.is_finite() {
-            self.turn = (self.turn - dx * TURN).rem_euclid(360.0);
-            self.tilt = (self.tilt + dy * TURN).clamp(-90.0, 90.0);
+        self.turned(dx * TURN, dy * TURN);
+    }
+
+    /// The same by degrees: the model to the right, the eye up.
+    pub fn turned(&mut self, right: f64, up: f64) {
+        if right.is_finite() && up.is_finite() {
+            self.turn = (self.turn - right).rem_euclid(360.0);
+            self.tilt = (self.tilt + up).clamp(-90.0, 90.0);
         }
     }
 

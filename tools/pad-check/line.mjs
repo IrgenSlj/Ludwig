@@ -194,6 +194,18 @@ try {
   await type('zoomin ');
   await until(tab, () => window.pad.solids.stands().height, (n) => n < before, 'line: 3D comes closer');
   await shot('solid');
+  const turn = () => window.pad.solids.stands().turn;
+  const stood = await on(tab, turn);
+  await type('orbit ');
+  await until(tab, () => window.pad.pad.chrome().line.asks, (s) => s === 'Orbit', 'line: Orbit asks how far');
+  await type('30 ');
+  await until(tab, turn, (n) => Math.abs((stood - n + 360) % 360 - 30) < 1e-9, 'line: and turns the solids by it');
+  // A page by its name; it opens, and the drawing with it.
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
+  await type('newsheet ');
+  const named = () => { const c = window.pad.pad.chrome(); return c.sheets.find((s) => s.id === c.sheet).name; };
+  await until(tab, named, (s) => /^Sheet \d+$/.test(s), 'line: New sheet makes a page');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
 
   // It is there at the next visit; closed, one key acts at once again.
   await tab.open(url('ludwig'));

@@ -189,7 +189,13 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let was = host.looks();
     host.turn(Move::of(2, 400.0, 300.0, 2.0).unwrap());
     assert_ne!(host.looks(), was);
-    assert_eq!(Move::of(7, 0.0, 0.0, 0.0), None);
+    host.turn(Move::Fit);
+    let was = host.looks();
+    host.turn(Move::of(7, 30.0, 15.0, 0.0).unwrap());
+    assert_ne!(host.looks(), was, "turned by degrees, as typed");
+    host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
+    assert_eq!(host.looks(), was, "and back");
+    assert_eq!(Move::of(8, 0.0, 0.0, 0.0), None);
 }
 
 /// Four views of a split window: each is moved on its own, over one set of solids.

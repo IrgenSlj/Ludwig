@@ -7,14 +7,17 @@ use super::{Pad, PadError};
 use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::plain;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::measure::number;
 use ludwig_ops::modes::Mode;
-use ludwig_ops::table::{self, pad as p};
+use ludwig_ops::table::{self, ludwig as l, pad as p};
 use ludwig_ops::{CommandSpec, REST};
 
 /// How many lines it keeps to read back.
 const KEPT: usize = 50;
 /// How many near names a wrong word is answered with.
 const NEAR: usize = 3;
+/// How Orbit's degrees are typed: to the right, then up.
+const DEGREES: &str = "30, or 30,15 to rise too";
 /// How many commands are offered while a word is typed.
 const OFFERS: usize = 6;
 
@@ -67,7 +70,7 @@ impl ToJson for Offer {
 }
 
 /// The line as it stands; the client draws it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LineView {
     pub open: bool,
     /// The command in hand, by name; none at rest.
@@ -82,6 +85,8 @@ pub struct LineView {
     pub said: Vec<Spoken>,
     /// A command only the client can run, by id: saving, or 3D's own zoom. Its number grows, so each is run once.
     pub ask: Option<(u32, &'static str)>,
+    /// The numbers typed after it.
+    pub with: Vec<f64>,
 }
 
 impl ToJson for LineView {
@@ -95,6 +100,7 @@ impl ToJson for LineView {
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         if let Some((seq, id)) = &self.ask {
             o.field("ask", id).field("asked", seq);
+            o.field_if(!self.with.is_empty(), "with", &self.with);
         }
     }
 }
@@ -110,9 +116,18 @@ pub(super) struct Line {
     pub takes: String,
     said: Vec<Spoken>,
     ask: Option<(u32, &'static str)>,
+    with: Vec<f64>,
+    /// Orbit was typed, and waits for its degrees.
+    turning: bool,
 }
 
 impl Line {
+    /// Has the page run a command that only it can.
+    fn ask_page(&mut self, id: &'static str, with: Vec<f64>) {
+        self.ask = Some((self.ask.map_or(1, |(n, _)| n.wrapping_add(1)), id));
+        self.with = with;
+    }
+
     fn say(&mut self, typed: bool, text: impl Into<String>) {
         if self.said.len() == KEPT {
             self.said.remove(0);
@@ -194,14 +209,16 @@ impl Pad {
     }
 
     pub(super) fn line_view(&self) -> Option<LineView> {
+        let turning = self.line.turning && !self.profile().on_drawing();
         self.has_line().then(|| LineView {
             open: self.line.kept.open,
             command: (self.life.current() != REST).then(|| self.current().name),
-            asks: self.line.asks,
-            takes: self.takes(&self.talk()),
+            asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
+            takes: if turning { DEGREES.into() } else { self.takes(&self.talk()) },
             offers: self.offers(),
             said: self.line.said.clone(),
             ask: self.line.ask,
+            with: self.line.with.clone(),
         })
     }
 
@@ -269,6 +286,9 @@ impl Pad {
         self.changed.chrome = true;
         self.line.typing.clear();
         let text = text.trim();
+        if self.turned(text) {
+            return Ok(());
+        }
         if let Some(answer) = self.rest_of_place(text) {
             self.line.answer(text, answer);
             return Ok(());
@@ -304,9 +324,12 @@ impl Pad {
         };
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
         if super::life::is_clients(row) || !self.profile().on_drawing() && super::life::is_instant(row) {
-            let seq = self.line.ask.map_or(1, |(n, _)| n.wrapping_add(1));
-            self.line.ask = Some((seq, id));
-            self.line.say(false, name);
+            if id == l::ORBIT.id {
+                self.line.turning = true;
+            } else {
+                self.line.ask_page(id, Vec::new());
+                self.line.say(false, name);
+            }
             return Ok(());
         }
         let before = self.last_notice();
@@ -314,6 +337,25 @@ impl Pad {
         let done = self.done(name, before);
         self.line.say(false, done);
         Ok(())
+    }
+
+    /// Whether what was typed says how far to turn the solids: after Orbit, or pasted with its name.
+    fn turned(&mut self, text: &str) -> bool {
+        let asked = std::mem::take(&mut self.line.turning) && !self.profile().on_drawing();
+        let named = |(name, _): &(&str, &str)| [l::ORBIT.id, l::ORBIT.alias].map(plain).contains(&plain(name));
+        let degrees = match text.split_once(' ').filter(named) {
+            Some((_, rest)) if !self.profile().on_drawing() => rest,
+            _ if asked && (text.is_empty() || Self::is_place(text)) => text,
+            _ => return false,
+        };
+        let read = || degrees.split(',').map(|n| number(n.trim())).collect::<Option<Vec<f64>>>();
+        let with = if degrees.is_empty() { Some(Vec::new()) } else { read().filter(|w| w.len() <= 2) };
+        self.line.turning = with.is_none();
+        self.line.answer(text, if with.is_some() { String::new() } else { format!("Degrees are typed {DEGREES}.") });
+        if let Some(with) = with {
+            self.line.ask_page(l::ORBIT.id, with);
+        }
+        true
     }
 
     /// The number of the last notice.

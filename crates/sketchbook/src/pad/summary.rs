@@ -5,7 +5,7 @@ use super::{Proposal, Verdict};
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
-use ludwig_book::model::{Body, How};
+use ludwig_book::model::{Anchor, Body, How, SheetId};
 
 /// How many lengths the line spells out.
 const LENGTHS: usize = 6;
@@ -28,9 +28,15 @@ impl Proposal {
             makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
         }
         let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
-        effects.extend(self.figures().map(|(id, name)| match self.items_on(id) {
-            0 => format!("makes the figure {name}"),
-            n => format!("makes the figure {name} with {}", count(n, "item")),
+        let page = |of: &SheetId| {
+            self.edits.iter().any(|e| matches!(e, Edit::AddSheet { id, anchor: Anchor::Page { .. }, .. } if id == of))
+        };
+        effects.extend(self.figures().map(|(id, name)| {
+            let kind = if page(id) { "page" } else { "figure" };
+            match self.items_on(id) {
+                0 => format!("makes the {kind} {name}"),
+                n => format!("makes the {kind} {name} with {}", count(n, "item")),
+            }
         }));
         // New marks lie on the sheets there were, or else on a figure made with them.
         if let Some(first) = effects.first_mut() {

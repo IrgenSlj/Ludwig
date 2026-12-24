@@ -209,3 +209,60 @@ fn a_page_cut_by_hand_still_starts_at_nought() {
     drag(&mut r, from, to);
     assert_eq!(r.pad.book(), &before);
 }
+
+/// A program's new page, proposed and taken.
+fn page(r: &mut Rig, args: &str) -> Result<(), String> {
+    let made = r.pad.call("new_sheet", &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
+    assert!(made.summary("new_sheet", "it").contains("makes the page"), "{}", made.summary("new_sheet", "it"));
+    let id = made.id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// New sheet and New figure typed by name do what their keys in the sheets do (B1), and a program's new page is the hand's.
+#[test]
+fn a_page_is_made_by_its_name_and_by_a_call() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"line","open":true}"#);
+    let named = |r: &Rig| r.sheet().head.name.clone();
+    for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Figure 1")] {
+        r.cmd(&format!(r#"{{"do":"typed","text":"{typed}"}}"#));
+        assert_eq!(named(&r), name);
+    }
+    r.cmd(r#"{"do":"undo"}"#);
+    let sheet = |r: &Rig, name: &str| r.pad.book().sheets.iter().find(|s| s.head.name == name).unwrap().head.clone();
+    let open = r.pad.active_sheet().clone();
+    page(&mut r, r#"{"name":"Plans"}"#).unwrap();
+    assert_eq!(r.pad.active_sheet(), &open, "a program's page does not turn the person's");
+    let (hand, call) = (sheet(&r, "Sheet 3"), sheet(&r, "Plans"));
+    assert_eq!((hand.rect, hand.paper, hand.print, hand.edge), (call.rect, call.paper, call.print, call.edge));
+    page(&mut r, r#"{"name":"Tall","format":"A4","landscape":false}"#).unwrap();
+    assert_eq!(<[f64; 4]>::from(sheet(&r, "Tall").rect.unwrap()), [0.0, 0.0, 210.0, 297.0]);
+    assert!(page(&mut r, r#"{"name":"Odd","format":"A9"}"#).unwrap_err().contains("A9"));
+    assert!(page(&mut r, r#"{"name":" "}"#).is_err());
+}
+
+/// In 3D the page turns the solids: the line asks for the degrees, as a space ends the name, and hands them over.
+#[test]
+fn orbit_asks_for_its_degrees_in_3d() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.cmd(r#"{"do":"line","open":true}"#);
+    let mut typed = |text: &str| {
+        r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
+        let line = r.pad.chrome().line.unwrap();
+        (line.asks.is_some(), line.ask, line.with)
+    };
+    assert_eq!(typed("orbit"), (true, None, vec![]), "it asks");
+    assert_eq!(typed("30"), (false, Some((1, "orbit")), vec![30.0]));
+    assert_eq!(typed("o"), (true, Some((1, "orbit")), vec![30.0]));
+    assert!(typed("30,").0 && typed("1,2,3").0, "still asked for");
+    assert_eq!(typed("-30,15.5"), (false, Some((2, "orbit")), vec![-30.0, 15.5]));
+    // With nothing typed it turns as its key does.
+    typed("orbit");
+    assert_eq!(typed(""), (false, Some((3, "orbit")), vec![]));
+    // Pasted, name and degrees are one line; another command is run instead.
+    assert_eq!(typed("orbit 45, 5"), (false, Some((4, "orbit")), vec![45.0, 5.0]));
+    typed("orbit");
+    assert_eq!(typed("zoom fit"), (false, Some((5, "zoom_fit")), vec![]));
+}

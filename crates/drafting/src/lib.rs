@@ -90,7 +90,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 72] = [
+const COMMANDS: [Command; 73] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -133,6 +133,7 @@ const COMMANDS: [Command; 72] = [
     pointed::LEVEL_MARK_COMMAND,
     label::TEXT_COMMAND,
     figure::COMMAND,
+    figure::SHEET,
     import::COMMAND,
     title_block::COMMAND,
     sheet::COMMAND,

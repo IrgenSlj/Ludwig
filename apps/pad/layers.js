@@ -141,9 +141,6 @@ export class Layers extends Panel {
   }
 
   add(kind) {
-    const is = (sh) => (sh.kind === 'trace' ? 'trace' : sh.figure ? 'figure' : 'paper');
-    const n = this.state.sheets.filter((sh) => is(sh) === kind).length + 1;
-    if (kind === 'figure') this.send({ do: 'new_figure', name: `Figure ${n}` });
-    else this.send({ do: 'new_sheet', kind, name: kind === 'trace' ? `Trace ${n}` : `Sheet ${n}` });
+    this.send(kind === 'figure' ? { do: 'new_figure' } : { do: 'new_sheet', kind });
   }
 }

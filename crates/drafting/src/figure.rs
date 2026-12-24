@@ -1,21 +1,41 @@
-//! New figure by call: a sheet drawn in model mm, on the plan, as the key in the sheets makes one (PLAN L5). It leaves
+//! New figure and new sheet by call. A figure is a sheet drawn in model mm, on the plan, as the key in the sheets makes one (PLAN L5). It leaves
 //! every other sheet as it is; whoever calls opens it by its id to draw on it.
 
 use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::json::{Fields, Value};
+use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{Anchor, SheetId, SheetKind};
 use ludwig_ops::table::ludwig;
+use ludwig_sketchbook::pad::new_page;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Adds a figure: a sheet drawn in model mm, to scale, for plans and outlines.",
+    "Adds a figure: a sheet drawn in model mm, for plans and outlines.",
     Entry::program(&ludwig::NEW_FIGURE, Call::new(call, r#"{"name":"Frame"}"#)),
     &[fields::NAME],
 );
+
+pub(crate) const SHEET: Command = Command::new(
+    "Adds a page: paper of a size, for views.",
+    Entry::program(&ludwig::NEW_SHEET, Call::new(sheet_call, r#"{"name":"Plans","format":"A1"}"#)),
+    &[fields::NAME, fields::FORMAT, fields::LANDSCAPE],
+);
+
+/// `{"name": text, "format": "A3", "landscape": true}`: an empty page of that name, on top.
+fn sheet_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let read = || {
+        let f = Fields::of(args)?;
+        Ok::<_, Error>((f.req::<String>("name")?, f.opt("format")?, f.opt("landscape")?))
+    };
+    let (name, format, landscape) = read().map_err(|e| e.to_string())?;
+    if name.trim().is_empty() {
+        return Err("a page needs a name to be found by".into());
+    }
+    new_page(name, format, landscape, cx)
+}
 
 /// `{"name": text}`: an empty figure of that name, on top.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {

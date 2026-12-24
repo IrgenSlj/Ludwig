@@ -90,6 +90,11 @@ pub enum Move {
     Stand(From),
     /// To the kept view at a place in the report's list.
     Kept(usize),
+    /// By degrees, as typed: the model to the right, the eye up.
+    Turn {
+        right: f64,
+        up: f64,
+    },
 }
 
 impl Move {
@@ -105,6 +110,7 @@ impl Move {
             4 => Move::Fit,
             5 => Move::Stand(*From::ALL.get(nth(a)?)?),
             6 => Move::Kept(nth(a)?),
+            7 => Move::Turn { right: a, up: b },
             _ => return None,
         })
     }
@@ -208,6 +214,7 @@ impl Host {
         let (Sight { view, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy),
+            Move::Turn { right, up } => view.turned(right, up),
             Move::Pan { dx, dy } => view.pan(dx, dy),
             Move::Zoom { x, y, by } => view.zoom([x, y], by),
             Move::Resize { width, height } => view.resize(width, height),

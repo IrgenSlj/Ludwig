@@ -3,11 +3,11 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::{Pad, PadError};
-use crate::tool::catalogue::{Catalogue, Control, Entry, Kind};
+use crate::tool::catalogue::{Catalogue, Control, Entry, Kind, LUDWIG};
 use crate::tool::{Act, Outcome, Tool};
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{ItemId, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
-use ludwig_ops::table::{pad as p, shared as s};
+use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps};
 
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
@@ -15,7 +15,7 @@ use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps};
 type Run = Option<fn(&mut Pad, &str)>;
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [(&CommandSpec, Run); 25] = [
+static INSTANTS: [(&CommandSpec, Run); 26] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -52,8 +52,18 @@ static INSTANTS: [(&CommandSpec, Run); 25] = [
     (&p::FAINTER, Some(|p, _| p.step_opacity(false))),
     (&p::STRONGER, Some(|p, _| p.step_opacity(true))),
     (&p::OPACITY, Some(|p, key| p.digit_opacity(key))),
+    (&l::ORBIT, None),
     (&s::SAVE, None),
     (&s::OPEN, None),
+];
+
+/// What a program's row does by hand with nothing said beside it.
+type Bare = fn(&mut Pad) -> Result<(), PadError>;
+
+/// The rows that a panel has a key for too, run by their name.
+static BARE: [(&CommandSpec, Bare); 2] = [
+    (&l::NEW_FIGURE, |p| p.new_figure(String::new())),
+    (&l::NEW_SHEET, |p| p.new_sheet(SheetKind::Paper, String::new())),
 ];
 
 /// Every command a session with `catalogue` hosts: its rail's and those it runs at once. Variants share their
@@ -131,6 +141,9 @@ impl Pad {
                 let steps = self.life.step(Input::Start(entry.cmd));
                 let _ = self.carry(steps, None, "");
                 return;
+            }
+            if LUDWIG && let Some((_, run)) = BARE.iter().find(|(c, _)| *c == entry.cmd) {
+                return run(self).unwrap_or_else(|e| self.refuse(e.to_string()));
             }
             return self.refuse(format!("{} has a key of its own", entry.name));
         }

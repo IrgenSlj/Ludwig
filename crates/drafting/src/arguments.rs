@@ -12,14 +12,7 @@ const EDIT_PAPER: Takes = Takes {
     id: "edit_paper",
     does: "Sets a page's paper format, direction and scale.",
     reads: false,
-    fields: &[
-        ("format", r#"{"type":"string","description":"An existing paper format by name, or endless."}"#),
-        (
-            "landscape",
-            r#"{"type":"boolean","description":"Set landscape orientation. Omit to keep the current orientation."}"#,
-        ),
-        fields::SCALE,
-    ],
+    fields: &[fields::FORMAT, fields::LANDSCAPE, fields::SCALE],
 };
 const UNDO: Takes = Takes {
     id: "undo",

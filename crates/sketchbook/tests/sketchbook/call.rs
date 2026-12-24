@@ -6,7 +6,7 @@
 use crate::rig::Rig;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Value};
-use ludwig_book::model::{self, Anchor, Body, SheetId, SheetKind};
+use ludwig_book::model::{self, Body, SheetKind};
 use ludwig_math::tol::Tol;
 use ludwig_ops::table;
 use ludwig_plane::path::{Path, Span};
@@ -31,10 +31,9 @@ fn segment(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     Ok(vec![Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: None, body }])
 }
 
-/// A row that would reach past the active sheet.
-fn new_sheet(_: &Value, _: &mut Cx) -> Result<Vec<Edit>, String> {
-    let (id, name) = (SheetId("stray".into()), "Stray".to_owned());
-    Ok(vec![Edit::AddSheet { id, name, kind: SheetKind::Paper, anchor: Anchor::PAGE }])
+/// A row that would do what no program may: make a trace of the paper.
+fn turn(_: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    Ok(vec![Edit::TurnSheet { sheet: cx.sheet.clone(), kind: SheetKind::Trace }])
 }
 
 static HOST: [Entry; 3] = [
@@ -73,7 +72,7 @@ static HOST: [Entry; 3] = [
             make: freehand,
             controls: &[Control::Size],
             makes: None,
-            call: Some(Call::new(new_sheet, "{}")),
+            call: Some(Call::new(turn, "{}")),
         }),
         medium: None,
     },

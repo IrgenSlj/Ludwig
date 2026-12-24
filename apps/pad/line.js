@@ -152,6 +152,6 @@ export class CommandLine {
     const asked = line.asked ?? 0;
     if (asked === this.asked) return;
     this.asked = asked;
-    if (asked) this.act(line.ask);
+    if (asked) this.act(line.ask, undefined, line.with);
   }
 }

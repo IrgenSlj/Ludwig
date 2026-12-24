@@ -11,7 +11,9 @@ const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
 const FEW = 3;
 /** The moves of the view, by the number the module takes (`Move::of`). */
-const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6 };
+const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7 };
+/** So far the key turns the solids, degrees: to the next corner. */
+const CORNER = 45;
 /** Two of the places, by their order in `view::From::ALL`: what a view is called once it was turned. */
 export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
 /** How much closer one press of a zoom key comes. */
@@ -138,6 +140,7 @@ export class Solids {
       zoom_in: () => this.closer(CLOSER),
       zoom_out: () => this.closer(1 / CLOSER),
       zoom_fit: () => this.move(MOVE.FIT),
+      orbit: (right = CORNER, up = 0) => this.move(MOVE.TURN, right, up),
     };
     this.x = null; // the module's exports, once it was needed
     this.loading = null;
@@ -413,7 +416,7 @@ export class Solids {
     if (!this.x || !v) return;
     this.view(v, ...by);
     // Turned, a front is a front no more; and a kept view that was moved is not the kept one.
-    const turned = by[0] === MOVE.ORBIT && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
+    const turned = (by[0] === MOVE.ORBIT || by[0] === MOVE.TURN) && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
     if (v.kept !== undefined || turned) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
     this.again();
   }

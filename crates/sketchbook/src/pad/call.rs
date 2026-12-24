@@ -563,12 +563,11 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::SetFamily { sheet, .. }
         | Edit::FitView { sheet, .. }
         | Edit::PrintIn { sheet, .. } => sheet == on,
-        // A new part leaves every sheet as it is, and so does a new figure.
+        // A new part leaves every sheet as it is, and so does a new figure or page.
         Edit::AddPart { def, .. } => def.of == *on,
         // A part made with others may be of another figure than they are.
         Edit::SetPart { .. } | Edit::DeletePart { .. } => true,
-        Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
-        Edit::AddView { .. } => true,
+        Edit::AddSheet { .. } | Edit::AddView { .. } => true,
         // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
         Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,

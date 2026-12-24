@@ -142,3 +142,7 @@ pub(crate) const TEXT: Field = (
     "text",
     r#"{"type":"string","description":"What a label says, \\n between lines; a leader's words, in one line; or a dimension's or level mark's number as typed. Left out, the number is measured, a length in whole millimetres and a height in metres, which needs a sheet to scale."}"#,
 );
+pub(crate) const FORMAT: Field =
+    ("format", r#"{"type":"string","description":"A paper size by name, such as A3, or endless."}"#);
+pub(crate) const LANDSCAPE: Field =
+    ("landscape", r#"{"type":"boolean","description":"Lying or standing. Left out, as it is; a new sheet lies."}"#);

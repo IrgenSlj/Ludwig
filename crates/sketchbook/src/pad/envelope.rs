@@ -163,8 +163,8 @@ impl FromJson for Command {
             Verb::Display => Command::Display { display: f.req::<Stored<_>>("display")?.0 },
             Verb::Load => Command::Load { book: f.req("book")? },
             Verb::Open => Command::Open { book: f.req("book")? },
-            Verb::NewSheet => Command::NewSheet { kind: f.req("kind")?, name: f.req("name")? },
-            Verb::NewFigure => Command::NewFigure { name: f.req("name")? },
+            Verb::NewSheet => Command::NewSheet { kind: f.req("kind")?, name: f.or("name", String::new())? },
+            Verb::NewFigure => Command::NewFigure { name: f.or("name", String::new())? },
             Verb::Keep => Command::Keep {
                 hash: f.req("hash")?,
                 w: f.req("w")?,

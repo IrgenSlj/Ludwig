@@ -26,7 +26,11 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
 /// In 2D these letters are the drawing tools'.
 const IN_3D: &[Mode] = &[Mode::Solid];
 
-pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Tool).alias("O").keys(&[Key::canvas("o")]);
+/// Turns the solids on the screen, as a drag does: `orbit 30`, or `orbit 30,15` to rise too, in degrees.
+pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Instant)
+    .alias("O")
+    .keys(&[Key::canvas("o")])
+    .words("turn rotate view look around");
 /// Keeps a view of the solids by its name, or switches what the section, elevation or floor plan in hand shows. By hand it is
 /// in the list of views, and no key.
 pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant)
@@ -117,6 +121,11 @@ pub static NEW_FIGURE: C = C::new("new_figure", "New figure", F::Sheet, T::Make,
     .alias("NF")
     .needs(Needs::WRITE)
     .words("drawing model sheet plan new start");
+/// Makes a page: paper with a size, to issue drawings on. By hand it is a key of the sheets too.
+pub static NEW_SHEET: C = C::new("new_sheet", "New sheet", F::Sheet, T::Make, L::Instant)
+    .alias("NS")
+    .needs(Needs::WRITE)
+    .words("page paper layout new start");
 /// Makes a figure of a DXF file's model, at true size. By hand the file is opened as a book is, or dropped on the page.
 pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make, L::Instant)
     .alias("DXFIN")
@@ -302,6 +311,7 @@ pub static ROWS: &[&C] = &[
     &STRETCH,
     &BOUNDARY,
     &NEW_FIGURE,
+    &NEW_SHEET,
     &IMPORT_DXF,
     &TITLE_BLOCK,
     &SHEET,

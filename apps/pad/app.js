@@ -256,9 +256,9 @@ async function main() {
 
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
-  const act = (id, key) => {
+  const act = (id, key, numbers = []) => {
     const here = (solids.alone && solids.keys[id]) || local[id];
-    here ? here() : send({ do: 'run', id, key });
+    here ? here(...numbers) : send({ do: 'run', id, key });
   };
 
   const files = new Files(FILES_WASM);
