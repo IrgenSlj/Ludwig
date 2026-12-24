@@ -18,6 +18,14 @@ The index is [DECISIONS.md](../DECISIONS.md).
   placed would differ from those before).
 - **Would reverse:** one figure shown at two scales with other line widths on the figure itself.
 
+## G3, sizes: its receipt (V155, 2026-12-24)
+
+- **Done:** one rule for how wide an exact pen is, asked by some 35 places that each asked the zoom before; numbers that start at a length on
+  the paper; a number asked for says its unit, mm or degrees. The file needed no change.
+- **A new command** touches no more files for it: it asks `Cx::nib`, and `crates/qualify/tests/qualify/sizes.rs` fails when it asks the zoom.
+- **The tests in the full check,** on `71c3612b`: 151 s for the workspace, 249 s under wasm, 311 s for the browser's.
+- **Lines,** from `f6304790`: 500 in, 127 out, tests counted in.
+
 ## G2, data with one core: its receipt (V156, 2026-12-24)
 
 - **Done:** the small record of a part and what a place says of its own; levels; a number that knows what it measures; one question for lists,

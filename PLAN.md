@@ -13,7 +13,7 @@ groups of features get one core each now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: G3, sizes with one core.** G1, views, and G2, data, are done: their receipts are in [the views' decisions](docs/decisions/views.md)
+- **Next step: G4, commands with one core.** G1, views, G2, data, and G3, sizes, are done: their receipts are in [the views' decisions](docs/decisions/views.md)
   and [the data's](docs/decisions/data.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -47,13 +47,12 @@ touches (29 for the floor plan; under 12 is the goal), the tests' time, the line
 
 | Group | Now | Done when |
 |---|---|---|
-| G3 Sizes | Exact lines and dimensions keep the screen's zoom they were drawn at; start values are 10 mm | Exact drawing is in mm on paper, start values follow the drawing's scale; Sketch keeps its feel. Old books open as they were |
 | G4 Commands | One new command touched 29 files | A command says once what it needs, does and answers; the hand, the command line, the agent and the help are made from that. X9, X10, X11 and FH5; many steps in one call, all or nothing; orbit, fit and new sheet as commands; words offered while typing. An agent opens any view freely; a change on a sheet that is not open waits for a yes, a deletion always does. Then T5 and T6 |
 | G5 Hand tools | 39 exact tools run steps of their own; the reach is 10 px in some, 6 or 4 in others | A tool lists its steps; one part picks, hints, takes numbers and says what happened, with a finger's own reach. Three tools move first and are compared, then the other 36 are decided on. Tried by touch on a tablet and a phone, where nothing rests on a pen or on hovering |
 | G6 Inside | Three pieces of code say what lies inside an outline | `plane` answers for every exact shape. Extrude names its holes; a hatch on a ring with faces that share its edge works |
 | G7 Curves | One arc is described in at least four ways between 2D and 3D | In one. This opens X13, X14's loft and sweep, and K6 |
 
-G1 Views and G2 Data are done. G3 changes the file, so it comes before the inside of `.mies` (O11). After G7 come the small comments that are left, then sections 2 to 5 in order.
+G1 Views, G2 Data and G3 Sizes are done; G3 needed no change of the file. After G7 come the small comments that are left, then sections 2 to 5 in order.
 
 **The steps the groups take in:**
 
