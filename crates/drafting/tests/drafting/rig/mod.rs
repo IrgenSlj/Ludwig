@@ -54,12 +54,17 @@ impl Rig {
     }
 
     pub fn ev(&mut self, phase: Phase, at: Point2) -> Effects {
+        self.finger(1, phase, at)
+    }
+
+    /// The same for one finger of several.
+    pub fn finger(&mut self, id: u32, phase: Phase, at: Point2) -> Effects {
         self.t += 16.0;
         let clicks = 0;
         let e = PointerInput {
             phase,
             pointer: self.pointer,
-            id: 1,
+            id,
             button: self.button,
             at,
             pressure: 0.5,

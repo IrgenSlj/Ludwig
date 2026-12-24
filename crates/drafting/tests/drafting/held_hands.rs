@@ -195,6 +195,49 @@ fn seen(r: &mut Rig) -> String {
     format!("{:05x}", (sum ^ (sum >> 32)) & 0xf_ffff)
 }
 
+/// Two fingers rest on the glass and leave it, as to zoom and think better of it.
+fn pinch(r: &mut Rig) {
+    let (a, b) = (Point2::new(300.0, 420.0), Point2::new(360.0, 420.0));
+    r.finger(1, Phase::Down, a);
+    r.finger(2, Phase::Down, b);
+    r.t += 900.0;
+    r.finger(2, Phase::Up, b);
+    r.finger(1, Phase::Up, a);
+    r.t += 700.0;
+    r.pad.tick(r.t);
+}
+
+#[test]
+fn two_fingers_in_the_middle_keep_what_was_picked() {
+    // The compass draws its arc with the finger itself, so that arc goes with the finger.
+    let mut lost = Vec::new();
+    for (mode, tool) in tools().into_iter().filter(|(_, t)| t.id != "compass") {
+        let many = ways(&talk(&full(mode, tool.id)));
+        for way in 0..many {
+            let made = |pinched: bool| {
+                let mut r = full(mode, tool.id);
+                (0..way).for_each(|_| act(&mut r, Key("cycle")));
+                r.pointer = Pointer::Touch;
+                let mut seen = Vec::new();
+                for (x, y) in [(-120.0, 3.0), (-47.0, 80.0), (-90.0, 40.0), (60.0, 2.0)] {
+                    act(&mut r, Tap(x, y));
+                    let bodies: Vec<String> = r.sheet().live().map(|i| format!("{:?} {:?}", i.body, i.place)).collect();
+                    seen.push((r.pad.chrome().status, bodies));
+                    if pinched {
+                        pinch(&mut r);
+                    }
+                }
+                seen
+            };
+            let (whole, pinched) = (made(false), made(true));
+            if let Some(at) = whole.iter().zip(&pinched).position(|(a, b)| a != b) {
+                lost.push(format!("{} {way} after pick {}", tool.id, at + 1));
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{lost:#?}");
+}
+
 /// Each tool, in each of its ways, through one hand.
 fn held(hand: &str, held: &str, pointer: Pointer, steps: &[Do]) {
     let mut now = String::new();

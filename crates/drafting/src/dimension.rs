@@ -379,7 +379,7 @@ impl Tool for Dimensioning {
         match *ev {
             Event::End { p, .. } => self.pick(p.at, cx),
             Event::Move { p } | Event::Hover { p } => self.hover(p.at, cx),
-            Event::Cancel => self.abort(),
+            Event::Cancel => Outcome::clear(),
             _ => Outcome::default(),
         }
     }

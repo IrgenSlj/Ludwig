@@ -161,7 +161,7 @@ impl Tool for Break {
         let (p, pick) = match *ev {
             Event::End { p, .. } => (p.at, true),
             Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return self.again(Outcome::clear()),
+            Event::Cancel => return Outcome::clear(),
             _ => return Outcome::default(),
         };
         let Some(id) = self.item.clone() else {

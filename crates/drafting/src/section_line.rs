@@ -214,10 +214,7 @@ impl Tool for Cutter {
         match *ev {
             Event::Hover { p } | Event::Move { p } => self.hover(p.at, cx),
             Event::End { p, .. } => self.choose(p.at, cx),
-            Event::Cancel => {
-                self.0.clear();
-                Outcome::clear()
-            }
+            Event::Cancel => Outcome::clear(),
             _ => Outcome::default(),
         }
     }

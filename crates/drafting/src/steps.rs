@@ -98,7 +98,7 @@ pub(crate) trait Steps {
 /// A hand on a tool's steps: the one way from a pointer, a key or a number to a step.
 pub(crate) struct Hand<T> {
     steps: T,
-    /// Where the pointer was last.
+    /// Where the pointer was last, or a finger.
     over: Option<Point2>,
 }
 
@@ -112,6 +112,11 @@ impl<T: Steps> Hand<T> {
         let found = Found::by(at, &self.steps.takes(cx), cx);
         self.steps.step(found, take, cx)
     }
+
+    /// Shows the step as it is now, where the pointer was last.
+    fn again(&mut self, cx: &mut Cx) -> Outcome {
+        self.over.map_or_else(Outcome::clear, |at| self.go(at, false, cx))
+    }
 }
 
 /// What a step shows: its mark, and what it would make.
@@ -122,12 +127,16 @@ pub(crate) fn shown(mark: Option<Part>, made: impl IntoIterator<Item = Part>) ->
 impl<T: Steps> Tool for Hand<T> {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            Event::End { p, .. } => self.go(p.at, true, cx),
+            Event::End { p, .. } => {
+                self.over = Some(p.at);
+                self.go(p.at, true, cx)
+            }
             Event::Move { p } | Event::Hover { p } => {
                 self.over = Some(p.at);
                 self.go(p.at, false, cx)
             }
-            Event::Cancel => self.abort(),
+            // Two fingers to zoom, or a palm: what was picked before stays.
+            Event::Cancel => self.again(cx),
             _ => Outcome::default(),
         }
     }
@@ -135,10 +144,7 @@ impl<T: Steps> Tool for Hand<T> {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         match self.steps.heard(act, cx) {
             Heard::Not => Outcome::default(),
-            Heard::Again => match self.over {
-                Some(at) => self.go(at, false, cx),
-                None => Outcome::clear(),
-            },
+            Heard::Again => self.again(cx),
             Heard::Done(out) => out,
         }
     }

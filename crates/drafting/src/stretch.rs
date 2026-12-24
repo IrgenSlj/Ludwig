@@ -21,6 +21,7 @@ use crate::cut::{placed_path, refusal};
 use crate::mark;
 use crate::refs::TOL;
 use crate::tool::{picked, target};
+use crate::touch::{Touch, then};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Moves every corner inside a window; the lines to the others follow.",
@@ -88,11 +89,11 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Stretch(Vec::new()))
+    Box::new(Stretch(Vec::new(), Touch::default()))
 }
 
 /// The window's corners, or a drag over it, then from where to where.
-struct Stretch(Vec<Point2>);
+struct Stretch(Vec<Point2>, Touch);
 
 impl Stretch {
     fn at(&mut self, p: Point2, place: bool, cx: &mut Cx) -> Outcome {
@@ -140,12 +141,12 @@ impl Stretch {
 
 impl Tool for Stretch {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::Begin { p, count: 1, .. } | Event::End { p, tap: None } => self.at(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => self.at(p.at, false, cx),
-            Event::Cancel => self.abort(),
-            _ => Outcome::default(),
+        if let Event::Cancel = ev {
+            self.1 = Touch::default();
+            return Outcome::clear();
         }
+        let points = self.1.points(ev, cx.units_per_px).into_iter().flatten();
+        points.fold(Outcome::default(), |out, (at, take)| then(out, self.at(at, take, cx)))
     }
 
     fn finish(&mut self, _cx: &mut Cx) -> Outcome {

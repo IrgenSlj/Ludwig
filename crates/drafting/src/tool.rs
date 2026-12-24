@@ -13,6 +13,7 @@
 use crate::Command;
 use crate::mark;
 use crate::refs::{self, Curves, Ref, TOL};
+use crate::touch::{Touch, then};
 use crate::{CONTROLS, call, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::layer::Ink;
@@ -151,11 +152,12 @@ pub struct Drafter {
     shape: Shape,
     live: Option<Live>,
     tangent: bool,
+    touch: Touch,
 }
 
 impl Drafter {
     pub fn new(shape: Shape) -> Self {
-        Self { shape, live: None, tangent: false }
+        Self { shape, live: None, tangent: false, touch: Touch::default() }
     }
 
     /// The chain's own curves not yet on the sheet, as snap targets.
@@ -325,13 +327,22 @@ pub(crate) fn add_in(cx: &mut Cx, Ink { pen, layer }: Ink, scale: f64, path: Pat
 impl Tool for Drafter {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            // The second and third taps of a series end the chain; they place nothing.
-            Event::Begin { p, count: 1, .. } => self.place(p.at, cx),
-            Event::Move { p } | Event::Hover { p } => self.hover(p.at, cx),
-            Event::End { p, tap: None } => self.place(p.at, cx),
             Event::Settled { count: 2, .. } => self.end(false, cx),
             Event::Settled { count, .. } if count > 2 => self.end(true, cx),
-            _ => Outcome::default(),
+            // What is drawn stays, without the line to a finger that is gone.
+            Event::Cancel => {
+                self.touch = Touch::default();
+                self.live.as_ref().map(|l| l.last).map_or_else(Outcome::clear, |last| self.hover(last, cx))
+            }
+            // The second and third taps of a series end the chain; they place nothing.
+            _ => self
+                .touch
+                .points(ev, cx.units_per_px)
+                .into_iter()
+                .flatten()
+                .fold(Outcome::default(), |out, (at, take)| {
+                    then(out, if take { self.place(at, cx) } else { self.hover(at, cx) })
+                }),
         }
     }
 

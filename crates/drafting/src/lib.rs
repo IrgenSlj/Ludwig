@@ -62,6 +62,7 @@ mod stretch;
 mod tangent_circle;
 mod title_block;
 pub mod tool;
+mod touch;
 pub mod transform;
 
 pub use arguments::ARGUMENTS;

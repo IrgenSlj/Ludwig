@@ -210,7 +210,7 @@ impl Tool for Combine {
                 self.hover = Some(p.at);
                 self.choose(p.at, false, cx)
             }
-            Event::Cancel => self.abort(),
+            Event::Cancel => Outcome::clear(),
             _ => Outcome::default(),
         }
     }

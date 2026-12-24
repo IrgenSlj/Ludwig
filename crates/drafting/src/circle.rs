@@ -159,7 +159,7 @@ impl Tool for CircleTool {
         let (p, pick) = match *ev {
             Event::End { p, .. } => (p.at, true),
             Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return self.abort(),
+            Event::Cancel => return Outcome::clear(),
             _ => return Outcome::default(),
         };
         if matches!(self.mode, Mode::TangentRadius) {

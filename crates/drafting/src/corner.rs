@@ -368,12 +368,7 @@ impl Tool for CornerTool {
                 self.hover = Some(p.at);
                 self.choose(p.at, false, cx)
             }
-            Event::Cancel => {
-                self.first = None;
-                self.hover = None;
-                self.limited_radius = None;
-                Outcome::clear()
-            }
+            Event::Cancel => Outcome::clear(),
             _ => Outcome::default(),
         }
     }

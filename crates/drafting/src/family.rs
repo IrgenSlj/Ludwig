@@ -541,10 +541,7 @@ impl Tool for Measure {
         match *ev {
             Event::Hover { p } | Event::Move { p } => self.point(p.at, false, cx),
             Event::End { p, .. } => self.point(p.at, true, cx),
-            Event::Cancel => {
-                self.stay = None;
-                Outcome::clear()
-            }
+            Event::Cancel => Outcome::clear(),
             _ => Outcome::default(),
         }
     }

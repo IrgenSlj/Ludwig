@@ -251,7 +251,6 @@ impl Tool for MoveEdge {
                 self.choose(p.at, false, cx)
             }
             Event::Cancel => {
-                self.edge = None;
                 self.hover = None;
                 Outcome::clear()
             }

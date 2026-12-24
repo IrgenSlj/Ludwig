@@ -96,7 +96,7 @@ impl Tool for EllipseTool {
         let (p, pick) = match *ev {
             Event::End { p, .. } => (p.at, true),
             Event::Move { p } | Event::Hover { p } => (p.at, false),
-            Event::Cancel => return self.abort(),
+            Event::Cancel => return Outcome::clear(),
             _ => return Outcome::default(),
         };
         let (curves, hit) = target(p, cx, None, &[]);
