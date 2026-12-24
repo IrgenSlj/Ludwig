@@ -56,6 +56,7 @@ mod section_line;
 mod shapes;
 mod sheet;
 mod split;
+mod steps;
 mod straight_shapes;
 mod stretch;
 mod tangent_circle;

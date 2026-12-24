@@ -2,7 +2,7 @@
 //! region with its islands made narrower or wider (PLAN F2).
 
 use crate::Command;
-use crate::cut::{nearest, placed_path};
+use crate::cut::placed_path;
 use crate::fields;
 use crate::length::Length;
 use crate::refs::TOL;
@@ -10,7 +10,8 @@ use crate::refs::TOL;
 use crate::region::{Lack, asked};
 use crate::region::{region, region_at};
 use crate::shapes::shape;
-use crate::tool::{APERTURE_PX, add, add_in};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::tool::{add, add_in};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::layer::Ink;
@@ -21,11 +22,10 @@ use ludwig_plane::curve::Refusal;
 use ludwig_plane::offset::{self, Fault, Join};
 use ludwig_plane::path::Path;
 use ludwig_plane::shapes::How;
-use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
@@ -140,7 +140,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(OffsetTool { source: None, hover: None, distance: Length::Paper(START), join: 0 })
+    hand(OffsetTool { source: None, distance: Length::Paper(START), join: 0 })
 }
 
 /// What was picked: a path, or a point inside a region for its loops.
@@ -152,17 +152,14 @@ enum Of {
 /// Pick a path, or inside a region away from any, then the side: the offset follows the pointer from one side to the other until the second pick.
 struct OffsetTool {
     source: Option<(SheetId, Of)>,
-    hover: Option<Point2>,
     distance: Length,
     join: usize,
 }
 
 impl OffsetTool {
-    fn choose(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        if self.source.as_ref().is_some_and(|(sheet, _)| sheet != cx.sheet) {
-            self.source = None;
-        }
-        let Some((_, of)) = &self.source else { return self.pick(at, place, cx) };
+    /// The second pick: the side.
+    fn side(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
+        let Some((_, of)) = &self.source else { return Outcome::default() };
         let join = JOINS[self.join].1;
         let ink = Ink { pen: cx.style.pen, layer: cx.layer.clone() };
         let made = match of {
@@ -199,13 +196,12 @@ impl OffsetTool {
     }
 
     /// The first pick: the path nearest the pointer, marked while it is only pointed at.
-    fn pick(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
-        let curves = crate::call::curves(cx);
-        let key = match nearest(&curves, at, APERTURE_PX * cx.units_per_px) {
+    fn pick(&mut self, found: Found, place: bool, cx: &mut Cx) -> Outcome {
+        let key = match found.curve {
             Ok(key) => key,
             Err(message) if place => {
-                let Ok(found) = region(cx, at) else { return Outcome::refusal(message) };
-                self.source = Some((cx.sheet.clone(), Of::Region(found.loops)));
+                let Ok(within) = region(cx, found.at) else { return Outcome::refusal(message) };
+                self.source = Some((cx.sheet.clone(), Of::Region(within.loops)));
                 return Outcome::clear();
             }
             Err(_) => return Outcome::clear(),
@@ -214,50 +210,38 @@ impl OffsetTool {
             if let Err(message) = Source::new(cx, &key.item) {
                 return Outcome::refusal(message);
             }
-            self.source = Some((cx.sheet.clone(), Of::Item(key.item.clone())));
+            self.source = Some((cx.sheet.clone(), Of::Item(key.item)));
         }
-        let mut draft = Draft::default();
-        if let Some((t, at)) = curves.curve(key).and_then(|c| c.nearest(at)) {
-            draft.parts.push(crate::mark::mark(&Snap { at, on: On::Nearest { curve: (), t } }, cx.units_per_px));
-        }
-        Outcome::draft(draft)
+        shown(found.mark, None)
     }
 }
 
-impl Tool for OffsetTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => self.abort(),
-            _ => Outcome::default(),
-        }
+impl Steps for OffsetTool {
+    fn takes(&mut self, cx: &Cx) -> Takes {
+        self.source.take_if(|(sheet, _)| sheet != cx.sheet);
+        if self.source.is_some() { Takes::Side } else { Takes::Curve }
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, found: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if self.source.is_some() { self.side(found.at, take, cx) } else { self.pick(found, take, cx) }
+    }
+
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
                 self.distance = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0));
             }
             Act::Cycle => self.join = (self.join + 1) % JOINS.len(),
-            _ => return Outcome::default(),
+            _ => return Heard::Not,
         }
-        self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+        Heard::Again
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
+    fn forget(&mut self) {
+        self.source = None;
     }
 
-    fn abort(&mut self) -> Outcome {
-        (self.source, self.hover) = (None, None);
-        Outcome::clear()
-    }
-
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         self.source.is_some()
     }
 
@@ -280,13 +264,5 @@ impl Tool for OffsetTool {
             self.join,
             &["Sharp corners", "Round corners", "Bevelled corners"],
         )
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }

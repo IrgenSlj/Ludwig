@@ -6,7 +6,7 @@ use crate::Command;
 use crate::call::curves;
 use crate::fields;
 use crate::refs::{Ref, TOL};
-use crate::tool::{picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, Construction, Place};
@@ -16,7 +16,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "A line without end, to snap to and measure from; it never prints.",
@@ -61,82 +61,61 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 struct Liner {
     from: Option<Point2>,
     one_way: bool,
-    hover: Option<Point2>,
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Liner::default())
+    hand(Liner::default())
 }
 
 impl Liner {
-    fn choose(&mut self, at: Point2, keep: bool, cx: &mut Cx) -> Outcome {
-        let (curves, hit) = target(at, cx, self.from, &[]);
-        let (at, _) = picked(at, &curves, hit.as_ref());
-        let line = self.from.map(|from| Construction::through(from, at, !self.one_way));
-        match line {
-            None if keep => self.from = Some(at),
-            Some(None) if keep => return Outcome::refusal(NO_LINE),
-            Some(Some(line)) if keep => {
-                self.from = None;
-                return Outcome::commit(vec![add(cx, line)]);
-            }
-            _ => {}
-        }
-        let mut parts: Vec<_> =
-            line.flatten().iter().map(|c| paint::construction(c, cx.style.pen, &Place::IDENTITY)).collect();
-        parts.extend(hit.map(|s| crate::mark::mark(&s, cx.units_per_px)));
-        Outcome::draft(Draft { parts, hidden: Vec::new() })
+    fn keep(&mut self, line: Option<Construction>, cx: &mut Cx) -> Outcome {
+        let Some(line) = line else { return Outcome::refusal(NO_LINE) };
+        self.from = None;
+        Outcome::commit(vec![add(cx, line)])
     }
 }
 
-impl Tool for Liner {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => self.abort(),
-            _ => Outcome::default(),
-        }
+impl Steps for Liner {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(self.from)
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, found: Found, take: bool, cx: &mut Cx) -> Outcome {
+        let line = self.from.map(|from| Construction::through(from, found.at, !self.one_way));
+        match line {
+            Some(line) if take => return self.keep(line, cx),
+            None if take => self.from = Some(found.at),
+            _ => {}
+        }
+        let line = line.flatten().map(|c| paint::construction(&c, cx.style.pen, &Place::IDENTITY));
+        shown(found.mark, line)
+    }
+
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Cycle => {
                 self.one_way = !self.one_way;
-                self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+                Heard::Again
             }
             Act::Measure(degrees) if let Some(from) = self.from => {
                 let to = angle::direction(*degrees).map(|along| from + along.vec());
-                match to.and_then(|to| Construction::through(from, to, !self.one_way)) {
-                    Some(line) => {
-                        self.from = None;
-                        Outcome::commit(vec![add(cx, line)])
-                    }
-                    None => Outcome::refusal(NO_LINE),
-                }
+                let line = to.and_then(|to| Construction::through(from, to, !self.one_way));
+                Heard::Done(self.keep(line, cx))
             }
-            _ => Outcome::default(),
+            _ => Heard::Not,
         }
+    }
+
+    fn forget(&mut self) {
+        self.from = None;
+    }
+
+    fn begun(&self) -> bool {
+        self.from.is_some()
     }
 
     fn status(&self) -> Status {
         Status { choice: Some([usize::from(self.one_way), 2]), ..Status::default() }
-    }
-
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
-        (self.from, self.hover) = (None, None);
-        Outcome::clear()
-    }
-
-    fn busy(&self) -> bool {
-        self.from.is_some()
     }
 
     fn talk(&self, _at: &Where) -> Talk {
@@ -144,16 +123,7 @@ impl Tool for Liner {
             true => "Pick where it starts, then its direction · Tab for both ways",
             false => "Pick a point, then the direction · Tab for one way",
         };
-        let step = if self.busy() { Step::Own("Angle") } else { Step::default() };
+        let step = if self.begun() { Step::Own("Angle") } else { Step::default() };
         Talk::new(wants).step(step).is(&["one_way"], "One way", self.one_way)
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    /// The tool snaps on its own; the pad's aids would move the point first.
-    fn aided(&self) -> bool {
-        false
     }
 }

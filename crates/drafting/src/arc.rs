@@ -3,9 +3,9 @@
 use crate::CONTROLS;
 use crate::Command;
 use crate::fields;
-use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::tool::{SAME, add, picked, target};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::tool::{SAME, add};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model;
@@ -18,7 +18,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Part of a circle.",
@@ -102,11 +102,10 @@ fn bow(a: Point2, b: Point2, height: f64) -> Result<Arc, Refusal> {
 struct ArcTool {
     mode: usize,
     refs: Vec<Ref>,
-    hover: Option<Point2>,
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::<ArcTool>::default()
+    hand(ArcTool::default())
 }
 
 impl ArcTool {
@@ -159,74 +158,58 @@ fn over(a: Point2, b: Point2, at: Point2) -> f64 {
     (b - a).cross(at - a) / a.distance(b)
 }
 
-impl ArcTool {
-    fn choose(&mut self, p: Point2, pick: bool, cx: &mut Cx) -> Outcome {
-        let (curves, hit) = target(p, cx, None, &[]);
-        let (at, reference) = picked(p, &curves, hit.as_ref());
-        let Ok(points) = crate::refs::points(&curves, &self.refs, TOL) else { return self.abort() };
-        let mut mark = hit.map(|s| mark::mark(&s, cx.units_per_px));
-        let mut draft = Draft::default();
+impl Steps for ArcTool {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        Takes::Place(None)
+    }
+
+    fn step(&mut self, found: Found, take: bool, cx: &mut Cx) -> Outcome {
+        let Found { at, of, curves, mut mark, .. } = found;
+        let Ok(points) = crate::refs::points(&curves, &self.refs, TOL) else {
+            self.forget();
+            return Outcome::clear();
+        };
+        let mut made = None;
         if let [a, b] = points.as_slice() {
             let arc = self.construct(*a, *b, at).and_then(path);
-            if pick && (arc.is_ok() || cx.aim.exact) {
+            if take && (arc.is_ok() || cx.aim.exact) {
                 return self.keep(arc, cx);
             }
             if let Ok(arc) = arc {
+                // Ended in that direction, not at what is marked.
                 if matches!(self.mode, 1 | 2) && arc.end() != at {
                     mark = None;
                 }
                 let body = ludwig_book::model::Path::new(arc, cx.nib());
-                draft.parts.push(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
+                made = Some(paint::path(&body, cx.style.pen, model::Place::IDENTITY));
             }
-        } else if pick && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {
-            self.refs.push(reference);
-        } else if pick && cx.aim.exact {
+        } else if take && points.first().is_none_or(|a| a.distance(at) > TOL.mm()) {
+            self.refs.push(of);
+        } else if take && cx.aim.exact {
             return Outcome::refusal(SAME);
         }
-        draft.parts.extend(mark);
-        Outcome::draft(draft)
-    }
-}
-
-impl Tool for ArcTool {
-    fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
-        match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
-            Event::Move { p } | Event::Hover { p } => {
-                self.hover = Some(p.at);
-                self.choose(p.at, false, cx)
-            }
-            Event::Cancel => self.abort(),
-            _ => Outcome::default(),
-        }
+        shown(mark, made)
     }
 
-    fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Cycle => {
                 self.mode = (self.mode + 1) % 4;
-                self.refs.clear();
-                self.hover.map_or_else(Outcome::clear, |at| self.choose(at, false, cx))
+                self.forget();
+                Heard::Again
             }
-            Act::Measure(n) => match self.measured(*n, cx) {
-                Some(arc) => self.keep(arc.and_then(path), cx),
-                None => Outcome::default(),
-            },
-            _ => Outcome::default(),
+            Act::Measure(n) => {
+                self.measured(*n, cx).map_or(Heard::Not, |arc| Heard::Done(self.keep(arc.and_then(path), cx)))
+            }
+            _ => Heard::Not,
         }
     }
 
-    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
-        self.abort()
-    }
-
-    fn abort(&mut self) -> Outcome {
+    fn forget(&mut self) {
         self.refs.clear();
-        self.hover = None;
-        Outcome::clear()
     }
 
-    fn busy(&self) -> bool {
+    fn begun(&self) -> bool {
         !self.refs.is_empty()
     }
 
@@ -253,13 +236,5 @@ impl Tool for ArcTool {
             self.mode,
             &["Three points", "Counterclockwise", "Clockwise", "Bow on a chord"],
         )
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
     }
 }
