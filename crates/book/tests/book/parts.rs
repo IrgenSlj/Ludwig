@@ -12,7 +12,7 @@ use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 
-fn p(x: f64, y: f64) -> Point2 {
+pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
@@ -20,19 +20,19 @@ fn sid(id: &str) -> SheetId {
     SheetId(id.into())
 }
 
-fn iid(id: &str) -> ItemId {
+pub fn iid(id: &str) -> ItemId {
     ItemId(id.into())
 }
 
-fn pid(id: &str) -> PartId {
+pub fn pid(id: &str) -> PartId {
     PartId(id.into())
 }
 
-fn st(nonce: u32) -> Stamp {
+pub fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 }
 }
 
-fn line(points: &[Point2]) -> Body {
+pub fn line(points: &[Point2]) -> Body {
     let spans: Vec<Span> = points[1..].iter().map(|&to| Span::Line { to }).collect();
     Body::Path(Path::new(path::Path::new(points[0], &spans, Tol::RESOLUTION).unwrap(), 1.0))
 }
@@ -41,7 +41,7 @@ fn rectangle(a: Point2, b: Point2) -> Body {
     line(&[a, p(b.x, a.y), b, p(a.x, b.y), a])
 }
 
-fn add(id: &str, body: Body) -> Edit {
+pub fn add(id: &str, body: Body) -> Edit {
     Edit::Add { sheet: sid("plan"), id: iid(id), pen: Pen::default(), layer: None, body }
 }
 
@@ -50,7 +50,7 @@ fn places() -> Vec<Frame> {
     (0..6).map(|i| Frame::plan(Point3::new(1350.0 * f64::from(i % 3), 1750.0 * f64::from(i / 3), 0.0))).collect()
 }
 
-fn frame() -> Definition {
+pub fn frame() -> Definition {
     Definition {
         name: "Frame".into(),
         of: sid("plan"),
@@ -65,7 +65,7 @@ fn frame() -> Definition {
     }
 }
 
-fn scene() -> (Book, History) {
+pub fn scene() -> (Book, History) {
     let (mut book, mut h) = (Book::new("Frame"), History::default());
     let sheet = |id: &str, anchor| Edit::AddSheet { id: sid(id), name: id.into(), kind: SheetKind::Paper, anchor };
     let edits = vec![

@@ -1,6 +1,7 @@
 //! Where a part stands: once, or many times over. Each of its places has a number of its own, which it keeps when others are
 //! taken away and which none is given again: what is drawn, measured or said of a place still finds that one.
 
+use crate::about::About;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 
@@ -26,6 +27,8 @@ pub struct PartPlace {
     pub id: PlaceId,
     /// The plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
     pub frame: Frame,
+    /// What is said of this one alone; its part says the rest.
+    pub about: About,
 }
 
 /// The places of a part, in the order they are painted and counted. No two have one number.
@@ -41,7 +44,7 @@ impl Places {
     pub fn add(&mut self, frame: Frame) -> PlaceId {
         let id = PlaceId(self.next);
         self.next = self.next.saturating_add(1);
-        self.all.push(PartPlace { id, frame });
+        self.all.push(PartPlace { id, frame, about: About::default() });
         id
     }
 
@@ -53,6 +56,17 @@ impl Places {
 
     pub fn find(&self, id: PlaceId) -> Option<&PartPlace> {
         self.all.iter().find(|s| s.id == id)
+    }
+
+    /// What one of them says of its own, to change it.
+    pub fn about(&mut self, id: PlaceId) -> Option<&mut About> {
+        self.all.iter_mut().find(|s| s.id == id).map(|s| &mut s.about)
+    }
+
+    /// Whether the same places lie on the same planes, whatever is said of them.
+    pub(crate) fn lie_as(&self, was: &Self) -> bool {
+        let same = |(a, b): (&PartPlace, &PartPlace)| (a.id, a.frame) == (b.id, b.frame);
+        self.len() == was.len() && self.iter().zip(was.iter()).all(same)
     }
 
     /// The number the next one gets, when the places that are there do not tell it.
@@ -71,7 +85,7 @@ impl Places {
                 if places.find(id).is_some() || id.0 == u32::MAX {
                     return Err(Error::new("each place of a part has a number of its own").in_field("id"));
                 }
-                Ok(PartPlace { id, frame: Frame::read(row)? })
+                Ok(PartPlace { id, frame: Frame::read(row)?, about: About::read(&Fields::of(row)?)? })
             };
             let stand = stand().map_err(|e| e.in_element(i))?;
             places.all.push(stand);
@@ -110,7 +124,7 @@ impl From<Vec<Frame>> for Places {
     }
 }
 
-/// A list of planes, each with its `"id"` where that is not its place in the list.
+/// A list of planes, each with its `"id"` where that is not its place in the list, and what it says of its own.
 impl ToJson for Places {
     fn write(&self, out: &mut Out) {
         struct Row<'a>(usize, &'a PartPlace);
@@ -120,6 +134,7 @@ impl ToJson for Places {
                 let mut o = out.obj();
                 o.field_if(stand.id.0 as usize != *i, "id", &stand.id);
                 stand.frame.fields(&mut o);
+                stand.about.fields(&mut o);
             }
         }
         out.list(&self.all.iter().enumerate().map(|(i, s)| Row(i, s)).collect::<Vec<_>>());

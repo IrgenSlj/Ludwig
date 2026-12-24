@@ -2,7 +2,7 @@
 //! holes, how deep it goes or what line it is turned about, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
 //! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
-use crate::about::{About, Props};
+use crate::about::About;
 use crate::edit::EditError;
 use crate::finish::Finish;
 use crate::frame::Frame;
@@ -149,7 +149,8 @@ impl Definition {
 
     /// Whether the same solids stand in the same places, whatever they are called and known by.
     pub fn stands_as(&self, was: &Self) -> bool {
-        *self == Self { name: self.name.clone(), about: self.about.clone(), ..was.clone() }
+        let (name, about) = (self.name.clone(), self.about.clone());
+        self.places.lie_as(&was.places) && *self == Self { name, about, places: self.places.clone(), ..was.clone() }
     }
 
     /// Whether it is made with the part `id`, by way of others too.
@@ -174,8 +175,9 @@ impl Definition {
         if self.name.trim().is_empty() {
             return bad("a part needs a name");
         }
-        if let Some(why) = self.about.props.fault() {
-            return bad(why);
+        self.about.check(book)?;
+        for place in self.places.iter() {
+            place.about.check(book)?;
         }
         if let Some(why) = self.finish.fault() {
             return bad(why);
@@ -301,9 +303,8 @@ impl Definition {
             .field("places", &d.places)
             .field_if(d.places.next().is_some(), "next_place", &d.places.next())
             .field_if(!d.with.is_empty(), "with", &d.with)
-            .field_if(!d.halves.is_empty(), "halves", &d.halves)
-            .field_if(d.about.role.is_some(), "role", &d.about.role)
-            .field_if(!d.about.props.0.is_empty(), "props", &d.about.props);
+            .field_if(!d.halves.is_empty(), "halves", &d.halves);
+        d.about.fields(o);
     }
 }
 
@@ -323,7 +324,7 @@ impl FromJson for Part {
             places: Places::read(f.need("places")?, f.opt("next_place")?).map_err(|e| e.in_field("places"))?,
             with: f.or("with", Vec::new())?,
             halves: f.or("halves", Vec::new())?,
-            about: About { role: f.opt("role")?, props: f.or("props", Props::default())? },
+            about: About::read(&f)?,
         };
         Ok(Self { meta: f.req("meta")?, def })
     }

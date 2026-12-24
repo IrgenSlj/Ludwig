@@ -1,0 +1,135 @@
+//! What can be known of a part (G2, V156), each fact read in one place, and the one question asked of them. A list, a look, a
+//! hatch, a check and a program all ask it, so they mean the same by "all concrete columns".
+//!
+//! A place of a part answers first, where it says something of its own, then the part. What nobody said and the drawing
+//! tells is read from the drawing: a part lies on the layer its outline lies on.
+
+use crate::about::Said;
+use crate::json::{Error, FromJson, Named, Out, ToJson, Value};
+use crate::layer::Layer;
+use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
+
+/// One thing that can be known of a part.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fact {
+    Name,
+    Number,
+    Role,
+    /// By its name in the catalogue.
+    Material,
+    /// By its name.
+    Layer,
+    /// A property, by its name.
+    Prop(String),
+}
+
+/// What of the parts a question wants: each fact with what it has to say, or `None` where it has to say nothing. Without
+/// any it finds every part.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Question(pub Vec<(Fact, Option<Said>)>);
+
+impl Fact {
+    /// What it says of a part at one of its places, or of the part in general.
+    pub fn of(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> Option<Said> {
+        let (own, all) = (place.map(|p| &p.about), &part.def.about);
+        let text = |s: &str| Some(Said::Text(s.to_owned()));
+        match self {
+            Fact::Name => text(&part.def.name),
+            Fact::Number => own.and_then(|a| a.number.as_ref()).or(all.number.as_ref()).and_then(|n| text(n)),
+            Fact::Role => own.and_then(|a| a.role).or(all.role).and_then(|r| text(r.name())),
+            Fact::Material => own.and_then(|a| a.material).or(all.material).and_then(|m| text(m.name())),
+            Fact::Layer => layer(book, part, place).and_then(|l| text(&l.def.name)),
+            Fact::Prop(name) => own.and_then(|a| a.props.get(name)).or(all.props.get(name)).cloned(),
+        }
+    }
+}
+
+/// The layer a part lies on at one of its places: the one that was said, or that of its outline.
+fn layer<'a>(book: &'a Book, part: &Part, place: Option<&PartPlace>) -> Option<&'a Layer> {
+    let live = |id| book.layer(id).filter(|l| !l.meta.deleted);
+    let said = place.and_then(|p| p.about.layer.as_ref()).or(part.def.about.layer.as_ref());
+    said.and_then(live).or_else(|| book.layer_of(book.sheet(&part.def.of)?.item(&part.def.outline)?))
+}
+
+impl Question {
+    /// Whether a part answers it at one of its places.
+    pub fn holds(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> bool {
+        self.0.iter().all(|(fact, wanted)| {
+            let said = fact.of(book, part, place);
+            // A program knows a layer by its id, a person by its name.
+            let by_id = || *fact == Fact::Layer && layer(book, part, place).map(|l| Said::Text(l.id().0)) == *wanted;
+            said == *wanted || (wanted.is_some() && by_id())
+        })
+    }
+}
+
+impl Book {
+    /// The parts a question finds, in the project's order, each with those of its places that answer it.
+    pub fn asked(&self, question: &Question) -> Vec<(PartId, Vec<PlaceId>)> {
+        let at = |part: &Part| {
+            let places = part.def.places.iter().filter(|p| question.holds(self, part, Some(p)));
+            let places: Vec<PlaceId> = places.map(|p| p.id).collect();
+            (!places.is_empty()).then(|| (part.id(), places))
+        };
+        self.parts.iter().filter(|p| !p.meta.deleted).filter_map(at).collect()
+    }
+}
+
+const NAMES: [(&str, Fact); 5] = [
+    ("name", Fact::Name),
+    ("number", Fact::Number),
+    ("role", Fact::Role),
+    ("material", Fact::Material),
+    ("layer", Fact::Layer),
+];
+
+/// `{"role": "column", "material": "LW-CONCRETE", "props": {"Fire rating": null}}`: null is a fact that says nothing.
+impl ToJson for Question {
+    fn write(&self, out: &mut Out) {
+        struct Props<'a>(&'a Question);
+        impl ToJson for Props<'_> {
+            fn write(&self, out: &mut Out) {
+                let mut o = out.obj();
+                for (fact, said) in &self.0.0 {
+                    if let Fact::Prop(name) = fact {
+                        o.field(name, said);
+                    }
+                }
+            }
+        }
+        let mut o = out.obj();
+        for (name, of) in &NAMES {
+            for (_, said) in self.0.iter().filter(|(fact, _)| fact == of) {
+                o.field(name, said);
+            }
+        }
+        o.field_if(self.0.iter().any(|(fact, _)| matches!(fact, Fact::Prop(_))), "props", &Props(self));
+    }
+}
+
+impl FromJson for Question {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let fields = |v: &Value| match v {
+            Value::Obj(fields) => Ok(fields.clone()),
+            _ => Err(Error::expected("facts by name", v)),
+        };
+        let said = |name: &str, v: &Value| <Option<Said>>::read(v).map_err(|e| e.in_field(name));
+        let mut asked = Vec::new();
+        for (key, v) in &fields(v)? {
+            if key == "props" {
+                for (name, v) in fields(v).map_err(|e| e.in_field(key))? {
+                    asked.push((Fact::Prop(name.clone()), said(&name, &v)?));
+                }
+                continue;
+            }
+            // Passed over, a fact that is misspelt would find every part.
+            let known = NAMES.iter().find(|(name, _)| name == key);
+            let (_, fact) = known.ok_or_else(|| Error::new(format!("no part is asked for its `{key}`")))?;
+            asked.push((fact.clone(), said(key, v)?));
+        }
+        // In one order, however it was written.
+        let place = |fact: &Fact| NAMES.iter().position(|(_, of)| of == fact).unwrap_or(NAMES.len());
+        ludwig_math::sorted::sort_by(&mut asked, |a, b| place(&a.0).cmp(&place(&b.0)));
+        Ok(Self(asked))
+    }
+}

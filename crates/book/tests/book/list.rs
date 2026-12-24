@@ -135,6 +135,7 @@ fn door(id: &str, places: usize, fire: Option<&str>) -> Edit {
     def.about = About {
         role: Some(Role::Door),
         props: Props(fire.map(|f| ("Fire rating".to_owned(), Said::Text(f.into()))).into_iter().collect()),
+        ..About::default()
     };
     made((id, def))
 }

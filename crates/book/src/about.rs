@@ -1,7 +1,11 @@
-//! What a part is and what is known of it (K2e): its role in the building, and properties by name. No solid is made of
-//! them; a person, an agent and a list of parts read them.
+//! What a part is and what is known of it (K2e, G2): a number, its role in the building, its material, its layer, and
+//! properties by name. No solid is made of them. What a fact says is read by [`crate::facts`].
 
-use crate::json::{Error, FromJson, Out, ToJson, Value, names};
+use crate::edit::EditError;
+use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
+use crate::layer::LayerId;
+use crate::model::Book;
+use ludwig_material::catalogue::Material;
 
 /// What a part is in the building.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,10 +51,51 @@ pub enum Said {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Props(pub Vec<(String, Said)>);
 
+/// What is said of a part, or of one of its places where that differs from its part.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct About {
+    /// What it is known by on the drawings and in the lists, as "D-04".
+    pub number: Option<String>,
     pub role: Option<Role>,
+    pub material: Option<Material>,
+    /// The layer it lies on where that is not its outline's.
+    pub layer: Option<LayerId>,
     pub props: Props,
+}
+
+impl About {
+    /// Whether the book can take it. A layer that is gone since is no fault: the part is on its outline's again.
+    pub(crate) fn check(&self, book: &Book) -> Result<(), EditError> {
+        if self.number.as_ref().is_some_and(|n| n.trim().is_empty() || n.trim() != n) {
+            return Err(EditError::Invalid("a part's number says something, or is taken away"));
+        }
+        if let Some(why) = self.props.fault() {
+            return Err(EditError::Invalid(why));
+        }
+        match &self.layer {
+            Some(id) if book.layer(id).is_none() => Err(EditError::NoLayer(id.clone())),
+            _ => Ok(()),
+        }
+    }
+
+    /// Writes what is said into the record of the part or the place.
+    pub(crate) fn fields(&self, o: &mut Obj) {
+        o.field_if(self.number.is_some(), "number", &self.number)
+            .field_if(self.role.is_some(), "role", &self.role)
+            .field_if(self.material.is_some(), "material", &self.material)
+            .field_if(self.layer.is_some(), "layer", &self.layer.as_ref().map(|l| &l.0))
+            .field_if(!self.props.0.is_empty(), "props", &self.props);
+    }
+
+    pub(crate) fn read(f: &Fields) -> Result<Self, Error> {
+        Ok(Self {
+            number: f.opt("number")?,
+            role: f.opt("role")?,
+            material: f.opt("material")?,
+            layer: f.opt("layer")?.map(LayerId),
+            props: f.or("props", Props::default())?,
+        })
+    }
 }
 
 impl Props {

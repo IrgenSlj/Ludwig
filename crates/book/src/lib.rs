@@ -34,6 +34,7 @@ pub mod dimension;
 pub mod dxf;
 pub mod edit;
 pub mod eye;
+pub mod facts;
 pub mod family;
 pub mod finish;
 pub mod format;
