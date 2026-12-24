@@ -154,8 +154,7 @@ fn agrees(first: &Upright, steps: &[(Upright, Join)], place: &Transform, whole: 
         let all = [Join::Union, Join::Cut, Join::Common].map(|h| volume(join(&now, &tool, h)));
         for e in all.iter().filter_map(|v| v.as_ref().err()) {
             // Shapes in no special place meet a corner to a millionth of a mm once in many thousands.
-            let hair = !whole && matches!(e, Refusal::Lost { .. });
-            prop_assert!(hair || matches!(e, Refusal::Unsound { .. }), "{e} after {taken:?}, with {u:?}");
+            prop_assert!(matches!(e, Refusal::Unsound { .. }), "{e} after {taken:?}, with {u:?}");
             if !whole {
                 return Err(TestCaseError::reject("a hair apart"));
             }
@@ -407,9 +406,9 @@ fn a_sliver_has_a_side() {
 }
 
 /// A box whose corner stands four millionths of a mm outside a pin, which the random test above found. The piece between
-/// them is too narrow to tell its side, so a join is refused by name, and never wrong.
+/// them is too narrow for a side of its own: the corner is taken to be on the pin.
 #[test]
-fn a_corner_a_hair_off_a_pin_is_refused_by_name() {
+fn a_corner_a_hair_off_a_pin_is_joined() {
     let first = Upright {
         plan: Plan::Pin { x: 6.380_459_238_773_806, y: 0.593_251_836_217_692_6, r: 1.053_160_100_943_759_2 },
         z: (0.01, 3.01),
@@ -426,8 +425,39 @@ fn a_corner_a_hair_off_a_pin_is_refused_by_name() {
         [first, Upright { plan: wall, z: (0.756_465_423_151_996_5, 1.01) }, Upright { plan: block, z: (0.01, 1.01) }]
             .map(|u| Body::new(u.draft()).unwrap());
     let both = join(&first, &wall, Join::Union).unwrap().body;
-    for how in [Join::Union, Join::Cut, Join::Common] {
-        let made = join(&both, &block, how);
-        assert!(matches!(made, Err(Refusal::Lost { .. })), "{:?}", made.map(|j| j.body.measures()));
+    near_a_corner(&both, &block, 4e-6).unwrap();
+}
+
+/// Two bodies with a corner of the second `gap` from the face of the first: what they make together and what they have in common
+/// add up to the two. Cut away, the second leaves a solid too, or within a hair of the face one that touches itself there.
+fn near_a_corner(one: &Body, two: &Body, gap: f64) -> Result<(), String> {
+    let of = |b: &Body| b.measures().volume;
+    let made = |how| join(one, two, how).map(|j| of(&j.body));
+    let (all, common) = (made(Join::Union), made(Join::Common));
+    let (all, common) = (all.map_err(|e| format!("together: {e}"))?, common.map_err(|e| format!("in common: {e}"))?);
+    let cut = match made(Join::Cut) {
+        Err(Refusal::Unsound { .. }) if gap.abs() < 2e-5 => of(one) - common,
+        cut => cut.map_err(|e| format!("cut: {e}"))?,
+    };
+    let off = (all + common - of(one) - of(two)).abs().max((cut + common - of(one)).abs());
+    if off < 1e-3 { Ok(()) } else { Err(format!("{off} mm³ off")) }
+}
+
+/// However near a corner stands to a round face, inside it or outside.
+#[test]
+fn a_corner_at_any_distance_from_a_pin_joins() {
+    let pin = Body::new(pin(0.0, 0.0, 10.0, 0.0, 30.0)).unwrap();
+    let mut refused = vec![];
+    for k in 0..=60 {
+        let gap = 1e-7 * 10f64.powf(0.1 * f64::from(k));
+        for gap in [gap, -gap] {
+            for (x, y) in [(0.6, 0.8), (0.28, 0.96)].map(|(x, y)| (x * (10.0 + gap), y * (10.0 + gap))) {
+                let block = Body::new(prism(&rect(x - 25.0, y - 25.0, x, y), &[], 5.0, 20.0)).unwrap();
+                if let Err(why) = near_a_corner(&pin, &block, gap) {
+                    refused.push(format!("{gap:e} from the pin at {x:.1}, {why}"));
+                }
+            }
+        }
     }
+    assert!(refused.is_empty(), "{refused:#?}");
 }

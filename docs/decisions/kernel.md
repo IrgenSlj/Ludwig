@@ -345,3 +345,14 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   **Closed 2026-12-22 (K2a)** on our own kernel, which says what made each face. The comparison kernels still match
   by surface and report such faces as ambiguous.
   Revisit the naming scheme when a new operation cannot express its history through the adapter.
+
+## Parts a hair apart touch, where a join else has no answer (X19, 2026-12-24)
+
+- Two parts touch when they are no farther apart than their tolerances together, 2 millionths of a mm as a rule. Where a join ends in a face
+  without a side, or in a body whose parts lie nearer than that, it looks once more and takes parts up to 0.00001 mm farther
+  apart as touching. The body made says so: its corner there is that loose. Every check of a body still judges it.
+- A corner at any distance from a pin, 0.1 millionth of a mm to 0.1 mm, inside or outside, joins. Cut away within that hair, it may leave a body that
+  touches itself in a line or a point: that is no solid, and is refused as such.
+- **Rejected:** a narrow piece that takes the side of its neighbours (the plan's first idea, tried): the side was found, but the sliver itself
+  is thinner than a body can hold, so the join was refused one step later. A looser tolerance for every join: it would close real gaps.
+- **Would reverse:** a model at true size with parts meant to stand less than 0.00001 mm apart.

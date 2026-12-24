@@ -12,6 +12,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Kernel, base maths and materials: [decisions/kernel.md](decisions/kernel.md)
 
+- Parts a hair apart touch, where a join else has no answer (X19, 2026-12-24)
 - G7, one way to write a curve between 2D and 3D: its receipt (V155, 2026-12-24)
 - Accepted: kernel provenance
 - Accepted direction: modeling kernel

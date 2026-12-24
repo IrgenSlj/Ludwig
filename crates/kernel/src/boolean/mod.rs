@@ -125,11 +125,25 @@ struct Kept {
     source: (Operand, usize),
 }
 
+/// How much farther apart two parts may be and still touch, mm, where the pieces between them are else too narrow for a body.
+const HAIR: f64 = 10.0 * RESOLUTION;
+
 /// Joins two bodies.
+///
+/// Parts farther apart than their tolerances do not touch. Where they are so by a hair, what lies between is too narrow to have
+/// a side or to stand in a body: then they are looked at once more, and touch. The body made is as loose there as that hair.
 pub fn join(first: &Body, second: &Body, how: Join) -> Result<Joined, Refusal> {
     let sides = [Parts::new(first), Parts::new(second)];
-    let contacts = contacts(&sides)?;
-    let mut split = split(&sides, &contacts)?;
+    joined_at(&sides, how, 0.0).or_else(|refusal| match refusal {
+        Refusal::Lost { .. } => joined_at(&sides, how, HAIR),
+        Refusal::Unsound { fault: Fault::Meet { .. }, .. } => joined_at(&sides, how, HAIR).map_err(|_| refusal),
+        _ => Err(refusal),
+    })
+}
+
+fn joined_at(sides: &[Parts; 2], how: Join, hair: f64) -> Result<Joined, Refusal> {
+    let contacts = contacts(sides, hair)?;
+    let mut split = split(sides, &contacts)?;
     let mut kept = vec![];
     for s in 0..2 {
         for f in 0..sides[s].body.faces.len() {

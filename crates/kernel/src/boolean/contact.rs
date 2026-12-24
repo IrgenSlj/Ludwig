@@ -31,7 +31,8 @@ pub(super) struct Contacts {
     pub faces: Vec<[usize; 2]>,
 }
 
-pub(super) fn contacts(sides: &[Parts; 2]) -> Result<Contacts, Refusal> {
+/// Where the two touch: parts no farther apart than their tolerances together and `hair` more.
+pub(super) fn contacts(sides: &[Parts; 2], hair: f64) -> Result<Contacts, Refusal> {
     let node = |s: usize, v: usize| {
         let mut on = [None; 2];
         on[s] = Some(On::Vertex(v));
@@ -40,9 +41,9 @@ pub(super) fn contacts(sides: &[Parts; 2]) -> Result<Contacts, Refusal> {
     let count = [0, 1].map(|s| sides[s].body.vertices.len());
     let nodes = (0..count[0]).map(|v| node(0, v)).chain((0..count[1]).map(|v| node(1, v))).collect();
     let of = [(0..count[0]).collect(), (count[0]..count[0] + count[1]).collect()];
-    let mut c = Finder { sides, found: Contacts { nodes, of, faces: vec![] } };
+    let mut c = Finder { sides, hair, found: Contacts { nodes, of, faces: vec![] } };
     let parts = [sides[0].boxes(), sides[1].boxes()];
-    let boxes = [0, 1].map(|s: usize| parts[s].iter().map(|p| p.1).collect::<Vec<_>>());
+    let boxes = [0, 1].map(|s: usize| parts[s].iter().map(|p| p.1.expand(0.5 * hair)).collect::<Vec<_>>());
     let mut pairs: Vec<[On; 2]> =
         close(&boxes[0], &boxes[1]).into_iter().map(|(i, j)| [parts[0][i].0, parts[1][j].0]).collect();
     // The pairs come in the order of the parts, and equal ones keep it.
@@ -55,6 +56,7 @@ pub(super) fn contacts(sides: &[Parts; 2]) -> Result<Contacts, Refusal> {
 
 struct Finder<'a, 'b> {
     sides: &'a [Parts<'b>; 2],
+    hair: f64,
     found: Contacts,
 }
 
@@ -69,12 +71,12 @@ impl Finder<'_, '_> {
 
     /// A place where a part of each body meets the other's.
     fn node(&mut self, at: Point3, on: [On; 2]) {
-        let tol = self.sides[0].tol(on[0]).max(self.sides[1].tol(on[1]));
+        let tol = self.sides[0].tol(on[0]).max(self.sides[1].tol(on[1])) + self.hair;
         self.found.nodes.push(Node { at, tol, on: on.map(Some) });
     }
 
     fn pair(&mut self, pair: [On; 2]) -> Result<(), Refusal> {
-        let limit = self.sides[0].tol(pair[0]) + self.sides[1].tol(pair[1]);
+        let limit = self.sides[0].tol(pair[0]) + self.sides[1].tol(pair[1]) + self.hair;
         match pair {
             [On::Vertex(v), On::Vertex(w)] => self.corners(v, w, limit),
             [On::Vertex(v), _] => self.corner(0, v, pair, limit),
@@ -108,7 +110,7 @@ impl Finder<'_, '_> {
         self.found.of[1][w] = v;
         let node = &mut self.found.nodes[v];
         node.on[1] = Some(On::Vertex(w));
-        node.tol = node.tol.max(b.tol.mm());
+        node.tol = node.tol.max(b.tol.mm()) + self.hair;
         Ok(())
     }
 
@@ -131,7 +133,7 @@ impl Finder<'_, '_> {
             None => {
                 self.found.nodes[node].on[1 - s] = Some(on);
                 let tol = &mut self.found.nodes[node].tol;
-                *tol = tol.max(self.sides[1 - s].tol(on));
+                *tol = tol.max(self.sides[1 - s].tol(on)) + self.hair;
                 Ok(())
             }
         }

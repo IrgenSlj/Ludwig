@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: X19, a corner a hair off a pin.** The seven groups G1 to G7, the small comments SC1 to SC4, and X17 and X18 are done. The groups' receipts are in the
+- **Next step: O11, Ludwig's own file.** The seven groups G1 to G7, the small comments SC1 to SC4 and the faults X17 to X19 are done. The groups' receipts are in the
   decisions of [the views](docs/decisions/views.md), [the data](docs/decisions/data.md), [the agent](docs/decisions/agent.md), [the pad](docs/decisions/pad.md) and [the kernel](docs/decisions/kernel.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -56,12 +56,10 @@ sections 2 to 5 in order.
 
 ### 2. Faults
 
-Those of the review (X1 to X7) and the slow meetings of curves (X17, X18) are mended. `crates/cli/tests/cli/odd_input.rs` now feeds the whole program random calls,
+Those of the review (X1 to X7), the slow meetings of curves (X17, X18) and the corner a hair off a pin (X19) are mended. `crates/cli/tests/cli/odd_input.rs` now feeds the whole program random calls,
 damaged books and damaged DXF, some in every run and 400,000 in the nightly one; what it finds comes here first.
 
-| Step | Fault | Done when |
-|---|---|---|
-| X19 | A join is refused where a piece is too narrow to tell its side: a box's corner 4 millionths of a mm outside a pin (`31ece262`) | The piece takes its side from its neighbours: over an edge of its own body that lies off the other body, the side stays, and all neighbours agree or it is refused. `a_corner_a_hair_off_a_pin_is_refused_by_name` becomes a join, and the random test accepts no such refusal. Not urgent |
+None is open.
 
 ### 3. Joints: the engines, the agent, the command line and the window
 
