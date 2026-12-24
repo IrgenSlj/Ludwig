@@ -94,7 +94,7 @@ try {
   if (process.env.SHOT3) (await import('node:fs')).writeFileSync(process.env.SHOT3, Buffer.from(await tab.shot(), 'base64'));
   await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
   await until(tab, switches, (v) => v === 'Beyond the cut,Hidden lines', 'one tap shows the cut alone');
-  check((await on(tab, cut)) === RAILS && (await on(tab, seen)) === 0, `section: the cut alone: ${await on(tab, cut)}`);
+  check((await on(tab, cut)) === '1180,0,1380,90 -70,0,-30,90' && (await on(tab, seen)) === 0, `section: the cut alone: ${await on(tab, cut)}`);
   await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
   await until(tab, seen, (n) => n === 2, 'section: and one brings back what lies beyond');
   await tab.click(...(await on(tab, viewKey, 'Frame')));
@@ -140,6 +140,20 @@ try {
   for (let i = 0; i < 3 && !(ms < 8); i++) ms = Math.min(ms, await round());
   if (process.env.SHOWN) console.log(`a change and its cut take ${ms.toFixed(2)} ms`);
   check(ms < 8, `section: a change and its cut take ${ms.toFixed(2)} ms`);
+
+  // The key in the sheet's settings lays the page's view out: 1:5 is the largest scale at which it fits.
+  await on(tab, send, { do: 'select', sheet: await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Sheet 1').id) });
+  await on(tab, () => document.querySelector('#layers.on') || document.querySelector('#foot [title^=Layers]').click());
+  const inHand = () => document.querySelector('.sheet:not(.layer).on')?.textContent ?? '';
+  await until(tab, inHand, (t) => t.includes('Sheet 1'), 'section: the sheet is listed');
+  await on(tab, () => document.querySelector('.sheet:not(.layer).on .edit').click());
+  const layOut = () => [...document.querySelectorAll('#sheet-settings [aria-label=Views] button')].map((b) => b.textContent).join();
+  await until(tab, layOut, (t) => t === 'Lay out', 'section: its settings have the key');
+  await on(tab, () => document.querySelector('#sheet-settings [aria-label=Views] button').click());
+  const scales = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').items
+    .filter((i) => i.body.kind === 'view' && !i.meta.deleted).map((i) => i.body.scale).join();
+  await until(tab, scales, (s) => s === '5', 'section: laid out, its view is at 1:5');
+  if (process.env.SHOT4) (await import('node:fs')).writeFileSync(process.env.SHOT4, Buffer.from(await tab.shot(), 'base64'));
 
   const before = await on(tab, cut);
   await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change

@@ -29,6 +29,7 @@ mod kept_view;
 mod label;
 mod lamp;
 mod laser;
+mod lay_out;
 mod layers;
 mod move_edge;
 mod new_page;

@@ -3,6 +3,19 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## Views lay themselves out on a page (V161, G1, 2026-12-24)
+
+- **Decision:** "Lay out views" (`lay_out`) puts the page's views, or on a page without one all plans, sections and elevations, in reading
+  order at one scale: the largest standard one at which all are clear of each other, the edges, the title block and the lists. By hand it is a
+  key in the sheet's settings. It is one step for undo, and run again it moves the same views and makes no second ones.
+- **Rows.** A row starts with the next drawing. Beside it stand the first that fit, one over the other where the first is high, as short
+  elevations beside a plan. Single drawings of a row have the ground, z = 0, at one height.
+- **A scale asked for is kept or refused,** and the refusal names the largest that fits. Nothing is laid off the page.
+- **Decided without the owner:** 10 mm at least and 40 mm at most between two drawings; what is over is left round them all.
+- **Rejected:** the fixed places of a projection, with the elevations folded round the plan (a long house then takes twice the paper); every
+  order tried for the best fit (a new drawing would move all the others).
+- **Evidence:** `lay_out.rs` (drafting), `tools/pad-check/section.mjs`.
+
 ## A placed view says its name and its scale (V160, G1, 2026-12-24)
 
 - **Decision (the owner's answer, 2026-12-24):** a newly placed view writes the figure's name and 1:N under what it shows. It is taken off or

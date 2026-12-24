@@ -77,8 +77,8 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V157 | An agent opens any view freely; what it changes on a sheet that is not open waits for a yes (owner, 2026-12-24) | PLAN G4 |
 | V158 | Touch means a tablet with fingers, and a phone: no pen and no hovering needed (owner, 2026-12-24) | PLAN G5 |
 | V159 | Every section and elevation of an older file takes the new look when the file is opened (owner, 2026-12-24) | Done 2026-12-24, PLAN G1 |
-| V160 | A placed view writes its name and scale under itself, on for new views (owner, 2026-12-24) | PLAN G1 |
-| V161 | The Farnsworth House's drawings are issued on one A1 sheet (owner, 2026-12-24) | PLAN FH1 |
+| V160 | A placed view writes its name and scale under itself, on for new views (owner, 2026-12-24) | Built 2026-12-24 (decision "A placed view says its name and its scale") |
+| V161 | The Farnsworth House's drawings are issued on one A1 sheet (owner, 2026-12-24) | Done 2026-12-24: a plan, the section through the stairs and four elevations, at 1:100, as the house with its terrace is 30 m long (`crates/cli/tests/house/drawings.rs`) |
 | V162 | A cut part is hatched by its material (owner, 2026-12-24) | PLAN G2 |
 | V163 | When the first three hand tools come out equal and no slower, the other 36 follow without a further word (owner, 2026-12-24) | PLAN G5 |
 | V164 | A project opens in the 3D look it has today; the four looks are chosen in the view (owner, 2026-12-24) | PLAN VC2 |

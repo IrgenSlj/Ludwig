@@ -5,7 +5,7 @@ use crate::beside::Made;
 use crate::model::{Body, Book, Item, Note, Sheet};
 use crate::pen::Size;
 use crate::placed;
-use crate::title::ratio;
+use crate::scale::ratio;
 use crate::{Point2, Vec2};
 
 /// How high the name and the scale are lettered, in mm.
@@ -15,7 +15,13 @@ const SCALE: f64 = 2.5;
 const UNDER: f64 = 5.0;
 const APART: f64 = 4.0;
 /// How far under what a view shows its title reaches.
-pub(crate) const REACH: f64 = UNDER + NAME;
+const REACH: f64 = UNDER + NAME;
+
+/// What the title of a view at 1:`scale` takes up under it, in mm on paper.
+pub fn size(name: &str, scale: f64) -> Vec2 {
+    let wide = |text: String, height| Note::standing(text, Point2::ORIGIN, height).extent.x;
+    Vec2::new(wide(name.to_owned(), NAME) + APART + wide(ratio(scale), SCALE), REACH)
+}
 
 /// The titles of the views on `sheet` as items on it, in the order of the views.
 pub(crate) fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {

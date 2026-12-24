@@ -10,7 +10,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::LayerDef;
-use ludwig_book::model::{Anchor, SheetId};
+use ludwig_book::model::{Anchor, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::pen::Dash;
 use ludwig_book::placed::{self, Seen};
@@ -67,8 +67,9 @@ pub(crate) fn make(cx: &mut Cx, kind: &Kind, frame: Frame, name: Option<String>)
     let name = named(cx, kind.name, name)?;
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
     let add = Edit::AddView { id: id.clone(), name, frame, shows: kind.shows };
-    // Under all others: a book opens on the topmost sheet.
-    Ok(vec![add, Edit::MoveSheet { sheet: id, above: None }])
+    // Over the views made before it and under all else: a book opens on the topmost sheet.
+    let before = cx.book.sheets.iter().take_while(|s| section::follows(s)).last();
+    Ok(vec![add, Edit::MoveSheet { sheet: id, above: before.map(Sheet::id) }])
 }
 
 /// The one layer for all the hidden lines of the project, so one tap shows or hides them; none when it is there.

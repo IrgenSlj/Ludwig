@@ -66,9 +66,14 @@ try {
     call('line', { refs: [[0, 0], [2000, 0]] });
     const plan = pad.chrome().sheet;
     send({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
-    call('place_view', { figure: plan, scale: 50, middle: [0, 0] });
+    call('place_view', { figure: plan, scale: 50, middle: [200, 150] });
     send({ do: 'pick', tool: 'select' });
     document.querySelector('#foot [title^=Layers]').click();
+    // Where the middle of the line is on screen: well inside the page, whose corner is 0, 0.
+    window.middle = () => {
+      const [a, , , d, e, f] = window.pad.pad.view();
+      return [a * 200 + e, d * 150 + f];
+    };
   });
   await wait(60);
   // A view of the left half of its line: the painter shows no ink past the middle of the line, and all of it again after.
@@ -79,7 +84,7 @@ try {
   };
   const halves = () => {
     const canvas = document.querySelector('canvas'), k = canvas.width / canvas.clientWidth;
-    const [, , , , x, y] = window.pad.pad.view();
+    const [x, y] = window.middle();
     const dark = (from) => {
       const { data } = canvas.getContext('2d').getImageData((x + from) * k, (y - 3) * k, 40 * k, 6 * k);
       return data.some((v, i) => i % 4 === 0 && v < 200); // a 0.25 mm line is under a pixel wide, so grey
@@ -95,7 +100,7 @@ try {
   // A new page prints in black, whatever its layer's colour, and as drawn once it is told so: on screen what prints.
   const red = () => {
     const canvas = document.querySelector('canvas'), k = canvas.width / canvas.clientWidth;
-    const [, , , , x, y] = window.pad.pad.view();
+    const [x, y] = window.middle();
     const { data } = canvas.getContext('2d').getImageData((x + 10) * k, (y - 3) * k, 40 * k, 6 * k);
     return data.some((v, i) => i % 4 === 0 && v - data[i + 2] > 60);
   };
@@ -126,8 +131,8 @@ try {
   await until(tab, settings, (rows) => rows.includes('Prints') && rows.includes('The rest'), 'the settings say how it prints');
   await on(tab, press, 'Touch a thing', '#sheet-settings');
   const [lineX, lineY] = await on(tab, () => {
-    const r = document.querySelector('#pad').getBoundingClientRect(), v = window.pad.pad.view();
-    return [r.left + v[4] + 20, r.top + v[5]];
+    const r = document.querySelector('#pad').getBoundingClientRect(), [x, y] = window.middle();
+    return [r.left + x + 20, r.top + y];
   });
   await tab.click(lineX, lineY);
   const said = () => [...document.querySelectorAll('#sheet-settings .note')].map((n) => n.textContent).join(' ');
@@ -147,7 +152,7 @@ try {
   await on(tab, () => window.pad.send({ do: 'undo' }));
   await on(tab, () => document.querySelector('#foot [title^=Layers]').click());
 
-  const [, , , , x, y] = await on(tab, () => [...window.pad.pad.view()]);
+  const [x, y] = await on(tab, () => window.middle());
   await tab.click(x, y);
   await on(tab, open);
   const heading = () => document.querySelector('.strata').previousElementSibling.textContent;

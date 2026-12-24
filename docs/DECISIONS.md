@@ -53,6 +53,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Views of the building: [decisions/views.md](decisions/views.md)
 
+- Views lay themselves out on a page (V161, G1, 2026-12-24)
 - A placed view says its name and its scale (V160, G1, 2026-12-24)
 - A page starts at 0, 0 and lies on no other (V155, G1, 2026-12-24)
 - A view is one record (V155, G1, 2026-12-24)

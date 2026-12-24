@@ -56,6 +56,7 @@ const ROWS: &[(&str, &[&str])] = &[
     ("layer", &["layer", "name", "kind", "weight", "dash", "colour", "hidden", "locked", "items", "view", "remove"]),
     ("view", &["kept", "stand", "name", "remove", "beyond", "hidden_lines"]),
     ("place_view", &["figure", "scale", "middle", "within", "titled", "view"]),
+    ("lay_out", &["figures", "scale"]),
     ("part_list", &["role", "at", "remove"]),
     ("make_block", &["items", "base", "name"]),
     ("place_block", &["block", "at", "degrees", "size", "mirrored", "type", "values"]),
@@ -123,7 +124,11 @@ const FIELDS: &[(&str, &str)] = &[
     ),
     (
         "scale",
-        r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale."}"#,
+        r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale. For lay_out omit it: the largest standard scale at which all views fit."}"#,
+    ),
+    (
+        "figures",
+        r#"{"type":"array","items":{"type":"string"},"minItems":1,"description":"The ids of the drawings to lay out, in their order, beside the views on the page. Omit for the page's own views, or on a page without one for all sections, elevations and floor plans."}"#,
     ),
     (
         "figure",

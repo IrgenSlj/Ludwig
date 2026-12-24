@@ -29,6 +29,7 @@ mod kept_view;
 mod label;
 mod lamp;
 mod laser;
+mod lay_out;
 mod layers;
 mod look;
 pub mod mark;
@@ -84,7 +85,7 @@ fn polyline() -> Box<dyn Tool> {
 }
 
 /// Drafting catalogue entries for precise drawing and transforms.
-pub static ENTRIES: [Entry; 67] = [
+pub static ENTRIES: [Entry; 68] = [
     Entry {
         id: "line",
         cmd: &shared::LINE,
@@ -695,6 +696,13 @@ pub static ENTRIES: [Entry; 67] = [
             makes: None,
             call: Some(Call::new(place_view::call, r#"{"figure":"plan","scale":50,"middle":[105,150]}"#)),
         }),
+        medium: None,
+    },
+    Entry {
+        id: "lay_out",
+        cmd: &ludwig::LAY_OUT,
+        name: "Lay out views",
+        kind: Kind::Instant(Call::new(lay_out::call, r#"{"figures":["plan"],"scale":100}"#)),
         medium: None,
     },
     Entry {

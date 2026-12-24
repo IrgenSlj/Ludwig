@@ -651,6 +651,8 @@ acceptance.command({ do: 'home' });
 acceptance.command({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
 acceptance.command({ do: 'look', sheet: acceptance.chrome().sheet, format: 'A4', landscape: false });
 acceptance.command({ do: 'scale', sheet: acceptance.chrome().sheet, n: 50 });
+// The page opened fitted; at its printed size 4 px are 1 mm, so each click is on a round number.
+acceptance.command({ do: 'home' });
 let acceptanceTime = 0;
 const gesture = (tool, points) => {
   acceptance.command({ do: 'pick', tool });
@@ -662,23 +664,23 @@ const gesture = (tool, points) => {
     acceptance.tick(acceptanceTime += 700);
   }
 };
-gesture('polyline', [[-10, 10], [-10, -10], [10, -10]]);
-gesture('line', [[10, 10], [10, -16]]);
+gesture('polyline', [[90, 160], [90, 140], [110, 140]]);
+gesture('line', [[110, 160], [110, 134]]);
 acceptance.command({ do: 'cancel' });
-gesture('arc', [[10, 10], [0, 20], [-10, 10]]);
-gesture('circle', [[0, 0], [4, 0]]);
-gesture('dimension', [[0, -10], [-10, -10], [0, -20]]);
-gesture('trim', [[10, -14]]);
+gesture('arc', [[110, 160], [100, 170], [90, 160]]);
+gesture('circle', [[100, 150], [104, 150]]);
+gesture('dimension', [[100, 140], [90, 140], [100, 130]]);
+gesture('trim', [[110, 136]]);
 
 const reopenedArch = await drafting(60, analysis);
 reopenedArch.command({ do: 'load', book: acceptance.book() });
 const archItems = JSON.parse(reopenedArch.book()).sheets.at(-1).items.filter(i => !i.meta.deleted);
 const archDimension = archItems.find(i => i.body.kind === 'dimension')?.body;
-check(archItems.length === 5 && bits(archItems[1].body.spans[0].to) === bits([10, -10]),
+check(archItems.length === 5 && bits(archItems[1].body.spans[0].to) === bits([110, 140]),
   'N11: one trim closes the right edge');
-check(bits(archDimension?.a) === bits([0, -10]) && archDimension?.a_on?.curve.item === archItems[0].meta.id
+check(bits(archDimension?.a) === bits([100, 140]) && archDimension?.a_on?.curve.item === archItems[0].meta.id
   && archDimension?.a_on?.curve.span === 1 && archDimension.text === '500', 'N11: the saved bottom midpoint still measures 500 mm');
-const rims = reopenedArch.call({ id: 'boundary', args: { at: [7, 0] } }).made;
+const rims = reopenedArch.call({ id: 'boundary', args: { at: [107, 150] } }).made;
 check(rims.length === 2 && Math.abs(rims[0].length - (60 + 10 * Math.PI)) < 1e-8
   && Math.abs(rims[1].length - 8 * Math.PI) < 1e-8, 'N11: the reopened arch and hole have exact perimeters');
 const files = new Files(readFileSync(new URL('../../apps/pad/files.wasm', import.meta.url)));

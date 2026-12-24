@@ -103,6 +103,7 @@ export class SheetSettings {
       ...(s.layers ? familyRows(sh, (cmd) => this.block(sh, cmd)) : []),
       ...(sized && sh.page ? this.title(sh) : []),
       ...(s.prints && sh.lists ? [this.lists(sh)] : []),
+      s.layers && sized && sh.page && !sh.scale && s.sheets.some((v) => v.figure) ? this.views(sh) : null,
       actions([
         trace
           ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
@@ -217,6 +218,12 @@ export class SheetSettings {
   lists(sh) {
     const kinds = sh.lists.map((l) => ({ value: l, text: l.name, pressed: l.on }));
     return keys('Lists', kinds, (l) => this.send({ do: 'row', id: 'part_list', sheet: sh.id, args: { role: l.role, remove: l.on } }));
+  }
+
+  /** Every drawing of the building on the page, or its own views in order again. */
+  views(sh) {
+    const title = 'All views of this page, or every section, elevation and floor plan, at the largest scale that fits';
+    return keys('Views', [{ text: 'Lay out', title }], () => this.send({ do: 'row', id: 'lay_out', sheet: sh.id, args: {} }));
   }
 
   /** The strip at the page's bottom right: on or off, and its words. The title is the sheet's name. */

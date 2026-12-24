@@ -93,6 +93,10 @@ pub static PRINT_LOOK: C =
 pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant).alias("LA").needs(Needs::WRITE);
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C = op("place_view", "Place view", F::Sheet, T::Draw, "PV");
+/// Lays the page's views out, or all sections, elevations and floor plans, at the largest scale at which they fit. By hand it
+/// is a key in the sheet's settings.
+pub static LAY_OUT: C =
+    C::new("lay_out", "Lay out views", F::Sheet, T::Make, L::Instant).alias("LOV").needs(Needs::WRITE);
 /// Lists the parts of a role on the page, with their size, count and properties; the list follows the model.
 pub static PART_LIST: C = op("part_list", "List of parts", F::Sheet, T::Draw, "PT");
 /// Cuts the parts along a line of a figure, and shows what lies beyond the cut: a figure of its own, which follows them and a
@@ -202,6 +206,7 @@ pub static ROWS: &[&C] = &[
     &PRINT_LOOK,
     &LAYER,
     &PLACE_VIEW,
+    &LAY_OUT,
     &PART_LIST,
     &MAKE_BLOCK,
     &PLACE_BLOCK,

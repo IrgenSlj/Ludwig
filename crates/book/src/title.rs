@@ -7,11 +7,11 @@
 //! writer draws it as it draws those; they are in no sheet, so no tool picks, moves or erases them.
 
 use crate::beside::{MARGIN, Made};
-use crate::json::to_string;
 use crate::model::{Body, Book, Item, Note, Sheet};
 use crate::paper::Format;
 use crate::pen::Size;
 use crate::placed;
+use crate::scale::ratio;
 use crate::{Point2, Vec2};
 
 /// The words a person types, by the name each is stored under; the first [`SHARED`] are taken from the first sheet that
@@ -97,12 +97,6 @@ fn scale(book: &Book, sheet: &Sheet) -> String {
         last = next;
     }
     if said.is_empty() { "not to scale".into() } else { said }
-}
-
-/// 1:`n`, as it is written on a drawing.
-pub(crate) fn ratio(n: f64) -> String {
-    let n = to_string(&n);
-    format!("1:{}", n.strip_suffix(".0").unwrap_or(&n))
 }
 
 /// The size of the paper by name, or in whole mm.
