@@ -187,6 +187,11 @@ export class Pad {
     return this.bytes(this.x.pad_parts()).slice();
   }
 
+  /** The drafting module only: what the book tells of a part, `{ part, place }`; null where there is no such one. */
+  card(asked) {
+    return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_card, asked))));
+  }
+
   /** The drafting module only: cuts the sections again, now that the 3D module has come; returns effect bits. */
   follow() {
     return this.x.pad_follow();

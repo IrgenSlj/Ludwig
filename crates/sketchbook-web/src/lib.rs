@@ -171,6 +171,14 @@ pub extern "C" fn pad_parts() -> u32 {
     with(|b| b.parts())
 }
 
+/// Writes the card of a part (`Bridge::card`), asked for in the first `len` bytes of the buffer.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_card(len: u32) -> u32 {
+    with(|b| b.card(len as usize))
+}
+
 /// Cuts the sections again (`Bridge::follow`): the 3D module has come.
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

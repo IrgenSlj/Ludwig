@@ -16,7 +16,7 @@ const part = () => {
 };
 const panel = () => {
   const el = document.getElementById('part-about');
-  return el?.checkVisibility() ? [...el.querySelectorAll('input,select')].map((f) => f.value).join('|') : null;
+  return el?.checkVisibility() ? [...el.querySelectorAll('input,select')].map((f) => f.value).filter(Boolean).join('|') : null;
 };
 /** Types in the field of that label, and leaves it by Enter. */
 const type = (label, text) => {
@@ -51,21 +51,44 @@ try {
     return null;
   });
   await tab.click(...at);
-  await until(tab, panel, (t) => t === 'Wall||', 'about: the picked part is there to describe');
+  await until(tab, panel, (t) => t === 'Wall', 'about: the picked part is there to describe');
   await on(tab, role, 'wall');
-  await until(tab, panel, (t) => t === 'Wall|wall|', 'about: it is a wall');
+  await until(tab, panel, (t) => t === 'Wall|wall', 'about: it is a wall');
   await on(tab, type, 'Add', 'Fire rating: EI 30');
-  await until(tab, panel, (t) => t === 'Wall|wall|EI 30|', 'about: a property is added');
-  await on(tab, type, 'Add', 'U: 0.18');
-  await until(tab, panel, (t) => t === 'Wall|wall|EI 30|0.18|', 'about: and a number');
+  await until(tab, panel, (t) => t === 'Wall|wall|EI 30', 'about: a property is added');
+  await on(tab, type, 'Add', 'U: 0.18 W/m2K');
+  await until(tab, panel, (t) => t === 'Wall|wall|EI 30|0.18 W/m²K', 'about: and a number that knows what it measures');
   await on(tab, type, 'Name', 'North wall');
-  await until(tab, part, (t) => t === '{"name":"North wall","role":"wall","props":{"Fire rating":"EI 30","U":0.18}}', 'about: the book has it all');
+  await until(tab, part, (t) => t === '{"name":"North wall","role":"wall","props":{"Fire rating":"EI 30","U":{"value":0.18,"unit":"W/m²K"}}}', 'about: the book has it all');
   await until(tab, () => document.getElementById('solid-facts').innerText, (t) => t.includes('North wall, wall, in one place') && t.includes('North wall, place 1'), 'about: the facts say it');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+  const labels = () => [...document.querySelectorAll('#part-about label.field span')].map((s) => s.textContent).join();
   await on(tab, type, 'U', '');
-  await until(tab, panel, (t) => t === 'North wall|wall|EI 30|', 'about: an emptied one is taken away');
+  await until(tab, labels, (t) => t.endsWith('Fire rating,Add'), 'about: with its field');
+  await until(tab, panel, (t) => t === 'North wall|wall|EI 30', 'about: an emptied one is taken away');
   await on(tab, send, { do: 'undo' });
-  await until(tab, panel, (t) => t === 'North wall|wall|EI 30|0.18|', 'about: one undo brings it back');
+  await until(tab, panel, (t) => t === 'North wall|wall|EI 30|0.18 W/m²K', 'about: one undo brings it back');
+
+  // Two posts of one record: one of them gets a number and a material of its own, and stands on the level under its foot.
+  const row = (id, args) => window.pad.send({ do: 'row', id, sheet: window.pad.pad.chrome().sheet, args });
+  await on(tab, row, 'level', { name: 'First', level: 2700 });
+  await on(tab, row, 'extrude', { outline: wall, depth: 300, holes: [], name: 'Post', origins: [[0, 0, 0], [0, 0, 2700]] });
+  await until(tab, () => window.pad.solids.rows.length, (n) => n === 2, 'about: the posts stand');
+  await on(tab, () => {
+    const { solids } = window.pad;
+    solids.picked = { part: solids.rows.find((r) => r.name === 'Post').id, place: 1, from: 0, to: 0, face: 'start' };
+    solids.tell();
+  });
+  await until(tab, panel, (t) => t === 'Post', 'about: another part, of which nothing is said');
+  await on(tab, () => [...document.querySelectorAll('#part-about button')].find((b) => b.textContent === 'This one, 2').click());
+  await on(tab, type, 'Number', 'P-02');
+  await until(tab, panel, (t) => t === 'P-02', 'about: one place has a number');
+  const usual = () => [...document.querySelectorAll('#part-about select')].at(-1).selectedOptions[0].textContent;
+  await until(tab, usual, (t) => t === 'By its foot: First', 'about: its foot tells its level');
+  const kept = () => JSON.stringify(JSON.parse(window.pad.pad.book()).parts[1].places.map((p) => p.number ?? null));
+  await until(tab, kept, (t) => t === '[null,"P-02"]', 'about: the book has it of that one alone');
+  if (process.env.SHOT_ONE) (await import('node:fs')).writeFileSync(process.env.SHOT_ONE, Buffer.from(await tab.shot(), 'base64'));
+
   await on(tab, send, { do: 'mode', mode: 'design' });
   await until(tab, panel, (t) => t === null, 'about: the drawing has no such panel');
 } finally {

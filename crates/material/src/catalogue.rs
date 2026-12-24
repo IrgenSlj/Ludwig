@@ -92,7 +92,8 @@ impl Material {
         }
     }
 
-    fn description(self) -> &'static str {
+    /// What it is called where a person reads it.
+    pub fn description(self) -> &'static str {
         match self {
             Material::Masonry => "Masonry, artificial units",
             Material::NaturalStone => "Natural stone",

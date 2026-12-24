@@ -564,7 +564,7 @@ export class Solids {
     const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     this.facts.innerHTML = `${count}<ul>${told.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
-    this.about.show(this.on && p ? this.rows.find((r) => r.id === p.part) : null);
+    this.about.show(this.on ? p : null);
   }
 
   /** What the picked part clashes with, and what stands nearest to it. */
