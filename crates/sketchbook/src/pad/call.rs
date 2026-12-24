@@ -18,12 +18,13 @@ use super::summary::count;
 use super::{Effects, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
-use crate::tool::catalogue::{Entry, Measure, Run};
+use crate::tool::catalogue::{Entry, LUDWIG, Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::gone;
+use ludwig_book::inspect::Shape;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::Own;
-use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Place, Rect, Sheet, SheetId};
+use ludwig_book::model::{Anchor, Body, Book, Definition, Item, ItemId, PartId, Place, Rect, Sheet, SheetId};
 use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
 use ludwig_book::solids;
@@ -169,12 +170,8 @@ pub struct ProposedChange {
     pub id: ItemId,
     pub body: Body,
     pub place: Place,
-}
-
-impl ToJson for ProposedChange {
-    fn write(&self, out: &mut Out) {
-        out.obj().field("id", &self.id.0).field("body", &self.body).field("place", &self.place);
-    }
+    /// The box round it before, where it is another.
+    pub was: Option<[f64; 4]>,
 }
 
 impl Proposal {
@@ -287,6 +284,12 @@ pub(super) fn length(body: &Body) -> Option<f64> {
     }
 }
 
+/// The same where it is placed, which may be larger or smaller than it was drawn.
+fn long(body: &Body, place: Place) -> Option<f64> {
+    length(body)?;
+    Shape { body, place: &place }.measure().ok().map(|m| m.length)
+}
+
 impl Pad {
     /// Runs the row `id`'s call on the active sheet, dry: the book stays as it is. The answer is kept for
     /// [`Pad::commit_proposal`], in place of any earlier one.
@@ -318,7 +321,8 @@ impl Pad {
         }
         let mut edits = run(args, &mut cx).map_err(PadError::Call)?;
         let (mut notes, layer) = (cx.notes, cx.layer);
-        let bodiless = gone::bodiless(&self.book, &edits);
+        // The pad has no solids, so its module goes without what is said of them.
+        let bodiless = if LUDWIG { gone::bodiless(&self.book, &edits) } else { Vec::new() };
         if !bodiless.is_empty() {
             let whose = if bodiless.len() == 1 { "its solid goes" } else { "their solids go" };
             notes.push(format!("{whose} too: {}", solids::said(bodiless.iter().copied(), true)));
@@ -351,12 +355,12 @@ impl Pad {
         let (mut copy, mut history) = (self.book.clone(), History::default());
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
-        if let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
+        if LUDWIG && let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
             notes.push(format!("flat, where most outlines here make solids ({names}): extrude makes it one"));
         }
         // As they are at the end: a later row may have changed what an earlier one made.
         let now = |e: &Edit| match e {
-            Edit::Add { sheet, id, .. } => Some(copy.sheet(sheet)?.item(id).and_then(|i| length(&i.body))),
+            Edit::Add { sheet, id, .. } => Some(copy.sheet(sheet)?.item(id).and_then(|i| long(&i.body, i.place))),
             _ => None,
         };
         let made: Vec<Option<f64>> = edits.iter().filter_map(now).collect();
@@ -376,11 +380,14 @@ impl Pad {
                 continue;
             }
             if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
-                changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place });
+                let round = |i: &Item| Shape { body: &i.body, place: &i.place }.measure().ok().map(|m| m.bounds);
+                let was = self.book.sheet(sheet).and_then(|s| s.item(id)).and_then(round);
+                let was = was.filter(|was| Some(*was) != round(item));
+                changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place, was });
             }
         }
         let (does, lengths) = if made.is_empty() {
-            ("changes", changed.iter().map(|c| length(&c.body)).collect())
+            ("changes", changed.iter().map(|c| long(&c.body, c.place)).collect())
         } else {
             ("makes", made)
         };
@@ -391,6 +398,7 @@ impl Pad {
                 id: ItemId(item.meta.id.clone()),
                 body: item.body.clone(),
                 place: item.place,
+                was: None,
             });
         }
         let paper = edits
@@ -655,62 +663,5 @@ impl ToJson for Verdict {
         let mut o = out.obj();
         o.field("item", &self.check.item).field("length", &self.check.length).field("is", &self.is);
         o.field("ok", &self.ok()).field_if(self.why.is_some(), "why", &self.why);
-    }
-}
-
-/// Includes the base, proposal ID, created items, and changed or removed records when present.
-/// How many new solids a proposal tells one by one, as many as the places of one that are.
-const NAMED_PARTS: usize = 8;
-
-impl ToJson for Proposal {
-    fn write(&self, out: &mut Out) {
-        struct Made<'a>(&'a ItemId, &'a Body);
-        impl ToJson for Made<'_> {
-            fn write(&self, out: &mut Out) {
-                let mut o = out.obj();
-                o.field("id", &self.0.0).field("body", self.1).field_if(
-                    length(self.1).is_some(),
-                    "length",
-                    &length(self.1),
-                );
-            }
-        }
-        struct Solid<'a>(&'a PartId, &'a Definition);
-        impl ToJson for Solid<'_> {
-            fn write(&self, out: &mut Out) {
-                self.1.told(out.obj().field("id", &self.0.0));
-            }
-        }
-        struct Figure<'a>(&'a SheetId, &'a str, usize);
-        impl ToJson for Figure<'_> {
-            fn write(&self, out: &mut Out) {
-                out.obj().field("id", &self.0.0).field("name", &self.1).field_if(self.2 > 0, "items", &self.2);
-            }
-        }
-        let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name, self.items_on(id))).collect();
-        let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
-        let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).take(NAMED_PARTS).collect();
-        let part_count = self.parts().count();
-        let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).take(NAMED_PARTS).collect();
-        let reset_count = self.reset().count();
-        let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
-        let mut o = out.obj();
-        o.field("base", &self.base)
-            .field("proposal", &self.id)
-            .field("made", &made)
-            .field_if(!figures.is_empty(), "figures", &figures)
-            .field_if(!parts.is_empty(), "parts", &parts)
-            .field_if(part_count > NAMED_PARTS, "part_count", &part_count)
-            .field_if(!reset.is_empty(), "changed_parts", &reset)
-            .field_if(reset_count > NAMED_PARTS, "changed_part_count", &reset_count)
-            .field_if(!self.changed.is_empty(), "changed", &self.changed)
-            .field_if(!removed.is_empty(), "removed", &removed)
-            .field_if(self.deletes(), "deletes", &true)
-            .field_if(self.paper.is_some(), "paper", &self.paper)
-            .field_if(!self.reach.is_empty(), "reach", &self.reach)
-            .field_if(self.layer.is_some(), "layer", &self.layer)
-            .field_if(!self.notes.is_empty(), "notes", &self.notes)
-            .field("checks", &self.verdicts)
-            .field("ok", &self.ok());
     }
 }

@@ -9,7 +9,7 @@ use ludwig_drafting::refs::{CurveRef, Ref, TOL};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::pad::{Check, PadError};
+use ludwig_sketchbook::pad::{Check, InShort, PadError};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 fn rig() -> Rig {
@@ -361,6 +361,28 @@ fn a_check_reads_what_a_call_changes_when_it_makes_nothing() {
     assert!(r.pad.call("copy", &copy, by(0, beam)).unwrap().ok());
     let gone = json::to_string(r.pad.call("delete", &args(r#"{"items":["beam"]}"#), by(0, beam)).unwrap());
     assert!(gone.contains(r#""why":"the call makes and changes no item: leave the check out""#), "{gone}");
+}
+
+/// What a call makes is told once and in short, as a look at the sheet tells it, and what it changes with where it was: a
+/// model read every point of every path twice for a copy (PLAN OC11f).
+#[test]
+fn a_proposal_tells_what_it_makes_and_changes_in_short() {
+    let mut r = rig();
+    let corners = args(r#"{"corners":[[0,0],[300,200]]}"#);
+    let record = |r: &mut Rig, id: &str, with: &Value| json::to_string(&InShort(r.pad.call(id, with, vec![]).unwrap()));
+    let said = record(&mut r, "rectangle", &corners);
+    assert!(said.contains(r#""shape":"closed","corners":4,"box":[0,0,300,200],"length":1000.0}]"#), "{said}");
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[300,200]]}"#, vec![]);
+    let id = r.drawn()[0].meta.id.clone();
+    let by = args(&format!(r#"{{"items":["{id}"],"base":[0,0],"target":[50,0]}}"#));
+    let said = record(&mut r, "copy", &by);
+    assert!(said.contains(r#""box":[50,0,350,200]"#) && !said.contains("changed") && !said.contains("spans"), "{said}");
+    let said = record(&mut r, "move", &by);
+    assert!(said.contains(r#""was":[0,0,300,200],"shape":"closed","corners":4,"box":[50,0,350,200]"#), "{said}");
+    // Of many, the first are told and the others named.
+    let said =
+        record(&mut r, "array", &args(&format!(r#"{{"items":["{id}"],"columns":13,"rows":1,"spacing":[400,0]}}"#)));
+    assert_eq!((said.matches(r#""box""#).count(), said.matches(r#"{"id""#).count()), (8, 12), "{said}");
 }
 
 #[test]

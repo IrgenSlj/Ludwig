@@ -54,6 +54,7 @@ mod places;
 mod play;
 mod prefs;
 mod prints;
+mod record;
 mod settings;
 mod sheets;
 mod steps;
@@ -77,6 +78,7 @@ pub use paper::{CUSTOM, ENDLESS, Restyle, new_page};
 pub use play::{Play, Played};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};
+pub use record::InShort;
 pub use settings::{Kept, To};
 pub use steps::{Step, Steps};
 
@@ -84,7 +86,7 @@ use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
 use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
-use crate::tool::catalogue::{Catalogue, Entry};
+use crate::tool::catalogue::{self, Catalogue, Entry};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Aim, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
@@ -655,7 +657,9 @@ impl Pad {
     /// Commit an edit batch and publish the resulting book and scene changes. A solid whose outline goes, goes with it.
     fn commit(&mut self, mut edits: Vec<Edit>) -> bool {
         let stamp = self.stamp();
-        edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
+        if catalogue::LUDWIG {
+            edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
+        }
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
                 self.cut_again(stamp);

@@ -8,7 +8,7 @@ use crate::frame::Frame;
 use crate::json::{self, Obj, Out, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
-use crate::model::{Anchor, Body, Book, Item, Meta, Part, PlaceId, Sheet, View};
+use crate::model::{Anchor, Body, Book, Item, Meta, Part, Place, PlaceId, Sheet, View};
 use crate::prints::Print;
 use crate::solids;
 use ludwig_math::interval::Box2;
@@ -177,7 +177,7 @@ impl ToJson for Laid<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("id", &self.item.0.meta.id).field("kind", &self.item.kind());
-        self.item.told(&mut o);
+        self.item.shape().told(&mut o, false);
         o.field_if(self.makes.is_some(), "makes", &self.makes);
         o.field_if(self.layer.is_some(), "layer", &self.layer);
         let group = self.item.0.tied.as_ref().map(|group| &group.0);
@@ -190,7 +190,7 @@ impl ToJson for Laid<'_> {
 }
 
 /// A length rounded to a tenth, to be read and not drawn from. A whole one is written without its point: a list has many.
-pub(crate) struct Short(pub f64);
+pub struct Short(pub f64);
 
 impl ToJson for Short {
     fn write(&self, out: &mut Out) {
@@ -199,11 +199,17 @@ impl ToJson for Short {
     }
 }
 
-impl ItemRow<'_> {
+/// A body where it is placed: what a look, a proposal and a measure read of an item.
+pub struct Shape<'a> {
+    pub body: &'a Body,
+    pub place: &'a Place,
+}
+
+impl Shape<'_> {
     /// What it is, for who has only this list: a line by its ends, a circle by its middle, another path by its corners and
-    /// the box round it, a note by its words.
-    fn told(&self, o: &mut Obj) {
-        let Item { body, place, .. } = self.0;
+    /// the box round it, a note by its words. `exact`: each length to the bit, a circle's too, as a check reads it.
+    pub fn told(&self, o: &mut Obj, exact: bool) {
+        let Self { body, place } = self;
         let at = |p: Point2| {
             let p = place.apply(p);
             [Short(p.x), Short(p.y)]
@@ -211,20 +217,28 @@ impl ItemRow<'_> {
         match body {
             Body::Path(path) => {
                 let Ok(Measurement { length, bounds }) = self.measure() else { return };
+                let long = |o: &mut Obj| {
+                    if exact {
+                        o.field("length", &length)
+                    } else {
+                        o.field("length", &Short(length))
+                    };
+                };
                 if let Some([from, to]) = path.straight() {
-                    o.field("shape", &"line")
-                        .field("from", &at(from))
-                        .field("to", &at(to))
-                        .field("length", &Short(length));
+                    o.field("shape", &"line").field("from", &at(from)).field("to", &at(to));
+                    long(o);
                 } else if let Some(circle) = path.path.circle() {
                     let radius = (bounds[2] - bounds[0]) / 2.0;
                     o.field("shape", &"circle").field("centre", &at(circle.center())).field("radius", &Short(radius));
+                    if exact {
+                        long(o);
+                    }
                 } else {
                     let closed = path.path.closed();
                     o.field("shape", &(if closed { "closed" } else { "open" }))
                         .field("corners", &(path.count() + usize::from(!closed)))
-                        .field("box", &bounds.map(Short))
-                        .field("length", &Short(length));
+                        .field("box", &bounds.map(Short));
+                    long(o);
                 }
             }
             Body::Note(note) => {
@@ -233,6 +247,17 @@ impl ItemRow<'_> {
             }
             _ => {}
         }
+    }
+}
+
+impl ItemRow<'_> {
+    fn shape(&self) -> Shape<'_> {
+        Shape { body: &self.0.body, place: &self.0.place }
+    }
+
+    /// Exact straight and circular geometry in sheet coordinates, using the kernel's curve bounds.
+    pub fn measure(&self) -> Result<Measurement, MeasureError> {
+        self.shape().measure()
     }
 
     fn kind(&self) -> &'static str {
@@ -359,10 +384,10 @@ pub enum MeasureError {
     InvalidGeometry,
 }
 
-impl ItemRow<'_> {
+impl Shape<'_> {
     /// Exact straight and circular geometry in sheet coordinates, using the kernel's curve bounds.
     pub fn measure(&self) -> Result<Measurement, MeasureError> {
-        let Item { body, place, .. } = self.0;
+        let Self { body, place } = self;
         let (length, bbox) = match body {
             Body::Line(line) => {
                 let mut pts = line.vertices.iter().map(|&p| place.apply(p));

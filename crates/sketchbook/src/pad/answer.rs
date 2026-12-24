@@ -18,6 +18,7 @@
 //! a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
 
+use super::record::InShort;
 use super::{Effects, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 
@@ -99,7 +100,7 @@ impl Pad {
                 self.works_on(Some(&at.sheet));
                 let row = request.rows();
                 let (p, asks) = self.propose_on(&request, &at.sheet)?;
-                let said = answer(&[("record", p), ("summary", &p.summary(&row, &at.sheet))]);
+                let said = answer(&[("record", &InShort(p)), ("summary", &p.summary(&row, &at.sheet))]);
                 self.list_proposal(&row, &at.sheet, asks);
                 effects = self.finish_call();
                 said
