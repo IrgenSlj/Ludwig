@@ -41,19 +41,22 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A block is a figure, and a copy is a view of it (R3, 2026-12-22)
 - A family is a block with named values, and its rules move its own edges (R5, 2026-12-22)
 - A group is a name its items share (R4, 2026-12-22)
-- A section is a figure the engine fills (S1b, 2026-12-22)
 - One transaction for a linked project (V53, V65, 2026-12-19)
 - A part may be made with others (K2c, V135, 2026-12-23)
 - A part is split by a line of its figure (K2f, V135, 2026-12-23)
 - A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
 - A picked part says what it stands beside (K5a, V136, 2026-12-23)
-- An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
-- A floor plan is cut from the solids (X12, V145, 2026-12-24)
-- A view is one record (V155, G1, 2026-12-24)
 - A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 - A construction line is an item without end (F1, 2026-12-23)
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)
 - Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
+
+## Views of the building: [decisions/views.md](decisions/views.md)
+
+- A view is one record (V155, G1, 2026-12-24)
+- A floor plan is cut from the solids (X12, V145, 2026-12-24)
+- An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
+- A section is a figure the engine fills (S1b, 2026-12-22)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 
