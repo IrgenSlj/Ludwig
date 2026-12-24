@@ -106,6 +106,11 @@ pub struct About {
 }
 
 impl About {
+    /// The same said of another thing: all but the number, which is one thing's own.
+    pub fn of_a_copy(&self) -> Self {
+        Self { number: None, ..self.clone() }
+    }
+
     /// Whether the book can take it. A layer or a level that is gone since is no fault: the drawing
     /// tells again.
     pub(crate) fn check(&self, book: &Book) -> Result<(), EditError> {

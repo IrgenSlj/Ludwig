@@ -163,9 +163,8 @@ pub(crate) fn carry(cx: &mut Cx, parts: &[&Part], by: &Motion, op: Operation) ->
         let new = |old: &PartId| ids.iter().find(|(was, _)| was == old).map_or(old, |(_, now)| now).clone();
         def.with = def.with.iter().map(|w| With { by: w.by, part: new(&w.part) }).collect();
         def.name.push_str(called);
-        // A number is one thing's own.
-        def.about.number = None;
-        def.places = def.places.unnumbered();
+        def.about = def.about.of_a_copy();
+        def.places = def.places.of_a_copy();
         ids.push((part.id(), id.clone()));
         edits.push(Edit::AddPart { id, def });
     }

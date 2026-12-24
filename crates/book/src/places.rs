@@ -60,10 +60,10 @@ impl Places {
         Some(Self { all: self.all.iter().map(carry).collect::<Option<_>>()?, next: self.next })
     }
 
-    /// The same places, none with a number of its own on the drawings: that is one thing's alone.
-    pub fn unnumbered(mut self) -> Self {
+    /// The same places for a copy, none with a number of its own.
+    pub fn of_a_copy(mut self) -> Self {
         for place in &mut self.all {
-            place.about.number = None;
+            place.about = place.about.of_a_copy();
         }
         self
     }
