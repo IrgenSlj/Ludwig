@@ -170,7 +170,6 @@ impl MoveEdge {
             Ok(Some((source, path))) if place => {
                 let edit = source.edit(path);
                 self.edge = None;
-                self.hover = None;
                 Outcome::commit(vec![edit])
             }
             Ok(made) => {
@@ -245,7 +244,10 @@ impl MoveEdge {
 impl Tool for MoveEdge {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         match *ev {
-            Event::End { p, .. } => self.choose(p.at, true, cx),
+            Event::End { p, .. } => {
+                self.hover = Some(p.at);
+                self.choose(p.at, true, cx)
+            }
             Event::Move { p } | Event::Hover { p } => {
                 self.hover = Some(p.at);
                 self.choose(p.at, false, cx)
@@ -267,6 +269,19 @@ impl Tool for MoveEdge {
             _ => return Outcome::default(),
         }
         self.hover.map_or_else(Outcome::default, |at| self.choose(at, false, cx))
+    }
+
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        (self.edge, self.hover) = (None, None);
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.edge.is_some()
     }
 
     fn status(&self) -> Status {

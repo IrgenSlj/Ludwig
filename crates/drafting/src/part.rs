@@ -217,6 +217,10 @@ impl Tool for Break {
         Outcome::clear()
     }
 
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
     fn abort(&mut self) -> Outcome {
         self.again(Outcome::clear())
     }

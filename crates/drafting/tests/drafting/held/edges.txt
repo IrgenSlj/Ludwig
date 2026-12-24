@@ -73,7 +73,7 @@ place_view 2: 8e7ae 8e7ae 34842 34842 29ba5 ed598 cdb8b 10ed5 b62f5 a3ff3 a3ff3
 part_list 0: 4aef3 4aef3 6c772 6c772 a0d81 7b044 faea8 ded44 c9d59 71e2d 71e2d
 part_list 1: 7bb62 7bb62 3f363 3f363 c99cc fd79d 09a7b 294bc 58858 71e2d 71e2d
 make_block 0: 93de6 8329a 2b00a 8efeb 4adc6 f606f 7aacf 89f9a 89f9a 08411 08411
-place_block 0: 260a7 fcec9 94573 d22ad b0563 32e70 8ca41 8ce61 16b5b ed9d4 ed9d4
+place_block 0: 260a7 55e59 94573 d22ad b0563 32e70 8ca41 8ce61 16b5b ed9d4 ed9d4
 take_apart 0: 9ec2c 9ec2c 179a1 179a1 e9576 d9673 4b2d6 0b99e b4f7b b14a3 b14a3
 named_value 0: 48320 48320 3d9f9 3d9f9 fd0cc 0ac4d a24e4 a4b44 64a47 d692d d692d
 named_value 1: 40e88 40e88 f80fe f80fe 605da af5c6 ad942 e7fa8 055a3 d692d d692d

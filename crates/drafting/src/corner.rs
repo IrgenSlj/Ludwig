@@ -383,6 +383,19 @@ impl Tool for CornerTool {
         Outcome::default()
     }
 
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        (self.first, self.hover, self.limited_radius) = (None, None, None);
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.first.is_some()
+    }
+
     fn status(&self) -> Status {
         Status { selected: usize::from(self.first.is_some()), limited_length: self.limited_radius, ..Status::default() }
     }

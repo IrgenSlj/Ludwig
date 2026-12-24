@@ -357,16 +357,18 @@ impl Placer {
             Err(why) if place => return Outcome::refusal(why),
             Err(_) => return Outcome::clear(),
         };
-        let (at, mut draft) = pick(at, None, cx);
+        let (at, mark) = pick(at, None, cx);
         let laid = Laid { at, turn: self.turn, size: 1.0, mirrored: false };
         if place {
             let id = cx.ids.item(cx.book.sheet(cx.sheet));
             return copied(cx, id, &block, laid, cx.layer.clone())
                 .map_or_else(|_| Outcome::refusal(NO_BLOCK), Outcome::commit);
         }
+        let mut draft = Draft::default();
         if let Ok((view, place)) = view(&block, laid) {
             draft.parts.extend(placed::parts(book, cx.print(), &view, place, cx.style.pen, None));
         }
+        draft.parts.extend(mark.parts);
         Outcome::draft(draft)
     }
 }

@@ -288,6 +288,20 @@ impl Tool for Transform {
         self.items.clone()
     }
 
+    fn finish(&mut self, _cx: &mut Cx) -> Outcome {
+        self.abort()
+    }
+
+    fn abort(&mut self) -> Outcome {
+        (self.base, self.length, self.preview) = (None, None, None);
+        self.more.clear();
+        Outcome::clear()
+    }
+
+    fn busy(&self) -> bool {
+        self.base.is_some()
+    }
+
     fn status(&self) -> Status {
         Status {
             selected: self.items.len(),
