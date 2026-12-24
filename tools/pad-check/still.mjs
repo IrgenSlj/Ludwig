@@ -13,7 +13,7 @@ const stands = () => {
   const bar = box(document.getElementById('modes'));
   const keys = [...document.querySelectorAll('#values .key')].map(box);
   const under = keys.some((k) => k.left < bar.right && k.right > bar.left && k.top < bar.bottom && k.bottom > bar.top);
-  return { left: bar.left, under, columns: new Set(keys.map((k) => Math.round(k.left + k.width / 2))).size, inside: keys.every((k) => k.bottom <= innerHeight), values: keys.length };
+  return { left: bar.left, under, columns: new Set(keys.map((k) => Math.round(k.left + k.width / 2))).size, inside: keys.every((k) => k.bottom <= innerHeight), values: keys.length, tools: document.querySelectorAll('#tools .key').length };
 };
 const pick = (tool) => window.pad.send({ do: 'pick', tool });
 const list = () => {
@@ -35,7 +35,8 @@ try {
     await ready(tab);
     await on(tab, () => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { idle_s: 0, group_s: 0, plain_s: 0 } } }));
     await on(tab, pick, 'select');
-    const bare = await until(tab, stands, (at) => at.values === 0, 'still: Select has no values');
+    // In its first frames the page has the mark's key alone, and no values either (one start in 25, 2026-12-24).
+    const bare = await until(tab, stands, (at) => at.tools > 0 && at.values === 0, 'still: Select has no values');
     await on(tab, pick, 'pencil');
     const full = await until(tab, stands, (at) => at.values > 0, 'still: the pencil brings its values');
     check(bare.left === full.left, `still: at ${height} px the switch goes from ${bare.left} to ${full.left}`);
