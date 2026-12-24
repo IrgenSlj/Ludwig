@@ -1,6 +1,6 @@
 //! Harness revision state for the fixture part: typed edits, validation and a
 //! single-writer preview/commit. This is the qualification harness's own state,
-//! not the engine document (PLAN section 2); it exists so the runner can prove
+//! not the engine document ; it exists so the runner can prove
 //! that rejected edits leave the committed state untouched.
 
 use std::collections::hash_map::DefaultHasher;

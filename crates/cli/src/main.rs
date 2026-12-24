@@ -20,9 +20,6 @@ use ludwig_geometry::kernel::{KernelAdapter, KernelErrorCode};
 
 const USAGE: &str = "usage:\n  {QUALIFY}\n  {DRAFT}";
 
-/// The backend used when none is named: ours, or the independent one it is compared with when that is built in.
-pub const DEFAULT_BACKEND: &str = if cfg!(feature = "occt") { "occt" } else { "ludwig" };
-
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let result = match args.next().as_deref() {

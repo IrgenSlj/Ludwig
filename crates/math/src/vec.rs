@@ -192,11 +192,6 @@ impl Point3 {
     pub fn is_finite(self) -> bool {
         self.x.is_finite() && self.y.is_finite() && self.z.is_finite()
     }
-
-    /// Largest absolute coordinate.
-    pub fn max_abs(self) -> f64 {
-        self.x.abs().max(self.y.abs()).max(self.z.abs())
-    }
 }
 
 impl Vec3 {

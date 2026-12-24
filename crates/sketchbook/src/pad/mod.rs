@@ -358,10 +358,6 @@ impl Pad {
         &self.sheet
     }
 
-    pub fn aids_mut(&mut self) -> &mut Aids {
-        &mut self.aids
-    }
-
     /// The view transform for painters, see [`Viewport::matrix`].
     pub fn view(&self) -> [f64; 6] {
         self.view.matrix()
