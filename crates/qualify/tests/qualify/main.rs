@@ -3,6 +3,7 @@
 mod commands;
 mod facts;
 mod farnsworth;
+mod hands;
 mod layering;
 mod ours;
 mod runner_detects_failure;
