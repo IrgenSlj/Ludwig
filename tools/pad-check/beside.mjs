@@ -82,6 +82,27 @@ check((await run([[403]])).states.join() === 'refused', 'a token no longer known
   check(log.length === 3, 'and goes on when asked to');
   link.stop();
 }
+{
+  // Another window opens the drawing: this one saves all of it before it asks again, which hands the drawing over.
+  const log = [];
+  let written;
+  const replies = [{ save: true }, null];
+  const link = new Beside({
+    token: key, page: 'p1', answer: () => log.push('asked'), say: (s) => log.push(s),
+    save: () => (log.push('saves'), new Promise((r) => (written = r))),
+    ask: async (path, { body }) => {
+      log.push(Object.keys(JSON.parse(body)).join());
+      const reply = replies.shift();
+      return reply ? { status: 200, ok: true, json: async () => reply } : { status: 409, ok: false };
+    },
+  });
+  const over = link.run();
+  await new Promise((r) => setTimeout(r, 5));
+  check(log.join(' ') === 'page,who open saves', `it saves first: ${log.join(' ')}`);
+  written();
+  await over;
+  check(log.join(' ') === 'page,who open saves page,who taken', `and then asks again, with nothing to answer: ${log.join(' ')}`);
+}
 
 /** A file-backed book against a program that gives these replies in turn. */
 function filed(replies) {

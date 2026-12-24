@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::http::{self, Head, Line};
+use crate::http::{self, Head, Line, Watch};
 
 /// Largest accepted request body.
 pub const MAX_BODY_BYTES: u64 = 1 << 20;
@@ -100,6 +100,11 @@ impl Call {
 
     pub fn answer(self, reply: Reply) {
         self.line.answer(reply);
+    }
+
+    /// Says later whether the caller still waits; none when the system has no handle to spare.
+    pub fn watch(&self) -> Option<Watch> {
+        self.line.watch().ok()
     }
 }
 

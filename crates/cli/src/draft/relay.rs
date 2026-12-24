@@ -48,6 +48,8 @@ struct Desk {
     /// The open one of each.
     questions: [Option<Question>; 2],
     asked: u64,
+    /// The window was told to save, as another opens the drawing: it is asked nothing more.
+    leaving: bool,
 }
 
 struct Question {
@@ -81,6 +83,7 @@ impl Relay {
     /// This window has the drawing from now on, and is given any question still open.
     pub fn claim(&self, page: &str) {
         let mut desk = self.desk();
+        desk.leaving = false;
         if desk.page.as_deref() != Some(page) {
             desk.page = Some(page.to_owned());
             if let Some((out, ..)) = desk.waiting.take() {
@@ -89,19 +92,36 @@ impl Relay {
         }
     }
 
+    /// Has the window that has the drawing save it before `page` is given it. False when no other window listens now.
+    pub fn save_first(&self, page: &str) -> bool {
+        let mut desk = self.desk();
+        if desk.page.as_deref() == Some(page) {
+            return false;
+        }
+        let Some((out, ..)) = desk.waiting.take() else { return false };
+        desk.leaving = true;
+        out(Reply::json(200, &json!({"save": true})));
+        true
+    }
+
     pub fn holds(&self, page: &str) -> bool {
         self.desk().page.as_deref() == Some(page)
     }
 
-    /// The page's request: takes its answer, then gives the open question at once or keeps the request waiting.
-    pub fn next(&self, body: &[u8], out: Out) {
+    /// The page's request: takes its answer, then gives the open question at once or keeps the request waiting. True when it is of
+    /// the window that has the drawing.
+    pub fn next(&self, body: &[u8], out: Out) -> bool {
         let next: Next = match serde_json::from_slice(body) {
             Ok(next) => next,
-            Err(e) => return out(Reply::error(400, "bad_request", &e.to_string())),
+            Err(e) => {
+                out(Reply::error(400, "bad_request", &e.to_string()));
+                return false;
+            }
         };
         let mut desk = self.desk();
         if desk.page.as_ref() != Some(&next.page) {
-            return out(taken());
+            out(taken());
+            return false;
         }
         if let (Some(id), Some(answer)) = (next.id, next.answer)
             && let Some(open) = desk.questions.iter_mut().flatten().find(|q| q.id == id && q.answer.is_none())
@@ -114,6 +134,7 @@ impl Relay {
             old(again());
         }
         desk.hand_out();
+        true
     }
 
     /// Tells a page whose request has waited long to ask again.
@@ -129,6 +150,7 @@ impl Desk {
     /// Gives the open question to the waiting page. One it had before goes out again: it may never have arrived.
     fn hand_out(&mut self) {
         if let Some((_, _, who)) = self.waiting
+            && !self.leaving
             && let Some(open) = self.questions[who as usize].as_mut().filter(|q| q.answer.is_none())
             && let Some((out, ..)) = self.waiting.take()
         {

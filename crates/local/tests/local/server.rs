@@ -177,3 +177,38 @@ fn a_call_may_wait_while_others_are_answered() {
     }
     assert_eq!(waiting.join().unwrap(), (200, "\"later\"".to_owned()));
 }
+
+/// A call that waits tells whether anyone still waits for it: a page that was left closes its line.
+#[test]
+fn a_waiting_call_tells_when_its_caller_has_gone() {
+    let (told, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let rules = Rules { token: "t", open: |_| true, body: 10 };
+        let ready = |port| told.send((Some(port), false)).unwrap();
+        let mut kept = None;
+        let handle = |call: Option<ludwig_local::Call>, _| {
+            if let Some(call) = call {
+                if let Some((_, watch)) = &kept {
+                    let watch: &ludwig_local::Watch = watch;
+                    told.send((None, watch.gone())).unwrap();
+                } else {
+                    kept = call.watch().map(|watch| (call, watch));
+                }
+            }
+        };
+        serve_local(0, rules, ready, handle)
+    });
+    let port = heard.recv().unwrap().0.unwrap();
+    let ask = || {
+        let mut tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        tcp.write_all(b"GET /x HTTP/1.1\r\n\r\n").unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        tcp
+    };
+    let waits = ask();
+    let _a = ask();
+    assert_eq!(heard.recv().unwrap(), (None, false), "it waits");
+    drop(waits);
+    let _b = ask();
+    assert_eq!(heard.recv().unwrap(), (None, true), "it has gone");
+}

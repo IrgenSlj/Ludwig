@@ -13,4 +13,5 @@ pub mod kept;
 pub mod saved_file;
 mod serve;
 
+pub use http::Watch;
 pub use serve::{Call, MAX_BODY_BYTES, Reply, Request, Rules, new_token, serve_api, serve_local};

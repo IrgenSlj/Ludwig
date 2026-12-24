@@ -53,9 +53,12 @@ export class FileBook {
     return !this.unsaved;
   }
 
-  /** Writes the book, one write at a time: what changes meanwhile goes into the next. */
-  async flush() {
-    if (this.saving) return;
+  /** Writes the book, one write at a time: what changes meanwhile goes into the next. Done when all of it is written. */
+  flush() {
+    return (this.writing ??= this.writeAll().finally(() => (this.writing = null)));
+  }
+
+  async writeAll() {
     this.saving = true;
     while (this.dirty && !this.paused) {
       this.dirty = false;

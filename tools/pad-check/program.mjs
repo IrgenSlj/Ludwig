@@ -126,13 +126,9 @@ try {
 
   // Another browser, which was never there, looks at the drawing: what lies far from zero is in sight, and fills the window.
   const [low, high] = [[3000000, 3300000], [3020000, 3315000]];
-  await agreed(plan, 'polyline', { closed: true, refs: [low, [high[0], low[1]], high, [low[0], high[1]]] }, 'a plan far from zero');
-  // The page writes the file a moment after the change, and a window that opens before that has the drawing without it.
-  const inFile = () => readFileSync(drawing, 'latin1').includes('3020000');
-  for (let i = 0; i < 200 && !inFile(); i++) await wait(50);
-  check(inFile(), 'program: the plan is in the file');
   const fresh = await other.tab();
   await fresh.size(1200, 800);
+  await agreed(plan, 'polyline', { closed: true, refs: [low, [high[0], low[1]], high, [low[0], high[1]]] }, 'a plan far from zero');
   await fresh.open(link);
   await ready(fresh);
   await until(fresh, window_, (w) => w.on === 'Plan', 'program: a window opens on the sheet on top');
@@ -142,6 +138,13 @@ try {
   }, low, high);
   const share = Math.max((right - left) / 1200, (bottom - top) / 800);
   check(left >= 0 && right <= 1200 && top >= 0 && bottom <= 800 && share > 0.5, `program: all of it is in sight when it opens: ${JSON.stringify({ left, right, top, bottom })}`);
+
+  // The page writes the file a moment after a step. Whoever asks for the drawing before that still gets the step.
+  await until(fresh, window_, (w) => w.tab === 'mcp', 'program: the second window listens');
+  await wait(600);
+  const made = await on(fresh, () => window.pad.send({ do: 'run', id: 'new_sheet' }) && window.pad.pad.chrome().sheet);
+  const next = await fetch(`${address}/page/book?page=next`, { headers: { 'X-Ludwig-Session': token } });
+  check(Buffer.from(await next.arrayBuffer()).includes(`"${made}"`), 'program: a step just made is handed over with the drawing');
 
   // All of it is in the file, and a program that is gone leaves the window saying so.
   const names = () => spawnSync(PROGRAM, ['draft', 'sheets', drawing], { env, encoding: 'utf8' }).stdout;

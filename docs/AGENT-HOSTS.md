@@ -60,14 +60,14 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   would have to write out its text.
 - **The page's side** (N3.7b, `apps/pad/beside.js`): opened by the program with a token in the address fragment, the
   page keeps one request waiting, `POST /page/next` with `X-Ludwig-Session`. The body is `{page, who, id, answer}` for the
-  question before, `{page, who}` alone at first, where `who` is `mcp` or `local`: whose questions the open tab takes; the reply is the next question `{id, question}`, 204 (none yet, ask
+  question before, `{page, who}` alone at first, where `who` is `mcp` or `local`: whose questions the open tab takes; the reply is the next question `{id, question}`, `{save: true}` (another window opens the drawing: write it first), 204 (none yet, ask
   again), 409 (another window holds the drawing) or 403 (token not known), and the last two end it. An answer whose
   request failed is sent again, so the program tells a repeat by its `id`. A commit may land while the hand is in the
   middle of a line, a stroke or a drag: the hand goes on, and each undo takes back one of the two.
 - **The open drawing** (N3.7c, `ludwig draft open`, `crates/cli/src/draft/{open,relay}.rs`): the program never holds a
   second drawing that can be edited.
   - *The file.* `GET /page/book?page=ID` gives a window the file as it is now, and that window has the drawing from
-    then on; the one before is told 409 `taken`. The window sends the book back (`POST`) after each change, pictures
+    then on; the one before saves first, for which it has a second, and is told 409 `taken`. The window sends the book back (`POST`) after each change, pictures
     included (`apps/pad/filebook.js`). The program checks that it reads as a book and replaces the file under the
     lock, unless the file is no longer the one the window read or wrote: then 409 `file_changed`, and the window
     stops saving and says so. A write that fails is tried again, and the browser asks before it leaves what is unsaved.

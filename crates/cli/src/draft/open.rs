@@ -9,13 +9,14 @@ use ludwig_agent::page::PageDocument;
 use ludwig_book::file;
 use ludwig_local::kept::{Address, Kept, settings};
 use ludwig_local::saved_file::{OpenedFile, SaveError};
-use ludwig_local::{Call, Reply, Rules, new_token, serve_local};
+use ludwig_local::{Call, Reply, Rules, Watch, new_token, serve_local};
 use ludwig_mcp::http::{Answer, Http, Post};
 use ludwig_mcp::{Approval, MAX_LINE};
 use std::collections::BTreeMap;
 use std::io::{ErrorKind, IsTerminal};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::time::{Duration, Instant};
 
 /// The largest book taken from the page, pictures included.
 const MAX_BOOK: u64 = 256 << 20;
@@ -111,13 +112,16 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let relay = Relay::new(PATIENCE);
     let (calls, asked) = channel();
     let (texts, written) = channel();
-    let mut host = Host { path, file, files, relay: &relay, calls, chat: &chat, texts };
+    let mut host = Host { path, file, files, relay: &relay, calls, chat: &chat, texts, line: None, coming: None };
     std::thread::scope(|s| {
         s.spawn(|| agent(&relay, options.approval, asked));
         s.spawn(|| chat.serve(&relay, written));
         let served = serve_local(wanted, rules, ready, |call, _| match call {
             Some(call) => host.take(call),
-            None => relay.tidy(),
+            None => {
+                relay.tidy();
+                host.tidy();
+            }
         });
         drop(host);
         served.map_err(|e| match e.kind() {
@@ -169,6 +173,9 @@ fn media(name: &str) -> Option<&'static str> {
 }
 
 /// Everything but the agent's calls, on the thread that takes the requests.
+/// How long a window that asks for the drawing waits for the one that has it to save.
+const LATE: Duration = Duration::from_secs(1);
+
 struct Host<'a> {
     path: &'a Path,
     file: OpenedFile,
@@ -177,15 +184,25 @@ struct Host<'a> {
     calls: Sender<Call>,
     chat: &'a Chat,
     texts: Sender<Call>,
+    /// The line of the window that has the drawing, as it last asked.
+    line: Option<Watch>,
+    /// A window that waits for the drawing while the one that has it saves.
+    coming: Option<(Call, Instant)>,
 }
 
 impl Host<'_> {
     fn take(&mut self, mut call: Call) {
+        self.tidy();
         let request = &mut call.request;
         let reply = match (request.method.as_str(), request.path.as_str()) {
             ("POST", "/page/next") => {
                 let body = std::mem::take(&mut request.body);
-                return self.relay.next(&body, Box::new(|reply| call.answer(reply)));
+                let line = call.watch();
+                if self.relay.next(&body, Box::new(|reply| call.answer(reply))) {
+                    self.line = line;
+                    self.let_in();
+                }
+                return;
             }
             ("GET", "/page/models") => return self.chat.list(call),
             ("POST", "/page/chat") => return drop(self.texts.send(call)),
@@ -193,7 +210,7 @@ impl Host<'_> {
                 self.chat.stop();
                 Reply::json(200, &serde_json::json!({}))
             }
-            ("GET", "/page/book") => self.give(&request.query),
+            ("GET", "/page/book") => return self.come(call),
             ("POST", "/page/book") => {
                 let body = std::mem::take(&mut request.body);
                 self.keep(&request.query, body)
@@ -213,6 +230,31 @@ impl Host<'_> {
             (_, path) => Reply::error(404, "not_found", path),
         };
         call.answer(reply);
+    }
+
+    /// A window asks for the drawing. The page writes the file a moment after a change, so the window that has it saves first.
+    fn come(&mut self, call: Call) {
+        self.let_in();
+        let there = self.line.as_ref().is_some_and(|line| !line.gone());
+        let first = there && window(&call.request.query).is_some_and(|page| self.relay.save_first(page));
+        self.coming = Some((call, Instant::now()));
+        if !first {
+            self.let_in();
+        }
+    }
+
+    /// Gives the drawing to the window that waits for it: the other one has saved, or is not heard.
+    fn let_in(&mut self) {
+        if let Some((call, _)) = self.coming.take() {
+            let reply = self.give(&call.request.query);
+            call.answer(reply);
+        }
+    }
+
+    fn tidy(&mut self) {
+        if self.coming.as_ref().is_some_and(|(_, since)| since.elapsed() >= LATE) {
+            self.let_in();
+        }
     }
 
     /// Gives the file as it is now to a window, which has the drawing from then on.

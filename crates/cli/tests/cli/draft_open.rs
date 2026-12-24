@@ -200,6 +200,10 @@ impl Program {
             match got.status {
                 200 => {
                     let next = got.json();
+                    if next["save"] == true {
+                        assert_eq!(self.save(window).0, 200, "it has the drawing until it has saved");
+                        continue;
+                    }
                     let question = next["question"].as_str().unwrap().to_owned();
                     let text = window.with(move |pad| pad.answer(&question).0);
                     (said["id"], said["answer"]) = (next["id"].clone(), json!(text));
@@ -289,6 +293,57 @@ fn an_agent_draws_in_the_open_window_and_the_window_saves_the_file() {
         program.line(&other).unwrap();
         program.page("GET", "/page/book?page=end", ""); // lets the second window go
     });
+}
+
+/// The page writes the file a moment after a change. A window that opened within that moment lacked the last step, and the
+/// first window was not let save it any more.
+#[test]
+fn a_window_that_opens_right_after_a_step_has_that_step() {
+    for tab in ["mcp", "local"] {
+        let program = Program::open(&format!("handed-{tab}"), &new_book());
+        let first = program.window("a", 11);
+        std::thread::scope(|s| {
+            let one = s.spawn(|| program.answer_whom(&first, tab));
+            first.with(|pad| {
+                pad.command(Act::Run { id: "new_sheet".into(), key: None }).unwrap();
+            });
+            assert_eq!(program.file(), new_book(), "not saved yet");
+            // The first window's request may still be on its way.
+            std::thread::sleep(Duration::from_millis(300));
+            let second = program.window("b", 12);
+            assert!(second.book() == first.book(), "{tab}: the second window lacks the step");
+            one.join().unwrap();
+            assert_eq!(program.save(&first), (409, "taken".into()));
+            assert_eq!(program.save(&second).0, 200);
+        });
+    }
+}
+
+/// A window that was closed, or that sleeps, keeps nobody waiting for long.
+#[test]
+fn a_window_that_does_not_save_holds_up_the_next_for_a_moment_only() {
+    let program = Program::open("silent", &new_book());
+    let _first = program.window("a", 11);
+    let origin = format!("Origin: http://{}\r\nX-Ludwig-Session: {}\r\n", program.address, program.token);
+    let ask = |page: &str| {
+        let body = json!({ "page": page }).to_string();
+        let mut tcp = TcpStream::connect(&program.address).unwrap();
+        let (host, length) = (&program.address, body.len());
+        write!(tcp, "POST /page/next HTTP/1.1\r\nHost: {host}\r\nContent-Length: {length}\r\n{origin}\r\n{body}")
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        tcp
+    };
+    let asleep = ask("a");
+    let start = std::time::Instant::now();
+    let _second = program.window("b", 12);
+    let waited = start.elapsed();
+    assert!(waited > Duration::from_millis(900) && waited < Duration::from_secs(4), "it was asked first: {waited:?}");
+    drop(asleep);
+    drop(ask("b"));
+    let start = std::time::Instant::now();
+    program.window("c", 13);
+    assert!(start.elapsed() < Duration::from_millis(500), "a closed window is not asked: {:?}", start.elapsed());
 }
 
 /// The window's views are there to set where nobody is asked before a commit, too.

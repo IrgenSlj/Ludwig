@@ -52,11 +52,29 @@ impl Line {
         self.0.shutdown(Shutdown::Write)
     }
 
+    pub fn watch(&self) -> io::Result<Watch> {
+        self.0.try_clone().map(Watch)
+    }
+
     /// Refuses a request whose body may still be on its way.
     fn refuse(self, reply: &Reply) -> io::Result<()> {
         let rest = self.0.try_clone()?;
         self.write(reply)?;
         io::copy(&mut rest.take(DRAIN), &mut io::sink()).map(drop)
+    }
+}
+
+/// The other end of a call that waits.
+pub struct Watch(TcpStream);
+
+impl Watch {
+    /// The caller closed the line, as a browser does when its page is left.
+    pub fn gone(&self) -> bool {
+        let _ = self.0.set_read_timeout(Some(Duration::from_millis(1)));
+        match self.0.peek(&mut [0]) {
+            Ok(read) => read == 0,
+            Err(e) => !matches!(e.kind(), io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut),
+        }
     }
 }
 

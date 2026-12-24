@@ -153,7 +153,7 @@ async function main() {
       });
   const store = () => {
     clearTimeout(saveTimer);
-    autosave.flush();
+    return autosave.flush();
   };
 
   let keys = []; // the table's keys, as the pad last sent them
@@ -465,7 +465,7 @@ async function main() {
   };
   if (program && restored) {
     const say = (state) => (chrome.agent.stands(state), LINK[state] && chrome.toast(LINK[state]));
-    const link = new Beside({ token: program, page, answer, say });
+    const link = new Beside({ token: program, page, answer, save: store, say });
     // The person ran the program that opened this page, so its tab is on until they choose another.
     if (!pad.chrome().ai.tab) send({ do: 'ai', tab: 'mcp' });
     const call = (path, body) => fetch(path, {

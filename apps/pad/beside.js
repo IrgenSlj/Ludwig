@@ -14,11 +14,11 @@ export function token({ hostname, hash } = location) {
 export class Beside {
   /**
    * `page` names this window, which has loaded the drawing. `answer` gives a question to the pad and returns its
-   * words. `say` hears how the link stands when that changes: `open`, `lost` (tried again), `taken` (another window
+   * words. `save` writes the drawing, before another window is given it. `say` hears how the link stands when that changes: `open`, `lost` (tried again), `taken` (another window
    * has the drawing) or `refused`; after the last two it is over. The person may stop it, which `say` hears as null.
    */
-  constructor({ token, page, answer, say, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
-    Object.assign(this, { token, page, answer, say, ask, wait });
+  constructor({ token, page, answer, save, say, ask = (...a) => fetch(...a), wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+    Object.assign(this, { token, page, answer, save, say, ask, wait });
     this.state = null;
   }
 
@@ -53,7 +53,8 @@ export class Beside {
         const next = reply.status === 204 ? null : await reply.json();
         tries = 0;
         this.stands('open');
-        said = next ? { id: next.id, answer: this.answer(next.question) } : {};
+        if (next?.save) await this.save();
+        said = next?.id ? { id: next.id, answer: this.answer(next.question) } : {};
       } catch {
         if (signal.aborted) return;
         // What the pad said is kept and sent again: the program knows its question by the id.
