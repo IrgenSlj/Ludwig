@@ -13,64 +13,51 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: FH6, the Farnsworth House before one's eyes.** The house stands (FH1): each new ability that suits it is added to it. The seven groups G1 to G7, the small comments SC1 to SC4, the faults X17 to X19 and Ludwig's own file (O11, `.mies`) are done. The groups' receipts are in the
-  decisions of [the views](docs/decisions/views.md), [the data](docs/decisions/data.md), [the agent](docs/decisions/agent.md), [the pad](docs/decisions/pad.md) and [the kernel](docs/decisions/kernel.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
-  the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
+- **Next step: the faults X21 and X22**, which can turn a full check red by chance. Then FH6's last part: a local model runs the
+  house's five tasks, without and with a worked example.
+- **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
 
 ## Now and next
 
-This queue is the one order of work, and the one place for a step's state. The owner's order (V155, 2026-12-24): the seven groups, then the faults and
-joints that are left, the order of the keys, and more Art last.
+This queue is the one order of work, and the one place for a step's state. The owner's order (V155, 2026-12-24): faults, then the
+joints, the order of the keys, and more Art last. The seven groups that came first are done; their receipts are in the
+[decisions](docs/DECISIONS.md).
 
 **Each step.** Its exit only; types and the test first; one crate at a time; the diff reviewed; a three-line receipt (step,
 exit, commit). A geometry step writes its exact invariants first: input order and reversal equal to the bit, Euler's count,
-closed-form areas. A fix starts with a failing regression in the owning crate. A step that waits on the owner never holds
-the next one. A step that reaches a client says what to try on the test site, checked on the published build. A finished
-step leaves this file; its receipt is the commit.
+closed-form areas. A fix starts with a failing regression in the owning crate. Moving code and changing what it does never share a
+commit; where the moved one is worse or slower, the old one stays. A step that waits on the owner never holds the next one. A step
+that reaches a client says what to try on the test site, checked on the published build. A finished step leaves this file; its
+receipt is the commit.
 
 **Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
-Measured 2026-12-23 while other builds ran: 1,776 tests in 70 s; measure again on a quiet machine.
+About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
-### 1. Seven groups, each with one core (V155)
+### 1. Faults
 
-The owner's order of 2026-12-24. An outside test of every tool, then a whole house (the Villa Savoye, `crates/cli/tests/house/villa.rs`), found the
-two kernels exact and the features round them grown side by side. So its some fifty comments are mended inside seven groups, and each group gets one
-shared core first. The kernels grow; they are not written anew. The comments, and where each group's code lies, are in the local lab: `lab/drafts/groups/`.
+`crates/cli/tests/cli/odd_input.rs` feeds the whole program random calls, damaged books and damaged DXF, some in every run and
+400,000 in the nightly one. What it or a random kernel test finds comes here first.
 
-**The method, the same for each group.** (1) What it does today is held by tests, on the Farnsworth House and the villa. (2) The core is built in the
-lowest module that fits, with fast tests. (3) One feature moves to it and comes out equal. (4) The others move and the old code goes. (5) One test keeps
-the old way from coming back. (6) Then the group's comments are mended, it is published, and the owner hears what to look at. Moving code and changing
-what it does never share a commit. If the third is worse or slower, stop and keep the old. The receipt adds three numbers: the files a new command
-touches (29 for the floor plan; under 12 is the goal), the tests' time, the lines gone.
-
-All seven are done: G1 Views, G2 Data, G3 Sizes, G4 Commands, G5 Hand tools, G6 Inside and G7 Curves. The small comments (SC1 to SC4) are done too. Now come
-sections 2 to 5 in order.
-
-**The steps the groups take in:**
-
-| Step | Work or gap | Done when |
+| Step | Fault | Done when |
 |---|---|---|
-| VC3 | A page's print look goes by layer and by kind of line, not by what a part says (left of G2) | A print look colours a cut or seen part by any fact of it, as 3D does by element, and a check can ask the same question. Planned for a later session |
+| X21 | Refused, "face 6 and face 12 meet": the half space `Side` turned 2 degrees, joined with a `Ball` (z 4.157053808531669, r 3.3972753145311896), then with a `Ring` (z 4.243607070019589, wide 5.541946300739048, r 2.146416022591156), as `turned_booleans.rs` names them | A fixed test holds the case: it joins with the right volume, or the refusal names a limit written in `docs/KERNEL.md` |
+| X22 | Refused as too near to tell its side: `Side` at 197.22686936427863 degrees joined with `Side` at 17.218511292663983, 0.008 degrees off one plane | The same |
 
-### 2. Faults
+Neither gives a wrong solid. Two finds in about 59,000 random cases; a full check runs 600, so by estimate one in fifty goes red for them.
 
-Those of the review (X1 to X7), the slow meetings of curves (X17, X18) and the corner a hair off a pin (X19) are mended. `crates/cli/tests/cli/odd_input.rs` now feeds the whole program random calls,
-damaged books and damaged DXF, some in every run and 400,000 in the nightly one; what it finds comes here first.
-
-None is open.
-
-### 3. Joints: the engines, the agent, the command line and the window
+### 2. Joints: the engines, the agent, the command line and the window
 
 | Step | Gap | Done when |
 |---|---|---|
-| FH6 | Nobody sees what Ludwig can do without drawing it themselves (V151) | Built: the chapters as a file of steps, which any session plays (`pad/play.rs`), and the page plays them one command at a time, each told in words; a person stops anywhere and draws on. Next: an agent reads the same chapters as its worked example, and has tasks from them with a known answer, such as the terrace, scored by their sizes and kept as a number |
+| FH6 | An agent has not yet built any of the house (V151). Built: the chapters as a file of steps, the page that plays them, five tasks scored by what stands (`crates/cli/tests/house/tasks.rs`) | `rows` gives a chapter as a worked example when asked, and the first reading stays under 25 KB. One local model has run the five tasks without it and with it, and both scores stand in `docs/decisions/agent.md` |
 | FH7 | The long tests grew one by one, each with shapes of its own (V151) | Those that walk through many commands are rebuilt on the house's chapters. An old one goes only after a fault put in on purpose, which it finds, is found by the new one too. The small tests stay: they say what broke, where a house's test says only that the house did |
 | X13 | No drawing on a face of a solid: a face's name doesn't last through a change (L6), and `WORK_PLANE` has no binding | A picked face carries a figure, which stays on it when the solid changes; a name that is missing or stands for two blocks the write and says which |
 | X14 | Rows without a binding: loft, sweep, grid, site, setback, envelope, floors, compare, option, and more | Each is built, planned here with its use, or taken out of the table. Level is built (G2): a named height, which a floor plan could be cut at; it is made by call alone, so its way by hand comes with the floors |
+| VC3 | A page's print look goes by layer and by kind of line, not by what a part says (left of G2) | A print look colours a cut or seen part by any fact of it, as 3D does by element, and a check can ask the same question |
 
-### 4. The keys and the agent's panel
+### 3. The keys and the agent's panel
 
 | Step | Work | Done when |
 |---|---|---|
@@ -80,7 +67,7 @@ None is open.
 | O4 | Drawing sets: the shared plot (O4a), Ludwig's views to trace in the pad (P4, V45) | Pinned plans, sections and elevations are issued as a set; a revision is checked across it; the same job gives the same files twice |
 | R5b | The agent guesses a family from two or three drawn sizes (V111) | One block with values and types, checked as any family |
 
-### 5. ART (V131, V135), after the owner's tests of A1 to A7
+### 4. ART (V131, V135), after the owner's tests of A1 to A7
 
 The exact Art tools stay in the drafting module (V142). Where a tool has a real thing to hold, it shows on the desk.
 
@@ -106,21 +93,19 @@ The exact Art tools stay in the drafting module (V142). Where a tool has a real 
 - `engine::solids::follow` looks parts up in a list for every part; fine at 400 walls (20 ms an edit), measure at 4,000.
 - Seven functions are over the length limit; the first are `kernel/src/eased.rs:420`, `plane/src/graph/faces.rs:28` and
   `book/src/edit/change.rs:213`.
-- Nobody uses `DEFAULT_BACKEND` (cli), `vec::max_abs` (math) or `Pad::aids_mut` (sketchbook).
-- 57 test files define their own `p(x, y)`: one test helper a crate, as `drafting` and `kernel` have in `rig`.
+- 61 test files define their own `p(x, y)`: one test helper a crate, as `drafting` and `kernel` have in `rig`.
 - Every check runs on Linux. The tests run once a week on macOS too, the system Ludwig is used on.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case,
-  and it becomes a fixed test. `a_corner_a_hair_off_a_pin_is_refused_by_name` came that way: a join there could be made, not refused.
+  and it becomes a fixed test, as `a_corner_a_hair_off_a_pin_is_joined` did.
 
 ## Open research
 
 Each closes with a note in the local lab before its step starts.
 
-1. **Many outlines at once** (X17): how the areas of some hundred overlapping curves are found without asking for each nearest point five times.
-2. **Names that last** (X13): what a face is called after a cut splits it or a join swallows it, and what is asked of the person.
-3. **Plans from solids**: what is seen above the cut, and how levels name the heights (X14).
-4. **Exchange with other programs** (K6, IFC): which building files a studio is sent most, before any reader is written.
-5. **Free surfaces**: whether a use in a studio's year needs them at all.
+1. **Names that last** (X13): what a face is called after a cut splits it or a join swallows it, and what is asked of the person.
+2. **Plans from solids**: what is seen above the cut, and how levels name the heights (X14).
+3. **Exchange with other programs** (K6, IFC): which building files a studio is sent most, before any reader is written.
+4. **Free surfaces**: whether a use in a studio's year needs them at all.
 
 ## Milestones beyond the queue
 
