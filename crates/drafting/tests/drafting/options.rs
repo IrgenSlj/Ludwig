@@ -96,6 +96,9 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("extrude", &["name"], "the fields beside a part that is picked"),
     ("revolve", &["name"], "the fields beside a part that is picked"),
     ("split", &["name"], "the fields beside a part that is picked"),
+    ("extrude", &["origins"], "Array lets a solid stand again"),
+    ("revolve", &["origins"], "Array lets a solid stand again"),
+    ("array", &["part"], "two more ways of it, where the outline of a solid is selected"),
     ("laser", &["engraving"], "the size key"),
     ("union", &["remove"], "the same part picked again"),
     ("subtract", &["remove"], "the same part picked again"),
@@ -107,9 +110,6 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("revolve", &["holes"], "each closed line in the outline is one"),
     ("edit_paper", &["format", "landscape", "scale"], "the settings of the sheet"),
 ];
-
-/// What only a program can say today: the hand has no way to it yet (PLAN FH5).
-const MISSING: &[(&str, &[&str])] = &[("extrude", &["origins"]), ("revolve", &["origins"])];
 
 /// Tools of the free hand: the key says it all.
 const PLAIN: [&str; 12] = [
@@ -169,7 +169,7 @@ fn each_field_of_a_call_is_an_option_of_the_hand_or_has_its_reason() {
             continue;
         };
         let elsewhere = ELSEWHERE.iter().map(|(row, fields, _)| (*row, *fields));
-        let others = PICKED.iter().copied().chain(elsewhere).chain(MISSING.iter().copied());
+        let others = PICKED.iter().copied().chain(elsewhere);
         let others = others.filter(|(of, _)| of == row).flat_map(|(_, fields)| fields.iter().copied());
         let reached: Vec<&str> = by_hand.iter().copied().chain(others).collect();
         for field in fields.iter() {

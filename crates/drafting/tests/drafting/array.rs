@@ -1,11 +1,13 @@
 //! M10.3: array by pick and by call, one row and one result.
 
+use crate::rig::framed::{framed, sid};
 use crate::rig::{Rig, path};
+use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
+use ludwig_sketchbook::{Point2, Point3};
 
 /// The rig with its wall selected, for the hand.
 fn rig() -> Rig {
@@ -119,4 +121,89 @@ fn what_makes_no_array_is_refused_and_changes_nothing() {
     r.cmd(r#"{"do":"text","text":"[2,2]"}"#);
     r.pick(up);
     assert_eq!(r.drawn().len(), 3, "a refused pick keeps the base point");
+}
+
+/// The frame's figure with a leaf 90 deep on it, and the leaf's id.
+fn leaf() -> (Rig, String) {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let args = json::parse(r#"{"outline":"outline","depth":90,"holes":[],"name":"Leaf"}"#).unwrap();
+    let proposal = r.pad.call("extrude", &args, vec![]).unwrap();
+    let (base, id) = (proposal.base, proposal.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+    let part = r.pad.book().parts.last().unwrap().meta.id.clone();
+    (r, part)
+}
+
+/// Where the leaf's corner and a point along its foot stand, in each of its places.
+fn stands(r: &Rig) -> Vec<[Point3; 2]> {
+    let places = &r.pad.book().parts.last().unwrap().def.places;
+    let at = |f: &Frame| [Point2::new(0.0, 0.0), Point2::new(1200.0, 0.0)].map(|p| f.to_world(p).unwrap());
+    places.iter().map(|p| at(&p.frame)).collect()
+}
+
+#[test]
+fn a_solid_stands_again_in_a_grid_by_hand_and_by_call_and_no_line_is_copied() {
+    let ((mut typed, id), (mut hand, _)) = (leaf(), leaf());
+    let lines = |r: &Rig| r.pad.book().sheet(&sid("frame")).unwrap().live().count();
+    let before = lines(&typed);
+    call(&mut typed, &format!(r#"{{"part":"{id}","columns":3,"rows":2,"spacing":[1500,2000]}}"#));
+    let made = stands(&typed);
+    assert_eq!(made.len(), 6);
+    assert_eq!(made[0][0], Point3::new(0.0, 0.0, 0.0), "the first stays the first");
+    assert_eq!(made[5], [Point3::new(3000.0, 2000.0, 0.0), Point3::new(4200.0, 2000.0, 0.0)]);
+    assert_eq!(lines(&typed), before);
+
+    hand.pick(Point2::new(600.0, 0.0));
+    hand.cmd(r#"{"do":"pick","tool":"array"}"#);
+    for _ in 0..2 {
+        hand.cmd(r#"{"do":"cycle"}"#);
+    }
+    hand.pick(Point2::new(3000.0, 3000.0));
+    hand.pick(Point2::new(4500.0, 5000.0));
+    assert_eq!((stands(&hand), lines(&hand)), (made, before));
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stands(&hand).len(), 1);
+}
+
+#[test]
+fn every_place_of_a_solid_turns_about_the_centre_that_was_given() {
+    let (mut r, id) = leaf();
+    call(&mut r, &format!(r#"{{"part":"{id}","columns":2,"rows":1,"spacing":[2000,0]}}"#));
+    call(&mut r, &format!(r#"{{"part":"{id}","base":[0,0],"count":2,"degrees":90}}"#));
+    let want = [
+        [(0.0, 0.0), (1200.0, 0.0)],
+        [(2000.0, 0.0), (3200.0, 0.0)],
+        [(0.0, 0.0), (0.0, 1200.0)],
+        [(0.0, 2000.0), (0.0, 3200.0)],
+    ];
+    let made = stands(&r);
+    assert_eq!(made.len(), 4);
+    for (got, want) in made.iter().flatten().zip(want.iter().flatten()) {
+        assert!(got.distance(Point3::new(want.0, want.1, 0.0)) < 1e-9, "{got:?} {want:?}");
+    }
+}
+
+#[test]
+fn a_paved_floor_is_one_call_and_its_record_counts_the_stones() {
+    let (mut r, id) = leaf();
+    let args = |more: &str| json::parse(&format!(r#"{{"part":"{id}",{more}}}"#)).unwrap();
+    let p = r.pad.call("array", &args(r#""columns":28,"rows":14,"spacing":[1500,2000]"#), vec![]).unwrap();
+    let (record, said) = (json::to_string(p), p.summary("Array", "Frame"));
+    assert!(record.contains(r#""place_count":392"#) && !record.contains(r#""places":[{"#), "{record}");
+    assert!(record.len() < 2_000, "{} bytes", record.len());
+    assert!(said.contains("stands Leaf in 392 places"), "{said}");
+    let few =
+        json::to_string(r.pad.call("array", &args(r#""columns":4,"rows":2,"spacing":[1500,2000]"#), vec![]).unwrap());
+    assert!(few.contains(r#""places":[{"#) && !few.contains("place_count"), "eight are still named: {few}");
+    for (more, why) in [
+        (r#""items":["outline"],"columns":2,"rows":1,"spacing":[1500,0]"#, "`part` for a solid"),
+        (r#""columns":101,"rows":100,"spacing":[1500,2000]"#, "10,000"),
+    ] {
+        assert!(r.pad.call("array", &args(more), vec![]).unwrap_err().to_string().contains(why), "{why}");
+    }
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    let away = r.pad.call("array", &args(r#""columns":2,"rows":1,"spacing":[1500,0]"#), vec![]);
+    assert!(away.unwrap_err().to_string().contains("on its own figure"));
 }

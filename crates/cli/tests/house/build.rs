@@ -2,8 +2,9 @@
 
 use crate::survey::{Rect, Survey};
 
+use ludwig_agent::pad::PadDocument;
+use ludwig_agent::port::{Document, Query};
 use ludwig_book::frame::Frame;
-use ludwig_book::json;
 use ludwig_book::model::{Book, Part, PartId, PlaceId, Sheet};
 use ludwig_drafting::ENTRIES;
 use ludwig_engine::beside::Standing;
@@ -83,11 +84,14 @@ impl House {
         }
     }
 
-    /// Runs a row of the table as a program does: a proposal, then its yes.
+    /// Runs a row of the table as a program does, through its own port and the limits there: a proposal, then its yes.
     pub fn call(&mut self, row: &str, args: &Value) -> Proposal {
-        let text = json::parse(&args.to_string()).expect("JSON");
-        let made = self.pad.call(row, &text, vec![]).unwrap_or_else(|e| panic!("{row} {args}: {e}")).clone();
-        self.pad.commit_proposal(made.base, &made.id).unwrap_or_else(|e| panic!("{row} {args}: {e}"));
+        let mut port = PadDocument::new(&mut self.pad);
+        let scope = port.inspect(Query::Levels { offset: 0 }).expect("it reads").scope;
+        let asked = port.propose(&scope, &json!({ "id": row, "args": args }));
+        let id = asked.unwrap_or_else(|e| panic!("{row} {args}: {}", e.message)).id;
+        let made = port.pad().proposal().expect("proposed").clone();
+        port.commit(&scope, &id).unwrap_or_else(|e| panic!("{row} {args}: {}", e.message));
         self.rows.insert(row.into());
         made
     }

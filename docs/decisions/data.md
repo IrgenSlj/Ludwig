@@ -113,8 +113,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Evidence:** `crates/book/tests/book/parts.rs`, `crates/engine/tests/engine/cuts.rs`.
 - **Rejected:** ids made as those of items are (they are long, and stand in the id of every line of every view); a list of numbers beside
   the list of planes (the two could disagree).
-- **Open:** a part made with others is made as they stand at its first place. Whoever takes that place away changes the solid: the row that
-  takes places away (FH5) has to refuse it or say so.
+- **Open:** a part made with others is made as they stand at its first place. Whoever takes that place away changes the solid. Array only
+  adds places, after the first (FH5); a row that takes them away has to refuse it or say so.
 - **Would reverse:** places that move from one part to another and must be known there.
 
 ## A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)

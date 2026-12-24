@@ -2,6 +2,32 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## Every change can be made by hand and by a program (G4, V146, V155, 2026-12-24)
+
+- **Decision:** the book's kinds of edit are one list, and each has a way by hand and a row for a program, or a written reason why
+  not. `crates/drafting/tests/drafting/edits.rs` reads the kinds from the source, so a new one fails until it has both.
+  `options.rs` beside it does the same for every field of a call.
+- **An agent's deletion waits for a person's yes**, whatever the approval setting. A deletion is what leaves the drawing with nothing
+  in its place; two lines joined into one is none.
+- **An agent's undo** takes back only its own last changes, and only while nobody has changed the drawing since. It needs no yes: it
+  leaves the drawing as the person last saw it before the program worked.
+- **From the terminal** `ludwig draft new` and `ludwig draft call` run one command through the same table, checks and save as an
+  agent's. A deletion there wants `--yes`.
+- **Each command says once what it does**, in its record; the search while typing, the agent's list and `docs/COMMANDS.md` read that.
+- **Rejected:** an undo that reaches past the program's own steps (it would take back a person's work unseen).
+- **Would reverse:** agents that undo and redo in circles, seen in a trial: then an undo asks as well.
+
+## A solid stands in many places by one call, and a long list is counted (FH5, 2026-12-24)
+
+- **Decision:** Array takes `part` for `items`. The solid gets more places and no line is copied: its outline stays the one that is
+  drawn. By hand, Array has two more ways where the outline of a solid is selected. Every place turns about the one centre given.
+- **A record names up to 8 places of a part and counts more** (`place_count`), so the answer for the house's 392 stones is under
+  2 KB and not over the port's 16. The file always has them all.
+- **Evidence:** the house is built through the agent's own port, its paving by three such calls (`crates/cli/tests/house`); the book that
+  comes out has every place where it was.
+- **Rejected:** a higher limit for the record (a model reads what it is sent, and 392 origins tell it nothing).
+- **Would reverse:** an agent that has to name one place among many: then the places get a page of their own to read.
+
 ## The person answers an agent in the window, on the drawing itself (N3.7d, 2026-12-23)
 
 - **Status:** built; the look waits for the owner. They chose one accent colour and a panel at the side (V138).

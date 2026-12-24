@@ -1,4 +1,4 @@
-//! Every kind of edit the book knows can be made by hand and by a program, or says here why not (PLAN X9). A new kind fails
+//! Every kind of edit the book knows can be made by hand and by a program, or says here why not. A new kind fails
 //! until it has its line.
 
 use ludwig_drafting::{ARGUMENTS, ENTRIES};

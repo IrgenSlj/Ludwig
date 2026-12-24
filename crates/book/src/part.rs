@@ -286,9 +286,23 @@ impl ToJson for Part {
     }
 }
 
+/// How many places of a part are told one by one.
+const NAMED_PLACES: usize = 8;
+
 impl Definition {
     /// Writes its fields into a record that also says which part it is.
     pub fn fields(&self, o: &mut Obj) {
+        self.written(o, true);
+    }
+
+    /// The same for who reads the project a page at a time: places too many to name are counted, as in a paved floor.
+    pub fn told(&self, o: &mut Obj) {
+        let n = self.places.len();
+        self.written(o, n <= NAMED_PLACES);
+        o.field_if(n > NAMED_PLACES, "place_count", &n);
+    }
+
+    fn written(&self, o: &mut Obj, places: bool) {
         let d = self;
         let (depth, turn) = match &d.how {
             How::Depth(depth) => (Some(depth), None),
@@ -301,8 +315,8 @@ impl Definition {
             .field_if(depth.is_some(), "depth", &depth)
             .field_if(turn.is_some(), "turn", &turn)
             .field_if(d.finish != Finish::default(), "finish", &d.finish)
-            .field("places", &d.places)
-            .field_if(d.places.next().is_some(), "next_place", &d.places.next())
+            .field_if(places, "places", &d.places)
+            .field_if(places && d.places.next().is_some(), "next_place", &d.places.next())
             .field_if(!d.with.is_empty(), "with", &d.with)
             .field_if(!d.halves.is_empty(), "halves", &d.halves);
         d.about.fields(o);

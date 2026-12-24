@@ -1,4 +1,4 @@
-//! Delete solid, by one pick and by call: a part goes, in 2D by its outline or in 3D by any face (PLAN X9). Its figure stays,
+//! Delete solid, by one pick and by call: a part goes, in 2D by its outline or in 3D by any face. Its figure stays,
 //! and what was made with it is made without it, in the same step.
 
 use crate::combine::{live, outline, part, under};

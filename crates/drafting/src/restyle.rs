@@ -1,4 +1,4 @@
-//! Restyle by call (PLAN X9, V146): lines get another weight, dash or colour than their layer's, as the style keys give what is
+//! Restyle by call: lines get another weight, dash or colour than their layer's, as the style keys give what is
 //! selected.
 
 use crate::{Command, fields};

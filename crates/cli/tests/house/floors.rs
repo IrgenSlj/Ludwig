@@ -53,9 +53,8 @@ pub fn build(h: &mut House) {
     for p in pavings(&h.survey) {
         let ([long, short], [across, up]) = (p.stone(), p.count);
         let one = Rect(p.area.0, p.area.1, p.area.0 + long, p.area.1 + short).inset(joint / 2.0);
-        let at: Vec<_> =
-            (0..up).flat_map(|j| (0..across).map(move |i| (long * i as f64, short * j as f64, 0.0))).collect();
-        h.solid(p.name, "covering", &Outline::Rect(one), None, (p.top - thick, p.top), &at);
+        h.solid(p.name, "covering", &Outline::Rect(one), None, (p.top - thick, p.top), &ONCE);
+        h.change("array", p.name, json!({ "columns": across, "rows": up, "spacing": [long, short] }));
     }
 
     h.figure("Roof");
@@ -90,7 +89,7 @@ fn the_floors_are_paved_as_the_survey_counts_them() {
     build(&mut h);
     assert_eq!(
         h.rows(),
-        ["describe", "extrude", "level", "new_figure", "rectangle"],
+        ["array", "describe", "extrude", "level", "new_figure", "rectangle"],
         "the commands this chapter proves"
     );
     let [thick, joint] = ["/written/paving/thickness", "/assumed/paving_joint"].map(|at| h.survey.size(at));

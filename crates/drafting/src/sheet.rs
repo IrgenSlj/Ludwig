@@ -1,4 +1,4 @@
-//! The sheet by call (PLAN X9): shown or hidden, locked, moved in the stack, or deleted. By hand all of it is in the list of
+//! The sheet by call: shown or hidden, locked, moved in the stack, or deleted. By hand all of it is in the list of
 //! sheets.
 
 use crate::{Command, fields};

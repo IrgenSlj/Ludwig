@@ -1,27 +1,28 @@
-//! Array by pick and by call: copies of the selection in rows and columns, or round a centre (`docs/PLANE.md` M10).
+//! Array by pick and by call: copies of the selection in rows and columns, or round a centre (`docs/PLANE.md` M10). A solid
+//! is not copied: it stands once more in each place.
 
-use crate::Command;
 use crate::call::why;
-use crate::fields;
 use crate::mark;
 use crate::operator::carry_selection;
 use crate::refs::{self, TOL};
 use crate::tool::{picked, target};
 use crate::transform::carried_item;
+use crate::{Command, extrude, fields};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{Book, ItemId, Part, SheetId};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool};
-use ludwig_sketchbook::{Point2, Vec2};
+use ludwig_sketchbook::{Point2, Vec2, Vec3};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Repeats items in rows and columns, or round a point.",
+    "Repeats items, or a solid, in rows and columns or round a point.",
     Entry::tool(
         &ludwig::ARRAY,
         tool,
@@ -29,6 +30,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ),
     &[
         fields::ITEMS,
+        fields::PART,
         ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
         ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),
         (
@@ -72,11 +74,55 @@ fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>) ->
     Ok(edits)
 }
 
+/// `at` carried by a motion in `figure`'s plane, as high over that plane as it was.
+fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> {
+    let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *figure) else {
+        return None;
+    };
+    let (a, b, to) = by.as_similar()?;
+    let step = x * to.x + y * to.y;
+    if (a, b) == (1.0, 0.0) {
+        return Some(Frame::Plane { origin: origin + step, u, v });
+    }
+    let turned = |w: Vec3| {
+        let (c, s) = (w.dot(x), w.dot(y));
+        w + x * (a * c - b * s - c) + y * (b * c + a * s - s)
+    };
+    Some(Frame::Plane { origin: zero + turned(origin - zero) + step, u: turned(u), v: turned(v) })
+}
+
+/// The part, on the figure in hand, stands once more through every motion, from each place it has. Its first place stays the
+/// first: a part made with others is made as they stand there.
+fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>) -> Result<Edit, &'static str> {
+    let (_, figure) = extrude::figure(cx)?;
+    let motions = motions.map_err(refusal)?;
+    let mut def = part.def.clone();
+    let from: Vec<Frame> = def.places.iter().map(|p| p.frame).collect();
+    if (motions.len() + 1) * from.len() > MOST {
+        return Err("a solid stands in at most 10,000 places");
+    }
+    for (by, at) in motions.iter().flat_map(|m| from.iter().map(move |at| (m, at))) {
+        def.places.add(carried(at, &figure, by).ok_or("the solid cannot stand there")?);
+    }
+    cx.notes.push(format!("stands {} in {} places", def.name, def.places.len()));
+    Ok(Edit::SetPart { id: part.id(), def })
+}
+
+/// The solids made from what is selected.
+fn solids<'a>(book: &'a Book, sheet: &SheetId, items: &[ItemId]) -> Vec<&'a Part> {
+    let of = |p: &&Part| !p.meta.deleted && p.def.of == *sheet && items.contains(&p.def.outline);
+    book.parts.iter().filter(of).collect()
+}
+
 /// `{"items": ids, "columns": n, "rows": n, "spacing": [x, y]}`, or round a centre
-/// `{"items": ids, "base": ref, "count": n, "degrees": number}`, a full turn when `degrees` is left out.
+/// `{"items": ids, "base": ref, "count": n, "degrees": number}`, a full turn when `degrees` is left out. With `"part": id` for
+/// the items the solid stands again so, on the plane of its figure, which is the sheet.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
-        let items: Vec<String> = f.req("items")?;
+        let (items, part) = (f.opt::<Vec<String>>("items")?, f.opt::<String>("part")?);
+        if items.is_some() == part.is_some() {
+            return Err(Error::new("give `items`, or `part` for a solid"));
+        }
         let has = |keys: &[&str]| keys.iter().any(|k| matches!(f.get(k), Ok(Some(_))));
         let motions = match (has(&["columns", "rows", "spacing"]), has(&["base", "count", "degrees"])) {
             (true, false) => {
@@ -90,9 +136,16 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             }
             _ => return Err(Error::new("give columns, rows and spacing, or base and count with degrees if need be")),
         };
-        Ok::<_, Error>((items.into_iter().map(ItemId).collect::<Vec<_>>(), motions))
+        Ok::<_, Error>((items.unwrap_or_default().into_iter().map(ItemId).collect::<Vec<_>>(), part, motions))
     };
-    let (items, motions) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let (items, part, motions) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    if let Some(id) = part {
+        let part = crate::combine::part(cx, &id)?;
+        if part.def.of != *cx.sheet {
+            return Err(format!("{} is repeated on its own figure: open {}", part.def.name, part.def.of.0));
+        }
+        return stood(cx, part, motions).map(|edit| vec![edit]).map_err(Into::into);
+    }
     copies(cx, &items, motions).map_err(|refused| match refused {
         Refused::Numbers(fault) => refusal(fault).into(),
         Refused::Item(fault) => why(fault),
@@ -103,6 +156,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
     Box::new(ArrayTool {
         items: vec![],
         round: false,
+        solid: false,
         numbers: [[Some(3.0), Some(2.0)], [Some(6.0), Some(360.0)]],
         base: None,
         at: None,
@@ -114,6 +168,8 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 struct ArrayTool {
     items: Vec<ItemId>,
     round: bool,
+    /// The solids made from what is selected stand again, and no line is copied.
+    solid: bool,
     /// Columns and rows, then places and degrees, as typed; nothing where what is typed is no number.
     numbers: [[Option<f64>; 2]; 2],
     base: Option<Point2>,
@@ -160,6 +216,12 @@ impl Tool for ArrayTool {
             match self.motions(at) {
                 Some(motions) => {
                     let items = self.items.clone();
+                    if self.solid {
+                        let all = solids(cx.book, cx.sheet, &items);
+                        let edits: Result<Vec<_>, _> =
+                            all.into_iter().map(|part| stood(cx, part, motions.clone())).collect();
+                        return edits.map_or_else(Outcome::refusal, Outcome::done);
+                    }
                     return match copies(cx, &items, motions) {
                         Ok(edits) => Outcome::done(edits),
                         Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
@@ -180,6 +242,10 @@ impl Tool for ArrayTool {
         match act {
             Act::Text { text, .. } => self.numbers[usize::from(self.round)] = json::from_str(text).unwrap_or_default(),
             Act::Cycle => {
+                // Grid, ring, then the same for the solids where there are some.
+                if self.round && !solids(cx.book, cx.sheet, &self.items).is_empty() {
+                    self.solid = !self.solid;
+                }
                 self.round = !self.round;
                 self.base = None;
             }
@@ -201,19 +267,22 @@ impl Tool for ArrayTool {
         Status { selected: self.items.len(), choice: Some([usize::from(self.round), 2]), ..Status::default() }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
-        let ways = &["Grid", "Ring"];
+    fn talk(&self, at: &Where) -> Talk {
+        let solid = !solids(at.book, at.sheet, &self.items).is_empty();
+        let ways: &[&str] =
+            if solid { &["Grid", "Ring", "Solids in a grid", "Solids in a ring"] } else { &["Grid", "Ring"] };
+        let way = 2 * usize::from(solid && self.solid);
         let [a, b] = self.numbers[usize::from(self.round)];
         if self.round {
             return Talk::new("Pick the centre")
                 .number(&["count"], "Places", Number::count(a, 2))
                 .number(&["degrees"], "Degrees", Number::angle(b))
-                .way(&["base", "count"], "Way", 1, ways);
+                .way(&["base", "count"], "Way", way + 1, ways);
         }
         Talk::new("Pick a base point, then the place of the next copy across and up")
             .number(&["columns"], "Columns", Number::count(a, 1))
             .number(&["rows"], "Rows", Number::count(b, 1))
-            .way(&["spacing", "base"], "Way", 0, ways)
+            .way(&["spacing", "base"], "Way", way, ways)
     }
 
     fn latching(&self) -> bool {

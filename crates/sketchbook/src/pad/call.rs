@@ -566,7 +566,7 @@ impl ToJson for Proposal {
         struct Solid<'a>(&'a PartId, &'a Definition);
         impl ToJson for Solid<'_> {
             fn write(&self, out: &mut Out) {
-                self.1.fields(out.obj().field("id", &self.0.0));
+                self.1.told(out.obj().field("id", &self.0.0));
             }
         }
         struct Figure<'a>(&'a SheetId, &'a str, usize);

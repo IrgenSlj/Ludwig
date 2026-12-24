@@ -107,6 +107,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- Every change can be made by hand and by a program (G4, V146, V155, 2026-12-24)
+- A solid stands in many places by one call, and a long list is counted (FH5, 2026-12-24)
 - The person answers an agent in the window, on the drawing itself (N3.7d, 2026-12-23)
 - The open page holds the drawing; the program beside it only relays (V87, 2026-12-22)
 - The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)

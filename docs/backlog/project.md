@@ -63,7 +63,7 @@ exchange. It goes on from [engineering](engineering.md). The owner's messages ar
 | V143 | The original 2D and 3D engines properly set up and complete, working well together and open to new features; the UI, MCP and the command line up to speed and well connected, efficiently (owner, 2026-12-23) | PLAN, groups 1 and 2 |
 | V144 | The order: faults, then joints, then the order of the keys, then more Art (owner, 2026-12-23) | PLAN's order |
 | V145 | A floor plan from the solids is a cut view of its own, at a chosen height; the drawn outlines stay (owner, 2026-12-23) | Done 2026-12-24: the key Floor plan, by hand and by call |
-| V146 | An agent may delete and restyle; a deletion always waits for a person's yes (owner, 2026-12-23) | PLAN X9 |
+| V146 | An agent may delete and restyle; a deletion always waits for a person's yes (owner, 2026-12-23) | Built: DECISIONS "Every change can be made by hand and by a program" |
 | V147 | Ludwig's own save format is `.mies`, for Ludwig Mies van der Rohe (owner, 2026-12-23) | PLAN O11 |
 | V148 | A default project shows all that Ludwig can do: the Farnsworth House (Ludwig Mies van der Rohe, 1951), with its real sizes first; a variation may follow. Its elements also serve as test cases (owner, 2026-12-23) | PLAN FH1; opens from the file panel, 2026-12-24 |
 | V149 | In Sketch and Art too, a quick right click puts the tool down, and at rest starts the last one again with the colour and line width it had; held, the button brings the value keys (owner, 2026-12-24) | Done: `pad/life.rs` (`aside`, `again`), `aside.rs` in the tests of `sketchbook` and `drafting`, `tools/pad-check/start.mjs` |

@@ -104,7 +104,7 @@ pub struct PartRow<'a> {
 impl ToJson for PartRow<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        self.part.def.fields(o.field("id", &self.part.meta.id));
+        self.part.def.told(o.field("id", &self.part.meta.id));
         o.field_if(self.answers.is_some(), "answers", &self.answers);
     }
 }
