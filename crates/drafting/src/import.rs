@@ -3,7 +3,8 @@
 //! is a block here, on a sheet of its own (R3).
 //!
 //! A native build reads the file's text itself. The page's drafting module is built without the feature `dxf`, so it
-//! does not hold the reader: the files module reads there, and the call takes the drawing it read.
+//! does not hold the reader: the files module reads there, or the program beside the page ([`FileText`]), and the call
+//! takes the drawing read.
 
 use crate::Command;
 use crate::fields;
@@ -13,7 +14,7 @@ use ludwig_book::dxf::drawing::{Drawing, Drawn};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::hatch::Pattern;
-use ludwig_book::json::{Error, Fields, FromJson, Value};
+use ludwig_book::json::{self, Error, Fields, FromJson, Value};
 use ludwig_book::keyed::Keyed;
 use ludwig_book::layer::{LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, Fill, Place, SheetId, SheetKind};
@@ -21,17 +22,20 @@ use ludwig_book::pen::{Opacity, Outline};
 use ludwig_book::placed;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, FileText};
+
+const CALL: Call = {
+    let call = Call::new(
+        call,
+        r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
+    );
+    // Held nowhere, the reader is left out of the page's module.
+    if cfg!(feature = "dxf") { call.with_file(FileText { argument: "dxf", read: read_text }) } else { call }
+};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Makes a figure of a DXF file.",
-    Entry::program(
-        &ludwig::IMPORT_DXF,
-        Call::new(
-            call,
-            r#"{"name":"Site","unit":"m","dxf":"0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n"}"#,
-        ),
-    ),
+    Entry::program(&ludwig::IMPORT_DXF, CALL),
     &[
         ("dxf", r#"{"type":"string","minLength":1,"description":"A DXF file's whole text, in its ASCII form."}"#),
         fields::NAME,
@@ -228,6 +232,10 @@ fn read(text: &str, args: &Value) -> Result<Drawing, String> {
 #[cfg(not(feature = "dxf"))]
 fn read(_: &str, _: &Value) -> Result<Drawing, String> {
     Err("this module takes a drawing already read, not a file's text".into())
+}
+
+fn read_text(text: &str, args: &Value) -> Result<String, String> {
+    read(text, args).map(|drawing| json::to_string(&drawing))
 }
 
 /// A length to a tenth, without the standard float printer, which the page's module has no room for.

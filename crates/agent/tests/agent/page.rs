@@ -1,6 +1,7 @@
 //! The port over an open page: what can go wrong on the way to it.
 
 use crate::pad::{Open, line, pad};
+use ludwig_agent::pad::PadDocument;
 use ludwig_agent::page::{Page, PageDocument};
 use ludwig_agent::port::{Document, Query, Refusal, Scope};
 use ludwig_agent::tools::{CallError, Table};
@@ -84,15 +85,40 @@ fn with_no_page_open_every_call_is_refused_by_name() {
     assert_eq!(doc.commit(&base, &p.id).unwrap(), base.revision + 1);
 }
 
+/// A DXF file of one line, 3 long.
+const FILE: &str = "0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n";
+
+fn import(text: &str) -> Value {
+    json!({"id": "import_dxf", "args": {"name": "Site", "unit": "m", "dxf": text}})
+}
+
+/// The page's own module has no reader for a DXF file, so it is asked for the drawing read from it, in any step.
+#[test]
+fn a_file_is_read_before_the_page_is_asked() {
+    let steps = json!({"id": "new_figure", "args": {"name": "Frame"}, "then": [import(FILE)]});
+    for (request, at) in [(import(FILE), "/request/args/dxf"), (steps, "/request/then/0/args/dxf")] {
+        let mut doc = open();
+        let base = read(&mut doc);
+        doc.propose(&base, &request).unwrap();
+        let (asked, _) = doc.page_mut().asked.last().unwrap();
+        assert_eq!(asked.pointer(at).unwrap()["items"].as_array().map(Vec::len), Some(1), "{at}");
+    }
+    // One that does not read is refused in the reader's words, as in a book without a window.
+    let mut doc = open();
+    let base = read(&mut doc);
+    let refused = doc.propose(&base, &import("0\nSECTION\n")).unwrap_err();
+    let mut alone = pad();
+    let mut alone = PadDocument::new(&mut alone);
+    let base = alone.inspect(Query::Sheets { offset: 0 }).unwrap().scope;
+    let same = alone.propose(&base, &import("0\nSECTION\n")).unwrap_err();
+    assert_eq!((refused.code, refused.message), (same.code, same.message));
+}
+
 /// A new figure and a file read in are changes on a sheet the person does not have open: their yes makes them, whatever
 /// the host allows.
 #[test]
 fn a_new_figure_beside_a_person_waits_for_their_yes() {
-    let file = "0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n";
-    for request in [
-        json!({"id": "new_figure", "args": {"name": "Frame"}}),
-        json!({"id": "import_dxf", "args": {"name": "Site", "unit": "m", "dxf": file}}),
-    ] {
+    for request in [json!({"id": "new_figure", "args": {"name": "Frame"}}), import(FILE)] {
         let mut doc = open();
         let base = read(&mut doc);
         let made = doc.propose(&base, &request).unwrap();

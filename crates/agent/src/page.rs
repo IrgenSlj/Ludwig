@@ -4,11 +4,12 @@
 //! ([`Pad::answer`](ludwig_sketchbook::pad::Pad::answer) has the questions) and keeps a copy of the book, only to read
 //! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
 
-use crate::pad::{inspected, measured, next_session, no_sheet, proposed, refuse, rows, turned_down};
+use crate::pad::{inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::since::Told;
-use ludwig_book::inspect;
-use ludwig_sketchbook::pad::{Command, Pad, ProposalRefusal};
+use ludwig_book::{inspect, json as own};
+use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal};
+use ludwig_sketchbook::tool::catalogue::FileText;
 use serde_json::{Value, json};
 
 /// The way to the open page.
@@ -130,6 +131,17 @@ impl<P: Page> PageDocument<P> {
         Ok((Scope { session: self.session, revision, sheet }, open))
     }
 
+    /// The step with what its file holds in place of the text ([`FileText`]), which the page cannot read.
+    fn read_file(&self, step: &mut Value) -> Result<(), Refusal> {
+        let row = step["id"].as_str().and_then(|id| self.copy.catalogue().find(id));
+        let Some(FileText { argument, read }) = row.and_then(|row| row.call()?.file) else { return Ok(()) };
+        let Some(text) = step["args"][argument].as_str() else { return Ok(()) };
+        let args = own::parse(&step["args"].to_string()).map_err(|e| refuse("bad_request", e.to_string()))?;
+        let drawn = read(text, &args).map_err(|why| refusal(PadError::Call(why)))?;
+        step["args"][argument] = serde_json::from_str(&drawn).map_err(|e| garbled(&e.to_string()))?;
+        Ok(())
+    }
+
     /// The scope as the page knows it, or a refusal when it is of another connection or page session.
     fn at(&self, scope: &Scope) -> Result<Value, Refusal> {
         match &self.known {
@@ -183,6 +195,11 @@ impl<P: Page> Document for PageDocument<P> {
 
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
         let at = self.at(scope)?;
+        let mut request = request.clone();
+        self.read_file(&mut request)?;
+        for step in request.get_mut("then").and_then(Value::as_array_mut).into_iter().flatten() {
+            self.read_file(step)?;
+        }
         let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
         self.proposed = None;
         let summary = answer["summary"].as_str().ok_or_else(|| garbled("summary"))?.to_owned();

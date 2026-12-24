@@ -137,22 +137,36 @@ fn unserved(_: &ludwig_book::json::Value, _: &mut super::Cx) -> Result<Vec<ludwi
 pub struct Call {
     pub run: Run,
     pub example: &'static str,
+    pub file: Option<FileText>,
+}
+
+/// An argument that holds a file's whole text. The page's module has no reader for one, so a program beside the page reads
+/// it and hands over what it read.
+#[derive(Clone, Copy)]
+pub struct FileText {
+    pub argument: &'static str,
+    /// What the row takes in the text's place, as JSON; it reads the text with the call's other arguments.
+    pub read: fn(&str, &ludwig_book::json::Value) -> Result<String, String>,
 }
 
 impl Call {
     pub const fn new(run: RunCall, example: &'static str) -> Self {
         // Held nowhere, what a batch runs is left out of a build that serves no program.
-        Self { run: Run::Make(if LUDWIG { run } else { unserved }), example }
+        Self { run: Run::Make(if LUDWIG { run } else { unserved }), example, file: None }
     }
 
     /// A reading's batch: exact values, nothing kept (`Pad::measure`).
     pub const fn read(run: RunRead, example: &'static str) -> Self {
-        Self { run: Run::Read(run), example }
+        Self { run: Run::Read(run), example, file: None }
     }
 
     /// The undo of a program ([`Run::Back`]), which takes no argument.
     pub const fn back() -> Self {
-        Self { run: Run::Back, example: "{}" }
+        Self { run: Run::Back, example: "{}", file: None }
+    }
+
+    pub const fn with_file(self, file: FileText) -> Self {
+        Self { file: Some(file), ..self }
     }
 
     pub const fn reads(&self) -> bool {

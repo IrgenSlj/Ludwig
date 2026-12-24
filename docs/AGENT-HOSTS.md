@@ -51,7 +51,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
   open window it waits for the person's yes, as `import_dxf` does.
 - **A file's blocks** come in with `import_dxf` as blocks on sheets of their own, each named in the proposal (R3).
-- **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text (the page hands it the drawing its files module read). The proposal counts the
+- **A file read in** (D2d): the row `import_dxf` makes a figure of a DXF file's text. The page's own module holds no reader: beside an open window the program reads the text and hands the page the drawing, as the page's files module does for a file opened by hand. The proposal counts the
   figure's items in place of listing them, and its `notes` tell the size and unit first, as a file may state the wrong one, then what was not read, changed or moved. A file that states no
   unit is refused until the call gives one. A file that states no line weights, as many leave them to a table outside it, is drawn at 0.25 mm;
   the notes name those lines' colours, and `weights` answers with a weight for each. Ask the person once; do not guess. The

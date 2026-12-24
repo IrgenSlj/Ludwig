@@ -190,7 +190,7 @@ pub(crate) fn refuse(code: &'static str, message: impl Into<String>) -> Refusal 
     Refusal { code, message: message.into() }
 }
 
-fn refusal(e: PadError) -> Refusal {
+pub(crate) fn refusal(e: PadError) -> Refusal {
     refuse(e.code(), e.to_string())
 }
 
