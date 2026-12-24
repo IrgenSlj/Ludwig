@@ -11,14 +11,16 @@
 //! on every target; area and the inside test take the arcs exactly, drawing and picking take short chords.
 
 use crate::json::names;
-use crate::model::{Fill, Hatch, Size, Span};
+use crate::model::{Fill, Hatch, Section, Size, Span};
 use crate::{Dir2, Point2, Vec2};
+use ludwig_material::catalogue::{Density, Material};
 use ludwig_material::hatch::{self as clip, Placement, Ring};
 use ludwig_material::pattern::{self as lines, Family, Space, Units};
 use ludwig_math::area::{arc_sweep, even_odd, loop_extent, loop_moments, loop_winding, polygon_area};
 use ludwig_math::free::Free;
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Path};
 
 /// The screen unit a fill's `scale` is measured in.
 pub use crate::view::CSS_PX_PER_MM as PX_PER_MM;
@@ -92,6 +94,38 @@ pub fn density(size: Size) -> f64 {
 pub enum Mark {
     Dash(Point2, Point2),
     Dot(Point2),
+}
+
+/// `material` in the face these closed paths bound, the outer one first. `scale` is sheet units per screen pixel and `paper`
+/// the printed mm to a sheet unit; the lines are as far apart there as suits a face of `area` sheet units squared.
+pub fn section(material: Material, loops: &[Path], area: f64, scale: f64, paper: f64) -> Hatch {
+    let pattern = material.pattern();
+    let density = Density::for_area(area * paper * paper).factor(&pattern);
+    // Drafting patterns are paper millimetres: at 1:1 on paper, the placement gives paper mm per pattern unit.
+    let unit = Placement::of(&pattern, 1.0, density).mm_per_unit / paper;
+    let mut rings = Vec::with_capacity(loops.len());
+    let mut spans = Vec::with_capacity(loops.len());
+    for path in loops {
+        let (mut ring, mut bends, mut at) = (Vec::new(), Vec::new(), path.start());
+        for s in path.spans() {
+            ring.push(at);
+            bends.push(match s {
+                path::Span::Line { .. } => Span::Line,
+                path::Span::Arc { center, ccw, .. } => Span::Arc { center, ccw },
+                path::Span::Free { way, .. } => Span::Free { way },
+            });
+            at = s.to();
+        }
+        rings.push(ring);
+        spans.push(bends);
+    }
+    // Straight rings keep no spans, as a light hatch's.
+    if spans.iter().flatten().all(|s| *s == Span::Line) {
+        spans.clear();
+    }
+    let boundary = if rings.is_empty() { Vec::new() } else { rings.remove(0) };
+    let fill = Fill::Section(Section { material: pattern.name, families: pattern.families, unit });
+    Hatch { fill, boundary, holes: rings, spans, scale }
 }
 
 /// The rings with the spans that bend their edges, as the clip takes them: the outer one first, then the holes.

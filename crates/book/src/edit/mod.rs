@@ -454,7 +454,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
 }
 
 /// Puts a thing in its place in the book, which stays in paint order: sorted again only when the thing's order changed.
-/// A new item's order is the top one, so it goes last.
+/// A new item's order is the top one, so it goes last; the hatch of a cut alone goes under the rest.
 fn put(book: &mut Book, index: &mut Index, state: State) {
     match state {
         State::Head(head) => {
@@ -468,8 +468,13 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
         State::Item(sheet, item) => {
             let s = book.sheet_mut(&sheet).expect("items are put only on existing sheets");
             let Some(at) = index.find(s, &item.meta.id) else {
-                debug_assert!(s.items.last().is_none_or(|top| top.meta.order < item.meta.order));
-                return s.items.push(item);
+                let top = s.items.last().is_none_or(|top| top.meta.order < item.meta.order);
+                s.items.push(item);
+                if !top {
+                    s.sort();
+                    index.forget();
+                }
+                return;
             };
             let same = s.items[at].meta.order == item.meta.order;
             s.items[at] = item;

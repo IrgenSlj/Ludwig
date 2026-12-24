@@ -20,10 +20,12 @@ use ludwig_plane::path::Path;
 const VIEW: &str = "view:";
 /// What it was called before 2026-12-24, when the name alone said what is drawn.
 const OLD: [(&str, Seen); 3] = [("section:", Seen::Section), ("elevation:", Seen::Elevation), ("floor:", Seen::Plan)];
-/// What the ids of the lines an engine made begin with: those of a cut, those seen behind it, and those hidden there.
+/// What the ids of what follows from an engine begin with: the lines of a cut, those seen behind it, and those hidden there.
 const CUT: &str = "cut/";
 const SEEN: &str = "seen/";
 const HIDDEN: &str = "hidden/";
+/// The hatches of what is cut.
+const FILL: &str = "fill/";
 /// The layer hidden lines go on, by its name, when the book has it: one tap shows or hides them all.
 pub const HIDDEN_LAYER: &str = "Hidden lines";
 
@@ -131,15 +133,25 @@ pub fn views(book: &Book) -> impl Iterator<Item = (&Sheet, &Frame, Shows)> {
     })
 }
 
-/// Whether an engine made this line of a section or an elevation.
+/// Whether this line of a section or an elevation, or this hatch, follows from what an engine cut.
 pub fn is_cut(sheet: &Sheet, item: &Item) -> bool {
-    [CUT, SEEN, HIDDEN].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
+    [CUT, SEEN, HIDDEN, FILL].iter().any(|kind| item.meta.id.starts_with(kind)) && follows(sheet)
 }
 
 /// What the ids of a loop begin with: its part and the part's place. Which loop it is there follows, so while the cut has the
 /// same loops they keep their ids.
 pub(crate) fn loop_id(l: &Loop) -> String {
     format!("{CUT}{}/{}", l.part.0, l.place.0)
+}
+
+/// What the ids of the hatches of a part at a place begin with.
+pub(crate) fn fill_id(part: &PartId, place: PlaceId) -> String {
+    format!("{FILL}{}/{}", part.0, place.0)
+}
+
+/// Whether it is such a hatch.
+pub(crate) fn is_fill(item: &Item) -> bool {
+    item.meta.id.starts_with(FILL)
 }
 
 /// What the ids of an elevation's line begin with: whether it is hidden, its part and place, and its faces. A line that goes

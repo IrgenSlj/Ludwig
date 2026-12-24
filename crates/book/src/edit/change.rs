@@ -97,6 +97,11 @@ pub(super) fn top(sheet: &Sheet) -> Result<OrderKey, EditError> {
     Ok(OrderKey::between(sheet.items.last().map(|i| &i.meta.order), None)?)
 }
 
+/// Under all there is on a sheet.
+pub(super) fn bottom(sheet: &Sheet) -> Result<OrderKey, EditError> {
+    Ok(OrderKey::between(None, sheet.items.first().map(|i| &i.meta.order))?)
+}
+
 fn check_place(p: &Place) -> Result<(), EditError> {
     let ok = p.a.is_finite() && p.b.is_finite() && p.t.is_finite() && p.scale() > 1e-9;
     if ok { Ok(()) } else { Err(EditError::Invalid("placement must be finite with a non-zero scale")) }

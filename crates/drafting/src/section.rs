@@ -11,11 +11,9 @@ use crate::region::{region, region_at};
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{Body, Fill, Hatch, Pen, Section, Span};
+use ludwig_book::model::{Body, Hatch, Pen};
 use ludwig_book::paint::{self, Geom, Part};
-use ludwig_material::catalogue::{Density, Material};
-use ludwig_material::hatch::Placement;
-use ludwig_plane::path::Span as Edge;
+use ludwig_material::catalogue::Material;
 use ludwig_plane::region::Region;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Cx, Draft, Event, Outcome, Tool};
@@ -32,33 +30,7 @@ fn material(name: &str) -> Result<Material, String> {
 fn lay(r: &Region, m: Material, cx: &Cx) -> Hatch {
     let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
     let paper = paper.unwrap_or(1.0 / (PX_PER_MM * cx.units_per_px));
-    let pattern = m.pattern();
-    let density = Density::for_area(r.moments.area * paper * paper).factor(&pattern);
-    // Drafting patterns are paper millimetres: at 1:1 on paper, the placement gives paper mm per pattern unit.
-    let unit = Placement::of(&pattern, 1.0, density).mm_per_unit / paper;
-    let mut rings = Vec::with_capacity(r.loops.len());
-    let mut spans = Vec::with_capacity(r.loops.len());
-    for path in &r.loops {
-        let (mut ring, mut bends, mut at) = (Vec::new(), Vec::new(), path.start());
-        for s in path.spans() {
-            ring.push(at);
-            bends.push(match s {
-                Edge::Line { .. } => Span::Line,
-                Edge::Arc { center, ccw, .. } => Span::Arc { center, ccw },
-                Edge::Free { way, .. } => Span::Free { way },
-            });
-            at = s.to();
-        }
-        rings.push(ring);
-        spans.push(bends);
-    }
-    // Straight rings keep no spans, as a light hatch's.
-    if spans.iter().flatten().all(|s| *s == Span::Line) {
-        spans.clear();
-    }
-    let boundary = if rings.is_empty() { Vec::new() } else { rings.remove(0) };
-    let fill = Fill::Section(Section { material: pattern.name, families: pattern.families, unit });
-    Hatch { fill, boundary, holes: rings, spans, scale: cx.units_per_px }
+    hatch::section(m, &r.loops, r.moments.area, cx.units_per_px, paper)
 }
 
 /// The edit that keeps a hatch in the style's pen, or why it cannot be kept.

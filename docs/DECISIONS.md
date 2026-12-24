@@ -44,13 +44,20 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - One transaction for a linked project (V53, V65, 2026-12-19)
 - A part may be made with others (K2c, V135, 2026-12-23)
 - A part is split by a line of its figure (K2f, V135, 2026-12-23)
-- A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
 - A picked part says what it stands beside (K5a, V136, 2026-12-23)
-- A place of a part keeps its number (G2, V156, 2026-12-24)
-- A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 - A construction line is an item without end (F1, 2026-12-23)
 - What is kept on an edge follows the stretch of it (F2, 2026-12-23)
 - Closed shapes are combined by one rule on one arrangement (F2, 2026-12-23)
+
+## What is known of a part: [decisions/data.md](decisions/data.md)
+
+- A cut is hatched by the material of its part (V162, G2, 2026-12-24)
+- One question finds parts (G2, V156, 2026-12-24)
+- A part's record is small, and a place says only what differs (G2, V156, 2026-12-24)
+- A project names its levels (G2, X14, 2026-12-24)
+- A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
+- A place of a part keeps its number (G2, V156, 2026-12-24)
+- A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
 
 ## Views of the building: [decisions/views.md](decisions/views.md)
 

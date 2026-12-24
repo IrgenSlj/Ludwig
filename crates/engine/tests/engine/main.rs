@@ -6,6 +6,7 @@ mod elevations;
 mod exchange;
 mod finish;
 mod floor_plans;
+mod hatched;
 mod joined;
 mod linked;
 mod section;

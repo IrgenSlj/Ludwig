@@ -1,0 +1,90 @@
+# Decisions: what is known of a part
+
+A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
+The index is [DECISIONS.md](../DECISIONS.md).
+
+## A cut is hatched by the material of its part (V162, G2, 2026-12-24)
+
+- **Decision.** What a view cuts of a part that says its material is filled with that material's hatch. A place may say another. A part
+  that says none stays empty: nothing is guessed.
+- **It is an item of the view,** written with the cut's lines in the same step, so a page, a legend, the PDF and the DXF read it as any hatch.
+  It follows the part: no hand takes it off or fills it with something else. Its pen and its layer are the person's, and stay.
+- **One material is spaced one way all over a view,** as suits its largest face: walls of one concrete at three spacings look like three.
+  A page keeps the spacing in mm of paper at any scale. The lines are 0.18 mm, finer than any line that is seen.
+- **One builder** makes the hatch of a cut and that of the hand (`book/src/hatch.rs`, `section`).
+- **Evidence:** `crates/engine/tests/engine/hatched.rs`.
+- **Rejected:** painted by the page and kept nowhere (each writer would have to know it, and nobody could give it a pen).
+- **Would reverse:** layers inside one part, such as a wall’s plaster and brick, each with a hatch of its own.
+
+## One question finds parts (G2, V156, 2026-12-24)
+
+- **Decision.** Each fact of a part is read in one place (`Fact::of`), and one question, facts with what each is to say, finds the parts and
+  those of their places that answer. Lists, the panel, looks, hatches, checks and a program ask it, so all mean the same by "concrete
+  columns on level 1". Null asks for a fact that says nothing.
+- **A place answers first,** then its part, then the drawing: the layer of the outline, the level under the foot.
+- **A misspelt fact is refused,** as one passed over would find every part. Layers and levels are kept by id, so a list still finds them under
+  another name.
+- **Evidence:** `crates/book/tests/book/facts.rs`, `list.rs`, `crates/agent/tests/agent/pad.rs`.
+- **Would reverse:** questions that need "or", "more than" or a sum; the list of facts then becomes a tree.
+
+## A part's record is small, and a place says only what differs (G2, V156, 2026-12-24)
+
+- **Decision.** A part says a number, a role, a material, a layer, a level and properties of its own. Each of its places may say the same
+  things, and says only where it differs. Size, area, volume and count come from the shape and are never typed.
+- **A number may carry its unit,** one of a fixed list (`crates/book/src/measure.rs`), kept as it was given and compared across units.
+- **The panel is told by the book** (`card.rs`): the rows, their choices and what holds where nothing is said. The page paints it.
+- **Evidence:** `crates/book/tests/book/card.rs`, `tools/pad-check/about.mjs`.
+- **Rejected:** a record for each place (the house has 765; said once is changed once); units of the person's own (two could not be compared).
+- **Would reverse:** parts that take what they say from a type of the project, as a door type does.
+
+## A project names its levels (G2, X14, 2026-12-24)
+
+- **Decision.** A level is a name and a height. Two of one name or one height are refused. A part stands on the highest level at or under its
+  foot, a slab goes by its top, and below all of them it stands on none. A part or a place may say another level.
+- **Rejected:** a level typed on every part (it would be wrong as soon as the part moves).
+- **Would reverse:** buildings with split floors, where one height has two names.
+
+## A part says what it is, and has properties by name (K2e, V135, 2026-12-23)
+
+- **Decision:** a part has a role, one of twelve (wall, slab, roof, column, beam, stair, railing, door, window, opening, covering,
+  furniture) or none, and properties of its own: a name, and text, a number, or yes or no. Both are fields of the part's record, so one
+  undo takes them back, and no solid is built anew for them.
+- **Read and written** by a person beside a part picked in 3D, and by a program with the row `describe` and `inspect` of the parts. A list
+  of parts on a page (K2g) will read the same fields.
+- **From the drawing:** a part extruded from an outline on a layer of walls, doors, windows, stairs or furniture starts as that.
+- **The names** match the element classes of the building exchange standard one to one, so a file can carry them later.
+- **Rejected:** a table of properties fixed for each role (each office has its own); numbers with units in the record (a unit is said in the
+  name until a list has to add them up); roles of the person's own (an exchange file could not say them; a property can).
+- **Would reverse:** a list that must sum a property across units. **Turned in part (G2, V156, 2026-12-24):** a number may carry its
+  unit, `30 min` or `0.18 W/m²K`, kept as it was given and compared across units; one without a unit stays as it is.
+
+## A place of a part keeps its number (G2, V156, 2026-12-24)
+
+- **Decision.** A part's places are a list, and each has a number of its own, from 0 in the order they were made. It keeps the number when
+  others are taken away, and no other place of the part ever gets it. A cut line, a pick and a distance name a place by it, so a look, a
+  dimension or a word put on one copy never lands on the next.
+- **In the file** a place says its `id` only where that is not its order in the list, and the part says `next_place` only where the numbers
+  that are there do not tell it. Every book made before reads as it did, and is written to the same bytes. Two places with one number
+  are refused.
+- **Evidence:** `crates/book/tests/book/parts.rs`, `crates/engine/tests/engine/cuts.rs`.
+- **Rejected:** ids made as those of items are (they are long, and stand in the id of every line of every view); a list of numbers beside
+  the list of planes (the two could disagree).
+- **Open:** a part made with others is made as they stand at its first place. Whoever takes that place away changes the solid: the row that
+  takes places away (FH5) has to refuse it or say so.
+- **Would reverse:** places that move from one part to another and must be known there.
+
+## A page lists the parts, and keeps none of the rows (K2g, 2026-12-23)
+
+- **Decision.** A sheet of paper keeps which parts it lists, by one question, and where the list's top left corner was put. The rows are made
+  from the parts each time the page is drawn, as the title block and the legend are, so the screen, the PDF and the DXF show the same
+  and none can be out of date.
+- **A row** is a name, a count, a size and every property a listed place has; a number, a material and a level where one is said. Places that
+  say the same in all of them are one row, counted together. What the list asks for is in its heading. A door taken out of a wall is still a door, and is counted.
+- **The size is as drawn:** the outline along its longest straight side, across it, and the depth, without what a line splits off. No engine is
+  asked, so the pad and a program that opens the book see it too. A part joined with others, or left with what they have in common, has
+  no size of its own, and the cell says so with a dash.
+- **Place.** One list of a question on a page; put down again it moves. It stays within the margins, and is drawn smaller where it has no room.
+- **Evidence:** `crates/book/tests/book/list.rs`, `crates/drafting/tests/drafting/part_list.rs`, `tools/pad-check/list.mjs`.
+- **Rejected:** a list as an item of its own kind (every painter, writer and tool would have to know it); rows kept in the book and filled by
+  the engine (the page would need the 3D module to print a list of doors).
+- **Would reverse:** lists whose columns a person chooses, orders or sums; or volumes and areas, which are the engine's.

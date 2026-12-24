@@ -2,13 +2,16 @@
 //! ask for: it follows from the parts, as a dimension's number follows from its curves.
 
 use super::{Change, EditError, History, Stamp, State, bump, change, follow, fresh, index::Index, put};
+use crate::facts;
+use crate::hatch::{self, PX_PER_MM};
 use crate::hit::{Bounds, path_bounds};
 use crate::layer::{LayerDef, LayerId, Layered, Own};
-use crate::model::{Body, Book, Item, Path, Pen, Place, Sheet, SheetId};
-use crate::pen::{Dash, Medium};
+use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetId};
+use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
-use crate::section::{self, Cut};
+use crate::section::{self, Cut, Loop};
+use ludwig_material::catalogue::Material;
 use ludwig_plane::path;
 use std::collections::{HashMap, HashSet};
 
@@ -17,6 +20,8 @@ use std::collections::{HashMap, HashSet};
 const CUT: u32 = 50;
 const SEEN: u32 = 25;
 const HIDDEN: u32 = 13;
+/// The lines of a hatch are finer than any that is seen.
+const FILL: u32 = 18;
 /// How wide on paper a drawing is that its lines are made for, in mm: they are as wide as at the finest standard scale at
 /// which it is no larger. A page draws them at their own width whatever this is.
 const ACROSS: f64 = 150.0;
@@ -29,11 +34,11 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
     for cut in cuts {
         let sheet = book.sheet(&cut.sheet).filter(|s| !s.head.meta.deleted && section::follows(s));
         for c in sheet.map(|s| changes(book, s, cut, stamp)).unwrap_or_default() {
-            // Each new line goes over the one before it.
+            // Each new line goes over the one before it, and each new hatch under all there is.
             let c = match c {
                 Change { before: None, after: State::Item(id, mut item) } => {
-                    let top = book.sheet(&id).map(change::top);
-                    let Some(Ok(order)) = top else { continue };
+                    let end = if section::is_fill(&item) { change::bottom } else { change::top };
+                    let Some(Ok(order)) = book.sheet(&id).map(end) else { continue };
                     item.meta.order = order;
                     Change { before: None, after: State::Item(id, item) }
                 }
@@ -101,7 +106,7 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         Some(layer) => Look { def: layer.def.clone(), on: Some(layer.id()) },
         None => Look { def: LayerDef { dash: Dash::Dashed, ..look(HIDDEN).def }, on: None },
     };
-    let (heavy, seen) = (look(CUT), look(SEEN));
+    let (heavy, seen, fine) = (look(CUT), look(SEEN), look(FILL));
     let scale = scale(cut);
     let mut count: HashMap<String, usize> = HashMap::new();
     let mut nth = |of: String| {
@@ -109,18 +114,21 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         *n += 1;
         format!("{of}/{}", *n - 1)
     };
-    let loops = cut.loops.iter().map(|l| (section::loop_id(l), &l.path, &heavy));
-    let lines = cut.lines.iter().map(|l| (section::line_id(l), &l.path, if l.hidden { &hidden } else { &seen }));
+    let hatches = fills(book, cut, scale);
+    let fills = hatches.iter().map(|(of, h)| (of.clone(), Drawn::Fill(h), &fine));
+    let loops = cut.loops.iter().map(|l| (section::loop_id(l), Drawn::Line(&l.path), &heavy));
+    let lines =
+        cut.lines.iter().map(|l| (section::line_id(l), Drawn::Line(&l.path), if l.hidden { &hidden } else { &seen }));
     let mut out = Vec::new();
     let mut now = HashSet::new();
     let there: HashMap<&str, &Item> = sheet.items.iter().map(|i| (i.meta.id.as_str(), i)).collect();
-    for (of, path, look) in loops.chain(lines) {
+    for (of, drawn, look) in fills.chain(loops).chain(lines) {
         let id = nth(of);
         let was = there.get(id.as_str()).copied();
-        if let Some(item) = was.and_then(|was| next(was, path, scale, stamp)) {
+        if let Some(item) = was.and_then(|was| next(was, drawn, scale, stamp)) {
             out.push(change(sheet, was, item));
         } else if was.is_none() {
-            out.push(change(sheet, None, made(&id, path, scale, look, stamp)));
+            out.push(change(sheet, None, made(&id, drawn, scale, look, stamp)));
         }
         now.insert(id);
     }
@@ -131,6 +139,53 @@ fn changes(book: &Book, sheet: &Sheet, cut: &Cut, stamp: Stamp) -> Vec<Change> {
         out.push(change(sheet, Some(item), gone));
     }
     out
+}
+
+/// What a cut has drawn: a line, or what fills it.
+#[derive(Clone, Copy)]
+enum Drawn<'a> {
+    Line(&'a path::Path),
+    Fill(&'a Hatch),
+}
+
+impl Drawn<'_> {
+    fn body(self, scale: f64) -> Body {
+        match self {
+            Drawn::Line(path) => Body::Path(Path::new(path.clone(), scale)),
+            Drawn::Fill(hatch) => Body::Hatch(hatch.clone()),
+        }
+    }
+}
+
+/// The hatches of what is cut, by the material each part says there. The loops of a part are its outlines and the holes in
+/// them, as they lie in each other.
+fn fills(book: &Book, cut: &Cut, scale: f64) -> Vec<(String, Hatch)> {
+    let mut faces: Vec<(String, Material, Vec<path::Path>, f64)> = Vec::new();
+    for of in cut.loops.chunk_by(|a, b| (&a.part, a.place) == (&b.part, b.place)) {
+        let Some(part) = book.part(&of[0].part) else { continue };
+        let Some(material) = facts::material(part, part.def.places.find(of[0].place)) else { continue };
+        let size = |l: &Loop| hatch::area(&hatch::section(material, std::slice::from_ref(&l.path), 0.0, scale, 1.0));
+        let within = |l: &Loop| -> Vec<usize> {
+            (0..of.len()).filter(|&i| !std::ptr::eq(&of[i], l) && of[i].path.holds(l.path.start())).collect()
+        };
+        let depth: Vec<Vec<usize>> = of.iter().map(within).collect();
+        for (i, outer) in of.iter().enumerate().filter(|(i, _)| depth[*i].len().is_multiple_of(2)) {
+            let holes = (0..of.len()).filter(|&h| depth[h].len() == depth[i].len() + 1 && depth[h].contains(&i));
+            let (mut loops, mut area) = (vec![outer.path.clone()], size(outer));
+            for hole in holes {
+                loops.push(of[hole].path.clone());
+                area -= size(&of[hole]);
+            }
+            faces.push((section::fill_id(&outer.part, outer.place), material, loops, area));
+        }
+    }
+    // One material is hatched one way all over a drawing, as suits its largest face.
+    let largest = |of: Material| faces.iter().filter(|f| f.1 == of).map(|f| f.3).fold(0.0, f64::max);
+    let paper = 1.0 / (PX_PER_MM * scale);
+    let made = |(id, material, loops, _): &(String, Material, Vec<path::Path>, f64)| {
+        (id.clone(), hatch::section(*material, loops, largest(*material), scale, paper))
+    };
+    faces.iter().map(made).filter(|(_, h)| hatch::fault(h, Size::MEDIUM).is_none()).collect()
 }
 
 /// Model mm to a px of the lines' width, by the size of the whole.
@@ -148,18 +203,18 @@ fn change(sheet: &Sheet, before: Option<&Item>, after: Item) -> Change {
 }
 
 /// The line as it now is; `None` when it already is so.
-fn next(was: &Item, path: &path::Path, scale: f64, stamp: Stamp) -> Option<Item> {
-    let body = match &was.body {
-        Body::Path(p) if p.path == *path => Path { scale, ..p.clone() },
-        Body::Path(p) => {
+fn next(was: &Item, drawn: Drawn, scale: f64, stamp: Stamp) -> Option<Item> {
+    let body = match (&was.body, drawn) {
+        (Body::Path(p), Drawn::Line(path)) if p.path == *path => Body::Path(Path { scale, ..p.clone() }),
+        (Body::Path(p), Drawn::Line(path)) => {
             // The same spans on other curves keep their names; a cut of another shape has new ones.
             let new = Path::new(path.clone(), scale);
             let kept: Vec<_> = (0..new.count()).map(|i| (new.count() == p.count()).then_some(i)).collect();
-            p.rebuilt(path.clone(), &kept).map_or(new, |p| Path { scale, ..p })
+            Body::Path(p.rebuilt(path.clone(), &kept).map_or(new, |p| Path { scale, ..p }))
         }
-        _ => Path::new(path.clone(), scale),
+        _ => drawn.body(scale),
     };
-    let mut item = Item { body: Body::Path(body), place: Place::IDENTITY, ..was.clone() };
+    let mut item = Item { body, place: Place::IDENTITY, ..was.clone() };
     item.meta.deleted = false;
     (item != *was).then(|| {
         bump(&mut item.meta, stamp);
@@ -167,7 +222,7 @@ fn next(was: &Item, path: &path::Path, scale: f64, stamp: Stamp) -> Option<Item>
     })
 }
 
-fn made(id: &str, path: &path::Path, scale: f64, look: &Look, stamp: Stamp) -> Item {
+fn made(id: &str, drawn: Drawn, scale: f64, look: &Look, stamp: Stamp) -> Item {
     let Look { def, on } = look;
     let Pen { medium, opacity, outline, .. } = Pen { medium: Medium::TechnicalPen, ..Pen::default() };
     Item {
@@ -183,7 +238,7 @@ fn made(id: &str, path: &path::Path, scale: f64, look: &Look, stamp: Stamp) -> I
         on: on.clone().map(|layer| Layered { layer, own: Own::default() }),
         tied: None,
         place: Place::IDENTITY,
-        body: Body::Path(Path::new(path.clone(), scale)),
+        body: drawn.body(scale),
     }
 }
 

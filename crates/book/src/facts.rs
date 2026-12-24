@@ -41,7 +41,7 @@ impl Fact {
             Fact::Name => text(&part.def.name),
             Fact::Number => own.and_then(|a| a.number.as_ref()).or(all.number.as_ref()).and_then(|n| text(n)),
             Fact::Role => own.and_then(|a| a.role).or(all.role).and_then(|r| text(r.name())),
-            Fact::Material => own.and_then(|a| a.material).or(all.material).and_then(|m| text(m.name())),
+            Fact::Material => material(part, place).and_then(|m| text(m.name())),
             Fact::Layer => layer(book, part, place).and_then(|l| text(&l.def.name)),
             Fact::Level => book.level_of(part, place).and_then(|l| text(&l.def.name)),
             Fact::Prop(name) => own.and_then(|a| a.props.get(name)).or(all.props.get(name)).cloned(),
@@ -60,6 +60,11 @@ impl Fact {
         };
         called.unwrap_or_else(|| said.shown())
     }
+}
+
+/// What a part is of at one of its places.
+pub(crate) fn material(part: &Part, place: Option<&PartPlace>) -> Option<Material> {
+    place.and_then(|p| p.about.material).or(part.def.about.material)
 }
 
 /// The layer a part lies on at one of its places: the one that was said, or that of its outline.
