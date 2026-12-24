@@ -105,6 +105,8 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   that shows the agent's sheet is worked on, and each part keeps what it shows.
 - **Why:** the owner, at the first test with an agent: "the user needs to see what the ai is doing in real time, this is team work". The hand that pauses it
   meets the old objection, a drawing taken from under the hand.
+- **Its views too (V167):** beside a window an agent sets how many views there are and what each shows (`views`), whether its steps wait for a
+  yes or are drawn at once. While the person's hand is on the drawing the views wait, and the same label says so.
 - **What it does not change:** a yes. A sheet the window went to with the agent is not one the person opened, so a change there still waits for them.
 - **Where:** the pad (`pad/agent.rs`, `Along`); the program says its sheet with every `read` (`on`).
 - **Would reverse:** people who are moved while they only look: then a window follows on request, or again after a quiet while.
