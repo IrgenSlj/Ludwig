@@ -1,6 +1,6 @@
 //! What is seen of bodies from one side, and what they hide.
 
-use crate::rig::{arc, circle, moved, prism, rect, round_prism};
+use crate::rig::{arc, circle, moved, prism, rect, round_prism, straight};
 use ludwig_kernel::{Body, Draft, Join, Scene, Seen, join, seen};
 use ludwig_math::area::Span;
 use ludwig_math::free::{Free, Way};
@@ -295,6 +295,87 @@ fn a_small_change_finds_only_the_lines_over_it_again() {
     let lines = scene.look(&all).unwrap();
     assert_eq!(scene.anew(), 8 + 2 * 6);
     assert_eq!(lines, seen(&all.iter().map(|(_, b, at)| (*b, *at)).collect::<Vec<_>>(), &front(-1_000.0)).unwrap());
+}
+
+/// A wide floor reaches past an edge that moves a little: of all that stands on it and hangs under it only what lies at that
+/// edge is found again.
+#[test]
+fn a_moved_edge_is_looked_at_and_not_the_whole_body() {
+    let floor = |wide: f64| block([0.0, wide], [0.0, 9_000.0], [0.0, 200.0]);
+    let (before, after) = (floor(40_000.0), floor(40_010.0));
+    let post = block([0.0, 100.0], [0.0, 100.0], [-500.0, 900.0]);
+    let at = |i: u32| Vec3::new(1_000.0 + 1_000.0 * f64::from(i % 38), 1_000.0 * f64::from(1 + i / 38), 0.0);
+    let posts = (0..38 * 8).map(|i| (2 + i, &post, Transform::translation(at(i))));
+    let mut all: Vec<_> = std::iter::once((0, &before, HERE)).chain(posts).collect();
+    let above = Frame::new(Point3::new(0.0, 0.0, 700.0), Dir3::Z, Some(Dir3::X));
+    let mut scene = Scene::new(&above);
+    scene.look(&all).unwrap();
+    all[0] = (1, &after, HERE);
+    let lines = scene.look(&all).unwrap();
+    assert_eq!(lines, seen(&all.iter().map(|(_, b, at)| (*b, *at)).collect::<Vec<_>>(), &above).unwrap());
+    assert_eq!(scene.anew(), 8, "the edges of the floor alone, above and below");
+}
+
+/// From the front the same edge is a face that comes nearer. What stands before it or far behind it, and crosses no edge of
+/// it, is seen as before.
+#[test]
+fn a_face_that_comes_nearer_hides_no_more_than_it_did() {
+    let wall = |front: f64| block([0.0, 40_000.0], [front, 5_000.0], [0.0, 3_000.0]);
+    let (before, after) = (wall(1_010.0), wall(1_000.0));
+    let post = block([0.0, 100.0], [0.0, 100.0], [100.0, 2_900.0]);
+    let at = |i: u32| Vec3::new(1_000.0 + 1_000.0 * f64::from(i % 38), 700.0 + 8_000.0 * f64::from(i / 38), 0.0);
+    let posts = (0..38 * 2).map(|i| (3 + i, &post, Transform::translation(at(i))));
+    let mut all: Vec<_> = std::iter::once((0, &before, HERE)).chain(posts).collect();
+    // One reaches from the old place of the face to before the new one.
+    let nose = block([500.0, 600.0], [1_005.0, 1_300.0], [500.0, 600.0]);
+    all.push((2, &nose, HERE));
+    let mut scene = Scene::new(&front(0.0));
+    scene.look(&all).unwrap();
+    all[0] = (1, &after, HERE);
+    let lines = scene.look(&all).unwrap();
+    assert_eq!(lines, seen(&all.iter().map(|(_, b, at)| (*b, *at)).collect::<Vec<_>>(), &front(0.0)).unwrap());
+    assert_eq!(scene.anew(), 8 + 4, "the wall, and the front of the one that was before it and is in it now");
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+
+    /// Shapes that change where they stand: a floor with a hole, square or round, that may close and open, a wall on it that
+    /// grows, a column that gets thicker, a beam under it. Looked at again, a view is equal to the bit to a first look.
+    #[test]
+    fn a_view_of_shapes_that_change_is_the_view(
+        steps in prop::collection::vec((0..7usize, 0..6u8), 1..12), aside in 0..5u8,
+    ) {
+        // From above, from the front, from a corner, from the front a little from above, and from the side.
+        let way = [[0.0, 0.0, 1.0], [0.0, -1.0, 0.0], [1.0, -3.0, 0.0], [0.0, -2.0, 1.0], [-1.0, 0.0, 0.0]];
+        let [x, y, z] = way[usize::from(aside)];
+        let view = Frame::new(Point3::new(4.0, 2.5, 2.5), Dir3::new(Vec3::new(x, y, z)).unwrap(), None);
+        let mut scene = Scene::new(&view);
+        let mut by = [0u8; 7];
+        for (which, to) in std::iter::once((0, 0)).chain(steps) {
+            by[which] = to;
+            let [wide, hole, deep, tall, thick, low, corner] = by.map(|n| 0.5 * f64::from(n));
+            let holes = match by[1] {
+                0 => vec![],
+                1 | 2 => vec![circle(3.0, 2.0, 0.5 + 0.25 * hole)],
+                3 => vec![straight(&rect(2.0, 1.0, 3.5, 3.0)), circle(6.0, 2.0, 0.5)],
+                _ => vec![straight(&rect(2.0, 1.0, 3.0 + 0.5 * hole, 3.0))],
+            };
+            let outline = match by[6] {
+                0 | 1 => rect(0.0, 0.0, 8.0 + wide, 4.0 + deep),
+                _ => vec![(0.0, 0.0), (8.0 + wide, 0.0), (8.0 + wide, 3.5), (7.0 + 0.25 * corner, 4.0 + deep), (0.0, 4.0 + deep)],
+            };
+            let bodies = [
+                (0, [by[0], by[1], by[2], by[6]], body(&round_prism(&straight(&outline), &holes, 0.0, 1.0))),
+                (1, [by[3], 0, 0, 0], block([1.0, 5.0], [0.5, 1.0], [1.0, 2.0 + tall])),
+                (2, [by[4], 0, 0, 0], body(&round_prism(&circle(6.0, 2.0, 0.25 + 0.25 * thick), &[], 1.0, 3.0))),
+                (3, [by[5], 0, 0, 0], block([0.5, 7.5], [1.5, 2.5], [-1.0 - low, 0.0])),
+            ];
+            let all: Vec<_> = bodies.iter().map(|(n, by, b)| ((*n, *by), b, HERE)).collect();
+            let plain: Vec<_> = bodies.iter().map(|(_, _, b)| (b, HERE)).collect();
+            prop_assert_eq!(scene.look(&all), seen(&plain, &view));
+        }
+    }
 }
 
 proptest! {

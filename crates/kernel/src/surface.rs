@@ -23,7 +23,7 @@ pub(crate) fn parallel(a: Dir3, b: Dir3) -> bool {
 }
 
 /// A loop in its surface's coordinates. Edge `i` runs from point `i` to the next.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Flat {
     pub points: Vec<Point2>,
     pub spans: Vec<Span>,

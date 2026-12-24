@@ -7,6 +7,7 @@ use ludwig_book::hit::Bounds;
 use ludwig_book::model::Body;
 use ludwig_book::page::{Page, svg::svg};
 use ludwig_book::placed;
+use ludwig_math::sorted::sort_by;
 use serde_json::json;
 
 /// The page a project starts with, and its name once the title block has one.
@@ -111,4 +112,25 @@ fn the_house_is_drawn_and_issued_on_one_sheet() {
     let issued = Page::of(h.book(), h.sheet(SHEET)).expect("a page");
     assert_eq!((issued.size.x, issued.size.y), (841.0, 594.0));
     assert!(issued.left_out.is_empty() && svg(&issued).len() > 10_000);
+}
+
+/// How long a change takes to reach all six drawings, printed: `cargo test --release -p ludwig-cli --test house -- --ignored
+/// --nocapture a_change_reaches`.
+#[test]
+#[ignore = "it measures"]
+fn a_change_reaches_every_drawing_in() {
+    let mut h = crate::whole();
+    h.open("Floors");
+    let edge = h.sheet("Floors").live().find(|i| matches!(&i.body, Body::Path(p) if p.path.spans().count() == 4));
+    let edge = edge.expect("an outline").meta.id.clone();
+    let mut took: Vec<f64> = (0..10)
+        .map(|n| {
+            let by = if n % 2 == 0 { 10 } else { -10 };
+            let from = std::time::Instant::now();
+            h.call("move_edge", &json!({ "edges": [{ "item": edge, "span": 0 }], "by": by }));
+            from.elapsed().as_secs_f64() * 1000.0
+        })
+        .collect();
+    sort_by(&mut took, f64::total_cmp);
+    println!("a change reaches every drawing in {:.1} ms, the slowest in {:.1} ms", took[5], took[9]);
 }

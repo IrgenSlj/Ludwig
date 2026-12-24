@@ -14,7 +14,7 @@ use std::f64::consts::TAU;
 pub(crate) const STEEP: f64 = 1e4;
 
 /// An edge on an unrolled cylinder: as high as `level + cos · cos(x · per) + sin · sin(x · per)`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Wave {
     pub level: f64,
     pub cos: f64,

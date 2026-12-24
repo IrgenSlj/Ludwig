@@ -8,6 +8,7 @@
 //! An arc seen at a slant is a part of an ellipse. A turned face is seen along its axis or square to it; at a slant it is
 //! refused by name.
 
+mod changed;
 mod oval;
 mod scene;
 mod tilted;
@@ -84,6 +85,62 @@ pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Un
 
 /// What the lines at the places `wanted` show, each one's pieces in order; the others only cross and cover them.
 fn shown(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> Vec<Vec<Seen>> {
+    let shaded = shaded(all);
+    let mut lines: Vec<Vec<Seen>> = vec![vec![]; wanted.len()];
+    // The rest goes on without them, by its own numbers.
+    let left: Vec<usize> = (0..all.len()).filter(|i| !shaded[*i]).collect();
+    let mut number = vec![None; all.len()];
+    left.iter().enumerate().for_each(|(n, i)| number[*i] = Some(n));
+    let (slots, wanted): (Vec<usize>, Vec<usize>) =
+        wanted.iter().enumerate().filter_map(|(slot, i)| Some((slot, number[*i]?))).unzip();
+    let all: Vec<&Strand> = left.iter().map(|i| all[*i]).collect();
+    let boxes: Vec<Box3> = left.iter().map(|i| boxes[*i]).collect();
+    for (slot, found) in slots.into_iter().zip(drawn(placed, &all, &boxes, &wanted)) {
+        lines[slot] = found;
+    }
+    lines
+}
+
+/// Which strands lie wholly behind another one on the very same line of the view, as the rows of a floor's tiles do from the
+/// front. Nothing of them shows, and where they would split or stand for a third, the one before them does.
+fn shaded(all: &[&Strand]) -> Vec<bool> {
+    let deep = |s: &Strand| if let (None, Depth::Straight(d)) = (&s.bend, &s.depth) { Some(*d) } else { None };
+    // From the lower end on, with the depth at each.
+    let laid = |s: &Strand| {
+        let ([a, b], [near, far]) = (s.ends.map(|p| (p.x, p.y)), deep(s)?);
+        Some(if a <= b { ([a, b], [near, far]) } else { ([b, a], [far, near]) })
+    };
+    let mut order: Vec<_> = (0..all.len()).filter_map(|i| laid(all[i]).map(|(ends, depth)| (i, ends, depth))).collect();
+    let on = |[a, b]: [(f64, f64); 2]| [a.0, a.1, b.0, b.1];
+    let along = |a: [f64; 4], b: [f64; 4]| {
+        a.iter().zip(&b).map(|(a, b)| a.partial_cmp(b).expect("a finite point")).find(|o| o.is_ne())
+    };
+    sort_by(&mut order, |a, b| along(on(a.1), on(b.1)).unwrap_or(a.0.cmp(&b.0)));
+    let mut shaded = vec![false; all.len()];
+    for same in order.chunk_by(|a, b| a.1 == b.1).filter(|same| same.len() > 1) {
+        // The nearest that the plane of the view leaves whole, and of those as near a cut or the earliest.
+        let mut first: Option<&(usize, _, [f64; 2])> = None;
+        for one in same.iter().filter(|s| s.2.iter().all(|d| *d <= NEAR)) {
+            let nearer = |o: &&(usize, _, [f64; 2])| {
+                let (a, b) = (one.2[0] + one.2[1], o.2[0] + o.2[1]);
+                a > b || a == b && all[one.0].cut && !all[o.0].cut
+            };
+            if first.as_ref().is_none_or(nearer) {
+                first = Some(one);
+            }
+        }
+        let Some((first, _, near)) = first else { continue };
+        for (i, _, far) in same.iter().filter(|s| s.0 != *first && !all[s.0].cut) {
+            let before = [0, 1].map(|k| near[k] - far[k]);
+            // Clearly nearer: a third that is as near as the one behind is then farther than the one before.
+            shaded[*i] = before.iter().all(|d| *d > 2.0 * NEAR) || before == [0.0; 2] && (all[*first].cut || first < i);
+        }
+    }
+    shaded
+}
+
+/// The same for strands none of which is shaded.
+fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> Vec<Vec<Seen>> {
     let (cuts, beside) = meetings(all, boxes, wanted);
     let mut pieces = vec![];
     for (n, cuts) in cuts.into_iter().enumerate().filter(|(n, _)| !all[wanted[*n]].cut) {
@@ -122,6 +179,7 @@ fn shown(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
 }
 
 /// A line of the view before it is known how much of it shows, from 0 at its start to 1 at its end.
+#[derive(PartialEq)]
 struct Strand {
     faces: [usize; 2],
     ends: [Point2; 2],
@@ -131,7 +189,7 @@ struct Strand {
     cut: bool,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Bend {
     Round {
         circle: Circle2,
@@ -143,6 +201,7 @@ enum Bend {
 }
 
 /// How near the eye a strand is, above zero before the plane of the view.
+#[derive(PartialEq)]
 enum Depth {
     Straight([f64; 2]),
     /// A circle or an ellipse seen edge on: its centre's depth, how far out it reaches, how much nearer it is there and half way
@@ -198,6 +257,16 @@ impl Strand {
                 let w = mix(along) / wide;
                 centre + lean * w + rise * ((1.0 - w) * (1.0 + w)).max(0.0).sqrt()
             }
+        }
+    }
+
+    /// Between which depths it lies, the farthest first.
+    fn depths(&self) -> [f64; 2] {
+        let round = |centre: f64, a: f64, b: f64| [centre - a.abs() - b.abs(), centre + a.abs() + b.abs()];
+        match self.depth {
+            Depth::Straight([a, b]) => [a.min(b), a.max(b)],
+            Depth::Round { centre, lean, rise, .. } => round(centre, lean, rise),
+            Depth::Swing { centre, rise } => round(centre, rise[0], rise[1]),
         }
     }
 
@@ -394,6 +463,8 @@ struct Placed {
     /// From the view to the body's own coordinates, and the way to the eye there.
     own: Transform,
     eye: Vec3,
+    /// What each face lies on, and its loops there.
+    surfaces: Vec<Surface>,
     flats: Vec<Vec<Flat>>,
     /// The body's own box of each face in the view.
     boxes: Vec<Box3>,
@@ -418,8 +489,9 @@ impl Placed {
             edges.push((j, course));
         }
         let boxes: Vec<Box3> = boxes.into_iter().map(|b| b.expect("a face has edges")).collect();
-        let mut placed = Placed { own, eye, flats: vec![], boxes, cut: vec![] };
-        placed.flats = body.faces.iter().map(|f| body.flat(f)).collect();
+        let surfaces = body.faces.iter().map(|f| f.surface).collect();
+        let flats = body.faces.iter().map(|f| body.flat(f)).collect();
+        let mut placed = Placed { own, eye, surfaces, flats, boxes, cut: vec![] };
         for (face, f) in body.faces.iter().enumerate() {
             if let Surface::Turned(_) = &f.surface {
                 // It may bulge past its edges.
