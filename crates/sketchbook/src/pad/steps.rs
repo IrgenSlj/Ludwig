@@ -1,0 +1,174 @@
+//! Several rows in one call (G4): each runs on the book as the rows before it leave it, and all of them are one proposal, one
+//! yes and one undo, or none is. A later row names what an earlier one made: `"step:0"` is the first thing the first row made,
+//! `"step:0.2"` its third; `"sheet": "step:0"` draws on a figure made there.
+
+use super::call::{Ran, Request};
+use super::{Pad, PadError};
+use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::json::{Error, Fields, FromJson, Value};
+use ludwig_book::model::{Book, SheetId};
+
+/// What begins the name of a thing that an earlier row of the call makes.
+const MADE: &str = "step:";
+
+/// The arguments that are a person's words and never the name of a thing.
+const WORDS: [&str; 3] = ["text", "name", "rename"];
+
+/// A row of a call after its first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Step {
+    pub id: String,
+    pub args: Value,
+    pub layer: Option<String>,
+    /// The figure it draws on, made by an earlier row; else the active sheet.
+    pub sheet: Option<String>,
+}
+
+/// `{"id": "extrude", "args": {"outline": "step:0", "depth": 90}, "layer": "Walls", "sheet": "step:0"}`.
+impl FromJson for Step {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Step { id: f.req("id")?, args: f.or("args", Value::Null)?, layer: f.opt("layer")?, sheet: f.opt("sheet")? })
+    }
+}
+
+/// A program's call with the rows that follow in the same step. The checks are the whole call's.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Steps {
+    pub first: Request,
+    pub then: Vec<Step>,
+}
+
+impl From<Request> for Steps {
+    fn from(first: Request) -> Self {
+        Self { first, then: Vec::new() }
+    }
+}
+
+/// A [`Request`] with `"then": [...]`.
+impl FromJson for Steps {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Ok(Self { first: Request::read(v)?, then: Fields::of(v)?.or("then", Vec::new())? })
+    }
+}
+
+impl Steps {
+    /// Its rows, for the line that a person reads: `rectangle, extrude`.
+    pub fn rows(&self) -> String {
+        let all: Vec<&str> = std::iter::once(&*self.first.id).chain(self.then.iter().map(|s| &*s.id)).collect();
+        all.join(", ")
+    }
+}
+
+/// What a row made, by id, in the order `"step:0"`, `"step:0.1"` names them: items of the sheets there were, then parts,
+/// then sheets, then the rest.
+fn made(edits: &[Edit], before: &Book) -> Vec<String> {
+    let mut all: Vec<(u8, &str)> = Vec::new();
+    for edit in edits {
+        all.push(match edit {
+            Edit::Add { sheet, id, .. } if before.sheet(sheet).is_some() => (0, &id.0),
+            Edit::AddPart { id, .. } => (1, &id.0),
+            Edit::AddSheet { id, .. } | Edit::AddView { id, .. } => (2, &id.0),
+            Edit::AddLayer { id, .. } => (3, &id.0),
+            Edit::AddPrint { id, .. } => (3, &id.0),
+            Edit::AddEye { id, .. } => (3, &id.0),
+            Edit::AddLevel { id, .. } => (3, &id.0),
+            _ => continue,
+        });
+    }
+    (0..4).flat_map(|rank| all.iter().filter(move |(r, _)| *r == rank).map(|(_, id)| (*id).to_owned())).collect()
+}
+
+/// The thing `name` stands for, where it names one that an earlier row made.
+fn named(name: &str, made: &[Vec<String>]) -> Result<Option<String>, String> {
+    let Some(at) = name.strip_prefix(MADE) else { return Ok(None) };
+    let (step, nth) = at.split_once('.').unwrap_or((at, "0"));
+    let (Ok(step), Ok(nth)) = (step.parse::<usize>(), nth.parse::<usize>()) else {
+        return Ok(None);
+    };
+    let of = made.get(step).ok_or_else(|| format!("`{name}`: no earlier step has this number; the first is 0"))?;
+    of.get(nth).cloned().map(Some).ok_or_else(|| format!("`{name}`: that step makes {} of them", of.len()))
+}
+
+/// The arguments with each such name replaced by the id.
+fn filled(args: &Value, made: &[Vec<String>]) -> Result<Value, String> {
+    Ok(match args {
+        Value::Str(s) => named(s, made)?.map_or_else(|| args.clone(), Value::Str),
+        Value::Arr(all) => Value::Arr(all.iter().map(|v| filled(v, made)).collect::<Result<_, _>>()?),
+        Value::Obj(all) => {
+            let field = |(k, v): &(String, Value)| -> Result<_, String> {
+                let words = WORDS.contains(&k.as_str());
+                Ok((k.clone(), if words { v.clone() } else { filled(v, made)? }))
+            };
+            Value::Obj(all.iter().map(field).collect::<Result<_, _>>()?)
+        }
+        _ => args.clone(),
+    })
+}
+
+/// Whether two books hold the same marks and solids.
+fn alike(a: &Book, b: &Book) -> bool {
+    let marks = |b: &Book| -> Vec<_> {
+        let items = b.sheets.iter().flat_map(|s| &s.items);
+        items.map(|i| (i.meta.id.clone(), i.meta.deleted, i.body.clone(), i.place)).collect()
+    };
+    marks(a) == marks(b) && a.parts.iter().map(|p| &p.def).eq(b.parts.iter().map(|p| &p.def))
+}
+
+impl Pad {
+    /// Runs the rows in turn and gives their edits as one step's.
+    pub(super) fn run_steps(&mut self, steps: &Steps) -> Result<Ran, PadError> {
+        let first = &steps.first;
+        if steps.then.is_empty() {
+            return self.run_step(first.layer.as_deref(), &first.id, &first.args);
+        }
+        // Each row reads the book as the ones before left it: a copy, with what is derived from it.
+        let (book, sheet, cache) = (self.book.clone(), self.sheet.clone(), std::mem::take(&mut self.cache));
+        let ran = self.run_each(steps, &sheet);
+        let left = std::mem::replace(&mut self.book, book);
+        (self.sheet, self.cache) = (sheet, cache);
+        let ran = ran?;
+        let mut whole = self.book.clone();
+        edit::commit(&mut whole, &mut History::default(), ran.edits.clone(), Stamp { nonce: 0, at_ms: 0 })
+            .map_err(|e| PadError::Edit(e.to_string()))?;
+        // What hangs on a mark follows at the end of a step, so a row that changed it in between would be overruled.
+        if !alike(&left, &whole) {
+            return Err(PadError::Call(
+                "a step changes what follows a mark of an earlier step: send that one as a call of its own".into(),
+            ));
+        }
+        Ok(ran)
+    }
+
+    fn run_each(&mut self, steps: &Steps, active: &SheetId) -> Result<Ran, PadError> {
+        let mut all = Ran::default();
+        let mut things: Vec<Vec<String>> = Vec::new();
+        let first = &steps.first;
+        let first = (&first.id, &first.args, &first.layer, &None);
+        let then = steps.then.iter().map(|s| (&s.id, &s.args, &s.layer, &s.sheet));
+        for (n, (id, args, layer, on)) in std::iter::once(first).chain(then).enumerate() {
+            let fault = |why: String| PadError::Call(format!("step {n}, {id}: {why}"));
+            let args = filled(args, &things).map_err(fault)?;
+            self.sheet = match on.as_deref() {
+                None => active.clone(),
+                Some(on) => match named(on, &things).map_err(fault)? {
+                    Some(made) => SheetId(made),
+                    None if on == active.0 => active.clone(),
+                    None => return Err(fault("`sheet` names a figure of an earlier step, as step:0".into())),
+                },
+            };
+            if self.book.sheet(&self.sheet).is_none() {
+                return Err(fault("`sheet` names no sheet".into()));
+            }
+            let ran = self.run_step(layer.as_deref(), id, &args).map_err(|e| match e {
+                PadError::Call(why) => fault(why),
+                e => fault(e.to_string()),
+            })?;
+            things.push(made(&ran.edits, &self.book));
+            edit::commit(&mut self.book, &mut History::default(), ran.edits.clone(), Stamp { nonce: 0, at_ms: 0 })
+                .map_err(|e| fault(e.to_string()))?;
+            all.add(ran);
+        }
+        Ok(all)
+    }
+}

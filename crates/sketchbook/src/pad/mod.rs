@@ -53,6 +53,7 @@ mod prefs;
 mod prints;
 mod settings;
 mod sheets;
+mod steps;
 mod summary;
 mod tune;
 mod zoom;
@@ -72,6 +73,7 @@ pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};
 pub use settings::{Kept, To};
+pub use steps::{Step, Steps};
 
 use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};

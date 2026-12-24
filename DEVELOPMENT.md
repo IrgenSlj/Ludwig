@@ -65,7 +65,7 @@ On the test site, or locally (above), with a browser that has WebGL2:
 ```bash
 cargo run -p ludwig-cli -- draft open BOOK.json [--new-token]   # after tools/pad.sh: a window and an agent on one drawing
 cargo run -p ludwig-cli -- draft new BOOK.json       # an empty drawing; prints its sheet's id
-cargo run -p ludwig-cli -- draft call BOOK.json line '{"refs":[[0,0],[100,0]]}' [--sheet ID]   # one row, checked and saved
+cargo run -p ludwig-cli -- draft call BOOK.json line '{"refs":[[0,0],[100,0]]}' [--sheet ID] [--then ROWS]   # one row, or several as one step, checked and saved
 cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|ask|never]   # stdio MCP; each commit saved
 cargo run -p ludwig-cli -- draft agent BOOK.json --script fixtures/agent/draw-line.json
 cargo run -p ludwig-cli -- draft agent BOOK.json --model NAME --url http://localhost:PORT/v1 --task "Draw a 3 m line"

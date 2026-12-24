@@ -28,6 +28,20 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **Rejected:** a higher limit for the record (a model reads what it is sent, and 392 origins tell it nothing).
 - **Would reverse:** an agent that has to name one place among many: then the places get a page of their own to read.
 
+## Several rows are one step in one call, all or none (G4, 2026-12-24)
+
+- **Decision:** `propose` takes `then`, more rows after the first; the terminal has `--then`. Each row reads the book as the rows
+  before left it; together they are one proposal, one yes and one undo. A row that is refused leaves nothing and is named by
+  its number. `step:0` is the first thing the first row makes, `step:0.1` its second; `sheet: "step:0"` draws on a new figure.
+- **One set of rules.** A row runs as it does alone. A deletion is looked for in each row, so nothing drawn beside it hides it.
+  Checks measure the drawing as the last row leaves it. Taking back and readings stay calls of their own.
+- **Refused:** a call whose one commit would differ from its rows committed in turn (a row that changes what follows an earlier
+  mark). The answer says to send that row by itself.
+- **Evidence:** a plate with a hole is drawn, made solid, repeated and described in one call; `drafting/tests/drafting/steps.rs`.
+  What an agent reads before it draws stays under 25 KB, as a test holds.
+- **Rejected:** a transaction opened and closed by calls (a program that stops halfway leaves it open); a small language of
+  its own (a second way to say every command).
+
 ## The person answers an agent in the window, on the drawing itself (N3.7d, 2026-12-23)
 
 - **Status:** built; the look waits for the owner. They chose one accent colour and a panel at the side (V138).

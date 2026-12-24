@@ -36,6 +36,7 @@ struct Asked {
     sheet: Option<String>,
     layer: Option<String>,
     checks: Value,
+    then: Value,
 }
 
 impl Asked {
@@ -56,17 +57,35 @@ impl Asked {
             sheet: None,
             layer: None,
             checks: json!([]),
+            then: json!([]),
         };
         for option in options.chunks(2) {
             match option {
                 [flag, id] if flag == "--sheet" => asked.sheet = Some(id.clone()),
                 [flag, name] if flag == "--layer" => asked.layer = Some(name.clone()),
                 [flag, checks] if flag == "--checks" => asked.checks = read("--checks", checks)?,
+                [flag, then] if flag == "--then" => asked.then = rows(read("--then", then)?)?,
                 _ => return Err(super::USAGE.to_owned()),
             }
         }
         Ok(asked)
     }
+}
+
+/// The rows of `--then`, `[{"row": "extrude", "args": {…}}]` as an agent sends them, as the drawing takes them.
+fn rows(then: Value) -> Result<Value, String> {
+    let shape =
+        || "--then wants [{\"row\": ROW, \"args\": ARGS}], each with a \"layer\" or a \"sheet\" if need be".to_owned();
+    let Value::Array(mut all) = then else { return Err(shape()) };
+    for step in &mut all {
+        let fields = step.as_object_mut().ok_or_else(shape)?;
+        let row = fields.remove("row").ok_or_else(shape)?;
+        if fields.keys().any(|k| !["args", "layer", "sheet"].contains(&&**k)) {
+            return Err(shape());
+        }
+        fields.insert("id".into(), row);
+    }
+    Ok(all.into())
 }
 
 /// The record of what was made, or what was read, goes to standard output; the line for the person to standard error.
@@ -83,7 +102,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if row.reads {
             return Ok(doc.measure(&scope, row.id, &asked.args).map_err(said)?.values);
         }
-        let mut request = json!({ "id": row.id, "args": asked.args, "checks": asked.checks });
+        let mut request = json!({ "id": row.id, "args": asked.args, "checks": asked.checks, "then": asked.then });
         if let Some(layer) = &asked.layer {
             request["layer"] = json!(layer);
         }

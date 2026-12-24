@@ -482,3 +482,31 @@ fn a_program_alone_opens_the_sheet_it_names_and_stays_there() {
     assert_eq!(refused(&mut t, &mut doc, "inspect", numbered).0, "bad_arguments");
     assert_eq!(call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}))["sheet"], json!(figure));
 }
+
+#[test]
+fn several_rows_are_one_proposal_and_each_is_checked_against_its_own_fields() {
+    let mut pad = pad();
+    pad.command(Command::NewFigure { name: "Frame".into() }).unwrap();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let scope = call(&mut t, &mut doc, "inspect", json!({"what": "parts"}));
+    let ask = |then: Value| {
+        json!({"revision": scope["revision"], "sheet": scope["sheet"], "row": "rectangle",
+            "args": {"corners": [[0, 0], [1200, 1450]]}, "then": then})
+    };
+    let extrude = json!({"row": "extrude", "args": {"outline": "step:0", "depth": 90}});
+    let made = call(&mut t, &mut doc, "propose", ask(json!([extrude])));
+    assert_eq!(made["record"]["parts"][0]["outline"], made["record"]["made"][0]["id"]);
+    call(&mut t, &mut doc, "commit", json!({"proposal": made["proposal"]}));
+    for (then, why) in [
+        (json!([{"row": "extrude", "args": {"outline": "step:0", "deep": 90}}]), "then[0].args"),
+        (json!([extrude, {"row": "extrude"}]), "`then[1].args`"),
+        (json!([{"args": {}}]), "`then[0].row`"),
+        (json!([{"row": "extrude", "args": {}, "checks": []}]), "then[0]"),
+        (json!({}), "`then`: an array"),
+    ] {
+        let (code, message) = refused(&mut t, &mut doc, "propose", ask(then));
+        assert_eq!(code, "bad_arguments");
+        assert!(message.contains(why), "{message}");
+    }
+}

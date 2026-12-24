@@ -31,7 +31,7 @@ coordinates are millimetres, x to the right and y up; angles are degrees counter
 everyday words in find) for their arguments, an example of each, and how to write a point.\n\
 2. inspect with what=items gives the items already drawn, and the revision and sheet the next call needs. Its \
 record.since names what the person drew, changed or removed since you last read: keep their work.\n\
-3. propose runs one row dry. Add a check for each length the task states. A passed check is the measurement: do \
+3. propose runs one row dry, and with then more rows in the same step. Add a check for each length the task states. A passed check is the measurement: do \
 not measure that length again.\n\
 4. commit with the proposal's id asks the person, and only their yes saves it.\n\
 A saved commit changes the revision, so inspect again before the next proposal. When a call is refused, read its \
@@ -127,9 +127,15 @@ impl Table {
         if tool.name == PROPOSE.name || tool.name == MEASURE.name {
             let reads = tool.name == MEASURE.name;
             let fields = self.arguments.rows.iter().filter(|r| r.reads == reads).flat_map(|r| r.fields);
-            let args = &mut input["properties"]["args"];
-            args["properties"] = fields.map(|(name, _)| ((*name).to_owned(), json!({}))).collect::<Map<_, _>>().into();
-            args["additionalProperties"] = json!(false);
+            let named: Value = fields.map(|(name, _)| ((*name).to_owned(), json!({}))).collect::<Map<_, _>>().into();
+            let close = |args: &mut Value| {
+                args["properties"] = named.clone();
+                args["additionalProperties"] = json!(false);
+            };
+            close(&mut input["properties"]["args"]);
+            if !reads {
+                close(&mut input["properties"]["then"]["items"]["properties"]["args"]);
+            }
         }
         if tool.name == INSPECT.name {
             // The one question, written as the rows that read it write it.
@@ -278,15 +284,25 @@ impl Table {
     }
 
     fn propose(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer"])?;
+        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer", "then"])?;
         let (revision, sheet, row, call_args) = self.row_call(&a)?;
         let checks = match a.0.get("checks") {
             None => Vec::new(),
             Some(Value::Array(checks)) => checks.iter().enumerate().map(check).collect::<Result<_, _>>()?,
             Some(_) => return Err(bad("`checks`: an array")),
         };
+        let then = match a.0.get("then") {
+            None => Vec::new(),
+            Some(Value::Array(then)) => {
+                then.iter().enumerate().map(|step| self.step(step)).collect::<Result<_, _>>()?
+            }
+            Some(_) => return Err(bad("`then`: an array")),
+        };
         let scope = self.scope(revision, sheet, "a proposal")?;
-        let request = json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?});
+        let mut request = json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?});
+        if !then.is_empty() {
+            request["then"] = then.into();
+        }
         self.proposed = None;
         let p = doc.propose(&scope, &request)?;
         self.proposed = Some(Pending {
@@ -331,12 +347,28 @@ impl Table {
     fn row_call<'a>(&self, a: &Args<'a>) -> Result<(u64, &'a str, &'a str, &'a Value), Refusal> {
         let revision = a.uint("revision")?.ok_or_else(|| bad("`revision`: required"))?;
         let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
-        let row = a.text("row")?.ok_or_else(|| bad("`row`: required"))?;
-        let call_args = a.0.get("args").filter(|v| v.is_object()).ok_or_else(|| bad("`args`: required, an object"))?;
-        if let Some(schema) = self.args_of(row) {
-            check::check_at(Some(&self.parts), &schema, call_args, "args").map_err(bad)?;
-        }
+        let (row, call_args) = self.row_args(a, "")?;
         Ok((revision, sheet, row, call_args))
+    }
+
+    /// The row and its arguments, checked; `at` is where they stand in the call.
+    fn row_args<'a>(&self, a: &Args<'a>, at: &str) -> Result<(&'a str, &'a Value), Refusal> {
+        let row = a.text("row")?.ok_or_else(|| bad(format!("`{at}row`: required")))?;
+        let args = a.0.get("args").filter(|v| v.is_object());
+        let args = args.ok_or_else(|| bad(format!("`{at}args`: required, an object")))?;
+        if let Some(schema) = self.args_of(row) {
+            check::check_at(Some(&self.parts), &schema, args, &format!("{at}args")).map_err(bad)?;
+        }
+        Ok((row, args))
+    }
+
+    /// The `i`th row after the first, as the document reads it.
+    fn step(&self, (i, v): (usize, &Value)) -> Result<Value, Refusal> {
+        let at = format!("then[{i}].");
+        let a =
+            Args::of(v, &["row", "args", "layer", "sheet"]).map_err(|r| bad(format!("`then[{i}]`: {}", r.message)))?;
+        let (row, args) = self.row_args(&a, &at)?;
+        Ok(json!({"id": row, "args": args, "layer": a.text("layer")?, "sheet": a.text("sheet")?}))
     }
 
     /// The scope of this connection's latest inspection at `revision` and `sheet`: `what` names it once read.

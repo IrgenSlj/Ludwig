@@ -61,6 +61,7 @@ mod shortcuts;
 mod sizes;
 mod smooth_curve;
 mod split;
+mod steps;
 mod straight_shapes;
 mod stretch;
 mod table;

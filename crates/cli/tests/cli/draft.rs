@@ -405,6 +405,13 @@ fn the_cli_makes_a_book_and_runs_one_command_on_it() {
     let area = json(&["call", &book, "area", r#"{"at":[100,100]}"#, "--sheet", &on], "");
     assert!(area.to_string().contains("12000000"), "{area}");
 
+    let then = r#"[{"row":"extrude","args":{"outline":"step:0","depth":20}}]"#;
+    let square = r#"{"corners":[[0,0],[40,30]]}"#;
+    let plate = json(&["call", &book, "rectangle", square, "--sheet", &on, "--then", then], "");
+    assert_eq!(plate["parts"][0]["outline"], plate["made"][0]["id"], "{plate}");
+    let wrong = refused(&["call", &book, "rectangle", square, "--sheet", &on, "--then", r#"[{"id":"extrude"}]"#]);
+    assert!(wrong.contains("--then wants"), "{wrong}");
+
     assert!(refused(&["call", &book, "lines", line]).contains("draft capabilities"));
     assert!(refused(&["call", &book, "line", "{refs"]).contains("no JSON"));
     let short = refused(&["call", &book, "line", line, "--checks", r#"[{"item":0,"length":49}]"#]);

@@ -13,6 +13,7 @@
 
 use super::agent::Stand;
 use super::layers::closed;
+use super::steps::Steps;
 use super::{Effects, Pad, PadError};
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
@@ -123,6 +124,8 @@ pub struct Proposal {
     pub layer: Option<String>,
     /// What the row says beside its edits: what of a file it could not read.
     pub notes: Vec<String>,
+    /// It takes something out of the project, judged row by row.
+    deletes: bool,
     /// It has no edits: it takes back the last step.
     pub back: bool,
 }
@@ -201,27 +204,51 @@ impl Proposal {
     /// Whether it takes something out of the project: then a person says yes to it first, whatever a host allows (V146).
     /// An item that gives way to another on its sheet, as two lines joined into one, is no deletion.
     pub fn deletes(&self) -> bool {
-        let gives_way = |on: &SheetId| {
-            let makes =
-                |e: &Edit| matches!(e, Edit::Add { sheet, .. } | Edit::RebuildPath { sheet, .. } if sheet == on);
-            self.edits.iter().any(makes)
-        };
-        self.edits.iter().any(|e| match e {
-            Edit::Delete { sheet, .. } => !gives_way(sheet),
-            Edit::DeletePart { .. }
-            | Edit::DeleteSheet { .. }
-            | Edit::DeleteLayer { .. }
-            | Edit::DeletePrint { .. }
-            | Edit::DeleteEye { .. }
-            | Edit::DeleteLevel { .. } => true,
-            _ => false,
-        })
+        self.deletes
     }
 
     /// Every check met.
     pub fn ok(&self) -> bool {
         self.verdicts.iter().all(Verdict::ok)
     }
+}
+
+/// What one row's call gives.
+#[derive(Default)]
+pub(super) struct Ran {
+    pub edits: Vec<Edit>,
+    pub notes: Vec<String>,
+    /// The layers its new marks go on, by name.
+    pub layers: Vec<String>,
+    pub deletes: bool,
+}
+
+impl Ran {
+    /// The next row's after its own.
+    pub fn add(&mut self, next: Ran) {
+        self.edits.extend(next.edits);
+        self.notes.extend(next.notes);
+        self.layers.extend(next.layers.into_iter().filter(|l| !self.layers.contains(l)).collect::<Vec<_>>());
+        self.deletes |= next.deletes;
+    }
+}
+
+/// Whether one row's edits take something out ([`Proposal::deletes`]).
+fn deletes(edits: &[Edit]) -> bool {
+    let gives_way = |on: &SheetId| {
+        let makes = |e: &Edit| matches!(e, Edit::Add { sheet, .. } | Edit::RebuildPath { sheet, .. } if sheet == on);
+        edits.iter().any(makes)
+    };
+    edits.iter().any(|e| match e {
+        Edit::Delete { sheet, .. } => !gives_way(sheet),
+        Edit::DeletePart { .. }
+        | Edit::DeleteSheet { .. }
+        | Edit::DeleteLayer { .. }
+        | Edit::DeletePrint { .. }
+        | Edit::DeleteEye { .. }
+        | Edit::DeleteLevel { .. } => true,
+        _ => false,
+    })
 }
 
 /// A path's exact length: the sum of its curves'.
@@ -238,7 +265,7 @@ impl Pad {
     /// Runs the row `id`'s call on the active sheet, dry: the book stays as it is. The answer is kept for
     /// [`Pad::commit_proposal`], in place of any earlier one.
     pub fn call(&mut self, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
-        self.call_on(None, id, args, checks)
+        self.weigh(&Request { id: id.to_owned(), args: args.clone(), checks, layer: None }.into())
     }
 
     /// Runs the row `id`'s call on `sheet` and commits what it makes, for a window of the page: the hand's settings and a
@@ -250,12 +277,11 @@ impl Pad {
         if edits.is_empty() { Ok(()) } else { self.commit_or_refuse(edits) }
     }
 
-    /// [`Pad::call`] with its new marks on the layer named `on`, in that layer's look.
-    fn call_on(&mut self, on: Option<&str>, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
-        self.proposal = None;
+    /// One row run on the active sheet, its new marks on the layer named `on`, in that layer's look.
+    pub(super) fn run_step(&mut self, on: Option<&str>, id: &str, args: &Value) -> Result<Ran, PadError> {
         let (entry, run) = match self.batch(id)? {
             (entry, Run::Make(run)) => (entry, run),
-            (_, Run::Back) => return self.propose_back(),
+            (_, Run::Back) => return Err(PadError::Call("it is a call of its own".into())),
             (_, Run::Read(_)) => return Err(PadError::Proposal(ProposalRefusal::Reads)),
         };
         let named = on.map(|name| self.named(name)).transpose()?;
@@ -274,20 +300,33 @@ impl Pad {
         if let Some(why) = layer.and_then(|l| closed(&l.def)) {
             return Err(PadError::Call(why));
         }
-        let layer = layer.map(|l| l.def.name.clone());
         if edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
+        let deletes = deletes(&edits);
+        Ok(Ran { layers: layer.map(|l| l.def.name.clone()).into_iter().collect(), edits, notes, deletes })
+    }
+
+    /// Runs a call's rows dry and keeps the answer.
+    fn weigh(&mut self, steps: &Steps) -> Result<&Proposal, PadError> {
+        self.proposal = None;
+        if steps.then.is_empty() && matches!(self.batch(&steps.first.id)?.1, Run::Back) {
+            return self.propose_back();
+        }
+        let Ran { edits, notes, layers, deletes } = self.run_steps(steps)?;
+        let layer = (!layers.is_empty()).then(|| layers.join(", "));
         // The same commit the proposal's will be, on a copy.
         let (mut copy, mut history) = (self.book.clone(), History::default());
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
-        let made: Vec<Option<f64>> = edits
-            .iter()
-            .filter_map(|e| if let Edit::Add { body, .. } = e { Some(length(body)) } else { None })
-            .collect();
-        let verdicts =
-            checks.into_iter().map(|check| Verdict { is: made.get(check.item).copied().flatten(), check }).collect();
+        // As they are at the end: a later row may have changed what an earlier one made.
+        let now = |e: &Edit| match e {
+            Edit::Add { sheet, id, .. } => Some(copy.sheet(sheet)?.item(id).and_then(|i| length(&i.body))),
+            _ => None,
+        };
+        let made: Vec<Option<f64>> = edits.iter().filter_map(now).collect();
+        let checks = steps.first.checks.iter().cloned();
+        let verdicts = checks.map(|check| Verdict { is: made.get(check.item).copied().flatten(), check }).collect();
         let id = self.next_proposal()?;
         let mut changed = Vec::new();
         for edit in &edits {
@@ -298,6 +337,9 @@ impl Pad {
             };
             // What lies on a sheet of its own making is told by its count.
             if self.book.sheet(sheet).is_none() {
+                continue;
+            }
+            if changed.iter().any(|c: &ProposedChange| c.id == *id) {
                 continue;
             }
             if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
@@ -331,6 +373,7 @@ impl Pad {
             reach,
             layer,
             notes,
+            deletes,
             back: false,
         }))
     }
@@ -354,6 +397,7 @@ impl Pad {
             reach,
             layer: None,
             notes: Vec::new(),
+            deletes: false,
             back: true,
         }))
     }
@@ -366,8 +410,13 @@ impl Pad {
 
     /// [`Pad::call`] for a program that works beside the hand: refused when it would edit more than the active sheet.
     pub fn propose(&mut self, request: Request) -> Result<&Proposal, PadError> {
+        self.propose_steps(&request.into())
+    }
+
+    /// The same for a call of several rows.
+    pub fn propose_steps(&mut self, steps: &Steps) -> Result<&Proposal, PadError> {
         let sheet = self.sheet.clone();
-        self.call_on(request.layer.as_deref(), &request.id, &request.args, request.checks)?;
+        self.weigh(steps)?;
         let within = |p: &Proposal| {
             let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
             p.edits.iter().all(|e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id)))

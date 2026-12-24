@@ -5,7 +5,7 @@ use crate::since::Told;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
-use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal, Request};
+use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -80,11 +80,10 @@ impl Document for PadDocument<'_> {
 
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
         self.check(scope)?;
-        let request: Request =
-            json::from_str(&request.to_string()).map_err(|e| refuse("bad_request", e.to_string()))?;
+        let request: Steps = json::from_str(&request.to_string()).map_err(|e| refuse("bad_request", e.to_string()))?;
         self.proposed = None;
-        let row = request.id.clone();
-        let p = self.pad.propose(request).map_err(refusal)?;
+        let row = request.rows();
+        let p = self.pad.propose_steps(&request).map_err(refusal)?;
         let answer = proposed(scope, decode_record(p)?, p.summary(&row, &scope.sheet))?;
         self.proposed = Some((scope.clone(), answer.id.clone()));
         Ok(answer)

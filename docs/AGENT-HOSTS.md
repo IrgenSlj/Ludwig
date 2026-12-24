@@ -12,7 +12,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check and, in
   `reach`, the edges it moves and the solids and other sheets that follow)
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
-  catalogue. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and
+  catalogue. `then` adds rows to the same proposal, all or none. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and
   makes every change, this side asks it (`Pad::answer`) and keeps a copy of the book only to read from. The same
   tests run on both. An inspection's `since` names what the hand drew, changed or removed since the agent last read,
   and never the agent's own commits. A refusal has a stable code: `wrong_session`, `stale`, `sheet_changed`, `superseded`,

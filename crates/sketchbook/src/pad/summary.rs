@@ -27,13 +27,15 @@ impl Proposal {
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
             makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
         }
-        if let Some(layer) = &self.layer {
-            effects[0].push_str(&format!(" on the layer {layer}"));
-        }
+        let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
         effects.extend(self.figures().map(|(id, name)| match self.items_on(id) {
             0 => format!("makes the figure {name}"),
             n => format!("makes the figure {name} with {}", count(n, "item")),
         }));
+        // New marks lie on the sheets there were, or else on a figure made with them.
+        if let Some(first) = effects.first_mut() {
+            first.push_str(&on);
+        }
         for (_, part) in self.parts() {
             let holes = if part.holes.is_empty() {
                 String::new()
