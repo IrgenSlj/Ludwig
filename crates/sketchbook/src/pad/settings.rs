@@ -3,6 +3,7 @@
 //! as last chosen, for the next time the command starts and from one visit to the next.
 
 use super::{Cx, Pad};
+use crate::taps::Pointer;
 use crate::tool::talk::{Number, Setting, Talk, Unit, Val, Where};
 use crate::tool::{Act, Aim, Outcome};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
@@ -66,7 +67,8 @@ impl Pad {
     /// What the tool in hand says.
     pub(super) fn talk(&self) -> Talk {
         let solids = !self.profile().on_drawing();
-        self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() })
+        let talk = self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
+        if self.places.hand() == Pointer::Touch { talk.by_finger() } else { talk }
     }
 
     /// Passes a key or text on to the tool.

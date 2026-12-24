@@ -25,7 +25,30 @@ pub struct Talk {
     /// What a number typed alone means for that.
     pub step: Step,
     pub settings: Vec<Setting>,
+    /// For a finger, in place of the keys the words name.
+    pub taps: Vec<Tap>,
 }
+
+/// A small key beside the words: its name and the session's command it sends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tap {
+    pub name: &'static str,
+    pub sends: &'static str,
+}
+
+/// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
+/// has a key beside the words already.
+const KEYS: [(&str, Option<Tap>); 9] = [
+    ("Enter ", Some(Tap { name: "Done", sends: "finish" })),
+    ("right click ", Some(Tap { name: "Done", sends: "finish" })),
+    ("Esc cancels", Some(Tap { name: "Cancel", sends: "cancel" })),
+    ("Esc ", Some(Tap { name: "Done", sends: "cancel" })),
+    ("C closes", Some(Tap { name: "Close", sends: "close" })),
+    ("Delete ", Some(Tap { name: "Delete", sends: "delete" })),
+    ("Tab for the next", Some(Tap { name: "Next", sends: "cycle" })),
+    ("Tab ", None),
+    ("Alt ", None),
+];
 
 /// What a number typed alone means now (T3), by the name it has here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +66,9 @@ impl Default for Step {
         Self::Length("Length")
     }
 }
+
+/// Between two parts of the words.
+const STOP: &str = " · ";
 
 /// One thing that can be set of the tool.
 #[derive(Clone, Debug, PartialEq)]
@@ -139,9 +165,26 @@ impl Talk {
     /// The same, and which of several things under the pointer is meant.
     pub fn of_several(mut self, choice: Option<[usize; 2]>) -> Self {
         if let Some([i, of]) = choice {
-            let stop = if self.wants.is_empty() { "" } else { " · " };
+            let stop = if self.wants.is_empty() { "" } else { STOP };
             self.wants = format!("{}{stop}{} of {of} · Tab for the next", self.wants, i + 1).into();
         }
+        self
+    }
+
+    /// The same for a finger: what the words say of a key becomes a key to tap.
+    pub fn by_finger(mut self) -> Self {
+        let mut said = String::new();
+        // Split at the dot alone: to look for the three signs would bring the search of whole texts into the page's module.
+        for part in self.wants.split('·').map(str::trim) {
+            match KEYS.iter().find(|(key, _)| part.starts_with(key)) {
+                Some((_, tap)) => self.taps.extend(*tap),
+                None => {
+                    said.push_str(if said.is_empty() { "" } else { STOP });
+                    said.push_str(part);
+                }
+            }
+        }
+        self.wants = said.into();
         self
     }
 
@@ -278,7 +321,30 @@ impl ToJson for Shown<'_> {
 impl ToJson for Talk {
     fn write(&self, out: &mut Out) {
         let settings: Vec<Shown> = (0..self.settings.len()).map(|i| Shown(self, i)).collect();
-        out.obj().field("wants", &self.wants.as_ref()).field("settings", &settings);
+        let mut o = out.obj();
+        o.field("wants", &self.wants.as_ref()).field("settings", &settings);
+        if !self.taps.is_empty() {
+            o.field("taps", &self.taps);
+        }
+    }
+}
+
+/// The command as the page sends it: one of the session's own, or a row of the table.
+struct Sent(&'static str);
+
+impl ToJson for Sent {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self.0 {
+            "close" => o.field("do", &"run").field("id", &self.0),
+            own => o.field("do", &own),
+        };
+    }
+}
+
+impl ToJson for Tap {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.name).field("sends", &Sent(self.sends));
     }
 }
 
@@ -295,6 +361,20 @@ mod tests {
         assert_eq!((talk.short((0, Some(0))), talk.short((0, Some(1)))), ("threep".into(), "threet".into()));
         assert_eq!((talk.find("to"), talk.short((1, None))), (Some((1, None)), "to".into()));
         assert_eq!(talk.find(" · "), None);
+    }
+
+    #[test]
+    fn a_finger_taps_what_a_keyboard_presses() {
+        let said = |wants: &'static str| {
+            let talk = Talk::new(wants).by_finger();
+            (talk.wants.into_owned(), talk.taps.iter().map(|t| t.sends).collect::<Vec<_>>())
+        };
+        assert_eq!(said("Pick each other shape · Enter ends"), ("Pick each other shape".into(), vec!["finish"]));
+        assert_eq!(said("2 selected · Delete removes · Alt drag copies"), ("2 selected".into(), vec!["delete"]));
+        assert_eq!(said("Pick the path to break · Tab takes a piece out"), ("Pick the path to break".into(), vec![]));
+        assert_eq!(said("Pick where · the number turns it"), ("Pick where · the number turns it".into(), vec![]));
+        let of = Talk::new("").of_several(Some([0, 2])).by_finger();
+        assert_eq!((of.wants.as_ref(), of.taps[0].sends), ("1 of 2", "cycle"));
     }
 
     #[test]

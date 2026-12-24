@@ -5,7 +5,7 @@
 // settings, and presenting hides them all. Every key sends a command; nothing here decides.
 
 import { Agent } from './agent.js';
-import { esc, railEdge } from './dom.js';
+import { esc, h, railEdge } from './dom.js';
 import { CopyFields } from './family.js';
 import { keyIcon } from './icons.js';
 import { key, Column } from './keys.js';
@@ -59,6 +59,7 @@ export class Chrome {
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
+    this.taps = $('#taps');
     this.copyFields = new CopyFields($('#copy-fields'), send);
     // The numbers the tool takes, each by its name; several go together, in the tool's order.
     this.numbers = [$('#corner-length'), $('#second-number')];
@@ -235,6 +236,13 @@ export class Chrome {
       this.toolMode.textContent = way.ways ? way.ways[way.on].name : way.name;
       if (way.ways) this.toolMode.removeAttribute('aria-pressed');
       else this.toolMode.setAttribute('aria-pressed', String(way.is));
+    }
+    // Under a finger: what a keyboard would press, each a key.
+    const taps = here ? s.talk.taps ?? [] : [];
+    const names = taps.map((t) => t.name).join();
+    if (this.taps.dataset.shows !== names) {
+      this.taps.dataset.shows = names;
+      this.taps.replaceChildren(...taps.map((t) => h('button', { type: 'button', onclick: () => this.send(t.sends) }, t.name)));
     }
     const numbers = here ? settings.filter((t) => t.unit) : [];
     this.numbers.forEach((field, i) => {

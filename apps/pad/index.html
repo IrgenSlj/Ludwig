@@ -363,8 +363,12 @@ body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
 #hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--graphite);white-space:nowrap;pointer-events:none;z-index:2;
   background:var(--grain) 0 0/96px,#FDFCF8EE;border:1px solid var(--rule);border-radius:999px}
 #hint.on{display:flex}
-body:not(.presenting) #tool-mode{pointer-events:auto}
-#tool-mode{border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;padding:2px 7px;cursor:pointer}
+#taps{display:contents}
+/* A finger's screen may be narrow: the words wrap, and the keys are large enough to tap. */
+@media (pointer:coarse){#hint{flex-wrap:wrap;white-space:normal;max-width:calc(100vw - var(--k) - 48px);border-radius:16px}
+  #hint button{padding:7px 12px!important}}
+body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
+:is(#tool-mode,#taps button){border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;padding:2px 7px;cursor:pointer}
 #tool-mode[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 #hint.numeric-tool{flex-wrap:wrap;white-space:normal;max-width:min(330px,calc(100vw - var(--k) - 48px));border-radius:12px}
 #hint .number{display:flex;align-items:baseline;gap:5px}
@@ -411,7 +415,7 @@ body:not(.presenting) #tool-mode{pointer-events:auto}
 <div id="settings" class="panel" role="dialog" aria-label="Settings"></div>
 <aside id="agent" class="panel" aria-label="The agent"></aside>
 <section id="line" class="panel" aria-label="Command line"></section>
-<div id="hint"><span role="status"></span><button id="tool-mode" type="button" title="Change mode (Tab)" hidden></button><label class="number" hidden><span></span><input id="corner-length" type="number" inputmode="decimal" hidden></label><label class="number" hidden><span></span><input id="second-number" type="number" inputmode="decimal" hidden></label><div id="copy-fields" role="group" aria-label="Type and values of the copy" hidden></div></div>
+<div id="hint"><span role="status"></span><button id="tool-mode" type="button" title="Change mode (Tab)" hidden></button><label class="number" hidden><span></span><input id="corner-length" type="number" inputmode="decimal" hidden></label><label class="number" hidden><span></span><input id="second-number" type="number" inputmode="decimal" hidden></label><span id="taps"></span><div id="copy-fields" role="group" aria-label="Type and values of the copy" hidden></div></div>
 <div id="toast" role="alert"></div>
 <!-- File key: the column mark alone in red, angles and cladding (DECISIONS "The mark"). -->
 <template id="mark"><svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='-121 -121 242 242'><g fill='#C4401F'><path d='M4.5,-4.5 L89.5,-4.5 L89.5,-12.5 A4,4 0 0 0 85.5,-16.5 L28.5,-16.5 A12,12 0 0 1 16.5,-28.5 L16.5,-85.5 A4,4 0 0 0 12.5,-89.5 L4.5,-89.5 Z'/><path d='M4.5,4.5 L4.5,89.5 L12.5,89.5 A4,4 0 0 0 16.5,85.5 L16.5,28.5 A12,12 0 0 1 28.5,16.5 L85.5,16.5 A4,4 0 0 0 89.5,12.5 L89.5,4.5 Z'/><path d='M-4.5,4.5 L-89.5,4.5 L-89.5,12.5 A4,4 0 0 0 -85.5,16.5 L-28.5,16.5 A12,12 0 0 1 -16.5,28.5 L-16.5,85.5 A4,4 0 0 0 -12.5,89.5 L-4.5,89.5 Z'/><path d='M-4.5,-4.5 L-4.5,-89.5 L-12.5,-89.5 A4,4 0 0 0 -16.5,-85.5 L-16.5,-28.5 A12,12 0 0 1 -28.5,-16.5 L-85.5,-16.5 A4,4 0 0 0 -89.5,-12.5 L-89.5,-4.5 Z'/></g><path d='M-23,-97.5 A4.5,4.5 0 0 1 -18.5,-102 L18.5,-102 A4.5,4.5 0 0 1 23,-97.5 L23,-27 A4,4 0 0 0 27,-23 L97.5,-23 A4.5,4.5 0 0 1 102,-18.5 L102,18.5 A4.5,4.5 0 0 1 97.5,23 L27,23 A4,4 0 0 0 23,27 L23,97.5 A4.5,4.5 0 0 1 18.5,102 L-18.5,102 A4.5,4.5 0 0 1 -23,97.5 L-23,27 A4,4 0 0 0 -27,23 L-97.5,23 A4.5,4.5 0 0 1 -102,18.5 L-102,-18.5 A4.5,4.5 0 0 1 -97.5,-23 L-27,-23 A4,4 0 0 0 -23,-27 Z' fill='none' stroke='#C4401F' stroke-width='6'/></svg></template>

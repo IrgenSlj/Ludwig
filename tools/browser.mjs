@@ -129,6 +129,18 @@ export function launch() {
         }
         await mouse('mouseReleased', ...line[line.length - 1], left);
       };
+      /** A phone's or a tablet's screen, touched with fingers: nothing hovers. */
+      const handheld = async (width, height) => {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, sessionId);
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
+      };
+      /** Fingers on the screen: `touchStart`, `touchMove` with every finger that is down, `touchEnd` with those that stay. */
+      const touch = (type, ...at) =>
+        send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }, sessionId);
+      const tap = async (x, y) => {
+        await touch('touchStart', [x, y]);
+        await touch('touchEnd');
+      };
       const type = (text) => send('Input.insertText', { text }, sessionId);
       const key = async (name, modifiers = 0) => {
         const [number, text] = KEYS[name] ?? [name.toUpperCase().charCodeAt(0), modifiers ? undefined : name];
@@ -138,7 +150,7 @@ export function launch() {
       };
       const tabKey = () => key('Tab');
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, handheld, touch, tap, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {
