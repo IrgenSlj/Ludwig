@@ -115,7 +115,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   conversation and the budget. Approval:
   - whatever the setting, **a deletion waits for the person's yes** (V146): a proposal whose record says `deletes` is
     asked about as under `ask`, or in Ludwig's window where a page is open, and refused `cannot_ask` where neither can
-    be. An item that gives way to another on its sheet, as two lines joined into one, is no deletion;
+    be. An item that gives way to another on its sheet, as two lines joined into one, is no deletion, nor is `undo`,
+    which takes back the program's own last change while nothing has changed since;
   - `checked`, the default: a proposal commits only when all its checks passed; the person's yes is the client's
     own prompt before each call, as for any MCP server;
   - `ask`: a checked proposal's `commit` is answered after the person: the server sends the client a form

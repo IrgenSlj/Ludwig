@@ -121,3 +121,25 @@ fn what_is_brought_to_the_front_keeps_its_own_order() {
     r.cmd(r#"{"do":"run","id":"to_front"}"#);
     assert_eq!(order(&r), [&b, &t, &a].map(String::clone));
 }
+
+#[test]
+fn a_program_takes_back_its_own_changes_and_no_others() {
+    let (mut r, [a, ..]) = rig();
+    let look = |r: &Rig| pen(r, &a).dash;
+    let was = look(&r);
+    assert!(call(&mut r, "undo", "{}").is_ok(), "the last step was a call");
+    r.cmd(r#"{"do":"redo"}"#);
+    assert!(call(&mut r, "undo", "{}").unwrap_err().contains("not yours"), "a person has worked since");
+    for dash in ["dashed", "dotted"] {
+        call(&mut r, "restyle", &format!(r#"{{"items":["{a}"],"dash":"{dash}"}}"#)).unwrap();
+    }
+    let dotted = look(&r);
+    assert!(call(&mut r, "undo", "{}").unwrap().contains("takes back the last change"));
+    assert!(look(&r) != dotted && look(&r) != was);
+    call(&mut r, "undo", "{}").unwrap();
+    assert_eq!(look(&r), was);
+    assert!(call(&mut r, "undo", "{}").unwrap_err().contains("not yours"), "no further than its own");
+    r.cmd(r#"{"do":"redo"}"#);
+    r.cmd(r#"{"do":"redo"}"#);
+    assert_eq!(look(&r), dotted, "a person can have them again");
+}

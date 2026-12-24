@@ -21,6 +21,12 @@ const EDIT_PAPER: Takes = Takes {
         fields::SCALE,
     ],
 };
+const UNDO: Takes = Takes {
+    id: "undo",
+    does: "Takes back your last change, while nothing has changed since.",
+    reads: false,
+    fields: &[],
+};
 const DELETE: Takes = Takes {
     id: "delete",
     does: "Takes items off the sheet, on the person's yes.",
@@ -48,8 +54,8 @@ const TO_FRONT: Takes =
     Takes { id: "to_front", does: "Lays items above all others on the sheet.", reads: false, fields: &[fields::ITEMS] };
 
 /// In the order of the catalogue: the commands of this crate, then the session's own.
-const ROWS: [Takes; COMMANDS.len() + 6] = {
-    let mut rows = [EDIT_PAPER; COMMANDS.len() + 6];
+const ROWS: [Takes; COMMANDS.len() + 7] = {
+    let mut rows = [EDIT_PAPER; COMMANDS.len() + 7];
     let mut i = 0;
     while i < COMMANDS.len() {
         rows[i] = Takes {
@@ -62,10 +68,11 @@ const ROWS: [Takes; COMMANDS.len() + 6] = {
     }
     // What fills the rest is the paper's row.
     rows[i] = MATCH;
-    rows[i + 2] = DELETE;
-    rows[i + 3] = GROUP;
-    rows[i + 4] = UNGROUP;
-    rows[i + 5] = TO_FRONT;
+    rows[i + 2] = UNDO;
+    rows[i + 3] = DELETE;
+    rows[i + 4] = GROUP;
+    rows[i + 5] = UNGROUP;
+    rows[i + 6] = TO_FRONT;
     rows
 };
 

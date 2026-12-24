@@ -123,6 +123,8 @@ pub struct Proposal {
     pub layer: Option<String>,
     /// What the row says beside its edits: what of a file it could not read.
     pub notes: Vec<String>,
+    /// It has no edits: it takes back the last step.
+    pub back: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -251,7 +253,11 @@ impl Pad {
     /// [`Pad::call`] with its new marks on the layer named `on`, in that layer's look.
     fn call_on(&mut self, on: Option<&str>, id: &str, args: &Value, checks: Vec<Check>) -> Result<&Proposal, PadError> {
         self.proposal = None;
-        let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
+        let (entry, run) = match self.batch(id)? {
+            (entry, Run::Make(run)) => (entry, run),
+            (_, Run::Back) => return self.propose_back(),
+            (_, Run::Read(_)) => return Err(PadError::Proposal(ProposalRefusal::Reads)),
+        };
         let named = on.map(|name| self.named(name)).transpose()?;
         let mut cx = self.call_cx(entry);
         if let Some(layer) = &named {
@@ -282,9 +288,7 @@ impl Pad {
             .collect();
         let verdicts =
             checks.into_iter().map(|check| Verdict { is: made.get(check.item).copied().flatten(), check }).collect();
-        self.proposal_sequence =
-            self.proposal_sequence.checked_add(1).ok_or(PadError::Proposal(ProposalRefusal::Exhausted))?;
-        let id = format!("{}-{}", self.session(), self.proposal_sequence);
+        let id = self.next_proposal()?;
         let mut changed = Vec::new();
         for edit in &edits {
             let (Edit::Reshape { sheet, id, .. } | Edit::RebuildPath { sheet, id, .. } | Edit::Place { sheet, id, .. }) =
@@ -327,7 +331,37 @@ impl Pad {
             reach,
             layer,
             notes,
+            back: false,
         }))
+    }
+
+    /// The last step taken back, dry, where a program made it and nothing has changed since: a person's own work is theirs
+    /// to undo.
+    fn propose_back(&mut self) -> Result<&Proposal, PadError> {
+        let (mut copy, mut history) = (self.book.clone(), self.history.clone());
+        if self.own_steps == 0 || !edit::undo(&mut copy, &mut history, Stamp { nonce: 0, at_ms: 0 }) {
+            return Err(PadError::Call("the last change is not yours to take back".into()));
+        }
+        let reach = Reach::between(&self.book, &copy, &self.sheet);
+        let id = self.next_proposal()?;
+        Ok(self.proposal.insert(Proposal {
+            id,
+            base: self.revision,
+            edits: Vec::new(),
+            changed: Vec::new(),
+            paper: None,
+            verdicts: Vec::new(),
+            reach,
+            layer: None,
+            notes: Vec::new(),
+            back: true,
+        }))
+    }
+
+    fn next_proposal(&mut self) -> Result<String, PadError> {
+        self.proposal_sequence =
+            self.proposal_sequence.checked_add(1).ok_or(PadError::Proposal(ProposalRefusal::Exhausted))?;
+        Ok(format!("{}-{}", self.session(), self.proposal_sequence))
     }
 
     /// [`Pad::call`] for a program that works beside the hand: refused when it would edit more than the active sheet.
@@ -406,7 +440,13 @@ impl Pad {
             return Err(PadError::Proposal(ProposalRefusal::CheckFailed));
         }
         let p = self.proposal.take().expect("checked above");
-        if !self.commit(p.edits) {
+        let own = self.own_steps;
+        if p.back {
+            self.undo(true);
+            self.own_steps = own.saturating_sub(1);
+        } else if self.commit(p.edits) {
+            self.own_steps = own + 1;
+        } else {
             return Err(PadError::Proposal(ProposalRefusal::BookRefused));
         }
         if self.committed.len() == RECEIPTS {

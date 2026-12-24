@@ -237,6 +237,8 @@ pub struct Pad {
     proposal_sequence: u64,
     /// The proposals committed last and the revisions they made.
     committed: Vec<(String, u64)>,
+    /// How many of the last steps, one after another, were a program's: those it may take back.
+    own_steps: usize,
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
     session_seed: u32,
@@ -307,6 +309,7 @@ impl Pad {
             proposal: None,
             proposal_sequence: 0,
             committed: Vec::new(),
+            own_steps: 0,
             said: Vec::new(),
             session_seed: seed,
             follower: None,
@@ -594,6 +597,7 @@ impl Pad {
 
     fn book_changed(&mut self) {
         self.revision += 1;
+        self.own_steps = 0;
         self.changed.book = true;
     }
 

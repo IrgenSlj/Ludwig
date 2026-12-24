@@ -120,6 +120,8 @@ type RunRead = fn(&ludwig_book::json::Value, &mut super::Cx) -> Result<Vec<Measu
 pub enum Run {
     Make(RunCall),
     Read(RunRead),
+    /// Take back what a program changed last, while nothing has changed since.
+    Back,
 }
 
 /// A row's batch and an example JSON argument object.
@@ -137,6 +139,11 @@ impl Call {
     /// A reading's batch: exact values, nothing kept (`Pad::measure`).
     pub const fn read(run: RunRead, example: &'static str) -> Self {
         Self { run: Run::Read(run), example }
+    }
+
+    /// The undo of a program ([`Run::Back`]), which takes no argument.
+    pub const fn back() -> Self {
+        Self { run: Run::Back, example: "{}" }
     }
 
     pub const fn reads(&self) -> bool {
@@ -416,7 +423,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 33] = [
+pub static ENTRIES: [Entry; 34] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -446,6 +453,7 @@ pub static ENTRIES: [Entry; 33] = [
     tool(&s::TEXT, Kind::Text),
     tool(&p::STICKY, Kind::Sticky),
     tool(&s::EDIT_PAPER, Kind::Paper),
+    tool(&s::UNDO, Kind::Instant(Call::back())),
     tool(&s::DELETE, Kind::Instant(Call::new(crate::pad::delete_call, r#"{"items":["table"]}"#))),
     tool(&s::GROUP, Kind::Instant(Call::new(crate::pad::tie_call, r#"{"items":["table","chair"]}"#))),
     tool(&s::UNGROUP, Kind::Instant(Call::new(crate::pad::dissolve_call, r#"{"items":["table"]}"#))),

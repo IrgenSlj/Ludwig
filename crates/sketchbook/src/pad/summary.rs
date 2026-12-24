@@ -145,6 +145,9 @@ impl Proposal {
         if !reach.sheets.is_empty() {
             effects.push(format!("shows on {}", count(reach.sheets.len(), "other sheet")));
         }
+        if self.back {
+            effects.insert(0, "takes back the last change".into());
+        }
         if effects.is_empty() {
             effects.push("changes nothing".into());
         }
