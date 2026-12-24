@@ -3,7 +3,7 @@
 use crate::linked::{Rig, add, frame, iid, p, pid, polyline, rectangle, sid, side};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{By, Definition, How, Place, Turn, WHOLE_TURN, With};
+use ludwig_book::model::{Body, By, Construction, Definition, How, Place, Turn, WHOLE_TURN, With};
 use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::{Shows, upright};
@@ -226,4 +226,21 @@ fn a_turned_part_is_made_with_another() {
         let got = shape(&r).measures.volume_mm3;
         assert!((got - want).abs() < 1e-6, "{by:?}: {got} for {want}");
     }
+}
+
+/// A construction line is an axis as a drawn one is, and the solid follows it.
+#[test]
+fn a_part_turns_about_a_construction_line_and_follows_it() {
+    let mut r = rig(how("line", 0, WHOLE_TURN));
+    let drawn = shape(&r).measures.volume_mm3;
+    let body = Body::Construction(Construction::through(p(2000.0, 5.0), p(2000.0, 25.0), true).unwrap());
+    let guide = Edit::Add { sheet: sid("plan"), id: iid("guide"), pen: Default::default(), layer: None, body };
+    let part = r.book.part(&pid("knob")).unwrap().def.clone();
+    let def = Definition { how: how("guide", 0, WHOLE_TURN), ..part };
+    r.edit(vec![guide, Edit::SetPart { id: pid("knob"), def }]);
+    assert!((shape(&r).measures.volume_mm3 - drawn).abs() < 1e-6 * drawn);
+    let place = Place { t: Vec2::new(10.0, 0.0), ..Place::IDENTITY };
+    // Ten to the right it leaves a hole of that radius.
+    r.edit(vec![Edit::Place { sheet: sid("plan"), id: iid("guide"), place }]);
+    assert!(shape(&r).measures.volume_mm3 > 1.2 * drawn, "{}", shape(&r).measures.volume_mm3);
 }

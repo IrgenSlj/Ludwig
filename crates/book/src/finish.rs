@@ -1,6 +1,7 @@
 //! What is done to a part's own solid once its region has made it: it is hollowed out, and the rim of either end is rounded or
 //! cut off. After that it is joined with other parts and split. The figure rounds every other edge, where it draws a corner.
 
+use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 
 /// An end of a part.
@@ -24,6 +25,15 @@ impl End {
 
     pub fn read(word: &str) -> Option<End> {
         End::ALL.into_iter().find(|e| e.word() == word)
+    }
+
+    /// What it is called as the part stands on `frame`: top or bottom where the figure lies flat.
+    pub fn seen(self, frame: &Frame) -> &'static str {
+        match frame.faces() {
+            Some(up) if up == (self == End::Front) => "top",
+            Some(_) => "bottom",
+            None => self.word(),
+        }
     }
 }
 

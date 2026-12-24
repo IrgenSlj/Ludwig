@@ -153,17 +153,17 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
         if text.is_empty() { Value::Null } else { serde_json::from_str(&text).unwrap() }
     };
     // Straight down: the plan as it is drawn, the two frames side by side in the middle.
-    host.turn(Move::of(0, -75.0, 1000.0, 0.0).unwrap());
+    host.turn(Move::of(0, -120.0, 1600.0, 0.0).unwrap());
     host.turn(Move::Fit);
     let (mut left, right) = (pick(&host, 75.0, 300.0), pick(&host, 725.0, 300.0));
     // The end with its opening is eight triangles of the mesh.
     let [from, to] = ["from", "to"].map(|k| left[k].take().as_u64().unwrap());
     assert_eq!(to - from, 8 * 3);
-    assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "from": null, "to": null, "face": "end"}));
+    assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "from": null, "to": null, "face": "top"}));
     assert_eq!(right["place"], 1);
     assert_eq!(pick(&host, 400.0, 5.0), Value::Null);
     // Low from the front, the outline's own first edge.
-    host.turn(Move::of(0, 0.0, -225.0, 0.0).unwrap());
+    host.turn(Move::of(0, 0.0, -360.0, 0.0).unwrap());
     let front = pick(&host, 200.0, 300.0);
     assert_eq!((&front["face"], &front["item"], &front["span"]), (&json!("side"), &json!("outline"), &json!(0)));
     // The places to look from, by the number of the page's key: the last two are in perspective, and there is no seventh.

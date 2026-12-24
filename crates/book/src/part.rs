@@ -2,6 +2,7 @@
 //! holes, how deep it goes or what line it is turned about, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
 //! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
+use crate::Point2;
 use crate::about::About;
 use crate::edit::EditError;
 use crate::finish::Finish;
@@ -12,6 +13,7 @@ use crate::placed;
 use crate::places::Places;
 use crate::refs::CurveRef;
 use crate::section;
+use ludwig_math::tol::RESOLUTION;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PartId(pub String);
@@ -207,9 +209,8 @@ impl Definition {
         }
         if let How::Turn(t) = &self.how {
             let line = figure.item(&t.about.item).filter(|i| !i.meta.deleted);
-            match &line.ok_or_else(|| EditError::NoItem(t.about.item.clone()))?.body {
-                Body::Path(p) if p.side(t.about.span).is_some() => {}
-                _ => return bad("a part is turned about a straight line of its figure"),
+            if axis(line.ok_or_else(|| EditError::NoItem(t.about.item.clone()))?, t.about.span).is_none() {
+                return bad("a part is turned about a straight line of its figure");
             }
         }
         for (i, half) in self.halves.iter().enumerate() {
@@ -229,6 +230,19 @@ impl Definition {
         }
         Ok(())
     }
+}
+
+/// Two points of the line that a turned part goes about, where it lies: a straight span of a path, or a construction line.
+pub fn axis(item: &Item, span: usize) -> Option<[Point2; 2]> {
+    let ends = match &item.body {
+        Body::Path(path) => path.side(span)?.map(|p| item.place.apply(p)),
+        Body::Construction(line) => {
+            let line = line.placed(&item.place);
+            [line.at, line.at + line.along * 1000.0]
+        }
+        _ => return None,
+    };
+    (ends[0].distance(ends[1]) > RESOLUTION).then_some(ends)
 }
 
 impl Book {

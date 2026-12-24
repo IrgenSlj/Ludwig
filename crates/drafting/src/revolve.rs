@@ -1,16 +1,16 @@
 //! Revolve by two picks and by call (K3b): a closed path of a figure, with the closed paths in it as holes, is turned about a
-//! straight line of the figure, one drawn for it or a side of the outline itself. The part only names them, so the solid
+//! straight line of the figure, a construction line, one drawn for it or a side of the outline itself. The part only names them, so the solid
 //! follows the drawing.
 
 use crate::Command;
-use crate::cut::placed_path;
 use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figure};
 use crate::fields;
 use crate::refs::{TOL, segment};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
-use ludwig_book::model::{Body, How, Item, ItemId, Path, Sheet, Turn, WHOLE_TURN};
+use ludwig_book::model::{How, Item, ItemId, Sheet, Turn, WHOLE_TURN};
+use ludwig_book::part::axis;
 use ludwig_book::refs::CurveRef;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
@@ -27,7 +27,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::OUTLINE,
         (
             "axis",
-            r##"{"$ref":"#/$defs/curve","description":"The straight line the outline is turned about: an item drawn for it, or a side of a path by its span. The outline may touch it but lies on one side."}"##,
+            r##"{"$ref":"#/$defs/curve","description":"The straight line the outline is turned about: a construction line, an item drawn for it, or a side of a path by its span. The outline may touch it but lies on one side."}"##,
         ),
         fields::DEGREES,
         fields::HOLES,
@@ -36,15 +36,14 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-const NO_LINE: &str = "pick a straight line to turn it about: one drawn beside it, or a side of the outline";
+const NO_LINE: &str =
+    "pick a straight line to turn it about: a construction line, one drawn beside it, or a side of the outline";
 const ACROSS: &str = "the outline lies on both sides of that line";
 const ANGLE: &str = "type up to 360 degrees, either way, or nothing for all the way round";
 
-/// A straight span of an item, where it lies.
+/// The line of an item a part can turn about, where it lies.
 fn line(item: &Item, span: usize) -> Option<[Point2; 2]> {
-    let Body::Path(path) = &item.body else { return None };
-    let laid = placed_path(item, &path.path).ok().filter(|_| !item.meta.deleted)?;
-    Path { path: laid, ..path.clone() }.side(span)
+    (!item.meta.deleted).then(|| axis(item, span))?
 }
 
 fn how(degrees: f64, outline: &Laid, about: CurveRef, at: [Point2; 2]) -> Result<How, &'static str> {

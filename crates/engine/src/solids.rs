@@ -478,9 +478,7 @@ fn laid(drafted: &Path, place: &Place) -> Option<ludwig_plane::path::Path> {
 
 /// A straight span of the figure where it is drawn now.
 fn side(figure: Option<&Items>, key: &CurveRef) -> Option<[Point2; 2]> {
-    let item = figure?.get(key.item.0.as_str())?;
-    let Body::Path(path) = &item.body else { return None };
-    Path { path: laid(path, &item.place)?, ..path.clone() }.side(key.span)
+    ludwig_book::part::axis(figure?.get(key.item.0.as_str())?, key.span)
 }
 
 /// The line a part is split by, as it is drawn now.

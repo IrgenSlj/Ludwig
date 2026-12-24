@@ -9,7 +9,12 @@ const call = (id, args) => {
   const { pad } = window.pad;
   return pad.commit(pad.call({ id, args }));
 };
-const facts = () => document.getElementById('solid-facts').innerText;
+/** What a pick of each part would say, all of them together: with none picked the view itself says one line. */
+const facts = () => {
+  const all = document.createElement('div');
+  all.innerHTML = window.pad.solids.rows.map((r) => window.pad.solids.row(r)).join(' ');
+  return all.textContent;
+};
 const hint = () => document.querySelector('#hint span').textContent;
 const way = () => document.getElementById('tool-mode').textContent;
 const type = (n) => {
@@ -50,7 +55,7 @@ try {
 
   await on(tab, send, { do: 'pick', tool: 'shell' });
   await until(tab, hint, (t) => t.includes('Type the wall'), 'finish: the hint asks for the wall');
-  check((await on(tab, way)) === 'Front open', 'finish: a shell is open at the front at first');
+  check((await on(tab, way)) === 'Top open', 'finish: a shell on a plan is open at the top at first');
   await on(tab, type, 10);
   await tab.click(...(await on(tab, place, 200, 0)));
   await on(tab, send, { do: 'pick', tool: 'rim' });
@@ -69,7 +74,7 @@ try {
   // π × 0.1² × 0.1 m less the round, whose section of (1 − π/4) × 20² mm² goes once about the axis.
   await until(tab, facts, (t) => /Top[^]*0\.00309007 m³/.test(t), 'finish: the top has a round rim');
   await on(tab, send, { do: 'cycle' });
-  await until(tab, way, (t) => t === 'Front, cut off', 'finish: Tab goes to the next way');
+  await until(tab, way, (t) => t === 'Cut top', 'finish: Tab goes to the next way');
   await on(tab, type, 3);
   await tab.click(...(await on(tab, seen, 'Tray')));
   await until(tab, facts, (t) => !t.includes('0.001844 m³') && !t.includes('no solid'), 'finish: the rim of the tray is cut');

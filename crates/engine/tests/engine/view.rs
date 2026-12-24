@@ -21,7 +21,7 @@ fn seen() -> (Rig, View) {
 /// Straight down on the plan.
 fn above(r: &Rig) -> View {
     let mut view = View::new(SIZE[0], SIZE[1]);
-    view.orbit(-75.0, 1000.0);
+    view.turned(-30.0, 400.0, r.solids.parts());
     view.fit(r.solids.parts());
     view
 }
@@ -110,11 +110,11 @@ fn what_stands_in_front_is_picked_not_what_it_hides() {
     let (r, mut view) = seen();
     let pick = |view: &View, x: f64, y: f64, z: f64| view.pick(r.solids.parts(), view.screen(DVec3::new(x, y, z)));
     // Low over the ground, the first row hides the foot of the second: we see the opening's far edge in between.
-    view.orbit(0.0, -62.5);
+    view.turned(0.0, -25.0, r.solids.parts());
     let met = pick(&view, 600.0, 1750.0, 45.0).unwrap();
     assert_eq!((met.place.0, face(&r, &met)), (0, vec![side("opening", 2)]));
     // Lower still, a frame's own sill hides that edge.
-    view.orbit(0.0, -7.5);
+    view.turned(0.0, -3.0, r.solids.parts());
     let met = pick(&view, 1000.0, 1380.0, 10.0).unwrap();
     assert_eq!((met.place.0, face(&r, &met)), (0, vec![side("outline", 0)]));
 }
@@ -131,9 +131,9 @@ fn the_nearest_wall_is_picked_in_whatever_order_the_outline_was_drawn() {
     view.fit(r.solids.parts());
     let at = DVec3::new(800.0, 900.0, 10.0);
     let wall = |view: &View| face(&r, &view.pick(r.solids.parts(), view.screen(at)).unwrap());
-    view.orbit(0.0, -70.0);
+    view.turned(0.0, -28.0, r.solids.parts());
     assert_eq!(wall(&view), [side("trough", 5)], "low, the front hides the inner wall");
-    view.orbit(0.0, 70.0);
+    view.turned(0.0, 28.0, r.solids.parts());
     assert_eq!(wall(&view), [side("trough", 0)], "from higher up we look over it");
 }
 
@@ -231,7 +231,7 @@ fn a_face_is_picked_by_the_name_of_the_curve_that_swept_it() {
 #[test]
 fn turned_over_the_foot_is_what_we_see() {
     let (r, mut view) = seen();
-    view.orbit(0.0, -1000.0);
+    view.turned(0.0, -400.0, r.solids.parts());
     let under = view.pick(r.solids.parts(), view.screen(DVec3::new(50.0, 700.0, 0.0))).unwrap();
     assert_eq!((under.place.0, face(&r, &under)), (0, vec![Face::Start]));
 }
@@ -247,7 +247,7 @@ fn from_straight_above_the_plan_lies_as_it_is_drawn() {
 
 #[test]
 fn a_zoom_keeps_what_is_under_the_pointer_and_a_pan_carries_it() {
-    let (_, mut view) = seen();
+    let (r, mut view) = seen();
     let at = [610.0, 170.0];
     let corner = DVec3::new(1200.0, 0.0, 90.0);
     let (scale, was) = (view.px_per_mm(), view.screen(corner));
@@ -257,15 +257,15 @@ fn a_zoom_keeps_what_is_under_the_pointer_and_a_pan_carries_it() {
     assert!(near(now, [at[0] + 2.0 * (was[0] - at[0]), at[1] + 2.0 * (was[1] - at[1])], 1e-9));
     view.pan(31.0, -17.0);
     assert!(near(view.screen(corner), [now[0] + 31.0, now[1] - 17.0], 1e-9));
-    // A turn is about the middle of the screen, and a whole turn comes back.
+    // A whole turn comes back.
     let was = view.screen(corner);
-    view.orbit(900.0, 0.0);
+    view.turned(360.0, 0.0, r.solids.parts());
     assert!(near(view.screen(corner), was, 1e-6), "{was:?}");
     // Nothing that is no number gets in, and no zoom runs away.
     let good = view;
     view.zoom(at, f64::NAN);
     view.pan(f64::INFINITY, 0.0);
-    view.orbit(f64::NAN, 0.0);
+    view.turned(f64::NAN, 0.0, r.solids.parts());
     view.resize(0.0, 600.0);
     assert_eq!(view, good);
     view.zoom(at, 1e300);
@@ -366,7 +366,7 @@ fn at_eye_level_the_eye_stands_level_at_a_persons_height_and_all_is_seen() {
 fn in_perspective_what_is_painted_is_what_is_picked() {
     let r = Rig::new();
     let mut view = from(&r, From::EyeLevel);
-    view.orbit(35.0, 60.0);
+    view.turned(14.0, 24.0, r.solids.parts());
     view.zoom([500.0, 200.0], 1.7);
     let looks = view.looks(r.solids.parts());
     let mut met = 0;
@@ -413,7 +413,7 @@ fn a_kept_view_is_looked_from_again_on_this_screen_and_another() {
     let r = Rig::new();
     for at in [From::Axonometric, From::Perspective, From::EyeLevel] {
         let mut view = from(&r, at);
-        view.orbit(12.5, 7.0);
+        view.turned(5.0, 2.8, r.solids.parts());
         view.zoom([100.0, 80.0], 1.3);
         let kept = view.kept();
         let mut other = View::new(SIZE[0], SIZE[1]);
@@ -426,4 +426,35 @@ fn a_kept_view_is_looked_from_again_on_this_screen_and_another() {
         large.look_from(&kept);
         assert!(near(large.screen(p), view.screen(p).map(|n| 2.0 * n), 1e-9), "{at:?}");
     }
+}
+
+/// A drag turns the solids where they are: about their middle while all of them are in sight, else about the face in the
+/// middle of the screen, in a parallel view and in perspective.
+#[test]
+fn an_orbit_turns_about_the_middle_of_what_is_seen() {
+    let r = Rig::new();
+    let parts = r.solids.parts();
+    let middle = DVec3::new(1950.0, 1600.0, 45.0);
+    for at in [From::Axonometric, From::Perspective] {
+        // Moved aside, yet all in sight.
+        let mut view = from(&r, at);
+        view.zoom([400.0, 300.0], 0.4);
+        view.pan(-120.0, 90.0);
+        let was = view.screen(middle);
+        view.orbit(200.0, -40.0, parts);
+        assert!(near(view.screen(middle), was, 1e-6), "{at:?}: {was:?} {:?}", view.screen(middle));
+        // Close by, a face is in the middle and the rest is out of sight.
+        let mut view = from(&r, at);
+        let head = view.screen(DVec3::new(600.0, 1420.0, 90.0));
+        view.pan(400.0 - head[0], 300.0 - head[1]);
+        view.zoom([400.0, 300.0], 6.0);
+        let on = view.pick(parts, [400.0, 300.0]).expect("a frame is in the middle").at;
+        view.orbit(60.0, 20.0, parts);
+        assert!(near(view.screen(on), [400.0, 300.0], 1e-6), "{at:?}: {:?}", view.screen(on));
+    }
+    // A quarter turn is a drag of 360 px.
+    let (mut dragged, mut told) = (from(&r, From::Axonometric), from(&r, From::Axonometric));
+    dragged.orbit(360.0, 0.0, parts);
+    told.turned(90.0, 0.0, parts);
+    assert_eq!(dragged, told);
 }

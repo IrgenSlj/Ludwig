@@ -10,6 +10,9 @@ import { esc } from './dom.js';
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
 const FEW = 3;
+const mm = (n) => String(Number(n.toFixed(3)));
+const size = (r) => `${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³`;
+const faulty = (r) => !r.checked || r.apart?.length;
 /** The moves of the view, by the number the module takes (`Move::of`). */
 const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7 };
 /** So far the key turns the solids, degrees: to the next corner. */
@@ -140,6 +143,7 @@ export class Solids {
       zoom_in: () => this.closer(CLOSER),
       zoom_out: () => this.closer(1 / CLOSER),
       zoom_fit: () => this.move(MOVE.FIT),
+      zoom_selection: () => this.move(MOVE.FIT),
       orbit: (right = CORNER, up = 0) => this.move(MOVE.TURN, right, up),
     };
     this.x = null; // the module's exports, once it was needed
@@ -685,42 +689,45 @@ export class Solids {
 
   // ---- what is said
 
-  /** Each part with its size and volume, how they were measured, and apart from that whether the solid was checked. Of more
-   * parts than fit under the model only the picked one is told, and with none picked how many there are and which have a fault. */
-  tell() {
-    this.told = JSON.stringify(this.eye?.key ?? []);
-    if (!this.rows.length) {
-      this.facts.textContent = 'No solids yet. In 2D, take Extrude, type a depth and pick a closed path, or turn one with Revolve.';
-      this.about.show(null);
-      return;
-    }
-    const mm = (n) => String(Number(n.toFixed(3)));
-    const withs = (r) => (r.with ?? []).map((w) => {
+  /** One part with its size and volume, how they were measured, and apart from that whether the solid was checked. */
+  row(r) {
+    if (r.refused) return `<li><b>${esc(r.name)}</b><span class="bad">Not built: ${esc(r.why)}</span></li>`;
+    const withs = (r.with ?? []).map((w) => {
       const how = { join: 'Joined with', cut: 'Cut by', common: 'What it has in common with' }[w.by];
       const apart = r.apart?.includes(w.name);
       return `<span${apart ? ' class="bad"' : ''}>${how} ${esc(w.name)}${apart ? ', which does not touch it' : ''}</span>`;
     }).join('');
-    const row = (r) => {
-      if (r.refused) return `<li><b>${esc(r.name)}</b><span class="bad">Not built: ${esc(r.why)}</span></li>`;
-      const how = { brep: 'measured on the exact surfaces', tessellation: 'measured on triangles, about right' }[r.measured] ?? 'measured in an unknown way';
-      const times = r.places.length === 1 ? 'one place' : `${r.places.length} places`;
-      return `<li><b>${esc(r.name)}</b>${r.role ? `, ${esc(r.role)},` : ''} in ${times}<span>${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³${r.places.length > 1 ? ' each' : ''}, ${how}</span>
-        ${withs(r)}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
-    };
+    const how = { brep: 'measured on the exact surfaces', tessellation: 'measured on triangles, about right' }[r.measured] ?? 'measured in an unknown way';
+    const times = r.places.length === 1 ? 'one place' : `${r.places.length} places`;
+    return `<li><b>${esc(r.name)}</b>${r.role ? `, ${esc(r.role)},` : ''} in ${times}<span>${size(r)}${r.places.length > 1 ? ' each' : ''}, ${how}</span>
+        ${withs}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
+  }
+
+  /** The part that is picked. With none picked one line: how big the only one is, or how many there are; and those with a fault,
+   * `FEW` of them. */
+  tell() {
+    this.told = JSON.stringify(this.eye?.key ?? []);
+    if (!this.rows.length) {
+      this.facts.textContent = 'No solids yet. In 2D, take Extrude, pick a closed path and give its depth, or turn one with Revolve.';
+      this.about.show(null);
+      return;
+    }
     const p = this.picked;
-    const many = this.rows.length > FEW;
-    const faulty = many && !p ? this.rows.filter((r) => !r.checked || r.apart?.length) : [];
-    const told = many ? (p ? this.rows.filter((r) => r.id === p.part) : faulty.slice(0, FEW)) : this.rows;
-    const count = many && !p ? `<p>${this.rows.length} parts, ${faulty.length ? `${faulty.length} with a fault${faulty.length > FEW ? `, the first ${FEW} of them here` : ''}` : 'all passed their checks'}. Pick one to read it.</p>` : '';
-    const side = p && { start: 'the figure’s side', end: 'the far side', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
+    const [only, ...more] = this.rows;
+    const bad = this.rows.filter(faulty);
+    const told = p ? this.rows.filter((r) => r.id === p.part) : bad.slice(0, FEW);
+    const count = p ? '' : more.length
+      ? `<p>${this.rows.length} parts, ${bad.length ? `${bad.length} with a fault${bad.length > FEW ? `, the first ${FEW} of them here` : ''}` : 'all passed their checks'}. Pick one to read it.</p>`
+      : bad.length ? '' : `<p><b>${esc(only.name)}</b> ${size(only)}. Pick it to read more.</p>`;
+    const side = p && { start: 'the figure’s side', end: 'the far side', top: 'the top', bottom: 'the bottom', front: 'the front', back: 'the back', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
-    this.facts.innerHTML = `${key && `<p>${key}</p>`}${count}<ul>${told.map(row).join('')}</ul>${picked}${this.on && p ? this.beside(p, mm) : ''}`;
+    this.facts.innerHTML = `${key && `<p>${key}</p>`}${count}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`;
     this.about.show(this.on ? p : null);
   }
 
   /** What the picked part clashes with, and what stands nearest to it. */
-  beside({ part, place }, mm) {
+  beside({ part, place }) {
     const i = this.rows.findIndex((r) => r.id === part);
     const said = (b) => {
       const name = `${esc(b.name)}${this.rows.find((r) => r.id === b.part)?.places?.length > 1 ? `, place ${b.place + 1}` : ''}`;

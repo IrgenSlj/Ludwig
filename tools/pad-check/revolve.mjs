@@ -11,7 +11,12 @@ const call = (id, args) => {
   return pad.commit(pad.call({ id, args }));
 };
 const hint = () => document.querySelector('#hint span').textContent;
-const facts = () => document.getElementById('solid-facts').innerText;
+/** What a pick of each part would say, all of them together: with none picked the view itself says one line. */
+const facts = () => {
+  const all = document.createElement('div');
+  all.innerHTML = window.pad.solids.rows.map((r) => window.pad.solids.row(r)).join(' ');
+  return all.textContent;
+};
 const middle = (sel) => {
   const r = document.querySelector(sel).getBoundingClientRect();
   return [r.x + r.width / 2, r.y + r.height / 2];

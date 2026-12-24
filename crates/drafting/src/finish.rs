@@ -9,7 +9,7 @@ use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::model::{End, How, Part, Rim, Shell};
+use ludwig_book::model::{Anchor, End, How, Part, Rim, Shell};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
@@ -239,11 +239,50 @@ impl Steps for Finish {
             (if self.rim { "size" } else { "wall" }, if at.solids { "the part" } else { "the outline of the part" });
         let talk = Talk::new(format!("Type the {what}, then pick {of} · 0 takes it away"));
         let size = Number::length(self.size.at(at.nib));
+        let (opens, rims) = ends(at);
         if self.rim {
-            let ways = &["Front, rounded", "Front, cut off", "Back, rounded", "Back, cut off"];
-            return talk.number(&["round", "cut"], "Size", size).way(&["face", "round", "cut"], "Way", self.way, ways);
+            return talk.number(&["round", "cut"], "Size", size).way(&["face", "round", "cut"], "Way", self.way, rims);
         }
-        let ways = &["Front open", "Back open", "Both ends open", "Closed all round"];
-        talk.number(&["thick"], "Wall", size).way(&["open"], "Opening", self.way, ways)
+        talk.number(&["thick"], "Wall", size).way(&["open"], "Opening", self.way, opens)
+    }
+}
+
+type Names = &'static [&'static str];
+
+/// The ways of [`OPEN`] and [`RIMS`] in words, the ends called as they are seen on the parts that can be picked here.
+fn ends(at: &Where) -> (Names, Names) {
+    const UP: (Names, Names) = (
+        &["Top open", "Bottom open", "Both ends open", "Closed all round"],
+        &["Round top", "Cut top", "Round bottom", "Cut bottom"],
+    );
+    const DOWN: (Names, Names) = (
+        &["Bottom open", "Top open", "Both ends open", "Closed all round"],
+        &["Round bottom", "Cut bottom", "Round top", "Cut top"],
+    );
+    const UPRIGHT: (Names, Names) = (
+        &["Front open", "Back open", "Both ends open", "Closed all round"],
+        &["Round front", "Cut front", "Round back", "Cut back"],
+    );
+    const MIXED: (Names, Names) = (
+        &["Top or front open", "Bottom or back open", "Both ends open", "Closed all round"],
+        &["Round top or front", "Cut top or front", "Round bottom or back", "Cut bottom or back"],
+    );
+    let here =
+        |p: &&Part| !p.meta.deleted && matches!(p.def.how, How::Depth(_)) && (at.solids || p.def.of == *at.sheet);
+    let parts = at.book.parts.iter().filter(here);
+    let mut seen = parts.flat_map(|p| p.def.places.iter()).map(|place| place.frame.faces());
+    let first = match seen.next() {
+        Some(first) if seen.all(|other| other == first) => first,
+        Some(_) => return MIXED,
+        // The sheet's own plane, before there is a part.
+        None => at.book.sheet(at.sheet).and_then(|s| match &s.head.anchor {
+            Anchor::View { frame, .. } => frame.faces(),
+            _ => None,
+        }),
+    };
+    match first {
+        Some(true) => UP,
+        Some(false) => DOWN,
+        None => UPRIGHT,
     }
 }

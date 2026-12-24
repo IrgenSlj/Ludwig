@@ -1,9 +1,12 @@
 //! Shell and Rim (K5a, K5b): one pick or one call hollows a part out or eases the edges round an end.
 
 use crate::rig::Rig;
-use crate::rig::framed::framed;
+use crate::rig::framed::{commit, framed, sid};
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{End, Finish, PartId, Rim, Shell};
+use ludwig_book::model::{Anchor, End, Finish, PartId, Rim, SheetKind, Shell};
+use ludwig_book::{Point3, Vec3};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Request;
 
@@ -24,7 +27,7 @@ fn call(r: &mut Rig, row: &str, args: &str) -> String {
 }
 
 fn last_item(r: &Rig) -> String {
-    r.pad.book().sheet(&crate::rig::framed::sid("frame")).unwrap().live().last().unwrap().meta.id.clone()
+    r.pad.book().sheet(&sid("frame")).unwrap().live().last().unwrap().meta.id.clone()
 }
 
 fn finish(r: &Rig, id: &str) -> Finish {
@@ -124,4 +127,44 @@ fn by_hand_the_number_and_the_way_hold_for_every_part_that_is_picked() {
     }
     r.cmd(&format!(r#"{{"do":"part","part":"{leaf}"}}"#));
     assert_eq!(finish(&r, &leaf).shell, Some(Shell { thick: 5.0, open: vec![] }), "{}", notice(&r));
+}
+
+/// The ends are called as they are seen: what a plan draws has a top and a bottom, what an elevation draws a front and a back.
+#[test]
+fn the_ends_are_called_as_they_are_seen() {
+    let (mut r, leaf, _) = rig();
+    let anchor = |v: Vec3| {
+        let u = Vec3::new(1.0, 0.0, 0.0);
+        Anchor::View { view: "elevation".into(), frame: Frame::Plane { origin: Point3::default(), u, v } }
+    };
+    for (id, v) in [("wall", Vec3::new(0.0, 0.0, 1.0)), ("ceiling", Vec3::new(0.0, -1.0, 0.0))] {
+        let (id, name, anchor) = (sid(id), id.to_string(), anchor(v));
+        commit(&mut r, vec![Edit::AddSheet { id, name, kind: SheetKind::Paper, anchor }]);
+    }
+    let says = |r: &mut Rig, tool: &str| {
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+        format!("{:?}", r.pad.chrome().talk)
+    };
+    for (sheet, shell, rim) in [
+        ("frame", "\"Top open\", \"Bottom open\"", "\"Round top\""),
+        ("wall", "\"Front open\", \"Back open\"", "\"Round front\""),
+        ("ceiling", "\"Bottom open\", \"Top open\"", "\"Round bottom\""),
+    ] {
+        r.cmd(&format!(r#"{{"do":"select","sheet":"{sheet}"}}"#));
+        let (open, eased) = (says(&mut r, "shell"), says(&mut r, "rim"));
+        assert!(open.contains(shell) && eased.contains(rim), "{sheet}: {open} {eased}");
+    }
+    // In 3D a part of any figure is picked: one word for all where they lie alike, both where they do not.
+    r.cmd(r#"{"do":"select","sheet":"wall"}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    assert!(says(&mut r, "shell").contains("\"Top open\""));
+    let mut def = r.pad.book().part(&PartId(leaf.clone())).unwrap().def.clone();
+    let Anchor::View { frame, .. } = anchor(Vec3::new(0.0, 0.0, 1.0)) else { unreachable!() };
+    def.places = vec![frame].into();
+    commit(&mut r, vec![Edit::SetPart { id: PartId(leaf), def }]);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let mixed = says(&mut r, "shell");
+    assert!(mixed.contains("\"Top or front open\""), "{mixed}");
 }

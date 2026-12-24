@@ -52,7 +52,7 @@ try {
     await on(tab, call, 'describe', { part: id, role: name === 'Wall' ? 'wall' : 'window', material });
   }
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, facts, (t) => t.includes('Wall') && t.includes('Pane'), 'looks: both stand');
+  await until(tab, facts, (t) => t.trim() === '2 parts, all passed their checks. Pick one to read it.', 'looks: both stand, and one line says so');
   await list(tab);
   check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element,Drawn figures', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
   const paper = await on(tab, painted);

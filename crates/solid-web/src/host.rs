@@ -5,7 +5,7 @@ use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
 use ludwig_book::facts::Fact;
 use ludwig_book::json::{self, Out, ToJson};
-use ludwig_book::model::{Book, Part, PartId, PlaceId, With};
+use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
@@ -213,8 +213,8 @@ impl Host {
     pub fn turn(&mut self, by: Move) {
         let (Sight { view, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
         match by {
-            Move::Orbit { dx, dy } => view.orbit(dx, dy),
-            Move::Turn { right, up } => view.turned(right, up),
+            Move::Orbit { dx, dy } => view.orbit(dx, dy, parts),
+            Move::Turn { right, up } => view.turned(right, up, parts),
             Move::Pan { dx, dy } => view.pan(dx, dy),
             Move::Zoom { x, y, by } => view.zoom([x, y], by),
             Move::Resize { width, height } => view.resize(width, height),
@@ -406,6 +406,19 @@ struct Picked<'a> {
     faces: &'a [Face],
 }
 
+impl Picked<'_> {
+    /// An end of a part's own as it is seen where it stands. The ends of a turn, and those another part left, lie any way.
+    fn end(&self, end: End) -> &'static str {
+        let own = matches!(self.faces, [face] if !matches!(face, Face::Of(..)));
+        let part = self.host.book.part(self.part).filter(|p| own && matches!(p.def.how, How::Depth(_)));
+        match part.and_then(|p| p.def.places.find(self.place)) {
+            Some(place) => end.seen(&place.frame),
+            None if end == End::Back => "start",
+            None => "end",
+        }
+    }
+}
+
 impl ToJson for Picked<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
@@ -421,8 +434,8 @@ impl ToJson for Picked<'_> {
             _ => None,
         };
         match face {
-            Some(Face::Start) => o.field("face", &"start"),
-            Some(Face::End) => o.field("face", &"end"),
+            Some(Face::Start) => o.field("face", &self.end(End::Back)),
+            Some(Face::End) => o.field("face", &self.end(End::Front)),
             Some(Face::Side(key)) => o.field("face", &"side").field("item", &key.item.0).field("span", &key.span),
             Some(Face::Inner(_)) => o.field("face", &"inside"),
             Some(Face::Rim(..)) => o.field("face", &"rim"),

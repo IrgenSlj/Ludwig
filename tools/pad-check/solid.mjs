@@ -101,8 +101,7 @@ try {
   await until(tab, () => document.getElementById('toast').textContent, (t) => t === 'Part 1 is made: it shows in 3D', '3D: the hand is told where the part shows');
   await go(tab, '3d');
   const made = await says(tab, /0\.052524/);
-  check(/1200 × 1450 × 90 mm · 0\.052524 m³, measured on the exact surfaces/.test(made), `3D: the frame is made: ${made}`);
-  check(/The solid passed its checks/.test(made), '3D: the check is said apart from the measure');
+  check(made.trim() === 'Part 1 1200 × 1450 × 90 mm · 0.052524 m³. Pick it to read more.', `3D: the frame is made, and one line says so: ${made}`);
   const [any, , shade] = await on(tab, painted);
   check(any > 0.05 && any < 0.95, `3D: the solid is painted (${any.toFixed(3)} of the view)`);
   await on(tab, () => window.pad.solids.move(0, 0, -200));
@@ -174,7 +173,7 @@ try {
   await tab.click(...(await on(tab, middle, '#views [aria-label="3D"] button:nth-of-type(5)')));
   await on(tab, press, 'Escape');
 
-  // The far side lies uppermost in the first view: a tap on the solid names a face and paints it.
+  // The top is what the first view shows most of: a tap on the solid names a face and paints it.
   const hit = await on(tab, () => {
     const { solids } = window.pad;
     const { clientWidth: w, clientHeight: h } = solids.canvas;
@@ -185,9 +184,19 @@ try {
   check(hit, '3D: the solid lies across the middle of its view');
   if (hit) await tab.click(...hit);
   const named = await says(tab, /place 1:/);
-  check(/Part 1, place 1: (the far side|the figure’s side|edge \d of its path)/.test(named), `3D: a tap names a face: ${named}`);
+  check(/Part 1, place 1: (the top|the bottom|edge \d of its path)/.test(named), `3D: a tap names a face as it is seen: ${named}`);
+  check(/0\.052524 m³, measured on the exact surfaces/.test(named), '3D: and the part is told in full');
+  check(/The solid passed its checks/.test(named), '3D: the check is said apart from the measure');
   const [, blue] = await on(tab, painted);
   check(blue > 0.001, `3D: the picked face is painted (${blue.toFixed(4)} of the view)`);
+
+  // Moved out of sight, `z` brings every part back.
+  await on(tab, () => window.pad.solids.move(1, 5000, 0));
+  const [none] = await on(tab, painted);
+  check(none < 0.001, `3D: moved aside nothing is seen (${none.toFixed(3)} of the view)`);
+  await on(tab, press, 'z');
+  const [all] = await on(tab, painted);
+  check(all > 0.05, `3D: z shows every part (${all.toFixed(3)} of the view)`);
 
   // A fault in the module: it is said, a fresh one shows the parts again, and the drawing is untouched. One that stops on
   // the same book again waits for the next change.

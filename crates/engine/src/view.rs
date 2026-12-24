@@ -24,8 +24,8 @@ const SCALES: [f64; 2] = [1e-5, 1e4];
 const FILL: f64 = 0.86;
 /// Half the width of the mark at the origin, px.
 const CROSS: f64 = 16.0;
-/// Degrees the view turns for each px dragged.
-const TURN: f64 = 0.4;
+/// Degrees the view turns for each px dragged: half round for a drag across most of a window.
+const TURN: f64 = 0.25;
 /// The height of a standing person's eye over the ground, mm.
 pub const EYE_LEVEL: f64 = 1600.0;
 /// How far the eye in perspective stands from what fills the screen from top to bottom, by its height: about 46
@@ -183,17 +183,39 @@ impl View {
         self.px_per_mm = (self.size[1] / at.height).clamp(SCALES[0], SCALES[1]);
     }
 
-    /// Turns the model under the pointer: across round the upright axis, up and down from below to straight above.
-    pub fn orbit(&mut self, dx: f64, dy: f64) {
-        self.turned(dx * TURN, dy * TURN);
+    /// Turns the model under the pointer: across round the upright axis, up and down from below to straight above. It turns
+    /// about the middle of what is seen, so that stays where it is.
+    pub fn orbit(&mut self, dx: f64, dy: f64, parts: &Parts) {
+        self.turned(dx * TURN, dy * TURN, parts);
     }
 
     /// The same by degrees: the model to the right, the eye up.
-    pub fn turned(&mut self, right: f64, up: f64) {
-        if right.is_finite() && up.is_finite() {
-            self.turn = (self.turn - right).rem_euclid(360.0);
-            self.tilt = (self.tilt + up).clamp(-90.0, 90.0);
+    pub fn turned(&mut self, right: f64, up: f64, parts: &Parts) {
+        if !(right.is_finite() && up.is_finite()) {
+            return;
         }
+        let (about, was) = (self.pivot(parts), self.axes());
+        self.turn = (self.turn - right).rem_euclid(360.0);
+        self.tilt = (self.tilt + up).clamp(-90.0, 90.0);
+        let (off, now) = (self.middle - about, self.axes());
+        self.middle = about + now.right * was.right.dot(off) + now.up * was.up.dot(off) + now.eye * was.eye.dot(off);
+    }
+
+    /// What the model turns about: the middle of the solids while all of them are in sight, else the face in the middle of the
+    /// screen, and where none is there the middle of the view.
+    fn pivot(&self, parts: &Parts) -> DVec3 {
+        let Some([low, high]) = extent(parts, |p| p) else { return self.middle };
+        let eye = self.axes().eye;
+        let seen = extent(parts, |p| {
+            let [x, y] = self.screen(p);
+            DVec3::new(x, y, self.off(eye.dot(p - self.middle)))
+        });
+        let [width, height] = self.size;
+        let whole = |[a, b]: [DVec3; 2]| a.z > NEAR && a.x >= 0.0 && a.y >= 0.0 && b.x <= width && b.y <= height;
+        if seen.is_some_and(whole) {
+            return (low + high) / 2.0;
+        }
+        self.pick(parts, [width / 2.0, height / 2.0]).map_or(self.middle, |on| on.at)
     }
 
     /// Moves the model with the pointer.

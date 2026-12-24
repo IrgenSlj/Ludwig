@@ -6,7 +6,7 @@ use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Body, Definition, How, ItemId, Path, Turn, WHOLE_TURN};
+use ludwig_book::model::{Body, Construction, Definition, How, ItemId, Path, Turn, WHOLE_TURN};
 use ludwig_book::paint::Geom;
 use ludwig_book::refs::CurveRef;
 use ludwig_drafting::refs::{TOL, segment};
@@ -171,4 +171,27 @@ fn a_hover_shows_the_outline_then_its_image_over_the_line() {
     r.pick(p(1200.0, 700.0));
     assert_eq!(paths(&mut r, p(900.0, 700.0)), 2);
     assert_eq!(paths(&mut r, p(-100.0, 700.0)), 5, "both, their images and the line");
+}
+
+/// A construction line is there to turn about: it needs no line drawn over it.
+#[test]
+fn a_construction_line_is_an_axis_for_the_hand_and_the_call() {
+    let with_line = || {
+        let mut r = rig();
+        let body = Body::Construction(Construction::through(p(-50.0, 100.0), p(-50.0, 900.0), true).unwrap());
+        let pen = r.pad.style().pen;
+        commit(&mut r, vec![Edit::Add { sheet: sid("frame"), id: iid("guide"), pen, layer: None, body }]);
+        r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+        r
+    };
+    let mut r = with_line();
+    r.cmd(r#"{"do":"pick","tool":"revolve"}"#);
+    r.pick(p(1200.0, 700.0));
+    r.pick(p(-50.0, 1700.0));
+    assert_eq!(parts(&r).len(), 1, "{}", notice(&r));
+    let How::Turn(turn) = &parts(&r)[0].how else { panic!("a turned part") };
+    assert_eq!(turn.about.item, iid("guide"));
+    let mut typed = with_line();
+    call(&mut typed, r#"{"outline":"outline","axis":{"item":"guide"}}"#).unwrap();
+    assert_eq!(parts(&typed)[0].how, about("guide", 0, WHOLE_TURN));
 }

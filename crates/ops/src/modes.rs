@@ -326,6 +326,7 @@ pub static SOLID: Profile = Profile {
         &s::ZOOM_IN,
         &s::ZOOM_OUT,
         &s::ZOOM_FIT,
+        &s::ZOOM_SELECTION,
     ]),
 };
 

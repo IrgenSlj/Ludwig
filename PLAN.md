@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: SC2, the 3D view.** The seven groups G1 to G7 are done, and SC1 of the small comments. The groups' receipts are in the
+- **Next step: SC3, values and lists.** The seven groups G1 to G7 are done, and SC1 and SC2 of the small comments. The groups' receipts are in the
   decisions of [the views](docs/decisions/views.md), [the data](docs/decisions/data.md), [the agent](docs/decisions/agent.md), [the pad](docs/decisions/pad.md) and [the kernel](docs/decisions/kernel.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -45,14 +45,13 @@ the old way from coming back. (6) Then the group's comments are mended, it is pu
 what it does never share a commit. If the third is worse or slower, stop and keep the old. The receipt adds three numbers: the files a new command
 touches (29 for the floor plan; under 12 is the goal), the tests' time, the lines gone.
 
-All seven are done: G1 Views, G2 Data, G3 Sizes, G4 Commands, G5 Hand tools, G6 Inside and G7 Curves. Now come the small comments (SC1 is done), then
+All seven are done: G1 Views, G2 Data, G3 Sizes, G4 Commands, G5 Hand tools, G6 Inside and G7 Curves. Now come the small comments (SC1 and SC2 are done), then
 sections 2 to 5 in order.
 
 **The small comments that are left** (V155; each is checked in the code first, and one that is mended already is only struck):
 
 | Step | Comments | Done when |
 |---|---|---|
-| SC2 The 3D view | `z` shows nothing more; orbit is fast and slides; nine lines of text over a small model; Revolve refuses a construction line; Shell and Rim call the top "Front" | `z` fits every part, orbit turns about the middle of what is seen, one line until a part is picked, the construction line is an axis, and a side is called as it is seen |
 | SC3 Values and lists | A change of a picked thing changes what is drawn next; a picked fill shows the pen's opacity; the mode bar moves 40 px; a list closes on a slanted move; Share is red | The values are the picked thing's own and change only it; nothing moves under the pointer; lists stay open on the way to them |
 | SC4 Sketch and Art | A fast compass draws corners; the template comes in half; print must start inside; slivers; instruments pile up; notes don't wrap; a fill slides off its outline; a dimension by clicks says nothing | True arcs; the template whole; a pull may start outside; almost no area is nothing; one instrument at a time, put away by its key; notes wrap; a fill moves with its outline; words for the dimension |
 

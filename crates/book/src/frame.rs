@@ -61,6 +61,13 @@ impl Frame {
         Ok(())
     }
 
+    /// Whether a plane that lies flat is seen from above, or from below; `None` for any other.
+    pub fn faces(&self) -> Option<bool> {
+        let Frame::Plane { u, v, .. } = self else { return None };
+        let up = u.cross(*v).z;
+        (up.abs() >= 1.0 - AXIS_TOL).then_some(up > 0.0)
+    }
+
     /// Model mm per sheet unit, or `None` for a perspective view (no scale).
     pub fn world_per_unit(&self) -> Option<f64> {
         match self {

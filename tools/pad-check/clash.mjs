@@ -27,7 +27,7 @@ try {
   await block('Column', [[1000, 100], [1300, 400]]);
   await block('Bench', [[0, 500], [400, 900]]);
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, facts, (t) => t.includes('Bench'), 'clash: the parts stand');
+  await until(tab, facts, (t) => t.trim() === '3 parts, all passed their checks. Pick one to read it.', 'clash: the parts stand, and one line says so');
   check(!/Clashes|Nearest/.test(await on(tab, facts)), 'clash: nothing is picked, so nothing is said');
   const at = await on(tab, () => {
     const { solids } = window.pad;

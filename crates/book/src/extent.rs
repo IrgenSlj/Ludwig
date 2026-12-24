@@ -1,8 +1,8 @@
 //! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
 use crate::frame::{AXIS_TOL, Frame};
-use crate::model::{Body, Book, How, ItemId, Part};
-use crate::part::By;
+use crate::model::{Body, Book, How, Item, ItemId, Part};
+use crate::part::{By, axis};
 use crate::{Point2, Vec2};
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -63,7 +63,7 @@ pub fn heights(book: &Book, part: &Part, frame: &Frame) -> Option<[f64; 2]> {
     let through = match &part.def.how {
         How::Depth(depth) => u.cross(v).z * depth,
         How::Turn(turn) => {
-            let axis = path(book, part, &turn.about.item)?.side(turn.about.span)?;
+            let axis = axis(item(book, part, &turn.about.item)?, turn.about.span)?;
             let along = Dir2::new(axis[1] - axis[0])?.vec();
             if (along.dot(up).abs() - 1.0).abs() > AXIS_TOL {
                 return None;
@@ -82,11 +82,16 @@ pub fn heights(book: &Book, part: &Part, frame: &Frame) -> Option<[f64; 2]> {
 
 /// A path of the figure a part is drawn on, while both are there.
 fn path<'a>(book: &'a Book, part: &Part, id: &ItemId) -> Option<&'a crate::model::Path> {
-    let figure = book.sheet(&part.def.of).filter(|s| !s.head.meta.deleted)?;
-    match figure.item(id).filter(|i| !i.meta.deleted).map(|i| &i.body) {
-        Some(Body::Path(p)) => Some(p),
+    match &item(book, part, id)?.body {
+        Body::Path(p) => Some(p),
         _ => None,
     }
+}
+
+/// An item of that figure, while both are there.
+fn item<'a>(book: &'a Book, part: &Part, id: &ItemId) -> Option<&'a Item> {
+    let figure = book.sheet(&part.def.of).filter(|s| !s.head.meta.deleted)?;
+    figure.item(id).filter(|i| !i.meta.deleted)
 }
 
 /// A part's outline and the lines it is split by.
