@@ -13,7 +13,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Takes a solid out of the project, on the person's yes; its figure stays.",
+    "Removes a solid on the person's yes; its figure stays.",
     Entry::tool(&ludwig::DELETE_SOLID, || hand(DeleteSolid), Call::new(call, r#"{"part":"part"}"#)),
     &[fields::PART],
 );

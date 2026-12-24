@@ -208,6 +208,9 @@ pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "E")
 pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
     .keys(&[Key::canvas_shift("e")])
     .words("lathe round turn dome 3d solid");
+/// Straight bars between points in space.
+pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
+    .words("strut beam column rod pipe tube rail truss lattice brace leaning slanted frame 3d solid");
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
 pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW");
 /// Hollows a part out to a wall, open at either end or closed.
@@ -331,6 +334,7 @@ pub static ROWS: &[&C] = &[
     &ARRAY,
     &EXTRUDE,
     &REVOLVE,
+    &BAR,
     &LOFT,
     &SWEEP,
     &SHELL,

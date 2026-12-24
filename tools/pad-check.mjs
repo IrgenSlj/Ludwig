@@ -28,7 +28,7 @@ const PARTS = [
   'store', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'model', 'strata', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
-  'notes', 'about', 'looks', 'clash', 'revolve', 'finish', 'open', 'line', 'shortcuts', 'play', 'wheel',
+  'notes', 'about', 'looks', 'clash', 'revolve', 'bar', 'finish', 'open', 'line', 'shortcuts', 'play', 'wheel',
 ];
 const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
   throw new Error(`the part "${part}": ${e.message}`, { cause: e });

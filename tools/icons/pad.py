@@ -341,6 +341,8 @@ DRAWN = {
     "extrude": ('<path d="M3 13.5l7-4 7 4-7 4z"/>' f'<path d="M3 13.5V20l7 1.5V17.5M17 13.5V20l-7 1.5"/><path d="M10 9.5V2.5M7 5.5l3-3 3 3"{ACT}/>', BLUE),
     # The outline beside its line, and the way it goes round.
     "revolve": ('<path d="M12 3v18" data-dash="4 1.6"/><path d="M12 5h5.5l-2 5 3 9H12"/>' f'<path d="M9.5 8C4.5 8.6 2.5 10.6 2.8 12.6 3 14.4 5.4 15.6 9 16M6.6 13.4 9.4 16l-3 2.4"{ACT}/>', BLUE),
+    # A leaning bar with its round end, and the line it runs along.
+    "bar": ('<path d="M4.4 15.6 13.6 4.4M10.4 20 19.6 8.8"/><path d="M4.4 15.6c-.9 1.1-.2 2.9 1.4 4.200 1.600 1.300 3.700 1.300 4.600.200"/><path d="M13.6 4.4c.9-1.100 3-1.100 4.600.200 1.600 1.300 2.300 3.100 1.400 4.200-.9 1.100-3 1.100-4.600-.200-1.600-1.300-2.300-3.100-1.400-4.200z"/>' f'<path d="M7.4 17.800 16.600 6.600"{ACT}/>', BLUE),
     "offset": ('<path d="M4 3v12a5 5 0 0 0 5 5h12"/>' f'<path d="M10 3v9a2 2 0 0 0 2 2h9"{ACT}/>', BLUE),
     # The modify group's key (V35): a line held by its grips, the grips in the accent.
     "modify": ('<path d="M5.5 18.5 18.5 5.5"/>' f'<path d="M3 16h5v5H3zM9.5 9.5h5v5h-5zM16 3h5v5h-5z"{ACT}/>', BLUE),
@@ -458,7 +460,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front"]
+TOOLS += ["modify", "extrude", "revolve", "bar", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front"]
 
 
 def prepare(svg, act, fill, colour):

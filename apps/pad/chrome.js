@@ -64,24 +64,7 @@ export class Chrome {
     this.copyFields = new CopyFields($('#copy-fields'), send);
     // The numbers the tool takes, each by its name; several go together, in the tool's order.
     this.numbers = [$('#corner-length'), $('#second-number')];
-    for (const field of this.numbers) {
-      field.addEventListener('input', () => {
-        const typed = this.numbers.filter((f) => !f.hidden);
-        const [one] = typed;
-        const text = typed.length > 1
-          ? JSON.stringify(typed.map((f) => (Number.isNaN(f.valueAsNumber) ? null : f.valueAsNumber)))
-          : one.validity.badInput ? '-' : one.value === '' ? '' : String(one.valueAsNumber);
-        send({ do: 'text', text });
-      });
-      field.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' && event.key !== 'Escape') return;
-        field.blur();
-        if (event.key === 'Escape') send({ do: 'cancel' });
-        else if (this.own && field.value !== '' && this.numbers.filter((f) => !f.hidden).length === 1) send({ do: 'typed', text: field.value });
-        event.preventDefault();
-        event.stopPropagation();
-      });
-    }
+    for (const field of this.numbers) this.listen(field);
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
@@ -235,6 +218,26 @@ export class Chrome {
     el.style.left = `max(${railEdge() + 14}px, calc(var(--part-left, 0px) + 14px))`;
   }
 
+  /** A field for a number of the tool in hand. */
+  listen(field) {
+    field.addEventListener('input', () => {
+      const typed = this.numbers.filter((f) => !f.hidden);
+      const [one] = typed;
+      const text = typed.length > 1
+        ? JSON.stringify(typed.map((f) => (Number.isNaN(f.valueAsNumber) ? null : f.valueAsNumber)))
+        : one.validity.badInput ? '-' : one.value === '' ? '' : String(one.valueAsNumber);
+      this.send({ do: 'text', text });
+    });
+    field.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== 'Escape') return;
+      field.blur();
+      if (event.key === 'Escape') this.send({ do: 'cancel' });
+      else if (this.own && field.value !== '' && this.numbers.filter((f) => !f.hidden).length === 1) this.send({ do: 'typed', text: field.value });
+      event.preventDefault();
+      event.stopPropagation();
+    });
+  }
+
   /** What the tool in hand says of itself (`talk`), beside its key: what it wants next, the way Tab changes and the
    * numbers it takes. While the command line is open it is said there. */
   hint(s, say) {
@@ -257,6 +260,16 @@ export class Chrome {
       this.taps.replaceChildren(...taps.map((t) => h('button', { type: 'button', onclick: () => this.send(t.sends) }, t.name)));
     }
     const numbers = here ? settings.filter((t) => t.unit) : [];
+    // As many fields as the tool that asks for the most.
+    while (this.numbers.length < numbers.length) {
+      const last = this.numbers.at(-1).parentElement;
+      const label = last.cloneNode(true);
+      last.after(label);
+      const field = label.querySelector('input');
+      field.removeAttribute('id');
+      this.listen(field);
+      this.numbers.push(field);
+    }
     this.numbers.forEach((field, i) => {
       const n = numbers[i];
       field.hidden = field.parentElement.hidden = !n;

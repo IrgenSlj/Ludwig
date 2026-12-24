@@ -31,7 +31,7 @@ pub(crate) const SECTION_COMMAND: Command = Command::new(
 );
 
 pub(crate) const ELEVATION_COMMAND: Command = Command::new(
-    "Shows the solids as seen from a line of a plan: a drawing that follows them.",
+    "Shows the solids from a line of a plan: a drawing that follows them.",
     Entry::tool(
         &ludwig::ELEVATION,
         elevation_tool,

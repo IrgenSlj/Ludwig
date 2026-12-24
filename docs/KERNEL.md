@@ -371,12 +371,13 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 
 ## Shapes along a path (K6a, designed)
 
-Designed 2026-12-24 (V195), not built; the order is PLAN's OC15. The aim is one new kind of surface and one new kind of edge,
+Designed 2026-12-24 (V195); the bar is built, the rest is not; the order is PLAN's OC15. The aim is one new kind of surface and one new kind of edge,
 and all else out of what is there.
 
-- **Bar.** A profile drawn up from a plane that stands square to the line between two points. It is an extrusion in a place of its
-  own, which the file can hold today at any slant; only a command is missing. The profile's upright side stays as near to
-  upright as the bar lets it; for an upright bar the call says which way it faces.
+- **Bar** (built, `crates/drafting/src/bar.rs`). A profile drawn up from a plane that stands square to the line between two points: an
+  extrusion in a place of its own. The profile's upright side stays as near to upright as the bar lets it; for an upright bar the
+  call says which way it faces. Bars of one length are one part in many places. A tower of 102 bars (`crates/cli/tests/house/leaning.rs`)
+  is made in 2 ms, cut in a plan in 0.47 s and seen in an elevation of 442 lines in 1.57 s (release build, 2026-12-24).
 - **Along a flat path.** The profile stands upright, or keeps its angle to the path; on a flat path the two are one. A line of the path gives an extruded piece and an arc a turned one. Where the path has a corner, both
   pieces end in the plane that halves it. Planes, cylinders and the turned surface are enough. A profile wider than an arc's
   radius is refused by name.

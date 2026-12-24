@@ -5,7 +5,7 @@ use super::{Proposal, Verdict};
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
-use ludwig_book::model::{Anchor, Body, How, SheetId};
+use ludwig_book::model::{Anchor, Body, Definition, How, SheetId};
 
 /// How many lengths the line spells out.
 const LENGTHS: usize = 6;
@@ -42,18 +42,27 @@ impl Proposal {
         if let Some(first) = effects.first_mut() {
             first.push_str(&on);
         }
-        for (_, part) in self.parts() {
-            let holes = if part.holes.is_empty() {
-                String::new()
-            } else {
-                format!(" with {}", count(part.holes.len(), "hole"))
-            };
-            let how = match &part.how {
-                How::Depth(depth) => format!("{} mm deep", short(*depth)),
-                How::Turn(turn) => format!("turned {} degrees about a line", short(turn.degrees)),
-            };
-            let places = count(part.places.len(), "place");
-            effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));
+        let made: Vec<&Definition> = self.parts().map(|(_, part)| part).collect();
+        // Many bars of one profile are told in one breath.
+        for group in made.chunk_by(|a, b| (&a.of, &a.outline, &a.holes) == (&b.of, &b.outline, &b.holes)) {
+            if let [first, _, _, .., last] = group {
+                let places = count(group.iter().map(|part| part.places.len()).sum(), "place");
+                effects.push(format!("makes {} solids, {} to {}, in {places}", group.len(), first.name, last.name));
+                continue;
+            }
+            for part in group {
+                let holes = if part.holes.is_empty() {
+                    String::new()
+                } else {
+                    format!(" with {}", count(part.holes.len(), "hole"))
+                };
+                let how = match &part.how {
+                    How::Depth(depth) => format!("{} mm deep", short(*depth)),
+                    How::Turn(turn) => format!("turned {} degrees about a line", short(turn.degrees)),
+                };
+                let places = count(part.places.len(), "place");
+                effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));
+            }
         }
         if let Some(paper) = &self.paper {
             let size = paper.rect.map_or_else(

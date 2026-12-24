@@ -485,6 +485,26 @@ fn a_program_alone_opens_the_sheet_it_names_and_stays_there() {
     assert_eq!(call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}))["sheet"], json!(figure));
 }
 
+/// A lattice of many lengths is many solids: a few are named and all are counted, so that the answer stays short.
+#[test]
+fn many_bars_are_one_short_answer() {
+    let mut pad = pad();
+    pad.command(Command::NewFigure { name: "Tower".into() }).unwrap();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table();
+    let scope = call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let climbs: Vec<Value> = (0..100).map(|i| json!([[0, 0, 0], [i, 2 * i, 3000]])).collect();
+    let args = json!({"radius": 40, "wall": 4, "name": "Strut", "lines": climbs});
+    let ask = json!({"revision": scope["revision"], "sheet": scope["sheet"], "row": "bar", "args": args});
+    let made = call(&mut t, &mut doc, "propose", ask);
+    let record = &made["record"];
+    assert_eq!((record["parts"].as_array().map(Vec::len), &record["part_count"]), (Some(8), &json!(100)));
+    let long = made.to_string().len();
+    assert!(long < 4_000, "{long} bytes");
+    call(&mut t, &mut doc, "commit", json!({"proposal": made["proposal"]}));
+    assert_eq!(doc.pad().book().parts.len(), 100);
+}
+
 #[test]
 fn several_rows_are_one_proposal_and_each_is_checked_against_its_own_fields() {
     let mut pad = pad();

@@ -12,7 +12,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Gives items a weight, dash or colour of their own, whatever their layer's.",
+    "Gives items a weight, dash or colour other than their layer's.",
     Entry::program(&ludwig::RESTYLE, Call::new(call, r##"{"items":["wall"],"weight":70,"colour":"#a84a2c"}"##)),
     &[fields::ITEMS, fields::WEIGHT, fields::DASH, fields::COLOUR],
 );

@@ -628,6 +628,9 @@ impl ToJson for Verdict {
 }
 
 /// Includes the base, proposal ID, created items, and changed or removed records when present.
+/// How many new solids a proposal tells one by one, as many as the places of one that are.
+const NAMED_PARTS: usize = 8;
+
 impl ToJson for Proposal {
     fn write(&self, out: &mut Out) {
         struct Made<'a>(&'a ItemId, &'a Body);
@@ -655,7 +658,8 @@ impl ToJson for Proposal {
         }
         let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name, self.items_on(id))).collect();
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
-        let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).collect();
+        let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).take(NAMED_PARTS).collect();
+        let part_count = self.parts().count();
         let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).collect();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
         let mut o = out.obj();
@@ -664,6 +668,7 @@ impl ToJson for Proposal {
             .field("made", &made)
             .field_if(!figures.is_empty(), "figures", &figures)
             .field_if(!parts.is_empty(), "parts", &parts)
+            .field_if(part_count > NAMED_PARTS, "part_count", &part_count)
             .field_if(!reset.is_empty(), "changed_parts", &reset)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)

@@ -190,6 +190,7 @@ pub static SKETCH: Profile = Profile {
 static SOLIDS: &[&C] = &[
     &l::EXTRUDE,
     &l::REVOLVE,
+    &l::BAR,
     &l::LOFT,
     &l::SWEEP,
     &l::UNION,

@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC15a**, a bar between two points with the rough tower, then OC14, the command line. OC1 (no drawing is lost), the wheel (OC2) and the edges (OC3) are built; the owner looks. The owner's comments (OC1 to OC15) come first; the faults X21 and X22,
+- **Next step: OC14**, the command line as a terminal. OC1 (no drawing is lost), the wheel (OC2), the edges (OC3) and the bar (OC15a) are built; the owner looks. The owner's comments (OC1 to OC15) come first; the faults X21 and X22,
   which can turn a full check red by chance, go between them, then FH6's last part.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -32,29 +32,32 @@ commit; where the moved one is worse or slower, the old one stays. A step that w
 that reaches a client says what to try on the test site, checked on the published build. A finished step leaves this file; its
 receipt is the commit.
 
-**Checks.** The full checks run on the commit in the background while the next part is written; the push waits for green.
+**Checks.** Format and clippy first, as they take seconds. The full checks then run on the commit, in a copy of their own, while the next part
+is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
-### The owner's comments (V175 to V199), in this order
+### The owner's comments (V175 to V203), in this order
 
-A new comment gets its row at once. One is built at a time, pushed and shown before the next.
+A new comment gets its row at once. One is built at a time, pushed and shown before the next. Shown means: a line with the
+link and one thing to try, and every third step the five oldest or weightiest looks of BACKLOG are walked through together. A step
+starts with what the person will press, on the page, then what lies under it (V203).
 
 | Step | Work | Done when |
 |---|---|---|
 | OC1 | Built 2026-12-24: no drawing is lost. Beside an agent the window names the right sheet. A second window has the step just made, for the first one saves before the drawing is handed on. In a program's window another file, or the house, opens in a window of its own | A window opened right after a step has that step; an included house opens beside the drawing and never in its file |
 | OC2 | The size wheel is smooth and finds the usual line weights; a Fine key (V185) | By check, and the owner looks |
 | OC3 | Between neighbouring views each edge moves alone; near each other they catch into one line (V187) | Four views stand in rows or in columns with edges of their own, by hand; a set-up kept before still opens |
-| OC15a | A bar between two points in space, and through a row of points (V195): the first of the shapes along a path, which needs nothing new of the kernel. Its profile is an outline, or round, or a tube by radius and wall. A rough leaning tower with two spirals stands on it, in short straight pieces (V196) | A bar at any slant has its profile's area times its length; the tower opens, turns, and is cut in a plan and an elevation |
+| OC15a | Built 2026-12-24: a bar between two points in space, and through a row of points (V195): the first of the shapes along a path, which needs nothing new of the kernel. Its profile is an outline, or round, or a tube by radius and wall. A rough leaning tower with two spirals stands on it, in short straight pieces (V196) | A bar at any slant has its profile's area times its length; the tower opens, turns, and is cut in a plan and an elevation |
 | OC14 | The command line as a terminal (V191): an empty Enter starts any last command again, not only a tool; the log scrolls and stays; arrows up and down through what was typed | A zoom repeated, a line called back and changed, a log read while the drawing goes on |
-| OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else, the standing one the layer too; a key that can do nothing is not in sight |
 | OC5 | Z and a letter: all, selection, window, home (V190). Home is the view a drawing opens with: what the person set, else a page whole, the main drawing of a model, the whole building in 3D | The four work by key, in the menu of the zoom key and typed; two plans far apart open on one of them |
+| OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else, the standing one the layer too; a key that can do nothing is not in sight |
 | OC11 | Any model works well with few words (V192): recipes by intention, each thing told once, short answers, one call to draw, help that grows with mistakes. A picture of any view as an answer. A file named by the agent is read from a folder the person allowed once (V168) | The five tasks (FH6), a small and a large model: as many right or more, half the calls and characters of 2026-12-24 |
 | OC8 | Pop-up windows move, size and close in one way (V184) | One code for all of them, by mouse, pen and finger |
-| OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, with the files opened in a window of their own (OC1), the same list at the start (V176, V177, V179 to V181) | Every button there works; two projects are kept side by side |
+| OC9 | The logo key's window: Save, Save as, Export, Export as, Share, latest and included projects, with the files opened in a window of their own (OC1), the same list at the start (V176, V177, V179 to V181). A script of steps belongs to its own project: "See it built" shows only in a project that has one and plays that one, never another's (V202) | Every button there works; two projects are kept side by side; each plays its own steps, and one without steps, or a person's own drawing, has no such key |
 | OC12 | The AI window (V178) | N3.8a to g below |
 | OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call |
 | OC15 | Shapes along a path, spirals, stairs and roofs (V195) | OC15b to i below |
-| OC6 | The included houses in Ludwig's own file, detailed step by step as tests need them (V175): the steel house, whose "See it built" works on the public site again, the leaning tower for steel in space once its rights are clear (V196), and one of concrete by the rule of V193, in place of the one the tests build | They open from the list and play; a build can leave them out; no test needs the concrete house of now |
+| OC6 | The included houses in Ludwig's own file, detailed step by step as tests need them (V175): the steel house, whose "See it built" works on the public site again, the leaning tower for steel in space once its rights are clear (V196), and one of concrete by the rule of V193, in place of the one the tests build. | They open from the list; a build can leave them out; no test needs the concrete house of now |
 | OC13 | The window for plotting, with drawing sets (V182) | With O4 |
 
 ### Shapes along a path, spirals, stairs and roofs (OC15, V195, V198)

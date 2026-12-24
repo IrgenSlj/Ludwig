@@ -220,6 +220,14 @@ fn pulled(by: f64, units_per_px: f64) -> Option<f64> {
     Some((by / step).round() * step).filter(|n| *n > 0.0)
 }
 
+/// The outline and the holes it would have, or why it is none.
+pub(crate) fn rings(outline: &ItemId, cx: &Cx) -> Result<Vec<Drawn>, &'static str> {
+    let (sheet, _) = figure(cx)?;
+    let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
+    let holes = holes(sheet, &outline.0, &around);
+    Ok(holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]).map(|path| drawn(cx, path)).collect())
+}
+
 impl Extrude {
     /// The part of the outline held.
     fn make(&mut self, depth: f64, cx: &mut Cx) -> Outcome {
@@ -230,14 +238,6 @@ impl Extrude {
             Ok(part(cx, (sheet, frame), outline.clone(), holes(sheet, &outline.0, &around), How::Depth(depth)))
         });
         found.map_or_else(Outcome::refusal, |def| made(cx, def))
-    }
-
-    /// The outline and the holes it would have, or why it is none.
-    fn rings(outline: &ItemId, cx: &Cx) -> Result<Vec<Drawn>, &'static str> {
-        let (sheet, _) = figure(cx)?;
-        let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
-        let holes = holes(sheet, &outline.0, &around);
-        Ok(holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]).map(|path| drawn(cx, path)).collect())
     }
 }
 
@@ -254,9 +254,9 @@ impl Steps for Extrude {
             }
             let way = Geom::Lines { segs: vec![[*from, at]], width: 1.5 * cx.units_per_px };
             let way = Drawn { geom: way, colour: GUIDE };
-            return Self::rings(outline, cx).map_or_else(|_| Outcome::clear(), |rings| shown(Some(way), rings));
+            return rings(outline, cx).map_or_else(|_| Outcome::clear(), |rings| shown(Some(way), rings));
         }
-        let found = curve.and_then(|key| Ok((Self::rings(&key.item, cx)?, key.item)));
+        let found = curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item)));
         match found {
             Err(message) if take => Outcome::refusal(message),
             Err(_) => Outcome::clear(),

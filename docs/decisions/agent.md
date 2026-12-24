@@ -107,6 +107,7 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   drawn. By hand, Array has two more ways where the outline of a solid is selected. Every place turns about the one centre given.
 - **A record names up to 8 places of a part and counts more** (`place_count`), so the answer for the house's 392 stones is under
   2 KB and not over the port's 16. The file always has them all.
+- **A proposal names up to 8 new solids and counts more** (`part_count`, OC15a), and says bars of one profile in one breath.
 - **Evidence:** the house is built through the agent's own port, its paving by three such calls (`crates/cli/tests/house`); the book that
   comes out has every place where it was.
 - **Rejected:** a higher limit for the record (a model reads what it is sent, and 392 origins tell it nothing).
