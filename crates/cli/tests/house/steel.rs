@@ -1,6 +1,6 @@
 //! Chapter 1, the steel: twelve columns of one section, and the channels round both floors and the roof.
 
-use crate::build::{House, Outline};
+use crate::build::{House, Outline, near};
 use crate::survey::Rect;
 
 /// A wide flange section round its middle, its web along y: across the house.
@@ -65,10 +65,6 @@ pub fn build(h: &mut House) {
     channels(h, "Floor girder", h.survey.house(), h.survey.size("/written/house/floor_z") - deep);
     channels(h, "Roof girder", h.survey.house(), roof[0]);
     channels(h, "Terrace girder", h.survey.terrace(), h.survey.size("/written/terrace/floor_z") - deep);
-}
-
-fn near(what: &str, got: f64, want: f64) {
-    assert!((got - want).abs() <= 1e-9 * want.abs(), "{what}: {got} for {want}");
 }
 
 #[test]

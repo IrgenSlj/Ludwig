@@ -1,6 +1,7 @@
 //! The house as it is built: a session that takes the table's calls, one after the other, and the solids that follow.
 
 use crate::survey::{Rect, Survey};
+use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Part, PartId};
 use ludwig_drafting::ENTRIES;
@@ -106,8 +107,26 @@ impl House {
         &self.solids.part(&id).expect("followed").as_ref().unwrap_or_else(|e| panic!("{name}: {e}")).shape
     }
 
+    /// Where a part stands once more: the origin of its figure there.
+    pub fn origin(&self, name: &str, nth: usize) -> [f64; 3] {
+        let Frame::Plane { origin, .. } = self.part(name).def.places[nth] else { panic!("{name} stands on no plane") };
+        [origin.x, origin.y, origin.z]
+    }
+
+    /// The levels a part stands between, at its first place.
+    pub fn levels(&mut self, name: &str) -> [f64; 2] {
+        let foot = self.origin(name, 0)[2];
+        let made = self.shape(name).measures;
+        [foot + made.min[2], foot + made.max[2]]
+    }
+
     /// The rows the calls went through.
     pub fn rows(&self) -> Vec<&str> {
         self.rows.iter().map(String::as_str).collect()
     }
+}
+
+/// Two sizes in mm, volumes too, agree but for the arithmetic's last digits.
+pub fn near(what: &str, got: f64, want: f64) {
+    assert!((got - want).abs() <= 1e-9 * want.abs().max(1.0), "{what}: {got} for {want}");
 }

@@ -3,5 +3,6 @@
 //! survey (`fixtures/modeling/farnsworth-house.md`).
 
 mod build;
+mod floors;
 mod steel;
 mod survey;

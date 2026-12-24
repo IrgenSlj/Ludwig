@@ -29,6 +29,11 @@ impl Survey {
         list.iter().map(|n| mm(n.as_f64().expect("a number"))).collect()
     }
 
+    /// How many, each way.
+    pub fn counts(&self, path: &str) -> [usize; 2] {
+        [0, 1].map(|i| self.at(path)[i].as_u64().expect("a count") as usize)
+    }
+
     pub fn points(&self, path: &str) -> Vec<(f64, f64)> {
         let count = self.at(path).as_array().expect("a list").len();
         let point = |i: usize| self.sizes(&format!("{path}/{i}"));

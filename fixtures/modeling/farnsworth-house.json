@@ -15,7 +15,7 @@
       { "of": "core, east side", "total": 150.25, "off": -0.875, "parts": [75.25, 28.625, 45.5] },
       { "of": "core, north side", "total": 295.5, "off": 0, "parts": [3.25, 49.375, 191.625, 48.125, 3.125] }
     ],
-    "paving": { "east_west": 33, "north_south": 24, "thickness": 1.25 },
+    "paving": { "east_west": 33, "north_south": 24, "thickness": 1.25, "house": [28, 14], "terrace": [20, 11] },
     "stairs": { "width": 144.25, "upper_run": 86, "lower_run": 56.625 },
     "core": { "length": 295.5, "width": 150.25, "top_z": 124 },
     "wardrobe": { "length": 144, "width": 26.5, "top_z": 100 }
@@ -39,6 +39,7 @@
   },
   "assumed": {
     "channel": { "width": 3.4, "web": 0.4, "flange": 0.65 },
-    "roof_girder_z": [142, 157]
+    "roof_girder_z": [142, 157],
+    "paving_joint": 0.25
   }
 }

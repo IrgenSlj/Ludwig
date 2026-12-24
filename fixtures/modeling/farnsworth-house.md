@@ -25,7 +25,7 @@ details. No sheet is copied here; the drawings Ludwig makes are its own.
 | `written` | printed on a sheet | 1/8 in; `off` is what a chain's sum has over its printed total, 7/8 in at most. The glass on the north side has no printed total: its total is the house less the first span |
 | `derived` | sums of written sizes | 1/2 in |
 | `scaled` | measured on the scan, as no sheet writes it | about 1/2 in for positions, 1/16 in for the steel profile, a few inches for the ground |
-| `assumed` | not read from a sheet: the channel is a common rolled section of the written depth, and the roof's stands 1 in above the ceiling | a guess, to be replaced when a sheet says it |
+| `assumed` | not read from a sheet: the channel is a common rolled section of the written depth, the roof's stands 1 in above the ceiling, and the paving's joints are 1/4 in, open | a guess, to be replaced when a sheet says it |
 
 ## Elements
 
