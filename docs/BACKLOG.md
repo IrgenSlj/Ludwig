@@ -41,6 +41,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D in the whole window (W1).** On the test site: the switch of 2D and 3D. To look at: 3D almost without keys; Extrude in 2D, between Area
   and Issue, which on a window under about 850 px high puts Issue in a second column; and the words "Part 1 is made: it shows in 3D".
   Until you say otherwise they stay.
+- **The live view (OC16a).** On the test site: the view's name at the top right, Live, Tab or window. A call or a video from another tab or
+  window shows in one view while you draw in the others; its sound stays where it runs. To look at: the words; the keys that come as the
+  pointer is on the picture (Another, Full screen, Stop); that it runs on while the drawing has the whole window for a moment; and a video
+  service that protects its films, which shows black. Until you say otherwise they stay.
 - **The window split and the view key (W3, with W2's lists in it).** On the test site: the view's name at the top right of each view. To
   look at: the list under it (set-ups, plans, sections, elevations, 3D, kept views, Custom…); the inked key on the view
   worked on; a press on another drawing works on that one, and a press on 3D turns it and leaves the tool in hand; two

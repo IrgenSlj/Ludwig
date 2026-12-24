@@ -7,7 +7,9 @@
 import { Painter } from './paint.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
-import { PLACES, SHAPES, SHAPE_FOR, boxes, dragged, edges, flat, named, plain, read, same, shaped, straightened } from './setup.js';
+import { Live } from './live.js';
+import { DISPLAY } from './screen.js';
+import { PLACES, SHAPES, SHAPE_FOR, boxes, dragged, edges, flat, inSpace, named, plain, read, same, shaped, straightened } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
 const STORE = 'ludwig.window/1';
@@ -40,6 +42,8 @@ export class Windows {
     this.deep = null; // the 3D view last in sight, and the drawing last worked on, for the switch
     this.drawn = null;
     this.panes = []; // the other drawings: `{ canvas, painter, part }`, by the pad's number for each
+    this.live = new Live(); // what the person shares from elsewhere, in one part
+    this.el.append(this.live.el);
     this.eyes = []; // what takes the pointer over each 3D part, by the part's place
     this.own = []; // the set-ups a person made: `{ name, setup }`
     this.hidden = []; // those the view key does not offer: a shape's id, or `own:` and a name
@@ -71,7 +75,7 @@ export class Windows {
   /** What a part shows, by its name. */
   name(part) {
     if (flat(part)) return this.s.sheets.find((sh) => sh.id === part.sheet)?.name ?? '';
-    return part.kept ?? PLACES[part.place];
+    return part.live ? 'Live' : part.kept ?? PLACES[part.place];
   }
 
   /** A sheet that is gone gives its part to the drawing worked on. */
@@ -92,7 +96,7 @@ export class Windows {
     const { worked, solid } = this;
     if (solid === Boolean(worked)) {
       // The switch of 2D and 3D was pressed: the window is that mode's alone, and the set-up stays for the view key.
-      return this.whole(solid ? this.now.parts.find((p) => !flat(p)) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
+      return this.whole(solid ? this.now.parts.find(inSpace) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
     }
     if (worked && worked.sheet !== s.sheet) {
       const other = this.now.parts.find((p) => p !== worked && p.sheet === s.sheet);
@@ -106,8 +110,9 @@ export class Windows {
     this.keys.render();
   }
 
-  /** Gives a part the whole window. */
+  /** Gives a part the whole window; the live one takes the whole screen, for something is always worked in. */
   whole(part) {
+    if (part.live) return this.live.full();
     if (this.now.parts.length > 1) this.last = this.now;
     this.set({ shape: 'one', parts: [part], worked: flat(part) ? 0 : -1 });
   }
@@ -148,8 +153,12 @@ export class Windows {
       parts.push(here.find((p) => same(p, to) && !parts.includes(p)) ?? to); // one that is there stays as the person turned it
     }
     let said = {};
+    // The live view is the person's: it stays beside what a program shows, where there is room.
+    const live = show && this.live.stream && now.parts.find((p) => p.live);
+    if (live && !parts.includes(live) && parts.length < 4) parts.push(live), (shape = undefined);
+    if (show && parts.every((p) => p.live)) return { refused: { code: 'no_view', message: 'the live view is never alone: name a drawing or a view of 3D beside it' } };
     if (shape || show) {
-      const setup = show ? shaped(shape ?? SHAPE_FOR[show.length], { parts, worked: -1 }, now, s.sheet, this.seen) : shaped(shape, now, this.last, s.sheet, this.seen);
+      const setup = show ? shaped(shape ?? SHAPE_FOR[parts.length], { parts, worked: -1 }, now, s.sheet, this.seen) : shaped(shape, now, this.last, s.sheet, this.seen);
       if (setup.shape === now.shape) Object.assign(setup, { x: now.x, y: now.y }); // as wide as the person made them
       this.wanted = { setup, by: s.ai.tab };
       said = this.take();
@@ -224,7 +233,8 @@ export class Windows {
   show(part, to) {
     const i = this.now.parts.indexOf(part);
     delete this.now.own; // it is that set-up no more
-    if (!flat(part) && to.sheet === undefined) {
+    if (part.live) this.live.stop();
+    if (inSpace(part) && to.sheet === undefined && !to.live) {
       this.solids.go(part, to.kept ?? to.place);
       return this.keep();
     }
@@ -234,6 +244,19 @@ export class Windows {
     const next = this.worked && flat(this.worked) ? this.now.worked : this.now.parts.findIndex(flat);
     if (next !== this.now.worked && next >= 0) this.work(next);
     else this.set({ ...this.now, worked: next });
+  }
+
+  /** Shares a tab or a window in a part, or beside the only one there is; where another part shows it, the two change places. */
+  share(part) {
+    const { parts, worked } = this.now;
+    const at = parts.findIndex((p) => p.live);
+    if (parts.length === 1) this.set({ shape: 'beside', x: SHAPES.beside.x, parts: [...parts, { live: true }], worked });
+    else if (at < 0) this.show(part, { live: true });
+    else if (!part.live) {
+      const next = parts.with(parts.indexOf(part), parts[at]).with(at, part);
+      this.set({ ...this.now, parts: next, worked: next.indexOf(parts[worked]) });
+    }
+    this.live.start(DISPLAY);
   }
 
   /** Works on the drawing in part `i`, and leaves the one before where it is. */
@@ -286,7 +309,7 @@ export class Windows {
     const { clientWidth: w, clientHeight: height } = this.painter.canvas;
     const { now } = this;
     const worked = now && this.worked;
-    const alone = now && now.parts.length > 1 && w < NARROW ? worked ?? now.parts.find((p) => p === this.solids.eye) ?? now.parts[0] : null;
+    const alone = now && now.parts.length > 1 && w < NARROW ? worked ?? now.parts.find((p) => p === this.solids.eye) ?? now.parts.find((p) => !p.live) : null;
     const setup = alone ? { shape: 'one', parts: [alone] } : now;
     const all = setup ? boxes(setup, w, height) : [];
     const size = fit ? this.painter.fit() : { width: w, height };
@@ -299,7 +322,8 @@ export class Windows {
     this.root.style.setProperty('--part-below', `${height - y - down}px`);
     if (!now) return;
     this.layPanes(this.parts.filter((p) => flat(p) && p !== worked));
-    this.layEyes(this.parts.filter((p) => !flat(p)));
+    this.layEyes(this.parts.filter(inSpace));
+    this.layLive(this.parts.find((p) => p.live));
     const between = edges(setup, w, height);
     for (const { of, el } of this.lines) {
       el.hidden = !between[of];
@@ -344,6 +368,13 @@ export class Windows {
       painter.frame();
     }, { passive: false });
     return pane;
+  }
+
+  /** The live view. While its set-up is only a double tap away it goes on unseen. */
+  layLive(part) {
+    this.live.el.hidden = !part;
+    if (part) lay(this.live.el, part.box);
+    else if (this.live.stream && ![...this.now.parts, ...(this.last?.parts ?? [])].some((p) => p.live)) this.live.stop();
   }
 
   /** The 3D views: one canvas paints them all, and each takes its own pointer. */

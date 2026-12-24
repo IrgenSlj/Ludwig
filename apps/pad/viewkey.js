@@ -1,10 +1,11 @@
 // The view key (PLAN W3b, V133): at the top right of each part of the window, the name of the view it shows. Under it, on a
-// hover or a tap: the set-ups of the window, and what the part can show, the project's drawings by their kinds, its sheets,
-// and the places 3D is looked at from, with the views a person kept. Two taps give the part the whole window, and two more bring back
+// hover or a tap: the set-ups of the window, and what the part can show, what runs in another tab or window (live.js), the project's
+// drawings by their kinds, its sheets, and the places 3D is looked at from, with the views a person kept. Two taps give the part the whole window, and two more bring back
 // the set-up before. A kept view is kept, renamed and removed by the row `view`, as a program does it.
 
 import { esc, h, onPressOutside, rename } from './dom.js';
-import { PLACES, SHAPES, drawings, flat } from './setup.js';
+import { DISPLAY } from './screen.js';
+import { PLACES, SHAPES, drawings, flat, inSpace } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Sheets']];
@@ -137,6 +138,9 @@ export class ViewKeys {
         this.close();
         this.sets.show(anchor);
       }, { title: 'Set-ups of your own, and which ones are offered here' })),
+      ...(DISPLAY.available() ? [row('Live', key('Tab or window', () => (this.close(), windows.share(at)), {
+        'aria-pressed': String(Boolean(at.live)), title: 'A call or a video that runs in another tab or window, shown here while you draw',
+      }))] : []),
       ...KINDS.map(([kind, label]) => [label, held.filter((sh) => sh.seen === kind)])
         .filter(([, of]) => of.length)
         .map(([label, of]) => row(label, ...of.map((sh) => shows(sh.name, { sheet: sh.id }, at.sheet === sh.id)))),
@@ -168,7 +172,7 @@ export class ViewKeys {
   /** What the solids look like in this part, and what their colours go by where they have some. */
   looks(row, key) {
     const { at, windows } = this;
-    if (flat(at)) return [];
+    if (!inSpace(at)) return [];
     const { style = 'paper', by = 'role', figures } = at.dress ?? {};
     const one = (text, dress, on, title = text) => key(text, () => {
       windows.solids.dress(at, { figures, ...dress });
@@ -200,8 +204,8 @@ export class ViewKeys {
         key('Remove', () => windows.row({ kept: name, remove: true }), { class: 'does' }),
       ];
     }));
-    if (!flat(at)) el.append(key('Keep view', () => this.keep(el, names), { class: 'does keep', title: 'Keep this view by a name' }));
-    el.hidden = !names.length && flat(at);
+    if (inSpace(at)) el.append(key('Keep view', () => this.keep(el, names), { class: 'does keep', title: 'Keep this view by a name' }));
+    el.hidden = !names.length && !inSpace(at);
     return el;
   }
 

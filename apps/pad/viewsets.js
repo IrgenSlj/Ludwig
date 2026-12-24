@@ -105,7 +105,10 @@ export class ViewSets {
     const drawn = sheets.filter((sh) => listed.includes(sh) || sh.id === part.sheet || sh.id === sheet).map((sh) => [{ sheet: sh.id }, sh.name]);
     const solid = PLACES.map((name, place) => [{ place }, `3D: ${name}`]);
     const kept = this.kept.map((name) => [{ kept: name }, `3D: ${name}`]);
-    const all = [...drawn, ...solid, ...kept].map(([to, text]) => [JSON.stringify(to), text]);
+    // One part at most is live, and never the only one.
+    const { parts } = this.made.setup;
+    const live = part.live || (parts.length > 1 && !parts.some((p) => p.live)) ? [[{ live: true }, 'Live']] : [];
+    const all = [...drawn, ...solid, ...kept, ...live].map(([to, text]) => [JSON.stringify(to), text]);
     return choose(`View ${i + 1}`, all, JSON.stringify({ ...plain({ parts: [part] }).parts[0], dress: undefined }), (to) => set(JSON.parse(to)));
   }
 }

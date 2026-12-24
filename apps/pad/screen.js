@@ -47,20 +47,73 @@ export function view(canvas, name) {
   };
 }
 
-export class ScreenLayer {
-  /** `sources` are the shares the layers offer, a button each. */
-  constructor(video, show, keep, sources) {
+/** One share at a time, played in `video`: asked for, shown, paused by its source and let go. The class that shows it has
+ * `render(message)`, `present(live, message)` and `stop(message, keep)`. */
+export class Share {
+  constructor(video) {
     this.video = video;
-    this.show = show;
-    this.keep = keep;
-    this.sources = sources;
     this.stream = null;
     this.source = null; // the source sharing, or being asked
     this.request = null;
     this.visible = true;
     this.live = false;
-    this.keys = []; // [button, source], set on mount
     window.addEventListener('pagehide', () => this.stop('', false));
+  }
+
+  async start(source) {
+    if (this.request) return;
+    if (this.stream) this.stop(); // one share at a time; the one stopped keeps its frame
+    const request = {};
+    this.request = request;
+    this.source = source;
+    this.render(source === DISPLAY ? 'Choose the source in your browser' : '');
+    try {
+      const stream = await source.open();
+      if (this.request !== request) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.stream = stream;
+      this.visible = true;
+      const [track] = stream.getVideoTracks();
+      track.addEventListener('ended', () => this.stream === stream && this.stop('Sharing ended'), { once: true });
+      track.addEventListener('mute', () =>
+        this.stream === stream && !this.request && this.present(false, 'Shared view paused'));
+      track.addEventListener('unmute', () => this.stream === stream && !this.request && this.present(true));
+      // Lay out the video while waiting for its first frame. The opaque desk covers it until playback starts.
+      this.video.hidden = false;
+      this.video.srcObject = stream;
+      this.render('Connecting to the shared view');
+      await this.video.play();
+      if (this.stream !== stream) return;
+      this.request = null;
+      this.present(!track.muted, track.muted ? 'Shared view paused' : '');
+    } catch (e) {
+      if (this.request !== request) return;
+      this.stop(e.name === 'NotAllowedError' ? 'Nothing was chosen, or sharing is blocked' : 'Could not show the shared view');
+    }
+  }
+
+  /** Lets the share go, or what is being asked for. */
+  release() {
+    const { stream } = this;
+    this.request = this.stream = this.source = null;
+    this.live = false;
+    stream?.getTracks().forEach((track) => track.stop());
+    this.video.srcObject = null;
+    this.video.hidden = true;
+  }
+}
+
+/** The share beneath the drawing canvas, with its keys in the layers. */
+export class ScreenLayer extends Share {
+  /** `sources` are the shares the layers offer, a button each. */
+  constructor(video, show, keep, sources) {
+    super(video);
+    this.show = show;
+    this.keep = keep;
+    this.sources = sources;
+    this.keys = []; // [button, source], set on mount
   }
 
   /** `keys` pairs each share button with its source. */
@@ -96,40 +149,6 @@ export class ScreenLayer {
     this.status.textContent = message || hint;
   }
 
-  async start(source) {
-    if (this.request) return;
-    if (this.stream) this.stop(); // one share at a time; the one stopped keeps its frame
-    const request = {};
-    this.request = request;
-    this.source = source;
-    this.render(source === DISPLAY ? 'Choose the source in your browser' : '');
-    try {
-      const stream = await source.open();
-      if (this.request !== request) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      this.stream = stream;
-      this.visible = true;
-      const [track] = stream.getVideoTracks();
-      track.addEventListener('ended', () => this.stream === stream && this.stop('Sharing ended'), { once: true });
-      track.addEventListener('mute', () =>
-        this.stream === stream && !this.request && this.present(false, 'Shared view paused'));
-      track.addEventListener('unmute', () => this.stream === stream && !this.request && this.present(true));
-      // Lay out the video while waiting for its first frame. The opaque desk covers it until playback starts.
-      this.video.hidden = false;
-      this.video.srcObject = stream;
-      this.render('Connecting to the shared view');
-      await this.video.play();
-      if (this.stream !== stream) return;
-      this.request = null;
-      this.present(!track.muted, track.muted ? 'Shared view paused' : '');
-    } catch (e) {
-      if (this.request !== request) return;
-      this.stop(e.name === 'NotAllowedError' ? 'Sharing was cancelled or blocked' : 'Could not show the shared view');
-    }
-  }
-
   present(live, message = '') {
     this.live = live;
     const showing = live && this.visible;
@@ -153,14 +172,7 @@ export class ScreenLayer {
   stop(message = '', keep = true) {
     const frame = keep ? this.grab() : null;
     const name = this.source?.name;
-    this.request = null;
-    const stream = this.stream;
-    this.stream = null;
-    this.source = null;
-    this.live = false;
-    stream?.getTracks().forEach((track) => track.stop());
-    this.video.srcObject = null;
-    this.video.hidden = true;
+    this.release();
     this.show(false);
     this.render(message);
     if (frame) this.keep(frame, name);

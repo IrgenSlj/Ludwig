@@ -28,6 +28,16 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 #parts canvas{cursor:pointer}
 #parts .eye{cursor:grab;background:#FBFCFE}
 #parts .eye:active{cursor:grabbing}
+.live{position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FBFCFE}
+.live[hidden]{display:none}
+.live.on{background:#1B1C1E}
+.live video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.live p{margin:0;padding:0 24px;max-width:34em;text-align:center;color:var(--graphite)}
+.live-keys{display:flex;gap:4px;position:relative}
+.live-keys button{min-height:34px;padding:0 14px;border:0;font-size:13px;cursor:pointer;border-radius:999px;background:var(--ink);color:#FDFCF8}
+.live.on .live-keys{position:absolute;bottom:14px;padding:4px;border-radius:999px;background:#000A;opacity:0;transition:opacity .2s}
+.live.on:is(:hover,:focus-within) .live-keys{opacity:1}
+@media (hover:none){.live.on .live-keys{opacity:1}}
 #solid{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block}
 /* With no drawing in sight every key and field that works on one is out of sight too. It waits behind at its own size, so it is where it was on the way back. */
 body.solid :is(#pad,#origin,#screen-view,#bar,#hint:not(.solids),#note,.flat){visibility:hidden}

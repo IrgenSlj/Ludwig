@@ -255,6 +255,12 @@ where it is when the browser supports Conditional Focus. The browser owns its ca
 layout. Live pixels and source details stay outside the book, autosave, PNG exports, CLI, server and agent read
 surfaces. Plot view uses the visible frame at print time. [Chrome Conditional Focus](https://developer.chrome.com/docs/web-platform/conditional-focus)
 
+Ludwig shows the same kind of share in a part of its window (`apps/pad/live.js`, PLAN OC16a): **Live** in the list under a view's name. Both
+stand on `Share` in `apps/pad/screen.js`. The live view takes the picture alone and leaves the sound where it runs; it is in one part at
+most and never the only one; nothing of it goes into the book. It runs on unseen while its set-up is a double tap away, and ends when
+another view takes its place. After a reload it waits for a press, for a page can't begin a share by itself. A program can name it `live`
+among the views, but only a person starts it.
+
 Stopping a share keeps its last frame (N6c). The page stores the frame's bytes under their SHA-256 and sends
 `keep` with the hash, the size in pixels and where the screen showed it (its top left and width in screen px).
 The pad lays it by the current view, where the live frame showed, on a new endless sheet directly under the sheet
