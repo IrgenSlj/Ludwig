@@ -2,6 +2,7 @@
 //! agent's call.
 
 use super::book::with_book;
+use super::call::draw;
 use ludwig_agent::port::Query;
 use ludwig_book::dxf::read;
 use serde_json::json;
@@ -37,13 +38,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
     call["dxf"] = json!(read::text(&bytes));
     let (id, summary) = with_book(book, |doc| {
         let scope = doc.inspect(Query::Sheets { offset: 0 }).map_err(|r| r.message)?.scope;
-        let made = doc.propose(&scope, &json!({ "id": "import_dxf", "args": call })).map_err(|r| {
-            match r.message.as_str() {
-                why if why.contains("does not state its unit") => format!("{why} (--unit)"),
-                why => why.to_owned(),
-            }
-        })?;
-        doc.commit(&scope, &made.id).map_err(|r| r.message)?;
+        let made = draw(doc, &scope, &json!({ "id": "import_dxf", "args": call }))
+            .map_err(|why| if why.contains("does not state its unit") { format!("{why} (--unit)") } else { why })?;
         let id = made.record["figures"][0]["id"].as_str().ok_or("the proposal names no figure")?.to_owned();
         Ok((id, made.summary))
     })?;

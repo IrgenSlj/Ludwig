@@ -374,3 +374,43 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
     assert_eq!(wrong.status.code(), Some(2), "{}", String::from_utf8_lossy(&wrong.stderr));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A drawing made and drawn on from the terminal, one command at a time, by the rows an agent calls.
+#[test]
+fn the_cli_makes_a_book_and_runs_one_command_on_it() {
+    let dir = std::env::temp_dir().join(format!("ludwig-call-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let book = dir.join("new.json").to_str().unwrap().to_owned();
+    let saved = || std::fs::read_to_string(&book).unwrap();
+    let refused = |args: &[&str]| {
+        let before = saved();
+        let out = run(args, "y\n");
+        assert!(out.status.code() == Some(2) && out.stdout.is_empty() && saved() == before, "{args:?}");
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let made = run(&["new", &book], "");
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let sheet = String::from_utf8(made.stdout).unwrap().trim().to_owned();
+    assert!(refused(&["new", &book]).contains("there already"));
+
+    let line = r#"{"refs":[[10,20],[40,60]]}"#;
+    let drawn = json(&["call", &book, "line", line, "--checks", r#"[{"item":0,"length":50}]"#], "");
+    let id = drawn["made"][0]["id"].as_str().unwrap_or_else(|| panic!("{drawn}")).to_owned();
+    let items = json(&["items", &book, &sheet], "");
+    assert_eq!(items["rows"][0]["id"], id.as_str(), "{items}");
+    let figure = json(&["call", &book, "new_figure", r#"{"name":"Plan"}"#], "");
+    let on = figure["figures"][0]["id"].as_str().unwrap_or_else(|| panic!("{figure}")).to_owned();
+    json(&["call", &book, "layer", r#"{"layer":"Walls"}"#], "");
+    json(&["call", &book, "rectangle", r#"{"corners":[[0,0],[4000,3000]]}"#, "--sheet", &on, "--layer", "Walls"], "");
+    let area = json(&["call", &book, "area", r#"{"at":[100,100]}"#, "--sheet", &on], "");
+    assert!(area.to_string().contains("12000000"), "{area}");
+
+    assert!(refused(&["call", &book, "lines", line]).contains("draft capabilities"));
+    assert!(refused(&["call", &book, "line", "{refs"]).contains("no JSON"));
+    let short = refused(&["call", &book, "line", line, "--checks", r#"[{"item":0,"length":49}]"#]);
+    assert!(short.contains("check is not met"), "{short}");
+    // A yes that is piped in is no person's.
+    let gone = refused(&["call", &book, "delete", &format!(r#"{{"items":["{id}"]}}"#), "--sheet", &sheet]);
+    assert!(gone.contains("a person has to say yes"), "{gone}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

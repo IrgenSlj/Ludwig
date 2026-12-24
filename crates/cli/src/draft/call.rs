@@ -1,0 +1,123 @@
+//! `ludwig draft new BOOK` and `ludwig draft call BOOK ROW ARGS` (PLAN X10): a new drawing, and one command on a saved one,
+//! by the same rows, checks and save as an agent's call.
+
+use super::book::{pad, with_book};
+use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
+use ludwig_local::saved_file::{OpenedFile, SaveError};
+use serde_json::{Value, json};
+use std::io::{self, IsTerminal, Write};
+use std::path::Path;
+
+/// An empty drawing. A file that is there stays as it is.
+pub fn new(args: &[String]) -> Result<(), String> {
+    let [path] = args else { return Err(super::USAGE.to_owned()) };
+    let there = || format!("{path:?} is there already: nothing was written");
+    if path == "-" {
+        return Err("draft new needs a book file: it makes it".into());
+    }
+    let mut file = OpenedFile::open(Path::new(path)).map_err(|e| format!("opening {path:?}: {e}"))?;
+    if file.bytes().is_some() {
+        return Err(there());
+    }
+    let pad = pad();
+    let book = format!("{}\n", pad.book().to_json());
+    file.save(book.into_bytes()).map_err(|why| match why {
+        SaveError::Changed => there(),
+        SaveError::Io(e) => format!("writing {path:?}: {e}"),
+        SaveError::Uncertain(e) => format!("{path:?} is written, but the disk did not say it is kept: {e}"),
+    })?;
+    writeln!(io::stdout().lock(), "{}", pad.active_sheet().0).map_err(|e| format!("writing the sheet's id: {e}"))
+}
+
+struct Asked {
+    book: String,
+    row: String,
+    args: Value,
+    sheet: Option<String>,
+    layer: Option<String>,
+    checks: Value,
+}
+
+impl Asked {
+    fn read(args: &[String]) -> Result<Self, String> {
+        let [book, row, rest @ ..] = args else { return Err(super::USAGE.to_owned()) };
+        if book == "-" {
+            return Err("draft call needs a book file: it saves into it".into());
+        }
+        let (text, options) = match rest {
+            [text, options @ ..] if !text.starts_with("--") => (text.as_str(), options),
+            options => ("{}", options),
+        };
+        let read = |what: &str, text: &str| serde_json::from_str(text).map_err(|e| format!("{what} is no JSON: {e}"));
+        let mut asked = Self {
+            book: book.clone(),
+            row: row.clone(),
+            args: read("ARGS", text)?,
+            sheet: None,
+            layer: None,
+            checks: json!([]),
+        };
+        for option in options.chunks(2) {
+            match option {
+                [flag, id] if flag == "--sheet" => asked.sheet = Some(id.clone()),
+                [flag, name] if flag == "--layer" => asked.layer = Some(name.clone()),
+                [flag, checks] if flag == "--checks" => asked.checks = read("--checks", checks)?,
+                _ => return Err(super::USAGE.to_owned()),
+            }
+        }
+        Ok(asked)
+    }
+}
+
+/// The record of what was made, or what was read, goes to standard output; the line for the person to standard error.
+pub fn run(args: &[String]) -> Result<(), String> {
+    let asked = Asked::read(args)?;
+    let record = with_book(&asked.book, |doc| {
+        let row = doc.rows().into_iter().find(|r| r.id == asked.row).ok_or_else(|| {
+            format!("no row {:?}: ludwig draft capabilities lists them, each with an example", asked.row)
+        })?;
+        if let Some(sheet) = &asked.sheet {
+            doc.open(sheet).map_err(said)?;
+        }
+        let scope = doc.inspect(Query::Sheets { offset: 0 }).map_err(said)?.scope;
+        if row.reads {
+            return Ok(doc.measure(&scope, row.id, &asked.args).map_err(said)?.values);
+        }
+        let mut request = json!({ "id": row.id, "args": asked.args, "checks": asked.checks });
+        if let Some(layer) = &asked.layer {
+            request["layer"] = json!(layer);
+        }
+        let made = draw(doc, &scope, &request)?;
+        eprintln!("{}", made.summary);
+        Ok(made.record)
+    })?;
+    writeln!(io::stdout().lock(), "{record}").map_err(|e| format!("writing what was made: {e}"))
+}
+
+/// Proposes it, asks the person where it deletes, and saves it when every check is met.
+pub(super) fn draw(doc: &mut dyn Document, scope: &Scope, request: &Value) -> Result<Proposed, String> {
+    let made = doc.propose(scope, request).map_err(said)?;
+    if !made.ok {
+        return Err(format!("a check is not met, so nothing was saved: {}\n{}", made.summary, made.record["checks"]));
+    }
+    if made.deletes && !yes(&made.summary)? {
+        return Err("nothing was saved".into());
+    }
+    doc.commit(scope, &made.id).map_err(said)?;
+    Ok(made)
+}
+
+/// A deletion waits for a person: one at the keyboard, not a program that writes to this one.
+fn yes(summary: &str) -> Result<bool, String> {
+    if !io::stdin().is_terminal() {
+        return Err(format!("{summary}\nIt deletes, so a person has to say yes: run it in a terminal"));
+    }
+    eprint!("{summary}\nDo it? y/N ");
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer).map_err(|e| format!("reading the answer: {e}"))?;
+    Ok(matches!(answer.trim(), "y" | "Y" | "yes"))
+}
+
+fn said(why: Refusal) -> String {
+    why.message
+}
