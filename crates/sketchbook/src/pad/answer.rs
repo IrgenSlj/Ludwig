@@ -138,8 +138,8 @@ impl Pad {
         if ours { Ok(()) } else { Err(PadError::Proposal(ProposalRefusal::OtherSession)) }
     }
 
-    /// This session's name: another page, or this one loaded again, has another.
+    /// This session's name: another page has another, as has this one loaded again or with another book opened in it.
     pub(super) fn session(&self) -> String {
-        format!("{:x}-{:x}", self.session_seed, self.epoch_ms.to_bits())
+        format!("{:x}-{:x}", self.session_seed, self.epoch_ms.to_bits() + u64::from(self.opened))
     }
 }

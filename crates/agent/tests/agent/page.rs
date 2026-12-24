@@ -153,6 +153,24 @@ fn a_commit_whose_answer_is_lost_is_not_made_twice() {
     assert_eq!(doc.receipt("another").unwrap(), None);
 }
 
+/// Another book opened in the window is no change of the one that was read: it is another drawing, whose sheets may have
+/// the same ids.
+#[test]
+fn a_book_opened_in_the_place_of_the_one_that_was_read_is_told_apart_from_a_change() {
+    let mut doc = open();
+    let base = read(&mut doc);
+    let other = live(&mut doc).book().to_json();
+    let p = doc.propose(&base, &line(10.0, 10.0)).unwrap();
+    doc.commit(&base, &p.id).unwrap();
+    let base = read(&mut doc);
+    let p = doc.propose(&base, &line(20.0, 20.0)).unwrap();
+    live(&mut doc).command(Command::Load { book: other }).unwrap();
+    assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "wrong_session");
+    let read = doc.inspect(Query::Sheets { offset: 0 }).unwrap();
+    assert_ne!(read.scope.session, base.session);
+    assert_eq!(read.record.get("since"), None, "the line is not told as taken away: {}", read.record);
+}
+
 /// A page loaded again is another session, even at the same revision: nothing read or proposed before holds.
 #[test]
 fn a_page_loaded_again_is_read_again() {

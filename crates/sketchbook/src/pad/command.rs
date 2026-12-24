@@ -592,6 +592,7 @@ impl Pad {
         self.put_down();
         self.book = book;
         self.book_changed();
+        self.opened += 1;
         self.history = Default::default();
         let stamp = self.stamp();
         self.cut_again(stamp);

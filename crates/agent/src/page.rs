@@ -113,8 +113,8 @@ impl<P: Page> PageDocument<P> {
         let (session, open) = (text("session")?, text("sheet")?);
         let revision = now["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
         if self.known.as_ref().is_some_and(|k| k.session != session) {
-            // Another page, or this one loaded again: nothing read or proposed before holds.
-            (self.session, self.proposed, self.on) = (next_session(), None, None);
+            // Another page, this one loaded again, or another book opened in it: nothing read or proposed before holds.
+            (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
         }
         if !book.is_null() {
             self.known = None;

@@ -39,7 +39,7 @@ pub enum ProposalRefusal {
     NotReading,
     Empty,
     Exhausted,
-    /// The program read an earlier session of this pad, or another pad.
+    /// The program read an earlier session of this pad, another pad, or the book that was open here before.
     OtherSession,
     Stale,
     SheetChanged,
@@ -65,7 +65,7 @@ impl ProposalRefusal {
             Self::NotReading => ("row_not_reading", "the row reads nothing: propose it"),
             Self::Empty => ("empty_proposal", "the call makes nothing"),
             Self::Exhausted => ("proposal_ids_exhausted", "proposal ids exhausted"),
-            Self::OtherSession => ("wrong_session", "the scope belongs to a different document connection"),
+            Self::OtherSession => ("wrong_session", "the drawing was opened anew: inspect it first"),
             Self::Stale => ("stale", "stale: the book has changed since inspection"),
             Self::SheetChanged => ("sheet_changed", "the active sheet has changed since inspection"),
             Self::OutOfScope => ("out_of_scope", "the call attempted edits outside the scoped drafting operation"),

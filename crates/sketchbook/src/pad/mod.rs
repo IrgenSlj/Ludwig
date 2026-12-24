@@ -254,6 +254,8 @@ pub struct Pad {
     /// The person shut the AI window on this visit.
     ai_shut: bool,
     session_seed: u32,
+    /// How often a book was opened here: each time what a program read before holds no more.
+    opened: u32,
     /// Brings the sections up to the parts, where the host has an engine ([`Pad::follow_with`]).
     follower: Option<Follower>,
 }
@@ -328,6 +330,7 @@ impl Pad {
             ai: AiKept::default(),
             ai_shut: false,
             session_seed: seed,
+            opened: 0,
             follower: None,
         };
         pad.first_sheet();
