@@ -29,6 +29,22 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   when it is sent or moved.
 - **What would change it:** fewer than nine right answers to ten questions about a hundred requests, or more than 1,500 tokens for one.
 
+## A solid goes with its outline: moved, copied and deleted with it (OC11d, V211, 2026-12-24)
+
+- **Decision:** the outline on a plan is the solid seen from above, so what is done to the outline is done to the solid. An outline
+  that is copied, copied in a mirror or repeated has a solid of its own there, made from the copied line and named "Post copy".
+  When an outline is deleted, by hand, by the eraser or by a call, its solid goes in the same step, and what was made with that
+  solid is made without it; a hole that is deleted only fills up. The answer says so ("its solid is copied too: Post", "its solid
+  goes too: Post"), and one undo has all of it back. A solid comes along only when all it is made from is copied: its holes, the line
+  it is turned about, those it is split by and the solids it is cut or joined with. If not, the answer names it and how it is copied.
+- **Why:** moving an outline always moved its solid; copying left it out and deleting left it behind without a body, still named in
+  lists and counts. On the first bench a model deleted three outlines and then read "6 posts", and a small one copied outlines and
+  told the person of "a new beam". A note in the answer alone helped with one beam and not with a whole frame: the small model had
+  the frame right in one of three tries with the note, and in three of three with this rule.
+- **Where:** `crates/book/src/gone.rs`, for `Pad::commit` and `Pad::run_step`; `along` in `crates/drafting/src/solids.rs`.
+- **Rejected:** a note alone, see above; copying what a solid needs unasked, which draws lines that nobody named.
+- **Would reverse:** people who often copy an outline to draw something else from it and then have to delete its solid.
+
 ## The house is played from a file of its calls (FH6, V151, 2026-12-24)
 
 - **Decision.** The house's chapters are kept as the calls that made them (`apps/pad/steel-house-steps.json`), written by the tests

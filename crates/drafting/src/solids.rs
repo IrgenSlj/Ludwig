@@ -1,6 +1,7 @@
 //! Solids moved, turned and copied (PLAN OC10a): what Move, Rotate and Copy do with solids in place of items. The motion is one in
 //! the plane of the figure in hand, and it takes a solid of any figure along that plane, as high over it as it stood. Only the
-//! places of a solid change, never a line. What a solid is made with goes along, so it stays the same solid.
+//! places of a solid change, never a line. What a solid is made with goes along, so it stays the same solid. A line that is copied has
+//! its solid copied too, made from the copied line (OC11d).
 
 use crate::combine::live;
 use crate::operator::{Operation, rotation};
@@ -10,13 +11,12 @@ use ludwig_book::extent;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
+use ludwig_book::part::{Definition, How, WHOLE_TURN};
+use ludwig_book::solids::said;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::{Point2, Vec3};
-
-/// How many names a line for the person or a refusal says.
-const NAMED: usize = 8;
 
 /// Why solids are not carried.
 pub(crate) enum Fault {
@@ -76,23 +76,6 @@ pub(crate) fn named<'a>(cx: &Cx<'a>, names: &[String]) -> Result<Vec<&'a Part>, 
         }
     }
     if all.is_empty() { Err("name a solid in `parts`".into()) } else { Ok(all) }
-}
-
-/// Their names, each once, with how many are called so where that is asked and more than one.
-pub(crate) fn said<'a>(parts: impl Iterator<Item = &'a Part>, counted: bool) -> String {
-    let mut names: Vec<(&str, usize)> = Vec::new();
-    for part in parts {
-        match names.iter_mut().find(|(name, _)| *name == part.def.name) {
-            Some((_, n)) => *n += 1,
-            None => names.push((&part.def.name, 1)),
-        }
-    }
-    let one = |(name, n): &(&str, usize)| if counted && *n > 1 { format!("{name} ({n})") } else { (*name).to_owned() };
-    let mut all: Vec<String> = names.iter().take(NAMED).map(one).collect();
-    if names.len() > NAMED {
-        all.push(format!("{} more", names.len() - NAMED));
-    }
-    all.join(", ")
 }
 
 /// The solids with all they are made with, each after what it is made with.
@@ -159,14 +142,7 @@ pub(crate) fn carry(cx: &mut Cx, parts: &[&Part], by: &Motion, op: Operation) ->
             edits.push(Edit::SetPart { id: part.id(), def });
             continue;
         };
-        let id = cx.ids.part(cx.book);
-        let new = |old: &PartId| ids.iter().find(|(was, _)| was == old).map_or(old, |(_, now)| now).clone();
-        def.with = def.with.iter().map(|w| With { by: w.by, part: new(&w.part) }).collect();
-        def.name.push_str(called);
-        def.about = def.about.of_a_copy();
-        def.places = def.places.of_a_copy();
-        ids.push((part.id(), id.clone()));
-        edits.push(Edit::AddPart { id, def });
+        edits.push(own(cx, part.id(), def, called, &mut ids));
     }
     let does = match op {
         Operation::Copy => "copies",
@@ -176,6 +152,83 @@ pub(crate) fn carry(cx: &mut Cx, parts: &[&Part], by: &Motion, op: Operation) ->
     let many = if parts.len() == 1 { "1 solid".into() } else { format!("{} solids", parts.len()) };
     cx.notes.push(format!("{does} {many}: {}", said(parts.iter().copied(), false)));
     Ok(edits)
+}
+
+/// Adds `def` as a copy of the part `was`: under a name of its own, and made with the copies of what that is made with.
+fn own(cx: &mut Cx, was: PartId, mut def: Definition, called: &str, ids: &mut Vec<(PartId, PartId)>) -> Edit {
+    let id = cx.ids.part(cx.book);
+    let new = |old: &PartId| ids.iter().find(|(was, _)| was == old).map_or(old, |(_, now)| now).clone();
+    def.with = def.with.iter().map(|w| With { by: w.by, part: new(&w.part) }).collect();
+    def.name.push_str(called);
+    def.about = def.about.of_a_copy();
+    def.places = def.places.of_a_copy();
+    ids.push((was, id.clone()));
+    Edit::AddPart { id, def }
+}
+
+/// Of the solids made from these items, those that are copied with them, for all they are made from is among these; then the
+/// others.
+fn come_along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> (Vec<&'a Part>, Vec<&'a Part>) {
+    let (mut come, mut stay): (Vec<_>, Vec<_>) =
+        of(cx.book, cx.sheet, items).into_iter().partition(|p| p.def.drawn().all(|line| items.contains(line)));
+    let among = |all: &[&Part], id: &PartId| all.iter().any(|p| p.meta.id == id.0);
+    let lacks = |p: &Part, come: &[&Part]| {
+        let mut with = p.def.with.iter().map(|w| &w.part);
+        with.any(|id| !among(come, id) && live(cx).any(|p| p.meta.id == id.0))
+    };
+    while let Some(i) = come.iter().position(|p| lacks(p, &come)) {
+        stay.push(come.remove(i));
+    }
+    (come, stay)
+}
+
+/// Copies of the solids that are copied with their lines: each made from the copies of these as it is from its own. `copied` says
+/// which line became which. In a mirror what lay left lies right, and a turn goes the other way.
+pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], mirrored: bool) -> Vec<Edit> {
+    let lines: Vec<ItemId> = copied_as.iter().map(|(was, _)| was.clone()).collect();
+    let (come, _) = come_along(cx, &lines);
+    if come.is_empty() {
+        return Vec::new();
+    }
+    let all = whole(cx, &come);
+    let called = copied(cx, &all);
+    let now = |line: &mut ItemId| {
+        if let Some((_, new)) = copied_as.iter().find(|(was, _)| was == line) {
+            *line = new.clone();
+        }
+    };
+    let mut ids = Vec::new();
+    let mut edits = Vec::new();
+    for part in all {
+        let mut def = part.def.clone();
+        now(&mut def.outline);
+        def.holes.iter_mut().for_each(now);
+        if let How::Turn(turn) = &mut def.how {
+            now(&mut turn.about.item);
+            if mirrored && turn.degrees != WHOLE_TURN {
+                turn.degrees = -turn.degrees;
+            }
+        }
+        for half in &mut def.halves {
+            now(&mut half.line);
+            half.left ^= mirrored;
+        }
+        edits.push(own(cx, part.id(), def, &called, &mut ids));
+    }
+    edits
+}
+
+/// Says which solids are copied with these lines and which are not, and `how` one is.
+pub(crate) fn tell(cx: &mut Cx, items: &[ItemId], how: &str) {
+    let (come, stay) = come_along(cx, items);
+    if !come.is_empty() {
+        let which = if come.len() == 1 { "its solid is" } else { "their solids are" };
+        cx.notes.push(format!("{which} copied too: {}", said(come.into_iter(), true)));
+    }
+    if !stay.is_empty() {
+        let names = said(stay.into_iter(), true);
+        cx.notes.push(format!("not copied, for it is made from more than these: {names}; {how}"));
+    }
 }
 
 /// What the names of the copies end in: ` copy`, or ` copy 2` where one of them is taken, and so on.

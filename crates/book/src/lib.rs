@@ -44,6 +44,7 @@ pub mod file;
 pub mod finish;
 pub mod format;
 pub mod frame;
+pub mod gone;
 pub mod grain;
 pub mod ground;
 pub mod group;

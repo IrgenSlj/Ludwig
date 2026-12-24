@@ -122,6 +122,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         return stood(cx, part, motions).map(|edit| vec![edit]).map_err(Into::into);
     }
+    solids::tell(cx, &items, "array takes `part` for a solid");
     copies(cx, &items, motions).map_err(|refused| match refused {
         Refused::Numbers(fault) => refusal(fault).into(),
         Refused::Item(fault) => why(fault),

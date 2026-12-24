@@ -5,7 +5,7 @@ use super::{Proposal, Verdict};
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
-use ludwig_book::model::{Anchor, Body, Definition, How, SheetId};
+use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId};
 
 /// How many lengths the line spells out.
 const LENGTHS: usize = 6;
@@ -165,10 +165,13 @@ impl Proposal {
         if !reach.edges.is_empty() {
             effects.push(format!("moves {}", count(reach.edges.len(), "edge")));
         }
-        if let [_, _, _, ..] = reach.parts[..] {
-            effects.push(format!("changes {} solids", reach.parts.len()));
+        // One that goes is told as removed, not as changed.
+        let goes = |id: &PartId| self.edits.iter().any(|e| matches!(e, Edit::DeletePart { id: gone } if gone == id));
+        let changed: Vec<_> = reach.parts.iter().filter(|p| !goes(&p.id)).collect();
+        if let [_, _, _, ..] = changed[..] {
+            effects.push(format!("changes {} solids", changed.len()));
         } else {
-            for part in &reach.parts {
+            for part in changed {
                 effects.push(format!("changes the solid {} in {}", part.name, count(part.places, "place")));
             }
         }

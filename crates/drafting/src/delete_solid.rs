@@ -2,12 +2,14 @@
 //! and what was made with it is made without it, in the same step.
 
 use crate::combine::{live, outline, part, under};
-use crate::solids::{named, said};
+use crate::solids::named;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::{Command, fields};
 use ludwig_book::edit::Edit;
+use ludwig_book::gone;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::Part;
+use ludwig_book::solids::said;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
@@ -19,21 +21,12 @@ pub(crate) const COMMAND: Command = Command::new(
     &[fields::PART, fields::PARTS],
 );
 
-/// All of `gone` go, and each part that stays and was made with one of them lets go of it first.
+/// All of `gone` go; what was made with one of them is made without it, and that is told.
 fn delete(cx: &mut Cx, gone: &[&Part]) -> Vec<Edit> {
-    let goes = |id: &str| gone.iter().find(|p| p.meta.id == id);
-    let mut edits = Vec::new();
-    for of in live(cx).filter(|p| goes(&p.meta.id).is_none()) {
-        let let_go: Vec<&Part> = of.def.with.iter().filter_map(|w| goes(&w.part.0).copied()).collect();
-        if !let_go.is_empty() {
-            let mut def = of.def.clone();
-            def.with.retain(|w| goes(&w.part.0).is_none());
-            cx.notes.push(format!("makes {} without {}", def.name, said(let_go.into_iter(), false)));
-            edits.push(Edit::SetPart { id: of.id(), def });
-        }
+    for (of, lets_go) in gone::made_with(cx.book, gone) {
+        cx.notes.push(format!("makes {} without {}", of.def.name, said(lets_go.into_iter(), false)));
     }
-    edits.extend(gone.iter().map(|p| Edit::DeletePart { id: p.id() }));
-    edits
+    gone::delete(cx.book, gone)
 }
 
 /// `{"part": id}`, or `{"parts": ids or names}`.

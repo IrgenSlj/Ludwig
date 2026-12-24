@@ -11,6 +11,8 @@ use ludwig_math::num::acos;
 /// The most rows told, and the most ids beside them: what is left out is in the list of parts.
 const ROWS: usize = 24;
 const IDS: usize = 120;
+/// How many names a line for the person or a refusal says.
+const NAMED: usize = 8;
 /// A long part that leans less than this from upright stands, and one that leans less from level lies, in degrees.
 const NEAR: f64 = 10.0;
 
@@ -123,4 +125,21 @@ impl ToJson for Kind<'_> {
             .field_if(height.is_some(), "height", &height)
             .field_if(!self.ids.is_empty(), "ids", &self.ids);
     }
+}
+
+/// Their names, each once, with how many are called so where that is asked and more than one.
+pub fn said<'a>(parts: impl Iterator<Item = &'a Part>, counted: bool) -> String {
+    let mut names: Vec<(&str, usize)> = Vec::new();
+    for part in parts {
+        match names.iter_mut().find(|(name, _)| *name == part.def.name) {
+            Some((_, n)) => *n += 1,
+            None => names.push((&part.def.name, 1)),
+        }
+    }
+    let one = |(name, n): &(&str, usize)| if counted && *n > 1 { format!("{name} ({n})") } else { (*name).to_owned() };
+    let mut all: Vec<String> = names.iter().take(NAMED).map(one).collect();
+    if names.len() > NAMED {
+        all.push(format!("{} more", names.len() - NAMED));
+    }
+    all.join(", ")
 }

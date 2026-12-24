@@ -19,11 +19,13 @@ use crate::taps::Pointer;
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
+use ludwig_book::gone;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::Own;
 use ludwig_book::model::{Anchor, Body, Book, Definition, ItemId, PartId, Place, Rect, Sheet, SheetId};
 use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
+use ludwig_book::solids;
 use ludwig_math::tol::RESOLUTION;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
@@ -299,8 +301,14 @@ impl Pad {
             cx.style.pen = layer.def.onto(cx.style.pen, entry.kind.rules(), Own::default());
             cx.layer = Some(layer.id());
         }
-        let edits = run(args, &mut cx).map_err(PadError::Call)?;
-        let (notes, layer) = (cx.notes, cx.layer);
+        let mut edits = run(args, &mut cx).map_err(PadError::Call)?;
+        let (mut notes, layer) = (cx.notes, cx.layer);
+        let bodiless = gone::bodiless(&self.book, &edits);
+        if !bodiless.is_empty() {
+            let whose = if bodiless.len() == 1 { "its solid goes" } else { "their solids go" };
+            notes.push(format!("{whose} too: {}", solids::said(bodiless.iter().copied(), true)));
+            edits.extend(gone::delete(&self.book, &bodiless));
+        }
         let laid = |e: &Edit| matches!(e, Edit::Add { layer: Some(on), .. } if Some(on) == layer.as_ref());
         let layer = layer.as_ref().filter(|_| edits.iter().any(laid)).and_then(|id| self.book.layer(id));
         if named.is_some() && layer.is_none() {

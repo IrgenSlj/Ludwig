@@ -94,7 +94,17 @@ pub(crate) const ALIGN_COMMAND: Command = Command::new(
 
 pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, copy: bool) -> Result<Vec<Edit>, Fault> {
     let sheet = cx.book.sheet(cx.sheet).ok_or(Fault::Missing(0))?;
-    carry(cx.book, sheet, items, motion, copy, || cx.ids.item(Some(sheet)), TOL)
+    let mut fresh = Vec::new();
+    let next = || {
+        fresh.push(cx.ids.item(Some(sheet)));
+        fresh[fresh.len() - 1].clone()
+    };
+    let mut edits = carry(cx.book, sheet, items, motion, copy, next, TOL)?;
+    // The copies are named in the sheet's order.
+    let was = sheet.live().map(|item| ItemId(item.meta.id.clone())).filter(|id| items.contains(id));
+    let copied: Vec<_> = was.zip(fresh).collect();
+    edits.extend(solids::along(cx, &copied, motion.mirrors()));
+    Ok(edits)
 }
 
 /// Build the same rigid rotation from a numeric argument or a picked bearing.

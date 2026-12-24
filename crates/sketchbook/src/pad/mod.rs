@@ -90,6 +90,7 @@ use crate::tool::{Act, Aim, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
+use ludwig_book::gone;
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Book, SheetId, SheetKind};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
@@ -651,9 +652,10 @@ impl Pad {
         done.changed
     }
 
-    /// Commit an edit batch and publish the resulting book and scene changes.
-    fn commit(&mut self, edits: Vec<Edit>) -> bool {
+    /// Commit an edit batch and publish the resulting book and scene changes. A solid whose outline goes, goes with it.
+    fn commit(&mut self, mut edits: Vec<Edit>) -> bool {
         let stamp = self.stamp();
+        edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
                 self.cut_again(stamp);

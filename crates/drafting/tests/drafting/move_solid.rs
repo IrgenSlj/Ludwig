@@ -6,6 +6,7 @@ use crate::rig::framed::{framed, sid};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::Part;
+use ludwig_book::part::How;
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_sketchbook::pad::{Request, Steps};
 
@@ -107,6 +108,77 @@ fn a_copy_is_solids_of_their_own_under_a_name_of_their_own() {
     assert_eq!(lines(&r), before);
     call(&mut r, "copy", r#"{"parts":["Post"],"base":[0,0],"target":[0,9000]}"#);
     assert_eq!(names(&r)[8..], ["Post copy 2", "Post copy 2"]);
+}
+
+/// The outlines of the solids, in their order.
+fn outlines(r: &Rig) -> Vec<String> {
+    live(r).iter().map(|p| p.def.outline.0.clone()).collect()
+}
+
+#[test]
+fn a_copied_outline_has_a_solid_of_its_own_however_it_is_copied() {
+    let mut r = rig();
+    let post = outlines(&r)[2].clone();
+    let rows = [
+        ("copy", r#""base":[0,0],"target":[0,5000]"#),
+        ("mirror", r#""base":[0,900],"target":[100,900],"copy":true"#),
+        ("array", r#""columns":2,"rows":1,"spacing":[900,0]"#),
+    ];
+    for (row, how) in rows {
+        let said = call(&mut r, row, &format!(r#"{{"items":["{post}"],{how}}}"#));
+        assert!(said.contains("its solid is copied too: Post"), "{row}: {said}");
+        assert_eq!(names(&r)[4..], ["Post copy"], "{row}");
+        assert!(!outlines(&r)[..4].contains(&outlines(&r)[4]), "{row}: it is made from the copied outline");
+        near(stands(&r, 4), at(0.0, 0.0));
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(live(&r).len(), 4, "{row}: one step back has both away");
+    }
+    let said = call(&mut r, "move", &format!(r#"{{"items":["{post}"],"base":[0,0],"target":[0,5000]}}"#));
+    assert!(!said.contains("copied") && live(&r).len() == 4, "{said}");
+}
+
+#[test]
+fn a_solid_comes_along_with_all_it_is_made_from_or_the_answer_says_that_it_stays() {
+    let mut r = rig();
+    let [leaf, hole] = [0, 1].map(|n| outlines(&r)[n].clone());
+    let to = r#""base":[0,0],"target":[0,5000]"#;
+    let said = call(&mut r, "copy", &format!(r#"{{"items":["{leaf}"],{to}}}"#));
+    assert!(said.contains("not copied, for it is made from more than these: Leaf"), "{said}");
+    assert!(said.contains("copy takes `parts`"), "{said}");
+    assert_eq!(live(&r).len(), 4);
+    r.cmd(r#"{"do":"undo"}"#);
+    let said = call(&mut r, "copy", &format!(r#"{{"items":["{leaf}","{hole}"],{to}}}"#));
+    assert!(said.contains("their solids are copied too: Leaf, Hole"), "{said}");
+    assert_eq!(names(&r)[4..], ["Hole copy", "Leaf copy"]);
+    assert_eq!(live(&r)[5].def.with[0].part, live(&r)[4].id(), "the copy is cut by the copy of the hole");
+}
+
+/// Seen in a mirror, a solid turned a quarter goes round the other way, and the half that was left of a line is right of it.
+#[test]
+fn a_mirrored_copy_is_the_mirror_image_of_a_turned_and_of_a_split_solid() {
+    let mut r = rig();
+    let last = |r: &Rig| r.pad.book().sheet(&sid("frame")).unwrap().live().last().unwrap().meta.id.clone();
+    let post = outlines(&r)[2].clone();
+    call(&mut r, "line", r#"{"refs":[[1500,-400],[1500,400]]}"#);
+    let axis = last(&r);
+    call(&mut r, "line", r#"{"refs":[[2000,-400],[2000,400]]}"#);
+    let cut = last(&r);
+    let about = format!(r#""axis":{{"item":"{axis}","span":0}}"#);
+    call(&mut r, "revolve", &format!(r#"{{"outline":"{post}",{about},"degrees":90,"name":"Bend"}}"#));
+    let id = live(&r)[2].id().0;
+    call(&mut r, "split", &format!(r#"{{"part":"{id}","by_line":"{cut}","name":"Rest"}}"#));
+    let to = r#""base":[0,900],"target":[100,900],"copy":true"#;
+    let said = call(&mut r, "mirror", &format!(r#"{{"items":["{post}","{axis}","{cut}"],{to}}}"#));
+    assert!(said.contains("their solids are copied too: Post, Bend, Rest"), "{said}");
+    let def = |name: &str| live(&r).into_iter().find(|p| p.def.name == name).unwrap().def.clone();
+    assert_eq!(names(&r)[6..], ["Post copy", "Bend copy", "Rest copy"]);
+    for (name, was) in [("Post copy", true), ("Rest copy", false)] {
+        let half = &def(name).halves[0];
+        assert!(half.left != was && half.line.0 != cut, "{name}: {half:?}");
+    }
+    let bend = def("Bend copy");
+    let How::Turn(turn) = &bend.how else { panic!("{:?}", bend.how) };
+    assert!(turn.degrees == -90.0 && turn.about.item.0 != axis, "{turn:?}");
 }
 
 #[test]

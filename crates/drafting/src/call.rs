@@ -60,6 +60,9 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     }
     let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
     let edits = carry_selection(cx, &items, &motion, copy).map_err(why)?;
+    if copy {
+        solids::tell(cx, &items, "copy takes `parts` for solids");
+    }
     // The hand picks a whole group; a call carries what it names.
     let stay = cx.active().map_or(0, |s| group::whole(s, &items).len().saturating_sub(items.len()));
     if stay > 0 && !copy {

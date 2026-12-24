@@ -1,4 +1,5 @@
-//! Delete solid (X9): a part goes by a pick or by a call, its figure stays, and what was made with it lets go of it.
+//! Delete solid (X9): a part goes by a pick or by a call, its figure stays, and what was made with it lets go of it. An outline that
+//! is deleted takes its solid with it (OC11d).
 
 use crate::rig::Rig;
 use crate::rig::framed::{framed, sid};
@@ -72,4 +73,54 @@ fn by_hand_each_pick_deletes_one_in_2d_and_in_3d() {
     r.cmd(r#"{"do":"run","id":"delete_solid"}"#);
     r.cmd(&format!(r#"{{"do":"part","part":"{post}"}}"#));
     gone_and_back(&mut r, &leaf, &post);
+}
+
+/// The round outline of the post.
+fn round(r: &Rig, post: &str) -> String {
+    part(r, post).def.outline.0.clone()
+}
+
+/// The post went with its outline, the leaf is made without it, and one undo has all of it back.
+fn went_with_its_outline(r: &mut Rig, leaf: &str, post: &str) {
+    assert!(part(r, post).meta.deleted, "no solid is left without a body");
+    assert!(!part(r, leaf).meta.deleted);
+    assert_eq!(part(r, leaf).def.with, []);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(!part(r, post).meta.deleted);
+    assert_eq!(part(r, leaf).def.with.len(), 1);
+}
+
+#[test]
+fn an_outline_deleted_by_call_takes_its_solid_with_it_and_says_so() {
+    let (mut r, leaf, post) = rig();
+    let round = round(&r, &post);
+    propose(&mut r, "delete", &format!(r#"{{"items":["{round}"]}}"#)).unwrap();
+    let p = r.pad.proposal().unwrap();
+    let (said, id) = (p.summary("Delete", "Frame"), p.id.clone());
+    assert!(p.deletes());
+    assert!(said.contains("its solid goes too: Post"), "{said}");
+    assert!(!said.contains("changes the solid Post"), "what goes is not changed: {said}");
+    r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+    went_with_its_outline(&mut r, &leaf, &post);
+}
+
+#[test]
+fn an_outline_deleted_by_hand_takes_its_solid_with_it() {
+    let (mut r, leaf, post) = rig();
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.pick(Point2::new(2300.0, 0.0));
+    r.cmd(r#"{"do":"delete"}"#);
+    went_with_its_outline(&mut r, &leaf, &post);
+}
+
+#[test]
+fn a_hole_deleted_leaves_the_solid() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    call(&mut r, "circle", r#"{"center":[0,0],"radius":50}"#);
+    let hole = r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().last().unwrap().meta.id.clone();
+    call(&mut r, "extrude", &format!(r#"{{"outline":"outline","depth":90,"holes":["{hole}"],"name":"Leaf"}}"#));
+    let leaf = r.pad.book().parts.last().unwrap().meta.id.clone();
+    call(&mut r, "delete", &format!(r#"{{"items":["{hole}"]}}"#));
+    assert!(!part(&r, &leaf).meta.deleted);
 }
