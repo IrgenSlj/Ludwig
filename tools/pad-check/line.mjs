@@ -187,6 +187,48 @@ try {
   await tab.key('Escape');
   await until(tab, tool, (s) => s === 'select', 'line: Esc puts it down');
 
+  // As a terminal (V191): the arrows bring back what was typed, to be changed, and then what was being typed.
+  const zoom = () => window.pad.pad.chrome().zoom;
+  await type('ha');
+  for (const [key, text] of [['ArrowUp', '250'], ['ArrowUp', '500,200'], ['ArrowDown', '250'], ['ArrowDown', 'ha'], ['ArrowDown', 'ha']]) {
+    await tab.key(key);
+    await until(tab, field, (s) => s === text, `line: ${key} brings ${text}`);
+  }
+  await tab.key('Escape');
+  // An empty Enter does the last command again, one that is done at once too.
+  let was = await on(tab, zoom);
+  await type('zoomin');
+  for (const what of ['a command done at once', 'and an empty Enter does it again']) {
+    await tab.key('Enter');
+    const now = await until(tab, zoom, (n) => n > was, `line: ${what}`);
+    was = now;
+  }
+  await tab.key('ArrowUp');
+  await tab.key('Backspace');
+  await tab.key('Backspace');
+  await type('out ');
+  await until(tab, zoom, (n) => n < was, 'line: a line brought back is changed and sent');
+  // The log keeps more than the pad tells at a time, and stays where it is read while the drawing goes on.
+  const log_ = () => {
+    const el = document.querySelector('#line .log');
+    return { lines: el.childElementCount, top: Math.round(el.scrollTop), left: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight) };
+  };
+  for (let i = 0; i < 4; i++) {
+    await on(tab, (i) => { for (let k = 0; k < 20; k++) window.pad.send({ do: 'typed', text: `qq${i}x${k}` }); }, i);
+    await until(tab, last, (s) => s === `No command “qq${i}x19”.`, 'line: each is answered');
+  }
+  const long = await until(tab, log_, (l) => l.left < 4, 'line: it shows its last line');
+  check(long.lines > 160, `line: a long log is kept: ${JSON.stringify(long)}`);
+  await tab.key('PageUp');
+  const read = await until(tab, log_, (l) => l.left > 20, 'line: a page key turns it back');
+  await tab.click(600, 420);
+  await on(tab, () => window.pad.send({ do: 'typed', text: 'qqq' }));
+  await until(tab, last, (s) => s === 'No command “qqq”.', 'line: something new is said');
+  check((await on(tab, log_)).top === read.top, `line: what is read stays in sight: ${JSON.stringify([read, await on(tab, log_)])}`);
+  await type('fit ');
+  await until(tab, log_, (l) => l.left < 4, 'line: a line typed shows the end again');
+  await tab.key('Escape');
+
   // In 3D the zoom is the view's own, which the page runs.
   await on(tab, () => window.pad.send({ do: 'mode', mode: '3d' }));
   // Drawn once, that is: its first picture sets the view, so a zoom before it is lost.
@@ -212,6 +254,10 @@ try {
   await tab.open(url('ludwig'));
   await ready(tab);
   await until(tab, open, (s) => s, 'line: it is as it was left');
+  await tab.click(600, 420);
+  await tab.key('ArrowUp');
+  await until(tab, field, (s) => s === 'newsheet', 'line: and knows what was typed before, also from the sheet');
+  await tab.key('Escape');
   const short = () => window.pad.pad.chrome().keys.filter((b) => b.chord.length === 1).length;
   await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
   check((await on(tab, short)) === 0, 'line: while it is open no single letter is a key');

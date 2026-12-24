@@ -73,6 +73,56 @@ fn enter_on_an_empty_line_ends_the_command_and_then_starts_it_again() {
     }
 }
 
+/// Nothing typed does the last command again, whatever kind it is (V191): what is done at once too, until a tool was taken.
+#[test]
+fn enter_on_an_empty_line_does_again_what_was_done_at_once() {
+    let mut r = ludwig("design");
+    typed(&mut r, "circle");
+    typed(&mut r, "");
+    typed(&mut r, "zoom in");
+    let mut zoom = r.pad.chrome().zoom;
+    for _ in 0..2 {
+        typed(&mut r, "");
+        let now = r.pad.chrome().zoom;
+        assert!(now > zoom, "{now} after {zoom}");
+        assert_eq!((r.pad.chrome().current, answer(&r).as_str()), ("select", "Zoom in"));
+        zoom = now;
+    }
+    // With a tool in hand it ends the tool, and that is then the last command, taken by a key or by its name.
+    r.cmd(r#"{"do":"pick","tool":"rectangle"}"#);
+    for now in ["select", "rectangle"] {
+        typed(&mut r, "");
+        assert_eq!(r.pad.chrome().current, now);
+    }
+    assert_eq!(r.pad.chrome().zoom, zoom);
+    // A wrong word is no command, and what the page runs is asked for again.
+    typed(&mut r, "");
+    typed(&mut r, "save");
+    typed(&mut r, "qqqqqq");
+    let asked = |r: &Rig| r.pad.chrome().line.unwrap().ask.unwrap();
+    let first = asked(&r);
+    typed(&mut r, "");
+    assert_eq!(asked(&r), (first.0 + 1, s::SAVE.id));
+    let mut r = ludwig("3d");
+    typed(&mut r, "zoom in");
+    typed(&mut r, "");
+    assert_eq!(asked(&r), (2, s::ZOOM_IN.id), "3D's own zoom");
+}
+
+/// The page keeps the long list, so each line has a number: how many there have been, and the latest of them.
+#[test]
+fn the_lines_said_are_counted() {
+    let mut r = ludwig("design");
+    let told = |r: &Rig| r.pad.chrome().line.map(|l| (l.told, l.said.len())).unwrap();
+    assert_eq!(told(&r), (0, 0));
+    typed(&mut r, "qqqqqq");
+    assert_eq!(told(&r), (2, 2));
+    for _ in 0..40 {
+        typed(&mut r, "qqqqqq");
+    }
+    assert_eq!(told(&r), (82, 50));
+}
+
 #[test]
 fn a_wrong_word_changes_nothing_and_says_what_is_near() {
     let mut r = ludwig("design");

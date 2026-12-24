@@ -6,10 +6,23 @@ import { esc, h } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 
+/** Where what was typed is kept for the next visit, how much of it, and how many lines can be read back. */
+const [TYPED, MOST, LINES] = ['ludwig.line/1', 200, 1000];
+
 const TITLE = 'Command line: type a command, then Enter or space';
 
 /** The signs of a place that many keyboards type with Alt, which is then no chord. */
 const sign = (e) => e.altKey && ['@', '<'].includes(e.key);
+
+/** What was typed on earlier visits, the oldest first; nothing where the browser keeps none. */
+function before() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(TYPED));
+    return Array.isArray(kept) ? kept.filter((text) => typeof text === 'string').slice(-MOST) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** A name with the letters it is typed by underlined: `short` counts only letters and digits, as a typed word does. */
 function underlined(name, short) {
@@ -30,7 +43,13 @@ export class CommandLine {
     this.act = act;
     this.asked = 0; // the last thing the page was asked to do
     this.typing = false; // whether letters go to the line
+    this.typed = before();
+    this.at = this.typed.length; // where the arrows stand in it; at its end what is being typed
+    this.draft = '';
+    this.told = 0; // the number of the last line in the log
+    this.end = true; // the log shows its last line, and goes on with the next
     this.log = h('div', { class: 'log', role: 'log', 'aria-label': 'Typed and answered' });
+    this.log.addEventListener('scroll', () => { this.end = this.log.scrollHeight - this.log.scrollTop - this.log.clientHeight < 4; });
     this.wants = h('div', { class: 'wants' });
     this.options = h('div', { class: 'options', role: 'group', 'aria-label': 'What can be set' });
     this.now = h('span', { class: 'now' });
@@ -41,11 +60,15 @@ export class CommandLine {
     row.append(this.now, this.field);
     el.append(this.log, this.wants, this.options, row);
     // A space ends a word as Enter does; read here, as a phone's keyboard names no key.
-    this.field.addEventListener('input', () => (this.field.value.includes(' ') ? this.enter() : this.letters()));
+    // What the arrows brought back may have one in it, which ends nothing.
+    this.field.addEventListener('input', (e) => {
+      const ends = !e.inputType?.startsWith('delete') && (e.data ?? this.field.value).includes(' ');
+      ends ? this.enter() : this.letters();
+    });
     this.field.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.enter();
       else if (e.key === 'Escape' && this.field.value) this.letters('');
-      else return;
+      else if (!this.moves(e)) return;
       e.preventDefault();
       e.stopPropagation();
     });
@@ -63,7 +86,38 @@ export class CommandLine {
   enter() {
     const text = this.field.value;
     this.field.value = '';
+    this.run(text);
+  }
+
+  /** Sends what was typed, or pressed instead, and keeps it for the arrows. */
+  run(text) {
+    const kept = text.trim();
+    if (kept && kept !== this.typed.at(-1)) {
+      this.typed = [...this.typed, kept].slice(-MOST);
+      try {
+        localStorage.setItem(TYPED, JSON.stringify(this.typed));
+      } catch { /* a browser that keeps nothing still has it until the page is left */ }
+    }
+    this.at = this.typed.length;
+    this.end = true;
     this.send({ do: 'typed', text });
+  }
+
+  /** The arrows bring back what was typed, the newest first, and then what was being typed; the page keys turn the log.
+   * Whether the key was one of them. */
+  moves(e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return false;
+    const page = { PageUp: -1, PageDown: 1 }[e.key];
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (page) this.log.scrollBy(0, page * this.log.clientHeight);
+    if (!step) return Boolean(page);
+    const to = Math.min(Math.max(this.at + step, 0), this.typed.length);
+    if (to === this.at) return true;
+    if (this.at === this.typed.length) this.draft = this.field.value;
+    this.at = to;
+    this.letters(this.typed[to] ?? this.draft);
+    this.field.setSelectionRange(this.field.value.length, this.field.value.length);
+    return true;
   }
 
   /** Tells what is typed so far, for what it may become; with `text`, that stands in the field. */
@@ -80,6 +134,11 @@ export class CommandLine {
     if (e.key === 'Enter') {
       e.preventDefault();
       this.enter();
+      return true;
+    }
+    if (onSheet && ['ArrowUp', 'ArrowDown'].includes(e.key) && this.moves(e)) {
+      e.preventDefault();
+      this.field.focus();
       return true;
     }
     if (e.key.length !== 1) return false;
@@ -102,7 +161,7 @@ export class CommandLine {
     this.offered = now;
     this.wants.textContent = say;
     const option = (name, short, pressed, value = '') => {
-      const b = h('button', { type: 'button', onclick: () => this.send({ do: 'typed', text: name }) });
+      const b = h('button', { type: 'button', onclick: () => this.run(name) });
       if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
       b.innerHTML = `${underlined(name, short)}${esc(value)}`;
       return b;
@@ -121,7 +180,27 @@ export class CommandLine {
       return b;
     }));
     document.body.style.setProperty('--line', `${this.el.offsetHeight || 172}px`); // for what stands over it
-    this.log.scrollTop = this.log.scrollHeight;
+    this.follow();
+  }
+
+  /** Shows the last line again, unless the person reads further up. */
+  follow() {
+    if (this.end) this.log.scrollTop = this.log.scrollHeight;
+  }
+
+  /** Adds the lines that are new to the log. */
+  add({ said, told }) {
+    if (told === this.told) return;
+    if (told < this.told) this.log.replaceChildren(); // another session's
+    const fresh = told < this.told ? said : said.slice(-(told - this.told));
+    this.told = told;
+    this.log.append(...fresh.map((l) => {
+      const p = h('p', { class: l.typed ? 'typed' : '' });
+      p.textContent = l.text;
+      return p;
+    }));
+    while (this.log.childElementCount > LINES) this.log.firstChild.remove();
+    this.follow();
   }
 
   /** `say`: what stands beside the key while the line is closed. */
@@ -139,16 +218,7 @@ export class CommandLine {
     this.offer(say, s.talk.settings, line.offers);
     this.now.textContent = line.asks || line.command ? `${line.asks ?? line.command}:` : '›';
     this.field.placeholder = line.takes;
-    const said = line.said.map((l) => l.text).join('\n');
-    if (said !== this.said) {
-      this.said = said;
-      this.log.replaceChildren(...line.said.map((l) => {
-        const p = h('p', { class: l.typed ? 'typed' : '' });
-        p.textContent = l.text;
-        return p;
-      }));
-      this.log.scrollTop = this.log.scrollHeight;
-    }
+    this.add(line);
     const asked = line.asked ?? 0;
     if (asked === this.asked) return;
     this.asked = asked;

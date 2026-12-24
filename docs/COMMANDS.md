@@ -86,8 +86,12 @@ Typed commands are the table's own (V150, T1): there is no second list. A word i
 variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a word that means two
 commands in one mode.
 
-- **Enter or the space bar** runs the word. With nothing typed they do as a right click: they finish the command and leave it, and at
-  rest start the last one again.
+- **Enter or the space bar** runs the word. With nothing typed they finish the command and leave it, as a right click does, and at rest
+  they do the last one again, whatever kind it is: a line, or a zoom or a save that was typed.
+- **As a terminal** (V191): the up and down arrows bring back what was typed, on this visit and before, to be changed or sent again; then
+  what was being typed. What was typed and answered, a thousand lines of it, is read back with the wheel, a finger or the page keys, and stays
+  where it is read while the drawing goes on; the next line typed shows the end again. This computer's browser keeps the last 200 lines
+  typed, in no file.
 - **Esc** clears a word being typed; with none it is Esc on the sheet.
 - **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, then what everyday words mean, as
   `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones.

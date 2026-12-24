@@ -12,7 +12,7 @@ use ludwig_ops::modes::Mode;
 use ludwig_ops::table::{self, ludwig as l, pad as p};
 use ludwig_ops::{CommandSpec, REST};
 
-/// How many lines it keeps to read back.
+/// How many of its latest lines the client is told each time; it keeps the long list itself.
 const KEPT: usize = 50;
 /// How many near names a wrong word is answered with.
 const NEAR: usize = 3;
@@ -83,6 +83,8 @@ pub struct LineView {
     pub offers: Vec<Offer>,
     /// The latest lines, the oldest first.
     pub said: Vec<Spoken>,
+    /// How many lines there have been: the number of the last one.
+    pub told: u32,
     /// A command only the client can run, by id: saving, or 3D's own zoom. Its number grows, so each is run once.
     pub ask: Option<(u32, &'static str)>,
     /// The numbers typed after it.
@@ -96,7 +98,8 @@ impl ToJson for LineView {
             .field("command", &self.command)
             .field("takes", &self.takes)
             .field("offers", &self.offers)
-            .field("said", &self.said);
+            .field("said", &self.said)
+            .field("told", &self.told);
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         if let Some((seq, id)) = &self.ask {
             o.field("ask", id).field("asked", seq);
@@ -115,6 +118,9 @@ pub(super) struct Line {
     /// What the chrome last said can be typed.
     pub takes: String,
     said: Vec<Spoken>,
+    told: u32,
+    /// The last command typed, where it was done at once: an empty line does it again, until a tool is taken.
+    pub at_once: Option<Named>,
     ask: Option<(u32, &'static str)>,
     with: Vec<f64>,
     /// Orbit was typed, and waits for its degrees.
@@ -133,6 +139,7 @@ impl Line {
             self.said.remove(0);
         }
         self.said.push(Spoken { typed, text: text.into() });
+        self.told = self.told.wrapping_add(1);
     }
 
     /// What was typed, and what it is answered with where there is something to say.
@@ -146,8 +153,8 @@ impl Line {
 }
 
 /// A command by one of its names: the id it runs by, the name shown and its row.
-#[derive(Clone, Copy)]
-struct Named {
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Named {
     id: &'static str,
     name: &'static str,
     row: &'static CommandSpec,
@@ -217,6 +224,7 @@ impl Pad {
             takes: if turning { DEGREES.into() } else { self.takes(&self.talk()) },
             offers: self.offers(),
             said: self.line.said.clone(),
+            told: self.line.told,
             ask: self.line.ask,
             with: self.line.with.clone(),
         })
@@ -281,7 +289,7 @@ impl Pad {
     }
 
     /// Enter in the line, or the space bar: runs what was typed. With nothing typed it does as a right click: it
-    /// finishes the command and leaves it, and at rest it starts the last one again.
+    /// finishes the command and leaves it, and at rest it does the last one again, one done at once too.
     pub(super) fn typed(&mut self, text: &str) -> Result<(), PadError> {
         self.changed.chrome = true;
         self.line.typing.clear();
@@ -302,6 +310,11 @@ impl Pad {
                 return Ok(());
             }
             let rested = self.life.current() == REST;
+            if (rested || !self.works())
+                && let Some(last) = self.line.at_once
+            {
+                return self.run_named(last);
+            }
             self.aside();
             if rested && self.life.current() != REST {
                 self.line.say(false, self.current().name);
@@ -317,11 +330,19 @@ impl Pad {
         self.line.asks = None;
         let word = plain(text);
         let found = self.typeable(self.mode).into_iter().find(|n| n.is(&word));
-        let Some(Named { id, name, row }) = found else {
+        let Some(found) = found else {
             let answer = self.unknown(text, &word);
             self.line.say(false, answer);
             return Ok(());
         };
+        self.run_named(found)
+    }
+
+    /// Runs a command by its name, and says what it did.
+    fn run_named(&mut self, named: Named) -> Result<(), PadError> {
+        let Named { id, name, row } = named;
+        let at_once = super::life::is_clients(row) || super::life::is_instant(row);
+        self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
         if super::life::is_clients(row) || !self.profile().on_drawing() && super::life::is_instant(row) {
             if id == l::ORBIT.id {

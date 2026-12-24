@@ -187,6 +187,9 @@ impl Pad {
         if let Some(g) = self.group_of(entry) {
             self.last.insert(g.id, entry.id);
         }
+        if entry.cmd != REST {
+            self.line.at_once = None;
+        }
         self.changed.chrome = true;
         let out = entry.aid().is_some_and(|kind| self.in_sight(kind));
         let steps = self.life.step(if out { Input::Again(entry.cmd) } else { Input::Start(entry.cmd) });
@@ -278,7 +281,7 @@ impl Pad {
     }
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
-    fn works(&self) -> bool {
+    pub(super) fn works(&self) -> bool {
         self.profile().on_drawing() || self.group_of(self.entry).is_some()
     }
 
