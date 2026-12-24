@@ -14,8 +14,8 @@ const LATER = 'The file could not be saved. Trying again; use Save file for a se
 
 export class FileBook {
   /**
-   * `call(method, body)` asks the program for the file or gives it the book. `pack` makes the file's text from the
-   * book with its pictures, `unpack` takes the book out of it. `report` tells the person, or takes the note back.
+   * `call(method, body)` asks the program for the file or gives it the book. `pack` makes the file from the book and
+   * what stands beside it, `unpack` takes the book out of the file's bytes. `report` tells the person, or takes the note back.
    */
   constructor({ call, pack, unpack, report, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
     Object.assign(this, { call, pack, unpack, report, wait });
@@ -30,7 +30,7 @@ export class FileBook {
     try {
       const reply = await this.call('GET');
       if (!reply.ok) throw new Error(await said(reply));
-      if (!load(await this.unpack(await reply.text()))) throw new Error('the pad does not read it');
+      if (!load(await this.unpack(new Uint8Array(await reply.arrayBuffer())))) throw new Error('the pad does not read it');
       this.paused = false;
     } catch (e) {
       this.notice(`The file could not be opened, and nothing is saved to it: ${e.message}`);

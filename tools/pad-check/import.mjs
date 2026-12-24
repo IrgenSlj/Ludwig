@@ -131,7 +131,7 @@ try {
     const { click } = HTMLAnchorElement.prototype;
     HTMLAnchorElement.prototype.click = function () {
       HTMLAnchorElement.prototype.click = click;
-      fetch(this.href).then((r) => r.text()).then((text) => ok([this.download, text === window.pad.pad.book()]));
+      fetch(this.href).then((r) => r.text()).then((text) => ok([this.download, text.startsWith('PK') && text.includes(window.pad.pad.book())]));
     };
     [...document.querySelectorAll('#instead.on button')].find((b) => b.textContent === 'Save this one').click();
   });

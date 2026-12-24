@@ -2,7 +2,9 @@
 //! rows, checks and save as an agent's call (DECISIONS "Every change can be made by hand and by a program").
 
 use super::book::{pad, with_book};
+use super::disk::encode;
 use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
+use ludwig_book::file::File;
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use serde_json::{Value, json};
 use std::io::{self, IsTerminal, Write};
@@ -25,8 +27,8 @@ pub fn new(args: &[String]) -> Result<(), String> {
         return Err(there());
     }
     let pad = pad();
-    let book = format!("{}\n", pad.book().to_json());
-    file.save(book.into_bytes()).map_err(|why| match why {
+    let book = File { book: format!("{}\n", pad.book().to_json()).into(), parts: Vec::new() };
+    file.save(encode(&path, book)?).map_err(|why| match why {
         SaveError::Changed => there(),
         SaveError::Io(e) => format!("writing {path:?}: {e}"),
         SaveError::Uncertain(e) => format!("{path:?} is written, but the disk did not say it is kept: {e}"),

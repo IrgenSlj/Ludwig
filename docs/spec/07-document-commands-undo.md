@@ -56,6 +56,10 @@ measure; import/export; undo/redo.
 
 - The file names its schema version. An older file is upgraded on read and gets defaults for new fields.
 - A file with an unknown field is refused, and the refusal says where the field stands (O11). Read without it, the next save would lose it.
+- A `.mies` file is a zip of stored parts, in this order: `mimetype` (`application/x-mies`), `manifest.json` (its version, the
+  oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name:
+  `media/<SHA-256>` for a picture, and any part a program adds. A part that is not known is kept when the file is saved, save
+  one under `cache/`, which is let go. A part that differs from its line in the list refuses the file.
 - Exact geometry, stable IDs, units and tolerance are stored. GPU buffers, tessellations and caches are not.
 - Follow the [save protocol](../ARCHITECTURE.md#evaluation-recovery-and-growth): check the base under the document's lock, and
   test interruption, lost acknowledgement and retries.

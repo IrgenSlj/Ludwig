@@ -350,7 +350,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Ludwig's own file is `.mies` (O11, V147, 2026-12-24)
 
-- **Decision.** Every book Ludwig saves ends in `.mies`, for Ludwig Mies van der Rohe (owner). What is in it is as before, for now. A
+- **Decision.** Every book Ludwig saves ends in `.mies`, for Ludwig Mies van der Rohe (owner). A
   `.json` book opens as before, and one opened by `ludwig draft open` keeps its name.
 - **A dropped book asks first**, as it takes the place of the open one: Open, Save this one, Cancel. Before, it was turned away. A drawing
   (DXF) goes in beside what is there, so it asks only for its unit.
@@ -360,4 +360,23 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - `ludwig draft new NAME` makes `NAME.mies`.
 - **Evidence:** `tools/pad-check/import.mjs`, `a_new_drawing_is_a_mies_file` (cli). Chrome reads the manifest and its file handler with no
   complaint; a double click itself was not tried.
-- **Would reverse:** nothing foreseen; the inside may change under the name.
+- **Would reverse:** nothing foreseen.
+
+## The inside of a `.mies` file is a zip of stored parts (O11, 2026-12-24)
+
+- **Decision.** One file with a list of its named parts, each with its size and SHA-256 (spec 07, section 5). Nothing is compressed, so
+  any computer can look inside and the same drawing gives the same bytes.
+- **One code** reads and writes it, `ludwig_book::file`: the page through the files module, the command line directly. It reads the two forms
+  before it as well: the text alone, and the text with pictures as base64.
+- **Strict by writing again.** The reader takes the parts out, writes the file once more and compares. What our writer would not have written
+  is refused, so damage and tricks need no list of cases.
+- **What a program does not know, it keeps:** the command line through every command, the page beside its pictures, also after a reload.
+- **The command line** writes a `.mies` file so, and a book of another name as text, for tools that compare text. A text whose drawing gets
+  a picture becomes this kind too, whatever its name. Its list of last saves is the part `host/saves.json`.
+- **Cost** (house, 1.4 MB): 14 ms to save and 14 to open in the module; with a 5 MiB picture 63 and 65, and the file is 6.6 MB where base64
+  made 8.6. Before, a save took about 10 ms with the picture. So the page gives a program that keeps the file the text alone where
+  nothing stands beside it. The files module grew to 320,771 B gzip; its limit is 316 KiB.
+- **Rejected:** a database file (a large dependency, other bytes each time); compression (pictures are compressed already).
+- **Evidence:** `book/tests/book/file.rs` (damaged files among them), `a_command_keeps_what_stands_beside_the_book` (cli),
+  `tools/pad-check/mies.mjs`.
+- **Would reverse:** files so large that reading one whole is too slow.

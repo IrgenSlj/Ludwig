@@ -1,6 +1,7 @@
 use std::io::{ErrorKind, Write};
 use std::process::{Command, Output, Stdio};
 
+use ludwig_book::file::{self, Part};
 use ludwig_book::model::Book;
 use serde_json::Value;
 
@@ -376,6 +377,44 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
 }
 
 /// A drawing made and drawn on from the terminal, one command at a time, by the rows an agent calls.
+/// O11: a command on a `.mies` file keeps its picture and a part of a program that is not here; one on a text leaves a text.
+#[test]
+fn a_command_keeps_what_stands_beside_the_book() {
+    let dir = std::env::temp_dir().join(format!("ludwig-beside-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let line = r#"{"refs":[[10,20],[40,60]]}"#;
+    let path = |name: &str| dir.join(name).to_str().unwrap().to_owned();
+    let mies = path("house.mies");
+    assert!(run(&["new", &mies], "").status.success());
+    let bytes = std::fs::read(&mies).unwrap();
+    let mut file = file::read(&bytes).unwrap();
+    file.parts.push(Part::picture("image/png", b"a picture"[..].into()));
+    file.parts.push(Part {
+        name: "model/energy.bin".into(),
+        kind: "application/x-energy".into(),
+        bytes: [0, 255][..].into(),
+    });
+    let parts = file.parts.clone();
+    std::fs::write(&mies, file.write().unwrap()).unwrap();
+    for n in 1..=2 {
+        json(&["call", &mies, "line", line], "");
+        let bytes = std::fs::read(&mies).unwrap();
+        let now = file::read(&bytes).unwrap();
+        assert!(parts.iter().all(|p| now.parts.contains(p)), "command {n}: {:?}", now.parts);
+        let saves = now.parts.iter().find(|p| p.name == "host/saves.json").unwrap();
+        let saves: Value = serde_json::from_slice(&saves.bytes).unwrap();
+        assert_eq!(saves.as_array().unwrap().len(), n, "{saves}");
+        assert_eq!(Book::from_json(&now.book).unwrap().sheets[0].items.len(), n);
+    }
+
+    let text = path("house.json");
+    assert!(run(&["new", &text], "").status.success());
+    json(&["call", &text, "line", line], "");
+    let saved: Value = serde_json::from_slice(&std::fs::read(&text).unwrap()).unwrap();
+    assert_eq!(saved["ludwig_saved_commits"].as_array().unwrap().len(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// O11: a new drawing with no ending to its name is Ludwig's own file; one that says its ending keeps it.
 #[test]
 fn a_new_drawing_is_a_mies_file() {

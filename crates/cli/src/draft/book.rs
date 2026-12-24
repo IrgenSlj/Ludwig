@@ -1,12 +1,11 @@
 //! The saved drawing document shared by the direct and MCP hosts.
 
+use super::disk::Beside;
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
-use ludwig_book::model::Book;
 use ludwig_local::saved_file::{ReplaceError, SavedFile};
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::hash::{BuildHasher, RandomState};
 use std::io;
@@ -14,20 +13,19 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const CHANGED: &str = "the book changed on disk and was read again: inspect, then propose again";
-const RECEIPT_LIMIT: usize = 64;
 
 pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> Result<T, String>) -> Result<T, String> {
     let file = SavedFile::new(Path::new(path)).map_err(|e| format!("opening {path:?}: {e}"))?;
     let known =
         file.read().map_err(|e| format!("reading {path:?}: {e}"))?.ok_or_else(|| format!("missing book {path:?}"))?;
-    let receipts = Receipts::read(&known).map_err(|e| format!("{path:?}: {}", e.message))?;
+    let (book, beside) = Beside::read(&known).map_err(|why| format!("{path:?}: {why}"))?;
     let mut pad = pad();
-    load(&mut pad, &known).map_err(|why| format!("{path:?}: {why}"))?;
+    load(&mut pad, book).map_err(|why| format!("{path:?}: {why}"))?;
     let mut book = FileBook {
         doc: PadDocument::new(&mut pad),
         file,
         known,
-        receipts,
+        beside,
         sheets_base: None,
         items_base: None,
         parts_base: None,
@@ -58,7 +56,7 @@ struct FileBook<'a> {
     doc: PadDocument<'a>,
     file: SavedFile,
     known: Vec<u8>,
-    receipts: Receipts,
+    beside: Beside,
     sheets_base: Option<u64>,
     items_base: Option<u64>,
     parts_base: Option<u64>,
@@ -77,11 +75,11 @@ impl FileBook<'_> {
         if now == self.known {
             return Ok(false);
         }
-        let receipts = Receipts::read(&now)?;
-        reload(self.doc.pad_mut(), &now)
-            .map_err(|why| refuse("file_changed", format!("the book changed on disk and does not read: {why}")))?;
+        let odd = |why| refuse("file_changed", format!("the book changed on disk and does not read: {why}"));
+        let (book, beside) = Beside::read(&now).map_err(odd)?;
+        reload(self.doc.pad_mut(), book).map_err(odd)?;
         self.known = now;
-        self.receipts = receipts;
+        self.beside = beside;
         Ok(true)
     }
 }
@@ -133,12 +131,12 @@ impl Document for FileBook<'_> {
             return Ok(None);
         }
         self.reread()?;
-        if self.receipts.revision(id).is_none() {
+        if self.beside.revision(id).is_none() {
             return Ok(None);
         }
         let lock = self.file.lock().map_err(save_failed)?;
         self.reread()?;
-        let revision = self.receipts.revision(id);
+        let revision = self.beside.revision(id);
         if revision.is_some() {
             lock.sync_directory().map_err(save_uncertain)?;
         }
@@ -151,67 +149,29 @@ impl Document for FileBook<'_> {
             return Err(refuse("file_changed", CHANGED));
         }
         let revision = self.doc.commit(scope, id)?;
-        let mut receipts = self.receipts.clone();
-        receipts.add(id, revision);
-        let text = receipts.encode(self.doc.pad().book());
-        let sync_error = match lock.replace(text.as_bytes()) {
-            Ok(()) => None,
-            Err(ReplaceError::After(e)) => Some(e),
-            Err(ReplaceError::Before(e)) => {
-                reload(self.doc.pad_mut(), &self.known).expect("the last book read or written reads again");
-                return Err(save_failed(e));
+        let mut beside = self.beside.clone();
+        beside.add(id, revision);
+        let saved = beside.encode(self.file.path(), self.doc.pad().book());
+        let saved = saved.and_then(|bytes| match lock.replace(&bytes) {
+            Ok(()) => Ok((bytes, None)),
+            Err(ReplaceError::After(e)) => Ok((bytes, Some(e))),
+            Err(ReplaceError::Before(e)) => Err(e.to_string()),
+        });
+        let (bytes, sync_error) = match saved {
+            Ok(saved) => saved,
+            Err(why) => {
+                let (book, _) = Beside::read(&self.known).expect("the last file read or written reads again");
+                reload(self.doc.pad_mut(), book).expect("the last book read or written reads again");
+                return Err(save_failed(why));
             }
         };
-        self.known = text.into_bytes();
-        self.receipts = receipts;
+        self.known = bytes;
+        self.beside = beside;
         sync_error.map_or(Ok(revision), |e| Err(save_uncertain(e)))
     }
 }
 
-/// Native save metadata in the same JSON object as the book, under `ludwig_book::format::SAVED_COMMITS`, which readers of the
-/// book set aside.
-#[derive(Clone, Deserialize, Serialize)]
-struct Receipts {
-    #[serde(default, rename = "ludwig_saved_commits")]
-    entries: Vec<Receipt>,
-}
-
-#[derive(Clone, Deserialize, Serialize)]
-struct Receipt {
-    proposal: String,
-    revision: u64,
-}
-
-impl Receipts {
-    fn read(bytes: &[u8]) -> Result<Self, Refusal> {
-        let mut receipts: Self = serde_json::from_slice(bytes)
-            .map_err(|e| refuse("file_changed", format!("reading the book's save receipts: {e}")))?;
-        if receipts.entries.len() > RECEIPT_LIMIT {
-            receipts.entries.drain(..receipts.entries.len() - RECEIPT_LIMIT);
-        }
-        Ok(receipts)
-    }
-
-    fn add(&mut self, id: &str, revision: u64) {
-        if self.entries.len() == RECEIPT_LIMIT {
-            self.entries.remove(0);
-        }
-        self.entries.push(Receipt { proposal: id.to_owned(), revision });
-    }
-
-    fn revision(&self, id: &str) -> Option<u64> {
-        self.entries.iter().rev().find(|r| r.proposal == id).map(|r| r.revision)
-    }
-
-    fn encode(&self, book: &Book) -> String {
-        let text = book.to_json();
-        let book_fields = text.strip_suffix('}').expect("the book codec writes an object");
-        let receipts = serde_json::to_string(self).expect("save receipts serialize");
-        format!("{book_fields},{}\n", &receipts[1..])
-    }
-}
-
-fn save_failed(error: io::Error) -> Refusal {
+fn save_failed(error: impl std::fmt::Display) -> Refusal {
     refuse("save_failed", format!("the book could not be saved: {error}"))
 }
 
@@ -219,15 +179,14 @@ fn save_uncertain(error: io::Error) -> Refusal {
     refuse("save_uncertain", format!("the book was replaced but its directory could not be synced: {error}"))
 }
 
-fn load(pad: &mut Pad, bytes: &[u8]) -> Result<(), String> {
-    let book = std::str::from_utf8(bytes).map_err(|_| "the book is not UTF-8 text".to_owned())?;
-    pad.command(Command::Load { book: book.to_owned() }).map(drop).map_err(|e| e.to_string())
+fn load(pad: &mut Pad, book: String) -> Result<(), String> {
+    pad.command(Command::Load { book }).map(drop).map_err(|e| e.to_string())
 }
 
 /// Loads the book again and stays on the sheet worked on, or on the top one when that is gone.
-fn reload(pad: &mut Pad, bytes: &[u8]) -> Result<(), String> {
+fn reload(pad: &mut Pad, book: String) -> Result<(), String> {
     let on = pad.active_sheet().0.clone();
-    load(pad, bytes)?;
+    load(pad, book)?;
     let _ = pad.command(Command::Select { sheet: on });
     Ok(())
 }

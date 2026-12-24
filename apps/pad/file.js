@@ -4,8 +4,8 @@
 
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { TYPE } from './mies.js';
 import { Panel } from './panel.js';
-import { pack, unpack } from './pictures.js';
 import { Popup, actions, note } from './popup.js';
 import { read } from './shown.js';
 
@@ -15,18 +15,18 @@ const BOOK = /\.(mies|json)$/i;
 export class FileMenu extends Panel {
   /**
    * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any; `send(cmd)` runs a pad command; `toast(text)` tells the user;
-   * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
-   * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
+   * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `mies` puts a
+   * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
    * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `key()` is
    * the key that opens this panel.
    */
   constructor(panel, {
-    pad, files, step, send, toast, canvas, settings, pictures, named, drawing, shown, key,
+    pad, files, step, send, toast, canvas, settings, mies, drawing, shown, key,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
-    Object.assign(this, { pad, files, step, send, toast, canvas, pictures, named, drawing, saved, key });
+    Object.assign(this, { pad, files, step, send, toast, canvas, mies, drawing, saved, key });
     this.instead = new Popup('instead', 'Open a drawing');
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
@@ -95,7 +95,7 @@ export class FileMenu extends Panel {
 
   async download() {
     try {
-      const { blob, missing } = await pack(this.pad.book(), this.named(), this.pictures);
+      const { blob, missing } = await this.mies.write(this.pad.book());
       this.book(blob, 'sketch');
       const are = missing > 1 ? 's are' : ' is';
       if (missing) this.toast(`${missing} kept picture${are} not in this browser: saved without`);
@@ -136,7 +136,7 @@ export class FileMenu extends Panel {
 
   /** A book's file. The type says no more than the name: a browser that knows the type would end the name its own way. */
   book(blob, name) {
-    this.save(new Blob([blob], { type: 'application/x-mies' }), `${name}.mies`);
+    this.save(new Blob([blob], { type: TYPE }), `${name}.mies`);
   }
 
   save(blob, name) {
@@ -172,13 +172,13 @@ export class FileMenu extends Panel {
   /** The key of the project that comes with the page. */
   house(shown) {
     if (typeof shown === 'function') return h('button', { onclick: () => this.close() || shown() }, 'Farnsworth House');
-    const again = () => read(shown).then((text) => this.load(text), (e) => this.toast(e.message));
+    const again = () => read(shown).then((text) => this.load(new TextEncoder().encode(text)), (e) => this.toast(e.message));
     return h('button', { onclick: again }, 'The house as it came');
   }
 
   /** A picked file: a DXF drawing goes into the book, a book takes its place. */
   async take(file) {
-    if (!/\.dxf$/i.test(file.name)) return this.load(await file.text());
+    if (!/\.dxf$/i.test(file.name)) return this.load(await file.arrayBuffer());
     this.close();
     this.drawing(file);
   }
@@ -187,7 +187,7 @@ export class FileMenu extends Panel {
   given(file) {
     if (/\.dxf$/i.test(file.name)) return this.drawing(file);
     if (!BOOK.test(file.name)) return this.toast('Drop a Ludwig file (.mies) or a DXF drawing here.');
-    const open = async () => (await this.load(await file.text())) && this.instead.close();
+    const open = async () => (await this.load(await file.arrayBuffer())) && this.instead.close();
     this.instead.show(this.key(), () => file.name, () => [
       note('It takes the place of the drawing that is open here.'),
       actions([
@@ -200,19 +200,20 @@ export class FileMenu extends Panel {
 
   paste() {
     const text = this.text.value.trim();
-    if (text) this.load(text);
+    if (text) this.load(new TextEncoder().encode(text));
   }
 
-  /** Opens a book in this one's place; says whether it is open. */
-  async load(text) {
-    let book;
+  /** Opens the book in a file's bytes in this one's place; says whether it is open. */
+  async load(bytes) {
+    let file;
     try {
-      book = await unpack(text, this.pictures);
+      file = await this.mies.read(new Uint8Array(bytes));
     } catch (e) {
       this.toast(`The file did not open: ${e.message}`);
       return false;
     }
-    if (!this.send({ do: 'open', book })) return false;
+    if (!this.send({ do: 'open', book: file.book })) return false;
+    this.mies.keep(file.beside).catch(() => this.toast('What the file holds beside its book is kept only until this page is closed'));
     this.text.value = '';
     this.close();
     return true;

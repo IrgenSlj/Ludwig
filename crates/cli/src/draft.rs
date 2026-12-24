@@ -3,6 +3,7 @@
 mod agent;
 mod book;
 mod call;
+mod disk;
 mod import;
 mod mcp;
 mod open;
@@ -18,7 +19,7 @@ use ludwig_local::{Reply, Request, serve_api};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde::Deserialize;
 use std::collections::BTreeMap;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
 pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft new BOOK\n  ludwig draft call BOOK ROW [ARGS] [--sheet SHEET_ID] [--layer NAME] [--checks CHECKS] [--then ROWS]\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft layers BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft laser BOOK SHEET_ID [--beam MM]\n  ludwig draft step BOOK\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME] [--weight COLOUR=N]...\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|never] [--page FOLDER] [--models URL] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|never]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  BOOK is a Ludwig file, NAME.mies; one of before, NAME.json, still opens. Use - for it to read stdin with the read commands.";
@@ -236,9 +237,10 @@ fn issued(args: &[String], pdf: bool) -> Result<(), String> {
 }
 
 fn read(path: &str) -> Result<Book, String> {
-    let text = if path == "-" { io::read_to_string(io::stdin().lock()) } else { std::fs::read_to_string(path) }
-        .map_err(|e| format!("reading {path:?}: {e}"))?;
-    Book::from_json(&text).map_err(|e| format!("{path:?}: {e}"))
+    let mut bytes = Vec::new();
+    let read =
+        if path == "-" { io::stdin().lock().read_to_end(&mut bytes).map(|_| bytes) } else { std::fs::read(path) };
+    disk::book(&read.map_err(|e| format!("reading {path:?}: {e}"))?).map_err(|e| format!("{path:?}: {e}"))
 }
 
 fn read_offset(args: &[&str]) -> Result<usize, String> {

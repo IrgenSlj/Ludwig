@@ -1,0 +1,54 @@
+// Ludwig's own file, `.mies` (PLAN O11), in the page. The files module takes one apart and puts one together (`book::file`), and
+// reads what books were saved as before; here the pictures go to where the painter finds them, and the parts that this
+// Ludwig does not know are kept, to be saved again with the book.
+
+import { MEDIA } from './pictures.js';
+
+export const TYPE = 'application/x-mies';
+
+export class Mies {
+  /**
+   * `files` is the files module, `pictures` the kept pictures, `named()` the hashes of those the open book names. `name` is
+   * what the browser keeps the book under; none where a program keeps its file, which then has the parts too.
+   */
+  constructor({ files, pictures, named, name }) {
+    Object.assign(this, { files, pictures, named, name });
+    this.beside = name ? pictures.beside(name).catch(() => []) : [];
+  }
+
+  /** The file for `book`; `missing` counts the pictures this browser does not have. */
+  async write(book) {
+    const parts = [...(await this.beside)];
+    let missing = 0;
+    for (const hash of this.named()) {
+      const blob = await this.pictures.blob(hash);
+      if (blob) parts.push({ name: MEDIA + hash, blob });
+      else missing++;
+    }
+    return { blob: new Blob([await this.files.save(book, parts)], { type: TYPE }), missing };
+  }
+
+  /** What a program that keeps the file is given for `book`: the text alone where nothing stands beside it, as the program
+   *  makes the file itself and this runs after every change. */
+  async pack(book) {
+    if (!this.named().length && !(await this.beside).length) return new Blob([book]);
+    return (await this.write(book)).blob;
+  }
+
+  /** The book in a file's bytes. Its pictures are stored; `keep` its other parts once the book is open. */
+  async read(bytes) {
+    const { book, parts } = await this.files.open(bytes);
+    const beside = [];
+    for (const part of parts) {
+      if (part.name.startsWith(MEDIA)) await this.pictures.put(part.blob);
+      else beside.push(part);
+    }
+    return { book, beside };
+  }
+
+  /** From now on the open book has these parts beside it. */
+  async keep(beside) {
+    this.beside = beside;
+    if (this.name) await this.pictures.keepBeside(this.name, beside);
+  }
+}

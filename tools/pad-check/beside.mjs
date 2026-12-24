@@ -92,10 +92,10 @@ function filed(replies) {
       log.calls.push(body ?? method);
       const [status, reply] = await replies.shift();
       if (!status) throw new TypeError('no connection');
-      return { ok: status < 300, text: async () => reply, json: async () => reply };
+      return { ok: status < 300, arrayBuffer: async () => new TextEncoder().encode(reply), json: async () => reply };
     },
     pack: async () => `packed ${drawn}`,
-    unpack: async (text) => text.replace('packed ', ''),
+    unpack: async (bytes) => new TextDecoder().decode(bytes).replace('packed ', ''),
     report: (note) => log.notes.push(note),
     wait: async () => log.waits++,
   });

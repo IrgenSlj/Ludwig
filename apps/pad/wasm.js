@@ -122,6 +122,33 @@ export class Files {
     return JSON.parse(answer);
   }
 
+  /** Takes a saved file's bytes apart: the text of its book, and its other parts, `{ name, blob }` each. Throws as `write`. */
+  async open(bytes) {
+    const { x, read } = await this.give(bytes);
+    const out = x.files_open(bytes.length);
+    const answer = read(out & 0x7fffffff);
+    if (out & REFUSED) throw new Error(dec.decode(answer));
+    let at = answer.indexOf(10) + 1;
+    const head = JSON.parse(dec.decode(answer.subarray(0, at)));
+    const next = (size) => answer.subarray(at, (at += size));
+    const book = dec.decode(next(head.book));
+    return { book, parts: head.parts.map(({ name, type, size }) => ({ name, blob: new Blob([next(size)], { type }) })) };
+  }
+
+  /** The bytes of the `.mies` file that holds `book` and `parts`, `{ name, blob }` each. */
+  async save(book, parts) {
+    const text = enc.encode(book);
+    const all = await Promise.all(parts.map(({ blob }) => blob.arrayBuffer()));
+    const rows = parts.map(({ name, blob }) => ({ name, type: blob.type, size: blob.size }));
+    const head = enc.encode(`${JSON.stringify({ book: text.length, parts: rows })}\n`);
+    const message = new Uint8Array(await new Blob([head, text, ...all]).arrayBuffer());
+    const { x, read } = await this.give(message);
+    const out = x.files_save(message.length);
+    const answer = read(out & 0x7fffffff);
+    if (out & REFUSED) throw new Error(dec.decode(answer));
+    return answer;
+  }
+
   /** Puts a request into the module's buffer; the module, and what reads an answer of `len` bytes out of it. */
   async give(bytes) {
     const x = await this.load();

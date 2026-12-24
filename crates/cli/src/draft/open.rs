@@ -3,15 +3,15 @@
 //! writes the file back, and passes an agent's calls (MCP over HTTP POST) to it.
 
 use super::agent::chat::Chat;
+use super::disk;
 use super::relay::{PATIENCE, Relay, taken};
 use ludwig_agent::page::PageDocument;
-use ludwig_book::model::Book;
+use ludwig_book::file;
 use ludwig_local::kept::{Address, Kept, settings};
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use ludwig_local::{Call, Reply, Rules, new_token, serve_local};
 use ludwig_mcp::http::{Answer, Http, Post};
 use ludwig_mcp::{Approval, MAX_LINE};
-use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io::{ErrorKind, IsTerminal};
 use std::path::Path;
@@ -21,8 +21,6 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 const MAX_BOOK: u64 = 256 << 20;
 /// Where the page's chat looks for a model on this computer, unless `--models` says.
 const MODELS: &str = "http://localhost:11434/v1";
-/// What a saved file with pictures is called: the book is a text inside it (`apps/pad/pictures.js`).
-const WITH_PICTURES: &str = "ludwig.sketch-file/1";
 
 struct Options<'a> {
     book: &'a str,
@@ -134,26 +132,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
 fn opened(path: &Path) -> Result<OpenedFile, String> {
     let file = OpenedFile::open(path).map_err(|e| format!("opening {path:?}: {e}"))?;
     match file.bytes() {
-        Some(bytes) => check(bytes).map_err(|why| format!("{path:?}: {why}"))?,
+        Some(bytes) => drop(disk::book(bytes).map_err(|why| format!("{path:?}: {why}"))?),
         None => return Err(format!("missing book {path:?}")),
     }
     Ok(file)
-}
-
-/// Whether the text is a book this program reads, plain or in a file with pictures.
-fn check(bytes: &[u8]) -> Result<(), String> {
-    #[derive(Deserialize)]
-    struct Packed {
-        format: String,
-        book: String,
-    }
-    let text = std::str::from_utf8(bytes).map_err(|_| "the book is not UTF-8 text")?;
-    match serde_json::from_str::<Packed>(text) {
-        Ok(packed) if packed.format == WITH_PICTURES => Book::from_json(&packed.book),
-        _ => Book::from_json(text),
-    }
-    .map(drop)
-    .map_err(|e| e.to_string())
 }
 
 /// The page's files, by the path each is asked for.
@@ -245,7 +227,7 @@ impl Host<'_> {
         }
         self.relay.claim(page);
         let body = self.file.bytes().expect("checked when opened").to_vec();
-        Reply { status: 200, headers: vec![("Content-Type", "application/json".into())], body }
+        Reply { status: 200, headers: vec![("Content-Type", file::TYPE.into())], body }
     }
 
     /// Writes the window's book to the file, unless the file is no longer the one this window read or wrote.
@@ -254,9 +236,13 @@ impl Host<'_> {
         if !self.relay.holds(page) {
             return taken();
         }
-        if let Err(why) = check(&book) {
-            return Reply::error(422, "not_a_book", &why);
-        }
+        // Read whole first, so that nothing is written that would not open.
+        let book =
+            disk::book(&book).and_then(|_| disk::encode(self.path, file::read(&book).map_err(|e| e.to_string())?));
+        let book = match book {
+            Ok(book) => book,
+            Err(why) => return Reply::error(422, "not_a_book", &why),
+        };
         match self.file.save(book) {
             Ok(()) => Reply::json(200, &serde_json::json!({})),
             Err(SaveError::Changed) => Reply::error(409, "file_changed", "the file changed outside this window"),

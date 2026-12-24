@@ -2,6 +2,7 @@
 
 mod chat;
 
+use ludwig_book::file::{self, Part};
 use ludwig_book::model::Book;
 use ludwig_sketchbook::pad::{Command as Act, Config, Pad, Stand};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
@@ -331,13 +332,22 @@ fn the_file_is_written_only_as_a_book_and_only_over_what_was_read() {
     assert_eq!(program.page("POST", "/page/book?page=b", BOOK).status, 409);
     assert_eq!(program.file(), BOOK);
 
-    // A file with pictures keeps its book as a text beside them, and is written back as it comes.
-    let packed = json!({"format": "ludwig.sketch-file/1", "book": BOOK, "pictures": {"h": "data:,x"}}).to_string();
-    assert_eq!(program.page("POST", "/page/book?page=a", &packed).status, 200);
-    assert_eq!(program.file(), packed);
-    let broken = json!({"format": "ludwig.sketch-file/1", "book": "{}", "pictures": {}}).to_string();
-    assert_eq!(program.page("POST", "/page/book?page=a", &broken).status, 422);
-    assert_eq!(program.page("GET", "/page/book?page=a", "").body, packed);
+    // A book with a picture is written as Ludwig's own file, and one whose picture is not what its name says is not written.
+    let text = serde_json::to_string(BOOK).unwrap();
+    let packed = |name: &str, book: &str| {
+        format!(
+            r#"{{"format":"ludwig.sketch-file/1","book":{book},"pictures":{{"{name}":"data:image/png;base64,AP8Q"}}}}"#
+        )
+    };
+    let name = file::digest(b"\0\xff\x10");
+    assert_eq!(program.page("POST", "/page/book?page=a", &packed(&name, &text)).status, 200);
+    let bytes = std::fs::read(program.folder.join("b.json")).unwrap();
+    let kept = file::read(&bytes).unwrap();
+    assert_eq!((&*kept.book, &*kept.parts), (BOOK, &[Part::picture("image/png", b"\0\xff\x10"[..].into())][..]));
+    for (name, book) in [("0", text.as_str()), (&name, r#""{}""#)] {
+        assert_eq!(program.page("POST", "/page/book?page=a", &packed(name, book)).status, 422);
+    }
+    assert!(std::fs::read(program.folder.join("b.json")).unwrap() == bytes, "nothing else was written");
 
     std::fs::write(program.folder.join("b.json"), BOOK).unwrap();
     assert_eq!(program.save(&window), (409, "file_changed".into()));

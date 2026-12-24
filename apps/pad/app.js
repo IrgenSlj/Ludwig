@@ -7,7 +7,7 @@ import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY, view } from './screen.js';
-import { Pictures, pack, unpack } from './pictures.js';
+import { Pictures } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
 import { PartAbout } from './about.js';
@@ -135,8 +135,12 @@ async function main() {
     ? new FileBook({
         call: (method, body) =>
           fetch(`/page/book?page=${page}`, { method, body, headers: { 'X-Ludwig-Session': program } }),
-        pack: async () => (await pack(pad.book(), chrome.file.named(), painter.pictures)).blob,
-        unpack: (text) => unpack(text, painter.pictures),
+        pack: () => chrome.file.mies.pack(pad.book()),
+        unpack: async (bytes) => {
+          const { book, beside } = await chrome.file.mies.read(bytes);
+          chrome.file.mies.keep(beside);
+          return book;
+        },
         report,
       })
     : new BookAutosave({
@@ -263,7 +267,7 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, shown: LUDWIG && !program && (SHOWN ?? shown.show), saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, mode, exact, launch, act, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && !program && (SHOWN ?? shown.show), saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
@@ -435,7 +439,7 @@ async function main() {
     });
     chrome.agent.follow((tab) => (tab === 'none' ? link.stop() : link.run(tab)), call);
   }
-  window.pad = { pad, painter, send, solids, windows, answer }; // for the console and checks
+  window.pad = { pad, painter, chrome, send, solids, windows, answer }; // for the console and checks
 }
 
 /** A key press as the command table writes it: `primary+shift+z`. Shift counts only where it is not in the character. */

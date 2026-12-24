@@ -22,6 +22,7 @@ import { host, close } from './host.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
 import { Rest } from './rest.js';
+import { Mies } from './mies.js';
 import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
@@ -48,7 +49,7 @@ export class Chrome {
   /**
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
    * `canvas` is the drawn sheet; `on.mode(m)` acts on a mode the pad sent, `on.launch(key)` on the launch key;
-   * `on.pictures` holds the kept pictures' bytes, which a saved file carries.
+   * `on.pictures` holds the kept pictures' bytes, which a saved file carries, and `on.book` is what the browser keeps the book under.
    */
   constructor(root, send, pad, canvas, screen, plot, on) {
     const $ = (sel) => root.querySelector(sel);
@@ -91,7 +92,7 @@ export class Chrome {
     const mark = () => this.el.rail.querySelector('.mark');
     this.file = new FileMenu($('#file'), {
       pad, files: on.files, step: on.step, send, toast, canvas, settings: (at) => this.settings.toggle(at),
-      drawing: (file) => this.import.open(file), pictures: on.pictures, named: () => this.state?.pictures ?? [], shown: on.shown, saved: on.saved, key: mark,
+      drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => this.state?.pictures ?? [], name: on.book }), shown: on.shown, saved: on.saved, key: mark,
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });
     this.writer = new Writer($('#note'), send);
