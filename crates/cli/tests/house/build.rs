@@ -3,7 +3,7 @@
 use crate::survey::{Rect, Survey};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Part, PartId};
+use ludwig_book::model::{Part, PartId, Sheet};
 use ludwig_drafting::ENTRIES;
 use ludwig_engine::beside::Standing;
 use ludwig_engine::cut::follower;
@@ -32,12 +32,13 @@ pub enum Outline {
 
 impl House {
     pub fn new() -> Self {
-        let config = Config {
-            project: "Farnsworth House".into(),
-            seed: 1951,
-            epoch_ms: 0.0,
-            catalogue: Catalogue::with(&ENTRIES),
-        };
+        Self::of("Farnsworth House")
+    }
+
+    /// Another project, built the same way.
+    pub fn of(project: &str) -> Self {
+        let config =
+            Config { project: project.into(), seed: 1951, epoch_ms: 0.0, catalogue: Catalogue::with(&ENTRIES) };
         Self {
             survey: Survey::read(),
             pad: Pad::new(config),
@@ -47,7 +48,7 @@ impl House {
     }
 
     /// Runs a row of the table as a program does: a proposal, then its yes.
-    fn call(&mut self, row: &str, args: &Value) -> Proposal {
+    pub fn call(&mut self, row: &str, args: &Value) -> Proposal {
         let text = json::parse(&args.to_string()).expect("JSON");
         let made = self.pad.call(row, &text, vec![]).unwrap_or_else(|e| panic!("{row} {args}: {e}")).clone();
         self.pad.commit_proposal(made.base, &made.id).unwrap_or_else(|e| panic!("{row} {args}: {e}"));
@@ -58,15 +59,23 @@ impl House {
     /// A new figure on the plan, to draw on.
     pub fn figure(&mut self, name: &str) {
         self.call("new_figure", &json!({ "name": name }));
-        let made = self.pad.book().sheets.iter().find(|s| s.head.name == name).expect("the figure").id();
-        self.pad.command(Command::Select { sheet: made.0 }).expect("it opens");
+        self.open(name);
+    }
+
+    /// Goes to a sheet by its name: the next calls draw on it.
+    pub fn open(&mut self, name: &str) {
+        let sheet = self.sheet(name).id();
+        self.pad.command(Command::Select { sheet: sheet.0 }).expect("it opens");
+    }
+
+    pub fn sheet(&self, name: &str) -> &Sheet {
+        self.pad.book().sheets.iter().find(|s| s.head.name == name).unwrap_or_else(|| panic!("no sheet {name}"))
     }
 
     /// A section along a line of the open figure, to draw on: x runs along the line, y up.
     pub fn section(&mut self, name: &str, from: (f64, f64), to: (f64, f64)) {
         self.call("section", &json!({ "from": from, "to": to, "name": name }));
-        let made = self.pad.book().sheets.iter().find(|s| s.head.name == name).expect("the section").id();
-        self.pad.command(Command::Select { sheet: made.0 }).expect("it opens");
+        self.open(name);
     }
 
     fn outline(&mut self, outline: &Outline) -> String {
@@ -74,13 +83,7 @@ impl House {
             Outline::Rect(Rect(w, s, e, n)) => self.call("rectangle", &json!({ "corners": [[w, s], [e, n]] })),
             Outline::Corners(at) => self.call("polyline", &json!({ "refs": at, "closed": true })),
         };
-        made.edits
-            .iter()
-            .find_map(|e| match e {
-                ludwig_book::edit::Edit::Add { id, .. } => Some(id.0.clone()),
-                _ => None,
-            })
-            .expect("a path")
+        path(&made)
     }
 
     /// A solid from level to level, its outline drawn on the open figure: once, or at each offset from there.
@@ -182,15 +185,29 @@ impl House {
 
     /// The book as a file, its section cut by the kernel as the page would: then the page has nothing to add to it.
     pub fn file(&mut self) -> String {
+        self.cut();
+        self.pad.book().to_json()
+    }
+
+    /// Draws every section, elevation and floor plan from the solids; from here on they follow each call.
+    pub fn cut(&mut self) {
         self.pad.follow_with(follower(Box::new(SolidKernel::default())));
         self.pad.follow();
-        self.pad.book().to_json()
     }
 
     /// The rows the calls went through.
     pub fn rows(&self) -> Vec<&str> {
         self.rows.iter().map(String::as_str).collect()
     }
+}
+
+/// The id of the path a call made.
+pub fn path(made: &Proposal) -> String {
+    let id = made.edits.iter().find_map(|e| match e {
+        ludwig_book::edit::Edit::Add { id, .. } => Some(id.0.clone()),
+        _ => None,
+    });
+    id.expect("a path")
 }
 
 /// Where a solid stands that stands once.

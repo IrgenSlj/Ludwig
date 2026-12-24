@@ -10,6 +10,7 @@ mod stairs;
 mod steel;
 mod survey;
 mod views;
+mod villa;
 
 use build::House;
 
