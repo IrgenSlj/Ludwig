@@ -533,26 +533,30 @@ impl FromJson for EdgeInk {
     }
 }
 
+/// The scale of a body: above zero, as an edit has it. A length divided by any other never ends, or draws backwards.
+fn scale(f: &Fields) -> Result<f64, Error> {
+    f.req("scale")
+        .and_then(|k| if k > 0.0 { Ok(k) } else { Err(Error::new("a scale is above zero").in_field("scale")) })
+}
+
 impl FromJson for Body {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         Ok(match f.req("kind")? {
             BodyKind::Stroke => Body::Stroke(Stroke {
                 pressure: f.req("pressure")?,
-                scale: f.req("scale")?,
+                scale: scale(&f)?,
                 samples: f.req("samples")?,
                 guide: f.or("guide", Guide::Hand)?,
                 edge_ink: f.opt("edge_ink")?,
                 stabilization: f.opt("stabilization")?,
                 kept: f.or("kept", Vec::new())?,
             }),
-            BodyKind::Line => Body::Line(Line {
-                vertices: f.req("vertices")?,
-                closed: f.or("closed", false)?,
-                scale: f.req("scale")?,
-            }),
+            BodyKind::Line => {
+                Body::Line(Line { vertices: f.req("vertices")?, closed: f.or("closed", false)?, scale: scale(&f)? })
+            }
             BodyKind::Path => {
-                let mut p = Path::new(read_path(&f)?, f.req("scale")?);
+                let mut p = Path::new(read_path(&f)?, scale(&f)?);
                 if let Some(names) = f.opt("names")? {
                     let own = SpanNames::read(names, f.req("next_name")?, p.count());
                     p.names = own.ok_or_else(|| Error::new("each span needs a name of its own").in_field("names"))?;
@@ -573,7 +577,7 @@ impl FromJson for Body {
                 boundary: f.req("boundary")?,
                 holes: f.or("holes", Vec::new())?,
                 spans: f.or("spans", Vec::new())?,
-                scale: f.req("scale")?,
+                scale: scale(&f)?,
             }),
             BodyKind::Construction => Body::Construction(Construction {
                 at: f.req("at")?,
@@ -610,7 +614,7 @@ impl FromJson for Body {
                     text: f.or("text", String::new())?,
                     number: f.or("number", Number::Typed)?,
                     em: f.req("em")?,
-                    scale: f.req("scale")?,
+                    scale: scale(&f)?,
                 })
             }
             BodyKind::Image => Body::Image(Image { hash: f.req("hash")?, w: f.req("w")?, h: f.req("h")? }),
@@ -618,16 +622,13 @@ impl FromJson for Body {
                 let without = f.or("without", Vec::new())?.into_iter().map(LayerId).collect();
                 let view = View {
                     of: SheetId(f.req("of")?),
-                    scale: f.req("scale")?,
+                    scale: scale(&f)?,
                     without,
                     within: f.opt("within")?,
                     copy: f.or("copy", false)?,
                     mirrored: f.or("mirrored", false)?,
                     fit: Fit { kind: f.opt("type")?, values: f.or("values", Values::default())? },
                 };
-                if view.scale <= 0.0 {
-                    return Err(Error::new("N of 1:N, above zero").in_field("scale"));
-                }
                 if view.within.is_some_and(|r| !r.is_open()) {
                     return Err(Error::new("[least x, least y, most x, most y]").in_field("within"));
                 }
@@ -779,6 +780,7 @@ mod tests {
             "missing field `b`"
         );
         assert_eq!(e(r#"{"kind":"line","scale":1}"#), "missing field `vertices`");
+        assert_eq!(e(r#"{"kind":"line","scale":-1,"vertices":[]}"#), "scale: a scale is above zero");
         assert_eq!(
             e(r#"{"kind":"line","scale":1,"vertices":[[0,0],[1]]}"#),
             "vertices[1]: expected 2 numbers, found 1"

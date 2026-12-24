@@ -12,6 +12,7 @@ use crate::json::names;
 use crate::model::{Fill, Hatch};
 use crate::paint::{Geom, Part, Rgba, colour};
 use crate::pen::{Colour, Opacity, Pen};
+use crate::screen::{cells, sized};
 use crate::{Point2, Vec2};
 use ludwig_math::area::polygon_area;
 use ludwig_plane::snip::Ring;
@@ -259,31 +260,21 @@ fn fibres(h: &Hatch, texture: Texture, mm: f64) -> Vec<(Rgba, f64, Vec<[Point2; 
         Texture::Tissue => (9.0, 5.0, 16.0, 0.22, [Rgba(0x3020_3022), Rgba(0xffff_ff48)]),
     };
     let Some(b) = crate::hit::Bounds::of(h.boundary.iter().copied()) else { return Vec::new() };
-    let size = b.max - b.min;
-    let mut cell = cell * mm;
-    while (size.x / cell + 2.0) * (size.y / cell + 2.0) > CELLS {
-        cell *= 1.5;
-    }
+    let cell = sized(&b, cell * mm, CELLS);
     let mut out = tones.map(|tone| (tone, wide * mm, Vec::new()));
     let part = |v: u32| f64::from(v & 0xffff) / 65_536.0;
-    let mut y = (b.min.y / cell).floor();
-    while y * cell <= b.max.y {
-        let mut x = (b.min.x / cell).floor();
-        while x * cell <= b.max.x {
-            let [u, v, w] = hash3(x as i32 as u32, y as i32 as u32, texture as u32 + 11);
-            let mid = Point2::new((x + part(u)) * cell, (y + part(v)) * cell);
-            let way = Vec2::new(part(u >> 16) - 0.5, part(v >> 16) - 0.5);
-            let l = way.length();
-            if l > 0.0 {
-                let half = way * (mm * lerp(short, long, part(w)) / (2.0 * l));
-                let seg = [mid - half, mid + half];
-                if seg.iter().chain([&mid]).all(|&p| hatch::contains(h, p)) {
-                    out[(w >> 31) as usize].2.push(seg);
-                }
+    for (x, y) in cells(&b, cell) {
+        let [u, v, w] = hash3(x as u32, y as u32, texture as u32 + 11);
+        let mid = Point2::new((f64::from(x) + part(u)) * cell, (f64::from(y) + part(v)) * cell);
+        let way = Vec2::new(part(u >> 16) - 0.5, part(v >> 16) - 0.5);
+        let l = way.length();
+        if l > 0.0 {
+            let half = way * (mm * lerp(short, long, part(w)) / (2.0 * l));
+            let seg = [mid - half, mid + half];
+            if seg.iter().chain([&mid]).all(|&p| hatch::contains(h, p)) {
+                out[(w >> 31) as usize].2.push(seg);
             }
-            x += 1.0;
         }
-        y += 1.0;
     }
     out.into_iter().filter(|(.., segs)| !segs.is_empty()).collect()
 }

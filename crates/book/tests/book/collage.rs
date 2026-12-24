@@ -169,6 +169,18 @@ fn a_piece_is_kept_read_and_refused_like_any_hatch() {
     }
 }
 
+/// A damaged file's scale of -1 counted fibres for ever (found by a night of odd input); so did one too small to divide by,
+/// and a piece so far out that one step along it is lost in rounding.
+#[test]
+fn a_piece_of_no_scale_or_far_out_is_drawn_in_the_end() {
+    let far = square().into_iter().map(|q| q + Vec2::new(1e17, 1e17)).collect::<Vec<_>>();
+    for (boundary, scale) in [(square(), -1.0), (square(), 5e-324), (square(), 0.0), (far, MM)] {
+        for texture in [Texture::Kraft, Texture::News, Texture::Tissue] {
+            drawn(&Hatch { scale, ..piece(boundary.clone(), texture, vec![]) });
+        }
+    }
+}
+
 #[test]
 fn the_drawer_has_every_texture_and_no_colour_twice() {
     let looks = Craft::ALL.map(Craft::look);

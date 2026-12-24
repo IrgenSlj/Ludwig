@@ -67,16 +67,18 @@ fn part(v: u32) -> f64 {
 }
 
 /// The corners of the cells of a grid over a box.
-fn cells(b: &Bounds, cell: f64) -> impl Iterator<Item = (i32, i32)> {
+pub(crate) fn cells(b: &Bounds, cell: f64) -> impl Iterator<Item = (i32, i32)> {
     let to = |v: f64| (v / cell).floor() as i32;
     let us = to(b.min.x)..=to(b.max.x);
     (to(b.min.y)..=to(b.max.y)).flat_map(move |v| us.clone().map(move |u| (u, v)))
 }
 
-/// A cell's size, larger where the print would need too many.
-fn sized(b: &Bounds, mut cell: f64) -> f64 {
+/// A cell's size, larger where the box would need more than about `most`. One of no size at all is as small as can be
+/// first, so that this ends.
+pub(crate) fn sized(b: &Bounds, cell: f64, most: f64) -> f64 {
     let size = b.max - b.min;
-    while (size.x / cell + 2.0) * (size.y / cell + 2.0) > CELLS {
+    let mut cell = cell.max(f64::MIN_POSITIVE);
+    while (size.x / cell + 2.0) * (size.y / cell + 2.0) > most {
         cell *= 1.5;
     }
     cell
@@ -85,7 +87,7 @@ fn sized(b: &Bounds, mut cell: f64) -> f64 {
 /// The dots of a tone: a radius and its places, for each size. One that the stencil cuts off still prints what lies within,
 /// so a row of dots takes all that its middle line, or one a dot's radius to either side, passes through.
 fn dots(rings: &[Vec<Point2>], [from, to]: [Point2; 2], pen: Pen, b: &Bounds, mm: f64) -> Vec<(f64, Vec<Point2>)> {
-    let pitch = sized(b, PITCH * mm);
+    let pitch = sized(b, PITCH * mm, CELLS);
     let [x, y, l] = TURNS[hash3(colour(pen).0 >> 8, 7, 1)[0] as usize % TURNS.len()];
     let (along, run) = (Vec2::new(x / l, y / l), to - from);
     let radius = |i: usize| {
@@ -136,7 +138,7 @@ fn dots(rings: &[Vec<Point2>], [from, to]: [Point2; 2], pen: Pen, b: &Bounds, mm
 
 /// Where dust kept the ink off: small rings that lie wholly in the print.
 fn pinholes(h: &Hatch, b: &Bounds, mm: f64) -> Vec<Vec<Point2>> {
-    let cell = sized(b, 4.5 * mm);
+    let cell = sized(b, 4.5 * mm, CELLS);
     let mut out = Vec::new();
     for (x, y) in cells(b, cell) {
         let [u, v, w] = hash3(x as u32, y as u32, 41);

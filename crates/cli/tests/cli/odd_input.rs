@@ -13,6 +13,7 @@ use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Map, Value, json};
+use std::io::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
@@ -206,7 +207,8 @@ fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
     let out = std::thread::scope(|scope| {
         scope.spawn(move || {
             if wait.recv_timeout(LIMIT) == Err(RecvTimeoutError::Timeout) {
-                eprintln!("no answer in {LIMIT:?}: {what}");
+                // Written past the test harness, which drops what it caught when the process ends here.
+                let _ = writeln!(std::io::stderr(), "no answer in {LIMIT:?}: {what}");
                 std::process::exit(3);
             }
         });
