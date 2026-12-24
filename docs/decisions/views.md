@@ -59,12 +59,27 @@ The index is [DECISIONS.md](../DECISIONS.md).
   page that such a view is placed on changes with it.
 - **Decided without the owner:** the layer "Hidden lines" comes with the first view that shows them, not with the first elevation.
 - **Where what lies beyond can't be drawn** (a ring seen at a slant) the cut stays, and the notice says "shows only its cut" and why.
-- **Speed:** the kernel keeps the views it drew and finds again only the lines over what changed. Four views of the Farnsworth House
-  follow a change in 47 ms, 725 ms before (commit "After a change a view finds again only the lines that lie over it").
+- **Speed:** below, "Every view follows a change at once".
 - **Rejected:** a camera record beside the sheet's own plane: the same plane would be written twice.
 - **Evidence:** `a_view_of_an_older_file_shows_what_a_new_one_does` (book), `what_a_view_is_called_changes_no_line_of_it`,
   `a_section_along_an_openings_side_cuts_what_is_beyond_it` and `a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn` (engine), `kept_view.rs` (drafting), `villa.rs` (cli), `seen/scene.rs`
   (kernel), `tools/pad-check/{section,elevation}.mjs`.
+
+## Every view follows a change at once (V152, VC1, 2026-12-24)
+
+- **Decided without the owner:** the exact lines themselves follow, all views in one step with the change. The plan was to show the solids'
+  own picture at once, cut where the view cuts, and to let the exact lines follow for the views in sight first. With the numbers below
+  there is no wait left for such a picture to fill, and it would have been a second way to draw a section.
+- **How:** the kernel keeps the views it drew. Of a body that changed it compares the faces and edges of the two states: a flat face
+  matters only along the edges that are seen elsewhere, and to what lies between its old depth and its new one. A line wholly
+  behind another on the very same line of the view, as in rows of tiles, is left out from the start. What is found is equal to the
+  bit to a first look.
+- **Measured** in the browser on the Farnsworth House with other programs running, an edge of the floor moved by 10 mm: the plan, the stair section and the
+  south elevation follow in 44 ms, 247 to 255 before; all six drawings in 62 ms, 608 to 680 before. Painting adds about 20 ms. The book opens in
+  0.3 s, 2.5 before (in Node).
+- **Reason to reverse:** a project whose views take more than 100 ms. Then the views in sight go first, and the others follow.
+- **Evidence:** `a_moved_edge_is_looked_at_and_not_the_whole_body`, `a_face_that_comes_nearer_hides_no_more_than_it_did` and the random
+  `a_view_of_shapes_that_change_is_the_view` (kernel); `a_change_reaches_every_drawing_in` (cli, run by hand) measures.
 
 ## A floor plan is cut from the solids (X12, V145, 2026-12-24)
 

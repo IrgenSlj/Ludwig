@@ -9,8 +9,8 @@ export const DRAFTING_GZIP = 632 * 1024;
 export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22), 229,525 with its leaders (F4), 246,175 with ART's looks to print (A5), 297,961 since it moves a laser's cuts by half the beam (A6). */
 export const FILES_GZIP = 304 * 1024;
-/** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22), 345,639 since it hollows, rounds and cuts edges, 368,064 since its edges may be ellipses (2026-12-23). */
-export const SOLID_GZIP = 376 * 1024;
+/** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22), 345,639 since it hollows, rounds and cuts edges, 368,064 since its edges may be ellipses (2026-12-23), 386,091 since a view finds again only what changed of a body (VC1). */
+export const SOLID_GZIP = 388 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
 // A part that stops says what had failed before: it is often why (2026-12-23).

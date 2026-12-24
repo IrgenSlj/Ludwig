@@ -13,7 +13,8 @@ groups of features get one core each now.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: G1**, views with one core. The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
+- **Next step: a first version of the design system page (V165), then G2**, data with one core. G1, views with one core, is done: its receipt is in
+  [the views' decisions](docs/decisions/views.md). The command line and the one-key shortcuts by mode are in (`docs/COMMANDS.md`). **Waiting on the owner:** a look at
   the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -46,7 +47,6 @@ touches (29 for the floor plan; under 12 is the goal), the tests' time, the line
 
 | Group | Now | Done when |
 |---|---|---|
-| G1 Views | Section, elevation and floor plan are three kinds, told apart by yes or no questions | A view is a camera, a cut and a look, in one record. A section shows what lies beyond its cut; hidden lines are off, with a switch in the view; sheets stand in the list of views, a view opens fitted, a new sheet starts at 0, 0. Then VC1; views lay themselves out on a sheet; and FH1 gets its floor plan, section, elevations and issued page |
 | G2 Data | A part has a name, one of twelve kinds and free properties; no material, no layer; a material is only a hatch. Its places are a list without names: take one out and the next takes its number | First each place gets a name that lasts. Then one small record: name, number, kind, material, layer, level, properties; said once for all places, and a place says only what differs. A number knows what it measures (this turns K2e's "a unit is said in the name", whose reason to reverse has come). Size, area, volume and count come from the shape and are never typed; the level is offered from the height. One question, such as "all concrete columns on level 1", serves looks, hatches, lists, print looks, checks and the agent. Cuts filled by material; then FH4 and VC2 |
 | G3 Sizes | Exact lines and dimensions keep the screen's zoom they were drawn at; start values are 10 mm | Exact drawing is in mm on paper, start values follow the drawing's scale; Sketch keeps its feel. Old books open as they were |
 | G4 Commands | One new command touched 29 files | A command says once what it needs, does and answers; the hand, the command line, the agent and the help are made from that. X9, X10, X11 and FH5; many steps in one call, all or nothing; orbit, fit and new sheet as commands; words offered while typing. An agent opens any view freely; a change on a sheet that is not open waits for a yes, a deletion always does. Then T5 and T6 |
@@ -54,13 +54,12 @@ touches (29 for the floor plan; under 12 is the goal), the tests' time, the line
 | G6 Inside | Three pieces of code say what lies inside an outline | `plane` answers for every exact shape. Extrude names its holes; a hatch on a ring with faces that share its edge works |
 | G7 Curves | One arc is described in at least four ways between 2D and 3D | In one. This opens X13, X14's loft and sweep, and K6 |
 
-G1 to G3 change the file, so they come before the inside of `.mies` (O11). After G7 come the small comments that are left, then sections 2 to 5 in order.
+G2 and G3 change the file, so they come before the inside of `.mies` (O11). After G7 come the small comments that are left, then sections 2 to 5 in order.
 
 **The steps the groups take in:**
 
 | Step | Work or gap | Done when |
 |---|---|---|
-| VC1 | A view of the model is a camera, but a section, an elevation and a floor plan are drawn again whole after each change: 370 to 400 ms each on the house (V152) | Four views, such as plan, perspective, section and elevation, follow a change together. The solids' own picture shows it at once, cut where the view cuts; the exact lines follow, only for the parts that changed and the views in sight first. Measured on the house |
 | FH4 | A solid can't be seen through, so the glass house looks closed | A part has a see-through look, told from its material, in 3D and in the drawings; the exact solid stays the same |
 | VC2 | 3D has one look (V153) | A view takes a named look from the same record as a page's print look: faces, see-through, lines and their widths, hidden lines, shade on the ground. Paper, ink and soft colours. **The owner's answers (2026-12-24):** the edges first, and one switch that adds the drawn figures in their place; the first looks are white, see-through, lines only and by element; "by element" goes by any label: kind, material, layer or a property. FH4 is its see-through part |
 | X9 | The book knows 43 kinds of edit, and some no surface can make: nobody can delete a solid but by undo (`DeletePart`), nor use `SetHome` and `Raise`; an agent can't delete, restyle, refill, undo, or hide a page | Rows for them, by hand and by call. **An agent's deletion always waits for a person's yes**, whatever the approval setting; restyling is like any change (V146). A test lists every kind of edit with its row, or the reason it has none. The other way round, nine fields that only a call can set get a way by hand, such as a part's name (`MISSING` in `crates/drafting/tests/drafting/options.rs`) |
