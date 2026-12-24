@@ -7,6 +7,7 @@
 //! paper makes a sticky note. A label is typed the same way and drawn in the lettering once it closes; one with a
 //! character the lettering lacks is kept in the hand's font, and the person is told.
 
+use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Editing, Event, GUIDE, Outcome, Status, Tool, under};
 use crate::{Point2, Vec2};
 use ludwig_book::edit::Edit;
@@ -222,6 +223,15 @@ impl Tool for Writer {
             cell: (o.note.typed && typed::has(&o.note.text)).then_some(typed::PITCH * CAPITAL),
         });
         Status { editing, ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        // Once it is being typed, what to do is known and the hint would lie on the words.
+        Talk::new(match self.writes {
+            _ if self.open.is_some() => "",
+            Writes::Typed => "Click where the line starts, then type · click beside it to finish",
+            _ => "Click where the words start, then type",
+        })
     }
 
     fn latching(&self) -> bool {

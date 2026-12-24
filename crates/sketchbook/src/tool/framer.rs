@@ -3,6 +3,7 @@
 //! drawing stays where it is in the model. Each drag is one edit; while it lasts the paper is shown where it goes
 //! ([`Framing`]) and nothing is committed. An endless sheet has no edges to take.
 
+use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool};
 use crate::gesture::Point;
 use crate::scene::Framing;
@@ -229,6 +230,10 @@ impl Tool for Framer {
 
     fn busy(&self) -> bool {
         self.drag.is_some()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new("Edit paper · drag a corner, an edge or the sheet · Esc ends")
     }
 
     fn latching(&self) -> bool {

@@ -1,0 +1,274 @@
+//! What the tool in hand says (V150): what it wants next, and what can be set of it meanwhile, each setting by the
+//! fields of the command's own call it stands for. The hint beside the key and the command line show the same words.
+//! Tab, a number field and a typed word all reach the tool the same way ([`super::Act`]), so nothing is set twice.
+
+use ludwig_book::json::{Out, ToJson};
+use ludwig_book::model::{Book, SheetId};
+use std::borrow::Cow;
+
+/// Where the tool is asked.
+#[derive(Clone, Copy, Debug)]
+pub struct Where<'a> {
+    pub book: &'a Book,
+    pub sheet: &'a SheetId,
+    /// The parts show as solids here, and one is picked itself.
+    pub solids: bool,
+}
+
+/// What a tool says.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Talk {
+    /// What it wants next; empty where there is nothing to say.
+    pub wants: Cow<'static, str>,
+    pub settings: Vec<Setting>,
+}
+
+/// One thing that can be set of the tool.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Setting {
+    /// The fields of the command's call it stands for: a way of drawing stands for several.
+    pub fields: &'static [&'static str],
+    pub name: &'static str,
+    pub value: Val,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Val {
+    /// On or off, which Tab turns over.
+    Is(bool),
+    /// The same, for what is in progress alone: the next line begins without it.
+    Now(bool),
+    /// One of several ways, each typed by its own name; Tab takes the next.
+    Way(usize, &'static [&'static str]),
+    /// One of the book's own things, the same way.
+    Of(usize, Vec<String>),
+    /// A number, which a number typed sets.
+    Number(Number),
+    /// Something it can do now: the line in progress closes.
+    Does,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Number {
+    /// None while it is not set or what was typed is none.
+    pub now: Option<f64>,
+    pub least: Option<f64>,
+    pub unit: Unit,
+    /// With nothing typed the pointer says.
+    pub pointer: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unit {
+    /// In sheet units.
+    Length,
+    /// In degrees.
+    Angle,
+    /// How many: a whole number.
+    Count,
+    /// The N of 1:N.
+    Scale,
+}
+
+impl Number {
+    const fn new(now: Option<f64>, least: Option<f64>, unit: Unit) -> Self {
+        Self { now, least, unit, pointer: false }
+    }
+
+    pub const fn length(now: Option<f64>) -> Self {
+        Self::new(now, Some(0.0), Unit::Length)
+    }
+
+    pub const fn angle(now: Option<f64>) -> Self {
+        Self::new(now, None, Unit::Angle)
+    }
+
+    pub const fn count(now: Option<f64>, least: u32) -> Self {
+        Self::new(now, Some(least as f64), Unit::Count)
+    }
+
+    pub const fn scale(now: Option<f64>) -> Self {
+        Self::new(now, Some(0.0), Unit::Scale)
+    }
+
+    /// The same, with the pointer saying it while nothing is typed.
+    pub const fn or_pointer(self) -> Self {
+        Self { pointer: true, ..self }
+    }
+
+    /// Whether it can be `n`.
+    pub fn takes(&self, n: f64) -> bool {
+        n.is_finite() && self.least.is_none_or(|l| n >= l) && (self.unit != Unit::Count || n.fract() == 0.0)
+    }
+}
+
+/// A word the tool knows: one of its settings, or one way of it.
+pub type Word = (usize, Option<usize>);
+
+impl Talk {
+    pub fn new(wants: impl Into<Cow<'static, str>>) -> Self {
+        Self { wants: wants.into(), settings: Vec::new() }
+    }
+
+    /// The same, and which of several things under the pointer is meant.
+    pub fn of_several(mut self, choice: Option<[usize; 2]>) -> Self {
+        if let Some([i, of]) = choice {
+            let stop = if self.wants.is_empty() { "" } else { " · " };
+            self.wants = format!("{}{stop}{} of {of} · Tab for the next", self.wants, i + 1).into();
+        }
+        self
+    }
+
+    fn with(mut self, fields: &'static [&'static str], name: &'static str, value: Val) -> Self {
+        self.settings.push(Setting { fields, name, value });
+        self
+    }
+
+    pub fn is(self, fields: &'static [&'static str], name: &'static str, on: bool) -> Self {
+        self.with(fields, name, Val::Is(on))
+    }
+
+    pub fn now(self, fields: &'static [&'static str], name: &'static str, on: bool) -> Self {
+        self.with(fields, name, Val::Now(on))
+    }
+
+    pub fn way(
+        self,
+        fields: &'static [&'static str],
+        name: &'static str,
+        on: usize,
+        ways: &'static [&'static str],
+    ) -> Self {
+        self.with(fields, name, Val::Way(on, ways))
+    }
+
+    pub fn of(self, fields: &'static [&'static str], name: &'static str, on: usize, names: Vec<String>) -> Self {
+        self.with(fields, name, Val::Of(on, names))
+    }
+
+    pub fn number(self, fields: &'static [&'static str], name: &'static str, number: Number) -> Self {
+        self.with(fields, name, Val::Number(number))
+    }
+
+    pub fn does(self, fields: &'static [&'static str], name: &'static str) -> Self {
+        self.with(fields, name, Val::Does)
+    }
+
+    /// Every word it knows: the settings by name, and each way by its own.
+    fn words(&self) -> impl Iterator<Item = (Word, &str)> {
+        self.settings.iter().enumerate().flat_map(|(i, s)| {
+            let ways: Vec<&str> = match &s.value {
+                Val::Way(_, ways) => ways.to_vec(),
+                Val::Of(_, names) => names.iter().map(String::as_str).collect(),
+                _ => Vec::new(),
+            };
+            let ways = ways.into_iter().enumerate().map(move |(j, way)| ((i, Some(j)), way));
+            std::iter::once(((i, None), s.name)).chain(ways)
+        })
+    }
+
+    /// What a typed word means here: a name in full, or its first letters where only one name begins so.
+    pub fn find(&self, typed: &str) -> Option<Word> {
+        let word = plain(typed);
+        if word.is_empty() {
+            return None;
+        }
+        if let Some((w, _)) = self.words().find(|(_, name)| plain(name) == word) {
+            return Some(w);
+        }
+        let mut near = self.words().filter(|(_, name)| plain(name).starts_with(&word));
+        let first = near.next()?;
+        near.next().is_none().then_some(first.0)
+    }
+
+    /// The fewest letters that mean `word`.
+    pub fn short(&self, word: Word) -> String {
+        let Some((_, name)) = self.words().find(|(w, _)| *w == word) else { return String::new() };
+        let mut short = String::new();
+        for c in plain(name).chars() {
+            short.push(c);
+            if self.find(&short) == Some(word) {
+                break;
+            }
+        }
+        short
+    }
+}
+
+/// A name as it is compared: letters and digits alone, in lower case, so that two words can be typed as one. Letters
+/// past ASCII stay as they are, as the tables of their cases are larger than the whole line.
+pub(crate) fn plain(name: &str) -> String {
+    name.chars().filter(|c| c.is_ascii_alphanumeric() || !c.is_ascii()).map(|c| c.to_ascii_lowercase()).collect()
+}
+
+/// A setting with the letters it is typed by, as the page reads it.
+struct Shown<'a>(&'a Talk, usize);
+struct Way<'a>(&'a Talk, usize, usize, &'a str);
+
+impl ToJson for Way<'_> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("name", &self.3).field("short", &self.0.short((self.1, Some(self.2))));
+    }
+}
+
+impl ToJson for Shown<'_> {
+    fn write(&self, out: &mut Out) {
+        let Self(talk, i) = *self;
+        let s = &talk.settings[i];
+        let mut o = out.obj();
+        o.field("name", &s.name).field("short", &talk.short((i, None)));
+        match &s.value {
+            Val::Is(on) | Val::Now(on) => {
+                o.field("is", on);
+            }
+            Val::Way(on, ways) => {
+                let ways: Vec<Way> = ways.iter().enumerate().map(|(j, name)| Way(talk, i, j, name)).collect();
+                o.field("on", on).field("ways", &ways);
+            }
+            Val::Of(on, names) => {
+                let ways: Vec<Way> = names.iter().enumerate().map(|(j, name)| Way(talk, i, j, name)).collect();
+                o.field("on", on).field("ways", &ways);
+            }
+            Val::Number(n) => {
+                let unit = match n.unit {
+                    Unit::Length => "length",
+                    Unit::Angle => "angle",
+                    Unit::Count => "count",
+                    Unit::Scale => "scale",
+                };
+                o.field("number", &n.now).field("least", &n.least).field("unit", &unit).field("pointer", &n.pointer);
+            }
+            Val::Does => {}
+        }
+    }
+}
+
+impl ToJson for Talk {
+    fn write(&self, out: &mut Out) {
+        let settings: Vec<Shown> = (0..self.settings.len()).map(|i| Shown(self, i)).collect();
+        out.obj().field("wants", &self.wants.as_ref()).field("settings", &settings);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_setting_is_known_by_its_name_or_its_first_letters() {
+        let talk =
+            Talk::new("Pick").way(&["way"], "Way", 0, &["Three points", "Three tangents"]).is(&["t"], "Torn", true);
+        assert_eq!(talk.find("Three points"), Some((0, Some(0))));
+        assert_eq!((talk.find("three"), talk.find("th")), (None, None), "two begin so");
+        assert_eq!((talk.short((0, Some(0))), talk.short((0, Some(1)))), ("threep".into(), "threet".into()));
+        assert_eq!((talk.find("to"), talk.short((1, None))), (Some((1, None)), "to".into()));
+        assert_eq!(talk.find(" · "), None);
+    }
+
+    #[test]
+    fn a_number_is_held_to_what_it_counts() {
+        let sides = Number::count(Some(6.0), 3);
+        assert!(sides.takes(3.0) && !sides.takes(2.0) && !sides.takes(4.5) && !sides.takes(f64::NAN));
+        assert!(Number::angle(None).takes(-90.5) && !Number::length(None).takes(-1.0));
+    }
+}

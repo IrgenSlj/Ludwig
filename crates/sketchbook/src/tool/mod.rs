@@ -20,6 +20,7 @@ mod polyline;
 mod region;
 mod select;
 mod sweeper;
+pub mod talk;
 pub(crate) mod writer;
 
 pub use compass::Compass;
@@ -411,6 +412,11 @@ pub trait Tool {
 
     fn status(&self) -> Status {
         Status::default()
+    }
+
+    /// What it wants next and what can be set of it, in the words a person reads ([`talk`]).
+    fn talk(&self, _at: &talk::Where) -> talk::Talk {
+        talk::Talk::default()
     }
 
     /// The items the tool has selected, handed to the tool that takes its place.

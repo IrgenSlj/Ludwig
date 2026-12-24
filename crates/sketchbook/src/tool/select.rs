@@ -8,6 +8,7 @@
 //! is one undo step. The selection is outlined in the draft and lives only in
 //! the tool: undo drops what no longer exists.
 
+use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit::Edit;
@@ -339,6 +340,14 @@ impl Tool for Select {
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
         Status { selected: self.selected.len(), choice, ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        let talk = match self.selected.len() {
+            0 => Talk::default(),
+            n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
+        };
+        talk.of_several(self.status().choice)
     }
 
     fn latching(&self) -> bool {

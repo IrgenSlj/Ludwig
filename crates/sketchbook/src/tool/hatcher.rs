@@ -5,6 +5,7 @@
 //! the regions around the pointer, smallest first ([`Region::around`]). The pattern comes from the style, the
 //! colour and density from the pen.
 
+use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Event, Outcome, Region, Status, Tool};
 use crate::Point2;
 use ludwig_book::edit::Edit;
@@ -156,6 +157,10 @@ impl Tool for Hatcher {
     fn status(&self) -> Status {
         let n = self.around.len();
         Status { choice: (n > 1).then_some([self.choice, n]), ..Status::default() }
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::default().of_several(self.status().choice)
     }
 
     fn aided(&self) -> bool {

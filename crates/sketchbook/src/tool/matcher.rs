@@ -5,6 +5,7 @@
 //! on empty paper or on the item it took from, or Escape, lets the style go, and the next tap takes again. The item
 //! it took from is outlined while it holds the style.
 
+use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
@@ -118,6 +119,13 @@ impl Tool for Matcher {
 
     fn busy(&self) -> bool {
         self.taken.is_some()
+    }
+
+    fn talk(&self, _at: &Where) -> Talk {
+        Talk::new(match self.taken {
+            None => "Click what to take the look from",
+            Some(_) => "Click each thing to give it to · Esc lets it go",
+        })
     }
 
     fn latching(&self) -> bool {
