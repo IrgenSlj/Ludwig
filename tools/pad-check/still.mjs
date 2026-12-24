@@ -23,7 +23,7 @@ const list = () => {
 };
 const group = () => {
   const r = [...document.querySelectorAll('#tools .key')].find((k) => k.dataset.hue === 'draw').getBoundingClientRect();
-  return [r.left + r.width / 2, r.top + r.height / 2, r.right];
+  return [r.left + r.width / 2, r.top + r.height / 2];
 };
 
 try {
@@ -48,7 +48,7 @@ try {
 
   // A list comes by itself after a second, and the way to its far corner takes longer than it waits for one that left.
   await tab.size(1200, 900);
-  const [x, y, right] = await on(tab, group);
+  const [x, y] = await on(tab, group);
   const rest = async () => {
     await tab.mouse('mouseMoved', 600, 500);
     await until(tab, list, (l) => !l, 'still: no list is open');
@@ -56,13 +56,20 @@ try {
     return until(tab, list, Boolean, 'still: a list opens by itself');
   };
   const [left, top] = await rest();
-  const steps = 12;
-  for (let i = 1; i <= steps; i++) {
-    const [a, b] = [x + ((left - 3 - x) * i) / steps, y + ((top + 4 - y) * i) / steps];
-    await tab.mouse('mouseMoved', a, b);
-    if (a > right) await wait(120);
-  }
-  check(await on(tab, list), 'still: the list is open when a slow, slanted move comes to it');
+  // The page sends itself the moves: it then takes them and its own timer in the order they are due, on a slow computer too
+  // (2026-12-24: a move through the browser's driver took longer than the list waits).
+  const stays = await on(tab, async (from, to) => {
+    const steps = 12, key = document.elementFromPoint(...from).closest('.key'), edge = key.getBoundingClientRect().right;
+    let out = false;
+    for (let i = 1; i <= steps; i++) {
+      const [clientX, clientY] = from.map((a, k) => a + ((to[k] - a) * i) / steps);
+      if (!out && clientX > edge) out = key.dispatchEvent(new PointerEvent('pointerleave', { clientX, clientY, pointerType: 'mouse' }));
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX, clientY, pointerType: 'mouse' }));
+      if (out) await new Promise((ok) => setTimeout(ok, 120));
+    }
+    return out && document.getElementById('column').classList.contains('on');
+  }, [x, y], [left - 3, top + 4]);
+  check(stays, 'still: the list is open when a slow, slanted move comes to it');
   await rest();
   await tab.mouse('mouseMoved', 600, 850);
   await tab.mouse('mouseMoved', 700, 880);

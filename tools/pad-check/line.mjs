@@ -41,7 +41,8 @@ try {
   await tab.key('Escape');
   await until(tab, offers, (s) => !s.length, 'line: Esc clears the word and what it offered');
   await type('rec');
-  await until(tab, offers, (s) => s[0] === 'Rectangle REC', 'line: letters offer the commands that begin so');
+  // The whole list, for after the first letter it stands in two rows, and a press aimed at the upper one misses (2026-12-24).
+  await until(tab, offers, (s) => s.join() === 'Rectangle REC', 'line: letters offer the commands that begin so');
   const first = await box('#line .options button');
   await tab.click((first.left + first.right) / 2, (first.top + first.bottom) / 2);
   await until(tab, tool, (s) => s === 'rectangle', 'line: a press on an offer starts it');

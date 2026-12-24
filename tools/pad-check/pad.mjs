@@ -150,7 +150,7 @@ pad.command({ do: 'pick', tool: 'template' });
 pad.command({ do: 'pick', tool: 'compass' });
 look();
 check(sound(desk.bodies.get(6) || []), 'the template has a sound body');
-check(desk.poses?.length === 2, 'two instruments lie on the desk');
+check(desk.poses?.length === 1 && desk.poses[0].code === 6, 'the template takes the rule\'s place on the desk');
 check(pad.chrome().tool === 'compass', 'the compass is a tool in hand');
 pad.command({ do: 'pick', tool: 'rule' });
 check(pad.chrome().current === 'rule', 'the rule picked again has the turn');
