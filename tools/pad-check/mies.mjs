@@ -24,6 +24,16 @@ const save = () => new Promise((ok) => {
   };
   window.pad.chrome.file.download();
 });
+/** Whether the newest book the browser keeps names this picture. */
+const kept = (hash) =>
+  new Promise((ok, no) => {
+    const r = indexedDB.open('ludwig.books');
+    r.onerror = () => no(r.error);
+    r.onsuccess = () => {
+      const all = r.result.transaction('versions').objectStore('versions').getAll();
+      all.onsuccess = () => (r.result.close(), ok(JSON.stringify(all.result.at(-1) ?? '').includes(hash)));
+    };
+  });
 const names = () => window.pad.pad.chrome().pictures;
 const book = () => window.pad.pad.book();
 const parts = async ({ parts }) => Object.fromEntries(await Promise.all(parts.map(async ({ name, blob }) => [name, `${blob.type} ${Buffer.from(await blob.arrayBuffer()).toString('hex')}`])));
@@ -49,7 +59,9 @@ try {
     check(JSON.stringify(await parts(file)) === JSON.stringify(want), `${when} the picture and the unknown part are saved again: ${JSON.stringify(await parts(file))}`);
   };
   await again('at once');
-  await wait(900); // the page keeps the book 400 ms after a change
+  // The browser keeps the book a moment after a change.
+  for (let i = 0; i < 200 && !(await on(tab, kept, hash)); i++) await wait(50);
+  check(await on(tab, kept, hash), 'the browser keeps the book with its picture');
   await tab.open(url('ludwig'));
   await ready(tab);
   await again('after a reload');

@@ -8,7 +8,8 @@ export const TYPE = 'application/x-mies';
 
 export class Mies {
   /**
-   * `files` is the files module, `pictures` the kept pictures, `named()` the hashes of those the open book names. `name` is
+   * `files` is the files module, `pictures` the kept pictures, `named()` the hashes of those the open book names, as
+   * the session knows them: what was drawn last may be older. `name` is
    * what the browser keeps the book under; none where a program keeps its file, which then has the parts too.
    */
   constructor({ files, pictures, named, name }) {

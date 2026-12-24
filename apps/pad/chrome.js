@@ -92,7 +92,7 @@ export class Chrome {
     const mark = () => this.el.rail.querySelector('.mark');
     this.file = new FileMenu($('#file'), {
       pad, files: on.files, step: on.step, send, toast, canvas, settings: (at) => this.settings.toggle(at),
-      drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => this.state?.pictures ?? [], name: on.book }), shown: on.shown, saved: on.saved, key: mark,
+      drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => pad.chrome().pictures, name: on.book }), shown: on.shown, saved: on.saved, key: mark,
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });
     this.writer = new Writer($('#note'), send);
