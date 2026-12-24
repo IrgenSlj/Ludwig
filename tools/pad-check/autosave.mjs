@@ -14,6 +14,7 @@ let former = originalBook; // the copy an earlier build kept beside the settings
 let left = null; // what a page wrote on leaving
 let writes = 0;
 let full = false;
+let gone = false; // the page goes while its save is written: it lands, and nobody hears of it
 let inaccessible = false;
 const reports = [];
 const autosave = () => new BookAutosave({
@@ -27,6 +28,7 @@ const autosave = () => new BookAutosave({
       if (slot && slot.n >= n) throw new DOMException('Taken', 'ConstraintError');
       slot = { n, book };
       writes++;
+      if (gone) await new Promise(() => {});
     },
   },
   former: { read: () => former, clear: () => (former = null) },
@@ -105,6 +107,29 @@ const next = autosave();
 check(await next.restore(load) && savePad.book() === lastBook, 'the next page opens what was left');
 await next.flush();
 check(slot.n === 21 && slot.book === lastBook && left === null, 'and saves it as the next version');
+
+// A page that is left while an older save is still being written: that one lands, and what came after it is newer.
+const hurried = autosave();
+await hurried.restore(load);
+savePad.command({ do: 'new_sheet', kind: 'paper', name: 'Being written' });
+hurried.change();
+gone = true;
+hurried.flush();
+gone = false;
+check(hurried.leave() && left === `22 ${savePad.book()}`, 'a book being written is kept under the number it is written as');
+savePad.command({ do: 'new_sheet', kind: 'paper', name: 'Drawn while writing' });
+hurried.change();
+const newest = savePad.book();
+hurried.flush();
+check(hurried.leave() && slot.n === 22 && slot.book !== newest, 'the page is left with the older save landed');
+savePad.command({ do: 'load', book: originalBook });
+const after = autosave();
+check(await after.restore(load) && savePad.book() === newest, 'the next page opens what was drawn last, not the save before it');
+await after.flush();
+check(slot.n === 23 && slot.book === newest && left === null, 'and saves it');
+slot = { n: 21, book: lastBook };
+savePad.command({ do: 'load', book: lastBook });
+
 for (const stale of [`21 ${originalBook}`, '99 {"format":"ludwig.sketch/99"}']) {
   left = stale;
   await autosave().restore(load);

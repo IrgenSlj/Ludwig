@@ -107,8 +107,10 @@ export class BookAutosave {
   /** The page is about to go: keeps what is not saved yet. False when it can't, so the browser asks. */
   leave() {
     if (this.paused || !(this.dirty || this.saving)) return true;
+    // What changed during a write is newer than the version that may still land after the page is gone.
+    const n = this.n + (this.saving && this.dirty ? 2 : 1);
     try {
-      this.last.write(`${this.n + 1} ${this.snapshot()}`);
+      this.last.write(`${n} ${this.snapshot()}`);
       return true;
     } catch {
       return false;

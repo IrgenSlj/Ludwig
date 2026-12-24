@@ -183,6 +183,7 @@ one book the first to save has it and the other pauses and says so. The settings
 about 5.2 million characters for the whole site: about 577 one-second pen strokes. An earlier copy there opens, and goes
 once a book has read back from the database. The database does not finish a large write for a page that is gone, so on
 leaving, an unsaved book is also written there at once; if it does not fit, the browser asks before it closes the page.
+It carries the number its version would have: one more than a save still being written, which may land after the page.
 `tools/pad-check/store.mjs` checks all of this in a real browser.
 
 When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference. Test
