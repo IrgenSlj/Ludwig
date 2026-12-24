@@ -4,6 +4,7 @@
 
 use super::places::FORMS;
 use super::{Pad, PadError};
+use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::plain;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_ops::modes::Mode;
@@ -230,6 +231,9 @@ impl Pad {
 
     /// Those of `here` that everyday words mean, the likeliest first.
     fn meant(text: &str, here: &[Named], most: usize) -> Vec<Named> {
+        if !LUDWIG {
+            return Vec::new();
+        }
         let rows: Vec<_> = here.iter().map(|n| n.row).collect();
         let found = table::search(text, &rows, most);
         found.iter().filter_map(|row| here.iter().find(|n| n.row.id == row.id)).copied().collect()

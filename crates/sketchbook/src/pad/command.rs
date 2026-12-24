@@ -6,6 +6,7 @@
 use super::mode::{ModeState, OwnMode};
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
+use crate::tool::catalogue::LUDWIG;
 use crate::tool::{Act, Style};
 use crate::{Point2, Vec2};
 use ludwig_book::collage::Craft;
@@ -463,7 +464,6 @@ impl Pad {
             Command::Load { book } => self.load(&book)?,
             Command::Open { book } => self.open(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
-            Command::NewFigure { name } => self.new_figure(name)?,
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);
@@ -478,15 +478,38 @@ impl Pad {
                 self.sheet_state(&sheet, hidden, locked, opacity)?
             }
             Command::Look { sheet, restyle } => self.restyle(&sheet, restyle)?,
-            Command::Title { sheet, title } => {
-                self.title_sheet(&sheet, title)?;
-            }
             Command::Scale { sheet, n } => self.rescale(&sheet, n)?,
             Command::Step { by } => self.step(by > 0),
             Command::Calibrate { px_per_mm } => self.calibrate(px_per_mm)?,
             Command::Prefs { prefs } => self.take_prefs(*prefs),
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
+            drawing @ (Command::NewFigure { .. }
+            | Command::Title { .. }
+            | Command::NewLayer { .. }
+            | Command::SetLayer { .. }
+            | Command::DeleteLayer { .. }
+            | Command::LeaveOut { .. }
+            | Command::PickLayer { .. }
+            | Command::Row { .. }
+            | Command::Answer { .. }
+            | Command::TouchPrint { .. }) => {
+                if !LUDWIG {
+                    return Err(PadError::Invalid("the pad alone has no figures, layers or rows"));
+                }
+                self.exec_drawing(drawing)?
+            }
+        }
+        Ok(())
+    }
+
+    /// The commands only Ludwig's own page sends; the pad alone is built without them.
+    fn exec_drawing(&mut self, cmd: Command) -> Result<(), PadError> {
+        match cmd {
+            Command::NewFigure { name } => self.new_figure(name)?,
+            Command::Title { sheet, title } => {
+                self.title_sheet(&sheet, title)?;
+            }
             Command::NewLayer { name } => self.new_layer(name)?,
             Command::SetLayer { layer, change } => self.set_layer(&layer, change)?,
             Command::DeleteLayer { layer } => self.delete_layer(&layer)?,
@@ -495,6 +518,7 @@ impl Pad {
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
+            _ => unreachable!("`exec` carries out every other command"),
         }
         Ok(())
     }

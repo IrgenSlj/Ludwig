@@ -17,7 +17,8 @@ workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-ludwig-sketchbook = { path = "../sketchbook" }
+# The pad alone; the drafting tools bring what Ludwig has besides.
+ludwig-sketchbook = { path = "../sketchbook", default-features = false }
 # Without its region search: the page's analysis module answers through two imports.
 ludwig-drafting = { path = "../drafting", optional = true, default-features = false }
 

@@ -6,7 +6,7 @@ use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
-use crate::tool::catalogue::Control;
+use crate::tool::catalogue::{Control, LUDWIG};
 use ludwig_book::collage::Craft;
 use ludwig_book::dash;
 use ludwig_book::facts::Question;
@@ -153,7 +153,7 @@ impl SheetView {
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
-            lists: if page && h.rect.is_some() {
+            lists: if LUDWIG && page && h.rect.is_some() {
                 let mut all = list::kinds(book);
                 all.extend(h.lists.iter().map(|l| l.of.clone()).filter(|of| !all.contains(of)).collect::<Vec<_>>());
                 let on = |of: &Question| h.lists.iter().any(|l| l.of == *of);

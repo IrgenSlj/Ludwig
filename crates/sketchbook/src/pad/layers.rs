@@ -4,7 +4,7 @@
 
 use super::Pad;
 use super::command::{PadError, Tint};
-use crate::tool::catalogue::{Control, Entry};
+use crate::tool::catalogue::{Control, Entry, LUDWIG};
 use crate::tool::{Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
@@ -251,7 +251,7 @@ impl Pad {
 
     /// What the list shows; `None` in the pad.
     pub(super) fn layers_view(&self) -> Option<LayersView> {
-        if self.mode == Mode::Sketch {
+        if !LUDWIG || self.mode == Mode::Sketch {
             return None;
         }
         let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
