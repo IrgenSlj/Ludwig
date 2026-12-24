@@ -9,6 +9,7 @@
 
 use crate::operator::{Operation, carry_selection, rotation, scale};
 use crate::refs::{self, Curves, Fault, Ref, TOL};
+use crate::solids;
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
@@ -49,6 +50,14 @@ pub(crate) fn smooth_curve(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Strin
 }
 
 fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
+    if matches!(op, Operation::Move | Operation::Copy | Operation::Rotate) {
+        let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
+        match (given("items"), given("parts")) {
+            (true, false) => {}
+            (false, true) => return solids::call(args, cx, op),
+            _ => return Err("give `items`, or `parts` for solids".into()),
+        }
+    }
     let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
     let edits = carry_selection(cx, &items, &motion, copy).map_err(why)?;
     // The hand picks a whole group; a call carries what it names.
@@ -72,13 +81,27 @@ pub(crate) fn two(f: &Fields, curves: &Curves, key: &str) -> Result<[Point2; 2],
 fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<ItemId>, bool), Error> {
     let f = Fields::of(args)?;
     let names: Vec<String> = f.req("items")?;
-    let curves = curves(cx);
+    if op == Operation::Scale
+        && let Value::Obj(fields) = args
+        && fields.iter().any(|(key, _)| !matches!(&**key, "items" | "base" | "factor"))
+    {
+        return Err(Error::new("uniform scale accepts items, base and one factor"));
+    }
+    let (motion, copy) = motion(&f, &curves(cx), op)?;
+    Ok((motion, names.into_iter().map(ItemId).collect(), copy))
+}
+
+/// What refuses a turn that is none.
+pub(crate) const TURN: &str = "angle must be finite and differ from a full turn";
+
+/// The motion the call's points and numbers tell, and whether what it carries is a copy.
+pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Motion, bool), Error> {
     let resolve =
         |key| curves.resolve(&f.req(key)?, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key));
     if op == Operation::Align {
-        let motion = Motion::aligned(two(&f, &curves, "points")?, two(&f, &curves, "onto")?, f.or("fit", false)?, TOL)
+        let motion = Motion::aligned(two(f, curves, "points")?, two(f, curves, "onto")?, f.or("fit", false)?, TOL)
             .map_err(|_| Error::new("two distinct points go onto two distinct points"))?;
-        return Ok((motion, names.into_iter().map(ItemId).collect(), false));
+        return Ok((motion, false));
     }
     let base = resolve("base")?;
     let mut copy = op == Operation::Copy;
@@ -91,24 +114,16 @@ fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<I
             }
             Motion::moved(to - base)
         }
-        Operation::Rotate => rotation(base, f.req("degrees")?)
-            .ok_or_else(|| Error::new("angle must be finite and differ from a full turn"))?,
+        Operation::Rotate => rotation(base, f.req("degrees")?).ok_or_else(|| Error::new(TURN))?,
         Operation::Mirror => {
             copy = f.or("copy", false)?;
             Motion::mirrored(base, resolve("target")?, TOL)
                 .map_err(|_| Error::new("mirror axis needs two distinct points in model space"))?
         }
-        Operation::Scale => {
-            if let Value::Obj(fields) = args
-                && fields.iter().any(|(key, _)| !matches!(&**key, "items" | "base" | "factor"))
-            {
-                return Err(Error::new("uniform scale accepts items, base and one factor"));
-            }
-            scale(base, f.req("factor")?)
-                .ok_or_else(|| Error::new("scale factor must be finite, positive and different from one"))?
-        }
+        Operation::Scale => scale(base, f.req("factor")?)
+            .ok_or_else(|| Error::new("scale factor must be finite, positive and different from one"))?,
     };
-    Ok((motion, names.into_iter().map(ItemId).collect(), copy))
+    Ok((motion, copy))
 }
 
 pub fn move_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {

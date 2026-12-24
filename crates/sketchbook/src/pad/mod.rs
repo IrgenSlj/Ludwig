@@ -564,6 +564,9 @@ impl Pad {
         if let Some(why) = self.blocked() {
             return self.refuse(why);
         }
+        if matches!(act, Act::Part(_)) && self.takes_solid(act) {
+            return;
+        }
         let out = self.tell(act);
         self.apply(out);
         if matches!(act, Act::Cycle) {

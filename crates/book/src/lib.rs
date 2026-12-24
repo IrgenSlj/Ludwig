@@ -35,7 +35,7 @@ pub mod dimension;
 pub mod dress;
 pub mod dxf;
 pub mod edit;
-mod extent;
+pub mod extent;
 pub mod eye;
 pub mod facts;
 pub mod family;

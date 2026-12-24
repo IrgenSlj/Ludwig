@@ -37,6 +37,7 @@ mod laser;
 mod lay_out;
 mod layers;
 mod move_edge;
+mod move_solid;
 mod new_page;
 mod offset;
 mod open_book;

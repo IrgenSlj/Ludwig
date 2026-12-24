@@ -1,0 +1,231 @@
+//! Solids moved, turned and copied (PLAN OC10a): one, several or all of a name, by hand and by one call. No line of a figure
+//! changes, what a solid is made with goes along, and a copy is a solid of its own under a name of its own.
+
+use crate::rig::Rig;
+use crate::rig::framed::{framed, sid};
+use ludwig_book::frame::Frame;
+use ludwig_book::json;
+use ludwig_book::model::Part;
+use ludwig_book::{Point2, Point3, Vec3};
+use ludwig_sketchbook::pad::{Request, Steps};
+
+fn propose(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
+    let ask = Request { id: row.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
+    r.pad.propose(ask).map(|_| ()).map_err(|e| e.to_string())
+}
+
+fn commit(r: &mut Rig) {
+    let id = r.pad.proposal().unwrap().id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).unwrap();
+}
+
+/// Runs the row and says what it told the person.
+fn call(r: &mut Rig, row: &str, args: &str) -> String {
+    propose(r, row, args).unwrap();
+    let said = r.pad.proposal().unwrap().summary(row, "Frame");
+    commit(r);
+    said
+}
+
+fn live(r: &Rig) -> Vec<&Part> {
+    r.pad.book().parts.iter().filter(|p| !p.meta.deleted).collect()
+}
+
+fn names(r: &Rig) -> Vec<&str> {
+    live(r).iter().map(|p| &*p.def.name).collect()
+}
+
+/// Where the figure's origin and a point 100 along it stand, in the first place of the `n`-th solid.
+fn stands(r: &Rig, n: usize) -> [Point3; 2] {
+    let frame = &live(r)[n].def.places[0].frame;
+    [Point2::new(0.0, 0.0), Point2::new(100.0, 0.0)].map(|p| frame.to_world(p).unwrap())
+}
+
+fn at(x: f64, y: f64) -> [Point3; 2] {
+    [Point3::new(x, y, 0.0), Point3::new(x + 100.0, y, 0.0)]
+}
+
+fn near(got: [Point3; 2], want: [Point3; 2]) {
+    assert!(got.iter().zip(want).all(|(a, b)| a.distance(b) < 1e-9), "{got:?} {want:?}");
+}
+
+fn lines(r: &Rig) -> String {
+    let sheet = r.pad.book().sheet(&sid("frame")).unwrap();
+    format!("{:?}", sheet.live().map(|i| (&i.meta.id, &i.body, &i.place)).collect::<Vec<_>>())
+}
+
+/// A leaf 1200 by 1450, cut by a round hole, and two posts beside it that have one name.
+fn rig() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    call(&mut r, "extrude", r#"{"outline":"outline","depth":90,"holes":[],"name":"Leaf"}"#);
+    for (x, name) in [(600.0, "Hole"), (2000.0, "Post"), (3000.0, "Post")] {
+        call(&mut r, "circle", &format!(r#"{{"center":[{x},0],"radius":50}}"#));
+        let round = r.pad.book().sheet(&sid("frame")).unwrap().live().last().unwrap().meta.id.clone();
+        call(&mut r, "extrude", &format!(r#"{{"outline":"{round}","depth":500,"name":"{name}"}}"#));
+    }
+    let (leaf, hole) = (live(&r)[0].id(), live(&r)[1].id());
+    call(&mut r, "subtract", &format!(r#"{{"part":"{}","with":["{}"]}}"#, leaf.0, hole.0));
+    r
+}
+
+#[test]
+fn a_call_moves_solids_by_name_with_what_they_are_made_with_and_no_line() {
+    let mut r = rig();
+    let before = lines(&r);
+    let said = call(&mut r, "move", r#"{"parts":["Leaf","Post"],"base":[0,0],"target":[500,-20]}"#);
+    assert!(said.contains("moves 3 solids: Leaf, Post"), "{said}");
+    assert!(said.contains("changes 4 solids") && !said.contains("changes the solid"), "told in one breath: {said}");
+    assert_eq!(names(&r), ["Leaf", "Hole", "Post", "Post"]);
+    for n in 0..4 {
+        near(stands(&r, n), at(500.0, -20.0));
+    }
+    assert_eq!(lines(&r), before);
+    r.cmd(r#"{"do":"undo"}"#);
+    near(stands(&r, 0), at(0.0, 0.0));
+}
+
+#[test]
+fn a_copy_is_solids_of_their_own_under_a_name_of_their_own() {
+    let mut r = rig();
+    let leaf = live(&r)[0].id().0;
+    call(&mut r, "describe", &format!(r#"{{"part":"{leaf}","number":"D-04","role":"door"}}"#));
+    let before = lines(&r);
+    let said = call(&mut r, "copy", r#"{"parts":["Leaf","Post"],"base":[0,0],"target":[0,5000]}"#);
+    assert!(said.contains("copies 3 solids: Leaf, Post"), "{said}");
+    assert_eq!(names(&r)[4..], ["Hole copy", "Leaf copy", "Post copy", "Post copy"]);
+    let all = live(&r);
+    assert_eq!(all[5].def.with[0].part, all[4].id(), "the copy is cut by the copy of the hole");
+    assert_eq!(all[0].def.with[0].part, all[1].id(), "and the leaf by its own");
+    assert_eq!((all[5].def.about.number.as_deref(), all[5].def.about.role), (None, all[0].def.about.role));
+    assert_eq!(all[0].def.about.number.as_deref(), Some("D-04"));
+    for n in 0..4 {
+        near(stands(&r, n), at(0.0, 0.0));
+        near(stands(&r, n + 4), at(0.0, 5000.0));
+    }
+    assert_eq!(lines(&r), before);
+    call(&mut r, "copy", r#"{"parts":["Post"],"base":[0,0],"target":[0,9000]}"#);
+    assert_eq!(names(&r)[8..], ["Post copy 2", "Post copy 2"]);
+}
+
+#[test]
+fn solids_turn_about_a_point_or_about_their_own_middle() {
+    let mut r = rig();
+    let said = call(&mut r, "rotate", r#"{"parts":["Leaf"],"degrees":180}"#);
+    assert!(said.contains("turns 1 solid: Leaf"), "{said}");
+    near(stands(&r, 0), [Point3::new(1200.0, 1450.0, 0.0), Point3::new(1100.0, 1450.0, 0.0)]);
+    r.cmd(r#"{"do":"undo"}"#);
+    // The posts reach from 1950 to 3050 and from -50 to 50.
+    call(&mut r, "rotate", r#"{"parts":["Post"],"degrees":90}"#);
+    near(stands(&r, 2), [Point3::new(2500.0, -2500.0, 0.0), Point3::new(2500.0, -2400.0, 0.0)]);
+    r.cmd(r#"{"do":"undo"}"#);
+    call(&mut r, "rotate", r#"{"parts":["Post"],"base":[0,0],"degrees":90}"#);
+    near(stands(&r, 3), [Point3::new(0.0, 0.0, 0.0), Point3::new(0.0, 100.0, 0.0)]);
+    assert!(propose(&mut r, "rotate", r#"{"items":["outline"],"degrees":90}"#).unwrap_err().contains("base"));
+}
+
+#[test]
+fn a_solid_keeps_every_place_and_its_height() {
+    let mut r = rig();
+    let post = live(&r)[2].id().0;
+    call(&mut r, "array", &format!(r#"{{"part":"{post}","columns":3,"rows":1,"spacing":[1000,0]}}"#));
+    let ids = |r: &Rig| live(r)[2].def.places.iter().map(|p| p.id).collect::<Vec<_>>();
+    let had = ids(&r);
+    call(&mut r, "move", &format!(r#"{{"parts":["{post}"],"base":[0,0],"target":[7,0]}}"#));
+    assert_eq!(ids(&r), had);
+    let origins = live(&r)[2].def.places.iter().map(|p| p.frame.to_world(Point2::new(0.0, 0.0)).unwrap());
+    assert_eq!(origins.map(|p| p.x).collect::<Vec<_>>(), [7.0, 1007.0, 2007.0]);
+    near(stands(&r, 3), at(0.0, 0.0));
+    assert!(matches!(live(&r)[2].def.places[0].frame, Frame::Plane { .. }));
+}
+
+#[test]
+fn what_cannot_be_is_refused_and_says_what_to_do() {
+    let mut r = rig();
+    for (row, args, why) in [
+        ("move", r#"{"parts":["Leaf"],"items":["outline"],"base":[0,0],"target":[1,0]}"#, "`items`, or `parts`"),
+        ("move", r#"{"base":[0,0],"target":[1,0]}"#, "`items`, or `parts`"),
+        ("move", r#"{"parts":["Wall"],"base":[0,0],"target":[1,0]}"#, "there are Leaf, Hole, Post (2)"),
+        ("copy", r#"{"parts":[],"base":[0,0],"target":[1,0]}"#, "name a solid"),
+        ("rotate", r#"{"parts":["Leaf"],"degrees":360}"#, "full turn"),
+        ("mirror", r#"{"parts":["Leaf"],"base":[0,0],"target":[1,0]}"#, "items"),
+    ] {
+        let said = propose(&mut r, row, args).unwrap_err();
+        assert!(said.contains(why), "{row} {args}: {said}");
+    }
+    // The hole is taken out of a post too: it cannot go with the leaf alone, but goes when it is named itself.
+    let (hole, post) = (live(&r)[1].id().0, live(&r)[2].id().0);
+    call(&mut r, "subtract", &format!(r#"{{"part":"{post}","with":["{hole}"]}}"#));
+    let said = propose(&mut r, "move", r#"{"parts":["Leaf"],"base":[0,0],"target":[1,0]}"#).unwrap_err();
+    assert!(said.contains("Hole also shapes Post"), "{said}");
+    call(&mut r, "move", r#"{"parts":["Leaf","Hole"],"base":[0,0],"target":[1,0]}"#);
+}
+
+#[test]
+fn delete_solid_takes_several_by_id_or_by_name() {
+    let mut r = rig();
+    let said = call(&mut r, "delete_solid", r#"{"parts":["Post","Hole"]}"#);
+    assert_eq!(names(&r), ["Leaf"]);
+    assert!(said.contains("removes 3 solids") && said.contains("makes Leaf without Hole"), "{said}");
+    r.cmd(r#"{"do":"undo"}"#);
+    call(&mut r, "delete_solid", r#"{"parts":["Leaf","Hole"]}"#);
+    assert_eq!(names(&r), ["Post", "Post"], "what goes itself lets go of nothing first");
+    let both = propose(&mut r, "delete_solid", r#"{"part":"x","parts":["Post"]}"#).unwrap_err();
+    assert!(both.contains("`part`, or `parts`"), "{both}");
+}
+
+#[test]
+fn turned_copied_and_the_copy_without_its_posts_is_one_call() {
+    let mut r = rig();
+    let steps = r#"{"id":"rotate","args":{"parts":["Leaf","Post"],"degrees":90},"then":[
+        {"id":"copy","args":{"parts":["Leaf","Post"],"base":[0,0],"target":[6000,0]}},
+        {"id":"delete_solid","args":{"parts":["step:1.2","step:1.3"]}}]}"#;
+    r.pad.propose_steps(&json::from_str::<Steps>(steps).unwrap()).unwrap();
+    commit(&mut r);
+    assert_eq!(names(&r), ["Leaf", "Hole", "Post", "Post", "Hole copy", "Leaf copy"]);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(names(&r).len(), 4);
+}
+
+#[test]
+fn by_hand_the_solids_of_what_is_selected_go_and_the_lines_stay() {
+    let (mut r, mut typed) = (rig(), rig());
+    let before = lines(&r);
+    call(&mut typed, "move", r#"{"parts":["Leaf"],"base":[0,0],"target":[300,400]}"#);
+    r.pick(Point2::new(1200.0, 700.0));
+    r.cmd(r#"{"do":"pick","tool":"move"}"#);
+    r.cmd(r#"{"do":"cycle"}"#);
+    r.pick(Point2::new(5000.0, 5000.0));
+    r.pick(Point2::new(5300.0, 5400.0));
+    assert_eq!((stands(&r, 0), stands(&r, 1)), (stands(&typed, 0), stands(&typed, 1)));
+    assert_eq!(lines(&r), before);
+}
+
+#[test]
+fn by_hand_a_solid_picked_in_3d_is_copied_and_turned() {
+    let mut r = rig();
+    let before = lines(&r);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    let posts: Vec<String> = live(&r)[2..].iter().map(|p| p.id().0).collect();
+    r.cmd(r#"{"do":"run","id":"copy"}"#);
+    for post in &posts {
+        r.cmd(&format!(r#"{{"do":"part","part":"{post}"}}"#));
+    }
+    r.pick(Point2::new(5000.0, 5000.0));
+    r.pick(Point2::new(5000.0, 6000.0));
+    assert_eq!(names(&r)[4..], ["Post copy", "Post copy"]);
+    near(stands(&r, 5), at(0.0, 1000.0));
+    r.cmd(r#"{"do":"run","id":"rotate"}"#);
+    r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, posts[0]));
+    r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, posts[1]));
+    r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, posts[1]));
+    r.pick(Point2::new(5000.0, 5000.0));
+    r.cmd(r#"{"do":"typed","text":"180"}"#);
+    // The place picked is the pixel's, a few mm off in this view.
+    let [foot, along] = stands(&r, 2);
+    assert!(foot.distance(Point3::new(10000.0, 10000.0, 0.0)) < 30.0, "{foot:?}");
+    assert!((along - foot - Vec3::new(-100.0, 0.0, 0.0)).length() < 1e-9, "half a turn: {along:?}");
+    near(stands(&r, 3), at(0.0, 0.0));
+    assert_eq!(lines(&r), before);
+}

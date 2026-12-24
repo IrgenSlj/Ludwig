@@ -56,6 +56,7 @@ mod section;
 mod section_line;
 mod shapes;
 mod sheet;
+mod solids;
 mod split;
 mod steps;
 mod straight_shapes;

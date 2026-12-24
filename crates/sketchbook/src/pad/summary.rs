@@ -47,7 +47,12 @@ impl Proposal {
         for group in made.chunk_by(|a, b| (&a.of, &a.outline, &a.holes) == (&b.of, &b.outline, &b.holes)) {
             if let [first, _, _, .., last] = group {
                 let places = count(group.iter().map(|part| part.places.len()).sum(), "place");
-                effects.push(format!("makes {} solids, {} to {}, in {places}", group.len(), first.name, last.name));
+                let called = if first.name == last.name {
+                    first.name.clone()
+                } else {
+                    format!("{} to {}", first.name, last.name)
+                };
+                effects.push(format!("makes {} solids, {called}, in {places}", group.len()));
                 continue;
             }
             for part in group {
@@ -101,7 +106,6 @@ impl Proposal {
                 Edit::SetLayer { def, .. } if !layers.contains(&&*def.name) => {
                     effects.push(format!("changes the layer {}", def.name))
                 }
-                Edit::DeletePart { .. } => effects.push("removes a solid".into()),
                 Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
                 Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
                 Edit::AddPrint { def, .. } => effects.push(format!("makes the print look {}", def.name)),
@@ -134,6 +138,11 @@ impl Proposal {
             }
         }
         let of = |is: fn(&Edit) -> bool| self.edits.iter().filter(|e| is(e)).count();
+        match of(|e| matches!(e, Edit::DeletePart { .. })) {
+            0 => {}
+            1 => effects.push("removes a solid".into()),
+            n => effects.push(format!("removes {n} solids")),
+        }
         for (n, does, how) in [
             (of(|e| matches!(e, Edit::Lay { .. })), "puts", "on another layer"),
             (of(|e| matches!(e, Edit::Restyle { .. })), "gives", "another look"),
@@ -156,8 +165,12 @@ impl Proposal {
         if !reach.edges.is_empty() {
             effects.push(format!("moves {}", count(reach.edges.len(), "edge")));
         }
-        for part in &reach.parts {
-            effects.push(format!("changes the solid {} in {}", part.name, count(part.places, "place")));
+        if let [_, _, _, ..] = reach.parts[..] {
+            effects.push(format!("changes {} solids", reach.parts.len()));
+        } else {
+            for part in &reach.parts {
+                effects.push(format!("changes the solid {} in {}", part.name, count(part.places, "place")));
+            }
         }
         if !reach.sheets.is_empty() {
             effects.push(format!("shows on {}", count(reach.sheets.len(), "other sheet")));

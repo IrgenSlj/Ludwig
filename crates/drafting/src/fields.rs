@@ -37,6 +37,10 @@ pub(crate) const OUTLINE: Field = (
     r#"{"type":"string","minLength":1,"description":"The id of a closed path on this sheet, a figure in model mm."}"#,
 );
 pub(crate) const PART: Field = ("part", r#"{"type":"string","minLength":1,"description":"The id of the solid."}"#);
+pub(crate) const PARTS: Field = (
+    "parts",
+    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so. Only the solids go, no line; turned without base, about their middle."}"#,
+);
 pub(crate) const LEVEL: Field = (
     "level",
     r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm. For a floor plan, how high over the figure's plane the parts are cut: 1000 when left out. For a level, how high over the model's zero it lies."}"#,

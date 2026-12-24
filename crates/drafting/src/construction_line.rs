@@ -19,7 +19,7 @@ use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "A line without end, to snap to and measure from; it never prints.",
+    "A line without end to snap to and measure from; never prints.",
     Entry::tool(&ludwig::CONSTRUCTION_LINE, tool, Call::new(call, r#"{"from":[0,3000],"degrees":0}"#))
         .controls(CONTROLS),
     &[

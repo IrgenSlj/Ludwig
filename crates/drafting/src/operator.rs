@@ -2,12 +2,12 @@
 
 use crate::Command;
 use crate::refs::{Fault, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{carried_item, carry};
-use crate::{call, fields};
+use crate::{call, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{Book, ItemId, Part, PartId};
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
@@ -17,33 +17,33 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
-    "Moves items by a vector.",
+    "Moves items or solids by a vector.",
     Entry::tool(
         &ludwig::MOVE,
         move_tool,
         Call::new(call::move_items, r#"{"items":["wall"],"base":[0,0],"target":[1000,0]}"#),
     ),
-    &[fields::ITEMS, fields::BASE, fields::TARGET],
+    &[fields::ITEMS, fields::PARTS, fields::BASE, fields::TARGET],
 );
 
 pub(crate) const COPY_COMMAND: Command = Command::new(
-    "Copies items by a vector.",
+    "Copies items or solids by a vector.",
     Entry::tool(
         &ludwig::COPY,
         copy_tool,
         Call::new(call::copy_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#),
     ),
-    &[fields::ITEMS, fields::BASE, fields::TARGET],
+    &[fields::ITEMS, fields::PARTS, fields::BASE, fields::TARGET],
 );
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
-    "Turns items about a point.",
+    "Turns items or solids about a point.",
     Entry::tool(
         &ludwig::ROTATE,
         rotate_tool,
         Call::new(call::rotate_items, r#"{"items":["wall"],"base":[0,0],"degrees":90}"#),
     ),
-    &[fields::ITEMS, fields::BASE, fields::DEGREES],
+    &[fields::ITEMS, fields::PARTS, fields::BASE, fields::DEGREES],
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
@@ -123,6 +123,8 @@ pub(crate) enum Operation {
 struct Transform {
     op: Operation,
     items: Vec<ItemId>,
+    /// Move, Copy and Rotate: the solids that go in place of the items, which are then their outlines. None are the items.
+    parts: Vec<PartId>,
     base: Option<Point2>,
     /// Rotate and Scale: the point whose way from the base is turned, or whose distance grows.
     from: Option<Point2>,
@@ -134,7 +136,7 @@ struct Transform {
 
 impl Transform {
     fn boxed(op: Operation) -> Box<dyn Tool> {
-        hand(Self { op, items: Vec::new(), base: None, from: None, more: Vec::new(), other: false })
+        hand(Self { op, items: Vec::new(), parts: Vec::new(), base: None, from: None, more: Vec::new(), other: false })
     }
 
     fn motion(&self, base: Point2, at: Point2) -> Option<Motion> {
@@ -177,7 +179,39 @@ impl Transform {
         }
     }
 
+    /// Whether it takes solids too.
+    fn solid(&self) -> bool {
+        matches!(self.op, Operation::Move | Operation::Copy | Operation::Rotate)
+    }
+
+    /// The solids in hand that are still there.
+    fn picked<'a>(&self, book: &'a Book) -> Vec<&'a Part> {
+        self.parts.iter().filter_map(|id| book.part(id)).filter(|p| !p.meta.deleted).collect()
+    }
+
+    /// The solids of the lines that are selected in place of those lines, or the lines again.
+    fn other_way(&mut self, cx: &Cx) {
+        let solids = if self.parts.is_empty() { solids::of(cx.book, cx.sheet, &self.items) } else { Vec::new() };
+        self.parts = solids.into_iter().map(Part::id).collect();
+    }
+
+    /// A solid picked in 3D goes too, and stays when it is picked again. The last one is let go by Esc.
+    fn pick(&mut self, part: &Part, cx: &Cx) {
+        let id = part.id();
+        match self.parts.iter().position(|p| *p == id) {
+            Some(at) if self.parts.len() > 1 => drop(self.parts.remove(at)),
+            Some(_) => {}
+            None => self.parts.push(id),
+        }
+        self.items = self.picked(cx.book).into_iter().map(|p| p.def.outline.clone()).collect();
+    }
+
     fn keep(&self, motion: &Motion, cx: &mut Cx) -> Outcome {
+        if !self.parts.is_empty() {
+            let parts = self.picked(cx.book);
+            return solids::carry(cx, &parts, motion, self.op)
+                .map_or_else(|fault| Outcome::refusal(fault.short()), Outcome::done);
+        }
         match carry_selection(cx, &self.items, motion, self.copies()) {
             Ok(edits) => Outcome::done(edits),
             Err(_) => Outcome::clear(),
@@ -190,6 +224,14 @@ impl Transform {
 
     fn draft(&self, motion: Option<Motion>, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
+        if !self.parts.is_empty() {
+            // Where each stands, and where it goes. One of another figure has no outline here.
+            for path in self.picked(cx.book).into_iter().filter_map(|p| solids::outline(cx, p)) {
+                draft.parts.extend(motion.and_then(|m| m.path(&path, TOL).ok()).map(|moved| drawn(cx, moved)));
+                draft.parts.push(drawn(cx, path));
+            }
+            return draft;
+        }
         if let (Some(motion), Some(sheet)) = (motion, cx.active()) {
             for (index, id) in self.items.iter().enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
@@ -262,6 +304,17 @@ impl Steps for Transform {
                 self.other = !self.other;
                 Heard::Again
             }
+            Act::Cycle if self.solid() => {
+                self.other_way(cx);
+                Heard::Again
+            }
+            Act::Part(id) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
+                Some(part) => {
+                    self.pick(part, cx);
+                    Heard::Done(Outcome::draft(self.draft(None, cx)))
+                }
+                None => Heard::Not,
+            },
             Act::Measure(n) => Heard::Done(match self.measured(*n) {
                 Some(motion) => self.keep(&motion, cx),
                 None => Outcome::refusal("that changes nothing"),
@@ -300,7 +353,22 @@ impl Steps for Transform {
         }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
+    fn talk(&self, at: &Where) -> Talk {
+        let talk = self.steps_said();
+        if self.solid() && (!self.parts.is_empty() || !solids::of(at.book, at.sheet, &self.items).is_empty()) {
+            return talk.way(
+                &["items", "parts"],
+                "What goes",
+                usize::from(!self.parts.is_empty()),
+                &["Lines", "Solids"],
+            );
+        }
+        talk
+    }
+}
+
+impl Transform {
+    fn steps_said(&self) -> Talk {
         let says = |begun, base: &'static str, from, to| match (self.base, begun) {
             (None, _) => Talk::new(base),
             (_, false) => Talk::new(from),

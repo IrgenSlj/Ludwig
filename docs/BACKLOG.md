@@ -41,6 +41,10 @@ Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27,
 - **3D in the whole window (W1).** On the test site: the switch of 2D and 3D. To look at: 3D almost without keys; Extrude in 2D, between Area
   and Issue, which on a window under about 850 px high puts Issue in a second column; and the words "Part 1 is made: it shows in 3D".
   Until you say otherwise they stay.
+- **Solids moved, copied and turned (OC10a).** On the test site: Move, Copy or Rotate in hand, a solid picked by a face in 3D (another pick
+  adds one, the same again takes it off), then the points in the plan. Or the outline of a solid selected, and Tab says that the solid
+  goes, not its lines. To look at: the words Lines and Solids; the name of a copy ("Post copy"); and that a copy stands in 3D alone,
+  with no line in the plan. Until you say otherwise they stay.
 - **The live view (OC16a).** On the test site: the view's name at the top right, Live, Tab or window. A call or a video from another tab or
   window shows in one view while you draw in the others; its sound stays where it runs. To look at: the words; the keys that come as the
   pointer is on the picture (Another, Full screen, Stop); that it runs on while the drawing has the whole window for a moment; and a video

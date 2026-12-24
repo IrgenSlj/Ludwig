@@ -25,7 +25,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Unit, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Straight bars between points in space: round, a tube or an outline.",
+    "Bars between points in space: round, a tube or an outline.",
     Entry::tool(&ludwig::BAR, tool, Call::new(call, r#"{"radius":40,"lines":[[[0,0,0],[1000,0,3000]]]}"#)),
     &[
         (

@@ -149,6 +149,25 @@ impl Pad {
         true
     }
 
+    /// A solid picked in 3D is what the command in hand waits for, where it takes solids: it goes on with that one.
+    pub(super) fn takes_solid(&mut self, act: &Act) -> bool {
+        if !LUDWIG || !self.gathering {
+            return false;
+        }
+        let Some(tool) = self.entry.make() else { return false };
+        let waits = self.swap(self.entry, tool, Vec::new());
+        let out = self.tell(act);
+        let takes = !self.tool.selection().is_empty();
+        if takes {
+            self.apply(out);
+            self.recall();
+        } else {
+            self.swap(self.entry, waits, Vec::new());
+            self.gathering = true;
+        }
+        takes
+    }
+
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
     pub(super) fn start(&mut self, entry: &'static Entry) {
         if entry.cmd.needs.selection && !Self::gathers(entry) && self.tool.selection().is_empty() {

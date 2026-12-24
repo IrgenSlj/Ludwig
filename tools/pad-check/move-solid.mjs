@@ -1,0 +1,83 @@
+// Solids moved, copied and turned in the page (PLAN OC10a): with 3D beside the plan a post is picked by a face and placed in the
+// plan; its lines stay where they are, and what is deleted is the copy alone.
+
+import { check } from './common.mjs';
+import { on, ready, served, until } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  return pad.commit(pad.call({ id, args }));
+};
+const hint = () => document.querySelector('#hint span').textContent;
+/** The solids by name, each with where its figure's zero stands, and how many lines there are. */
+const model = () => {
+  const book = JSON.parse(window.pad.pad.book());
+  const parts = book.parts.filter((p) => !p.meta.deleted).map((p) => `${p.name} ${p.places[0].origin.slice(0, 2).map(Math.round).join()}`);
+  const lines = book.sheets.flatMap((s) => s.items).filter((i) => !i.meta.deleted).length;
+  return `${parts.join(' | ')}; ${lines} lines`;
+};
+/** Where a place of the plan is on the screen. */
+const place = (x, y) => {
+  const m = window.pad.pad.view();
+  const r = document.getElementById('pad').getBoundingClientRect();
+  return [r.left + m[0] * x + m[2] * y + m[4], r.top + m[1] * x + m[3] * y + m[5]];
+};
+/** A point of the 3D view where the post is under the pointer. */
+const seen = () => {
+  const { solids } = window.pad;
+  if (!solids.x || !solids.eye) return null; // the module has not come yet
+  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
+  solids.x.solid_look(solids.eye.n);
+  for (let y = 10; y < height; y += 6) {
+    for (let x = 10; x < width; x += 6) if (solids.json(solids.x.solid_pick(x, y))?.name === 'Post') return [left + x + 3, top + y + 3];
+  }
+  return null;
+};
+/** The middle of what the selector finds. */
+const middle = (selector) => {
+  const r = document.querySelector(selector).getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Ground floor' });
+  await on(tab, call, 'rectangle', { corners: [[0, 0], [400, 400]] });
+  const post = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items[0].meta.id);
+  await on(tab, call, 'extrude', { outline: post, depth: 3000, name: 'Post' });
+  await on(tab, send, { do: 'home' });
+  await tab.click(...(await on(tab, middle, '.view-key')));
+  await tab.click(...(await on(tab, middle, '[data-shape=beside]')));
+  await until(tab, () => window.pad.solids.views?.length === 1 && Boolean(window.pad.solids.eye), Boolean, 'move solid: 3D is beside the plan');
+
+  await on(tab, send, { do: 'pick', tool: 'copy' });
+  const face = await until(tab, seen, Boolean, 'move solid: the post is in sight');
+  if (!face) throw new Error('move solid: no post to pick');
+  await tab.click(...face);
+  await until(tab, hint, (t) => t.includes('hold it by'), 'move solid: a pick of a face in 3D is what Copy waits for');
+  await tab.click(...(await on(tab, place, 0, 0)));
+  await tab.click(...(await on(tab, place, 800, 0)));
+  const copied = await until(tab, model, (t) => /Post copy (79\d|80\d),/.test(t), 'move solid: a copy stands beside it');
+  check(/^Post 0,0 \|/.test(copied) && copied.endsWith('; 1 lines'), `move solid: the first stays, and no line is copied: ${copied}`);
+  if (process.env.SHOT) {
+    (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+  }
+
+  // The lines of a solid are selected, and Tab says that the solid goes and not they.
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await tab.click(...(await on(tab, place, 400, 200)));
+  await on(tab, send, { do: 'pick', tool: 'rotate' });
+  const ways = () => document.getElementById('hint').textContent;
+  await until(tab, ways, (t) => t.includes('Lines') || t.includes('Solids'), 'move solid: the tool offers lines or solids');
+  await on(tab, send, { do: 'cancel' });
+
+  await on(tab, call, 'delete_solid', { parts: ['Post copy'] });
+  await until(tab, model, (t) => !t.includes('copy') && t.startsWith('Post 0,0'), 'move solid: the copy alone is deleted by its name');
+} finally {
+  await close();
+}

@@ -6,22 +6,22 @@ use crate::operator::carry_selection;
 use crate::refs::{self, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::transform::carried_item;
-use crate::{Command, extrude, fields};
+use crate::{Command, extrude, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::model::{Book, ItemId, Part, SheetId};
+use ludwig_book::model::{ItemId, Part};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
-use ludwig_sketchbook::{Point2, Vec2, Vec3};
+use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Repeats items, or a solid, in rows and columns or round a point.",
+    "Repeats items or a solid in rows and columns or round a point.",
     Entry::tool(
         &ludwig::ARRAY,
         tool,
@@ -73,23 +73,6 @@ fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>) ->
     Ok(edits)
 }
 
-/// `at` carried by a motion in `figure`'s plane, as high over that plane as it was.
-fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> {
-    let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *figure) else {
-        return None;
-    };
-    let (a, b, to) = by.as_similar()?;
-    let step = x * to.x + y * to.y;
-    if (a, b) == (1.0, 0.0) {
-        return Some(Frame::Plane { origin: origin + step, u, v });
-    }
-    let turned = |w: Vec3| {
-        let (c, s) = (w.dot(x), w.dot(y));
-        w + x * (a * c - b * s - c) + y * (b * c + a * s - s)
-    };
-    Some(Frame::Plane { origin: zero + turned(origin - zero) + step, u: turned(u), v: turned(v) })
-}
-
 /// The part, on the figure in hand, stands once more through every motion, from each place it has. Its first place stays the
 /// first: a part made with others is made as they stand there.
 fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>) -> Result<Edit, &'static str> {
@@ -101,16 +84,10 @@ fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>) -> Resul
         return Err("a solid stands in at most 10,000 places");
     }
     for (by, at) in motions.iter().flat_map(|m| from.iter().map(move |at| (m, at))) {
-        def.places.add(carried(at, &figure, by).ok_or("the solid cannot stand there")?);
+        def.places.add(solids::carried(at, &figure, by).ok_or("the solid cannot stand there")?);
     }
     cx.notes.push(format!("stands {} in {} places", def.name, def.places.len()));
     Ok(Edit::SetPart { id: part.id(), def })
-}
-
-/// The solids made from what is selected.
-fn solids<'a>(book: &'a Book, sheet: &SheetId, items: &[ItemId]) -> Vec<&'a Part> {
-    let of = |p: &&Part| !p.meta.deleted && p.def.of == *sheet && items.contains(&p.def.outline);
-    book.parts.iter().filter(of).collect()
 }
 
 /// `{"items": ids, "columns": n, "rows": n, "spacing": [x, y]}`, or round a centre
@@ -212,7 +189,7 @@ impl Steps for ArrayTool {
             };
             let items = self.items.clone();
             if self.solid {
-                let all = solids(cx.book, cx.sheet, &items);
+                let all = solids::of(cx.book, cx.sheet, &items);
                 let edits: Result<Vec<_>, _> = all.into_iter().map(|part| stood(cx, part, motions.clone())).collect();
                 return edits.map_or_else(Outcome::refusal, Outcome::done);
             }
@@ -230,7 +207,7 @@ impl Steps for ArrayTool {
             Act::Text { text, .. } => self.numbers[usize::from(self.round)] = json::from_str(text).unwrap_or_default(),
             Act::Cycle => {
                 // Grid, ring, then the same for the solids where there are some.
-                if self.round && !solids(cx.book, cx.sheet, &self.items).is_empty() {
+                if self.round && !solids::of(cx.book, cx.sheet, &self.items).is_empty() {
                     self.solid = !self.solid;
                 }
                 self.round = !self.round;
@@ -262,7 +239,7 @@ impl Steps for ArrayTool {
     }
 
     fn talk(&self, at: &Where) -> Talk {
-        let solid = !solids(at.book, at.sheet, &self.items).is_empty();
+        let solid = !solids::of(at.book, at.sheet, &self.items).is_empty();
         let ways: &[&str] =
             if solid { &["Grid", "Ring", "Solids in a grid", "Solids in a ring"] } else { &["Grid", "Ring"] };
         let way = 2 * usize::from(solid && self.solid);

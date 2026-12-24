@@ -54,6 +54,20 @@ impl Places {
         Some(self.all.remove(at))
     }
 
+    /// Stands every place elsewhere; each keeps its number and what is said of it. `None` where one cannot stand there.
+    pub fn carried(&self, by: impl Fn(&Frame) -> Option<Frame>) -> Option<Self> {
+        let carry = |p: &PartPlace| Some(PartPlace { frame: by(&p.frame)?, ..p.clone() });
+        Some(Self { all: self.all.iter().map(carry).collect::<Option<_>>()?, next: self.next })
+    }
+
+    /// The same places, none with a number of its own on the drawings: that is one thing's alone.
+    pub fn unnumbered(mut self) -> Self {
+        for place in &mut self.all {
+            place.about.number = None;
+        }
+        self
+    }
+
     pub fn find(&self, id: PlaceId) -> Option<&PartPlace> {
         self.all.iter().find(|s| s.id == id)
     }

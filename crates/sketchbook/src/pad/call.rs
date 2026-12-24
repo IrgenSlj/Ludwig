@@ -660,7 +660,8 @@ impl ToJson for Proposal {
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
         let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).take(NAMED_PARTS).collect();
         let part_count = self.parts().count();
-        let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).collect();
+        let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).take(NAMED_PARTS).collect();
+        let reset_count = self.reset().count();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
         let mut o = out.obj();
         o.field("base", &self.base)
@@ -670,6 +671,7 @@ impl ToJson for Proposal {
             .field_if(!parts.is_empty(), "parts", &parts)
             .field_if(part_count > NAMED_PARTS, "part_count", &part_count)
             .field_if(!reset.is_empty(), "changed_parts", &reset)
+            .field_if(reset_count > NAMED_PARTS, "changed_part_count", &reset_count)
             .field_if(!self.changed.is_empty(), "changed", &self.changed)
             .field_if(!removed.is_empty(), "removed", &removed)
             .field_if(self.deletes(), "deletes", &true)
