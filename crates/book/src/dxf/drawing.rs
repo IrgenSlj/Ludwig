@@ -234,7 +234,7 @@ impl ToJson for Counts<'_> {
 }
 
 fn counts(v: &Value) -> Result<Keyed<String, usize>, Error> {
-    let Value::Obj(all) = v else { return Err(Error::expected("an object", v)) };
+    let all = v.by_name().ok_or_else(|| Error::expected("an object", v))?;
     let mut out = Keyed::new();
     for (what, n) in all {
         out.insert(what.to_string(), u32::read(n).map_err(|e| e.in_field(what))? as usize);

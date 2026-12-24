@@ -5,7 +5,7 @@
 //! tells is read from the drawing: a part lies on the layer its outline lies on, and stands on the level under its foot.
 
 use crate::about::{About, Role, Said};
-use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
+use crate::json::{Error, Fields, FromJson, Key, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
@@ -224,13 +224,12 @@ impl ToJson for Question {
 
 impl FromJson for Question {
     fn read(v: &Value) -> Result<Self, Error> {
-        let fields = |v: &Value| match v {
-            Value::Obj(fields) => Ok(fields.clone()),
-            _ => Err(Error::expected("facts by name", v)),
-        };
+        fn fields(v: &Value) -> Result<&[(Key, Value)], Error> {
+            v.by_name().ok_or_else(|| Error::expected("facts by name", v))
+        }
         let said = |name: &str, v: &Value| <Option<Said>>::read(v).map_err(|e| e.in_field(name));
         let mut asked = Vec::new();
-        for (key, v) in &fields(v)? {
+        for (key, v) in fields(v)? {
             let key = &**key;
             if let ("props", Value::Arr(props)) = (key, v) {
                 for prop in props {
@@ -246,7 +245,7 @@ impl FromJson for Question {
             }
             if key == "props" {
                 for (name, v) in fields(v).map_err(|e| e.in_field(key))? {
-                    asked.push((Fact::Prop(name.to_string()), said(&name, &v)?));
+                    asked.push((Fact::Prop(name.to_string()), said(name, v)?));
                 }
                 continue;
             }

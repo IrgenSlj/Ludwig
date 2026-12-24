@@ -220,7 +220,7 @@ fn a_page_lists_a_kind_once_follows_the_model_and_keeps_the_list_on_the_paper() 
     assert_eq!((words[0].as_str(), words.len()), ("Doors", 13));
     assert!((at[0], at[3]) == (20.0, 280.0) && at[1] == 280.0 - 24.0, "{at:?}");
     let before = book.to_json();
-    assert_eq!(json::from_str::<Book>(&before).unwrap(), book);
+    assert_eq!(Book::from_json(&before).unwrap(), book);
 
     // The model changes and the list with it; put down again it moves; far out it stays within the margins.
     change(&mut book, &mut h, vec![door("d4", 1, None)]);
@@ -308,7 +308,7 @@ fn a_list_of_a_question_says_what_it_asked_and_only_what_somebody_said() {
     assert_eq!(book.sheet(&sid("page")).unwrap().head.lists.len(), 2);
     let text = book.to_json();
     assert!(text.contains(r#"{"of":{"role":"door","material":"LW-GLASS"},"at":[20.0,200.0]}"#), "{text}");
-    assert_eq!(json::from_str::<Book>(&text).unwrap(), book);
+    assert_eq!(Book::from_json(&text).unwrap(), book);
     change(&mut book, &mut h, vec![put(None)]);
     assert_eq!(book.sheet(&sid("page")).unwrap().head.lists.len(), 1);
 }
