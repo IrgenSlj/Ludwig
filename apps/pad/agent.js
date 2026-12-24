@@ -20,7 +20,7 @@ export class Agent {
   /** Shows the pad's list; what is being typed stays while the list does. */
   render(s) {
     const all = s.agent ?? [];
-    const now = JSON.stringify(all);
+    const now = JSON.stringify([all, s.sheet]);
     if (now === this.shown) return;
     this.shown = now;
     const last = all.at(-1);
@@ -29,7 +29,7 @@ export class Agent {
     const kept = this.el.querySelector('details')?.open;
     this.el.style.setProperty('--agent', s.accent);
     this.el.replaceChildren(h('span', { class: 'label' }, open ? 'The agent proposes' : 'The agent'));
-    if (open) this.el.append(...this.asks(open));
+    if (open) this.el.append(...this.asks(open, s.sheet));
     if (before.length) {
       const list = before.map((one) => `<li>${esc(one.summary)}<small>${ENDED[one.stand](one)}</small></li>`).join('');
       const old = h('details', {}, `<summary>${open ? 'Before' : ENDED[before[0].stand](before[0])}</summary><ul>${list}</ul>`);
@@ -39,7 +39,7 @@ export class Agent {
     this.el.classList.toggle('on', all.length > 0);
   }
 
-  asks({ proposal, summary, ok }) {
+  asks({ proposal, summary, ok, on }, sheet) {
     const words = h('input', {
       type: 'text', maxlength: '500', placeholder: 'What should change?', 'aria-label': 'What should change, for the agent',
       onkeydown: (e) => {
@@ -54,6 +54,11 @@ export class Agent {
     // One whose checks failed cannot be saved.
     if (ok) row.append(h('button', { type: 'button', class: 'yes', onclick: () => answer(true) }, 'Yes'));
     row.append(h('button', { type: 'button', class: 'no', onclick: () => answer(false) }, 'No'), words);
+    // It may be on a sheet that is not open: the person can go there to look, which is no yes.
+    if (on !== sheet) {
+      const go = () => this.send({ do: 'select', sheet: on });
+      row.append(h('button', { type: 'button', class: 'there', onclick: go }, 'Go to its sheet'));
+    }
     return [h('p', { class: 'asks', role: 'status' }, esc(summary)), row];
   }
 }

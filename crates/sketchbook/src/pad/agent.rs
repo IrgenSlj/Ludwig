@@ -39,8 +39,8 @@ pub struct Said {
     pub summary: String,
     /// All its checks passed, so a yes saves it.
     pub ok: bool,
-    /// It takes something out of the project.
-    pub deletes: bool,
+    /// It waits for the person whatever the host allows ([`Pad::propose_on`]).
+    pub asks: bool,
     pub stand: Stand,
     /// What the person said with their no.
     pub words: String,
@@ -55,24 +55,26 @@ impl ToJson for Said {
             .field("summary", &self.summary)
             .field("ok", &self.ok)
             .field("stand", &self.stand)
+            .field("on", &self.on.0)
             .field_if(!self.words.is_empty(), "words", &self.words);
     }
 }
 
 impl Pad {
     /// The program proposed what now stands: it is listed, and shown from the next [`Pad::show_proposal`] on.
-    pub(super) fn list_proposal(&mut self, row: &str) {
+    pub(super) fn list_proposal(&mut self, row: &str, on: &str, asks: bool) {
         let Some(p) = self.proposal() else { return };
         let name = self.catalogue.find(row).map_or(row, |e| e.name);
-        let sheet = self.book.sheet(&self.sheet).map_or("", |s| &s.head.name);
+        let on = SheetId(on.to_owned());
+        let sheet = self.book.sheet(&on).map_or("", |s| &s.head.name);
         let said = Said {
             proposal: p.id.clone(),
             summary: p.summary(name, sheet),
             ok: p.ok(),
-            deletes: p.deletes(),
+            asks,
             stand: Stand::Open,
             words: String::new(),
-            on: self.sheet.clone(),
+            on,
         };
         if self.said.len() == LISTED {
             self.said.remove(0);
@@ -127,9 +129,10 @@ impl Pad {
         self.said.iter().find(|s| s.proposal == id && s.stand == Stand::Declined).map(|s| &*s.words)
     }
 
-    /// Whether the listed proposal `id` deletes.
-    pub(super) fn deletes(&self, id: &str) -> bool {
-        self.said.iter().any(|s| s.proposal == id && s.deletes)
+    /// Whether the listed proposal `id` waits for the person whatever the host allows. One whose sheet they have left
+    /// since is on a sheet that is not open.
+    pub(super) fn asks(&self, id: &str) -> bool {
+        self.said.iter().any(|s| s.proposal == id && (s.asks || s.on != self.sheet))
     }
 
     /// Whether the program must wait for the person before it commits this one.

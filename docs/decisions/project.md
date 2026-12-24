@@ -146,8 +146,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   model 40 km from the origin stands still. Picking by line needs no read-back from the painter; it would be reversed
   for an id drawn per face if a model of many parts made a pick slow.
 - **Built (L5, second part, 2026-12-22):** a program with a saved book opens the sheet it names, as a person selects one,
-  and stays on it. In an open window the sheet is the person's: another is refused (`other_sheet`), since an agent does
-  not widen its own scope ([spec 15](../spec/15-ai-and-agent-integration.md)).
+  and stays on it. In an open window it may do so too since V157 (agent decisions, "An agent opens any sheet, and
+  changes elsewhere wait for a yes").
 - **Built (L5, first part, 2026-12-22):** a proposal says what it reaches: the edges it moves, by name; the solids made
   from them, with how many places each stands in; and the other sheets that show them. An edge has moved when it left
   its own line or circle, so a wider opening names its two jambs and not the sill, which only got longer.

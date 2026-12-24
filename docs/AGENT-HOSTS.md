@@ -20,8 +20,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   `no_page`, `no_answer` (the question may still have been met: commit again and the page gives its receipt) and
   `bad_answer`.
 - **Another sheet** (L5): `inspect` with a `sheet` works on it from then on, so a program with a saved book draws in a
-  figure and on the page that shows it. It stays there when the file is read again. Beside a person the sheet is
-  theirs to choose: any other is refused, `other_sheet`.
+  figure and on the page that shows it. It stays there when the file is read again. Beside a person it
+  starts where they are, and what it opens leaves their window as it is (`person_on` names their sheet). A change on a sheet they
+  do not have open waits for their yes, whatever the host allows (V157).
 - **A label** (D1): the row `text` letters a text at a height, its first base line starting at a point or its box centred on
   one; with an `item` that label says something else. A character the lettering lacks is refused by name. A figure's
   label goes on the page that shows it, since a view shows no text.
@@ -48,7 +49,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **Sections** (S1b): `section` cuts the parts upright along the line `from` … `to` of a figure, seen from the right of the line, and makes a
   figure of its own. `place_view` shows it on a page. Its lines follow the parts after every call and cannot be moved or deleted.
 - **A new figure** (L5): over a saved book the row `new_figure` makes one, and the proposal names its id to open it by. In an
-  open window the row is not offered: the sheets are the person's to add to (`other_sheet`).
+  open window it waits for the person's yes, as `import_dxf` does.
 - **A file's blocks** come in with `import_dxf` as blocks on sheets of their own, each named in the proposal (R3).
 - **A file read in** (D2d): over a saved book the row `import_dxf` makes a figure of a DXF file's text (the page hands it the drawing its files module read). The proposal counts the
   figure's items in place of listing them, and its `notes` tell the size and unit first, as a file may state the wrong one, then what was not read, changed or moved. A file that states no

@@ -122,10 +122,8 @@ fn a_scripted_line_is_inspected_proposed_approved_committed_and_undone() {
 fn the_rows_are_the_callable_catalogue() {
     on_both(|doc| {
         let rows = doc.rows();
-        // A row that adds a sheet is offered over a saved book alone: page.rs and tools.rs hold that.
-        let alone = |id: &&str| !["new_figure", "import_dxf"].contains(id);
-        let ids: Vec<_> = rows.iter().map(|r| r.id).filter(alone).collect();
-        let described: Vec<_> = ludwig_drafting::ARGUMENTS.rows.iter().map(|r| r.id).filter(alone).collect();
+        let ids: Vec<_> = rows.iter().map(|r| r.id).collect();
+        let described: Vec<_> = ludwig_drafting::ARGUMENTS.rows.iter().map(|r| r.id).collect();
         assert_eq!(ids, described);
         let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
         assert_eq!(reading, ["area"]);
@@ -187,21 +185,22 @@ fn an_intervening_hand_edit_refuses_propose_and_commit() {
 }
 
 #[test]
-fn a_same_revision_sheet_switch_refuses_propose_and_commit() {
-    on_both(|doc| {
-        new_sheet(doc);
-        let base = scope(doc);
-        let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
-        let before = doc.pad().book().to_json();
-        doc.pad().command(Command::Select { sheet: "sheet-1".into() }).unwrap();
-        let other = scope(doc);
-        assert_ne!(other.sheet, base.sheet);
-        assert_eq!(other.revision, base.revision);
-        assert_eq!(doc.propose(&base, &line(100.0, 100.0)).unwrap_err().code, "sheet_changed");
-        assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "sheet_changed");
-        assert_eq!(doc.commit(&other, &p.id).unwrap_err().code, "superseded");
-        assert_eq!(doc.pad().book().to_json(), before);
-    });
+fn a_same_revision_sheet_switch_refuses_propose_and_commit_over_a_saved_book() {
+    // In a window the person may turn the page: page.rs holds what an agent does then.
+    let mut pad = pad();
+    let doc: &mut dyn Desk = &mut PadDocument::new(&mut pad);
+    new_sheet(doc);
+    let base = scope(doc);
+    let p = doc.propose(&base, &line(3000.0, 3000.0)).unwrap();
+    let before = doc.pad().book().to_json();
+    doc.pad().command(Command::Select { sheet: "sheet-1".into() }).unwrap();
+    let other = scope(doc);
+    assert_ne!(other.sheet, base.sheet);
+    assert_eq!(other.revision, base.revision);
+    assert_eq!(doc.propose(&base, &line(100.0, 100.0)).unwrap_err().code, "sheet_changed");
+    assert_eq!(doc.commit(&base, &p.id).unwrap_err().code, "sheet_changed");
+    assert_eq!(doc.commit(&other, &p.id).unwrap_err().code, "superseded");
+    assert_eq!(doc.pad().book().to_json(), before);
 }
 
 #[test]
@@ -316,7 +315,7 @@ fn a_sheet_switched_to_is_the_one_read() {
         let other = scope(doc);
         assert_eq!(items(doc), json!([]));
         doc.pad().command(Command::Select { sheet: first.sheet.clone() }).unwrap();
-        assert_eq!(doc.measure(&other, "area", &json!({"at": [50, 50]})).unwrap_err().code, "sheet_changed");
+        assert!(doc.measure(&other, "area", &json!({"at": [50, 50]})).is_err(), "the room is not on that one");
         let back = doc.inspect(Query::Items { offset: 0 }).unwrap();
         assert_eq!((back.scope.revision, &back.scope.sheet), (other.revision, &first.sheet));
         assert_eq!(back.record["active"]["id"], first.sheet);

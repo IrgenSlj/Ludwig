@@ -7,10 +7,10 @@
 //! |---|---|
 //! | `{"ask":"read","known":{"session","revision"} or null}` | `AT`, and `"book"` when it is not the one known |
 //! | `{"ask":"propose","at":AT,"request":{"id","args","checks"}}` | `{"record","summary"}` |
-//! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, and for what deletes, `{"waiting":true}` until they say yes |
+//! | `{"ask":"commit","at":AT,"proposal":ID,"person":true or left out}` | `{"revision"}`; with `person`, for what deletes and on a sheet that is not open, `{"waiting":true}` until they say yes |
 //! | `{"ask":"receipt","proposal":ID}` | `{"revision"}`, null when this session never committed it |
 //!
-//! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`. A question that cannot be met is answered
+//! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
 //! `{"refused":{"code","message"}}`. The person may answer a proposal in the page before the program asks to commit it:
 //! with `person`, a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
@@ -91,9 +91,9 @@ impl Pad {
                 self.still(&at)?;
                 let request: Steps = f.req("request").map_err(bad)?;
                 let row = request.rows();
-                let p = self.propose_steps(&request)?;
+                let (p, asks) = self.propose_on(&request, &at.sheet)?;
                 let said = answer(&[("record", p), ("summary", &p.summary(&row, &at.sheet))]);
-                self.list_proposal(&row);
+                self.list_proposal(&row, &at.sheet, asks);
                 effects = self.finish_call();
                 said
             }
@@ -101,8 +101,8 @@ impl Pad {
                 let at = at()?;
                 self.ours(&at)?;
                 let id = text("proposal")?;
-                // A deletion waits for the person even where the program was not told to ask (V146).
-                if f.or("person", false).map_err(bad)? || self.deletes(&id) {
+                // Some wait for the person even where the program was not told to ask (V146, V157).
+                if f.or("person", false).map_err(bad)? || self.asks(&id) {
                     if let Some(done) = self.receipt(&id) {
                         return Ok((answer(&[("revision", &done)]), effects));
                     }
@@ -126,7 +126,7 @@ impl Pad {
     /// Whether the book is as the program read it.
     fn still(&self, at: &At) -> Result<(), PadError> {
         self.ours(at)?;
-        self.is_at(at.book.revision, &at.sheet)
+        if at.book.revision == self.revision { Ok(()) } else { Err(PadError::Proposal(ProposalRefusal::Stale)) }
     }
 
     fn ours(&self, at: &At) -> Result<(), PadError> {

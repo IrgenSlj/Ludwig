@@ -28,6 +28,17 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **Rejected:** a higher limit for the record (a model reads what it is sent, and 392 origins tell it nothing).
 - **Would reverse:** an agent that has to name one place among many: then the places get a page of their own to read.
 
+## An agent opens any sheet, and changes elsewhere wait for a yes (V104, V157, G4, 2026-12-24)
+
+- **Decision:** in an open window an agent works on the sheet it names, and until then on the person's. It reads and measures there
+  freely; the person's window and what they draw stay where they are. What it changes on a sheet that is not open waits for a
+  yes, as a deletion does, whatever the host allows. The proposal names the sheet and has a key that goes there; going is no yes.
+- **What counts as elsewhere:** another sheet than the open one, when it is proposed or when it is to be saved; a new figure or a file read in;
+  and taking back a step that was made on another sheet. A section, a plan or a block that a row makes beside its own work is
+  told in the proposal and waits for nothing more.
+- **Where:** the pad decides it (`Pad::propose_on`, `Pad::asks`), so no host can leave it out. The refusal `other_sheet` is gone.
+- **Rejected:** turning the person's window to the agent's sheet (it would take the drawing from under their hand).
+
 ## Several rows are one step in one call, all or none (G4, 2026-12-24)
 
 - **Decision:** `propose` takes `then`, more rows after the first; the terminal has `--then`. Each row reads the book as the rows

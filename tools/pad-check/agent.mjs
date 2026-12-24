@@ -55,6 +55,24 @@ try {
   await on(tab, () => window.pad.send({ do: 'undo' }));
   got = await until(tab, panel, (p) => p.asks === null && p.items === 0, 'the drawing changed: nothing left to answer');
   check(/The drawing changed first/.test(got.before), 'and it says why');
+
+  // On a sheet that is not open even a program that need not ask waits; the person can go and look, and a yes draws it there.
+  const page = await on(tab, () => window.pad.pad.chrome().sheet);
+  await on(tab, () => window.pad.send({ do: 'new_figure', name: 'Frame' }));
+  const away = await on(tab, (args, sheet) => {
+    const ask = (q) => JSON.parse(window.pad.answer(JSON.stringify(q)));
+    const { session, revision } = ask({ ask: 'read' });
+    const at = { session, revision, sheet };
+    return { ask: 'commit', at, proposal: ask({ ask: 'propose', at, request: { checks: [], ...args } }).record.proposal };
+  }, line, page);
+  await until(tab, panel, (p) => p.yes === 'Yes', 'a change elsewhere is asked about');
+  check((await on(tab, ask, away)).waiting === true, 'it waits, though the program was not told to ask');
+  await on(tab, () => document.querySelector('#agent .there').click());
+  await until(tab, () => ({ on: window.pad.pad.chrome().sheet, key: !!document.querySelector('#agent .there') }),
+    (p) => p.on === page && !p.key, 'the key goes to its sheet');
+  check((await on(tab, ask, away)).waiting === true, 'going there is no yes');
+  await on(tab, () => document.querySelector('#agent .yes').click());
+  await until(tab, panel, (p) => p.items === 1 && p.yes === null, 'a yes draws it there');
   if (process.env.SHOT) {
     const room = { id: 'polyline', args: { refs: [[0, 0], [400, 0], [400, 260], [0, 260]], closed: true } };
     await on(tab, propose, room);

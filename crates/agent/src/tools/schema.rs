@@ -34,10 +34,10 @@ pub const INSPECT: Tool = Tool {
     name: "inspect",
     title: "Inspect the drawing",
     description: "Read the sheets, the active sheet's items in pages of 64, one item with its exact length and \
-                  bounds, the solids, or those that `asks` finds, the layers or the levels. Name a sheet to work on it from then on. Every \
+                  bounds, the solids, or those that `asks` finds, the layers or the levels. Every \
                   answer gives the revision and the active sheet to propose on, and the sheet's units; \
                   `since` in the record names what others drew, changed or removed since you last read.",
-    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts","layers","levels"],"description":"sheets: the stack, each page with its paper's corners, [x0, y0, x1, y1]; items: those of the active sheet, a view and a copy of a block with the sheet it shows; item: one of them; parts: the solids, by the paths they are made from; layers: each with its kind and look; levels: named heights, in mm"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."},"sheet":{"type":"string","minLength":1,"description":"A sheet's id: it becomes the active sheet. Beside a person, only the sheet they have open."}},"required":["what"],"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts","layers","levels"],"description":"sheets: the stack, each page with its paper's corners, [x0, y0, x1, y1]; items: those of the active sheet, a view and a copy of a block with the sheet it shows; item: one of them; parts: the solids, by the paths they are made from; layers: each with its kind and look; levels: named heights, in mm"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."},"sheet":{"type":"string","minLength":1,"description":"A sheet's id: you work on it from then on. With a person, changes on a sheet they do not have open wait for their yes."}},"required":["what"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
     read_only: true,
     idempotent: true,

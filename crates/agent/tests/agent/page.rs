@@ -2,8 +2,9 @@
 
 use crate::pad::{Open, line, pad};
 use ludwig_agent::page::{Page, PageDocument};
-use ludwig_agent::port::{Document, Query, Refusal};
+use ludwig_agent::port::{Document, Query, Refusal, Scope};
 use ludwig_agent::tools::{CallError, Table};
+use ludwig_book::model::SheetKind;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use serde_json::{Value, json};
 
@@ -83,19 +84,25 @@ fn with_no_page_open_every_call_is_refused_by_name() {
     assert_eq!(doc.commit(&base, &p.id).unwrap(), base.revision + 1);
 }
 
-/// Beside a person an agent stays on their sheet, so it is not offered a new one, and is told whom to ask.
+/// A new figure and a file read in are changes on a sheet the person does not have open: their yes makes them, whatever
+/// the host allows.
 #[test]
-fn a_new_figure_beside_a_person_is_theirs_to_make() {
-    let mut doc = open();
-    assert!(doc.rows().iter().all(|r| r.id != "new_figure") && doc.rows().iter().any(|r| r.id == "extrude"));
-    let base = read(&mut doc);
-    let refused = doc.propose(&base, &json!({"id": "new_figure", "args": {"name": "Frame"}})).unwrap_err();
-    assert_eq!(refused.code, "other_sheet");
-    assert!(refused.message.contains("ask the person"), "{}", refused.message);
-    assert!(doc.rows().iter().all(|r| r.id != "import_dxf"));
-    let file = json!({"id": "import_dxf", "args": {"name": "Site", "dxf": "0\nEOF\n"}});
-    assert_eq!(doc.propose(&base, &file).unwrap_err().code, "other_sheet");
-    assert_eq!(live(&mut doc).book().sheets.len(), 1);
+fn a_new_figure_beside_a_person_waits_for_their_yes() {
+    let file = "0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n3\n21\n0\n0\nENDSEC\n0\nEOF\n";
+    for request in [
+        json!({"id": "new_figure", "args": {"name": "Frame"}}),
+        json!({"id": "import_dxf", "args": {"name": "Site", "unit": "m", "dxf": file}}),
+    ] {
+        let mut doc = open();
+        let base = read(&mut doc);
+        let made = doc.propose(&base, &request).unwrap();
+        assert_eq!(doc.commit(&base, &made.id).unwrap_err().code, "not_answered");
+        assert_eq!(live(&mut doc).book().sheets.len(), 1);
+        doc.page_mut().person = Some((1, true));
+        doc.commit(&base, &made.id).unwrap();
+        assert_eq!(live(&mut doc).book().sheets.len(), 2);
+        assert_eq!(live(&mut doc).active_sheet().0, base.sheet, "the person stays where they are");
+    }
 }
 
 /// A commit whose answer is lost has been made. Asked again it gives the receipt: one line, not two.
@@ -139,21 +146,81 @@ fn a_page_loaded_again_is_read_again() {
     assert_eq!(doc.commit(&now, &p.id).unwrap(), now.revision + 1);
 }
 
-/// The person's sheet is the one worked on: a program beside them does not turn the page, nor work out of their sight.
+/// An agent opens any sheet to read and work on it (V157), and the person's window stays where it is.
 #[test]
-fn beside_a_person_the_sheet_is_theirs_to_choose() {
+fn an_agent_works_on_a_sheet_of_its_own_choice_and_the_person_stays_on_theirs() {
     let mut doc = open();
     let page = read(&mut doc).sheet;
     live(&mut doc).command(Command::NewFigure { name: "Frame".into() }).unwrap();
     let figure = read(&mut doc).sheet;
-    doc.open(&figure).unwrap();
-    let refused = doc.open(&page).unwrap_err();
-    assert_eq!(refused.code, "other_sheet");
-    assert!(refused.message.contains("works on Frame") && refused.message.contains("open Sheet 1"), "{refused:?}");
-    assert_eq!(doc.open("attic").unwrap_err().code, "no_sheet");
-    assert_eq!((live(&mut doc).active_sheet().0.clone(), read(&mut doc).sheet), (figure.clone(), figure));
-    live(&mut doc).command(Command::Select { sheet: page.clone() }).unwrap();
+    assert_ne!(figure, page, "until it opens one, it is where the person is");
     doc.open(&page).unwrap();
+    let there = doc.inspect(Query::Items { offset: 0 }).unwrap();
+    assert_eq!((&there.scope.sheet, live(&mut doc).active_sheet().0.clone()), (&page, figure.clone()));
+    assert_eq!(doc.open("attic").unwrap_err().code, "no_sheet");
+    assert_eq!(read(&mut doc).sheet, page);
+    // What it opened is gone: it is where the person is again.
+    live(&mut doc).command(Command::DeleteSheet { sheet: page }).unwrap();
+    assert_eq!(read(&mut doc).sheet, figure);
+}
+
+/// What was read is measured, though the person has turned to another sheet since.
+#[test]
+fn a_room_is_measured_on_the_sheet_it_was_read_on() {
+    let mut doc = open();
+    let base = read(&mut doc);
+    let made = doc.propose(&base, &json!({"id": "rectangle", "args": {"corners": [[0, 0], [200, 100]]}})).unwrap();
+    doc.commit(&base, &made.id).unwrap();
+    let base = read(&mut doc);
+    live(&mut doc).command(Command::NewSheet { kind: SheetKind::Paper, name: "Other".into() }).unwrap();
+    let base = Scope { sheet: base.sheet, ..read(&mut doc) };
+    let area = doc.measure(&base, "area", &json!({"at": [50, 50]})).unwrap();
+    assert_eq!(area.values[0]["value"], 20_000.0);
+}
+
+/// What it changes on a sheet that is not open waits for a yes, though nobody told it to ask; on the open one it does not.
+#[test]
+fn a_change_on_a_sheet_that_is_not_open_waits_for_a_yes() {
+    let mut doc = open();
+    let page = read(&mut doc).sheet;
+    live(&mut doc).command(Command::NewFigure { name: "Frame".into() }).unwrap();
+    doc.open(&page).unwrap();
+    let on = |doc: &mut PageDocument<Link>, id: &str| {
+        live(doc).book().sheets.iter().find(|s| s.id().0 == id).unwrap().live().count()
+    };
+    let base = read(&mut doc);
+    let made = doc.propose(&base, &line(50.0, 50.0)).unwrap();
+    assert!(live(&mut doc).chrome().agent.last().unwrap().summary.starts_with("Line on Sheet 1"));
+    assert_eq!(doc.commit(&base, &made.id).unwrap_err().code, "not_answered");
+    // The person goes there to look: that is no yes.
+    let figure = live(&mut doc).active_sheet().0.clone();
+    live(&mut doc).command(Command::Select { sheet: page.clone() }).unwrap();
+    assert_eq!(doc.commit(&base, &made.id).unwrap_err().code, "not_answered");
+    live(&mut doc).command(Command::Select { sheet: figure.clone() }).unwrap();
+    doc.page_mut().person = Some((1, true));
+    doc.commit(&base, &made.id).unwrap();
+    assert_eq!((on(&mut doc, &page), live(&mut doc).active_sheet().0.clone()), (1, figure.clone()));
+
+    // Its own step there is taken back with a yes as well.
+    let base = read(&mut doc);
+    let back = doc.propose(&base, &json!({"id": "undo", "args": {}})).unwrap();
+    doc.open(&figure).unwrap();
+    let base = read(&mut doc);
+    assert_eq!(doc.commit(&base, &back.id).unwrap_err().code, "superseded");
+    let back = doc.propose(&base, &json!({"id": "undo", "args": {}})).unwrap();
+    assert_eq!(doc.commit(&base, &back.id).unwrap_err().code, "not_answered");
+    doc.page_mut().person = Some((1, true));
+    doc.commit(&base, &back.id).unwrap();
+    assert_eq!(on(&mut doc, &page), 0);
+
+    let base = read(&mut doc);
+    let made = doc.propose(&base, &line(50.0, 50.0)).unwrap();
+    // The person turns to another sheet before it is saved: now it is not open either.
+    live(&mut doc).command(Command::Select { sheet: page }).unwrap();
+    assert_eq!(doc.commit(&base, &made.id).unwrap_err().code, "not_answered");
+    live(&mut doc).command(Command::Select { sheet: figure.clone() }).unwrap();
+    doc.commit(&base, &made.id).unwrap();
+    assert_eq!(on(&mut doc, &figure), 1);
 }
 
 /// The book travels only when it changed, and what is read is what the hand has just drawn.

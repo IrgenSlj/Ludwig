@@ -11,9 +11,6 @@ use ludwig_book::inspect;
 use ludwig_sketchbook::pad::{Command, Pad, ProposalRefusal};
 use serde_json::{Value, json};
 
-/// The rows that add a sheet.
-const NEW_SHEET: [&str; 2] = ["new_figure", "import_dxf"];
-
 /// The way to the open page.
 pub trait Page {
     /// Carries one question to the page and brings its answer back. Refused when no page is open (`no_page`) or none
@@ -62,6 +59,8 @@ pub struct PageDocument<P> {
     told: Told,
     /// The person says yes to each commit in the page.
     person: bool,
+    /// The sheet the agent opened to work on (V157); else it is where the person is.
+    on: Option<String>,
 }
 
 struct Known {
@@ -72,7 +71,8 @@ struct Known {
 impl<P: Page> PageDocument<P> {
     /// `copy` is a pad with the rows the page has; its book is replaced at the first read.
     pub fn new(page: P, copy: Pad) -> Self {
-        Self { page, copy, known: None, session: next_session(), proposed: None, told: Told::default(), person: false }
+        let session = next_session();
+        Self { page, copy, known: None, session, proposed: None, told: Told::default(), person: false, on: None }
     }
 
     /// A commit waits until the person says yes in the page.
@@ -83,7 +83,7 @@ impl<P: Page> PageDocument<P> {
 
     /// Another agent begins: it has read nothing and proposed nothing yet.
     pub fn begin(&mut self) {
-        (self.session, self.proposed, self.told) = (next_session(), None, Told::default());
+        (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
     }
 
     pub fn page_mut(&mut self) -> &mut P {
@@ -98,17 +98,22 @@ impl<P: Page> PageDocument<P> {
         Err(refuse(code, refused["message"].as_str().unwrap_or("the page refused")))
     }
 
-    /// Where the page is now, with the copy brought up to it.
+    /// Where the agent works now, with the copy brought up to the page.
     fn read(&mut self) -> Result<Scope, Refusal> {
+        self.read_both().map(|(scope, _)| scope)
+    }
+
+    /// The same, and the sheet the person has open.
+    fn read_both(&mut self) -> Result<(Scope, String), Refusal> {
         let known = self.known.as_ref().map(|k| json!({"session": k.session, "revision": k.revision}));
         let mut now = self.ask(&json!({"ask": "read", "known": known}))?;
         let book = now["book"].take();
         let text = |key: &str| now[key].as_str().map(str::to_owned).ok_or_else(|| garbled(key));
-        let (session, sheet) = (text("session")?, text("sheet")?);
+        let (session, open) = (text("session")?, text("sheet")?);
         let revision = now["revision"].as_u64().ok_or_else(|| garbled("revision"))?;
         if self.known.as_ref().is_some_and(|k| k.session != session) {
             // Another page, or this one loaded again: nothing read or proposed before holds.
-            (self.session, self.proposed) = (next_session(), None);
+            (self.session, self.proposed, self.on) = (next_session(), None, None);
         }
         if !book.is_null() {
             self.known = None;
@@ -117,10 +122,12 @@ impl<P: Page> PageDocument<P> {
         } else if self.known.as_ref().is_none_or(|k| k.session != session || k.revision != revision) {
             return Err(garbled("no book"));
         }
+        self.on = self.on.take().filter(|on| inspect::sheet(self.copy.book(), on).is_some());
+        let sheet = self.on.clone().unwrap_or_else(|| open.clone());
         if self.copy.active_sheet().0 != sheet {
             self.copy.command(Command::Select { sheet: sheet.clone() }).map_err(|e| garbled(&e.to_string()))?;
         }
-        Ok(Scope { session: self.session, revision, sheet })
+        Ok((Scope { session: self.session, revision, sheet }, open))
     }
 
     /// The scope as the page knows it, or a refusal when it is of another connection or page session.
@@ -135,27 +142,24 @@ impl<P: Page> PageDocument<P> {
 }
 
 impl<P: Page> Document for PageDocument<P> {
-    /// Without the rows that add a sheet: a person's sheets are theirs to add to, and an agent beside them stays on the one they are on.
     fn rows(&self) -> Vec<Row> {
-        rows(&self.copy).into_iter().filter(|r| !NEW_SHEET.contains(&r.id)).collect()
+        rows(&self.copy)
     }
 
+    /// The person's window stays where it is.
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
-        let on = self.read()?.sheet;
-        if on == sheet {
-            return Ok(());
-        }
-        let book = self.copy.book();
-        let name = |id: &str| inspect::sheet(book, id).map(|s| s.0.head.name.clone());
-        let other = name(sheet).ok_or_else(|| no_sheet(sheet))?;
-        let on = name(&on).unwrap_or(on);
-        let why = format!("the person works on {on}, and you work where they do: ask them to open {other}");
-        Err(refuse("other_sheet", why))
+        self.read()?;
+        inspect::sheet(self.copy.book(), sheet).ok_or_else(|| no_sheet(sheet))?;
+        self.on = Some(sheet.to_owned());
+        Ok(())
     }
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
-        let scope = self.read()?;
-        let record = inspected(&self.copy, query, &scope, &mut self.told)?;
+        let (scope, open) = self.read_both()?;
+        let mut record = inspected(&self.copy, query, &scope, &mut self.told)?;
+        if open != scope.sheet {
+            record["person_on"] = open.into();
+        }
         Ok(Inspection { scope, record })
     }
 
@@ -165,19 +169,20 @@ impl<P: Page> Document for PageDocument<P> {
         let changed = [
             (now.session != scope.session, ProposalRefusal::OtherSession),
             (now.revision != scope.revision, ProposalRefusal::Stale),
-            (now.sheet != scope.sheet, ProposalRefusal::SheetChanged),
         ];
         if let Some((_, why)) = changed.into_iter().find(|(is, _)| *is) {
             return Err(turned_down(why));
+        }
+        // The person may have turned to another sheet since: what was read is measured all the same.
+        if now.sheet != scope.sheet {
+            let there = Command::Select { sheet: scope.sheet.clone() };
+            self.copy.command(there).map_err(|_| no_sheet(&scope.sheet))?;
         }
         measured(&mut self.copy, scope, row, args)
     }
 
     fn propose(&mut self, scope: &Scope, request: &Value) -> Result<Proposed, Refusal> {
         let at = self.at(scope)?;
-        if NEW_SHEET.iter().any(|id| request["id"] == *id) {
-            return Err(refuse("other_sheet", "ask the person to make the figure: New figure, in their sheets"));
-        }
         let mut answer = self.ask(&json!({"ask": "propose", "at": at, "request": request}))?;
         self.proposed = None;
         let summary = answer["summary"].as_str().ok_or_else(|| garbled("summary"))?.to_owned();
