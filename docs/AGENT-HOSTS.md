@@ -8,8 +8,10 @@ each program that serves them. [PLAN](../PLAN.md#now-and-next) owns the queue.
 One document port, one tool table, three hosts. The order is [PLAN](../PLAN.md#now-and-next) N2 (built first),
 then N3 (approved design, implementation after N11). Manual commands and scripts use the same writer when no agent runs.
 
-- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item, parts, layers; at most 64 rows a
-  page and 16 KiB a record), `propose` (the row's call run dry on the inspected scope, with a verdict per check and, in
+- **The port** (`ludwig_agent::port::Document`): `rows`, `inspect` (sheets, items, one item, parts, layers; a page ends at 64
+  rows or 10 KiB, so that a long list comes in pieces; a record of more than 16 KiB is refused. Items carry their shape and rounded
+  size, a path the name of the solid it makes; `solids` beside items and sheets tells the solids in short, alike ones in one row,
+  and `again` that nothing changed since the same look), `propose` (the row's call run dry on the inspected scope, with a verdict per check and, in
   `reach`, the edges it moves and the solids and other sheets that follow)
   and `commit` (the approved proposal on its scope). `PadDocument` adapts a pad session with the drafting
   catalogue. `then` adds rows to the same proposal, all or none. `PageDocument` (N3.7) is the same port for a drawing open in a page: the page holds the session and

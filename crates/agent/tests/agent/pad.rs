@@ -95,7 +95,9 @@ fn a_scripted_line_is_inspected_proposed_approved_committed_and_undone() {
         let (approved_scope, approved_id) = approve(&proposal).unwrap();
         assert_eq!(doc.commit(&approved_scope, &approved_id).unwrap(), scope.revision + 1);
         let id = proposal.record["made"][0]["id"].as_str().unwrap();
-        assert_eq!(items(doc), json!([{"id": id, "kind": "path"}]));
+        let drawn =
+            json!([{"id": id, "kind": "path", "shape": "line", "from": [10, 20], "to": [40, 60], "length": 50}]);
+        assert_eq!(items(doc), drawn);
         let measured = doc.inspect(Query::Item { id }).unwrap();
         assert_eq!(measured.scope.revision, scope.revision + 1);
         assert_eq!(measured.record["geometry"]["length"], fixture["expect"]["length"]);
@@ -241,7 +243,9 @@ fn a_superseded_proposal_leaves_the_new_proposal_usable() {
         assert_eq!(items(doc), json!([]));
         assert_eq!(doc.commit(&base, &replacement.id).unwrap(), base.revision + 1);
         let id = replacement.record["made"][0]["id"].as_str().unwrap();
-        assert_eq!(items(doc), json!([{"id": id, "kind": "path"}]));
+        let drawn =
+            json!([{"id": id, "kind": "path", "shape": "line", "from": [0, 0], "to": [2000, 0], "length": 2000}]);
+        assert_eq!(items(doc), drawn);
         assert_eq!(doc.inspect(Query::Item { id }).unwrap().record["geometry"]["length"], 2000.0);
     });
 }

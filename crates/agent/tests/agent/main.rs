@@ -2,6 +2,7 @@
 
 mod arguments;
 mod check;
+mod look;
 mod pad;
 mod page;
 mod run;

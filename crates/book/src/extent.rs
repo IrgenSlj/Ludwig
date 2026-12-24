@@ -29,6 +29,22 @@ impl Side {
 /// then its depth. What a line splits off is left out. `None` where the drawing gives no such size: a part joined with others
 /// or left with what they have in common, one that is turned about a line, or one whose outline is gone.
 pub fn size(book: &Book, part: &Part) -> Option<[f64; 3]> {
+    let (_, [a, b], depth) = sides(book, part)?;
+    Some([a.max(b), a.min(b), depth])
+}
+
+/// Which way a part that is at least twice as long as it is wide and thick runs, as a unit vector along its figure's two
+/// axes and its depth.
+pub(crate) fn long(book: &Book, part: &Part) -> Option<[f64; 3]> {
+    let (u, [a, b], depth) = sides(book, part)?;
+    let v = u.perp();
+    let runs = [(a, [u.x, u.y, 0.0]), (b, [v.x, v.y, 0.0]), (depth.abs(), [0.0, 0.0, 1.0])];
+    let (most, along) = runs.into_iter().fold((0.0, [0.0; 3]), |best, run| if run.0 > best.0 { run } else { best });
+    runs.iter().all(|(width, way)| *way == along || most >= 2.0 * width).then_some(along)
+}
+
+/// The way the longest straight side of a part's outline runs, how wide the outline is along it and across it, and its depth.
+fn sides(book: &Book, part: &Part) -> Option<(Vec2, [f64; 2], f64)> {
     let How::Depth(depth) = part.def.how else { return None };
     if part.def.with.iter().any(|w| w.by != By::Cut) {
         return None;
@@ -49,8 +65,7 @@ pub fn size(book: &Book, part: &Part) -> Option<[f64; 3]> {
         let [least, most] = reach(&ends, &sides, d);
         Some(most - least).filter(|w| *w > RESOLUTION)
     };
-    let (a, b) = (across(u)?, across(u.perp())?);
-    Some([a.max(b), a.min(b), depth])
+    Some((u, [across(u)?, across(u.perp())?], depth))
 }
 
 /// How low and how high a part reaches where it lies on `frame`, in mm over the model's zero: by its own outline, whatever

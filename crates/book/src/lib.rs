@@ -80,6 +80,7 @@ pub mod route;
 pub mod scale;
 pub mod screen;
 pub mod section;
+pub mod solids;
 pub mod spans;
 pub mod starts;
 pub mod title;

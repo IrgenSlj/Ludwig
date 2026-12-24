@@ -26,19 +26,24 @@ static TOOLS: [Tool; 6] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS];
 /// The shapes of the window with how many views each has, as `apps/pad/setup.js` lays them out.
 const SHAPES: [(&str, usize); 5] = [("one", 1), ("beside", 2), ("above", 2), ("three", 3), ("four", 4)];
 
+/// What a look says that is the same as the one before.
+const AGAIN: &str = "You looked at this before and nothing has changed: use what you read, or look at something else.";
+
 /// What a direct host tells its model before the task, for a table that asks the person ([`Table::asking`]).
-pub const GUIDE: &str = "You draw in Ludwig, a precise 2D drawing program, on the book's active sheet. Lengths and \
-coordinates are millimetres, x to the right and y up; angles are degrees counter-clockwise. Work with the tools:\n\
+pub const GUIDE: &str = "You draw in Ludwig, a precise 2D and 3D program, on the book's active sheet. Lengths and \
+coordinates are millimetres, x to the right and y up, z above the ground; angles are degrees counter-clockwise. Work with the tools:\n\
 1. rows lists the rows you can draw with, by what each does. Call it again with the ids you need (or with \
 everyday words in find) for their arguments, an example of each, and how to write a point.\n\
-2. inspect with what=items gives the items already drawn, and the revision and sheet the next call needs. Its \
+2. inspect with what=items gives the items already drawn, the solids made from them (alike ones in one row: how many, \
+whether they stand upright, their ids), and the revision and sheet the next call needs. Its \
 record.since names what the person drew, changed or removed since you last read: keep their work.\n\
 3. propose runs one row dry, and with then more rows in the same step. Add a check for each length the task states. A passed check is the measurement: do \
 not measure that length again.\n\
-4. commit with the proposal's id asks the person, and only their yes saves it.\n\
+4. commit with the proposal's id saves it, after the person's yes where they want to be asked.\n\
 A saved commit changes the revision, so inspect again before the next proposal. When a call is refused, read its \
 code and message and correct that call; after stale or file_changed, inspect again; after declined, stop. Say \
-something is drawn only when commit returned a revision. When the task is done, answer in one short sentence.";
+something is drawn only when commit returned a revision. The person's words may be loose: take their likeliest meaning and propose \
+it, for they see a proposal before it is saved and can say what to change; ask only when nothing sensible can be proposed. When the task is done, answer in one short sentence.";
 
 /// Why a call has no answer for the model yet.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -82,6 +87,8 @@ pub struct Table {
     ask: bool,
     session: Option<u64>,
     proposed: Option<Pending>,
+    /// What was looked at last, and what was seen.
+    looked: Option<(Value, Value)>,
 }
 
 impl Table {
@@ -92,7 +99,7 @@ impl Table {
     pub fn new(arguments: &'static Arguments) -> Self {
         let parts =
             serde_json::from_str(arguments.parts).ok().filter(Value::is_object).expect("the parts are an object");
-        Self { arguments, parts, commit: true, window: false, ask: false, session: None, proposed: None }
+        Self { arguments, parts, commit: true, window: false, ask: false, session: None, proposed: None, looked: None }
     }
 
     /// Inspect and propose only: `commit` is not served.
@@ -193,14 +200,26 @@ impl Table {
         let specs: Vec<_> = rows.iter().filter_map(|r| table::find(r.id)).collect();
         let near =
             |asked: &str| -> Vec<&'static str> { table::search(asked, &specs, 4).iter().map(|c| c.id).collect() };
-        let ids: Vec<&str> = match (args.get("ids"), a.text("find")?) {
+        // Small models send the words as a list as well, a few for each thing they are after.
+        let find = match args.get("find") {
+            Some(list @ Value::Array(_)) => texts(list).ok_or_else(|| bad("`find`: words"))?,
+            _ => a.text("find")?.into_iter().collect(),
+        };
+        let find = args.get("find").map(|_| find);
+        let ids: Vec<&str> = match (args.get("ids"), find) {
             (None, None) => Vec::new(),
-            (None, Some(asked)) => near(asked),
-            (Some(_), Some(_)) => return Err(bad("`ids` or `find`: one of the two")),
-            (Some(ids), None) => {
-                let ids = ids.as_array().and_then(|ids| ids.iter().map(Value::as_str).collect::<Option<Vec<_>>>());
-                ids.ok_or_else(|| bad("`ids`: a list of row ids"))?
+            (None, Some(asked)) if asked.len() > 1 => {
+                let mut ids: Vec<&str> = Vec::new();
+                for id in asked.iter().flat_map(|words| near(words).into_iter().take(2)) {
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
+                ids
             }
+            (None, Some(asked)) => near(&asked.concat()),
+            (Some(_), Some(_)) => return Err(bad("`ids` or `find`: one of the two")),
+            (Some(ids), None) => texts(ids).ok_or_else(|| bad("`ids`: a list of row ids"))?,
         };
         if ids.is_empty() {
             let does = |id: &str| self.arguments.rows.iter().find(|r| r.id == id).map_or("", |r| r.does);
@@ -285,7 +304,13 @@ impl Table {
         let inspection = doc.inspect(query)?;
         let Scope { session, revision, sheet } = inspection.scope;
         self.session = Some(session);
-        Ok(json!({"revision": revision, "sheet": sheet, "record": inspection.record}))
+        let mut seen = json!({"revision": revision, "sheet": sheet, "record": inspection.record});
+        let looked = (args.clone(), seen.clone());
+        if self.looked.as_ref() == Some(&looked) {
+            seen["record"]["again"] = json!(AGAIN);
+        }
+        self.looked = Some(looked);
+        Ok(seen)
     }
 
     fn measure(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
@@ -402,6 +427,11 @@ impl Table {
     fn field(&self, name: &str, schema: &str) -> Value {
         serde_json::from_str(schema).unwrap_or_else(|e| panic!("field `{name}`: {e} (a fault of the catalogue)"))
     }
+}
+
+/// The texts of a list of nothing else.
+fn texts(list: &Value) -> Option<Vec<&str>> {
+    list.as_array()?.iter().map(Value::as_str).collect()
 }
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {

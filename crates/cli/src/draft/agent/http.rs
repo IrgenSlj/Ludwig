@@ -2,6 +2,7 @@
 
 use ludwig_llm::{CHAT_PATH, ChatDecoder, Event, Failure, Message, Request, StopReason, chat_error, encode_chat};
 use serde::Deserialize;
+use std::fmt;
 use std::io::{self, BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
@@ -9,6 +10,29 @@ use std::time::{Duration, Instant};
 const MAX_HEADERS: u64 = 16 * 1024;
 const MAX_REPLY: usize = 8 * 1024 * 1024;
 const MAX_REFUSAL: u64 = 64 * 1024;
+/// How often one reply is asked for.
+const TRIES: usize = 3;
+
+/// A status other than 200, with what the server said of it.
+#[derive(Debug)]
+struct Refused {
+    code: String,
+    why: String,
+}
+
+impl std::error::Error for Refused {}
+
+impl fmt::Display for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self { code, why } = self;
+        write!(f, "the model server returned HTTP {code}{}{why}", if why.is_empty() { "" } else { ": " })
+    }
+}
+
+/// Whether a server that is there could not read what its model wrote.
+fn unread(error: &io::Error) -> bool {
+    error.get_ref().and_then(|e| e.downcast_ref::<Refused>()).is_some_and(|refused| refused.code == "500")
+}
 
 /// A chat server on this machine.
 #[derive(Clone, Debug)]
@@ -35,16 +59,27 @@ impl Endpoint {
     }
 
     /// The same, with the open connection shown to `hold` before anything is sent: closing it ends the reply, and a no
-    /// ends it at once.
+    /// ends it at once. A 500 is asked for again: a local server answers so when its model wrote a call that cannot be read,
+    /// which the next try mostly gets right, and it has read the talk already.
     pub(super) fn request_held(
         &self,
         request: &Request,
         deadline: Instant,
-        hold: impl FnOnce(&TcpStream) -> bool,
+        hold: impl Fn(&TcpStream) -> bool,
     ) -> Message {
-        let accept = "text/event-stream";
-        let stream = self.send("POST", &self.target, accept, &encode_chat(request), deadline, hold);
-        settled(stream.and_then(|stream| response(BufReader::new(stream))))
+        let (accept, payload) = ("text/event-stream", encode_chat(request));
+        let ask = || {
+            let stream = self.send("POST", &self.target, accept, &payload, deadline, &hold)?;
+            response(BufReader::new(stream))
+        };
+        let mut reply = ask();
+        for _ in 1..TRIES {
+            if !reply.as_ref().is_err_and(unread) {
+                break;
+            }
+            reply = ask();
+        }
+        settled(reply)
     }
 
     /// The names of the models the server has, in its order.
@@ -188,8 +223,7 @@ pub(super) fn response(mut reader: impl BufRead) -> io::Result<Message> {
         // A refusal cut short still shows what arrived.
         let _ = body.take(MAX_REFUSAL).read_to_end(&mut text);
         let why = chat_error(&text);
-        let colon = if why.is_empty() { "" } else { ": " };
-        return Err(io::Error::other(format!("the model server returned HTTP {code}{colon}{why}")));
+        return Err(io::Error::other(Refused { code: code.to_string(), why }));
     }
     let mut decoder = ChatDecoder::new();
     let mut events = Vec::new();
@@ -406,6 +440,42 @@ mod tests {
             "HTTP/1.1 200 OK\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"done\"}}]}\n\ndata: [DONE]\n\n";
         let message = held(reply, Duration::from_secs(60));
         assert_eq!((message.text().as_str(), message.failure), ("done", None));
+    }
+
+    /// Answers one request after another with these, and says how the last one was taken.
+    fn answers(replies: &'static [&'static str]) -> Message {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let endpoint = Endpoint::local(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+        let server = thread::spawn(move || {
+            for reply in replies {
+                let (mut socket, _) = listener.accept().unwrap();
+                let mut asked = BufReader::new(socket.try_clone().unwrap());
+                let mut line = String::new();
+                while asked.read_line(&mut line).unwrap() > 2 {
+                    line.clear();
+                }
+                socket.write_all(reply.as_bytes()).unwrap();
+            }
+        });
+        let message = endpoint.request(&Request::default(), Instant::now() + Duration::from_secs(10));
+        // A try that never comes would leave the server waiting.
+        assert!(message.failure.is_some() || server.join().is_ok());
+        message
+    }
+
+    /// A small model writes a call its server cannot read, which answers 500 for it (V207); asked again it mostly can.
+    #[test]
+    fn a_reply_the_server_could_not_read_is_asked_for_again() {
+        const BAD: &str =
+            "HTTP/1.1 500 Oops\r\nConnection: close\r\n\r\n{\"error\":{\"message\":\"invalid arguments\"}}";
+        const GOOD: &str =
+            "HTTP/1.1 200 OK\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n";
+        const NONE: &str = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+        assert_eq!(answers(&[BAD, GOOD]).text(), "ok");
+        assert_eq!(answers(&[BAD, BAD, GOOD]).text(), "ok");
+        let why = |code: &str| Some(Failure::Server(format!("the model server returned HTTP {code}")));
+        assert_eq!(answers(&[BAD, BAD, BAD]).failure, why("500: invalid arguments"));
+        assert_eq!(answers(&[NONE]).failure, why("404"), "any other refusal stands");
     }
 
     #[test]

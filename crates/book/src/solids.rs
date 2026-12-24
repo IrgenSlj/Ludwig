@@ -1,0 +1,126 @@
+//! The solids in short, for who reads the project (PLAN OC11a): alike ones in one row, by the name they share, with how
+//! many there are, whether they stand or lie, and how high they reach. Rounded for reading; nothing is made or issued from it.
+
+use crate::extent;
+use crate::frame::Frame;
+use crate::inspect::Short;
+use crate::json::{Out, ToJson, names};
+use crate::model::{Book, Part, SheetId};
+use ludwig_math::num::acos;
+
+/// The most rows told, and the most ids beside them: what is left out is in the list of parts.
+const ROWS: usize = 24;
+const IDS: usize = 120;
+/// A long part that leans less than this from upright stands, and one that leans less from level lies, in degrees.
+const NEAR: f64 = 10.0;
+
+/// How a long part runs, as people say it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Stands {
+    Upright,
+    Leaning,
+    Level,
+}
+
+names!(Stands { Upright: "upright", Leaning: "leaning", Level: "level" });
+
+/// Solids of one name, but for a number after it, that stand alike.
+pub struct Kind<'a> {
+    name: &'a str,
+    count: usize,
+    ids: Vec<&'a str>,
+    /// None where none is much longer than it is wide.
+    stands: Option<Stands>,
+    /// How low and how high they reach, in mm over the model's zero.
+    height: Option<[f64; 2]>,
+}
+
+/// Those of the project, or of one figure, in the order they were made, and how many solids are not told.
+pub struct Kinds<'a> {
+    pub rows: Vec<Kind<'a>>,
+    pub left: usize,
+}
+
+/// The solids drawn on `sheet`, with their ids; with none, those of the whole project without.
+pub fn kinds<'a>(book: &'a Book, sheet: Option<&SheetId>) -> Kinds<'a> {
+    let mut rows: Vec<Kind<'a>> = Vec::new();
+    let mut left = 0;
+    let parts = book.parts.iter().filter(|p| !p.meta.deleted && sheet.is_none_or(|on| p.def.of == *on));
+    for part in parts {
+        let name = stem(&part.def.name);
+        for place in part.def.places.iter() {
+            let stands = stands(book, part, &place.frame);
+            let height = extent::heights(book, part, &place.frame);
+            let at = match rows.iter().position(|k| k.name == name && k.stands == stands) {
+                Some(at) => at,
+                None if rows.len() == ROWS => {
+                    left += 1;
+                    continue;
+                }
+                None => {
+                    rows.push(Kind { name, count: 0, ids: Vec::new(), stands, height });
+                    rows.len() - 1
+                }
+            };
+            let kind = &mut rows[at];
+            kind.count += 1;
+            kind.height = both(kind.height, height);
+            if kind.ids.last() != Some(&part.meta.id.as_str()) {
+                kind.ids.push(&part.meta.id);
+            }
+        }
+    }
+    let mut room = if sheet.is_some() { IDS } else { 0 };
+    for kind in &mut rows {
+        // All of a row's ids or none: some of them would be taken for all.
+        if kind.ids.len() > room {
+            kind.ids.clear();
+        }
+        room -= kind.ids.len();
+    }
+    Kinds { rows, left }
+}
+
+/// How many solids stand in the project beside those drawn on `sheet`.
+pub fn elsewhere(book: &Book, sheet: &SheetId) -> usize {
+    let others = book.parts.iter().filter(|p| !p.meta.deleted && p.def.of != *sheet);
+    others.map(|p| p.def.places.len()).sum()
+}
+
+/// A name without the number that tells one of several from the next.
+pub fn stem(name: &str) -> &str {
+    match name.rsplit_once(' ') {
+        Some((stem, n)) if !stem.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) => stem,
+        _ => name,
+    }
+}
+
+fn both(a: Option<[f64; 2]>, b: Option<[f64; 2]>) -> Option<[f64; 2]> {
+    let ([a, b], [c, d]) = (a?, b?);
+    Some([a.min(c), b.max(d)])
+}
+
+fn stands(book: &Book, part: &Part, frame: &Frame) -> Option<Stands> {
+    let Frame::Plane { u, v, .. } = *frame else { return None };
+    let [x, y, through] = extent::long(book, part)?;
+    // How much of its own length it rises.
+    let rise = (u * x + v * y + u.cross(v) * through).z.abs();
+    let lean = acos(rise.min(1.0)).to_degrees();
+    Some(match lean {
+        l if l <= NEAR => Stands::Upright,
+        l if l >= 90.0 - NEAR => Stands::Level,
+        _ => Stands::Leaning,
+    })
+}
+
+impl ToJson for Kind<'_> {
+    fn write(&self, out: &mut Out) {
+        let height = self.height.map(|h| h.map(|x| Short(x.round())));
+        out.obj()
+            .field("name", &self.name)
+            .field("count", &self.count)
+            .field_if(self.stands.is_some(), "stands", &self.stands)
+            .field_if(height.is_some(), "height", &height)
+            .field_if(!self.ids.is_empty(), "ids", &self.ids);
+    }
+}

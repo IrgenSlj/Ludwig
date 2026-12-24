@@ -5,6 +5,7 @@ use crate::since::Told;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
+use ludwig_book::solids;
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};
@@ -118,6 +119,13 @@ pub(crate) fn no_sheet(id: &str) -> Refusal {
 pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut Told) -> Result<Value, Refusal> {
     let (book, sheet) = (pad.book(), pad.active_sheet());
     let active = inspect::sheet(book, &sheet.0).ok_or_else(|| refuse("no_sheet", "no live active sheet"))?;
+    // Which solids there are: a figure's own with their ids, or the whole project's in short.
+    let told_of = match query {
+        Query::Items { offset: 0 } => Some(solids::kinds(book, Some(sheet))),
+        Query::Sheets { offset: 0 } => Some(solids::kinds(book, None)),
+        _ => None,
+    };
+    let elsewhere = if matches!(query, Query::Items { .. }) { solids::elsewhere(book, sheet) } else { 0 };
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(book, offset))?,
@@ -141,6 +149,15 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     };
     record["active"] = decode_record(&active)?;
     record["active"]["units"] = json!(active.units());
+    if let Some(kinds) = told_of.filter(|k| !k.rows.is_empty()) {
+        record["solids"] = decode_record(&kinds.rows)?;
+        if kinds.left > 0 {
+            record["solids_left_out"] = json!(kinds.left);
+        }
+    }
+    if elsewhere > 0 {
+        record["solids_elsewhere"] = json!(elsewhere);
+    }
     if let Some(since) = told.since(scope, book) {
         record["since"] = since;
     }

@@ -33,11 +33,12 @@ pub const ROWS: Tool = Tool {
 pub const INSPECT: Tool = Tool {
     name: "inspect",
     title: "Inspect the drawing",
-    description: "Read the sheets, the active sheet's items in pages of 64, one item with its exact length and \
-                  bounds, the solids, or those that `asks` finds, the layers or the levels. Every \
+    description: "Read the sheets, the active sheet's items, one item with its exact length and bounds, the solids, or \
+                  those that `asks` finds, the layers or the levels. `solids` with the items or sheets is \
+                  the short list, alike ones in one row. Every \
                   answer gives the revision and the active sheet to propose on, and the sheet's units; \
                   `since` in the record names what others drew, changed or removed since you last read.",
-    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts","layers","levels"],"description":"sheets: the stack, each page with its paper's corners, [x0, y0, x1, y1]; items: those of the active sheet, a view and a copy of a block with the sheet it shows; item: one of them; parts: the solids, by the paths they are made from; layers: each with its kind and look; levels: named heights, in mm"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."},"sheet":{"type":"string","minLength":1,"description":"The sheet to work on, by its id. A person's window goes along until they draw; changes on a sheet not open there wait for a yes."}},"required":["what"],"additionalProperties":false}"#,
+    input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts","layers","levels"],"description":"sheets: the stack, each page with its paper's corners, [x0, y0, x1, y1]; items: those of the active sheet, sizes rounded, a view and a copy of a block with the sheet it shows; item: one of them; parts: the solids, by the paths they are made from; layers: each with its kind and look; levels: named heights, in mm"},"offset":{"type":"integer","minimum":0,"description":"The first row of the page."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."},"sheet":{"type":"string","minLength":1,"description":"The sheet to work on, by its id. A person's window goes along until they draw; changes on a sheet not open there wait for a yes."}},"required":["what"],"additionalProperties":false}"#,
     output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
     read_only: true,
     idempotent: true,

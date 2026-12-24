@@ -1,20 +1,26 @@
 //! Read-only inspection shared by the saved-book CLI and live sessions.
 
+use crate::Point2;
 use crate::eye::Eye;
 use crate::facts::Question;
 use crate::family::Told;
 use crate::frame::Frame;
-use crate::json::{Out, ToJson};
+use crate::json::{self, Obj, Out, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
 use crate::model::{Anchor, Body, Book, Item, Meta, Part, PlaceId, Sheet, View};
 use crate::prints::Print;
+use crate::solids;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_plane::place::Motion;
 use std::collections::BTreeMap;
 
 const PAGE_SIZE: usize = 64;
+/// A page ends sooner than that where its rows are long: a reader has room for so many bytes, and is never refused a list.
+const PAGE_BYTES: usize = 10 * 1024;
+/// The most of a note's text a list tells.
+const WORDS: usize = 60;
 
 /// One page in book order, skipping tombstones. Offsets count live rows.
 pub struct Page<T> {
@@ -29,15 +35,17 @@ impl<T: ToJson> ToJson for Page<T> {
     }
 }
 
-fn page<T>(format: &'static str, offset: usize, rows: impl Iterator<Item = T>) -> Page<T> {
-    let mut rows = rows.skip(offset).take(PAGE_SIZE + 1).collect::<Vec<_>>();
-    let next_offset = if rows.len() > PAGE_SIZE {
-        rows.pop();
-        Some(offset + PAGE_SIZE)
-    } else {
-        None
-    };
-    Page { format, rows, next_offset }
+fn page<T: ToJson>(format: &'static str, offset: usize, all: impl Iterator<Item = T>) -> Page<T> {
+    let (mut rows, mut bytes) = (Vec::new(), 0);
+    for row in all.skip(offset) {
+        bytes += json::to_string(&row).len() + 1;
+        if rows.len() == PAGE_SIZE || (bytes > PAGE_BYTES && !rows.is_empty()) {
+            let next_offset = Some(offset + rows.len());
+            return Page { format, rows, next_offset };
+        }
+        rows.push(row);
+    }
+    Page { format, rows, next_offset: None }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -148,15 +156,20 @@ impl ToJson for SheetRow<'_> {
 
 pub struct ItemRow<'a>(pub &'a Item);
 
-/// An item of a sheet's list and the name of its layer.
+/// An item of a sheet's list, the name of its layer, and that of the solid it is an outline or a hole of.
 pub struct Laid<'a> {
     pub item: ItemRow<'a>,
     pub layer: Option<&'a str>,
+    makes: Option<&'a str>,
 }
 
 impl<'a> Laid<'a> {
     pub fn of(book: &'a Book, item: &'a Item) -> Self {
-        Self { item: ItemRow(item), layer: book.layer_of(item).map(|l| l.def.name.as_str()) }
+        let of = |p: &&Part| {
+            !p.meta.deleted && (p.def.outline.0 == item.meta.id || p.def.holes.iter().any(|h| h.0 == item.meta.id))
+        };
+        let makes = book.parts.iter().find(of).map(|p| solids::stem(&p.def.name));
+        Self { item: ItemRow(item), layer: book.layer_of(item).map(|l| l.def.name.as_str()), makes }
     }
 }
 
@@ -164,6 +177,8 @@ impl ToJson for Laid<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("id", &self.item.0.meta.id).field("kind", &self.item.kind());
+        self.item.told(&mut o);
+        o.field_if(self.makes.is_some(), "makes", &self.makes);
         o.field_if(self.layer.is_some(), "layer", &self.layer);
         let group = self.item.0.tied.as_ref().map(|group| &group.0);
         o.field_if(group.is_some(), "group", &group);
@@ -174,7 +189,52 @@ impl ToJson for Laid<'_> {
     }
 }
 
+/// A length rounded to a tenth, to be read and not drawn from. A whole one is written without its point: a list has many.
+pub(crate) struct Short(pub f64);
+
+impl ToJson for Short {
+    fn write(&self, out: &mut Out) {
+        let tenths = (self.0 * 10.0).round();
+        if tenths % 10.0 == 0.0 { out.int((tenths / 10.0) as i64) } else { (tenths / 10.0).write(out) }
+    }
+}
+
 impl ItemRow<'_> {
+    /// What it is, for who has only this list: a line by its ends, a circle by its middle, another path by its corners and
+    /// the box round it, a note by its words.
+    fn told(&self, o: &mut Obj) {
+        let Item { body, place, .. } = self.0;
+        let at = |p: Point2| {
+            let p = place.apply(p);
+            [Short(p.x), Short(p.y)]
+        };
+        match body {
+            Body::Path(path) => {
+                let Ok(Measurement { length, bounds }) = self.measure() else { return };
+                if let Some([from, to]) = path.straight() {
+                    o.field("shape", &"line")
+                        .field("from", &at(from))
+                        .field("to", &at(to))
+                        .field("length", &Short(length));
+                } else if let Some(circle) = path.path.circle() {
+                    let radius = (bounds[2] - bounds[0]) / 2.0;
+                    o.field("shape", &"circle").field("centre", &at(circle.center())).field("radius", &Short(radius));
+                } else {
+                    let closed = path.path.closed();
+                    o.field("shape", &(if closed { "closed" } else { "open" }))
+                        .field("corners", &(path.count() + usize::from(!closed)))
+                        .field("box", &bounds.map(Short))
+                        .field("length", &Short(length));
+                }
+            }
+            Body::Note(note) => {
+                let text: String = note.text.chars().take(WORDS).collect();
+                o.field_if(!text.is_empty(), "text", &text);
+            }
+            _ => {}
+        }
+    }
+
     fn kind(&self) -> &'static str {
         match self.0.body {
             Body::Stroke(_) => "stroke",
