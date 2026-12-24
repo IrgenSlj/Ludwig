@@ -1,0 +1,255 @@
+//! What the tool in hand is set to (V150, T2): by Tab, by a number field or by a word in the command line. The tool
+//! takes all three the same way ([`Act`]); what it says of itself ([`Talk`]) names what can be set. A setting is kept
+//! as last chosen, for the next time the command starts and from one visit to the next.
+
+use super::{Cx, Pad};
+use crate::tool::talk::{Number, Setting, Talk, Unit, Val, Where};
+use crate::tool::{Act, Outcome};
+use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
+
+/// One setting of one command, as last chosen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Kept {
+    /// The catalogue's entry.
+    pub tool: String,
+    /// The setting, by name.
+    pub name: String,
+    pub to: To,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum To {
+    Is(bool),
+    Way(String),
+    Number(f64),
+}
+
+impl To {
+    /// What is kept of a setting. What the pointer says while nothing is typed, one of the book's own things and what
+    /// belongs to the line in progress are for this time alone.
+    fn of(value: &Val) -> Option<Self> {
+        match value {
+            Val::Is(on) => Some(Self::Is(*on)),
+            Val::Way(on, ways) => Some(Self::Way((*ways.get(*on)?).to_owned())),
+            Val::Number(Number { now, pointer: false, .. }) => now.map(Self::Number),
+            Val::Number(_) | Val::Of(..) | Val::Now(_) | Val::Does => None,
+        }
+    }
+}
+
+impl ToJson for Kept {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("tool", &self.tool).field("name", &self.name);
+        match &self.to {
+            To::Is(on) => o.field("is", on),
+            To::Way(way) => o.field("way", way),
+            To::Number(n) => o.field("number", n),
+        };
+    }
+}
+
+impl FromJson for Kept {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let to = match (f.opt("is")?, f.opt("way")?) {
+            (Some(on), _) => To::Is(on),
+            (_, Some(way)) => To::Way(way),
+            _ => To::Number(f.req("number")?),
+        };
+        Ok(Self { tool: f.req("tool")?, name: f.req("name")?, to })
+    }
+}
+
+/// A number as a person types it: a leading point or plus is one too.
+pub(super) fn number(text: &str) -> Option<f64> {
+    let (minus, rest) = match text.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", text.strip_prefix('+').unwrap_or(text)),
+    };
+    let zero = if rest.starts_with('.') { "0" } else { "" };
+    json::from_str(&[minus, zero, rest].concat()).ok()
+}
+
+impl Pad {
+    /// What the tool in hand says.
+    pub(super) fn talk(&self) -> Talk {
+        self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids: !self.profile().on_drawing() })
+    }
+
+    /// Passes a key or text on to the tool.
+    pub(super) fn tell(&mut self, act: &Act) -> Outcome {
+        let (style, layer, layered) = self.on_hand(self.entry);
+        let mut cx = Cx {
+            book: &self.book,
+            cache: &mut self.cache,
+            sheet: &self.sheet,
+            style,
+            units_per_px: 1.0 / self.view.px_per_unit,
+            ids: &mut self.ids,
+            guide: ludwig_book::model::Guide::Hand,
+            edge_ink: None,
+            stabilization: None,
+            notes: Vec::new(),
+            layer,
+            layered,
+        };
+        self.tool.act(act, &mut cx)
+    }
+
+    /// Keeps what the tool in hand is set to.
+    pub(super) fn keep_settings(&mut self) {
+        let tool = self.entry.id;
+        for Setting { name, value, .. } in self.talk().settings {
+            let Some(to) = To::of(&value) else { continue };
+            match self.settings.iter_mut().find(|k| k.tool == tool && k.name == name) {
+                Some(kept) => kept.to = to,
+                None => self.settings.push(Kept { tool: tool.to_owned(), name: name.to_owned(), to }),
+            }
+        }
+        self.changed.chrome = true;
+    }
+
+    /// Sets a tool just put in hand as it was last set: first its way, as the numbers to set are the way's own.
+    pub(super) fn recall(&mut self) {
+        for Setting { name, value, .. } in self.talk().settings {
+            match (&value, self.last_set(name)) {
+                (Val::Is(on), Some(To::Is(to))) => self.turn(usize::from(*on), usize::from(to), 2),
+                (Val::Way(on, ways), Some(To::Way(to))) => {
+                    if let Some(way) = ways.iter().position(|w| *w == to) {
+                        self.turn(*on, way, ways.len());
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.recall_numbers();
+    }
+
+    /// The numbers of the way it is in, as last typed.
+    pub(super) fn recall_numbers(&mut self) {
+        let talk = self.talk();
+        for (i, Setting { name, value, .. }) in talk.settings.iter().enumerate() {
+            if let (Val::Number(now), Some(To::Number(n))) = (value, self.last_set(name))
+                && now.takes(n)
+            {
+                self.type_number(i, n);
+            }
+        }
+    }
+
+    fn last_set(&self, name: &str) -> Option<To> {
+        self.settings.iter().find(|k| k.tool == self.entry.id && k.name == name).map(|k| k.to.clone())
+    }
+
+    /// Tab, as often as it takes from one way to another.
+    fn turn(&mut self, on: usize, to: usize, ways: usize) {
+        for _ in 0..(to + ways - on) % ways {
+            let out = self.tell(&Act::Cycle);
+            self.apply(out);
+        }
+    }
+
+    /// Types a number for a setting. A tool that has several takes them all, in their order.
+    fn type_number(&mut self, at: usize, n: f64) {
+        let numbers = self.talk().settings.into_iter().enumerate().filter_map(|(i, s)| match s.value {
+            Val::Number(number) => Some(if i == at { Some(n) } else { number.now }),
+            _ => None,
+        });
+        let numbers: Vec<Option<f64>> = numbers.collect();
+        let text = if numbers.len() == 1 { digits(n) } else { json::to_string(&numbers) };
+        let out = self.tell(&Act::Text { text, width: None });
+        self.apply(out);
+    }
+
+    /// Takes a word or a number typed for the tool in hand and says what it is set to now; `None` where it means
+    /// nothing to the tool. A number's name alone asks for the number, and says nothing yet.
+    pub(super) fn answered(&mut self, text: &str) -> Option<String> {
+        let talk = self.talk();
+        // A scale is typed as it is written, 1:50, or by its number alone.
+        let scale = text.strip_prefix("1:");
+        if let Some(n) = number(scale.unwrap_or(text)) {
+            let asked = self.line.asks.take();
+            let fits = |v: &Val| matches!(v, Val::Number(n) if scale.is_none() || n.unit == Unit::Scale);
+            let i = talk.settings.iter().position(|s| asked.is_none_or(|name| s.name == name) && fits(&s.value))?;
+            return Some(self.numbered(&talk, i, n));
+        }
+        // A name and its number at once: r20, radius=20.
+        let word: String = text.chars().take_while(|c| !matches!(c, '0'..='9' | '.' | '-' | '+' | '=' | ':')).collect();
+        let rest: String =
+            text.chars().skip(word.chars().count()).skip_while(|c| matches!(c, '=' | ':' | ' ')).collect();
+        let (i, way) = talk.find(if rest.is_empty() { text } else { &word })?;
+        let Setting { name, value, .. } = &talk.settings[i];
+        self.line.asks = None;
+        match (value, way) {
+            (Val::Number(_), _) if rest.is_empty() => {
+                self.line.asks = Some(name);
+                return Some(String::new());
+            }
+            (Val::Number(_), _) => return number(&rest).map(|n| self.numbered(&talk, i, n)),
+            (Val::Does, _) => {
+                let before = self.last_notice();
+                self.act(&Act::Close);
+                return Some(self.done(name, before));
+            }
+            (Val::Is(_) | Val::Now(_), _) => self.turn(0, 1, 2),
+            (Val::Way(on, ways), way) => self.turn(*on, way.unwrap_or((on + 1) % ways.len()), ways.len()),
+            (Val::Of(on, names), way) => self.turn(*on, way.unwrap_or((on + 1) % names.len()), names.len()),
+        }
+        self.keep_settings();
+        Some(self.set_to(i))
+    }
+
+    fn numbered(&mut self, talk: &Talk, i: usize, n: f64) -> String {
+        let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return String::new() };
+        if number.takes(n) {
+            self.type_number(i, n);
+            let now = self.talk().settings.get(i).map(|s| s.value.clone());
+            if matches!(now, Some(Val::Number(now)) if now.now == Some(n)) {
+                self.keep_settings();
+                return self.set_to(i);
+            }
+            // The tool has bounds of its own: it goes on with the number it had.
+            if let Some(was) = number.now {
+                self.type_number(i, was);
+            }
+            return format!("{name} cannot be {}.", digits(n));
+        }
+        let whole = if number.unit == Unit::Count { "whole " } else { "" };
+        let least = number.least.map(|l| format!(" from {} up", digits(l))).unwrap_or_default();
+        format!("{name}: a {whole}number{least}.")
+    }
+
+    /// What a setting of the tool in hand is now, in words.
+    pub(super) fn set_to(&self, i: usize) -> String {
+        let talk = self.talk();
+        let Some(Setting { name, value, .. }) = talk.settings.get(i) else { return String::new() };
+        match value {
+            Val::Is(on) | Val::Now(on) => format!("{name}: {}", if *on { "yes" } else { "no" }),
+            Val::Way(on, ways) => ways.get(*on).map_or(String::new(), |w| (*w).to_owned()),
+            Val::Of(on, names) => names.get(*on).cloned().unwrap_or_default(),
+            Val::Number(Number { now: None, .. }) => (*name).to_owned(),
+            Val::Number(Number { now: Some(n), unit: Unit::Scale, .. }) => format!("{name} 1:{}", digits(*n)),
+            Val::Number(Number { now: Some(n), .. }) => format!("{name} {}", digits(*n)),
+            Val::Does => (*name).to_owned(),
+        }
+    }
+}
+
+/// A number as a person writes it, a whole one without a point.
+fn digits(n: f64) -> String {
+    let text = json::to_string(&n);
+    text.strip_suffix(".0").map(str::to_owned).unwrap_or(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_number_is_read_as_a_person_types_it() {
+        let read = ["20", "-5", "+5", ".5", "-.5", "2.50"].map(number);
+        assert_eq!(read, [Some(20.0), Some(-5.0), Some(5.0), Some(0.5), Some(-0.5), Some(2.5)]);
+        assert_eq!(["", "l", "3,5", "--5", "1 2", "."].map(number), [None; 6]);
+    }
+}

@@ -4,10 +4,10 @@
 //! record; a client keeps it between visits and passes it back at start. The pad never reads storage itself, and a
 //! stored record from another version is taken for what in it is still valid.
 
-use super::Pad;
 use super::display::Stored;
 use super::line::LineKept;
 use super::mode::OwnMode;
+use super::{Kept, Pad};
 use crate::instrument::{Desk, DeskRecord};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
@@ -56,6 +56,8 @@ pub struct Prefs {
     pub display: Display,
     /// The command line: whether it is open, and in which modes.
     pub line: LineKept,
+    /// What each tool was last set to.
+    pub settings: Vec<Kept>,
 }
 
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
@@ -117,6 +119,7 @@ impl Default for Prefs {
             layer: None,
             display: Display::default(),
             line: LineKept::default(),
+            settings: Vec::new(),
         }
     }
 }
@@ -159,12 +162,14 @@ impl Pad {
             layer: self.layer.as_ref().map(|l| l.0.clone()),
             display: self.display,
             line: self.line.kept,
+            settings: self.settings.clone(),
         }
     }
 
     /// Takes a stored record: what is valid in it applies, the rest stays. A fresh book's first sheet is cut as
     /// paper was last cut, at the scale last drawn at, and the view goes home at the screen's calibration.
     pub(super) fn take_prefs(&mut self, p: Prefs) {
+        self.settings = p.settings;
         self.set_own_modes(p.own_modes);
         if let Some(mode) = &p.mode {
             let _ = self.set_mode(mode);
@@ -177,6 +182,8 @@ impl Pad {
             self.start(e);
             self.style = e.preset(p.style);
         }
+        // The tool it opens with was in hand before what is kept of it was known.
+        self.recall();
         self.lift = p.lift;
         self.display = p.display.valid();
         self.line.kept = p.line;
@@ -273,7 +280,8 @@ impl ToJson for Prefs {
             .field("sheet", &self.sheet)
             .field_if(self.layer.is_some(), "layer", &self.layer)
             .field("display", &Stored(self.display))
-            .field_if(self.line != LineKept::default(), "line", &self.line);
+            .field_if(self.line != LineKept::default(), "line", &self.line)
+            .field_if(!self.settings.is_empty(), "settings", &self.settings);
     }
 }
 
@@ -300,6 +308,7 @@ impl FromJson for Prefs {
             layer: f.opt("layer")?,
             display: f.or("display", Stored(d.display))?.0,
             line: f.or("line", d.line)?,
+            settings: f.or("settings", d.settings)?,
         })
     }
 }

@@ -28,6 +28,7 @@ mod pane;
 mod paper;
 mod prefs;
 mod prints;
+mod settings;
 mod sheets;
 mod summary;
 mod tune;
@@ -47,12 +48,14 @@ pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};
+pub use settings::{Kept, To};
 
 use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
 use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{Catalogue, Entry};
+use crate::tool::talk::Talk;
 use crate::tool::{Act, Cx, Event, Ids, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
@@ -170,6 +173,8 @@ pub struct Pad {
     display: ludwig_ops::Display,
     /// The command line.
     line: line::Line,
+    /// What the tools were last set to (`settings.rs`).
+    settings: Vec<Kept>,
     /// Full screen, with the keys as they are; not kept for the next session.
     full: bool,
     /// Presenting: the sheet alone, no key in sight. Not kept: a new session opens with its keys.
@@ -196,8 +201,9 @@ pub struct Pad {
     homing: bool,
     /// An Alt drag on the paper setting size or opacity (C2, `tune.rs`).
     tune: Option<tune::Tune>,
-    /// The tool's status as the chrome last showed it.
+    /// The tool's status and words as the chrome last showed them.
     status: Status,
+    words: Talk,
     changed: Effects,
     /// Moves with each change to the book: what a proposal is made on (`call.rs`).
     revision: u64,
@@ -250,6 +256,7 @@ impl Pad {
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),
             line: line::Line::default(),
+            settings: Vec::new(),
             full: false,
             presenting: false,
             ids: Ids::new(format!("{seed:x}")),
@@ -268,6 +275,7 @@ impl Pad {
             homing: false,
             tune: None,
             status: Status::default(),
+            words: Talk::default(),
             changed: Effects::default(),
             revision: 0,
             proposal: None,
@@ -530,24 +538,14 @@ impl Pad {
         if let Some(why) = self.blocked() {
             return self.refuse(why);
         }
-        let units_per_px = 1.0 / self.view.px_per_unit;
-        let (style, layer, layered) = self.on_hand(self.entry);
-        let mut cx = Cx {
-            book: &self.book,
-            cache: &mut self.cache,
-            sheet: &self.sheet,
-            style,
-            units_per_px,
-            ids: &mut self.ids,
-            guide: ludwig_book::model::Guide::Hand,
-            edge_ink: None,
-            stabilization: None,
-            notes: Vec::new(),
-            layer,
-            layered,
-        };
-        let out = self.tool.act(act, &mut cx);
+        let out = self.tell(act);
         self.apply(out);
+        if matches!(act, Act::Cycle) {
+            self.recall_numbers();
+        }
+        if matches!(act, Act::Cycle | Act::Text { .. }) {
+            self.keep_settings();
+        }
     }
 
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
@@ -570,9 +568,9 @@ impl Pad {
             self.view.centre = self.view.centre + s;
             self.changed.view = true;
         }
-        let status = self.tool.status();
-        if status != self.status {
-            self.status = status;
+        let (status, words) = (self.tool.status(), self.talk());
+        if status != self.status || words != self.words {
+            (self.status, self.words) = (status, words);
             self.changed.chrome = true;
         }
         if let Some(message) = out.refusal {

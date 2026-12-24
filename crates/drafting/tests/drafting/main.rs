@@ -33,6 +33,7 @@ mod move_edge;
 mod new_page;
 mod offset;
 mod open_book;
+mod options;
 mod pane;
 mod paper;
 mod part_list;

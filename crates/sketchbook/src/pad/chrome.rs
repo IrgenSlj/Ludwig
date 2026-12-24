@@ -25,6 +25,7 @@ use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
+use crate::tool::talk::Talk;
 use crate::tool::{Status, Style};
 use ludwig_ops::{Display, REST};
 
@@ -214,6 +215,8 @@ pub struct Chrome {
     pub glows: Vec<Paper<Glow>>,
     /// What the active tool shows of its state: the selection, the candidate Tab is on, the note being typed.
     pub status: Status,
+    /// What it wants next, and what can be set of it: the hint beside its key and the command line say it.
+    pub talk: Talk,
     pub latched: bool,
     pub lift: LiftOn,
     /// The double tap's gap, ms.
@@ -376,6 +379,7 @@ impl ToJson for Chrome {
             .field("crafts", &self.crafts)
             .field("glows", &self.glows)
             .field("status", &self.status)
+            .field("talk", &self.talk)
             .field("latched", &self.latched)
             .field("lift", &self.lift)
             .field("tap_gap_ms", &self.tap_gap_ms)
@@ -558,6 +562,7 @@ impl Pad {
             crafts: Craft::ALL.iter().map(|&id| Paper { id, colour: Colour(id.look().0).to_string() }).collect(),
             glows: Glow::ALL.iter().map(|&id| Paper { id, colour: id.colour().to_string() }).collect(),
             status: self.status.clone(),
+            talk: self.talk(),
             latched: self.recognizer.latched(),
             lift: self.lift,
             tap_gap_ms: self.recognizer.gap_ms,

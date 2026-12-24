@@ -10,7 +10,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_plane::snap::On;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput};
-use ludwig_sketchbook::pad::{Command, Config, Pad};
+use ludwig_sketchbook::pad::{Command, Config, Effects, Pad};
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
@@ -51,7 +51,7 @@ impl Rig {
         Self { pad, t: 1000.0, mods: Mods::default(), button: Button::Primary }
     }
 
-    pub fn ev(&mut self, phase: Phase, at: Point2) {
+    pub fn ev(&mut self, phase: Phase, at: Point2) -> Effects {
         self.t += 16.0;
         let clicks = 0;
         let e = PointerInput {
@@ -67,7 +67,7 @@ impl Rig {
             clicks,
             resting: Default::default(),
         };
-        self.pad.handle(&e);
+        self.pad.handle(&e)
     }
 
     /// The right button, held this long, ms.

@@ -3,6 +3,7 @@
 //! rest, as they are letters for the line; the chords, such as undo, work on (`Pad::keys`).
 
 use super::{Pad, PadError};
+use crate::tool::talk::plain;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::pad as p;
@@ -53,6 +54,8 @@ pub struct LineView {
     pub open: bool,
     /// The command in hand, by name; none at rest.
     pub command: Option<&'static str>,
+    /// The number it asks for, by name.
+    pub asks: Option<&'static str>,
     /// The latest lines, the oldest first.
     pub said: Vec<Spoken>,
     /// A command only the client can run, by id: saving, or 3D's own zoom. Its number grows, so each is run once.
@@ -63,6 +66,7 @@ impl ToJson for LineView {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("open", &self.open).field("command", &self.command).field("said", &self.said);
+        o.field_if(self.asks.is_some(), "asks", &self.asks);
         if let Some((seq, id)) = &self.ask {
             o.field("ask", id).field("asked", seq);
         }
@@ -72,6 +76,8 @@ impl ToJson for LineView {
 #[derive(Debug, Default)]
 pub(super) struct Line {
     pub kept: LineKept,
+    /// The number of the tool in hand it asks for, by name.
+    pub asks: Option<&'static str>,
     said: Vec<Spoken>,
     ask: Option<(u32, &'static str)>,
 }
@@ -109,12 +115,6 @@ impl Named {
     }
 }
 
-/// A name as it is compared: letters and digits alone, in lower case, so that two words can be typed as one. Letters
-/// past ASCII stay as they are, as the tables of their cases are larger than the whole line.
-fn plain(name: &str) -> String {
-    name.chars().filter(|c| c.is_ascii_alphanumeric() || !c.is_ascii()).map(|c| c.to_ascii_lowercase()).collect()
-}
-
 /// The letters to add, drop, change or swap with the next to make `a` into `b`.
 fn differ(a: &str, b: &str) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
@@ -149,6 +149,7 @@ impl Pad {
         self.has_line().then(|| LineView {
             open: self.line.kept.open,
             command: (self.life.current() != REST).then(|| self.current().name),
+            asks: self.line.asks,
             said: self.line.said.clone(),
             ask: self.line.ask,
         })
@@ -179,6 +180,13 @@ impl Pad {
         self.changed.chrome = true;
         let text = text.trim();
         if text.is_empty() {
+            // Asked for a number, it keeps the one there is.
+            if let Some(name) = self.line.asks.take() {
+                let kept = self.talk().settings.iter().position(|s| s.name == name);
+                let kept = kept.map_or(String::new(), |i| self.set_to(i));
+                self.line.say(false, kept);
+                return Ok(());
+            }
             let rested = self.life.current() == REST;
             self.aside();
             if rested && self.life.current() != REST {
@@ -187,6 +195,14 @@ impl Pad {
             return Ok(());
         }
         self.line.say(true, text);
+        // What the tool in hand knows comes before a command of the same name.
+        if let Some(answer) = self.answered(text) {
+            if !answer.is_empty() {
+                self.line.say(false, answer);
+            }
+            return Ok(());
+        }
+        self.line.asks = None;
         let word = plain(text);
         let found = self.typeable(self.mode).into_iter().find(|n| n.is(&word));
         let Some(Named { id, name, row }) = found else {
@@ -201,11 +217,24 @@ impl Pad {
             self.line.say(false, name);
             return Ok(());
         }
-        let before = self.notice.as_ref().map(|n| n.seq);
+        let before = self.last_notice();
         self.run_id(id, "")?;
-        let refused = self.notice.as_ref().filter(|n| Some(n.seq) != before).map(|n| n.text.clone());
-        self.line.say(false, refused.map_or_else(|| name.to_owned(), |why| format!("{name}: {why}")));
+        let done = self.done(name, before);
+        self.line.say(false, done);
         Ok(())
+    }
+
+    /// The number of the last notice.
+    pub(super) fn last_notice(&self) -> Option<u32> {
+        self.notice.as_ref().map(|n| n.seq)
+    }
+
+    /// What was done, by its name, with why it was not where a notice has said so since.
+    pub(super) fn done(&self, name: &str, before: Option<u32>) -> String {
+        match self.notice.as_ref().filter(|n| Some(n.seq) != before) {
+            Some(n) => format!("{name}: {}", n.text),
+            None => name.to_owned(),
+        }
     }
 
     /// The answer to a word that is no command here.

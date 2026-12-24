@@ -148,6 +148,7 @@ impl Pad {
                 self.tool = tool;
             }
             self.entry = entry;
+            self.recall();
         }
         let _ = self.carry(steps, Some(entry), "");
         if tool {
@@ -238,6 +239,9 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
+        if self.line.asks.take().is_some() {
+            return;
+        }
         // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
         // leave, and a tool of that mode's own.
         let on = self.works();
@@ -280,6 +284,7 @@ impl Pad {
                     if let Some((e, tool)) = e.and_then(|e| Some((e, e.make()?))) {
                         self.beneath = None;
                         self.swap(e, tool, std::mem::take(&mut handed));
+                        self.recall();
                     }
                 }
                 Step::Lay(cmd) | Step::Show(cmd) => {
@@ -304,6 +309,7 @@ impl Pad {
                     if let Some((e, op)) = e.and_then(|e| Some((e, e.make()?))) {
                         let was = self.entry;
                         let under = self.swap(e, op, std::mem::take(&mut handed));
+                        self.recall();
                         self.beneath.get_or_insert((was, under));
                     }
                 }
@@ -319,6 +325,7 @@ impl Pad {
         // What the tool going down drew goes with it (edit paper's handles after Esc).
         self.apply(Outcome::clear());
         self.values_home();
+        self.line.asks = None;
         self.entry = entry;
         let old = std::mem::replace(&mut self.tool, tool);
         let (style, layer, layered) = self.on_hand(self.entry);
