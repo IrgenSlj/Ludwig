@@ -180,13 +180,13 @@ export class FileMenu extends Panel {
       return both;
     }
     if (shown.built) return h('span');
-    const again = () => read(shown).then((text) => this.load(new TextEncoder().encode(text)), (e) => this.toast(e.message));
+    const again = () => read(shown).then((text) => this.replace(shown.name, () => new TextEncoder().encode(text)), (e) => this.toast(e.message));
     return h('button', { onclick: again }, 'The house as it came');
   }
 
   /** A picked file: a DXF drawing goes into the book, a book takes its place. */
   async take(file) {
-    if (!/\.dxf$/i.test(file.name)) return this.load(await file.arrayBuffer());
+    if (!/\.dxf$/i.test(file.name)) return this.replace(file.name, () => file.arrayBuffer());
     this.close();
     this.drawing(file);
   }
@@ -195,9 +195,21 @@ export class FileMenu extends Panel {
   given(file) {
     if (/\.dxf$/i.test(file.name)) return this.drawing(file);
     if (!BOOK.test(file.name)) return this.toast('Drop a Ludwig file (.mies) or a DXF drawing here.');
-    const open = async () => (await this.load(await file.arrayBuffer())) && this.instead.close();
-    this.instead.show(this.key(), () => file.name, () => [
-      note('It takes the place of the drawing that is open here.'),
+    this.ask(file.name, () => file.arrayBuffer());
+  }
+
+  /** Opens the book in `bytes()`; asks first where something is drawn, which it would take the place of. */
+  replace(name, bytes) {
+    const { sheets } = JSON.parse(this.pad.book());
+    if (sheets.length === 1 && !sheets[0].items.length) return Promise.resolve(bytes()).then((b) => this.load(b));
+    this.close();
+    this.ask(name, bytes);
+  }
+
+  ask(name, bytes) {
+    const open = async () => (await this.load(await bytes())) && this.instead.close();
+    this.instead.show(this.key(), () => name, () => [
+      note('It takes the place of the drawing that is open here. Undo does not bring that one back.'),
       actions([
         { text: 'Open', icon: 'open', run: open },
         { text: 'Save this one', icon: 'save', title: 'Save the drawing that is open to a file first', run: () => this.download() },
@@ -208,7 +220,7 @@ export class FileMenu extends Panel {
 
   paste() {
     const text = this.text.value.trim();
-    if (text) this.load(new TextEncoder().encode(text));
+    if (text) this.replace('The pasted book', () => new TextEncoder().encode(text));
   }
 
   /** Opens the book in a file's bytes in this one's place; says whether it is open. */

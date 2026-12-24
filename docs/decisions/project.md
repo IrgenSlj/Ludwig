@@ -352,7 +352,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Decision.** Every book Ludwig saves ends in `.mies`, for Ludwig Mies van der Rohe (owner). A
   `.json` book opens as before, and one opened by `ludwig draft open` keeps its name.
-- **A dropped book asks first**, as it takes the place of the open one: Open, Save this one, Cancel. Before, it was turned away. A drawing
+- **A book that is opened asks first**, dropped, picked or pasted, as it takes the place of the open one and undo does not bring that
+  back: Open, Save this one, Cancel. Over an empty drawing it opens at once, except a dropped one. Until 2026-12-24 a picked one did not
+  ask, and the owner's window lost its drawing to the house. To an agent the window is then another session: `wrong_session`, not a change. A drawing
   (DXF) goes in beside what is there, so it asks only for its unit.
 - **A double click** opens it where the test site is installed as a program (`tools/site.mjs` writes the manifest), in the window that is
   open, with the same question. A page of `ludwig draft open` belongs to one file and can't be installed.

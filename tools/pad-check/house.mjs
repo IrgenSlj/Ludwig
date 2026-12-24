@@ -80,6 +80,8 @@ try {
   await ready(tab);
   await until(tab, names, (n) => n.includes('Drawn on it'), 'house: what was drawn on it is kept');
   await on(tab, press, 'The house as it came');
+  await until(tab, () => document.querySelector('#instead.on .title')?.textContent, (a) => a === 'Farnsworth House', 'house: it asks, as what was drawn on it goes');
+  await on(tab, () => [...document.querySelectorAll('#instead.on button')].find((b) => b.textContent === 'Open').click());
   await until(tab, names, (n) => n.length > 1 && !n.includes('Drawn on it'), 'house: as it came');
   check((await on(tab, parts)) >= 88, 'house: with its parts');
 
