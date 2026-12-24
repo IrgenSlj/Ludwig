@@ -60,6 +60,13 @@ impl House {
         self.pad.command(Command::Select { sheet: made.0 }).expect("it opens");
     }
 
+    /// A section along a line of the open figure, to draw on: x runs along the line, y up.
+    pub fn section(&mut self, name: &str, from: (f64, f64), to: (f64, f64)) {
+        self.call("section", &json!({ "from": from, "to": to, "name": name }));
+        let made = self.pad.book().sheets.iter().find(|s| s.head.name == name).expect("the section").id();
+        self.pad.command(Command::Select { sheet: made.0 }).expect("it opens");
+    }
+
     fn outline(&mut self, outline: &Outline) -> String {
         let made = match outline {
             Outline::Rect(Rect(w, s, e, n)) => self.call("rectangle", &json!({ "corners": [[w, s], [e, n]] })),
