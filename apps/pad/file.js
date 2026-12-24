@@ -6,7 +6,11 @@ import { h } from './dom.js';
 import { icon } from './icons.js';
 import { Panel } from './panel.js';
 import { pack, unpack } from './pictures.js';
+import { Popup, actions, note } from './popup.js';
 import { read } from './shown.js';
+
+/** A saved book's name ends in `.mies` (PLAN O11); one of before, in `.json`. */
+const BOOK = /\.(mies|json)$/i;
 
 export class FileMenu extends Panel {
   /**
@@ -14,14 +18,16 @@ export class FileMenu extends Panel {
    * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `pictures` holds the
    * kept pictures' bytes and `named()` the hashes of those the book names, which a saved file carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
-   * comes with the page; where that is the one open, it is the project itself, to be opened again as it came.
+   * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `key()` is
+   * the key that opens this panel.
    */
   constructor(panel, {
-    pad, files, step, send, toast, canvas, settings, pictures, named, drawing, shown,
+    pad, files, step, send, toast, canvas, settings, pictures, named, drawing, shown, key,
     saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
   }) {
     super(panel);
-    Object.assign(this, { pad, files, step, send, toast, canvas, pictures, named, drawing, saved });
+    Object.assign(this, { pad, files, step, send, toast, canvas, pictures, named, drawing, saved, key });
+    this.instead = new Popup('instead', 'Open a drawing');
     this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
     const row = (...keys) => {
       const r = h('div', { class: 'row' });
@@ -31,7 +37,7 @@ export class FileMenu extends Panel {
     const build = document.documentElement.dataset.build;
     this.status = h('p', { class: 'note', role: 'status' });
     this.recoveryButton = h('button', {
-      onclick: () => this.save(new Blob([this.recovery], { type: 'application/json' }), 'browser-sketch-recovery.json'),
+      onclick: () => this.book(new Blob([this.recovery]), 'browser-sketch-recovery'),
     }, 'Download browser copy');
     this.autosaveStatus('', null);
     const label = h('label', { class: 'note' }, 'Beam, mm ');
@@ -90,7 +96,7 @@ export class FileMenu extends Panel {
   async download() {
     try {
       const { blob, missing } = await pack(this.pad.book(), this.named(), this.pictures);
-      this.save(blob, 'sketch.json');
+      this.book(blob, 'sketch');
       const are = missing > 1 ? 's are' : ' is';
       if (missing) this.toast(`${missing} kept picture${are} not in this browser: saved without`);
     } catch (e) {
@@ -128,6 +134,11 @@ export class FileMenu extends Panel {
     }
   }
 
+  /** A book's file. The type says no more than the name: a browser that knows the type would end the name its own way. */
+  book(blob, name) {
+    this.save(new Blob([blob], { type: 'application/x-mies' }), `${name}.mies`);
+  }
+
   save(blob, name) {
     const a = h('a', { download: name });
     a.href = URL.createObjectURL(blob);
@@ -149,7 +160,8 @@ export class FileMenu extends Panel {
   }
 
   pick() {
-    const input = h('input', { type: 'file', accept: '.json,application/json,.dxf' });
+    // Open to every file: a phone would show an ending it doesn't know as not to be chosen.
+    const input = h('input', { type: 'file' });
     input.onchange = () => {
       const file = input.files[0];
       if (file) this.take(file);
@@ -171,10 +183,19 @@ export class FileMenu extends Panel {
     this.drawing(file);
   }
 
-  /** A file dropped on the page: only a drawing, as a book would take this one's place unasked. */
-  dropped(file) {
-    if (/\.dxf$/i.test(file.name)) this.drawing(file);
-    else this.toast('Drop a DXF file here. To open a saved book, use File, Open file.');
+  /** A file dropped on the page, or opened with it from the desktop: a drawing goes in, a book asks first, as it takes this one's place. */
+  given(file) {
+    if (/\.dxf$/i.test(file.name)) return this.drawing(file);
+    if (!BOOK.test(file.name)) return this.toast('Drop a Ludwig file (.mies) or a DXF drawing here.');
+    const open = async () => (await this.load(await file.text())) && this.instead.close();
+    this.instead.show(this.key(), () => file.name, () => [
+      note('It takes the place of the drawing that is open here.'),
+      actions([
+        { text: 'Open', icon: 'open', run: open },
+        { text: 'Save this one', icon: 'save', title: 'Save the drawing that is open to a file first', run: () => this.download() },
+        { text: 'Cancel', run: () => this.instead.close() },
+      ]),
+    ]);
   }
 
   paste() {
@@ -182,17 +203,18 @@ export class FileMenu extends Panel {
     if (text) this.load(text);
   }
 
+  /** Opens a book in this one's place; says whether it is open. */
   async load(text) {
     let book;
     try {
       book = await unpack(text, this.pictures);
     } catch (e) {
       this.toast(`The file did not open: ${e.message}`);
-      return;
+      return false;
     }
-    if (this.send({ do: 'open', book })) {
-      this.text.value = '';
-      this.close();
-    }
+    if (!this.send({ do: 'open', book })) return false;
+    this.text.value = '';
+    this.close();
+    return true;
   }
 }

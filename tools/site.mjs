@@ -40,6 +40,27 @@ rmSync(out, { recursive: true, force: true });
 // `?program=pad`.
 app('apps/pad', '.', (f) => /\.(js|html|wasm)$|^farnsworth-house\.json$/.test(f), ' data-program="ludwig"');
 
+// The page can be installed as a program, and then a `.mies` file opens in it with a double click (PLAN O11), in the window that is
+// open. Only the site says so: a page opened by `ludwig draft open` belongs to one file.
+const page = readFileSync(`${out}/index.html`, 'utf8');
+const mark = page.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]*)">/);
+if (!mark) throw new Error('the page has no mark to install it with');
+writeFileSync(`${out}/mark.svg`, decodeURIComponent(mark[1]));
+const program = {
+  id: './',
+  name: 'Ludwig',
+  start_url: './',
+  scope: './',
+  display: 'standalone',
+  background_color: '#F6F5F1',
+  theme_color: '#F6F5F1',
+  icons: [{ src: `./mark.svg${v}`, sizes: 'any', type: 'image/svg+xml' }],
+  file_handlers: [{ action: './', accept: { 'application/x-mies': ['.mies'] } }],
+  launch_handler: { client_mode: 'focus-existing' },
+};
+writeFileSync(`${out}/ludwig.webmanifest`, JSON.stringify(program));
+writeFileSync(`${out}/index.html`, page.replace(mark[0], `${mark[0]}\n<link rel="manifest" href="./ludwig.webmanifest${v}">`));
+
 // Earlier addresses lead to the same place: pad/ to the pad, pad/?tools=drafting and ludwig/ to the root.
 function moved(at, script) {
   mkdirSync(`${out}/${at}`, { recursive: true });

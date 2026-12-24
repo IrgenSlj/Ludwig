@@ -347,3 +347,17 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** keeping the field in its record. Every edit would carry it on unseen, and an item changed beside a field that no longer
   fits it says something false. Whole parts of the file that a program can't read are another matter: the `.mies` file keeps those.
 - **Would reverse:** two versions of Ludwig in use side by side on one file, where the older must still save.
+
+## Ludwig's own file is `.mies` (O11, V147, 2026-12-24)
+
+- **Decision.** Every book Ludwig saves ends in `.mies`, for Ludwig Mies van der Rohe (owner). What is in it is as before, for now. A
+  `.json` book opens as before, and one opened by `ludwig draft open` keeps its name.
+- **A dropped book asks first**, as it takes the place of the open one: Open, Save this one, Cancel. Before, it was turned away. A drawing
+  (DXF) goes in beside what is there, so it asks only for its unit.
+- **A double click** opens it where the test site is installed as a program (`tools/site.mjs` writes the manifest), in the window that is
+  open, with the same question. A page of `ludwig draft open` belongs to one file and can't be installed.
+- The chooser shows every file, because phones grey out an ending they don't know.
+- `ludwig draft new NAME` makes `NAME.mies`.
+- **Evidence:** `tools/pad-check/import.mjs`, `a_new_drawing_is_a_mies_file` (cli). Chrome reads the manifest and its file handler with no
+  complaint; a double click itself was not tried.
+- **Would reverse:** nothing foreseen; the inside may change under the name.

@@ -6,16 +6,21 @@ use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use serde_json::{Value, json};
 use std::io::{self, IsTerminal, Write};
-use std::path::Path;
+use std::path::PathBuf;
 
-/// An empty drawing. A file that is there stays as it is.
+/// An empty drawing. A file that is there stays as it is. A name with no ending gets Ludwig's own, `.mies`.
 pub fn new(args: &[String]) -> Result<(), String> {
     let [path] = args else { return Err(super::USAGE.to_owned()) };
-    let there = || format!("{path:?} is there already: nothing was written");
     if path == "-" {
         return Err("draft new needs a book file: it makes it".into());
     }
-    let mut file = OpenedFile::open(Path::new(path)).map_err(|e| format!("opening {path:?}: {e}"))?;
+    let mut path = PathBuf::from(path);
+    let named = path.extension().is_some();
+    if !named {
+        path.set_extension("mies");
+    }
+    let there = || format!("{path:?} is there already: nothing was written");
+    let mut file = OpenedFile::open(&path).map_err(|e| format!("opening {path:?}: {e}"))?;
     if file.bytes().is_some() {
         return Err(there());
     }
@@ -26,6 +31,9 @@ pub fn new(args: &[String]) -> Result<(), String> {
         SaveError::Io(e) => format!("writing {path:?}: {e}"),
         SaveError::Uncertain(e) => format!("{path:?} is written, but the disk did not say it is kept: {e}"),
     })?;
+    if !named {
+        eprintln!("made {}", path.display());
+    }
     writeln!(io::stdout().lock(), "{}", pad.active_sheet().0).map_err(|e| format!("writing the sheet's id: {e}"))
 }
 

@@ -413,8 +413,10 @@ async function main() {
     const [file] = e.dataTransfer.files;
     if (!file) return;
     e.preventDefault();
-    chrome.file.dropped(file);
+    chrome.file.given(file);
   });
+  // One opened from the desktop, where the page is installed as a program (tools/site.mjs).
+  window.launchQueue?.setConsumer(({ files: [one] }) => one?.getFile().then((file) => chrome.file.given(file)));
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
   if (analysis) regions();
   later(() => files.load());

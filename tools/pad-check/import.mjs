@@ -113,11 +113,41 @@ try {
   await on(tab, press, 'Cancel');
   check((await on(tab, shown)) === null && same(await on(tab, sheets), [page]), 'Cancel leaves the book as it was');
 
-  // Anything else dropped changes nothing, a saved book too, and the page stays.
-  const other = await on(tab, () => window.pad.pad.book().replace(/"name":"[^"]*"/, '"name":"Other"'));
-  check(await on(tab, drop, 'other.json', [...Buffer.from(other)]), 'another file does not take the page away');
-  await wait(100);
-  check((await on(tab, shown)) === null && same(await on(tab, sheets), [page]), 'nor is it opened');
+  // Any other file dropped changes nothing, and the page stays.
+  check(await on(tab, drop, 'other.txt', [65]), 'another file does not take the page away');
+  // A saved book asks first, as it takes this one's place (O11), whether its name ends as today or as before.
+  const other = [...Buffer.from(await on(tab, () => window.pad.pad.book().replace(/"name":"[^"]*"/, '"name":"Other"')))];
+  const asks = () => document.querySelector('#instead.on .title')?.textContent ?? null;
+  const answer = (text) => [...document.querySelectorAll('#instead.on button')].find((b) => b.textContent === text).click();
+  for (const name of ['house.json', 'house.mies']) {
+    check(await on(tab, drop, name, other), `${name} is taken`);
+    check((await until(tab, asks, Boolean)) === name && same(await on(tab, sheets), [page]), `${name} asks before it opens`);
+    if (process.env.SHOT_ASK) (await import('node:fs')).writeFileSync(process.env.SHOT_ASK, Buffer.from(await tab.shot(), 'base64'));
+    await on(tab, answer, 'Cancel');
+    check((await on(tab, asks)) === null && same(await on(tab, sheets), [page]), 'Cancel leaves the drawing as it was');
+  }
+  // What it saves ends in `.mies`, and opens again.
+  const saved = () => new Promise((ok) => {
+    const { click } = HTMLAnchorElement.prototype;
+    HTMLAnchorElement.prototype.click = function () {
+      HTMLAnchorElement.prototype.click = click;
+      fetch(this.href).then((r) => r.text()).then((text) => ok([this.download, text === window.pad.pad.book()]));
+    };
+    [...document.querySelectorAll('#instead.on button')].find((b) => b.textContent === 'Save this one').click();
+  });
+  await on(tab, drop, 'house.mies', other);
+  await until(tab, asks, Boolean);
+  check(same(await on(tab, saved), ['sketch.mies', true]) && (await on(tab, asks)) !== null, 'the open drawing can be saved first');
+  await on(tab, answer, 'Open');
+  const opened = await until(tab, sheets, ([s]) => s?.[0] === 'Other');
+  check(opened[0]?.[0] === 'Other' && (await until(tab, asks, (a) => a === null)) === null, `and then the book opens: ${JSON.stringify(opened)}`);
+  // One that holds what this Ludwig can't read stays out, and the drawing stays.
+  await on(tab, drop, 'newer.mies', [...Buffer.from(Buffer.from(other).toString().replace('{"format"', '{"glass":1,"format"'))]);
+  await until(tab, asks, Boolean);
+  await on(tab, answer, 'Open');
+  const told = () => document.body.innerText.match(/cannot read glass[^\n]*/)?.[0] ?? null;
+  check((await until(tab, told, Boolean)) !== null && (await on(tab, sheets))[0][0] === 'Other', 'a book it can\'t read whole is refused by name');
+  await on(tab, answer, 'Cancel');
 
   // The browser keeps what was imported.
   await on(tab, drop, 'kept.dxf', file('9 $INSUNITS 70 6 '));

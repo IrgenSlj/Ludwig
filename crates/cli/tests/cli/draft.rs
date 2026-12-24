@@ -376,6 +376,21 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
 }
 
 /// A drawing made and drawn on from the terminal, one command at a time, by the rows an agent calls.
+/// O11: a new drawing with no ending to its name is Ludwig's own file; one that says its ending keeps it.
+#[test]
+fn a_new_drawing_is_a_mies_file() {
+    let dir = std::env::temp_dir().join(format!("ludwig-mies-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for (asked, made) in [("house", "house.mies"), ("barn.mies", "barn.mies"), ("shed.json", "shed.json")] {
+        let out = run(&["new", dir.join(asked).to_str().unwrap()], "");
+        let told = String::from_utf8(out.stderr).unwrap();
+        assert!(out.status.success() && told.contains("house.mies") == (asked == "house"), "{asked}: {told}");
+        let sheets = json(&["sheets", dir.join(made).to_str().unwrap()], "");
+        assert_eq!(sheets["rows"].as_array().unwrap().len(), 1, "{made}: {sheets}");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[test]
 fn the_cli_makes_a_book_and_runs_one_command_on_it() {
     let dir = std::env::temp_dir().join(format!("ludwig-call-{}", std::process::id()));

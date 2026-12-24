@@ -52,7 +52,7 @@ Rust 1.95.0 (`rust-toolchain.toml`), edition 2024.
 ```bash
 cargo test --workspace --locked                                     # Rust only, on our own kernel
 tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site   # Ludwig 2D and the pad
-cargo run -p ludwig-cli -- draft open BOOK.json                     # a saved book in a window, an agent beside the hand
+cargo run -p ludwig-cli -- draft open BOOK.mies                     # a saved book in a window, an agent beside the hand
 ```
 
 The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP server, icons and focused replays in

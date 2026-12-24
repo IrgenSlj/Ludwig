@@ -63,13 +63,13 @@ On the test site, or locally (above), with a browser that has WebGL2:
 ## Native agent hosts
 
 ```bash
-cargo run -p ludwig-cli -- draft open BOOK.json [--new-token]   # after tools/pad.sh: a window and an agent on one drawing
-cargo run -p ludwig-cli -- draft new BOOK.json       # an empty drawing; prints its sheet's id
-cargo run -p ludwig-cli -- draft call BOOK.json line '{"refs":[[0,0],[100,0]]}' [--sheet ID] [--then ROWS]   # one row, or several as one step, checked and saved
-cargo run -p ludwig-cli -- draft mcp BOOK.json [--approve checked|ask|never]   # stdio MCP; each commit saved
-cargo run -p ludwig-cli -- draft agent BOOK.json --script fixtures/agent/draw-line.json
-cargo run -p ludwig-cli -- draft agent BOOK.json --model NAME --url http://localhost:PORT/v1 --task "Draw a 3 m line"
-cargo run -p ludwig-cli -- draft agent BOOK.json --model NAME --url https://SERVER/v1 --task "Draw a 3 m line"  # key in LUDWIG_MODEL_KEY
+cargo run -p ludwig-cli -- draft open BOOK.mies [--new-token]   # after tools/pad.sh: a window and an agent on one drawing
+cargo run -p ludwig-cli -- draft new BOOK.mies       # an empty drawing; prints its sheet's id
+cargo run -p ludwig-cli -- draft call BOOK.mies line '{"refs":[[0,0],[100,0]]}' [--sheet ID] [--then ROWS]   # one row, or several as one step, checked and saved
+cargo run -p ludwig-cli -- draft mcp BOOK.mies [--approve checked|ask|never]   # stdio MCP; each commit saved
+cargo run -p ludwig-cli -- draft agent BOOK.mies --script fixtures/agent/draw-line.json
+cargo run -p ludwig-cli -- draft agent BOOK.mies --model NAME --url http://localhost:PORT/v1 --task "Draw a 3 m line"
+cargo run -p ludwig-cli -- draft agent BOOK.mies --model NAME --url https://SERVER/v1 --task "Draw a 3 m line"  # key in LUDWIG_MODEL_KEY
 ```
 
 The script writes a JSON line for each tool result, approval and terminal outcome. A turn can read an earlier
@@ -80,7 +80,7 @@ asked at the terminal: `yes` saves it, `no` tells the model, `cancel` ends the r
 hosted server through the system's `curl` (8.2 or newer takes requests up to 10 MB); set the key in the shell's
 environment or from a key store, so it stays out of the shell's history.
 
-**By hand over MCP:** add `ludwig draft mcp /path/to/book.json --approve ask` as a stdio server in an MCP
+**By hand over MCP:** add `ludwig draft mcp /path/to/book.mies --approve ask` as a stdio server in an MCP
 client that shows forms, and ask it to draw a line from (0,0) to (30,40) with a length check of 50. The client
 shows a form, "Commit this drawing proposal? line on sheet-1: makes 1 item (length 50); 1 check passed.": untick
 or decline it and the book stays as it was; tick it and the line is in the book when the pad opens it. A
