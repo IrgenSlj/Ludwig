@@ -4,6 +4,7 @@
 
 mod build;
 mod core;
+mod drawings;
 mod floors;
 mod glass;
 mod stairs;
@@ -15,8 +16,8 @@ mod villa;
 use build::House;
 
 /// The chapters in their order.
-const CHAPTERS: [fn(&mut House); 6] =
-    [steel::build, floors::build, glass::build, core::build, stairs::build, views::build];
+const CHAPTERS: [fn(&mut House); 7] =
+    [steel::build, floors::build, glass::build, core::build, stairs::build, views::build, drawings::build];
 
 fn whole() -> House {
     let mut h = House::new();

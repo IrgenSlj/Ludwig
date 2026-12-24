@@ -1,9 +1,10 @@
 //! The house as it is built: a session that takes the table's calls, one after the other, and the solids that follow.
 
 use crate::survey::{Rect, Survey};
+
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
-use ludwig_book::model::{Part, PartId, Sheet};
+use ludwig_book::model::{Book, Part, PartId, Sheet};
 use ludwig_drafting::ENTRIES;
 use ludwig_engine::beside::Standing;
 use ludwig_engine::cut::follower;
@@ -66,6 +67,10 @@ impl House {
     pub fn open(&mut self, name: &str) {
         let sheet = self.sheet(name).id();
         self.pad.command(Command::Select { sheet: sheet.0 }).expect("it opens");
+    }
+
+    pub fn book(&self) -> &Book {
+        self.pad.book()
     }
 
     pub fn sheet(&self, name: &str) -> &Sheet {
