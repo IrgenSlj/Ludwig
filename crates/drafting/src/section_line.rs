@@ -184,7 +184,7 @@ impl Cutter {
             [a, b] => Draft { parts: vec![shown(seen([a, b], at), true, cx.units_per_px)], hidden: Vec::new() },
             _ => {
                 let (at, mut draft) = pick(at, self.0.first().copied(), cx);
-                draft.parts.extend(self.0.first().map(|a| shown([*a, at], false, cx.units_per_px)));
+                draft.parts.splice(0..0, self.0.first().map(|a| shown([*a, at], false, cx.units_per_px)));
                 draft
             }
         })
@@ -200,12 +200,16 @@ impl Cutter {
         if let Err(why) = ready(cx, self.1) {
             return Outcome::refusal(why);
         }
-        let (at, _) = pick(at, self.0.first().copied(), cx);
+        let (at, mut draft) = pick(at, self.0.first().copied(), cx);
         if self.0.first().is_some_and(|a| a.distance(at) <= TOL.mm()) {
             return Outcome::refusal(self.1.no_plane);
         }
         self.0.push(at);
-        self.hover(at, cx)
+        if self.0.len() == 2 {
+            return self.hover(at, cx);
+        }
+        draft.parts.insert(0, shown([at, at], false, cx.units_per_px));
+        Outcome::draft(draft)
     }
 }
 
