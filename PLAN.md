@@ -86,7 +86,7 @@ damaged books and damaged DXF, some in every run and 400,000 in the nightly one;
 | FH6 | Nobody sees what Ludwig can do without drawing it themselves (V151) | The house's chapters play in the page one command at a time, each shown in the command line; a person stops anywhere and draws on. An agent reads the same chapters as its worked example, and has tasks from them with a known answer, such as the terrace, scored by their sizes and kept as a number |
 | FH7 | The long tests grew one by one, each with shapes of its own (V151) | Those that walk through many commands are rebuilt on the house's chapters. An old one goes only after a fault put in on purpose, which it finds, is found by the new one too. The small tests stay: they say what broke, where a house's test says only that the house did |
 | X13 | No drawing on a face of a solid: a face's name doesn't last through a change (L6), and `WORK_PLANE` has no binding | A picked face carries a figure, which stays on it when the solid changes; a name that is missing or stands for two blocks the write and says which |
-| X14 | Rows without a binding: loft, sweep, grid, site, setback, envelope, floors, compare, option, and more | Each is built, planned here with its use, or taken out of the table. Level is built (G2): a named height, which a floor plan could be cut at |
+| X14 | Rows without a binding: loft, sweep, grid, site, setback, envelope, floors, compare, option, and more | Each is built, planned here with its use, or taken out of the table. Level is built (G2): a named height, which a floor plan could be cut at; it is made by call alone, so its way by hand comes with the floors |
 
 ### 4. The keys and the agent's panel
 

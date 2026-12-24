@@ -15,6 +15,7 @@ mod combine;
 mod construction_line;
 mod corner;
 mod cut;
+mod delete_solid;
 mod describe;
 mod dimension;
 mod ellipse;
@@ -48,10 +49,12 @@ mod press;
 mod print_look;
 pub mod refs;
 mod region;
+mod restyle;
 mod revolve;
 mod section;
 mod section_line;
 mod shapes;
+mod sheet;
 mod split;
 mod straight_shapes;
 mod stretch;
@@ -87,7 +90,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 69] = [
+const COMMANDS: [Command; 72] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -132,8 +135,10 @@ const COMMANDS: [Command; 69] = [
     figure::COMMAND,
     import::COMMAND,
     title_block::COMMAND,
+    sheet::COMMAND,
     print_look::COMMAND,
     layers::COMMAND,
+    restyle::COMMAND,
     kept_view::COMMAND,
     place_view::COMMAND,
     lay_out::COMMAND,
@@ -155,6 +160,7 @@ const COMMANDS: [Command; 69] = [
     split::COMMAND,
     finish::SHELL_COMMAND,
     finish::RIM_COMMAND,
+    delete_solid::COMMAND,
     levels::COMMAND,
     describe::COMMAND,
 ];

@@ -145,7 +145,9 @@ export class SheetSettings {
     // As an agent says it: the same row, the same fields.
     const set = (args) => this.send({ do: 'row', id: 'print_look', sheet: sh.id, args });
     row.append(choose('Prints', looks, own?.name ?? '', (name) => set({ look: name || null })));
-    if (!own) return [row];
+    // One that a page still prints in is refused, with the reason.
+    const gone = list.map((l) => ({ look: l.name, text: `Remove ${l.name}` }));
+    if (!own) return gone.length ? [row, keys('Looks', gone, ({ look }) => set({ look, remove: true }))] : [row];
     const rest = REST.map(([value, text]) => ({ value, text, pressed: own.rest === value }));
     const lines = own.but.map((b) => this.line(b, set));
     const seen = sh.id === this.state.sheet ? touched : null;

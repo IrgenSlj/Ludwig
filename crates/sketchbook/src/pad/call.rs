@@ -412,6 +412,8 @@ impl Pad {
         if self.committed.len() == RECEIPTS {
             self.committed.remove(0);
         }
+        // A proposal may have deleted the sheet it was made on.
+        self.work_on(self.sheet.clone());
         self.stands(&p.id, Stand::Saved);
         self.committed.push((p.id, self.revision));
         Ok(())
@@ -426,8 +428,13 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Place { sheet, .. }
         | Edit::Delete { sheet, .. }
         | Edit::MoveSheet { sheet, .. }
+        | Edit::DeleteSheet { sheet }
+        | Edit::SheetState { sheet, .. }
         | Edit::Reshape { sheet, .. }
         | Edit::RebuildPath { sheet, .. }
+        | Edit::Restyle { sheet, .. }
+        | Edit::Refill { sheet, .. }
+        | Edit::Raise { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. }
         | Edit::SetShows { sheet, .. }
@@ -447,7 +454,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         // A new part leaves every sheet as it is, and so does a new figure.
         Edit::AddPart { def, .. } => def.of == *on,
         // A part made with others may be of another figure than they are.
-        Edit::SetPart { .. } => true,
+        Edit::SetPart { .. } | Edit::DeletePart { .. } => true,
         Edit::AddSheet { anchor, .. } => matches!(anchor, Anchor::View { .. }),
         Edit::AddView { .. } => true,
         // The layers and the print looks are the project's: what their look reaches is told ([`Reach`]).

@@ -84,6 +84,7 @@ impl Proposal {
                 Edit::SetLayer { def, .. } if !layers.contains(&&*def.name) => {
                     effects.push(format!("changes the layer {}", def.name))
                 }
+                Edit::DeletePart { .. } => effects.push("removes a solid".into()),
                 Edit::DeleteLayer { .. } => effects.push("removes a layer".into()),
                 Edit::LeaveOut { .. } => effects.push("changes what a view leaves out".into()),
                 Edit::AddPrint { def, .. } => effects.push(format!("makes the print look {}", def.name)),
@@ -115,9 +116,16 @@ impl Proposal {
                 _ => {}
             }
         }
-        let laid = self.edits.iter().filter(|e| matches!(e, Edit::Lay { .. })).count();
-        if laid > 0 {
-            effects.push(format!("puts {} on another layer", count(laid, "item")));
+        let of = |is: fn(&Edit) -> bool| self.edits.iter().filter(|e| is(e)).count();
+        for (n, does, how) in [
+            (of(|e| matches!(e, Edit::Lay { .. })), "puts", "on another layer"),
+            (of(|e| matches!(e, Edit::Restyle { .. })), "gives", "another look"),
+            (of(|e| matches!(e, Edit::Refill { .. })), "gives", "another hatch"),
+            (of(|e| matches!(e, Edit::Raise { .. })), "lays", "on top"),
+        ] {
+            if n > 0 {
+                effects.push(format!("{does} {} {how}", count(n, "item")));
+            }
         }
         // What a cut or a copy leaves in a group is no news.
         let tied: Vec<bool> = (self.edits.iter())

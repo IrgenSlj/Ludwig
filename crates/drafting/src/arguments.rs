@@ -35,10 +35,21 @@ const GROUP: Takes = Takes {
 };
 const UNGROUP: Takes =
     Takes { id: "ungroup", does: "Takes a group apart into its items.", reads: false, fields: &[fields::ITEMS] };
+const MATCH: Takes = Takes {
+    id: "match",
+    does: "Gives items the look, the layer and the hatch of another.",
+    reads: false,
+    fields: &[
+        ("like", r#"{"type":"string","minLength":1,"description":"The id of the item whose look they take."}"#),
+        fields::ITEMS,
+    ],
+};
+const TO_FRONT: Takes =
+    Takes { id: "to_front", does: "Lays items above all others on the sheet.", reads: false, fields: &[fields::ITEMS] };
 
 /// In the order of the catalogue: the commands of this crate, then the session's own.
-const ROWS: [Takes; COMMANDS.len() + 4] = {
-    let mut rows = [EDIT_PAPER; COMMANDS.len() + 4];
+const ROWS: [Takes; COMMANDS.len() + 6] = {
+    let mut rows = [EDIT_PAPER; COMMANDS.len() + 6];
     let mut i = 0;
     while i < COMMANDS.len() {
         rows[i] = Takes {
@@ -49,9 +60,12 @@ const ROWS: [Takes; COMMANDS.len() + 4] = {
         };
         i += 1;
     }
-    rows[i + 1] = DELETE;
-    rows[i + 2] = GROUP;
-    rows[i + 3] = UNGROUP;
+    // What fills the rest is the paper's row.
+    rows[i] = MATCH;
+    rows[i + 2] = DELETE;
+    rows[i + 3] = GROUP;
+    rows[i + 4] = UNGROUP;
+    rows[i + 5] = TO_FRONT;
     rows
 };
 

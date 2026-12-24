@@ -61,7 +61,7 @@ pub use agent::{Said, Stand};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
-pub(crate) use group::{delete_call, dissolve_call, tie_call};
+pub(crate) use group::{delete_call, dissolve_call, front_call, named, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
 pub use line::{LineKept, LineView, Spoken};

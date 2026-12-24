@@ -69,6 +69,8 @@ const PICKED: &[(&str, &[&str])] = &[
     ("split", &["part", "by_line", "keep"]),
     ("shell", &["part"]),
     ("rim", &["part"]),
+    ("delete_solid", &["part"]),
+    ("match", &["like", "items"]),
 ];
 
 /// What the hand sets another way, and which.

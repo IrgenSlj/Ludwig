@@ -11,6 +11,10 @@ pub static ZOOM_FIT: C =
 /// What is selected in the window, or with nothing selected all that is on the sheet.
 pub static ZOOM_SELECTION: C =
     C::new("zoom_selection", "Show selection or all", F::View, T::Look, L::Instant).keys(&[Key::canvas("z")]);
+/// Keeps how the sheet stands now as the view it opens with and Zoom fit goes to; the same again lets it go.
+pub static SET_HOME: C = C::new("set_home", "Set home view", F::View, T::Look, L::Instant)
+    .alias("HV")
+    .words("default start keep framing opening");
 /// The whole screen, with the keys as they are in the window; Escape or the same command leaves it.
 pub static FULL_SCREEN: C =
     C::new("full_screen", "Full screen", F::View, T::Look, L::Instant).keys(&[Key::canvas("f")]);
@@ -44,7 +48,8 @@ pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw,
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")
     .needs(Needs::WRITE)
-    .keys(&[Key::canvas_shift("p")]);
+    .keys(&[Key::canvas_shift("p")])
+    .words("copy style properties paint same look");
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
     .alias("DEL")
     .keys(&[Key::canvas("Delete"), Key::canvas("Backspace")])
@@ -62,6 +67,11 @@ pub static UNGROUP: C = C::new("ungroup", "Ungroup", F::Change, T::Change, L::In
     .keys(&[Key::primary_shift("g")])
     .needs(Needs::SELECTION)
     .words("separate release");
+/// Lays what is selected above everything else on its sheet.
+pub static TO_FRONT: C = C::new("to_front", "Bring to front", F::Change, T::Change, L::Instant)
+    .alias("BF")
+    .needs(Needs::SELECTION)
+    .words("raise above top over order");
 pub static UNDO: C =
     C::new("undo", "Undo", F::Document, T::File, L::Instant).alias("U").keys(&[Key::primary("z"), Key::canvas("u")]);
 pub static REDO: C =
@@ -82,6 +92,7 @@ pub static ROWS: &[&C] = &[
     &PAN,
     &ZOOM_FIT,
     &ZOOM_SELECTION,
+    &SET_HOME,
     &FULL_SCREEN,
     &PRESENT,
     &ZOOM_IN,
@@ -94,6 +105,7 @@ pub static ROWS: &[&C] = &[
     &DELETE,
     &GROUP,
     &UNGROUP,
+    &TO_FRONT,
     &UNDO,
     &REDO,
     &SAVE,

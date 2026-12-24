@@ -1,4 +1,4 @@
-//! Group and ungroup (R4) and delete, by hand on what is selected and by call on the items named ([`ludwig_book::group`]).
+//! Group and ungroup (R4), delete and bring to front, by hand on what is selected and by call on the items named ([`ludwig_book::group`]).
 
 use super::Pad;
 use crate::tool::Cx;
@@ -19,7 +19,7 @@ fn dissolve(sheet: &Sheet, items: &[ItemId]) -> Result<Vec<Edit>, &'static str> 
 }
 
 /// The sheet and the items a call names, all of them on it.
-fn named<'a>(args: &Value, cx: &Cx<'a>) -> Result<(&'a Sheet, Vec<ItemId>), String> {
+pub(crate) fn named<'a>(args: &Value, cx: &Cx<'a>) -> Result<(&'a Sheet, Vec<ItemId>), String> {
     let items: Vec<String> = Fields::of(args).and_then(|f| f.req("items")).map_err(|e| e.to_string())?;
     let sheet = cx.book.sheet(cx.sheet).ok_or("no sheet is open")?;
     let items: Vec<ItemId> = items.into_iter().map(ItemId).collect();
@@ -47,7 +47,29 @@ pub(crate) fn delete_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String
     Ok(items.into_iter().map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect())
 }
 
+/// Each above everything else on the sheet; they keep the order they lie in.
+fn front(sheet: &Sheet, items: &[ItemId]) -> Vec<Edit> {
+    let ids = sheet.live().map(|i| ItemId(i.meta.id.clone())).filter(|id| items.contains(id));
+    ids.map(|id| Edit::Raise { sheet: sheet.id(), id }).collect()
+}
+
+/// `{"items": [ids]}`.
+pub(crate) fn front_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (sheet, items) = named(args, cx)?;
+    Ok(front(sheet, &items))
+}
+
 impl Pad {
+    /// Lays what is selected above everything else. It stays selected.
+    pub(super) fn raise(&mut self) {
+        let edits = self.book.sheet(&self.sheet).map_or_else(Vec::new, |s| front(s, &self.laid()));
+        if edits.is_empty() {
+            self.refuse("nothing is selected".into());
+        } else {
+            self.commit(edits);
+        }
+    }
+
     /// Ties what is selected, or dissolves its groups. It stays selected.
     pub(super) fn group(&mut self, on: bool) {
         let items = self.laid();

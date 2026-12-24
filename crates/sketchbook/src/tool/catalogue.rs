@@ -347,6 +347,7 @@ impl Entry {
         match self.kind {
             Kind::Plug(plug) => plug.call,
             Kind::Label(call) | Kind::Typed(call) | Kind::Instant(call) => Some(call),
+            Kind::Match => Some(Call::new(super::matcher::call, r#"{"like":"wall","items":["table"]}"#)),
             Kind::Paper => Some(Call::new(crate::pad::setup_call, r#"{"format":"A4","scale":null}"#)),
             _ => None,
         }
@@ -415,7 +416,7 @@ const fn lay(cmd: &'static CommandSpec, k: instrument::Kind) -> Entry {
 }
 
 /// Every entry, a command's variants after its own entry.
-pub static ENTRIES: [Entry; 32] = [
+pub static ENTRIES: [Entry; 33] = [
     tool(&p::FREE, Kind::Freehand),
     tool(&s::LINE, Kind::Polyline),
     tool(&s::PAN, Kind::Hand),
@@ -448,6 +449,7 @@ pub static ENTRIES: [Entry; 32] = [
     tool(&s::DELETE, Kind::Instant(Call::new(crate::pad::delete_call, r#"{"items":["table"]}"#))),
     tool(&s::GROUP, Kind::Instant(Call::new(crate::pad::tie_call, r#"{"items":["table","chair"]}"#))),
     tool(&s::UNGROUP, Kind::Instant(Call::new(crate::pad::dissolve_call, r#"{"items":["table"]}"#))),
+    tool(&s::TO_FRONT, Kind::Instant(Call::new(crate::pad::front_call, r#"{"items":["table"]}"#))),
 ];
 
 /// The entries a session offers: the pad's, and a host's beside them.

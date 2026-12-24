@@ -127,6 +127,9 @@ pub static TITLE_BLOCK: C = C::new("title_block", "Title block", F::Sheet, T::Ma
     .alias("TB")
     .needs(Needs::WRITE)
     .words("stamp name project number revision cartouche");
+/// Hides, locks, moves or deletes a sheet. By hand it is in the list of sheets.
+pub static SHEET: C =
+    C::new("sheet", "Sheet", F::Sheet, T::Change, L::Instant).words("page hide show lock order stack delete remove");
 /// Says how a page prints: in black, in grey or as drawn, but for the layers and kinds named. By hand it is in the
 /// sheet's settings.
 pub static PRINT_LOOK: C = C::new("print_look", "Print look", F::Sheet, T::Make, L::Instant)
@@ -138,6 +141,9 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant)
     .alias("LA")
     .needs(Needs::WRITE)
     .words("hide lock show lineweight colour organise");
+/// Gives items a look of their own, over their layer's. By hand the style keys do it to what is selected.
+pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::Instant)
+    .words("color colour thickness weight dash dashed line type width thick thin red");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C =
     op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper");
@@ -203,6 +209,10 @@ pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH")
 pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI")
     .keys(&[Key::canvas("r").only(IN_3D)])
     .words("fillet chamfer bevel edge round 3d");
+/// Takes a part out of the project; its figure stays.
+pub static DELETE_SOLID: C = op("delete_solid", "Delete solid", F::Solid, T::Change, "DS")
+    .keys(&[Key::canvas("x").only(IN_3D)])
+    .words("remove erase demolish take away part 3d");
 pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN")
     .keys(&[Key::canvas("n").only(IN_3D)])
     .words("join merge add together boolean 3d");
@@ -294,8 +304,10 @@ pub static ROWS: &[&C] = &[
     &NEW_FIGURE,
     &IMPORT_DXF,
     &TITLE_BLOCK,
+    &SHEET,
     &PRINT_LOOK,
     &LAYER,
+    &RESTYLE,
     &PLACE_VIEW,
     &LAY_OUT,
     &PART_LIST,
@@ -317,6 +329,7 @@ pub static ROWS: &[&C] = &[
     &INTERSECT,
     &SPLIT,
     &RIM,
+    &DELETE_SOLID,
     &DESCRIBE,
     &MOVE,
     &COPY,

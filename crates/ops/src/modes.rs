@@ -142,8 +142,11 @@ pub static LUDWIG: Program = Program {
 pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 
 /// First in every mode that shows a drawing: select, the hand, match properties, and the group of what is selected.
-pub static SELECT: Group =
-    Group { id: "select", name: "Select", rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP] };
+pub static SELECT: Group = Group {
+    id: "select",
+    name: "Select",
+    rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP, &s::TO_FRONT],
+};
 
 /// The media, in the hand's modes.
 static MEDIA: Group = Group {
@@ -195,6 +198,7 @@ static SOLIDS: &[&C] = &[
     &l::SPLIT,
     &l::SHELL,
     &l::RIM,
+    &l::DELETE_SOLID,
 ];
 
 /// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.
@@ -305,7 +309,11 @@ pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
         &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
-        &Group { id: "shape", name: "Shape", rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SHELL, &l::RIM] },
+        &Group {
+            id: "shape",
+            name: "Shape",
+            rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SHELL, &l::RIM, &l::DELETE_SOLID],
+        },
     ],
     awake: true,
     alone: Some(&[

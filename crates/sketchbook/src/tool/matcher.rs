@@ -9,6 +9,7 @@ use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
 use ludwig_book::edit::Edit;
+use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::{Ink, Own};
 use ludwig_book::model::{Body, Book, Fill, Item, ItemId};
 use ludwig_book::paint::{Geom, Part, SELECT};
@@ -59,6 +60,17 @@ impl Matcher {
         }
         Vec::new()
     }
+}
+
+/// `{"like": id, "items": [ids]}`: a tap on the one, then on each of the others.
+pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let from: ItemId = Fields::of(args).and_then(|f| f.req("like")).map(ItemId).map_err(|e| e.to_string())?;
+    let (sheet, items) = crate::pad::named(args, cx)?;
+    let one =
+        sheet.item(&from).filter(|i| !i.meta.deleted).ok_or_else(|| format!("{} is not on this sheet", from.0))?;
+    let taken = take(one, cx.book);
+    let others = items.iter().filter(|id| **id != from).filter_map(|id| sheet.item(id));
+    Ok(others.flat_map(|item| give(&taken, item, cx)).collect())
 }
 
 fn take(item: &Item, book: &Book) -> Taken {

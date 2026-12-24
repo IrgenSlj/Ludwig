@@ -1,0 +1,120 @@
+//! Every kind of edit the book knows can be made by hand and by a program, or says here why not (PLAN X9). A new kind fails
+//! until it has its line.
+
+use ludwig_drafting::{ARGUMENTS, ENTRIES};
+use ludwig_ops::table;
+use ludwig_sketchbook::pad::hosted;
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+use std::collections::BTreeSet;
+
+const SOURCE: &str = include_str!("../../../book/src/edit/mod.rs");
+
+/// Where the hand makes it.
+enum Hand {
+    /// This command.
+    Run(&'static str),
+    /// These words of a file of the page.
+    Layers(&'static str),
+    Sheet(&'static str),
+    Strata(&'static str),
+    Family(&'static str),
+    Views(&'static str),
+    /// Nowhere yet; the row of the plan that brings it.
+    Not(&'static str),
+}
+use Hand::{Family, Layers, Not, Run, Sheet, Strata, Views};
+
+macro_rules! page {
+    ($file:literal) => {
+        include_str!(concat!("../../../../apps/pad/", $file))
+    };
+}
+
+/// The edit; how the hand makes it; the row that makes it by call, or why none.
+const WAYS: &[(&str, Hand, &str)] = &[
+    ("AddSheet", Layers("do: 'new_sheet'"), "new_figure"),
+    ("AddView", Run("section"), "section"),
+    ("SetShows", Views("'beyond'"), "section"),
+    ("RenameSheet", Layers("do: 'rename_sheet'"), "title_block"),
+    ("SetHome", Run("set_home"), "none: it is how a person's screen stands, and a program has no screen"),
+    ("DeleteSheet", Sheet("do: 'delete_sheet'"), "sheet"),
+    ("SheetState", Layers("do: 'sheet_state'"), "sheet"),
+    ("MoveSheet", Layers("do: 'move_sheet'"), "sheet"),
+    ("TurnSheet", Sheet("do: 'look'"), "none: paper and trace are the pad's, which no program draws in"),
+    ("StyleSheet", Run("edit_paper"), "edit_paper"),
+    ("ScaleSheet", Run("edit_paper"), "edit_paper"),
+    ("TitleSheet", Sheet("do: 'title'"), "title_block"),
+    ("SetFamily", Run("named_value"), "named_value"),
+    ("FitView", Family("id: 'copy_type'"), "copy_type"),
+    ("Add", Run("line"), "line"),
+    ("Delete", Run("delete"), "delete"),
+    ("Place", Run("move"), "move"),
+    ("Reshape", Run("stretch"), "stretch"),
+    ("RebuildPath", Run("trim"), "trim"),
+    ("Restyle", Run("match"), "restyle"),
+    ("Raise", Run("to_front"), "to_front"),
+    ("Refill", Run("match"), "match"),
+    ("Recut", Run("scissors"), "scissors"),
+    ("Above", Run("cut_paper"), "cut_paper"),
+    ("Retext", Run("text"), "none: a program deletes the label and writes it again"),
+    ("AddPart", Run("extrude"), "extrude"),
+    ("SetPart", Run("union"), "union"),
+    ("DeletePart", Run("delete_solid"), "delete_solid"),
+    ("AddLayer", Strata("do: 'new_layer'"), "layer"),
+    ("SetLayer", Strata("do: 'set_layer'"), "layer"),
+    ("DeleteLayer", Strata("do: 'delete_layer'"), "layer"),
+    ("AddPrint", Sheet("id: 'print_look'"), "print_look"),
+    ("SetPrint", Sheet("set({ rest: value })"), "print_look"),
+    ("DeletePrint", Sheet("set({ look, remove: true })"), "print_look"),
+    ("AddEye", Views("'Keep view'"), "view"),
+    ("SetEye", Views("windows.row({ kept: name, name: to })"), "view"),
+    ("DeleteEye", Views("windows.row({ kept: name, remove: true })"), "view"),
+    ("AddLevel", Not("X14: with the floors that levels name"), "level"),
+    ("SetLevel", Not("X14: with the floors that levels name"), "level"),
+    ("DeleteLevel", Not("X14: with the floors that levels name"), "level"),
+    ("PrintIn", Sheet("set({ look: name || null })"), "print_look"),
+    ("LegendSheet", Sheet("set({ legend })"), "print_look"),
+    ("ListParts", Run("part_list"), "part_list"),
+    ("Lay", Strata("do: 'pick_layer'"), "layer"),
+    ("Tie", Run("group"), "group"),
+    ("LeaveOut", Strata("do: 'leave_out'"), "layer"),
+    ("ShowWithin", Run("place_view"), "place_view"),
+    ("TitleView", Strata("titled: !titled"), "place_view"),
+    ("Resize", Run("scale"), "scale"),
+];
+
+/// The names of the kinds, read from where they are declared.
+fn kinds() -> Vec<&'static str> {
+    let body = SOURCE.split("pub enum Edit {\n").nth(1).unwrap().split("\n}\n").next().unwrap();
+    let name = |l: &'static str| l.strip_prefix("    ").filter(|l| l.starts_with(|c: char| c.is_ascii_uppercase()));
+    body.lines().filter_map(name).map(|l| l.split([' ', '(', ',']).next().unwrap()).collect()
+}
+
+#[test]
+fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
+    let named: BTreeSet<&str> = WAYS.iter().map(|w| w.0).collect();
+    assert_eq!(named, kinds().into_iter().collect(), "the edits of the book, and those with a line here");
+    assert_eq!(named.len(), WAYS.len(), "each has one line");
+    let catalogue = Catalogue::with(&ENTRIES);
+    let mut wrong = Vec::new();
+    for (kind, hand, call) in WAYS {
+        let page = |file: &str, words: &str| file.contains(words);
+        let made = match hand {
+            Run(id) => hosted(&catalogue).any(|c| c.id == *id),
+            Layers(words) => page(page!("layers.js"), words),
+            Sheet(words) => page(page!("sheet.js"), words),
+            Strata(words) => page(page!("strata.js"), words),
+            Family(words) => page(page!("family.js"), words),
+            Views(words) => page(page!("viewkey.js"), words),
+            Not(plan) => !plan.is_empty(),
+        };
+        if !made {
+            wrong.push(format!("{kind}: the hand has no such way"));
+        }
+        let row = ARGUMENTS.rows.iter().any(|r| r.id == *call) && table::all().any(|c| c.id == *call);
+        if !row && !call.starts_with("none: ") {
+            wrong.push(format!("{kind}: no row {call} for a program"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}

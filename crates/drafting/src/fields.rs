@@ -9,6 +9,17 @@ pub(crate) const LAYER: Field = (
 );
 pub(crate) const COLOUR: Field =
     ("colour", r##"{"type":"string","description":"As #rrggbb, or medium for the pen's own."}"##);
+pub(crate) const WEIGHT: Field = (
+    "weight",
+    r#"{"type":"integer","minimum":1,"maximum":211,"description":"How wide its lines are on paper, in hundredths of a mm: 13, 18, 25, 35, 50, 70 and 100 are usual."}"#,
+);
+pub(crate) const DASH: Field = ("dash", r#"{"enum":["solid","dashed","dotted","dash_dot"]}"#);
+pub(crate) const HIDDEN: Field = (
+    "hidden",
+    r#"{"type":"boolean","description":"Not shown where it is drawn. A layer with view: that view leaves it out."}"#,
+);
+pub(crate) const LOCKED: Field =
+    ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#);
 pub(crate) const SCALE: Field = (
     "scale",
     r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale. For lay_out omit it: the largest standard scale at which all views fit."}"#,
@@ -45,7 +56,7 @@ pub(crate) const NUMBER: Field = (
 );
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it; or have the part made with those others no more; or take the list of that role off the page."}"#,
+    r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it; or have the part made with those others no more; or take the list of that role off the page; or delete the sheet."}"#,
 );
 pub(crate) const NAME: Field = (
     "name",

@@ -330,6 +330,8 @@ DRAWN = {
     # A tray, its inner wall in the accent; a block whose top edge is rounded.
     "shell": ('<path d="M3 5v15h18V5"/>' f'<path d="M3 5h4v11h10V5h4"{ACT}/>', BLUE),
     "rim": ('<path d="M3 11v9h18v-9"/>' f'<path d="M3 11a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6"{ACT}/>', BLUE),
+    # A block that is no longer there, struck out.
+    "delete_solid": ('<path d="M3 8l9-5 9 5v9l-9 5-9-5z" data-dash="4 1.6"/>' f'<path d="M8 8.5l8 8M16 8.5l-8 8"{ACT}/>', BLUE),
     "extrude": ('<path d="M3 13.5l7-4 7 4-7 4z"/>' f'<path d="M3 13.5V20l7 1.5V17.5M17 13.5V20l-7 1.5"/><path d="M10 9.5V2.5M7 5.5l3-3 3 3"{ACT}/>', BLUE),
     # The outline beside its line, and the way it goes round.
     "revolve": ('<path d="M12 3v18" data-dash="4 1.6"/><path d="M12 5h5.5l-2 5 3 9H12"/>' f'<path d="M9.5 8C4.5 8.6 2.5 10.6 2.8 12.6 3 14.4 5.4 15.6 9 16M6.6 13.4 9.4 16l-3 2.4"{ACT}/>', BLUE),
@@ -351,6 +353,8 @@ DRAWN = {
     "floor_plan": ('<path d="M10 19H4V4h16v15h-3"/>' f'<path d="M17 19v-7M17 12a7 7 0 0 0-7 7"{ACT}/>', BLUE),
     # A group: two shapes held in one frame; ungroup, the frame open and the shapes apart.
     "group": ('<path d="M7 7h5v5H7z"/><circle cx="15" cy="15" r="2.5"/>' f'<path d="M3 6V3h3M18 3h3v3M21 18v3h-3M6 21H3v-3"{ACT}/>', BLUE),
+    # Three sheets of a pile, the one that acts on top.
+    "to_front": ('<path d="M9 8V3H3v11h5M16 10h5v11H10v-5"/>' f'<path d="M8 8h8v8H8z"{ACT}/>', BLUE),
     "ungroup": ('<path d="M9 10h5v5H9z"/>' f'<path d="M3 6V3h3M6 21H3v-3M15 9l6-6M21 7.5V3h-4.5M15 16l6 5M21 16.5V21h-4.5"{ACT}/>', BLUE),
     # Blocks: a door drawn once; the same with a cross where it goes; the door in pieces.
     "make_block": ('<path d="M4 21V5M4 5a16 16 0 0 1 16 16z"/>' f'<path d="M1.5 21h5M4 18.5v5"{ACT}/>', BLUE),
@@ -448,7 +452,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup"]
+TOOLS += ["modify", "extrude", "revolve", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front"]
 
 
 def prepare(svg, act, fill, colour):

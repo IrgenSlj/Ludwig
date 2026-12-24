@@ -8,6 +8,7 @@ use super::prefs::PX_PER_MM;
 use crate::gesture::ViewMove;
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
+use ludwig_book::edit::Edit;
 use ludwig_book::hit::Bounds;
 use ludwig_book::model::{Anchor, Book, SheetId};
 use ludwig_book::placed::{is_figure, middle};
@@ -49,6 +50,19 @@ impl Pad {
         self.view = self.home_of(&self.sheet, self.view.at);
         self.changed.view = true;
         self.changed.chrome = true;
+    }
+
+    /// Keeps how the active sheet stands now as its home; the same again lets it go.
+    pub(super) fn set_home(&mut self) {
+        let now = Viewport { centre: self.view.to_sheet(self.view.at), ..self.view }.home(self.px_per_mm);
+        let was = self.book.sheet(&self.sheet).and_then(|s| s.head.home);
+        let same = was.is_some_and(|h| {
+            h.centre.distance(now.centre) * now.mm_per_unit < 0.1
+                && (h.mm_per_unit / now.mm_per_unit - 1.0).abs() < 1e-6
+                && h.turn == now.turn
+        });
+        let home = (!same).then_some(now);
+        self.commit(vec![Edit::SetHome { sheet: self.sheet.clone(), home }]);
     }
 
     /// The framing a sheet opens with: the one it keeps, else all that is on it, a page with its paper; home where nothing is.
