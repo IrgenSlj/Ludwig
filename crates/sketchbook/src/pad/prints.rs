@@ -4,6 +4,7 @@
 
 use super::Pad;
 use crate::Point2;
+use crate::taps::NEAR_PX;
 use crate::tool::catalogue::LUDWIG;
 use ludwig_book::json::{Named, Out, ToJson};
 use ludwig_book::layer::{Layer, LayerId};
@@ -16,9 +17,6 @@ use ludwig_ops::modes::Mode;
 
 /// The look a new page has.
 pub(super) const BLACK: &str = STARTS[0];
-
-/// How far from a line a touch still finds it, screen px.
-const REACH_PX: f64 = 6.0;
 
 /// The print looks as the page lists them.
 #[derive(Clone, Debug, PartialEq)]
@@ -40,8 +38,10 @@ pub struct Touched {
 impl Pad {
     /// Asks how what lies at a point of the screen prints, on the active page.
     pub(super) fn touch_print(&mut self, at: Point2) {
-        let (p, reach) = (self.view.to_sheet(at), REACH_PX / self.view.px_per_unit);
-        let item = self.book.sheet(&self.sheet).and_then(|s| placed::at(&self.book, s, p, reach));
+        let (p, px) = (self.view.to_sheet(at), 1.0 / self.view.px_per_unit);
+        let sheet = self.book.sheet(&self.sheet);
+        let within = |reach: f64| sheet.and_then(|s| placed::at(&self.book, s, p, reach * px));
+        let item = within(NEAR_PX).or_else(|| within(self.places.hand().reach_px()));
         let layer = item.and_then(|i| self.book.layer_of(i)).map(Layer::id);
         if layer.is_none() {
             let why =

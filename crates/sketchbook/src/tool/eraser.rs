@@ -23,8 +23,9 @@ use ludwig_book::model::{Body, Item, ItemId};
 use ludwig_book::paint::{self, Geom, Part, Rgba};
 use ludwig_math::angle;
 
-/// How far past an item's ink the item eraser reaches, screen px: its block is twice this across, wide enough to read.
-const REACH_PX: f64 = 6.0;
+/// How far past an item's ink the item eraser rubs, screen px: its block is twice this across, wide enough to read, and as
+/// large under a finger, as it takes all it touches.
+const RUBBER_PX: f64 = 6.0;
 /// The circle's diameter at size 1, screen px.
 pub const CIRCLE_PX: f64 = 24.0;
 /// The shortest piece a cut keeps, screen px.
@@ -88,7 +89,7 @@ impl Eraser {
     /// The item eraser: adds the items the move `a`–`b` touches.
     fn touch(&mut self, a: Point2, b: Point2, cx: &mut Cx) {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return };
-        let tol = REACH_PX * cx.units_per_px;
+        let tol = RUBBER_PX * cx.units_per_px;
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
         for item in sheet.live() {
             if self.has(item) {
@@ -172,7 +173,7 @@ impl Eraser {
         let at = self.last.or(self.hover);
         match (self.way, self.window(), at) {
             (Erase::Item, _, Some(c)) => {
-                parts.extend(look::rubber(c, 2.0 * REACH_PX * cx.units_per_px, cx.units_per_px))
+                parts.extend(look::rubber(c, 2.0 * RUBBER_PX * cx.units_per_px, cx.units_per_px))
             }
             (Erase::Circle, _, Some(c)) => {
                 let r = radius(cx);

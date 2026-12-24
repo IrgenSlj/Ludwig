@@ -22,7 +22,6 @@ use ludwig_sketchbook::{Point2, Vec2};
 use crate::lamp;
 use crate::paper::shape;
 use crate::refs::{self, Ref, TOL};
-use crate::tool::APERTURE_PX;
 
 pub(crate) const COMMAND: Command = Command::new(
     "Says how a laser works a line, label or area: cut, score or engrave.",
@@ -167,7 +166,7 @@ impl Laser {
 
     /// The uppermost thing under the pointer that this job is for: a line before the area it lies on.
     fn at<'a>(&self, p: Point2, cx: &mut Cx<'a>) -> Option<&'a Item> {
-        let ids = under(cx, p, APERTURE_PX * cx.units_per_px);
+        let ids = under(cx, p);
         let (book, sheet) = (cx.book, cx.book.sheet(cx.sheet)?);
         let all: Vec<&Item> =
             ids.iter().filter_map(|id| sheet.item(id)).filter(|i| takes(i, self.burn()) && !book.hides(i)).collect();

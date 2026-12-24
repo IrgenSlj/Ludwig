@@ -5,7 +5,6 @@ use crate::Command;
 use crate::combine::{live, outline, part, under};
 use crate::fields;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
-use crate::tool::APERTURE_PX;
 use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -147,7 +146,7 @@ fn line_at(cx: &Cx, at: Point2) -> Option<(ItemId, [Point2; 2])> {
     };
     let lines = cx.active()?.live().filter_map(|i| Some((ItemId(i.meta.id.clone()), straight(i)?)));
     let near = lines.map(|(id, line)| (far(line), id, line)).min_by(|a, b| a.0.total_cmp(&b.0))?;
-    (near.0 <= APERTURE_PX * cx.units_per_px).then_some((near.1, near.2))
+    (near.0 <= cx.aperture()).then_some((near.1, near.2))
 }
 
 impl Split {

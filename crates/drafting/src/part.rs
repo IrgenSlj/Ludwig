@@ -7,7 +7,6 @@ use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
-use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, ItemId};
@@ -168,7 +167,7 @@ impl Steps for Break {
             }
         };
         // Beside the path the point on it is meant, and a snap on it holds.
-        let near = parts::nearest(&source.path, at).filter(|(_, on)| on.distance(at) <= APERTURE_PX * cx.units_per_px);
+        let near = parts::nearest(&source.path, at).filter(|(_, on)| on.distance(at) <= cx.aperture());
         let Some((_, on)) = near else {
             return if take { Outcome::refusal(OFF) } else { Outcome::clear() };
         };

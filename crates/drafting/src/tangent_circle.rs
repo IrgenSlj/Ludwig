@@ -1,7 +1,7 @@
 //! Pick a circle on two edges at a given radius or on three finite edges.
 
 use crate::refs::{CurveRef, Curves, TOL};
-use crate::tool::{APERTURE_PX, add};
+use crate::tool::add;
 use ludwig_book::json::{self, Error, Fields, FromJson, Value};
 use ludwig_book::model;
 use ludwig_book::paint::{self, Geom, Part};
@@ -190,7 +190,7 @@ impl Pointer {
                     draft.parts.push(mark(q, cx.units_per_px));
                 }
             }
-            if let Some((curve, q)) = self.nearest(&curves, at, APERTURE_PX * cx.units_per_px) {
+            if let Some((curve, q)) = self.nearest(&curves, at, cx.aperture()) {
                 draft.parts.push(mark(q, cx.units_per_px));
                 if pick {
                     self.picks.push(Pick { curve, near: at });
@@ -243,7 +243,7 @@ impl Pointer {
                 draft.parts.push(mark(q, px));
             }
         }
-        let Some((curve, q)) = self.nearest(&curves, at, APERTURE_PX * px) else {
+        let Some((curve, q)) = self.nearest(&curves, at, cx.aperture()) else {
             return Outcome::draft(draft);
         };
         draft.parts.push(mark(q, px));

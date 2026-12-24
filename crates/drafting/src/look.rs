@@ -3,7 +3,7 @@
 //! model mm, and equal whichever view of it is picked in.
 
 use crate::refs::{CurveRef, Curves, Ref, TOL};
-use crate::tool::{APERTURE_PX, picked, snapped};
+use crate::tool::{picked, snapped};
 use ludwig_book::model::{Body, Dimension, ItemId, Number, Sheet, SheetId};
 use ludwig_book::placed::{self, Onto};
 use ludwig_plane::snap::{Kind, Snap};
@@ -56,7 +56,7 @@ impl Look {
 
     /// The sheet's own curves, then each view's that shows something by the pointer.
     fn all(at: Point2, cx: &mut Cx) -> Vec<Self> {
-        let reach = APERTURE_PX * cx.units_per_px;
+        let reach = cx.aperture();
         let views = cx.book.sheet(cx.sheet).map(placed::views).unwrap_or_default();
         let near = views.into_iter().filter(|item| {
             let bounds = cx.cache.get(cx.book, cx.sheet, item).bounds;
@@ -115,6 +115,11 @@ impl Look {
         cx.units_per_px * self.seen.as_ref().map_or(1.0, |s| s.scale)
     }
 
+    /// How far a target may lie from the pointer, in units of the curves.
+    fn aperture(&self, cx: &Cx) -> f64 {
+        cx.pointer.aperture_px() * self.units_per_px(cx)
+    }
+
     /// The target by the pointer, `last` a point of the page picked before. A typed place has none.
     pub fn target(&self, at: Point2, cx: &Cx, last: Option<Point2>) -> Option<Snap<usize>> {
         let hit = self.near(at, cx, last);
@@ -127,7 +132,7 @@ impl Look {
             return None;
         }
         let last = last.map(|p| self.there(p));
-        snapped(&self.curves, self.there(at), self.units_per_px(cx), last, &[])
+        snapped(&self.curves, self.there(at), self.aperture(cx), last, &[])
     }
 
     fn saw(&self, at: Point2, hit: Option<&Snap<usize>>, cx: &Cx, last: Option<Point2>) {
@@ -148,7 +153,7 @@ impl Look {
     /// The straight edge or arc nearest the pointer, and how far it is in screen px.
     pub fn nearest(&self, at: Point2, cx: &Cx) -> Result<(&CurveRef, f64), &'static str> {
         let (at, px) = (self.there(at), self.units_per_px(cx));
-        let key = crate::cut::nearest(&self.curves, at, APERTURE_PX * px)?;
+        let key = crate::cut::nearest(&self.curves, at, self.aperture(cx))?;
         let off = self.curves.curve(key).and_then(|c| c.nearest(at)).map_or(f64::INFINITY, |(_, q)| q.distance(at));
         Ok((key, off / px))
     }

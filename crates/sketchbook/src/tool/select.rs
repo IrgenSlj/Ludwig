@@ -9,7 +9,8 @@
 //! the tool: undo drops what no longer exists.
 
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
+use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, under, within};
+use crate::taps::NEAR_PX;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
@@ -19,13 +20,6 @@ use ludwig_book::model::{Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_math::angle;
-
-/// How far past an item's ink a press still takes it, screen px.
-const REACH_PX: f64 = 6.0;
-/// A second tap this close to the first steps down through the stack, screen px.
-const SAME_PX: f64 = 6.0;
-/// A press that moves less than this is a tap, screen px.
-const SLOP_PX: f64 = 3.0;
 
 /// A move held to the nearest of level, plumb and the two diagonals (Shift while moving), its length along it kept.
 fn held(d: Vec2) -> Vec2 {
@@ -62,7 +56,7 @@ pub struct Select {
 
 /// What a tap at `p` can pick.
 fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
-    let ids = under(cx, p, REACH_PX * cx.units_per_px);
+    let ids = under(cx, p);
     let mut out: Vec<Vec<ItemId>> = Vec::new();
     for id in ids {
         let whole = cx.active().map(|s| group::whole(s, std::slice::from_ref(&id))).unwrap_or_default();
@@ -72,6 +66,10 @@ fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
         out.push(vec![id]);
     }
     out
+}
+
+fn same(a: &[Vec<ItemId>], b: &[Vec<ItemId>]) -> bool {
+    a.len() == b.len() && a.iter().all(|one| b.contains(one))
 }
 
 impl Select {
@@ -125,7 +123,7 @@ impl Select {
 
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
     fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
-        let choices = choices(cx, p);
+        let mut choices = choices(cx, p);
         if choices.is_empty() {
             self.stack = None;
             if !shift {
@@ -133,9 +131,13 @@ impl Select {
             }
             return;
         }
-        let near = SAME_PX * cx.units_per_px;
+        let near = cx.reach();
         let pick = match &self.stack {
-            Some(s) if s.choices == choices && s.at.distance(p) <= near => (s.pick + 1) % choices.len(),
+            // The same things, whichever is nearer now: down the stack as it was.
+            Some(s) if s.at.distance(p) <= near && same(&s.choices, &choices) => {
+                choices.clone_from(&s.choices);
+                (s.pick + 1) % choices.len()
+            }
             _ => 0,
         };
         let ids = choices[pick].clone();
@@ -217,10 +219,13 @@ impl Tool for Select {
         self.prune(cx);
         match *ev {
             Event::Begin { p, .. } => {
-                let ids = under(cx, p.at, REACH_PX * cx.units_per_px);
-                self.grip = match ids.iter().find(|id| self.selected.contains(id)) {
-                    Some(_) => Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added: vec![] }),
-                    None => match ids.first() {
+                // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
+                // still draws a window between lines; a tap picks from as far as it reaches.
+                let held = under(cx, p.at).iter().any(|id| self.selected.contains(id));
+                let ids = within(cx, p.at, NEAR_PX * cx.units_per_px);
+                self.grip = match held {
+                    true => Some(Grip::Move { from: p.at, to: p.at, moved: false, copy: p.mods.alt, added: vec![] }),
+                    false => match ids.first() {
                         Some(top) => {
                             if !p.mods.shift {
                                 self.selected.clear();
@@ -238,7 +243,7 @@ impl Tool for Select {
                 self.show(cx)
             }
             Event::Move { p } => {
-                let slop = SLOP_PX * cx.units_per_px;
+                let slop = cx.pointer.slop_px() * cx.units_per_px;
                 match &mut self.grip {
                     Some(Grip::Move { from, to, moved, .. }) => {
                         *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
@@ -266,7 +271,7 @@ impl Tool for Select {
                     }
                     Some(Grip::Lasso(path)) => {
                         let ink = path.windows(2).map(|w| w[1].distance(w[0])).sum::<f64>();
-                        if ink <= SLOP_PX * cx.units_per_px {
+                        if ink <= cx.pointer.slop_px() * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
                             self.pick(hit::lasso(cx.book, sheet, &path, Take::Touch), shift, cx);
@@ -274,7 +279,7 @@ impl Tool for Select {
                     }
                     Some(Grip::Window(w)) => {
                         let b = w.bounds();
-                        if (b.max - b.min).x.max((b.max - b.min).y) <= SLOP_PX * cx.units_per_px {
+                        if (b.max - b.min).x.max((b.max - b.min).y) <= cx.pointer.slop_px() * cx.units_per_px {
                             self.tap(p.at, shift, cx);
                         } else if let Some(sheet) = cx.book.sheet(cx.sheet) {
                             self.pick(w.items(cx.book, sheet), shift, cx);

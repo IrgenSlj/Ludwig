@@ -22,6 +22,7 @@ macro_rules! cx {
             layer,
             layered,
             units_per_px: 1.0 / $pad.view.px_per_unit,
+            pointer: $pad.places.hand(),
             ids: &mut $pad.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,

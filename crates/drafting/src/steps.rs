@@ -6,7 +6,7 @@ use crate::call::curves;
 use crate::cut::nearest;
 use crate::mark;
 use crate::refs::{CurveRef, Curves, Ref};
-use crate::tool::{APERTURE_PX, add, picked, target};
+use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
 use ludwig_book::model;
 use ludwig_book::model::ItemId;
@@ -53,7 +53,7 @@ impl Found {
             }
             Takes::Curve => {
                 let curves = curves(cx);
-                let curve = nearest(&curves, at, APERTURE_PX * px).cloned();
+                let curve = nearest(&curves, at, cx.aperture()).cloned();
                 let on = curve.as_ref().ok().and_then(|key| curves.curve(key)?.nearest(at));
                 let mark = on.map(|(t, at)| mark::mark(&Snap { at, on: On::Nearest { curve: (), t } }, px));
                 Self { at, of: Ref::At(at), curve, curves, mark }

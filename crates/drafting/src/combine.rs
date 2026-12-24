@@ -6,7 +6,6 @@ use crate::Command;
 use crate::fields;
 use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
-use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{By, Part, PartId, Path, Place, With};
@@ -155,7 +154,7 @@ pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Res
             best = Some((d, part));
         }
     }
-    best.filter(|(d, _)| *d <= APERTURE_PX * cx.units_per_px).map(|(_, part)| part).ok_or(NO_PART)
+    best.filter(|(d, _)| *d <= cx.aperture()).map(|(_, part)| part).ok_or(NO_PART)
 }
 
 /// The outline of a part of the active sheet, in the pen in hand.

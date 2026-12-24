@@ -18,7 +18,6 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, Outcome, Status, Tool, under};
 
 use crate::refs::{self, Ref, TOL};
-use crate::tool::APERTURE_PX;
 
 const GLOW: Field = (
     "glow",
@@ -166,7 +165,7 @@ impl Lamp {
 
     /// The uppermost line or label under the pointer.
     fn at<'a>(p: Point2, cx: &mut Cx<'a>) -> Option<&'a Item> {
-        let ids = under(cx, p, APERTURE_PX * cx.units_per_px);
+        let ids = under(cx, p);
         let (book, sheet) = (cx.book, cx.book.sheet(cx.sheet)?);
         ids.iter().filter_map(|id| sheet.item(id)).find(|i| takes(i) && !book.hides(i))
     }

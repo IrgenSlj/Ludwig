@@ -108,6 +108,8 @@ pub(super) struct Places {
     last: Option<Point2>,
     /// Where the pointer is, screen px: a mouse or a pen, as a finger is nowhere once it is lifted.
     pointer: Option<Point>,
+    /// What the hand last pointed with.
+    hand: Option<Pointer>,
     half: Option<Half>,
 }
 
@@ -116,7 +118,12 @@ impl Places {
         self.sight
     }
 
+    pub(super) fn hand(&self) -> Pointer {
+        self.hand.unwrap_or(Pointer::Mouse)
+    }
+
     pub(super) fn point(&mut self, input: &PointerInput) {
+        self.hand = Some(input.pointer);
         self.pointer = (input.pointer != Pointer::Touch).then(|| Point { mods: Mods::default(), ..Point::of(input) });
     }
 

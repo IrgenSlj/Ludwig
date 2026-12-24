@@ -17,9 +17,6 @@ use ludwig_book::pen::Pen;
 use ludwig_book::typed;
 use ludwig_plane::letter;
 
-/// How far past a note a tap still opens it, screen px.
-const REACH_PX: f64 = 4.0;
-
 /// The note being typed.
 #[derive(Clone, Debug, PartialEq)]
 struct Open {
@@ -95,7 +92,7 @@ impl Writer {
 
     /// Opens the note under `p`, if there is one.
     fn open_at(&mut self, p: Point2, cx: &mut Cx) -> bool {
-        let ids = under(cx, p, REACH_PX * cx.units_per_px);
+        let ids = under(cx, p);
         let Some(sheet) = cx.active() else { return false };
         let found = ids.iter().filter_map(|id| sheet.item(id)).find_map(|item| match &item.body {
             Body::Note(n) => Some((item, n.clone())),

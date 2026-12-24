@@ -24,6 +24,27 @@ pub enum Pointer {
     Touch,
 }
 
+/// How far past its ink a thing is still under the pointer, screen px. A finger reaches farther, but what lies this near
+/// comes first with it too.
+pub const NEAR_PX: f64 = 6.0;
+
+impl Pointer {
+    /// How far past its ink a thing is still picked, screen px. The one reach of every tool that picks whole things.
+    pub fn reach_px(self) -> f64 {
+        if self == Self::Touch { 20.0 } else { NEAR_PX }
+    }
+
+    /// How far from the pointer an exact target or a curve may lie, screen px. The one reach of every tool that picks these.
+    pub fn aperture_px(self) -> f64 {
+        if self == Self::Touch { 20.0 } else { 10.0 }
+    }
+
+    /// How far a press may stray and still move nothing, screen px.
+    pub fn slop_px(self) -> f64 {
+        if self == Self::Touch { TapRules::of(self).slop_px } else { 3.0 }
+    }
+}
+
 /// The default gap from a release to the next press of a series, ms: the desktop systems' usual double-click time.
 pub const TAP_GAP_MS: f64 = 500.0;
 /// The range a client may set the gap to.

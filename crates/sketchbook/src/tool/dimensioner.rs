@@ -11,8 +11,7 @@ use ludwig_book::model::{Body, Dimension, DimensionKind, ItemId, Number, Place};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 
-/// Screen px: how far past a dimension a tap still opens it, and the shortest drag that lays one.
-const REACH_PX: f64 = 4.0;
+/// The shortest drag that lays a dimension, screen px.
 const LEAST_PX: f64 = 4.0;
 
 /// A number open for typing.
@@ -77,7 +76,7 @@ impl Dimensioner {
 
     /// Opens the number of the dimension under `p`, if there is one.
     fn open_at(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
-        let ids = under(cx, p, REACH_PX * cx.units_per_px);
+        let ids = under(cx, p);
         let Some(sheet) = cx.active() else { return Outcome::default() };
         self.open = ids.iter().filter_map(|id| sheet.item(id)).find_map(|item| match &item.body {
             Body::Dimension(d) => Some(Open {

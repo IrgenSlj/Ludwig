@@ -15,6 +15,7 @@ use super::agent::Stand;
 use super::layers::closed;
 use super::steps::Steps;
 use super::{Effects, Pad, PadError};
+use crate::taps::Pointer;
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::edit::{self, Edit, History, Stamp};
@@ -480,7 +481,8 @@ impl Pad {
 
     /// What a program's call reads: the active sheet at this zoom, in the hand's guide.
     fn call_cx(&mut self, entry: &Entry) -> Cx<'_> {
-        cx!(self, entry)
+        // A call points with nothing: what a hand did before it changes no answer.
+        Cx { pointer: Pointer::Mouse, ..cx!(self, entry) }
     }
 
     /// The latest dry call's answer on the current revision.

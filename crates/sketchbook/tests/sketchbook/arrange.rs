@@ -4,6 +4,7 @@ use crate::rig::Rig;
 use ludwig_book::model::{Body, Item, NOTE_LINE, Place, Sticky};
 use ludwig_sketchbook::gesture::Mods;
 use ludwig_sketchbook::pad::Command;
+use ludwig_sketchbook::taps::Pointer;
 
 fn live(r: &Rig) -> Vec<Item> {
     r.pad.book().sheet(r.pad.active_sheet()).unwrap().live().cloned().collect()
@@ -249,4 +250,62 @@ fn shift_held_while_moving_keeps_the_move_level_plumb_or_diagonal() {
     let t = live(&r)[0].place.t;
     assert!((t.x + t.y).abs() < 1e-9 && t.x > 0.0, "a steep diagonal settles on 45°, screen down is sheet down: {t:?}");
     assert_eq!(r.pad.chrome().status.selected, 1, "Shift on a selected item keeps the selection");
+}
+
+/// Two level strokes 24 px apart, Select in hand and nothing picked.
+fn two_lines() -> Rig {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    for y in [300.0, 324.0] {
+        r.click(100.0, y);
+        r.settle();
+        r.click(400.0, y);
+        r.settle();
+        r.cmd(r#"{"do":"finish"}"#);
+    }
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    assert_eq!(live(&r).len(), 2);
+    r
+}
+
+#[test]
+fn a_finger_picks_from_farther_and_the_nearest_first() {
+    let mut r = two_lines();
+    let picked = |r: &Rig| r.pad.chrome().status.selected;
+    r.click(250.0, 285.0);
+    assert_eq!(picked(&r), 0, "a mouse is exact: 15 px off is open ground");
+    r.settle();
+
+    r.pointer = Pointer::Touch;
+    r.click(250.0, 285.0);
+    assert_eq!(picked(&r), 1, "a finger reaches 20 px");
+    r.settle();
+    r.click(250.0, 260.0);
+    assert_eq!(picked(&r), 0, "40 px off is open ground for it too");
+    r.settle();
+
+    // Between the two, 10 px from the first and 14 from the second, which was drawn later and so lies on top.
+    r.click(250.0, 310.0);
+    r.settle();
+    r.cmd(r#"{"do":"delete"}"#);
+    let left = live(&r);
+    assert_eq!(left.len(), 1);
+    r.pointer = Pointer::Mouse;
+    r.click(250.0, 324.0);
+    assert_eq!(picked(&r), 1, "the nearer one is gone, the one on top is still there");
+}
+
+#[test]
+fn a_finger_beside_a_line_draws_a_window_and_a_wobble_moves_nothing() {
+    let mut r = two_lines();
+    let before = live(&r);
+    r.pointer = Pointer::Touch;
+    r.drag((250.0, 285.0), (90.0, 335.0));
+    assert_eq!(live(&r), before, "15 px off a line it starts a window, it moves nothing");
+    assert_eq!(r.pad.chrome().status.selected, 2, "dragged left the window takes what it touches");
+
+    r.down(250.0, 300.0);
+    r.mv(256.0, 304.0);
+    r.up(256.0, 304.0);
+    assert_eq!(live(&r), before, "7 px is a finger's tap");
 }

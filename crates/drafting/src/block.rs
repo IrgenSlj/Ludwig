@@ -393,8 +393,7 @@ impl Steps for Apart {
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        let reach = crate::tool::APERTURE_PX * cx.units_per_px;
-        let copy = under(cx, at, reach).into_iter().find(|id| {
+        let copy = under(cx, at).into_iter().find(|id| {
             let item = cx.active().and_then(|s| s.item(id));
             matches!(item.map(|i| &i.body), Some(Body::View(v)) if v.copy)
         });

@@ -71,9 +71,6 @@ pub(crate) const SMOOTH_CURVE_COMMAND: Command = Command::new(
     &[fields::REFS, fields::CLOSED],
 );
 
-/// How far from the cursor a target may lie, in screen px.
-pub const APERTURE_PX: f64 = 10.0;
-
 /// Why a typed place makes nothing. A hand sees that there is no line to it.
 pub(crate) const SAME: &str = "that is the place it is at";
 
@@ -105,23 +102,23 @@ struct Live {
 /// where it was typed.
 pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
     let curves = crate::call::curves(cx);
-    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.units_per_px, last, own) };
+    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, own) };
     cx.aim.saw(last, picked(at, &curves, hit.as_ref()).0);
     (curves, hit)
 }
 
-/// Snap a point against `curves` and `own`, both in units a screen px spans `units_per_px` of.
+/// Snap a point against `curves` and `own`, no farther from it than `aperture`.
 pub(crate) fn snapped(
     curves: &Curves,
     at: Point2,
-    units_per_px: f64,
+    aperture: f64,
     last: Option<Point2>,
     own: &[Curve],
 ) -> Option<Snap<usize>> {
     let guides = last.map(|p| Guide::polar(p, POLAR_DEG)).unwrap_or_default();
     let ask = Ask {
         cursor: at,
-        aperture: APERTURE_PX * units_per_px,
+        aperture,
         kinds: Kinds::ALL.without(Kind::Grid),
         last,
         grid: None,

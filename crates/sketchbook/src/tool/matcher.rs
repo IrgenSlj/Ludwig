@@ -14,9 +14,6 @@ use ludwig_book::layer::{Ink, Own};
 use ludwig_book::model::{Body, Book, Fill, Item, ItemId};
 use ludwig_book::paint::{Geom, Part, SELECT};
 
-/// How far past an item's ink a tap still takes it, screen px.
-const REACH_PX: f64 = 6.0;
-
 /// The style taken, and the item it came from.
 #[derive(Clone, Debug, PartialEq)]
 struct Taken {
@@ -51,7 +48,7 @@ impl Matcher {
 
     /// A tap at `p`: takes the style of the topmost item there, or gives it the style taken.
     fn tap(&mut self, p: Point2, cx: &mut Cx) -> Vec<Edit> {
-        let top = under(cx, p, REACH_PX * cx.units_per_px).into_iter().next();
+        let top = under(cx, p).into_iter().next();
         let book = cx.book;
         match (top.and_then(|id| book.sheet(cx.sheet)?.item(&id)), &self.taken) {
             (Some(item), Some(t)) if t.from.0 != item.meta.id => return give(t, item, cx),

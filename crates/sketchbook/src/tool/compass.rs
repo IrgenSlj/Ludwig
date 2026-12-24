@@ -281,6 +281,7 @@ mod tests {
             sheet: &sheet,
             style: Style::default(),
             units_per_px: 1.0,
+            pointer: Pointer::Mouse,
             ids: &mut ids,
             guide: Guide::Hand,
             edge_ink: None,

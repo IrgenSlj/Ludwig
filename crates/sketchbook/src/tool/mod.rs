@@ -43,6 +43,7 @@ pub use writer::{Writer, Writes};
 
 use crate::gesture::Point;
 use crate::instrument::{Scope, Shown};
+use crate::taps::{NEAR_PX, Pointer};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::collage::Craft;
@@ -246,6 +247,8 @@ pub struct Cx<'a> {
     pub layered: bool,
     /// Sheet units per screen px at the current zoom.
     pub units_per_px: f64,
+    /// What the hand points with, which sets how far it reaches.
+    pub pointer: Pointer,
     pub ids: &'a mut Ids,
     /// What holds the current contact's points: an instrument's edge, the quick rule, or the hand.
     pub guide: Guide,
@@ -259,6 +262,16 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// How far past its ink a whole thing is still picked, sheet units.
+    pub fn reach(&self) -> f64 {
+        self.pointer.reach_px() * self.units_per_px
+    }
+
+    /// How far from the pointer an exact target or a curve may lie, sheet units.
+    pub fn aperture(&self) -> f64 {
+        self.pointer.aperture_px() * self.units_per_px
     }
 
     /// Sheet units to a px of an exact line's width, and so how large what goes with it is: lettering, a hatch's pitch.
@@ -463,19 +476,30 @@ pub trait Tool {
     }
 }
 
-/// The live items of the active sheet under `p`, topmost first, within `tol` beyond their ink.
-pub fn under(cx: &mut Cx, p: Point2, tol: f64) -> Vec<ItemId> {
+/// The live items of the active sheet in reach of `p`: those right under it topmost first, then the others, nearest first.
+pub fn under(cx: &mut Cx, p: Point2) -> Vec<ItemId> {
+    within(cx, p, cx.reach())
+}
+
+/// The same, no farther than `reach`.
+pub(crate) fn within(cx: &mut Cx, p: Point2, reach: f64) -> Vec<ItemId> {
+    let near = NEAR_PX * cx.units_per_px;
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
     let probe = ludwig_book::hit::Bounds { min: p, max: p };
-    sheet
-        .live()
-        .rev()
-        .filter(|item| {
-            let d = cx.cache.get(cx.book, cx.sheet, item);
-            d.bounds.is_some_and(|b| b.grow(tol).contains(&probe)) && d.shape.touches(p, tol)
-        })
-        .map(|item| ItemId(item.meta.id.clone()))
-        .collect()
+    let mut met = Vec::new();
+    for item in sheet.live().rev() {
+        let d = cx.cache.get(cx.book, cx.sheet, item);
+        if !d.bounds.is_some_and(|b| b.grow(reach).contains(&probe)) || !d.shape.touches(p, reach) {
+            continue;
+        }
+        let far = (0..).find(|i| {
+            let r = near * (1.0 + 0.5 * f64::from(*i));
+            r >= reach || d.shape.touches(p, r)
+        });
+        met.push((far.unwrap_or(0), ItemId(item.meta.id.clone())));
+    }
+    ludwig_math::sorted::sort_by(&mut met, |a, b| a.0.cmp(&b.0));
+    met.into_iter().map(|(_, id)| id).collect()
 }
 
 impl ToJson for Style {

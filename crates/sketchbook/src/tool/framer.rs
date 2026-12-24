@@ -8,14 +8,11 @@ use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool};
 use crate::gesture::Point;
 use crate::scene::Framing;
-use crate::taps::Pointer;
 use crate::{Point2, Vec2};
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Anchor, ItemId, Place, Rect, SheetId};
 use ludwig_book::paint::{Geom, Part, Rgba, SELECT};
 
-/// How far from a corner or an edge a press takes it, screen px: by mouse or pen, by touch.
-const REACH_PX: [f64; 2] = [9.0, 20.0];
 /// A handle's radius, screen px.
 const HANDLE_PX: f64 = 4.5;
 /// The smallest the paper is dragged to, screen px a side.
@@ -129,7 +126,7 @@ impl Framer {
     fn press(&mut self, p: &Point, cx: &Cx) -> Option<Drag> {
         let sheet = cx.active()?;
         let rect = sheet.head.rect?;
-        let reach = REACH_PX[usize::from(p.pointer == Pointer::Touch)] * cx.units_per_px;
+        let reach = cx.aperture();
         let grip = grip_at(rect, p.at, reach)?;
         let carries = matches!(sheet.head.anchor, Anchor::Page { .. });
         Some(Drag { sheet: sheet.id(), grip, rect, from: p.at, to: p.at, carries, min: MIN_PX * cx.units_per_px })

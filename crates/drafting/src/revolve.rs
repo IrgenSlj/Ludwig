@@ -8,7 +8,6 @@ use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figu
 use crate::fields;
 use crate::refs::{TOL, segment};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
-use crate::tool::APERTURE_PX;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
 use ludwig_book::model::{Body, How, Item, ItemId, Path, Sheet, Turn, WHOLE_TURN};
@@ -84,7 +83,7 @@ struct Revolve {
 /// The nearest curve under the pointer of which `of` makes something. Of two on each other either will do.
 fn under<T>(cx: &Cx, at: Point2, of: impl Fn(&CurveRef) -> Option<T>) -> Option<T> {
     let curves = crate::call::curves(cx);
-    let mut best = (APERTURE_PX * cx.units_per_px, None);
+    let mut best = (cx.aperture(), None);
     for (i, curve) in curves.iter() {
         let far = curve.nearest(at).map_or(f64::INFINITY, |(_, p)| p.distance(at));
         if far <= best.0
