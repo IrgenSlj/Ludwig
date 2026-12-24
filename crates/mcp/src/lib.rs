@@ -54,7 +54,7 @@ pub enum Approval {
     /// The person says yes in Ludwig's own window, where the proposal shows on the drawing: the document waits for them.
     Window,
     /// No commit is served: inspect and propose only.
-    Never,
+    Propose,
 }
 
 /// One client's connection to one document.
@@ -99,7 +99,7 @@ impl Server {
         let table = match approval {
             Approval::Checked | Approval::Window => table,
             Approval::Ask => table.asking(),
-            Approval::Never => table.read_only(),
+            Approval::Propose => table.read_only(),
         };
         let (version, forms, asking, issued) = (None, false, None, None);
         let server = Self { table, approval, window: false, version, forms, asking, issued, asked: 0 };
@@ -377,7 +377,7 @@ fn instructions(approval: Approval, window: bool) -> &'static str {
              propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
              each length you intend; commit draws the proposal you name at once, only when all its checks passed, and the \
              person can undo it. They watch you work: commit each part as soon as you have worked it out, one thing at a \
-             time. What deletes, or changes a sheet they do not have open, waits for their yes in Ludwig's window. views \
+             time. What deletes, or changes a sheet they do not have open, waits for their yes in Ludwig's window, unless their key there says otherwise. views \
              sets what that window shows: keep what you work on in sight. When a call is refused, read its code: after \
              not_answered, commit the same proposal again to go on waiting; after declined, do what the person's words \
              ask; after stale or sheet_changed, they drew on: inspect again."
@@ -402,11 +402,11 @@ fn instructions(approval: Approval, window: bool) -> &'static str {
              or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and \
              propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
              each length you intend, and shows the person the result over their drawing; commit waits for their yes in \
-             Ludwig's window. views sets what that window shows: keep what you work on in sight. When a call is \
+             Ludwig's window, unless their key there says otherwise. views sets what that window shows: keep what you work on in sight. When a call is \
              refused, read its code: after not_answered, commit the same proposal again to go on waiting; after \
              declined, do what the person's words ask; after stale or sheet_changed, they drew on: inspect again."
         }
-        Approval::Never => {
+        Approval::Propose => {
             "Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. \
              Call rows first: what each row does, and with ids or everyday words, how to call it. inspect reads the drawing and gives \
              the revision and sheet to measure and propose on. measure reads a row such as area and keeps nothing. \

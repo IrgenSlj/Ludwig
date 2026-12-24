@@ -4,13 +4,14 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 
 ## The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
 
-- **Status:** decided, not built; the steps are PLAN N3.8a to g. The owner answered the four open questions on 2026-12-24.
+- **Status:** decided; the steps are PLAN N3.8a to h. Built: the three keys (N3.8b, V204, 2026-12-24), but that Never ask still asks for a
+  deletion until N3.8a. The owner answered the four open questions on 2026-12-24.
 - **Three keys, the owner's words for them kept:** Ask each time, Ask when it matters, Never ask. The pad decides by rule what
   matters, as `Pad::asks` does now; no model judges. **Never means never, deletions too** (it changes V146 for this key alone), and so
   undo must first survive closing the file. The middle key still asks for deletions. Every step keeps Undo and a field for a
   word, whichever key is on: most refusals steer, few come from fear. The key and the allowed folders are kept on this computer,
-  never in the file, so that no file from a stranger brings "Never ask" with it. The program's `--approve never`, which means that an agent
-  may only propose, gets another name before the key does.
+  never in the file, so that no file from a stranger brings "Never ask" with it. The program's option for an agent that
+  may only propose is `--approve propose`, no longer `never`. The person's key goes over what the program was started with.
 - **Files:** an agent reads them only in folders the person allowed once, in a window.
 - **The talk is kept whole, in the project's own file.** Share and Export leave it out unless it is ticked. A request is kept in the
   person's words, a step with one line from whoever draws it, for a line that Ludwig writes alone tells what was done and never why;

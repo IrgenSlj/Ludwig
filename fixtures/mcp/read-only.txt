@@ -1,4 +1,4 @@
-# With --approve never the table serves no commit: it is not listed, and a call to it is an unknown tool.
+# With --approve propose the table serves no commit: it is not listed, and a call to it is an unknown tool.
 -> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}
 <- {"id":1,"jsonrpc":"2.0","result":{"capabilities":{"tools":{"listChanged":false}},"instructions":"Ludwig shows what a drawing call would do on the book's active sheet; this connection commits nothing. Call rows first: what each row does, and with ids or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on each length you intend.","protocolVersion":"2025-06-18","serverInfo":{"name":"ludwig","title":"Ludwig","version":"0.0.0"}}}
 -> {"jsonrpc":"2.0","id":2,"method":"tools/list"}

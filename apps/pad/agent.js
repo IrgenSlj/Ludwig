@@ -1,6 +1,6 @@
 // The AI window (docs/AGENT-MODEL.md "The open drawing"): its key stands over the command line's, and it stays open until
 // that is pressed. A tab says who it is for. With No AI nothing is loaded, asked or sent. Under MCP it shows whether a program
-// is connected; under Local model is the chat (chat.js). What either proposes stands here and on the drawing, in the same
+// is connected; under Local model is the chat (chat.js). Three keys say which steps wait for the person. What either proposes stands here and on the drawing, in the same
 // colour, with the person's yes or no and a word back, over what became of the ones before. The pad keeps the list and
 // decides what a yes does; this file only shows it.
 
@@ -12,6 +12,13 @@ import { keys } from './popup.js';
 
 const TITLE = 'AI: none, a model on this computer, or a program that is connected';
 const TABS = [['none', 'No AI'], ['local', 'Local model'], ['mcp', 'MCP']];
+
+/** The keys under a tab that has an agent, and what each means: the pad decides by it which steps wait (N3.8b). */
+const ASK = [
+  ['each', 'Ask each time', 'Every step waits for your yes.'],
+  ['matters', 'Ask when it matters', 'A step is drawn at once. One that deletes, makes a figure or changes a sheet you did not open waits for your yes.'],
+  ['never', 'Never ask', 'Every step is drawn at once, and Undo takes it back. Only a deletion still waits for your yes.'],
+];
 
 /** What a tab says for itself. */
 const SAYS = {
@@ -108,7 +115,7 @@ export class Agent {
     if (!ai.open) return;
     const chat = tab === 'local' ? this.chat : null;
     const all = tab === 'none' ? [] : (s.agent ?? []);
-    const now = JSON.stringify([tab, this.link, all, s.sheet]);
+    const now = JSON.stringify([tab, this.link, all, s.sheet, ai.ask, ai.waits]);
     if (now === this.shown) return;
     this.shown = now;
     const last = all.at(-1);
@@ -120,6 +127,7 @@ export class Agent {
     this.tabs.replaceChildren(
       keys('', TABS.map(([value, text]) => ({ value, text, pressed: value === tab })), (value) => this.send({ do: 'ai', tab: value })),
       ...(chat ? [] : [h('p', { class: 'note', role: 'status' }, esc(SAYS[tab](this.link)))]),
+      ...(chat || tab === 'mcp' ? this.permits(ai.ask) : []),
     );
     // The chat keeps its place, or what is typed in it would lose the caret.
     if (this.chatOn !== chat) {
@@ -136,7 +144,18 @@ export class Agent {
     }
   }
 
+  /** The keys that say when a step waits for a yes, and what the pressed one means. */
+  permits(ask) {
+    const row = keys('', ASK.map(([value, text]) => ({ value, text, pressed: value === ask })), (value) => this.send({ do: 'ai', ask: value }));
+    row.classList.add('ask');
+    row.setAttribute('aria-label', 'When the agent asks you');
+    return [row, h('p', { class: 'note' }, esc(ASK.find(([value]) => value === ask)[2]))];
+  }
+
   asks({ proposal, summary, ok, on }, { sheet, ai }, typed) {
+    const said = h('p', { class: 'asks', role: 'status' }, esc(summary));
+    // It waits for nobody: its program saves it next.
+    if (!ai.waits) return [h('span', { class: 'label' }, 'The agent draws'), said];
     const words = h('input', {
       type: 'text', maxlength: '500', placeholder: 'What should change?', 'aria-label': 'What should change, for the agent',
       onkeydown: (e) => {
@@ -157,6 +176,6 @@ export class Agent {
       const go = () => (on === ai.away ? this.along() : this.send({ do: 'select', sheet: on }));
       row.append(h('button', { type: 'button', class: 'there', onclick: go }, 'Go to its sheet'));
     }
-    return [h('span', { class: 'label' }, 'The agent proposes'), h('p', { class: 'asks', role: 'status' }, esc(summary)), row];
+    return [h('span', { class: 'label' }, 'The agent proposes'), said, row];
   }
 }

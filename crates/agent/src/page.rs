@@ -108,7 +108,7 @@ impl<P: Page> PageDocument<P> {
     /// The same, and the sheet the person has open.
     fn read_both(&mut self) -> Result<(Scope, String), Refusal> {
         let known = self.known.as_ref().map(|k| json!({"session": k.session, "revision": k.revision}));
-        let mut now = self.ask(&json!({"ask": "read", "known": known, "on": self.on}))?;
+        let mut now = self.ask(&json!({"ask": "read", "known": known, "on": self.on, "person": self.person}))?;
         let book = now["book"].take();
         let text = |key: &str| now[key].as_str().map(str::to_owned).ok_or_else(|| garbled(key));
         let (session, open) = (text("session")?, text("sheet")?);

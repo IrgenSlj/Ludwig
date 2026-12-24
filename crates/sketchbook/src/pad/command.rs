@@ -3,7 +3,7 @@
 //! A command is data (`{"do": "pick", "tool": "eraser"}`), so the UI, keyboard shortcuts, tests and an agent all
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
-use super::agent::Tab;
+use super::agent::{Ask, Tab};
 use super::mode::{ModeState, OwnMode};
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
@@ -252,6 +252,7 @@ pub enum Command {
         open: Option<bool>,
         tab: Option<Tab>,
         model: Option<String>,
+        ask: Option<Ask>,
         follow: Option<bool>,
     },
     /// The person's yes or no to a program's proposal; `words` go back to it with a no.
@@ -556,7 +557,7 @@ impl Pad {
             Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
-            Command::Ai { open, tab, model, follow } => self.set_ai(open, tab, model, follow)?,
+            Command::Ai { open, tab, model, ask, follow } => self.set_ai(open, tab, model, ask, follow)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
             _ => unreachable!("`exec` carries out every other command"),

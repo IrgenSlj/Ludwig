@@ -198,7 +198,7 @@ fn the_window_goes_along_to_the_sheet_an_agent_works_on() {
     let page = read(&mut doc).sheet;
     live(&mut doc).command(Command::NewFigure { name: "Frame".into() }).unwrap();
     let figure = read(&mut doc).sheet;
-    let follow = Command::Ai { open: None, tab: None, model: None, follow: Some(true) };
+    let follow = Command::Ai { open: None, tab: None, model: None, ask: None, follow: Some(true) };
     live(&mut doc).command(follow).unwrap();
     doc.open(&page).unwrap();
     let there = doc.inspect(Query::Items { offset: 0 }).unwrap();

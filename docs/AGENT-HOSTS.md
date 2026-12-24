@@ -23,7 +23,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
 - **Another sheet** (L5): `inspect` with a `sheet` works on it from then on, so a program with a saved book draws in a
   figure and on the page that shows it. It stays there when the file is read again. Beside a person it
   starts where they are, and their window goes along to what it opens until their own hand is on the drawing (V166; `person_on` names the
-  sheet that is open there). A change on a sheet they did not open themselves waits for their yes, whatever the host allows (V157).
+  sheet that is open there). A change on a sheet they did not open themselves waits for their yes, unless their key says Never ask (V157, V204).
 - **A label** (D1): the row `text` letters a text at a height, its first base line starting at a point or its box centred on
   one; with an `item` that label says something else. A character the lettering lacks is refused by name. A figure's
   label goes on the page that shows it, since a view shows no text.
@@ -83,6 +83,10 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     window. The AI window says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
     undo; `commit` waits up to 40 s for that, then says `not_answered`, and is called again to wait on. A no is `declined` with the
     person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
+  - *Three keys* (N3.8b, V204), under MCP and Local model alike, say which steps wait: **Ask each time**, **Ask when it
+    matters** (what deletes, makes a figure or changes a sheet the person did not open) and **Never ask** (only a deletion, until undo
+    survives closing the file, N3.8a). The person's key goes over `--approve`, and is kept on this computer, never in the file.
+    With none pressed yet the host decides: `window` shows as the first key, `checked` as the second.
   - *The window's views* (`apps/pad/windows.js`). Beside a window the table has a sixth tool, `views`: a shape of one to four
     views, and what each shows, a sheet by its id or a view of 3D by its name. What is not named comes from what is in sight,
     and a view that is there already stays as the person turned it. Without arguments it reads. The page answers this one
@@ -118,7 +122,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   `propose` serve `args` as one object closed over the names of the fields alone, as some hosts empty an open one; a
   call is checked against its own row's schema before the document sees it, so a misspelt or foreign field is refused
   by name. The tools, the list and one row are under 25 KB together, which a test holds (PLAN X11).
-- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|never]` serves the table over stdio JSON-RPC, in
+- **MCP** (N2): `ludwig draft mcp BOOK [--approve ask|checked|propose]` serves the table over stdio JSON-RPC, in
   both kinds of MCP version, on one connection if the client likes. The stateless one (2026-07-28) needs no
   handshake: each request names its version and the client's capabilities in `_meta`, `server/discover` lists the
   versions, results carry `resultType`, lists `ttlMs` and `cacheScope`, an unknown version is refused -32022 with

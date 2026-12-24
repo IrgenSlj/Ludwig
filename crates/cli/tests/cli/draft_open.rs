@@ -467,7 +467,7 @@ fn a_book_or_a_page_that_is_not_there_is_named() {
     std::fs::remove_dir_all(&folder).unwrap();
     assert!(unbuilt.contains("no drafting.wasm: build the page with tools/pad.sh"), "{unbuilt}");
     assert!(run(&["x.json", "--page"]).contains("ludwig draft open BOOK"));
-    assert!(run(&["x.json", "--approve", "maybe"]).contains("checked, ask or never"));
+    assert!(run(&["x.json", "--approve", "maybe"]).contains("checked, ask or propose"));
 }
 
 /// The files that keep an address under this home, wherever the system has its settings.

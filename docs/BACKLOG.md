@@ -13,6 +13,8 @@ gets its line here, in full, when it arises: session notes do not survive a comp
 
 Questions 1–20 are answered (2026-12-16); each answer is in its row (V25, V27, V28).
 
+- **The three keys (N3.8b).** The AI window, MCP or Local model: Ask each time, Ask when it matters, Never ask. To look at: the words under them, and
+  whether the middle key asks for the right things.
 - **The bar (OC15a).** On the test site: 2D, the key of solids, Bar; two clicks, then 3D. To look at: its icon, the four numbers beside the key, and
   that it starts as a round bar of 100 mm that rises 3 m.
 - **Opening another file beside a drawing (OC1).** With `ludwig draft open`: the file panel, Open file or Steel house. To look at: the words of the

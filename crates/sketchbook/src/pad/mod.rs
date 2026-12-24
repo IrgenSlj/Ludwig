@@ -61,7 +61,7 @@ mod summary;
 mod tune;
 mod zoom;
 
-pub use agent::{AiKept, AiView, Said, Stand, Tab};
+pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
@@ -251,6 +251,8 @@ pub struct Pad {
     said: Vec<Said>,
     along: agent::Along,
     ai: AiKept,
+    /// What the host of the program asks for, where the person has chosen no key.
+    host_asks: Ask,
     /// The person shut the AI window on this visit.
     ai_shut: bool,
     session_seed: u32,
@@ -328,6 +330,7 @@ impl Pad {
             said: Vec::new(),
             along: agent::Along::default(),
             ai: AiKept::default(),
+            host_asks: Ask::Each,
             ai_shut: false,
             session_seed: seed,
             opened: 0,

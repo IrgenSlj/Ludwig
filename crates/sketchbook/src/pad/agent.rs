@@ -40,8 +40,9 @@ pub struct Said {
     pub summary: String,
     /// All its checks passed, so a yes saves it.
     pub ok: bool,
-    /// It waits for the person whatever the host allows ([`Pad::propose_on`]).
+    /// It is of those that matter: the person is asked, unless their key says never ([`Pad::propose_on`]).
     pub asks: bool,
+    pub deletes: bool,
     pub stand: Stand,
     /// What the person said with their no.
     pub words: String,
@@ -74,7 +75,27 @@ pub enum Tab {
 
 names!(Tab { None: "none", Local: "local", Mcp: "mcp" });
 
-/// What is kept of the AI window between visits (PLAN T5).
+/// Which steps of a program wait for the person's yes (N3.8b): by rule, for no model judges it.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Ask {
+    #[default]
+    Each,
+    /// What deletes, makes a figure or changes a sheet the person did not open (V146, V157).
+    Matters,
+    /// None but a deletion, until undo survives closing the file (N3.8a).
+    Never,
+}
+
+names!(Ask { Each: "each", Matters: "matters", Never: "never" });
+
+impl Ask {
+    /// What a host asks for that has the `person` say yes to each step, or not.
+    pub(super) fn of_host(person: bool) -> Self {
+        if person { Ask::Each } else { Ask::Matters }
+    }
+}
+
+/// What is kept of the AI window between visits (PLAN T5): on this computer, so no file brings a key with it.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AiKept {
     pub open: bool,
@@ -82,22 +103,24 @@ pub struct AiKept {
     pub tab: Option<Tab>,
     /// The model on this computer they talked to last.
     pub model: Option<String>,
+    /// The person's own key; with none the program's host decides.
+    pub ask: Option<Ask>,
 }
 
 impl ToJson for AiKept {
     fn write(&self, out: &mut Out) {
-        out.obj().field("open", &self.open).field("tab", &self.tab).field_if(
-            self.model.is_some(),
-            "model",
-            &self.model,
-        );
+        out.obj()
+            .field("open", &self.open)
+            .field("tab", &self.tab)
+            .field_if(self.model.is_some(), "model", &self.model)
+            .field_if(self.ask.is_some(), "ask", &self.ask);
     }
 }
 
 impl FromJson for AiKept {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { open: f.or("open", false)?, tab: f.opt("tab")?, model: f.opt("model")? })
+        Ok(Self { open: f.or("open", false)?, tab: f.opt("tab")?, model: f.opt("model")?, ask: f.opt("ask")? })
     }
 }
 
@@ -106,6 +129,8 @@ impl FromJson for AiKept {
 pub struct AiView {
     pub open: bool,
     pub tab: Option<Tab>,
+    /// Which steps wait: the person's key, else what the host of the program asks for.
+    pub ask: Ask,
     /// A proposal waits for the person's yes or no.
     pub waits: bool,
     /// The sheet the program works on, where another one is open.
@@ -120,7 +145,7 @@ impl ToJson for AiView {
     fn write(&self, out: &mut Out) {
         let away = self.away.as_ref().map(|on| &on.0);
         let mut o = out.obj();
-        o.field("open", &self.open).field("tab", &self.tab).field("waits", &self.waits);
+        o.field("open", &self.open).field("tab", &self.tab).field("ask", &self.ask).field("waits", &self.waits);
         o.field_if(away.is_some(), "away", &away)
             .field_if(self.along, "along", &true)
             .field_if(self.views, "views", &true);
@@ -146,8 +171,21 @@ pub(super) struct Along {
 impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
         let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
-        let (waits, along) = (self.waiting().is_some(), self.along.from.is_some());
-        AiView { open: self.ai.open, tab: self.ai.tab, waits, away, along, views: self.along.views }
+        let ask = self.asks_for();
+        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes);
+        let along = self.along.from.is_some();
+        AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views: self.along.views }
+    }
+
+    fn asks_for(&self) -> Ask {
+        self.ai.ask.unwrap_or(self.host_asks)
+    }
+
+    /// The host of the program that asks now has the person say yes to each step, or leaves it to the pad.
+    pub(super) fn hosted(&mut self, person: bool) {
+        let asks = Ask::of_host(person);
+        self.changed.chrome |= self.ai.open && asks != self.host_asks;
+        self.host_asks = asks;
     }
 
     /// The program works on this sheet from now on; with none it is where the person is.
@@ -206,13 +244,14 @@ impl Pad {
         self.along.from.as_ref().unwrap_or(&self.sheet)
     }
 
-    /// Opens or shuts the AI window and chooses its tab and model; what is absent stays. Whoever waited under another tab
+    /// Opens or shuts the AI window and chooses its tab, model and key; what is absent stays. Whoever waited under another tab
     /// is gone from the window, so what waited is turned down. With `follow` the window goes along with the program.
     pub(super) fn set_ai(
         &mut self,
         open: Option<bool>,
         tab: Option<Tab>,
         model: Option<String>,
+        ask: Option<Ask>,
         follow: Option<bool>,
     ) -> Result<(), PadError> {
         if let Some(follow) = follow {
@@ -229,6 +268,7 @@ impl Pad {
         self.ai.open = open.unwrap_or(self.ai.open);
         self.ai.tab = tab.or(self.ai.tab);
         self.ai.model = model.or(self.ai.model.take());
+        self.ai.ask = ask.or(self.ai.ask);
         self.changed.chrome = true;
         match self.waiting().map(|s| s.proposal.clone()) {
             Some(id) if left => self.answer_proposal(&id, false, ""),
@@ -242,11 +282,13 @@ impl Pad {
         let name = self.catalogue.find(row).map_or(row, |e| e.name);
         let on = SheetId(on.to_owned());
         let sheet = self.book.sheet(&on).map_or("", |s| &s.head.name);
+        let deletes = p.deletes();
         let said = Said {
             proposal: p.id.clone(),
             summary: p.summary(name, sheet),
             ok: p.ok(),
             asks,
+            deletes,
             stand: Stand::Open,
             words: String::new(),
             on,
@@ -256,7 +298,7 @@ impl Pad {
         }
         self.said.push(said);
         // It comes to the person once; shut by them, the window stays so and its key says that something waits.
-        self.ai.open |= !self.ai_shut;
+        self.ai.open |= !self.ai_shut && (self.asks_for() != Ask::Never || deletes);
         if self.ai.tab != Some(Tab::Local) {
             self.ai.tab = Some(Tab::Mcp);
         }
@@ -309,10 +351,17 @@ impl Pad {
         self.said.iter().find(|s| s.proposal == id && s.stand == Stand::Declined).map(|s| &*s.words)
     }
 
-    /// Whether the listed proposal `id` waits for the person whatever the host allows. One whose sheet they have left
-    /// since is on a sheet that is not open.
+    /// Whether the listed proposal `id` waits for the person. One whose sheet they have left since is on a sheet that is
+    /// not open.
     pub(super) fn asks(&self, id: &str) -> bool {
-        self.said.iter().any(|s| s.proposal == id && (s.asks || s.on != *self.theirs()))
+        self.said.iter().any(|s| {
+            s.proposal == id
+                && match self.asks_for() {
+                    Ask::Each => true,
+                    Ask::Matters => s.asks || s.on != *self.theirs(),
+                    Ask::Never => s.deletes,
+                }
+        })
     }
 
     /// Whether the program must wait for the person before it commits this one.

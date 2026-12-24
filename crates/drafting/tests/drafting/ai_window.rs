@@ -167,3 +167,85 @@ fn the_program_sets_the_views_until_the_hand_takes_over() {
     propose(&mut r);
     assert!(r.pad.chrome().agent.last().unwrap().asks);
 }
+
+/// A program proposes this on `sheet`, and asks at once to have it saved; `person` where its host has the person say yes to each.
+fn step(r: &mut Rig, sheet: &str, request: &str, person: bool) -> String {
+    let at = r.pad.answer(&format!(r#"{{"ask":"read","on":"{sheet}","person":{person}}}"#)).0;
+    // It names the sheet that is open; the program names the one it works on.
+    let at = format!(r#"{},"sheet":"{sheet}""#, at.split_once(r#","sheet":"#).unwrap().0);
+    let said = r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"propose","request":{request}}}"#)).0;
+    assert!(said.contains(r#""ok":true"#), "{said}");
+    let id = r.pad.proposal().unwrap().id.clone();
+    r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"commit","proposal":"{id}","person":{person}}}"#)).0
+}
+
+const LINE: &str = r#"{"id":"line","args":{"refs":[[0,0],[30,40]]}}"#;
+const WAITS: &str = r#"{"waiting":true}"#;
+
+fn delete(r: &Rig) -> String {
+    let item = r.sheet().live().next().unwrap().meta.id.clone();
+    format!(r#"{{"id":"delete","args":{{"items":["{item}"]}}}}"#)
+}
+
+/// The person's key says when a program's step waits for their yes (V204), over what its host was told.
+#[test]
+fn the_key_says_which_steps_wait_for_a_yes() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    let other = r.pad.active_sheet().0.clone();
+    r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
+    let open = r.pad.active_sheet().0.clone();
+    let figure = r#"{"id":"new_figure","args":{"name":"Frame"}}"#;
+    let mut waits = |ask: &str, person: bool| {
+        r.cmd(&format!(r#"{{"do":"ai","ask":"{ask}"}}"#));
+        let made =
+            [(&open, LINE), (&other, LINE), (&open, figure)].map(|(on, what)| step(&mut r, on, what, person) == WAITS);
+        let gone = delete(&r);
+        (made, step(&mut r, &open, &gone, person) == WAITS)
+    };
+    // Something to delete is there in each round: the first key that lets a line through comes first.
+    for person in [true, false] {
+        assert_eq!(waits("never", person), ([false; 3], true), "only a deletion, until undo survives closing the file");
+        assert_eq!(waits("matters", person), ([false, true, true], true), "another sheet, a new figure, a deletion");
+        assert_eq!(waits("each", person), ([true; 3], true));
+    }
+}
+
+#[test]
+fn without_a_key_the_host_decides_and_the_window_shows_it() {
+    use ludwig_sketchbook::pad::Ask;
+    let mut r = rig();
+    let on = r.pad.active_sheet().0.clone();
+    assert_eq!(r.pad.chrome().ai.ask, Ask::Each, "nobody has said so yet");
+    assert_ne!(step(&mut r, &on, LINE, false), WAITS);
+    assert_eq!(r.pad.chrome().ai.ask, Ask::Matters);
+    assert_eq!(step(&mut r, &on, LINE, true), WAITS);
+    assert_eq!(r.pad.chrome().ai.ask, Ask::Each);
+    assert_eq!(r.pad.chrome().prefs.ai.ask, None, "what a host says is not kept as the person's");
+}
+
+#[test]
+fn never_ask_is_kept_and_nothing_opens_or_waits() {
+    use ludwig_sketchbook::pad::Ask;
+    let mut r = rig();
+    let on = r.pad.active_sheet().0.clone();
+    // What waited goes through once its program asks again.
+    assert_eq!(step(&mut r, &on, LINE, true), WAITS);
+    assert!(r.pad.chrome().ai.waits);
+    r.cmd(r#"{"do":"ai","open":false,"ask":"never"}"#);
+    assert!(!r.pad.chrome().ai.waits, "it waits for nobody now");
+
+    let prefs = json::to_string(&r.pad.chrome().prefs);
+    let mut next = rig();
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
+    assert_eq!(next.pad.chrome().ai.ask, Ask::Never, "kept on this computer");
+    assert!(!next.pad.book().to_json().contains("never"), "and never in the file");
+    propose(&mut next);
+    assert_eq!(window(&next), (false, Some(Tab::Mcp), false), "a step that asks nothing does not open the window");
+    let on = next.pad.active_sheet().0.clone();
+    assert_ne!(step(&mut next, &on, LINE, true), WAITS);
+    let gone = delete(&next);
+    assert_eq!(step(&mut next, &on, &gone, true), WAITS);
+    assert_eq!(window(&next), (true, Some(Tab::Mcp), true), "a deletion does");
+    assert!(json::from_str::<Prefs>(r#"{"ai":{"ask":"often"}}"#).is_err());
+}

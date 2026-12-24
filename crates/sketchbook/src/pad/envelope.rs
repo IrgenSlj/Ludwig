@@ -215,6 +215,7 @@ impl FromJson for Command {
                 open: f.opt("open")?,
                 tab: f.opt("tab")?,
                 model: f.opt("model")?,
+                ask: f.opt("ask")?,
                 follow: f.opt("follow")?,
             },
             Verb::Answer => Command::Answer {

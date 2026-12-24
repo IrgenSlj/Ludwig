@@ -90,7 +90,7 @@ fn versions_are_negotiated_and_framed() {
 
 #[test]
 fn a_read_only_connection_serves_no_commit() {
-    replay("read-only.txt", Approval::Never);
+    replay("read-only.txt", Approval::Propose);
 }
 
 #[test]

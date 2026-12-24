@@ -1,6 +1,6 @@
 //! `ludwig draft mcp BOOK` as a client meets it: a line drawn over stdio is saved and reopens, a book changed on
 //! disk is read again before anything commits, `--approve ask` saves on the person's yes only, and
-//! `--approve never` writes nothing. A stateless client draws with no `initialize`. The arched frame's region is
+//! `--approve propose` writes nothing. A stateless client draws with no `initialize`. The arched frame's region is
 //! kept over MCP to its exact perimeter.
 
 use crate::draft::run;
@@ -510,8 +510,8 @@ fn a_stateless_client_draws_with_no_handshake() {
 
 #[test]
 fn approve_never_serves_no_commit_and_writes_nothing() {
-    let path = book("never", EMPTY);
-    let mut client = Client::start(&path, &["--approve", "never"]);
+    let path = book("propose", EMPTY);
+    let mut client = Client::start(&path, &["--approve", "propose"]);
     let listed = client.request("tools/list", json!({}));
     let names: Vec<_> = listed["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].clone()).collect();
     assert_eq!(names, ["rows", "inspect", "measure", "propose"]);

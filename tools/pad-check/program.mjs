@@ -124,6 +124,19 @@ try {
   await call('views', { show: [plan] });
   await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and one drawing again');
 
+  // The person's own key says which steps wait, over what the program was started with.
+  const ask = (text) => on(tab, (text) => [...document.querySelectorAll('#agent .ask button')].find((b) => b.textContent === text).click(), text);
+  const pressed = () => document.querySelector('#agent .ask [aria-pressed=true]').textContent;
+  check((await on(tab, pressed)) === 'Ask each time', 'program: it asks each time until the person says otherwise');
+  await ask('Never ask');
+  await until(tab, pressed, (text) => text === 'Never ask', 'program: the key is pressed');
+  const drawn = await propose(plan, 'line', { refs: [[0, 0], [3000, 0]] });
+  const done = await call('commit', { proposal: drawn.proposal });
+  check(done.revision > 0, `program: with Never ask a step is drawn at once: ${JSON.stringify(done)}`);
+  await agreed(plan, 'delete', { items: [drawn.record.made[0].id] }, 'with Never ask a deletion');
+  await ask('Ask each time');
+  await until(tab, pressed, (text) => text === 'Ask each time', 'program: and back');
+
   // Another browser, which was never there, looks at the drawing: what lies far from zero is in sight, and fills the window.
   const [low, high] = [[3000000, 3300000], [3020000, 3315000]];
   const fresh = await other.tab();
