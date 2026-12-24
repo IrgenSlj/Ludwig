@@ -293,12 +293,8 @@ impl ToJson for Row<'_> {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         o.field("id", &self.id).field("name", &self.def.name).field("anew", &self.anew);
-        let about = &self.def.about;
-        o.field_if(about.role.is_some(), "role", &about.role).field_if(
-            !about.props.0.is_empty(),
-            "props",
-            &about.props,
-        );
+        let role = &self.def.about.role;
+        o.field_if(role.is_some(), "role", role);
         let with: Vec<Other> = self.def.with.iter().map(|w| Other(self.host, w)).collect();
         o.field_if(!with.is_empty(), "with", &with);
         match self.made {

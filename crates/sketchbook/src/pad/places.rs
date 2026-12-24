@@ -3,12 +3,12 @@
 //! drawn aside by nothing, so the same drawing by hand, by line and by call is the same to the bit.
 
 use super::Pad;
-use super::settings::number;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::talk::{Step, Talk, Val};
 use crate::tool::{Act, Aim, Event, Sight, polar};
 use crate::{Point2, Vec2};
+use ludwig_book::measure::number;
 use ludwig_math::angle;
 use ludwig_math::tol::{Tol, in_plane};
 use ludwig_ops::REST;

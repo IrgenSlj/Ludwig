@@ -5,7 +5,7 @@ use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::LayerId;
 use crate::level::LevelId;
-use crate::measure::{Measure, plain};
+use crate::measure::{self, Measure, plain};
 use crate::model::Book;
 use ludwig_material::catalogue::Material;
 
@@ -54,12 +54,12 @@ impl Said {
     /// What a text says as it is typed: yes and no, a number, a number with a unit, else its words; `None` for nothing.
     pub fn typed(text: &str) -> Option<Self> {
         let text = text.trim();
-        let number = || text.parse::<f64>().ok().filter(|n| n.is_finite()).map(Said::Number);
         match text {
             "" => None,
             _ if text.eq_ignore_ascii_case("yes") => Some(Said::Yes(true)),
             _ if text.eq_ignore_ascii_case("no") => Some(Said::Yes(false)),
-            _ => number()
+            _ => measure::number(text)
+                .map(Said::Number)
                 .or_else(|| Measure::typed(text).map(Said::Measure))
                 .or_else(|| Some(Said::Text(text.to_owned()))),
         }

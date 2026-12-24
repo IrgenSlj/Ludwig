@@ -6,6 +6,7 @@ use super::{Cx, Pad};
 use crate::tool::talk::{Number, Setting, Talk, Unit, Val, Where};
 use crate::tool::{Act, Aim, Outcome};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::measure::number;
 
 /// One setting of one command, as last chosen.
 #[derive(Clone, Debug, PartialEq)]
@@ -59,16 +60,6 @@ impl FromJson for Kept {
         };
         Ok(Self { tool: f.req("tool")?, name: f.req("name")?, to })
     }
-}
-
-/// A number as a person types it: a leading point or plus is one too.
-pub(super) fn number(text: &str) -> Option<f64> {
-    let (minus, rest) = match text.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", text.strip_prefix('+').unwrap_or(text)),
-    };
-    let zero = if rest.starts_with('.') { "0" } else { "" };
-    json::from_str(&[minus, zero, rest].concat()).ok()
 }
 
 impl Pad {

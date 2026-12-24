@@ -28,7 +28,7 @@ pub struct Card<'a> {
 /// A name in small letters as a heading.
 fn capital(name: &str) -> String {
     let mut all = name.chars();
-    all.next().map_or(String::new(), |first| first.to_uppercase().chain(all).collect())
+    all.next().map_or(String::new(), |first| std::iter::once(first.to_ascii_uppercase()).chain(all).collect())
 }
 
 fn read(said: Option<Said>) -> String {

@@ -1,6 +1,6 @@
 //! A number that knows what it measures (G2, V156). It is kept in the unit it was given in, and compared across units.
 
-use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value, names};
+use crate::json::{self, Error, Fields, FromJson, Named, Out, ToJson, Value, names};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
@@ -88,6 +88,16 @@ impl Unit {
     }
 }
 
+/// A number as a person types it: a leading point or plus is one too.
+pub fn number(text: &str) -> Option<f64> {
+    let (minus, rest) = match text.strip_prefix('-') {
+        Some(rest) => ("-", rest),
+        None => ("", text.strip_prefix('+').unwrap_or(text)),
+    };
+    let zero = if rest.starts_with('.') { "0" } else { "" };
+    json::from_str(&[minus, zero, rest].concat()).ok()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measure {
     pub value: f64,
@@ -98,8 +108,8 @@ impl Measure {
     /// `2.1 m`, `90°`; `None` where the text is no number with a unit.
     pub(crate) fn typed(text: &str) -> Option<Self> {
         let end = text.find(|c: char| !matches!(c, '0'..='9' | '.' | '+' | '-'))?;
-        let (value, unit) = text.split_at(end);
-        Some(Self { value: value.parse().ok()?, unit: Unit::typed(unit.trim_start())? })
+        let (value, unit) = text.split_at_checked(end)?;
+        Some(Self { value: number(value)?, unit: Unit::typed(unit.trim_start())? })
     }
 
     pub(crate) fn shown(&self) -> String {
