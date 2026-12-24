@@ -776,6 +776,13 @@ impl SheetHead {
     pub fn covers(&self) -> bool {
         !self.meta.deleted && !self.hidden && self.kind == SheetKind::Paper && self.opacity >= 1.0
     }
+
+    /// Whether it is a page of a set, as Ludwig makes them: paper of a size that starts at 0, 0. All of them start there, so
+    /// they are no stack: each is a place of its own.
+    pub fn in_set(&self) -> bool {
+        let starts = self.rect.is_some_and(|r| r.min == Point2::ORIGIN);
+        starts && self.kind == SheetKind::Paper && self.anchor.paper_per_unit().is_some()
+    }
 }
 
 /// A sheet and its items, kept sorted by (order key, id).
@@ -830,18 +837,36 @@ impl Book {
     pub fn part(&self, id: &PartId) -> Option<&Part> {
         self.parts.iter().find(|p| p.meta.id == id.0)
     }
+    /// The page of a set that a sheet is or lies on ([`SheetHead::in_set`]), if it is or lies on one.
+    pub fn page_of(&self, sheet: &SheetId) -> Option<&Sheet> {
+        let at = self.sheets.iter().position(|s| s.head.meta.id == sheet.0)?;
+        let on = &self.sheets[at].head.anchor;
+        let paper =
+            |s: &&Sheet| s.head.kind == SheetKind::Paper && !s.head.meta.deleted && on.lies_with(&s.head.anchor);
+        self.sheets[..=at].iter().rev().find(paper).filter(|s| s.head.in_set())
+    }
     /// The sheets that show while `active` is worked on, bottom first: the live ones not hidden that lie with it. The stack
     /// of a view of the model ends below the next one that would hide it, so whichever is worked on shows, with its traces.
+    /// A page of a set shows alone with its traces, and with no other sheet.
     pub fn shown(&self, active: &SheetId) -> impl Iterator<Item = &Sheet> {
         let at = self.sheets.iter().position(|s| s.head.meta.id == active.0);
         let on = at.map(|i| &self.sheets[i].head.anchor);
         let hides = |s: &Sheet| s.head.covers() && on.is_some_and(|a| a.lies_with(&s.head.anchor));
         let view = at.filter(|_| matches!(on, Some(Anchor::View { .. })));
         let above = view.and_then(|i| self.sheets[i + 1..].iter().position(hides).map(|n| i + 1 + n));
+        let page = self.page_of(active).map(|s| &s.head.meta.id);
+        let mut under = None; // the page of a set the sheets come to lie on, from the bottom up
         self.sheets[..above.unwrap_or(self.sheets.len())]
             .iter()
-            .filter(|s| !s.head.meta.deleted && !s.head.hidden)
+            .filter(|s| !s.head.meta.deleted)
             .filter(move |s| on.is_none_or(|a| a.lies_with(&s.head.anchor)))
+            .filter(move |s| {
+                if s.head.kind == SheetKind::Paper {
+                    under = s.head.in_set().then_some(&s.head.meta.id);
+                }
+                under == page
+            })
+            .filter(|s| !s.head.hidden)
     }
     /// The kept pictures its live sheets name, by hash, each once and in order: the bytes a saved file carries.
     pub fn pictures(&self) -> Vec<&str> {

@@ -7,6 +7,7 @@
 use super::display::Stored;
 use super::line::LineKept;
 use super::mode::OwnMode;
+use super::paper::{Cut, cut};
 use super::{Kept, Pad};
 use crate::instrument::{Desk, DeskRecord};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
@@ -17,6 +18,7 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Anchor, DEFAULT_VEIL, Edge, EdgeAlignment, MAX_VEIL, SheetId, SheetKind};
 use ludwig_book::paper::{Format, Stock};
+use ludwig_book::placed::is_figure;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_ops::Display;
 use ludwig_ops::modes::Mode;
@@ -199,6 +201,7 @@ impl Pad {
         if let Some(id) = p.sheet.map(SheetId) {
             self.work_on(id);
         }
+        self.away.clear(); // the book is just loaded: no sheet was looked at yet
         self.layer = p.layer.map(LayerId);
         self.instruments.desk = Desk::from_records(&p.desk);
         self.instruments.alignment = p.instrument_edge;
@@ -207,7 +210,7 @@ impl Pad {
         self.life
             .restore(self.catalogue.entries().iter().filter(|e| e.aid().is_some_and(|k| desk.has(k))).map(|e| e.cmd));
         if self.pristine() {
-            let mut edits = vec![self.cut(self.sheet.clone(), self.anchor(), &self.blanks[0])];
+            let mut edits = vec![cut(self.sheet.clone(), self.anchor(), &self.blanks[0], Cut::About(self.view.centre))];
             if matches!(self.anchor(), Anchor::Page { .. }) && p.scale.is_some_and(|n| n.is_finite() && n > 0.0) {
                 edits.push(Edit::ScaleSheet { sheet: self.sheet.clone(), scale: p.scale });
             }
@@ -218,7 +221,12 @@ impl Pad {
                 self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             }
         }
-        self.go_home();
+        // A sheet of the pad shows at its actual size, a drawing or a page of a set with all that is on it.
+        if self.book.sheet(&self.sheet).is_some_and(|s| is_figure(s) || s.head.in_set()) {
+            self.open_view();
+        } else {
+            self.go_home();
+        }
     }
 
     /// A book nothing has been done to: one sheet, empty, as the pad made it.

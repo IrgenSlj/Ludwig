@@ -1,7 +1,8 @@
 //! Edit paper: the active sheet's paper by hand. A press on a corner drags the corner, on an edge that edge, inside
 //! the paper the whole sheet. On a page the drawing moves with its paper; over the model the paper moves and the
 //! drawing stays where it is in the model. Each drag is one edit; while it lasts the paper is shown where it goes
-//! ([`Framing`]) and nothing is committed. An endless sheet has no edges to take.
+//! ([`Framing`]) and nothing is committed. An endless sheet has no edges to take. A page of a set always starts at
+//! 0, 0: moved, it stays, and cut anew at its lower or left edge, its drawing and the view move instead.
 
 use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool};
@@ -134,13 +135,16 @@ impl Framer {
         Some(Drag { sheet: sheet.id(), grip, rect, from: p.at, to: p.at, carries, min: MIN_PX * cx.units_per_px })
     }
 
-    /// The drag as one edit: the paper where it lies now and, on a page moved, its drawing moved with it.
-    fn keep(drag: &Drag, cx: &Cx) -> Vec<Edit> {
-        let Some(sheet) = cx.book.sheet(&drag.sheet) else { return Vec::new() };
-        let (rect, d) = drag.result();
+    /// The drag as one edit: the paper where it lies now and, on a page moved, its drawing moved with it. And how far the
+    /// view goes with the drawing, so that nothing moves on the screen.
+    fn keep(drag: &Drag, cx: &Cx) -> (Vec<Edit>, Option<Vec2>) {
+        let Some(sheet) = cx.book.sheet(&drag.sheet) else { return Default::default() };
+        let (rect, moved) = drag.result();
+        let own = sheet.head.in_set();
+        let d = if own { Point2::ORIGIN - rect.min } else { moved };
         let rect = if d == Vec2::ZERO { rect } else { Rect { min: rect.min + d, max: rect.max + d } };
         if rect == drag.rect {
-            return Vec::new();
+            return Default::default();
         }
         let h = &sheet.head;
         let mut edits = vec![Edit::StyleSheet {
@@ -157,7 +161,7 @@ impl Framer {
                 place: Place::translate(d).after(&item.place),
             }));
         }
-        edits
+        (edits, own.then_some(d))
     }
 }
 
@@ -198,7 +202,8 @@ impl Tool for Framer {
                 // The handles at rest are drawn again from the book, once the edit is in it.
                 let Some(mut d) = self.drag.take() else { return Outcome::default() };
                 d.to = p.at;
-                return Outcome::commit(Self::keep(&d, cx));
+                let (edits, shift) = Self::keep(&d, cx);
+                return Outcome { shift, ..Outcome::commit(edits) };
             }
             Event::Cancel => self.drag = None,
             Event::Hover { .. } | Event::Settled { .. } => return Outcome::default(),

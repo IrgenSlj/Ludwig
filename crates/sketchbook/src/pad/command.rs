@@ -517,10 +517,7 @@ impl Pad {
     /// has it, when the book keeps a view of its solids called Home.
     fn open(&mut self, text: &str) -> Result<(), PadError> {
         self.load(text)?;
-        match self.book.sheet(&self.sheet).and_then(|s| s.head.home) {
-            Some(_) => self.go_home(),
-            None => self.show_all(),
-        }
+        self.open_view();
         if self.book.eye_named(HOME, None).is_some()
             && self.program.modes.contains(&Mode::Solid)
             && self.state(Mode::Solid) == ModeState::Ready

@@ -52,18 +52,31 @@ pub(super) fn size_name(head: &SheetHead) -> &'static str {
     }
 }
 
-/// A paper size laid out about `centre`, where the sheet's units are paper mm.
-fn sized(anchor: &Anchor, centre: Point2, f: Format, landscape: bool) -> Option<Rect> {
+/// Where paper is cut.
+#[derive(Clone, Copy)]
+pub(super) enum Cut {
+    /// A page of a set: its lower left corner at 0, 0.
+    AtNought,
+    /// A sheet of the pad: about this point.
+    About(Point2),
+}
+
+/// A paper size laid out there, where the sheet's units are paper mm.
+fn sized(anchor: &Anchor, cut: Cut, f: Format, landscape: bool) -> Option<Rect> {
     let half = f.size(landscape) * (0.5 / anchor.paper_per_unit()?);
-    Some(Rect { min: centre - half, max: centre + half })
+    Some(match cut {
+        Cut::AtNought => Rect { min: Point2::ORIGIN, max: Point2::ORIGIN + half * 2.0 },
+        Cut::About(centre) => Rect { min: centre - half, max: centre + half },
+    })
 }
 
 fn restyle_edit(head: &SheetHead, fallback_centre: Point2, r: Restyle) -> Result<Edit, PadError> {
     let (now, lies) = cut_of(head);
     let centre = head.rect.map_or(fallback_centre, |r| r.min.lerp(r.max, 0.5));
+    let cut = if head.in_set() { Cut::AtNought } else { Cut::About(centre) };
     let landscape = r.landscape.unwrap_or(lies);
     let size =
-        |f: Format| sized(&head.anchor, centre, f, landscape).ok_or(PadError::Invalid("only paper has a paper size"));
+        |f: Format| sized(&head.anchor, cut, f, landscape).ok_or(PadError::Invalid("only paper has a paper size"));
     let rect = match r.format.as_deref() {
         Some(ENDLESS) => None,
         Some(name) => Some(size(Format::find(name).ok_or(PadError::Invalid("no such paper size"))?)?),
@@ -184,10 +197,12 @@ impl Pad {
         if page && blank.format.is_none() {
             (blank.format, blank.landscape) = (Some("A3".into()), true);
         }
-        let cut = self.cut(id.clone(), &anchor, &blank);
-        // A trace lies on what shows, so on a view of the model it goes under the next view above.
+        let place = if page { Cut::AtNought } else { Cut::About(self.view.centre) };
+        let cut = cut(id.clone(), &anchor, &blank, place);
+        // A trace lies on what shows, so on a view of the model or a page of a set it goes under the next one above.
         let last = self.book.shown(&self.sheet).last().map(Sheet::id);
-        let over = last.filter(|_| kind == SheetKind::Trace && matches!(anchor, Anchor::View { .. }));
+        let own = matches!(anchor, Anchor::View { .. }) || self.book.page_of(&self.sheet).is_some();
+        let over = last.filter(|_| kind == SheetKind::Trace && own);
         let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut];
         if over.is_some() {
             edits.push(Edit::MoveSheet { sheet: id.clone(), above: over });
@@ -235,11 +250,11 @@ impl Pad {
             Edit::Place { sheet, id, place },
         ])
     }
+}
 
-    /// The edit that cuts a sheet from a blank, a paper size centred on the view.
-    pub(super) fn cut(&self, sheet: SheetId, anchor: &Anchor, b: &Blank) -> Edit {
-        let format = b.format.as_deref().and_then(Format::find);
-        let rect = format.and_then(|f| sized(anchor, self.view.centre, f, b.landscape));
-        Edit::StyleSheet { sheet, paper: Some(b.stock), veil: b.veil, edge: b.edge, rect }
-    }
+/// The edit that cuts a sheet from a blank.
+pub(super) fn cut(sheet: SheetId, anchor: &Anchor, b: &Blank, at: Cut) -> Edit {
+    let format = b.format.as_deref().and_then(Format::find);
+    let rect = format.and_then(|f| sized(anchor, at, f, b.landscape));
+    Edit::StyleSheet { sheet, paper: Some(b.stock), veil: b.veil, edge: b.edge, rect }
 }

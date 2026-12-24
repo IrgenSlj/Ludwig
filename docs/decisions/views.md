@@ -3,6 +3,21 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A page starts at 0, 0 and lies on no other (V155, G1, 2026-12-24)
+
+- **Decision:** paper that Ludwig makes has its lower left corner at 0, 0. All pages start there, so they are no stack: each shows alone
+  with its traces and keeps its own view. The pad's sheets lie where they are made and stay a stack.
+- **How it is told apart:** by the paper alone (`SheetHead::in_set`): cut to a size, its corner at exactly 0, 0. Nothing new is in the file, and
+  a page made before lies where it lay.
+- **Its corner stays.** Another size keeps it. Cut by hand at the lower or left edge (Edit paper), the drawing and the view move, so
+  nothing moves on the screen; dragged whole, it stays.
+- **What is opened is fitted.** The first time a drawing or a page is opened, all that is on it is in sight, unless it keeps a framing;
+  after that it is where it was left. The pad's sheets still open at their actual size.
+- **The list of views** (view key and set-ups) has a row "Sheets".
+- **Rejected:** a sheet anchor of its own for pages (a page's scale, 1:N, lives in the anchor it has); a flag in the file (a second
+  way to say where the page lies).
+- **Evidence:** `new_page.rs` (drafting), `a_drawing_opens_with_all_of_it_in_sight` (sketchbook), `tools/pad-check/section.mjs`.
+
 ## A view is one record (V155, G1, 2026-12-24)
 
 - **Decision (the owner's plan of seven groups):** a section, an elevation and a floor plan are one thing: a plane, which is where the view looks
@@ -13,16 +28,17 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **What a new one shows (PLAN G1):** a section shows what lies beyond its cut, thin; hidden lines are off everywhere. Each is switched in the
   view itself, under the view key, or by the row `view` with `beyond` and `hidden_lines`. Hidden lines lie beyond the cut, so they come
   and go with it. An elevation is what lies beyond its line, so it has the one switch.
-- **What begins at the plane is seen, not cut,** as in an elevation. A section drawn along a wall's face showed the wall as cut before; it
-  does so still when it shows its cut alone.
+- **A part that begins at the plane is seen, not cut,** as in an elevation. A section drawn along a wall's face showed the wall as cut
+  before; it does so still when it shows its cut alone. A part that goes through the plane is cut just beyond it, as before: along an
+  opening's side, that takes in the side where it lies beyond.
 - **Decided without the owner:** a section in an older file keeps showing its cut alone, and an elevation its hidden lines, until someone
   switches them. The layer "Hidden lines" comes with the first view that shows them, not with the first elevation.
 - **Where what lies beyond can't be drawn** (a ring seen at a slant) the cut stays, and the notice says "shows only its cut" and why.
 - **Speed:** the kernel keeps the views it drew and finds again only the lines over what changed. Four views of the Farnsworth House
   follow a change in 47 ms, 725 ms before (commit "After a change a view finds again only the lines that lie over it").
 - **Rejected:** a camera record beside the sheet's own plane: the same plane would be written twice.
-- **Evidence:** `a_view_of_an_older_file_shows_what_it_showed` (book), `what_a_view_is_called_changes_no_line_of_it` and
-  `a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn` (engine), `kept_view.rs` (drafting), `villa.rs` (cli), `seen/scene.rs`
+- **Evidence:** `a_view_of_an_older_file_shows_what_it_showed` (book), `what_a_view_is_called_changes_no_line_of_it`,
+  `a_section_along_an_openings_side_cuts_what_is_beyond_it` and `a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn` (engine), `kept_view.rs` (drafting), `villa.rs` (cli), `seen/scene.rs`
   (kernel), `tools/pad-check/{section,elevation}.mjs`.
 
 ## A floor plan is cut from the solids (X12, V145, 2026-12-24)

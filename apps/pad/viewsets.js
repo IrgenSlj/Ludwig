@@ -3,7 +3,7 @@
 
 import { h, esc } from './dom.js';
 import { Popup, actions, choose, field, keys, note } from './popup.js';
-import { PLACES, SHAPES, boxes, flat, plain, shaped } from './setup.js';
+import { PLACES, SHAPES, boxes, drawings, flat, plain, shaped } from './setup.js';
 
 /** The picture of the set-up being made, px. */
 const [WIDE, HIGH] = [268, 178];
@@ -101,7 +101,8 @@ export class ViewSets {
   /** What a part can show, as one list. */
   pick(part, i, set) {
     const { sheets, sheet } = this.windows.s;
-    const drawn = sheets.filter((sh) => sh.seen || sh.id === part.sheet || sh.id === sheet).map((sh) => [{ sheet: sh.id }, sh.name]);
+    const listed = drawings(sheets);
+    const drawn = sheets.filter((sh) => listed.includes(sh) || sh.id === part.sheet || sh.id === sheet).map((sh) => [{ sheet: sh.id }, sh.name]);
     const solid = PLACES.map((name, place) => [{ place }, `3D: ${name}`]);
     const kept = this.kept.map((name) => [{ kept: name }, `3D: ${name}`]);
     const all = [...drawn, ...solid, ...kept].map(([to, text]) => [JSON.stringify(to), text]);

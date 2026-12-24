@@ -51,6 +51,16 @@ impl Pad {
         self.changed.chrome = true;
     }
 
+    /// The framing a sheet opens with: the one it keeps, else all that is on it, a page with its paper; home where nothing is.
+    pub(super) fn open_view(&mut self) {
+        self.go_home();
+        if self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_none())
+            && let Some(b) = extent(&self.book, &self.sheet, &mut self.cache)
+        {
+            self.fit(b);
+        }
+    }
+
     /// Where a sheet is at home on this screen, its middle at `at`.
     pub(super) fn home_of(&self, sheet: &SheetId, at: Point2) -> Viewport {
         let sheet = self.book.sheet(sheet);

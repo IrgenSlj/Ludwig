@@ -103,10 +103,20 @@ try {
   // On a page at 1:10 the cut is 145 mm wide.
   const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Section 1').id);
   await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
-  const middle = await on(tab, () => {
-    const [x0, y0, x1, y1] = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head.rect;
-    return [(x0 + x1) / 2, (y0 + y1) / 2];
+  // It starts at 0, 0, all of it is in sight, and the list of views has it.
+  const page = await on(tab, () => {
+    const { rect } = JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Sheet 1').head;
+    const [a, b, c, d, e, f] = window.pad.pad.view();
+    const px = [[rect[0], rect[1]], [rect[2], rect[3]]].map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
+    return { rect, whole: px.every(([x, y]) => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) };
   });
+  check(page.rect.join() === '0,0,420,297' && page.whole, `section: a new sheet starts at 0, 0 and is shown whole: ${JSON.stringify(page)}`);
+  const sheets = () => [...document.querySelectorAll('#views [aria-label=Sheets] button')]
+    .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+  await on(tab, () => document.querySelector('#views').classList.contains('on') || document.querySelector('.view-key').click());
+  await until(tab, sheets, (v) => v === 'Sheet 1*', 'the sheet stands in the list of views');
+  await on(tab, () => document.querySelector('.view-key').click());
+  const middle = [210, 148.5];
   await on(tab, call, 'place_view', { figure: id, scale: 10, middle });
   // A call made past the page is painted with the page's next own change.
   for (const step of ['undo', 'redo', 'home']) await on(tab, send, { do: step });

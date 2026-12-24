@@ -84,7 +84,7 @@ use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
 use ludwig_book::layer::{LayerId, Own};
-use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
+use ludwig_book::model::{Book, SheetId, SheetKind};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::modes::{Mode, Program};
 
@@ -186,8 +186,8 @@ pub struct Pad {
     touched: Option<(SheetId, LayerId)>,
     /// What the pen in hand has of its own on a layer, until another one takes its marks.
     own: (Option<LayerId>, Own),
-    /// Where the view was on the sheets of other units, by what those lie on.
-    away: Vec<(Anchor, Viewport)>,
+    /// Where the view was on the stacks of sheets left before.
+    away: Vec<(sheets::Stack, Viewport)>,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
     /// How the next paper sheet and the next trace sheet are cut.

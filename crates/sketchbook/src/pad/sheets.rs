@@ -7,10 +7,23 @@ use super::command::PadError;
 use crate::Point2;
 use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Sheet, SheetHead, SheetId};
+use ludwig_book::model::{Anchor, Sheet, SheetHead, SheetId};
 use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
 use ludwig_plane::letter;
+
+/// Which sheets lie with each other, and so share one view: what they are anchored to, and the page of a set.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Stack {
+    on: Anchor,
+    page: Option<SheetId>,
+}
+
+impl Stack {
+    fn is(&self, other: &Stack) -> bool {
+        self.page == other.page && self.on.lies_with(&other.on)
+    }
+}
 
 impl Pad {
     pub(super) fn live_sheet(&self, id: &str) -> Result<&Sheet, PadError> {
@@ -114,25 +127,30 @@ impl Pad {
         }
     }
 
-    /// Works on `id`. Sheets of other units than its own leave the screen, and the view goes back to where it was on
-    /// those that come, or home.
+    /// The stack the active sheet lies in.
+    fn stack(&self) -> Stack {
+        Stack { on: self.anchor().clone(), page: self.book.page_of(&self.sheet).map(Sheet::id) }
+    }
+
+    /// Works on `id`. The sheets of another stack than its own leave the screen, and the view goes back to where it was on
+    /// this one; the first time, all that is on the sheet is in sight.
     pub(super) fn turn_to(&mut self, id: SheetId) {
-        let was = self.anchor().clone();
+        let was = self.stack();
         self.sheet = id;
         self.places.forget();
         self.changed.chrome = true;
-        let now = self.anchor().clone();
-        if now.lies_with(&was) {
+        let now = self.stack();
+        if now.is(&was) {
             // Another view of the same plane may show other sheets.
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
             return;
         }
-        self.away.retain(|(on, _)| !on.lies_with(&was));
+        self.away.retain(|(on, _)| !on.is(&was));
         self.away.push((was, self.view));
-        match self.away.iter().find(|(on, _)| on.lies_with(&now)) {
+        match self.away.iter().find(|(on, _)| on.is(&now)) {
             // The window may have another size by now.
             Some((_, view)) => self.view = Viewport { at: self.view.at, ..*view },
-            None => self.go_home(),
+            None => self.open_view(),
         }
         self.changed.view = true;
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);

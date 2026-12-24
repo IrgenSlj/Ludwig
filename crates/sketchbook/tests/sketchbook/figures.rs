@@ -4,6 +4,7 @@
 use crate::rig::Rig;
 use ludwig_book::model::{Anchor, SheetId};
 use ludwig_book::{Point2, placed};
+use ludwig_sketchbook::pad::Command;
 
 /// How many papers the screen shows, `None` when they did not change.
 fn papers(r: &mut Rig) -> Option<usize> {
@@ -80,6 +81,32 @@ fn each_kind_of_sheet_keeps_its_view() {
     // From sheet to sheet of one kind the view stays where it is.
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Over it"}"#);
     assert_eq!(r.pad.viewport().centre, on_figure.centre);
+}
+
+/// The first time a drawing is opened all that is on it is in sight; after that it is where it was left.
+#[test]
+fn a_drawing_opens_with_all_of_it_in_sight() {
+    let (mut r, page, figure) = rig();
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.cmd(r#"{"do":"pan_view","dx":-90000,"dy":40000}"#);
+    r.drag((100.0, 300.0), (500.0, 300.0));
+    r.settle();
+    let drawn = r.pad.viewport().to_sheet(Point2::new(300.0, 300.0));
+    select(&mut r, &page);
+    let (prefs, book) = (r.pad.chrome().prefs, r.pad.book().to_json());
+    let mut next = Rig::new();
+    next.pad.command(Command::Load { book }).unwrap();
+    next.pad.command(Command::Prefs { prefs: Box::new(prefs) }).unwrap();
+    assert_eq!(next.pad.active_sheet(), &page);
+    select(&mut next, &figure);
+    let view = *next.pad.viewport();
+    let at = view.to_screen(drawn);
+    assert!(at.distance(view.at) < 2.0, "{at:?} is in the middle, {:?}", view.at);
+    next.wheel_pan(60.0);
+    let left = *next.pad.viewport();
+    select(&mut next, &page);
+    select(&mut next, &figure);
+    assert_eq!(*next.pad.viewport(), left);
 }
 
 #[test]

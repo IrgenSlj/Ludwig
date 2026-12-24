@@ -1,13 +1,13 @@
 // The view key (PLAN W3b, V133): at the top right of each part of the window, the name of the view it shows. Under it, on a
-// hover or a tap: the set-ups of the window, and what the part can show, the project's drawings by their kinds and the
-// places 3D is looked at from, with the views a person kept. Two taps give the part the whole window, and two more bring back
+// hover or a tap: the set-ups of the window, and what the part can show, the project's drawings by their kinds, its sheets,
+// and the places 3D is looked at from, with the views a person kept. Two taps give the part the whole window, and two more bring back
 // the set-up before. A kept view is kept, renamed and removed by the row `view`, as a program does it.
 
 import { esc, h, onPressOutside, rename } from './dom.js';
-import { PLACES, SHAPES, flat } from './setup.js';
+import { PLACES, SHAPES, drawings, flat } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
 
-const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations']];
+const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Sheets']];
 const TITLES = { 3: 'From the front left and above, with parallel lines', 4: 'From the front left and above, as a camera sees it' };
 /** Ms between the two taps of a double one, and that the list waits for a pointer that left it. */
 const TWICE = 400;
@@ -119,7 +119,7 @@ export class ViewKeys {
     };
     const key = (text, does, attrs = {}) => h('button', { onclick: does, ...attrs }, esc(text));
     const shows = (name, to, on, title = name) => key(name, () => windows.show(at, to), { 'aria-pressed': String(on), title });
-    const held = s.sheets.filter((sh) => sh.seen);
+    const held = drawings(s.sheets);
     this.list.replaceChildren(
       row('Window', ...Object.entries(SHAPES).filter(([shape]) => !windows.hidden.includes(shape)).map(([shape, { name, x, y }]) => {
         const does = () => (this.close(), windows.shape(shape));

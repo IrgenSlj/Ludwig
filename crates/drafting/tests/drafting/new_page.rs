@@ -5,10 +5,11 @@ use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::inspect;
 use ludwig_book::json;
-use ludwig_book::model::{Body, CAPITAL};
+use ludwig_book::model::{Body, CAPITAL, Item};
 use ludwig_book::page::Page;
 use ludwig_book::paper::LETTERING;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::Phase;
 
 fn ludwig() -> Rig {
     let mut r = framed();
@@ -60,6 +61,71 @@ fn a_program_reads_a_pages_corners_and_none_of_a_figure() {
     assert!(!said("frame").contains("paper"), "{}", said("frame"));
 }
 
+/// Whether all of the page worked on is in the window.
+fn whole(r: &Rig) -> bool {
+    let (rect, view) = (r.sheet().head.rect.unwrap(), r.pad.viewport());
+    let room = (view.at - Point2::ORIGIN) * 2.0;
+    [rect.min, rect.max]
+        .map(|p| view.to_screen(p))
+        .iter()
+        .all(|p| (0.0..=room.x).contains(&p.x) && (0.0..=room.y).contains(&p.y))
+}
+
+fn select(r: &mut Rig, sheet: &str) {
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{sheet}"}}"#));
+}
+
+#[test]
+fn a_new_page_starts_at_nought_and_is_shown_whole() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"pan_view","dx":13000,"dy":-7000}"#);
+    let (one, ..) = paper(&mut r, "One");
+    let lies = |r: &Rig| <[f64; 4]>::from(r.sheet().head.rect.unwrap());
+    assert_eq!((lies(&r), whole(&r)), ([0.0, 0.0, 420.0, 297.0], true));
+    // So does the next, made from close up on the first one.
+    r.cmd(r#"{"do":"zoom","k":8}"#);
+    r.cmd(r#"{"do":"pan_view","dx":300,"dy":200}"#);
+    let near = *r.pad.viewport();
+    assert!(!whole(&r));
+    paper(&mut r, "Two");
+    assert_eq!((lies(&r), whole(&r)), ([0.0, 0.0, 420.0, 297.0], true));
+    // Another size keeps the corner.
+    let two = r.sheet().head.meta.id.clone();
+    r.cmd(&format!(r#"{{"do":"look","sheet":"{two}","format":"A4","landscape":false}}"#));
+    assert_eq!(lies(&r), [0.0, 0.0, 210.0, 297.0]);
+    // Each page is seen again as it was left.
+    select(&mut r, &one);
+    assert_eq!(*r.pad.viewport(), near);
+}
+
+#[test]
+fn the_pages_of_a_set_lie_on_no_other() {
+    let mut r = ludwig();
+    let shown = |r: &Rig| r.pad.book().shown(r.pad.active_sheet()).map(|s| s.head.name.clone()).collect::<Vec<_>>();
+    let (one, ..) = paper(&mut r, "One");
+    let (two, ..) = paper(&mut r, "Two");
+    assert_eq!(shown(&r), ["Two"]);
+    // The lower one is drawn on, and a trace over it stays with it.
+    select(&mut r, &one);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.pick(Point2::new(20.0, 20.0));
+    r.pick(Point2::new(90.0, 20.0));
+    assert_eq!((r.sheet().live().count(), shown(&r)), (1, vec!["One".to_owned()]), "{:?}", r.pad.chrome().notice);
+    r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Over one"}"#);
+    let trace = r.sheet().head.meta.id.clone();
+    assert_eq!(shown(&r), ["One", "Over one"]);
+    select(&mut r, &two);
+    assert_eq!(shown(&r), ["Two"]);
+    select(&mut r, &one);
+    assert_eq!(shown(&r), ["One", "Over one"]);
+    // Hidden, a page still parts what lies over it from the page below.
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{one}","hidden":true}}"#));
+    select(&mut r, &trace);
+    assert_eq!(shown(&r), ["Over one"]);
+    select(&mut r, &two);
+    assert_eq!(shown(&r), ["Two"]);
+}
+
 /// Capital heights of what is typed or measured by hand, at the zoom `k` times this one.
 fn heights(r: &mut Rig, k: f64) -> [f64; 2] {
     r.cmd(&format!(r#"{{"do":"zoom","k":{k:?}}}"#));
@@ -104,4 +170,40 @@ fn lettering_set_by_hand_on_a_page_has_a_standard_height() {
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     let [_, number] = heights(&mut r, 1.0);
     assert!(number > 11.0, "{number}");
+}
+
+/// Edit paper on a page of a set: the page starts at 0, 0 however it is dragged, and on the screen nothing jumps.
+#[test]
+fn a_page_cut_by_hand_still_starts_at_nought() {
+    let mut r = ludwig();
+    paper(&mut r, "One");
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.pick(Point2::new(100.0, 100.0));
+    r.pick(Point2::new(200.0, 100.0));
+    let ends = |r: &Rig| match &r.drawn()[..] {
+        [Item { body: Body::Path(p), place, .. }] => {
+            [p.path.start(), p.path.spans().next().unwrap().to()].map(|p| r.pad.viewport().to_screen(place.apply(p)))
+        }
+        other => panic!("{other:?}"),
+    };
+    let was = ends(&r);
+    r.cmd(r#"{"do":"pick","tool":"edit_paper"}"#);
+    let px = |r: &Rig, x: f64, y: f64| r.pad.viewport().to_screen(Point2::new(x, y));
+    let drag = |r: &mut Rig, from: Point2, to: Point2| {
+        r.ev(Phase::Down, from);
+        r.ev(Phase::Move, from.lerp(to, 0.5));
+        r.ev(Phase::Move, to);
+        r.ev(Phase::Up, to);
+    };
+    let (from, to) = (px(&r, 0.0, 150.0), px(&r, 60.0, 150.0));
+    drag(&mut r, from, to);
+    let rect = r.sheet().head.rect.unwrap();
+    assert!(rect.min == Point2::ORIGIN && (rect.max.x - 360.0).abs() < 1e-6 && rect.max.y == 297.0, "{rect:?}");
+    let now = ends(&r);
+    assert!(was.iter().zip(&now).all(|(a, b)| a.distance(*b) < 1e-6), "{was:?} {now:?}");
+    // Moved whole it stays, as there is nothing it lies beside.
+    let before = r.pad.book().clone();
+    let (from, to) = (px(&r, 180.0, 250.0), px(&r, 220.0, 200.0));
+    drag(&mut r, from, to);
+    assert_eq!(r.pad.book(), &before);
 }

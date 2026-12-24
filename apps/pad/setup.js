@@ -22,6 +22,9 @@ const LEAST = 160;
 
 export const flat = (part) => part.sheet !== undefined;
 
+/** What the lists of views offer of the project's sheets: the views of the building and the pages, no trace and no block. */
+export const drawings = (sheets) => sheets.filter((sh) => sh.seen || (sh.page && sh.kind === 'paper'));
+
 /** Where the lines lie in a window of `w` by `h`: `[x, y]`, px. */
 function lines({ x, y }, w, h) {
   const at = (share, all) => Math.round(Math.max(Math.min(LEAST, all / 2), Math.min(Math.max(all - LEAST, all / 2), share * all)));
