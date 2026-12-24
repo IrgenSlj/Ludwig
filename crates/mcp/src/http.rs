@@ -34,6 +34,7 @@ pub struct Answer {
 pub struct Http {
     arguments: &'static Arguments,
     approval: Approval,
+    window: bool,
     server: Server,
     session: Option<String>,
     /// Makes a session's id: visible ASCII that cannot be guessed.
@@ -42,7 +43,13 @@ pub struct Http {
 
 impl Http {
     pub fn new(arguments: &'static Arguments, approval: Approval, name: fn() -> String) -> Self {
-        Self { arguments, approval, server: Server::new(arguments, approval), session: None, name }
+        Self { arguments, approval, window: false, server: Server::new(arguments, approval), session: None, name }
+    }
+
+    /// The person has the drawing open in a window ([`Server::beside_window`]).
+    #[must_use]
+    pub fn beside_window(self) -> Self {
+        Self { window: true, server: self.server.beside_window(), ..self }
     }
 
     pub fn post(&mut self, doc: &mut dyn Document, post: &Post<'_>) -> Answer {
@@ -72,7 +79,8 @@ impl Http {
             };
         }
         if matches!(&message, Message::Request { method, .. } if method == "initialize") {
-            let mut server = Server::new(self.arguments, self.approval);
+            let server = Server::new(self.arguments, self.approval);
+            let mut server = if self.window { server.beside_window() } else { server };
             let line = server.take(doc, message).expect("a request is answered").map_err(|e| (200, e))?;
             // A question to the person would need an event stream.
             server.forms = false;

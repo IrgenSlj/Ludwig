@@ -61,6 +61,8 @@ pub enum Approval {
 pub struct Server {
     table: Table,
     approval: Approval,
+    /// The person has the drawing open in a window.
+    window: bool,
     version: Option<&'static str>,
     /// The client shows the person a form (`elicitation`, form mode).
     forms: bool,
@@ -95,12 +97,20 @@ impl Server {
     pub fn new(arguments: &'static Arguments, approval: Approval) -> Self {
         let table = Table::new(arguments);
         let table = match approval {
-            Approval::Checked => table,
-            Approval::Window => table.beside_window(),
+            Approval::Checked | Approval::Window => table,
             Approval::Ask => table.asking(),
             Approval::Never => table.read_only(),
         };
-        Self { table, approval, version: None, forms: false, asking: None, issued: None, asked: 0 }
+        let (version, forms, asking, issued) = (None, false, None, None);
+        let server = Self { table, approval, window: false, version, forms, asking, issued, asked: 0 };
+        if approval == Approval::Window { server.beside_window() } else { server }
+    }
+
+    /// The person has the drawing open in a window: an agent may set its views, and is told what waits for them there even
+    /// where a commit is taken at once.
+    #[must_use]
+    pub fn beside_window(self) -> Self {
+        Self { table: self.table.beside_window(), window: true, ..self }
     }
 
     /// The version agreed at `initialize`, if the client sent it.
@@ -198,7 +208,7 @@ impl Server {
             "protocolVersion": version,
             "capabilities": {"tools": {"listChanged": false}},
             "serverInfo": server,
-            "instructions": instructions(self.approval),
+            "instructions": instructions(self.approval, self.window),
         }))
     }
 
@@ -212,7 +222,7 @@ impl Server {
         client: &Client,
     ) -> Result<Value, Fault> {
         match method {
-            "server/discover" => Ok(stateless::discover(self.approval)),
+            "server/discover" => Ok(stateless::discover(instructions(self.approval, self.window))),
             "tools/list" => Ok(stateless::kept(self.list(stateless::VERSION))),
             "tools/call" => match self.call(doc, id, params, stateless::VERSION)? {
                 Called::Answer(answer) => Ok(stateless::complete(answer)),
@@ -359,8 +369,19 @@ fn refused(refusal: &Refusal) -> Value {
     json!({"content": [{"type": "text", "text": text}], "isError": true})
 }
 
-fn instructions(approval: Approval) -> &'static str {
+fn instructions(approval: Approval, window: bool) -> &'static str {
     match approval {
+        Approval::Checked if window => {
+            "Ludwig draws on the sheet the person has open, beside their hand. Call rows first: what each row does, and with ids \
+             or everyday words, how to call it. inspect reads the drawing and gives the revision and sheet to measure and \
+             propose on. measure reads a row such as area and keeps nothing. propose runs a row dry, with a check on \
+             each length you intend; commit draws the proposal you name at once, only when all its checks passed, and the \
+             person can undo it. They watch you work: commit each part as soon as you have worked it out, one thing at a \
+             time. What deletes, or changes a sheet they do not have open, waits for their yes in Ludwig's window. views \
+             sets what that window shows: keep what you work on in sight. When a call is refused, read its code: after \
+             not_answered, commit the same proposal again to go on waiting; after declined, do what the person's words \
+             ask; after stale or sheet_changed, they drew on: inspect again."
+        }
         Approval::Checked => {
             "Ludwig draws on the book's active sheet. Call rows first: what each row does, and with ids or everyday words, how to call \
              it. inspect reads the drawing and gives the revision and sheet to measure and propose on. measure \

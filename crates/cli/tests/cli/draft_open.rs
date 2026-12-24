@@ -291,6 +291,16 @@ fn an_agent_draws_in_the_open_window_and_the_window_saves_the_file() {
     });
 }
 
+/// The window's views are there to set where nobody is asked before a commit, too.
+#[test]
+fn an_agent_is_served_the_views_of_the_window() {
+    let program = Program::open("views", &new_book());
+    let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"});
+    let listed = program.agent(Some(&program.begin()), &list).json();
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    assert!(tools.iter().any(|tool| tool["name"] == "views"), "{listed}");
+}
+
 /// N3.7d: unless told otherwise, a program beside a person commits on their yes in the window, and hears their words.
 #[test]
 fn an_agent_waits_for_the_yes_in_the_window() {

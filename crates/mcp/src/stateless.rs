@@ -3,9 +3,9 @@
 //! they keep. A question for the person is a result too: `commit` is answered with it (`input_required`), and the
 //! client calls `commit` again with the person's answer and the state it was given.
 
+use crate::VERSIONS;
 use crate::ask;
 use crate::rpc::{Fault, INVALID_PARAMS, UNSUPPORTED_VERSION};
-use crate::{VERSIONS, instructions};
 use ludwig_agent::tools::Pending;
 use serde_json::{Map, Value, json};
 
@@ -49,12 +49,12 @@ pub fn client(id: &Value, params: &Map<String, Value>) -> Result<Option<Client>,
 }
 
 /// What the server is: its versions, its one capability and how to use it.
-pub fn discover(approval: crate::Approval) -> Value {
+pub fn discover(instructions: &str) -> Value {
     let server = json!({"name": "ludwig", "title": "Ludwig", "version": env!("CARGO_PKG_VERSION")});
     kept(json!({
         "supportedVersions": VERSIONS,
         "capabilities": {"tools": {}},
-        "instructions": instructions(approval),
+        "instructions": instructions,
         "_meta": {"io.modelcontextprotocol/serverInfo": server},
     }))
 }

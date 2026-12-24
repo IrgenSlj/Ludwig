@@ -59,6 +59,27 @@ fn begin(http: &mut Http, doc: &mut PadDocument<'_>, capabilities: Value) -> Str
     answer.session.expect("a session begins")
 }
 
+/// Whether an agent that connects may set the window's views, and is told of them and of undo.
+fn told(mut http: Http) -> (bool, bool, bool) {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let hello = old("initialize", json!({"protocolVersion": OLD, "capabilities": {}}));
+    let hello = http.post(&mut doc, &Post { body: &hello, ..Post::default() });
+    let said = body(&hello)["result"]["instructions"].as_str().unwrap().to_owned();
+    let post = Post { version: Some(OLD), session: hello.session.as_deref(), ..Post::default() };
+    http.post(&mut doc, &Post { body: INITIALIZED, ..post });
+    let listed = body(&http.post(&mut doc, &Post { body: &old("tools/list", json!({})), ..post }));
+    let views = listed["result"]["tools"].as_array().unwrap().iter().any(|tool| tool["name"] == "views");
+    (views, said.contains("views sets"), said.contains("undo"))
+}
+
+#[test]
+fn beside_a_window_its_views_are_served_where_steps_are_taken_at_once_too() {
+    assert_eq!(told(http(Approval::Checked)), (false, false, false), "a book with no window");
+    assert_eq!(told(http(Approval::Checked).beside_window()), (true, true, true));
+    assert_eq!(told(http(Approval::Window).beside_window()), (true, true, false), "a step waits for the person");
+}
+
 #[test]
 fn a_session_begins_with_initialize_and_ends_with_the_next() {
     let mut pad = pad();

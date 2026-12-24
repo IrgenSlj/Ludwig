@@ -263,7 +263,7 @@ fn no_window() -> Reply {
 fn agent(relay: &Relay, approval: Approval, calls: Receiver<Call>) {
     let doc = PageDocument::new(relay, super::book::pad());
     let mut doc = if approval == Approval::Window { doc.asking() } else { doc };
-    let mut http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token);
+    let mut http = Http::new(&ludwig_drafting::ARGUMENTS, approval, new_token).beside_window();
     for call in calls {
         let post = Post {
             version: call.header("MCP-Protocol-Version"),
