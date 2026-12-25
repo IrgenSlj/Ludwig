@@ -168,7 +168,10 @@ fn a_chosen_line_says_where_it_is() {
     // After these it says that Tab goes on to the whole grid.
     let said = |r: &Rig| talk(r).wants.split(" · 1 of").next().unwrap().to_string();
     two(&mut r);
-    assert_eq!(said(&r), "Grid line 2, 6\u{2009}000 mm from line 1 · Enter or an arrow key moves it · Delete removes it");
+    assert_eq!(
+        said(&r),
+        "Grid line 2, 6\u{2009}000 mm from line 1 · Enter or an arrow key moves it · Delete removes it"
+    );
     call(&mut r, "grid", r#"{"grid_line":"2","held":true}"#);
     assert_eq!(said(&r), "Grid line 2, 6\u{2009}000 mm from line 1, locked · Delete removes it");
     r.cmd(r#"{"do":"cancel"}"#);
