@@ -247,12 +247,14 @@ pub struct Path {
     pub scale: f64,
     /// What each span is called, which a cut leaves alone.
     pub names: SpanNames,
+    /// What Fillet or Chamfer drew between two separate lines: done again there, it changes this one.
+    pub corner: bool,
 }
 
 impl Path {
     /// A path as drawn, its spans named in order.
     pub fn new(path: path::Path, scale: f64) -> Self {
-        Path { path, scale, names: SpanNames::default() }
+        Path { path, scale, names: SpanNames::default(), corner: false }
     }
 
     /// The two ends of a path that is one straight line.
@@ -289,7 +291,8 @@ impl Path {
     /// This path on other curves, where `kept` says which old span, by its index, each new one continues. `None` when
     /// `kept` does not say it for every span, or says one twice.
     pub fn rebuilt(&self, path: path::Path, kept: &[Option<usize>]) -> Option<Self> {
-        let next = Path { path, scale: self.scale, names: self.names.rebuilt(self.count(), kept)? };
+        let next =
+            Path { path, scale: self.scale, names: self.names.rebuilt(self.count(), kept)?, corner: self.corner };
         (next.count() == kept.len()).then_some(next)
     }
 }

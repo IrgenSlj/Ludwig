@@ -397,6 +397,7 @@ impl ToJson for Body {
                     .field("start", &p.path.start())
                     .field("spans", &p.path.spans().collect::<Vec<_>>())
                     .field("scale", &p.scale);
+                o.field_if(p.corner, "corner", &p.corner);
                 if let Some(circle) = p.path.circle() {
                     o.field("circle_radius", &circle.radius());
                 }
@@ -572,7 +573,7 @@ impl FromJson for Body {
                 Body::Line(Line { vertices: f.req("vertices")?, closed: f.or("closed", false)?, scale: scale(&f)? })
             }
             BodyKind::Path => {
-                let mut p = Path::new(read_path(&f)?, scale(&f)?);
+                let mut p = Path { corner: f.or("corner", false)?, ..Path::new(read_path(&f)?, scale(&f)?) };
                 if let Some(names) = f.opt("names")? {
                     let own = SpanNames::read(names, f.req("next_name")?, p.count());
                     p.names = own.ok_or_else(|| Error::new("each span needs a name of its own").in_field("names"))?;

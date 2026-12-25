@@ -54,7 +54,7 @@ one thing each, and `LS` shows and unlocks all. Each is one step to undo. They h
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
 - **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call). A number makes Extend run an end on by so much, whatever is there (`longer_by`); 0 is back to what it meets.
-- **Fillet and Chamfer** leave the corner sharp with Shift down at the second pick; the length stays for the next one.
+- **Fillet and Chamfer** leave the corner sharp with Shift down at the second pick; the length stays for the next one. On a corner that is round already they change its arc; between two separate lines they change the arc or the cut that they made there, and leave one drawn by hand alone. A cut corner within one path is a side like any other.
 - **Offset** goes a typed distance to the side that is picked or, after the word `through`, through the point that is picked (`through_point`).
 - **Hatch, Boundary and Area** close a gap that is too small to see at the zoom of the screen, and say so; a call names the widest (`gap`).
 - **Dimension** takes a whole circle or arc at a click on its line, its quarter or its middle; a second point makes it the distance between the two.

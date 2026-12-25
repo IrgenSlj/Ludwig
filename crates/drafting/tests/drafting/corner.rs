@@ -186,3 +186,77 @@ fn a_radius_that_does_not_fit_is_told() {
     let said = "a radius of 500.0 does not fit this corner: it is 50.0, the most here";
     assert_eq!(notes(&mut r, r#""radius":500"#), [said]);
 }
+
+/// The radii of the arcs of a path, in its order.
+fn radii(path: &Path) -> Vec<f64> {
+    let of = |c: &Curve| if let Curve::Arc(a) = c { Some((a.radius() * 1e6).round() / 1e6) } else { None };
+    path.curves().iter().filter_map(of).collect()
+}
+
+fn commit(r: &mut Rig, op: &str, data: &json::Value) {
+    let made = r.pad.call(op, data, vec![]).unwrap();
+    let (base, id) = (made.base, made.id.clone());
+    r.pad.commit_proposal(base, &id).unwrap();
+}
+
+/// The two sides of a rounded corner picked again: its arc takes the new radius, or goes (V245).
+#[test]
+fn a_rounded_corner_is_rounded_anew() {
+    let mut r = rig();
+    let id = run(&mut r, "rectangle", r#"{"corners":[[0,0],[100,60]]}"#);
+    let sharp = geometry(&r, &id).clone();
+    // Each corner in turn, the closing one too; the sides are found by where they are clicked.
+    let sides = [p(50.0, 0.0), p(100.0, 30.0), p(50.0, 60.0), p(0.0, 30.0)];
+    for i in 0..4 {
+        for (typed, wanted) in [("10", vec![10.0]), ("20", vec![20.0]), ("4", vec![4.0]), ("0", vec![])] {
+            r.cmd(r#"{"do":"pick","tool":"fillet"}"#);
+            r.cmd(&format!(r#"{{"do":"text","text":"{typed}"}}"#));
+            r.tap(sides[i]);
+            r.tap(sides[(i + 1) % 4]);
+            assert_eq!(radii(geometry(&r, &id)), wanted, "corner {i}, {typed}");
+        }
+        let now = geometry(&r, &id);
+        assert_eq!((now.curves().len(), now.closed()), (4, true));
+        let corners = |path: &Path| path.curves().iter().map(|c| c.at(0.0)).collect::<Vec<_>>();
+        let near = |a: &Point2, b: &Point2| a.distance(*b) < 1e-6;
+        assert!(
+            corners(now).iter().all(|a| corners(&sharp).iter().any(|b| near(a, b))),
+            "corner {i} is sharp as it was"
+        );
+    }
+}
+
+/// Between two separate lines the arc is a thing of its own: it stays the one it is, with its look. One that was only
+/// drawn there, or was taken out of a path, is nobody's corner and stays beside the new one.
+#[test]
+fn the_arc_between_two_lines_takes_the_new_radius() {
+    for (drawn, wanted) in [(false, vec![20.0]), (true, vec![10.0, 20.0])] {
+        let mut r = rig();
+        let long = if drawn { 90.0 } else { 100.0 };
+        let a = run(&mut r, "line", &format!(r#"{{"refs":[[0,0],[{long},0]]}}"#));
+        let b = run(&mut r, "line", &format!(r#"{{"refs":[[100,{}],[100,80]]}}"#, 100.0 - long));
+        if drawn {
+            run(&mut r, "arc", r#"{"center":[90,10],"start":[90,0],"end":[100,10],"ccw":true}"#);
+        } else {
+            commit(&mut r, "fillet", &args((&a, 0, p(30.0, 0.0)), (&b, 0, p(100.0, 60.0)), r#""radius":10"#));
+        }
+        let arcs = |r: &Rig| -> Vec<(ItemId, f64)> {
+            r.drawn().iter().flat_map(|i| radii(path(i)).into_iter().map(|x| (ItemId(i.meta.id.clone()), x))).collect()
+        };
+        // Closed and opened, the book still knows it.
+        let book = r.pad.book().to_json();
+        r.pad.command(Command::Load { book }).unwrap();
+        let before = arcs(&r);
+        assert_eq!(before.iter().map(|a| a.1).collect::<Vec<_>>(), [10.0]);
+        let again = args((&a, 0, p(30.0, 0.0)), (&b, 0, p(100.0, 60.0)), r#""radius":20"#);
+        commit(&mut r, "fillet", &again);
+        let after = arcs(&r);
+        assert_eq!(after.iter().map(|a| a.1).collect::<Vec<_>>(), wanted);
+        assert_eq!(after[0].0, before[0].0);
+        commit(&mut r, "fillet", &args((&a, 0, p(30.0, 0.0)), (&b, 0, p(100.0, 60.0)), r#""radius":0"#));
+        assert_eq!(arcs(&r).len(), wanted.len() - 1, "a sharp corner has no arc");
+        assert_eq!(geometry(&r, &a).end(), p(100.0, 0.0));
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(arcs(&r), after, "one step");
+    }
+}

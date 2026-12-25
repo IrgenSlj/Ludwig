@@ -15,6 +15,9 @@ What a look finds is in its ledger row; all of these are on the test site unless
 says so, they stay as they are. Five looks at a time, the newest first.
 
 **Newest**
+- **Round corners** (T1, V245): Fillet with 10, then the same two sides with 20: the arc changes. The same between two separate lines.
+- **Choose by** (G7b, V234), **properties** (G6b, V235), **the grid and its window** (G6, G7), **layers** (V222): tried in part on 12-25; still open are
+  posts on every crossing, a line that leads its posts, a move in 3D with L, and the layers by `LI`.
 - **The pointer** (OC19, V217): an arrow selects, and is blue over what a click takes. Take Move: the arrow has its sign while it waits for its things,
   then a thin cross with the sign asks for a place. A hand holds the view. The same in the drawing and in 3D.
 - **Commands in 3D** (OC18b, V216, V218): in 3D take Move, Copy or Bar. For Move and Copy click the posts, Enter, then a corner to hold them by, then where that goes: it can go up too. A drag still turns the view.

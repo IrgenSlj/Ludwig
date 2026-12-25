@@ -117,20 +117,27 @@ impl<'a> Target<'a> {
         }
     }
 
+    /// Whether the span `next` follows this one, at once or over the arc that rounds their corner, which then goes.
+    fn meets(&self, next: usize) -> bool {
+        let curves = self.path.curves();
+        let after = |i: usize| (i + 1 < curves.len() || self.path.closed()).then(|| (i + 1) % curves.len());
+        let Some(over) = after(self.index) else { return false };
+        over == next || after(over) == Some(next) && rounds(&curves[over], &curves[self.index], &curves[next])
+    }
+
     fn join(&self, next: usize, a: Side, b: Side, bridge: Option<Curve>) -> Result<Piece, &'static str> {
-        let len = self.path.curves().len();
+        if !self.meets(next) {
+            return Err("choose consecutive corner spans of one path");
+        }
         let a = a.kept.map(|c| (c.reversed(), Some(self.index)));
         let b = b.kept.map(|c| (c, Some(next)));
         let bridge = bridge.map(|c| (c, None));
-        let path = if self.path.closed() && self.index == len - 1 && next == 0 {
-            // At the closing seam, start at the new outgoing contact (or the next unchanged span).
-            Piece::from_parts(b.into_iter().chain(self.parts(1..self.index)).chain(a).chain(bridge))?
-        } else if next == self.index + 1 {
-            Piece::from_parts(
-                self.parts(0..self.index).chain(a).chain(bridge).chain(b).chain(self.parts(next + 1..len)),
-            )?
+        let path = if next < self.index {
+            // Over the closing seam: start at the new outgoing contact (or the next unchanged span).
+            Piece::from_parts(b.into_iter().chain(self.parts(next + 1..self.index)).chain(a).chain(bridge))?
         } else {
-            return Err("choose consecutive corner spans of one path");
+            let rest = self.parts(next + 1..self.path.curves().len());
+            Piece::from_parts(self.parts(0..self.index).chain(a).chain(bridge).chain(b).chain(rest))?
         };
         path.ok_or("corner would consume the entire path")
     }
@@ -138,6 +145,26 @@ impl<'a> Target<'a> {
     fn replacement(&self, id: ItemId, piece: Option<Piece>) -> Change {
         Change { id: Some(id), piece, ink: self.ink.clone(), scale: self.scale }
     }
+}
+
+/// Whether an arc goes on from the end of one curve into the start of the next without a bend.
+fn rounds(arc: &Curve, from: &Curve, to: &Curve) -> bool {
+    let on = |a: ludwig_math::vec::Dir2, b: ludwig_math::vec::Dir2| {
+        let (a, b) = (a.vec(), b.vec());
+        a.dot(b) > 0.0 && a.cross(b).abs() < 1e-6
+    };
+    matches!(arc, Curve::Arc(_)) && on(from.tangent(1.0), arc.tangent(0.0)) && on(arc.tangent(1.0), to.tangent(0.0))
+}
+
+/// The arc that an earlier fillet left between two ends of separate lines.
+fn between(sheet: &Sheet, ends: [Point2; 2]) -> Option<(&Item, &model::Path)> {
+    let near = |a: Point2, b: Point2| a.distance(b) <= TOL.mm();
+    sheet.live().find_map(|item| {
+        let Body::Path(body) = &item.body else { return None };
+        let [from, to] = [body.path.start(), body.path.end()].map(|p| item.place.apply(p));
+        let there = near(from, ends[0]) && near(to, ends[1]) || near(from, ends[1]) && near(to, ends[0]);
+        (body.corner && there).then_some((item, body))
+    })
 }
 
 struct CornerEdit {
@@ -172,7 +199,13 @@ impl Change {
         match (self.id, self.piece) {
             (Some(id), Some(piece)) => piece.edit(cx.sheet.clone(), id),
             (Some(id), None) => Edit::Delete { sheet: cx.sheet.clone(), id },
-            (None, Some(piece)) => add_in(cx, self.ink, self.scale, piece.path),
+            (None, Some(piece)) => {
+                let mut made = add_in(cx, self.ink, self.scale, piece.path);
+                if let Edit::Add { body: Body::Path(path), .. } = &mut made {
+                    path.corner = true;
+                }
+                made
+            }
             (None, None) => unreachable!("a new connector has a path"),
         }
     }
@@ -214,6 +247,12 @@ impl Operation {
             }?;
             return Ok(CornerEdit { changes: vec![a.replacement(first.key.item.clone(), Some(path))], limited_radius });
         }
+        // An earlier fillet's arc takes the new radius, or goes with a sharp corner.
+        let end = |t: &Target, side: &Side| {
+            let ends = (t.path.start(), t.path.end());
+            if side.keeps_start { ends.1 } else { ends.0 }
+        };
+        let was = between(sheet, [end(&a, &left), end(&b, &right)]);
         let mut sides = [
             a.replacement(first.key.item.clone(), a.keep(left)?),
             b.replacement(second.key.item.clone(), b.keep(right)?),
@@ -227,7 +266,19 @@ impl Operation {
         if let Some(curve) = bridge {
             let curve = if reverse { curve.reversed() } else { curve };
             let piece = Piece::from_parts([(curve, None)])?;
-            changes.push(Change { id: None, piece, ink: cx.ink(), scale: cx.nib() });
+            changes.push(match was {
+                Some((item, body)) => {
+                    Change { id: Some(ItemId(item.meta.id.clone())), piece, ink: cx.book.ink(item), scale: body.scale }
+                }
+                None => Change { id: None, piece, ink: cx.ink(), scale: cx.nib() },
+            });
+        } else if let Some((item, body)) = was {
+            changes.push(Change {
+                id: Some(ItemId(item.meta.id.clone())),
+                piece: None,
+                ink: cx.book.ink(item),
+                scale: body.scale,
+            });
         }
         Ok(CornerEdit { changes, limited_radius })
     }
