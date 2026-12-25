@@ -80,10 +80,10 @@ fn a_click_takes_the_grid_whose_line_it_is_on_and_its_window_names_it() {
     // The annex runs to the left of its corner: its line 2 lies level at 400.
     r.pick(Point2::new(1700.0, 400.0));
     let second = told(&r);
-    assert!(
-        second.contains(r#""title":"Annex""#) && second.contains(r#"{"grid":"Annex","grid_line":"2"}"#),
-        "{second}"
-    );
+    assert!(second.contains(r#""title":"Annex""#) && second.contains(r#""to":[{"grid":"Annex"}]"#), "{second}");
+    let table = |r: &Rig, which| ludwig_book::json::to_string(&r.pad.grid_table(which));
+    assert!(table(&r, 0).contains(r#""grids":["Grid","Annex"]"#) && table(&r, 0).contains(r#""name":"Annex""#));
+    assert!(table(&r, 1).contains(r#""name":"Grid""#), "or the one that is asked for");
     r.pick(Point2::new(1200.0, 250.0));
     assert!(r.pad.chosen(false, false).is_none());
     // A lone one is named in no call.

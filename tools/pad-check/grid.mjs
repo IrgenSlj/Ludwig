@@ -64,51 +64,71 @@ const pieces = async (tab) => {
   }, await tab.shot());
 };
 
-/** The foot of its window: longer, hidden and shown, and deleted after a yes alone (V241). */
-const foot = async (tab) => {
-  const press = async (text) => {
-    // The book changes before the window is drawn anew: a key pressed in between is gone before it is let go.
-    const at = await on(tab, async (text) => {
-      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
-      const key = [...document.querySelectorAll('#properties .tail button')].find((b) => b.textContent === text);
-      const { left, top, width, height } = key?.getBoundingClientRect() ?? {};
-      return key && [left + width / 2, top + height / 2];
-    }, text);
-    check(at, `grid: its window has the key ${text}`);
-    if (at) await tab.click(...at);
-  };
-  const keys = () => [...document.querySelectorAll('#properties .tail button')].map((b) => b.textContent).join();
+/** Points at the foot of its window, so that it opens where it is folded. */
+const point = async (tab) => {
+  await tab.mouse('mouseMoved', ...(await on(tab, () => {
+    const { left, bottom } = document.getElementById('grid').getBoundingClientRect();
+    return [left + 60, bottom - 16];
+  })));
+  await until(tab, () => document.getElementById('grid').classList.contains('open'), Boolean, 'grid: its window opens under the pointer');
+};
+
+/** Presses the key of its window that says `text`. */
+const press = async (tab, text) => {
+  await point(tab);
+  // The book changes before the window is drawn anew: a key pressed in between is gone before it is let go.
+  const at = await on(tab, async (text) => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    const key = [...document.querySelectorAll('#grid button')].find((b) => b.textContent === text && b.offsetParent);
+    key?.scrollIntoView({ block: 'nearest' });
+    // A window that grows is still moving.
+    await Promise.all(document.getElementById('grid').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {})));
+    const { left, top, width, height } = key?.getBoundingClientRect() ?? {};
+    return key && [left + width / 2, top + height / 2];
+  }, text);
+  check(at, `grid: its window has the key ${text}`);
+  if (at) await tab.click(...at);
+};
+
+/** Hidden and shown at its foot, and deleted under Look after a yes alone (V241). */
+const whole = async (tab) => {
+  const keys = () => [...document.querySelectorAll('#grid .actions button')].map((b) => b.textContent).join();
   const grid = () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted)[0];
-  await until(tab, keys, (t) => t === 'Shorter,Longer,Hide,Explode,Delete', 'grid: the foot of its window has its keys');
-  await press('Longer');
-  await until(tab, grid, (g) => g?.run_past === 15, 'grid: its lines run on longer');
-  await press('Hide');
-  await until(tab, keys, (t) => t === 'Shorter,Longer,Show,Explode,Delete', 'grid: hidden, its window shows it again');
-  await press('Show');
-  await until(tab, keys, (t) => t === 'Shorter,Longer,Hide,Explode,Delete', 'grid: and it is there again');
-  await tab.key('Delete');
-  check(await on(tab, grid), 'grid: the delete key leaves it');
-  await press('Delete');
+  const hidden = () => Boolean(JSON.parse(window.pad.pad.book()).layers.find((l) => l.name === 'Grid').hidden);
+  await press(tab, '1–5');
+  await press(tab, 'Shown');
+  await until(tab, hidden, (is) => is, 'grid: its window hides it');
+  await press(tab, 'Shown');
+  await until(tab, hidden, (is) => !is, 'grid: and shows it again');
+  await press(tab, 'Look');
+  if (process.env.SHOT) await inked(tab, 'look');
+  await until(tab, keys, (t) => t === 'Explode,Delete', 'grid: under Look stands what is done with all of it');
+  await press(tab, 'Solid');
+  await until(tab, () => JSON.parse(window.pad.pad.book()).grids[0].dash, (d) => d === 'solid', 'grid: its lines are solid');
+  await on(tab, send, { do: 'undo' });
+  await press(tab, 'Delete');
   await until(tab, keys, (t) => t === 'Keep it,Yes, delete', 'grid: its window asks first');
   if (process.env.SHOT) await inked(tab, 'asks');
-  await press('Keep it');
-  await until(tab, keys, (t) => t === 'Shorter,Longer,Hide,Explode,Delete', 'grid: and keeps it');
-  await press('Delete');
+  await press(tab, 'Keep it');
+  await until(tab, keys, (t) => t === 'Explode,Delete', 'grid: and keeps it');
+  await press(tab, 'Delete');
   await until(tab, keys, (t) => t === 'Keep it,Yes, delete', 'grid: asked again, it asks again');
-  await press('Yes, delete');
+  await press(tab, 'Yes, delete');
   await until(tab, () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted).length, (n) => n === 0, 'grid: a yes deletes it');
+  await until(tab, () => document.querySelector('#grid .f-last').textContent, (t) => t === 'Make a grid', 'grid: without one its window offers to make it');
+  if (process.env.SHOT) await inked(tab, 'empty');
   await on(tab, send, { do: 'undo' });
   check(await on(tab, grid), 'grid: one undo brings it back');
 };
 
 /** Explode in its window (G9): told first, then its lines are plain ones on every plan, a group on each. */
 const apart = async (tab, at) => {
-  const press = (text) => on(tab, (text) => [...document.querySelectorAll('#properties .tail button')].find((b) => b.textContent === text).click(), text);
-  await press('Explode');
-  const said = () => document.querySelector('#properties [role=alert]')?.textContent ?? '';
+  await press(tab, 'Look');
+  await press(tab, 'Explode');
+  const said = () => document.querySelector('#grid [role=alert]')?.textContent ?? '';
   await until(tab, said, (t) => t.startsWith('Explode the grid?') && t.includes('no longer goes along'), 'grid: Explode tells what it ends');
   if (process.env.SHOT) await inked(tab, 'explode');
-  await press('Yes, explode');
+  await press(tab, 'Yes, explode');
   const pieces = () => {
     const { grids, sheets } = JSON.parse(window.pad.pad.book());
     const tied = sheets.map((s) => s.items.filter((i) => i.group && !i.meta.deleted)).filter((all) => all.length);
@@ -125,47 +145,51 @@ const apart = async (tab, at) => {
   await until(tab, pieces, (t) => t === '1', 'grid: and one undo brings it back whole');
 };
 
+/** Types into the field of its window that is called so, and leaves it. */
+const type = async (tab, field, text) => {
+  const there = await on(tab, async (field) => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    const at = [...document.querySelectorAll('#grid input')].find((i) => i.title === field || i.closest('label')?.firstChild.textContent === field);
+    at?.scrollIntoView({ block: 'nearest' });
+    at?.focus();
+    at?.select();
+    return Boolean(at);
+  }, field);
+  check(there, `grid: its window has the field ${field}`);
+  await tab.type(text);
+  await tab.tabKey();
+};
+
 /** The building's floors in its window (V236): added there, and one that is higher takes the post under it along. */
 const floors = async (tab) => {
-  const told = () => [...document.querySelectorAll('#properties .grid-line[aria-label^="Floor "]')].map((r) => [...r.querySelectorAll('input')].map((i) => i.value).join(' ')).join();
+  const told = () => [...document.querySelectorAll('#grid .floor')].map((r) => [r.firstChild.textContent, ...[...r.querySelectorAll('input')].map((i) => i.value || '-')].join(' ').replace(/\u00a0/g, '')).join();
   const deep = () => JSON.parse(window.pad.pad.book()).parts[0].depth;
-  const type = async (field, text) => {
-    await on(tab, (field) => {
-      const all = [...document.querySelectorAll('#properties input')];
-      const at = all.find((i) => i.title === field || i.closest('label')?.firstChild.textContent === field);
-      at.scrollIntoView({ block: 'center' });
-      at.focus();
-      at.select();
-    }, field);
-    await tab.type(text);
-    await tab.tabKey();
-  };
-  await type('Add floor', '0');
-  await until(tab, told, (t) => t === 'Floor 0 0', 'grid: a floor is added in its window');
-  await type('Add floor', '3000');
-  await until(tab, told, (t) => t === 'Floor 1 3000,Floor 0 3000', 'grid: and the next over it');
-  await type('Floor Floor 0, mm up to the next floor', '3300');
-  await until(tab, told, (t) => t === 'Floor 1 3300,Floor 0 3300', 'grid: a floor is made higher');
+  await press(tab, 'Floors');
+  await press(tab, 'Add floor');
+  await until(tab, told, (t) => t === '0 Floor 0 -', 'grid: a floor is added in its window');
+  await press(tab, 'Add floor');
+  await until(tab, told, (t) => t === '1 Floor 1 -,0 Floor 0 3000', 'grid: and the next over it');
+  await type(tab, 'Floor 0, mm up to Floor 1', '3300');
+  await until(tab, told, (t) => t === '1 Floor 1 -,0 Floor 0 3300', 'grid: a floor is made higher');
   check((await on(tab, deep)) === 3300, 'grid: and the post under it grows');
   if (process.env.SHOT) await inked(tab, 'floors');
   await on(tab, send, { do: 'undo' });
   await until(tab, deep, (d) => d === 3000, 'grid: in one step');
 };
 
-/** On a plan a click on a line of the grid chooses it, and the properties window tells and changes it line by line (G7). */
 /** A second grid beside the first, turned: a click takes the one it is on, and the window changes that one alone. */
 const two = async (tab) => {
   await on(tab, call, 'grid', { grid: 'Annex', corner: [-4000, 0], turned: 90, steps_across: '6000', steps_up: '5000' });
   await on(tab, send, { do: 'run', id: 'zoom_all' });
-  const press = async (x, y) =>
+  const pick = async (x, y) =>
     tab.click(...(await on(tab, ([x, y]) => {
       const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
       return [a * x + c * y + e, b * x + d * y + f];
     }, [x, y])));
   const named = () => [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Name')?.querySelector('input').value;
-  await press(12000, 2500);
+  await pick(12000, 2500);
   await until(tab, named, (name) => name === 'Grid', 'grid: of two, a click takes the one it is on');
-  await press(-6500, 6000);
+  await pick(-6500, 6000);
   await until(tab, named, (name) => name === 'Annex', 'grid: and of the other, that one');
   await on(tab, () => {
     const name = [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Name').querySelector('input');
@@ -177,9 +201,10 @@ const two = async (tab) => {
   const names = () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted).map((g) => g.name ?? 'Grid').join();
   await until(tab, names, (n) => n === 'Grid,Barn', 'grid: a name is typed for that one alone');
   if (process.env.SHOT) await inked(tab, 'two');
-  const asks = () => document.querySelector('#properties [title^="Delete"][title$=": asks first"]').click();
-  await on(tab, asks);
-  const said = () => document.getElementById('properties').textContent;
+  check((await on(tab, () => document.querySelector('#grid select').selectedOptions[0].textContent)) === 'Barn', 'grid: its own window goes along with what is chosen');
+  await press(tab, 'Look');
+  await press(tab, 'Delete');
+  const said = () => document.getElementById('grid').textContent;
   await until(tab, said, (t) => t.includes('Delete Barn?'), 'grid: the question names it');
   // By hand: the key lays one more, from a corner of its own.
   await on(tab, send, { do: 'run', id: 'grid' });
@@ -204,21 +229,47 @@ const window_ = async (tab) => {
   await tab.click(...at);
   await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: a click on a line chooses it');
   await on(tab, () => document.getElementById('props-key').click());
-  const lines = () => [...document.querySelectorAll('#properties .grid-line')].map((r) => [...r.querySelectorAll('input')].map((i) => i.value).join(' ') + (r.querySelector('[aria-pressed=true]') ? '*' : '')).join();
-  const said = await until(tab, lines, (t) => t.startsWith('1 0,2 7700,3 4300'), 'grid: its lines are told');
+  await tab.click(...(await on(tab, () => {
+    const r = document.getElementById('grid-key').getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  })));
+  const rows = () => [...document.querySelectorAll('#grid .side.at .grid-line')].map((r) => `${r.querySelector('.named').firstChild.textContent} ${r.querySelector('input').value}${r.querySelector('[aria-pressed=true]') ? '*' : ''}`).join().replace(/\u00a0/g, '');
+  const said = await until(tab, rows, (t) => t === '2 7700,3 4300,4 6000,5 4500', 'grid: its lines are told');
   // Typed, then Tab: the next field has the focus, though the rows are built anew.
-  await on(tab, () => document.querySelector('#properties [title^="Line 3,"]').focus());
-  await on(tab, () => document.activeElement.select());
-  await tab.type('5000');
-  await tab.tabKey();
-  check((await on(tab, () => document.activeElement.title)) === 'Hold it where it is', 'grid: and Tab goes on to its next key');
-  await until(tab, lines, (t) => t.startsWith('1 0,2 7700,3 5000,'), 'grid: a step is typed');
-  await on(tab, () => document.querySelector('#properties [title="Hold it where it is"]').click());
-  await until(tab, lines, (t) => t.startsWith('1 0*,2 7700'), 'grid: a line is held');
+  await type(tab, '3, mm from the line before', '7700');
+  await until(tab, rows, (t) => t === '2–3 2 × 7700,4 6000,5 4500', 'grid: equal steps share a row');
+  check((await on(tab, () => document.activeElement.closest('#grid') !== null)), 'grid: and Tab stays in the window');
   if (process.env.SHOT) await inked(tab, 'window');
-  // What is refused stays in its field, and the window says why.
+  await on(tab, () => document.querySelector('#grid .named[aria-expanded]').click());
+  await until(tab, rows, (t) => t === '2–3 2 × 7700,2 7700,3 7700,4 6000,5 4500', 'grid: a row is spread');
+  await on(tab, () => document.querySelector('#grid [aria-label="Lock line 3"]').click());
+  await until(tab, rows, (t) => t === '2–3 2 × 7700,2 7700,3 7700*,4 6000,5 4500', 'grid: a line is locked');
+  await type(tab, '2, mm from the line before', '7000');
+  await until(tab, rows, (t) => t === '2 7000,3 8400*,4 6000,5 4500', 'grid: a locked line stays where it is');
+  await type(tab, '5, mm from the line before', '2 × 4000');
+  await until(tab, rows, (t) => t === '2 7000,3 8400*,4 6000,5–6 2 × 4000', 'grid: two at once');
+  if (process.env.SHOT) await inked(tab, 'locked');
+  await on(tab, () => document.querySelector('#grid [aria-label="Remove line 2"]').click());
+  await until(tab, rows, (t) => t === '2 15400*,3 6000,4–5 2 × 4000', 'grid: one goes, the others stay, their names close up');
+  await press(tab, 'A–C');
+  await until(tab, rows, (t) => t === 'B–C 2 × 5000', 'grid: the letters');
+  await press(tab, 'Add line');
+  await until(tab, rows, (t) => t === 'B–D 3 × 5000', 'grid: one more after the last');
+  for (let i = 0; i < 6; i += 1) await on(tab, send, { do: 'undo' });
+  await press(tab, '1–5');
+  const refused = () => document.querySelector('#grid .side.at [role=alert]')?.textContent;
+  await type(tab, '3, mm from the line before', 'wide');
+  await until(tab, refused, (t) => t === 'Not a distance. Try 7200 or 3 × 7200.', 'grid: what is no distance is refused with what would be one');
+  await type(tab, '3, mm from the line before', '0');
+  await until(tab, refused, (t) => t === 'Two lines cannot lie on each other. Try 4300.', 'grid: neither do two lie on each other');
+  if (process.env.SHOT) await inked(tab, 'wrong');
+  await type(tab, '3, mm from the line before', '4300');
+  await until(tab, rows, (t) => t === said, 'grid: each was one step');
+  // What is refused stays in its field, and the window says why. An undo let go of what was chosen.
+  await tab.click(...at);
+  await until(tab, () => document.querySelector('#properties.on') !== null, Boolean, 'grid: chosen again');
   const size = () => {
-    const f = [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Text size').querySelector('input');
+    const f = [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Past the end').querySelector('input');
     f.focus();
     f.select();
   };
@@ -231,17 +282,8 @@ const window_ = async (tab) => {
   };
   const [stays, why] = (await until(tab, wrong, (w) => w?.[0] === 'askew', 'grid: a wrong value stays in its field')) ?? [];
   check(why?.length > 5, `grid: and the window says why: ${stays}, ${why}`);
-  await on(tab, send, { do: 'undo' });
-  await on(tab, send, { do: 'undo' });
-  await tab.click(...at);
-  await until(tab, lines, (t) => t === said, 'grid: each was one step');
   await floors(tab);
-  // An undo lets go of what was chosen.
-  await tab.click(...at);
-  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: chosen again');
-  await foot(tab);
-  await tab.click(...at);
-  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: chosen to be exploded');
+  await whole(tab);
   await apart(tab, at);
   await two(tab);
   await on(tab, send, { do: 'cancel' });

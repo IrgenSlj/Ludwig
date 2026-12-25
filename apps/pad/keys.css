@@ -2,7 +2,7 @@
 /* The rail: the file key, the tools and what the tool draws with; on a short window they wrap into a second column.
    The foot under it is one block that never wraps: undo, redo, the layers and the zoom, and the close key under
    them when a host opened the pad. */
-#rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--key-small) + var(--key-gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--key-gap) 12px;z-index:2;pointer-events:none}
+#rail{position:fixed;left:12px;top:12px;bottom:calc(12px + (4 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--key-gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools{display:contents}
 /* The value keys are one block under the last tool key, always (B22); on a short window they move to the next column

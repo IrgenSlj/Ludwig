@@ -7,9 +7,11 @@ use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{Book, Meta, Part, PartPlace};
 use look::Look;
 use ludwig_math::tol::RESOLUTION;
+use std::ops::Range;
 
 pub mod look;
 pub mod shown;
+pub mod table;
 
 /// The most lines a row holds.
 pub const MOST: usize = 200;
@@ -69,6 +71,17 @@ pub struct GridDef {
     /// The same in all grids: it is said of the building, floors too.
     pub binds: Binds,
     pub look: Look,
+}
+
+/// Why lines cannot stand so far after the one before.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Spacing {
+    /// The first of a row stands after none.
+    First(String),
+    /// This line is held.
+    Held(String),
+    /// The first would lie on the second or past it, which is held.
+    Reaches(String, String),
 }
 
 /// The grid, versioned as a layer is.
@@ -196,20 +209,64 @@ impl GridDef {
         }
     }
 
-    /// Puts a line so far after the one before it in its row; those behind it keep their steps, and go along. False for the
-    /// first of a row, which stands after none.
-    pub fn space(&mut self, key: u32, after: f64) -> bool {
-        for row in [Row::Across, Row::Up] {
-            let lines = self.row_mut(row);
-            let Some(i) = lines.iter().position(|l| l.key == key) else { continue };
-            let Some(before) = i.checked_sub(1) else { return false };
-            let (from, to) = (lines[i].place, lines[before].place + after);
-            for line in &mut lines[i..] {
-                line.place = to + (line.place - from);
-            }
-            return true;
+    /// The lines from the one called `from` to the one called `to`, as they stand in their row.
+    pub fn run(&self, from: &str, to: &str) -> Option<(Row, Range<usize>)> {
+        let ((row, a), (other, b)) = (self.line(from)?, self.line(to)?);
+        let at = |line: &GridLine| self.row(row).iter().position(|l| l.key == line.key);
+        let (a, b) = (at(a)?, at(b)?);
+        (row == other && a <= b).then_some((row, a..b + 1))
+    }
+
+    /// Makes of a run of lines `count`, each so far after the one before it. Lines are added after the last of them, or its
+    /// last are taken out. Those behind keep their steps and go along, up to the first that is held: it stays, and so does
+    /// all behind it (V255). A held line in the run stays too.
+    pub fn space(&mut self, row: Row, run: Range<usize>, count: usize, after: f64) -> Result<(), Spacing> {
+        let lines = self.row(row);
+        let called = |i: usize| lines[i].name.clone();
+        if run.start == 0 {
+            return Err(Spacing::First(called(0)));
         }
-        false
+        let till = run.start + count.min(run.len());
+        if let Some(i) = (till..run.end).find(|i| lines[*i].held) {
+            return Err(Spacing::Held(called(i)));
+        }
+        if run.clone().all(|i| lines[i].held) {
+            return Err(Spacing::Held(called(run.start)));
+        }
+        let was = lines[run.end - 1].place;
+        self.row_mut(row).drain(till..run.end);
+        for i in till..run.start + count {
+            let line =
+                GridLine { key: self.next, name: self.free(row, self.row(row).len(), &[]), place: was, held: false };
+            self.next += 1;
+            self.row_mut(row).insert(i, line);
+        }
+        let lines = self.row_mut(row);
+        // Each from where the steps began, so that many equal ones add up to their product.
+        let (mut from, mut n) = (lines[run.start - 1].place, 0.0);
+        for line in &mut lines[run.start..run.start + count] {
+            n += 1.0;
+            if line.held {
+                (from, n) = (line.place, 0.0);
+            } else {
+                line.place = from + after * n;
+            }
+        }
+        let to = from + after * n;
+        for line in lines[run.start + count..].iter_mut().take_while(|l| !l.held) {
+            line.place = to + (line.place - was);
+        }
+        match lines.windows(2).find(|two| two[1].place - two[0].place <= RESOLUTION) {
+            Some(two) => Err(Spacing::Reaches(two[0].name.clone(), two[1].name.clone())),
+            None => Ok(()),
+        }
+    }
+
+    /// Holds every line, or lets every one go.
+    pub fn hold(&mut self, held: bool) {
+        for line in self.across.iter_mut().chain(&mut self.up) {
+            line.held = held;
+        }
     }
 
     /// One more line in a row.

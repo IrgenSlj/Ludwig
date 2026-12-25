@@ -203,6 +203,14 @@ pub extern "C" fn pad_chosen(seen: u32, alone: u32) -> u32 {
     with(|b| b.chosen(seen != 0, alone != 0))
 }
 
+/// Writes the building's grid as its window lists it (`Bridge::grid`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_grid(which: u32) -> u32 {
+    with(|b| b.grid(which as usize))
+}
+
 /// Cuts the sections again (`Bridge::follow`): the 3D module has come.
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

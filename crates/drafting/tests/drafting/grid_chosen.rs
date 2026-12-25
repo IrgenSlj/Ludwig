@@ -46,13 +46,9 @@ fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
     click(&mut r, 700.0, 250.0);
     assert!(r.pad.chrome().status.grid.is_some());
     assert_eq!(r.pad.chrome().status.selected, 0);
-    let said = told(&r).unwrap();
-    assert!(said.starts_with("Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Text size: 3.5"), "{said}");
-    let lines =
-        "Corner: 0, 0 | Turned: 0 | Across: 3 lines, 700 mm | 1: 0 | 2: 400 | 3: 300 | Add:  | Up: 2 lines, 500 mm";
-    assert!(
-        said.contains(lines) && said.contains("A: 0 | B: 500 | Add:  | Goes along: roles | Floors: none"),
-        "{said}"
+    assert_eq!(
+        told(&r).unwrap(),
+        "Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Past the end: 10 | Goes along: roles"
     );
 
     // Beside it nothing is chosen, and neither is it with something else.
@@ -78,12 +74,9 @@ fn what_the_window_sets_is_one_step_and_the_grid_stays_chosen() {
     click(&mut r, 700.0, 250.0);
     row(&mut r, "grid", r##"[{"colour":"#c02020"}]"##);
     assert_eq!(r.pad.book().live_grid().unwrap().def.look.colour, Some(Some(Colour(0xc0_2020))));
-    row(&mut r, "grid", r#"[{"grid_line":"2","after":500}]"#);
-    row(&mut r, "grid", r#"[{"grid_line":"3","held":true}]"#);
-    row(&mut r, "grid", r#"[{"name_height":5}]"#);
+    row(&mut r, "grid", r#"[{"run_past":15}]"#);
     let said = told(&r).unwrap();
-    assert!(said.contains("Colour: #c02020") && said.contains("Text size: 5"), "{said}");
-    assert!(said.contains("1: 0 | 2: 500 | 3*: 300 | Add"), "{said}");
+    assert!(said.contains("Colour: #c02020") && said.contains("Past the end: 15"), "{said}");
 }
 
 #[test]
@@ -96,34 +89,12 @@ fn delete_leaves_the_grid_to_its_window_and_there_one_undo_brings_it_back() {
         r.pad.book().live_grid().is_some() && r.pad.chrome().status.grid.is_some(),
         "a key alone does not take it away"
     );
-    assert!(r.pad.chrome().notice.unwrap().text.contains("foot of its window"));
+    assert!(r.pad.chrome().notice.unwrap().text.contains("in its window, under Look"));
     row(&mut r, "grid", r#"[{"remove":true}]"#);
     assert!(r.pad.book().live_grid().is_none() && told(&r).is_none() && r.pad.chrome().status.grid.is_none());
     r.cmd(r#"{"do":"undo"}"#);
     assert!(r.pad.book().live_grid().is_some());
     assert_eq!(r.drawn().len(), drawn, "what is drawn on the sheet stays");
-}
-
-#[test]
-fn the_foot_of_its_window_hides_it_lengthens_it_and_names_its_lines_in_order() {
-    let mut r = rig();
-    click(&mut r, 700.0, 250.0);
-    let foot = |r: &Rig| {
-        let all = r.pad.chosen(false, false).map(|c| ludwig_book::json::to_string(&c)).unwrap();
-        all.split_once(r#""grid":"#).unwrap().1.trim_end_matches('}').to_owned()
-    };
-    assert_eq!(foot(&r), r#"{"hidden":false,"in_order":true,"past":10.0"#);
-    row(&mut r, "grid", r#"[{"run_past":15}]"#);
-    // One more between two takes the next name that is free, until they are named anew.
-    row(&mut r, "grid", r#"[{"grid_line":"4","row":"across","stands":100}]"#);
-    let names =
-        |r: &Rig| r.pad.book().live_grid().unwrap().def.across.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
-    assert_eq!(names(&r), ["1", "4", "2", "3"]);
-    assert_eq!(foot(&r), r#"{"hidden":false,"in_order":false,"past":15.0"#);
-    row(&mut r, "grid", r#"[{"in_order":true}]"#);
-    assert_eq!(names(&r), ["1", "2", "3", "4"]);
-    row(&mut r, "layer", r#"[{"layer":"Grid","hidden":true}]"#);
-    assert_eq!(foot(&r), r#"{"hidden":true,"in_order":true,"past":15.0"#, "its window stays, to show it again");
 }
 
 /// How long its lines and gaps are (V240): told in line widths, set with the dash, and drawn so.
@@ -159,23 +130,67 @@ fn the_window_tells_the_grid_while_its_own_command_is_in_hand() {
     assert!(none.pad.chrome().status.grid.is_none());
 }
 
-/// The floors stand in the same window, the highest first: each with how high it is, the highest with where it lies (V236).
+/// The grid's window: its rows as `from-to: how far`, a held line with a star, and what is said of all of it.
+fn table(r: &Rig) -> String {
+    let all = json::parse(&json::to_string(&r.pad.grid_table(0))).unwrap();
+    let texts = |v: &Value, field: &str| -> Vec<String> {
+        let list = v.get(field).and_then(Value::as_array).unwrap_or_default();
+        list.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()
+    };
+    let far = |v: &Value, field: &str| v.get(field).and_then(Value::as_f64).map_or("-".into(), |n| n.to_string());
+    let lines = |field: &str| {
+        let lines = all.get(field).unwrap();
+        let run = |v: &Value| {
+            let held = texts(v, "held");
+            let names = texts(v, "lines").into_iter().map(|n| if held.contains(&n) { format!("{n}*") } else { n });
+            format!("{}: {}", names.collect::<Vec<_>>().join(" "), far(v, "far"))
+        };
+        let runs = lines.get("runs").and_then(Value::as_array).unwrap().iter().map(run).collect::<Vec<_>>();
+        format!("{} [{}]", texts(lines, "ends").join("-"), runs.join(", "))
+    };
+    let floors = all.get("floors").and_then(Value::as_array).unwrap();
+    let floors = floors.iter().map(|v| {
+        let name = v.get("name").and_then(Value::as_str).unwrap();
+        format!("{} {name} {}", far(v, "number"), far(v, "storey"))
+    });
+    let is = |field: &str| if all.get(field) == Some(&Value::Bool(true)) { format!(" {field}") } else { String::new() };
+    let all = [lines("across"), lines("up"), floors.collect::<Vec<_>>().join(", ")].join(" | ");
+    format!("{all}{}{}{}", is("held"), is("hidden"), is("in_order"))
+}
+
+/// Lines that stand equally far apart share a row (V249), whichever of them are held.
 #[test]
-fn the_grids_window_lists_the_floors_and_sets_them() {
+fn its_own_window_lists_equal_steps_in_one_row() {
     let mut r = rig();
-    for (name, at) in [("Ground", 0), ("First", 2800), ("Roof", 5600)] {
+    assert_eq!(table(&r), "1-3 [2: 400, 3: 300] | A-B [B: 500] |  in_order");
+    row(&mut r, "grid", r#"{"steps_across":"3x400 300 2x400"}"#);
+    row(&mut r, "grid", r#"{"grid_line":"3","held":true}"#);
+    assert!(table(&r).starts_with("1-7 [2 3* 4: 400, 5: 300, 6 7: 400] |"), "{}", table(&r));
+    row(&mut r, "grid", r#"{"held":true}"#);
+    assert!(table(&r).ends_with(" held in_order"), "{}", table(&r));
+    row(&mut r, "grid", r#"{"held":false}"#);
+    // The first has a row where it stands off the corner.
+    row(&mut r, "grid", r#"{"grid_line":"1","stands":-100}"#);
+    assert!(table(&r).starts_with("1-7 [1: -100, 2: 500, 3 4: 400"), "{}", table(&r));
+    row(&mut r, "grid", r#"{"grid_line":"9","row":"across","stands":100}"#);
+    row(&mut r, "layer", r#"{"layer":"Grid","hidden":true}"#);
+    assert!(table(&r).ends_with(" hidden"), "not named in order: {}", table(&r));
+}
+
+/// The floors stand in the same window, the highest first: each with how high it is (V236).
+#[test]
+fn its_own_window_lists_the_floors() {
+    let mut r = rig();
+    for (name, at) in [("Cellar", -2500), ("Ground", 0), ("First", 2800), ("Roof", 5600)] {
         row(&mut r, "level", &format!(r#"{{"name":"{name}","level":{at}}}"#));
     }
-    click(&mut r, 700.0, 250.0);
-    let said = told(&r).unwrap();
-    assert!(said.ends_with("Floors: 3 floors | Roof: 5600 | First: 2800 | Ground: 2800 | Add floor: "), "{said}");
-    let all = json::to_string(&r.pad.chosen(false, false).unwrap());
-    assert!(
-        all.contains(r#""field":"storey","label":"Ground""#) && all.contains(r#""to":[{"name":"Floor 3"}]"#),
-        "{all}"
-    );
+    let said = table(&r);
+    assert!(said.contains("| 2 Roof -, 1 First 2800, 0 Ground 2800, -1 Cellar 2500"), "{said}");
     row(&mut r, "level", r#"{"name":"Ground","storey":3100}"#);
-    row(&mut r, "grid", r#"{"binds":"all"}"#);
-    let said = told(&r).unwrap();
-    assert!(said.contains("Goes along: all") && said.contains("Roof: 5900 | First: 2800 | Ground: 3100"), "{said}");
+    assert!(table(&r).contains("0 Ground 3100"), "{}", table(&r));
+    let next = |r: &Rig| json::to_string(&r.pad.grid_table(0)).contains(r#""next":8700"#);
+    assert!(next(&r), "the next one is as high over the roof as that is over the floor under it");
+    let mut none = framed();
+    none.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    assert_eq!(json::to_string(&none.pad.grid_table(0)), r#"{"grids":[],"floors":[],"next":0}"#);
 }

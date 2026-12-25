@@ -4,17 +4,15 @@
 
 import { h, esc } from './dom.js';
 import { PanelFrame } from './panelframe.js';
-import { icon, keyIcon } from './icons.js';
+import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { hundredths, listed, thickness } from './listed.js';
-import { actions, choose, field, keys, note, typed } from './popup.js';
+import { actions, choose, field, keys, note, reason, typed } from './popup.js';
 import { CHOICES } from './values.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
-/** A press makes the grid's lines so much longer or shorter, mm on paper. */
-const LONGER = 5;
-const NUMBERS = ['storey', 'level', 'height', 'name_height', 'turned', 'stands', 'after'];
+const NUMBERS = ['level', 'height', 'run_past'];
 
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
@@ -35,8 +33,6 @@ export class Properties {
       id: 'properties', name: 'Properties', sign: keyIcon('properties'), key: this.key, toggle: () => this.toggle(),
       at: () => document.querySelectorAll('#line-key:not([hidden]), #ai-key:not([hidden])').length, // over the corner's other keys
     });
-    this.tail = h('div', { class: 'tail', role: 'group', 'aria-label': 'All of it' });
-    this.frame.body.append(this.tail);
   }
 
   /** What in it takes the focus, in order. */
@@ -86,7 +82,7 @@ export class Properties {
     // What is typed is not taken away under the person's hand, unless they chose something else.
     const who = JSON.stringify([all.title, all.rows.map((r) => r.to)]);
     if (who === this.who && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
-    if (who !== this.who) this.wrong = this.asks = null;
+    if (who !== this.who) this.wrong = null;
     Object.assign(this, { shown: now, who });
     const s = this.state;
     this.frame.sub.textContent = all.title;
@@ -105,11 +101,10 @@ export class Properties {
       run: () => this.send({ do: 'run', id: 'match' }),
     }]);
     // The line at the foot holds the row used last, at first the first one that acts.
-    const rows = [['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run && r.held === undefined && !r.floor ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
+    const rows = [['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
     const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
     this.frame.last.replaceChildren(...(line ? [line] : []));
     this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
-    this.tail.replaceChildren(...(all.grid ? this.foot(all.grid, all.title) : []));
     if (this.next >= 0) this.stops()[this.next]?.focus();
   }
 
@@ -117,7 +112,6 @@ export class Properties {
     const said = r.several ? null : r.said;
     if (!r.run) return h('div', { class: 'field' }, `<span>${esc(r.label)}</span><output>${esc(said ?? SEVERAL)}</output>`);
     const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })), r.label, value);
-    if (r.held !== undefined || r.floor) return this.line(r, said, set);
     if (r.field === 'colour') return this.colours(r, said, set);
     if (r.field === 'dash') {
       const dash = keys(r.label, CHOICES.dash.map(([value, title]) => ({ value, title, pressed: value === said, cls: 'line' })), set);
@@ -175,52 +169,6 @@ export class Properties {
     return both;
   }
 
-  /** A line of the grid, or a floor: its name, how far it stands, whether a line is held, and a key that takes it out. */
-  line(r, said, set) {
-    const run = (more) => this.run(r.run, r.to.map((to) => ({ ...to, ...more })));
-    const what = r.floor ? 'floor' : 'line';
-    const far = { after: 'mm after the line before it', stands: 'mm from the corner', storey: 'mm up to the next floor', level: 'mm over zero' }[r.field];
-    const row = h('div', { class: 'field grid-line', role: 'group', 'aria-label': `${r.floor ? 'Floor' : 'Line'} ${r.label}` });
-    row.append(...[
-      typed({ value: r.label, label: `Name of ${what} ${r.label}` }, (v) => v && v !== r.label && run({ rename: v })),
-      typed({ value: said, label: `${r.floor ? 'Floor' : 'Line'} ${r.label}, ${far}` }, (v) => v && set(v)),
-      !r.floor && h('button', { class: 'ib', 'aria-pressed': String(r.held), title: r.held ? 'Held where it is: let it go' : 'Hold it where it is', onclick: () => run({ held: !r.held }) }, icon('lock', 16)),
-      h('button', { class: 'ib', title: `Take ${what} ${r.label} out`, onclick: () => run({ remove: true }) }, icon('close', 16)),
-    ].filter(Boolean));
-    return row;
-  }
-
-  /** What is done with the grid as a whole, under the rows and in sight while they scroll. It goes only after a yes: much stands on it. */
-  foot({ grid, hidden, in_order: ordered, past }, name) {
-    const again = (asks) => ((this.asks = asks), (this.shown = ''), this.fill());
-    const run = (more) => this.run('grid', [grid ? { grid, ...more } : more]);
-    if (this.asks) {
-      const apart = this.asks === 'explode';
-      const what = apart ? `Explode ${grid ?? 'the grid'}? Every plan keeps its lines and names as plain ones, a group on each.` : `Delete ${grid ?? 'the grid'}?`;
-      const gone = () => (apart ? this.run('take_apart', [{ grid: name }]) : run({ remove: true }));
-      return [
-        h('p', { class: 'note', role: 'alert' }, `${what} What stands on it stays where it is, but no longer goes along with its lines. Undo brings it back.`),
-        actions([
-          { text: 'Keep it', run: () => again(false) },
-          { text: apart ? 'Yes, explode' : 'Yes, delete', cls: 'yes', run: () => ((this.asks = false), gone()) },
-        ]),
-      ];
-    }
-    const step = (by) => run({ run_past: Math.min(Math.max(past + by, 0), 500) });
-    return [
-      !ordered && actions([{ text: 'Name in order', title: 'Name the lines anew as they stand: 1, 2, 3 across and A, B, C up', run: () => run({ in_order: true }) }]),
-      actions([
-        { text: 'Shorter', title: `The lines run ${past} mm on paper past the last one they cross`, disabled: past <= 0, run: () => step(-LONGER) },
-        { text: 'Longer', title: `The lines run ${past} mm on paper past the last one they cross`, run: () => step(LONGER) },
-      ]),
-      actions([
-        { text: hidden ? 'Show' : 'Hide', title: hidden ? `Show the grid${grid ? 's' : ''} again` : `Hide ${grid ? 'all grids: they stay' : 'the grid: it stays'}, and so does what stands there`, run: () => this.run('layer', [{ layer: 'Grid', hidden: !hidden }]) },
-        { text: 'Explode', title: `Turn ${grid ?? 'the grid'} into plain lines: asks first`, run: () => again('explode') },
-        { text: 'Delete', title: `Delete ${grid ?? 'the grid'}: asks first`, run: () => again('delete') },
-      ]),
-    ].filter(Boolean);
-  }
-
   colours(r, said, set) {
     const { palette, own } = this.state;
     const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: value === said, cls: `stock ${cls}`, style: `--c:${tone}` });
@@ -236,7 +184,7 @@ export class Properties {
     this.wrong = null;
     const took = this.send({ do: 'row', id, sheet: this.state.sheet, args });
     // A value that was refused stays in its field, with the reason under it.
-    if (!took && label) this.wrong = { label, value, why: this.why().replace(/^the call makes nothing: /, '') };
+    if (!took && label) this.wrong = { label, value, why: reason(this.why()) };
     this.fill();
   }
 }
@@ -246,7 +194,6 @@ function given({ field, label }, value) {
   if (field === 'about') return { about: [{ name: label, to: value || null }] };
   if (field === 'loose') return { loose: value ? value === 'true' : null };
   if (field === 'weight') return { weight: hundredths(value) };
-  if (field === 'corner') return { corner: value.split(/[\s,;]+/).map(Number) };
   const number = NUMBERS.includes(field) && value !== '' && Number.isFinite(Number(value));
   return { [field]: number ? Number(value) : value || null };
 }

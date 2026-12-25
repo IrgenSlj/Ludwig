@@ -148,6 +148,9 @@ export function actions(list) {
   return row;
 }
 
+/** Why a value was refused, without what only the one who wrote the program reads: the call's own name of it. */
+export const reason = (why) => why.replace(/^the call makes nothing: /, '').replace(/^\w+: expected a number, found a string$/, 'Not a number. Try 10 or 2.5.');
+
 /** A line of quiet text. */
 export function note(text) {
   return h('p', { class: 'note' }, esc(text));

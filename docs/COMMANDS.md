@@ -45,11 +45,13 @@ along) or not. The call's `dash` says them in line widths, `dashed 10 5` or `dot
 drawn in 2D, 3D and print, and the exchange file has a line type for it.
 
 With Select, a click on a line of a grid of the building chooses all of that grid (a second click, where a thing lies on the line).
-The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
-a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
-`after`); `row` with `after` adds the next line. At the window's foot: Shorter and Longer (`run_past`: how far the lines run past the last one
-they cross), Hide (the layer, so all grids), Name in order where a line stands out of it (`in_order`), and Delete, which asks once more; the delete key leaves the
-grid and says so. What stood on it stays where it is. The same shows while the grid's own command is in hand.
+Properties then tells its look; its lines have a window of their own, behind the key over the one of Layers, in 2D and 3D: the numbers, the letters,
+the floors and the look, one at a time, or numbers and letters side by side where it is wide. Lines that stand equally far apart share a row, `2–8  7 × 7 200`:
+a press on its name spreads it, one distance typed there goes to all of them, and `7x7200` says how many as well (`grid` with `grid_line` `2-8` and
+`after` `7x7200`). Each line has its name, how far it stands after the one before, a lock and a key that takes it out. A step that is changed pushes the
+lines behind it along, up to the first that is locked: that one and all after it stay. At the foot: Shown (the layer, so all grids), Lock all (`held` alone)
+and Add line (`row` with `after`). Under Look: Text, Corner, Turn, Name in order where a line stands out of it (`in_order`), Explode, and Delete, which asks once
+more; the delete key leaves the grid and says so. What stood on it stays where it is.
 By hand its steps go the way the pointer lies, and on that way until the pointer moves; `6000,6000,4500` or `3x6000` lays several in one go.
 
 **The layer commands** go by pointing: what is picked tells the layer, or its name is typed. With something picked they work at once; else they

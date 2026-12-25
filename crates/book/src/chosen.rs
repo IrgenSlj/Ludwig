@@ -7,7 +7,7 @@ mod grid;
 use crate::card::{self, Card};
 use crate::group;
 use crate::inspect::{Shape, Short};
-use crate::json::{self, Named, Obj, Out, ToJson};
+use crate::json::{self, Named, Out, ToJson};
 use crate::layer::{self, LayerDef, ruled};
 use crate::model::{Body, Book, CAPITAL, Fill, Item, ItemId, Note, PartId, PlaceId, SheetId, View};
 use crate::pen::Dash;
@@ -21,25 +21,14 @@ enum To {
     /// A call for each.
     Item(String),
     Part(String, Option<PlaceId>),
-    /// The building's grid, all of it.
-    /// A grid of the building, by its name where there are several; so for its lines too.
+    /// A grid of the building, by its name where there are several.
     Grid(Option<String>),
-    /// One of its lines, by its name.
-    GridLine(Option<String>, String),
-    /// One of its rows, for a new line.
-    GridRow(Option<String>, &'static str),
-    /// A level, by its name; a new one where there is none of that name.
-    Floor(String),
 }
 
 pub struct Row {
     of: card::Row,
     /// They differ: `said` is empty then.
     several: bool,
-    /// It is of a line that has a name to change, may be held and may be taken out: whether it is held.
-    held: Option<bool>,
-    /// It is of a floor, which has a name to change and may be taken out.
-    floor: bool,
     /// How long the lines and gaps of a broken line are, in line widths, where all of them have the same.
     lengths: Option<[f64; 2]>,
     /// The command that sets it; without one the row is only read.
@@ -58,20 +47,6 @@ pub struct Chosen {
     solids: Vec<To>,
     /// What stays as it is, and why.
     stays: Option<String>,
-    /// What the keys at the foot of the grid's window go by.
-    grid: Option<Foot>,
-}
-
-/// A grid of the building as a whole.
-struct Foot {
-    /// Its name, where there are several.
-    of: Option<String>,
-    /// Its layer is.
-    hidden: bool,
-    /// Its lines are named as they stand.
-    in_order: bool,
-    /// How far they run past the last one they cross, in mm on paper.
-    past: f64,
 }
 
 /// What some of them say: nothing, one thing or several.
@@ -151,7 +126,7 @@ fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, Str
         Shared::Several => (String::new(), true),
     };
     let of = card::Row { field, label: label.into(), said, usual: String::new(), choices };
-    Some(Row { of, several, held: None, floor: false, lengths: None, run: None, to: Vec::new() })
+    Some(Row { of, several, lengths: None, run: None, to: Vec::new() })
 }
 
 impl Row {
@@ -264,15 +239,7 @@ fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
             let same = |r: &Row| r.of.field == of.field && r.of.label == of.label;
             let to = to.again();
             let Some(at) = rows.iter().position(same) else {
-                rows.push(Row {
-                    of,
-                    several: false,
-                    held: None,
-                    floor: false,
-                    lengths: None,
-                    run: Some("describe"),
-                    to: vec![to],
-                });
+                rows.push(Row { of, several: false, lengths: None, run: Some("describe"), to: vec![to] });
                 met.push(1);
                 continue;
             };
@@ -307,9 +274,6 @@ impl To {
             Self::Item(id) => Self::Item(id.clone()),
             Self::Part(id, place) => Self::Part(id.clone(), *place),
             Self::Grid(of) => Self::Grid(of.clone()),
-            Self::GridLine(of, name) => Self::GridLine(of.clone(), name.clone()),
-            Self::GridRow(of, row) => Self::GridRow(of.clone(), row),
-            Self::Floor(name) => Self::Floor(name.clone()),
         }
     }
 }
@@ -371,12 +335,8 @@ impl Chosen {
             rows.extend(name.map(|r| r.set_by("describe", vec![to.again()])));
         }
         rows.extend(merged(cards));
-        Some(Self { title, places, rows, solids, stays, grid: None })
+        Some(Self { title, places, rows, solids, stays })
     }
-}
-
-fn of_grid<'o, 'a>(o: &'o mut Obj<'a>, of: &Option<String>) -> &'o mut Obj<'a> {
-    o.field_if(of.is_some(), "grid", of)
 }
 
 impl ToJson for To {
@@ -386,10 +346,7 @@ impl ToJson for To {
             Self::Items(ids) => o.field("items", ids),
             Self::Item(id) => o.field("item", id),
             Self::Part(id, place) => o.field("part", id).field_if(place.is_some(), "place", &place.map(|p| p.0)),
-            Self::Grid(of) => of_grid(&mut o, of),
-            Self::GridLine(of, name) => of_grid(&mut o, of).field("grid_line", name),
-            Self::GridRow(of, row) => of_grid(&mut o, of).field("row", row),
-            Self::Floor(name) => o.field("name", name),
+            Self::Grid(of) => o.field_if(of.is_some(), "grid", of),
         };
     }
 }
@@ -398,7 +355,6 @@ impl ToJson for Row {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         self.of.fields(&mut o);
-        o.field_if(self.held.is_some(), "held", &self.held).field_if(self.floor, "floor", &true);
         o.field_if(self.lengths.is_some(), "lengths", &self.lengths);
         o.field_if(self.several, "several", &true).field_if(self.run.is_some(), "run", &self.run).field_if(
             self.run.is_some(),
@@ -415,17 +371,6 @@ impl ToJson for Chosen {
             .field_if(self.places, "places", &true)
             .field("rows", &self.rows)
             .field_if(!self.solids.is_empty(), "solids", &self.solids)
-            .field_if(self.stays.is_some(), "stays", &self.stays)
-            .field_if(self.grid.is_some(), "grid", &self.grid);
-    }
-}
-
-impl ToJson for Foot {
-    fn write(&self, out: &mut Out) {
-        let mut o = out.obj();
-        of_grid(&mut o, &self.of)
-            .field("hidden", &self.hidden)
-            .field("in_order", &self.in_order)
-            .field("past", &self.past);
+            .field_if(self.stays.is_some(), "stays", &self.stays);
     }
 }

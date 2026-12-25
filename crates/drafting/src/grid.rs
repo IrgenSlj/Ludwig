@@ -13,8 +13,8 @@ use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::look::{self, Look};
 use ludwig_book::grid::shown::LAYER;
-use ludwig_book::grid::{Binds, Grid, GridDef, GridLine, Row, steps};
-use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::grid::{Binds, Grid, GridDef, GridLine, MOST, Row, Spacing, steps};
+use ludwig_book::json::{self, Error, Fields, FromJson, Value};
 use ludwig_book::layer::{LayerDef, weight};
 use ludwig_book::model::Book;
 use ludwig_book::pen::Pen;
@@ -22,6 +22,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field};
+use std::ops::Range;
 
 const ACROSS: Field = (
     "steps_across",
@@ -41,7 +42,7 @@ const TURNED: Field = (
 );
 const LINE: Field = (
     "grid_line",
-    r#"{"type":"string","minLength":1,"description":"One line of the grid, by its name; with `row` and `stands` a new one."}"#,
+    r#"{"type":"string","minLength":1,"description":"One line of the grid, by its name, or several beside each other as `2-8`; with `row` and `stands` a new one."}"#,
 );
 const ROW: Field = (
     "row",
@@ -53,11 +54,11 @@ const STANDS: Field = (
 );
 const AFTER: Field = (
     "after",
-    r#"{"type":"number","exclusiveMinimum":0,"maximum":10000000,"description":"How far that line stands after the one before it, in mm; the lines behind it go along. With `row` alone it is a new line after the last."}"#,
+    r#"{"type":["number","string"],"exclusiveMinimum":0,"maximum":10000000,"description":"How far that line stands after the one before it, in mm; the lines behind it go along, up to a held one. `7x7200` makes seven lines of it. With `row` alone it is a new line after the last."}"#,
 );
 const HELD: Field = (
     "held",
-    r#"{"type":"boolean","description":"Whether that line of the grid is held: it does not move until it is let go."}"#,
+    r#"{"type":"boolean","description":"Whether that line of the grid is held, or without `grid_line` all of them: it does not move until it is let go."}"#,
 );
 
 const BINDS: Field = (
@@ -108,11 +109,31 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-/// What a call says of one line.
+/// How far after the line before, and how many lines so where the call says it.
+struct After {
+    count: Option<usize>,
+    far: f64,
+}
+
+impl FromJson for After {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let Some(text) = v.as_str() else { return Ok(Self { count: None, far: f64::read(v)? }) };
+        let text: String = text.split_whitespace().collect();
+        let (count, far) = match text.split_once(['x', 'X', '\u{d7}']) {
+            Some((count, far)) => (count.parse().ok().filter(|n| (1..MOST).contains(n)).map(Some), far),
+            None => (Some(None), &*text),
+        };
+        let far = json::from_str::<f64>(far).ok().filter(|far| *far > 0.0);
+        let both = count.zip(far).map(|(count, far)| Self { count, far });
+        both.ok_or_else(|| Error::new("`after` is a distance in mm, as 7200, or several of it, as 7x7200"))
+    }
+}
+
+/// What a call says of one line, or of several beside each other.
 struct Said {
     row: Option<String>,
     stands: Option<f64>,
-    after: Option<f64>,
+    after: Option<After>,
     held: Option<bool>,
     rename: Option<String>,
     remove: bool,
@@ -120,7 +141,7 @@ struct Said {
 
 /// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew.
 /// `{"grid_line": "B", …}` changes one line, or adds it with `row` and `stands`; `{"row": "across", "after": 6000}` adds the
-/// next one by itself. `binds` says what goes along with a line. `weight`, `dash`, `colour`, `name_height` and `run_past` are the look of all of it, and
+/// next one by itself. A run of lines is `2-8`; `{"held": true}` alone holds every line. `binds` says what goes along with a line. `weight`, `dash`, `colour`, `name_height` and `run_past` are the look of all of it, and
 /// `{"in_order": true}` names its lines anew. `{"remove": true}` alone takes the grid away. `{"grid": "Grid 2", …}` says which one.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
@@ -153,9 +174,9 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let ((alone, binds), lines, (names, past), in_order, which) =
         Fields::of(args).and_then(more).map_err(|e| e.to_string())?;
     let grid = one_of(cx.book, which.as_deref(), across.is_some() || up.is_some())?;
-    let looks = lines != Relayer::default() || names.is_some() || past.is_some() || in_order || binds.is_some();
+    let looks = lines != Relayer::default() || names.is_some() || past.is_some() || binds.is_some();
     let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some() || looks;
-    let one = said.row.is_some() || said.stands.is_some() || said.after.is_some() || said.held.is_some();
+    let one = said.row.is_some() || said.stands.is_some() || said.after.is_some();
     if let Some(name) = line {
         if whole {
             return Err(
@@ -165,23 +186,28 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let grid = grid.ok_or(NONE)?;
         let mut def = grid.def.clone();
         change(&mut def, &name, said)?;
+        if in_order {
+            def.name_anew();
+        }
         return moved(cx, grid, def, alone).map_err(|why| why.words());
     }
     if let Said { row: Some(row), stands: None, after: Some(after), held: None, rename: None, remove: false } = &said
-        && !whole
+        && !(whole || in_order)
     {
         let grid = grid.ok_or(NONE)?;
         let mut def = grid.def.clone();
         let row = named(row)?;
         let last = def.row(row).last().map_or(0.0, |l| l.place);
-        def.add_next(row, last + after);
+        for n in 1..=after.count.unwrap_or(1) {
+            def.add_next(row, last + after.far * n as f64);
+        }
         return moved(cx, grid, def, alone).map_err(|why| why.words());
     }
     if one {
-        return Err("`row`, `stands`, `after` and `held` are of one line: name it with `grid_line`".into());
+        return Err("`row`, `stands` and `after` are of one line: name it with `grid_line`".into());
     }
     if said.remove {
-        if whole || said.rename.is_some() {
+        if whole || in_order || said.held.is_some() || said.rename.is_some() {
             return Err("`remove` is given alone, or with `grid` or `grid_line`".into());
         }
         return Ok(vec![Edit::DeleteGrid { id: grid.ok_or(NONE)?.id() }]);
@@ -205,6 +231,9 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     def.look.names = names.or(def.look.names);
     def.look.past = past.or(def.look.past);
     def.binds = binds.unwrap_or(def.binds);
+    if let Some(held) = said.held {
+        def.hold(held);
+    }
     if in_order {
         def.name_anew();
     }
@@ -265,6 +294,34 @@ fn held(line: &GridLine) -> String {
     format!("line {} is held where it is; let it go first with \"held\": false", line.name)
 }
 
+fn spacing(why: Spacing) -> String {
+    match why {
+        Spacing::First(line) => format!("line {line} is the first of its row: `stands` says where it is"),
+        Spacing::Held(line) => format!("line {line} is held where it is; let it go first with \"held\": false"),
+        Spacing::Reaches(line, held) => format!("line {line} would reach line {held}, which is held where it is"),
+    }
+}
+
+/// What is said of several lines beside each other: how far apart they stand and how many they are, held or not, or gone.
+fn several(def: &mut GridDef, row: Row, lines: Range<usize>, said: Said) -> Result<(), String> {
+    let Said { row: None, stands: None, after, held, rename: None, remove } = said else {
+        return Err("of several lines a call says `after`, `held` or `remove`".into());
+    };
+    let keys: Vec<u32> = def.row(row)[lines.clone()].iter().map(|l| l.key).collect();
+    if remove {
+        keys.iter().for_each(|key| def.remove(*key));
+        return Ok(());
+    }
+    if let Some(after) = after {
+        let count = after.count.unwrap_or(lines.len());
+        def.space(row, lines, count, after.far).map_err(spacing)?;
+    }
+    if let Some(held) = held {
+        keys.iter().for_each(|key| def.change(*key, |l| l.held = held));
+    }
+    Ok(())
+}
+
 fn named(row: &str) -> Result<Row, String> {
     match row {
         "across" => Ok(Row::Across),
@@ -273,7 +330,19 @@ fn named(row: &str) -> Result<Row, String> {
     }
 }
 
+/// The lines that `2-8` names, with dashes of either length.
+fn run(def: &GridDef, name: &str) -> Option<(Row, Range<usize>)> {
+    let dash = |(_, c): &(usize, char)| matches!(c, '-' | '\u{2013}');
+    let split = |(at, c): (usize, char)| def.run(&name[..at], &name[at + c.len_utf8()..]);
+    name.char_indices().filter(dash).find_map(split)
+}
+
 fn change(def: &mut GridDef, name: &str, said: Said) -> Result<(), String> {
+    if def.line(name).is_none()
+        && let Some((row, lines)) = run(def, name)
+    {
+        return several(def, row, lines, said);
+    }
     let Some((_, line)) = def.line(name) else {
         let Said { row: Some(row), stands: Some(stands), after: None, held, rename: None, remove: false } = said else {
             let names: Vec<&str> = def.across.iter().chain(&def.up).map(|l| &*l.name).collect();
@@ -303,9 +372,8 @@ fn change(def: &mut GridDef, name: &str, said: Said) -> Result<(), String> {
         if said.stands.is_some() {
             return Err("a line has one place: `stands` from the corner, or `after` the line before it".into());
         }
-        if !def.space(key, after) {
-            return Err(format!("line {called} is the first of its row: `stands` says where it is"));
-        }
+        let (row, at) = def.run(&called, &called).ok_or(NONE)?;
+        def.space(row, at, after.count.unwrap_or(1), after.far).map_err(spacing)?;
     }
     def.change(key, |l| {
         l.place = said.stands.unwrap_or(l.place);

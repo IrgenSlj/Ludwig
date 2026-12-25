@@ -416,7 +416,7 @@ impl Tool for Select {
             }
             // Too much hangs on it for one key (V241).
             Act::Delete if LUDWIG && self.grid.is_some() => Outcome {
-                said: Some("the grid stays: Delete at the foot of its window, Properties, takes it away".into()),
+                said: Some("the grid stays: Delete in its window, under Look, takes it away".into()),
                 ..Outcome::default()
             },
             Act::Delete => {
@@ -446,9 +446,7 @@ impl Tool for Select {
         let talk = match self.selected.len() {
             0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
             n if self.gathers() => Talk::picked(n),
-            0 if LUDWIG && self.grid.is_some() => {
-                Talk::new("The grid · Properties tells it, and changes or deletes it")
-            }
+            0 if LUDWIG && self.grid.is_some() => Talk::new("The grid · its window has its lines, Properties its look"),
             0 => Talk::default(),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };

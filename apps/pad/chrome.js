@@ -7,6 +7,7 @@
 import { Agent } from './agent.js';
 import { Properties } from './properties.js';
 import { Fits } from './fits.js';
+import { GridWindow } from './gridwindow.js';
 import { Sift } from './sift.js';
 import { esc, h, railEdge, tapped } from './dom.js';
 import { CopyFields } from './family.js';
@@ -95,7 +96,11 @@ export class Chrome {
     const side = new Frames(() => this.folded());
     this.agent = new Agent($('#agent'), side, send);
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
-    if (on.ludwig) this.sift = new Sift(side, send);
+    if (on.ludwig) {
+      this.sift = new Sift(side, send);
+      document.body.style.setProperty('--more-keys', '1'); // the grid's, at the foot
+      this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
+    }
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
@@ -142,7 +147,7 @@ export class Chrome {
     bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), fit: () => this.on.act('zoom_fit'), send: this.on.steer,
       gap: () => this.state?.tap_gap_ms ?? 500 });
     for (const k of [layers, this.zoom]) k.classList.add('flat'); // they show the drawing's own state, which 3D has none of
-    this.el.foot.append(this.redo, this.undo, layers, this.zoom);
+    this.el.foot.append(this.redo, this.undo, ...(this.grid ? [this.grid.key] : []), layers, this.zoom);
     if (!host) return;
     // The close key keeps the very bottom, under the rail, however the rail wraps.
     const shut = plain('close', `Close: back to ${host}`, close);
@@ -196,6 +201,7 @@ export class Chrome {
     const say = words(s);
     this.line.render(s, say);
     this.properties.render(s); // over the keys of the line and the AI window
+    this.grid?.render(s);
     this.sift?.render(s, this.tools.keys.get('select'), this.selects());
     this.fits.render(s);
     this.calibrate.render(s);

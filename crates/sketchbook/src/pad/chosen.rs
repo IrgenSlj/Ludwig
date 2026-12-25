@@ -6,6 +6,7 @@ use super::life::Instant;
 use crate::tool::catalogue::LUDWIG;
 use ludwig_book::chosen::Chosen;
 use ludwig_book::grid::GridId;
+use ludwig_book::grid::table::Table;
 use ludwig_book::model::PlaceId;
 use ludwig_ops::table::ludwig as l;
 
@@ -20,6 +21,13 @@ impl Pad {
         }
         let chosen = self.status.grid.clone().filter(|id| self.book.live_grids().any(|g| g.meta.id == id.0));
         chosen.or_else(|| self.tool.look(&self.book)?.1)
+    }
+
+    /// The building's grid as its window lists it, with the floors (V249): the one the hand is at, or the `which`th from 1.
+    pub fn grid_table(&self, which: usize) -> Table {
+        let at = self.on_grid();
+        let at = which.checked_sub(1).and_then(|n| self.book.live_grids().nth(n)).or_else(|| self.book.grid(&at?));
+        Table::of(&self.book, at)
     }
 
     /// What is chosen on the sheet, and in 3D where that is `seen`; `None` where nothing is. `alone`: of a solid in several

@@ -264,6 +264,11 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_chosen(seen ? 1 : 0, alone ? 1 : 0))));
   }
 
+  /** The drafting module only: the building's grid as its window lists it, with the floors: the one at hand, or the `which`th from 1. */
+  grid(which = 0) {
+    return JSON.parse(dec.decode(this.bytes(this.x.pad_grid(which))));
+  }
+
   /** The drafting module only: cuts the sections again, now that the 3D module has come; returns effect bits. */
   follow() {
     return this.x.pad_follow();

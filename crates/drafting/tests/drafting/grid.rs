@@ -106,9 +106,47 @@ fn a_step_is_changed_and_the_lines_behind_it_keep_theirs() {
     assert!(first.contains("`stands`"), "{first}");
     assert!(grid(&mut r, r#"{"grid_line":"2","after":100,"stands":100}"#).is_err());
     assert!(grid(&mut r, r#"{"row":"across","after":0}"#).is_err());
-    // A held line is not pushed by one before it.
+    // A held line stays when one before it moves, and so does all behind it (V255).
     grid(&mut r, r#"{"grid_line":"4","held":true}"#).unwrap();
-    let held = grid(&mut r, r#"{"grid_line":"2","after":6000}"#).unwrap_err();
+    grid(&mut r, r#"{"grid_line":"2","after":6000}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@6000 3@12000 4*@17500 5@20500"), "{}", lines(&r));
+    let reaches = grid(&mut r, r#"{"grid_line":"2","after":12000}"#).unwrap_err();
+    assert!(reaches.contains("line 3 would reach line 4"), "{reaches}");
+    let held = grid(&mut r, r#"{"grid_line":"4","after":6000}"#).unwrap_err();
     assert!(held.contains("line 4 is held"), "{held}");
-    assert!(lines(&r).starts_with("1@0 2@7000 3@13000 4*@17500"));
+}
+
+/// Lines beside each other are said at once (V249): how far apart, how many, held or gone.
+#[test]
+fn a_run_of_lines_is_changed_as_one() {
+    let mut r = rig();
+    grid(&mut r, r#"{"steps_across":"3x6000 4500","steps_up":"5000"}"#).unwrap();
+    grid(&mut r, r#"{"grid_line":"2-4","after":7200}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@7200 3@14400 4@21600 5@26100"), "{}", lines(&r));
+    // More of them, and fewer: what stands behind keeps its step.
+    grid(&mut r, r#"{"grid_line":"5","after":"3 × 4000","in_order":true}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@7200 3@14400 4@21600 5@25600 6@29600 7@33600"), "{}", lines(&r));
+    grid(&mut r, r#"{"grid_line":"2-4","after":"1x7000","in_order":true}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@7000 3@11000 4@15000 5@19000 |"), "{}", lines(&r));
+    grid(&mut r, r#"{"grid_line":"3–4","held":true}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@7000 3*@11000 4*@15000 5@19000"), "{}", lines(&r));
+    grid(&mut r, r#"{"grid_line":"2-5","after":5000}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@5000 3*@11000 4*@15000 5@20000"), "a held one stays: {}", lines(&r));
+    assert!(grid(&mut r, r#"{"grid_line":"2-5","remove":true}"#).unwrap_err().contains("held"));
+    grid(&mut r, r#"{"held":false}"#).unwrap();
+    grid(&mut r, r#"{"grid_line":"2-3","remove":true,"in_order":true}"#).unwrap();
+    assert!(lines(&r).starts_with("1@0 2@15000 3@20000 |"), "{}", lines(&r));
+    grid(&mut r, r#"{"held":true}"#).unwrap();
+    assert_eq!(lines(&r), "1*@0 2*@15000 3*@20000 | A*@0 B*@5000");
+    grid(&mut r, r#"{"held":false}"#).unwrap();
+    for (call, why) in [
+        (r#"{"grid_line":"2","after":"x7200"}"#, "7x7200"),
+        (r#"{"grid_line":"2","after":"0"}"#, "7x7200"),
+        (r#"{"grid_line":"1-2","after":7200}"#, "first of its row"),
+        (r#"{"grid_line":"2-B","after":7200}"#, "no line"),
+        (r#"{"grid_line":"2-3","rename":"x"}"#, "several lines"),
+    ] {
+        let said = grid(&mut r, call).unwrap_err();
+        assert!(said.contains(why), "{call}: {said}");
+    }
 }

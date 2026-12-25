@@ -58,7 +58,7 @@ body.presenting #play{display:none}
 #front{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;visibility:hidden}
 #front.on{visibility:visible}
 body.hosted #foot{bottom:calc(12px + var(--key-small) + var(--key-gap))}
-body.hosted #rail{bottom:calc(12px + 5*(var(--key-small) + var(--key-gap)))}
+body.hosted #rail{bottom:calc(12px + (5 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)))}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
 :is(#line-key,#ai-key,#props-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
 body.has-line #ai-key{--n:1}
@@ -103,18 +103,10 @@ body.has-line #ai-key{--n:1}
 #line input::placeholder{color:var(--win-quiet);opacity:1}
 /* The AI window (agent.js): a dot on its key says that a proposal waits. What is proposed is in the colour the drawing shows it in. */
 #ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--pad-paper)}
-/* What is done with the grid as a whole (properties.js). */
-.tail{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 12px 8px;border-top:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent)}
-.tail:empty{display:none}
-.tail .actions{gap:4px;border:0;padding:0}
-.tail button{padding:0 5px}
 #properties .lengths{gap:6px}
 #properties .lengths input[type=text]{flex:1 1 0;min-width:0}
 #properties .tie{display:flex;align-items:center;gap:4px;font-size:12px}
 #properties .tie input{flex:none;width:14px;height:14px;margin:0;accent-color:var(--win-ink)}
-#properties .grid-line{gap:6px}
-#properties .grid-line input{flex:1 1 0;min-width:0}
-#properties .grid-line input:first-child{flex:0 0 64px}
 /* Where the agent is while the window stays on another sheet: under the view's name. */
 #agent-at{position:fixed;right:14px;top:calc(12px + var(--key-mark)/2 + 22px);max-width:calc(100vw - 46px - var(--key-mark) - var(--key));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--pad-ink);color:var(--pill);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 #agent-at::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--agent)}
@@ -136,7 +128,7 @@ body.has-line #ai-key{--n:1}
   body.has-window :is(#close,#launch){bottom:calc(2*var(--window-edge) + var(--window-row))}
   body.hosted.has-window #foot{bottom:calc(2*var(--window-edge) + var(--window-row) + var(--key-small) + var(--key-gap))!important}
   body.has-window #foot{bottom:calc(2*var(--window-edge) + var(--window-row))}
-  body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + 4*(var(--key-small) + var(--key-gap)))}
+  body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + (4 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)))}
 }
 #agent :is(.tabs,.proposed){display:flex;flex-direction:column;gap:8px}
 #agent .proposed:empty{display:none}
@@ -243,6 +235,42 @@ body:has(#column.on) #bar{visibility:hidden}
 #sift.two .f-rows{flex-direction:row;gap:24px}
 #sift.two .f-rows>:not(.note){flex:1 1 0;min-width:0}
 #sift.two .values{border:0;margin:0;padding:0}
+/* The grid (gridwindow.js): a row for a line, or for those that stand equally far apart; the floors; the look. */
+#grid :is(.tabs,.f-rows>.row){margin:0 -6px}
+#grid .f-rows>.row .label{padding-left:6px}
+#grid .f-last{gap:1px}
+#grid .f-last button{padding:0 8px}
+#grid .f-last .does{margin-left:auto}
+#grid .field{gap:2px;margin-right:-6px;position:relative}
+#grid .field:not(:has(.ib)){margin-right:0}
+#grid .field small{flex:none;font-size:12px;margin-left:-26px;width:26px;text-align:right;pointer-events:none}
+#grid .named{flex:0 0 58px;padding:0;justify-content:flex-start;gap:4px;font-weight:700;color:var(--win-ink);white-space:nowrap}
+#grid .named~input{color:var(--win-ink);font-variant-numeric:tabular-nums}
+#grid .named i{font-style:normal;font-size:10px}
+#grid .inside{min-height:30px}
+#grid .inside .named{padding-left:12px;font-weight:400}
+#grid .inside.fresh{animation:spread var(--slide)}
+@keyframes spread{from{min-height:0;height:0;opacity:0}to{height:30px}}
+#grid .grid-line input[aria-label^="Name"]{flex:0 0 58px}
+#grid .field .ib{flex:none;width:24px;height:26px}
+#grid small+.ib{margin-left:6px}
+#grid .ib[aria-pressed=true]{background:var(--win-ink);box-shadow:none}
+#grid .ib[aria-pressed=true] svg{filter:brightness(0) invert(1)}
+body:is([data-ground=blueprint],[data-ground=blackboard]) #grid .ib[aria-pressed=true] svg{filter:brightness(0)}
+#grid .held input{box-shadow:none;background:none}
+#grid .floor{gap:6px}
+#grid .floor b{flex:0 0 52px;color:var(--win-ink)}
+#grid .floor input+input{flex:0 0 54px}
+#grid .why .note{margin-left:60px}
+#grid:not(.two) .side:not(.at),#grid:not(.two) .broad,#grid.two .slim{display:none}
+#grid.two .sides{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+#grid.two .side+.side{box-shadow:-12px 0 0 -11px color-mix(in srgb,var(--win-ink) 38%,transparent)}
+@media (max-width:640px){
+  #grid :is(.field,.inside){min-height:44px}
+  #grid .named,#grid .grid-line input[aria-label^="Name"]{flex-basis:74px}
+  #grid .field .ib{width:34px;height:34px}
+  #grid .why .note{margin-left:76px}
+}
 /* The keys that fit (fits.js): narrow and tall, in rows; the last command stands apart on top. */
 #fits{width:212px;max-height:calc(100vh - 16px)}
 #fits .body{gap:0;overflow:auto;scrollbar-width:thin}
