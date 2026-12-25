@@ -231,6 +231,9 @@ pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw,
     .words("insert symbol component door window furniture tree");
 /// Turns a copy into items of the sheet's own.
 pub static TAKE_APART: C = op("take_apart", "Take apart", F::Change, T::Change, "TA").words("explode ungroup separate");
+/// Builds what was taken apart again from its pieces.
+pub static RESTORE: C =
+    on_selection("restore", "Restore", "RS").words("heal repair whole rebuild unexplode grid block");
 /// Names a length of the open block, so a copy can have another; what goes along is worked out from the drawing.
 pub static NAMED_VALUE: C = op("named_value", "Named value", F::Change, T::Change, "NV")
     .words("parameter width variable constraint parametric");
@@ -391,6 +394,7 @@ pub static ROWS: &[&C] = &[
     &MAKE_BLOCK,
     &PLACE_BLOCK,
     &TAKE_APART,
+    &RESTORE,
     &NAMED_VALUE,
     &BLOCK_TYPE,
     &COPY_TYPE,

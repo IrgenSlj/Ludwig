@@ -381,6 +381,7 @@ DRAWN = {
     "place_block": ('<path d="M3 3h7v7H3zM14 14h7v7h-7z"/>' f'<path d="M17.5 3v8M13.5 7h8"{ACT}/>', BLUE),
     "named_value": ('<path d="M3 4v16M21 4v16"/>' f'<path d="M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3"{ACT}/>', BLUE),
     "take_apart": ('<path d="M3 9V3h6M15 21h6v-6"/>' f'<path d="M14 10l6-6M20 9V4h-5M10 14l-6 6M4 15v5h5"{ACT}/>', BLUE),
+    "restore": ('<path d="M3 9V3h6M15 21h6v-6"/>' f'<path d="M20 4l-6 6M14 5v5h5M4 20l6-6M10 19v-5H5"{ACT}/>', BLUE),
     "issue": ('<path d="M4 3h16v18H4z"/><path d="M4 16h16M13 16v5"/>' f'<path d="M7 12l4-5 3 3 3-3"{ACT}/>', INK),
 }
 
@@ -472,7 +473,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "bar", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
+TOOLS += ["modify", "extrude", "revolve", "bar", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
 
 
 def prepare(svg, act, fill, colour):

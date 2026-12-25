@@ -34,6 +34,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Explode (G9)** writes what `shown::of` gives into each figure that shows it, sections too, so nothing seen changes; the group on each has the grid's
   id, so that Restore (G10) can tell what it was. A program's call may only edit its own sheet: these new marks are the one exception, tied to the
   grid that ends in the same call, and the person says yes first as for every deletion.
+- **Restore (G10)** keeps no memory of its own: the deleted grid, or copy of a block, is still in the file with all it was. A grid's pieces are known by
+  their ids, which run on as they were made, and by the names among them, so they need not be in their group; a block's by lying as the block has
+  them. A call may take pieces off another sheet only where they are in the group of the grid that comes back in the same call.
+- **Rejected:** a field on every item that says what it was part of: a new kind of bond to keep true, for what the file knows already.
 - **Rejected:** lines written into each sheet on a locked layer: every tool that walks a sheet's items would need an exception; a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
   building on a site (nobody asked; the list in the file has room for it).
 - **Would reverse:** a project with two buildings on two grids.

@@ -2,6 +2,8 @@
 //! view of it on another figure (decision "A block is a figure, and a copy is a view of it"), so what changes in the block
 //! changes in every copy. What was drawn keeps its ids in the block, so a dimension on it goes on, read through the copy.
 
+pub(crate) mod restore;
+
 use crate::Command;
 use crate::call::curves;
 use crate::fields;

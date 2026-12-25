@@ -104,7 +104,7 @@ pub(crate) const CORNERS: Field = (
 );
 pub(crate) const GRID: Field = (
     "grid",
-    r#"{"type":"string","minLength":1,"description":"A grid of the building, by its name: which one changes, where there are several (a name that is not there yet, with the steps, lays one more), or the one to take apart into plain lines and names on every figure that shows it, which ends it."}"#,
+    r#"{"type":"string","minLength":1,"description":"A grid of the building, by its name: which one changes, where there are several (a name that is not there yet, with the steps, lays one more), the one to take apart into plain lines and names on every figure that shows it, which ends it, or one to restore that was taken apart or deleted."}"#,
 );
 pub(crate) const ITEM: Field = (
     "item",

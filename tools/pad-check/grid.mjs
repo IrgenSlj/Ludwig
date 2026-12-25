@@ -100,7 +100,7 @@ const foot = async (tab) => {
 };
 
 /** Explode in its window (G9): told first, then its lines are plain ones on every plan, a group on each. */
-const apart = async (tab) => {
+const apart = async (tab, at) => {
   const press = (text) => on(tab, (text) => [...document.querySelectorAll('#properties .tail button')].find((b) => b.textContent === text).click(), text);
   await press('Explode');
   const said = () => document.querySelector('#properties [role=alert]')?.textContent ?? '';
@@ -114,6 +114,11 @@ const apart = async (tab) => {
   };
   await until(tab, pieces, (t) => t === '0,1,1,1', 'grid: then it is a group of plain lines on each plan');
   if (process.env.SHOT) await inked(tab, 'exploded');
+  // Restore (G10): one of its lines is picked, and it is the grid again.
+  await tab.click(...at);
+  await on(tab, send, { do: 'run', id: 'restore' });
+  await until(tab, pieces, (t) => t === '1', 'grid: Restore builds it again from its lines');
+  await on(tab, send, { do: 'undo' });
   await on(tab, send, { do: 'undo' });
   await until(tab, pieces, (t) => t === '1', 'grid: and one undo brings it back whole');
 };
@@ -167,7 +172,7 @@ const two = async (tab) => {
   });
   await tab.type('Barn');
   await tab.tabKey();
-  const names = () => JSON.parse(window.pad.pad.book()).grids.map((g) => g.name ?? 'Grid').join();
+  const names = () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted).map((g) => g.name ?? 'Grid').join();
   await until(tab, names, (n) => n === 'Grid,Barn', 'grid: a name is typed for that one alone');
   if (process.env.SHOT) await inked(tab, 'two');
   const asks = () => document.querySelector('#properties [title^="Delete"][title$=": asks first"]').click();
@@ -235,7 +240,7 @@ const window_ = async (tab) => {
   await foot(tab);
   await tab.click(...at);
   await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: chosen to be exploded');
-  await apart(tab);
+  await apart(tab, at);
   await two(tab);
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'mode', mode: '3d' });

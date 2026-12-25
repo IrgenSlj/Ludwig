@@ -80,3 +80,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   module from 832,559 to 840,369 B gzip, from 816 to 824 KiB. By function it is the new rule and its window; no code of the standard library came in.
 - **Raised (G8, 2026-12-25):** several grids, each by its name in the call, the window and the hand: from 840,369 to 844,502 B gzip, from 824 to 832 KiB.
   The grid's call grew most, by 1.2 KB before compression; no large piece of a library came in.
+- **Raised (G10, 2026-12-25):** Restore, for a grid and a copy of a block: from 846,075 to 853,497 B gzip, from 832 to 840 KiB. Two numbers written
+  with `{:.0}` had brought 9 KB more, the library's writing of decimals: whole numbers do without.

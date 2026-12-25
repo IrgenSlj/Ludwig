@@ -516,7 +516,9 @@ impl Pad {
         let within = |p: &Proposal| {
             let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
             let there = |e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id));
-            p.edits.iter().all(|e| there(e) || LUDWIG && of_a_grid(e, &p.edits))
+            p.edits
+                .iter()
+                .all(|e| there(e) || LUDWIG && (of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book)))
         };
         if self.proposal.as_ref().is_some_and(within) {
             return Ok(self.proposal.as_ref().expect("the call just answered"));
@@ -621,6 +623,14 @@ fn of_a_grid(edit: &Edit, edits: &[Edit]) -> bool {
         _ => None,
     });
     new && ties.next().is_some_and(|g| g.is_some_and(ended)) && ties.next().is_none()
+}
+
+/// Whether an edit takes such a mark off another sheet again, as the grid that it was of comes back (G10).
+fn back_to_a_grid(edit: &Edit, edits: &[Edit], book: &Book) -> bool {
+    let Edit::Delete { sheet, id } = edit else { return false };
+    let of = |group: &GroupId| book.grids.iter().any(|g| g.meta.deleted && g.meta.id == group.0);
+    let item = book.sheet(sheet).and_then(|s| s.item(id));
+    item.and_then(|i| i.tied.as_ref()).is_some_and(of) && edits.iter().any(|e| matches!(e, Edit::AddGrid { .. }))
 }
 
 /// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new

@@ -28,7 +28,7 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   starts where they are, and their window goes along to what it opens until their own hand is on the drawing (V166; `person_on` names the
   sheet that is open there). A change on a sheet they did not open themselves waits for their yes, unless their key says Never ask (V157, V204).
   A call edits the sheet it is made on. One thing goes further: a grid taken apart (`take_apart` with `grid`) leaves its lines
-  as new marks on every figure that showed them, and as a deletion it waits for the same yes.
+  as new marks on every figure that showed them, and as a deletion it waits for the same yes; `restore` takes them off again as the grid comes back.
 - **A label** (D1): the row `text` letters a text at a height, its first base line starting at a point or its box centred on
   one; with an `item` that label says something else. A character the lettering lacks is refused by name. A figure's
   label goes on the page that shows it, since a view shows no text.

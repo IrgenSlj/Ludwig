@@ -248,7 +248,7 @@ pub static DESIGN: Profile = Profile {
         &Group {
             id: "blocks",
             name: "Blocks",
-            rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::NAMED_VALUE, &l::TAKE_APART],
+            rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::NAMED_VALUE, &l::TAKE_APART, &l::RESTORE],
         },
         &Group {
             id: "annotate",
@@ -360,7 +360,7 @@ pub struct Offers {
 }
 
 pub static ON_DRAWN: Offers = Offers {
-    works: &[&l::JOIN, &s::GROUP, &s::UNGROUP, &l::TAKE_APART, &s::TO_FRONT, &s::TO_BACK],
+    works: &[&l::JOIN, &s::GROUP, &s::UNGROUP, &l::TAKE_APART, &l::RESTORE, &s::TO_FRONT, &s::TO_BACK],
     delete: &s::DELETE,
 };
 pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };

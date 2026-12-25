@@ -4,6 +4,7 @@ pub(crate) mod crossings;
 pub(crate) mod explode;
 mod hand;
 mod leads;
+pub(crate) mod restore;
 
 use crate::Command;
 use crate::fields;

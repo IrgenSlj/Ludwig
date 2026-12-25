@@ -97,7 +97,8 @@ fn every_command_works_on_what_was_selected_or_says_why_not() {
         assert_eq!(was.status.selected, 5);
         run(&mut r, e.id);
         let now = r.pad.chrome();
-        assert_eq!(now.current, e.id);
+        // Restore waits for nothing: where nothing was taken apart it says so and is put down.
+        assert_eq!(now.current, if e.id == "restore" { "select" } else { e.id });
         let told = now.notice.map(|n| n.seq) != was.notice.map(|n| n.seq) || now.talk.wants.contains("selected");
         if now.status.selected == 0 && !now.can_undo && !told {
             silent.insert(e.id);

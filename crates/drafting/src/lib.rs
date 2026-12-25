@@ -51,6 +51,7 @@ mod press;
 mod print_look;
 pub mod refs;
 mod region;
+mod restore;
 mod restyle;
 mod revolve;
 mod section;
@@ -96,7 +97,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 75] = [
+const COMMANDS: [Command; 76] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -172,6 +173,7 @@ const COMMANDS: [Command; 75] = [
     levels::COMMAND,
     grid::COMMAND,
     describe::COMMAND,
+    restore::COMMAND,
 ];
 
 /// Drafting catalogue entries for precise drawing and transforms.
@@ -184,3 +186,6 @@ pub static ENTRIES: [Entry; COMMANDS.len()] = {
     }
     entries
 };
+
+/// The kinds of things that [`restore`] builds again. One more is one more line here.
+pub(crate) static RESTORES: &[restore::Again] = &[grid::restore::again, block::restore::again];

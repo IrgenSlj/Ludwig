@@ -267,6 +267,8 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
   a column; `binds` takes all or none along, and `loose` of describe lets one solid or one of its places loose (V236).
   Explode (`TA`, `take_apart` with `grid`) ends it: each figure that showed it keeps its lines, circles and names as plain ones in one group, and
   nothing goes along with them; by hand a pick on its line tells so and a second pick does it, or the key in the foot of its window, which asks first.
+  Restore (`RS`, `restore`) makes a grid again of some of those lines, or a copy of a block of its lines, as they lie now: a line that was moved is
+  read at its new place, a deleted one is left out, a new name is kept, and the answer names what no longer fits. `grid` brings back a deleted one.
   Array stands a solid on every crossing of the grid it is nearest to (`crossings`), by hand its fifth way: one click.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
