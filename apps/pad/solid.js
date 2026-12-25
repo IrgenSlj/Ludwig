@@ -325,9 +325,10 @@ export class Solids {
     return len ? JSON.parse(new TextDecoder().decode(this.bytes(len))) : null;
   }
 
-  /** A person opened a book: it is first seen from its view called Home, if it keeps one. */
+  /** A person opened a book: it is first seen from its view called Home, if it keeps one. 3D may have read the one before. */
   opened() {
     this.anew = true;
+    this.changed();
   }
 
   follow() {

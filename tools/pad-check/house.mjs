@@ -8,7 +8,12 @@ import { on, ready, served, until, wait } from './page.mjs';
 const SOON = 4000;
 export let houseReport;
 
-const { url, browser, close } = await served();
+/** While it is set, the house's file is on its way: `held` ends when it may arrive. */
+let held = null;
+const { url, browser, close } = await served(async (name) => {
+  if (name === 'steel-house.mies') await held;
+  return false;
+});
 const names = () => JSON.parse(window.pad.pad.book()).sheets.map((s) => s.head.name);
 const parts = () => JSON.parse(window.pad.pad.book()).parts?.length ?? 0;
 const facts = () => document.getElementById('solid-facts').textContent;
@@ -66,6 +71,20 @@ try {
   await until(tab, () => document.querySelector('.view-key').textContent, (k) => k === 'Home', 'house: from the view called Home');
   check((await on(tab, () => document.title)).startsWith('Steel house'), 'house: the tab says what it is');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+
+  // A house that comes after 3D has read the empty drawing is seen too.
+  let arrive;
+  held = new Promise((ok) => (arrive = ok));
+  const slow = await browser.tab();
+  await slow.size(1200, 800);
+  await slow.open(address);
+  await until(slow, facts, (f) => /^No solids yet/.test(f), 'house: 3D stands before the house arrives');
+  held = null;
+  arrive();
+  await until(slow, facts, (f) => /^88 parts, all passed/.test(f), 'house: 3D shows a house that arrives late');
+  await until(slow, () => document.querySelector('.view-key').textContent, (k) => k === 'Home', 'house: a late one too is seen from Home');
+  await slow.close();
+  await on(tab, () => new Promise(requestAnimationFrame));
 
   // Looked at only, it is kept nowhere, so the next look is at the newest house; and the own drawing's window is its own.
   await wait(600);
