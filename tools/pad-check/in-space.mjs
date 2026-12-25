@@ -184,11 +184,17 @@ try {
   await until(tab, lit, (t) => t === '0,1,2,3', 'in space: and it takes every post');
   // The words come a frame later and move the key beside them.
   await until(tab, hint, (t) => t.startsWith('4 picked'), 'in space: and says how many');
-  const done = () => {
-    const key = [...document.querySelectorAll('#hint button')].find((b) => b.textContent === 'Done');
-    if (!key) return null;
-    const r = key.getBoundingClientRect();
-    return [r.x + r.width / 2, r.y + r.height / 2];
+  // Where it is once it lies still: at the same place two frames on.
+  const done = async () => {
+    const at = () => {
+      const key = [...document.querySelectorAll('#hint button')].find((b) => b.textContent === 'Done');
+      const r = key?.getBoundingClientRect();
+      return r && [r.x + r.width / 2, r.y + r.height / 2];
+    };
+    const was = at();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const is = at();
+    return was && is && was[0] === is[0] && was[1] === is[1] ? is : null;
   };
   const goes = await until(tab, done, Boolean, 'in space: a key on the screen goes on');
   if (goes) await tab.tap(...goes);
