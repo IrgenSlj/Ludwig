@@ -414,6 +414,10 @@ impl Tool for Drafter {
         }
     }
 
+    fn keeps(&self) -> bool {
+        self.live.as_ref().is_some_and(|live| live.points.len() > 1)
+    }
+
     fn closes(&self) -> bool {
         self.live.is_some()
     }

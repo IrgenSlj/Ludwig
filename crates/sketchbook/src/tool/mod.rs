@@ -114,6 +114,8 @@ pub enum Act {
     Text { text: String, width: Option<f64> },
     /// A number typed for what the tool measures itself now ([`talk::Step::Own`]): the radius about a centre picked.
     Measure(f64),
+    /// Several of them typed in one go, as they were typed ([`talk::Step::Each`]).
+    Steps(String),
     /// R: the next place is one of what is there, and the one after it what that has to match.
     Reference,
     /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
@@ -451,9 +453,14 @@ pub trait Tool {
         Outcome::clear()
     }
 
-    /// Whether the tool has something in progress that Enter keeps and Escape drops: a stroke, open vertices, a
+    /// Whether the tool has something in progress that Enter keeps and Escape drops: a stroke, one open point, a
     /// selection, a note being typed. Escape drops it before it takes away an instrument.
     fn busy(&self) -> bool {
+        false
+    }
+
+    /// Whether what is in progress is a whole thing as it stands, as a line of two points: Escape then ends the command and keeps it.
+    fn keeps(&self) -> bool {
         false
     }
 

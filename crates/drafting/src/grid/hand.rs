@@ -9,7 +9,7 @@ use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::grid::look::{self, HEIGHT};
-use ludwig_book::grid::{GridDef, GridLine, Row};
+use ludwig_book::grid::{self, GridDef, GridLine, Row};
 use ludwig_book::json;
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model::{Anchor, Book};
@@ -33,16 +33,20 @@ struct Layer {
     line: Option<u32>,
     /// What stands on a line stays.
     alone: bool,
+    /// The row that the last step went along, by its place in [`ROWS`], and where the pointer was: it goes on so while that rests.
+    way: Option<(usize, Point2)>,
 }
 
 pub(super) fn tool() -> Box<dyn Tool> {
     let (corner, over, line) = (None, Point2::default(), None);
-    hand(Layer { corner, over, times: Some(1.0), turned: 0.0, names: HEIGHT, line, alone: false })
+    hand(Layer { corner, over, times: Some(1.0), turned: 0.0, names: HEIGHT, line, alone: false, way: None })
 }
 
 /// A place that is typed, from the last line on or from where the line was, or picked, from the corner.
 enum To {
     On(f64),
+    /// Several from the last line on, each from that one, and their sum last.
+    Each(Vec<f64>),
     At(Point2),
 }
 
@@ -69,6 +73,13 @@ impl Layer {
         })
     }
 
+    /// The row that a step goes along: the way the pointer lies from the last crossing, until it moves on from where it was then.
+    fn along(&self, at: [f64; 2], last: [f64; 2], cx: &Cx) -> usize {
+        let rests = |p: Point2| self.over.distance(p) <= RESTS * cx.units_per_px;
+        let on = self.way.filter(|(_, p)| rests(*p)).map(|(i, _)| i);
+        on.unwrap_or(usize::from((at[1] - last[1]).abs() > (at[0] - last[0]).abs()))
+    }
+
     /// The grid with the lines of this step, or with the line taken where it goes.
     fn with(&self, mut def: GridDef, to: &To, cx: &Cx) -> Result<GridDef, &'static str> {
         let at = def.places(self.under(if let To::At(p) = to { *p } else { self.over }, cx)?);
@@ -76,20 +87,27 @@ impl Layer {
             let place = match to {
                 To::At(_) => at[i],
                 To::On(far) => line.place + far * (at[i] - line.place).signum(),
+                To::Each(_) => return Err("type how far that line goes, one number"),
             };
             let key = line.key;
             free(&def, ROWS[i], place)?;
             def.change(key, |l| l.place = place);
             return Ok(def);
         }
-        let last = ROWS.map(|row| def.row(row).last().map_or(0.0, |l| l.place));
-        // The way the pointer lies from the last crossing says which row.
-        let i = usize::from((at[1] - last[1]).abs() > (at[0] - last[0]).abs());
-        let step = if let To::On(step) = to { *step } else { at[i] - last[i] };
+        let last = crossing(&def);
+        let i = self.along(at, last, cx);
+        let one = match to {
+            To::On(step) => vec![*step],
+            To::At(_) => vec![at[i] - last[i]],
+            To::Each(all) => all.clone(),
+        };
+        let run = one.last().copied().unwrap_or(0.0);
         for n in 1..=self.times.map_or(1, |n| n as usize) {
-            let place = last[i] + step * n as f64;
-            free(&def, ROWS[i], place)?;
-            def.add_next(ROWS[i], place);
+            for step in &one {
+                let place = last[i] + (run * n as f64 - (run - step));
+                free(&def, ROWS[i], place)?;
+                def.add_next(ROWS[i], place);
+            }
         }
         Ok(def)
     }
@@ -117,10 +135,14 @@ impl Layer {
 
     fn make(&mut self, to: &To, cx: &mut Cx) -> Outcome {
         let Some(def) = self.def(cx) else { return Outcome::refusal("pick the corner of the grid first") };
+        let across = def.across.len();
         let def = match self.with(def, to, cx) {
             Ok(def) => def,
             Err(why) => return Outcome::refusal(why),
         };
+        if self.line.is_none() {
+            self.way = Some((usize::from(def.across.len() == across), self.over));
+        }
         self.forget();
         let edits = match cx.book.live_grid() {
             Some(grid) => moved(cx, grid, def, self.alone),
@@ -197,6 +219,10 @@ impl Steps for Layer {
                 Heard::Done(Outcome::commit(vec![Edit::SetGrid { id: grid.id(), def }]))
             }
             Act::Measure(step) => Heard::Done(self.make(&To::On(*step), cx)),
+            Act::Steps(text) => Heard::Done(match grid::steps(&text.replace(',', " ")) {
+                Some(places) => self.make(&To::Each(places[1..].to_vec()), cx),
+                None => Outcome::refusal("write steps in mm, such as 6000,6000,4500 or 3x6000"),
+            }),
             _ => Heard::Not,
         }
     }
@@ -230,7 +256,8 @@ impl Steps for Layer {
         } else {
             "Pick the corner of the grid"
         });
-        let talk = talk.step(Step::Own("Step"));
+        let several = self.line.is_none() && (there || self.begun());
+        let talk = talk.step(if several { Step::Each("Step") } else { Step::Own("Step") });
         let talk = talk.number(&["steps_across", "steps_up"], "Times", Number::count(self.times, 1));
         let talk = if there {
             talk
@@ -245,6 +272,11 @@ impl Steps for Layer {
     }
 }
 
+/// Where the last line of each row is.
+fn crossing(def: &GridDef) -> [f64; 2] {
+    ROWS.map(|row| def.row(row).last().map_or(0.0, |l| l.place))
+}
+
 /// Whether a line of the row can stand there.
 fn free(def: &GridDef, row: Row, place: f64) -> Result<(), &'static str> {
     let there = def.row(row).iter().any(|l| (l.place - place).abs() <= TOL.mm());
@@ -253,5 +285,7 @@ fn free(def: &GridDef, row: Row, place: f64) -> Result<(), &'static str> {
 
 const ROWS: [Row; 2] = [Row::Across, Row::Up];
 const NO_PLAN: &str = "the grid is laid on a floor plan";
+/// How far the pointer may stray and still rest, in px: what is laid may draw it to itself.
+const RESTS: f64 = 20.0;
 /// The most lines of one step.
 const MOST: f64 = 100.0;

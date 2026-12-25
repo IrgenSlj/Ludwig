@@ -97,17 +97,19 @@ fn a_triple_tap_closes_and_a_drag_adds_an_end_vertex() {
 }
 
 #[test]
-fn enter_keeps_the_line_and_escape_drops_it() {
+fn enter_and_escape_keep_the_line_and_escape_drops_a_first_point() {
     let mut r = Rig::new();
+    for (end, kept) in [("cancel", 1), ("finish", 2)] {
+        r.cmd(r#"{"do":"pick","tool":"line"}"#);
+        vertex(&mut r, 100.0, 100.0 * f64::from(kept));
+        vertex(&mut r, 200.0, 100.0 * f64::from(kept));
+        r.cmd(&format!(r#"{{"do":"{end}"}}"#));
+        assert_eq!(live(&r).len(), usize::try_from(kept).unwrap(), "{end}");
+    }
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
-    vertex(&mut r, 100.0, 100.0);
-    vertex(&mut r, 200.0, 100.0);
+    vertex(&mut r, 100.0, 300.0);
     r.cmd(r#"{"do":"cancel"}"#);
-    assert!(live(&r).is_empty());
-    vertex(&mut r, 100.0, 200.0);
-    vertex(&mut r, 200.0, 200.0);
-    r.cmd(r#"{"do":"finish"}"#);
-    assert_eq!(live(&r).len(), 1);
+    assert_eq!(live(&r).len(), 2, "one point is no line");
 }
 
 #[test]

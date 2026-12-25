@@ -68,6 +68,34 @@ fn a_polyline_goes_on_from_the_point_before() {
     assert_eq!(drawn(&r), Some(vec![]), "done, it is one step");
 }
 
+/// The owner, 2026-12-25: Esc halfway in a polyline ends the command and keeps what is drawn.
+#[test]
+fn escape_ends_a_polyline_and_keeps_it() {
+    let mut r = rig("polyline");
+    picks(&mut r, &[A, B, C]);
+    key(&mut r, "cancel");
+    assert_eq!((drawn(&r), r.pad.chrome().tool), (Some(vec![vec![A, B, C]]), "select"), "kept, and put down");
+    key(&mut r, "undo");
+    assert_eq!(drawn(&r), Some(vec![]), "it is one step");
+    take(&mut r, "polyline");
+    r.tap(A);
+    key(&mut r, "cancel");
+    assert_eq!((drawn(&r), r.pad.chrome().tool), (Some(vec![]), "polyline"), "a first point alone is nothing to keep");
+    take(&mut r, "line");
+    picks(&mut r, &[A, B, C]);
+    key(&mut r, "cancel");
+    assert_eq!((drawn(&r).map(|all| all.len()), r.pad.chrome().tool), (Some(2), "select"), "a line ends too");
+}
+
+#[test]
+fn escape_ends_a_smooth_curve_and_keeps_it() {
+    let mut r = rig("smooth_curve");
+    picks(&mut r, &[A, B, C]);
+    let before = r.drawn().len();
+    key(&mut r, "cancel");
+    assert_eq!((r.drawn().len(), r.pad.chrome().tool), (before + 1, "select"));
+}
+
 #[test]
 fn an_arc_of_a_polyline_is_taken_back_with_its_point() {
     let mut r = rig("polyline");

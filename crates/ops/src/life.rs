@@ -12,7 +12,7 @@
 //!   it repeats the last aid or operator.
 //! - A quick secondary click finishes the command in hand and leaves it: what is in progress is kept, then the
 //!   program rests in select. At rest the host starts [`Lifecycle::again`], whatever kind it is; so does Enter.
-//! - Esc drops what is in progress. With nothing in progress it removes the current aid, cancels the running
+//! - Esc drops what is in progress, or keeps it and ends the command when it is whole as it stands ([`Input::Stop`]). With nothing in progress it removes the current aid, cancels the running
 //!   operator, or puts the tool down: the program rests in select ([`REST`]). Esc never removes an aid that is
 //!   not current.
 //! - A tap on the pressed key of the tool in hand puts it down too ([`Input::Again`]), so a tool runs until Esc,
@@ -41,6 +41,8 @@ pub enum Input {
     Finish { busy: bool },
     /// Escape.
     Esc { busy: bool },
+    /// Escape while what is in progress is whole as it stands, such as a line of two points: it is kept, and the command ends.
+    Stop,
     /// An aid was taken off the desk by hand.
     Removed(Cmd),
     /// The running operator completed by itself.
@@ -172,6 +174,9 @@ impl Lifecycle {
             Input::Enter { busy } => self.enter(busy),
             Input::Finish { busy } => self.finish(busy),
             Input::Esc { busy } => self.esc(busy),
+            // Under an aid the line ends and the aid keeps its turn, so that the next Esc puts it away.
+            Input::Stop if self.current.life == Life::Tool => self.finish(true),
+            Input::Stop => Steps::one(Step::Keep),
             Input::Removed(aid) => self.removed(aid),
             Input::Done => {
                 self.current = self.tool;

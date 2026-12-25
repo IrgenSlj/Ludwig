@@ -43,6 +43,7 @@ With Select, a click on a line of the building's grid chooses all of the grid (a
 The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
 a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
 `after`); `row` with `after` adds the next line. The same shows while the grid's own command is in hand.
+By hand its steps go the way the pointer lies, and on that way until the pointer moves; `6000,6000,4500` or `3x6000` lays several in one go.
 
 **The layer commands** go by pointing: what is picked tells the layer, or its name is typed. With something picked they work at once; else they
 ask, each click adds, and Enter goes on. Layer alone (`LI`) hides the others, and the same again brings back what it changed, but for
@@ -70,7 +71,7 @@ one thing each, and `LS` shows and unlocks all. Each is one step to undo. They h
 - **A typed number wins (not built yet):** a value typed during a drag will replace the pointer's and give that exact result.
 - **Removing an aid:** its key again, or a double tap on its body. One aid lies on the desk at a time. The key of one that is out but
   out of sight brings it into view.
-- **Esc in turn:** with a line in progress and an aid current, the first Esc drops the line, the second puts the aid away, the third puts the tool down.
+- **Esc in turn:** with a line in progress and an aid current, the first Esc ends the line, the second puts the aid away, the third puts the tool down.
 - **The machine:** `ludwig_ops::Lifecycle` holds the tool in hand, the current command and the aids out. A host feeds it what the user did and carries out the steps it returns (keep, drop, hand, lay, remove, run). The pad runs it now; Ludwig's client will run the same machine (W4).
 - **By id:** the pad's command `{do:"run", id}` starts any command it hosts. Its chrome lists the keys of every hosted command as chord strings (`primary+shift+z`), and the client's keymap is a lookup in that list.
 
@@ -85,7 +86,7 @@ by hand in Sketch, a section hatch in Design). Art takes the exact one.
 | Mode | Groups |
 |---|---|
 | Sketch (pad) | Select: select, choose by, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Select: select, group, ungroup, bring to front, send to back · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, bar, loft, sweep, union, subtract, intersect, split, shell, rim, delete solid · Issue: sheets (SVG at N9, PDF at N10) |
+| Design (pad, Ludwig 2D) | Select: select, group, ungroup, bring to front, send to back · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, bar, loft, sweep, union, subtract, intersect, split, shell, rim, delete solid, grid · Issue: sheets (SVG at N9, PDF at N10) |
 | Art (pad) | Select · Draw: free line and the media, as in Sketch · Shapes: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve · Guides: construction line, scale rule, set squares, shape template, compass · Erase. What paints, cuts and glows joins as it is built (PLAN, group 8) |
 | 3D (Ludwig) | View: orbit, work plane · Shape: union, subtract, intersect, shell, rim, delete solid. The solids have the whole window, so a row that works on the drawing has no key here and its shortcut does not run; undo, redo, save, open, full screen and zoom do. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right. A group with nothing built does not show |
 

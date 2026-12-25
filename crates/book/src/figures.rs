@@ -8,7 +8,7 @@
 //! what is drawn is a switch of the view.
 
 use crate::cache::Derived;
-use crate::dash::{self, Piece};
+use crate::dash;
 use crate::frame::Frame;
 use crate::hit::Shape;
 use crate::model::{Anchor, Body, Book, Item, Sheet};
@@ -111,10 +111,8 @@ fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out
 }
 
 fn along(nodes: &[Node], dash: Dash, put: &mut impl FnMut([Point2; 2])) {
-    for piece in dash::split(nodes, dash) {
-        if let Piece::Run(run) = piece {
-            run.windows(2).for_each(|pair| put([pair[0].at, pair[1].at]));
-        }
+    for run in dash::seen(nodes, dash) {
+        run.windows(2).for_each(|pair| put([pair[0].at, pair[1].at]));
     }
 }
 

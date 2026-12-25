@@ -74,6 +74,22 @@ fn dashes_have_their_gaps_and_a_hidden_layer_nothing() {
     assert_eq!((long(&laid(false)), pieces(&laid(true)).len()), (1000.0, 0));
 }
 
+/// A dot is seen in 3D too, as a short stroke, and the pattern is wide enough to tell from a whole line (V240).
+#[test]
+fn dots_are_seen_in_3d() {
+    let line = |x: f64| straight((0.0, 0.0), (x, 0.0));
+    let runs = |dash, x| -> Vec<f64> {
+        let book = with(vec![on("side", "a", Pen { dash, ..Pen::default() }, line(x))]);
+        pieces(&book).iter().map(|q| (q.ends[1] - q.ends[0]).length()).collect()
+    };
+    let mixed = runs(Dash::DashDot, 1000.0);
+    assert!(mixed.len() > 4 && (mixed[0] / mixed[1] - 8.0).abs() < 1e-6, "a dash, then a dot: {mixed:?}");
+    let dots = runs(Dash::Dotted, 1000.0);
+    assert!(dots.len() > 4 && dots.iter().all(|d| (d - mixed[1]).abs() < 1e-6), "{dots:?}");
+    // A short line is broken as well.
+    assert!(runs(Dash::Dashed, 4.0 * mixed[1]).len() > 1);
+}
+
 /// A block is seen where its copies lie, and stands nowhere itself.
 #[test]
 fn a_block_stands_where_it_is_copied() {

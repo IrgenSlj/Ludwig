@@ -283,7 +283,7 @@ impl Pad {
         self.profile().on_drawing() || self.group_of(self.entry).is_some()
     }
 
-    /// Escape. With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
+    /// Escape. A line half drawn ends there and stays (V244). With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
@@ -304,7 +304,8 @@ impl Pad {
         if self.lets_go() || !on {
             return;
         }
-        let steps = self.life.step(Input::Esc { busy: self.tool.busy() });
+        let busy = self.tool.busy();
+        let steps = self.life.step(if self.tool.keeps() { Input::Stop } else { Input::Esc { busy } });
         let _ = self.carry(steps, None, "");
     }
 

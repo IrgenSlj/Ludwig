@@ -305,6 +305,7 @@ DRAWN = {
     "circle": ('<circle cx="12" cy="12" r="8.5"/>' f'<path d="M12 12l6-6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
     # An ellipse with its two axes in the accent; a curve through its points.
     "ellipse": ('<ellipse cx="12" cy="12" rx="10" ry="6"/>' f'<path d="M12 12h10M12 12V6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
+    "grid": ('<path d="M8.5 7.5V22M17.5 7.5V22M3 12.5h19M3 18.5h19"/>' f'<circle cx="8.5" cy="4.6" r="2.7"{ACT}/><circle cx="17.5" cy="4.6" r="2.7"{ACT}/>', INK),
     "smooth_curve": (
         '<path d="M3 17C5 8 8.5 5.5 11 10.5C13.5 15.5 16.5 20 21 8"/>'
         f'<circle cx="3" cy="17" r="1.25"{ACT} fill="currentColor"/><circle cx="11" cy="10.5" r="1.25"{ACT} fill="currentColor"/><circle cx="21" cy="8" r="1.25"{ACT} fill="currentColor"/>',
@@ -470,7 +471,7 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "bar", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
 
 

@@ -88,7 +88,26 @@ pub fn split(nodes: &[Node], dash: Dash) -> Vec<Piece> {
 
 /// [`split`] for a stretch that begins `before` along a line of the measure `whole`: the pattern goes on over a cut.
 pub(crate) fn split_from(nodes: &[Node], dash: Dash, before: f64, whole: Measure) -> Vec<Piece> {
-    let steps = steps(dash);
+    cut(nodes, steps(dash), before, whole)
+}
+
+/// How many times its width a line's pattern is laid by in 3D, where lines are a pixel wide whatever their pen: a house on a
+/// screen shows a fine line's dashes so.
+const FAR: f64 = 4.0;
+
+/// The runs of a broken line as 3D shows them, each a centreline: a dot is a short run, and a short line keeps two turns of
+/// its pattern at least, where its own length has them.
+pub(crate) fn seen(nodes: &[Node], dash: Dash) -> Vec<Vec<Node>> {
+    let whole = Measure::of(nodes);
+    let steps: Vec<Step> = steps(dash).iter().map(|&s| if let Step::Dot = s { Step::On(1.0) } else { s }).collect();
+    let period =
+        whole.width * steps.iter().map(|s| if let Step::On(l) | Step::Off(l) = s { *l } else { 0.0 }).sum::<f64>();
+    let width = whole.width * (whole.length / (2.0 * period)).clamp(1.0, FAR);
+    let runs = cut(nodes, &steps, 0.0, Measure { width, ..whole });
+    runs.into_iter().filter_map(|p| if let Piece::Run(run) = p { Some(run) } else { None }).collect()
+}
+
+fn cut(nodes: &[Node], steps: &[Step], before: f64, whole: Measure) -> Vec<Piece> {
     let w = whole.width;
     let long = |s: Step| if let Step::On(l) | Step::Off(l) = s { l * w } else { 0.0 };
     let period: f64 = steps.iter().map(|&s| long(s)).sum();

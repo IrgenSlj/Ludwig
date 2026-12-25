@@ -432,7 +432,7 @@ impl Tool for Select {
                 self.prune(cx);
                 self.show(cx)
             }
-            Act::Text { .. } | Act::Close | Act::Reference | Act::Measure(_) => Outcome::default(),
+            Act::Text { .. } | Act::Close | Act::Reference | Act::Measure(_) | Act::Steps(_) => Outcome::default(),
         }
     }
 

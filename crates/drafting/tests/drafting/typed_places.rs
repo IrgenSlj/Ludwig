@@ -119,8 +119,11 @@ fn a_typed_place_is_a_tap_there_for_every_tool() {
                 let (mut hand, mut line) = (ready(mode, e.id, way), ready(mode, e.id, way));
                 let mut shown = hand.pad.chrome();
                 for (i, at) in places.iter().enumerate() {
-                    // It has ended, or waits for words now.
-                    if shown.line.is_some_and(|l| l.command.is_none()) || shown.talk.wants.is_empty() {
+                    // It has ended, or waits for words now; or numbers with commas are the grid's next steps (V240).
+                    if e.id == "grid" && i > 0
+                        || shown.line.is_some_and(|l| l.command.is_none())
+                        || shown.talk.wants.is_empty()
+                    {
                         break;
                     }
                     let at = hand.tap(p(at.0, at.1));

@@ -12,6 +12,8 @@ export const NOTE_LINE = 1.3;
 const BASELINE = 1.0;
 /** The finest line drawn, CSS px; finer ones are drawn this wide and fainter. */
 const HAIRLINE = 0.6;
+/** The finest width a broken line's pattern is laid by, CSS px. */
+const FINE = 1.5;
 
 export function css(rgba) {
   return '#' + (rgba >>> 0).toString(16).padStart(8, '0');
@@ -126,6 +128,13 @@ function endless(g, { at: [x, y], along: [u, v], both, colour }, px) {
   g.restore();
 }
 
+/** A broken line's pattern: in the widths of its pen, and on a line finer than FINE px as if that were its width, with a dot
+ * as long; else its dots and then its dashes run together to a grey line far out. */
+function pattern({ dash, width }, px) {
+  const least = FINE * px;
+  return width >= least ? dash : dash.map((l, i) => (l || i % 2 ? (l * least) / width : least));
+}
+
 /** Draws built parts under the current transform; `px` is one CSS px in its units; `pictures` has the bitmaps of
  * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside. */
 export function draw(g, parts, px, pictures, outline) {
@@ -170,7 +179,7 @@ export function draw(g, parts, px, pictures, outline) {
         g.lineWidth = p.width;
         g.lineCap = 'round';
         g.lineJoin = 'round';
-        g.setLineDash(p.dash);
+        g.setLineDash(pattern(p, px));
         g.stroke(p.path);
         g.restore();
         break;

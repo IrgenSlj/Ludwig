@@ -139,6 +139,19 @@ fn a_picked_thing_shows_its_own_values_and_they_change_it_alone() {
 }
 
 #[test]
+fn escape_keeps_a_line_that_is_whole_before_it_takes_the_instrument() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    vertex(&mut r, 100.0, 100.0);
+    vertex(&mut r, 300.0, 100.0);
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((turn(&r), lines(&r)), (("line", "rule", vec!["rule"]), 1), "the line ends and stays");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((turn(&r), lines(&r)), (("line", "line", vec![]), 1), "then the rule goes");
+}
+
+#[test]
 fn escape_drops_the_line_in_progress_before_the_instrument() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"line"}"#);

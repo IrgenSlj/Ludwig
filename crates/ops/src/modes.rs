@@ -200,6 +200,7 @@ static SOLIDS: &[&C] = &[
     &l::SHELL,
     &l::RIM,
     &l::DELETE_SOLID,
+    &l::GRID,
 ];
 
 /// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.

@@ -48,6 +48,22 @@ const inked = async (tab, name) => {
   }, shot);
 };
 
+/** How long, in px, the pieces of the line through the second letter are, between the first two numbers. */
+const pieces = async (tab) => {
+  await wait(300);
+  return on(tab, async (shot) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${shot}`)).blob());
+    const flat = new OffscreenCanvas(image.width, image.height).getContext('2d');
+    flat.drawImage(image, 0, 0);
+    const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
+    const at = (x, y) => [a * x + c * y + e, b * x + d * y + f];
+    const [[from, y], [to]] = [at(400, 5000), at(5600, 5000)];
+    const wide = Math.floor(to - from), { data } = flat.getImageData(from, y - 2, wide, 5);
+    const ink = Array.from({ length: wide }, (_, x) => [0, 1, 2, 3, 4].some((v) => data[4 * (v * wide + x)] < 225));
+    return ink.map((on) => (on ? '-' : ' ')).join('').split(/ +/).map((run) => run.length).slice(1, -1);
+  }, await tab.shot());
+};
+
 /** On a plan a click on a line of the grid chooses it, and the properties window tells and changes it line by line (G7). */
 const window_ = async (tab) => {
   await on(tab, send, { do: 'mode', mode: 'design' });
@@ -92,6 +108,10 @@ try {
   await on(tab, send, { do: 'home' });
   const laid = await inked(tab, 'laid');
   check(laid > bare + 300, `grid: a plan shows it: ${bare} px drawn, then ${laid}`);
+  // Dash and dot by turns, on a line finer than a px as well (V240).
+  const runs = await pieces(tab);
+  const mixed = runs.length > 4 && runs.every((l, i) => (l > 8) === (runs[0] > 8 === (i % 2 === 0)) && l > 0);
+  check(mixed, `grid: its lines are dash and dot by turns: ${runs}`);
   await on(tab, send, { do: 'mode', mode: '3d' });
   await until(tab, lines, (n) => n > 100, 'grid: 3D shows it');
   // Its keys stand beside it, and one changes what is laid.

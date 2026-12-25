@@ -138,9 +138,10 @@ impl Pad {
         self.own_mode().is_none_or(|own| own.has(row) && first())
     }
 
-    /// Whether what makes a solid can be seen, or the row makes none.
+    /// Whether the program has 3D to see a solid or the building's grid in, or the row makes neither.
     pub(super) fn seen(&self, row: &CommandSpec) -> bool {
-        row.family != Family::Solid || self.program.modes.contains(&Mode::Solid)
+        (row.family != Family::Solid && *row != ludwig_ops::table::ludwig::GRID)
+            || self.program.modes.contains(&Mode::Solid)
     }
 
     /// Whether a row runs in the mode by its key.
