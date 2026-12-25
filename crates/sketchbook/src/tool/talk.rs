@@ -38,7 +38,8 @@ pub struct Tap {
 
 /// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
 /// has a key beside the words already.
-const KEYS: [(&str, Option<Tap>); 9] = [
+const KEYS: [(&str, Option<Tap>); 10] = [
+    ("P ", Some(Tap { name: "Previous", sends: "previous" })),
     ("Enter ", Some(Tap { name: "Done", sends: "finish" })),
     ("right click ", Some(Tap { name: "Done", sends: "finish" })),
     ("Esc cancels", Some(Tap { name: "Cancel", sends: "cancel" })),
@@ -153,6 +154,11 @@ impl Number {
 pub type Word = (usize, Option<usize>);
 
 impl Talk {
+    /// So many things are picked for the command in hand, which asks for more until Enter.
+    pub(crate) fn picked(n: usize) -> Self {
+        Self::new(format!("{n} picked · pick more, or Enter goes on"))
+    }
+
     pub fn new(wants: impl Into<Cow<'static, str>>) -> Self {
         Self { wants: wants.into(), ..Self::default() }
     }
@@ -340,7 +346,7 @@ impl ToJson for Sent {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         match self.0 {
-            "close" => o.field("do", &"run").field("id", &self.0),
+            "close" | "previous" => o.field("do", &"run").field("id", &self.0),
             own => o.field("do", &own),
         };
     }

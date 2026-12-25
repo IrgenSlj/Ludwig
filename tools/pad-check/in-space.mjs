@@ -75,7 +75,9 @@ try {
     await on(tab, send, { do: 'run', id: tool });
     const px = await until(tab, post, Boolean, `in space: post ${place} is in sight`, place);
     await tab.click(...px);
-    await until(tab, hint, (t) => t.includes('hold it by'), `in space: a click on a post is what ${tool} waits for`);
+    await until(tab, hint, (t) => t.startsWith('1 picked'), `in space: a click on a post is what ${tool} waits for`);
+    await tab.key('Enter');
+    await until(tab, hint, (t) => t.includes('hold it by'), `in space: Enter goes on to where ${tool} holds it`);
   };
 
   await take('move', 1);
@@ -102,6 +104,24 @@ try {
   await at([6000, 0, 3000]);
   await until(tab, stands, (t) => t === '0,0,0 2000,0,0 4000,0,0 6000,0,0 6000,0,3000', 'in space: a copy stands on the post');
   await on(tab, send, { do: 'undo' });
+
+  // Two posts, brought back by P for the next command; and one that was picked before it goes in at once.
+  await on(tab, send, { do: 'run', id: 'move' });
+  for (const place of [1, 2]) await tab.click(...(await on(tab, post, place)));
+  await until(tab, hint, (t) => t.startsWith('2 picked'), 'in space: two posts are picked for one Move');
+  await tab.key('Enter');
+  await tab.key('Escape');
+  await on(tab, () => window.pad.solids.unpick());
+  await on(tab, send, { do: 'run', id: 'copy' });
+  await tab.key('p');
+  await tab.key('Enter'); // the command line is open
+  await until(tab, hint, (t) => t.startsWith('2 picked'), 'in space: P brings both back');
+  await tab.key('Escape');
+  await tab.click(...(await on(tab, post, 2)));
+  await on(tab, send, { do: 'run', id: 'move' });
+  await until(tab, hint, (t) => t.includes('hold it by'), 'in space: a post picked before is what Move takes');
+  await tab.key('Escape');
+  await on(tab, () => window.pad.solids.unpick());
 
   await on(tab, send, { do: 'run', id: 'bar' });
   await at([0, 0, 3000]);

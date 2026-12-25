@@ -395,6 +395,10 @@ impl Steps for Transform {
         self.items.clone()
     }
 
+    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        self.solid().then(|| self.parts.clone())
+    }
+
     /// The motions that solids go through, once one is picked in 3D: with only lines picked on the drawing a click there still
     /// says which of their solids is meant.
     fn aims(&self) -> bool {

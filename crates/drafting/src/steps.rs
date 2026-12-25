@@ -9,8 +9,9 @@ use crate::refs::{CurveRef, Curves, Ref};
 use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
 use ludwig_book::model;
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::paint::{self, Part};
+use ludwig_book::places::PlaceId;
 use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
@@ -130,6 +131,11 @@ pub(crate) trait Steps {
 
     fn status(&self) -> Status {
         Status::default()
+    }
+
+    /// The solids in hand ([`Tool::solids`]).
+    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        None
     }
 
     /// Whether its next step is a place in a 3D view too.
@@ -270,6 +276,10 @@ impl<T: Steps> Tool for Hand<T> {
 
     fn latching(&self) -> bool {
         false
+    }
+
+    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        self.steps.solids()
     }
 
     fn aims(&self) -> bool {

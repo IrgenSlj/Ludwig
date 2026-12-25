@@ -26,6 +26,10 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
 /// In 2D these letters are the drawing tools'.
 const IN_3D: &[Mode] = &[Mode::Solid];
 
+/// P, while a command asks what it works on: the things of the command before.
+pub static PREVIOUS: C = C::new("previous", "Previous selection", F::Change, T::Look, L::Instant)
+    .keys(&[Key::canvas("p").in_hand()])
+    .words("last again same things");
 /// Turns the solids on the screen, as a drag does: `orbit 30`, or `orbit 30,15` to rise too, in degrees.
 pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Instant)
     .alias("O")
@@ -283,6 +287,7 @@ pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Insta
 pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant).alias("PAD");
 
 pub static ROWS: &[&C] = &[
+    &PREVIOUS,
     &ORBIT,
     &VIEW,
     &WORK_PLANE,

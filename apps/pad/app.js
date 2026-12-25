@@ -344,6 +344,7 @@ async function main() {
       keys = s.keys;
       solids.wait(Boolean(s.zooming));
       solids.aim(Boolean(s.aims));
+      solids.lets(Boolean(s.solid));
       windows?.render(s); // before the keys are placed: 3D shows fewer
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));

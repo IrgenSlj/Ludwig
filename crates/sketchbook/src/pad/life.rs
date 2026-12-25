@@ -2,10 +2,11 @@
 //! module carries out its steps on the pad: keep or drop what the tool has in progress, take a tool in hand, lay
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
+use super::gather::PREVIOUS;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
 use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
-use crate::tool::{Act, Outcome, Select, Tool};
+use crate::tool::{Act, Outcome, Tool};
 use ludwig_book::model::{ItemId, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
@@ -62,7 +63,8 @@ static INSTANTS: [Instant; 27] = [
 
 /// Those, and the other ways of Zoom.
 fn instants() -> impl Iterator<Item = &'static Instant> {
-    INSTANTS.iter().chain(WAYS.iter().map(|(_, way)| way).filter(|(c, _)| **c != s::ZOOM_SELECTION))
+    let ways = WAYS.iter().map(|(_, way)| way).filter(|(c, _)| **c != s::ZOOM_SELECTION);
+    INSTANTS.iter().chain(ways).chain(PREVIOUS)
 }
 
 /// What a program's row does by hand with nothing said beside it.
@@ -140,43 +142,6 @@ impl Pad {
         let (cmd, _) = instants().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
         let steps = self.life.step(Input::Start(cmd));
         self.carry(steps, None, key)
-    }
-
-    /// Whether an entry's command has what it works on picked, when it starts with nothing selected.
-    fn gathers(entry: &Entry) -> bool {
-        LUDWIG && entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
-    }
-
-    /// The command in hand goes on with what was picked for it, when it waits for that and something is.
-    fn go_on(&mut self) -> bool {
-        if !LUDWIG || !self.gathering || self.tool.selection().is_empty() {
-            return false;
-        }
-        let items = self.tool.selection();
-        let Some(tool) = self.entry.make() else { return false };
-        self.swap(self.entry, tool, items);
-        self.recall();
-        self.surface();
-        true
-    }
-
-    /// A solid picked in 3D is what the command in hand waits for, where it takes solids: it goes on with that one.
-    pub(super) fn takes_solid(&mut self, act: &Act) -> bool {
-        if !LUDWIG || !self.gathering {
-            return false;
-        }
-        let Some(tool) = self.entry.make() else { return false };
-        let waits = self.swap(self.entry, tool, Vec::new());
-        let out = self.tell(act);
-        let takes = !self.tool.selection().is_empty();
-        if takes {
-            self.apply(out);
-            self.recall();
-        } else {
-            self.swap(self.entry, waits, Vec::new());
-            self.gathering = true;
-        }
-        takes
     }
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
@@ -373,10 +338,7 @@ impl Pad {
                         .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
                     if let Some((e, op)) = e.and_then(|e| Some((e, e.make()?))) {
                         let was = self.entry;
-                        let bare = handed.is_empty() && Self::gathers(e);
-                        let op = if bare { Box::new(Select::for_command()) } else { op };
-                        let under = self.swap(e, op, std::mem::take(&mut handed));
-                        self.gathering = bare;
+                        let under = self.begin(e, op, std::mem::take(&mut handed));
                         self.recall();
                         self.beneath.get_or_insert((was, under));
                     }
@@ -389,7 +351,8 @@ impl Pad {
     }
 
     /// Puts `tool` in hand for `entry` with the selection `items`, and returns the tool it replaces.
-    fn swap(&mut self, entry: &'static Entry, tool: Box<dyn Tool>, items: Vec<ItemId>) -> Box<dyn Tool> {
+    pub(super) fn swap(&mut self, entry: &'static Entry, tool: Box<dyn Tool>, items: Vec<ItemId>) -> Box<dyn Tool> {
+        self.keep_things();
         // What the tool going down drew goes with it (edit paper's handles after Esc).
         self.apply(Outcome::clear());
         self.values_home();
@@ -411,7 +374,8 @@ impl Pad {
             return;
         }
         if let Some((entry, tool)) = self.beneath.take() {
-            let items = self.tool.selection();
+            // The outlines of solids were never selected.
+            let items = if self.holds_solids() { Vec::new() } else { self.tool.selection() };
             self.swap(entry, tool, items);
         }
     }

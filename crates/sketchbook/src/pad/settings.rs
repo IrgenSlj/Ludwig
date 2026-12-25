@@ -71,7 +71,8 @@ impl Pad {
             return Talk::new(WANTS);
         }
         let solids = !self.profile().on_drawing();
-        let talk = self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
+        let own = || self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
+        let talk = self.offers_previous(self.gathers_solids().unwrap_or_else(own));
         if self.places.hand() == Pointer::Touch { talk.by_finger() } else { talk }
     }
 

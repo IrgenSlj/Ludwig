@@ -42,6 +42,7 @@ mod command;
 mod desk;
 mod display;
 mod envelope;
+mod gather;
 mod group;
 mod layers;
 mod life;
@@ -178,6 +179,8 @@ pub struct Pad {
     beneath: Option<(&'static Entry, Box<dyn Tool>)>,
     /// The operator in hand waits for what it works on: the select tool picks it.
     gathering: bool,
+    /// What the last command worked on, for P.
+    things: gather::Things,
     catalogue: Catalogue,
     /// Which command has the turn and which instruments are out (`ludwig_ops::life`).
     life: ludwig_ops::Lifecycle,
@@ -299,6 +302,7 @@ impl Pad {
             entry,
             beneath: None,
             gathering: false,
+            things: gather::Things::default(),
             catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
@@ -556,6 +560,11 @@ impl Pad {
     }
 
     fn run(&mut self, ev: Option<&Event>, aim: Aim) -> Outcome {
+        // On a drawing a click says where the solids in hand go: no more of them are asked for.
+        if self.gathering && self.tool.aims() && matches!(ev, Some(Event::Begin { .. })) {
+            self.gathering = false;
+            self.changed.chrome = true;
+        }
         let guide = self.guide();
         let edge_ink = self.edge_ink();
         let stabilization = if self.held() { None } else { self.stabilization };
@@ -582,10 +591,15 @@ impl Pad {
         if let Some(why) = self.blocked() {
             return self.refuse(why);
         }
-        if matches!(act, Act::Part(..)) && self.takes_solid(act) {
+        let picks = matches!(act, Act::Part(..));
+        if picks && self.takes_solid(act) {
             return;
         }
+        let first = picks && !self.holds_solids();
         let out = self.tell(act);
+        if first {
+            self.asks_more();
+        }
         self.apply(out);
         if matches!(act, Act::Cycle) {
             self.recall_numbers();
@@ -628,6 +642,9 @@ impl Pad {
         // Only the operator whose turn it is ends itself: one put down as another starts leaves the turn as it is.
         if out.done && self.entry.cmd.life == ludwig_ops::Life::Operator && self.life.current() == self.entry.cmd {
             self.life.step(ludwig_ops::Input::Done);
+            if self.holds_solids() {
+                self.picked = None;
+            }
             self.surface();
         }
     }

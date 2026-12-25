@@ -804,6 +804,14 @@ export class Solids {
     this.pick(null);
   }
 
+  /** The session says whether a solid is still picked: a command that is done lets it go. */
+  lets(picked) {
+    if (picked || !this.picked) return;
+    this.picked = null;
+    this.tell();
+    this.again();
+  }
+
   /** What the picked part clashes with, and what stands nearest to it. */
   beside({ part, place }) {
     const i = this.rows.findIndex((r) => r.id === part);

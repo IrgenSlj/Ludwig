@@ -6,7 +6,7 @@
 # that folder over http to run them (Ludwig 2D: ?program=ludwig).
 set -eu
 cd "$(dirname "$0")/.."
-out=target/wasm32-unknown-unknown/wasm
+out=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/wasm
 # The wasm profile strips debug info, so the linker can remove padding from relocated LEB encodings.
 build() {
   cargo rustc --target wasm32-unknown-unknown --profile wasm --locked "$@" -- -C link-arg=--compress-relocations

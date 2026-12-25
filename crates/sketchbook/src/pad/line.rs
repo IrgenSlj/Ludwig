@@ -302,6 +302,13 @@ impl Pad {
             return Ok(());
         }
         self.zoom_ends();
+        if self.previous_typed(text) {
+            let before = self.last_notice();
+            self.run_id(l::PREVIOUS.id, "")?;
+            let done = self.done(l::PREVIOUS.name, before);
+            self.line.answer(text, done);
+            return Ok(());
+        }
         if let Some(answer) = self.rest_of_place(text) {
             self.line.answer(text, answer);
             return Ok(());

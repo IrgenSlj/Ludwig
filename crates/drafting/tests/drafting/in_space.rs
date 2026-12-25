@@ -49,6 +49,16 @@ fn pick(r: &mut Rig, place: u32) {
     r.cmd(&format!(r#"{{"do":"part","part":"{post}","place":{place}}}"#));
 }
 
+/// Picks the solid at this place, and Enter: no more are asked for.
+fn take(r: &mut Rig, place: u32) {
+    pick(r, place);
+    enter(r);
+}
+
+fn enter(r: &mut Rig) {
+    r.cmd(r#"{"do":"finish"}"#);
+}
+
 /// The pointer over the view from high at the south, aslant, where the line of sight comes through this point.
 fn sight(r: &mut Rig, through: [f64; 3], caught: bool, take: bool) {
     let [x, y, z] = through;
@@ -77,7 +87,7 @@ fn one_post_moves_where_the_view_says() {
     let mut r = posts();
     run(&mut r, "move");
     assert!(!r.pad.chrome().aims, "what to move is picked first");
-    pick(&mut r, 2);
+    take(&mut r, 2);
     assert!(r.pad.chrome().aims);
     tap(&mut r, [5000.0, 5000.0, 0.0]);
     // A point 400 over the plan, seen along (0, -0.6, 0.8): the line comes down 300 further to the back.
@@ -96,6 +106,8 @@ fn with_only_lines_picked_on_the_drawing_a_click_in_3d_says_which_solid() {
     run(&mut r, "move");
     assert!(!r.pad.chrome().aims);
     pick(&mut r, 1);
+    assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
+    enter(&mut r);
     assert!(r.pad.chrome().aims);
 }
 
@@ -103,7 +115,7 @@ fn with_only_lines_picked_on_the_drawing_a_click_in_3d_says_which_solid() {
 fn from_corner_to_corner_it_is_lifted() {
     let mut r = posts();
     run(&mut r, "move");
-    pick(&mut r, 1);
+    take(&mut r, 1);
     corner(&mut r, [4000.0, 0.0, 0.0]);
     corner(&mut r, [4000.0, 0.0, 500.0]);
     assert_eq!(stands(&r), [[0, 0, 0], [1000, 0, 500], [2000, 0, 0], [3000, 0, 0]], "straight up, and it alone");
@@ -113,7 +125,7 @@ fn from_corner_to_corner_it_is_lifted() {
 fn from_a_corner_on_it_goes_on_at_that_height() {
     let mut r = posts();
     run(&mut r, "move");
-    pick(&mut r, 1);
+    take(&mut r, 1);
     corner(&mut r, [4000.0, 0.0, 500.0]);
     tap(&mut r, [4000.0, 700.0, 500.0]);
     assert_eq!(stands(&r)[1], [1000, 700, 0]);
@@ -123,7 +135,7 @@ fn from_a_corner_on_it_goes_on_at_that_height() {
 fn a_copy_goes_up_too_and_is_one_more_place_of_the_same() {
     let mut r = posts();
     run(&mut r, "copy");
-    pick(&mut r, 3);
+    take(&mut r, 3);
     corner(&mut r, [6000.0, 0.0, 0.0]);
     corner(&mut r, [6000.0, 0.0, 500.0]);
     assert_eq!(stands(&r), [[0, 0, 0], [1000, 0, 0], [2000, 0, 0], [3000, 0, 0], [3000, 0, 500]]);
@@ -158,7 +170,7 @@ fn what_goes_shows_in_the_model_before_it_is_kept() {
     let mut r = posts();
     run(&mut r, "move");
     assert!(r.pad.space().is_empty());
-    pick(&mut r, 2);
+    take(&mut r, 2);
     corner(&mut r, [5000.0, 0.0, 0.0]);
     sight(&mut r, [5000.0, 0.0, 500.0], true, false);
     let high = |r: &Rig| {
@@ -188,7 +200,7 @@ fn a_figure_seen_from_its_edge_takes_no_place_and_says_so() {
 fn a_drawing_says_nothing_of_a_height() {
     let mut r = posts();
     run(&mut r, "move");
-    pick(&mut r, 2);
+    take(&mut r, 2);
     corner(&mut r, [5000.0, 0.0, 500.0]);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     run(&mut r, "move");
@@ -196,4 +208,84 @@ fn a_drawing_says_nothing_of_a_height() {
     r.pick(Point2::new(5000.0, 5000.0));
     r.pick(Point2::new(5000.0, 5500.0));
     assert_eq!(stands(&r)[2], [2000, 500, 0]);
+}
+
+fn wants(r: &Rig) -> String {
+    r.pad.chrome().talk.wants.into_owned()
+}
+
+#[test]
+fn solids_are_picked_until_enter_and_only_then_a_click_is_a_place() {
+    let mut r = posts();
+    run(&mut r, "move");
+    for place in [1, 2, 0, 0] {
+        pick(&mut r, place);
+        assert!(!r.pad.chrome().aims, "a click picks one more");
+    }
+    assert!(wants(&r).starts_with("2 picked"), "picked again it is let go: {}", wants(&r));
+    enter(&mut r);
+    assert!(r.pad.chrome().aims && wants(&r).contains("hold it by"), "{}", wants(&r));
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r), [[0, 0, 0], [1000, 0, 500], [2000, 0, 500], [3000, 0, 0]]);
+}
+
+#[test]
+fn a_solid_picked_before_the_command_goes_straight_to_the_places() {
+    let mut r = posts();
+    pick(&mut r, 2);
+    run(&mut r, "move");
+    assert!(r.pad.chrome().aims);
+    corner(&mut r, [5000.0, 0.0, 0.0]);
+    corner(&mut r, [5000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r)[2], [2000, 0, 500]);
+    // Done, it lets the solid go, and selects no line in its place: the next command asks.
+    assert!(!r.pad.chrome().solid);
+    assert_eq!(r.pad.chrome().status.selected, 0);
+    run(&mut r, "move");
+    assert!(!r.pad.chrome().aims && wants(&r).starts_with("Pick"), "{}", wants(&r));
+    pick(&mut r, 3);
+    assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
+}
+
+#[test]
+fn p_brings_back_the_solids_of_the_command_before() {
+    let mut r = posts();
+    let p = |r: &Rig| r.pad.chrome().keys.iter().find(|k| k.chord == "p").map(|k| k.id);
+    run(&mut r, "move");
+    assert_eq!(p(&r), Some("previous"));
+    run(&mut r, "previous");
+    assert!(notice(&mut r).contains("nothing was picked before"), "{}", notice(&mut r));
+    pick(&mut r, 1);
+    take(&mut r, 2);
+    assert_ne!(p(&r), Some("previous"), "only while things are asked for");
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    run(&mut r, "copy");
+    assert!(wants(&r).ends_with("P the last ones"), "{}", wants(&r));
+    pick(&mut r, 1);
+    r.cmd(r#"{"do":"typed","text":"p"}"#);
+    assert!(wants(&r).starts_with("2 picked"), "the one that is picked already stays: {}", wants(&r));
+    enter(&mut r);
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r)[4..], [[1000, 0, 1000], [2000, 0, 1000]]);
+}
+
+#[test]
+fn p_brings_back_the_lines_of_the_command_before() {
+    let mut r = posts();
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    run(&mut r, "select");
+    r.pick(Point2::new(3050.0, 0.0));
+    assert_eq!(r.pad.chrome().status.selected, 1);
+    run(&mut r, "move");
+    r.pick(Point2::new(3000.0, 0.0));
+    r.pick(Point2::new(3000.0, 900.0));
+    run(&mut r, "select");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(r.pad.chrome().status.selected, 0);
+    run(&mut r, "rotate");
+    run(&mut r, "previous");
+    assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
 }

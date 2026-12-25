@@ -64,6 +64,8 @@ try {
   const face = await until(tab, seen, Boolean, 'move solid: the post is in sight');
   if (!face) throw new Error('move solid: no post to pick');
   await tab.click(...face);
+  await until(tab, hint, (t) => t.startsWith('1 picked'), 'move solid: more may be picked until Enter');
+  await tab.key('Enter');
   await until(tab, hint, (t) => t.includes('hold it by'), 'move solid: a pick of a face in 3D is what Copy waits for');
   await tab.click(...(await on(tab, place, 0, 0)));
   await tab.click(...(await on(tab, place, 800, 0)));
@@ -96,6 +98,8 @@ try {
   const second = await until(tab, seen, Boolean, 'move solid: the second post is in sight', 1);
   if (!second) throw new Error('move solid: no second post to pick');
   await tab.click(...second);
+  await until(tab, hint, (t) => t.startsWith('1 picked'), 'move solid: more may be picked until Enter');
+  await tab.key('Enter');
   await until(tab, hint, (t) => t.includes('hold it by'), 'move solid: a pick of one of three is what Move waits for');
   await tab.click(...(await on(tab, place, 0, 0)));
   await tab.click(...(await on(tab, place, 0, 600)));

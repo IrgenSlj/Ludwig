@@ -30,6 +30,7 @@ use super::display::Stored;
 use crate::tool::catalogue::Entry;
 use crate::tool::talk::Talk;
 use crate::tool::{Status, Style};
+use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{Display, Key, REST};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -245,6 +246,8 @@ pub struct Chrome {
     pub zooming: bool,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
+    /// Whether a solid is picked in 3D: a command that is done lets it go.
+    pub solid: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -419,6 +422,7 @@ impl ToJson for Chrome {
             .field("presenting", &self.presenting)
             .field_if(LUDWIG && self.zooming, "zooming", &true)
             .field_if(LUDWIG && self.aims, "aims", &true)
+            .field_if(LUDWIG && self.solid, "solid", &true)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -476,7 +480,7 @@ impl Pad {
             for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c) && self.seen(c)) {
                 let acts = |k: &&Key| {
                     k.in_hand == in_hand
-                        && (drawing || !in_hand)
+                        && (!in_hand || if *c == l::PREVIOUS { self.gathering } else { drawing })
                         && k.acts_in(self.mode)
                         && (!typing || k.primary || k.key.len() > 1)
                 };
@@ -635,6 +639,7 @@ impl Pad {
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
             aims: LUDWIG && self.aims(),
+            solid: LUDWIG && self.picked.is_some(),
             current: current.id,
             desk: self
                 .catalogue

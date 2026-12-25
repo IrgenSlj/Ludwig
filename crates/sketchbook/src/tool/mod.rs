@@ -446,6 +446,11 @@ pub trait Tool {
         None
     }
 
+    /// The solids in hand, each whole or one of its places; none where it takes no solids.
+    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        None
+    }
+
     /// Whether it takes its next place in a 3D view too.
     fn aims(&self) -> bool {
         false

@@ -394,7 +394,7 @@ impl Tool for Select {
     fn talk(&self, _at: &Where) -> Talk {
         let talk = match self.selected.len() {
             0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
-            n if self.gathers() => Talk::new(format!("{n} picked · pick more, or Enter goes on")),
+            n if self.gathers() => Talk::picked(n),
             0 => Talk::default(),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };
