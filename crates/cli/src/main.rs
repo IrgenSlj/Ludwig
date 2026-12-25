@@ -6,8 +6,8 @@
 //! ```
 //!
 //! Backend selection is the only place outside the adapter crates that names
-//! a kernel. Exit codes: 0 ok, 1 qualification failed, 2 usage, input or I/O
-//! error, 3 backend unavailable.
+//! a kernel. Exit codes of `qualify`: 0 ok, 1 qualification failed, 2 usage,
+//! input or I/O error, 3 backend unavailable; those of `draft`: `draft::fail`.
 
 #![forbid(unsafe_code)]
 
@@ -18,19 +18,24 @@ use std::process::ExitCode;
 
 use ludwig_geometry::kernel::{KernelAdapter, KernelErrorCode};
 
-const USAGE: &str = "usage:\n  {QUALIFY}\n  {DRAFT}";
-
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
-    let result = match args.next().as_deref() {
-        Some("qualify") => qualify::run(args.collect()),
+    let usage = || format!("usage:\n  {}\n{}", qualify::USAGE, draft::usage());
+    match args.next().as_deref() {
+        Some("qualify") => qualify::run(args.collect()).unwrap_or_else(|(code, msg)| {
+            eprintln!("ludwig: {msg}");
+            ExitCode::from(code)
+        }),
         Some("draft") => draft::run(args.collect()),
-        _ => Err((2, USAGE.replace("{QUALIFY}", qualify::USAGE).replace("{DRAFT}", draft::USAGE))),
-    };
-    result.unwrap_or_else(|(code, msg)| {
-        eprintln!("ludwig: {msg}");
-        ExitCode::from(code)
-    })
+        Some("help" | "--help" | "-h") => {
+            println!("{}", usage());
+            ExitCode::SUCCESS
+        }
+        _ => {
+            eprintln!("ludwig: {}", usage());
+            ExitCode::from(2)
+        }
+    }
 }
 
 /// Opens a kernel by its command-line name.

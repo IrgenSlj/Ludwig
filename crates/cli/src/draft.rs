@@ -4,11 +4,14 @@ mod agent;
 mod book;
 mod call;
 mod disk;
+mod fail;
+mod help;
 mod import;
 mod mcp;
 mod open;
 mod relay;
 
+use fail::{Done, Fail};
 use ludwig_book::dxf::{Dxf, dxf};
 use ludwig_book::inspect::{self, Missing};
 use ludwig_book::json;
@@ -22,51 +25,69 @@ use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
-pub const USAGE: &str = "ludwig draft capabilities\n  ludwig draft new BOOK\n  ludwig draft call BOOK ROW [ARGS] [--sheet SHEET_ID] [--layer NAME] [--checks CHECKS] [--then ROWS]\n  ludwig draft normalize BOOK\n  ludwig draft sheets BOOK [OFFSET]\n  ludwig draft items BOOK SHEET_ID [OFFSET]\n  ludwig draft item BOOK SHEET_ID ITEM_ID\n  ludwig draft parts BOOK [OFFSET]\n  ludwig draft layers BOOK [OFFSET]\n  ludwig draft svg BOOK SHEET_ID\n  ludwig draft pdf BOOK SHEET_ID\n  ludwig draft dxf BOOK SHEET_ID\n  ludwig draft laser BOOK SHEET_ID [--beam MM]\n  ludwig draft step BOOK\n  ludwig draft import BOOK FILE.dxf [--unit mm|cm|m|in|ft] [--name NAME] [--weight COLOUR=N]...\n  ludwig draft serve BOOK [--port PORT]\n  ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|propose] [--steps one|two] [--page FOLDER] [--models URL] [--until stdin-closes]\n  ludwig draft mcp BOOK [--approve checked|ask|propose] [--steps one|two]\n  ludwig draft agent BOOK --script TASK.json\n  ludwig draft agent BOOK --model NAME --url URL --task TEXT\n  BOOK is a Ludwig file, NAME.mies; one of before, NAME.json, still opens. Use - for it to read stdin with the read commands.";
+pub use help::all as usage;
 
-pub fn run(args: Vec<String>) -> Result<ExitCode, (u8, String)> {
-    match args.first().map(String::as_str) {
-        Some("serve") => return serve(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("open") => return open::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("mcp") => return mcp::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("agent") => return agent::run(&args[1..]).map_err(|why| (2, why)),
-        Some(kind @ ("svg" | "pdf")) => {
-            return issued(&args[1..], kind == "pdf").map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
-        }
-        Some("dxf") => {
-            return exchanged(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why));
-        }
-        Some("laser") => return burnt(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("step") => return stepped(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("new") => return call::new(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("call") => return call::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        Some("import") => return import::run(&args[1..]).map(|()| ExitCode::SUCCESS).map_err(|why| (2, why)),
-        _ => {}
+pub fn run(args: Vec<String>) -> ExitCode {
+    let Some((name, args)) = args.split_first() else { return ended(Err(Fail::wrong(format!("usage:\n{}", usage())))) };
+    if name == "agent" {
+        return agent::run(args).unwrap_or_else(|why| ended(Err(why)));
     }
-    let output = report(&args).map_err(|why| (2, why))?;
-    writeln!(io::stdout().lock(), "{output}").map_err(|e| (2, format!("writing draft output: {e}")))?;
-    Ok(ExitCode::SUCCESS)
+    ended(match name.as_str() {
+        "help" | "--help" | "-h" => help::run(args).and_then(print),
+        "serve" => serve(args),
+        "open" => open::run(args),
+        "mcp" => mcp::run(args),
+        "svg" => issued("svg", args),
+        "pdf" => issued("pdf", args),
+        "dxf" => exchanged(args),
+        "laser" => burnt(args),
+        "step" => stepped(args),
+        "new" => call::new(args),
+        "call" => call::run(args),
+        "import" => import::run(args),
+        name => report(name, args).and_then(print),
+    })
 }
 
-fn report(args: &[String]) -> Result<String, String> {
+/// Why it did nothing goes to standard error.
+fn ended(done: Done) -> ExitCode {
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("ludwig: {}", why.message);
+            why.exit()
+        }
+    }
+}
+
+fn print(output: String) -> Done {
+    writeln!(io::stdout().lock(), "{output}").map_err(|e| Fail::file(format!("writing the answer: {e}")))
+}
+
+fn report(name: &str, args: &[String]) -> Done<String> {
     let a: Vec<_> = args.iter().map(String::as_str).collect();
-    match a.as_slice() {
-        ["capabilities"] => Ok(capabilities()),
-        ["normalize", path] => Ok(read(path)?.to_json()),
-        ["sheets", path, offset @ ..] if offset.len() <= 1 => {
-            inspect(&read(path)?, Query::Sheets { offset: read_offset(offset)? })
+    match (name, a.as_slice()) {
+        ("capabilities", []) => Ok(capabilities()),
+        ("normalize", [path]) => Ok(read(path)?.to_json()),
+        ("sheets", [path, offset @ ..]) if offset.len() <= 1 => {
+            let offset = read_offset(offset)?;
+            inspect(&read(path)?, Query::Sheets { offset })
         }
-        ["items", path, sheet, offset @ ..] if offset.len() <= 1 => {
-            inspect(&read(path)?, Query::Items { sheet: (*sheet).into(), offset: read_offset(offset)? })
+        ("items", [path, sheet, offset @ ..]) if offset.len() <= 1 => {
+            let offset = read_offset(offset)?;
+            inspect(&read(path)?, Query::Items { sheet: (*sheet).into(), offset })
         }
-        ["parts", path, offset @ ..] if offset.len() <= 1 => {
-            inspect(&read(path)?, Query::Parts { offset: read_offset(offset)? })
+        ("parts", [path, offset @ ..]) if offset.len() <= 1 => {
+            let offset = read_offset(offset)?;
+            inspect(&read(path)?, Query::Parts { offset })
         }
-        ["layers", path, offset @ ..] if offset.len() <= 1 => {
-            inspect(&read(path)?, Query::Layers { offset: read_offset(offset)? })
+        ("layers", [path, offset @ ..]) if offset.len() <= 1 => {
+            let offset = read_offset(offset)?;
+            inspect(&read(path)?, Query::Layers { offset })
         }
-        ["item", path, sheet, id] => inspect(&read(path)?, Query::Item { sheet: (*sheet).into(), id: (*id).into() }),
-        _ => Err(USAGE.to_owned()),
+        ("item", [path, sheet, id]) => inspect(&read(path)?, Query::Item { sheet: (*sheet).into(), id: (*id).into() }),
+        ("capabilities" | "normalize" | "sheets" | "items" | "parts" | "layers" | "item", _) => Err(Fail::usage(name)),
+        _ => Err(help::unknown(name)),
     }
 }
 
@@ -116,35 +137,37 @@ enum Query {
     },
 }
 
-fn inspect(book: &Book, query: Query) -> Result<String, String> {
+fn inspect(book: &Book, query: Query) -> Done<String> {
+    let no_sheet = |sheet: &str| Fail::refused("no_sheet", format!("no live sheet {sheet:?}"));
     Ok(match query {
         Query::Sheets { offset } => json::to_string(&inspect::sheets(book, offset)),
         Query::Parts { offset } => json::to_string(&inspect::parts(book, None, offset)),
         Query::Layers { offset } => json::to_string(&inspect::layers(book, offset)),
         Query::Items { sheet, offset } => {
-            let sheet = inspect::sheet(book, &sheet).ok_or_else(|| format!("no live sheet {sheet:?}"))?;
+            let sheet = inspect::sheet(book, &sheet).ok_or_else(|| no_sheet(&sheet))?;
             json::to_string(&sheet.items(book, offset))
         }
         Query::Item { sheet, id } => {
             let detail = inspect::item(book, &sheet, &id).map_err(|missing| match missing {
-                Missing::Sheet => format!("no live sheet {sheet:?}"),
-                Missing::Item => format!("no live item {id:?} on this sheet"),
+                Missing::Sheet => no_sheet(&sheet),
+                Missing::Item => Fail::refused("no_item", format!("no live item {id:?} on this sheet")),
             })?;
             json::to_string(&detail)
         }
     })
 }
 
-fn serve(args: &[String]) -> Result<(), String> {
+fn serve(args: &[String]) -> Done {
     let (path, port) = match args {
         [path] => (path, 0),
         [path, flag, value] if flag == "--port" => {
-            (path, value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?)
+            (path, value.parse().map_err(|_| Fail::wrong(format!("--port needs 0..=65535, got {value:?}")))?)
         }
-        _ => return Err(USAGE.to_owned()),
+        _ => return Err(Fail::usage("serve")),
     };
     let book = read(path)?;
-    serve_api(port, |url| eprintln!("{url}"), |req| route(&book, req)).map_err(|e| format!("draft serve: {e}"))
+    serve_api(port, |url| eprintln!("{url}"), |req| route(&book, req))
+        .map_err(|e| Fail::file(format!("draft serve: {e}")))
 }
 
 fn route(book: &Book, req: &Request) -> Reply {
@@ -157,7 +180,7 @@ fn route(book: &Book, req: &Request) -> Reply {
             };
             match inspect(book, query) {
                 Ok(body) => body,
-                Err(why) => return Reply::error(404, "not_found", &why),
+                Err(why) => return Reply::error(404, "not_found", &why.message),
             }
         }
         _ => return Reply::error(404, "not_found", &req.path),
@@ -165,40 +188,43 @@ fn route(book: &Book, req: &Request) -> Reply {
     Reply { status: 200, headers: vec![("Content-Type", "application/json".into())], body: body.into_bytes() }
 }
 
-/// A paper sheet's issued page as SVG, or PDF when `pdf`, on stdout byte for byte; what the page leaves out is named
-/// on stderr.
-/// The book and the live sheet a writer is asked for.
-fn asked(args: &[String]) -> Result<(Book, SheetId), String> {
-    let [path, sheet] = args else { return Err(USAGE.to_owned()) };
+/// The book and the live sheet that the writer `name` is asked for.
+fn asked(name: &str, args: &[String]) -> Done<(Book, SheetId)> {
+    let [path, sheet] = args else { return Err(Fail::usage(name)) };
     let (book, id) = (read(path)?, SheetId(sheet.clone()));
     match book.sheet(&id).filter(|s| !s.head.meta.deleted) {
         Some(_) => Ok((book, id)),
-        None => Err(format!("no live sheet {sheet:?}")),
+        None => Err(Fail::refused("no_sheet", format!("no live sheet {sheet:?}"))),
     }
 }
 
 /// A figure or a page as DXF on standard output; what is lost on standard error, one line a kind with its items.
-fn exchanged(args: &[String]) -> Result<(), String> {
-    let (book, id) = asked(args)?;
+fn exchanged(args: &[String]) -> Done {
+    let (book, id) = asked("dxf", args)?;
     let sheet = book.sheet(&id).expect("asked for a live sheet");
-    told(&dxf(&book, sheet).map_err(|why| why.to_string())?, "lost")
+    told(&dxf(&book, sheet).map_err(|why| unwritten(why.to_string()))?, "lost")
 }
 
 /// What of a sheet is to be cut, scored and engraved, as DXF for the machine; what is not as drawn on standard error.
-fn burnt(args: &[String]) -> Result<(), String> {
+fn burnt(args: &[String]) -> Done {
     let (args, beam) = match args {
         [rest @ .., flag, beam] if flag == "--beam" => {
-            (rest, beam.parse().map_err(|_| format!("a beam is a number of mm, not {beam:?}"))?)
+            (rest, beam.parse().map_err(|_| Fail::wrong(format!("a beam is a number of mm, not {beam:?}")))?)
         }
         _ => (args, BEAM),
     };
-    let (book, id) = asked(args)?;
+    let (book, id) = asked("laser", args)?;
     let sheet = book.sheet(&id).expect("asked for a live sheet");
-    told(&laser(&book, sheet, beam)?, "not as drawn")
+    told(&laser(&book, sheet, beam).map_err(unwritten)?, "not as drawn")
 }
 
-fn told(file: &Dxf, how: &str) -> Result<(), String> {
-    io::stdout().lock().write_all(&file.bytes).map_err(|e| format!("writing the DXF: {e}"))?;
+/// The drawing holds nothing that such a file can say.
+fn unwritten(why: impl Into<String>) -> Fail {
+    Fail::refused("nothing_to_write", why)
+}
+
+fn told(file: &Dxf, how: &str) -> Done {
+    io::stdout().lock().write_all(&file.bytes).map_err(|e| Fail::file(format!("writing the DXF: {e}")))?;
     let mut kinds: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for (item, what) in &file.lost {
         kinds.entry(what).or_default().push(&item.0);
@@ -210,25 +236,29 @@ fn told(file: &Dxf, how: &str) -> Result<(), String> {
 }
 
 /// The book's solids as STEP on standard output; why a part is left out on standard error, a line each.
-fn stepped(args: &[String]) -> Result<(), String> {
-    let [path] = args else { return Err(USAGE.to_owned()) };
+fn stepped(args: &[String]) -> Done {
+    let [path] = args else { return Err(Fail::usage("step")) };
     let book = read(path)?;
     let mut solids = ludwig_engine::solids::Solids::new(Box::new(ludwig_kernel::SolidKernel::default()));
     solids.follow(&book);
-    let file = solids.step(&book, "").map_err(|why| why.detail)?;
-    io::stdout().lock().write_all(file.text.as_bytes()).map_err(|e| format!("writing the STEP file: {e}"))?;
+    let file = solids.step(&book, "").map_err(|why| unwritten(why.detail))?;
+    io::stdout()
+        .lock()
+        .write_all(file.text.as_bytes())
+        .map_err(|e| Fail::file(format!("writing the STEP file: {e}")))?;
     for why in &file.left_out {
         eprintln!("left out: {why}");
     }
     Ok(())
 }
 
-fn issued(args: &[String], pdf: bool) -> Result<(), String> {
-    let (book, id) = asked(args)?;
+/// A paper sheet's issued page as SVG or PDF on stdout byte for byte; what the page leaves out is named on stderr.
+fn issued(kind: &str, args: &[String]) -> Done {
+    let (book, id) = asked(kind, args)?;
     let sheet = book.sheet(&id).expect("asked for a live sheet");
-    let page = Page::of(&book, sheet).map_err(|why| why.to_string())?;
-    let bytes = if pdf { page::pdf::pdf(&page) } else { page::svg::svg(&page).into_bytes() };
-    io::stdout().lock().write_all(&bytes).map_err(|e| format!("writing the page: {e}"))?;
+    let page = Page::of(&book, sheet).map_err(|why| unwritten(why.to_string()))?;
+    let bytes = if kind == "pdf" { page::pdf::pdf(&page) } else { page::svg::svg(&page).into_bytes() };
+    io::stdout().lock().write_all(&bytes).map_err(|e| Fail::file(format!("writing the page: {e}")))?;
     let left: Vec<_> = page.left_out.iter().map(|id| id.0.as_str()).collect();
     if !left.is_empty() {
         eprintln!("left out (no ink on paper yet): {}", left.join(" "));
@@ -236,13 +266,14 @@ fn issued(args: &[String], pdf: bool) -> Result<(), String> {
     Ok(())
 }
 
-fn read(path: &str) -> Result<Book, String> {
+fn read(path: &str) -> Done<Book> {
     let mut bytes = Vec::new();
     let read =
         if path == "-" { io::stdin().lock().read_to_end(&mut bytes).map(|_| bytes) } else { std::fs::read(path) };
-    disk::book(&read.map_err(|e| format!("reading {path:?}: {e}"))?).map_err(|e| format!("{path:?}: {e}"))
+    let bytes = read.map_err(|e| Fail::file(format!("reading {path:?}: {e}")))?;
+    disk::book(&bytes).map_err(|e| Fail::file(format!("{path:?}: {e}")))
 }
 
-fn read_offset(args: &[&str]) -> Result<usize, String> {
-    args.first().map_or(Ok(0), |value| value.parse().map_err(|_| format!("invalid offset {value:?}")))
+fn read_offset(args: &[&str]) -> Done<usize> {
+    args.first().map_or(Ok(0), |value| value.parse().map_err(|_| Fail::wrong(format!("invalid offset {value:?}"))))
 }

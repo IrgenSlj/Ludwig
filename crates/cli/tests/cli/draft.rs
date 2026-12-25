@@ -46,7 +46,7 @@ fn the_cli_reads_native_books_and_reports_the_source_frame() {
     assert_eq!(detail["item"], serde_json::from_str::<Value>(&ludwig_book::json::to_string(item)).unwrap());
 
     let invalid = run(&["normalize", "-"], r#"{"format":"ludwig.sketch/999","project":"p","sheets":[]}"#);
-    assert_eq!(invalid.status.code(), Some(2));
+    assert_eq!(invalid.status.code(), Some(3));
     assert!(invalid.stdout.is_empty());
     assert!(String::from_utf8(invalid.stderr).unwrap().contains("expected ludwig.sketch/1"));
 }
@@ -62,7 +62,7 @@ fn issued_files_refuse_a_placed_vector_that_would_disappear() {
     line["place"] = serde_json::json!([0.0000005, 0.0, 209.999998, 297.0]);
     for kind in ["svg", "pdf"] {
         let issued = run(&[kind, "-", &id], &book.to_string());
-        assert_eq!(issued.status.code(), Some(2));
+        assert_eq!(issued.status.code(), Some(1));
         assert!(issued.stdout.is_empty());
         let why = String::from_utf8_lossy(&issued.stderr);
         assert!(why.contains("line") && why.contains("paper resolution"), "{why}");
@@ -93,7 +93,7 @@ fn inspection_pages_live_items_and_discovery_lists_only_callable_rows() {
     assert_eq!(tail["rows"][0]["id"], "item-65");
     assert!(tail["next_offset"].is_null());
     let deleted = run(&["item", "-", &sheet, "item-30"], &input);
-    assert_eq!(deleted.status.code(), Some(2));
+    assert_eq!(deleted.status.code(), Some(1));
     assert!(deleted.stdout.is_empty());
 
     let mut solid: Value = serde_json::from_str(&input).unwrap();
@@ -251,7 +251,7 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_and_its_pdf_byte_for_byte() {
     assert!(pdf.stdout == golden("page-a4.pdf").unwrap().as_bytes(), "the CLI's PDF is not the page's");
 
     let missing = run(&["svg", "-", "gone"], &book);
-    assert_eq!(missing.status.code(), Some(2));
+    assert_eq!(missing.status.code(), Some(1));
     assert!(missing.stdout.is_empty() && String::from_utf8(missing.stderr).unwrap().contains("no live sheet \"gone\""));
     let sheets = Book::from_json(BOOK).unwrap().sheets;
     let svg = |i: usize| run(&["svg", "-", &sheets[i].head.meta.id], BOOK);
@@ -259,10 +259,10 @@ fn the_cli_writes_a_paper_sheet_as_its_svg_and_its_pdf_byte_for_byte() {
     let say = |o: &Output| String::from_utf8_lossy(&o.stderr).into_owned();
     assert!(paper.status.success() && paper.stdout.starts_with(b"<?xml"));
     assert_eq!(say(&paper), "left out (no ink on paper yet): j k\n", "a note and a picture named");
-    assert!(view.status.code() == Some(2) && view.stdout.is_empty() && say(&view).contains("not on paper"));
-    assert!(no_size.status.code() == Some(2) && say(&no_size).contains("no paper size"));
+    assert!(view.status.code() == Some(1) && view.stdout.is_empty() && say(&view).contains("not on paper"));
+    assert!(no_size.status.code() == Some(1) && say(&no_size).contains("no paper size"));
     let pdf = run(&["pdf", "-", &sheets[1].head.meta.id], BOOK);
-    assert!(pdf.status.code() == Some(2) && pdf.stdout.is_empty() && say(&pdf).contains("not on paper"));
+    assert!(pdf.status.code() == Some(1) && pdf.stdout.is_empty() && say(&pdf).contains("not on paper"));
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn the_cli_writes_a_figure_and_a_page_as_dxf_and_names_what_is_lost() {
     assert!(String::from_utf8(page.stderr).unwrap().contains("lost: ink: a c d e f g\n"));
 
     let refused = run(&["dxf", "-", &no_size], &book.to_string());
-    assert!(refused.status.code() == Some(2) && refused.stdout.is_empty());
+    assert!(refused.status.code() == Some(1) && refused.stdout.is_empty());
     assert!(String::from_utf8(refused.stderr).unwrap().contains("no paper size"));
 }
 
@@ -299,7 +299,7 @@ fn the_cli_writes_what_a_laser_is_to_do() {
     let mut book: Value = serde_json::from_str(include_str!("../../../book/tests/golden/page-a4-book.json")).unwrap();
     let id = book["sheets"][0]["head"]["meta"]["id"].as_str().unwrap().to_owned();
     let none = run(&["laser", "-", &id], &book.to_string());
-    assert!(none.status.code() == Some(2) && String::from_utf8_lossy(&none.stderr).contains("nothing on this sheet"));
+    assert!(none.status.code() == Some(1) && String::from_utf8_lossy(&none.stderr).contains("nothing on this sheet"));
     for item in book["sheets"][0]["items"].as_array_mut().unwrap() {
         for (name, job) in [("circle", "cut"), ("line", "score"), ("box", "engrave")] {
             if item["meta"]["id"] == name {
@@ -340,7 +340,7 @@ fn the_cli_reads_a_dxf_file_into_a_saved_book() {
 
     let refused = run(&["import", &book, &bare], "");
     let why = String::from_utf8(refused.stderr).unwrap();
-    assert!(refused.status.code() == Some(2) && refused.stdout.is_empty(), "{why}");
+    assert!(refused.status.code() == Some(1) && refused.stdout.is_empty(), "{why}");
     assert!(why.contains("does not state its unit") && why.contains("--unit"), "{why}");
     assert_eq!(std::fs::read_to_string(&book).unwrap(), BOOK, "a refusal leaves the book as it was");
 
@@ -439,7 +439,9 @@ fn the_cli_makes_a_book_and_runs_one_command_on_it() {
     let refused = |args: &[&str]| {
         let before = saved();
         let out = run(args, "y\n");
-        assert!(out.status.code() == Some(2) && out.stdout.is_empty() && saved() == before, "{args:?}");
+        // A call's refusal is data as well: tests/cli/refusals.rs.
+        let data = out.stdout.starts_with(b"{\"refused\":");
+        assert!(!out.status.success() && data == (args[0] == "call") && saved() == before, "{args:?}");
         String::from_utf8(out.stderr).unwrap()
     };
     let made = run(&["new", &book], "");

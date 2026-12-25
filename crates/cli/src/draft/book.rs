@@ -1,6 +1,7 @@
 //! The saved drawing document shared by the direct and MCP hosts.
 
 use super::disk::Beside;
+use super::fail::{Done, Fail};
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use ludwig_local::saved_file::{ReplaceError, SavedFile};
@@ -14,13 +15,14 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const CHANGED: &str = "the book changed on disk and was read again: inspect, then propose again";
 
-pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> Result<T, String>) -> Result<T, String> {
-    let file = SavedFile::new(Path::new(path)).map_err(|e| format!("opening {path:?}: {e}"))?;
-    let known =
-        file.read().map_err(|e| format!("reading {path:?}: {e}"))?.ok_or_else(|| format!("missing book {path:?}"))?;
-    let (book, beside) = Beside::read(&known).map_err(|why| format!("{path:?}: {why}"))?;
+pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> Done<T>) -> Done<T> {
+    let file = SavedFile::new(Path::new(path)).map_err(|e| Fail::file(format!("opening {path:?}: {e}")))?;
+    let known = file.read().map_err(|e| Fail::file(format!("reading {path:?}: {e}")))?;
+    let known = known.ok_or_else(|| Fail::file(format!("missing book {path:?}")))?;
+    let odd = |why| Fail::file(format!("{path:?}: {why}"));
+    let (book, beside) = Beside::read(&known).map_err(odd)?;
     let mut pad = pad();
-    load(&mut pad, book).map_err(|why| format!("{path:?}: {why}"))?;
+    load(&mut pad, book).map_err(odd)?;
     let mut book = FileBook {
         doc: PadDocument::new(&mut pad),
         file,
@@ -196,5 +198,5 @@ fn reload(pad: &mut Pad, book: String) -> Result<(), String> {
 }
 
 fn refuse(code: &'static str, message: impl Into<String>) -> Refusal {
-    Refusal { code, message: message.into() }
+    Refusal { code, message: message.into(), step: None }
 }

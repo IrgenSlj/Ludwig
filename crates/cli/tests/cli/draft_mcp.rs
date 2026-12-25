@@ -221,7 +221,7 @@ fn a_solid_drawn_over_mcp_leaves_as_step() {
     let path = book("step", EMPTY);
     let name = path.to_str().unwrap();
     let refused = run(&["step", name], "");
-    assert!(refused.status.code() == Some(2) && refused.stdout.is_empty());
+    assert!(refused.status.code() == Some(1) && refused.stdout.is_empty());
     assert!(String::from_utf8(refused.stderr).unwrap().contains("there is no solid to write"));
     let mut client = Client::start(&path, &[]);
     let made = client.draw("new_figure", json!({"name": "Plan"}));
@@ -530,9 +530,10 @@ fn approve_never_serves_no_commit_and_writes_nothing() {
 fn usage_errors_exit_before_the_protocol_starts() {
     let missing = Path::new(env!("CARGO_TARGET_TMPDIR")).join("no-such-book.json");
     let path = book("usage", EMPTY);
-    for args in [vec!["-"], vec![missing.to_str().unwrap()], vec![path.to_str().unwrap(), "--approve", "maybe"]] {
+    let (missing, path) = (missing.to_str().unwrap(), path.to_str().unwrap());
+    for (args, exit) in [(vec!["-"], 2), (vec![missing], 3), (vec![path, "--approve", "maybe"], 2)] {
         let out = Command::new(env!("CARGO_BIN_EXE_ludwig")).args(["draft", "mcp"]).args(&args).output().unwrap();
-        assert_eq!(out.status.code(), Some(2), "{args:?}");
+        assert_eq!(out.status.code(), Some(exit), "{args:?}");
         assert!(out.stdout.is_empty());
     }
 }

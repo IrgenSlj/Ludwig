@@ -354,5 +354,5 @@ impl Run {
 }
 
 fn refuse(code: &'static str, message: &str) -> Refusal {
-    Refusal { code, message: message.to_owned() }
+    Refusal { code, message: message.to_owned(), step: None }
 }

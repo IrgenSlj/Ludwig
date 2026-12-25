@@ -10,6 +10,7 @@ mod race;
 mod stops;
 
 use super::book::with_book;
+use super::fail::{Done, Fail};
 use ludwig_agent::port::Document;
 use ludwig_agent::run::{Budget, Effect, Input, Limits, Meter, Outcome, Run};
 use ludwig_agent::tools::{GUIDE, Table};
@@ -28,18 +29,18 @@ const MAX_SCRIPT_BYTES: u64 = 1024 * 1024;
 /// A call takes a few hundred tokens; a reply this long has lost its way.
 const MAX_REPLY_TOKENS: u32 = 4096;
 
-pub(super) fn run(args: &[String]) -> Result<ExitCode, String> {
+pub(super) fn run(args: &[String]) -> Done<ExitCode> {
     match args {
-        [path, ..] if path == "-" => Err(super::USAGE.into()),
+        [path, ..] if path == "-" => Err(Fail::usage("agent")),
         [path, flag, script] if flag == "--script" => {
-            let script = Task::read(script)?;
+            let script = Task::read(script).map_err(Fail::file)?;
             with_book(path, |book| drive(book, script, Limits::default(), io::stdout().lock()))
         }
         [path, options @ ..] => {
-            let live = live::Live::new(options)?;
+            let live = live::Live::new(options).map_err(Fail::wrong)?;
             with_book(path, |book| drive(book, live, Limits::default(), io::stdout().lock()))
         }
-        [] => Err(super::USAGE.into()),
+        [] => Err(Fail::usage("agent")),
     }
 }
 
@@ -179,14 +180,9 @@ fn table() -> Table {
     Table::new(&ludwig_drafting::ARGUMENTS).in_one()
 }
 
-fn drive(
-    book: &mut dyn Document,
-    mut host: impl Host,
-    limits: Limits,
-    mut out: impl Write,
-) -> Result<ExitCode, String> {
-    let outcome = work(book, table().asking(), &mut host, limits, &mut out)?;
-    finish(outcome, &mut out)
+fn drive(book: &mut dyn Document, mut host: impl Host, limits: Limits, mut out: impl Write) -> Done<ExitCode> {
+    let outcome = work(book, table().asking(), &mut host, limits, &mut out);
+    outcome.and_then(|outcome| finish(outcome, &mut out)).map_err(Fail::file)
 }
 
 /// The model's rounds on one task, each step written to `out`, up to how it ended.

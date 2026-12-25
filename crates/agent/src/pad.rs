@@ -239,11 +239,11 @@ pub(crate) fn decode_record(record: &impl ToJson) -> Result<Value, Refusal> {
 }
 
 pub(crate) fn refuse(code: &'static str, message: impl Into<String>) -> Refusal {
-    Refusal { code, message: message.into() }
+    Refusal { code, message: message.into(), step: None }
 }
 
 pub(crate) fn refusal(e: PadError) -> Refusal {
-    refuse(e.code(), e.to_string())
+    Refusal { step: e.step(), ..refuse(e.code(), e.to_string()) }
 }
 
 pub(crate) fn turned_down(why: ProposalRefusal) -> Refusal {

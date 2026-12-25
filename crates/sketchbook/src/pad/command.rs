@@ -354,6 +354,8 @@ pub enum PadError {
     Proposal(ProposalRefusal),
     /// A row's call made nothing, and why.
     Call(String),
+    /// The same for one step of several, by its number.
+    Step(usize, String),
     /// A program's question does not read.
     Question(String),
     /// The person said no to the program's proposal, with these words.
@@ -370,7 +372,7 @@ impl std::fmt::Display for PadError {
             PadError::Edit(e) => write!(f, "refused: {e}"),
             PadError::Invalid(why) => f.write_str(why),
             PadError::Proposal(why) => std::fmt::Display::fmt(why, f),
-            PadError::Call(why) => write!(f, "the call makes nothing: {why}"),
+            PadError::Call(why) | PadError::Step(_, why) => write!(f, "the call makes nothing: {why}"),
             PadError::Question(why) => f.write_str(why),
             PadError::Declined(words) if words.is_empty() => {
                 f.write_str("the person declined this proposal: ask what to change")
@@ -393,9 +395,14 @@ impl PadError {
             Self::Edit(_) => "refused_by_book",
             Self::Invalid(_) => "invalid",
             Self::Proposal(why) => why.code(),
-            Self::Call(_) => "refused",
+            Self::Call(_) | Self::Step(..) => "refused",
             Self::Declined(_) => "declined",
         }
+    }
+
+    /// Which step of several was refused.
+    pub const fn step(&self) -> Option<usize> {
+        if let Self::Step(n, _) = self { Some(*n) } else { None }
     }
 }
 

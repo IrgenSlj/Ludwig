@@ -34,14 +34,16 @@ struct Link {
 impl Page for Link {
     fn ask(&mut self, question: &str) -> Result<String, Refusal> {
         if self.way == Way::Shut {
-            return Err(Refusal { code: "no_page", message: "no page is open".into() });
+            return Err(Refusal { code: "no_page", message: "no page is open".into(), step: None });
         }
         let answer = self.page.ask(question)?;
         let question: Value = serde_json::from_str(question).unwrap();
         let commit = question["ask"] == "commit";
         self.asked.push((question, answer.clone()));
         match self.way {
-            Way::Lost if commit => Err(Refusal { code: "no_answer", message: "the page did not answer".into() }),
+            Way::Lost if commit => {
+                Err(Refusal { code: "no_answer", message: "the page did not answer".into(), step: None })
+            }
             Way::Says(text) => Ok(text.into()),
             _ => Ok(answer),
         }

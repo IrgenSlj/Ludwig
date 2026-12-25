@@ -71,8 +71,13 @@ the accepted `on` tags for structured point references. A coordinate pair also r
 live sheet IDs and anchors. `draft items BOOK SHEET_ID [OFFSET]` pages live item IDs and kinds.
 `draft item BOOK SHEET_ID ITEM_ID` returns the exact saved body and item placement in its source sheet.
 Use `-` for stdin. Lists contain at most 64 rows. Reuse an offset against the same saved bytes.
-Invalid input goes to stderr with a failure status and the source is preserved. These commands exercise the
-file reader and catalogue in a build with no 3D backend.
+These commands exercise the file reader and catalogue in a build with no 3D backend.
+
+`ludwig draft help` lists the commands; `ludwig draft help pdf` shows one, and `ludwig draft help shell` a row of `draft call`: what it
+does, an example as a shell takes it, and its fields. A command that does nothing says why on stderr and leaves the source as it was. It ends
+with 1 where the drawing refuses, 2 for a wrong use and 3 for a file that fails (`crates/cli/src/draft/fail.rs`). `draft call` also prints a refusal
+on stdout: `{"refused":{"code":"refused","step":1,"message":"…"}}`, where step 0 is the row itself, 1 the first of `--then`, and no step
+means the call as a whole.
 
 `ludwig draft serve BOOK [--port PORT]` opens the same book as a snapshot and prints a loopback URL and session token. Send the fragment value as `X-Ludwig-Session` with the loopback host printed in that URL. `GET /api/draft/capabilities` lists the drafting catalogue's batch operations. `POST /api/draft/inspect` accepts `{"kind":"sheets"}`, `{"kind":"items","sheet":"p1","offset":0}` or `{"kind":"item","sheet":"p1","id":"item-id"}` and returns the CLI's read results. The server loads the book once. This slice exposes inspection and discovery. Live writes belong to a future document session with explicit revision and proposal checks.
 

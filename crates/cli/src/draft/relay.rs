@@ -177,12 +177,14 @@ impl Relay {
                 message: "the window with the drawing did not answer in time and may be asleep. The call may still \
                           have been met: commit the same proposal again to find out, or inspect"
                     .into(),
+                step: None,
             }),
             _ => Err(Refusal {
                 code: "no_page",
                 message: "no window with the drawing answers, so nothing was done: ask the person to open it, with the tab MCP in \
                           its AI window, then inspect"
                     .into(),
+                step: None,
             }),
         }
     }

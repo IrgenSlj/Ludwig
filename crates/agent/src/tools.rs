@@ -579,5 +579,5 @@ fn bad(message: impl Into<String>) -> Refusal {
 }
 
 fn refuse(code: &'static str, message: impl Into<String>) -> Refusal {
-    Refusal { code, message: message.into() }
+    Refusal { code, message: message.into(), step: None }
 }

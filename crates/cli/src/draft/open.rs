@@ -4,6 +4,7 @@
 
 use super::agent::chat::Chat;
 use super::disk;
+use super::fail::{Done, Fail};
 use super::relay::{PATIENCE, Relay, taken};
 use ludwig_agent::page::PageDocument;
 use ludwig_book::file;
@@ -38,8 +39,8 @@ struct Options<'a> {
     with_caller: bool,
 }
 
-fn options(args: &[String]) -> Result<Options<'_>, String> {
-    let usage = || super::USAGE.to_owned();
+fn options(args: &[String]) -> Done<Options<'_>> {
+    let usage = || Fail::usage("open");
     let (book, mut rest) = args.split_first().ok_or_else(usage)?;
     let approval = Approval::Window;
     let mut options = Options {
@@ -61,7 +62,8 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
         let [flag, value, after @ ..] = rest else { break };
         match flag.as_str() {
             "--port" => {
-                options.port = Some(value.parse().map_err(|_| format!("--port needs 0..=65535, got {value:?}"))?);
+                options.port =
+                    Some(value.parse().map_err(|_| Fail::wrong(format!("--port needs 0..=65535, got {value:?}")))?);
             }
             "--approve" => options.approval = super::mcp::approval(value)?,
             "--steps" => options.one = super::mcp::one(value)?,
@@ -75,12 +77,12 @@ fn options(args: &[String]) -> Result<Options<'_>, String> {
     if rest.is_empty() { Ok(options) } else { Err(usage()) }
 }
 
-pub fn run(args: &[String]) -> Result<(), String> {
+pub fn run(args: &[String]) -> Done {
     let options = options(args)?;
-    let chat = Chat::new(options.models)?;
+    let chat = Chat::new(options.models).map_err(Fail::wrong)?;
     let path = Path::new(options.book);
-    let files = page(Path::new(options.page))?;
-    let file = opened(path)?;
+    let files = page(Path::new(options.page)).map_err(Fail::file)?;
+    let file = opened(path).map_err(Fail::file)?;
     let place = settings().and_then(|folder| Kept::of(&folder, path).ok());
     let kept = place.as_ref().and_then(|place| {
         place.read().unwrap_or_else(|why| {
@@ -135,12 +137,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
         });
         drop(host);
-        served.map_err(|e| match e.kind() {
+        served.map_err(|e| Fail::file(match e.kind() {
             ErrorKind::AddrInUse => format!(
                 "draft open: port {wanted} is taken. This drawing may be open already: close that one, or give this one another port with --port"
             ),
             _ => format!("draft open: {e}"),
-        })
+        }))
     })
 }
 

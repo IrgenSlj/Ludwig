@@ -27,7 +27,7 @@ impl Write for SaveAtApproval<'_> {
             if event["event"] == "approval" {
                 let other: Task = serde_json::from_str(DRAW_LINE).unwrap();
                 let code = with_book(self.path, |book| drive(book, other, Limits::default(), io::sink()))
-                    .map_err(io::Error::other)?;
+                    .map_err(|why| io::Error::other(why.message))?;
                 assert_eq!(code, ExitCode::SUCCESS);
                 self.saved = true;
             }

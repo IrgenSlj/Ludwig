@@ -21,17 +21,18 @@ enum Server {
 impl Live {
     /// Reads `--model NAME --url URL --task TEXT`, each once, in any order.
     pub(super) fn new(options: &[String]) -> Result<Self, String> {
+        let usage = || crate::draft::help::usage("agent");
         let mut values = [None; 3];
         let (pairs, rest) = options.as_chunks::<2>();
         for [flag, value] in pairs {
             let slot = ["--model", "--url", "--task"].iter().position(|name| name == flag);
-            let slot = slot.ok_or(super::super::USAGE)?;
+            let slot = slot.ok_or_else(usage)?;
             if value.trim().is_empty() || values[slot].replace(value).is_some() {
-                return Err(super::super::USAGE.into());
+                return Err(usage());
             }
         }
         let ([Some(model), Some(url), Some(task)], []) = (values, rest) else {
-            return Err(super::super::USAGE.into());
+            return Err(usage());
         };
         let server = if url.starts_with("https://") {
             Server::Hosted(Hosted::from_environment(url)?)

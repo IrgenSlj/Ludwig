@@ -150,7 +150,7 @@ impl Pad {
         let first = (&first.id, &first.args, &first.layer, &None);
         let then = steps.then.iter().map(|s| (&s.id, &s.args, &s.layer, &s.sheet));
         for (n, (id, args, layer, on)) in std::iter::once(first).chain(then).enumerate() {
-            let fault = |why: String| PadError::Call(format!("step {n}, {id}: {why}"));
+            let fault = |why: String| PadError::Step(n, format!("step {n}, {id}: {why}"));
             let args = filled(args, &things).map_err(fault)?;
             self.sheet = match on.as_deref() {
                 None => active.clone(),

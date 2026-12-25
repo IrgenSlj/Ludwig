@@ -62,5 +62,5 @@ pub fn answer(result: Result<Value, Value>) -> Result<(), Refusal> {
 }
 
 pub fn refuse(code: &'static str, message: impl Into<String>) -> Refusal {
-    Refusal { code, message: message.into() }
+    Refusal { code, message: message.into(), step: None }
 }

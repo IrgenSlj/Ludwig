@@ -86,12 +86,14 @@ pub struct Measured {
 pub struct Refusal {
     pub code: &'static str,
     pub message: String,
+    /// Which step of a call of several: 0 is the first.
+    pub step: Option<usize>,
 }
 
 impl Refusal {
     /// A commit named another proposal. A model can misspell a long id, so the answer spells the right one.
     pub(crate) fn superseded(latest: &str) -> Self {
-        Self { code: "superseded", message: format!("this connection's latest proposal is `{latest}`") }
+        Self { code: "superseded", message: format!("this connection's latest proposal is `{latest}`"), step: None }
     }
 }
 
@@ -121,7 +123,7 @@ pub trait Document {
     /// Has the window that shows the drawing take this shape and show these, each a sheet's id or a view's name; with neither it
     /// stays. Answers what is in sight, `{"shape", "show"}`, and a `"note"` where that is not what was asked.
     fn views(&mut self, _shape: Option<&str>, _show: Option<&[&str]>) -> Result<Value, Refusal> {
-        Err(Refusal { code: "no_window", message: "no window shows this drawing".into() })
+        Err(Refusal { code: "no_window", message: "no window shows this drawing".into(), step: None })
     }
 
     /// Returns an already-published receipt when the host retains one for this proposal.
