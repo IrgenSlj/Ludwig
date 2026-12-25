@@ -98,14 +98,11 @@ fn a_look_says_what_each_line_is() {
         row.remove("id").unwrap();
         Value::Object(row)
     };
-    assert_eq!(said(0), json!({"kind": "path", "shape": "line", "from": [0, 0], "to": [30, 40], "length": 50}));
-    assert_eq!(said(1), json!({"kind": "path", "shape": "circle", "centre": [100, 0], "radius": 25}));
-    assert_eq!(
-        said(2),
-        json!({"kind": "path", "shape": "closed", "corners": 4, "box": [0, 0, 1200, 1450], "length": 5300})
-    );
+    assert_eq!(said(0), json!({"shape": "line", "from": [0, 0], "to": [30, 40], "length": 50}));
+    assert_eq!(said(1), json!({"shape": "circle", "centre": [100, 0], "radius": 25}));
+    assert_eq!(said(2), json!({"shape": "closed", "corners": 4, "box": [0, 0, 1200, 1450], "perimeter": 5300}));
     // Rounded for reading: item gives it exactly.
-    assert_eq!(said(3), json!({"kind": "path", "shape": "open", "corners": 3, "box": [0, 0, 10, 20], "length": 30}));
+    assert_eq!(said(3), json!({"shape": "open", "corners": 3, "box": [0, 0, 10, 20], "length": 30}));
     assert_eq!((&said(4)["kind"], &said(4)["text"]), (&json!("note"), &json!("Living room")));
 
     let outline = rows[2]["id"].clone();

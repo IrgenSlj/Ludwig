@@ -526,6 +526,38 @@ fn a_program_alone_opens_the_sheet_it_names_and_stays_there() {
 }
 
 /// A lattice of many lengths is many solids: a few are named and all are counted, so that the answer stays short.
+/// What is as usual is left out, and only that (PLAN LC8): a sheet hidden or locked says so, a plane that stands says how.
+#[test]
+fn an_answer_leaves_out_what_is_as_usual() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    let mut t = table().in_one();
+    let page = call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let first = page["sheet"].clone();
+    assert_eq!(page["record"]["rows"], json!([{"anchor": {"on": "page"}, "id": first, "name": "Sheet 1"}]));
+    let steps = json!([
+        {"row": "rectangle", "sheet": "step:0", "args": {"corners": [[0, 0], [300, 200]]}},
+        {"row": "extrude", "sheet": "step:0", "args": {"outline": "step:1", "depth": 20}},
+        {"row": "section", "sheet": "step:0", "args": {"from": [0, 100], "to": [300, 100], "name": "A"}},
+    ]);
+    let figure = json!({"revision": page["revision"], "sheet": first, "row": "new_figure", "args": {"name": "Plan"}, "then": steps});
+    let drawn = call(&mut t, &mut doc, "draw", figure);
+    let lock = json!({"revision": drawn["revision"], "sheet": first, "row": "sheet", "args": {"locked": true}});
+    call(&mut t, &mut doc, "draw", lock);
+    let seen = call(&mut t, &mut doc, "inspect", json!({"what": "sheets"}));
+    let rows = seen["record"]["rows"].as_array().unwrap();
+    let named = |name: &str| rows.iter().find(|r| r["name"] == name).unwrap_or_else(|| panic!("{seen}"));
+    assert_eq!(named("Plan")["anchor"]["frame"], json!({"origin": [0.0, 0.0, 0.0]}), "it lies level");
+    assert!(named("A")["anchor"]["frame"]["u"].is_array(), "it stands: {seen}");
+    assert_eq!(rows.iter().filter(|r| r["locked"] == true).count(), 1, "{seen}");
+    // A closed outline's length is named for what it is: a beam's read as the beam's own length (bench `beam-lengths`).
+    let plan = json!({"what": "items", "sheet": named("Plan")["id"]});
+    let items = call(&mut t, &mut doc, "inspect", plan);
+    let outline = &items["record"]["rows"][0];
+    assert_eq!((&outline["perimeter"], outline.get("length")), (&json!(1000), None), "{items}");
+    assert!(!seen.to_string().contains("ludwig.draft") && !seen.to_string().contains("null"), "{seen}");
+}
+
 #[test]
 fn many_bars_are_one_short_answer() {
     let mut pad = pad();

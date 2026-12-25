@@ -58,6 +58,34 @@ fn the_catalogue_and_its_arguments_name_the_same_rows_and_fields() {
     assert_eq!(parts["construction"]["properties"]["on"]["enum"], json!(kinds));
 }
 
+/// A command's help tells of itself alone: what holds for some commands names them, and they take the field.
+#[test]
+fn a_field_that_differs_by_row_says_so_for_each_row_that_takes_it() {
+    let schema = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+    let mut takers: BTreeMap<&str, (Value, Vec<&str>)> = BTreeMap::new();
+    for row in ARGUMENTS.rows {
+        for (name, text) in row.fields {
+            takers.entry(name).or_insert_with(|| (schema(text), Vec::new())).1.push(row.id);
+        }
+    }
+    for (name, (schema, takers)) in &takers {
+        let Some(own) = schema["for"].as_object() else { continue };
+        let told: Vec<_> = own.keys().flat_map(|rows| rows.split(' ')).collect();
+        assert_eq!(told.len(), told.iter().collect::<BTreeSet<_>>().len(), "{name}: a row is told once");
+        assert!(told.iter().all(|row| takers.contains(row)), "{name}: {told:?} of {takers:?}");
+        let silent: Vec<_> = takers.iter().filter(|row| !told.contains(row)).collect();
+        assert!(silent.is_empty() || schema["description"].is_string(), "{name}: nothing is said to {silent:?}");
+    }
+    let mut pad = pad();
+    let mut table = Table::new(&ARGUMENTS);
+    let rows = table.call(&mut PadDocument::new(&mut pad), "rows", &json!({"ids": ["layer", "section", "break"]}));
+    let rows = rows.unwrap()["rows"].clone();
+    assert_eq!(rows[0]["args"]["remove"], "true | false: Remove it; its items stay as they look.");
+    assert_eq!(rows[0]["args"]["items"], "[text, ...]: The ids of the items. They are laid on it.");
+    assert_eq!(rows[1]["args"]["to"], "point: It only sets the direction: the drawing is as wide as the model.");
+    assert_eq!(rows[2]["args"]["item"], "text: The id of the path.");
+}
+
 #[test]
 fn args_are_closed_over_the_names_of_the_fields() {
     let input = Table::new(&ARGUMENTS).input(&PROPOSE);

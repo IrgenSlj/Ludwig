@@ -6,10 +6,18 @@ use serde_json::Value;
 /// The furthest a number of the drawing goes, which nobody needs to be told.
 const FAR: f64 = 1.0e7;
 
-/// The field in one line. `parts` are the schemas it may name.
-pub(super) fn line(schema: &Value, parts: &Value) -> String {
-    let form = form(schema, parts);
-    schema["description"].as_str().map_or_else(|| form.clone(), |means| format!("{form}: {means}"))
+/// The field in one line, as the command `row` takes it: `for` holds what only some commands are told. `parts` are the schemas
+/// it may name.
+pub(super) fn line(row: &str, schema: &Value, parts: &Value) -> String {
+    let mut said = form(schema, parts);
+    let own = schema["for"].as_object().and_then(|all| all.iter().find(|(rows, _)| rows.split(' ').any(|r| r == row)));
+    let mut between = ": ";
+    for means in schema["description"].as_str().into_iter().chain(own.and_then(|(_, means)| means.as_str())) {
+        said += between;
+        said += means;
+        between = " ";
+    }
+    said
 }
 
 fn form(schema: &Value, parts: &Value) -> String {

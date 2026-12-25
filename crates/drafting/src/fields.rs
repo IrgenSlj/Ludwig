@@ -1,5 +1,6 @@
 //! The fields more than one command takes, each with its one meaning and its JSON Schema (2020-12). A field only one command
-//! takes is written with that command.
+//! takes is written with that command. `description` holds for every command that takes the field; `for` says what only some
+//! are told besides, by their ids with a space between, so that no command's help tells of another.
 
 use ludwig_sketchbook::tool::catalogue::Field;
 
@@ -19,7 +20,7 @@ pub(crate) const DASH: Field = (
 );
 pub(crate) const HIDDEN: Field = (
     "hidden",
-    r#"{"type":"boolean","description":"Not shown where it is drawn. A layer with view: that view leaves it out."}"#,
+    r#"{"type":"boolean","description":"Not shown where it is drawn.","for":{"layer":"With view: that view leaves it out."}}"#,
 );
 pub(crate) const LOCKED: Field =
     ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#);
@@ -29,15 +30,15 @@ pub(crate) const OTHERS: Field = (
 );
 pub(crate) const SCALE: Field = (
     "scale",
-    r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale. For lay_out omit it: the largest standard scale at which all views fit."}"#,
+    r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale.","for":{"lay_out":"Omit it: the largest standard scale at which all views fit."}}"#,
 );
 pub(crate) const VIEW: Field = (
     "view",
-    r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet. Curves and points (a, b, c) are then those of the figure it shows, in model mm; a dimension's line stays on the page. For a layer: change only whether this view shows it."}"#,
+    r#"{"type":"string","minLength":1,"description":"The id of a placed view on this sheet.","for":{"move_edge leader level_mark":"Curves and points are then those of the figure it shows, in model mm.","dimension":"Curves and points (a, b, c) are then those of the figure it shows, in model mm; its line stays on the page.","layer":"Change only whether this view shows it."}}"#,
 );
 pub(crate) const MIDDLE: Field = (
     "middle",
-    r##"{"$ref":"#/$defs/ref","description":"Where the middle goes: of what a placed figure shows, in paper mm; of a label's box, in the sheet's units."}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"place_view":"Where the middle of what it shows goes, in paper mm.","typewriter text":"Where the middle of its box goes, in the sheet's units."}}"##,
 );
 pub(crate) const OUTLINE: Field = (
     "outline",
@@ -46,19 +47,19 @@ pub(crate) const OUTLINE: Field = (
 pub(crate) const PART: Field = ("part", r#"{"type":"string","minLength":1,"description":"The id of the solid."}"#);
 pub(crate) const PARTS: Field = (
     "parts",
-    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so. Their lines go along; turned without base, about their middle."}"#,
+    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so.","for":{"move copy":"Their lines go along.","rotate":"Their lines go along; turned without base, about their middle."}}"#,
 );
 pub(crate) const PLACE: Field = (
     "place",
-    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it: that one alone goes, or is described, where null has it as its part again. Omit it for all of them."}"#,
+    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it.","for":{"move copy rotate delete_solid":"That one alone goes; omit it for all of them.","describe":"That one alone is described, and null has it as its part again; omit it for all of them."}}"#,
 );
 pub(crate) const LEVEL: Field = (
     "level",
-    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm. For a floor plan, how high over the figure's plane the parts are cut: 1000 when left out. For a level, how high over the model's zero it lies."}"#,
+    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level":"How high over the model's zero it lies."}}"#,
 );
 pub(crate) const ROLE: Field = (
     "role",
-    r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"description":"What the part is in the building; null for none of these. For a list, which parts are in it; null or left out, all of them."}"#,
+    r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"for":{"describe":"What the part is in the building; null for none of these.","part_list":"Which parts are in the list; null or left out, all of them."}}"#,
 );
 pub(crate) const HOLES: Field = (
     "holes",
@@ -66,15 +67,15 @@ pub(crate) const HOLES: Field = (
 );
 pub(crate) const NUMBER: Field = (
     "number",
-    r#"{"type":["string","null"],"description":"The drawing's number, such as A-101; for a part or one place of it, its own, such as D-04. null takes a part's away."}"#,
+    r#"{"type":["string","null"],"for":{"title_block":"The drawing's number, such as A-101.","describe":"The number of the part, or of one place of it, such as D-04. null takes it away."}}"#,
 );
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","description":"Take the title block off this page; or remove the layer, whose items stay as they look; or the print look, once no page prints in it; or the kept view; or the named value or the type, once no copy uses it; or have the part made with those others no more; or take the list of that role off the page; or delete the sheet."}"#,
+    r#"{"type":"boolean","for":{"title_block":"Take it off this page.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no page prints in it.","view":"Remove the kept view.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the page.","level grid":"Remove it."}}"#,
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"description":"What the part, the block, the section, the elevation, the floor plan or the figure is called; which named value; another name for the layer, the print look or the kept view."}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -92,43 +93,43 @@ pub(crate) const THROUGH: Field = (
 );
 pub(crate) const START: Field = (
     "start",
-    r##"{"$ref":"#/$defs/ref","description":"Where an arc starts; where a label's first base line starts."}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"arc":"Where it starts.","typewriter text":"Where the first base line starts."}}"##,
 );
 pub(crate) const SIDE: Field = (
     "side",
-    r#"{"enum":["left","right","inside","outside"],"description":"Seen from the start to the end. For an arc by its radius, the side of the chord its centre lies on; for an offset, the side of the path to put it. Inside or outside is for the offset of the region at a point: narrower or wider, its islands too."}"#,
+    r#"{"enum":["left","right","inside","outside"],"description":"Seen from the start to the end.","for":{"arc":"By its radius: the side of the chord its centre lies on.","offset":"The side of the path to put it. Inside or outside is for the region at a point: narrower or wider, its islands too."}}"#,
 );
 pub(crate) const CORNERS: Field = (
     "corners",
-    r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Opposite corners; for a stretch, of the window whose corners and ends go from base to target."}"##,
+    r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"for":{"rectangle":"Opposite corners.","stretch":"Opposite corners of the window whose corners and ends go from base to target."}}"##,
 );
 pub(crate) const GRID: Field = (
     "grid",
-    r#"{"type":"string","minLength":1,"description":"A grid of the building, by its name: which one changes, where there are several (a name that is not there yet, with the steps, lays one more), the one to take apart into plain lines and names on every figure that shows it, which ends it, or one to restore that was taken apart or deleted."}"#,
+    r#"{"type":"string","minLength":1,"for":{"grid":"Which one changes, by its name, where there are several; a name that is not there yet, with the steps, lays one more.","take_apart":"The name of the building's grid to take apart into plain lines and names on every figure that shows it, which ends it.","restore":"The name of a grid that was taken apart or deleted."}}"#,
 );
 pub(crate) const ITEM: Field = (
     "item",
-    r#"{"type":"string","minLength":1,"description":"The id of the one item it works on: a path to offset, break or part, a label or dimension whose text changes, a hatch whose material changes, a copy to take apart, a paper to cut where another lies over it."}"#,
+    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
 );
 pub(crate) const ITEMS: Field = (
     "items",
-    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items to change, or to lay on the layer. Joined or combined, the first keeps its id and its look."}"#,
+    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"The ids of the items.","for":{"join combine":"The first keeps its id and its look.","layer":"They are laid on it."}}"#,
 );
 pub(crate) const OFF: Field = (
     "off",
-    r#"{"type":"boolean","description":"Puts the item's light out, or takes the laser off it; it stays a line."}"#,
+    r#"{"type":"boolean","for":{"neon leds":"Puts the item's light out; it stays a line.","laser":"Takes the laser off the item; it stays a line."}}"#,
 );
 pub(crate) const FROM: Field = (
     "from",
-    r##"{"$ref":"#/$defs/ref","description":"The point a construction line goes through; or where the line starts that the parts are cut along, or seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"construction_line":"The point it goes through.","section":"Where the line starts that the parts are cut along, upright on this figure. They are seen from its right as it runs: it shows what lies to its left.","elevation":"Where the line starts that the parts are seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}}"##,
 );
 pub(crate) const TO: Field = (
     "to",
-    r##"{"$ref":"#/$defs/ref","description":"Where it ends. For a break, what lies between at and here goes, of a closed path the shorter way round; left out, nothing goes. Else it only sets the direction: a construction line has no end, a section and an elevation are as wide as the model."}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"break":"What lies between at and here goes, of a closed path the shorter way round; left out, nothing goes.","construction_line":"It only sets the direction: the line has no end.","section elevation":"It only sets the direction: the drawing is as wide as the model."}}"##,
 );
 pub(crate) const AT: Field = (
     "at",
-    r##"{"$ref":"#/$defs/ref","description":"A point inside the region, whose islands count; for a break, where on the path; for a block, where its origin goes; for a leader or a level mark, where its words or its mark stand, on the page; for a list, its top left corner, or left out the page's."}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","place_block":"Where its origin goes.","leader":"Where its words stand, on the page.","level_mark":"Where its mark stands, on the page.","part_list":"Its top left corner; left out, the page's."}}"##,
 );
 pub(crate) const GAP: Field = (
     "gap",
@@ -136,12 +137,12 @@ pub(crate) const GAP: Field = (
 );
 pub(crate) const ALONE: Field = (
     "alone",
-    r#"{"type":"boolean","description":"Only the lines of the grid, or the level, move. Without it, what stands there goes along as far as the grid `binds` it."}"#,
+    r#"{"type":"boolean","for":{"level":"Only the level moves. Without it, what stands there goes along as far as the grid `binds` it.","grid":"Only its lines move. Without it, what stands there goes along as far as the grid `binds` it."}}"#,
 );
 pub(crate) const RENAME: Field = ("rename", r#"{"type":"string","minLength":1,"description":"Another name for it."}"#);
 pub(crate) const TYPE: Field = (
     "type",
-    r#"{"type":["string","null"],"description":"The name of a type of the block. For a copy, null shows the block as drawn; a type given takes the place of values of its own."}"#,
+    r#"{"type":["string","null"],"description":"The name of a type of the block.","for":{"place_block copy_type":"null shows the block as drawn; a type given takes the place of values of its own."}}"#,
 );
 pub(crate) const VALUES: Field = (
     "values",
@@ -149,25 +150,25 @@ pub(crate) const VALUES: Field = (
 );
 pub(crate) const MATERIAL: Field = (
     "material",
-    r#"{"anyOf":[{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"]},{"type":"null"}],"description":"What the section or the part is of, by its catalogue name. For a part, null for none."}"#,
+    r#"{"anyOf":[{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"]},{"type":"null"}],"for":{"hatch":"What the section is of, by its catalogue name.","describe":"What the part is of, by its catalogue name; null for none."}}"#,
 );
 pub(crate) const BASE: Field = ("base", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const TARGET: Field = ("target", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const DEGREES: Field = (
     "degrees",
-    r#"{"type":"number","description":"Counter-clockwise. For a construction line without to, its direction from x. For an array round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out. For a revolved part, right-handed about axis as it runs, from -360 to 360; all the way when left out."}"#,
+    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out.","revolve":"Right-handed about axis as it runs, from -360 to 360; all the way when left out."}}"#,
 );
 pub(crate) const COUNT: Field = (
     "count",
-    r#"{"type":"integer","minimum":2,"description":"Places round base, the original's included; give base and count in place of columns, rows and spacing. Or how many even parts, 1000 at most."}"#,
+    r#"{"type":"integer","minimum":2,"for":{"equal_parts":"How many even parts, 1000 at most.","array":"Places round base, the original's included; give base and count in place of columns, rows and spacing."}}"#,
 );
 pub(crate) const A: Field = (
     "a",
-    r##"{"$ref":"#/$defs/ref","description":"The first point measured; the centre of a round one; what a leader points at; the point whose height a level mark gives."}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"dimension":"The first point measured; the centre of a round one.","leader":"What it points at.","level_mark":"The point whose height it gives."}}"##,
 );
 pub(crate) const TEXT: Field = (
     "text",
-    r#"{"type":"string","description":"What a label says, \\n between lines; a leader's words, in one line; or a dimension's or level mark's number as typed. Left out, the number is measured, a length in whole millimetres and a height in metres, which needs a sheet to scale."}"#,
+    r#"{"type":"string","for":{"typewriter text":"What it says, \\n between lines.","leader":"Its words, in one line.","dimension":"Its number as typed. Left out, it is measured, in whole millimetres, which needs a sheet to scale.","level_mark":"Its number as typed. Left out, it is measured, in metres, which needs a sheet to scale."}}"#,
 );
 pub(crate) const FORMAT: Field =
     ("format", r#"{"type":"string","description":"A paper size by name, such as A3, or endless."}"#);

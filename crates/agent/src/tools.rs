@@ -14,6 +14,7 @@
 //! A table of steps in one call ([`Table::in_one`]) serves `draw` in place of `propose` and `commit`, with the same rules.
 
 mod draw;
+mod plain;
 mod schema;
 mod short;
 
@@ -267,7 +268,7 @@ impl Table {
             for (name, schema) in takes {
                 let schema = self.field(name, schema);
                 self.parts_in(&schema, &mut parts);
-                args.insert((*name).into(), json!(short::line(&schema, &self.parts)));
+                args.insert((*name).into(), json!(short::line(id, &schema, &self.parts)));
             }
             let draws = if self.one && self.commit { DRAW.name } else { PROPOSE.name };
             let tool = if row.reads { MEASURE.name } else { draws };
@@ -344,7 +345,8 @@ impl Table {
         if self.session.replace(session) != Some(session) {
             self.drawing = None;
         }
-        let mut seen = json!({"revision": revision, "sheet": sheet, "record": inspection.record});
+        let record = plain::plain(inspection.record, &sheet);
+        let mut seen = json!({"revision": revision, "sheet": sheet, "record": record});
         let looked = (args.clone(), seen.clone());
         if self.looked.as_ref() == Some(&looked) {
             seen["record"]["again"] = json!(AGAIN);
@@ -391,7 +393,7 @@ impl Table {
             scope: p.scope.clone(),
         });
         Ok(
-            json!({"proposal": p.id, "ok": p.ok, "revision": p.scope.revision, "sheet": p.scope.sheet, "record": p.record}),
+            json!({"proposal": p.id, "ok": p.ok, "revision": p.scope.revision, "sheet": p.scope.sheet, "record": plain::plain(p.record, &p.scope.sheet)}),
         )
     }
 

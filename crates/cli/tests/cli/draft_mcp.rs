@@ -575,7 +575,8 @@ fn the_arched_frames_region_is_kept_over_mcp_to_its_exact_perimeter() {
     client.draw("arc", json!({"center": [600, 325], "start": [1200, 1450], "end": [0, 1450], "ccw": true}));
     client.draw("rectangle", json!({"corners": [[110, 200], [1090, 1380]]}));
     let record = client.draw("boundary", json!({"at": [50, 50]}));
-    let lengths: Vec<f64> = record["made"].as_array().unwrap().iter().map(|m| m["length"].as_f64().unwrap()).collect();
+    let lengths: Vec<f64> =
+        record["made"].as_array().unwrap().iter().map(|m| m["perimeter"].as_f64().unwrap()).collect();
     assert_eq!(lengths.len(), 2, "the outline and the opening");
     assert_eq!(lengths[1], 2.0 * (980.0 + 1180.0));
     // The plane's own measure of this face (crates/plane/tests/plane/graph.rs): both rims.

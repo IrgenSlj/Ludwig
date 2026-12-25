@@ -38,6 +38,6 @@
 
 # A bad argument is the tool's answer, for the model to read.
 -> {"jsonrpc":"2.0","id":15,"method":"tools/call","params":{"name":"inspect","arguments":{"what":"layers"}}}
-<- {"id":15,"jsonrpc":"2.0","result":{"content":[{"text":"{\"record\":{\"active\":{\"anchor\":{\"on\":\"page\"},\"hidden\":false,\"id\":\"sheet-1\",\"locked\":false,\"name\":\"Sheet 1\",\"units\":\"paper_mm\"},\"format\":\"ludwig.draft-layers/1\",\"next_offset\":null,\"rows\":[]},\"revision\":0,\"sheet\":\"sheet-1\"}","type":"text"}],"isError":false,"structuredContent":{"record":{"active":{"anchor":{"on":"page"},"hidden":false,"id":"sheet-1","locked":false,"name":"Sheet 1","units":"paper_mm"},"format":"ludwig.draft-layers/1","next_offset":null,"rows":[]},"revision":0,"sheet":"sheet-1"}}}
+<- {"id":15,"jsonrpc":"2.0","result":{"content":[{"text":"{\"record\":{\"active\":{\"anchor\":{\"on\":\"page\"},\"name\":\"Sheet 1\",\"units\":\"paper_mm\"},\"rows\":[]},\"revision\":0,\"sheet\":\"sheet-1\"}","type":"text"}],"isError":false,"structuredContent":{"record":{"active":{"anchor":{"on":"page"},"name":"Sheet 1","units":"paper_mm"},"rows":[]},"revision":0,"sheet":"sheet-1"}}}
 -> {"jsonrpc":"2.0","id":16,"method":"tools/call","params":{"name":"propose","arguments":{"revision":0,"sheet":"sheet-1","row":"line","args":{}}}}
 <- {"id":16,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"refused\",\"message\":\"the call makes nothing: missing field `refs`\"}","type":"text"}],"isError":true}}

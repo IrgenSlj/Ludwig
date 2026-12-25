@@ -2,6 +2,21 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## An answer leaves out what is as usual, and a field says what holds for its command (LC8, OC11, 2026-12-25)
+
+- **Decision:** what an agent reads leaves out what is as always: the format's name, a last page's empty `next_offset`, that a thing is
+  shown and free, the axes of a level plane, and what is said twice (`crates/agent/src/tools/plain.rs`). `inspect` says so once. The
+  document's own records stay whole, for programs. A field that several commands share has words that hold for all of them, and `for` some of
+  them words of their own (`crates/drafting/src/fields.rs`).
+- **Measured** with the smallest hosted model. The same saved talks, answered the new way: 18.0 % fewer characters over 54 runs. Played anew,
+  three runs of each of the 18 jobs: 54 of 54 right before and after, 11 % fewer characters a run (it chose other calls), the usual job
+  5,580 against 6,716.
+- **A trap found by it:** the first cut dropped `kind: path` as well, and the model took an outline's `length` for the length of the beam
+  that it makes: right 1 time in 5, before 5 in 5. One run of each job would have passed for chance. The length of a closed outline is
+  called its `perimeter` now, which says more than the word that was dropped.
+- **Rejected:** short names for the fields (the model has to be told what they mean); leaving out ids (every next step needs them).
+- **Would reverse:** a job that a model gets wrong because something was left out, measured in at least five runs.
+
 ## A refusal names the most that works, and an unknown command the nearest (LC6, 2026-12-25)
 
 - **A wall, a rim, an offset or a chamfer that is too large** is refused with the size that would do: "up to 39.99 works", a chamfer with
