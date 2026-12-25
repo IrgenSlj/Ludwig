@@ -163,6 +163,10 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Pad layers are sheets of paper; the ground is derived (2026-12-12)
 - Scale is a page property; the screen is calibrated, not guessed (2026-12-12)
 
+## How big the pages' modules may grow: [decisions/size.md](decisions/size.md)
+
+- Ludwig Pad's module budget (V28, 2026-12-16)
+
 ## Pad tools, instruments and interaction: [decisions/pad.md](decisions/pad.md)
 
 - The section hatch's material is a value on the hatch key, its choices a grid by group (V29, 2026-12-16)

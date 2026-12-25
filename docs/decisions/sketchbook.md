@@ -264,48 +264,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
     per item are faster for vector ink (until S6: "Ludwig Pad paints the sheets with WebGL2").
 - **Would reverse:** the input-to-ink budget missed because of the call boundary, or the module over its raw or
   gzip ceiling without a way to split it.
-- **Module budget (V28, 2026-12-16):** size is not a goal, speed is. The input gate (p99 under 1 ms) and the load gate (1.5 s)
-  bind. The size ceilings only guard against unusual growth: pad 256 KiB gzip and 768 KiB raw, drafting 384 KiB, analysis
-  64 KiB. Raise a guard when a feature needs it and the gates still pass, with a line here; no size pass is planned
-  (`lab/research/pad-size/README.md`, "P1"). Sizes are measured at gzip level 9 with the system zlib (`tools/gzip.mjs`),
-  because Node's own gave 1.6 KB more on CI than on a Mac for the same build.
-- **Raised (V117, 2026-12-22):** the pad's gzip guard goes from 256 to 288 KiB, for layers in the book (265,822 B, 4.3 KB more), then
-  blocks and families. After families a size pass, and the guard comes down to what is measured.
-- **Raised (V122, 2026-12-22):** the drafting module's guard goes from 384 to 448 KiB. A view of part of a figure took it to 396,362 B, 3.8 KB more,
-  with nothing wasteful found to cut; blocks, groups and families follow. It comes down with the pad's, after families.
-- **Raised (R5, 2026-12-22):** the pad's guards go from 288 to 304 KiB gzip and from 768 to 800 KiB raw, the file writer's from 192 to 200 KiB.
-  The pad draws what Ludwig drew, so it derives a copy at its own values too (304,648 B; 9 KB of it saved by writing lengths with the
-  book's own number writer). The size pass comes right after families.
-- **Raised (R5, 2026-12-22):** the drafting module's guard goes from 448 to 464 KiB: naming a value, types and a copy's values by hand and by
-  call took it from 451,166 to about 462,000 B. The next step is the size pass, which sets it and the pad's down to what is measured.
-- **The size pass after families (V117, V122, 2026-12-22):** lists are read from JSON in a plain loop, a field is matched arm by arm, a box
-  takes its points in shared code, and words are split without the table of all letters. Pad 305,575 to 300,387 B, drafting 461,620 to 452,806 B,
-  files 199,589 to 194,899 B, solid 182,292 to 178,283 B. The guards come down: pad 296 KiB gzip and 776 KiB raw, drafting 448 KiB, files 192 KiB.
-- **Raised (S2, 2026-12-23):** the solid module's guard goes from 192 to 208 KiB: joining and cutting bodies took it from 178,283 to 201,913 B,
-  after lists by number in place of maps took 10 KB off. It loads with 3D only.
-- **Raised (M1, 2026-12-23):** modes of one's own took the pad from 302,979 to 307,526 B and the drafting module from 457,993 to 462,736 B: the
-  list and its JSON, in both modules. The guards go to 304 KiB gzip and 800 KiB raw for the pad and 456 KiB for the drafting module.
-- **Raised (K2c, 2026-12-23):** parts made with others took the solid module from 208,784 to 216,897 B and the drafting module from 462,736 to
-  467,022 B. The guards go to 216 and 464 KiB. Both load after the first paint of the pad, which grew by 1 KB and keeps its guard.
-- **Raised (K2f and K2e, 2026-12-23):** splitting a part and saying what it is took the drafting module from 467,234 to 474,633 B, the solid
-  module from 216,908 to 221,086 B and the files module, which reads and writes the same record, from 195,883 to 196,785 B. Numbers in a sentence are written by the book's own writer: the standard one would have cost 9 KB.
-- **Raised (K4, 2026-12-23):** bodies seen from a side took the solid module from 223,870 to 235,515 B, and the elevations the engine
-  makes of them to 242,892 B. No new dependency: 25 KB of the raw code is the views' own.
-- **Raised (K2g, 2026-12-23):** a page's list of parts, which the pad shows too, took it from 310,429 to 316,223 B and the drafting module from
-  480,688 to 487,151 B. Drafting's guard goes to 512 KiB (F2: 490,560 to 513,063 B). Two calls of the standard library cost more than the list
-  before they went: `to_lowercase` brings the case table of all scripts (8 KB), and `trim_end_matches` with a text a general search (5 KB).
-- **Raised (K3b, 2026-12-23):** turned faces took the solid module from 243,752 to 255,558 B. The guard goes to 272 KiB. It loads with 3D only.
-- **Raised (V28, 2026-12-24):** the pad's guards go from 940 to 1,024 KiB raw and from 360 to 392 KiB gzip. The right click that starts a tool again
-  with its colour took it to 962,757 B raw and 366,388 B gzip. Input p99 0.40 ms and a load of 93 ms, both far inside their gates. Raw to 1,032 KiB (SC4), then 1,040 (O11: 1,055,225 to 1,056,478 B, and CI's build is 750 B larger).
-- **The pad alone is built without Ludwig's commands (G4, 2026-12-24):** calls, layers, print looks and the search by everyday words had taken it over
-  its guards. The feature `ludwig` of `ludwig-sketchbook` leaves them out: 1,060,137 to 1,037,395 B raw, 401,936 to 393,828 B gzip.
-- **Raised (G4, 2026-12-24):** every change by hand and by a program, solids laid in many places and several rows in one call took the drafting
-  module to 675,219 B gzip. The guard goes from 648 to 688 KiB. To 704 KiB on 2026-12-24, at 709,337 B: solids
-  are moved, copied and turned (OC10a). To 712 KiB on 2026-12-25, at 725,616 B: the zoom keys (OC5) and one place
-  of a solid taken alone (OC18a).
-- **Raised (V185, 2026-12-24):** the size wheel that takes every size leaves the pad at 1,059,768 B raw and 402,135 B gzip. The guard goes from 392 to
-  394 KiB gzip.
-- **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
+- **Module budget:** [size.md](size.md).
 
 ## Ludwig Pad reads and writes its JSON itself, and floats round-trip exactly (2026-12-12)
 
