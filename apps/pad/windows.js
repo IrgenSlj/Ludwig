@@ -4,6 +4,7 @@
 // on another drawing works on that one. This file holds what lies where, and the view key (viewkey.js) at the top right of
 // each part; what each view shows is the module's.
 
+import { listen } from './pointer3d.js';
 import { Painter } from './paint.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
@@ -387,7 +388,7 @@ export class Windows {
       if (!this.eyes[i]) {
         this.eyes[i] = h('div', { class: 'eye' });
         this.el.append(this.eyes[i]);
-        this.solids.listen(this.eyes[i]);
+        listen(this.solids, this.eyes[i]);
       }
       part.el = this.eyes[i];
       part.el.hidden = false;

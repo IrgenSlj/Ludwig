@@ -6,7 +6,7 @@
 
 import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
-import { Frame } from './frame.js';
+import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
@@ -15,8 +15,6 @@ const FEW = 3;
 const mm = (n) => String(Number(n.toFixed(3)));
 const size = (r) => `${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³`;
 const faulty = (r) => !r.checked || r.apart?.length;
-/** The moves of the view, by the number the module takes (`Move::of`). */
-const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, PART: 8 };
 /** So far the key turns the solids, degrees: to the next corner. */
 const CORNER = 45;
 /** Two of the places, by their order in `view::From::ALL`: what a view is called once it was turned. */
@@ -33,8 +31,6 @@ const [EYE, FOOT, TONE, LOOK] = [16, 19, 35, 40];
  * shade on the ground is seen. */
 const [CROSS, MODEL, REST] = [12, 16, 3];
 const WHOLE = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-/** Px a press may wander and still be a tap. */
-const TAP = 4;
 
 const VERTEX = `#version 300 es
 layout(location=0) in vec3 at;
@@ -822,82 +818,5 @@ export class Solids {
       return `<p>${b.apart > 1e-6 ? `Nearest: ${name}, ${mm(b.apart)} mm away` : `Touches ${name}`}</p>`;
     };
     return i < 0 ? '' : (this.json(this.x.solid_beside(i, place)) ?? []).map(said).join('');
-  }
-
-  // ---- the pointer
-
-  /** Takes the pointer on `el` for whichever view lies there. */
-  listen(el) {
-    this.taken.push(el);
-    const pointers = new Map();
-    let press = null;
-    /** The view that lies there is the one last touched; none where `el` holds no view now. */
-    const touch = () => {
-      const v = this.views.find((v) => v.el === el);
-      if (v && v !== this.eye) (this.eye = v), this.named(), this.tell();
-      return v;
-    };
-    const here = (e) => {
-      const r = el.getBoundingClientRect();
-      return [e.clientX - r.left, e.clientY - r.top];
-    };
-    el.addEventListener('pointerdown', (e) => {
-      if (!touch()) return;
-      e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      if (this.waits && e.button === 0) {
-        if (this.frame?.el !== el) this.wait(true), (this.frame = new Frame(el, here(e)));
-        return;
-      }
-      pointers.set(e.pointerId, here(e));
-      const pan = e.button !== 0 || e.shiftKey;
-      press = pointers.size === 1 ? { at: here(e), pan, more: e.shiftKey, moved: e.button !== 0 } : { ...press, moved: true };
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (this.frame?.el === el) return this.frame.to(here(e));
-      const was = pointers.get(e.pointerId);
-      if (!was) {
-        const v = this.aims && this.views.find((v) => v.el === el);
-        if (v) this.sight.hover(v, here(e), e.pointerType === 'touch');
-        return;
-      }
-      const now = here(e);
-      const [dx, dy] = [now[0] - was[0], now[1] - was[1]];
-      const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
-      if (other) {
-        // Two fingers: what is under them stays under them.
-        const apart = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
-        this.move(MOVE.PAN, dx / 2, dy / 2);
-        this.move(MOVE.ZOOM, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, apart(now) / apart(was));
-      } else {
-        press.moved ||= Math.hypot(now[0] - press.at[0], now[1] - press.at[1]) > TAP;
-        if (!press.moved) return;
-        this.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
-      }
-      pointers.set(e.pointerId, now);
-    });
-    const up = (e) => {
-      if (this.frame?.el === el) return this.frame.drawn && this.fill(this.frame);
-      if (!pointers.delete(e.pointerId) || pointers.size) return;
-      if (e.type === 'pointerup' && !press.moved && this.x) {
-        // With Shift one more solid is picked, once the tool waits for a place.
-        if (this.aims && !press.more) return this.sight.take(this.eye, here(e), e.pointerType === 'touch');
-        this.x.solid_look(this.eye.n);
-        this.picked = this.json(this.x.solid_pick(...here(e)));
-        this.tell();
-        this.again();
-        this.pick(this.picked);
-      }
-    };
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
-    el.addEventListener('dblclick', () => touch() && this.move(MOVE.FIT));
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('wheel', (e) => {
-      if (!touch()) return;
-      e.preventDefault();
-      const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      this.move(MOVE.ZOOM, ...here(e), Math.exp(-px * (e.ctrlKey ? 0.01 : 0.0015)));
-    }, { passive: false });
   }
 }
