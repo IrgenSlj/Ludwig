@@ -3,8 +3,8 @@
 // docs/DECISIONS.md, "Ludwig Pad's module budget": the input and load times are the gates; the size ceilings only
 // catch unusual growth, such as a stray dependency (owner, 2026-12-16). 392 to 394 KiB for the size wheel (V185): 402,135 bytes.
 export const BUDGET = { rawBytes: 1040 * 1024, gzipBytes: 394 * 1024, inputP99Ms: 1, loadMs: 1500 };
-/** Ludwig's 2D module: 602,405 bytes with the typed commands, 614,417 since every tool says itself what it wants and what can be set of it, which the page said before (V150, 2026-12-24), 633,784 since views have titles and lay themselves out on a page (V160, V161), 650,887 since parts have a material, a number and a level, one question finds them, and a cut is hatched (G2), 702,889 with bars between points in space (OC15a), 709,337 since solids are moved, copied and turned (OC10a). */
-export const DRAFTING_GZIP = 704 * 1024;
+/** Ludwig's 2D module: 602,405 bytes with the typed commands, 614,417 since every tool says itself what it wants and what can be set of it, which the page said before (V150, 2026-12-24), 633,784 since views have titles and lay themselves out on a page (V160, V161), 650,887 since parts have a material, a number and a level, one question finds them, and a cut is hatched (G2), 702,889 with bars between points in space (OC15a), 709,337 since solids are moved, copied and turned (OC10a), 725,616 with the zoom keys (OC5) and one place of a solid taken alone (OC18a). */
+export const DRAFTING_GZIP = 712 * 1024;
 /** The analysis module (docs/PLANE.md 11.4a). */
 export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22), 229,525 with its leaders (F4), 246,175 with ART's looks to print (A5), 297,961 since it moves a laser's cuts by half the beam (A6), 311,319 on CI since curves are met by parts (X17). */

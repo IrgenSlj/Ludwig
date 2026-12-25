@@ -301,7 +301,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
   its guards. The feature `ludwig` of `ludwig-sketchbook` leaves them out: 1,060,137 to 1,037,395 B raw, 401,936 to 393,828 B gzip.
 - **Raised (G4, 2026-12-24):** every change by hand and by a program, solids laid in many places and several rows in one call took the drafting
   module to 675,219 B gzip. The guard goes from 648 to 688 KiB. To 704 KiB on 2026-12-24, at 709,337 B: solids
-  are moved, copied and turned (OC10a).
+  are moved, copied and turned (OC10a). To 712 KiB on 2026-12-25, at 725,616 B: the zoom keys (OC5) and one place
+  of a solid taken alone (OC18a).
 - **Raised (V185, 2026-12-24):** the size wheel that takes every size leaves the pad at 1,059,768 B raw and 402,135 B gzip. The guard goes from 392 to
   394 KiB gzip.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
