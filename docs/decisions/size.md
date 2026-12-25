@@ -74,3 +74,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **A dash with lengths of its own** (V240, 12-25): the pad from 419,799 to 422,020 B gzip, 132 B over its guard, which goes to 416 KiB; every page
   paints such a line. A `trim_end_matches` by a text had brought 5 KB more, the search of whole texts: `strip_suffix` does without.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
+- **Raised (T9, 2026-12-25):** the 3D module reads a book's lines too, and those have a dash with lengths of its own: to 410,160 B, from
+  400 to 408 KiB. No other code grew.

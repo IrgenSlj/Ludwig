@@ -9,8 +9,8 @@ export const DRAFTING_GZIP = 816 * 1024;
 export const ANALYSIS_GZIP = 80 * 1024;
 /** The files module, which comes after first paint: 165,141 bytes since it reads DXF hatches (2026-12-22), 229,525 with its leaders (F4), 246,175 with ART's looks to print (A5), 297,961 since it moves a laser's cuts by half the beam (A6), 311,319 on CI since curves are met by parts (X17), 323,630 since a hidden layer hides its solids (V227), 327,738 since a round corner knows it is one (T1). */
 export const FILES_GZIP = 328 * 1024;
-/** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22), 345,639 since it hollows, rounds and cuts edges, 368,064 since its edges may be ellipses (2026-12-23), 386,091 since a view finds again only what changed of a body (VC1), 397,323 since a view has a look of its own (VC2, 2026-12-24), 403,554 since it says what lies under the pointer (OC18b). */
-export const SOLID_GZIP = 400 * 1024;
+/** The 3D module, which comes when 3D is first opened: 132,151 bytes when it was built (2026-12-22), 345,639 since it hollows, rounds and cuts edges, 368,064 since its edges may be ellipses (2026-12-23), 386,091 since a view finds again only what changed of a body (VC1), 397,323 since a view has a look of its own (VC2, 2026-12-24), 403,554 since it says what lies under the pointer (OC18b), 410,160 since a line's dash has lengths of its own (T9). */
+export const SOLID_GZIP = 408 * 1024;
 export const fails = [];
 export const check = (ok, what) => ok || fails.push(what);
 // A part that stops says what had failed before: it is often why (2026-12-23).
