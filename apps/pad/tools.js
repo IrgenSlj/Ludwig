@@ -76,7 +76,7 @@ export class Tools {
         `${keyIcon(e.id)}<span class="name">${esc(e.name)}${e.by && `<kbd>${esc(e.by)}</kbd>`}</span>`,
       ),
     );
-    this.column.show(this.keys.get(id), items, { focus, label: g.name, preview });
+    this.column.show(this.keys.get(id), items, { named: true, focus, label: g.name, preview });
     this.mark();
   }
 

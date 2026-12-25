@@ -41,11 +41,11 @@ export class Column {
 
   /**
    * Shows `items` beside `anchor`; `grid` lays them two across, `rows` one row a group, each row's keys and then
-   * its name (a `.group`); `focus` moves the keyboard in. A `wheel` among them takes the hold that opened the
-   * column (`grab`, `drag`, `release`) instead of a walk through the keys. `preview` shows it at half size, to
-   * close again when the pointer goes.
+   * its name (a `.group`); `named` keeps each key's name in sight; `focus` moves the keyboard in. A `wheel` among
+   * them takes the hold that opened the column (`grab`, `drag`, `release`) instead of a walk through the keys.
+   * `preview` shows it at half size, to close again when the pointer goes.
    */
-  show(anchor, items, { grid = false, rows = false, focus = false, label = '', wheel = null, preview = false } = {}) {
+  show(anchor, items, { grid = false, rows = false, named = false, focus = false, label = '', wheel = null, preview = false } = {}) {
     if (this.anchor !== anchor) this.close();
     this.anchor = anchor;
     this.wheel = wheel;
@@ -54,6 +54,7 @@ export class Column {
     this.el.replaceChildren(...items);
     this.el.classList.toggle('grid', grid);
     this.el.classList.toggle('rows', rows);
+    this.el.classList.toggle('named', named);
     this.el.classList.toggle('peek', preview);
     this.el.classList.add('on');
     this.el.setAttribute('aria-label', label);

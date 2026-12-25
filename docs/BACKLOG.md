@@ -18,6 +18,8 @@ says so, they stay as they are. Five looks at a time, the newest first.
 - **Commands in 3D** (OC18b, V216, V218): in 3D take Move, Copy or Bar. For Move and Copy click the posts, Enter, then a corner to hold them by, then where that goes: it can go up too. A drag still turns the view.
 - **The order of a command** (OC18c, V219): in 3D click beside the posts, then across them: to the left takes what the window touches, to the right what lies in it. Then
   Move goes straight to its points. L holds it upright, then along x, then y; P brings the last things back; in Rotate and Scale R asks for a reference. On a tablet each has a key.
+- **Names, and the whole bar** (OC18d): hold a tool's key: each sign has its name, and a press on the name takes it. Draw a bar
+  from 0 to 2500 high: the plan shows all of it. In 3D turn to Front and move a post: it stays in the plane you look at.
 - **Live view** (OC16a, V208): a view's name at the top right, Live, Tab or window. The words, the keys on the picture (Another, Full screen, Stop).
 - **Command line** (OC14, V191): an empty Enter does the last command again; the arrows bring back what was typed; what it shows scrolls back.
 - **Zoom keys** (OC5, V190): Z, then A all, S selection, W window, H home, in the view last touched.

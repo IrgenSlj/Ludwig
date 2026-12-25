@@ -56,7 +56,14 @@ try {
   await until(tab, says, (s) => s.includes('trim K') && s.includes('extend Shift K'), 'shortcuts: the column says the letters');
   await until(tab, () => getComputedStyle(document.getElementById('hint')).opacity, (s) => s === '0', 'shortcuts: the hint does not lie over the column');
   await shot('column');
+
+  // Each sign has its name in sight, and a press on the name is one on the key (OC18d).
+  const plain = () => [...document.querySelectorAll('#column.on .key .name')].filter((n) => getComputedStyle(n).opacity !== '1').length;
+  await until(tab, plain, (n) => n === 0, 'shortcuts: every sign of an open menu has its name beside it');
+  await tab.click(...(await middle('#column.on .key[data-pick="trim"] .name')));
+  await until(tab, tool, (t) => t === 'trim', 'shortcuts: a press on a name takes the tool');
   await tab.key('Escape');
+  await press('v', 'select');
 
   // Zoom (V190): Z waits, and says for what: a letter, or a window drawn over the sheet. The menu of the zoom key has the same.
   const zoom = () => window.pad.pad.chrome().zoom;

@@ -182,6 +182,8 @@ try {
   await until(tab, framed, (f) => f === 'dashed', 'in space: a finger draws a window and does not turn the view');
   await tab.touch('touchEnd');
   await until(tab, lit, (t) => t === '0,1,2,3', 'in space: and it takes every post');
+  // The words come a frame later and move the key beside them.
+  await until(tab, hint, (t) => t.startsWith('4 picked'), 'in space: and says how many');
   const done = () => {
     const key = [...document.querySelectorAll('#hint button')].find((b) => b.textContent === 'Done');
     if (!key) return null;
@@ -197,6 +199,7 @@ try {
   // R, after the origin of a turn: from the way back along x to the way along y.
   await on(tab, send, { do: 'run', id: 'rotate' });
   await tab.click(...(await on(tab, post, 1)));
+  await until(tab, hint, (t) => t.startsWith('1 picked'), 'in space: a click on a post is what Rotate waits for');
   await tab.key('Enter');
   await at([2000, 0, 0]);
   await until(tab, hint, (t) => t.includes('R takes a reference'), 'in space: the hint offers a reference');

@@ -128,7 +128,7 @@ export class Chrome {
             zooms(this.on.ludwig).map(([id, name, cmd]) =>
               key(false, { 'aria-label': name, onclick: act(id, cmd) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
             ),
-            { focus, label: 'Zoom' },
+            { named: true, focus, label: 'Zoom' },
           );
     bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), fit: () => this.on.act('zoom_fit'), send: this.on.steer,
       gap: () => this.state?.tap_gap_ms ?? 500 });

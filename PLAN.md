@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC18d**, Front and Side in 3D, and the names beside the signs. The order since V220 is A, B, C below; the rows after them wait. The faults
+- **Next step: OC19**, Ludwig's own pointer. The order since V220 is A, B, C below; the rows after them wait. The faults
   X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -40,7 +40,7 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 
 | Step | Work | Done when |
 |---|---|---|
-| A1 | OC18d and OC19 below: the commands of now in the 3D view | As their rows say |
+| A1 | OC19 below: the commands of now in the 3D view | As its row says |
 | A2 | Each command that runs now does its whole job (X14), by the owner's comments below: by hand in 2D, in 3D where it means something, by finger, and by call, with its options. First a list, tried and not guessed: each command and option of the classic programs against ours (V221), with one word for each: have, mend, build, agent or no. The faults go before anything new | Each line of the list is mended or has its step; the check walks every command that runs |
 | A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): a layer alone, the grid with its locks, and a command that says who holds a thing | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
 | B1 | What a building kernel needs of what the comparison kernel can do, against ours: one list with a reason for each yes and no; a note in our own words and its papers before each piece is built ([provenance](docs/decisions/kernel.md#accepted-kernel-provenance)) | The list stands in [KERNEL](docs/KERNEL.md); each yes has a step here |
@@ -57,7 +57,6 @@ starts with what the person will press, on the page, then what lies under it (V2
 
 | Step | Work | Done when |
 |---|---|---|
-| OC18d | In Front and Side what is held moves in the plane of the view. The menu of ten signs has names beside them, and the plan draws the whole bar | By check; the owner looks |
 | OC19 | The pointer says what a click does (V217): ready to select, over a thing that can be selected, a command in hand with its own small sign, and holding the view. The same in the drawing and in 3D | Its look is chosen: an arrow and a thin open cross with the command's sign, in the style of the logo and the icons; by check in 2D and 3D |
 | OC11g | Ludwig's own loop minds the small model (V211). a: a model thinks as much as suits it, a thought that finds no end is cut short and asked again, and an answer has its time by the computer: of nine jobs that went wrong on this computer six ended by their limits, not by a wrong answer. b: it hands in the few commands that the request's words call for, sets the size of the model's memory, and gives time by the computer. A key in the AI window sets a local model to quick or thorough (V214) | The jobs of the bench for a model of 4B, 9B and 12B, each more often right than on 2026-12-24 |
 | OC11c | A look says in words how the solids stand to each other (V209): what rests on what, what stands behind, beside, over and between, the rows, each measured by Ludwig, beside the table of exact numbers, short and the same for every model. In a test on this computer a 12B and a 9B model placed 16 of 18 things right with words and table, 12 and 3 with the table alone | The five tasks (FH6) and the request of V207, before and after, on both models: more right, no more read |
