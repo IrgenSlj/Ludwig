@@ -156,7 +156,11 @@ pub(crate) const BASE: Field = ("base", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const TARGET: Field = ("target", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const DEGREES: Field = (
     "degrees",
-    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360; a full turn, shared evenly, when left out.","revolve":"Right-handed about axis as it runs, from -360 to 360; all the way when left out."}}"#,
+    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","revolve":"Right-handed about axis as it runs, from -360 to 360; all the way when left out."}}"#,
+);
+pub(crate) const RISE: Field = (
+    "rise",
+    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair."}}"#,
 );
 pub(crate) const COUNT: Field = (
     "count",

@@ -74,7 +74,7 @@ fn level(at: &Frame, figure: &Frame) -> Option<Motion> {
 const LEVEL: f64 = 1e-12;
 
 /// `at` carried by a motion in `figure`'s plane, as high over that plane as it was.
-pub(crate) fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> {
+fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> {
     let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *figure) else {
         return None;
     };
@@ -98,7 +98,7 @@ pub(crate) struct Carry {
 }
 
 impl Carry {
-    pub(super) fn of(&self, at: &Frame, figure: &Frame) -> Option<Frame> {
+    pub(crate) fn of(&self, at: &Frame, figure: &Frame) -> Option<Frame> {
         let (Frame::Plane { origin, u, v }, Frame::Plane { u: x, v: y, .. }) =
             (carried(at, figure, &self.motion)?, *figure)
         else {

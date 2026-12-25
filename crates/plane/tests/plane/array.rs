@@ -2,7 +2,7 @@
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
-use ludwig_plane::array::{Fault, MOST, grid, ring};
+use ludwig_plane::array::{Fault, MOST, climb, grid, ring, spiral};
 use ludwig_plane::place::Motion;
 use proptest::prelude::*;
 
@@ -40,6 +40,22 @@ fn a_ring_shares_a_full_turn_and_ends_a_part_turn_at_its_angle() {
     assert_eq!(quarter[2], p(100.0, 60.0));
     let half = 0.75f64.sqrt() * 10.0;
     assert!(quarter[0].distance(p(100.0 + half, 55.0)) < 1e-13 && quarter[1].distance(p(105.0, 50.0 + half)) < 1e-13);
+}
+
+#[test]
+fn places_that_rise_may_stand_over_each_other_and_go_round_more_than_once() {
+    assert_eq!(places(&climb(1, 4, Vec2::ZERO).unwrap(), p(1.0, 2.0)), [p(1.0, 2.0); 3]);
+    assert_eq!(climb(5, 1, Vec2::new(3.0, 4.0)), grid(5, 1, Vec2::new(3.0, 4.0), T));
+    assert_eq!(climb(2, 2, Vec2::new(3.0, 4.0)), Err(Fault::Rising));
+    assert_eq!(climb(3, 1, Vec2::new(f64::NAN, 0.0)), Err(Fault::Together));
+    let (c, from) = (p(100.0, 50.0), p(110.0, 53.0));
+    // Two whole turns are shared evenly: every second of eight is half a turn on. A turn and a half ends there.
+    let twice = places(&spiral(c, 8, 720.0).unwrap(), from);
+    assert_eq!([twice[0], twice[1], twice[3], twice[6]], [p(97.0, 60.0), p(90.0, 47.0), from, p(103.0, 40.0)]);
+    assert_eq!(places(&spiral(c, 7, 540.0).unwrap(), from)[5], p(90.0, 47.0));
+    assert_eq!(places(&spiral(c, 3, 0.0).unwrap(), from), [from; 2]);
+    assert_eq!(spiral(c, 16, 360.0), ring(c, 16, 360.0));
+    assert_eq!((spiral(c, 1, 90.0), spiral(c, 3, f64::NAN)), (Err(Fault::Alone), Err(Fault::Turn)));
 }
 
 #[test]

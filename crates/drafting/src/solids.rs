@@ -20,7 +20,7 @@ use ludwig_book::solids::said;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
-pub(crate) use places::{Carry, Taken, carried, edges, line, no_place, one_of, outlines, placed};
+pub(crate) use places::{Carry, Taken, edges, line, no_place, one_of, outlines, placed};
 use places::{along_with, middle, settled};
 
 /// Why solids are not carried.

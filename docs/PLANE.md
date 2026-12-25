@@ -139,6 +139,8 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
   between the two, and two number fields hold the counts. The call takes `columns`, `rows` and `spacing`, or `base`,
   `count` and `degrees`. The original counts as one place, and an array makes at most 10,000 items. The copies are
   plain items: nothing ties them to the original afterwards.
+- [x] **10.4 Places that rise** (OC15b, 2026-12-25): `array::climb` and `array::spiral` give the places of a solid's array where each
+  stands higher than the one before. They may lie over each other, and whole turns, one or more, are shared evenly.
 
 The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, lettering with
 M13, plot with M14.

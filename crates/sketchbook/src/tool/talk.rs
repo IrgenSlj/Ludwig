@@ -148,6 +148,11 @@ impl Number {
         Self::new(now, Some(0.0), Unit::Length)
     }
 
+    /// A length that may go either way: up or, below nothing, down.
+    pub const fn offset(now: Option<f64>) -> Self {
+        Self::new(now, None, Unit::Length)
+    }
+
     pub const fn angle(now: Option<f64>) -> Self {
         Self::new(now, None, Unit::Angle)
     }

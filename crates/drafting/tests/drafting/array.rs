@@ -185,6 +185,58 @@ fn every_place_of_a_solid_turns_about_the_centre_that_was_given() {
     }
 }
 
+/// How high each place of the leaf stands, and how far round it has turned, in degrees from 0 to 360.
+fn climbs(r: &Rig) -> Vec<[f64; 2]> {
+    let turn = |[a, b]: [Point3; 2]| (b.y - a.y).atan2(b.x - a.x).to_degrees().rem_euclid(360.0);
+    stands(r).into_iter().map(|at| [at[0].z, turn(at)].map(|n| (n * 1e6).round() / 1e6)).collect()
+}
+
+#[test]
+fn the_treads_of_a_spiral_stair_are_one_part_in_many_places() {
+    let ((mut typed, id), (mut hand, _)) = (leaf(), leaf());
+    call(&mut typed, &format!(r#"{{"part":"{id}","base":[0,0],"count":16,"rise":175}}"#));
+    let want: Vec<[f64; 2]> = (0..16).map(|k| [175.0 * f64::from(k), 22.5 * f64::from(k)]).collect();
+    assert_eq!(climbs(&typed), want, "a full turn is shared evenly, as without a rise");
+    assert_eq!(typed.pad.book().parts.len(), 1);
+
+    hand.pick(Point2::new(600.0, 0.0));
+    hand.cmd(r#"{"do":"pick","tool":"array"}"#);
+    for _ in 0..3 {
+        hand.cmd(r#"{"do":"cycle"}"#);
+    }
+    hand.cmd(r#"{"do":"text","text":"[16,360,175]"}"#);
+    hand.pick(Point2::new(0.0, 0.0));
+    assert_eq!(climbs(&hand), want);
+    hand.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stands(&hand).len(), 1);
+}
+
+#[test]
+fn a_rise_goes_on_past_a_full_turn_along_a_row_and_straight_up() {
+    for (more, want) in [
+        // Two turns shared by eight; a turn and a half that ends there; a row; a floor above the other, going down.
+        (r#""base":[0,0],"count":8,"degrees":720,"rise":300"#, [2100.0, 270.0]),
+        (r#""base":[0,0],"count":7,"degrees":540,"rise":300"#, [1800.0, 180.0]),
+        (r#""columns":1,"rows":12,"spacing":[0,280],"rise":170"#, [1870.0, 0.0]),
+        (r#""columns":5,"rows":1,"spacing":[0,0],"rise":-3000"#, [-12_000.0, 0.0]),
+    ] {
+        let (mut r, id) = leaf();
+        call(&mut r, &format!(r#"{{"part":"{id}",{more}}}"#));
+        assert_eq!(climbs(&r).last(), Some(&want), "{more}");
+    }
+    let (mut r, id) = leaf();
+    for (args, why) in [
+        (format!(r#"{{"part":"{id}","columns":3,"rows":2,"spacing":[2000,2000],"rise":100}}"#), "one row"),
+        (format!(r#"{{"part":"{id}","columns":3,"rows":1,"spacing":[0,0],"rise":0}}"#), "lie on each other"),
+        (format!(r#"{{"part":"{id}","base":[0,0],"count":8,"degrees":720}}"#), "at most 360"),
+        (format!(r#"{{"part":"{id}","base":[0,0],"count":8,"rise":9000000}}"#), "leaves model space"),
+        (r#"{"items":["outline"],"base":[0,0],"count":8,"rise":100}"#.into(), "`rise` goes with `part`"),
+    ] {
+        let said = refused(&mut r, &args);
+        assert!(said.contains(why), "{args}: {said}");
+    }
+}
+
 #[test]
 fn a_paved_floor_is_one_call_and_its_record_counts_the_stones() {
     let (mut r, id) = leaf();

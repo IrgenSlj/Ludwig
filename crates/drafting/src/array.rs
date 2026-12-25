@@ -5,6 +5,7 @@ use crate::call::why;
 use crate::grid::crossings;
 use crate::operator::carry_selection;
 use crate::refs::{self, TOL};
+use crate::solids::Carry;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::transform::carried_item;
 use crate::{Command, extrude, fields, solids};
@@ -14,6 +15,7 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Error, Fields, Value};
 use ludwig_book::model::{Book, ItemId, Part, SheetId};
 use ludwig_book::paint::{self, Geom};
+use ludwig_math::tol::EXTENT;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
@@ -41,6 +43,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::BASE,
         fields::COUNT,
         fields::DEGREES,
+        fields::RISE,
         CROSSINGS,
     ],
 );
@@ -59,7 +62,18 @@ fn refusal(fault: Fault) -> &'static str {
         Fault::Many => "an array makes at most 10,000 items",
         Fault::Together => "the copies would lie on each other: columns need a spacing across, rows one up or down",
         Fault::Turn => "turn by at most 360 degrees",
+        Fault::Rising => "a rise goes along one row, one column or round a point",
     }
+}
+
+/// The places in rows and columns, or in one of them where each stands `rise` higher.
+fn rows(columns: u32, rows: u32, spacing: Vec2, rise: f64) -> Result<Vec<Motion>, Fault> {
+    if rise == 0.0 { array::grid(columns, rows, spacing, TOL) } else { array::climb(columns, rows, spacing) }
+}
+
+/// The places round a point, each `rise` higher.
+fn round(centre: Point2, places: u32, degrees: f64, rise: f64) -> Result<Vec<Motion>, Fault> {
+    if rise == 0.0 { array::ring(centre, places, degrees) } else { array::spiral(centre, places, degrees) }
 }
 
 /// Why nothing was made: the numbers, or an item that cannot be copied so.
@@ -81,9 +95,9 @@ fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>) ->
     Ok(edits)
 }
 
-/// The part, on the figure in hand, stands once more through every motion, from each place it has. Its first place stays the
-/// first: a part made with others is made as they stand there.
-fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>) -> Result<Edit, &'static str> {
+/// The part, on the figure in hand, stands once more through every motion, from each place it has, each time `rise` higher. Its
+/// first place stays the first: a part made with others is made as they stand there.
+fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>, rise: f64) -> Result<Edit, &'static str> {
     let (_, figure) = extrude::figure(cx)?;
     let motions = motions.map_err(refusal)?;
     let mut def = part.def.clone();
@@ -91,8 +105,15 @@ fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>) -> Resul
     if (motions.len() + 1) * from.len() > MOST {
         return Err("a solid stands in at most 10,000 places");
     }
-    for (by, at) in motions.iter().flat_map(|m| from.iter().map(move |at| (m, at))) {
-        def.places.add(solids::carried(at, &figure, by).ok_or("the solid cannot stand there")?);
+    let steps = motions.iter().zip(1_u32..).map(|(motion, k)| Carry { motion: *motion, rise: rise * f64::from(k) });
+    for (by, at) in steps.flat_map(|by| from.iter().map(move |at| (by, at))) {
+        let to = by.of(at, &figure).ok_or("the solid cannot stand there")?;
+        if let Frame::Plane { origin, .. } = to
+            && ![origin.x, origin.y, origin.z].iter().all(|n| n.abs() <= EXTENT)
+        {
+            return Err("a place leaves model space");
+        }
+        def.places.add(to);
     }
     cx.notes.push(format!("stands {} in {} places", def.name, def.places.len()));
     Ok(Edit::SetPart { id: part.id(), def })
@@ -100,8 +121,8 @@ fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>) -> Resul
 
 /// `{"items": ids, "columns": n, "rows": n, "spacing": [x, y]}`, or round a centre
 /// `{"items": ids, "base": ref, "count": n, "degrees": number}`, a full turn when `degrees` is left out. With `"part": id` for
-/// the items the solid stands again so, on the plane of its figure, which is the sheet; with `"crossings": true`, on every crossing
-/// of the grid.
+/// the items the solid stands again so, on the plane of its figure, which is the sheet, and with `"rise": mm` each place so much
+/// higher than the one before; with `"crossings": true`, on every crossing of the grid.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         let (items, part) = (f.opt::<Vec<String>>("items")?, f.opt::<String>("part")?);
@@ -110,30 +131,34 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         let crossings = f.or("crossings", false)?;
         let has = |keys: &[&str]| keys.iter().any(|k| matches!(f.get(k), Ok(Some(_))));
+        let rise = f.or("rise", 0.0)?;
+        if part.is_none() && has(&["rise"]) {
+            return Err(Error::new("`rise` goes with `part`: lines lie in their sheet"));
+        }
         let motions = match (has(&["columns", "rows", "spacing"]), has(&["base", "count", "degrees"])) {
-            (false, false) if crossings && part.is_some() => None,
+            (false, false) if crossings && part.is_some() && rise == 0.0 => None,
             _ if crossings => return Err(Error::new("`crossings` goes with `part` and nothing else")),
             (true, false) => {
                 let [x, y]: [f64; 2] = f.req("spacing")?;
-                Some(array::grid(f.req("columns")?, f.req("rows")?, Vec2::new(x, y), TOL))
+                Some(rows(f.req("columns")?, f.req("rows")?, Vec2::new(x, y), rise))
             }
             (false, true) => {
                 let centre = crate::call::curves(cx).resolve(&f.req("base")?, TOL);
                 let centre = centre.ok_or_else(|| Error::new("reference does not resolve").in_field("base"))?;
-                Some(array::ring(centre, f.req("count")?, f.or("degrees", 360.0)?))
+                Some(round(centre, f.req("count")?, f.or("degrees", 360.0)?, rise))
             }
             _ => return Err(Error::new("give columns, rows and spacing, or base and count with degrees if need be")),
         };
-        Ok::<_, Error>((items.unwrap_or_default().into_iter().map(ItemId).collect::<Vec<_>>(), part, motions))
+        Ok::<_, Error>((items.unwrap_or_default().into_iter().map(ItemId).collect::<Vec<_>>(), part, motions, rise))
     };
-    let (items, part, motions) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let (items, part, motions, rise) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
     if let Some(id) = part {
         let part = crate::combine::part(cx, &id)?;
         if part.def.of != *cx.sheet {
             return Err(format!("{} is repeated on its own figure: open {}", part.def.name, part.def.of.0));
         }
         return match motions {
-            Some(motions) => stood(cx, part, motions).map(|edit| vec![edit]).map_err(Into::into),
+            Some(motions) => stood(cx, part, motions, rise).map(|edit| vec![edit]).map_err(Into::into),
             None => crossings::stood(cx, part).map_err(|fault| fault.words()),
         };
     }
@@ -146,7 +171,13 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(ArrayTool { items: vec![], way: 0, numbers: [[Some(3.0), Some(2.0)], [Some(6.0), Some(360.0)]], base: None })
+    hand(ArrayTool {
+        items: vec![],
+        way: 0,
+        numbers: [[Some(3.0), Some(2.0)], [Some(6.0), Some(360.0)]],
+        rise: Some(0.0),
+        base: None,
+    })
 }
 
 /// In rows and columns, pick a base point, then where the nearest copy across and up puts it. Round a centre, pick
@@ -157,11 +188,14 @@ struct ArrayTool {
     way: usize,
     /// Columns and rows, then places and degrees, as typed; nothing where what is typed is no number.
     numbers: [[Option<f64>; 2]; 2],
+    /// How much higher each place of a solid stands than the one before.
+    rise: Option<f64>,
     base: Option<Point2>,
 }
 
 /// From the third on the solids made from what is selected stand again, and no line is copied.
 const WAYS: &[&str] = &["Grid", "Ring", "Solids in a grid", "Solids in a ring", "Solids on every crossing"];
+const SOLIDS: usize = 2;
 const ON_CROSSINGS: usize = 4;
 
 impl ArrayTool {
@@ -182,9 +216,14 @@ impl ArrayTool {
         let whole = |n: f64| if n.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&n) { n as u32 } else { 0 };
         let [a, b] = self.numbers[usize::from(self.round())].map(Option::unwrap_or_default);
         if self.round() {
-            return Some(array::ring(at, whole(a), b));
+            return Some(round(at, whole(a), b, self.rising()));
         }
-        self.base.map(|base| array::grid(whole(a), whole(b), at - base, TOL))
+        self.base.map(|base| rows(whole(a), whole(b), at - base, self.rising()))
+    }
+
+    /// Lines lie in their sheet: only a solid stands higher.
+    fn rising(&self) -> f64 {
+        if self.way >= SOLIDS { self.rise.unwrap_or_default() } else { 0.0 }
     }
 
     fn draft(&self, at: Point2, cx: &Cx) -> Draft {
@@ -231,9 +270,11 @@ impl Steps for ArrayTool {
                 return shown(mark, self.draft(at, cx).parts);
             };
             let items = self.items.clone();
-            if self.way >= 2 {
+            if self.way >= SOLIDS {
+                let rise = self.rising();
                 let all = solids::of(cx.book, cx.sheet, &items);
-                let edits: Result<Vec<_>, _> = all.into_iter().map(|part| stood(cx, part, motions.clone())).collect();
+                let edits: Result<Vec<_>, _> =
+                    all.into_iter().map(|part| stood(cx, part, motions.clone(), rise)).collect();
                 return edits.map_or_else(Outcome::refusal, Outcome::done);
             }
             return match copies(cx, &items, motions) {
@@ -248,7 +289,11 @@ impl Steps for ArrayTool {
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
-                self.numbers[usize::from(self.round())] = json::from_str(text).unwrap_or_default()
+                let typed: Vec<Option<f64>> = json::from_str(text).unwrap_or_default();
+                self.numbers[usize::from(self.round())] = [0, 1].map(|k| typed.get(k).copied().flatten());
+                if self.way >= SOLIDS {
+                    self.rise = typed.get(2).copied().flatten();
+                }
             }
             Act::Cycle => {
                 self.way = (self.way + 1) % self.ways(cx.book, cx.sheet);
@@ -291,15 +336,18 @@ impl Steps for ArrayTool {
                 ways,
             );
         }
-        if self.round() {
-            return Talk::new("Pick the centre")
-                .number(&["count"], "Places", Number::count(a, 2))
-                .number(&["degrees"], "Degrees", Number::angle(b))
-                .way(&["base", "count"], "Way", self.way, ways);
-        }
-        Talk::new("Pick a base point, then the place of the next copy across and up")
-            .number(&["columns"], "Columns", Number::count(a, 1))
-            .number(&["rows"], "Rows", Number::count(b, 1))
-            .way(&["spacing", "base"], "Way", self.way, ways)
+        let talk = if self.round() {
+            Talk::new("Pick the centre").number(&["count"], "Places", Number::count(a, 2)).number(
+                &["degrees"],
+                "Degrees",
+                Number::angle(b),
+            )
+        } else {
+            Talk::new("Pick a base point, then the place of the next copy across and up")
+                .number(&["columns"], "Columns", Number::count(a, 1))
+                .number(&["rows"], "Rows", Number::count(b, 1))
+        };
+        let talk = if self.way >= SOLIDS { talk.number(&["rise"], "Rise", Number::offset(self.rise)) } else { talk };
+        talk.way(if self.round() { &["base", "count"] } else { &["spacing", "base"] }, "Way", self.way, ways)
     }
 }
