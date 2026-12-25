@@ -5,7 +5,7 @@ use crate::eye::Eye;
 use crate::facts::Question;
 use crate::family::Told;
 use crate::frame::Frame;
-use crate::grid::{GridDef, GridLine};
+use crate::grid::{Grid, GridDef, GridId, GridLine};
 use crate::json::{self, Obj, Out, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
@@ -95,6 +95,9 @@ impl ToJson for LevelRow<'_> {
 /// The building's grid as a program reads it: its lines as names with their places from the corner, in mm.
 pub struct GridShown<'a>(pub &'a GridDef);
 
+/// The building's grids, each by its name where there are several.
+pub struct GridsShown<'a>(pub &'a Book);
+
 impl ToJson for GridShown<'_> {
     fn write(&self, out: &mut Out) {
         let d = self.0;
@@ -102,6 +105,18 @@ impl ToJson for GridShown<'_> {
         o.field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
         o.field("across", &LineRows(&d.across)).field("up", &LineRows(&d.up));
         d.look.fields(&mut o);
+    }
+}
+
+impl ToJson for GridsShown<'_> {
+    fn write(&self, out: &mut Out) {
+        struct Named<'a>(&'a GridDef);
+        impl ToJson for Named<'_> {
+            fn write(&self, out: &mut Out) {
+                out.obj().field("grid", &self.0.name).field("is", &GridShown(self.0));
+            }
+        }
+        self.0.live_grids().map(|g| Named(&g.def)).collect::<Vec<_>>().write(out);
     }
 }
 
@@ -395,14 +410,16 @@ impl Changes {
         out.views = after.eyes.iter().filter(kept).map(|e| e.def.name.clone()).collect();
         let kept = |l: &&Level| !before.levels.iter().any(|b| b.meta.id == l.meta.id && b.meta.same(&l.meta));
         out.levels = after.levels.iter().filter(kept).map(|l| l.def.name.clone()).collect();
-        let was = before.live_grid().map(|g| &g.def);
-        let there = |l: &&GridLine| was.is_some_and(|d| d.across.iter().chain(&d.up).any(|w| w == *l));
-        if let Some(now) = after.live_grid().map(|g| &g.def) {
+        let several = after.live_grids().nth(1).is_some();
+        for Grid { meta, def: now } in after.live_grids() {
+            let was = before.grid(&GridId(meta.id.clone())).filter(|g| !g.meta.deleted).map(|g| &g.def);
+            let there = |l: &&GridLine| was.is_some_and(|d| d.across.iter().chain(&d.up).any(|w| w == *l));
             // Moved, turned or drawn otherwise as a whole, it is every line that changes.
             let same = |was: &GridDef| was.corner == now.corner && was.turned == now.turned && was.look == now.look;
             let whole = !was.is_some_and(same);
             let lines = now.across.iter().chain(&now.up).filter(|l| whole || !there(l));
-            out.grid = lines.map(|l| l.name.clone()).collect();
+            let called = |l: &GridLine| if several { format!("{} {}", now.name, l.name) } else { l.name.clone() };
+            out.grid.extend(lines.map(called));
         }
         let kept = |p: &&Print| !before.prints.iter().any(|b| b.meta.id == p.meta.id && b.meta.same(&p.meta));
         out.prints = after.prints.iter().filter(kept).map(|p| p.def.name.clone()).collect();

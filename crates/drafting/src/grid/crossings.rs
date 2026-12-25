@@ -1,4 +1,4 @@
-//! A solid on every crossing of the building's grid (V228), its middle on each. One that stands on none, for it was drawn beside
+//! A solid on every crossing of a grid (V228), of the one that has a crossing nearest to it, its middle on each. One that stands on none, for it was drawn beside
 //! the grid, goes to the nearest first, so none is left over.
 
 use super::{NONE, leads};
@@ -7,7 +7,7 @@ use crate::solids::Fault;
 use crate::solids::shift::given;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::grid::Row;
+use ludwig_book::grid::{Grid, GridDef, Row};
 use ludwig_book::model::Part;
 use ludwig_book::places::Places;
 use ludwig_plane::array::MOST;
@@ -16,14 +16,25 @@ use ludwig_sketchbook::tool::Cx;
 
 /// The places the solid would have, the ones it has first.
 fn every(cx: &Cx, part: &Part) -> Result<Places, Fault> {
-    let def = &cx.book.live_grid().ok_or(Fault::Figure(NONE))?.def;
-    let middle = |frame: &Frame| {
+    let middle = |def: &GridDef, frame: &Frame| {
         let mid = |row| leads::span(cx.book, def, row, part, frame).map(|[low, high]| (low + high) / 2.0);
         Some(Point2::new(mid(Row::Across)?, mid(Row::Up)?))
     };
-    let middles: Option<Vec<Point2>> = part.def.places.iter().map(|p| middle(&p.frame)).collect();
-    let middles = middles.ok_or(Fault::Figure("the drawing does not give the middle of the solid"))?;
-    let (Some(first), Some(&from)) = (part.def.places.first(), middles.first()) else { return Err(Fault::Outside) };
+    let first = part.def.places.first().ok_or(Fault::Outside)?;
+    let (mut near, mut nearest) = (f64::INFINITY, None);
+    for Grid { def, .. } in cx.book.live_grids() {
+        let Some(at) = middle(def, &first.frame) else { return Err(Fault::Figure(NO_MIDDLE)) };
+        let off = |row, at: f64| def.row(row).iter().map(|l| (l.place - at).abs()).fold(f64::INFINITY, f64::min);
+        let [x, y] = [off(Row::Across, at.x), off(Row::Up, at.y)];
+        let far = x * x + y * y;
+        if nearest.is_none() || far < near {
+            (near, nearest) = (far, Some(def));
+        }
+    }
+    let def = nearest.ok_or(Fault::Figure(NONE))?;
+    let middles: Option<Vec<Point2>> = part.def.places.iter().map(|p| middle(def, &p.frame)).collect();
+    let middles = middles.ok_or(Fault::Figure(NO_MIDDLE))?;
+    let Some(&from) = middles.first() else { return Err(Fault::Outside) };
     let mut free: Vec<Point2> = Vec::new();
     for a in &def.across {
         free.extend(def.up.iter().map(|b| Point2::new(a.place, b.place)));
@@ -49,6 +60,8 @@ fn every(cx: &Cx, part: &Part) -> Result<Places, Fault> {
     }
     Ok(places)
 }
+
+const NO_MIDDLE: &str = "the drawing does not give the middle of the solid";
 
 /// The solid stands on every crossing.
 pub(crate) fn stood(cx: &mut Cx, part: &Part) -> Result<Vec<Edit>, Fault> {

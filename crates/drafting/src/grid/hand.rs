@@ -1,15 +1,15 @@
-//! The building's grid by hand (A3, V228): a pick sets its corner, then each number typed is one more line so far on from the last,
+//! The building's grids by hand (A3, V228): a pick sets its corner, then each number typed is one more line so far on from the last,
 //! to the right or up as the pointer is, and each pick is a line where it falls. A pick on a line takes that one, and the next says
 //! where it goes, with what stands on it.
 
 use super::leads::{moved, seen};
-use super::{drawn, first};
+use super::{drawn, first, next};
 use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::grid::look::{self, HEIGHT};
-use ludwig_book::grid::{self, GridDef, GridLine, Row};
+use ludwig_book::grid::{self, Grid, GridDef, GridId, GridLine, Row};
 use ludwig_book::json;
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model::{Anchor, Book};
@@ -19,6 +19,10 @@ use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Tool};
 
 struct Layer {
+    /// The grid it goes on with; else the last one laid.
+    on: Option<GridId>,
+    /// It lays one more.
+    another: bool,
     /// The first pick, while there is no grid.
     corner: Option<Point2>,
     /// Where the pointer was last.
@@ -39,7 +43,8 @@ struct Layer {
 
 pub(super) fn tool() -> Box<dyn Tool> {
     let (corner, over, line) = (None, Point2::default(), None);
-    hand(Layer { corner, over, times: Some(1.0), turned: 0.0, names: HEIGHT, line, alone: false, way: None })
+    let (on, another, alone, way) = (None, false, false, None);
+    hand(Layer { on, another, corner, over, times: Some(1.0), turned: 0.0, names: HEIGHT, line, alone, way })
 }
 
 /// A place that is typed, from the last line on or from where the line was, or picked, from the corner.
@@ -61,10 +66,19 @@ fn frame(cx: &Cx) -> Result<Frame, &'static str> {
 }
 
 impl Layer {
-    /// The grid there is, or the one that begins at the corner.
+    /// The grid it goes on with.
+    fn grid<'a>(&self, book: &'a Book) -> Option<&'a Grid> {
+        if self.another {
+            return None;
+        }
+        let on = self.on.as_ref().and_then(|on| book.live_grids().find(|g| g.meta.id == on.0));
+        on.or_else(|| book.live_grids().next_back())
+    }
+
+    /// That grid, or the one that begins at the corner.
     fn def(&self, cx: &Cx) -> Option<GridDef> {
-        cx.book.live_grid().map(|g| g.def.clone()).or_else(|| {
-            let mut def = GridDef::new(self.corner?, self.turned);
+        self.grid(cx.book).map(|g| g.def.clone()).or_else(|| {
+            let mut def = next(cx.book, self.corner?, self.turned);
             def.look = drawn(def.look, cx.style.pen, cx);
             def.look.names = (self.names != HEIGHT).then_some(self.names);
             def.lay(Row::Across, &[0.0]);
@@ -144,9 +158,12 @@ impl Layer {
             self.way = Some((usize::from(def.across.len() == across), self.over));
         }
         self.forget();
-        let edits = match cx.book.live_grid() {
+        let edits = match self.grid(cx.book) {
             Some(grid) => moved(cx, grid, def, self.alone),
-            None => Ok(first(cx, def)),
+            None => {
+                (self.on, self.another) = (None, false);
+                Ok(first(cx, def))
+            }
         };
         edits.map_or_else(|why| Outcome::refusal(why.short()), Outcome::commit)
     }
@@ -172,9 +189,17 @@ impl Steps for Layer {
         };
         let through = if self.line.is_none() { self.through(&def, at, cx) } else { None };
         if take {
-            if cx.book.live_grid().is_some() && through.is_some() {
-                self.line = through;
-                return shown(mark, None);
+            if let (Some(grid), None) = (self.grid(cx.book), self.line) {
+                // A line of another grid, where it is drawn, takes that one in hand.
+                let other = || {
+                    let id = grid::shown::at(cx.book, cx.active()?, at, TOL.mm())?;
+                    let grid = cx.book.live_grids().find(|g| g.id() == id)?;
+                    Some((id, self.through(&grid.def, at, cx)?))
+                };
+                if let Some((on, line)) = through.map(|line| (grid.id(), line)).or_else(other) {
+                    (self.on, self.line) = (Some(on), Some(line));
+                    return shown(mark, None);
+                }
             }
             return self.make(&To::At(at), cx);
         }
@@ -203,14 +228,18 @@ impl Steps for Layer {
                 self.alone = !self.alone;
                 Heard::Again
             }
-            Act::Delete if let (Some(key), Some(grid)) = (self.line, cx.book.live_grid()) => {
+            Act::Close if self.grid(cx.book).is_some() => {
+                (self.another, self.line, self.corner) = (true, None, None);
+                Heard::Again
+            }
+            Act::Delete if let (Some(key), Some(grid)) = (self.line, self.grid(cx.book)) => {
                 let mut def = grid.def.clone();
                 def.remove(key);
                 self.forget();
                 let edits = moved(cx, grid, def, true);
                 Heard::Done(edits.map_or_else(|why| Outcome::refusal(why.short()), Outcome::commit))
             }
-            Act::Dress(pen) if let Some(grid) = cx.book.live_grid() => {
+            Act::Dress(pen) if let Some(grid) = self.grid(cx.book) => {
                 let look = drawn(grid.def.look, *pen, cx);
                 if look == grid.def.look {
                     return Heard::Again;
@@ -240,17 +269,21 @@ impl Steps for Layer {
         true
     }
 
-    fn look(&self, book: &Book) -> Option<(LayerDef, bool)> {
-        let (layer, grid) = (look::layer(book), book.live_grid());
-        Some((grid.map_or(layer.clone(), |g| g.def.look.onto(layer)), grid.is_some()))
+    fn closes(&self) -> bool {
+        !self.another && self.line.is_none()
+    }
+
+    fn look(&self, book: &Book) -> Option<(LayerDef, Option<GridId>)> {
+        let (layer, grid) = (look::layer(book), self.grid(book));
+        Some((grid.map_or(layer.clone(), |g| g.def.look.onto(layer)), grid.map(Grid::id)))
     }
 
     fn talk(&self, at: &Where) -> Talk {
-        let there = at.book.live_grid().is_some();
+        let there = self.grid(at.book).is_some();
         let talk = Talk::new(if self.line.is_some() {
             "Point where the line goes and type how far, or pick its place · Delete takes it away"
         } else if there {
-            "Point right or up and type the step to the next line, or pick its place · a pick on a line moves that one"
+            "Point right or up and type the step to the next line, or pick its place · a pick on a line moves that one · C lays one more grid"
         } else if self.begun() {
             "Point right or up and type the step to the next line, or pick its place"
         } else {
@@ -268,7 +301,8 @@ impl Steps for Layer {
                 Number::length(Some(self.names)),
             )
         };
-        talk.is(&["alone"], "Alone", self.alone)
+        let talk = talk.is(&["alone"], "Alone", self.alone);
+        if there && self.line.is_none() { talk.does(&["grid"], "New grid") } else { talk }
     }
 }
 

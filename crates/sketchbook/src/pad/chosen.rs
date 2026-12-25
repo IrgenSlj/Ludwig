@@ -5,6 +5,7 @@ use super::Pad;
 use super::life::Instant;
 use crate::tool::catalogue::LUDWIG;
 use ludwig_book::chosen::Chosen;
+use ludwig_book::grid::GridId;
 use ludwig_book::model::PlaceId;
 use ludwig_ops::table::ludwig as l;
 
@@ -12,17 +13,20 @@ pub(super) static PROPERTIES: &[Instant] =
     if LUDWIG { &[(&l::PROPERTIES, Some(|p, _| p.show_properties()))] } else { &[] };
 
 impl Pad {
-    /// Whether the building's grid is what the hand is at: chosen, or there while its own command is in hand.
-    pub(super) fn on_grid(&self) -> bool {
-        let chosen = self.status.grid && self.book.live_grid().is_some();
-        LUDWIG && (chosen || self.tool.look(&self.book).is_some_and(|(_, there)| there))
+    /// The grid of the building that the hand is at: chosen, or the one that its own command goes on with.
+    pub(super) fn on_grid(&self) -> Option<GridId> {
+        if !LUDWIG {
+            return None;
+        }
+        let chosen = self.status.grid.clone().filter(|id| self.book.live_grids().any(|g| g.meta.id == id.0));
+        chosen.or_else(|| self.tool.look(&self.book)?.1)
     }
 
     /// What is chosen on the sheet, and in 3D where that is `seen`; `None` where nothing is. `alone`: of a solid in several
     /// places, the one picked.
     pub fn chosen(&self, seen: bool, alone: bool) -> Option<Chosen> {
-        if self.on_grid() {
-            return Chosen::grid(&self.book);
+        if let Some(grid) = self.on_grid() {
+            return Chosen::grid(&self.book, &grid);
         }
         let lit = self.lit().into_iter().filter(|_| seen);
         let solids: Vec<_> = lit.map(|s| (s.part, s.place.map(PlaceId))).collect();
@@ -31,7 +35,7 @@ impl Pad {
 
     /// Opens or shuts the window; with nothing chosen it says what it waits for.
     fn show_properties(&mut self) {
-        let none = !self.on_grid() && self.laid().is_empty() && self.lit().is_empty();
+        let none = self.on_grid().is_none() && self.laid().is_empty() && self.lit().is_empty();
         self.properties = !self.properties || none;
         if none {
             self.refuse("choose something: its properties show then".into());

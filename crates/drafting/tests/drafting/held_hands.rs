@@ -193,7 +193,7 @@ fn seen(r: &mut Rig) -> String {
     );
     // No small keys, for a mouse and a pen, is as it was before there were any; so is a field that does not
     // wrap, and a grid that is not chosen.
-    let what = what.replace(", taps: []", "").replace(", wrap: None", "").replace(", grid: false", "");
+    let what = what.replace(", taps: []", "").replace(", wrap: None", "").replace(", grid: None", "");
     let sum = what.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
     format!("{:05x}", (sum ^ (sum >> 32)) & 0xf_ffff)
 }

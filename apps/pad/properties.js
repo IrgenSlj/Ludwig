@@ -191,12 +191,12 @@ export class Properties {
   }
 
   /** What is done with the grid as a whole, under the rows and in sight while they scroll. It goes only after a yes: much stands on it. */
-  foot({ hidden, in_order: ordered, past }) {
+  foot({ grid, hidden, in_order: ordered, past }) {
     const again = (asks) => ((this.asks = asks), (this.shown = ''), this.fill());
-    const run = (more) => this.run('grid', [more]);
+    const run = (more) => this.run('grid', [grid ? { grid, ...more } : more]);
     if (this.asks) {
       return [
-        h('p', { class: 'note', role: 'alert' }, 'Delete the grid? What stands on it stays where it is, but no longer goes along with its lines. Undo brings it back.'),
+        h('p', { class: 'note', role: 'alert' }, `Delete ${grid ?? 'the grid'}? What stands on it stays where it is, but no longer goes along with its lines. Undo brings it back.`),
         actions([
           { text: 'Keep it', run: () => again(false) },
           { text: 'Yes, delete', cls: 'yes', run: () => ((this.asks = false), run({ remove: true })) },
@@ -209,8 +209,8 @@ export class Properties {
       actions([
         { text: 'Shorter', title: `The lines run ${past} mm on paper past the last one they cross`, disabled: past <= 0, run: () => step(-LONGER) },
         { text: 'Longer', title: `The lines run ${past} mm on paper past the last one they cross`, run: () => step(LONGER) },
-        { text: hidden ? 'Show' : 'Hide', title: hidden ? 'Show the grid again' : 'Hide the grid: it stays, and so does what stands on it', run: () => this.run('layer', [{ layer: 'Grid', hidden: !hidden }]) },
-        { text: 'Delete', title: 'Delete the grid: asks first', run: () => again(true) },
+        { text: hidden ? 'Show' : 'Hide', title: hidden ? `Show the grid${grid ? 's' : ''} again` : `Hide ${grid ? 'all grids: they stay' : 'the grid: it stays'}, and so does what stands there`, run: () => this.run('layer', [{ layer: 'Grid', hidden: !hidden }]) },
+        { text: 'Delete', title: `Delete ${grid ?? 'the grid'}: asks first`, run: () => again(true) },
       ]),
     ].filter(Boolean);
   }

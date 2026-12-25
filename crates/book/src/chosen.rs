@@ -7,7 +7,7 @@ mod grid;
 use crate::card::{self, Card};
 use crate::group;
 use crate::inspect::{Shape, Short};
-use crate::json::{self, Named, Out, ToJson};
+use crate::json::{self, Named, Obj, Out, ToJson};
 use crate::layer::{self, LayerDef, ruled};
 use crate::model::{Body, Book, CAPITAL, Fill, Item, ItemId, Note, PartId, PlaceId, SheetId, View};
 use crate::pen::Dash;
@@ -22,11 +22,12 @@ enum To {
     Item(String),
     Part(String, Option<PlaceId>),
     /// The building's grid, all of it.
-    Grid,
+    /// A grid of the building, by its name where there are several; so for its lines too.
+    Grid(Option<String>),
     /// One of its lines, by its name.
-    GridLine(String),
+    GridLine(Option<String>, String),
     /// One of its rows, for a new line.
-    GridRow(&'static str),
+    GridRow(Option<String>, &'static str),
     /// A level, by its name; a new one where there is none of that name.
     Floor(String),
 }
@@ -61,8 +62,10 @@ pub struct Chosen {
     grid: Option<Foot>,
 }
 
-/// The building's grid as a whole.
+/// A grid of the building as a whole.
 struct Foot {
+    /// Its name, where there are several.
+    of: Option<String>,
     /// Its layer is.
     hidden: bool,
     /// Its lines are named as they stand.
@@ -303,9 +306,9 @@ impl To {
             Self::Items(ids) => Self::Items(ids.clone()),
             Self::Item(id) => Self::Item(id.clone()),
             Self::Part(id, place) => Self::Part(id.clone(), *place),
-            Self::Grid => Self::Grid,
-            Self::GridLine(name) => Self::GridLine(name.clone()),
-            Self::GridRow(row) => Self::GridRow(row),
+            Self::Grid(of) => Self::Grid(of.clone()),
+            Self::GridLine(of, name) => Self::GridLine(of.clone(), name.clone()),
+            Self::GridRow(of, row) => Self::GridRow(of.clone(), row),
             Self::Floor(name) => Self::Floor(name.clone()),
         }
     }
@@ -372,6 +375,10 @@ impl Chosen {
     }
 }
 
+fn of_grid<'o, 'a>(o: &'o mut Obj<'a>, of: &Option<String>) -> &'o mut Obj<'a> {
+    o.field_if(of.is_some(), "grid", of)
+}
+
 impl ToJson for To {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
@@ -379,9 +386,9 @@ impl ToJson for To {
             Self::Items(ids) => o.field("items", ids),
             Self::Item(id) => o.field("item", id),
             Self::Part(id, place) => o.field("part", id).field_if(place.is_some(), "place", &place.map(|p| p.0)),
-            Self::Grid => &mut o,
-            Self::GridLine(name) => o.field("grid_line", name),
-            Self::GridRow(row) => o.field("row", row),
+            Self::Grid(of) => of_grid(&mut o, of),
+            Self::GridLine(of, name) => of_grid(&mut o, of).field("grid_line", name),
+            Self::GridRow(of, row) => of_grid(&mut o, of).field("row", row),
             Self::Floor(name) => o.field("name", name),
         };
     }
@@ -415,6 +422,10 @@ impl ToJson for Chosen {
 
 impl ToJson for Foot {
     fn write(&self, out: &mut Out) {
-        out.obj().field("hidden", &self.hidden).field("in_order", &self.in_order).field("past", &self.past);
+        let mut o = out.obj();
+        of_grid(&mut o, &self.of)
+            .field("hidden", &self.hidden)
+            .field("in_order", &self.in_order)
+            .field("past", &self.past);
     }
 }

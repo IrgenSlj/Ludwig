@@ -20,7 +20,7 @@ use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, region, under, within}
 use crate::taps::NEAR_PX;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit::Edit;
-use ludwig_book::grid::shown;
+use ludwig_book::grid::{GridId, shown};
 use ludwig_book::group;
 use ludwig_book::hit::{self, Take, Window};
 use ludwig_book::layer::Ink;
@@ -59,8 +59,8 @@ struct Stack {
 #[derive(Clone, Debug, Default)]
 pub struct Select {
     selected: Vec<ItemId>,
-    /// The building's grid is chosen, and nothing else.
-    grid: bool,
+    /// A grid of the building is chosen, and nothing else.
+    grid: Option<GridId>,
     grip: Option<Grip>,
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
@@ -83,9 +83,9 @@ pub(crate) fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
     out
 }
 
-/// Whether a line of the building's grid is seen at `p`.
-fn on_grid(cx: &Cx, p: Point2) -> bool {
-    LUDWIG && cx.layered && cx.active().is_some_and(|s| !shown::near(cx.book, s, None, p, cx.reach()).is_empty())
+/// The grid that has a line seen at `p`.
+fn on_grid(cx: &Cx, p: Point2) -> Option<GridId> {
+    if LUDWIG && cx.layered { shown::at(cx.book, cx.active()?, p, cx.reach()) } else { None }
 }
 
 fn same(a: &[Vec<ItemId>], b: &[Vec<ItemId>]) -> bool {
@@ -109,7 +109,7 @@ impl Select {
 
     /// Drop selected ids that are no longer live (an undo, a peer's delete).
     fn prune(&mut self, cx: &Cx) {
-        self.grid = LUDWIG && self.grid && cx.book.live_grid().is_some();
+        self.grid = self.grid.take().filter(|id| LUDWIG && cx.book.live_grids().any(|g| g.meta.id == id.0));
         let Some(sheet) = cx.active() else { return self.selected.clear() };
         self.selected.retain(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted));
     }
@@ -140,8 +140,8 @@ impl Select {
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }
         }
-        if LUDWIG && self.grid {
-            let segs = shown::lines(cx.book, sheet);
+        if LUDWIG && let Some(grid) = &self.grid {
+            let segs = shown::lines(cx.book, sheet, grid);
             draft.parts.push(Part { geom: Geom::Lines { segs, width: 2.0 * cx.units_per_px }, colour: SELECT });
         }
         match &self.grip {
@@ -159,8 +159,9 @@ impl Select {
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
     fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
         let mut choices = choices(cx, p);
-        self.grid = false;
-        if !shift && !self.gathers() && on_grid(cx, p) {
+        self.grid = None;
+        let grid = if shift || self.gathers() { None } else { on_grid(cx, p) };
+        if grid.is_some() {
             choices.push(vec![]); // no item: the grid itself
         }
         if choices.is_empty() {
@@ -181,7 +182,7 @@ impl Select {
         };
         let ids = choices[pick].clone();
         self.stack = Some(Stack { at: p, choices, pick });
-        self.grid = LUDWIG && ids.is_empty();
+        self.grid = grid.filter(|_| LUDWIG && ids.is_empty());
         if !shift {
             self.selected = ids;
         } else if ids.iter().all(|id| self.selected.contains(id)) {
@@ -208,7 +209,7 @@ impl Select {
         } else {
             self.selected = ids;
         }
-        self.grid = false;
+        self.grid = None;
         self.stack = None;
     }
 
@@ -269,7 +270,7 @@ impl Tool for Select {
                 self.show(cx)
             }
             Event::Begin { p, .. } => {
-                self.grid = false;
+                self.grid = None;
                 // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
                 // still draws a window between lines; a tap picks from as far as it reaches.
                 let held = under(cx, p.at).iter().any(|id| self.selected.contains(id));
@@ -373,7 +374,7 @@ impl Tool for Select {
 
     fn abort(&mut self) -> Outcome {
         self.selected.clear();
-        self.grid = false;
+        self.grid = None;
         self.before.clear();
         self.grip = None;
         self.stack = None;
@@ -381,7 +382,7 @@ impl Tool for Select {
     }
 
     fn busy(&self) -> bool {
-        !self.selected.is_empty() || self.grid || self.grip.is_some()
+        !self.selected.is_empty() || self.grid.is_some() || self.grip.is_some()
     }
 
     fn backs(&self) -> bool {
@@ -414,7 +415,7 @@ impl Tool for Select {
                 self.show(cx)
             }
             // Too much hangs on it for one key (V241).
-            Act::Delete if LUDWIG && self.grid => Outcome {
+            Act::Delete if LUDWIG && self.grid.is_some() => Outcome {
                 said: Some("the grid stays: Delete at the foot of its window, Properties, takes it away".into()),
                 ..Outcome::default()
             },
@@ -438,14 +439,16 @@ impl Tool for Select {
 
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
-        Status { selected: self.selected.len(), choice, grid: self.grid, ..Status::default() }
+        Status { selected: self.selected.len(), choice, grid: self.grid.clone(), ..Status::default() }
     }
 
     fn talk(&self, _at: &Where) -> Talk {
         let talk = match self.selected.len() {
             0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
             n if self.gathers() => Talk::picked(n),
-            0 if LUDWIG && self.grid => Talk::new("The grid · Properties tells it, and changes or deletes it"),
+            0 if LUDWIG && self.grid.is_some() => {
+                Talk::new("The grid · Properties tells it, and changes or deletes it")
+            }
             0 => Talk::default(),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };
@@ -470,7 +473,7 @@ impl Tool for Select {
 
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
         self.selected = items;
-        self.grid = false;
+        self.grid = None;
         self.stack = None;
         self.prune(cx);
         Outcome::draft(self.draft(cx))

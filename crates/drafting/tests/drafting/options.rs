@@ -52,7 +52,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("array", &["items"]),
     // The solid picked in 3D, where it stands.
     ("delete_solid", &["place"]),
-    ("grid", &["corner", "grid_line", "stands", "remove"]),
+    ("grid", &["grid", "corner", "grid_line", "stands", "remove"]),
     ("hatch", &["at"]),
     ("text", &["start", "item"]),
     ("place_view", &["middle", "within", "view"]),

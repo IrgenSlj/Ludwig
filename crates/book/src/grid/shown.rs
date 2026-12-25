@@ -4,7 +4,7 @@
 //! Every page carries this, so it is plain loops.
 
 use super::look::{self, HEIGHT, PAST};
-use super::{Grid, GridDef, GridLine, Row};
+use super::{Grid, GridDef, GridId, GridLine, Row};
 use crate::beside::Made;
 use crate::frame::{AXIS_TOL, Frame};
 use crate::layer::{Layered, Own};
@@ -41,28 +41,38 @@ pub(crate) fn items(book: &Book, figure: &Sheet, n: Option<f64>) -> Vec<Item> {
 /// The lines of the grid within `reach` of a point of the figure, for a click to land on: as curves that end far from there, so
 /// that only where they cross something is a place of its own. None that is hidden, or left out of the `view` it is seen through.
 pub fn near(book: &Book, figure: &Sheet, view: Option<&View>, at: Point2, reach: f64) -> Vec<Curve> {
+    near_by(book, figure, view, at, reach).into_iter().map(|(_, line)| line).collect()
+}
+
+/// The grid that has a line within `reach` of a point of the figure.
+pub fn at(book: &Book, figure: &Sheet, at: Point2, reach: f64) -> Option<GridId> {
+    near_by(book, figure, None, at, reach).first().map(|(grid, _)| grid.id())
+}
+
+fn near_by<'a>(book: &'a Book, figure: &Sheet, view: Option<&View>, at: Point2, reach: f64) -> Vec<(&'a Grid, Curve)> {
+    let mut out = Vec::new();
     if let Some(layer) = book.layer_named(LAYER, None)
         && (layer.def.hidden || view.is_some_and(|v| v.without.contains(&layer.id())))
     {
-        return Vec::new();
+        return out;
     }
-    let mut out = Vec::new();
-    for Run { from, to, .. } in runs(book, figure) {
+    for Run { of, from, to, .. } in runs(book, figure) {
         let Some(way) = Dir2::new(to - from) else { continue };
         let along = (at - from).dot(way.vec());
         if (from + way.vec() * along).distance(at) > reach || along < -reach || along > from.distance(to) + reach {
             continue;
         }
         if let Ok(line) = Seg::new(from - way.vec() * FAR, to + way.vec() * (2.0 * FAR), Tol::RESOLUTION) {
-            out.push(line.into());
+            out.push((of, line.into()));
         }
     }
     out
 }
 
-/// The lines of the grid as the figure shows them, from the last line each crosses to that at its other end.
-pub fn lines(book: &Book, figure: &Sheet) -> Vec<[Point2; 2]> {
-    runs(book, figure).into_iter().map(|run| [run.from, run.to]).collect()
+/// The lines of one grid as the figure shows them, from the last line each crosses to that at its other end.
+pub fn lines(book: &Book, figure: &Sheet, grid: &GridId) -> Vec<[Point2; 2]> {
+    let own = runs(book, figure).into_iter().filter(|run| run.of.meta.id == grid.0);
+    own.map(|run| [run.from, run.to]).collect()
 }
 
 /// How much longer than drawn a line is for a click, in mm in the model.
@@ -70,6 +80,7 @@ const FAR: f64 = 1e6;
 
 /// A line of the grid where a figure shows it, from the last line it crosses at its plain end to that at the one with its name.
 struct Run<'a> {
+    of: &'a Grid,
     line: &'a GridLine,
     from: Point2,
     to: Point2,
@@ -77,23 +88,25 @@ struct Run<'a> {
 
 /// A plan has all lines; what stands has those it sees end on, as high as what is drawn there.
 fn runs<'a>(book: &'a Book, figure: &Sheet) -> Vec<Run<'a>> {
-    let Some(grid) = book.live_grid() else { return Vec::new() };
+    if book.live_grid().is_none() {
+        return Vec::new();
+    }
     let Anchor::View { frame: frame @ Frame::Plane { u, v, .. }, .. } = &figure.head.anchor else { return Vec::new() };
     if placed::is_block(figure) || figure.head.kind == SheetKind::Trace {
         return Vec::new();
     }
     if frame.is_plan() {
-        return plan(&grid.def, frame);
+        return plans(book, frame);
     }
     let Some(drawn) = placed::content(book, figure) else { return Vec::new() };
     let (out, mut runs) = (u.cross(*v), Vec::new());
-    for row in [Row::Across, Row::Up] {
-        if grid.def.way(row).cross(out).length() > AXIS_TOL {
+    for (of, row) in book.live_grids().flat_map(|g| [(g, Row::Across), (g, Row::Up)]) {
+        if of.def.way(row).cross(out).length() > AXIS_TOL {
             continue;
         }
-        for line in grid.def.row(row) {
-            if let Some(at) = frame.from_world(grid.def.at(row, line.place, 0.0)) {
-                runs.push(Run { line, from: Point2::new(at.x, drawn.min.y), to: Point2::new(at.x, drawn.max.y) });
+        for line in of.def.row(row) {
+            if let Some(at) = frame.from_world(of.def.at(row, line.place, 0.0)) {
+                runs.push(Run { of, line, from: Point2::new(at.x, drawn.min.y), to: Point2::new(at.x, drawn.max.y) });
             }
         }
     }
@@ -101,27 +114,38 @@ fn runs<'a>(book: &'a Book, figure: &Sheet) -> Vec<Run<'a>> {
 }
 
 fn drawn(book: &Book, runs: &[Run], n: f64) -> Vec<Item> {
-    let Some(grid) = book.live_grid() else { return Vec::new() };
-    let mut lines = Lines::new(book, grid, n);
-    for run in runs {
-        lines.add(run.line, run.from, run.to);
+    // The ids go on from one grid to the next.
+    let mut made = Made::new("grid", &[]);
+    for of in runs.chunk_by(|a, b| a.of.meta.id == b.of.meta.id) {
+        let mut lines = Lines::new(book, of[0].of, n, made);
+        for run in of {
+            lines.add(run.line, run.from, run.to);
+        }
+        made = lines.made;
     }
-    lines.made.out
+    made.out
 }
 
-/// All of the grid on the ground, for the usual scale.
+/// All of the grids on the ground, for the usual scale.
 pub(crate) fn ground(book: &Book) -> Vec<Item> {
-    let Some(grid) = book.live_grid() else { return Vec::new() };
-    drawn(book, &plan(&grid.def, &Frame::plan(Point3::default())), crate::scale::USUAL)
+    drawn(book, &plans(book, &Frame::plan(Point3::default())), crate::scale::USUAL)
 }
 
-/// What a mark that shows the grid is as new as: the grid and its layer.
-pub(crate) fn metas(book: &Book) -> [Option<&Meta>; 2] {
-    let grid = book.live_grid();
-    [grid.map(|g| &g.meta), grid.and_then(|_| book.layer_named(LAYER, None)).map(|l| &l.meta)]
+/// What a mark that shows the grids is as new as: each of them, and their layer.
+pub(crate) fn metas(book: &Book) -> impl Iterator<Item = &Meta> {
+    let layer = book.live_grid().and_then(|_| book.layer_named(LAYER, None));
+    book.live_grids().map(|g| &g.meta).chain(layer.map(|l| &l.meta))
 }
 
-fn plan<'a>(def: &'a GridDef, frame: &Frame) -> Vec<Run<'a>> {
+fn plans<'a>(book: &'a Book, frame: &Frame) -> Vec<Run<'a>> {
+    let mut runs = Vec::new();
+    for of in book.live_grids() {
+        runs.extend(plan(&of.def, frame).into_iter().map(|(line, from, to)| Run { of, line, from, to }));
+    }
+    runs
+}
+
+fn plan<'a>(def: &'a GridDef, frame: &Frame) -> Vec<(&'a GridLine, Point2, Point2)> {
     let mut runs = Vec::new();
     for (row, other) in [(Row::Across, Row::Up), (Row::Up, Row::Across)] {
         let (mut from, mut to) = match def.row(other) {
@@ -135,7 +159,7 @@ fn plan<'a>(def: &'a GridDef, frame: &Frame) -> Vec<Run<'a>> {
         for line in def.row(row) {
             let ends = [from, to].map(|along| frame.from_world(def.at(row, line.place, along)));
             if let [Some(from), Some(to)] = ends {
-                runs.push(Run { line, from, to });
+                runs.push((line, from, to));
             }
         }
     }
@@ -168,7 +192,7 @@ impl GridDef {
 
     /// Its lines on a plan, for what is not kept yet.
     pub fn on(&self, frame: &Frame) -> Vec<[Point2; 2]> {
-        plan(self, frame).into_iter().map(|run| [run.from, run.to]).collect()
+        plan(self, frame).into_iter().map(|(_, from, to)| [from, to]).collect()
     }
 
     /// The point on the ground so far `along` the line that stands at `place` in the row.
@@ -194,7 +218,7 @@ struct Lines {
 }
 
 impl Lines {
-    fn new(book: &Book, grid: &Grid, n: f64) -> Self {
+    fn new(book: &Book, grid: &Grid, n: f64, mut made: Made) -> Self {
         let look = grid.def.look;
         let own = Own { weight: look.weight.is_some(), dash: look.dash.is_some(), colour: look.colour.is_some() };
         let on = book.layer_named(LAYER, None).map(|l| Layered { layer: l.id(), own });
@@ -204,7 +228,7 @@ impl Lines {
         // One that looks different has another state.
         let tint = colour.map_or(-1.0, |c| f64::from(c.0));
         let ([line, gap], dot) = (dash.lengths(), f64::from(u8::from(dash.usual() == Dash::DashDot)));
-        let made = Made::new("grid", &[n, f64::from(def.weight), line, gap, dot, tint, names, past]);
+        made.at(&[n, f64::from(def.weight), line, gap, dot, tint, names, past]);
         Self { made, n, on, size, dash, colour, names, past }
     }
 

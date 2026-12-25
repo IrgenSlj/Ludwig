@@ -540,8 +540,8 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
             mark = head(mark, view);
         }
     });
-    // What is drawn beside its items: of its parts, and of the grid.
-    mark = grid::shown::metas(book).into_iter().flatten().fold(mark, fold);
+    // What is drawn beside its items: of its parts, and of the grids.
+    mark = grid::shown::metas(book).fold(mark, fold);
     book.parts.iter().filter(|p| p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
 }
 

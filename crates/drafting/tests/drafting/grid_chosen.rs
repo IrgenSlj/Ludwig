@@ -42,9 +42,9 @@ fn told(r: &Rig) -> Option<String> {
 #[test]
 fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
     let mut r = rig();
-    assert!(!r.pad.chrome().status.grid && told(&r).is_none());
+    assert!(r.pad.chrome().status.grid.is_none() && told(&r).is_none());
     click(&mut r, 700.0, 250.0);
-    assert!(r.pad.chrome().status.grid);
+    assert!(r.pad.chrome().status.grid.is_some());
     assert_eq!(r.pad.chrome().status.selected, 0);
     let said = told(&r).unwrap();
     assert!(said.starts_with("Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Text size: 3.5"), "{said}");
@@ -64,7 +64,7 @@ fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
 fn what_lies_on_a_line_of_it_comes_first_and_a_second_click_takes_the_grid() {
     let mut r = rig();
     click(&mut r, 400.0, 250.0);
-    assert!(told(&r).unwrap().starts_with("Line |") && !r.pad.chrome().status.grid);
+    assert!(told(&r).unwrap().starts_with("Line |") && r.pad.chrome().status.grid.is_none());
     click(&mut r, 400.0, 250.0);
     assert!(told(&r).unwrap().starts_with("Grid |"));
     assert_eq!(r.pad.chrome().status.selected, 0);
@@ -92,10 +92,13 @@ fn delete_leaves_the_grid_to_its_window_and_there_one_undo_brings_it_back() {
     let drawn = r.drawn().len();
     click(&mut r, 700.0, 250.0);
     r.cmd(r#"{"do":"delete"}"#);
-    assert!(r.pad.book().live_grid().is_some() && r.pad.chrome().status.grid, "a key alone does not take it away");
+    assert!(
+        r.pad.book().live_grid().is_some() && r.pad.chrome().status.grid.is_some(),
+        "a key alone does not take it away"
+    );
     assert!(r.pad.chrome().notice.unwrap().text.contains("foot of its window"));
     row(&mut r, "grid", r#"[{"remove":true}]"#);
-    assert!(r.pad.book().live_grid().is_none() && told(&r).is_none() && !r.pad.chrome().status.grid);
+    assert!(r.pad.book().live_grid().is_none() && told(&r).is_none() && r.pad.chrome().status.grid.is_none());
     r.cmd(r#"{"do":"undo"}"#);
     assert!(r.pad.book().live_grid().is_some());
     assert_eq!(r.drawn().len(), drawn, "what is drawn on the sheet stays");
@@ -149,11 +152,11 @@ fn the_lengths_of_its_line_and_gap_are_told_and_set() {
 fn the_window_tells_the_grid_while_its_own_command_is_in_hand() {
     let mut r = rig();
     r.cmd(r#"{"do":"run","id":"grid"}"#);
-    assert!(r.pad.chrome().status.grid && told(&r).unwrap().starts_with("Grid |"));
+    assert!(r.pad.chrome().status.grid.is_some() && told(&r).unwrap().starts_with("Grid |"));
     let mut none = framed();
     none.cmd(r#"{"do":"select","sheet":"sill"}"#);
     none.cmd(r#"{"do":"run","id":"grid"}"#);
-    assert!(!none.pad.chrome().status.grid);
+    assert!(none.pad.chrome().status.grid.is_none());
 }
 
 /// The floors stand in the same window, the highest first: each with how high it is, the highest with where it lies (V236).

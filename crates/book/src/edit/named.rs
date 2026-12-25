@@ -118,17 +118,15 @@ impl<'a> Writer<'a> {
 
     pub fn add_grid(&self, id: &GridId, def: GridDef) -> Changed {
         free(self.book.grid(id).is_some(), &id.0)?;
-        def.check()?;
-        if self.book.live_grid().is_some() {
-            return Err(EditError::Invalid("the building has its grid"));
-        }
+        def.check(self.book, None)?;
         let meta = self.first(&id.0, self.book.grids.last().map(|g| &g.meta))?;
         Ok(made(State::Grid(Grid { meta, def })))
     }
 
     pub fn set_grid(&self, id: &GridId, def: GridDef) -> Changed {
-        def.check()?;
-        Ok(self.rewritten(self.the_grid(id)?.clone(), State::Grid, |g| g.def = def))
+        let grid = self.the_grid(id)?;
+        def.check(self.book, Some(id))?;
+        Ok(self.rewritten(grid.clone(), State::Grid, |g| g.def = def))
     }
 
     pub fn delete_grid(&self, id: &GridId) -> Changed {

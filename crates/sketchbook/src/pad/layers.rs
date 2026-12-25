@@ -143,7 +143,7 @@ impl Pad {
 
     fn own_look(&self, entry: &Entry) -> Option<(LayerDef, bool)> {
         let own = LUDWIG && self.mode != Mode::Sketch && entry.id == self.entry.id;
-        if own { self.tool.look(&self.book) } else { None }
+        if own { self.tool.look(&self.book).map(|(def, made)| (def, made.is_some())) } else { None }
     }
 
     /// The look the tool in hand starts from, by its name.

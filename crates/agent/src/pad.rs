@@ -149,8 +149,11 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
         }
         Query::Levels { offset } => {
             let mut record = decode_record(&inspect::levels(book, offset))?;
-            if let Some(grid) = book.live_grid() {
-                record["grid"] = decode_record(&inspect::GridShown(&grid.def))?;
+            let mut grids = book.live_grids();
+            match (grids.next(), grids.next()) {
+                (Some(grid), None) => record["grid"] = decode_record(&inspect::GridShown(&grid.def))?,
+                (Some(_), _) => record["grids"] = decode_record(&inspect::GridsShown(book))?,
+                _ => {}
             }
             record
         }

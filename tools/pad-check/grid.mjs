@@ -127,6 +127,46 @@ const floors = async (tab) => {
 };
 
 /** On a plan a click on a line of the grid chooses it, and the properties window tells and changes it line by line (G7). */
+/** A second grid beside the first, turned: a click takes the one it is on, and the window changes that one alone. */
+const two = async (tab) => {
+  await on(tab, call, 'grid', { grid: 'Annex', corner: [-4000, 0], turned: 90, steps_across: '6000', steps_up: '5000' });
+  await on(tab, send, { do: 'run', id: 'zoom_all' });
+  const press = async (x, y) =>
+    tab.click(...(await on(tab, ([x, y]) => {
+      const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
+      return [a * x + c * y + e, b * x + d * y + f];
+    }, [x, y])));
+  const named = () => [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Name')?.querySelector('input').value;
+  await press(12000, 2500);
+  await until(tab, named, (name) => name === 'Grid', 'grid: of two, a click takes the one it is on');
+  await press(-6500, 6000);
+  await until(tab, named, (name) => name === 'Annex', 'grid: and of the other, that one');
+  await on(tab, () => {
+    const name = [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Name').querySelector('input');
+    name.focus();
+    name.select();
+  });
+  await tab.type('Barn');
+  await tab.tabKey();
+  const names = () => JSON.parse(window.pad.pad.book()).grids.map((g) => g.name ?? 'Grid').join();
+  await until(tab, names, (n) => n === 'Grid,Barn', 'grid: a name is typed for that one alone');
+  if (process.env.SHOT) await inked(tab, 'two');
+  const asks = () => document.querySelector('#properties [title$=": asks first"]').click();
+  await on(tab, asks);
+  const said = () => document.getElementById('properties').textContent;
+  await until(tab, said, (t) => t.includes('Delete Barn?'), 'grid: the question names it');
+  // By hand: the key lays one more, from a corner of its own.
+  await on(tab, send, { do: 'run', id: 'grid' });
+  await until(tab, hint, (t) => t.includes('C lays one more grid'), 'grid: its command says how to lay one more');
+  await on(tab, () => document.activeElement.blur()); // a letter typed in a window is the window's
+  await tab.key('c');
+  await until(tab, hint, (t) => t.includes('corner'), 'grid: New grid asks for a corner');
+  for (let i = 0; i < 2; i += 1) await on(tab, send, { do: 'undo' });
+  check((await on(tab, () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted).length)) === 1, 'grid: two undos leave the first');
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await on(tab, send, { do: 'home' });
+};
+
 const window_ = async (tab) => {
   await on(tab, send, { do: 'mode', mode: 'design' });
   await on(tab, send, { do: 'pick', tool: 'select' });
@@ -174,6 +214,7 @@ const window_ = async (tab) => {
   await tab.click(...at);
   await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: chosen again');
   await foot(tab);
+  await two(tab);
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'mode', mode: '3d' });
 };

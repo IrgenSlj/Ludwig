@@ -43,11 +43,11 @@ A broken line has lengths of its own where the window's Lengths say so (V240): t
 along) or not. The call's `dash` says them in line widths, `dashed 10 5` or `dotted 4`, so that they grow with the line's thickness; the same is
 drawn in 2D, 3D and print, and the exchange file has a line type for it.
 
-With Select, a click on a line of the building's grid chooses all of the grid (a second click, where a thing lies on the line).
+With Select, a click on a line of a grid of the building chooses all of that grid (a second click, where a thing lies on the line).
 The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
 a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
 `after`); `row` with `after` adds the next line. At the window's foot: Shorter and Longer (`run_past`: how far the lines run past the last one
-they cross), Hide, Name in order where a line stands out of it (`in_order`), and Delete, which asks once more; the delete key leaves the
+they cross), Hide (the layer, so all grids), Name in order where a line stands out of it (`in_order`), and Delete, which asks once more; the delete key leaves the
 grid and says so. What stood on it stays where it is. The same shows while the grid's own command is in hand.
 By hand its steps go the way the pointer lies, and on that way until the pointer moves; `6000,6000,4500` or `3x6000` lays several in one go.
 
@@ -257,14 +257,15 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
   A level that moves takes along what stands on it and is bound (LC3): walls and columns that reach up to it, or to the slab there, grow; those
   that reach from it to the next shrink; slabs, beams, windows and the roof over it keep their size. `storey` says how high a floor is, and
   all over it goes along; `alone` moves the level alone. The answer names what goes and what stays. By hand: the floors in the grid's window.
-- **site and building:** site, setback, envelope, floors, and the grid (V228): one for the building, 1 2 3 across and A B C up, laid by its steps
-  (`steps_across`: `3x6000 4500`); a line changed, added, held or removed by its name. By hand (`GR`): click the
+- **site and building:** site, setback, envelope, floors, and the grid (V228): 1 2 3 across and A B C up, laid by its steps
+  (`steps_across`: `3x6000 4500`); a building may have several (V231), each with its name, corner, turn and look: `grid` says which one a call
+  means, and a name that is not there yet lays one more; what goes along is one rule for all; a line changed, added, held or removed by its name. By hand (`GR`): click the
   corner, then point right or up and type each step, or click where a line goes; Times makes several at once. Clicks of every tool land on its lines and crossings.
   The keys beside it are its look (`weight`, `dash`, `colour`), and Names the height of its names (`name_height`): set before the first click, or a
-  key changes the grid that is there. What it does not say is its layer's.
+  key changes the grid in hand. New grid lays one more; a click on a line takes its grid in hand. What it does not say is its layer's.
   A click on a line takes it: point and type how far it goes, or click its place, or Delete. What is centred on a line goes along (`alone` leaves it), where it has a role in the building, as a wall or
   a column; `binds` takes all or none along, and `loose` of describe lets one solid or one of its places loose (V236).
-  Array stands a solid on every crossing (`crossings`), by hand its fifth way: one click.
+  Array stands a solid on every crossing of the grid it is nearest to (`crossings`), by hand its fifth way: one click.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 

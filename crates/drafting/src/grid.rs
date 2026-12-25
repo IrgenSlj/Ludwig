@@ -1,4 +1,4 @@
-//! The building's grid (A3, V228): laid by its steps, then changed line by line, by call or by hand.
+//! The building's grids (A3, V228), mostly one: laid by its steps, then changed line by line, by call or by hand.
 
 pub(crate) mod crossings;
 mod hand;
@@ -11,15 +11,20 @@ use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::look::{self, Look};
 use ludwig_book::grid::shown::LAYER;
-use ludwig_book::grid::{Binds, GridDef, GridLine, Row, steps};
+use ludwig_book::grid::{Binds, Grid, GridDef, GridLine, Row, steps};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::{LayerDef, weight};
+use ludwig_book::model::Book;
 use ludwig_book::pen::Pen;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field};
 
+const GRID: Field = (
+    "grid",
+    r#"{"type":"string","minLength":1,"description":"Which grid, by its name, where the building has several. A name that is not there yet, with the steps, lays one more."}"#,
+);
 const ACROSS: Field = (
     "steps_across",
     r#"{"type":"string","description":"The steps in mm between the grid's lines from left to right, as `6000 6000 4500` or `3x6000 4500`; the first line stands at the corner. They are named 1, 2, 3."}"#,
@@ -82,6 +87,7 @@ pub(crate) const COMMAND: Command = Command::new(
     Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#))
         .controls(&[Control::Size, Control::Dash, Control::Colour]),
     &[
+        GRID,
         ACROSS,
         UP,
         CORNER,
@@ -117,7 +123,7 @@ struct Said {
 /// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew.
 /// `{"grid_line": "B", …}` changes one line, or adds it with `row` and `stands`; `{"row": "across", "after": 6000}` adds the
 /// next one by itself. `binds` says what goes along with a line. `weight`, `dash`, `colour`, `name_height` and `run_past` are the look of all of it, and
-/// `{"in_order": true}` names its lines anew. `{"remove": true}` alone takes the grid away.
+/// `{"in_order": true}` names its lines anew. `{"remove": true}` alone takes the grid away. `{"grid": "Grid 2", …}` says which one.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no grid".into());
@@ -144,18 +150,14 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let more = |f: Fields| {
         let sizes = (f.opt::<f64>("name_height")?, f.opt::<f64>("run_past")?);
         let ways = (f.or("alone", false)?, f.opt::<Binds>("binds")?);
-        Ok((ways, Relayer::read(&f)?, sizes, f.or("in_order", false)?))
+        Ok((ways, Relayer::read(&f)?, sizes, f.or("in_order", false)?, f.opt::<String>("grid")?))
     };
-    let ((alone, binds), lines, (names, past), in_order) =
+    let ((alone, binds), lines, (names, past), in_order, which) =
         Fields::of(args).and_then(more).map_err(|e| e.to_string())?;
-    let grid = cx.book.live_grid();
+    let grid = one_of(cx.book, which.as_deref(), across.is_some() || up.is_some())?;
     let looks = lines != Relayer::default() || names.is_some() || past.is_some() || in_order || binds.is_some();
     let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some() || looks;
-    let one = said.row.is_some()
-        || said.stands.is_some()
-        || said.after.is_some()
-        || said.held.is_some()
-        || said.rename.is_some();
+    let one = said.row.is_some() || said.stands.is_some() || said.after.is_some() || said.held.is_some();
     if let Some(name) = line {
         if whole {
             return Err(
@@ -178,18 +180,21 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return moved(cx, grid, def, alone).map_err(|why| why.words());
     }
     if one {
-        return Err("`row`, `stands`, `after`, `held` and `rename` are of one line: name it with `grid_line`".into());
+        return Err("`row`, `stands`, `after` and `held` are of one line: name it with `grid_line`".into());
     }
     if said.remove {
-        if whole {
-            return Err("`remove` is given alone, or with `grid_line`".into());
+        if whole || said.rename.is_some() {
+            return Err("`remove` is given alone, or with `grid` or `grid_line`".into());
         }
         return Ok(vec![Edit::DeleteGrid { id: grid.ok_or(NONE)?.id() }]);
     }
     if grid.is_none() && across.is_none() && up.is_none() {
         return Err(NONE.into());
     }
-    let mut def = grid.map_or_else(|| GridDef::new(Point2::new(0.0, 0.0), 0.0), |g| g.def.clone());
+    let mut def = grid.map_or_else(|| next(cx.book, Point2::new(0.0, 0.0), 0.0), |g| g.def.clone());
+    if let Some(name) = said.rename.or(which.filter(|_| grid.is_none())) {
+        def.name = name.trim().into();
+    }
     def.corner = corner.unwrap_or(def.corner);
     def.turned = turned.unwrap_or(def.turned);
     for (row, name, text) in [(Row::Across, "steps_across", across), (Row::Up, "steps_up", up)] {
@@ -206,12 +211,40 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         def.name_anew();
     }
     match grid {
-        Some(grid) => moved(cx, grid, def, alone).map_err(|why| why.words()),
+        Some(grid) => {
+            let others = cx.book.live_grids().filter(|g| g.meta.id != grid.meta.id && g.def.binds != def.binds);
+            let alike = |g: &Grid| Edit::SetGrid { id: g.id(), def: GridDef { binds: def.binds, ..g.def.clone() } };
+            let others: Vec<Edit> = others.map(alike).collect();
+            let mut edits = moved(cx, grid, def, alone).map_err(|why| why.words())?;
+            edits.extend(others);
+            Ok(edits)
+        }
         None => Ok(first(cx, def)),
     }
 }
 
-/// The building's first grid.
+/// The grid that is meant, or none where one is to be laid.
+fn one_of<'a>(book: &'a Book, name: Option<&str>, lays: bool) -> Result<Option<&'a Grid>, String> {
+    let names = || book.live_grids().map(|g| &*g.def.name).collect::<Vec<_>>().join(", ");
+    match name {
+        None if book.live_grids().nth(1).is_none() => Ok(book.live_grid()),
+        None => Err(format!("there are several grids: say which one with `grid`: {}", names())),
+        Some(name) => match book.grid_named(name, None) {
+            None if !lays && book.live_grid().is_some() => {
+                Err(format!("no grid is called {name} (grids: {}); with its steps it is laid", names()))
+            }
+            grid => Ok(grid),
+        },
+    }
+}
+
+/// A grid to lay, by the next name, that takes along what the others do.
+fn next(book: &Book, corner: Point2, turned: f64) -> GridDef {
+    let binds = book.live_grid().map_or(Binds::default(), |g| g.def.binds);
+    GridDef { name: book.next_grid_name(), binds, ..GridDef::new(corner, turned) }
+}
+
+/// One more grid of the building.
 fn first(cx: &mut Cx, def: GridDef) -> Vec<Edit> {
     layer(cx).into_iter().chain([Edit::AddGrid { id: cx.ids.grid(cx.book), def }]).collect()
 }

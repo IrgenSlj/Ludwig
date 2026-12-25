@@ -8,6 +8,7 @@ use crate::mark;
 use crate::refs::{CurveRef, Curves, Ref};
 use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
+use ludwig_book::grid::GridId;
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model;
 use ludwig_book::model::{Book, ItemId, PartId};
@@ -176,7 +177,7 @@ pub(crate) trait Steps {
     }
 
     /// How what it makes is drawn, as [`Tool::look`] says.
-    fn look(&self, _book: &Book) -> Option<(LayerDef, bool)> {
+    fn look(&self, _book: &Book) -> Option<(LayerDef, Option<GridId>)> {
         None
     }
 
@@ -351,7 +352,7 @@ impl Tool for Hand {
         self.steps.written().filter(|f| f.busy()).map_or_else(|| self.steps.status(), Tool::status)
     }
 
-    fn look(&self, book: &Book) -> Option<(LayerDef, bool)> {
+    fn look(&self, book: &Book) -> Option<(LayerDef, Option<GridId>)> {
         self.steps.look(book)
     }
 

@@ -14,9 +14,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   program's first step, which waits for it; where it does not come, the step is accepted with a note that it was not tried.
 - **Would reverse:** a book so large that the trial is felt; then the trial covers the parts in reach alone.
 
-## The building's grid is a record of the project (V228, 2026-12-25)
+## A grid of the building is a record of the project (V228, V231, 2026-12-25)
 
-- **Decision:** one live grid in a book, beside its levels: a corner, an angle, and two rows of named lines. Each line has a key that is never given
+- **Decision:** a book holds its grids beside its levels, mostly one, each by a name of its own: a corner, an angle, and two rows of named lines. Each line has a key that is never given
   again. It is not lines on a sheet.
 - **Why:** the owner wants one grid on all plans, in 3D and in sections, changed once. Lines on a sheet would be copied and drift apart. A key
   lets a dimension or a wall name a line that is renamed or gets a neighbour.
@@ -29,6 +29,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   The steps are carried by `solids/shift.rs`, which a level that moves will use too (LC3). Weak spot: what lies there by chance goes too; the preview shows it, `alone` leaves it, one undo takes it back.
 - **A solid on every crossing (2026-12-25)** is a way of Array (`drafting/src/grid/crossings.rs`), not a command of its own: its middle on each, only where none stands yet, so the call
   fills up after a new line. One drawn beside the grid goes to the nearest crossing first.
+- **Several (G8):** a call and the window name the grid only where there are several, so that calls and files of one grid stay as they were. What goes
+  along (`binds`) is said alike in all of them: a post on two grids would else follow two rules.
 - **Rejected:** lines written into each sheet on a locked layer: every tool that walks a sheet's items would need an exception; a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
   building on a site (nobody asked; the list in the file has room for it).
 - **Would reverse:** a project with two buildings on two grids.

@@ -156,8 +156,8 @@ pub struct Status {
     pub editing: Option<Editing>,
     /// A preview length reduced to fit its geometry, in sheet units.
     pub limited_length: Option<f64>,
-    /// The building's grid is chosen, as one thing (G7).
-    pub grid: bool,
+    /// A grid of the building is chosen, as one thing (G7).
+    pub grid: Option<GridId>,
 }
 
 /// What new marks are made with: the pen, the pattern a hatch lays, the material a section hatch lays, the paper a
@@ -561,8 +561,8 @@ pub trait Tool {
         Status::default()
     }
 
-    /// How what it makes is drawn, for a tool that says so itself, and whether that is made: a key then changes it ([`Act::Dress`]).
-    fn look(&self, _book: &Book) -> Option<(LayerDef, bool)> {
+    /// How what it makes is drawn, for a tool that says so itself, and the grid it is of where that is made: a key then changes it ([`Act::Dress`]).
+    fn look(&self, _book: &Book) -> Option<(LayerDef, Option<GridId>)> {
         None
     }
 
@@ -661,6 +661,6 @@ impl ToJson for Status {
         if let Some(length) = self.limited_length {
             fields.field("limited_length", &length);
         }
-        fields.field_if(self.grid, "grid", &true);
+        fields.field_if(self.grid.is_some(), "grid", &true);
     }
 }

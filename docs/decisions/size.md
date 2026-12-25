@@ -78,3 +78,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   400 to 408 KiB. No other code grew.
 - **Raised (G8b, 2026-12-25):** a floor that is made higher takes along what stands on it, and the grid's window lists the floors: the drafting
   module from 832,559 to 840,369 B gzip, from 816 to 824 KiB. By function it is the new rule and its window; no code of the standard library came in.
+- **Raised (G8, 2026-12-25):** several grids, each by its name in the call, the window and the hand: from 840,369 to 844,502 B gzip, from 824 to 832 KiB.
+  The grid's call grew most, by 1.2 KB before compression; no large piece of a library came in.

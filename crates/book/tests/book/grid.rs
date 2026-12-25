@@ -93,7 +93,7 @@ fn a_grid_that_cannot_be_is_refused() {
         assert!(e.to_string().contains(why), "{e}");
         assert_eq!(book, was);
     };
-    refused(Edit::AddGrid { id: gid("two"), def: good.clone() }, "has its grid");
+    refused(Edit::AddGrid { id: gid("two"), def: good.clone() }, "another grid has that name");
     let mut with = |change: &dyn Fn(&mut GridDef), why: &str| {
         let mut def = good.clone();
         change(&mut def);

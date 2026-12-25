@@ -1,4 +1,4 @@
-//! The grid of the building (A3, V228): named lines across and up, square to each other, that every plan shows. A line has a
+//! The grids of the building (A3, V228), mostly one: named lines across and up, square to each other, that every plan shows. A line has a
 //! key that is never given again, so what names it keeps it through another name, another place and lines added between.
 
 use crate::Point2;
@@ -13,6 +13,8 @@ pub mod shown;
 
 /// The most lines a row holds.
 pub const MOST: usize = 200;
+/// What a grid is called that nobody named; the next one is Grid 2.
+pub const NAME: &str = "Grid";
 /// The letters that name lines: I and O would be read as 1 and 0.
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
 
@@ -53,6 +55,8 @@ names!(Binds { Roles: "roles", All: "all", None: "none" });
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GridDef {
+    /// Its own among the grids.
+    pub name: String,
     /// The corner, in mm in the model's plan.
     pub corner: Point2,
     /// How far it is turned about the corner, in degrees against the clock.
@@ -62,6 +66,7 @@ pub struct GridDef {
     pub up: Vec<GridLine>,
     /// The key the next new line gets.
     pub next: u32,
+    /// The same in all grids: it is said of the building, floors too.
     pub binds: Binds,
     pub look: Look,
 }
@@ -113,6 +118,7 @@ pub fn steps(text: &str) -> Option<Vec<f64>> {
 impl GridDef {
     pub fn new(corner: Point2, turned: f64) -> Self {
         Self {
+            name: NAME.into(),
             corner,
             turned,
             across: Vec::new(),
@@ -226,8 +232,15 @@ impl GridDef {
         self.up.retain(|l| l.key != key);
     }
 
-    pub(crate) fn check(&self) -> Result<(), EditError> {
+    /// Whether `book` can take it, in the place of `but` where it is changed.
+    pub(crate) fn check(&self, book: &Book, but: Option<&GridId>) -> Result<(), EditError> {
         let bad = |why| Err(EditError::Invalid(why));
+        if self.name.trim().is_empty() {
+            return bad("a grid needs a name");
+        }
+        if book.grid_named(&self.name, but).is_some() {
+            return bad("another grid has that name");
+        }
         if !(self.corner.is_finite() && self.turned.is_finite()) {
             return bad("a grid needs a corner and an angle");
         }
@@ -270,9 +283,32 @@ impl Book {
             }
     }
 
-    /// The building's grid.
+    /// The building's first grid, mostly the only one.
     pub fn live_grid(&self) -> Option<&Grid> {
-        self.grids.iter().find(|g| !g.meta.deleted)
+        self.live_grids().next()
+    }
+
+    /// The live grids, in the order they were made.
+    pub fn live_grids(&self) -> impl DoubleEndedIterator<Item = &Grid> {
+        self.grids.iter().filter(|g| !g.meta.deleted)
+    }
+
+    /// The live grid of that name, whatever its case, `but` one.
+    pub fn grid_named(&self, name: &str, but: Option<&GridId>) -> Option<&Grid> {
+        let name = name.trim();
+        self.live_grids().find(|g| g.def.name.eq_ignore_ascii_case(name) && but.is_none_or(|b| b.0 != g.meta.id))
+    }
+
+    /// The name of the next grid that is not given one.
+    pub fn next_grid_name(&self) -> String {
+        let mut n = 1;
+        loop {
+            let name = if n == 1 { NAME.into() } else { format!("{NAME} {n}") };
+            if self.grid_named(&name, None).is_none() {
+                return name;
+            }
+            n += 1;
+        }
     }
 
     pub fn grid(&self, id: &GridId) -> Option<&Grid> {
@@ -299,7 +335,8 @@ impl ToJson for Grid {
     fn write(&self, out: &mut Out) {
         let d = &self.def;
         let mut o = out.obj();
-        o.field("meta", &self.meta).field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
+        o.field("meta", &self.meta).field_if(d.name != NAME, "name", &d.name);
+        o.field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
         o.field("across", &d.across).field("up", &d.up).field("next", &d.next);
         o.field_if(d.binds != Binds::default(), "binds", &d.binds);
         d.look.fields(&mut o);
@@ -310,6 +347,7 @@ impl FromJson for Grid {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let def = GridDef {
+            name: f.or("name", NAME.to_owned())?,
             corner: f.req("corner")?,
             turned: f.or("turned", 0.0)?,
             across: f.req("across")?,
