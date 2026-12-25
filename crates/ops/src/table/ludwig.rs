@@ -187,6 +187,10 @@ pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::In
 pub static PROPERTIES: C = C::new("properties", "Properties", F::Change, T::Look, L::Instant)
     .alias("PR")
     .words("inspect settings layer colour thickness size about what is it");
+/// Chooses things by what they are, one step after the other: the lines, of those the red, of those the dashed.
+pub static CHOOSE: C = C::new("choose", "Choose by", F::Change, T::Look, L::Instant)
+    .alias("QS")
+    .words("quick select filter find similar all kind type colour color layer every");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C =
     op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper");
@@ -370,6 +374,7 @@ pub static ROWS: &[&C] = &[
     &SHOW_LAYERS,
     &RESTYLE,
     &PROPERTIES,
+    &CHOOSE,
     &PLACE_VIEW,
     &LAY_OUT,
     &PART_LIST,

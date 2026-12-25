@@ -6,6 +6,7 @@
 
 import { Agent } from './agent.js';
 import { Properties } from './properties.js';
+import { Sift } from './sift.js';
 import { esc, h, railEdge } from './dom.js';
 import { CopyFields } from './family.js';
 import { keyIcon } from './icons.js';
@@ -90,6 +91,7 @@ export class Chrome {
     this.writer = new Writer($('#note'), send);
     this.agent = new Agent($('#agent'), send);
     this.properties = new Properties(send, (...asked) => pad.chosen(...asked), on.solids);
+    this.sift = new Sift(send);
     this.line = new CommandLine($('#line'), send, on.act);
     this.rest = new Rest();
     this.state = null;
@@ -185,6 +187,7 @@ export class Chrome {
     const say = words(s);
     this.line.render(s, say);
     this.properties.render(s); // over the keys of the line and the AI window
+    this.sift.render(s, this.tools.keys.get('select') ?? this.el.rail.querySelector('.mark'));
     this.calibrate.render(s);
     const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {

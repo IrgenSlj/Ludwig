@@ -306,11 +306,14 @@ impl Table {
     }
 
     fn inspect(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["what", "asks", "offset", "id", "sheet"])?;
+        let a = Args::of(args, &["what", "asks", "like", "offset", "id", "sheet"])?;
         let what = a.text("what")?;
         // Beside the one item it asks for nothing: it is no fault there.
         if !matches!(what, Some("parts" | "item")) {
             a.absent("asks", "finds solids: send it with `what` as `parts`")?;
+        }
+        if !matches!(what, Some("items" | "item")) {
+            a.absent("like", "finds items: send it with `what` as `items`")?;
         }
         let query = match what {
             Some(what @ ("sheets" | "items" | "parts" | "layers" | "levels")) => {
@@ -319,7 +322,10 @@ impl Table {
                 let offset = usize::try_from(offset).map_err(|_| bad("`offset`: out of range"))?;
                 match what {
                     "sheets" => Query::Sheets { offset },
-                    "items" => Query::Items { offset },
+                    "items" => match args.get("like") {
+                        Some(like) => Query::Like { offset, like },
+                        None => Query::Items { offset },
+                    },
                     "layers" => Query::Layers { offset },
                     "levels" => Query::Levels { offset },
                     _ => Query::Parts { offset, asks: args.get("asks") },

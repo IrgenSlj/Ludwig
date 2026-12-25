@@ -221,6 +221,11 @@ DRAWN = {
         '<path d="M3 11.5V4C3 3.4 3.4 3 4 3H11.5L21 12.5 12.5 21Z"/>' f'<circle cx="7.3" cy="7.3" r="1.5"{ACT}/>' f'<path d="M10.5 13.2l4-4M13 15.7l3.4-3.4"{ACT}/>',
         INK,
     ),
+    # Choose by: a funnel, what is dropped in and the one that is left.
+    "choose": (
+        '<path d="M3 4.5H21L14 13V20.5L10 18V13Z"/>' f'<path d="M6.5 7.8h11"{ACT}/>',
+        INK,
+    ),
     # Calibrate: a card held to the screen, a ruler's ticks along its edge.
     "calibrate": (
         '<rect x="3" y="5" width="18" height="12"/><path d="M6 9.5h5"/>' f'<path d="M3 21h18M6 21v-2.5M9 21v-1.5M12 21v-2.5M15 21v-1.5M18 21v-2.5"{ACT}/>',

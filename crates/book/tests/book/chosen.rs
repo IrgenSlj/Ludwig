@@ -25,12 +25,12 @@ fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
-fn iid(name: &str) -> ItemId {
+pub fn iid(name: &str) -> ItemId {
     ItemId(name.into())
 }
 
 /// Two lines on one layer, one of them red, a concrete hatch and a text on none.
-fn book() -> (Book, SheetId) {
+pub fn book() -> (Book, SheetId) {
     let (mut book, mut h) = scene();
     let sheet = book.sheets[0].id();
     let line =

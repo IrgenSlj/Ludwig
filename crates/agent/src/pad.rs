@@ -6,6 +6,7 @@ use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
 use ludwig_book::model::{Book, PartId, Sheet};
+use ludwig_book::sift::Kept;
 use ludwig_book::solids;
 use ludwig_sketchbook::pad::{Command, InShort, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
@@ -134,6 +135,13 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(book, offset))?,
+        Query::Like { offset, like } => {
+            let read = json::from_str::<Kept>(&like.to_string());
+            let steps = read.map_err(|e| refuse("bad_arguments", format!("`like`: {e}")))?;
+            let mut record = decode_record(&active.like(book, &steps, offset))?;
+            record["narrow"] = decode_record(&active.narrowed(book, &steps))?;
+            record
+        }
         Query::Parts { offset, asks } => {
             let read = |v: &Value| json::from_str::<Question>(&v.to_string());
             let asks = asks.map(read).transpose().map_err(|e| refuse("bad_arguments", format!("`asks`: {e}")))?;

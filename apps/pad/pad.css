@@ -374,6 +374,13 @@ body:has(#column.on) #bar{visibility:hidden}
 .panel .row .line svg{width:100%;height:100%}
 .panel .row .line[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
 .popup .row .label{min-width:44px}
+/* What things may be chosen by (sift.js): a chip for each, with how many there are. */
+#sift{width:clamp(280px,28vw,340px)}
+#sift .label{min-width:62px}
+#sift .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;max-width:100%}
+#sift .chip small{color:var(--muted)}
+#sift .then{color:var(--muted)}
+#sift .row select{flex:1 1 90px;min-width:0}
 .popup .row .ink{width:14px;height:14px;border-radius:50%;background:var(--c,conic-gradient(#C0392B,#D4A017,#2E8B57,#2F6FB0,#C0392B));box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 /* While a touch on the page is asked for (sheet.js). */
 #touch{position:fixed;inset:0;z-index:4;cursor:crosshair}

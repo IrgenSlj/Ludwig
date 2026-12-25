@@ -606,3 +606,20 @@ fn undo_lets_the_last_of_several_solids_go_and_the_command_goes_on() {
     corner(&mut r, [4000.0, 0.0, 500.0]);
     assert_eq!(stands(&r).iter().zip(&was).filter(|(a, b)| a != b).count(), 1, "one was moved");
 }
+
+/// The steps of the window that chooses by what things are (G7b) pick solids in 3D.
+#[test]
+fn solids_are_chosen_by_what_they_are() {
+    let mut r = posts();
+    let post = part(&r, "Post").id().0;
+    let args = format!(r#"{{"part":"{post}","place":2,"role":"column"}}"#);
+    r.cmd(&format!(r#"{{"do":"row","id":"describe","sheet":"{}","args":{args}}}"#, r.pad.active_sheet().0));
+    r.cmd(r#"{"do":"run","id":"choose"}"#);
+    r.cmd(r#"{"do":"sift","steps":{"role":"column"}}"#);
+    assert_eq!(lit(&r), [Some(2)]);
+    window(&mut r, &[1, 2], false);
+    r.cmd(r#"{"do":"sift","steps":{"role":"column"}}"#);
+    assert_eq!(lit(&r), [Some(2)], "of the two that were picked");
+    r.cmd(r#"{"do":"sift","steps":{}}"#);
+    assert_eq!(lit(&r), [Some(1), Some(2)]);
+}

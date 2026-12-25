@@ -11,6 +11,7 @@ use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
 use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, PlaceId, Sheet, View};
 use crate::prints::Print;
+use crate::sift::{self, Kept, Sifted, Thing};
 use crate::solids;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
@@ -164,6 +165,21 @@ impl SheetRow<'_> {
     /// The items, each with the name of the layer of `book` it lies on.
     pub fn items<'a>(&'a self, book: &'a Book, offset: usize) -> Page<Laid<'a>> {
         page("ludwig.draft-items/1", offset, self.0.live().map(|i| Laid::of(book, i)))
+    }
+
+    /// Those of them that show and say what each of `steps` wants.
+    pub fn like<'a>(&'a self, book: &'a Book, steps: &Kept, offset: usize) -> Page<Laid<'a>> {
+        let left = sift::left(book, sift::on(book, self.0), steps);
+        let laid = left.into_iter().filter_map(|t| match t {
+            Thing::Item(item) => Some(Laid::of(book, item)),
+            Thing::Solid(..) => None,
+        });
+        page("ludwig.draft-items/1", offset, laid)
+    }
+
+    /// How many each step leaves, and what is left to narrow them by.
+    pub fn narrowed(&self, book: &Book, steps: &Kept) -> Sifted {
+        Sifted::of(book, sift::on(book, self.0), steps).short()
     }
 }
 

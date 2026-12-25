@@ -32,6 +32,13 @@ something is chosen, on the sheet or in 3D. It tells what the chosen things have
 goes to all of them that have it, as one undo step: layer, colour, line, thickness, fill, the size of a text, and all that `describe`
 says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match properties has its key in it.
 
+**Choose by** (`QS`, V234), under Select's key, opens a window of chips that choose by what things are: kind, layer, colour, line
+type, thickness and fill on a sheet; role, material, level and layer in 3D. Each chip has its count and narrows what the one before
+it left; a kept one pressed again widens it. It starts from what is chosen, where that is more than one thing, else from all there
+is, and may go to another sheet with the same steps. A command that asks what to work on is given what is chosen. Any other change of the
+choice starts it anew. A program says the same in one call: `inspect` with `what` as `items` and `like`; `narrow` in the answer
+tells what they differ in. The rules are in `book/src/sift.rs`.
+
 With Select, a click on a line of the building's grid chooses all of the grid (a second click, where a thing lies on the line).
 The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
 a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
@@ -77,7 +84,7 @@ by hand in Sketch, a section hatch in Design). Art takes the exact one.
 
 | Mode | Groups |
 |---|---|
-| Sketch (pad) | Select: select, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
+| Sketch (pad) | Select: select, choose by, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
 | Design (pad, Ludwig 2D) | Select: select, group, ungroup, bring to front, send to back · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, bar, loft, sweep, union, subtract, intersect, split, shell, rim, delete solid · Issue: sheets (SVG at N9, PDF at N10) |
 | Art (pad) | Select · Draw: free line and the media, as in Sketch · Shapes: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve · Guides: construction line, scale rule, set squares, shape template, compass · Erase. What paints, cuts and glows joins as it is built (PLAN, group 8) |
 | 3D (Ludwig) | View: orbit, work plane · Shape: union, subtract, intersect, shell, rim, delete solid. The solids have the whole window, so a row that works on the drawing has no key here and its shortcut does not run; undo, redo, save, open, full screen and zoom do. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right. A group with nothing built does not show |

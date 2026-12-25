@@ -454,3 +454,39 @@ fn a_program_asks_for_parts_and_reads_the_levels() {
         }
     });
 }
+
+/// The owner's "all lines, of those the red, of those the dashed" by one call (G7b).
+#[test]
+fn a_program_asks_for_the_items_that_are_what_it_says() {
+    on_both(|doc| {
+        let run = |doc: &mut dyn Desk, id: &str, args: Value| {
+            let base = scope(doc);
+            let p = doc.propose(&base, &json!({"id": id, "args": args})).unwrap();
+            doc.commit(&p.scope, &p.id).unwrap();
+        };
+        doc.pad().command(Command::NewFigure { name: "Second floor".into() }).unwrap();
+        for y in [0, 500, 1000] {
+            run(doc, "line", json!({"refs": [[0, y], [3000, y]]}));
+        }
+        run(doc, "circle", json!({"center": [1500, 2000], "radius": 400}));
+        let ids: Vec<Value> = items(doc).as_array().unwrap().iter().map(|i| i["id"].clone()).collect();
+        run(doc, "restyle", json!({"items": ids[1..3], "colour": "#A84A2C"}));
+        run(doc, "restyle", json!({"items": [ids[2]], "dash": "dashed"}));
+
+        let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
+        let mut ask = |asked: Value| table.call(&mut *doc, "inspect", &asked);
+        let like = json!({"kind": "line", "colour": "#A84A2C", "dash": "dashed"});
+        let one = ask(json!({"what": "items", "like": like})).ok().unwrap()["record"].take();
+        assert_eq!(one["rows"].as_array().unwrap().len(), 1);
+        assert_eq!(one["rows"][0]["id"], ids[2]);
+
+        let all = ask(json!({"what": "items", "like": {}})).ok().unwrap()["record"].take();
+        assert_eq!(all["rows"].as_array().unwrap().len(), 4);
+        let kinds = json!([{"is": "line", "said": "Lines", "of": 3}, {"is": "circle", "said": "Circles", "of": 1}]);
+        assert_eq!(all["narrow"]["offers"][0], json!({"by": "kind", "label": "Kind", "choices": kinds}));
+        for wrong in [json!({"what": "items", "like": {"color": "red"}}), json!({"what": "parts", "like": {}})] {
+            let Err(CallError::Refused(refusal)) = ask(wrong) else { panic!() };
+            assert_eq!(refusal.code, "bad_arguments");
+        }
+    });
+}

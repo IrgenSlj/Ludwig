@@ -102,7 +102,7 @@ impl Document for FileBook<'_> {
         self.reread()?;
         let (base, offset) = match query {
             Query::Sheets { offset } => (&mut self.sheets_base, offset),
-            Query::Items { offset } => (&mut self.items_base, offset),
+            Query::Items { offset } | Query::Like { offset, .. } => (&mut self.items_base, offset),
             Query::Parts { offset, .. } => (&mut self.parts_base, offset),
             Query::Levels { offset } => (&mut self.levels_base, offset),
             Query::Layers { offset } => (&mut self.layers_base, offset),

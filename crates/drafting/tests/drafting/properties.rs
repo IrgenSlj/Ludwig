@@ -12,12 +12,12 @@ use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path as PlanePath, Span};
 use ludwig_sketchbook::Point2;
 
-fn p(x: f64, y: f64) -> Point2 {
+pub fn p(x: f64, y: f64) -> Point2 {
     Point2::new(x, y)
 }
 
 /// Three upright lines on the sill, 200 apart.
-fn rig() -> Rig {
+pub fn rig() -> Rig {
     let mut r = framed();
     let pen = r.pad.style().pen;
     let line = |(i, id): (usize, &str)| {

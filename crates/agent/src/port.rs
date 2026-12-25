@@ -30,6 +30,12 @@ pub enum Query<'a> {
     Items {
         offset: usize,
     },
+    /// The items of the active sheet that say what each step wants, as `ludwig_book::sift::Steps` reads it, and what they could
+    /// be narrowed by next.
+    Like {
+        offset: usize,
+        like: &'a Value,
+    },
     Item {
         id: &'a str,
     },

@@ -71,7 +71,7 @@ fn shared(all: &mut dyn Iterator<Item = String>) -> Shared {
 }
 
 /// What a person calls a thing.
-fn kind(item: &Item) -> &'static str {
+pub(crate) fn kind(item: &Item) -> &'static str {
     match &item.body {
         Body::Stroke(_) => "stroke",
         Body::Line(_) => "line",
@@ -90,6 +90,20 @@ fn kind(item: &Item) -> &'static str {
     }
 }
 
+/// Several things of a kind.
+pub(crate) fn many(kind: &str) -> String {
+    match kind {
+        "hatch" => "hatches".into(),
+        "block copy" => "block copies".into(),
+        _ => format!("{kind}s"),
+    }
+}
+
+/// Whether it is drawn in a colour that can be another.
+pub(crate) fn inked(item: &Item) -> bool {
+    !matches!(item.body, Body::View(_) | Body::Image(_))
+}
+
 /// `Line`, or `3 lines, 1 hatch`.
 fn counted(names: impl Iterator<Item = &'static str>) -> String {
     let mut kinds: Vec<(&str, usize)> = Vec::new();
@@ -102,11 +116,6 @@ fn counted(names: impl Iterator<Item = &'static str>) -> String {
     if let [(name, 1)] = kinds[..] {
         return card::capital(name);
     }
-    let many = |name: &str| match name {
-        "hatch" => "hatches".into(),
-        "block copy" => "block copies".into(),
-        _ => format!("{name}s"),
-    };
     let said: Vec<String> = kinds
         .iter()
         .map(|(name, n)| if *n == 1 { format!("1 {name}") } else { format!("{n} {}", many(name)) })
@@ -139,7 +148,7 @@ fn height(item: &Item) -> Option<f64> {
 }
 
 /// The name of what fills it, and how it is read.
-fn filled(item: &Item) -> Option<(String, String)> {
+pub(crate) fn filled(item: &Item) -> Option<(String, String)> {
     let Body::Hatch(hatch) = &item.body else { return None };
     let twice = |name: &str| (name.to_owned(), name.to_owned());
     Some(match &hatch.fill {
@@ -182,7 +191,6 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     let on = shared(&mut all.iter().filter(|i| laid(i)).map(|i| layer(i)));
     rows.extend(row("layer", "Layer", on, layers).map(|r| r.set_by("layer", vec![To::Items(named(&laid))])));
 
-    let inked = |i: &Item| !matches!(i.body, Body::View(_) | Body::Image(_));
     let colour = |i: &Item| book.pen(i).colour.map_or_else(|| "medium".to_owned(), |c| c.to_string());
     let tone = shared(&mut all.iter().filter(|i| inked(i)).map(|i| colour(i)));
     rows.extend(row("colour", "Colour", tone, Vec::new()).map(|r| r.set_by("restyle", vec![To::Items(named(&inked))])));

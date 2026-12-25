@@ -39,6 +39,7 @@ mod agent;
 mod answer;
 mod by_layer;
 mod call;
+mod choose;
 mod chosen;
 mod chrome;
 mod command;
@@ -229,6 +230,8 @@ pub struct Pad {
     asking: Option<by_layer::Asking>,
     /// Whether the properties window is open.
     properties: bool,
+    /// The window that chooses by what things are.
+    choosing: choose::Choosing,
     /// What Layer alone did, for the same key to bring it back.
     alone: Option<by_layer::Alone>,
     /// Screen px per mm: nominal until the screen is calibrated.
@@ -315,6 +318,7 @@ impl Pad {
             zooming: None,
             asking: None,
             properties: false,
+            choosing: Default::default(),
             alone: None,
             lift: LiftOn::default(),
             stabilization: None,

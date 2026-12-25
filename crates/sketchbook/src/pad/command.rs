@@ -21,6 +21,7 @@ use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
+use ludwig_book::sift::Kept;
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::modes::Mode;
@@ -85,6 +86,11 @@ pub enum Command {
         part: Option<String>,
         place: Option<u32>,
         by: By,
+    },
+    /// Chooses the things that say what each step wants, on another sheet where one is named.
+    Sift {
+        sheet: Option<String>,
+        steps: Kept,
     },
     /// The solids that a window over a 3D view takes: in place of those that are picked, or beside them.
     Parts {
@@ -460,6 +466,11 @@ impl Pad {
                 self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
             }
             Command::Parts { parts, by } => self.pick_solids(parts, by),
+            Command::Sift { sheet, steps } => {
+                if LUDWIG {
+                    self.sift(sheet, steps)?;
+                }
+            }
             Command::Sight(sight) => {
                 if LUDWIG {
                     self.sighted(&sight);

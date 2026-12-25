@@ -1,6 +1,7 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
 use super::agent::{ACCENT, AiView, Said};
+use super::choose::ChooseView;
 use super::gather::Solid;
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
@@ -300,6 +301,8 @@ pub struct Chrome {
     pub ai: AiView,
     /// Whether the properties window is open.
     pub properties: bool,
+    /// The window that chooses by what things are; `None` while it is shut.
+    pub choose: Option<ChooseView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -458,7 +461,8 @@ impl ToJson for Chrome {
             .field_if(!self.agent.is_empty() || self.ai.away.is_some(), "accent", &Colour(ACCENT.0 >> 8).to_string())
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
             .field_if(LUDWIG, "ai", &self.ai)
-            .field_if(LUDWIG, "properties", &self.properties);
+            .field_if(LUDWIG, "properties", &self.properties)
+            .field_if(LUDWIG && self.choose.is_some(), "choose", &self.choose.as_ref().filter(|_| LUDWIG));
     }
 }
 
@@ -686,6 +690,7 @@ impl Pad {
             agent: self.said(),
             ai: self.ai_view(),
             properties: self.properties,
+            choose: self.choose_view(),
         }
     }
 }
