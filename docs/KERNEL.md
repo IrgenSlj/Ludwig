@@ -4,7 +4,8 @@ Ludwig's own boundary-representation kernel, in pure Rust. It is built in
 stages, and each stage is driven by what the design process needs
 ([PROCESS.md](PROCESS.md)). See [the retirement gates](#retiring-the-comparison-backends) and the
 [provenance decision](decisions/kernel.md). Engineering notes and reference maps
-live in the ignored `lab/kernel/`.
+live in the ignored `lab/kernel/`. What a building asks of it, with a reason for
+each yes and no: [KERNEL-NEEDS](KERNEL-NEEDS.md).
 
 ## Principles
 

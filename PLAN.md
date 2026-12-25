@@ -13,9 +13,9 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: X21 and X22, then B1; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
+- **Next step: LC4; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
   (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the design system's parts in its own order, DS1 to DS11 (V253). Then the order A, B, C
-  since V220. The faults X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
+  since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -73,9 +73,11 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | G9 | Explode turns a grid into lines and names on every plan that shows it, those of a plan in one group, so that one pick takes them all; that ends the grid. It is told before, as solids then no longer go along | The pieces lie where the grid showed them; one undo brings it back whole. **Built 12-25**: Take apart (`TA`, Explode) with `grid` in its call; by hand a pick on its line tells what ends and a second pick or Enter does it; Explode in the window's foot asks first. Sections and elevations that showed it keep their lines too. The group bears the grid's id, for G10. `drafting/src/grid/explode.rs`; checks `grid_explode.rs`, `pad-check/grid.mjs` |
 | G10 | Restore (V232), one module for every command that dissolves something (Explode first, then the others as they are met): the group of the pieces keeps what they were, so the thing is built again from them, and what no longer fits is listed. Without that memory, plain rules offer a guess, and an agent only proposes it through the same command | A grid that was exploded and had one line moved comes back with that line's new place; a second kind of thing uses the module without a change to it. **Built 12-25**: `restore` (`RS`) on some of the pieces, or by a grid's name; `drafting/src/restore.rs` asks the kinds listed in `RESTORES`: `grid/restore.rs`, `block/restore.rs`. The memory is the deleted thing itself, which a project never drops. Checks `restore.rs`, `pad-check/grid.mjs`. The guess for lines that never were a grid is left: it needs a question first |
 | G11 | Systems (V237), one level above the layers: structure, facade, circulation, electrical, mechanical, landscape, interior, there from the start, and one's own. A layer belongs to one system; they are the tabs of the layers window. A tab shows, hides, fades, locks or picks all of its system at once, and is a chip in G7b. What a thing is suggests its system (a column: structure), and a person can say otherwise. The first dependency is G8b's: what goes along with floors and grid lines is set for a system. Others wait until a real case asks for them. The owner's idea of 12-25 may be what lies under it (V250): a smart layer, which has all that a layer has and attributes of its own, as the traces, the structure, the facade and the grid's. **Talk with the owner before building: that idea, the list, and which dependencies** | An old file opens with its layers under no system and looks the same; a post drawn goes to structure by itself; hiding facade leaves the rest |
-| B1 | What a building kernel needs of what the comparison kernel can do, against ours: one list with a reason for each yes and no; a note in our own words and its papers before each piece is built ([provenance](docs/decisions/kernel.md#accepted-kernel-provenance)) | The list stands in [KERNEL](docs/KERNEL.md); each yes has a step here |
 | B2 | OC15b to i below: arrays with a rise, stairs, sweeps, spirals, lofts, roofs, any one edge rounded, panels | As their rows say; each by a closed form or a bound of our own, and by the comparison kernel while it is here |
-| B3 | The rest of B1's yes: reading STEP, and free surfaces as far as a use in a building needs them | As B1's list says |
+| B4 | A flat face cuts a cone, a ball or a ring anywhere, and a round face may be left with any number of sides ([needs](docs/KERNEL-NEEDS.md)) | A dome over a square room and a tapered column in a wall join; the random tests of turned shapes refuse nothing but what touches itself |
+| B5 | Two round bodies that cross at an angle: the edge is a curve of the fourth degree, kept with a bound that is told. A ring cut and seen at a slant uses the same curve | Pipes of one size and of two, and crossing vaults, against their integrals; no gap wider than the bound |
+| B6 | A solid's outline may hold an ellipse or a smooth curve | A curved wall drawn by hand stands, is cut by a plan and seen from a side; its volume is the outline's area times its height |
+| B3 | Reading STEP: first what Ludwig writes, then parts from elsewhere, taken when they pass our check. Free surfaces last, when a building asks for them | What was written comes back the same; a part of a kind we lack is refused by name |
 | C1 | Each comparison gets a test of our own: a closed form, an invariant, or another way to the same number (cuts, turned bodies, the arched frame, STEP read back) | A fault put in on purpose, which the comparison finds, is found by the new test too |
 | C2 | The comparison kernel goes: its crate, its feature, its tests and every word that leans on it, and what is left of the time before our own kernel. The pad's instruments stay as they are | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds, tests and runs with none of it on the computer; git keeps the last commit that had it, named in `docs/decisions/kernel.md` |
 
@@ -123,7 +125,7 @@ for their turn here, faults do not.
 | LC10 | Areas of a very large drawing are found in one walk, not once for each line around (`plane/src/graph/faces.rs`) | The same answers to the bit; the steps counted grow with the drawing, not with its square |
 
 Not taken, with the reasons in the lab's note: a history of features to roll back, a solver, a language of formulas, a `set` command for all, joints
-between bodies, a script tool, a typed command line for agents, a part kept without its bad step. Round faces that cross at an angle are B1's; a rail
+between bodies, a script tool, a typed command line for agents, a part kept without its bad step. Round faces that cross at an angle are B5; a rail
 that rises is OC15d's mitre.
 
 ### Shapes along a path, spirals, stairs and roofs (OC15, V195, V198)
@@ -163,12 +165,7 @@ given, so each says how far off it is.
 `crates/cli/tests/cli/odd_input.rs` feeds the whole program random calls, damaged books and damaged DXF, some in every run and
 400,000 in the nightly one. What it or a random kernel test finds comes here first.
 
-| Step | Fault | Done when |
-|---|---|---|
-| X21 | Refused, "face 6 and face 12 meet": the half space `Side` turned 2 degrees, joined with a `Ball` (z 4.157053808531669, r 3.3972753145311896), then with a `Ring` (z 4.243607070019589, wide 5.541946300739048, r 2.146416022591156), as `turned_booleans.rs` names them | A fixed test holds the case: it joins with the right volume, or the refusal names a limit written in `docs/KERNEL.md` |
-| X22 | Refused as too near to tell its side: `Side` at 197.22686936427863 degrees joined with `Side` at 17.218511292663983, 0.008 degrees off one plane | The same |
-
-Neither gives a wrong solid. Two finds in about 59,000 random cases; a full check runs 600, so by estimate one in fifty goes red for them.
+None is open.
 
 ### 2. Joints: the engines, the agent, the command line and the window
 
