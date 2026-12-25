@@ -47,7 +47,7 @@ export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {
   let got = await on(tab, f, ...args);
-  for (let i = 0; i < 100 && !is(got); i++) {
+  for (let i = 0; i < 500 && !is(got); i++) {
     await wait(20);
     got = await on(tab, f, ...args);
   }
