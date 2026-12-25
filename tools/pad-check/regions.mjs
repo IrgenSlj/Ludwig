@@ -8,7 +8,7 @@ const counts = [64, 256, 1024];
 const question = (count) => {
   const bytes = new Uint8Array(29 + count * 25);
   const view = new DataView(bytes.buffer);
-  bytes[0] = 2;
+  bytes[0] = 5; // `VERSION` in crates/plane/src/region.rs
   view.setFloat64(1, 1e-6, true);
   view.setUint32(25, count, true);
   for (let i = 0; i < count; i++) {
