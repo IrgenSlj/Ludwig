@@ -1,60 +1,54 @@
-// The view key (PLAN W3b, V133): at the top right of each part of the window, the name of the view it shows. Under it, on a
-// hover or a tap: the set-ups of the window, and what the part can show, what runs in another tab or window (live.js), the project's
-// drawings by their kinds, its sheets, and the places 3D is looked at from, with the views a person kept. Two taps give the part the whole window, and two more bring back
-// the set-up before. A kept view is kept, renamed and removed by the row `view`, as a program does it.
+// The view key (PLAN W3b, V133): at the top right of each part of the window, the name of the view it shows. A tap opens the menu
+// of that view (design system, `ViewMenu`): how the window is split, what the solids look like and from where they are seen, as
+// small pictures of the person's own model, and the project's drawings by their kinds; at its foot the views a person kept. Two taps give
+// the part the whole window, and two more bring back the set-up before.
 
-import { esc, h, onPressOutside, rename } from './dom.js';
+import { h, esc, rename, word } from './dom.js';
+import { Hanging, pictured } from './hanging.js';
 import { DISPLAY } from './screen.js';
 import { PLACES, SHAPES, drawings, flat, inSpace } from './setup.js';
 import { ViewSets, picture } from './viewsets.js';
 
 const KINDS = [['plan', 'Plans'], ['section', 'Sections'], ['elevation', 'Elevations'], [undefined, 'Sheets']];
+const PERSPECTIVE = 4;
 const TITLES = { 3: 'From the front left and above, with parallel lines', 4: 'From the front left and above, as a camera sees it' };
 /** What the solids look like in 3D, by `dress::Style`. */
 const LOOKS = [
   ['paper', 'Paper', 'Paper and ink'], ['white', 'White', 'White, with thin edges'], ['see-through', 'See-through', 'All seen through, the edges behind faint'],
   ['lines', 'Lines', 'Edges alone, those behind faint'], ['element', 'By element', 'Coloured by what each part says'],
 ];
-/** Ms between the two taps of a double one, and that the list waits for a pointer that left it. */
+/** Ms between the two taps of a double one. */
 const TWICE = 400;
-const LEAVES = 300;
+/** From the right and the top of its view, px. */
+const [RIGHT, DOWN] = [14, 66];
+
+/** A row of the menu: its name at the left, or `over` its keys. */
+const row = (label, keys, over = false) => {
+  const el = h('div', { role: 'group', 'aria-label': label, class: over ? 'over' : null }, `<span class="label">${esc(label)}</span>`);
+  const box = h('div', { class: 'keys' });
+  box.append(...keys);
+  el.append(box);
+  return el;
+};
+const key = (text, does, attrs = {}) => h('button', { onclick: does, ...attrs }, word(text));
 
 export class ViewKeys {
   constructor(doc, windows) {
     this.windows = windows;
     this.doc = doc;
     this.keys = [];
-    this.at = null; // the part whose list is open
-    this.pinned = false; // opened by a tap, so it stays when the pointer leaves
+    this.at = null; // the part whose menu is open
     this.tapped = [null, 0]; // the last tap: its part and its time
-    this.list = h('div', { id: 'views', class: 'panel', role: 'dialog', 'aria-label': 'Views' });
-    doc.body.append(this.list);
+    this.tried = null; // a look the pointer only points at: what the view wore before
+    this.menu = new Hanging('views', 'View');
+    this.menu.closed = () => (this.leave(), (this.at = null));
     this.sets = new ViewSets(windows);
-    this.hovers(this.list);
     // A press elsewhere between two taps makes them two single ones.
     doc.addEventListener('pointerdown', (e) => this.keys.includes(e.target) || (this.tapped = [null, 0]), true);
   }
 
-  /** While the pointer is on `el` the list stays. */
-  hovers(el, enter = () => {}) {
-    el.addEventListener('pointerenter', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      clearTimeout(this.leaves);
-      if (!e.buttons) enter();
-    });
-    el.addEventListener('pointerleave', (e) => {
-      if (e.pointerType !== 'mouse') return;
-      clearTimeout(this.leaves);
-      this.leaves = setTimeout(() => this.pinned || this.typing || this.close(), LEAVES);
-    });
-  }
-
-  get typing() {
-    return this.list.querySelector('input');
-  }
-
   key(i) {
-    const key = h('button', { class: 'view-key', 'aria-haspopup': 'dialog' });
+    const key = h('button', { class: 'view-key', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     const part = () => this.windows.parts[i];
     key.addEventListener('click', (e) => {
       const [was, when] = this.tapped;
@@ -64,16 +58,15 @@ export class ViewKeys {
         this.close();
         return this.windows.toggle(part());
       }
-      const again = this.pinned && this.at === part();
+      const again = this.at === part();
       this.close();
-      if (!again) this.open(part(), true);
+      if (!again) this.open(part());
     });
-    this.hovers(key, () => this.at === part() || this.open(part(), false));
     this.doc.body.append(key);
     return key;
   }
 
-  /** Writes the keys again, and the list where it is open. */
+  /** Writes the keys again, and the menu where it is open. */
   render() {
     const { parts = [], worked, solids } = this.windows;
     parts.forEach((part, i) => {
@@ -81,7 +74,7 @@ export class ViewKeys {
       const [x, y, w] = part.box;
       const name = this.windows.name(part);
       if (key.textContent !== name) key.textContent = name;
-      key.title = `${name}: hover or tap for the views · double tap ${this.windows.now.parts.length > 1 ? 'for the whole window' : 'for several views'}`;
+      key.title = `${name}: tap for the views · double tap ${this.windows.now.parts.length > 1 ? 'for the whole window' : 'for several views'}`;
       key.classList.toggle('worked', parts.length > 1 && part === (worked ?? solids.eye));
       Object.assign(key.style, { top: `${y}px`, right: `${innerWidth - x - w}px`, maxWidth: `${w - 24}px` });
       key.hidden = false;
@@ -89,128 +82,186 @@ export class ViewKeys {
     this.keys.forEach((key, i) => (key.hidden = i >= parts.length));
     // What the part shows may be another kind of view now.
     if (this.at) this.at = parts[this.i] ?? (this.close(), null);
-    this.fill();
+    if (this.at) this.menu.fill();
   }
 
-  open(part, pinned) {
-    this.close();
-    clearTimeout(this.leaves);
-    this.at = part;
-    this.i = this.windows.parts.indexOf(part);
-    this.pinned = pinned;
-    this.kept = this.windows.keptNames();
-    this.list.classList.add('on');
-    this.fill();
-    this.unlisten = onPressOutside([this.list, ...this.keys], () => this.close());
+  open(part) {
+    const { windows } = this;
+    this.i = windows.parts.indexOf(part);
+    if (flat(part) && windows.worked !== part) windows.work(this.i);
+    this.at = windows.parts[this.i];
+    if (inSpace(this.at)) windows.solids.eye = this.at;
+    this.kept = windows.keptNames();
+    this.kind = null; // the drawings listed: those of the kind in sight
+    this.menu.hang(this.keys[this.i], () => this.parted(), (width) => {
+      const [x, y, w] = this.at.box;
+      return innerWidth > 640 ? [x + w - RIGHT - width, y + DOWN] : [10, y + DOWN];
+    });
   }
 
   close() {
-    if (!this.at) return false;
-    this.at = null;
-    this.list.classList.remove('on');
-    this.list.replaceChildren();
-    this.unlisten();
-    return true;
+    return this.menu.close();
   }
 
-  fill() {
+  /** Closes and then does something with the part. */
+  away(act) {
     const { at } = this;
-    if (!at || this.typing) return;
-    const { windows } = this;
-    const { s, now } = windows;
-    const row = (label, ...keys) => {
-      const el = h('div', { role: 'group', 'aria-label': label }, `<span class="label">${esc(label)}</span>`);
-      el.append(...keys);
-      return el;
+    return () => (this.close(), act(at));
+  }
+
+  parted() {
+    const { at, windows } = this;
+    const seen = inSpace(at);
+    return {
+      sub: windows.name(at),
+      rows: [this.split(), ...(seen ? [this.looks(), this.colours(), this.places()] : []), ...this.drawn(), this.shows()],
+      foot: this.foot(seen),
     };
-    const key = (text, does, attrs = {}) => h('button', { onclick: does, ...attrs }, esc(text));
-    const shows = (name, to, on, title = name) => key(name, () => windows.show(at, to), { 'aria-pressed': String(on), title });
-    const held = drawings(s.sheets);
-    this.list.replaceChildren(
-      row('Window', ...Object.entries(SHAPES).filter(([shape]) => !windows.hidden.includes(shape)).map(([shape, { name, x, y }]) => {
-        const does = () => (this.close(), windows.shape(shape));
-        return h('button', { class: 'shape', 'data-shape': shape, 'aria-label': name, title: name, 'aria-pressed': String(!now.own && now.shape === shape), onclick: does }, picture({ shape, x, y }));
-      }), ...windows.own.filter((o) => !windows.hidden.includes(`own:${o.name}`)).map((o) => {
-        const does = () => (this.close(), windows.use(o));
-        return h('button', { class: 'shape', title: o.name, 'aria-pressed': String(now.own === o.name), onclick: does }, `${picture(o.setup)}${esc(o.name)}`);
-      }), key('Custom…', () => {
-        const anchor = this.keys[this.i];
-        this.close();
-        this.sets.show(anchor);
-      }, { title: 'Set-ups of your own, and which ones are offered here' })),
-      ...(DISPLAY.available() ? [row('Live', key('Tab or window', () => (this.close(), windows.share(at)), {
-        'aria-pressed': String(Boolean(at.live)), title: 'A call or a video that runs in another tab or window, shown here while you draw',
-      }))] : []),
-      ...KINDS.map(([kind, label]) => [label, held.filter((sh) => sh.seen === kind)])
-        .filter(([, of]) => of.length)
-        .map(([label, of]) => row(label, ...of.map((sh) => shows(sh.name, { sheet: sh.id }, at.sheet === sh.id)))),
-      ...this.switches(row, key, held),
-      row('3D', ...PLACES.map((name, place) => shows(name, { place }, at.place === place, TITLES[place]))),
-      ...this.looks(row, key),
-      this.kepts(row, key, shows),
-    );
-    const { bottom, right } = this.keys[this.i].getBoundingClientRect();
-    const { width, height } = this.list.getBoundingClientRect();
-    this.list.style.left = `${Math.max(8, right - width)}px`;
-    this.list.style.top = `${Math.max(8, Math.min(bottom + 4, innerHeight - height - 8))}px`;
+  }
+
+  /** How the window is split; on a phone the drawn figures too, which have no room at the foot there. */
+  split() {
+    const { windows } = this;
+    const { now } = windows;
+    const shapes = Object.entries(SHAPES).filter(([shape]) => !windows.hidden.includes(shape)).map(([shape, { name, x, y }]) =>
+      h('button', { class: 'shape', 'data-shape': shape, 'aria-label': name, title: name, 'aria-pressed': String(!now.own && now.shape === shape), onclick: () => windows.shape(shape) }, picture({ shape, x, y })));
+    const own = windows.own.filter((o) => !windows.hidden.includes(`own:${o.name}`)).map((o) =>
+      key(o.name, () => windows.use(o), { title: o.name, 'aria-pressed': String(now.own === o.name) }));
+    const more = key('Own …', () => {
+      const anchor = this.keys[this.i];
+      this.close();
+      this.sets.show(anchor);
+    }, { title: 'Set-ups of your own, and which ones are offered here' });
+    return row('Window', [...shapes, ...own, more, ...(inSpace(this.at) ? [this.figures('small')] : [])]);
+  }
+
+  /** What the view wears; while a look is only pointed at, what it wore before. */
+  get dress() {
+    return (this.tried ? this.tried.was : this.at.dress) ?? {};
+  }
+
+  wear(dress) {
+    const { at, windows } = this;
+    this.leave();
+    windows.solids.dress(at, dress);
+    windows.keep();
+    this.render();
+  }
+
+  /** The view shows a look while it is pointed at. */
+  point(dress) {
+    this.leave();
+    this.tried = { at: this.at, was: this.at.dress };
+    this.windows.solids.wears(this.at, dress);
+  }
+
+  leave() {
+    const { tried } = this;
+    this.tried = null;
+    if (tried) this.windows.solids.wears(tried.at, tried.was);
+  }
+
+  /** A small picture of the model. */
+  look(place, dress, attrs) {
+    const el = pictured({ ...attrs, look: h('canvas') });
+    this.windows.solids.portrait(el.querySelector('canvas'), place, dress);
+    return el;
+  }
+
+  looks() {
+    const { style = 'paper', by = 'role', figures } = this.dress;
+    return row('Look', LOOKS.map(([id, name, title]) => {
+      const dress = { figures, style: id, ...(id === 'element' && { by }) };
+      const point = (e) => id !== style && (e.pointerType ?? 'mouse') === 'mouse' && this.point(dress);
+      const el = this.look(PERSPECTIVE, dress, { name, title, on: id === style, run: () => this.wear(dress), more: { onpointerenter: point, onpointerleave: () => this.leave(), onblur: () => this.leave() } });
+      // The keyboard's focus does as the pointer does; the focus that a press gives does not.
+      el.addEventListener('focus', (e) => el.matches(':focus-visible') && point(e));
+      return el;
+    }), true);
+  }
+
+  /** What the colours go by, where the solids have some. */
+  colours() {
+    const { style, by = 'role', figures } = this.dress;
+    if (style !== 'element') return null;
+    return row('Colours', this.windows.solids.labels.map(({ id, name }) => key(name, () => this.wear({ figures, style, by: id }), { 'aria-pressed': String(by === id), title: `Coloured by ${name}` })));
+  }
+
+  places() {
+    const { at, windows } = this;
+    return row('From', PLACES.map((name, place) =>
+      this.look(place, this.dress, { name, title: TITLES[place], on: at.place === place && !at.turned, run: () => windows.show(at, { place }) })), true);
+  }
+
+  /** The project's drawings: their kinds with how many there are, and under them the names of the kind chosen. */
+  drawn() {
+    const { at, windows } = this;
+    const held = drawings(windows.s.sheets);
+    const kinds = KINDS.map(([kind, label]) => [label, held.filter((sh) => sh.seen === kind)]).filter(([, of]) => of.length);
+    const shows = (sh) => this.away((at) => windows.show(at, { sheet: sh.id }));
+    const live = DISPLAY.available();
+    const own = at.live ? 'Live' : kinds.find(([, of]) => of.some((sh) => sh.id === at.sheet))?.[0];
+    const chosen = this.kind ?? own ?? kinds.find(([, of]) => of.length > 1)?.[0];
+    const keys = kinds.map(([label, of]) => {
+      const pick = of.length === 1 ? shows(of[0]) : () => ((this.kind = label), this.menu.again());
+      return h('button', { title: of.length === 1 ? of[0].name : label, 'aria-pressed': String(label === chosen), onclick: pick }, `${word(label)} <small>${of.length}</small>`);
+    });
+    // A view without solids has no places to look from, so this is its way to them.
+    if (!inSpace(at)) keys.push(key('3D', () => windows.show(this.at, { place: PERSPECTIVE }), { title: 'The solids, in this view' }));
+    if (live) keys.push(key('Live', () => ((this.kind = 'Live'), this.menu.again()), { 'aria-pressed': String(chosen === 'Live'), title: 'A call or a video that runs in another tab or window, shown here while you draw' }));
+    const of = kinds.find(([label]) => label === chosen)?.[1] ?? [];
+    const names = chosen === 'Live'
+      ? [key('A tab or window of this computer', this.away((at) => windows.share(at)), { class: 'does' })]
+      : of.map((sh) => key(sh.name, shows(sh), { 'aria-pressed': String(at.sheet === sh.id), title: sh.name }));
+    const list = h('div', { role: 'group', 'aria-label': chosen, class: 'names' });
+    list.append(...names);
+    return [kinds.length ? row('Drawing', keys) : row('Drawing', [h('span', { class: 'none' }, 'No drawings yet.'), ...keys]), names.length ? list : null];
   }
 
   /** What a drawing made from the solids shows of them, each switched by a tap. */
-  switches(row, key, held) {
+  shows() {
     const { at, windows } = this;
-    const shows = held.find((sh) => sh.id === at.sheet)?.shows;
-    if (!shows) return [];
-    const one = (text, is, field, title) => is === undefined ? [] : [key(text, () => {
-      if (windows.worked !== at) windows.work(this.i); // the row works on the drawing in hand
-      windows.row({ [field]: !is });
-    }, { 'aria-pressed': String(is), title })];
-    return [row('Shows',
+    const shows = windows.s.sheets.find((sh) => sh.id === at.sheet)?.shows;
+    if (!shows) return null;
+    const one = (text, is, field, title) => is === undefined ? [] : [key(text, () => windows.row({ [field]: !is }), { 'aria-pressed': String(is), title })];
+    return row('Shows', [
       ...one('Beyond the cut', shows.beyond, 'beyond', 'What lies behind the cut, in fine lines'),
-      ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed'))];
+      ...one('Hidden lines', shows.hidden, 'hidden_lines', 'What lies hidden behind other parts, dashed')]);
   }
 
-  /** What the solids look like in this part, and what their colours go by where they have some. */
-  looks(row, key) {
-    const { at, windows } = this;
-    if (!inSpace(at)) return [];
-    const { style = 'paper', by = 'role', figures } = at.dress ?? {};
-    const one = (text, dress, on, title = text) => key(text, () => {
-      windows.solids.dress(at, { figures, ...dress });
-      windows.keep();
-      this.render();
-    }, { 'aria-pressed': String(on), title });
-    const looks = row('Look', ...LOOKS.map(([id, text, title]) => one(text, id === 'element' ? { style: id, by } : { style: id }, style === id, title)),
-      one('Drawn figures', { style, by, figures: !figures }, !!figures, 'What is drawn on the plans, sections and elevations, in its place'));
-    if (style !== 'element') return [looks];
-    return [looks, row('Colours', ...windows.solids.labels.map(({ id, name }) => one(name, { style, by: id }, by === id, `Coloured by ${name}`)))];
+  figures(cls) {
+    const { figures, ...dress } = this.dress;
+    return key('Figures', () => this.wear({ style: 'paper', ...dress, figures: !figures }), {
+      class: cls, 'aria-pressed': String(!!figures), 'aria-label': 'Show drawn figures', title: 'What is drawn on the plans, sections and elevations, in its place',
+    });
   }
 
-  /** The views a person kept, and in a 3D part the keys that keep one, rename it and remove it. */
-  kepts(row, key, shows) {
+  /** The views a person kept, with rename and remove for the one in sight, and the key that keeps one. */
+  foot(seen) {
     const { at, windows } = this;
     const { solids } = windows;
     const names = solids.on ? solids.names : this.kept;
-    const el = row('Kept', ...names.flatMap((name) => {
-      const own = shows(name, { kept: name }, at.kept === name);
-      if (at.kept !== name) return [own];
+    const kept = h('div', { role: 'group', 'aria-label': 'Kept', class: 'kept' });
+    for (const name of names) {
+      const own = key(name, () => windows.show(at, { kept: name }), { 'aria-pressed': String(at.kept === name), title: name });
+      kept.append(own);
+      if (at.kept !== name) continue;
       const again = (to) => {
         if (!windows.row({ kept: name, name: to })) return;
         for (const p of [...windows.now.parts, ...(windows.last?.parts ?? [])]) if (p.kept === name) p.kept = p.stood = to;
         windows.keep();
       };
-      return [
-        own,
-        key('Rename', () => rename(own, name, 'Name of the view', again, () => this.fill()), { class: 'does' }),
+      kept.append(
+        key('Rename', () => rename(own, name, 'Name of the view', again, () => this.menu.fill()), { class: 'does' }),
         key('Remove', () => windows.row({ kept: name, remove: true }), { class: 'does' }),
-      ];
-    }));
-    if (inSpace(at)) el.append(key('Keep view', () => this.keep(el, names), { class: 'does keep', title: 'Keep this view by a name' }));
-    el.hidden = !names.length && !inSpace(at);
-    return el;
+      );
+    }
+    const keep = seen && h('button', { class: 'does keep', title: 'Keep this view by a name', onclick: () => this.keep(names) }, `Keep this<span class="wide"> view</span>`);
+    return [kept, keep, h('span', { class: 'gap' }), seen && this.figures('wide')];
   }
 
   /** Asks for a name, a free one already typed, and keeps the view as it stands. */
-  keep(el, names) {
+  keep(names) {
     const { at, windows } = this;
     let n = 1;
     while (names.some((name) => name.toLowerCase() === `view ${n}`)) n++;
@@ -221,8 +272,9 @@ export class ViewKeys {
       at.kept = at.stood = name;
       windows.keep();
     };
-    rename(el.querySelector('.keep'), '', 'Name of the view', as, () => this.fill());
-    const input = this.typing;
+    const { foot } = this.menu;
+    rename(foot.querySelector('.keep'), '', 'Name of the view', as, () => this.menu.fill());
+    const input = foot.querySelector('input');
     input.value = `View ${n}`;
     input.select();
   }

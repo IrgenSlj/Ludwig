@@ -184,8 +184,8 @@ pointer event ─ input.js ─▶ Pad::handle(Input)
 
 The session distinguishes a book change from a scene redraw. The browser autosaves on committed document changes.
 Restoring the local copy, changing the viewport and painting a draft leave that copy alone. An unreadable copy remains
-downloadable in the File menu and pauses autosave for that tab. Save file keeps the current book. A storage error is
-shown in the File menu and the pending write can retry.
+downloadable in the file window and pauses autosave for that tab. Save file keeps the current book. A storage error is
+shown in the file window and the pending write can retry.
 
 A book lives in the browser's database (`ludwig.books`), each save a new version with a number of its own, the ones
 before it dropped in the same transaction (`apps/pad/autosave.js`). A number that is taken is refused, so of two tabs on
@@ -368,10 +368,9 @@ tests before changing paper state automatically. A visible live frame is transie
 attachment once, and the document can load it offline. Test source ending, quota and a failed snapshot before
 switching the shared Screen row to the asset workflow.
 
-The File menu's recent projects need distinct saved project IDs and names. Store thumbnails and access times beside
-the browser's project records, with a transactional asset store and bounded thumbnail sizes. Import the existing
-single autosave slot once. Open the selected project using the shared book reader, preserve unreadable originals
-and leave file open/save available.
+The file window (`file.js`) lists the projects of this browser (`projects.js`): a name, a small picture, the time and the
+file it was saved to, if any. The open one lives in the autosave slot as before; it goes to the list when another is opened,
+and nothing leaves the slot until the list has it. An unreadable one is left as it is. Still open: removing one from the list.
 
 ## Extension
 

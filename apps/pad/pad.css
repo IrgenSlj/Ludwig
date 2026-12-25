@@ -48,14 +48,6 @@ body.solid #values{display:none}
 .view-key{position:fixed;margin:calc(12px + var(--key-mark)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--view-key-ground);color:var(--pad-ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 .view-key:hover{background:var(--view-key-hover)}
 .view-key.worked{background:var(--pad-ink);color:var(--pill);font-weight:700}
-#views{gap:6px;max-width:min(520px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
-#views [role=group]{display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding-left:62px;position:relative;min-height:30px}
-#views .label{position:absolute;left:4px;top:6px}
-#views button{min-height:30px;padding:0 9px;border-radius:999px;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis}
-#views button[aria-pressed=true]{background:var(--pad-ink);color:var(--pill)}
-#views .does{color:var(--pad-graphite)}
-#views .shape svg{fill:none;stroke:currentColor;stroke-width:1.4}
-#views .shape:not([data-shape]){gap:5px}
 #view-sets{width:292px;max-height:calc(100vh - 16px);overflow:auto}
 .view-set{display:flex;align-items:center;gap:4px}
 .view-set button:first-child{flex:1;justify-content:flex-start;min-width:0;padding:4px 6px}
@@ -67,7 +59,6 @@ body.solid #values{display:none}
 .view-plan{position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--pad-rule)}
 .view-plan div{position:absolute;display:grid;grid-template-columns:minmax(0,max-content);place-content:center;padding:4px;box-shadow:inset 0 0 0 .5px var(--pad-graphite)}
 .view-plan select{max-width:100%;font:inherit;font-size:12px;padding:3px;border:1px solid var(--pad-rule);border-radius:6px;background:var(--pad-paper);color:var(--pad-ink)}
-#views input{width:11em;height:30px;font:inherit;padding:3px 10px;border:1px solid var(--pad-rule);border-radius:999px;background:#fff;color:var(--pad-ink);user-select:text;-webkit-user-select:text}
 /* The free edge: where the window is split the keys stand on the sheet, and the views begin beside it. */
 .free-edge{position:fixed;inset:0 auto 0 0;width:var(--free-edge);background:var(--sheet,var(--pad-paper));transform:translateX(-100%);transition:transform var(--slide)}
 .free-edge.on{transform:none}

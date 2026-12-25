@@ -151,7 +151,7 @@ try {
   const from6 = [];
   await list(tab);
   for (let i = 1; i <= 6; i++) {
-    await tab.click(...(await on(tab, middle, `#views [aria-label="3D"] button:nth-of-type(${i})`)));
+    await tab.click(...(await on(tab, middle, `#views [aria-label=From] button:nth-of-type(${i})`)));
     from6.push(await on(tab, () => [window.pad.solids.looks[7] || window.pad.solids.looks[3] ? 1 : 0, ...window.pad.solids.looks.subarray(0, 16)].join()));
     const [seen] = await on(tab, painted);
     check(seen > 0.002 && seen < 0.95, `3D: place ${i} shows the solid (${seen.toFixed(4)} of the view)`);
@@ -167,16 +167,17 @@ try {
   await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
   await until(tab, keptNames, (n) => n === 'Street', '3D: the view is kept by its name');
   check(await on(tab, () => document.querySelector('#views [aria-label=Kept] [aria-pressed=true]')?.textContent === 'Street'), '3D: and is the one in sight');
-  await tab.click(...(await on(tab, middle, '#views [aria-label="3D"] button:nth-of-type(5)')));
+  await tab.click(...(await on(tab, middle, '#views [aria-label=From] button:nth-of-type(5)')));
   check((await on(tab, eye)) !== street, '3D: a place is looked from after it');
   await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] button')));
   check((await on(tab, eye)) === street, '3D: the kept view is looked from again, exactly');
+  await until(tab, () => document.querySelectorAll('#views [aria-label=Kept] .does').length, (n) => n === 2, '3D: the one in sight can be renamed and removed');
   await tab.click(...(await on(tab, middle, '#views [aria-label=Kept] .does:nth-of-type(3)')));
   await until(tab, keptNames, (n) => n === '', '3D: a kept view is removed');
   await tab.click(...(await on(tab, middle, '[title^=Undo]')));
   await list(tab);
   await until(tab, keptNames, (n) => n === 'Street', '3D: undo brings a kept view back');
-  await tab.click(...(await on(tab, middle, '#views [aria-label="3D"] button:nth-of-type(5)')));
+  await tab.click(...(await on(tab, middle, '#views [aria-label=From] button:nth-of-type(5)')));
   await on(tab, press, 'Escape');
 
   // The top is what the first view shows most of: a tap on the solid names a face and paints it.

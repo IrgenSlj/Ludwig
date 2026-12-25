@@ -57,7 +57,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
   of its own, at `?book=steel-house`, which can also be sent to someone. The browser keeps its copy, settings and window apart from
   the person's own. Looked at only, nothing is kept, so the next look is at the newest house; drawn on, it is kept until "The house
   as it came" is pressed. The file is what its chapters build (`crates/cli/tests/house`), and a test holds the two together.
-- **Built (W2b, 2026-12-23):** in 2D the plans, sections and elevations stand at the top right, a row for each kind, one tap each;
+- **Built (W2b, 2026-12-23):** in 2D the plans, sections and elevations stand in the menu of a view, a key for each kind and then their names;
   one view alone is not listed. What a figure is comes from its plane: a section cuts the parts, a level one is a plan, any other
   is an elevation. No key makes an elevation yet, so that row waits for one. **The view worked on always shows:** two plans
   share one plane, and the paper of the upper one hid the lower. Now the stack of a view ends below the next one that would hide
@@ -67,8 +67,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   now in true perspective, from the same side, and is what 3D opens on. The parallel one is kept beside it as Axonometric, as its
   lengths can be compared.
 - **How it splits (V133, owner, 2026-12-23).** Five set-ups: one, two beside, two above, three with one large, four. Every part has a
-  key at its top right with the name of its view. On a hover, or a tap where nothing can hover, the set-ups, the views and Custom
-  stand under it. Custom opens the views manager: set-ups of one's own, with a shape, a view for each part and a name. A
+  key at its top right with the name of its view. A tap opens the menu of that view (V251, 2026-12-25): the set-ups, the looks and the
+  places as small pictures of the model, the drawings by kind. A hover opens nothing since then, as drawn: the menu lies over the
+  drawing and would open on the way past. "Own …" opens the views manager: set-ups of one's own, with a shape, a view for each part and a name. A
   double tap on the name gives the part the whole window, and again brings the last set-up back. The line between two parts
   drags; a double tap puts it back.
 - **Each edge its own way (V187, owner, 2026-12-24).** Of four parts an edge between two of them moves alone and its two neighbours follow. So

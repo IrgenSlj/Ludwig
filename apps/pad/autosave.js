@@ -74,12 +74,12 @@ export class BookAutosave {
       kept = await this.store.newest();
       earlier = kept ? null : this.former.read();
     } catch {
-      this.notice('Browser storage is unavailable. Use Save file to keep this book.');
+      this.notice('Browser storage is unavailable. Use Save as in the file window to keep this book.');
       return false;
     }
     const book = kept ? kept.book : earlier;
     if (book !== null && !load(book)) {
-      this.notice('The browser copy could not be opened. Autosave is paused. Use Save file to keep edits.', book);
+      this.notice('The browser copy could not be opened. Autosave is paused. Use Save as in the file window to keep edits.', book);
       return false;
     }
     if (kept) {
@@ -158,8 +158,8 @@ export class BookAutosave {
           return;
         }
         this.notice(error?.name === 'QuotaExceededError'
-          ? 'Browser storage is full. Use Save file to keep this book.'
-          : 'Browser autosave failed. Use Save file to keep this book.');
+          ? 'Browser storage is full. Use Save as in the file window to keep this book.'
+          : 'Browser autosave failed. Use Save as in the file window to keep this book.');
         return; // tried again at the next change
       }
     }

@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { drawing, listed, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, asked, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -76,12 +76,12 @@ try {
   check((await on(tab, lines, 'Floor plan 1', 'cut')) === CUT, 'floor plan: one undo takes both back');
 
   // It is listed with the plans, and one tap opens it; a cut of it is refused and says what to do.
-  const plans = () => [...document.querySelectorAll('#views [role=group]')].filter((g) => g.ariaLabel === 'Plans')
-    .map((g) => [...g.querySelectorAll('button')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(', ')).join();
   await on(tab, () => document.querySelector('.view-key').click());
-  await until(tab, plans, (v) => v.includes('Ground*') && v.includes('Floor plan 1'), 'floor plan: the plans list it');
-  await on(tab, () => [...document.querySelectorAll('#views button')].find((b) => b.textContent === 'Floor plan 1').click());
-  await until(tab, plans, (v) => v.includes('Floor plan 1*') && !v.includes('Ground*'), 'floor plan: one tap opens it');
+  await until(tab, listed, (v) => v.includes('Ground*') && v.includes('Floor plan 1'), 'floor plan: the plans list it');
+  await on(tab, drawing, 'Floor plan 1');
+  check(!(await on(tab, listed)), 'floor plan: which closes the menu');
+  await on(tab, () => document.querySelector('.view-key').click());
+  await until(tab, listed, (v) => v.includes('Floor plan 1*') && !v.includes('Ground*'), 'floor plan: one tap opens it');
   await on(tab, () => document.querySelector('.view-key').click());
   await on(tab, () => document.querySelector('#line input').focus());
   await type('fp 900 ');

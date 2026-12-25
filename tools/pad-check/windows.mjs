@@ -2,7 +2,7 @@
 // views beside the one worked on, the double tap, the lines between them, and a reload.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { drawing, on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -67,11 +67,7 @@ try {
   await on(tab, send, { do: 'home' });
   await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: one view at first');
 
-  // The key names the view; a tap opens its list, and a set-up of it puts 3D beside the drawing. A hover opens it too.
-  await on(tab, () => document.querySelector('.view-key').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })));
-  check(await on(tab, shown), 'windows: a hover on the view key opens the list');
-  await on(tab, () => document.querySelector('.view-key').dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' })));
-  await until(tab, shown, (s) => !s, 'windows: and it closes once the pointer has left');
+  // The key names the view; a tap opens its menu, and a set-up of it puts 3D beside the drawing.
   await press(tab, '.view-key');
   check(await on(tab, shown), 'windows: a tap opens it');
   await press(tab, '[data-shape=beside]');
@@ -81,8 +77,9 @@ try {
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-2.png`, Buffer.from(await tab.shot(), 'base64'));
 
   // Another drawing in place of 3D: a press on it works on it, and each keeps its place.
+  await press(tab, '#views .ib');
   await press(tab, '.view-key', 'Perspective');
-  await press(tab, '#views button', 'Plan');
+  await on(tab, drawing, 'Plan');
   await until(tab, parts, (p) => p === 'Frame* 80,0,560,800 | Plan 640,0,560,800', 'windows: a part shows another drawing');
   await tab.click(900, 500);
   await until(tab, parts, (p) => p === 'Frame 80,0,560,800 | Plan* 640,0,560,800', 'windows: a press on it works on it');
@@ -94,11 +91,11 @@ try {
   // Four parts: a change by hand is in every one of them after the next frame.
   await press(tab, '.view-key', 'Plan');
   await press(tab, '[data-shape=four]');
-  const four = 'Frame* 80,0,560,400 | Plan 640,0,560,400 | Perspective 80,400,560,400 | Top 640,400,560,400';
+  const four = 'Frame 80,0,560,400 | Plan* 640,0,560,400 | Perspective 80,400,560,400 | Top 640,400,560,400';
   await until(tab, parts, (p) => p === four, 'windows: four');
-  await press(tab, '.view-key', 'Plan');
-  await press(tab, '#views button', 'Frame');
+  await on(tab, drawing, 'Frame');
   await until(tab, parts, (p) => p === four.replace('Plan', 'Frame'), 'windows: one drawing in two parts, each from its own place');
+  await on(tab, () => window.pad.windows.work(0));
   const before = await until(tab, painted, (p) => p.other[0] > 100 && p.solid.every((n) => n > 1000), 'windows: all four are painted');
   await tab.click(200, 60);
   await tab.click(400, 330);
@@ -109,8 +106,8 @@ try {
 
   // An agent opens the sheet of another part: that part is worked on, and each keeps what it shows.
   await press(tab, '.view-key', 'Frame');
-  await press(tab, '#views button', 'Plan');
-  const now = await until(tab, parts, (p) => p === four.replace('Frame*', 'Plan*').replace('| Plan', '| Frame'), 'windows: another drawing in the first part');
+  await on(tab, drawing, 'Plan');
+  const now = await until(tab, parts, (p) => p === four.replace('| Plan*', '| Frame').replace('Frame ', 'Plan* '), 'windows: another drawing in the first part');
   const opens = (name) => {
     const { pad, send } = window.pad;
     send({ do: 'ai', follow: true });
@@ -120,8 +117,8 @@ try {
   await until(tab, parts, (p) => p === now.replace('Plan*', 'Plan').replace('| Frame', '| Frame*'), 'windows: an agent works in the part that shows its sheet');
   await on(tab, opens, 'Plan');
   await until(tab, parts, (p) => p === now, 'windows: and back');
-  await press(tab, '#views button', 'Frame'); // the list is open still
-  await until(tab, parts, (p) => p === four.replace('Plan', 'Frame'), 'windows: as before');
+  await on(tab, drawing, 'Frame');
+  await until(tab, parts, (p) => p === four.replace('Plan*', 'Frame').replace('Frame ', 'Frame* '), 'windows: as before');
 
   // A 3D view is turned where it lies: the tool and the other views stay.
   const looks = () => window.pad.solids.views.map((v) => [...v.looks].join());
@@ -189,7 +186,7 @@ try {
   await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id, (m) => m === 'design', 'windows: in 2D');
   // The switch may rest by now, so its command is sent.
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, parts, (p) => /^\S+ 0,0,1200,800$/.test(p), 'windows: the switch gives 3D the whole window');
+  await until(tab, parts, (p) => /^Perspective, turned 0,0,1200,800$/.test(p), 'windows: the switch gives 3D the whole window');
   await on(tab, send, { do: 'mode', mode: 'design' });
   await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: and the drawing');
   await twice(...(await on(tab, middle, '.view-key')));
@@ -197,7 +194,7 @@ try {
 
   // Custom: a set-up of one's own from the window as it is, changed in its picture, named, offered or not, and used again.
   await press(tab, '.view-key', 'Top');
-  await press(tab, '#views button', 'Custom…');
+  await press(tab, '#views button', 'Own …');
   await press(tab, '#view-sets button', 'New set-up');
   const pickIn = async (i, text) =>
     on(tab, (i, text) => {
@@ -221,16 +218,15 @@ try {
   await on(tab, () => document.querySelector('#view-sets [title="The view key offers Two, stacked"]').click());
   await press(tab, '#view-sets .ib');
   await press(tab, '.view-key', 'Front');
-  const offered = () => [...document.querySelectorAll('#views [aria-label=Window] button')].map((b) => (b.dataset.shape ?? b.textContent) + (b.ariaPressed === 'true' ? '*' : '')).join();
-  await until(tab, offered, (o) => o === 'one,beside,three,four,Detailing*,Custom…', 'windows: the view key offers what the manager says');
+  const offered = () => [...document.querySelectorAll('#views [aria-label=Window] button')].filter((b) => b.checkVisibility()).map((b) => (b.dataset.shape ?? b.textContent) + (b.ariaPressed === 'true' ? '*' : '')).join();
+  await until(tab, offered, (o) => o === 'one,beside,three,four,Detailing*,Own …', 'windows: the view key offers what the manager says');
   await on(tab, () => dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })));
   check(!(await on(tab, shown)), 'windows: Escape closes the list');
   await tab.drag([827, 200], [720, 200]);
   await press(tab, '.view-key', 'Front');
   await press(tab, '[data-shape=four]');
   await until(tab, parts, (p) => p.split(' | ').length === 4, 'windows: another set-up');
-  await press(tab, '.view-key', 'Front');
-  await press(tab, '#views button', 'Detailing');
+  await press(tab, '#views button', 'Detailing'); // the menu is open still
   await until(tab, parts, (p) => p === 'Frame* 80,0,640,800 | Front 720,0,480,400 | Plan 720,400,480,400', "windows: and one's own again, as wide as it was made");
 
   all = await on(tab, parts);

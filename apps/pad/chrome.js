@@ -22,7 +22,7 @@ import { Drawings } from './drawings.js';
 import { LayerWindow } from './layerwindow.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
-import { FileMenu } from './file.js';
+import { FileWindow } from './file.js';
 import { Settings } from './settings.js';
 import { host, close } from './host.js';
 import { Calibrate } from './calibrate.js';
@@ -88,9 +88,9 @@ export class Chrome {
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
     const mark = () => this.el.rail.querySelector('.mark');
-    this.file = new FileMenu($('#file'), {
-      pad, files: on.files, step: on.step, send, toast, canvas, settings: (at) => this.settings.toggle(at),
-      drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => pad.chrome().pictures, name: on.book }), shown: on.shown, beside: on.beside, saved: on.saved, key: mark,
+    this.file = new FileWindow({
+      pad, files: on.files, step: on.step, send, toast, view: on.view, empty: pad.book(), slot: on.slot, table: on.ludwig ? 'ludwig.projects' : 'ludwig.projects/pad', settings: (at) => this.settings.toggle(at),
+      drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => pad.chrome().pictures, name: on.book }), shown: on.shown, beside: on.beside, key: mark,
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });
     this.writer = new Writer($('#note'), send);

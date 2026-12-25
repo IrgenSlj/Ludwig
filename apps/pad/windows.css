@@ -45,7 +45,6 @@ body.presenting #play{display:none}
 .panel .label{color:var(--win-quiet);font-size:12px}
 .panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink);-webkit-user-select:text;user-select:text}
 .panel .note{margin:0;font-size:12px;color:var(--win-quiet)}
-#file{width:330px}
 #settings{width:260px}
 .panel hr{width:100%;margin:2px 0;border:0;border-top:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent)}
 /* The file key: a size up from a group's, the mark filling most of it. */

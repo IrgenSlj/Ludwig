@@ -226,7 +226,7 @@ try {
   check((await on(tab, stands)) === '0,0,0 2000,0,0 4000,0,0 6000,0,0', 'in space: the posts stay');
 
   // A drag still turns the view, with a tool in hand.
-  const [x, y] = await on(tab, middle, '#views');
+  const [x, y] = [600, 500];
   const look = () => JSON.stringify(window.pad.solids.stands());
   const was = await on(tab, look);
   await tab.drag([x, y], [x + 40, y + 15], [x + 80, y + 30]);

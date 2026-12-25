@@ -42,7 +42,51 @@ export const on = (tab, f, ...args) => tab.run(`(${f})(...${JSON.stringify(args)
 export const ready = (tab) =>
   on(tab, async () => {
     while (!window.pad?.send) await new Promise((r) => setTimeout(r, 20));
+    window.pad.chrome.file.close(); // it stands open where nothing is drawn yet
   });
+/** Exports what is open as `format`, by the keys of the file window, and closes it; `beam` is typed first. */
+export const exported = (format, beam) => {
+  const { file } = window.pad.chrome;
+  if (!file.open) file.toggle();
+  if (!file.ways) file.out();
+  const press = (is) => [...file.el.querySelectorAll('button')].find(is).click();
+  press((b) => b.querySelector('b')?.textContent === format);
+  if (beam) {
+    const input = file.el.querySelector('.field input');
+    input.focus();
+    input.value = beam;
+    input.blur();
+  }
+  press((b) => b.classList.contains('yes'));
+  file.close();
+};
+/** The same, and what the browser was handed to save: the file's name, a space and its text. */
+export const handed = async (tab, format, beam) => {
+  await on(tab, () => {
+    window.saved = new Promise((ok) => (HTMLAnchorElement.prototype.click = function () { ok([this.download, this.href]); }));
+  });
+  await on(tab, exported, format, beam);
+  return on(tab, async () => {
+    const [name, href] = await window.saved;
+    return `${name} ${await (await fetch(href)).text()}`;
+  });
+};
+/** Opens a drawing from the menu of a view, the first one unless another part's is open, as a person does: its kind, then its name. */
+export const drawing = (name) => {
+  const at = (is) => [...document.querySelectorAll('#views.on [aria-label=Drawing] button, #views.on .names button')].find(is);
+  const press = (el) => (el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })), el.click(), window.dispatchEvent(new PointerEvent('pointerup')));
+  if (!document.querySelector('#views.on')) document.querySelector('.view-key').click();
+  const own = () => at((b) => b.title === name);
+  for (const kind of [...document.querySelectorAll('#views [aria-label=Drawing] button')].map((b) => b.title)) {
+    if (own()) break;
+    if (/^(Plans|Sections|Elevations|Sheets)$/.test(kind)) press(at((b) => b.title === kind));
+  }
+  press(own());
+};
+/** What that menu lists: the kinds with how many there are, and the names of the one chosen; a star at what is in sight. */
+export const listed = () =>
+  [...document.querySelectorAll('#views.on [aria-label=Drawing] button, #views.on .names button')]
+    .filter((b) => b.title && !/^(A call|The solids)/.test(b.title)).map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(', ');
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

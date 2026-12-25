@@ -4,7 +4,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { drawing, listed, on, ready, served, until } from './page.mjs';
 
 const { url, browser, asked, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -71,12 +71,11 @@ try {
   check((await on(tab, lines, 'seen')) === SEEN, 'elevation: one undo takes both back');
 
   // The project's views list it by kind, and one tap opens it.
-  const views = () => [...document.querySelectorAll('#views [role=group]')].filter((g) => /^(Plans|Elevations)$/.test(g.ariaLabel))
-    .map((g) => `${g.ariaLabel}: ${[...g.querySelectorAll('button')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : ''))}`).join('; ');
   await on(tab, () => document.querySelector('.view-key').click());
-  await until(tab, views, (v) => v.endsWith('Elevations: Elevation 1'), 'the views list it');
-  await on(tab, () => [...document.querySelectorAll('#views button')].find((b) => b.textContent === 'Elevation 1').click());
-  await until(tab, views, (v) => v.endsWith('Elevations: Elevation 1*'), 'one tap opens it');
+  await until(tab, listed, (v) => /Elevations 1(,|$)/.test(v), 'the views list it');
+  await on(tab, drawing, 'Elevation 1');
+  await until(tab, () => document.querySelector('.view-key').textContent, (v) => v === 'Elevation 1', 'one tap opens it');
+  await on(tab, () => document.querySelector('.view-key').click());
   // It is what lies beyond its line, so there is one thing to switch: the house behind the wall.
   check((await on(tab, () => [...document.querySelectorAll('#views [aria-label=Shows] button')].map((b) => b.textContent).join())) === 'Hidden lines', 'elevation: its one switch');
   await on(tab, () => document.querySelector('#views [aria-label=Shows] button').click());

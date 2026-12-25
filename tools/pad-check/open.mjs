@@ -13,10 +13,13 @@ const call = (id, args) => {
 const last = () => JSON.parse(window.pad.pad.book()).sheets.findLast((s) => s.head.name === 'Yard').items.at(-1).meta.id;
 const book = () => window.pad.pad.book();
 const press = (panel, text) => [...document.querySelectorAll(`${panel} button`)].find((b) => b.textContent === text).click();
-/** Pastes a book in the File menu, as a person does. */
+/** Pastes a book in the file window, as a person does. */
 const pasted = (text) => {
-  document.querySelector('#file textarea').value = text;
-  [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Load pasted').click();
+  const { file } = window.pad.chrome;
+  file.open || file.toggle();
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text', text);
+  file.el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
 };
 /** Picks a file there: the picker is the browser's own, so the page is given what was chosen in it. */
 const picked = (name, text) => {
@@ -28,7 +31,9 @@ const picked = (name, text) => {
     this.files = data.files;
     this.onchange();
   };
-  [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Open file').click();
+  const { file } = window.pad.chrome;
+  file.open || file.toggle();
+  [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Open').click();
 };
 const asks = () => document.querySelector('#instead.on .title')?.textContent ?? null;
 /** The question a book meets that would take the place of another, answered. */

@@ -81,7 +81,7 @@ export class Windows {
   /** What a part shows, by its name. */
   name(part) {
     if (flat(part)) return this.s.sheets.find((sh) => sh.id === part.sheet)?.name ?? '';
-    return part.live ? 'Live' : part.kept ?? PLACES[part.place];
+    return part.live ? 'Live' : part.kept ?? `${PLACES[part.place]}${part.turned ? ', turned' : ''}`;
   }
 
   /** A sheet that is gone gives its part to the drawing worked on. */

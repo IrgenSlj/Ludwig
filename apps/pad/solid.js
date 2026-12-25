@@ -22,6 +22,9 @@ const CORNER = 45;
 export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
 /** The kept view that Home goes to, where a book has one of this name. */
 const HOME = 'Home';
+/** A small picture of the solids, device px, four times as fine as it is shown so that the edges are thin; and the module's number for the view it is seen by. */
+const PORTRAIT = [276, 188];
+const SPARE = 15;
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -177,6 +180,7 @@ export class Solids {
     this.anew = false; // a person opened the book, and 3D has not shown it yet
     this.rows = [];
     this.meshes = new Map(); // part id -> its buffers
+    [this.portraits, this.sitters] = [new Map(), []]; // the small pictures of the views' menu, and those still to be painted
     this.picked = null;
     this.told = '[]'; // the colours of elements that are told
     this.canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
@@ -341,6 +345,7 @@ export class Solids {
 
   follow() {
     this.stale = false;
+    this.portraits.clear();
     this.drawn.ends = this.loose.ends = null;
     const book = this.parts();
     const at = this.x.io_reserve(book.length);
@@ -414,13 +419,20 @@ export class Solids {
     if (v === this.eye && JSON.stringify(v.key) !== this.told) this.tell();
   }
 
-  /** Dresses the solids in one view otherwise. A kept view is not the kept one then. */
-  dress(v, dress) {
-    this.eye = v;
+  /** The solids look so in one view, for now. */
+  wears(v, dress) {
     v.dress = dress;
     if (!this.x || !this.gl) return;
     this.wear(v);
     this.view(v, MOVE.PAN);
+    this.again();
+  }
+
+  /** Dresses the solids in one view otherwise. A kept view is not the kept one then. */
+  dress(v, dress) {
+    this.eye = v;
+    this.wears(v, dress);
+    if (!this.x || !this.gl) return;
     if (v.kept !== undefined) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
     this.again();
   }
@@ -430,6 +442,7 @@ export class Solids {
     if (v.by === this.x && this.x) this.view(v, MOVE.KEEP);
     delete v.kept;
     delete v.place;
+    delete v.turned;
     v[typeof at === 'string' ? 'kept' : 'place'] = at;
     v.stood = null;
     this.eye = v;
@@ -464,6 +477,8 @@ export class Solids {
     // Turned, a front is a front no more; and a kept view that was moved is not the kept one.
     const turned = (by[0] === MOVE.ORBIT || by[0] === MOVE.TURN) && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
     if (v.kept !== undefined || turned) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
+    const by_hand = by[0] === MOVE.ORBIT || by[0] === MOVE.TURN;
+    if (by_hand && !v.turned) (v.turned = true), this.named();
     this.again();
   }
 
@@ -649,6 +664,45 @@ export class Solids {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     for (const v of this.views) if (v.looks) this.part(v);
     gl.bindVertexArray(null);
+  }
+
+  /** Paints the solids small into `canvas`, seen from a place in a dress, at the next frame: first where they were not yet so. */
+  portrait(canvas, place, dress) {
+    const [w, h] = PORTRAIT;
+    Object.assign(canvas, { width: w, height: h });
+    const known = `${place} ${JSON.stringify(dress ?? {})}`;
+    const done = this.portraits.get(known);
+    if (done) return void canvas.getContext('2d').drawImage(done, 0, 0);
+    this.sitters.push([canvas, known, place, dress]);
+    this.sitting ||= requestAnimationFrame(() => this.sit());
+  }
+
+  /** Paints those that wait, on the canvas of all views, before what belongs there. */
+  sit() {
+    const sitters = this.sitters.splice(0);
+    this.sitting = 0;
+    if (!this.x || !this.gl || !this.on || this.gl.isContextLost()) return;
+    const { gl, eye } = this;
+    const dpr = this.canvas.width / this.canvas.clientWidth;
+    const [w, h] = PORTRAIT;
+    const v = { n: SPARE, box: [0, 0, w / dpr, h / dpr] };
+    for (const [canvas, known, place, dress] of sitters) {
+      v.dress = dress;
+      this.x.solid_look(v.n);
+      this.wear(v);
+      this.view(v, MOVE.RESIZE, ...v.box.slice(2));
+      this.view(v, MOVE.STAND, place);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      this.part(v);
+      const done = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      done.getContext('2d').drawImage(this.canvas, 0, 0, w, h, 0, 0, w, h);
+      this.portraits.set(known, done);
+      canvas.getContext('2d').drawImage(done, 0, 0);
+    }
+    if (eye) this.x.solid_look(eye.n);
+    this.draw();
   }
 
   /** Paints one view into its part of the canvas. */

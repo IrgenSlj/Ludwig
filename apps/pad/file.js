@@ -1,126 +1,384 @@
-// The file panel, opened by the file key top left (the mark): take the sketch book out as a file or text, bring
-// one in, export the view as an image, the open sheet as SVG, PDF or DXF, or the solids as STEP, and reach the settings. Works where downloads
-// or the file picker are blocked (an embedded frame): copy and paste carry the same text.
+// The file window, opened by the file key top left, the mark (design system, `FileWindow`): save, export and share, and the
+// projects saved in this browser as pictures. A project is saved here or as a file; the drawing itself is kept after every
+// change apart from that (autosave.js). A drawing copied as text is pasted into the window.
 
-import { h } from './dom.js';
+import { h, esc } from './dom.js';
+import { Hanging, pictured } from './hanging.js';
 import { icon } from './icons.js';
 import { TYPE } from './mies.js';
-import { Panel } from './panel.js';
-import { Popup, actions, note } from './popup.js';
+import { Popup, actions, field, keys, note } from './popup.js';
+import { Projects, since, when } from './projects.js';
 import { read } from './shown.js';
 
 /** A saved book's name ends in `.mies` (PLAN O11); one of before, in `.json`. */
 const BOOK = /\.(mies|json)$/i;
+/** The ways out: what each is called and what it is for. */
+const FORMATS = {
+  pdf: ['PDF', 'For print, true to scale'], image: ['Image', 'PNG of this view'], svg: ['SVG', 'Lines, for other drawing programs'],
+  dxf: ['DXF', 'Lines, for other CAD programs'], step: ['STEP', 'Solids, for other CAD programs'], laser: ['For laser', 'Cutting lines, with the width of the beam'],
+  text: ['Text', 'All of the drawing, on the clipboard'],
+};
+/** A picture of a project, px, as sharp as a fine screen shows it. */
+const PICTURE = [286, 184];
 
-export class FileMenu extends Panel {
+const kept = (slot) => {
+  try {
+    return JSON.parse(localStorage.getItem(slot));
+  } catch {
+    return null; // blocked, or not ours
+  }
+};
+const keep = (slot, value) => {
+  try {
+    localStorage.setItem(slot, JSON.stringify(value));
+  } catch {
+    // This page still knows it.
+  }
+};
+
+export class FileWindow extends Hanging {
   /**
    * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any; `send(cmd)` runs a pad command; `toast(text)` tells the user;
-   * `canvas` is the drawn sheet; `settings(anchor)` opens the settings beside the file key; `mies` puts a
+   * `view()` is a canvas with what is worked on; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
    * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `beside(name, bytes)`,
    * where a program keeps the drawing in its file, opens another book in a window of its own. `key()` is
-   * the key that opens this panel.
+   * the key that opens this window; `empty` is a book with nothing in it, and `slot` what the browser keeps the open one's name under.
    */
-  constructor(panel, {
-    pad, files, step, send, toast, canvas, settings, mies, drawing, shown, beside, key,
-    saved = 'This browser keeps an autosave. Use Save file for a separate copy.',
-  }) {
-    super(panel);
-    Object.assign(this, { pad, files, step, send, toast, canvas, mies, drawing, saved, beside, key });
+  constructor({ pad, files, step, send, toast, view, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
+    super('file', 'File');
+    Object.assign(this, { pad, files, step, send, toast, view, settings, mies, drawing, shown, beside, key, empty });
     this.instead = new Popup('instead', 'Open a drawing');
-    this.text = h('textarea', { rows: '4', spellcheck: 'false', placeholder: 'Paste a sketch book here' });
-    const row = (...keys) => {
-      const r = h('div', { class: 'row' });
-      r.append(...keys);
-      return r;
-    };
-    /** A key that closes the panel and then does its work. */
-    const away = (text, act) => h('button', { onclick: () => (this.close(), act()) }, text);
-    const build = document.documentElement.dataset.build;
-    this.status = h('p', { class: 'note', role: 'status' });
-    this.recoveryButton = h('button', {
-      onclick: () => this.book(new Blob([this.recovery]), 'browser-sketch-recovery'),
-    }, 'Download browser copy');
-    this.autosaveStatus('', null);
-    const label = h('label', { class: 'note' }, 'Beam, mm ');
-    this.beam = h('input', { type: 'number', value: '0.2', min: '0', max: '5', step: '0.05' });
-    label.append(this.beam);
-    panel.append(
-      row(
-        h('button', { onclick: () => this.download() }, `${icon('save', 20)}Save file`),
-        h('button', { onclick: () => this.pick() }, `${icon('open', 20)}Open file`),
-        h('button', { onclick: () => this.image() }, `${icon('image', 20)}Export image`),
-      ),
-      row(h('button', { onclick: () => this.copy() }, 'Copy'), h('button', { onclick: () => this.paste() }, 'Load pasted')),
-      row(
-        h('button', { onclick: () => this.page('svg') }, 'Export SVG'),
-        h('button', { onclick: () => this.page('pdf') }, 'Export PDF'),
-        h('button', { onclick: () => this.page('dxf') }, 'Export DXF'),
-        ...(step ? [h('button', { onclick: () => this.solids() }, 'Export STEP')] : []),
-        h('button', { onclick: () => window.print() }, 'Plot view'),
-      ),
-      row(
-        h('button', { onclick: () => this.page('laser') }, 'Export for laser'),
-        label,
-      ),
-      this.text,
-      this.status,
-      this.recoveryButton,
-      h('hr'),
-      row(
-        away('Full screen', () => send({ do: 'run', id: 'full_screen' })),
-        away('Present', () => send({ do: 'run', id: 'present' })),
-        ...(shown ? this.house(shown, away) : []),
-      ),
-      h(
-        'button',
-        {
-          'aria-haspopup': 'dialog',
-          onclick: () => {
-            const at = this.anchor;
-            this.close();
-            settings(at);
-          },
-        },
-        `${icon('settings', 20)}Settings`,
-      ),
-    );
-    if (build) panel.append(h('p', { class: 'note' }, `Test build ${build}`));
+    this.projects = beside ? null : new Projects(table); // a program has its own files
+    this.latest = [];
+    this.slots = { project: `${slot}:project`, format: `${slot}:format` };
+    // The open one: `{ id, name, at, changed }`; one saved as a file has no `id`, one never saved is null.
+    this.project = kept(this.slots.project);
+    const { kind, beam = 0.2 } = kept(this.slots.format) ?? {};
+    Object.assign(this, { kind, beam, ways: false, asks: null, message: '', recovery: null });
+    this.el.addEventListener('paste', (e) => {
+      if (e.target.matches('input')) return;
+      e.preventDefault();
+      this.pasted(e.clipboardData.getData('text'));
+    });
   }
 
-  autosaveStatus(message, recovery) {
-    this.status.textContent = message || this.saved;
-    this.recovery = recovery;
-    this.recoveryButton.hidden = recovery === null;
-    if (message) this.toast(message);
+  toggle(key = this.key()) {
+    if (this.open) return this.close();
+    Object.assign(this, { ways: false, asks: null });
+    this.hang(key, () => this.parted(), () => (innerWidth > 640 ? [80, 68] : [10, 68]));
+    this.gather();
+    return true;
   }
 
-  /** Saves the book as a file; `given` is another than the one that is open, or its promise. */
-  async download(given = null) {
+  /** Reads the saved projects, whose pictures come at once. */
+  async gather() {
+    if (!this.projects) return;
     try {
-      const { blob, missing } = await this.mies.write((await given) ?? this.pad.book());
-      this.book(blob, 'sketch');
-      const are = missing > 1 ? 's are' : ' is';
-      if (missing) this.toast(`${missing} kept picture${are} not in this browser: saved without`);
+      this.latest = await this.projects.list();
+    } catch {
+      this.latest = []; // storage is blocked: the window says that there are none
+    }
+    this.fill();
+  }
+
+  /** Whether anything is drawn. */
+  get drawn() {
+    const { sheets, parts } = JSON.parse(this.pad.book());
+    return sheets.length > 1 || Boolean(sheets[0].items.length || parts?.length);
+  }
+
+  /** The book changed: the project it is saved as is behind from now on. */
+  changed() {
+    if (!this.project || this.project.changed) return;
+    this.is({ ...this.project, changed: true });
+    this.fill();
+  }
+
+  /** What is open is this project from now on. */
+  is(project) {
+    this.project = project;
+    keep(this.slots.project, project);
+  }
+
+  parted() {
+    const { project, beside, asks } = this;
+    const drawn = this.drawn;
+    const sub = beside ? 'saved to its file as you draw'
+      : project ? `${project.name} · ${project.changed ? `not saved since ${since(project.at)}` : `saved ${since(project.at)}`}`
+      : drawn ? 'Not saved yet' : 'New drawing';
+    const wait = drawn ? {} : { disabled: true };
+    const five = actions([
+      { text: 'Save', title: 'Save this project', run: () => this.save() },
+      { text: 'Save as', title: 'Save it under another name, or as a file', run: () => this.saveAs() },
+      { text: 'Export', title: this.kind ? `${this.does(this.kind)} again` : 'A file for other programs', run: () => (this.kind ? this.export() : this.out()), ...wait },
+      { text: 'Export as', title: 'Choose what for', run: () => this.out(), ...wait },
+      { text: 'Share', title: 'Hand the drawing to another program of this device', run: () => this.share(), ...wait },
+    ]);
+    five.children[3].setAttribute('aria-pressed', String(this.ways));
+    const said = [this.message && note(this.message), this.recovery !== null && actions([{ text: 'Download browser copy', run: () => this.book(new Blob([this.recovery]), 'browser-sketch-recovery') }])];
+    const middle = asks ? this.asking() : this.ways ? this.formats() : this.pictures();
+    const build = document.documentElement.dataset.build;
+    return { sub, rows: [five, ...said, ...middle, build && note(`Test build ${build}`)], foot: this.last() };
+  }
+
+  last() {
+    /** A key that closes the window and then does its work. */
+    const away = (text, act, more) => h('button', { ...more, onclick: () => (this.close(), act()) }, text);
+    const run = (id) => () => this.send({ do: 'run', id });
+    return [
+      h('button', { class: 'does', title: 'A file of this computer', onclick: () => this.pick() }, 'Open'),
+      this.beside ? null : h('button', { class: 'does', title: 'An empty drawing', onclick: () => this.fresh() }, 'New'),
+      h('span', { class: 'gap' }),
+      away('Present', run('present')),
+      away('Full screen', run('full_screen'), { class: 'full' }),
+      h('button', { class: 'ib', title: 'Settings', 'aria-label': 'Settings', 'aria-haspopup': 'dialog', onclick: () => (this.close(), this.settings(this.key())) }, icon('settings', 18)),
+    ];
+  }
+
+  // ---- projects
+
+  pictures() {
+    const row = (label, ...of) => {
+      const el = h('div', { class: 'pictures', role: 'group', 'aria-label': label });
+      el.append(...of);
+      return [h('p', { class: 'label' }, label), el];
+    };
+    const latest = this.latest.map((p) => {
+      this.addresses ??= new Map();
+      const known = `${p.id} ${p.at}`;
+      if (p.picture && !this.addresses.has(known)) this.addresses.set(known, URL.createObjectURL(p.picture));
+      return pictured({ name: p.name, title: `Open ${p.name}`, says: when(p.at), look: this.addresses.get(known), run: () => this.leave(() => this.enter(p)) });
+    });
+    const none = [h('p', { class: 'label' }, 'Latest'), note('No projects yet.'), note('What you save shows here as a picture.')];
+    return [
+      ...(!this.projects ? [note('Ludwig saves this drawing to its file as you draw.')] : latest.length ? row('Latest', ...latest) : none),
+      ...(this.shown ? row('Included', ...this.house(this.shown)) : []),
+    ];
+  }
+
+  /** The pictures of the project that comes with the page. */
+  house(shown) {
+    const look = 'steel-house.webp';
+    const one = (name, says, run) => pictured({ name, says, look, run: () => (this.close(), run()) });
+    if (typeof shown === 'function') return [one('Steel house', 'Model and plans', () => shown()), one('See it built', 'Step by step', () => shown(true))];
+    if (shown.built) return [];
+    const again = () => read(shown).then((bytes) => this.replace(shown.name, () => bytes), (e) => this.toast(e.message));
+    return [one('Steel house', 'As it came', again)];
+  }
+
+  /** Saves the open project at once; one without a name asks for it first. Says whether it is saved. */
+  async save() {
+    const { project } = this;
+    if (this.beside) return this.download();
+    if (!project) return void this.saveAs();
+    return this.put(project);
+  }
+
+  /** Asks what it is called and where it goes; `then` follows, and `without` goes on unsaved. */
+  saveAs(then = null, without = null) {
+    const name = this.project?.name ?? (this.shown && typeof this.shown !== 'function' ? this.shown.name : 'New project');
+    this.asks = { name, file: Boolean(this.beside), then, without };
+    if (!this.open) this.toggle(), (this.asks = { name, file: Boolean(this.beside), then, without });
+    this.again();
+    const input = this.body.querySelector('input');
+    input?.focus();
+    input?.select();
+  }
+
+  asking() {
+    const { asks } = this;
+    const named = field('Name', { value: asks.name }, (name) => (asks.name = name || asks.name));
+    const place = this.beside ? null : keys('Place', [
+      { value: false, text: 'In this browser', pressed: !asks.file, title: 'Among your projects, as a picture' },
+      { value: true, text: 'As a file', pressed: asks.file, title: 'A .mies file, among the downloads' },
+    ], (file) => ((asks.file = file), this.again()));
+    const save = async () => {
+      this.asks = null;
+      this.handle = this.project && (this.project.handle = undefined); // a place is asked for anew
+      const done = await this.put({ id: asks.file ? undefined : crypto.randomUUID(), name: asks.name });
+      if (done && asks.then) return asks.then();
+      this.again();
+    };
+    named.addEventListener('keydown', (e) => e.key === 'Enter' && save());
+    return [
+      asks.then && note('First the drawing that is open: what is it called?'),
+      named, place,
+      actions([
+        { text: 'Save', cls: 'yes', run: save },
+        ...(asks.without ? [{ text: 'Go on without saving', title: 'What is drawn here is lost', run: () => ((this.asks = null), asks.without()) }] : []),
+        { text: 'Cancel', run: () => ((this.asks = null), this.again()) },
+      ]),
+    ];
+  }
+
+  /** Writes the project where it goes; says whether it is there. */
+  async put({ id, name }) {
+    if (!id) {
+      if (!(await this.write(name))) return false;
+    } else {
+      try {
+        const [{ blob, missing }, picture] = [await this.mies.write(this.pad.book()), await this.picture()];
+        await this.projects.put({ id, name, at: Date.now(), file: blob, picture });
+        this.without(missing);
+      } catch (e) {
+        this.toast(e?.name === 'QuotaExceededError' ? 'This browser has no room for it: use Save as, As a file' : `The project was not saved: ${e.message}`);
+        return false;
+      }
+    }
+    this.is({ id, name, at: Date.now(), handle: id ? undefined : this.handle });
+    await this.gather();
+    return true;
+  }
+
+  /** Writes it as a file: where the browser can, in the place the person chooses in its own window, and there again (V179). */
+  async write(name) {
+    if (!window.showSaveFilePicker) return this.download(null, name);
+    try {
+      const again = this.project?.name === name && this.project.handle;
+      const handle = again || (await window.showSaveFilePicker({ suggestedName: `${name}.mies`, types: [{ description: 'Ludwig', accept: { [TYPE]: ['.mies'] } }] }));
+      const { blob, missing } = await this.mies.write(this.pad.book());
+      const to = await handle.createWritable();
+      await to.write(blob);
+      await to.close();
+      this.without(missing);
+      this.handle = handle;
+      return true;
     } catch (e) {
-      this.toast(`The file was not saved: ${e.message}`);
+      if (e.name !== 'AbortError') this.toast(`The file was not saved: ${e.message}`);
+      return false;
     }
   }
 
-  /** The view as drawn, at the screen's own resolution, without the keys. */
+  /** What is worked on, as small as its picture. */
+  picture() {
+    const [w, high] = PICTURE;
+    const from = this.view();
+    const small = h('canvas', { width: w, height: high });
+    const k = Math.max(w / from.width, high / from.height);
+    const g = small.getContext('2d');
+    g.fillStyle = '#FBFCFE';
+    g.fillRect(0, 0, w, high);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(from, (w - from.width * k) / 2, (high - from.height * k) / 2, from.width * k, from.height * k);
+    return new Promise((ok) => small.toBlob(ok, 'image/webp', 0.8));
+  }
+
+  /** Goes on to `then` once what is open is saved: a project that is behind at once, a drawing without a name after the person named it. */
+  async leave(then) {
+    if (this.project && this.project.changed) return (await this.save()) && then();
+    if (!this.project && this.drawn) return this.saveAs(then, then);
+    return then();
+  }
+
+  async enter(p) {
+    const file = await this.projects.list().then((all) => all.find((one) => one.id === p.id)?.file, () => null);
+    if (file && (await this.load(await file.arrayBuffer()))) this.is({ id: p.id, name: p.name, at: p.at });
+  }
+
+  /** An empty drawing. */
+  fresh() {
+    return this.leave(() => {
+      if (!this.send({ do: 'open', book: this.empty })) return;
+      this.mies.keep([]).catch(() => {});
+      this.is(null);
+      this.close();
+    });
+  }
+
+  // ---- ways out
+
+  does(kind) {
+    return { laser: 'Export for laser', text: 'Copy text' }[kind] ?? `Export ${FORMATS[kind][0]}`;
+  }
+
+  /** The formats in place of the projects, or those again. */
+  out() {
+    Object.assign(this, { ways: !this.ways, asks: null });
+    this.again();
+  }
+
+  formats() {
+    const chosen = this.kind ?? 'pdf';
+    const list = h('div', { class: 'formats', role: 'group', 'aria-label': 'Formats' });
+    const pick = (kind) => ((this.kind = kind), keep(this.slots.format, { kind, beam: this.beam }), this.again());
+    list.append(...Object.entries(FORMATS).filter(([kind]) => this.step || kind !== 'step').map(([kind, [name, what]]) =>
+      h('button', { 'aria-pressed': String(kind === chosen), onclick: () => pick(kind) }, `<b>${name}</b><span>${what}</span>`)));
+    const beam = chosen === 'laser' && field('Beam', { value: String(this.beam) }, (text) => {
+      const n = Number(text.replace(',', '.'));
+      if (n >= 0 && n <= 5) this.beam = n;
+      pick('laser');
+    });
+    beam && beam.append('mm');
+    return [list, beam, actions([
+      { text: this.does(chosen), cls: 'yes', run: () => ((this.kind = chosen), this.export()) },
+      { text: 'Plot this view', title: 'To the printer, as it is on the screen', run: () => window.print() },
+    ])];
+  }
+
+  /** The last format again. */
+  export() {
+    const { kind } = this;
+    return kind === 'image' ? this.image() : kind === 'step' ? this.solids() : kind === 'text' ? this.copy() : this.page(kind);
+  }
+
+  /** What the open one's files are called. */
+  get called() {
+    return this.project?.name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'sketch';
+  }
+
+  /** Hands the drawing's file to the device's own window for sharing (V255); a browser without one saves the file, and says so. */
+  async share() {
+    try {
+      const { blob } = await this.mies.write(this.pad.book());
+      const file = new File([blob], `${this.called}.mies`, { type: TYPE });
+      if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: this.called });
+      this.book(blob, this.called);
+      this.toast('This browser hands no drawing to other programs. It is saved as a file: send that one.');
+    } catch (e) {
+      if (e.name !== 'AbortError') this.toast(`Not shared: ${e.message}`);
+    }
+  }
+
+  // ---- files
+
+  autosaveStatus(message, recovery) {
+    Object.assign(this, { message, recovery });
+    this.fill();
+    if (message) this.toast(message);
+  }
+
+  /** Saves the book as a file; `given` is another than the one that is open, or its promise. Says whether it did. */
+  async download(given = null, name = this.called) {
+    try {
+      const { blob, missing } = await this.mies.write((await given) ?? this.pad.book());
+      this.book(blob, name);
+      this.without(missing);
+      return true;
+    } catch (e) {
+      this.toast(`The file was not saved: ${e.message}`);
+      return false;
+    }
+  }
+
+  without(missing) {
+    if (missing) this.toast(`${missing} kept picture${missing > 1 ? 's are' : ' is'} not in this browser: saved without`);
+  }
+
+  /** The view worked on, at the screen's own resolution, without the keys. */
   image() {
-    this.canvas.toBlob((blob) => (blob ? this.save(blob, 'sketch.png') : this.toast('The image could not be made')));
+    this.view().toBlob((blob) => (blob ? this.hand(blob, `${this.called}.png`) : this.toast('The image could not be made')));
   }
 
   /** The open sheet at true size as 'svg', 'pdf' or 'dxf', or its 'laser' jobs as DXF, written by the files module; the page hands
    *  the bytes on. */
   async page(kind) {
     const type = { svg: 'image/svg+xml', pdf: 'application/pdf' }[kind] ?? 'image/vnd.dxf';
-    const [asked, name] = kind === 'laser' ? [`laser ${this.beam.value}`, 'laser.dxf'] : [kind, `sheet.${kind}`];
+    const [asked, name] = kind === 'laser' ? [`laser ${this.beam}`, 'laser.dxf'] : [kind, `sheet.${kind}`];
     try {
       const { bytes, told } = await this.files.write(asked, this.pad.chrome().sheet, this.pad.book());
-      this.save(new Blob([bytes], { type }), name);
+      this.hand(new Blob([bytes], { type }), name);
       if (told) this.toast(told);
     } catch (e) {
       this.toast(`No ${kind === 'laser' ? 'laser file' : kind.toUpperCase()}: ${e.message}`);
@@ -131,7 +389,7 @@ export class FileMenu extends Panel {
   async solids() {
     try {
       const { text, left } = await this.step();
-      this.save(new Blob([text], { type: 'model/step' }), 'solids.step');
+      this.hand(new Blob([text], { type: 'model/step' }), 'solids.step');
       if (left.length) this.toast(`Left out: ${left.join('; ')}`);
     } catch (e) {
       this.toast(`No STEP: ${e.message}`);
@@ -140,10 +398,11 @@ export class FileMenu extends Panel {
 
   /** A book's file. The type says no more than the name: a browser that knows the type would end the name its own way. */
   book(blob, name) {
-    this.save(new Blob([blob], { type: TYPE }), `${name}.mies`);
+    this.hand(new Blob([blob], { type: TYPE }), `${name}.mies`);
   }
 
-  save(blob, name) {
+  /** Gives a file to the browser, which puts it among the downloads. */
+  hand(blob, name) {
     const a = h('a', { download: name });
     a.href = URL.createObjectURL(blob);
     a.click();
@@ -155,11 +414,8 @@ export class FileMenu extends Panel {
     try {
       await navigator.clipboard.writeText(text);
       this.toast('The book is on the clipboard');
-    } catch {
-      // No clipboard access: put the text where it can be copied by hand.
-      this.text.value = text;
-      this.text.select();
-      this.toast('Copy the selected text');
+    } catch (e) {
+      this.toast(`Not copied: ${e.message}`);
     }
   }
 
@@ -171,14 +427,6 @@ export class FileMenu extends Panel {
       if (file) this.take(file);
     };
     input.click();
-  }
-
-  /** The keys of the project that comes with the page. */
-  house(shown, away) {
-    if (typeof shown === 'function') return [away('Steel house', () => shown()), away('See it built', () => shown(true))];
-    if (shown.built) return [];
-    const again = () => read(shown).then((bytes) => this.replace(shown.name, () => bytes), (e) => this.toast(e.message));
-    return [h('button', { onclick: again }, 'The house as it came')];
   }
 
   /** A picked file: a DXF drawing goes into the book, a book takes its place. */
@@ -201,8 +449,7 @@ export class FileMenu extends Panel {
       this.close();
       return this.ask(name, bytes);
     }
-    const { sheets } = JSON.parse(this.pad.book());
-    if (sheets.length === 1 && !sheets[0].items.length) return Promise.resolve(bytes()).then((b) => this.load(b));
+    if (!this.drawn) return Promise.resolve(bytes()).then((b) => this.load(b));
     this.close();
     this.ask(name, bytes);
   }
@@ -223,14 +470,15 @@ export class FileMenu extends Panel {
       note('It takes the place of the drawing that is open here. Undo does not bring that one back.'),
       actions([
         { text: 'Open', icon: 'open', run: open },
-        { text: 'Save this one', icon: 'save', title: 'Save the drawing that is open to a file first', run: () => this.download() },
+        { text: 'Save this one', icon: 'save', title: 'Save the drawing that is open first', run: () => (this.project ? this.save() : this.download()) },
         { text: 'Cancel', run: () => this.instead.close() },
       ]),
     ]);
   }
 
-  paste() {
-    const text = this.text.value.trim();
+  /** A drawing copied as text. */
+  pasted(given) {
+    const text = given.trim();
     if (text) this.replace('The pasted book', () => new TextEncoder().encode(text));
   }
 
@@ -245,7 +493,7 @@ export class FileMenu extends Panel {
     }
     if (!this.send({ do: 'open', book: file.book })) return false;
     this.mies.keep(file.beside).catch(() => this.toast('What the file holds beside its book is kept only until this page is closed'));
-    this.text.value = '';
+    this.is(null); // it came from elsewhere: it is no project of this browser yet
     this.close();
     return true;
   }

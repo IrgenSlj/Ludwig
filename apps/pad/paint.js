@@ -3,7 +3,7 @@
 // sheet units. Panning, zooming and moving a sheet only change their transforms. The same painter composes
 // the viewport, a plot and the view through an instrument's lens.
 
-import { decode } from './scene.js';
+import { KIND, decode } from './scene.js';
 import { DESK, Grounds } from './ground.js';
 import { build, draw } from './parts.js';
 import { Instruments } from './desk.js';

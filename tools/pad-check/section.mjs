@@ -3,7 +3,7 @@
 // drawing in the same step, and a reload brings it back.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { drawing, listed, on, ready, served, until } from './page.mjs';
 
 const { url, browser, asked, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -77,16 +77,16 @@ try {
   await on(tab, send, { do: 'redo' });
 
   // The project's views at the top right: one tap to the section, and back to the drawing it is cut from.
-  const views = () => [...document.querySelectorAll('#views [role=group]')].filter((g) => /^(Plans|Sections)$/.test(g.ariaLabel))
-    .map((g) => `${g.ariaLabel}: ${[...g.querySelectorAll('button')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : ''))}`).join('; ');
+  const open = () => on(tab, () => document.querySelector('.view-key').click());
   const viewKey = (name) => {
     const r = [...document.querySelectorAll('#views button')].find((b) => b.textContent === name).getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
-  await on(tab, () => document.querySelector('.view-key').click());
-  await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'the views are listed by kind');
-  await tab.click(...(await on(tab, viewKey, 'Section 1')));
-  await until(tab, views, (v) => v === 'Plans: Plan,Frame; Sections: Section 1*', 'one tap opens the section');
+  await open();
+  await until(tab, listed, (v) => v === 'Plans 2*, Sections 1, Plan, Frame*', 'the views are listed by kind');
+  await tab.click(...(await on(tab, viewKey, 'Sections 1')));
+  await open();
+  await until(tab, listed, (v) => v === 'Plans 2, Sections 1*, Section 1*', 'one tap opens the section');
   // What it shows is switched there.
   const switches = () => [...document.querySelectorAll('#views [aria-label=Shows] button')]
     .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
@@ -97,8 +97,10 @@ try {
   check((await on(tab, cut)) === '1180,0,1380,90 -70,0,-30,90' && (await on(tab, seen)) === 0, `section: the cut alone: ${await on(tab, cut)}`);
   await tab.click(...(await on(tab, viewKey, 'Beyond the cut')));
   await until(tab, seen, (n) => n === 2, 'section: and one brings back what lies beyond');
-  await tab.click(...(await on(tab, viewKey, 'Frame')));
-  await until(tab, views, (v) => v === 'Plans: Plan,Frame*; Sections: Section 1', 'and one goes back');
+  await on(tab, drawing, 'Frame');
+  await open();
+  await until(tab, listed, (v) => v === 'Plans 2*, Sections 1, Plan, Frame*', 'and one goes back');
+  await open();
 
   // On a page at 1:10 the cut is 145 mm wide.
   const id = await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Section 1').id);
@@ -111,10 +113,8 @@ try {
     return { rect, whole: px.every(([x, y]) => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) };
   });
   check(page.rect.join() === '0,0,420,297' && page.whole, `section: a new sheet starts at 0, 0 and is shown whole: ${JSON.stringify(page)}`);
-  const sheets = () => [...document.querySelectorAll('#views [aria-label=Sheets] button')]
-    .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
   await on(tab, () => document.querySelector('#views').classList.contains('on') || document.querySelector('.view-key').click());
-  await until(tab, sheets, (v) => v === 'Sheet 1*', 'the sheet stands in the list of views');
+  await until(tab, listed, (v) => v.endsWith('Sheets 1*, Sheet 1*'), 'the sheet stands in the list of views');
   await on(tab, () => document.querySelector('.view-key').click());
   const middle = [210, 148.5];
   await on(tab, call, 'place_view', { figure: id, scale: 10, middle });

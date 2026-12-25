@@ -8,10 +8,10 @@ import { PLACES, SHAPES, boxes, drawings, flat, plain, shaped } from './setup.js
 /** The picture of the set-up being made, px. */
 const [WIDE, HIGH] = [268, 178];
 
-/** A set-up as a small picture. */
+/** A set-up as a small picture, 28 by 24 px. */
 export const picture = (setup) =>
-  `<svg viewBox="-1 -1 26 20" width="26" height="20" aria-hidden="true">${boxes(setup, 2400, 1800)
-    .map(([x, y, w, b]) => `<rect x="${x / 100}" y="${y / 100}" width="${w / 100}" height="${b / 100}"/>`).join('')}</svg>`;
+  `<svg viewBox="0 0 28 24" width="28" height="24" aria-hidden="true">${boxes(setup, 2200, 1600)
+    .map(([x, y, w, b]) => `<rect x="${3 + x / 100}" y="${4 + y / 100}" width="${w / 100}" height="${b / 100}"/>`).join('')}</svg>`;
 
 export class ViewSets {
   constructor(windows) {

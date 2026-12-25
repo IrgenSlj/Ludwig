@@ -2,7 +2,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { handed, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -54,14 +54,7 @@ try {
   await tab.mouse('mouseReleased', 740, 660, left);
   await until(tab, burns, (b) => b === 'cut cut engrave engrave score', 'a line drawn is cut');
   // The same sheet for the machine: the cuts, half a beam aside, and the other jobs before them.
-  const file = await on(tab, async () => {
-    const saved = new Promise((ok) => (HTMLAnchorElement.prototype.click = function () { ok([this.download, this.href]); }));
-    const button = [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Export for laser');
-    button.parentElement.querySelector('input').value = '0.3';
-    button.click();
-    const [name, href] = await saved;
-    return `${name} ${await (await fetch(href)).text()}`;
-  });
+  const file = await handed(tab, 'For laser', '0.3');
   const at = ['Engrave', 'Score', 'Cut'].map((layer) => file.lastIndexOf(`\n8\n${layer}\n`));
   check(file.startsWith('laser.dxf 0\nSECTION') && at[0] > 0 && at[0] < at[1] && at[1] < at[2], `Export for laser: ${at} ${file.slice(0, 40)}`);
   const stopped = await on(tab, () => window.faults);

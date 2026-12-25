@@ -8,9 +8,9 @@ const AGAIN = 2000;
 const OVER = {
   taken: 'Another window now has this drawing. Nothing more is saved from this one.',
   file_changed: 'The file changed outside this window. Saving is paused: save this drawing to another file, or reload to take the changed one.',
-  forbidden: 'The program that opened this drawing no longer knows this window. Use Save file to keep your edits.',
+  forbidden: 'The program that opened this drawing no longer knows this window. Use Save as in the file window to keep your edits.',
 };
-const LATER = 'The file could not be saved. Trying again; use Save file for a separate copy.';
+const LATER = 'The file could not be saved. Trying again; use Save as for a separate copy.';
 
 export class FileBook {
   /**

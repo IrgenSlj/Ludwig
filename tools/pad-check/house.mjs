@@ -17,7 +17,10 @@ const { url, browser, close } = await served(async (name) => {
 const names = () => JSON.parse(window.pad.pad.book()).sheets.map((s) => s.head.name);
 const parts = () => JSON.parse(window.pad.pad.book()).parts?.length ?? 0;
 const facts = () => document.getElementById('solid-facts').textContent;
-const press = (text) => [...document.querySelectorAll('#file button')].find((b) => b.textContent === text).click();
+const press = (says) => {
+  window.pad.chrome.file.open || window.pad.chrome.file.toggle();
+  [...document.querySelectorAll('#file .pictured')].find((b) => b.querySelector('.says').textContent === says).click();
+};
 /** The names of the books the browser keeps. */
 const saved = () =>
   new Promise((ok, no) => {
@@ -45,8 +48,8 @@ try {
   const opens = (name) => {
     let to = null;
     window.open = (at) => (to = String(at), null);
-    window.pad.chrome.file.key().click(); // the panel stands open, as when a person presses
-    [...document.querySelectorAll('#file button')].find((b) => b.textContent === name).click();
+    window.pad.chrome.file.key().click(); // the window stands open, as when a person presses
+    [...document.querySelectorAll('#file .pictured')].find((b) => b.querySelector('.of').textContent === name).click();
     return to;
   };
   const built = await on(own, opens, 'See it built');
@@ -99,7 +102,7 @@ try {
   await tab.open(address);
   await ready(tab);
   await until(tab, names, (n) => n.includes('Drawn on it'), 'house: what was drawn on it is kept');
-  await on(tab, press, 'The house as it came');
+  await on(tab, press, 'As it came');
   await until(tab, () => document.querySelector('#instead.on .title')?.textContent, (a) => a === 'Steel house', 'house: it asks, as what was drawn on it goes');
   await on(tab, () => [...document.querySelectorAll('#instead.on button')].find((b) => b.textContent === 'Open').click());
   await until(tab, names, (n) => n.length > 1 && !n.includes('Drawn on it'), 'house: as it came');
@@ -109,7 +112,7 @@ try {
   await ready(own);
   await until(own, names, (n) => n.includes('Mine'), 'house: the own drawing is as it was');
   check((await on(own, parts)) === 0, 'house: and has nothing of the house');
-  check((await on(await fresh(url('pad')), () => [...document.querySelectorAll('#file button')].some((b) => /house/i.test(b.textContent)))) === false, 'house: the pad, which has no 3D, does not offer it');
+  check((await on(await fresh(url('pad')), () => (window.pad.chrome.file.toggle(), /house/i.test(document.getElementById('file').textContent)))) === false, 'house: the pad, which has no 3D, does not offer it');
 } finally {
   await close();
 }

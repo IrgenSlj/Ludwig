@@ -3,7 +3,7 @@
 // the sheet with it leaves by the file panel's keys as SVG, PDF and DXF.
 
 import { check } from './common.mjs';
-import { on, ready, served, wait } from './page.mjs';
+import { exported, handed, on, ready, served, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -48,7 +48,7 @@ try {
   check((await on(tab, labels))[0].text === 'Living room', 'one undo brings the first text back');
 
   // The model has no paper to print on, and says what to do; so a sheet is made.
-  await on(tab, () => [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Export PDF').click());
+  await on(tab, exported, 'PDF');
   let told = '';
   for (let i = 0; i < 100 && !told.startsWith('No PDF'); i++) {
     await wait(20);
@@ -60,12 +60,7 @@ try {
   // What the keys hand the browser to save, in place of a download.
   await on(tab, send, { do: 'look', sheet: (await on(tab, () => window.pad.pad.chrome().sheet)), format: 'A4' });
   for (const [kind, starts] of [['svg', '<?xml'], ['pdf', '%PDF'], ['dxf', '0\nSECTION']]) {
-    const text = await on(tab, async (kind) => {
-      const file = new Promise((ok) => (HTMLAnchorElement.prototype.click = function () { ok([this.download, this.href]); }));
-      [...document.querySelectorAll('#file button')].find((b) => b.textContent === `Export ${kind.toUpperCase()}`).click();
-      const [name, href] = await file;
-      return `${name} ${(await (await fetch(href)).text()).replace(/\r/g, '').replace(/^ +/gm, '')}`;
-    }, kind);
+    const text = (await handed(tab, kind.toUpperCase())).replace(/\r/g, '').replace(/^ +/gm, '');
     check(text.startsWith(`sheet.${kind} ${starts}`), `Export ${kind.toUpperCase()} saves the sheet: ${text.slice(0, 40)}`);
   }
 } finally {

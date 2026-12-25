@@ -191,6 +191,7 @@ async function main() {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(store, 400);
     }
+    if (bits & FX.BOOK) chrome.file.changed();
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
     pending |= bits & ~FX.WAKE; // a change of the book may be in another part of the window alone
@@ -291,7 +292,7 @@ async function main() {
   behind(sleep);
 
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
-  const local = { save: () => chrome.file.download(), open: () => chrome.file.pick() };
+  const local = { save: () => chrome.file.save(), open: () => chrome.file.pick() };
   const act = (id, key, numbers = []) => {
     const here = (solids.near && solids.keys[id]) || local[id];
     if (!here) return send({ do: 'run', id, key });
@@ -302,8 +303,24 @@ async function main() {
   const steer = (cmd) => (solids.near ? solids.steer(cmd) : send(cmd));
 
   const files = new Files(FILES_WASM);
+  /** What is worked on, as it is seen, without the keys: the view of 3D last touched, or the drawing. */
+  const view = () => {
+    const box = solids?.near ? solids.eye.box : windows?.worked?.box ?? [0, 0, canvas.clientWidth, canvas.clientHeight];
+    const seen = document.createElement('canvas');
+    if (solids?.near) solids.draw(); // what a canvas of 3D holds is gone after its frame
+    else painter.plot(seen, false, video);
+    const from = solids?.near ? solids.canvas : seen;
+    const k = from.width / canvas.clientWidth;
+    const [x, y, w, tall] = box.map((n) => Math.round(n * k));
+    const part = Object.assign(document.createElement('canvas'), { width: w, height: tall });
+    const g = part.getContext('2d');
+    g.fillStyle = '#FBFCFE';
+    g.fillRect(0, 0, w, tall);
+    g.drawImage(from, x, y, w, tall, 0, 0, w, tall);
+    return part;
+  };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, view, slot: STORE,
   });
 
   solids = new Solids(document, {
@@ -481,6 +498,9 @@ async function main() {
     const letter = /^(shift\+)?[a-z]$/.test(k);
     // A button just pressed keeps the focus, and needs only Enter and the space bar: a letter goes on to its command.
     const free = onSheet || (letter && !at.closest('select'));
+    // What the table has no row for: the project under another name, and an empty one.
+    const own = { 'primary+shift+s': 'saveAs', 'primary+n': 'fresh' }[k];
+    if (own) return e.preventDefault(), chrome.file[own]();
     const bound = keys.find((b) => b.chord === k && (free || !b.canvas));
     // A letter held a little long starts its command once: C would close the line and then start a circle.
     if (bound) (e.repeat && letter) || act(bound.id, k);
@@ -526,6 +546,7 @@ async function main() {
     });
     chrome.agent.follow((tab) => (tab === 'none' ? link.stop() : link.run(tab)), call);
   }
+  if (LUDWIG && !program && !SHOWN && !chrome.file.drawn) chrome.file.toggle(); // nothing to look at yet but what there is to open
   window.pad = { pad, painter, chrome, send, solids, windows, answer }; // for the console and checks
 }
 

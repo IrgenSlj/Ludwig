@@ -65,9 +65,13 @@ try {
   await on(tab, send, { do: 'new_figure', name: 'Frame' });
   await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'live: one drawing at first');
 
+  const choose = async () => {
+    await press(tab, '#views button', 'Live');
+    await press(tab, '#views button', 'A tab or window of this computer');
+  };
   // From one view it opens beside the drawing, and the browser is asked at once, without the sound: that stays where it runs.
   await press(tab, '.view-key');
-  await press(tab, '#views button', 'Tab or window');
+  await choose();
   await until(tab, parts, (p) => p === 'Frame* 80,0,560,800 | Live 640,0,560,800', 'live: it opens beside the drawing');
   await until(tab, live, (l) => l?.colour === 'red' && l.box === '640,0,560,800', 'live: its picture runs in its own part');
   check(JSON.stringify(await on(tab, () => window.shares[0].asked)) === '{"video":true,"audio":false}', 'live: the picture alone is asked for');
@@ -86,8 +90,9 @@ try {
   await press(tab, '[data-shape=four]');
   await until(tab, parts, (p) => /^Frame\* 80,0,560,400 \| Live 640,0,560,400 \| /.test(p), 'live: four views, one of them live');
   await until(tab, live, (l) => l?.colour === 'red' && l.box === '640,0,560,400', 'live: it runs on in its new place');
+  await press(tab, '#views .ib');
   await press(tab, '.view-key', 'Perspective');
-  await press(tab, '#views button', 'Tab or window');
+  await choose();
   await until(tab, parts, (p) => /^Frame\* 80,0,560,400 \| Perspective 640,0,560,400 \| Live 80,400,560,400 \| /.test(p), 'live: in another part it changes places with what was there');
   await until(tab, live, (l) => l?.colour === 'green', 'live: another choice takes the place of the first');
   check((await on(tab, ended)) === 'ended,live', 'live: and the first one is let go');
@@ -109,10 +114,11 @@ try {
   await press(tab, '.live button', 'Tab or window');
   await until(tab, live, (l) => l?.colour === 'green', 'live: once more');
   await press(tab, '.view-key', 'Live');
-  await press(tab, '#views button', 'Front');
+  await press(tab, '#views button', '3D');
   await until(tab, live, (l) => l === null, 'live: another view takes its place');
   check((await on(tab, ended)).endsWith('ended'), 'live: which ends it');
-  await press(tab, '#views button', 'Tab or window'); // the list is open still
+  await until(tab, () => Boolean(document.querySelector('#views [aria-label=From]')), Boolean, 'live: the menu, open still, has the places to look from');
+  await choose();
   await until(tab, live, (l) => l?.colour === 'red', 'live: and back');
 
   // The drawing alone for a moment: two taps on its key and two more, and it runs on without being chosen again.

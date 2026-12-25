@@ -38,6 +38,7 @@ says so, they stay as they are. Five looks at a time, the newest first.
 - **Another file beside a drawing** (OC1): with `ludwig draft open`, Open file or Steel house. The words of the question; its own window.
 - **AI window** (V150): the key with the old computer. The chat needs `ludwig draft open` and a model here. Hosted services wait for "this works".
 - **The house built before your eyes** (FH6, V151): file panel, steel house, See it built. The pace, the words, Pause and Draw on.
+- **File window** (DS9, V176 to V181): Save asks for the place once, Save as keeps a copy; the projects of this browser; Share; the format Text for the clipboard. How should one leave the list or get another name?
 - **Ludwig's own file** (O11, V147): Save gives a `.mies` file; a dropped book asks first; a double click opens one once the site is installed.
 
 **3D and solids**
@@ -49,7 +50,7 @@ says so, they stay as they are. Five looks at a time, the newest first.
 - **Ellipses, smooth curves, Revolve, Shell, Rim** (F3, K3b, K5): the icons, and the words each asks with.
 
 **Window**
-- **Split and view key** (W3, W2): the list under a view's name; the inked key on the view worked on; the five shapes; one view under 700 px.
+- **Split and view key** (W3, W2, DS10): the menu under a view's name: a look shows while it is pointed at, a direction does not; a tap opens it, a hover no more; the key 3D in the menu of a drawing; the inked key on the view worked on; the five shapes; one view under 700 px.
 - **Modes of your own** (M1, V134): the key ⋯ after 2D and 3D. The panel under it; our groups and order; kept on this computer.
 - **Present** (V130): three taps on the mark, Shift F, or the file panel, which shows for a moment on the way to the third tap.
 

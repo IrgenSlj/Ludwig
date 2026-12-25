@@ -15,10 +15,10 @@ const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.n
 const row = (label) =>
   [...document.querySelectorAll(`#views [aria-label="${label}"] button:not(.does)`)].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
 const middle = (selector, text) => {
-  const b = [...document.querySelectorAll(selector)].find((b) => !text || b.textContent === text).getBoundingClientRect();
-  return [b.x + b.width / 2, b.y + b.height / 2];
+  const b = [...document.querySelectorAll(selector)].find((b) => !text || b.textContent === text)?.getBoundingClientRect();
+  return b && [b.x + b.width / 2, b.y + b.height / 2];
 };
-const press = async (tab, selector, text) => tab.click(...(await on(tab, middle, selector, text)));
+const press = async (tab, selector, text) => tab.click(...(await until(tab, middle, Boolean, `looks: ${selector} ${text ?? ''} is there`, selector, text)));
 const list = async (tab) => (await on(tab, () => document.getElementById('views').classList.contains('on'))) || press(tab, '.view-key');
 const facts = () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim();
 /** What is painted: how much of the view is wholly covered, half covered, and has a colour in place of a grey. */
@@ -54,9 +54,16 @@ try {
   await on(tab, send, { do: 'mode', mode: '3d' });
   await until(tab, facts, (t) => t.trim() === '2 parts · all passed · pick one to read it', 'looks: both stand, and one line says so');
   await list(tab);
-  check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element,Drawn figures', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
+  check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
   const paper = await on(tab, painted);
   check(paper.error === 0 && paper.all > 0.02 && paper.half > 0.02, `looks: the wall is solid, and one sees through the pane: ${JSON.stringify(paper)}`);
+
+  // A look that is only pointed at shows on the solids, and goes with the pointer.
+  await tab.mouse('mouseMoved', ...(await on(tab, middle, '#views [aria-label=Look] button', 'Lines')));
+  await until(tab, () => window.pad.solids.eye.dress?.style, (s) => s === 'lines', 'looks: a look pointed at shows');
+  check((await on(tab, row, 'Look')).startsWith('Paper*'), 'looks: and is not chosen');
+  await tab.mouse('mouseMoved', 300, 700);
+  await until(tab, painted, (p) => p.sum === paper.sum, 'looks: and goes with the pointer');
 
   const seen = new Set([paper.sum]);
   for (const look of ['White', 'See-through', 'Lines', 'By element']) {
@@ -84,18 +91,20 @@ try {
   await until(tab, () => JSON.stringify(JSON.parse(window.pad.pad.book()).eyes?.[0]?.dress), (d) => d === '{"style":"element","by":"material"}', 'looks: it is kept with the view');
   await press(tab, '#views [aria-label=Look] button', 'White');
   await until(tab, () => document.querySelector('.view-key').textContent, (t) => t !== 'Coloured', 'looks: dressed otherwise it is not the kept view');
+  await until(tab, () => Boolean(document.querySelector('#views [aria-label=Colours]')), (is) => !is, 'looks: the row of colours goes with the look');
   await press(tab, '#views [aria-label=Kept] button', 'Coloured');
   await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: which comes back as it was kept');
-  await press(tab, '#views [aria-label="3D"] button', 'Front');
+  await press(tab, '#views [aria-label=From] button', 'Front');
   await press(tab, '#views [aria-label=Look] button', 'Lines');
   // What is drawn on the plan stands on the ground among the solids, in every look, and the window keeps it.
   await on(tab, call, 'line', { refs: [[-3000, -2000], [7000, 5000]] });
   await until(tab, () => window.pad.solids.stale, (stale) => !stale, 'looks: 3D follows the line');
   const plain = await on(tab, painted);
-  await press(tab, '#views [aria-label=Look] button', 'Drawn figures');
+  await press(tab, '#views .foot button', 'Figures');
   const drawn = await on(tab, painted);
   check(drawn.error === 0 && drawn.sum !== plain.sum && drawn.half + drawn.all > plain.half + plain.all, `looks: the figures are seen: ${JSON.stringify([plain, drawn])}`);
-  check((await on(tab, row, 'Look')).endsWith('Lines*,By element,Drawn figures*'), `looks: beside the look: ${await on(tab, row, 'Look')}`);
+  await until(tab, () => document.querySelector('#views .foot [aria-label="Show drawn figures"]').ariaPressed, (on) => on === 'true', 'looks: the key of the figures is on');
+  check((await on(tab, row, 'Look')).endsWith('Lines*,By element'), `looks: beside the look: ${await on(tab, row, 'Look')}`);
   await wait(600);
   await tab.open(url('ludwig'));
   await ready(tab);

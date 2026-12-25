@@ -29,7 +29,7 @@ await page('autosave');
 const AT_ONCE = Number(process.env.AT_ONCE) || availableParallelism();
 const PARTS = [
   'beside', 'agent', 'ai', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
-  'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'model', 'layers', 'prints', 'blocks', 'families',
+  'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'play', 'wheel', 'live',
   'move-solid', 'in-space', 'pointer',
