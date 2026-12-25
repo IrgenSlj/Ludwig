@@ -354,27 +354,7 @@ impl Pad {
         };
         let made: Vec<Option<f64>> = edits.iter().filter_map(now).collect();
         let id = self.next_proposal()?;
-        let mut changed = Vec::new();
-        for edit in &edits {
-            let (Edit::Reshape { sheet, id, .. } | Edit::RebuildPath { sheet, id, .. } | Edit::Place { sheet, id, .. }) =
-                edit
-            else {
-                continue;
-            };
-            // What lies on a sheet of its own making is told by its count.
-            if self.book.sheet(sheet).is_none() {
-                continue;
-            }
-            if changed.iter().any(|c: &ProposedChange| c.id == *id) {
-                continue;
-            }
-            if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
-                let round = |i: &Item| Shape { body: &i.body, place: &i.place }.measure().ok().map(|m| m.bounds);
-                let was = self.book.sheet(sheet).and_then(|s| s.item(id)).and_then(round);
-                let was = was.filter(|was| Some(*was) != round(item));
-                changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place, was });
-            }
-        }
+        let mut changed = self.changed_by(&edits, &copy);
         let (does, lengths) = if made.is_empty() {
             ("changes", changed.iter().map(|c| long(&c.body, c.place)).collect())
         } else {
@@ -425,6 +405,32 @@ impl Pad {
             away,
             back: false,
         }))
+    }
+
+    /// The items on the sheets there are that `edits` change, as `copy` has them after.
+    fn changed_by(&self, edits: &[Edit], copy: &Book) -> Vec<ProposedChange> {
+        let mut changed = Vec::new();
+        for edit in edits {
+            let (Edit::Reshape { sheet, id, .. } | Edit::RebuildPath { sheet, id, .. } | Edit::Place { sheet, id, .. }) =
+                edit
+            else {
+                continue;
+            };
+            // What lies on a sheet of its own making is told by its count.
+            if self.book.sheet(sheet).is_none() {
+                continue;
+            }
+            if changed.iter().any(|c: &ProposedChange| c.id == *id) {
+                continue;
+            }
+            if let Some(item) = copy.sheet(sheet).and_then(|s| s.item(id)) {
+                let round = |i: &Item| Shape { body: &i.body, place: &i.place }.measure().ok().map(|m| m.bounds);
+                let was = self.book.sheet(sheet).and_then(|s| s.item(id)).and_then(round);
+                let was = was.filter(|was| Some(*was) != round(item));
+                changed.push(ProposedChange { id: id.clone(), body: item.body.clone(), place: item.place, was });
+            }
+        }
+        changed
     }
 
     /// The last step taken back, dry, where a program made it and nothing has changed since: a person's own work is theirs
