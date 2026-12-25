@@ -9,6 +9,9 @@ use crate::pen::{Colour, Dash};
 
 /// How high a name is lettered where the grid does not say, in mm on paper.
 pub const HEIGHT: f64 = 3.5;
+/// How far a line runs past the last one it crosses, at the end with its name, where the grid does not say, in mm on paper. At its
+/// plain end it is half.
+pub const PAST: f64 = 10.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Look {
@@ -20,6 +23,8 @@ pub struct Look {
     pub colour: Option<Option<Colour>>,
     /// How high the names are, in mm on paper.
     pub names: Option<f64>,
+    /// How far its lines run past the last one they cross, in mm on paper.
+    pub past: Option<f64>,
 }
 
 impl Look {
@@ -30,6 +35,7 @@ impl Look {
             dash: (def.dash != layer.dash).then_some(def.dash),
             colour: (def.colour != layer.colour).then_some(def.colour),
             names: self.names,
+            past: self.past,
         }
     }
 
@@ -50,6 +56,9 @@ impl Look {
         if self.names.is_some_and(|h| !(1.0..=50.0).contains(&h)) {
             return Err(EditError::Invalid("the names of a grid are 1 to 50 mm high on paper"));
         }
+        if self.past.is_some_and(|p| !(0.0..=500.0).contains(&p)) {
+            return Err(EditError::Invalid("a grid's lines run 0 to 500 mm on paper past the last one they cross"));
+        }
         Ok(())
     }
 
@@ -59,7 +68,11 @@ impl Look {
         if let Some(colour) = self.colour {
             o.field("colour", &colour.map_or_else(|| "medium".to_owned(), |c| c.to_string()));
         }
-        o.field_if(self.names.is_some(), "name_height", &self.names);
+        o.field_if(self.names.is_some(), "name_height", &self.names).field_if(
+            self.past.is_some(),
+            "run_past",
+            &self.past,
+        );
     }
 
     pub(super) fn read(f: &Fields) -> Result<Self, Error> {
@@ -68,7 +81,8 @@ impl Look {
             Some("medium") => Some(None),
             Some(c) => Some(Some(Colour::parse(c).ok_or_else(|| Error::new("a colour is written #rrggbb"))?)),
         };
-        Ok(Self { weight: f.opt("weight")?, dash: f.opt("dash")?, colour, names: f.opt("name_height")? })
+        let (names, past) = (f.opt("name_height")?, f.opt("run_past")?);
+        Ok(Self { weight: f.opt("weight")?, dash: f.opt("dash")?, colour, names, past })
     }
 }
 

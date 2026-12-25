@@ -64,6 +64,41 @@ const pieces = async (tab) => {
   }, await tab.shot());
 };
 
+/** The foot of its window: longer, hidden and shown, and deleted after a yes alone (V241). */
+const foot = async (tab) => {
+  const press = async (text) => {
+    const at = await on(tab, (text) => {
+      const key = [...document.querySelectorAll('#properties .tail button')].find((b) => b.textContent === text);
+      const { left, top, width, height } = key?.getBoundingClientRect() ?? {};
+      return key && [left + width / 2, top + height / 2];
+    }, text);
+    check(at, `grid: its window has the key ${text}`);
+    if (at) await tab.click(...at);
+  };
+  const keys = () => [...document.querySelectorAll('#properties .tail button')].map((b) => b.textContent).join();
+  const grid = () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted)[0];
+  await until(tab, keys, (t) => t === 'Shorter,Longer,Hide,Delete', 'grid: the foot of its window has its keys');
+  await press('Longer');
+  await until(tab, grid, (g) => g?.run_past === 15, 'grid: its lines run on longer');
+  await press('Hide');
+  await until(tab, keys, (t) => t === 'Shorter,Longer,Show,Delete', 'grid: hidden, its window shows it again');
+  await press('Show');
+  await until(tab, keys, (t) => t === 'Shorter,Longer,Hide,Delete', 'grid: and it is there again');
+  await tab.key('Delete');
+  check(await on(tab, grid), 'grid: the delete key leaves it');
+  await press('Delete');
+  await until(tab, keys, (t) => t === 'Keep it,Yes, delete', 'grid: its window asks first');
+  if (process.env.SHOT) await inked(tab, 'asks');
+  await press('Keep it');
+  await until(tab, keys, (t) => t === 'Shorter,Longer,Hide,Delete', 'grid: and keeps it');
+  await press('Delete');
+  await until(tab, keys, (t) => t === 'Keep it,Yes, delete', 'grid: asked again, it asks again');
+  await press('Yes, delete');
+  await until(tab, () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted).length, (n) => n === 0, 'grid: a yes deletes it');
+  await on(tab, send, { do: 'undo' });
+  check(await on(tab, grid), 'grid: one undo brings it back');
+};
+
 /** On a plan a click on a line of the grid chooses it, and the properties window tells and changes it line by line (G7). */
 const window_ = async (tab) => {
   await on(tab, send, { do: 'mode', mode: 'design' });
@@ -107,6 +142,7 @@ const window_ = async (tab) => {
   await on(tab, send, { do: 'undo' });
   await tab.click(...at);
   await until(tab, lines, (t) => t === said, 'grid: each was one step');
+  await foot(tab);
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'mode', mode: '3d' });
 };

@@ -413,11 +413,11 @@ impl Tool for Select {
                 self.tap(at, self.gathers(), cx);
                 self.show(cx)
             }
-            Act::Delete if LUDWIG && std::mem::take(&mut self.grid) => {
-                self.stack = None;
-                let grid = cx.book.live_grid().map(|g| Edit::DeleteGrid { id: g.id() });
-                Outcome::commit(grid.into_iter().collect())
-            }
+            // Too much hangs on it for one key (V241).
+            Act::Delete if LUDWIG && self.grid => Outcome {
+                said: Some("the grid stays: Delete at the foot of its window, Properties, takes it away".into()),
+                ..Outcome::default()
+            },
             Act::Delete => {
                 let mut free = std::mem::take(&mut self.selected);
                 let said = cx.free(&mut free);
@@ -445,7 +445,7 @@ impl Tool for Select {
         let talk = match self.selected.len() {
             0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
             n if self.gathers() => Talk::picked(n),
-            0 if LUDWIG && self.grid => Talk::new("The grid · Delete removes it"),
+            0 if LUDWIG && self.grid => Talk::new("The grid · Properties tells it, and changes or deletes it"),
             0 => Talk::default(),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };

@@ -12,6 +12,8 @@ import { CHOICES } from './values.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
+/** A press makes the grid's lines so much longer or shorter, mm on paper. */
+const LONGER = 5;
 const NUMBERS = ['height', 'name_height', 'turned', 'stands', 'after'];
 
 export class Properties {
@@ -33,6 +35,8 @@ export class Properties {
       id: 'properties', name: 'Properties', sign: keyIcon('properties'), key: this.key, toggle: () => this.toggle(),
       at: () => document.querySelectorAll('#line-key:not([hidden]), #ai-key:not([hidden])').length, // over the corner's other keys
     });
+    this.tail = h('div', { class: 'tail', role: 'group', 'aria-label': 'All of it' });
+    this.frame.body.append(this.tail);
   }
 
   /** What in it takes the focus, in order. */
@@ -82,7 +86,7 @@ export class Properties {
     // What is typed is not taken away under the person's hand, unless they chose something else.
     const who = JSON.stringify([all.title, all.rows.map((r) => r.to)]);
     if (who === this.who && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
-    if (who !== this.who) this.wrong = null;
+    if (who !== this.who) this.wrong = this.asks = null;
     Object.assign(this, { shown: now, who });
     const s = this.state;
     this.frame.sub.textContent = all.title;
@@ -105,6 +109,7 @@ export class Properties {
     const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
     this.frame.last.replaceChildren(...(line ? [line] : []));
     this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
+    this.tail.replaceChildren(...(all.grid ? this.foot(all.grid) : []));
     if (this.next >= 0) this.stops()[this.next]?.focus();
   }
 
@@ -159,6 +164,31 @@ export class Properties {
       h('button', { class: 'ib', title: `Take line ${r.label} out`, onclick: () => run({ remove: true }) }, icon('close', 16)),
     );
     return row;
+  }
+
+  /** What is done with the grid as a whole, under the rows and in sight while they scroll. It goes only after a yes: much stands on it. */
+  foot({ hidden, in_order: ordered, past }) {
+    const again = (asks) => ((this.asks = asks), (this.shown = ''), this.fill());
+    const run = (more) => this.run('grid', [more]);
+    if (this.asks) {
+      return [
+        h('p', { class: 'note', role: 'alert' }, 'Delete the grid? What stands on it stays where it is, but no longer goes along with its lines. Undo brings it back.'),
+        actions([
+          { text: 'Keep it', run: () => again(false) },
+          { text: 'Yes, delete', cls: 'yes', run: () => ((this.asks = false), run({ remove: true })) },
+        ]),
+      ];
+    }
+    const step = (by) => run({ run_past: Math.min(Math.max(past + by, 0), 500) });
+    return [
+      !ordered && actions([{ text: 'Name in order', title: 'Name the lines anew as they stand: 1, 2, 3 across and A, B, C up', run: () => run({ in_order: true }) }]),
+      actions([
+        { text: 'Shorter', title: `The lines run ${past} mm on paper past the last one they cross`, disabled: past <= 0, run: () => step(-LONGER) },
+        { text: 'Longer', title: `The lines run ${past} mm on paper past the last one they cross`, run: () => step(LONGER) },
+        { text: hidden ? 'Show' : 'Hide', title: hidden ? 'Show the grid again' : 'Hide the grid: it stays, and so does what stands on it', run: () => this.run('layer', [{ layer: 'Grid', hidden: !hidden }]) },
+        { text: 'Delete', title: 'Delete the grid: asks first', run: () => again(true) },
+      ]),
+    ].filter(Boolean);
   }
 
   colours(r, said, set) {

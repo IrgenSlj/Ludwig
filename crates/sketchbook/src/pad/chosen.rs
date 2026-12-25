@@ -14,7 +14,8 @@ pub(super) static PROPERTIES: &[Instant] =
 impl Pad {
     /// Whether the building's grid is what the hand is at: chosen, or there while its own command is in hand.
     pub(super) fn on_grid(&self) -> bool {
-        LUDWIG && (self.status.grid || self.tool.look(&self.book).is_some_and(|(_, there)| there))
+        let chosen = self.status.grid && self.book.live_grid().is_some();
+        LUDWIG && (chosen || self.tool.look(&self.book).is_some_and(|(_, there)| there))
     }
 
     /// What is chosen on the sheet, and in 3D where that is `seen`; `None` where nothing is. `alone`: of a solid in several

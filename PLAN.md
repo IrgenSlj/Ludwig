@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: T8; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
+- **Next step: T9; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
   (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the design system's parts in its own order, DS1 to DS11 (V253). Then G8b with LC3, G8, G9, G10, and the order A, B, C
   since V220. The faults X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -50,7 +50,7 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | T5 | Copy by a distance first, `H`, `V` and `C` (V243); the view before (V238) | A copy 3000 to the right by one point and one number. **Built 12-25**: `pad/lock.rs`, `pad/been.rs`, `Move::Keep` and `Move::Back` in `solid-web/src/host.rs`; checks `again.rs`, `zooming.rs`, `host.rs`, `windows.mjs` |
 | T6 | Thickness typed within its range, and more to choose from (V240) | The same number by hand and by call. **Built 12-25**: fifteen sizes in `LayerDef::OFFERED`, any other from 0.07 to 2.11 mm typed; what no pen draws is refused with the range; `apps/pad/listed.js`, the field with its list; checks `properties.rs`, `props.mjs` |
 | T7 | The right button's keys and Space (V246) | Each key shown does something to what is chosen; by two fingers too. **Built 12-25**: `pad/fitting.rs` tries each command and keeps nothing, `apps/pad/fits.js`; checks `fits.rs`, `aside.rs`, `fits.mjs` |
-| T8 | The foot of the grid's window, and names in order (V241, V242) | A grid deleted after a yes leaves every thing where it was; one undo |
+| T8 | The foot of the grid's window, and names in order (V241, V242) | A grid deleted after a yes leaves every thing where it was; one undo. **Built 12-25**: `run_past` and `in_order` in the grid's call, the foot in `apps/pad/properties.js`; checks `grid_chosen.rs`, `grid.mjs` |
 | T9 | The lengths of line and gap, tied or not (V240) | The same in 2D, 3D, print and the exchange file |
 | T10 | Zoom home when none is kept (V238), and the letters beside the keys (V247) | Each choice by hand; the setting holds after a reload |
 | T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |

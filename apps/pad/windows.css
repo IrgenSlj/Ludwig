@@ -103,6 +103,11 @@ body.has-line #ai-key{--n:1}
 #line input::placeholder{color:var(--win-quiet);opacity:1}
 /* The AI window (agent.js): a dot on its key says that a proposal waits. What is proposed is in the colour the drawing shows it in. */
 #ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--pad-paper)}
+/* What is done with the grid as a whole (properties.js). */
+.tail{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px 12px 8px;border-top:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent)}
+.tail:empty{display:none}
+.tail .actions{gap:4px;border:0;padding:0}
+.tail button{padding:0 5px}
 #properties .grid-line{gap:6px}
 #properties .grid-line input{flex:1 1 0;min-width:0}
 #properties .grid-line input:first-child{flex:0 0 64px}

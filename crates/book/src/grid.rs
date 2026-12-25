@@ -141,6 +141,22 @@ impl GridDef {
         (n..).map(|n| name(row, n)).find(|name| !taken(name)).unwrap_or_default()
     }
 
+    /// Whether its lines are named as they stand: 1, 2, 3 across, and A, B, C up.
+    pub fn in_order(&self) -> bool {
+        [Row::Across, Row::Up]
+            .into_iter()
+            .all(|row| self.row(row).iter().enumerate().all(|(n, l)| l.name == name(row, n)))
+    }
+
+    /// Names them so.
+    pub fn name_anew(&mut self) {
+        for row in [Row::Across, Row::Up] {
+            for (n, line) in self.row_mut(row).iter_mut().enumerate() {
+                line.name = name(row, n);
+            }
+        }
+    }
+
     /// Changes one line by its key; its row stays in order.
     pub fn change(&mut self, key: u32, with: impl FnOnce(&mut GridLine)) {
         for row in [Row::Across, Row::Up] {

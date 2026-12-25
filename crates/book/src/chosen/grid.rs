@@ -1,8 +1,8 @@
 //! The building's grid in the properties window (G7, V231): its look, its corner and turn, and each of its lines with its name
 //! and how far it stands after the one before it. What sets them is the grid's own call.
 
-use super::{Chosen, Row, Shared, To, dashes, row, weights};
-use crate::grid::look::{self, HEIGHT};
+use super::{Chosen, Foot, Row, Shared, To, dashes, row, weights};
+use crate::grid::look::{self, HEIGHT, PAST};
 use crate::grid::{GridDef, Row as Lines};
 use crate::inspect::Short;
 use crate::json::{self, Named};
@@ -53,7 +53,8 @@ impl Chosen {
         rows.extend(said("turned", "Turned", short(def.turned), To::Grid));
         lines(def, Lines::Across, ("Across", "across"), &mut rows);
         lines(def, Lines::Up, ("Up", "up"), &mut rows);
-        Some(Self { title: "Grid".into(), places: false, rows, solids: Vec::new(), stays: None })
+        let foot = Foot { hidden: look.hidden, in_order: def.in_order(), past: def.look.past.unwrap_or(PAST) };
+        Some(Self { title: "Grid".into(), places: false, rows, solids: Vec::new(), stays: None, grid: Some(foot) })
     }
 }
 

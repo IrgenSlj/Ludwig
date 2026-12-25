@@ -42,7 +42,9 @@ tells what they differ in. The rules are in `book/src/sift.rs`.
 With Select, a click on a line of the building's grid chooses all of the grid (a second click, where a thing lies on the line).
 The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
 a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
-`after`); `row` with `after` adds the next line. The same shows while the grid's own command is in hand.
+`after`); `row` with `after` adds the next line. At the window's foot: Shorter and Longer (`run_past`: how far the lines run past the last one
+they cross), Hide, Name in order where a line stands out of it (`in_order`), and Delete, which asks once more; the delete key leaves the
+grid and says so. What stood on it stays where it is. The same shows while the grid's own command is in hand.
 By hand its steps go the way the pointer lies, and on that way until the pointer moves; `6000,6000,4500` or `3x6000` lays several in one go.
 
 **The layer commands** go by pointing: what is picked tells the layer, or its name is typed. With something picked they work at once; else they
@@ -51,7 +53,7 @@ what was changed since; `LF` has the others faint and locked instead, on the dra
 one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the list of layers has Alone and Show all.
 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter and the space bar repeat the last command.
-- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. Held, it brings the value keys to the pointer.
+- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. In the pad alone a click at rest starts the last command at once. Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
 - **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call). A number makes Extend run an end on by so much, whatever is there (`longer_by`); 0 is back to what it meets.

@@ -67,6 +67,16 @@ const NAMES: Field = (
     r#"{"type":"number","minimum":1,"maximum":50,"description":"How high the names of the grid's lines are, in mm on paper; 3.5 when left out of a new grid."}"#,
 );
 
+const PAST: Field = (
+    "run_past",
+    r#"{"type":"number","minimum":0,"maximum":500,"description":"How far the grid's lines run past the last one they cross, at the end with the name, in mm on paper; half of it at the other end. 10 when left out of a new grid."}"#,
+);
+
+const IN_ORDER: Field = (
+    "in_order",
+    r#"{"type":"boolean","description":"Names all lines of the grid anew as they stand: 1, 2, 3 across and A, B, C up."}"#,
+);
+
 pub(crate) const COMMAND: Command = Command::new(
     "Lays the building's grid of named lines, or changes it.",
     Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#))
@@ -86,6 +96,8 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::DASH,
         fields::COLOUR,
         NAMES,
+        PAST,
+        IN_ORDER,
         fields::RENAME,
         fields::REMOVE,
     ],
@@ -101,9 +113,10 @@ struct Said {
     remove: bool,
 }
 
-/// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew. `{"grid_line": "B", …}` changes one
-/// line, or adds it with `row` and
-/// `stands`; `{"row": "across", "after": 6000}` adds the next one by itself. `weight`, `dash`, `colour` and `name_height` are the look of all of it. `{"remove": true}` alone takes the grid away.
+/// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew.
+/// `{"grid_line": "B", …}` changes one line, or adds it with `row` and `stands`; `{"row": "across", "after": 6000}` adds the
+/// next one by itself. `weight`, `dash`, `colour`, `name_height` and `run_past` are the look of all of it, and
+/// `{"in_order": true}` names its lines anew. `{"remove": true}` alone takes the grid away.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no grid".into());
@@ -127,10 +140,13 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok((f.opt::<String>("grid_line")?, said, whole))
     };
     let (line, said, (across, up, corner, turned)) = read().map_err(|e: Error| e.to_string())?;
-    let more = |f: Fields| Ok((f.or("alone", false)?, Relayer::read(&f)?, f.opt::<f64>("name_height")?));
-    let (alone, lines, names) = Fields::of(args).and_then(more).map_err(|e| e.to_string())?;
+    let more = |f: Fields| {
+        let sizes = (f.opt::<f64>("name_height")?, f.opt::<f64>("run_past")?);
+        Ok((f.or("alone", false)?, Relayer::read(&f)?, sizes, f.or("in_order", false)?))
+    };
+    let (alone, lines, (names, past), in_order) = Fields::of(args).and_then(more).map_err(|e| e.to_string())?;
     let grid = cx.book.live_grid();
-    let looks = lines != Relayer::default() || names.is_some();
+    let looks = lines != Relayer::default() || names.is_some() || past.is_some() || in_order;
     let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some() || looks;
     let one = said.row.is_some()
         || said.stands.is_some()
@@ -181,6 +197,10 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     def.look = def.look.with(&lines.onto(&def.look.onto(look::layer(cx.book))), &look::layer(cx.book));
     def.look.names = names.or(def.look.names);
+    def.look.past = past.or(def.look.past);
+    if in_order {
+        def.name_anew();
+    }
     match grid {
         Some(grid) => moved(cx, grid, def, alone).map_err(|why| why.words()),
         None => Ok(first(cx, def)),

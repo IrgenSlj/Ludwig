@@ -667,9 +667,10 @@ impl Pad {
     /// Applies a tool's outcome: commits its edits as one step, shows its draft, moves the view.
     fn apply(&mut self, out: Outcome) {
         self.scene.frame(&self.book, &self.sheet, self.tool.framing());
-        if !out.edits.is_empty() && self.commit(out.edits) {
+        let kept = !out.edits.is_empty();
+        if !kept || self.commit(out.edits) {
             // A command that goes on holds its solids itself; the next one starts with none.
-            if self.holds_solids() {
+            if kept && self.holds_solids() {
                 self.picked.clear();
             }
             if let Some(said) = out.said {

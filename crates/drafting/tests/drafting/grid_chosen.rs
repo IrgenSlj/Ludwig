@@ -84,15 +84,40 @@ fn what_the_window_sets_is_one_step_and_the_grid_stays_chosen() {
 }
 
 #[test]
-fn with_the_grid_chosen_delete_takes_it_away_and_undo_brings_it_back() {
+fn delete_leaves_the_grid_to_its_window_and_there_one_undo_brings_it_back() {
     let mut r = rig();
     let drawn = r.drawn().len();
     click(&mut r, 700.0, 250.0);
     r.cmd(r#"{"do":"delete"}"#);
+    assert!(r.pad.book().live_grid().is_some() && r.pad.chrome().status.grid, "a key alone does not take it away");
+    assert!(r.pad.chrome().notice.unwrap().text.contains("foot of its window"));
+    row(&mut r, "grid", r#"[{"remove":true}]"#);
     assert!(r.pad.book().live_grid().is_none() && told(&r).is_none() && !r.pad.chrome().status.grid);
     r.cmd(r#"{"do":"undo"}"#);
     assert!(r.pad.book().live_grid().is_some());
     assert_eq!(r.drawn().len(), drawn, "what is drawn on the sheet stays");
+}
+
+#[test]
+fn the_foot_of_its_window_hides_it_lengthens_it_and_names_its_lines_in_order() {
+    let mut r = rig();
+    click(&mut r, 700.0, 250.0);
+    let foot = |r: &Rig| {
+        let all = r.pad.chosen(false, false).map(|c| ludwig_book::json::to_string(&c)).unwrap();
+        all.split_once(r#""grid":"#).unwrap().1.trim_end_matches('}').to_owned()
+    };
+    assert_eq!(foot(&r), r#"{"hidden":false,"in_order":true,"past":10.0"#);
+    row(&mut r, "grid", r#"[{"run_past":15}]"#);
+    // One more between two takes the next name that is free, until they are named anew.
+    row(&mut r, "grid", r#"[{"grid_line":"4","row":"across","stands":100}]"#);
+    let names =
+        |r: &Rig| r.pad.book().live_grid().unwrap().def.across.iter().map(|l| l.name.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&r), ["1", "4", "2", "3"]);
+    assert_eq!(foot(&r), r#"{"hidden":false,"in_order":false,"past":15.0"#);
+    row(&mut r, "grid", r#"[{"in_order":true}]"#);
+    assert_eq!(names(&r), ["1", "2", "3", "4"]);
+    row(&mut r, "layer", r#"[{"layer":"Grid","hidden":true}]"#);
+    assert_eq!(foot(&r), r#"{"hidden":true,"in_order":true,"past":15.0"#, "its window stays, to show it again");
 }
 
 #[test]

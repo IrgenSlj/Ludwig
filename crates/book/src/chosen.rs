@@ -51,6 +51,18 @@ pub struct Chosen {
     solids: Vec<To>,
     /// What stays as it is, and why.
     stays: Option<String>,
+    /// What the keys at the foot of the grid's window go by.
+    grid: Option<Foot>,
+}
+
+/// The building's grid as a whole.
+struct Foot {
+    /// Its layer is.
+    hidden: bool,
+    /// Its lines are named as they stand.
+    in_order: bool,
+    /// How far they run past the last one they cross, in mm on paper.
+    past: f64,
 }
 
 /// What some of them say: nothing, one thing or several.
@@ -335,7 +347,7 @@ impl Chosen {
             rows.extend(name.map(|r| r.set_by("describe", vec![to.again()])));
         }
         rows.extend(merged(cards));
-        Some(Self { title, places, rows, solids, stays })
+        Some(Self { title, places, rows, solids, stays, grid: None })
     }
 }
 
@@ -373,6 +385,13 @@ impl ToJson for Chosen {
             .field_if(self.places, "places", &true)
             .field("rows", &self.rows)
             .field_if(!self.solids.is_empty(), "solids", &self.solids)
-            .field_if(self.stays.is_some(), "stays", &self.stays);
+            .field_if(self.stays.is_some(), "stays", &self.stays)
+            .field_if(self.grid.is_some(), "grid", &self.grid);
+    }
+}
+
+impl ToJson for Foot {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("hidden", &self.hidden).field("in_order", &self.in_order).field("past", &self.past);
     }
 }

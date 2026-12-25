@@ -3,7 +3,7 @@
 //!
 //! Every page carries this, so it is plain loops.
 
-use super::look::{self, HEIGHT};
+use super::look::{self, HEIGHT, PAST};
 use super::{Grid, GridDef, GridLine, Row};
 use crate::beside::Made;
 use crate::frame::{AXIS_TOL, Frame};
@@ -22,8 +22,6 @@ use ludwig_plane::{letter, path};
 /// The layer the grid has its look from, and is hidden with.
 pub const LAYER: &str = "Grid";
 
-/// How far a line runs past the last one it crosses, at its plain end and at the one with its name, in mm on paper.
-const PAST: [f64; 2] = [5.0, 10.0];
 /// The circle round a name of the usual height, in mm on paper.
 const RADIUS: f64 = 4.0;
 /// How long the lines are when there is no row across them, in mm in the model.
@@ -191,6 +189,8 @@ struct Lines {
     colour: Option<Colour>,
     /// How high a name is lettered, in mm on paper.
     names: f64,
+    /// How far a line runs past at the end with its name, in mm on paper.
+    past: f64,
 }
 
 impl Lines {
@@ -200,11 +200,11 @@ impl Lines {
         let on = book.layer_named(LAYER, None).map(|l| Layered { layer: l.id(), own });
         let def = look.onto(look::layer(book));
         let (size, dash, colour) = (def.size(Medium::TechnicalPen), def.dash, def.colour);
-        let names = look.names.unwrap_or(HEIGHT);
+        let (names, past) = (look.names.unwrap_or(HEIGHT), look.past.unwrap_or(PAST));
         // One that looks different has another state.
         let tint = colour.map_or(-1.0, |c| f64::from(c.0));
-        let made = Made::new("grid", &[n, f64::from(def.weight), f64::from(dash as u8), tint, names]);
-        Self { made, n, on, size, dash, colour, names }
+        let made = Made::new("grid", &[n, f64::from(def.weight), f64::from(dash as u8), tint, names, past]);
+        Self { made, n, on, size, dash, colour, names, past }
     }
 
     /// One of its marks, in its look; a `line` alone has the dash.
@@ -224,7 +224,7 @@ impl Lines {
             return;
         }
         let way = way * (self.n / long);
-        let (from, to) = (from - way * PAST[0], to + way * PAST[1]);
+        let (from, to) = (from - way * (self.past / 2.0), to + way * self.past);
         let radius = RADIUS * self.names / HEIGHT;
         let middle = to + way * radius;
         // An item that lies elsewhere has another state.
