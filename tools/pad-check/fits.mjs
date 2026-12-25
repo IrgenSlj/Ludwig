@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { on, ready, served, solid, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -29,17 +29,6 @@ const place = (at) => {
 const row = (id) => {
   const r = document.querySelector(`#fits [data-run="${id}"]`).getBoundingClientRect();
   return [r.left + r.width / 2, r.top + r.height / 2];
-};
-/** A point of the 3D view on a solid. */
-const solid = () => {
-  const { solids } = window.pad;
-  if (!solids.x || !solids.eye) return null;
-  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
-  solids.x.solid_look(solids.eye.n);
-  for (let y = 10; y < height; y += 10) {
-    for (let x = 10; x < width; x += 10) if (solids.x.solid_pick(x, y)) return [left + x + 3, top + y + 3];
-  }
-  return null;
 };
 
 try {

@@ -3,7 +3,7 @@
 // the view.
 
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { on, ready, served, solid, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -23,19 +23,10 @@ const place = (at) => {
   const { left, top } = document.getElementById('pad').getBoundingClientRect();
   return [left + a * at[0] + c * at[1] + e, top + b * at[0] + d * at[1] + f];
 };
-/** Two points of the 3D view: one on a solid, and one beside them all. */
-const solid = () => {
-  const { solids } = window.pad;
-  if (!solids.x || !solids.eye) return null;
-  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
-  solids.x.solid_look(solids.eye.n);
-  for (let y = 10; y < height; y += 10) {
-    for (let x = 10; x < width; x += 10) {
-      const inside = [[0, 0], [8, 0], [0, 8], [-8, 0], [0, -8]].every(([u, v]) => solids.x.solid_pick(x + u, y + v));
-      if (inside) return [[left + x, top + y], [left + width / 2, top + 30]];
-    }
-  }
-  return null;
+/** A point of the 3D view beside every solid. */
+const aside = () => {
+  const { left, top, width } = window.pad.solids.eye.el.getBoundingClientRect();
+  return [left + width / 2, top + 30];
 };
 
 try {
@@ -86,7 +77,8 @@ try {
   await on(tab, send, { do: 'mode', mode: '3d' });
   await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'pointer: 3D shows the block');
   await on(tab, () => window.pad.solids.keys.zoom_all());
-  const [on3, beside] = await until(tab, solid, Boolean, 'pointer: the block is in sight');
+  const on3 = await until(tab, solid, Boolean, 'pointer: the block is in sight');
+  const beside = await on(tab, aside);
   await sees(beside, 'arrow', 'in 3D it is an arrow too');
   await sees(on3, 'arrow blue', 'and blue over a solid');
   await run('move');

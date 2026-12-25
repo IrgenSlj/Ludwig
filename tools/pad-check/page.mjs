@@ -99,6 +99,19 @@ export const until = async (tab, f, is, what, ...args) => {
   return got;
 };
 
+/** A point of the screen well inside a solid of the 3D view, 8 px from its edges; none where no solid is in sight yet. */
+export const solid = () => {
+  const { solids } = window.pad;
+  if (!solids.x || !solids.eye) return null;
+  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
+  solids.x.solid_look(solids.eye.n);
+  for (let y = 10; y < height; y += 10) {
+    for (let x = 10; x < width; x += 10) {
+      if ([[0, 0], [8, 0], [0, 8], [-8, 0], [0, -8]].every(([u, v]) => solids.x.solid_pick(x + u, y + v))) return [left + x, top + y];
+    }
+  }
+  return null;
+};
 /** A point of the screen where the post of this place is under the pointer. */
 export const post = (place) => {
   const { solids } = window.pad;
