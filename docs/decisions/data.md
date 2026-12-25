@@ -3,6 +3,17 @@
 A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A step that leaves a part without a solid (V229, 2026-12-25)
+
+- **Decision:** a program's step is tried on the engine while it is still a proposal (`Pad::unbuilt`); if a part has a solid now and would have none,
+  the step is refused with the reason. The hand's step is kept and the page says what was lost.
+- **Why:** a program reads only the answer, and "ok" was false. A person sees the 3D, and may be half way through a change of an outline.
+- **Rejected:** a warning in the answer (a model passes over it, and the book is saved by then); refusing the hand as well (an outline
+  often makes no solid between two moves of its points).
+- **Costs:** the parts are made once more for each step that touches one; only what changed is made anew. While the page still loads its engine a step
+  is accepted with a note that it was not tried.
+- **Would reverse:** a book so large that the trial is felt; then the trial covers the parts in reach alone.
+
 ## The building's grid is a record of the project (V228, 2026-12-25)
 
 - **Decision:** one live grid in a book, beside its levels: a corner, an angle, and two rows of named lines. Each line has a key that is never given

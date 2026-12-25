@@ -10,7 +10,7 @@ use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetId};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
-use crate::section::{self, Cut, Loop};
+use crate::section::{self, Built, Cut, Left, Loop};
 use ludwig_material::catalogue::Material;
 use ludwig_plane::path;
 use std::collections::{HashMap, HashSet};
@@ -61,9 +61,15 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
     true
 }
 
-/// Brings a book's sections up to its parts after a change. A host with an engine gives a session one, so the change and
-/// what follows from it are one step and one revision.
-pub type Follower = Box<dyn FnMut(&mut Book, &mut History, Stamp) -> Followed>;
+/// The engine a host gives a session. It brings the book's sections up to its parts after a change, so the change and what
+/// follows from it are one step and one revision, and it says of a book which parts it has no solid for.
+pub struct Follower {
+    ask: Ask,
+    uncut: Vec<(SheetId, String)>,
+}
+
+/// What the engine says of a book; nothing while it cannot answer.
+type Ask = Box<dyn FnMut(&Book) -> Option<Built>>;
 
 /// What a [`Follower`] did.
 #[derive(Default)]
@@ -73,25 +79,33 @@ pub struct Followed {
     pub notice: Option<String>,
 }
 
-/// The follower that has the sections cut by `cut`, which gives nothing while it cannot answer; it is asked only when the
-/// book has a section.
-pub fn follower(mut cut: impl FnMut(&Book) -> Option<Vec<Cut>> + 'static) -> Follower {
-    let mut uncut: Vec<(SheetId, String)> = Vec::new();
-    Box::new(move |book, history, stamp| {
+/// The follower whose engine is `ask`.
+pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book) -> Option<B> + 'static) -> Follower {
+    Follower { ask: Box::new(move |book| ask(book).map(Into::into)), uncut: Vec::new() }
+}
+
+impl Follower {
+    /// The parts of `book` that have no solid; `None` while the engine cannot answer.
+    pub fn left(&mut self, book: &Book) -> Option<Vec<Left>> {
+        (self.ask)(book).map(|built| built.left)
+    }
+
+    /// Brings the sections up to the parts; the engine is asked only when the book has one.
+    pub fn follow(&mut self, book: &mut Book, history: &mut History, stamp: Stamp) -> Followed {
         if section::views(book).next().is_none() {
             return Followed::default();
         }
-        let Some(cuts) = cut(book) else { return Followed::default() };
+        let Some(Built { cuts, .. }) = (self.ask)(book) else { return Followed::default() };
         let changed = recut(book, history, &cuts, stamp);
-        let was = std::mem::take(&mut uncut);
-        uncut.extend(cuts.into_iter().filter_map(|c| {
+        let was = std::mem::take(&mut self.uncut);
+        self.uncut.extend(cuts.into_iter().filter_map(|c| {
             let left = if c.loops.is_empty() { "is empty" } else { "shows only its cut" };
             Some((c.sheet, format!("{left}: {}", c.why?)))
         }));
-        let new = uncut.iter().find(|now| !was.contains(now));
+        let new = self.uncut.iter().find(|now| !was.contains(now));
         let name = |id: &SheetId| book.sheet(id).map_or("", |s| &s.head.name).to_owned();
         Followed { changed, notice: new.map(|(id, why)| format!("{} {why}", name(id))) }
-    })
+    }
 }
 
 /// How a line is drawn at first.

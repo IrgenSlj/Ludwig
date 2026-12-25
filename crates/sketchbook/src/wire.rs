@@ -66,6 +66,7 @@ use ludwig_book::figures;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::model::{PartId, PlaceId};
 use ludwig_book::paint::{Geom, Part};
+use ludwig_book::section::Built;
 use ludwig_book::within::Within;
 use ludwig_plane::curve::Curve;
 
@@ -522,12 +523,12 @@ impl Bridge {
         self.put(text.as_bytes())
     }
 
-    /// Has the sections cut by `ask`: the least of the book in, the cuts out ([`ludwig_book::section::Cut`]), both as JSON;
+    /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
     /// `None` while nobody can answer.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
         self.pad.follow_with(edit::follower(move |book| {
             let answer = ask(book.of_parts().to_json().as_bytes())?;
-            json::from_str(std::str::from_utf8(&answer).ok()?).ok()
+            json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()
         }));
         self
     }

@@ -6,6 +6,7 @@ mod draft_agent;
 mod draft_mcp;
 mod draft_open;
 mod engine_occt;
+mod no_solid;
 mod odd_input;
 mod step_occt;
 mod turns_occt;

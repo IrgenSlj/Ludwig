@@ -475,3 +475,42 @@ fn the_cli_makes_a_book_and_runs_one_command_on_it() {
     assert!(gone.contains("a person has to say yes"), "{gone}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The command line takes a row's arguments as an agent's call does: a field the row does not know was passed over before
+/// 2026-12-25, so a line asked to be copied was moved.
+#[test]
+fn a_call_with_a_field_the_row_does_not_know_is_refused() {
+    let book = std::env::temp_dir().join(format!("ludwig-stray-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&book);
+    let path = book.to_str().unwrap();
+    assert!(run(&["new", path], "").status.success());
+    let made = json(&["call", path, "line", r#"{"refs": [[0, 0], [100, 0]]}"#], "");
+    let line = made["made"][0]["id"].as_str().unwrap();
+    let before = std::fs::read(&book).unwrap();
+    let copy = format!(r#"{{"items": ["{line}"], "base": [0, 0], "target": [10, 0], "copy": true}}"#);
+    let first = r#"{"refs": [[0, 50], [100, 50]]}"#;
+    let then = format!(r#"[{{"row": "move", "args": {copy}}}]"#);
+    for (args, at) in [
+        (vec!["call", path, "move", &copy], "args.copy"),
+        (vec!["call", path, "line", first, "--then", &then], "then[0].args.copy"),
+    ] {
+        let out = run(&args, "");
+        let said = String::from_utf8(out.stderr).unwrap();
+        assert!(!out.status.success() && said.contains(&format!("unknown argument `{at}`")), "{said}");
+        assert!(std::fs::read(&book).unwrap() == before, "nothing is saved");
+    }
+}
+
+/// An answer too long to read tells the first and how many there are; it is no reason to refuse the step.
+#[test]
+fn a_call_that_makes_a_thousand_things_is_answered_in_short() {
+    let book = std::env::temp_dir().join(format!("ludwig-many-{}.json", std::process::id()));
+    let _ = std::fs::remove_file(&book);
+    let path = book.to_str().unwrap();
+    assert!(run(&["new", path], "").status.success());
+    let made = json(&["call", path, "circle", r#"{"center": [0, 0], "radius": 5}"#], "");
+    let circle = made["made"][0]["id"].as_str().unwrap();
+    let array = format!(r#"{{"items": ["{circle}"], "columns": 40, "rows": 40, "spacing": [20, 20]}}"#);
+    let made = json(&["call", path, "array", &array], "");
+    assert_eq!((made["made"].as_array().unwrap().len(), &made["made_count"]), (200, &serde_json::json!(1599)));
+}

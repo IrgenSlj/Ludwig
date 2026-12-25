@@ -10,7 +10,7 @@ use ludwig_book::model::{
     Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, PlaceId, SheetId, SheetKind, With,
 };
 use ludwig_book::placed::Seen;
-use ludwig_book::section::{Cut, Shows};
+use ludwig_book::section::{Built, Shows};
 use ludwig_book::{Point2, Point3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
@@ -370,7 +370,7 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     edit(&mut book, vec![Edit::AddView { id: id.clone(), name: "Section 1".into(), frame: level, shows }]);
     let cut = |host: &mut Host, book: &Book| {
         let text = host.cut(book.of_parts().to_json().as_bytes()).unwrap().to_owned();
-        ludwig_book::json::from_str::<Vec<Cut>>(&text).unwrap()
+        ludwig_book::json::from_str::<Built>(&text).unwrap().cuts
     };
     let first = cut(&mut host, &book);
     assert_eq!((first.len(), &first[0].sheet, first[0].loops.len()), (1, &id, 4), "two rings in two places");

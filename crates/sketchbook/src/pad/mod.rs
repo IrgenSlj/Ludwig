@@ -692,9 +692,28 @@ impl Pad {
         self.finish_call()
     }
 
+    /// Why `to` cannot stand in the book's place: a part of it has no solid that has one now. What the engine leaves open is
+    /// a note: a part that had none before, or that it is not there yet to answer.
+    fn unbuilt(&mut self, to: &Book) -> Result<Option<String>, String> {
+        // As text, for which the code is there already.
+        let made_from = |book: &Book| book.of_parts().to_json();
+        let asks = |_: &&mut Follower| !to.parts.is_empty() && made_from(to) != made_from(&self.book);
+        let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(None) };
+        let Some(now) = engine.left(to) else {
+            return Ok(Some("not tried as a solid yet: the engine is still loading".into()));
+        };
+        let Some(first) = now.first() else { return Ok(None) };
+        let was = engine.left(&self.book).unwrap_or_default();
+        match now.iter().find(|l| !was.iter().any(|w| w.part == l.part)) {
+            Some(new) => Err(new.why.clone()),
+            None => Ok(Some(format!("still without a solid, {}", first.why))),
+        }
+    }
+
     fn cut_again(&mut self, stamp: Stamp) -> bool {
-        let Some(follow) = &mut self.follower else { return false };
-        let done = follow(&mut self.book, &mut self.history, stamp);
+        // The pad alone has no engine: so its module leaves the code of the sections out.
+        let Some(follow) = self.follower.as_mut().filter(|_| catalogue::LUDWIG) else { return false };
+        let done = follow.follow(&mut self.book, &mut self.history, stamp);
         if let Some(why) = done.notice {
             self.refuse(why);
         }

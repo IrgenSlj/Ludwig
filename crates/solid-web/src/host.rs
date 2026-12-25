@@ -160,12 +160,12 @@ impl Host {
         Ok(json::to_string(&Report { host: self, anew }))
     }
 
-    /// The sections of the book in `text`, cut, as JSON (`ludwig_book::section::Cut`). The same book again gives the same
+    /// The sections of the book in `text`, cut, and its parts that have no solid, as JSON (`ludwig_book::section::Built`). The same book again gives the same
     /// answer at once.
     pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
         if self.cut.0 != text {
             self.read(text)?;
-            self.cut = (text.to_vec(), json::to_string(&self.solids.cuts(&self.book)));
+            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book)));
         }
         Ok(&self.cut.1)
     }

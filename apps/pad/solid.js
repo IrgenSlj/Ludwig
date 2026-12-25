@@ -342,6 +342,10 @@ export class Solids {
     if (len & REFUSED) return this.say(`The solids did not follow: ${new TextDecoder().decode(this.bytes(len & 0x7fffffff))}`);
     const { parts, views, labels } = this.json(len);
     this.labels = labels;
+    // A part that has just lost its solid, or never got one: its list says so too, but only when it is open.
+    const known = (r) => this.rows.some((was) => was.id === r.id && was.refused);
+    const lost = !this.anew && parts.find((r) => r.refused && !known(r));
+    if (lost) this.say(`No solid: ${lost.why}`);
     this.rows = parts;
     const names = views.join('\n') !== this.names.join('\n');
     this.names = views;

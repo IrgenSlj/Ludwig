@@ -432,11 +432,16 @@ impl Table {
         let row = a.text("row")?.ok_or_else(|| bad(format!("`{at}row`: required")))?;
         let args = a.0.get("args").filter(|v| v.is_object());
         let args = args.ok_or_else(|| bad(format!("`{at}args`: required, an object")))?;
-        if let Some(schema) = self.args_of(row) {
-            check::check_at(Some(&self.parts), &schema, args, &format!("{at}args"))
-                .map_err(|why| bad(self.way_on(row, args, why)))?;
-        }
+        self.fits(row, args, at)?;
         Ok((row, args))
+    }
+
+    /// Whether `args` are what `row` takes, each field known and of its kind; `at` is where they stand in the call. Every host
+    /// asks it before a row runs, as a row itself passes over a field it does not know.
+    pub fn fits(&self, row: &str, args: &Value, at: &str) -> Result<(), Refusal> {
+        let Some(schema) = self.args_of(row) else { return Ok(()) };
+        check::check_at(Some(&self.parts), &schema, args, &format!("{at}args"))
+            .map_err(|why| bad(self.way_on(row, args, why)))
     }
 
     /// A field that `row` does not take is told with those it does.

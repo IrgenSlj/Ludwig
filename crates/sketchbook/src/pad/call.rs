@@ -363,6 +363,9 @@ impl Pad {
         let (mut copy, mut history) = (self.book.clone(), History::default());
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
+        if LUDWIG {
+            notes.extend(self.unbuilt(&copy).map_err(|why| PadError::Call(format!("no solid comes of it. {why}")))?);
+        }
         if LUDWIG && let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
             notes.push(format!("flat, where most outlines here make solids ({names}): extrude makes it one"));
         }

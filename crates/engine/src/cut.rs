@@ -3,7 +3,7 @@
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::Book;
-use ludwig_book::section::{Cut, Loop, views};
+use ludwig_book::section::{Built, Cut, Left, Loop, views};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
 use ludwig_math::tol::Tol;
@@ -21,11 +21,19 @@ pub fn follower(kernel: Box<dyn KernelAdapter>) -> Follower {
     let mut solids = Solids::new(kernel);
     edit::follower(move |book| {
         solids.follow(book);
-        Some(solids.cuts(book))
+        Some(solids.built(book))
     })
 }
 
 impl Solids {
+    /// What this engine says of `book` as of the last [`Solids::follow`]: its views, and the parts with no solid.
+    pub fn built(&mut self, book: &Book) -> Built {
+        let left = |(part, made): &(_, Result<_, Refusal>)| {
+            Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
+        };
+        Built { left: self.parts().iter().filter_map(left).collect(), cuts: self.cuts(book) }
+    }
+
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
     pub fn cuts(&mut self, book: &Book) -> Vec<Cut> {
         let all = views(book).map(|(sheet, frame, shows)| {

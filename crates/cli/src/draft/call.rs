@@ -4,6 +4,7 @@
 use super::book::{pad, with_book};
 use super::disk::encode;
 use ludwig_agent::port::{Document, Proposed, Query, Refusal, Scope};
+use ludwig_agent::tools::Table;
 use ludwig_book::file::File;
 use ludwig_local::saved_file::{OpenedFile, SaveError};
 use serde_json::{Value, json};
@@ -105,6 +106,12 @@ pub fn run(args: &[String]) -> Result<(), String> {
         let row = doc.rows().into_iter().find(|r| r.id == asked.row).ok_or_else(|| {
             format!("no row {:?}: ludwig draft capabilities lists them, each with an example", asked.row)
         })?;
+        let table = Table::new(&ludwig_drafting::ARGUMENTS);
+        table.fits(row.id, &asked.args, "").map_err(said)?;
+        for (i, step) in asked.then.as_array().into_iter().flatten().enumerate() {
+            let (id, args) = (step["id"].as_str().unwrap_or_default(), step.get("args").unwrap_or(&Value::Null));
+            table.fits(id, args, &format!("then[{i}].")).map_err(said)?;
+        }
         if let Some(sheet) = &asked.sheet {
             doc.open(sheet).map_err(said)?;
         }

@@ -172,7 +172,7 @@ fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
         host.borrow().0.then(|| cut(book))
     }));
     widen(&mut r, 1100.0);
-    assert_eq!(asked.borrow().1, 0, "no section, no question");
+    assert_eq!(asked.borrow().1, 1, "a program's step on a solid is tried, and with no section nothing more is asked");
     call(&mut r, r#"{"from":[0,700],"to":[1200,700]}"#).unwrap();
     assert_eq!(bar(&r), Some(1100.0), "filled as it is made");
 

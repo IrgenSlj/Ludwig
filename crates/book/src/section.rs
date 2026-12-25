@@ -197,6 +197,52 @@ impl FromJson for Cut {
     }
 }
 
+/// What an engine says of a book: its views, cut, and each part it has no solid for.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Built {
+    pub cuts: Vec<Cut>,
+    pub left: Vec<Left>,
+}
+
+/// A part that is in the book and stands nowhere, and why.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Left {
+    pub part: PartId,
+    pub why: String,
+}
+
+impl From<Vec<Cut>> for Built {
+    fn from(cuts: Vec<Cut>) -> Self {
+        Self { cuts, left: Vec::new() }
+    }
+}
+
+impl ToJson for Built {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left);
+    }
+}
+
+impl FromJson for Built {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { cuts: f.req("cuts")?, left: f.or("left", Vec::new())? })
+    }
+}
+
+impl ToJson for Left {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("part", &self.part.0).field("why", &self.why);
+    }
+}
+
+impl FromJson for Left {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { part: PartId(f.req("part")?), why: f.req("why")? })
+    }
+}
+
 impl ToJson for Loop {
     fn write(&self, out: &mut Out) {
         out.obj().field("part", &self.part.0).field("place", &self.place).field("line", &body(&self.path));

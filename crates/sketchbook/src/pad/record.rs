@@ -9,6 +9,9 @@ use ludwig_book::model::{Body, Definition, ItemId, PartId, Place, SheetId};
 
 /// How many new solids are told one by one, as many as the places of one that are, and in short how many items.
 const TOLD: usize = 8;
+/// How many items an answer in short names at all. Past that it gives their count, and a look at the sheet names the rest: an
+/// array of a thousand is no reason to refuse it for the length of its answer.
+const NAMED: usize = 200;
 
 /// The base, the proposal's id, what it makes, and what it changes and removes where it does.
 impl ToJson for Proposal {
@@ -28,7 +31,7 @@ impl ToJson for Proposal {
         }
         let made: Vec<Made> = self.made().map(|(id, b)| Made(id, b)).collect();
         let changed: Vec<Changed> = self.changed.iter().map(|c| Changed(&c.id, &c.body, &c.place)).collect();
-        self.record(out, &made, &changed);
+        self.record(out, &made, &changed, usize::MAX);
     }
 }
 
@@ -48,7 +51,7 @@ impl ToJson for InShort<'_> {
         let changed = all.iter().filter(|c| !made.iter().any(|m| *m.id == c.id)).enumerate();
         let changed =
             changed.map(|(n, c)| Said { id: &c.id, now: (n < TOLD).then_some((&c.body, c.place)), was: c.was });
-        self.0.record(out, &made, &changed.collect::<Vec<_>>());
+        self.0.record(out, &made, &changed.collect::<Vec<_>>(), NAMED);
     }
 }
 
@@ -91,7 +94,8 @@ impl ToJson for Figure<'_> {
 }
 
 impl Proposal {
-    fn record<M: ToJson, C: ToJson>(&self, out: &mut Out, made: &[M], changed: &[C]) {
+    fn record<M: ToJson, C: ToJson>(&self, out: &mut Out, made: &[M], changed: &[C], most: usize) {
+        let of = |all: usize| all.min(most);
         let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name, self.items_on(id))).collect();
         let parts: Vec<Solid> = self.parts().map(|(id, def)| Solid(id, def)).take(TOLD).collect();
         let part_count = self.parts().count();
@@ -101,14 +105,17 @@ impl Proposal {
         out.obj()
             .field("base", &self.base)
             .field("proposal", &self.id)
-            .field("made", &made)
+            .field("made", &&made[..of(made.len())])
+            .field_if(made.len() > most, "made_count", &made.len())
             .field_if(!figures.is_empty(), "figures", &figures)
             .field_if(!parts.is_empty(), "parts", &parts)
             .field_if(part_count > TOLD, "part_count", &part_count)
             .field_if(!reset.is_empty(), "changed_parts", &reset)
             .field_if(reset_count > TOLD, "changed_part_count", &reset_count)
-            .field_if(!changed.is_empty(), "changed", &changed)
-            .field_if(!removed.is_empty(), "removed", &removed)
+            .field_if(!changed.is_empty(), "changed", &&changed[..of(changed.len())])
+            .field_if(changed.len() > most, "changed_count", &changed.len())
+            .field_if(!removed.is_empty(), "removed", &&removed[..of(removed.len())])
+            .field_if(removed.len() > most, "removed_count", &removed.len())
             .field_if(self.deletes(), "deletes", &true)
             .field_if(self.paper.is_some(), "paper", &self.paper)
             .field_if(!self.reach.is_empty(), "reach", &self.reach)
