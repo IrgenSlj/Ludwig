@@ -110,6 +110,21 @@ fn layers_come_back_as_they_went_out() {
     assert!(looks[3].0 > 50 && looks[3].2.is_none(), "{:?}", looks[3]);
 }
 
+/// A dash with lengths of its own (V240) has a line type of its own, on a layer and on a line alone, and comes back.
+#[test]
+fn the_lengths_of_a_dash_come_back_as_they_went_out() {
+    let long = Dash::DashDot.with([20.0, 4.5]).unwrap();
+    let wide = Dash::Dotted.with([0.0, 7.0]).unwrap();
+    let layers = [LayerDef { dash: long, ..def("Axes", 18) }];
+    let items = [(Some(0), worn(&layers[0])), (Some(0), Pen { dash: wide, ..worn(&layers[0]) })];
+    let (_, text) = written(&book(&layers, &items), "figure");
+    let types: Vec<_> = records(&text).iter().filter(|r| r.0 == "LTYPE").map(|r| all(r, 2)[0].to_owned()).collect();
+    assert!(types.ends_with(&["DOTTED-0-700".into(), "DASHDOT-2000-450".into()]), "{types:?}");
+    let back = read(&text, None).unwrap();
+    assert_eq!(back.layers[0].dash, long);
+    assert_eq!(back.items.iter().map(|i| i.dash).collect::<Vec<_>>(), [long, wide]);
+}
+
 /// The format's names are one in any case and lack some signs, the windows' layer is never printed, and what is on no
 /// layer has names of its own.
 #[test]

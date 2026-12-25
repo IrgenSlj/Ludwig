@@ -92,6 +92,29 @@ try {
     return [r.x + r.width / 2, r.y + r.height / 2];
   })));
   await until(tab, rows, (t) => t.includes('Thickness: 0.35'), 'props: a press takes one');
+  // A broken line's own lengths, in mm: tied, one takes the other along (V240).
+  await on(tab, pressed, 'Line', 'Dashed');
+  const lengths = () => [...document.querySelectorAll('#properties .lengths input[type=text]')].map((i) => i.value).join();
+  const write = async (name, text) => {
+    await on(tab, (name) => {
+      const input = document.querySelector(`#properties input[aria-label="Length of a ${name}, mm"]`);
+      input.focus();
+      input.select();
+    }, name);
+    await tab.type(text);
+    await tab.key('Enter');
+  };
+  await until(tab, lengths, (t) => t === '2.1,1.4', 'props: a dashed line tells how long its line and gap are');
+  await write('line', '4,2');
+  await until(tab, lengths, (t) => t === '4.2,2.8', 'props: tied, the gap grows with the line');
+  await on(tab, () => document.querySelector('#properties .tie input').click());
+  await write('gap', '1.4');
+  await until(tab, lengths, (t) => t === '4.2,1.4', 'props: not tied, one changes alone');
+  await shot(tab, 'SHOT_LENGTHS');
+  await write('gap', '0.2');
+  await until(tab, () => document.querySelector('#properties .wrong.lengths + [role=alert]')?.textContent, (t) => t?.includes('longer than the line is wide'), 'props: a gap that would close is refused, with why');
+  await on(tab, pressed, 'Line', 'Solid');
+  await until(tab, lengths, (t) => t === '', 'props: a solid line has none');
   // Both, by a window over them from the right.
   await on(tab, send, { do: 'cancel' });
   const both = () => tab.drag([at[1][0] + 50, at[1][1] - 40], [at[0][0] - 50, at[0][1] + 40]);
@@ -116,6 +139,8 @@ try {
   await on(tab, send, { do: 'ai', open: false });
   await tab.size(390, 780);
   await until(tab, rows, (t) => t?.startsWith('2 lines'), 'props: on a narrow screen it is there');
+  // Its width slides over from the wide one: it is measured where it comes to rest.
+  await until(tab, () => document.getElementById('properties').getAnimations({ subtree: true }).length, (n) => n === 0, 'props: it comes to rest');
   const [narrow, line] = [await on(tab, box, 'properties'), await on(tab, box, 'line')];
   check(narrow.left >= 0 && narrow.right <= 390, `props: inside a narrow screen: ${JSON.stringify(narrow)}`);
   check(line.bottom === 0 || narrow.bottom <= line.top, `props: over the line: ${JSON.stringify([narrow, line])}`);

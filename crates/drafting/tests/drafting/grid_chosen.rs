@@ -120,6 +120,28 @@ fn the_foot_of_its_window_hides_it_lengthens_it_and_names_its_lines_in_order() {
     assert_eq!(foot(&r), r#"{"hidden":true,"in_order":true,"past":15.0"#, "its window stays, to show it again");
 }
 
+/// How long its lines and gaps are (V240): told in line widths, set with the dash, and drawn so.
+#[test]
+fn the_lengths_of_its_line_and_gap_are_told_and_set() {
+    let mut r = rig();
+    click(&mut r, 700.0, 250.0);
+    let lengths = |r: &Rig| {
+        let all = json::parse(&json::to_string(&r.pad.chosen(false, false).unwrap())).unwrap();
+        let rows = all.get("rows").and_then(Value::as_array).unwrap();
+        let line = rows.iter().find(|v| v.get("field").and_then(Value::as_str) == Some("dash")).unwrap();
+        let all = line.get("lengths").and_then(Value::as_array)?;
+        Some(all.iter().filter_map(Value::as_f64).collect::<Vec<_>>())
+    };
+    assert_eq!(lengths(&r), Some(vec![8.0, 3.0]));
+    row(&mut r, "grid", r#"[{"dash":"dash_dot 16 6"}]"#);
+    assert_eq!(lengths(&r), Some(vec![16.0, 6.0]));
+    assert!(told(&r).unwrap().contains("Line: dash_dot |"), "it is of the same kind");
+    let text = json::to_string(r.pad.book().live_grid().unwrap());
+    assert!(text.contains(r#""dash":"dash_dot 16 6""#), "{text}");
+    row(&mut r, "grid", r#"[{"dash":"solid"}]"#);
+    assert_eq!(lengths(&r), None);
+}
+
 #[test]
 fn the_window_tells_the_grid_while_its_own_command_is_in_hand() {
     let mut r = rig();

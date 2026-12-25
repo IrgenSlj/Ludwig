@@ -5,7 +5,7 @@
 use crate::card::capital;
 use crate::chosen::{filled, inked, kind, many};
 use crate::facts::Fact;
-use crate::json::{Error, FromJson, Named, Obj, Out, ToJson, Value};
+use crate::json::{Error, FromJson, Obj, Out, ToJson, Value};
 use crate::layer;
 use crate::model::{Book, Item, Part, PartPlace, Sheet};
 

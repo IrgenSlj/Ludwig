@@ -85,7 +85,8 @@ const NONE = 'No outline';
 const SWAP = 'Swap fill and outline (X)';
 
 function current(c, s) {
-  if (c === 'size' || c === 'dash') return s.style.pen[c];
+  if (c === 'size') return s.style.pen.size;
+  if (c === 'dash') return s.style.pen.dash?.split(' ')[0];
   if (c === 'pattern' || c === 'material' || c === 'radius' || c === 'craft' || c === 'glow') return s.style[c];
   if (c === 'colour') return s.style.pen.colour || 'medium';
   if (c === 'opacity') return String(s.style.pen.opacity ?? 1);

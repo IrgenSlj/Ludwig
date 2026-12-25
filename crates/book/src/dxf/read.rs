@@ -15,7 +15,7 @@ mod words;
 
 pub use super::drawing::{Answers, Ask, Block, Drawing, Drawn};
 
-use super::colours;
+use super::{colours, own_type};
 use crate::json::decimal;
 use crate::keyed::Keyed;
 use crate::layer::LayerDef;
@@ -132,7 +132,10 @@ fn weighed(text: &str, unit: Option<f64>, weights: &Weights, keep: bool) -> Resu
 
     let tables = section("TABLES");
     let mut types: Keyed<&str, Dash> = Keyed::new();
-    types.extend(tables.iter().filter(|r| r.kind() == "LTYPE").filter_map(|r| Some((r.text(2)?, dash(r)))));
+    types.extend(tables.iter().filter(|r| r.kind() == "LTYPE").filter_map(|r| {
+        let name = r.text(2)?;
+        Some((name, own_type(name).unwrap_or_else(|| dash(r))))
+    }));
     let layer = |r: &Record| Layer {
         frozen: r.int(70) & 1 != 0,
         off: r.int(62) < 0,

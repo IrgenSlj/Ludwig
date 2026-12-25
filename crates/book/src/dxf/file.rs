@@ -77,6 +77,8 @@ pub(super) struct Out {
     windows: u32,
     /// Whether it has a line without end, whose layer other files do not have.
     pub endless: bool,
+    /// The dashes with lengths of their own that a line of it has.
+    pub own: Vec<Dash>,
     pub layers: Vec<FileLayer>,
     /// The blocks, each written whole before the copy that first names it.
     pub blocks: Vec<Block>,
@@ -99,6 +101,7 @@ impl Out {
             paper: false,
             windows: 1,
             endless: false,
+            own: Vec::new(),
             layers,
             blocks: Vec::new(),
             within: None,
@@ -107,7 +110,8 @@ impl Out {
 
     /// The whole file round what is drawn; a dash is `scale` times its length on paper.
     pub fn finish(self, paper: &Paper, scale: f64) -> Vec<u8> {
-        let mut out = Out { next: TABLES, blocks: self.blocks, endless: self.endless, ..Out::new(self.layers) };
+        let mut out =
+            Out { next: TABLES, blocks: self.blocks, endless: self.endless, own: self.own, ..Out::new(self.layers) };
         out.header(self.next, paper.first);
         out.tables(scale);
         out.blocks();
@@ -295,6 +299,14 @@ impl Out {
         self.group(0, "ENDTAB");
     }
 
+    /// The line type of what is drawn next.
+    pub fn breaks(&mut self, dash: Dash) {
+        if matches!(dash, Dash::Own { .. }) && !self.own.contains(&dash) {
+            self.own.push(dash);
+        }
+        self.group(6, line_type(dash));
+    }
+
     /// The place among the book's layers of the row `row` of table `table`.
     fn layer(&self, table: &str, row: &str) -> Option<usize> {
         self.layers.iter().position(|l| table == "LAYER" && l.name == row)
@@ -304,11 +316,18 @@ impl Out {
         let none = |_: &mut Self, _: &str| {};
         self.section("TABLES", |o| {
             o.table("VPORT", "AcDbViewportTableRecord", &[], none);
-            let types = ["BYBLOCK", "BYLAYER", "CONTINUOUS", "DASHED", "DOTTED", "DASHDOT"];
+            let mut own = std::mem::take(&mut o.own);
+            for dash in o.layers.iter().map(|l| l.def.dash) {
+                if matches!(dash, Dash::Own { .. }) && !own.contains(&dash) {
+                    own.push(dash);
+                }
+            }
+            let all: Vec<(Dash, String)> = Dash::ALL.into_iter().chain(own).map(|d| (d, line_type(d))).collect();
+            let types: Vec<&str> = ["BYBLOCK", "BYLAYER"].into_iter().chain(all.iter().map(|t| &*t.1)).collect();
             o.table("LTYPE", "AcDbLinetypeTableRecord", &types, |o, name| {
                 // Drawn and gap lengths in turn, a gap below zero, in line widths; a line's own scale, its width on
                 // paper, turns them into mm.
-                let pattern = Dash::ALL.into_iter().find(|&d| line_type(d) == name).map_or(Vec::new(), dash::sample);
+                let pattern = all.iter().find(|t| t.1 == name).map_or(Vec::new(), |t| dash::sample(t.0));
                 let steps: Vec<f64> =
                     pattern.iter().zip([scale, -scale].into_iter().cycle()).map(|(l, by)| l * by).collect();
                 o.group(3, "");

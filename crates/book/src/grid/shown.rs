@@ -203,7 +203,8 @@ impl Lines {
         let (names, past) = (look.names.unwrap_or(HEIGHT), look.past.unwrap_or(PAST));
         // One that looks different has another state.
         let tint = colour.map_or(-1.0, |c| f64::from(c.0));
-        let made = Made::new("grid", &[n, f64::from(def.weight), f64::from(dash as u8), tint, names, past]);
+        let ([line, gap], dot) = (dash.lengths(), f64::from(u8::from(dash.usual() == Dash::DashDot)));
+        let made = Made::new("grid", &[n, f64::from(def.weight), line, gap, dot, tint, names, past]);
         Self { made, n, on, size, dash, colour, names, past }
     }
 

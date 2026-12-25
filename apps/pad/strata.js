@@ -10,6 +10,8 @@ import { CHOICES } from './values.js';
 
 /** A line of the layer's weight on screen, CSS px, thick enough to see and to tell apart. */
 const px = (weight) => Math.max(1, (weight / 100) * 5);
+/** What a dash is called, without lengths of its own. */
+const dashOf = (dash) => dash.split(' ')[0];
 const DASH = { solid: '', dashed: '7 4', dotted: '1.5 3.5', dash_dot: '8 3 1.5 3' };
 const word = (kind) => kind.charAt(0).toUpperCase() + kind.slice(1);
 
@@ -107,7 +109,7 @@ export class Strata {
     const kind = keys('Kind', [], () => {});
     kind.append(choose('Kind', [['none', 'None'], ...kinds.map((k) => [k, word(k)])], l.kind ?? 'none', (k) => set({ kind: k })));
     const weight = listed('Weight', { value: thickness(l.weight), unit: 'mm', texts: weights.map(thickness) }, (w) => hundredths(w) !== l.weight && set({ weight: hundredths(w) }));
-    const dash = keys('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: l.dash === value, cls: 'line' })), (d) => set({ dash: d }));
+    const dash = keys('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: dashOf(l.dash) === value, cls: 'line' })), (d) => set({ dash: d }));
     dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
     const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: (l.colour ?? 'medium') === value, cls: `stock ${cls}`, style: `--c:${tone}` });
     const colours = [swatch('medium', 'The instrument’s own colour', this.state.own, 'own'), ...this.state.palette.map((p) => swatch(p.colour, p.name, p.colour))];
@@ -135,6 +137,6 @@ const KEPT = { dimension: 'dimensioning', text: 'text', hatch: 'hatching' };
 function line(l, s) {
   const tone = l.colour ?? s.own;
   const w = px(l.weight);
-  const dash = DASH[l.dash] ? ` stroke-dasharray="${DASH[l.dash]}"` : '';
+  const dash = DASH[dashOf(l.dash)] ? ` stroke-dasharray="${DASH[dashOf(l.dash)]}"` : '';
   return `<svg width="44" height="10" aria-hidden="true"><path d="M2 5h40" stroke="${esc(tone)}" stroke-width="${w}"${dash}/></svg>`;
 }

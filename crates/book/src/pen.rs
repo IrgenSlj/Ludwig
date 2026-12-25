@@ -237,17 +237,23 @@ pub enum Dash {
     Dashed,
     Dotted,
     DashDot,
+    /// One with lengths of its own (V240), in hundredths of the line's width: a line of 0 is none, between gaps with or
+    /// without a dot. [`Dash::with`] makes it, and gives one of the others where the lengths are theirs.
+    Own {
+        line: u16,
+        gap: u16,
+        dot: bool,
+    },
 }
 
 impl Dash {
+    /// Those with their usual lengths.
     pub const ALL: [Dash; 4] = [Dash::Solid, Dash::Dashed, Dash::Dotted, Dash::DashDot];
 
     pub fn is_solid(&self) -> bool {
         *self == Dash::Solid
     }
 }
-
-names!(Dash { Solid: "solid", Dashed: "dashed", Dotted: "dotted", DashDot: "dash_dot" });
 
 /// An opaque colour as `0xRRGGBB`, written `"#rrggbb"`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

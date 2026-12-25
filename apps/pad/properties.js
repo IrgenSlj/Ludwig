@@ -19,7 +19,7 @@ const NUMBERS = ['height', 'name_height', 'turned', 'stands', 'after'];
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
   constructor(side, send, chosen, seen, why) {
-    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', held: false, used: null, lastly: null, wrong: null });
+    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', held: false, used: null, lastly: null, wrong: null, tied: true });
     this.el = h('div', { id: 'properties', class: 'popup', role: 'group', 'aria-label': 'Properties of what is chosen' });
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
     // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
@@ -105,7 +105,7 @@ export class Properties {
       run: () => this.send({ do: 'run', id: 'match' }),
     }]);
     // The line at the foot holds the row used last, at first the first one that acts.
-    const rows = [['Match', like], ['Places', of], ...all.rows.map((r) => [r.run && r.held === undefined ? r.label : null, this.row(r)]), ['Add', add]].filter(([, row]) => row);
+    const rows = [['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run && r.held === undefined ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
     const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
     this.frame.last.replaceChildren(...(line ? [line] : []));
     this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
@@ -138,6 +138,29 @@ export class Properties {
     const options = r.choices.map(([v, t]) => [v, t]);
     row.append(choose(r.label, r.several ? [[SEVERAL, SEVERAL, true], ...options] : options, said ?? SEVERAL, set));
     return row;
+  }
+
+  /** How long the lines and gaps of a broken line are (V240), in mm where all are as thick, else in line widths; tied, one takes the other along. */
+  lengths(r, rows) {
+    const weight = rows.find((w) => w.field === 'weight' && !w.several)?.said;
+    const wide = weight ? weight / 100 : 1;
+    const unit = weight ? 'mm' : 'times the thickness';
+    const said = r.lengths.map((l) => String(+(l * wide).toFixed(2)));
+    const row = h('div', { class: 'field lengths', role: 'group', 'aria-label': 'Lengths' }, '<span>Lengths</span>');
+    ['line', 'gap'].forEach((name, i) => r.lengths[i] && row.append(typed({ value: said[i], label: `Length of a ${name}, ${unit}` }, (v) => {
+      if (!v || v === said[i]) return;
+      const to = Number(v.replace(',', '.')) / wide;
+      const by = this.tied ? to / r.lengths[i] : 1;
+      const all = r.lengths.map((l, j) => (j === i ? to : l * by)).filter((l) => l !== 0);
+      const dash = `${r.said} ${all.map((l) => +l.toFixed(2)).join(' ')}`;
+      this.run(r.run, r.to.map((at) => ({ ...at, dash })), 'Lengths', v);
+    })));
+    const tie = h('input', { type: 'checkbox', onchange: () => (this.tied = tie.checked) });
+    tie.checked = this.tied;
+    const box = h('label', { class: 'tie', title: 'One takes the other along' });
+    box.append(tie, 'Tied');
+    if (r.lengths[0]) row.append(box);
+    return this.typed({ label: 'Lengths' }, row);
   }
 
   /** The field of a row, as it stands: of several that differ, or with why what was typed into it was refused. */

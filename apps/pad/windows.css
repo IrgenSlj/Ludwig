@@ -108,6 +108,10 @@ body.has-line #ai-key{--n:1}
 .tail:empty{display:none}
 .tail .actions{gap:4px;border:0;padding:0}
 .tail button{padding:0 5px}
+#properties .lengths{gap:6px}
+#properties .lengths input[type=text]{flex:1 1 0;min-width:0}
+#properties .tie{display:flex;align-items:center;gap:4px;font-size:12px}
+#properties .tie input{flex:none;width:14px;height:14px;margin:0;accent-color:var(--win-ink)}
 #properties .grid-line{gap:6px}
 #properties .grid-line input{flex:1 1 0;min-width:0}
 #properties .grid-line input:first-child{flex:0 0 64px}

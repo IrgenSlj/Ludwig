@@ -35,6 +35,8 @@ pub struct Row {
     several: bool,
     /// It is of a line that has a name to change, may be held and may be taken out: whether it is held.
     held: Option<bool>,
+    /// How long the lines and gaps of a broken line are, in line widths, where all of them have the same.
+    lengths: Option<[f64; 2]>,
     /// The command that sets it; without one the row is only read.
     run: Option<&'static str>,
     to: Vec<To>,
@@ -142,12 +144,17 @@ fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, Str
         Shared::Several => (String::new(), true),
     };
     let of = card::Row { field, label: label.into(), said, usual: String::new(), choices };
-    Some(Row { of, several, held: None, run: None, to: Vec::new() })
+    Some(Row { of, several, held: None, lengths: None, run: None, to: Vec::new() })
 }
 
 impl Row {
     fn set_by(self, run: &'static str, to: Vec<To>) -> Self {
         Self { run: Some(run), to, ..self }
+    }
+
+    /// With the lengths of the one dash all of them have.
+    fn broken(self, dash: Option<Dash>) -> Self {
+        Self { lengths: dash.filter(|d| !d.is_solid()).map(Dash::lengths), ..self }
     }
 }
 
@@ -209,7 +216,8 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
 
     let line = || vec![To::Items(named(&|i| ruled(&i.body)))];
     let dash = shared(&mut lines().map(|i| book.pen(i).dash.name().to_owned()));
-    rows.extend(row("dash", "Line", dash, dashes()).map(|r| r.set_by("restyle", line())));
+    let same = lines().next().map(|i| book.pen(i).dash).filter(|&d| lines().all(|i| book.pen(i).dash == d));
+    rows.extend(row("dash", "Line", dash, dashes()).map(|r| r.broken(same).set_by("restyle", line())));
 
     let thick = shared(&mut lines().map(|i| layer::weight(book.pen(i)).to_string()));
     let one = lines().next().filter(|_| matches!(thick, Shared::One(_))).map(|i| layer::weight(book.pen(i)));
@@ -249,7 +257,7 @@ fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
             let same = |r: &Row| r.of.field == of.field && r.of.label == of.label;
             let to = to.again();
             let Some(at) = rows.iter().position(same) else {
-                rows.push(Row { of, several: false, held: None, run: Some("describe"), to: vec![to] });
+                rows.push(Row { of, several: false, held: None, lengths: None, run: Some("describe"), to: vec![to] });
                 met.push(1);
                 continue;
             };
@@ -370,6 +378,7 @@ impl ToJson for Row {
         let mut o = out.obj();
         self.of.fields(&mut o);
         o.field_if(self.held.is_some(), "held", &self.held);
+        o.field_if(self.lengths.is_some(), "lengths", &self.lengths);
         o.field_if(self.several, "several", &true).field_if(self.run.is_some(), "run", &self.run).field_if(
             self.run.is_some(),
             "to",

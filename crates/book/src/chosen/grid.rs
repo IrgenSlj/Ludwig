@@ -5,7 +5,7 @@ use super::{Chosen, Foot, Row, Shared, To, dashes, row, weights};
 use crate::grid::look::{self, HEIGHT, PAST};
 use crate::grid::{GridDef, Row as Lines};
 use crate::inspect::Short;
-use crate::json::{self, Named};
+use crate::json;
 use crate::model::Book;
 
 fn short(n: f64) -> String {
@@ -45,7 +45,7 @@ impl Chosen {
         let mut rows = Vec::new();
         rows.extend(said("colour", "Colour", colour, To::Grid));
         let dash = said("dash", "Line", look.dash.name().to_owned(), To::Grid);
-        rows.extend(dash.map(|r| r.offers(dashes())));
+        rows.extend(dash.map(|r| r.offers(dashes()).broken(Some(look.dash))));
         let weight = said("weight", "Thickness", look.weight.to_string(), To::Grid);
         rows.extend(weight.map(|r| r.offers(weights(Some(look.weight)))));
         rows.extend(said("name_height", "Text size", short(def.look.names.unwrap_or(HEIGHT)), To::Grid));

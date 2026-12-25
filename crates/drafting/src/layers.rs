@@ -143,7 +143,7 @@ fn leave_out(layer: LayerId, def: &LayerDef, view: String, change: Relayer, cx: 
 fn told(def: &LayerDef) -> String {
     let mut said: Vec<String> = def.kind.iter().map(|k| k.name().to_owned()).collect();
     said.push(mm(def.weight));
-    said.push(def.dash.name().to_owned());
+    said.push(def.dash.said());
     said.extend(def.colour.map(|c| c.to_string()));
     said.extend([(def.hidden, "hidden"), (def.locked, "locked")].iter().filter(|s| s.0).map(|s| s.1.to_owned()));
     format!("{}: {}", def.name, said.join(", "))

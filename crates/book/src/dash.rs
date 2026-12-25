@@ -5,6 +5,7 @@
 //! the pieces into ink.
 
 use crate::Point2;
+use crate::json::{self, Error, FromJson, Out, ToJson, Value};
 use crate::outline::Node;
 use crate::pen::Dash;
 
@@ -28,12 +29,117 @@ enum Step {
     Dot,
 }
 
-fn steps(dash: Dash) -> &'static [Step] {
-    match dash {
-        Dash::Solid => &[],
-        Dash::Dashed => &[Step::On(6.0), Step::Off(4.0)],
-        Dash::Dotted => &[Step::Dot, Step::Off(3.0)],
-        Dash::DashDot => &[Step::On(8.0), Step::Off(3.0), Step::Dot, Step::Off(3.0)],
+fn steps(dash: Dash) -> Vec<Step> {
+    let [line, gap] = dash.lengths();
+    match dash.usual() {
+        Dash::Dashed => vec![Step::On(line), Step::Off(gap)],
+        Dash::Dotted => vec![Step::Dot, Step::Off(gap)],
+        Dash::DashDot => vec![Step::On(line), Step::Off(gap), Step::Dot, Step::Off(gap)],
+        _ => Vec::new(),
+    }
+}
+
+/// The names of [`Dash::ALL`], in its order.
+const NAMES: [&str; 4] = ["solid", "dashed", "dotted", "dash_dot"];
+/// How long a line or a gap may be, in hundredths of the line's width.
+const LONGEST: f64 = 50_000.0;
+
+impl Dash {
+    /// The one it is a kind of: solid, dashed, dotted, or dash and dot.
+    pub fn usual(self) -> Self {
+        match self {
+            Dash::Own { line: 0, .. } => Dash::Dotted,
+            Dash::Own { dot: false, .. } => Dash::Dashed,
+            Dash::Own { .. } => Dash::DashDot,
+            usual => usual,
+        }
+    }
+
+    /// What it is called, whatever its lengths.
+    pub fn name(self) -> &'static str {
+        Self::ALL.iter().position(|&d| d == self.usual()).map_or("", |i| NAMES[i])
+    }
+
+    pub fn named(name: &str) -> Option<Self> {
+        NAMES.iter().position(|&n| n == name).map(|i| Self::ALL[i])
+    }
+
+    /// How long its line and its gap are, in line widths; a dot has no length, and nothing is broken in a solid one.
+    pub fn lengths(self) -> [f64; 2] {
+        match self {
+            Dash::Solid => [0.0, 0.0],
+            Dash::Dashed => [6.0, 4.0],
+            Dash::Dotted => [0.0, 3.0],
+            Dash::DashDot => [8.0, 3.0],
+            Dash::Own { line, gap, .. } => [f64::from(line) / 100.0, f64::from(gap) / 100.0],
+        }
+    }
+
+    /// This kind with other lengths, in line widths; of a dotted one the gap alone counts.
+    pub fn with(self, [line, gap]: [f64; 2]) -> Result<Self, &'static str> {
+        let usual = self.usual();
+        if usual.is_solid() {
+            return Err("a solid line has no gaps");
+        }
+        // As they are kept, so that what is taken here is read again.
+        let (line, gap) = ((line * 100.0).round(), (gap * 100.0).round());
+        // The ends are round: a gap no longer than the line is wide closes.
+        if !(gap > 100.0 && gap <= LONGEST) {
+            return Err("a gap is longer than the line is wide, and at most 500 times as long");
+        }
+        let dotted = usual == Dash::Dotted;
+        if !(dotted || (1.0..=LONGEST).contains(&line)) {
+            return Err("the line of a dash is at most 500 times as long as it is wide");
+        }
+        let line = if dotted { 0 } else { line as u16 };
+        let own = Dash::Own { line, gap: gap as u16, dot: usual != Dash::Dashed };
+        Ok(if own.lengths() == usual.lengths() { usual } else { own })
+    }
+
+    /// Its name, then the lengths of its own if it has any: `dashed 10 5`, `dotted 4`.
+    pub fn said(self) -> String {
+        let mut said = self.name().to_owned();
+        if let Dash::Own { .. } = self {
+            let [line, gap] = self.lengths();
+            for l in [line, gap].into_iter().filter(|&l| l > 0.0) {
+                said.push(' ');
+                // Trimmed by a text it would bring the search of whole texts into the page's module.
+                let l = json::to_string(&l);
+                said.push_str(l.strip_suffix(".0").unwrap_or(&l));
+            }
+        }
+        said
+    }
+
+    /// Reads what [`Dash::said`] writes.
+    pub fn read_said(said: &str) -> Result<Self, &'static str> {
+        const FORM: &str = "a dash is solid, dashed, dotted or dash_dot, then at will how long its line and its gap are, in line \
+                            widths: dashed 10 5, dotted 4";
+        let mut words = said.split(' ');
+        let usual = words.next().and_then(Self::named).ok_or(FORM)?;
+        let mut next = || words.next().map(|w| json::from_str::<f64>(w).map_err(|_| FORM)).transpose();
+        let (first, second) = (next()?, next()?);
+        if words.next().is_some() {
+            return Err(FORM);
+        }
+        match (first, second) {
+            (None, _) => Ok(usual),
+            (Some(gap), None) if usual == Dash::Dotted => usual.with([0.0, gap]),
+            (Some(line), Some(gap)) if usual != Dash::Dotted => usual.with([line, gap]),
+            _ => Err(FORM),
+        }
+    }
+}
+
+impl ToJson for Dash {
+    fn write(&self, out: &mut Out) {
+        out.str(&self.said());
+    }
+}
+
+impl FromJson for Dash {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Self::read_said(&String::read(v)?).map_err(Error::new)
     }
 }
 
@@ -88,7 +194,7 @@ pub fn split(nodes: &[Node], dash: Dash) -> Vec<Piece> {
 
 /// [`split`] for a stretch that begins `before` along a line of the measure `whole`: the pattern goes on over a cut.
 pub(crate) fn split_from(nodes: &[Node], dash: Dash, before: f64, whole: Measure) -> Vec<Piece> {
-    cut(nodes, steps(dash), before, whole)
+    cut(nodes, &steps(dash), before, whole)
 }
 
 /// How many times its width a line's pattern is laid by in 3D, where lines are a pixel wide whatever their pen: a house on a
@@ -99,7 +205,7 @@ const FAR: f64 = 4.0;
 /// its pattern at least, where its own length has them.
 pub(crate) fn seen(nodes: &[Node], dash: Dash) -> Vec<Vec<Node>> {
     let whole = Measure::of(nodes);
-    let steps: Vec<Step> = steps(dash).iter().map(|&s| if let Step::Dot = s { Step::On(1.0) } else { s }).collect();
+    let steps: Vec<Step> = steps(dash).into_iter().map(|s| if let Step::Dot = s { Step::On(1.0) } else { s }).collect();
     let period =
         whole.width * steps.iter().map(|s| if let Step::On(l) | Step::Off(l) = s { *l } else { 0.0 }).sum::<f64>();
     let width = whole.width * (whole.length / (2.0 * period)).clamp(1.0, FAR);
@@ -210,6 +316,26 @@ mod tests {
             let (a, b) = span(p);
             assert!((a - 10.0 * k as f64).abs() < 1e-9 && (b - a - 6.0).abs() < 1e-9, "{k}: {a} {b}");
         }
+    }
+
+    /// Lengths of its own (V240): what is said is read again, and the usual ones are no others.
+    #[test]
+    fn a_dash_has_the_lengths_it_is_given() {
+        let own = Dash::Dashed.with([10.0, 5.5]).unwrap();
+        assert_eq!((own.said().as_str(), own.usual(), own.name()), ("dashed 10 5.5", Dash::Dashed, "dashed"));
+        let pieces: Vec<_> = split(&straight(100.0, 0.5), own).iter().map(span).collect();
+        assert!((pieces[1].0 - 15.5).abs() < 1e-9 && (pieces[1].1 - 25.5).abs() < 1e-9, "{pieces:?}");
+        let said = ["solid", "dashed", "dotted 4", "dash_dot 12.25 3", "dashed 0.5 2"];
+        assert_eq!(said.map(|s| Dash::read_said(s).unwrap().said()), said);
+        assert_eq!(Dash::read_said("dash_dot 8 3"), Ok(Dash::DashDot));
+        assert_eq!(Dash::read_said("dotted 4").unwrap().lengths(), [0.0, 4.0]);
+        for wrong in
+            ["solid 3 3", "dashed 6", "dashed 6 1", "dashed 0 4", "dotted 1 4", "dashed 6 4 2", "dashed x 4", "wavy"]
+        {
+            assert!(Dash::read_said(wrong).is_err(), "{wrong}");
+        }
+        // Rounded, this gap is as long as the line is wide, and what is kept would not be read again.
+        assert!(Dash::Dashed.with([6.0, 1.004]).is_err() && Dash::Dashed.with([0.004, 4.0]).is_err());
     }
 
     /// Cut anywhere, a line of any width keeps its pattern: the dashes on both sides of a cut are one dash.

@@ -13,7 +13,10 @@ pub(crate) const WEIGHT: Field = (
     "weight",
     r#"{"type":"integer","minimum":1,"maximum":211,"description":"How wide its lines are on paper, in hundredths of a mm: 13, 18, 25, 35, 50, 70 and 100 are usual."}"#,
 );
-pub(crate) const DASH: Field = ("dash", r#"{"enum":["solid","dashed","dotted","dash_dot"]}"#);
+pub(crate) const DASH: Field = (
+    "dash",
+    r#"{"type":"string","pattern":"^(solid|dashed|dotted|dash_dot)( [0-9.]+){0,2}$","description":"solid, dashed, dotted or dash_dot; then at will how long its line and its gap are, in line widths: dashed 10 5, dotted 4."}"#,
+);
 pub(crate) const HIDDEN: Field = (
     "hidden",
     r#"{"type":"boolean","description":"Not shown where it is drawn. A layer with view: that view leaves it out."}"#,

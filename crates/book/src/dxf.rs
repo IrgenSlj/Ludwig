@@ -263,13 +263,26 @@ fn nearest(weight: f64) -> u16 {
 }
 
 /// The name of a dash's line type.
-fn line_type(dash: Dash) -> &'static str {
-    match dash {
-        Dash::Solid => "CONTINUOUS",
+fn line_type(dash: Dash) -> String {
+    let usual = match dash.usual() {
         Dash::Dashed => "DASHED",
         Dash::Dotted => "DOTTED",
         Dash::DashDot => "DASHDOT",
+        _ => "CONTINUOUS",
+    };
+    match dash {
+        Dash::Own { line, gap, .. } => format!("{usual}-{line}-{gap}"),
+        _ => usual.to_owned(),
     }
+}
+
+/// The dash that [`line_type`] calls so, where it has lengths of its own.
+fn own_type(name: &str) -> Option<Dash> {
+    let mut words = name.split('-');
+    let usual = [Dash::Dashed, Dash::Dotted, Dash::DashDot];
+    let usual = words.next().and_then(|n| usual.into_iter().find(|&d| line_type(d).eq_ignore_ascii_case(n)))?;
+    let mut length = || words.next()?.parse::<u16>().ok().map(|l| f64::from(l) / 100.0);
+    usual.with([length()?, length()?]).ok()
 }
 
 /// A line's text for the file: the signs of a drawing (°, Ø, ±, ², accents) as they are in its character set, the marks
@@ -632,7 +645,7 @@ impl<'a> Draw<'a> {
     fn start(&mut self, kind: &str, look: &Look, (dash, width): (Dash, f64)) {
         self.out.entity(kind, &look.layer);
         if look.dash {
-            self.out.group(6, line_type(dash));
+            self.out.breaks(dash);
         }
         if !dash.is_solid() {
             self.out.real(48, width);

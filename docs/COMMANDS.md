@@ -39,6 +39,10 @@ is, and may go to another sheet with the same steps. A command that asks what to
 choice starts it anew. A program says the same in one call: `inspect` with `what` as `items` and `like`; `narrow` in the answer
 tells what they differ in. The rules are in `book/src/sift.rs`.
 
+A broken line has lengths of its own where the window's Lengths say so (V240): the line and the gap in mm on paper, tied (one takes the other
+along) or not. The call's `dash` says them in line widths, `dashed 10 5` or `dotted 4`, so that they grow with the line's thickness; the same is
+drawn in 2D, 3D and print, and the exchange file has a line type for it.
+
 With Select, a click on a line of the building's grid chooses all of the grid (a second click, where a thing lies on the line).
 The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
 a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
