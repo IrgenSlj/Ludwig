@@ -40,11 +40,11 @@ pub static LOCK_AXIS: C = C::new("lock_axis", "Lock axis", F::Change, T::Look, L
     .keys(&[Key::canvas("l").in_hand()])
     .words("ortho upright vertical level straight hold constrain");
 /// H, while a place is asked for: held along x, in 3D then along y, and free again.
-pub static HORIZONTAL: C = C::new("horizontal", "Horizontal", F::Change, T::Look, L::Instant)
+pub static HORIZONTAL: C = C::new("lock_horizontal", "Horizontal lock", F::Change, T::Look, L::Instant)
     .keys(&[Key::canvas("h").in_hand()])
     .words("lock axis level across straight ortho");
 /// V, while a place is asked for: held upright, and free again.
-pub static VERTICAL: C = C::new("vertical", "Vertical", F::Change, T::Look, L::Instant)
+pub static VERTICAL: C = C::new("lock_vertical", "Vertical lock", F::Change, T::Look, L::Instant)
     .keys(&[Key::canvas("v").in_hand()])
     .words("lock axis upright up down straight ortho");
 /// R, once Rotate or Scale has its origin: a place of what is there, and then what that has to match.

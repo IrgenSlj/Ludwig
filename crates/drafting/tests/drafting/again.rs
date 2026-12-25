@@ -99,10 +99,10 @@ fn the_letters_of_copy_are_keys_while_it_asks_for_a_place() {
     let mut r = rig("copy");
     r.cmd(r#"{"do":"line","open":false}"#);
     let of = |r: &Rig, letter: &str| r.pad.chrome().keys.iter().find(|k| k.chord == letter).map(|k| k.id);
-    assert_eq!(["h", "v", "c"].map(|l| of(&r, l)), [Some("horizontal"), Some("vertical"), Some("close")]);
+    assert_eq!(["h", "v", "c"].map(|l| of(&r, l)), [Some("lock_horizontal"), Some("lock_vertical"), Some("close")]);
     r.cmd(r#"{"do":"run","id":"close","key":"c"}"#);
     typed(&mut r, "3");
-    r.cmd(r#"{"do":"run","id":"vertical","key":"v"}"#);
+    r.cmd(r#"{"do":"run","id":"lock_vertical","key":"v"}"#);
     typed(&mut r, "1000");
     assert_eq!(lines(&r).len(), 4);
     r.cmd(r#"{"do":"run","id":"select"}"#);
