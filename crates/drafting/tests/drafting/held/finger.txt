@@ -76,7 +76,7 @@ part_list 0: 5eb8c df031 4e929 02edb 8fc2c 8fc2c 5fafe
 part_list 1: 87aaa e0c1d 94743 4fbd1 5f6e8 5f6e8 5fafe
 make_block 0: 93de6 891c7 0c997 c1cf6 41137 aa480 8329a
 place_block 0: 260a7 1045c 158be 981de 42580 f258c 8329a
-take_apart 0: 9ec2c 179a1 e9576 d9673 27eb4 12734 190ad
+take_apart 0: e2ce7 e9aa1 bcea2 56ef2 e31cf 13c31 aacba
 named_value 0: 48320 3d9f9 fd0cc 0ac4d 9682b 9682b 6b5d5
 named_value 1: 40e88 f80fe 605da af5c6 a83bf a83bf 6b5d5
 section 0: 17fba 39625 53645 c8d14 8a9a6 db736 0d2b6

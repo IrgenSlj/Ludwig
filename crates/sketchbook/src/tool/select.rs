@@ -396,7 +396,7 @@ impl Tool for Select {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {
-            Act::Part(..) | Act::Parts(_) | Act::Dress(_) => Outcome::default(),
+            Act::Part(..) | Act::Parts(_) | Act::Grid(_) | Act::Dress(_) => Outcome::default(),
             Act::Delete if self.gathers() => Outcome::default(),
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };

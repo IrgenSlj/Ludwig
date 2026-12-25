@@ -109,7 +109,7 @@ export class Properties {
     const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
     this.frame.last.replaceChildren(...(line ? [line] : []));
     this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
-    this.tail.replaceChildren(...(all.grid ? this.foot(all.grid) : []));
+    this.tail.replaceChildren(...(all.grid ? this.foot(all.grid, all.title) : []));
     if (this.next >= 0) this.stops()[this.next]?.focus();
   }
 
@@ -191,15 +191,18 @@ export class Properties {
   }
 
   /** What is done with the grid as a whole, under the rows and in sight while they scroll. It goes only after a yes: much stands on it. */
-  foot({ grid, hidden, in_order: ordered, past }) {
+  foot({ grid, hidden, in_order: ordered, past }, name) {
     const again = (asks) => ((this.asks = asks), (this.shown = ''), this.fill());
     const run = (more) => this.run('grid', [grid ? { grid, ...more } : more]);
     if (this.asks) {
+      const apart = this.asks === 'explode';
+      const what = apart ? `Explode ${grid ?? 'the grid'}? Every plan keeps its lines and names as plain ones, a group on each.` : `Delete ${grid ?? 'the grid'}?`;
+      const gone = () => (apart ? this.run('take_apart', [{ grid: name }]) : run({ remove: true }));
       return [
-        h('p', { class: 'note', role: 'alert' }, `Delete ${grid ?? 'the grid'}? What stands on it stays where it is, but no longer goes along with its lines. Undo brings it back.`),
+        h('p', { class: 'note', role: 'alert' }, `${what} What stands on it stays where it is, but no longer goes along with its lines. Undo brings it back.`),
         actions([
           { text: 'Keep it', run: () => again(false) },
-          { text: 'Yes, delete', cls: 'yes', run: () => ((this.asks = false), run({ remove: true })) },
+          { text: apart ? 'Yes, explode' : 'Yes, delete', cls: 'yes', run: () => ((this.asks = false), gone()) },
         ]),
       ];
     }
@@ -209,8 +212,11 @@ export class Properties {
       actions([
         { text: 'Shorter', title: `The lines run ${past} mm on paper past the last one they cross`, disabled: past <= 0, run: () => step(-LONGER) },
         { text: 'Longer', title: `The lines run ${past} mm on paper past the last one they cross`, run: () => step(LONGER) },
+      ]),
+      actions([
         { text: hidden ? 'Show' : 'Hide', title: hidden ? `Show the grid${grid ? 's' : ''} again` : `Hide ${grid ? 'all grids: they stay' : 'the grid: it stays'}, and so does what stands there`, run: () => this.run('layer', [{ layer: 'Grid', hidden: !hidden }]) },
-        { text: 'Delete', title: `Delete ${grid ?? 'the grid'}: asks first`, run: () => again(true) },
+        { text: 'Explode', title: `Turn ${grid ?? 'the grid'} into plain lines: asks first`, run: () => again('explode') },
+        { text: 'Delete', title: `Delete ${grid ?? 'the grid'}: asks first`, run: () => again('delete') },
       ]),
     ].filter(Boolean);
   }

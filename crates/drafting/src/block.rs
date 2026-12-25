@@ -5,18 +5,20 @@
 use crate::Command;
 use crate::call::curves;
 use crate::fields;
+use crate::grid::explode::{exploded, said};
 use crate::refs::{CurveRef, Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use crate::transform::carried_item;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::family::Fit;
+use ludwig_book::grid::{Grid, GridId, shown as drawn};
 use ludwig_book::group;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, LayerId};
-use ludwig_book::model::{Anchor, Body, Dimension, Item, ItemId, Path, Place, Sheet, SheetId, SheetKind, View};
-use ludwig_book::paint::{self, SELECT};
+use ludwig_book::model::{Anchor, Body, Book, Dimension, Item, ItemId, Path, Place, Sheet, SheetId, SheetKind, View};
+use ludwig_book::paint::{self, Geom, SELECT};
 use ludwig_book::placed;
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
@@ -64,22 +66,22 @@ pub(crate) const PLACE_BLOCK_COMMAND: Command = Command::new(
 );
 
 pub(crate) const TAKE_APART_COMMAND: Command = Command::new(
-    "Turns a copy of a block into plain items.",
+    "Turns a copy of a block, or a grid, into plain items.",
     Entry::tool(&ludwig::TAKE_APART, apart_tool, Call::new(apart_call, r#"{"item":"door"}"#)),
-    &[fields::ITEM],
+    &[fields::ITEM, fields::GRID],
 );
 
 const NOT_A_FIGURE: &str = "a block is made and placed on a figure, in model mm; on paper, Place view shows one";
 const NO_BLOCK: &str = "the book has no block to place here yet: Make block makes one from what is selected";
 const NOTHING: &str = "select the lines, hatches or copies the block is made of";
-const NO_COPY: &str = "pick a copy of a block";
+const NO_COPY: &str = "pick a copy of a block, or a line of a grid";
 
 fn figure<'a>(cx: &Cx<'a>) -> Result<&'a Sheet, &'static str> {
     cx.book.sheet(cx.sheet).filter(|s| placed::is_figure(s)).ok_or(NOT_A_FIGURE)
 }
 
 /// The edits that lay `item` on `sheet` under `id`, on its layer and as it is drawn.
-fn lay(cx: &Cx, sheet: &SheetId, id: ItemId, item: Item) -> impl Iterator<Item = Edit> {
+pub(crate) fn lay(cx: &Cx, sheet: &SheetId, id: ItemId, item: Item) -> impl Iterator<Item = Edit> {
     let Ink { pen, layer } = cx.book.ink(&item);
     let place =
         (!item.place.is_identity()).then(|| Edit::Place { sheet: sheet.clone(), id: id.clone(), place: item.place });
@@ -269,10 +271,20 @@ pub(crate) fn place_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     Ok(edits)
 }
 
-/// `{"item": id}`: the copy gives way to items of the sheet's own, which follow the block no longer.
+/// `{"item": id}`: the copy gives way to items of the sheet's own, which follow the block no longer. `{"grid": name}`: so does a
+/// grid, on every figure that shows it.
 pub(crate) fn apart_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let id: String = Fields::of(args).and_then(|f| f.req("item")).map_err(|e| e.to_string())?;
-    apart(cx, &ItemId(id))
+    let read = |f: Fields| Ok((f.opt::<String>("item")?, f.opt::<String>("grid")?));
+    match Fields::of(args).and_then(read).map_err(|e| e.to_string())? {
+        (Some(id), None) => apart(cx, &ItemId(id)),
+        (None, Some(name)) => {
+            let grid = cx.book.grid_named(&name, None).ok_or_else(|| format!("no grid is called {name}"))?;
+            let (edits, figures) = exploded(cx, grid);
+            cx.notes.push(said(&grid.def.name, figures));
+            Ok(edits)
+        }
+        _ => Err("say one: `item`, a copy of a block, or `grid`, by its name".into()),
+    }
 }
 
 /// One pick gives the base; what is selected becomes the block.
@@ -381,11 +393,26 @@ impl Steps for Placer {
     }
 }
 
-/// A pick on a copy takes it apart.
-struct Apart;
+/// A pick on a copy takes it apart. One on a line of a grid tells first what that ends, and the next does it.
+#[derive(Default)]
+struct Apart(Option<GridId>);
+
+impl Apart {
+    /// The grid that waits for the second pick, if it is still there.
+    fn grid<'a>(&self, book: &'a Book) -> Option<&'a Grid> {
+        book.live_grids().find(|g| self.0.as_ref().is_some_and(|id| g.meta.id == id.0))
+    }
+
+    fn explode(&mut self, cx: &mut Cx) -> Outcome {
+        let Some(grid) = self.grid(cx.book) else { return Outcome::refusal(NO_COPY) };
+        self.0 = None;
+        let (edits, figures) = exploded(cx, grid);
+        Outcome { said: Some(said(&grid.def.name, figures)), ..Outcome::commit(edits) }
+    }
+}
 
 pub(crate) fn apart_tool() -> Box<dyn Tool> {
-    hand(Apart)
+    hand(Apart::default())
 }
 
 impl Steps for Apart {
@@ -406,9 +433,47 @@ impl Steps for Apart {
                 let ring = bounds.map(|b| paint::window(&Window { from: b.min, to: b.max }, cx.units_per_px, SELECT));
                 shown(None, ring)
             }
-            None if take => Outcome::refusal(NO_COPY),
-            None => Outcome::clear(),
+            None => {
+                let under = cx.active().and_then(|s| drawn::at(cx.book, s, at, cx.reach()));
+                if take {
+                    if under.is_some() && under == self.0 {
+                        return self.explode(cx);
+                    }
+                    self.0 = under.clone();
+                    if self.0.is_none() {
+                        return Outcome::refusal(NO_COPY);
+                    }
+                }
+                // Its lines light up: the one that waits, else the one under the pointer.
+                let lines = |id: &GridId| Some(drawn::lines(cx.book, cx.active()?, id));
+                let segs = self.0.as_ref().or(under.as_ref()).and_then(lines);
+                shown(
+                    None,
+                    segs.map(|segs| paint::Part {
+                        geom: Geom::Lines { segs, width: 2.0 * cx.units_per_px },
+                        colour: SELECT,
+                    }),
+                )
+            }
         }
+    }
+
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        let Act::Grid(id) = act else { return Heard::Not };
+        self.0 = Some(id.clone());
+        Heard::Again
+    }
+
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        self.0.is_some().then(|| self.explode(cx))
+    }
+
+    fn begun(&self) -> bool {
+        self.0.is_some()
+    }
+
+    fn forget(&mut self) {
+        self.0 = None;
     }
 
     /// The copies among what was selected come apart at once.
@@ -418,7 +483,13 @@ impl Steps for Apart {
         if edits.is_empty() { unused(&items, NO_COPY) } else { Outcome { said, ..Outcome::commit(edits) } }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
-        Talk::new("Pick a copy of a block: its lines become the sheet\u{2019}s own")
+    fn talk(&self, at: &Where) -> Talk {
+        match self.grid(at.book) {
+            Some(grid) => Talk::new(format!(
+                "{} becomes plain lines on every plan, and nothing goes along with them: pick it again · Enter does it",
+                grid.def.name
+            )),
+            None => Talk::new("Pick a copy of a block, or a grid: its lines become the sheet\u{2019}s own"),
+        }
     }
 }

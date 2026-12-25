@@ -343,6 +343,7 @@ impl Pad {
     pub(super) fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
         // Taken before the tool in hand is put down: putting it down may let its selection go.
         let mut handed = self.tool.selection();
+        let mut grid = if LUDWIG { self.status.grid.clone() } else { None };
         for step in steps {
             match step {
                 Step::Keep => self.put_down(),
@@ -355,6 +356,9 @@ impl Pad {
                         self.beneath = None;
                         self.swap(e, tool, std::mem::take(&mut handed));
                         self.recall();
+                        if let Some(grid) = grid.take() {
+                            self.act(&Act::Grid(grid));
+                        }
                     }
                 }
                 Step::Lay(cmd) | Step::Show(cmd) => {
@@ -381,6 +385,9 @@ impl Pad {
                         let under = self.begin(e, op, std::mem::take(&mut handed));
                         self.recall();
                         self.beneath.get_or_insert((was, under));
+                        if let Some(grid) = grid.take() {
+                            self.act(&Act::Grid(grid));
+                        }
                     }
                 }
             }

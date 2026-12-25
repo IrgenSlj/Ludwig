@@ -76,7 +76,7 @@ part_list 0: 4aef3 4aef3 2c935 d681d d681d d681d d681d d0bf8 2f8b5 2f8b5 2711a
 part_list 1: 7bb62 7bb62 2477f c6783 c6783 c6783 c6783 cd117 ee2e5 ee2e5 2711a
 make_block 0: 93de6 8329a 7c522 89f9a 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 place_block 0: 9c6da bea8a 209a1 3dec3 42b53 926cf e10c6 686d9 92dd1 92dd1 5b2bd
-take_apart 0: 9ec2c 9ec2c 51871 71c11 71c11 71c11 71c11 f04ce 759b2 759b2 05b73
+take_apart 0: e2ce7 e2ce7 8ee33 0dcea 0dcea 0dcea 0dcea 63546 15d13 15d13 ec025
 named_value 0: 48320 48320 49fad 44d2f 44d2f 44d2f 44d2f 4c04f 93881 93881 c16e5
 named_value 1: 40e88 40e88 1f388 71d52 71d52 71d52 71d52 c6f57 ffa6e ffa6e c16e5
 section 0: e73e7 cbc05 98ecf 41cef e3d46 e3d46 e3d46 e3d46 be9a3 be9a3 74b9a

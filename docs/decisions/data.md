@@ -31,6 +31,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   fills up after a new line. One drawn beside the grid goes to the nearest crossing first.
 - **Several (G8):** a call and the window name the grid only where there are several, so that calls and files of one grid stay as they were. What goes
   along (`binds`) is said alike in all of them: a post on two grids would else follow two rules.
+- **Explode (G9)** writes what `shown::of` gives into each figure that shows it, sections too, so nothing seen changes; the group on each has the grid's
+  id, so that Restore (G10) can tell what it was. A program's call may only edit its own sheet: these new marks are the one exception, tied to the
+  grid that ends in the same call, and the person says yes first as for every deletion.
 - **Rejected:** lines written into each sheet on a locked layer: every tool that walks a sheet's items would need an exception; a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
   building on a site (nobody asked; the list in the file has room for it).
 - **Would reverse:** a project with two buildings on two grids.

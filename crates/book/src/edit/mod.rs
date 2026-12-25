@@ -276,7 +276,7 @@ pub enum Edit {
     DeleteLevel {
         id: LevelId,
     },
-    /// Lay the building's grid; there is one.
+    /// Lay a grid of the building, by a name no other has.
     AddGrid {
         id: GridId,
         def: GridDef,

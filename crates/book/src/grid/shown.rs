@@ -30,7 +30,17 @@ const ALONE: f64 = 10_000.0;
 /// What the figure draws of the grid, its circles sized for 1:`n`, or for the scale the figure is drawn for. A line across has
 /// its name over it, one up to its left.
 pub(crate) fn items(book: &Book, figure: &Sheet, n: Option<f64>) -> Vec<Item> {
-    let runs = runs(book, figure);
+    sized(book, figure, runs(book, figure), n)
+}
+
+/// What the figure draws of one grid, for the scale it is drawn for.
+pub fn of(book: &Book, figure: &Sheet, grid: &GridId) -> Vec<Item> {
+    let mut runs = runs(book, figure);
+    runs.retain(|run| run.of.meta.id == grid.0);
+    sized(book, figure, runs, None)
+}
+
+fn sized(book: &Book, figure: &Sheet, runs: Vec<Run>, n: Option<f64>) -> Vec<Item> {
     if runs.is_empty() {
         return Vec::new();
     }

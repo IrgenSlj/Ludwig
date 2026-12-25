@@ -102,6 +102,10 @@ pub(crate) const CORNERS: Field = (
     "corners",
     r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Opposite corners; for a stretch, of the window whose corners and ends go from base to target."}"##,
 );
+pub(crate) const GRID: Field = (
+    "grid",
+    r#"{"type":"string","minLength":1,"description":"A grid of the building, by its name: which one changes, where there are several (a name that is not there yet, with the steps, lays one more), or the one to take apart into plain lines and names on every figure that shows it, which ends it."}"#,
+);
 pub(crate) const ITEM: Field = (
     "item",
     r#"{"type":"string","minLength":1,"description":"The id of the one item it works on: a path to offset, break or part, a label or dimension whose text changes, a hatch whose material changes, a copy to take apart, a paper to cut where another lies over it."}"#,

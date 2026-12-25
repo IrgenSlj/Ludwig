@@ -126,6 +126,8 @@ pub enum Act {
     Part(PartId, Option<PlaceId>),
     /// The parts that were picked before the command, for one that does not ask for its things itself.
     Parts(Vec<(PartId, Option<PlaceId>)>),
+    /// The grid that was chosen before the command.
+    Grid(GridId),
 }
 
 /// A note open for typing, for the client's text field.

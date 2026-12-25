@@ -24,7 +24,7 @@ use ludwig_book::gone;
 use ludwig_book::inspect::Shape;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::Own;
-use ludwig_book::model::{Anchor, Body, Book, Definition, Item, ItemId, PartId, Place, Rect, Sheet, SheetId};
+use ludwig_book::model::{Anchor, Body, Book, Definition, GroupId, Item, ItemId, PartId, Place, Rect, Sheet, SheetId};
 use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
 use ludwig_book::section::Bulk;
@@ -515,7 +515,8 @@ impl Pad {
         self.weigh(steps)?;
         let within = |p: &Proposal| {
             let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
-            p.edits.iter().all(|e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id)))
+            let there = |e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id));
+            p.edits.iter().all(|e| there(e) || LUDWIG && of_a_grid(e, &p.edits))
         };
         if self.proposal.as_ref().is_some_and(within) {
             return Ok(self.proposal.as_ref().expect("the call just answered"));
@@ -605,6 +606,21 @@ impl Pad {
         self.committed.push((p.id, self.revision));
         Ok(())
     }
+}
+
+/// Whether an edit lays a mark that a grid leaves on another sheet as it ends (G9): a new one, in the group of that grid's id.
+/// That sheet showed the same mark before.
+fn of_a_grid(edit: &Edit, edits: &[Edit]) -> bool {
+    let (Edit::Add { sheet, id, .. } | Edit::Place { sheet, id, .. } | Edit::Tie { sheet, id, .. }) = edit else {
+        return false;
+    };
+    let ended = |group: &GroupId| edits.iter().any(|e| matches!(e, Edit::DeleteGrid { id } if id.0 == group.0));
+    let new = edits.iter().any(|e| matches!(e, Edit::Add { sheet: s, id: i, .. } if s == sheet && i == id));
+    let mut ties = edits.iter().filter_map(|e| match e {
+        Edit::Tie { sheet: s, id: i, group } if s == sheet && i == id => Some(group.as_ref()),
+        _ => None,
+    });
+    new && ties.next().is_some_and(|g| g.is_some_and(ended)) && ties.next().is_none()
 }
 
 /// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new

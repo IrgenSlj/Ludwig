@@ -1,6 +1,7 @@
 //! The building's grids (A3, V228), mostly one: laid by its steps, then changed line by line, by call or by hand.
 
 pub(crate) mod crossings;
+pub(crate) mod explode;
 mod hand;
 mod leads;
 
@@ -21,10 +22,6 @@ use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field};
 
-const GRID: Field = (
-    "grid",
-    r#"{"type":"string","minLength":1,"description":"Which grid, by its name, where the building has several. A name that is not there yet, with the steps, lays one more."}"#,
-);
 const ACROSS: Field = (
     "steps_across",
     r#"{"type":"string","description":"The steps in mm between the grid's lines from left to right, as `6000 6000 4500` or `3x6000 4500`; the first line stands at the corner. They are named 1, 2, 3."}"#,
@@ -87,7 +84,7 @@ pub(crate) const COMMAND: Command = Command::new(
     Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#))
         .controls(&[Control::Size, Control::Dash, Control::Colour]),
     &[
-        GRID,
+        fields::GRID,
         ACROSS,
         UP,
         CORNER,

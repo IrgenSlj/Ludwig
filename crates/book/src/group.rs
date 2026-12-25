@@ -94,6 +94,11 @@ pub fn copied(sheet: &SheetId, made: &[(&Item, ItemId)]) -> Vec<Edit> {
     edits
 }
 
+/// The edit that ties `id` in the group of that name, as where one thing became many.
+pub fn named(sheet: &SheetId, id: ItemId, name: &str) -> Edit {
+    put(sheet, id, Some(&GroupId(name.into())))
+}
+
 /// The edit that puts `id`, what is left or made of `item`, in its group.
 pub fn kept(sheet: &SheetId, item: &Item, id: &ItemId) -> Option<Edit> {
     item.tied.is_some().then(|| put(sheet, id.clone(), item.tied.as_ref()))

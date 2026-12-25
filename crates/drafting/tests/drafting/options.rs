@@ -59,7 +59,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("part_list", &["at"]),
     ("make_block", &["items", "base"]),
     ("place_block", &["at"]),
-    ("take_apart", &["item"]),
+    ("take_apart", &["item", "grid"]),
     ("named_value", &["across", "moves"]),
     ("section", &["from", "to"]),
     ("elevation", &["from", "to"]),
