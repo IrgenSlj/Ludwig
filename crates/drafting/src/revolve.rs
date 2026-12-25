@@ -33,6 +33,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::HOLES,
         fields::NAME,
         fields::ORIGINS,
+        fields::PART,
     ],
 );
 
@@ -59,9 +60,15 @@ fn how(degrees: f64, outline: &Laid, about: CurveRef, at: [Point2; 2]) -> Result
 /// `{"outline": item id, "axis": {"item": id, "span": n}}` on a figure: the part, turned all the way about that straight
 /// span, or by `"degrees"`, right-handed about it as it runs. The rest is as for Extrude.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    extrude::called(args, cx, |fields, sheet, outline| {
-        let about: CurveRef = fields.req("axis").map_err(|e| e.to_string())?;
-        let degrees = fields.or("degrees", WHOLE_TURN).map_err(|e| e.to_string())?;
+    extrude::called(args, cx, |fields, sheet, outline, was| {
+        let was = match was {
+            Some(How::Depth(_)) => return Err("it goes by a depth: `extrude` changes it".into()),
+            Some(How::Turn(turn)) => Some(turn),
+            None => None,
+        };
+        let about = fields.opt::<CurveRef>("axis").map_err(|e| e.to_string())?;
+        let about = about.or_else(|| was.map(|t| t.about.clone())).ok_or("name the line it turns about: `axis`")?;
+        let degrees = fields.or("degrees", was.map_or(WHOLE_TURN, |t| t.degrees)).map_err(|e| e.to_string())?;
         let at = sheet.item(&about.item).and_then(|i| line(i, about.span));
         let at = at.ok_or_else(|| format!("`axis` is no straight line of this figure: {}", about.item.0))?;
         Ok(how(degrees, outline, about, at)?)

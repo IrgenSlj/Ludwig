@@ -13,7 +13,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Kind;
-use ludwig_book::model::{Anchor, Body, Definition, How, Item, ItemId, Part, Path, Sheet};
+use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
 use ludwig_ops::table::ludwig;
@@ -36,6 +36,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::HOLES,
         fields::NAME,
         fields::ORIGINS,
+        fields::PART,
     ],
 );
 
@@ -138,27 +139,49 @@ pub(crate) fn made(cx: &mut Cx, def: Definition) -> Outcome {
     Outcome::commit(edit(cx, def)).saying(said)
 }
 
-/// One part of each of these outlines, as `how` says for it.
+/// The solids made of an outline.
+fn standing<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId) -> Vec<&'a Part> {
+    let of = |p: &&Part| !p.meta.deleted && p.def.of == *sheet && p.def.outline == *outline;
+    book.parts.iter().filter(of).collect()
+}
+
+/// The one solid made of an outline that a depth, or another angle, changes; none where several are, for the hand names none.
+fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, turned: bool) -> Option<&'a Part> {
+    let all = standing(book, sheet, outline);
+    let [part] = all[..] else { return None };
+    (matches!(part.def.how, How::Turn(_)) == turned).then_some(part)
+}
+
+/// One part of each of these outlines, as `how` says for it. The one solid that an outline has already is changed.
 pub(crate) fn made_of(
     cx: &mut Cx,
     outlines: &[ItemId],
     how: impl Fn(&Laid) -> Result<How, &'static str>,
 ) -> Result<Outcome, &'static str> {
     let (sheet, frame) = figure(cx)?;
-    let mut defs = Vec::with_capacity(outlines.len());
+    let (mut defs, mut changed) = (Vec::with_capacity(outlines.len()), Vec::new());
     for outline in outlines {
         let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
+        let how = how(&around)?;
+        if let Some(part) = changes(cx.book, cx.sheet, outline, matches!(how, How::Turn(_))) {
+            changed.push(Edit::SetPart { id: part.id(), def: Definition { how, ..part.def.clone() } });
+            continue;
+        }
         let holes = holes(sheet, &outline.0, &around);
-        let mut def = part(cx, (sheet, frame), outline.clone(), holes, how(&around)?);
+        let mut def = part(cx, (sheet, frame), outline.clone(), holes, how);
         def.name = format!("Part {}", cx.book.parts.len() + defs.len() + 1);
         defs.push(def);
     }
-    if defs.len() < 2 {
-        return Ok(defs.pop().map_or_else(Outcome::default, |def| made(cx, def)));
-    }
-    let said = format!("{} parts are made: they show in 3D", defs.len());
-    let edits = defs.into_iter().flat_map(|def| edit(cx, def)).collect();
-    Ok(Outcome::commit(edits).saying(said))
+    let said = match (&defs[..], &changed[..]) {
+        ([_], []) => return Ok(defs.pop().map_or_else(Outcome::default, |def| made(cx, def))),
+        ([], []) => return Ok(Outcome::default()),
+        ([], [Edit::SetPart { def, .. }]) => format!("{} is changed: {IN_3D}", def.name),
+        ([], _) => format!("{} parts are changed: they show in 3D", changed.len()),
+        (_, []) => format!("{} parts are made: they show in 3D", defs.len()),
+        _ => format!("{} parts are made and {} changed: they show in 3D", defs.len(), changed.len()),
+    };
+    changed.extend(defs.into_iter().flat_map(|def| edit(cx, def)));
+    Ok(Outcome::commit(changed).saying(said))
 }
 
 pub(crate) const IN_3D: &str = "it shows in 3D";
@@ -182,10 +205,19 @@ fn about(cx: &Cx, outline: &Item) -> About {
 
 /// `{"outline": item id, "depth": mm}` on a figure: the part, its holes the closed paths in the outline, standing where
 /// the figure lies. `"holes": [item id, ...]` names them instead, `"name"` is its name, and `"origins": [[x, y, z], ...]`
-/// stands one occurrence for each point, the figure's origin there and its plane parallel.
+/// stands one occurrence for each point, the figure's origin there and its plane parallel. With `"part": id` that solid is
+/// changed: what is named is new, all else of it stays.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    called(args, cx, |fields, _, _| {
-        let depth: f64 = fields.req("depth").map_err(|e| e.to_string())?;
+    called(args, cx, |fields, _, _, was| {
+        let was = match was {
+            Some(How::Turn(_)) => return Err("it is turned about a line: `revolve` changes it".into()),
+            Some(How::Depth(depth)) => Some(*depth),
+            None => None,
+        };
+        let depth = match (fields.opt::<f64>("depth").map_err(|e| e.to_string())?, was) {
+            (None, Some(was)) => return Ok(How::Depth(was)),
+            (said, _) => said.ok_or("say how deep it is: `depth`")?,
+        };
         if depth.is_finite() && depth > 0.0 {
             Ok(How::Depth(depth))
         } else {
@@ -194,25 +226,41 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     })
 }
 
-/// The part a call names, made as `how` reads from its fields, the figure and the outline.
+/// The part a call names, made or changed as `how` reads from its fields, the figure, the outline and how it was made.
 pub(crate) fn called(
     args: &Value,
     cx: &mut Cx,
-    how: impl FnOnce(&Fields, &Sheet, &Laid) -> Result<How, String>,
+    how: impl FnOnce(&Fields, &Sheet, &Laid, Option<&How>) -> Result<How, String>,
 ) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
-    let outline: String = fields.req("outline").map_err(|e| e.to_string())?;
-    let named = fields.opt::<Vec<String>>("holes").map_err(|e| e.to_string())?;
-    let name = fields.opt::<String>("name").map_err(|e| e.to_string())?;
-    let origins = fields.opt::<Vec<Point3>>("origins").map_err(|e| e.to_string())?;
-    let (sheet, frame) = figure(cx)?;
-    let outline = ItemId(outline);
+    let read = |e: ludwig_book::json::Error| e.to_string();
+    let named = fields.opt::<Vec<String>>("holes").map_err(read)?;
+    let named = named.map(|ids| ids.into_iter().map(ItemId).collect::<Vec<_>>());
+    let name = fields.opt::<String>("name").map_err(read)?;
+    let origins = fields.opt::<Vec<Point3>>("origins").map_err(read)?;
+    let was = match fields.opt::<String>("part").map_err(read)? {
+        Some(id) => Some(crate::combine::part(cx, &id)?),
+        None => None,
+    };
+    if was.is_some() && (name.is_some() || origins.is_some()) {
+        return Err(
+            "with `part` a solid is changed: `describe` names it, `move`, `copy` and `array` say where it stands"
+                .into(),
+        );
+    }
+    let (sheet, frame) = match was {
+        Some(part) => (cx.book.sheet(&part.def.of).ok_or(NOT_A_FIGURE)?, None),
+        None => figure(cx).map(|(sheet, frame)| (sheet, Some(frame)))?,
+    };
+    let outline = fields.opt::<String>("outline").map_err(read)?.map(ItemId);
+    let outline = outline.or_else(|| was.map(|part| part.def.outline.clone())).ok_or("name the `outline`")?;
     let around =
         sheet.item(&outline).and_then(closed).ok_or_else(|| format!("{} is no closed path here", outline.0))?;
-    let how = how(&fields, sheet, &around)?;
-    let holes = match named {
-        Some(ids) => ids.into_iter().map(ItemId).collect(),
-        None => {
+    let how = how(&fields, sheet, &around, was.map(|part| &part.def.how))?;
+    let holes = match (named, was) {
+        (Some(holes), _) => holes,
+        (None, Some(part)) if part.def.outline == outline => part.def.holes.clone(),
+        _ => {
             let touching = touching(sheet, &outline.0, &around);
             if !touching.is_empty() {
                 let ids = touching.join(", ");
@@ -221,17 +269,30 @@ pub(crate) fn called(
             holes(sheet, &outline.0, &around)
         }
     };
-    let mut def = part(cx, (sheet, frame), outline, holes, how);
-    if let Some(name) = name {
-        def.name = name;
-    }
+    let def = match (was, frame) {
+        (Some(part), _) => Definition { outline, holes, how, ..part.def.clone() },
+        (None, Some(frame)) => {
+            for other in standing(cx.book, cx.sheet, &outline) {
+                let (name, id) = (&other.def.name, &other.meta.id);
+                cx.notes.push(format!("{name} is made of that outline too: `part` {id} changes it"));
+            }
+            let mut def = part(cx, (sheet, frame), outline, holes, how);
+            def.name = name.unwrap_or(def.name);
+            if let Some(all) = origins {
+                def.places = all.into_iter().map(|p| moved(frame, p)).collect();
+            }
+            def
+        }
+        (None, None) => return Err(NOT_A_FIGURE.into()),
+    };
     if let Some(holes) = pierced(cx, &def) {
         cx.notes.push(holes);
     }
-    if let Some(all) = origins {
-        def.places = all.into_iter().map(|p| moved(frame, p)).collect();
+    match was {
+        Some(part) if part.def == def => Err("nothing of it changes: say its new `depth`, `outline` or `holes`".into()),
+        Some(part) => Ok(vec![Edit::SetPart { id: part.id(), def }]),
+        None => Ok(edit(cx, def)),
     }
-    Ok(edit(cx, def))
 }
 
 /// The plane parallel to the figure's, its origin at `origin`.
@@ -373,6 +434,9 @@ impl Steps for Extrude {
     fn talk(&self, at: &Where) -> Talk {
         let wants = match (self.of.is_empty(), self.depth) {
             _ if !on_figure(at) => NO_FIGURE,
+            (false, None) if self.of.iter().any(|o| changes(at.book, at.sheet, o, false).is_some()) => {
+                "It has a solid: type its new depth, or click from where and how far · Enter changes it · Esc cancels"
+            }
             (false, None) if self.from.is_none() => {
                 "Type the depth, or click from where and how far · Enter makes it · Esc cancels"
             }

@@ -1,0 +1,121 @@
+//! What stands is changed by calling its maker again (LC1): the same solid, with its places and all that is said of it.
+
+use crate::rig::Rig;
+use crate::rig::framed::{framed, sid};
+use ludwig_book::json;
+use ludwig_book::model::{How, ItemId, Part, WHOLE_TURN};
+use ludwig_sketchbook::Point2;
+
+/// The flat frame's figure, worked on, the empty one that lies over it hidden.
+fn rig() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"sheet_state","sheet":"sill","hidden":true}"#);
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    r
+}
+
+/// A call as an agent makes it, and what the answer says beside the change.
+fn call(r: &mut Rig, row: &str, args: &str) -> Result<String, String> {
+    let made = r.pad.call(row, &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;
+    let (base, id, notes) = (made.base, made.id.clone(), made.notes.join(" "));
+    r.pad.commit_proposal(base, &id).map_err(|e| e.to_string())?;
+    Ok(notes)
+}
+
+/// The one solid there is.
+fn one(r: &Rig) -> Part {
+    let all: Vec<&Part> = r.pad.book().parts.iter().filter(|p| !p.meta.deleted).collect();
+    assert_eq!(all.len(), 1);
+    all[0].clone()
+}
+
+fn frame(r: &mut Rig) -> Part {
+    call(r, "extrude", r#"{"outline":"outline","depth":90,"name":"Frame","origins":[[0,0,0],[0,0,500]]}"#).unwrap();
+    one(r)
+}
+
+#[test]
+fn a_depth_said_again_changes_the_solid_it_names_and_nothing_else_of_it() {
+    let mut r = rig();
+    let was = frame(&mut r);
+    call(&mut r, "extrude", &format!(r#"{{"part":"{}","depth":120}}"#, was.meta.id)).unwrap();
+    let now = one(&r);
+    assert_eq!(now.meta.id, was.meta.id);
+    let mut def = was.def.clone();
+    def.how = How::Depth(120.0);
+    assert_eq!(now.def, def);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(one(&r).def, was.def);
+}
+
+#[test]
+fn it_takes_another_outline_or_other_holes() {
+    let mut r = rig();
+    let was = frame(&mut r);
+    let id = &was.meta.id;
+    call(&mut r, "extrude", &format!(r#"{{"part":"{id}","holes":[]}}"#)).unwrap();
+    assert_eq!((one(&r).def.holes, one(&r).def.how), (vec![], How::Depth(90.0)));
+    // The holes of another outline are the ones that lie in that.
+    call(&mut r, "extrude", &format!(r#"{{"part":"{id}","outline":"opening"}}"#)).unwrap();
+    assert_eq!((one(&r).def.outline, one(&r).def.holes), (ItemId("opening".into()), vec![]));
+    call(&mut r, "extrude", &format!(r#"{{"part":"{id}","outline":"outline"}}"#)).unwrap();
+    assert_eq!(one(&r).def, was.def);
+}
+
+#[test]
+fn a_turned_solid_takes_another_angle_and_keeps_its_line() {
+    let mut r = rig();
+    let args = r#"{"outline":"outline","axis":{"item":"outline","span":0},"degrees":90}"#;
+    call(&mut r, "revolve", args).unwrap();
+    let was = one(&r);
+    call(&mut r, "revolve", &format!(r#"{{"part":"{}","degrees":-180}}"#, was.meta.id)).unwrap();
+    let (How::Turn(before), How::Turn(after)) = (was.def.how, one(&r).def.how) else { panic!("turned") };
+    assert_eq!((after.about, after.degrees), (before.about, -180.0));
+    // Another line, and the angle stays.
+    call(&mut r, "revolve", &format!(r#"{{"part":"{}","axis":{{"item":"outline","span":1}}}}"#, was.meta.id)).unwrap();
+    let How::Turn(last) = one(&r).def.how else { panic!("turned") };
+    assert_eq!((last.about.span, last.degrees), (1, -180.0));
+    assert_ne!(last.degrees, WHOLE_TURN);
+}
+
+#[test]
+fn what_its_maker_does_not_change_is_refused_with_the_way_that_does() {
+    let mut r = rig();
+    let id = frame(&mut r).meta.id;
+    for (row, args, why) in [
+        ("extrude", format!(r#"{{"part":"{id}","depth":90,"name":"Post"}}"#), "describe"),
+        ("extrude", format!(r#"{{"part":"{id}","origins":[[0,0,0]]}}"#), "move"),
+        ("extrude", format!(r#"{{"part":"{id}"}}"#), "depth"),
+        ("extrude", format!(r#"{{"part":"{id}","depth":0}}"#), "above zero"),
+        ("extrude", r#"{"part":"no","depth":10}"#.into(), "no part"),
+        ("extrude", r#"{"depth":10}"#.into(), "outline"),
+        ("revolve", format!(r#"{{"part":"{id}","degrees":90}}"#), "extrude"),
+    ] {
+        let said = call(&mut r, row, &args).unwrap_err();
+        assert!(said.contains(why), "{args}: {said}");
+    }
+    assert_eq!(one(&r).def.how, How::Depth(90.0));
+}
+
+#[test]
+fn a_second_solid_of_one_outline_is_told_how_the_first_is_changed() {
+    let mut r = rig();
+    let id = frame(&mut r).meta.id;
+    let said = call(&mut r, "extrude", r#"{"outline":"outline","depth":40}"#).unwrap();
+    assert!(said.contains(&id) && said.contains("Frame"), "{said}");
+}
+
+#[test]
+fn the_hand_gives_an_outline_that_has_a_solid_its_new_depth() {
+    let mut r = rig();
+    let was = frame(&mut r);
+    r.cmd(r#"{"do":"pick","tool":"extrude"}"#);
+    r.pick(Point2::new(1200.0, 700.0));
+    r.cmd(r#"{"do":"typed","text":"150"}"#);
+    let now = one(&r);
+    assert_eq!((now.meta.id, now.def.how), (was.meta.id, How::Depth(150.0)));
+    assert_eq!((now.def.places, now.def.name), (was.def.places, was.def.name));
+    let said = r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
+    assert!(said.contains("Frame"), "{said}");
+    assert_eq!(r.pad.book().sheet(&sid("frame")).unwrap().live().count(), 2);
+}

@@ -108,6 +108,8 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("bar", &["name"], "the fields beside a part that is picked"),
     ("bar", &["holes"], "each closed line in the outline is one"),
     ("bar", &["up"], "the outline is drawn turned"),
+    ("extrude", &["part"], "the one solid that the picked outline has"),
+    ("revolve", &["part"], "the one solid that the picked outline has"),
     ("extrude", &["origins"], "Array lets a solid stand again"),
     ("revolve", &["origins"], "Array lets a solid stand again"),
     ("array", &["part"], "two more ways of it, where the outline of a solid is selected"),
