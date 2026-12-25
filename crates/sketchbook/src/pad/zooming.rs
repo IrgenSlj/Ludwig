@@ -37,6 +37,7 @@ const HOME_WANTS: &str =
     "No home yet: draw its window · A all · Enter as it is · 80 for 80 % of all · A3 or 600x400 a sheet";
 /// A number and a sheet are typed, so with the line closed or by finger there are these.
 const HOME_TAPS: &str = "No home yet: draw its window · A all · Enter as it is";
+const TAPS: &str = "Draw a window · A all · S selection · H home · P previous";
 
 /// It waits: the first corner of the window, on the sheet, once there is one.
 #[derive(Clone, Copy, Debug, Default)]
@@ -139,9 +140,10 @@ impl Pad {
     /// What it says while it waits.
     pub(super) fn zoom_talk(&self, touch: bool) -> Talk {
         match (self.home_waits(), touch) {
-            (false, _) => Talk::new(WANTS),
+            (false, false) => Talk::new(WANTS),
+            (false, true) => Talk::new(TAPS).by_finger(false),
             (true, false) => Talk::new(if self.line_open() { HOME_WANTS } else { HOME_TAPS }),
-            (true, true) => Talk::new(HOME_TAPS).by_finger(),
+            (true, true) => Talk::new(HOME_TAPS).by_finger(false),
         }
     }
 

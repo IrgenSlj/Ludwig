@@ -18,10 +18,10 @@ rectangle 0: c816f f3c85 8fe2e 39fc9 af956 73550 47896
 rectangle 1: c55b9 b2484 6c3da a45c5 eec27 a7b54 4b1f1
 polygon 0: b9bf6 0a4f9 201c8 7b0f9 08ee1 edae3 f959c
 polygon 1: a8531 6107b 5f3f8 a93b3 7f1b7 76d35 f959c
-trim 0: bd3a4 27e92 25ae1 7cde4 8988d 0f1cc 6c84e
-trim 1: b25e1 93617 9b26f 130a2 e2bb2 553f1 3e0b9
-extend 0: ad46a b3162 09d71 0d72c 3c2a5 a6208 39cfb
-extend 1: 433e1 a87b7 f4c39 cd1e7 ae714 1c880 39cfb
+trim 0: 5a21a 56d77 f10ff 4e193 362ee ac0c1 6c84e
+trim 1: 0e1dc 19568 33b1f ef5f2 0c2df 384df 3e0b9
+extend 0: 11ac8 fb5af 577ea 87a8c 631e3 7ad16 39cfb
+extend 1: 8a629 4db10 15577 c5265 c787a fcce9 39cfb
 break 0: 1048a 90561 84e23 03371 8dc10 03371 b4a9d
 break 1: 0722e 50853 bac8e ee3fa bb455 4cc38 f4545
 equal_parts 0: 657ba 470c5 4779a 16ba8 60975 f2286 98a17
@@ -41,8 +41,8 @@ neon 0: 3550b b5396 3550b 40bc8 0615f 3879f 8329a
 leds 0: 14166 d755e 14166 8ba63 b73b9 263f5 8329a
 leds 1: e143c 60c5f e143c c72e5 5a2ba 5f3cb 8329a
 typewriter 0: aa993 35042 124c6 90332 90332 35042 8329a
-fillet 0: a6a43 a893b cd0ed 0e90f a31f8 eff97 d5267
-chamfer 0: 9bdd7 a2b23 02c41 2589e be87e bb30f d5267
+fillet 0: 6f281 ea822 03f9d 231e8 1bf27 eff97 d5267
+chamfer 0: 8c8b1 edeec 10c87 1b51e 747c3 bb30f d5267
 offset 0: eaddb 0a566 0f2c6 8e47a 30bf8 a8160 4adc6
 offset 1: df617 7e513 011f8 fc137 e4b2b 5dca7 4adc6
 offset 2: b8406 09a38 cf7b5 a5aa8 27aba a5afb 4adc6
@@ -51,8 +51,8 @@ move_edge 1: e9035 54597 c4322 1d0fb 4f09d fc622 7d6a6
 stretch 0: 16b61 c23f0 8496d 198e3 f3ed8 77784 f79c9
 boundary 0: c17c1 1c988 49198 38103 3f109 397fd cc086
 area 0: 0ee74 5d0f0 68f0d 44201 37425 a8138 2897a
-move 0: 3916e a292d ce747 42122 4adc6 f6ba3 8329a
-copy 0: d2283 62d6c e0b38 18ddc 434a5 7d166 86821
+move 0: b1f0e 81690 eba87 42122 4adc6 f6ba3 8329a
+copy 0: 97de5 838f6 1e2d0 03810 f92bc 5a840 86821
 rotate 0: 4c850 e32bd e0705 9dc6c 4adc6 f6ba3 8329a
 mirror 0: 10ea9 d5bda 5bba9 e1ad7 4adc6 f6ba3 8329a
 mirror 1: 73c93 df9ff 972c9 b6745 d11a8 d26c2 8329a
@@ -84,7 +84,7 @@ elevation 0: 17fba c7aaf f2105 7c886 16cb6 930e1 e8b0b
 floor_plan 0: 29811 9d237 8e33a 76ce4 dc6df 0ca94 29811
 extrude 0: 19059 da8bf daa42 8fbf5 488f2 da65e be136
 revolve 0: b35a8 4ed28 5c9d4 a58cc bf7e9 0209d b5957
-bar 0: f3192 07961 db19b 1acf1 ce4d5 3cd2a 839bd
+bar 0: 02ad9 07961 163c6 595fc c6bec 3cd2a 839bd
 bar 1: 74454 8377b 3c7b1 6cad6 ba40b eee1b f82bf
 union 0: 850da 46a7c 97653 0462e bbb84 44c88 b2e8a
 subtract 0: 850da 46a7c 97653 0462e 82e0d 44c88 b2e8a

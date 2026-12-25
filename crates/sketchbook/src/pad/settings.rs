@@ -4,7 +4,7 @@
 
 use super::{Cx, Pad};
 use crate::taps::Pointer;
-use crate::tool::talk::{Number, Setting, Talk, Unit, Val, Where};
+use crate::tool::talk::{Number, Setting, Talk, UNSHIFT, Unit, Val, Where};
 use crate::tool::{Act, Aim, Outcome};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
@@ -66,17 +66,26 @@ impl FromJson for Kept {
 impl Pad {
     /// What the tool in hand says.
     pub(super) fn talk(&self) -> Talk {
+        let touch = self.places.hand() == Pointer::Touch;
         if self.zoom_waiting() {
-            return self.zoom_talk(self.places.hand() == Pointer::Touch);
+            return self.zoom_talk(touch);
         }
         if let Some(wants) = self.layer_wants() {
             let talk = Talk::new(wants);
-            return if self.places.hand() == Pointer::Touch { talk.by_finger() } else { talk };
+            return if touch { talk.by_finger(false) } else { talk };
         }
         let solids = !self.profile().on_drawing();
         let own = || self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
         let talk = self.offers_lock(self.offers_previous(self.gathers_solids().unwrap_or_else(own)));
-        if self.places.hand() == Pointer::Touch { talk.by_finger() } else { talk }
+        if touch { talk.by_finger(self.shift) } else { talk }
+    }
+
+    /// Shift held for a finger lets go once the tool in hand has no more use for it.
+    pub(super) fn shift_ends(&mut self) {
+        if crate::tool::catalogue::LUDWIG && self.shift && !self.talk().taps.iter().any(|t| t.sends == UNSHIFT) {
+            self.shift = false;
+            self.changed.chrome = true;
+        }
     }
 
     /// Passes a key or text on to the tool.

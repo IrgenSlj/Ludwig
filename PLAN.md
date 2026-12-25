@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: LC5; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
+- **Next step: LC6; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
   (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the design system's parts in its own order, DS1 to DS11 (V253). Then the order A, B, C
   since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -117,7 +117,7 @@ for their turn here, faults do not.
 | LC2 | An answer tells each part it made or changed by volume, box and number of solids | **Built 12-25** (`told_solids.rs`). An agent sees a wrong depth, a lost step and a part in two pieces without a second call |
 | LC3 | **Built 12-25 with G8b.** A level that moves takes along what stands at it: feet, tops, slabs and the roof over it. The same rule as the grid's lines (A3), so one piece of code | A small house grows by 300 mm in one call and one undo, its volume right to the mm³; what was at that height and stayed is listed |
 | LC4 | **Built 12-25** (`checked_solids.rs`). Checks with a drawing: this point is filled, that one is empty, this volume, this box; one that fails draws nothing | A door a metre aside and a roof the wrong way round are refused, which volume and box alone let pass |
-| LC5 | No key is lost for a finger: the words never go blank, Shift gets a button, and the buttons stay while the command line is open | A test over every tool; tried on a phone |
+| LC5 | **Built 12-25** (`held_hands.rs`, `touch.mjs`; a real phone waits for the owner). No key is lost for a finger: the words never go blank, Shift gets a button, and the buttons stay while the command line is open | A test over every tool; tried on a phone |
 | LC6 | A refusal names the limit that would work (a radius, a wall, a depth), and an unknown command the nearest one | Each limit is tried and holds; the words stay short (OC11) |
 | LC7 | The command line tells a refusal as data with its code and step, ends with 1 refused, 2 wrong use, 3 file, and shows the help of one command | One table of examples, tested |
 | LC8 | The meanings of a command's fields say only what holds for it, and answers leave out what is as always (OC11) | A sixth fewer characters over the bench's tasks, as many right |

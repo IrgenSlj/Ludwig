@@ -37,9 +37,17 @@ pub struct Tap {
 }
 
 /// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
-/// has a key beside the words already.
-const KEYS: [(&str, Option<Tap>); 16] = [
+/// has a key beside the words already, and so has the number of copies; what Alt copies the command Copy does.
+const KEYS: [(&str, Option<Tap>); 25] = [
     ("A all", Some(Tap { name: "All", sends: "zoom_all" })),
+    ("S selection", Some(Tap { name: "Selection", sends: "zoom_selection" })),
+    ("H home", Some(Tap { name: "Home", sends: "zoom_home" })),
+    ("P previous", Some(Tap { name: "Previous", sends: "zoom_previous" })),
+    ("H level", Some(Tap { name: "Level", sends: "lock_horizontal" })),
+    ("V upright", Some(Tap { name: "Upright", sends: "lock_vertical" })),
+    ("Shift extends", Some(Tap { name: "Extend", sends: SHIFT })),
+    ("Shift trims", Some(Tap { name: "Trim", sends: SHIFT })),
+    ("Shift leaves it sharp", Some(Tap { name: "Sharp", sends: SHIFT })),
     ("R ", Some(Tap { name: "Reference", sends: "reference" })),
     ("L ", Some(Tap { name: "Lock", sends: "lock_axis" })),
     ("P ", Some(Tap { name: "Previous", sends: "previous" })),
@@ -50,12 +58,17 @@ const KEYS: [(&str, Option<Tap>); 16] = [
     ("C closes", Some(Tap { name: "Close", sends: "close" })),
     ("C makes a copy", Some(Tap { name: "Copy", sends: "close" })),
     ("C makes no copy", Some(Tap { name: "No copy", sends: "close" })),
+    ("C copies in a row", None),
     ("C lays one more", Some(Tap { name: "New grid", sends: "close" })),
     ("Delete ", Some(Tap { name: "Delete", sends: "delete" })),
     ("Tab for the next", Some(Tap { name: "Next", sends: "cycle" })),
     ("Tab ", None),
     ("Alt ", None),
 ];
+
+/// What the key for Shift sends, and what it sends while Shift is held for the finger.
+const SHIFT: &str = "shift";
+pub(crate) const UNSHIFT: &str = "unshift";
 
 /// What a number typed alone means now (T3), by the name it has here.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -185,13 +198,24 @@ impl Talk {
         self
     }
 
-    /// The same for a finger: what the words say of a key becomes a key to tap.
-    pub fn by_finger(mut self) -> Self {
+    /// The same for a finger: what the words say of a key becomes a key to tap, and what they begin with stays said, so they
+    /// are never empty. `shift`: Shift is held for it.
+    pub fn by_finger(mut self, shift: bool) -> Self {
         let mut said = String::new();
         // Split at the dot alone: to look for the three signs would bring the search of whole texts into the page's module.
         for part in self.wants.split('·').map(str::trim) {
-            match KEYS.iter().find(|(key, _)| part.starts_with(key)) {
-                Some((_, tap)) => self.taps.extend(*tap),
+            match KEYS.iter().find_map(|(key, tap)| Some((part.strip_prefix(key)?, tap))) {
+                Some((rest, tap)) => {
+                    self.taps
+                        .extend(tap.map(|t| if shift && t.sends == SHIFT { Tap { sends: UNSHIFT, ..t } } else { t }));
+                    let mut rest = rest.chars();
+                    if said.is_empty()
+                        && let Some(first) = rest.next()
+                    {
+                        said.push(first.to_ascii_uppercase());
+                        said.push_str(rest.as_str());
+                    }
+                }
                 None => {
                     said.push_str(if said.is_empty() { "" } else { STOP });
                     said.push_str(part);
@@ -354,15 +378,21 @@ impl ToJson for Sent {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         match self.0 {
-            "close" | "previous" | "lock_axis" | "reference" | "zoom_all" => o.field("do", &"run").field("id", &self.0),
-            own => o.field("do", &own),
+            SHIFT => o.field("do", &SHIFT).field("on", &true),
+            UNSHIFT => o.field("do", &SHIFT).field("on", &false),
+            own @ ("finish" | "cancel" | "delete" | "cycle") => o.field("do", &own),
+            id => o.field("do", &"run").field("id", &id),
         };
     }
 }
 
 impl ToJson for Tap {
     fn write(&self, out: &mut Out) {
-        out.obj().field("name", &self.name).field("sends", &Sent(self.sends));
+        let mut o = out.obj();
+        o.field("name", &self.name).field("sends", &Sent(self.sends));
+        if let SHIFT | UNSHIFT = self.sends {
+            o.field("is", &(self.sends == UNSHIFT));
+        }
     }
 }
 
@@ -384,14 +414,15 @@ mod tests {
     #[test]
     fn a_finger_taps_what_a_keyboard_presses() {
         let said = |wants: &'static str| {
-            let talk = Talk::new(wants).by_finger();
+            let talk = Talk::new(wants).by_finger(false);
             (talk.wants.into_owned(), talk.taps.iter().map(|t| t.sends).collect::<Vec<_>>())
         };
         assert_eq!(said("Pick each other shape · Enter ends"), ("Pick each other shape".into(), vec!["finish"]));
         assert_eq!(said("2 selected · Delete removes · Alt drag copies"), ("2 selected".into(), vec!["delete"]));
         assert_eq!(said("Pick the path to break · Tab takes a piece out"), ("Pick the path to break".into(), vec![]));
+        assert_eq!(said("Enter makes one · Tab for the way"), ("Makes one".into(), vec!["finish"]));
         assert_eq!(said("Pick where · the number turns it"), ("Pick where · the number turns it".into(), vec![]));
-        let of = Talk::new("").of_several(Some([0, 2])).by_finger();
+        let of = Talk::new("").of_several(Some([0, 2])).by_finger(false);
         assert_eq!((of.wants.as_ref(), of.taps[0].sends), ("1 of 2", "cycle"));
     }
 

@@ -12,6 +12,7 @@ use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
+use std::collections::BTreeSet;
 use std::sync::OnceLock;
 
 /// One step of a hand, at places of [`full`]'s sheet, in screen px from its middle as it opens, y up.
@@ -329,4 +330,65 @@ fn a_finger_does_what_it_did() {
 #[test]
 fn tab_in_the_middle_does_what_it_did() {
     held("turned", include_str!("held/turned.txt"), Pointer::Pen, TURNED);
+}
+
+/// Whether these words begin with a key that glass has not.
+fn names_a_key(part: &str) -> bool {
+    let first = part.split(' ').next().unwrap_or_default();
+    ["Enter", "Esc", "Tab", "Alt", "Shift", "Delete", "right"].contains(&first)
+        || part == "A all"
+        || first != "A" && first.len() == 1 && first.starts_with(|c: char| c.is_ascii_uppercase())
+}
+
+#[test]
+fn no_key_is_lost_for_a_finger() {
+    let mut lost = BTreeSet::new();
+    for (mode, tool) in tools() {
+        for way in 0..ways(&talk(&full(mode, tool.id))) {
+            for steps in [THINGS, EDGES, PICKS, TYPED] {
+                let mut r = full(mode, tool.id);
+                (0..way).for_each(|_| act(&mut r, Key("cycle")));
+                r.pointer = Pointer::Touch;
+                for &step in steps.iter().filter(|s| !matches!(s, Hover(..))) {
+                    act(&mut r, step);
+                    let said = talk(&r);
+                    let blank = said.wants.is_empty() && !said.taps.is_empty();
+                    if blank || said.wants.split(" · ").any(names_a_key) {
+                        lost.insert(format!("{} {way}: {:?} {:?}", tool.id, said.wants, said.taps));
+                    }
+                }
+            }
+        }
+    }
+    assert!(lost.is_empty(), "{lost:#?}");
+}
+
+#[test]
+fn a_finger_holds_shift_by_its_key() {
+    let done = |tool: &str, pointer: Pointer, shift: bool, before: &[Do], last: Do| {
+        let mut r = full(Mode::Design, tool);
+        r.pointer = pointer;
+        before.iter().for_each(|&step| act(&mut r, step));
+        if pointer == Pointer::Touch && shift {
+            assert!(talk(&r).taps.iter().any(|t| t.sends == "shift"), "{tool}: {:?}", talk(&r));
+            r.cmd(r#"{"do":"shift","on":true}"#);
+            assert!(talk(&r).taps.iter().any(|t| t.sends == "unshift"), "{tool}");
+        } else {
+            r.mods.shift = shift;
+        }
+        act(&mut r, last);
+        let bodies: Vec<String> = r.sheet().live().map(|i| format!("{:?}", i.body)).collect();
+        (bodies, talk(&r).taps.iter().any(|t| t.sends == "unshift"))
+    };
+    for (tool, before, last) in [
+        ("trim", &[Tap(-150.0, 60.0)][..], Tap(-190.0, 1.0)),
+        ("extend", &[Tap(-150.0, 60.0)], Tap(-190.0, 1.0)),
+        ("fillet", &[Tap(-120.0, 1.0)], Tap(-51.0, 80.0)),
+        ("chamfer", &[Tap(-120.0, 1.0)], Tap(-51.0, 80.0)),
+    ] {
+        let (key, stays) = done(tool, Pointer::Touch, true, before, last);
+        assert_eq!(key, done(tool, Pointer::Mouse, true, before, last).0, "{tool}");
+        assert_ne!(key, done(tool, Pointer::Touch, false, before, last).0, "{tool}: it changes what is done");
+        assert_eq!(stays, ["trim", "extend"].contains(&tool), "{tool}: held while the words name it");
+    }
 }

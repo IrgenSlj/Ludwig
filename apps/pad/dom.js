@@ -12,6 +12,11 @@ export function h(tag, attrs = {}, html = '') {
   return el;
 }
 
+/** What a keyboard would press, as a key for a finger (`talk.taps`); `is` where it holds one down. */
+export function tapped({ name, sends, is }, send) {
+  return h('button', { type: 'button', 'aria-pressed': is, onclick: () => send(sends) }, word(name));
+}
+
 /** A word of a button: as wide as it is in bold, so that nothing moves when it is chosen. */
 export function word(text) {
   return `<span class="w" data-w="${esc(text)}">${esc(text)}</span>`;

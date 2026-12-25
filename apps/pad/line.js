@@ -2,7 +2,7 @@
 // again. What a word means, what is answered and which keys rest meanwhile is the pad's (`pad/line.rs`); here a letter
 // typed on the sheet goes into the field, and Enter or a space sends what stands in it.
 
-import { esc, h } from './dom.js';
+import { esc, h, tapped } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
@@ -160,9 +160,9 @@ export class CommandLine {
   }
 
   /** What the tool in hand wants, and what can be set of it, or while a word is typed the commands it may become: each a
-   * key that types its name, the letters that are enough underlined. */
-  offer(say, settings, offers) {
-    const now = JSON.stringify([say, settings, offers]);
+   * key that types its name, the letters that are enough underlined. Under a finger, what a keyboard would press besides. */
+  offer(say, { settings, taps = [] }, offers) {
+    const now = JSON.stringify([say, settings, taps, offers]);
     if (now === this.offered) return;
     this.offered = now;
     this.wants.textContent = say;
@@ -184,7 +184,7 @@ export class CommandLine {
       const b = option(t.name, t.short, null, { length: ` ${n} mm`, angle: ` ${n}°`, scale: ` 1:${n}` }[t.unit] ?? ` ${n}`);
       b.addEventListener('click', () => this.field.focus()); // for the number it asks for then
       return b;
-    }));
+    }), ...commands.length ? [] : taps.filter((t) => !settings.some((s) => s.name === t.name)).map((t) => tapped(t, this.send)));
     this.follow();
   }
 
@@ -218,7 +218,7 @@ export class CommandLine {
     this.frame.show(open);
     document.body.classList.toggle('has-line', Boolean(line));
     if (!line) return;
-    this.offer(say, s.talk.settings, line.offers);
+    this.offer(say, s.talk, line.offers);
     this.inHand = Boolean(line.command); // Esc is the command's first
     this.now.textContent = line.asks ?? line.command ?? 'Command';
     this.field.placeholder = line.takes;

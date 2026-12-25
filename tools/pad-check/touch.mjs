@@ -73,6 +73,23 @@ try {
     await tab.tap(...await on(tab, key, 'Done'));
     await until(tab, paths, (n) => n - before === 2, `${name}: two shapes are one`);
     check(!/Enter|Esc|Tab|Alt/.test(await on(tab, hint)), `${name}: no word names a key that is not there`);
+
+    // Shift is a key that stays down, and the same keys stand in the command line while it is open.
+    await on(tab, send, { do: 'pick', tool: 'trim' });
+    await tap(2000, 0, [-30, 40]); // beside everything: the hand is a finger
+    await until(tab, keys, (k) => k === 'Extend', `${name}: Shift has a key`);
+    await tab.tap(...await on(tab, key, 'Extend'));
+    const down = (q) => [...document.querySelectorAll(`${q} button`)].find((b) => b.textContent === 'Extend')?.getAttribute('aria-pressed') ?? null;
+    await until(tab, () => window.pad.pad.chrome().talk.taps[0].is, Boolean, `${name}: which holds it`);
+    await until(tab, down, (d) => d === 'true', `${name}: and shows it`, '#taps');
+    if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-${name}-shift.png`, Buffer.from(await tab.shot(), 'base64'));
+    await on(tab, send, { do: 'line', open: true });
+    await until(tab, () => document.getElementById('line').classList.contains('on'), Boolean, `${name}: the command line opens`);
+    await until(tab, down, (d) => d === 'true', `${name}: the key stands there too`, '#line .options');
+    if (process.env.SHOT) writeFileSync(`${process.env.SHOT}-${name}-line.png`, Buffer.from(await tab.shot(), 'base64'));
+    await on(tab, () => [...document.querySelectorAll('#line .options button')].find((b) => b.textContent === 'Extend').click());
+    await until(tab, down, (d) => d === 'false', `${name}: and lets go there`, '#line .options');
+    await on(tab, send, { do: 'line', open: false });
     await tab.close();
   }
 } finally {

@@ -117,6 +117,10 @@ pub enum Command {
     Finish,
     /// Escape: drop what is in progress; else take away the instrument whose turn it is.
     Cancel,
+    /// Holds Shift for a finger, or lets it go: only while the words of the tool in hand name it.
+    Shift {
+        on: bool,
+    },
     /// What is worked on has this size in screen px, its top left this far into the canvas (`[0, 0]` when left out); the
     /// sheet point in its middle stays there.
     Resize {
@@ -453,6 +457,10 @@ impl Pad {
             Command::Typing { text } => self.typing(&text),
             Command::Line { open, everywhere } => self.set_line(open, everywhere),
             Command::Cancel => self.esc(),
+            Command::Shift { on } => {
+                self.shift = on;
+                self.changed.chrome = true;
+            }
             view @ (Command::Resize { .. } | Command::Zoom { .. } | Command::PanView { .. }) => self.exec_view(view)?,
             Command::Home => self.go_home(),
             setting @ (Command::Lift { .. }

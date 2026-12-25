@@ -8,7 +8,7 @@ import { Agent } from './agent.js';
 import { Properties } from './properties.js';
 import { Fits } from './fits.js';
 import { Sift } from './sift.js';
-import { esc, h, railEdge } from './dom.js';
+import { esc, h, railEdge, tapped } from './dom.js';
 import { CopyFields } from './family.js';
 import { keyIcon } from './icons.js';
 import { key, Column } from './keys.js';
@@ -282,10 +282,10 @@ export class Chrome {
     }
     // Under a finger: what a keyboard would press, each a key.
     const taps = here ? s.talk.taps ?? [] : [];
-    const names = taps.map((t) => t.name).join();
+    const names = taps.map((t) => t.name + (t.is ?? '')).join();
     if (this.taps.dataset.shows !== names) {
       this.taps.dataset.shows = names;
-      this.taps.replaceChildren(...taps.map((t) => h('button', { type: 'button', onclick: () => this.send(t.sends) }, t.name)));
+      this.taps.replaceChildren(...taps.map((t) => tapped(t, this.send)));
     }
     const numbers = here ? settings.filter((t) => t.unit) : [];
     // As many fields as the tool that asks for the most.
@@ -320,7 +320,7 @@ export class Chrome {
     this.zooming = s.zooming;
     // Seen in 3D too, but only beside its key: a command of the drawing waits there.
     box.classList.toggle('solids', Boolean(s.zooming || (s.talk.wants && this.tools.active())));
-    const on = copies || here && say !== '';
+    const on = copies || here && (say !== '' || taps.length > 0);
     box.classList.toggle('on', on);
     box.classList.toggle('latched', s.latched);
     if (!on) return;

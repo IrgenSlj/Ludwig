@@ -269,6 +269,8 @@ pub struct Pad {
     /// Where the current contact began, in sheet units (for aids).
     origin: Option<Point2>,
     mods: Mods,
+    /// Shift is held for a finger, by its key beside the words.
+    shift: bool,
     /// Pointers whose press woke resting keys, until they lift.
     waking: Vec<u32>,
     gestures: Vec<Gesture>,
@@ -372,6 +374,7 @@ impl Pad {
             now_ms: 0.0,
             origin: None,
             mods: Mods::default(),
+            shift: false,
             waking: Vec::new(),
             gestures: Vec::new(),
             away: Vec::new(),
@@ -445,6 +448,7 @@ impl Pad {
     }
 
     fn finish_call(&mut self) -> Effects {
+        self.shift_ends();
         self.note_view(false);
         self.sync_desk();
         self.show_proposal();
@@ -465,6 +469,8 @@ impl Pad {
 
     /// One pointer event.
     pub fn handle(&mut self, input: &PointerInput) -> Effects {
+        let held = catalogue::LUDWIG && self.shift && input.pointer == Pointer::Touch;
+        let input = &PointerInput { mods: Mods { shift: held || input.mods.shift, ..input.mods }, ..*input };
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
         self.places.point(input);

@@ -23,7 +23,8 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
   its reason in `crates/qualify/tests/qualify/hands.rs`: they are drawn in one stroke, or pick nothing.
 - **One reach** (`sketchbook/src/taps.rs`): 6 px for what lies under the pointer, 10 for what a tool looks for, 20 for a finger.
 - **A finger:** two fingers zoom in the middle of a tool and keep its picks; where a hint names a key of the keyboard, a small key
-  stands there (Done, Cancel, Close, Delete, Next); on a narrow screen the hint wraps. `tools/pad-check/touch.mjs` drives a phone
+  stands there (Done, Cancel, Close, Next, Level, Upright), also in the open command line; Shift's stays down until it is pressed
+  again or the tool names it no more, and words that begin with a key keep the rest (LC5). On a narrow screen the hint wraps. `tools/pad-check/touch.mjs` drives a phone
   and a tablet with fingers alone.
 - **It says what the drawing does not show:** section, elevation, floor plan, break, equal parts, boundary and laser. Mirror needs no
   words, as its image is seen.
