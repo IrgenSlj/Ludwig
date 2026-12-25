@@ -235,16 +235,19 @@ impl Pad {
     /// layer's again.
     pub(super) fn pick_layer(&mut self, layer: Option<String>) -> Result<(), PadError> {
         let layer = layer.map(|id| self.live_layer(&id).map(Layer::id)).transpose()?;
+        let (items, said) = self.free();
         let sheet = self.book.sheet(&self.sheet);
         let view = |id: &ItemId| sheet.and_then(|s| s.item(id)).is_some_and(|i| matches!(i.body, Body::View(_)));
-        let edits: Vec<Edit> = self
-            .laid()
+        let edits: Vec<Edit> = items
             .into_iter()
             .filter(|id| !view(id))
             .map(|id| Edit::Lay { sheet: self.sheet.clone(), id, layer: layer.clone(), own: Own::default() })
             .collect();
         if !edits.is_empty() {
             self.commit_or_refuse(edits)?;
+            if let Some(said) = said {
+                self.refuse(said);
+            }
         }
         self.layer = layer;
         self.own = Default::default();

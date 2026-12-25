@@ -62,17 +62,34 @@ pub(crate) fn front_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
 impl Pad {
     /// Lays what is selected above everything else. It stays selected.
     pub(super) fn raise(&mut self) {
-        let edits = self.book.sheet(&self.sheet).map_or_else(Vec::new, |s| front(s, &self.laid()));
+        let (items, said) = self.free();
+        let edits = self.book.sheet(&self.sheet).map_or_else(Vec::new, |s| front(s, &items));
         if edits.is_empty() {
             self.refuse("nothing is selected".into());
         } else {
-            self.commit(edits);
+            self.commit_saying(edits, said);
         }
+    }
+
+    /// What is selected and may change, and what is said of the rest ([`Cx::free`]).
+    pub(super) fn free(&mut self) -> (Vec<ItemId>, Option<String>) {
+        let mut items = self.laid();
+        let said = self.call_cx(self.entry).free(&mut items);
+        (items, said)
+    }
+
+    /// Commits, and then says what was left as it is.
+    pub(super) fn commit_saying(&mut self, edits: Vec<Edit>, said: Option<String>) -> bool {
+        let done = self.commit(edits);
+        if let Some(said) = said.filter(|_| done) {
+            self.refuse(said);
+        }
+        done
     }
 
     /// Ties what is selected, or dissolves its groups. It stays selected.
     pub(super) fn group(&mut self, on: bool) {
-        let items = self.laid();
+        let (items, said) = self.free();
         let Some(sheet) = self.book.sheet(&self.sheet) else { return };
         let edits = match (items.is_empty(), on) {
             (true, _) => Err("nothing is selected"),
@@ -80,7 +97,7 @@ impl Pad {
             (_, false) => dissolve(sheet, &items),
         };
         match edits {
-            Ok(edits) => drop(self.commit(edits)),
+            Ok(edits) => drop(self.commit_saying(edits, said)),
             Err(why) => self.refuse(why.into()),
         }
     }

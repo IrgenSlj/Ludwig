@@ -38,6 +38,7 @@ mod lamp;
 mod laser;
 mod lay_out;
 mod layers;
+mod locked;
 mod move_edge;
 mod move_solid;
 mod new_page;

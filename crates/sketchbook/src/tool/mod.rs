@@ -50,6 +50,7 @@ use ludwig_book::collage::Craft;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::EyeId;
 pub use ludwig_book::figures::Piece3;
+use ludwig_book::group;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
@@ -283,6 +284,18 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// Leaves in `ids` the items that may change, and says why the others are out. With none of them free all stay in: the book
+    /// refuses the change, and says why.
+    pub fn free(&self, ids: &mut Vec<ItemId>) -> Option<String> {
+        let mut free = ids.clone();
+        let said = group::free(self.book, self.active()?, &mut free);
+        if free.is_empty() {
+            return None;
+        }
+        *ids = free;
+        said
     }
 
     /// The place taken for `at`, from the one before it: on the line that the lock holds it to.

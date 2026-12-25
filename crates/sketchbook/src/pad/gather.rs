@@ -9,6 +9,7 @@ use crate::tool::catalogue::{Entry, Kind, LUDWIG};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Select, Tool, under};
 use ludwig_book::Point2;
+use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::places::PlaceId;
@@ -72,6 +73,7 @@ impl Pad {
     /// for them first; in 3D lines are none, for they are not in sight. Returns the tool it replaces.
     pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, handed: Vec<ItemId>) -> Box<dyn Tool> {
         let of_solids = LUDWIG && !self.profile().on_drawing() && op.solids().is_some();
+        let handed = if Self::gathers(entry) && !of_solids { self.only_free(handed) } else { handed };
         if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
             let under = self.swap(entry, op, handed);
             self.gives_picked();
@@ -86,6 +88,15 @@ impl Pad {
             self.go_on();
         }
         under
+    }
+
+    /// Those of these items that a command can work on; what is said of the rest shows as a notice.
+    fn only_free(&mut self, mut items: Vec<ItemId>) -> Vec<ItemId> {
+        let sheet = self.book.sheet(&self.sheet);
+        if let Some(said) = sheet.and_then(|s| group::free(&self.book, s, &mut items)) {
+            self.refuse(said);
+        }
+        items
     }
 
     /// The solids picked at rest go to the command that starts, where it works on parts; what it changed is picked no more.
@@ -179,6 +190,7 @@ impl Pad {
     }
 
     /// The command in hand goes on with what was picked for it, when it waits for that and something is.
+    /// With nothing free among it the command says why and still waits.
     pub(super) fn go_on(&mut self) -> bool {
         if !LUDWIG || !self.gathering || self.tool.selection().is_empty() {
             return false;
@@ -189,6 +201,13 @@ impl Pad {
             return true;
         }
         let items = self.tool.selection();
+        let items = self.only_free(items);
+        if items.is_empty() {
+            let mut cx = cx!(self, self.entry);
+            let out = self.tool.hand(items, &mut cx);
+            self.apply(out);
+            return true;
+        }
         let Some(tool) = self.entry.make() else { return false };
         self.swap(self.entry, tool, items);
         self.recall();

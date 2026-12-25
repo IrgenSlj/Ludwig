@@ -135,6 +135,8 @@ pub(super) fn along(cx: &mut Cx, picked: &[ItemId]) -> Vec<ItemId> {
             out.extend(set.into_iter().filter(|id| !picked.contains(id)));
         }
     }
+    // Nobody picked these, so one that is locked just stays.
+    out.retain(|id| sheet.item(id).and_then(|i| cx.book.layer_of(i)).is_none_or(|l| !l.def.locked));
     out
 }
 

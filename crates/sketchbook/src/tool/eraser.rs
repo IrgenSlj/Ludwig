@@ -189,7 +189,9 @@ impl Eraser {
 
     fn commit(&mut self, cx: &mut Cx) -> Outcome {
         let mut edits = Vec::new();
-        for t in self.taken.drain(..) {
+        let mut free: Vec<ItemId> = self.taken.iter().map(|t| ItemId(t.item.meta.id.clone())).collect();
+        let said = cx.free(&mut free);
+        for t in self.taken.drain(..).filter(|t| free.iter().any(|id| id.0 == t.item.meta.id)) {
             let ink = cx.book.ink(&t.item);
             edits.push(Edit::Delete { sheet: cx.sheet.clone(), id: ItemId(t.item.meta.id.clone()) });
             for body in t.left {
@@ -202,7 +204,7 @@ impl Eraser {
         }
         self.from = None;
         self.last = None;
-        Outcome { edits, ..Outcome::draft(self.draft(cx)) }
+        Outcome { edits, said, ..Outcome::draft(self.draft(cx)) }
     }
 
     fn reset(&mut self, cx: Option<&Cx>) -> Outcome {

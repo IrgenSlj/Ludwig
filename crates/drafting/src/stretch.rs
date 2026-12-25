@@ -101,9 +101,12 @@ impl Steps for Stretch {
         let mut draft = Draft::default();
         match self.0[..] {
             [a, b, base] => match stretched(cx, [a, b], at - base) {
-                Ok(items) if take => {
+                Ok(mut items) if take => {
                     self.forget();
-                    return Outcome::commit(edits(cx, items));
+                    let mut ids: Vec<ItemId> = items.iter().map(|i| ItemId(i.meta.id.clone())).collect();
+                    let said = cx.free(&mut ids);
+                    items.retain(|i| ids.iter().any(|id| id.0 == i.meta.id));
+                    return Outcome { said, ..Outcome::commit(edits(cx, items)) };
                 }
                 Err(why) if take => return Outcome::refusal(why),
                 items => {

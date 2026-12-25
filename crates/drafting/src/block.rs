@@ -412,9 +412,10 @@ impl Steps for Apart {
     }
 
     /// The copies among what was selected come apart at once.
-    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+    fn given(&mut self, mut items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let said = cx.free(&mut items);
         let edits: Vec<Edit> = items.iter().filter_map(|id| apart(cx, id).ok()).flatten().collect();
-        if edits.is_empty() { unused(&items, NO_COPY) } else { Outcome::commit(edits) }
+        if edits.is_empty() { unused(&items, NO_COPY) } else { Outcome { said, ..Outcome::commit(edits) } }
     }
 
     fn talk(&self, _at: &Where) -> Talk {

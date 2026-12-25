@@ -2,7 +2,8 @@
 //! than the name its items share, so to take it off them dissolves it. Nothing follows it: a copy of a group is one of its own.
 
 use crate::edit::Edit;
-use crate::model::{GroupId, Item, ItemId, Sheet, SheetId};
+use crate::layer::Layer;
+use crate::model::{Book, GroupId, Item, ItemId, Sheet, SheetId};
 
 fn id(item: &Item) -> ItemId {
     ItemId(item.meta.id.clone())
@@ -29,6 +30,30 @@ pub fn whole(sheet: &Sheet, ids: &[ItemId]) -> Vec<ItemId> {
         }
     }
     out
+}
+
+/// Leaves in `ids` the items that may change, and says why the others are out: they are on a locked layer, or in a group with
+/// one that is, for a group does not move in part. In place, as every tool calls it: new lists were 2 KB more.
+pub fn free(book: &Book, sheet: &Sheet, ids: &mut Vec<ItemId>) -> Option<String> {
+    let (mut stuck, mut layer, mut one) = (Vec::new(), None::<&Layer>, true);
+    for id in &*ids {
+        if let Some(on) = sheet.item(id).and_then(|i| book.layer_of(i))
+            && on.def.locked
+        {
+            one &= layer.is_none_or(|l| l.meta.id == on.meta.id);
+            layer = Some(on);
+            stuck.push(id.clone());
+        }
+    }
+    let layer = layer?;
+    let (all, stuck) = (ids.len(), whole(sheet, &stuck));
+    ids.retain(|id| !stuck.contains(id));
+    let why = if one { format!("{} is locked", layer.def.name) } else { "their layers are locked".into() };
+    Some(match all - ids.len() {
+        _ if ids.is_empty() => why,
+        1 => format!("1 stays as it is: {why}"),
+        n => format!("{n} stay as they are: {why}"),
+    })
 }
 
 /// The edits that tie the items `ids` name in the group `name`, one no item of the sheet has, out of any they were in; none

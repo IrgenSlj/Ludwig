@@ -313,10 +313,12 @@ impl Steps for Parts {
         if self.of.is_empty() {
             return None;
         }
+        let said = cx.free(&mut self.of);
         Some(match self.all(cx) {
             Ok(all) => {
                 let edits = all.into_iter().flat_map(|(change, _)| change.edits(cx)).collect();
-                self.done(edits)
+                let done = self.done(edits);
+                Outcome { said: said.or(done.said), ..done }
             }
             Err(why) => Outcome::refusal(why),
         })

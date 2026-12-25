@@ -189,12 +189,15 @@ impl Select {
     }
 
     /// The edits that move the selection by `d`, with what goes `along`, or move copies of them.
-    fn moves(&mut self, d: Vec2, copy: bool, along: &[ItemId], cx: &mut Cx) -> Vec<Edit> {
-        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
+    fn moves(&mut self, d: Vec2, copy: bool, along: &[ItemId], cx: &mut Cx) -> Outcome {
+        let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
         let shift = Place::translate(d);
         let mut edits = Vec::new();
+        let mut all = self.selected.clone();
+        all.extend_from_slice(along);
+        let said = cx.free(&mut all);
         let mut copies: Vec<(&Item, ItemId)> = Vec::new();
-        for item in sheet.live().filter(|i| self.selected.iter().chain(along).any(|s| s.0 == i.meta.id)) {
+        for item in sheet.live().filter(|i| all.iter().any(|s| s.0 == i.meta.id)) {
             let place = shift.after(&item.place);
             let id = if copy {
                 let id = cx.ids.item(Some(sheet));
@@ -212,22 +215,24 @@ impl Select {
             edits.extend(group::copied(cx.sheet, &copies));
             self.selected = copies.into_iter().map(|(_, id)| id).collect();
         }
-        edits
+        Outcome { edits, said, ..Outcome::default() }
     }
 
     /// The selection restyled by `f`, one edit per item it changes (a stroke has no outline to change).
     fn restyle(&mut self, cx: &mut Cx, f: &dyn Fn(Pen) -> Pen) -> Outcome {
         let Some(sheet) = cx.book.sheet(cx.sheet) else { return Outcome::default() };
+        let mut free = self.selected.clone();
+        let said = cx.free(&mut free);
         let edits = sheet
             .live()
-            .filter(|i| self.selected.iter().any(|s| s.0 == i.meta.id))
+            .filter(|i| free.iter().any(|s| s.0 == i.meta.id))
             .filter_map(|i| {
                 let was = cx.book.pen(i);
                 let pen = i.body.keeps(f(was));
                 (pen != was).then(|| Edit::Restyle { sheet: cx.sheet.clone(), id: ItemId(i.meta.id.clone()), pen })
             })
             .collect();
-        Outcome { edits, ..self.show(cx) }
+        Outcome { edits, said, ..self.show(cx) }
     }
 }
 
@@ -298,9 +303,9 @@ impl Tool for Select {
                 match self.grip.take() {
                     Some(Grip::Move { from, moved: true, copy, along, .. }) => {
                         let d = if shift { held(p.at - from) } else { p.at - from };
-                        let edits = self.moves(d, copy, &along, cx);
+                        let moved = self.moves(d, copy, &along, cx);
                         self.stack = None;
-                        return Outcome { edits, ..self.show(cx) };
+                        return Outcome { edits: moved.edits, said: moved.said, ..self.show(cx) };
                     }
                     Some(Grip::Move { added, .. }) => {
                         // A tap: undo what the press assumed, then pick as a tap does.
@@ -376,10 +381,11 @@ impl Tool for Select {
                 self.show(cx)
             }
             Act::Delete => {
-                let edits =
-                    self.selected.drain(..).map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect::<Vec<_>>();
+                let mut free = std::mem::take(&mut self.selected);
+                let said = cx.free(&mut free);
                 self.stack = None;
-                Outcome::commit(edits)
+                let edits = free.into_iter().map(|id| Edit::Delete { sheet: cx.sheet.clone(), id }).collect();
+                Outcome { said, ..Outcome::commit(edits) }
             }
             Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),
             Act::Text { .. } | Act::Close | Act::Back | Act::Reference | Act::Measure(_) => Outcome::default(),
