@@ -187,7 +187,7 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
 .mode-tools button{min-height:24px;padding:0 8px;font-size:12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
 .mode-tools button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.presenting :is(#rail,#modes,#foot,#close,#launch,#line-key,#ai-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.presenting :is(#rail,#modes,#foot,#close,#launch,#line-key,#ai-key,#props-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.presenting #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
@@ -287,8 +287,14 @@ body{--line:172px}
 #ai-key{position:fixed;right:12px;bottom:12px;z-index:2}
 body.has-line #ai-key{bottom:calc(12px + var(--s) + var(--gap))}
 #ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--paper)}
-#agent{right:calc(12px + var(--s) + var(--gap));top:calc(12px + var(--m));bottom:12px;width:clamp(264px,25vw,420px);overflow:auto;box-sizing:border-box}
-body.line-open #agent{bottom:calc(12px + var(--line) + var(--gap))}
+#agent{right:calc(12px + var(--s) + var(--gap));top:calc(12px + var(--m));width:clamp(264px,25vw,420px);overflow:auto;box-sizing:border-box}
+/* The properties window (properties.js): its key over the AI window's, and the window under that one, both over the line. */
+#props-key{position:fixed;right:12px;bottom:calc(12px + var(--under)*(var(--s) + var(--gap)));z-index:2}
+#properties{right:calc(12px + var(--s) + var(--gap));bottom:var(--floor);width:clamp(264px,25vw,300px);max-height:46vh;overflow:auto;box-sizing:border-box;z-index:2}
+#properties output{color:var(--ink)}
+body{--floor:12px}
+body.line-open{--floor:calc(12px + var(--line) + var(--gap))}
+#agent{bottom:calc(var(--floor) + var(--props,0px))}
 /* Where the agent is while the window stays on another sheet: under the view's name, over the AI window, and beside both
    columns of the rail. */
 #agent-at{position:fixed;right:14px;top:calc(12px + var(--m)/2 + 22px);max-width:calc(100vw - 46px - var(--m) - var(--k));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--ink);color:#FDFCF8;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
@@ -297,8 +303,11 @@ body:has(#agent-at:not([hidden])) #agent{top:calc(12px + var(--m)/2 + 58px)}
 @media (max-width:640px){
   body:has(#agent.on) :is(#tools,#values){visibility:hidden}
   body.has-line #ai-key{right:calc(12px + var(--s) + var(--gap));bottom:12px}
-  #agent{right:12px;left:12px;width:auto;bottom:calc(12px + var(--s) + var(--gap))}
-  body.line-open #agent{bottom:calc(12px + var(--line) + var(--s) + 2*var(--gap))}
+  #props-key{right:calc(12px + var(--under)*(var(--s) + var(--gap)));bottom:12px}
+  body{--floor:calc(12px + var(--s) + var(--gap))}
+  body.line-open{--floor:calc(12px + var(--line) + var(--s) + 2*var(--gap))}
+  #agent{right:12px;left:12px;width:auto}
+  #properties{right:12px;left:calc(24px + var(--m));width:auto;max-height:36vh}
 }
 #agent :is(.tabs,.proposed){display:flex;flex-direction:column;gap:8px}
 #agent .proposed:empty{display:none}
@@ -326,8 +335,6 @@ body:has(#agent-at:not([hidden])) #agent{top:calc(12px + var(--m)/2 + 58px)}
 /* A pop-up window (popup.js): head, then rows; it sits beside the panel that opened it. */
 .popup{width:292px;z-index:6}
 .popup .field select{flex:1;min-width:0;font:inherit;color:var(--ink)}
-#part-about{right:14px;bottom:12px;width:250px;max-height:60vh;overflow:auto}
-body.presenting #part-about{display:none}
 .popup .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px 0 2px}
 .popup .title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .popup .body{display:flex;flex-direction:column;gap:8px}

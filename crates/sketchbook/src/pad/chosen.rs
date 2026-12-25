@@ -1,0 +1,32 @@
+//! The properties window (G6b, V235): what is chosen, told as one thing by the book ([`ludwig_book::chosen`]). The window is
+//! open or not, and shows while something is chosen; what it sets is a row's call ([`super::Command::Row`]).
+
+use super::Pad;
+use super::life::Instant;
+use crate::tool::catalogue::LUDWIG;
+use ludwig_book::chosen::Chosen;
+use ludwig_book::model::PlaceId;
+use ludwig_ops::table::ludwig as l;
+
+pub(super) static PROPERTIES: &[Instant] =
+    if LUDWIG { &[(&l::PROPERTIES, Some(|p, _| p.show_properties()))] } else { &[] };
+
+impl Pad {
+    /// What is chosen on the sheet, and in 3D where that is `seen`; `None` where nothing is. `alone`: of a solid in several
+    /// places, the one picked.
+    pub fn chosen(&self, seen: bool, alone: bool) -> Option<Chosen> {
+        let lit = self.lit().into_iter().filter(|_| seen);
+        let solids: Vec<_> = lit.map(|s| (s.part, s.place.map(PlaceId))).collect();
+        Chosen::of(&self.book, &self.sheet, &self.laid(), &solids, alone)
+    }
+
+    /// Opens or shuts the window; with nothing chosen it says what it waits for.
+    fn show_properties(&mut self) {
+        let none = self.laid().is_empty() && self.lit().is_empty();
+        self.properties = !self.properties || none;
+        if none {
+            self.refuse("choose something: its properties show then".into());
+        }
+        self.changed.chrome = true;
+    }
+}

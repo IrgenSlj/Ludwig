@@ -243,7 +243,8 @@ pub enum Command {
     LayerAlone {
         layer: String,
     },
-    /// Run a row's call on a sheet, as one step: what the page's windows set is said as a program says it.
+    /// Run a row's call on a sheet, as one step: what the page's windows set is said as a program says it. A list of arguments
+    /// is a call for each, all of them one step.
     Row {
         id: String,
         sheet: String,

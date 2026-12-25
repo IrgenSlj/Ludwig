@@ -195,12 +195,12 @@ pub extern "C" fn pad_figures(all: u32) -> u32 {
     with(|b| b.figures(all != 0))
 }
 
-/// Writes the card of a part (`Bridge::card`), asked for in the first `len` bytes of the buffer.
+/// Writes what the chosen things have in common (`Bridge::chosen`).
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn pad_card(len: u32) -> u32 {
-    with(|b| b.card(len as usize))
+pub extern "C" fn pad_chosen(seen: u32, alone: u32) -> u32 {
+    with(|b| b.chosen(seen != 0, alone != 0))
 }
 
 /// Cuts the sections again (`Bridge::follow`): the 3D module has come.

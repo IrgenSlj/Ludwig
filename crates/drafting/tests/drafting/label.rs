@@ -169,6 +169,24 @@ fn a_figure_s_own_label_stays_on_the_figure() {
 }
 
 #[test]
+fn a_label_s_letters_are_made_higher_where_it_stands() {
+    let mut r = rig();
+    run(&mut r, r#"{"text":"Hall\nNorth","start":[40,-60],"height":5}"#).unwrap();
+    let base = |i: &Item| i.place.apply(note(i).text_at() - ludwig_book::Vec2::new(0.0, note(i).em));
+    let high = |i: &Item| note(i).em * CAPITAL * i.place.scale();
+    let was = notes(&r).pop().unwrap();
+    run(&mut r, &format!(r#"{{"item":"{}","height":7.5}}"#, was.meta.id)).unwrap();
+    let now = notes(&r).pop().unwrap();
+    assert!((high(&now) - 7.5).abs() < 1e-9, "{}", high(&now));
+    assert!((base(&now) - base(&was)).length() < 1e-9, "the first letter stays");
+    assert_eq!((note(&now).text.as_str(), notes(&r).len()), ("Hall\nNorth", 1));
+    for bad in ["0", "-2"] {
+        let said = run(&mut r, &format!(r#"{{"item":"{}","height":{bad}}}"#, was.meta.id)).unwrap_err();
+        assert!(said.contains("height above zero"), "{said}");
+    }
+}
+
+#[test]
 fn what_cannot_be_lettered_is_refused_by_call_and_kept_and_said_by_hand() {
     let mut r = rig();
     let before = r.pad.book().to_json();

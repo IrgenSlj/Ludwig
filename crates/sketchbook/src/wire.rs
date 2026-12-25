@@ -60,11 +60,9 @@ use crate::pad::{Command, Config, Effects, Pad, Pane, Request};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
-use ludwig_book::card::Card;
 use ludwig_book::edit;
 use ludwig_book::figures;
 use ludwig_book::json::{self, FromJson};
-use ludwig_book::model::{PartId, PlaceId};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::section::Built;
 use ludwig_book::within::Within;
@@ -512,14 +510,10 @@ impl Bridge {
         (x.is_finite() && y.is_finite() && self.pad.takes_at(Point2::new(x, y))).into()
     }
 
-    /// Writes the card of the part named by `{"part", "place"}` in the first `len` bytes of the buffer
-    /// ([`ludwig_book::card::Card`]), or `null` where there is no such one; returns its length. Without a place it is of all.
-    pub fn card(&mut self, len: usize) -> u32 {
-        let asked = self.text(len).ok().and_then(|text| json::parse(text).ok());
-        let part = asked.as_ref().and_then(|a| a.get("part")).and_then(|p| p.as_str());
-        let place = asked.as_ref().and_then(|a| a.get("place")).and_then(|p| u32::read(p).ok()).map(PlaceId);
-        let card = part.and_then(|id| Card::of(self.pad.book(), &PartId(id.into()), place));
-        let text = json::to_string(&card);
+    /// Writes what the chosen things have in common ([`Pad::chosen`]), or `null` where nothing is chosen; returns the length.
+    /// `seen`: whether 3D is in sight; `alone`: of a solid in several places, the one picked.
+    pub fn chosen(&mut self, seen: bool, alone: bool) -> u32 {
+        let text = json::to_string(&self.pad.chosen(seen, alone));
         self.put(text.as_bytes())
     }
 

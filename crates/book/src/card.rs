@@ -3,7 +3,7 @@
 
 use crate::about::{About, Role, Said};
 use crate::facts::Fact;
-use crate::json::{Named, Out, ToJson};
+use crate::json::{Named, Obj, Out, ToJson};
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
 use ludwig_material::catalogue::Material;
 
@@ -20,13 +20,13 @@ pub struct Row {
 }
 
 pub struct Card<'a> {
-    part: &'a Part,
+    pub(crate) part: &'a Part,
     place: Option<PlaceId>,
-    rows: Vec<Row>,
+    pub(crate) rows: Vec<Row>,
 }
 
 /// A name in small letters as a heading.
-fn capital(name: &str) -> String {
+pub(crate) fn capital(name: &str) -> String {
     let mut all = name.chars();
     all.next().map_or(String::new(), |first| std::iter::once(first.to_ascii_uppercase()).chain(all).collect())
 }
@@ -130,20 +130,25 @@ fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
     rows
 }
 
-impl ToJson for Row {
-    fn write(&self, out: &mut Out) {
+impl Row {
+    pub(crate) fn fields(&self, out: &mut Obj) {
         struct Choice<'a>(&'a (String, String));
         impl ToJson for Choice<'_> {
             fn write(&self, out: &mut Out) {
                 [&self.0.0, &self.0.1].write(out);
             }
         }
-        out.obj()
-            .field("field", &self.field)
+        out.field("field", &self.field)
             .field("label", &self.label)
             .field("said", &self.said)
             .field("usual", &self.usual)
             .field_if(!self.choices.is_empty(), "choices", &self.choices.iter().map(Choice).collect::<Vec<_>>());
+    }
+}
+
+impl ToJson for Row {
+    fn write(&self, out: &mut Out) {
+        self.fields(&mut out.obj());
     }
 }
 

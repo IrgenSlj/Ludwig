@@ -306,7 +306,11 @@ impl Pad {
     pub(super) fn run_row(&mut self, id: &str, sheet: &str, args: &Value) -> Result<(), PadError> {
         let sheet = self.live_sheet(sheet)?.id();
         let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
-        let edits = run(args, &mut Cx { sheet: &sheet, ..self.call_cx(entry) }).map_err(PadError::Call)?;
+        // Each is made on the drawing as it stands, and all of them are one step.
+        let mut edits = Vec::new();
+        for args in args.as_array().unwrap_or(std::slice::from_ref(args)) {
+            edits.extend(run(args, &mut Cx { sheet: &sheet, ..self.call_cx(entry) }).map_err(PadError::Call)?);
+        }
         if edits.is_empty() { Ok(()) } else { self.commit_or_refuse(edits) }
     }
 

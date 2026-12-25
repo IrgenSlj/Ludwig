@@ -183,6 +183,10 @@ pub static SHOW_LAYERS: C =
 /// Gives items a look of their own, over their layer's. By hand the style keys do it to what is selected.
 pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::Instant)
     .words("color colour thickness weight dash dashed line type width thick thin red");
+/// Shows what the chosen things have in common, and sets it for all of it at once: a window beside its key.
+pub static PROPERTIES: C = C::new("properties", "Properties", F::Change, T::Look, L::Instant)
+    .alias("PR")
+    .words("inspect settings layer colour thickness size about what is it");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C =
     op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper");
@@ -365,6 +369,7 @@ pub static ROWS: &[&C] = &[
     &PUT_ON_LAYER,
     &SHOW_LAYERS,
     &RESTYLE,
+    &PROPERTIES,
     &PLACE_VIEW,
     &LAY_OUT,
     &PART_LIST,

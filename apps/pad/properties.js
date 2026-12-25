@@ -1,0 +1,128 @@
+// The properties window (G6b, V235) and its key, over the AI window's: what is chosen, on the sheet or in 3D, told as one
+// thing. The book says the rows, what they say, and the calls that set them (crates/book/src/chosen.rs); this file paints them
+// and knows none of them. A change goes to all that is chosen that has it, as one step.
+
+import { h, esc } from './dom.js';
+import { icon, keyIcon } from './icons.js';
+import { key } from './keys.js';
+import { actions, choose, field, keys, note } from './popup.js';
+import { CHOICES } from './values.js';
+
+const TITLE = 'Properties of what is chosen (PR)';
+const SEVERAL = 'Several';
+const NUMBERS = ['weight', 'height'];
+
+export class Properties {
+  /** `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
+  constructor(send, chosen, seen) {
+    Object.assign(this, { send, chosen, seen, state: null, alone: false, shown: '', held: false });
+    this.el = h('div', { id: 'properties', class: 'panel popup', role: 'group', 'aria-label': 'Properties of what is chosen' });
+    this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
+    // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
+    this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
+    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
+    this.el.addEventListener('focusout', () => setTimeout(() => this.fill()));
+    this.key = key(false, { id: 'props-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'properties', onclick: () => this.toggle() }, keyIcon('properties'));
+    document.body.append(this.key, this.el);
+  }
+
+  /** Whether solids are chosen, and in sight. */
+  get solids() {
+    return this.seen() && Boolean(this.state.solids?.length);
+  }
+
+  toggle() {
+    this.send({ do: 'run', id: 'properties' });
+  }
+
+  /** The key is there while something is chosen; the window, once opened, comes with each choice until its key is pressed again. */
+  render(s) {
+    if (s.properties === undefined) return; // the pad alone has none
+    this.state = s;
+    const some = Boolean(s.status.selected || this.solids);
+    if (!some) this.alone = false;
+    const open = some && s.properties;
+    this.key.hidden = !some;
+    this.key.setAttribute('aria-expanded', String(open));
+    this.key.setAttribute('aria-pressed', String(open));
+    // Over the keys of the corner that are there.
+    this.key.style.setProperty('--under', String(document.querySelectorAll('#line-key:not([hidden]), #ai-key:not([hidden])').length));
+    this.el.classList.toggle('on', open);
+    if (!open) this.shown = '';
+    this.fill();
+    document.body.style.setProperty('--props', open ? `${this.el.offsetHeight + 8}px` : '0px'); // for the window over it
+  }
+
+  fill() {
+    if (!this.el.classList.contains('on') || this.held) return;
+    const all = this.chosen(this.seen(), this.alone);
+    if (!all) return void this.el.classList.remove('on');
+    const now = JSON.stringify(all);
+    if (now === this.shown) return;
+    // What is typed is not taken away under the person's hand, unless they chose something else.
+    const who = JSON.stringify([all.title, all.rows.map((r) => r.to)]);
+    if (who === this.who && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    Object.assign(this, { shown: now, who });
+    const s = this.state;
+    const head = h('div', { class: 'head' });
+    head.append(
+      h('span', { class: 'title' }, esc(all.title)),
+      h('button', { class: 'ib', title: 'Close', 'aria-label': 'Close', onclick: () => this.toggle() }, icon('close', 16)),
+    );
+    const of = all.places && keys('', [
+      { text: 'All its places', value: false, pressed: !this.alone, title: 'What is said is of all its places' },
+      { text: 'This one alone', value: true, pressed: this.alone, title: 'What is said is of the picked place alone' },
+    ], (alone) => ((this.alone = alone), this.fill()));
+    // A new one in one line: its name, a colon and what it says.
+    const add = all.solids && field('Add', { value: '', hint: 'Fire rating: 30 min' }, (text) => {
+      const [, name, said] = /^([^:]+):(.+)$/.exec(text) ?? [];
+      if (name) this.run('describe', all.solids.map((to) => ({ ...to, about: [{ name: name.trim(), to: said.trim() }] })));
+    });
+    const like = s.status.selected && !this.solids && actions([{
+      text: 'Match properties', icon: 'match', disabled: s.status.selected > 1,
+      title: s.status.selected > 1 ? 'Choose one thing to take the look from' : 'Take this look, then click each thing to give it to',
+      run: () => this.send({ do: 'run', id: 'match' }),
+    }]);
+    this.el.replaceChildren(...[head, of, ...all.rows.map((r) => this.row(r)), add, all.stays && note(all.stays), like].filter(Boolean));
+  }
+
+  row(r) {
+    const said = r.several ? null : r.said;
+    if (!r.run) return h('div', { class: 'field' }, `<span>${esc(r.label)}</span><output>${esc(said ?? SEVERAL)}</output>`);
+    const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })));
+    if (r.field === 'colour') return this.colours(r, said, set);
+    if (r.field === 'dash') {
+      const dash = keys(r.label, CHOICES.dash.map(([value, title]) => ({ value, title, pressed: value === said, cls: 'line' })), set);
+      dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
+      return dash;
+    }
+    // Several are left as they are until something is typed.
+    if (!r.choices) return field(r.label, { value: r.said, hint: r.several ? SEVERAL : r.usual || (r.said && 'empty takes it away') }, (v) => (v || said) && set(v));
+    const row = h('label', { class: 'field' }, `<span>${esc(r.label)}</span>`);
+    const options = r.choices.map(([v, t]) => [v, t]);
+    row.append(choose(r.label, r.several ? [[SEVERAL, SEVERAL, true], ...options] : options, said ?? SEVERAL, set));
+    return row;
+  }
+
+  colours(r, said, set) {
+    const { palette, own } = this.state;
+    const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: value === said, cls: `stock ${cls}`, style: `--c:${tone}` });
+    const all = [swatch('medium', 'The instrument’s own colour', own, 'own'), ...palette.map((p) => swatch(p.colour, p.name, p.colour))];
+    if (said && said !== 'medium' && !palette.some((p) => p.colour === said)) all.push(swatch(said, said, said));
+    return keys(r.label, all, set);
+  }
+
+  /** One step, however many calls. A field holds what was typed, so it is painted again whatever the book then says. */
+  run(id, args) {
+    this.shown = '';
+    this.send({ do: 'row', id, sheet: this.state.sheet, args });
+    this.fill();
+  }
+}
+
+/** The part of a call that says `value`: none for an empty one, a number where the field holds one. */
+function given({ field, label }, value) {
+  if (field === 'about') return { about: [{ name: label, to: value || null }] };
+  const number = NUMBERS.includes(field) && value !== '' && Number.isFinite(Number(value));
+  return { [field]: number ? Number(value) : value || null };
+}

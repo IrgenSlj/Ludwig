@@ -65,6 +65,7 @@ mod pointed;
 mod pointer;
 mod press;
 mod print_look;
+mod properties;
 mod random_hand;
 mod reach;
 mod reference;

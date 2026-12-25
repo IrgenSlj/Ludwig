@@ -1,0 +1,106 @@
+// The properties window on a drawing (PLAN G6b): its key comes over the AI window's with a choice, one press opens it, and what
+// it sets goes to all that is chosen as one step.
+
+import { writeFileSync } from 'node:fs';
+import { check } from './common.mjs';
+import { on, ready, served, until } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  return pad.commit(pad.call({ id, args }));
+};
+const items = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items;
+/** Each row as it reads: its label and what it says, a pressed key by its title. */
+const rows = () => {
+  const el = document.getElementById('properties');
+  if (!el.checkVisibility()) return null;
+  const say = (row) => {
+    const f = row.querySelector('input,select,output');
+    if (f) return f.matches('select') ? f.selectedOptions[0].textContent : f.value || f.placeholder;
+    return row.querySelector('[aria-pressed=true]')?.title ?? '…';
+  };
+  const list = [...el.querySelectorAll('.field, .row:not(.actions)')].map((r) => `${r.querySelector('span').textContent}: ${say(r)}`);
+  return [el.querySelector('.title').textContent, ...list].join(' | ');
+};
+const box = (id) => {
+  const { left, top, right, bottom } = document.getElementById(id).getBoundingClientRect();
+  return { left, top, right, bottom };
+};
+const pressed = (label, title) => document.querySelector(`#properties [aria-label="${label}"] [title="${title}"]`).click();
+const choose = (label, value) => {
+  const pick = document.querySelector(`#properties select[aria-label="${label}"]`);
+  pick.value = value;
+  pick.dispatchEvent(new Event('change', { bubbles: true }));
+};
+const shot = async (tab, name) => process.env[name] && writeFileSync(process.env[name], Buffer.from(await tab.shot(), 'base64'));
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Ground floor' });
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, call, 'line', { refs: [[0, 0], [3000, 0]] });
+  await on(tab, call, 'line', { refs: [[0, 1000], [3000, 1000]] });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await on(tab, send, { do: 'run', id: 'zoom_fit' });
+  check(await on(tab, () => document.getElementById('props-key').hidden), 'props: no key while nothing is chosen');
+
+  const at = await on(tab, () => {
+    const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
+    return [[1500, 0], [1500, 1000]].map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
+  });
+  await tab.click(...at[0]);
+  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'props: the key comes with a choice');
+  check((await on(tab, rows)) === null, 'props: the window waits for its key');
+  const [key, ai] = [await on(tab, box, 'props-key'), await on(tab, box, 'ai-key')];
+  check(key.bottom < ai.top && Math.abs(key.left - ai.left) < 1, `props: its key stands over the AI window's: ${JSON.stringify([key, ai])}`);
+  await tab.click((key.left + key.right) / 2, (key.top + key.bottom) / 2);
+  await until(tab, rows, (t) => /^Line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ mm \| Length: 3000 mm$/.test(t), 'props: one line, told');
+  await shot(tab, 'SHOT');
+
+  await on(tab, choose, 'Thickness', '70');
+  await until(tab, rows, (t) => t.includes('Thickness: 0.70 mm'), 'props: it is thicker');
+  // Both, by a window over them from the right.
+  await on(tab, send, { do: 'cancel' });
+  const both = () => tab.drag([at[1][0] + 50, at[1][1] - 40], [at[0][0] - 50, at[0][1] + 40]);
+  await both();
+  await until(tab, rows, (t) => t?.startsWith('2 lines') && t.includes('Thickness: Several') && t.includes('Length, all: 6000 mm'), 'props: both, and what differs says so');
+  const steps = JSON.stringify((await on(tab, items)).map((i) => i.pen ?? i.on));
+  await on(tab, pressed, 'Line', 'Dashed');
+  await until(tab, rows, (t) => t.includes('Line: Dashed'), 'props: both are dashed');
+  await shot(tab, 'SHOT_TWO');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, items, (all) => JSON.stringify(all.map((i) => i.pen ?? i.on)) === steps, 'props: one undo takes both back');
+
+  await both(); // undo lets the choice go
+  // With the AI window open too, one stands over the other, and on a narrow screen as well.
+  await on(tab, send, { do: 'ai', open: true });
+  const apart = async (what) => {
+    const [top, low] = [await on(tab, box, 'agent'), await on(tab, box, 'properties')];
+    check(top.bottom <= low.top && low.bottom <= (await on(tab, () => innerHeight)), `props: ${what}: ${JSON.stringify([top, low])}`);
+  };
+  await apart('the AI window ends over it');
+  await shot(tab, 'SHOT_AI');
+  await on(tab, send, { do: 'ai', open: false });
+  await tab.size(390, 780);
+  await until(tab, rows, (t) => t?.startsWith('2 lines'), 'props: on a narrow screen it is there');
+  const [narrow, line] = [await on(tab, box, 'properties'), await on(tab, box, 'line')];
+  check(narrow.left >= 0 && narrow.right <= 390, `props: inside a narrow screen: ${JSON.stringify(narrow)}`);
+  check(line.bottom === 0 || narrow.bottom <= line.top, `props: over the line: ${JSON.stringify([narrow, line])}`);
+  await shot(tab, 'SHOT_NARROW');
+
+  await tab.size(1200, 800);
+  await on(tab, send, { do: 'cancel' });
+  await until(tab, rows, (t) => t === null, 'props: with nothing chosen it goes');
+  await tab.click(...at[0]);
+  await until(tab, rows, (t) => t?.startsWith('Line'), 'props: and comes back with the next choice');
+  await on(tab, () => [...document.querySelectorAll('#properties .actions button')].find((b) => b.textContent === 'Match properties').click());
+  await tab.click(...at[1]);
+  await until(tab, items, ([a, b]) => JSON.stringify(a.pen) === JSON.stringify(b.pen) && JSON.stringify(a.on) === JSON.stringify(b.on), 'props: Match gives the look to the next thing clicked');
+} finally {
+  await close();
+}

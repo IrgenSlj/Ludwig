@@ -172,7 +172,7 @@ pub fn mm(weight: u32) -> String {
 }
 
 /// Whether an item is a line that a layer gives its weight and dash: ink has the hand's, a hatch and letters their own.
-fn ruled(body: &Body) -> bool {
+pub(crate) fn ruled(body: &Body) -> bool {
     matches!(body, Body::Path(_) | Body::Line(_))
 }
 

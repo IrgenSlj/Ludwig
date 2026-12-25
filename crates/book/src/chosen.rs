@@ -1,0 +1,344 @@
+//! What the things a person has chosen have in common, and what sets it (G6b, V235): a row for each property that any of them
+//! has, "several" where they differ, and the call that gives it to those that have it. The page paints the rows and knows
+//! none of them; a program makes the same calls.
+
+use crate::card::{self, Card};
+use crate::group;
+use crate::inspect::{Shape, Short};
+use crate::json::{self, Named, Out, ToJson};
+use crate::layer::{self, LayerDef, ruled};
+use crate::model::{Body, Book, CAPITAL, Fill, Item, ItemId, Note, PartId, PlaceId, SheetId, View};
+use crate::pen::Dash;
+use crate::placed::{is_block, is_figure};
+use ludwig_material::catalogue::Material;
+
+/// What a call is made for: its fields before the one that is set.
+enum To {
+    /// One call for all of them.
+    Items(Vec<String>),
+    /// A call for each.
+    Item(String),
+    Part(String, Option<PlaceId>),
+}
+
+pub struct Row {
+    of: card::Row,
+    /// They differ: `said` is empty then.
+    several: bool,
+    /// The command that sets it; without one the row is only read.
+    run: Option<&'static str>,
+    to: Vec<To>,
+}
+
+/// What is chosen, told as one thing.
+pub struct Chosen {
+    /// `Line`, or `3 lines, 2 hatches`; one solid by its name.
+    title: String,
+    /// Whether one of the solids stands in more than one place, so that what is said may be of all or of the chosen alone.
+    places: bool,
+    rows: Vec<Row>,
+    /// The solids, for a property none of them has yet.
+    solids: Vec<To>,
+    /// What stays as it is, and why.
+    stays: Option<String>,
+}
+
+/// What some of them say: nothing, one thing or several.
+enum Shared {
+    None,
+    One(String),
+    Several,
+}
+
+fn shared(all: &mut dyn Iterator<Item = String>) -> Shared {
+    let Some(one) = all.next() else { return Shared::None };
+    for next in all {
+        if next != one {
+            return Shared::Several;
+        }
+    }
+    Shared::One(one)
+}
+
+/// What a person calls a thing.
+fn kind(item: &Item) -> &'static str {
+    match &item.body {
+        Body::Stroke(_) => "stroke",
+        Body::Line(_) => "line",
+        Body::Construction(_) => "construction line",
+        Body::Path(p) if p.straight().is_some() => "line",
+        Body::Path(p) if p.path.circle().is_some() => "circle",
+        Body::Path(p) if p.path.closed() => "closed shape",
+        Body::Path(_) => "open shape",
+        Body::Hatch(_) => "hatch",
+        Body::Note(Note { lettered: true, .. }) => "text",
+        Body::Note(_) => "note",
+        Body::Dimension(_) => "dimension",
+        Body::Image(_) => "picture",
+        Body::View(View { copy: true, .. }) => "block copy",
+        Body::View(_) => "view",
+    }
+}
+
+/// `Line`, or `3 lines, 1 hatch`.
+fn counted(names: impl Iterator<Item = &'static str>) -> String {
+    let mut kinds: Vec<(&str, usize)> = Vec::new();
+    for name in names {
+        match kinds.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, n)) => *n += 1,
+            None => kinds.push((name, 1)),
+        }
+    }
+    if let [(name, 1)] = kinds[..] {
+        return card::capital(name);
+    }
+    let many = |name: &str| match name {
+        "hatch" => "hatches".into(),
+        "block copy" => "block copies".into(),
+        _ => format!("{name}s"),
+    };
+    let said: Vec<String> = kinds
+        .iter()
+        .map(|(name, n)| if *n == 1 { format!("1 {name}") } else { format!("{n} {}", many(name)) })
+        .collect();
+    said.join(", ")
+}
+
+fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, String)>) -> Option<Row> {
+    let (said, several) = match said {
+        Shared::None => return None,
+        Shared::One(said) => (said, false),
+        Shared::Several => (String::new(), true),
+    };
+    let of = card::Row { field, label: label.into(), said, usual: String::new(), choices };
+    Some(Row { of, several, run: None, to: Vec::new() })
+}
+
+impl Row {
+    fn set_by(self, run: &'static str, to: Vec<To>) -> Self {
+        Self { run: Some(run), to, ..self }
+    }
+}
+
+/// How high the capitals of a text are, in the sheet's units.
+fn height(item: &Item) -> Option<f64> {
+    match &item.body {
+        Body::Note(note) if note.lettered => Some(note.em * CAPITAL * item.place.scale()),
+        _ => None,
+    }
+}
+
+/// The name of what fills it, and how it is read.
+fn filled(item: &Item) -> Option<(String, String)> {
+    let Body::Hatch(hatch) = &item.body else { return None };
+    let twice = |name: &str| (name.to_owned(), name.to_owned());
+    Some(match &hatch.fill {
+        Fill::Section(s) => (s.material.clone(), String::new()),
+        Fill::Pattern(p) => (p.name().into(), format!("Pattern {}", p.name())),
+        Fill::Paper(_) => twice("Paper"),
+        Fill::Screen(_) => twice("Screen print"),
+    })
+}
+
+fn id(item: &Item) -> String {
+    item.meta.id.clone()
+}
+
+/// The rows of the items of one sheet.
+fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
+    let named = |which: &dyn Fn(&Item) -> bool| all.iter().filter(|i| which(i)).map(|i| id(i)).collect::<Vec<_>>();
+    let lines = || all.iter().filter(|i| ruled(&i.body));
+    let laid = |i: &Item| !matches!(i.body, Body::View(View { copy: false, .. }));
+    let mut rows = Vec::new();
+
+    let layer = |i: &Item| book.layer_of(i).map_or(String::new(), |l| l.def.name.clone());
+    let mut layers = vec![(String::new(), "No layer".to_owned())];
+    layers.extend(book.live_layers().map(|l| (l.def.name.clone(), l.def.name.clone())));
+    let on = shared(&mut all.iter().filter(|i| laid(i)).map(|i| layer(i)));
+    rows.extend(row("layer", "Layer", on, layers).map(|r| r.set_by("layer", vec![To::Items(named(&laid))])));
+
+    let inked = |i: &Item| !matches!(i.body, Body::View(_) | Body::Image(_));
+    let colour = |i: &Item| book.pen(i).colour.map_or_else(|| "medium".to_owned(), |c| c.to_string());
+    let tone = shared(&mut all.iter().filter(|i| inked(i)).map(|i| colour(i)));
+    rows.extend(row("colour", "Colour", tone, Vec::new()).map(|r| r.set_by("restyle", vec![To::Items(named(&inked))])));
+
+    let line = || vec![To::Items(named(&|i| ruled(&i.body)))];
+    let dashes = Dash::ALL.iter().map(|d| (d.name().to_owned(), card::capital(&d.name().replace('_', " ")))).collect();
+    let dash = shared(&mut lines().map(|i| book.pen(i).dash.name().to_owned()));
+    rows.extend(row("dash", "Line", dash, dashes).map(|r| r.set_by("restyle", line())));
+
+    let mut weights = LayerDef::WEIGHTS.to_vec();
+    let thick = shared(&mut lines().map(|i| layer::weight(book.pen(i)).to_string()));
+    if let (Shared::One(_), Some(one)) = (&thick, lines().next())
+        && let Err(at) = weights.binary_search(&layer::weight(book.pen(one)))
+    {
+        weights.insert(at, layer::weight(book.pen(one)));
+    }
+    let weights = weights.iter().map(|w| (w.to_string(), layer::mm(*w))).collect();
+    rows.extend(row("weight", "Thickness", thick, weights).map(|r| r.set_by("restyle", line())));
+
+    let fills: Vec<_> = all.iter().filter_map(|i| filled(i)).collect();
+    let fill = shared(&mut fills.iter().map(|f| f.0.clone()));
+    let own = fills.first().filter(|(_, read)| !read.is_empty() && matches!(fill, Shared::One(_))).cloned();
+    let materials = Material::ALL.iter().map(|m| (m.name().to_owned(), m.description().to_owned()));
+    let hatches = || named(&|i| matches!(i.body, Body::Hatch(_))).into_iter().map(To::Item).collect();
+    let fill = row("material", "Fill", fill, own.into_iter().chain(materials).collect());
+    rows.extend(fill.map(|r| r.set_by("hatch", hatches())));
+
+    let short = |n: f64| json::to_string(&Short(n));
+    let high = shared(&mut all.iter().filter_map(|i| height(i)).map(short));
+    let texts = || named(&|i| height(i).is_some()).into_iter().map(To::Item).collect();
+    rows.extend(row("height", "Text size", high, Vec::new()).map(|r| r.set_by("text", texts())));
+
+    // Read only: how long the lines are together, where the sheet is in mm.
+    if in_mm && lines().next().is_some() {
+        let long: f64 =
+            lines().filter_map(|i| Shape { body: &i.body, place: &i.place }.measure().ok()).map(|m| m.length).sum();
+        let label = if lines().nth(1).is_some() { "Length, all" } else { "Length" };
+        rows.extend(row("length", label, Shared::One(format!("{} mm", short(long))), Vec::new()));
+    }
+    rows
+}
+
+/// The rows of all these cards as one.
+fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
+    let mut rows: Vec<Row> = Vec::new();
+    let count = cards.len();
+    let mut met: Vec<usize> = Vec::new();
+    for (to, card) in cards {
+        for of in card.rows {
+            let same = |r: &Row| r.of.field == of.field && r.of.label == of.label;
+            let to = to.again();
+            let Some(at) = rows.iter().position(same) else {
+                rows.push(Row { of, several: false, run: Some("describe"), to: vec![to] });
+                met.push(1);
+                continue;
+            };
+            let one = &mut rows[at];
+            met[at] += 1;
+            one.to.push(to);
+            if one.of.said != of.said {
+                one.several = true;
+                one.of.said.clear();
+            }
+            if one.of.usual != of.usual {
+                one.of.usual.clear();
+                // Of `By its foot: Ground` only what is true of all.
+                if let Some((_, none)) = one.of.choices.first_mut() {
+                    none.truncate(none.find(':').unwrap_or(none.len()));
+                }
+            }
+        }
+    }
+    // A property that only some have differs too.
+    for (one, _) in rows.iter_mut().zip(met).filter(|(_, n)| *n < count) {
+        one.several = true;
+        one.of.said.clear();
+    }
+    rows
+}
+
+impl To {
+    fn again(&self) -> Self {
+        match self {
+            Self::Items(ids) => Self::Items(ids.clone()),
+            Self::Item(id) => Self::Item(id.clone()),
+            Self::Part(id, place) => Self::Part(id.clone(), *place),
+        }
+    }
+}
+
+impl Chosen {
+    /// What `ids` on `sheet` and `solids` have in common, a solid by its part and the place it was picked at; `None` where none
+    /// of them is there. `alone`: what is said of a solid is of the place alone.
+    pub fn of(
+        book: &Book,
+        sheet: &SheetId,
+        ids: &[ItemId],
+        solids: &[(PartId, Option<PlaceId>)],
+        alone: bool,
+    ) -> Option<Self> {
+        let on = book.sheet(sheet);
+        let mut free = ids.to_vec();
+        let stays = on.and_then(|s| group::free(book, s, &mut free));
+        if free.is_empty() {
+            free = ids.to_vec(); // the rows still tell; the book refuses a change, and says why
+        }
+        let there = |ids: &[ItemId]| -> Vec<&Item> {
+            let live = ids.iter().filter_map(|id| on?.item(id));
+            live.filter(|i| !i.meta.deleted).collect()
+        };
+        let (all, free) = (there(ids), there(&free));
+
+        let mut parts: Vec<(&PartId, Option<PlaceId>)> = Vec::new();
+        for (part, place) in solids {
+            let one = (part, place.filter(|_| alone));
+            if !parts.contains(&one) {
+                parts.push(one);
+            }
+        }
+        let mut names = Vec::new();
+        let mut cards = Vec::new();
+        let mut places = false;
+        for (part, place) in parts {
+            let Some(card) = Card::of(book, part, place) else { continue };
+            names.push(card.part.def.name.clone());
+            places |= card.part.def.places.len() > 1;
+            cards.push((To::Part(part.0.clone(), place), card));
+        }
+        if all.is_empty() && cards.is_empty() {
+            return None;
+        }
+
+        let named = match &names[..] {
+            [] => None,
+            [name] => Some(name.clone()),
+            more => Some(format!("{} solids", more.len())),
+        };
+        let drawn = (!all.is_empty()).then(|| counted(all.iter().map(|i| kind(i))));
+        let title = drawn.into_iter().chain(named).collect::<Vec<_>>().join(", ");
+        let in_mm = on.is_some_and(|s| is_figure(s) || is_block(s) || s.head.anchor.paper_per_unit().is_some());
+        let solids = cards.iter().map(|(to, _)| to.again()).collect();
+        let mut rows = items(book, in_mm, &free);
+        if let ([name], [(to, _)], false) = (&names[..], &cards[..], alone) {
+            let name = row("name", "Name", Shared::One(name.clone()), Vec::new());
+            rows.extend(name.map(|r| r.set_by("describe", vec![to.again()])));
+        }
+        rows.extend(merged(cards));
+        Some(Self { title, places, rows, solids, stays })
+    }
+}
+
+impl ToJson for To {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        match self {
+            Self::Items(ids) => o.field("items", ids),
+            Self::Item(id) => o.field("item", id),
+            Self::Part(id, place) => o.field("part", id).field_if(place.is_some(), "place", &place.map(|p| p.0)),
+        };
+    }
+}
+
+impl ToJson for Row {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        self.of.fields(&mut o);
+        o.field_if(self.several, "several", &true).field_if(self.run.is_some(), "run", &self.run).field_if(
+            self.run.is_some(),
+            "to",
+            &self.to,
+        );
+    }
+}
+
+impl ToJson for Chosen {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("title", &self.title)
+            .field_if(self.places, "places", &true)
+            .field("rows", &self.rows)
+            .field_if(!self.solids.is_empty(), "solids", &self.solids)
+            .field_if(self.stays.is_some(), "stays", &self.stays);
+    }
+}

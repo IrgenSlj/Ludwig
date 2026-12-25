@@ -229,9 +229,10 @@ export class Pad {
     return Boolean(this.x.pad_takes_at?.(...at));
   }
 
-  /** The drafting module only: what the book tells of a part, `{ part, place }`; null where there is no such one. */
-  card(asked) {
-    return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_card, asked))));
+  /** The drafting module only: what the chosen things have in common, and the calls that set it; null where nothing is chosen.
+   * `seen`: whether 3D is in sight; `alone`: of a solid in several places, the one picked. */
+  chosen(seen, alone) {
+    return JSON.parse(dec.decode(this.bytes(this.x.pad_chosen(seen ? 1 : 0, alone ? 1 : 0))));
   }
 
   /** The drafting module only: cuts the sections again, now that the 3D module has come; returns effect bits. */

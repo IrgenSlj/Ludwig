@@ -1,0 +1,104 @@
+//! The properties window (G6b, V235): what is chosen by hand is told as one thing, and what the window sets goes to all of it
+//! as one step.
+
+use crate::rig::Rig;
+use crate::rig::framed::{commit, framed, sid};
+use crate::rig::line::said;
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{self, Value};
+use ludwig_book::layer;
+use ludwig_book::model::{Body, ItemId, Path};
+use ludwig_drafting::refs::TOL;
+use ludwig_plane::path::{Path as PlanePath, Span};
+use ludwig_sketchbook::Point2;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+/// Three upright lines on the sill, 200 apart.
+fn rig() -> Rig {
+    let mut r = framed();
+    let pen = r.pad.style().pen;
+    let line = |(i, id): (usize, &str)| {
+        let x = 200.0 * i as f64;
+        let path = PlanePath::new(p(x, 0.0), &[Span::Line { to: p(x, 500.0) }], TOL).unwrap();
+        Edit::Add {
+            sheet: sid("sill"),
+            id: ItemId(id.into()),
+            pen,
+            layer: None,
+            body: Body::Path(Path::new(path, 1.0)),
+        }
+    };
+    commit(&mut r, ["a", "b", "c"].into_iter().enumerate().map(line).collect());
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
+    r
+}
+
+fn row(r: &Rig, field: &str) -> Value {
+    let told = json::parse(&json::to_string(&r.pad.chosen(true, false).unwrap())).unwrap();
+    let rows = told.get("rows").and_then(Value::as_array).unwrap();
+    rows.iter().find(|row| row.get("field").and_then(Value::as_str) == Some(field)).unwrap().clone()
+}
+
+fn weights(r: &Rig) -> Vec<u32> {
+    r.drawn()
+        .iter()
+        .filter(|i| ["a", "b", "c"].contains(&&*i.meta.id))
+        .map(|i| layer::weight(r.pad.book().pen(i)))
+        .collect()
+}
+
+#[test]
+fn the_window_opens_and_shuts_by_its_command_and_waits_for_a_choice() {
+    let mut r = rig();
+    assert!(!r.pad.chrome().properties && r.pad.chosen(true, false).is_none());
+    r.cmd(r#"{"do":"run","id":"properties"}"#);
+    assert!(r.pad.chrome().properties);
+    assert!(r.pad.chrome().notice.unwrap().text.contains("choose something"));
+
+    r.pick(p(0.0, 250.0));
+    assert_eq!(row(&r, "layer").get("several"), None);
+    said(&mut r, "PR");
+    assert!(!r.pad.chrome().properties, "its key again shuts it");
+    said(&mut r, "PR");
+    assert!(r.pad.chrome().properties);
+}
+
+#[test]
+fn what_the_window_sets_goes_to_all_that_is_chosen_as_one_step() {
+    let mut r = rig();
+    let was = weights(&r);
+    r.drag(p(450.0, 600.0), p(-50.0, 300.0));
+    let row = row(&r, "weight");
+    assert_eq!(row.get("run").and_then(Value::as_str), Some("restyle"));
+    let to = &row.get("to").and_then(Value::as_array).unwrap()[0];
+    let ids = to.get("items").and_then(Value::as_array).unwrap();
+    let ids: Vec<_> = ids.iter().map(|id| format!("{:?}", id.as_str().unwrap())).collect();
+    let args = format!(r#"{{"items":[{}],"weight":70}}"#, ids.join(","));
+    r.cmd(&format!(r#"{{"do":"row","id":"restyle","sheet":"sill","args":[{args}]}}"#));
+    let now = weights(&r);
+    assert!(now.iter().all(|w| *w == now[0]) && now != was, "{was:?} {now:?}");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(weights(&r), was);
+}
+
+#[test]
+fn a_list_of_calls_is_one_step_and_one_refused_makes_none() {
+    let mut r = rig();
+    let was = weights(&r);
+    let each = |ids: [&str; 2]| ids.map(|id| format!(r#"{{"items":["{id}"],"weight":100}}"#)).join(",");
+    let list = |ids| format!(r#"{{"do":"row","id":"restyle","sheet":"sill","args":[{}]}}"#, each(ids));
+    let half = r.pad.command(json::from_str(&list(["a", "gone"])).unwrap());
+    assert!(half.unwrap_err().to_string().contains("gone is not on this sheet"));
+    assert_eq!(weights(&r), was, "half of it would be a surprise");
+    r.cmd(&list(["a", "b"]));
+    assert_ne!(weights(&r), was);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(weights(&r), was, "one undo takes both back");
+}

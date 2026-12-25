@@ -3,6 +3,7 @@
 
 use crate::Command;
 use crate::fields;
+use crate::operator::carry_selection;
 use crate::refs::{Ref, TOL};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -10,13 +11,14 @@ use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, Note};
 use ludwig_book::typed::HIGH;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_plane::letter::{self, Unset};
+use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Kind};
 use ludwig_sketchbook::{Point2, Vec2};
 
 const HEIGHT: Field = (
     "height",
-    r#"{"type":"number","exclusiveMinimum":0,"description":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. Label a figure on the page that shows it: a view shows no text."}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"description":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text."}"#,
 );
 
 pub(crate) const TYPEWRITER_COMMAND: Command = Command::new(
@@ -38,7 +40,8 @@ pub(crate) const TEXT_COMMAND: Command = Command::new(
 );
 
 /// `{"text", "height", "start"}` or `"middle"` in its place: a label whose capitals are `height` high, its first
-/// line's base line starting at a point or its box centred on one. `{"item", "text"}`: a label says something else.
+/// line's base line starting at a point or its box centred on one. `{"item", "text"}`: a label says something else; `{"item",
+/// "height"}`: its letters are as high as this.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     write(args, cx, false)
 }
@@ -48,11 +51,35 @@ pub(crate) fn typed_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     write(args, cx, true)
 }
 
+/// The label with its capitals this high, its first line's base line starting where it did.
+fn sized(item: &ItemId, height: f64, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let found = cx.active().and_then(|s| s.item(item)).filter(|i| !i.meta.deleted);
+    let Some((label, Body::Note(note))) = found.map(|i| (i, &i.body)).filter(|(_, b)| lettered(b)) else {
+        return Err(format!("{} is not a label on this sheet", item.0));
+    };
+    let start = label.place.apply(note.text_at() - Vec2::new(0.0, BASELINE * note.em));
+    let by = Motion::scaled(start, height / (note.em * CAPITAL * label.place.scale()));
+    let by = by.map_err(|_| "a label needs a height above zero")?;
+    if by.scale() == 1.0 {
+        return Ok(Vec::new());
+    }
+    carry_selection(cx, std::slice::from_ref(item), &by, false).map_err(|_| "the label cannot be that large".into())
+}
+
+fn lettered(body: &Body) -> bool {
+    matches!(body, Body::Note(n) if n.lettered)
+}
+
 fn write(args: &Value, cx: &mut Cx, typed: bool) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let read = |e: ludwig_book::json::Error| e.to_string();
-    let text: String = fields.req("text").map_err(read)?;
-    let text = text.trim_end().to_owned();
+    let height: Option<f64> = fields.opt("height").map_err(read)?;
+    let item: Option<String> = fields.opt("item").map_err(read)?;
+    let text: Option<String> = fields.opt("text").map_err(read)?;
+    if let (Some(item), Some(height), None) = (&item, height, &text) {
+        return sized(&ItemId(item.clone()), height, cx);
+    }
+    let text = text.ok_or("`text`: what the label says")?.trim_end().to_owned();
     if text.trim().is_empty() {
         return Err("a label needs some text".into());
     }
@@ -63,10 +90,9 @@ fn write(args: &Value, cx: &mut Cx, typed: bool) -> Result<Vec<Edit>, String> {
     }
     let sheet = cx.sheet.clone();
     let (start, middle) = (fields.opt::<Ref>("start").map_err(read)?, fields.opt::<Ref>("middle").map_err(read)?);
-    let height: Option<f64> = fields.opt("height").map_err(read)?;
-    if let Some(item) = fields.opt::<String>("item").map_err(read)? {
+    if let Some(item) = item {
         if start.is_some() || middle.is_some() || height.is_some() {
-            return Err("item changes what a label says; move and scale change where it is and its size".into());
+            return Err("item changes what a label says, or without `text` its height; move changes where it is".into());
         }
         let found = cx.active().and_then(|s| s.item(&ItemId(item.clone())));
         return match found.map(|i| &i.body) {

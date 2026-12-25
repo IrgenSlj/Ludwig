@@ -39,6 +39,7 @@ mod agent;
 mod answer;
 mod by_layer;
 mod call;
+mod chosen;
 mod chrome;
 mod command;
 mod desk;
@@ -224,6 +225,8 @@ pub struct Pad {
     zooming: Option<zooming::Zooming>,
     /// A layer command waits for what tells its layer.
     asking: Option<by_layer::Asking>,
+    /// Whether the properties window is open.
+    properties: bool,
     /// What Layer alone did, for the same key to bring it back.
     alone: Option<by_layer::Alone>,
     /// Screen px per mm: nominal until the screen is calibrated.
@@ -309,6 +312,7 @@ impl Pad {
             fitted: None,
             zooming: None,
             asking: None,
+            properties: false,
             alone: None,
             lift: LiftOn::default(),
             stabilization: None,

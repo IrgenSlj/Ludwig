@@ -1,5 +1,5 @@
-// The part that is picked in 3D and what is known of it (PLAN K2e): its name, what it is and a property, typed beside it, each
-// one step that undo takes back.
+// The part that is picked in 3D and what is known of it (PLAN K2e), in the properties window (G6b): its name, what it is and a
+// property, each one step that undo takes back.
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
@@ -15,19 +15,19 @@ const part = () => {
   return JSON.stringify({ name, role, props });
 };
 const panel = () => {
-  const el = document.getElementById('part-about');
+  const el = document.getElementById('properties');
   return el?.checkVisibility() ? [...el.querySelectorAll('input,select')].map((f) => f.value).filter(Boolean).join('|') : null;
 };
 /** Types in the field of that label, and leaves it by Enter. */
 const type = (label, text) => {
-  const field = [...document.querySelectorAll('#part-about label.field')].find((l) => l.textContent.startsWith(label));
+  const field = [...document.querySelectorAll('#properties label.field')].find((l) => l.textContent.startsWith(label));
   const input = field.querySelector('input');
   input.focus();
   input.value = text;
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 };
 const role = (value) => {
-  const pick = document.querySelector('#part-about select');
+  const pick = document.querySelector('#properties select');
   pick.value = value;
   pick.dispatchEvent(new Event('change', { bubbles: true }));
 };
@@ -51,6 +51,9 @@ try {
     return null;
   });
   await tab.click(...at);
+  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'about: the key comes with the choice');
+  check((await on(tab, panel)) === null, 'about: the window waits for its key');
+  await on(tab, () => document.getElementById('props-key').click());
   await until(tab, panel, (t) => t === 'Wall', 'about: the picked part is there to describe');
   const told = () => JSON.parse(window.pad.pad.answer('{"ask":"read","known":null,"on":null}').text).hand.solid ?? null;
   check((await on(tab, told))?.place === 0, 'about: a program beside the person is told what they picked');
@@ -64,7 +67,7 @@ try {
   await until(tab, part, (t) => t === '{"name":"North wall","role":"wall","props":{"Fire rating":"EI 30","U":{"value":0.18,"unit":"W/m²K"}}}', 'about: the book has it all');
   await until(tab, () => document.getElementById('solid-facts').innerText, (t) => t.includes('North wall, wall, in one place') && t.includes('North wall, place 1'), 'about: the facts say it');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
-  const labels = () => [...document.querySelectorAll('#part-about label.field span')].map((s) => s.textContent).join();
+  const labels = () => [...document.querySelectorAll('#properties label.field span')].map((s) => s.textContent).join();
   await on(tab, type, 'U', '');
   await until(tab, labels, (t) => t.endsWith('Fire rating,Add'), 'about: with its field');
   await until(tab, panel, (t) => t === 'North wall|wall|EI 30', 'about: an emptied one is taken away');
@@ -77,15 +80,14 @@ try {
   await on(tab, row, 'extrude', { outline: wall, depth: 300, holes: [], name: 'Post', origins: [[0, 0, 0], [0, 0, 2700]] });
   await until(tab, () => window.pad.solids.rows.length, (n) => n === 2, 'about: the posts stand');
   await on(tab, () => {
-    const { solids } = window.pad;
-    solids.picked = { part: solids.rows.find((r) => r.name === 'Post').id, place: 1, from: 0, to: 0, face: 'start' };
-    solids.tell();
+    const post = window.pad.solids.rows.find((r) => r.name === 'Post');
+    window.pad.send({ do: 'part', part: post.id, place: 1 });
   });
   await until(tab, panel, (t) => t === 'Post', 'about: another part, of which nothing is said');
-  await on(tab, () => [...document.querySelectorAll('#part-about button')].find((b) => b.textContent === 'This one, 2').click());
+  await on(tab, () => [...document.querySelectorAll('#properties button')].find((b) => b.textContent === 'This one alone').click());
   await on(tab, type, 'Number', 'P-02');
   await until(tab, panel, (t) => t === 'P-02', 'about: one place has a number');
-  const usual = () => [...document.querySelectorAll('#part-about select')].at(-1).selectedOptions[0].textContent;
+  const usual = () => [...document.querySelectorAll('#properties select')].at(-1).selectedOptions[0].textContent;
   await until(tab, usual, (t) => t === 'By its foot: First', 'about: its foot tells its level');
   const kept = () => JSON.stringify(JSON.parse(window.pad.pad.book()).parts[1].places.map((p) => p.number ?? null));
   await until(tab, kept, (t) => t === '[null,"P-02"]', 'about: the book has it of that one alone');

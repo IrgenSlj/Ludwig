@@ -343,6 +343,7 @@ pub static SOLID: Profile = Profile {
         &l::WORK_ON_LAYER,
         &l::PUT_ON_LAYER,
         &l::SHOW_LAYERS,
+        &l::PROPERTIES,
     ]),
 };
 

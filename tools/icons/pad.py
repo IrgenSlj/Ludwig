@@ -216,6 +216,11 @@ DRAWN = {
         f'<path d="M7 5.2H17V11.5H7Z" fill="wash"{ACT}/>' '<path d="M14.5 13.3h2.5"/><path d="M4.8 17.8H19.2L21.5 21.8H2.5Z"/><path d="M7 19.9h10"/>',
         INK,
     ),
+    # The properties window: a tag on its string, and what is written on it.
+    "properties": (
+        '<path d="M3 11.5V4C3 3.4 3.4 3 4 3H11.5L21 12.5 12.5 21Z"/>' f'<circle cx="7.3" cy="7.3" r="1.5"{ACT}/>' f'<path d="M10.5 13.2l4-4M13 15.7l3.4-3.4"{ACT}/>',
+        INK,
+    ),
     # Calibrate: a card held to the screen, a ruler's ticks along its edge.
     "calibrate": (
         '<rect x="3" y="5" width="18" height="12"/><path d="M6 9.5h5"/>' f'<path d="M3 21h18M6 21v-2.5M9 21v-1.5M12 21v-2.5M15 21v-1.5M18 21v-2.5"{ACT}/>',

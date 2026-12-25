@@ -2,6 +2,7 @@
 
 mod burn;
 mod card;
+mod chosen;
 mod collage;
 mod construction;
 mod copies;

@@ -72,6 +72,7 @@ Outside the two crates:
       lists them in two sections: Model, what lies in the modelling space, and Sheets, the pages it is shown on.
     - `strata.js`: the project's layers, between those two in Ludwig alone: a line in the layer's look, eye, lock, and in
       its Edit the kind, weight, line and colour. A tap picks the layer for what is drawn and lays the selection on it.
+    - `properties.js`: Ludwig alone: what is chosen, told as one thing by the book, each row with the call that sets it (G6b).
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
       edge, scale, the title block's words, edit paper, remove.
     - `family.js`: a block's named values and types as a table in those settings, and the type and numbers beside a picked copy.

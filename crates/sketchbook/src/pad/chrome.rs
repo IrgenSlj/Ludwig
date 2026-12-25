@@ -298,6 +298,8 @@ pub struct Chrome {
     pub agent: Vec<Said>,
     /// The window for it.
     pub ai: AiView,
+    /// Whether the properties window is open.
+    pub properties: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -455,7 +457,8 @@ impl ToJson for Chrome {
             .field_if(self.line.is_some(), "line", &self.line)
             .field_if(!self.agent.is_empty() || self.ai.away.is_some(), "accent", &Colour(ACCENT.0 >> 8).to_string())
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
-            .field_if(LUDWIG, "ai", &self.ai);
+            .field_if(LUDWIG, "ai", &self.ai)
+            .field_if(LUDWIG, "properties", &self.properties);
     }
 }
 
@@ -682,6 +685,7 @@ impl Pad {
             line: self.line_view(),
             agent: self.said(),
             ai: self.ai_view(),
+            properties: self.properties,
         }
     }
 }

@@ -26,7 +26,7 @@ pub fn find(id: &str) -> Option<&'static CommandSpec> {
 }
 
 /// Words that drawing hands know a command by, where ours has another name: typed whole, each runs its command.
-pub const KNOWN_AS: [(&str, &str); 24] = [
+pub const KNOWN_AS: [(&str, &str); 25] = [
     ("explode", "take_apart"),
     ("erase", "delete"),
     ("edge", "move_edge"),
@@ -40,6 +40,7 @@ pub const KNOWN_AS: [(&str, &str); 24] = [
     ("block", "make_block"),
     ("mtext", "text"),
     ("matchprop", "match"),
+    ("props", "properties"),
     ("bhatch", "hatch"),
     ("region", "boundary"),
     ("slice", "split"),

@@ -10,7 +10,6 @@ import { ScreenLayer, DISPLAY, view } from './screen.js';
 import { Pictures } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
-import { PartAbout } from './about.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
 import * as shown from './shown.js';
@@ -273,13 +272,12 @@ async function main() {
 
   const files = new Files(FILES_WASM);
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, mode, exact, launch, act, steer, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
+    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, saved: program ? 'Ludwig saves this drawing to its file as you draw.' : undefined,
   });
 
   solids = new Solids(document, {
     send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
     pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), framed: () => send({ do: 'cancel' }),
-    about: new PartAbout((args) => send({ do: 'row', id: 'describe', sheet: pad.chrome().sheet, args }), (asked) => pad.card(asked)),
   });
   if (LUDWIG) {
     const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });

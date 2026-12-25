@@ -127,14 +127,14 @@ export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
-   * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not; `about` is the panel of the part that is picked;
+   * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, say, came, named, pick, about, framed, send, space }) {
+  constructor(doc, { parts, figures, say, came, named, pick, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
-    Object.assign(this, { parts, figures, say, came, named, pick, about, framed });
+    Object.assign(this, { parts, figures, say, came, named, pick, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
@@ -204,7 +204,7 @@ export class Solids {
     if (!views.includes(this.eye)) this.eye = views[0] ?? null;
     this.body.classList.toggle('solid', alone);
     this.canvas.hidden = this.facts.hidden = !this.on;
-    if (!this.on) return void this.about.show(null);
+    if (!this.on) return;
     const [x, y, w, h] = views[0].box;
     const px = (n) => `${n + 14}px`;
     Object.assign(this.facts.style, { left: x ? px(x) : '', right: px(innerWidth - x - w), bottom: px(innerHeight - y - h) });
@@ -261,7 +261,6 @@ export class Solids {
     this.rows = [];
     for (const id of [...this.meshes.keys()]) this.free(id);
     this.stale = true;
-    this.about.show(null);
     this.facts.textContent = again ? '3D stopped on this drawing. It tries again after the next change.' : 'Opening 3D again…';
     this.say(again ? '3D stopped again; it tries again after the next change' : '3D stopped and opens again; the drawing is as it was');
     if (!again) this.fresh();
@@ -805,7 +804,6 @@ export class Solids {
     this.told = JSON.stringify(this.eye?.key ?? []);
     if (!this.rows.length) {
       this.facts.textContent = 'No solids yet. In 2D, take Extrude, pick a closed path and give its depth, or turn one with Revolve.';
-      this.about.show(null);
       return;
     }
     const p = this.picked;
@@ -820,7 +818,6 @@ export class Solids {
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
     this.facts.innerHTML = `${key && `<p>${key}</p>`}${several}${count}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`;
-    this.about.show(this.on ? p : null);
   }
 
   /** Nothing is picked any more, and whoever works beside the person is told so. */
