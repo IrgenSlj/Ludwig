@@ -607,7 +607,7 @@ impl Pad {
         if back && self.lets_last_go() {
             return;
         }
-        if !(crate::tool::catalogue::LUDWIG && back && self.tool.closes()) {
+        if !(crate::tool::catalogue::LUDWIG && back && self.tool.stays()) {
             self.put_down();
         }
         let stamp = self.stamp();

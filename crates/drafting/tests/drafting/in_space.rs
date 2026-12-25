@@ -142,6 +142,39 @@ fn a_copy_goes_up_too_and_is_one_more_place_of_the_same() {
 }
 
 #[test]
+fn copies_go_on_in_3d_and_a_row_goes_up_as_far_again_each_time() {
+    let mut r = posts();
+    run(&mut r, "copy");
+    take(&mut r, 3);
+    corner(&mut r, [6000.0, 0.0, 0.0]);
+    typed(&mut r, "copies 2");
+    corner(&mut r, [6000.0, 0.0, 500.0]);
+    corner(&mut r, [7000.0, 0.0, 0.0]);
+    let new = |r: &Rig| stands(r).split_off(4);
+    assert_eq!(new(&r), [[3000, 0, 500], [3000, 0, 1000], [4000, 0, 0]]);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(new(&r), <[[i64; 3]; 0]>::default());
+    corner(&mut r, [6000.0, 0.0, 500.0]);
+    assert_eq!(new(&r), [[3000, 0, 500]], "the same point is still held");
+    run(&mut r, "move");
+    pick(&mut r, 1);
+    assert!(wants(&r).starts_with("1 picked"), "what Copy worked on is not picked for Move: {}", wants(&r));
+}
+
+#[test]
+fn a_solid_turned_as_a_copy_leaves_the_first_where_it_is() {
+    let mut r = posts();
+    run(&mut r, "rotate");
+    take(&mut r, 1);
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    typed(&mut r, "copy");
+    typed(&mut r, "180");
+    assert_eq!(stands(&r).len(), 5);
+    assert_eq!(stands(&r)[..4], stands(&posts())[..]);
+}
+
+#[test]
 fn a_bar_runs_between_two_places_of_the_view() {
     let mut r = posts();
     run(&mut r, "bar");

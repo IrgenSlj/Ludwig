@@ -38,7 +38,7 @@ pub struct Tap {
 
 /// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
 /// has a key beside the words already.
-const KEYS: [(&str, Option<Tap>); 12] = [
+const KEYS: [(&str, Option<Tap>); 14] = [
     ("R ", Some(Tap { name: "Reference", sends: "reference" })),
     ("L ", Some(Tap { name: "Lock", sends: "lock_axis" })),
     ("P ", Some(Tap { name: "Previous", sends: "previous" })),
@@ -47,6 +47,8 @@ const KEYS: [(&str, Option<Tap>); 12] = [
     ("Esc cancels", Some(Tap { name: "Cancel", sends: "cancel" })),
     ("Esc ", Some(Tap { name: "Done", sends: "cancel" })),
     ("C closes", Some(Tap { name: "Close", sends: "close" })),
+    ("C makes a copy", Some(Tap { name: "Copy", sends: "close" })),
+    ("C makes no copy", Some(Tap { name: "No copy", sends: "close" })),
     ("Delete ", Some(Tap { name: "Delete", sends: "delete" })),
     ("Tab for the next", Some(Tap { name: "Next", sends: "cycle" })),
     ("Tab ", None),

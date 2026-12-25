@@ -447,7 +447,12 @@ pub trait Tool {
         false
     }
 
-    /// Whether a line is in progress that [`Act::Close`] can run back to its first point.
+    /// Whether it goes on where it is after an undo of what it made.
+    fn stays(&self) -> bool {
+        self.closes()
+    }
+
+    /// Whether [`Act::Close`] is its own now: a line in progress runs back to its first point, a turn makes a copy.
     fn closes(&self) -> bool {
         false
     }

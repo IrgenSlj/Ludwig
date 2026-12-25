@@ -13,8 +13,8 @@ use ludwig_book::places::PlaceId;
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Piece3, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
@@ -35,8 +35,16 @@ pub(crate) const COPY_COMMAND: Command = Command::new(
         copy_tool,
         Call::new(call::copy_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET, COPIES],
 );
+
+/// The most copies of a row.
+pub(crate) const MOST: u32 = 1000;
+const COPIES: Field = (
+    "copies",
+    r#"{"type":"integer","minimum":1,"maximum":1000,"description":"So many in a row, each as far on from the one before."}"#,
+);
+const KEEP: Field = ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#);
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
     "Turns items or solids about a point.",
@@ -45,7 +53,7 @@ pub(crate) const ROTATE_COMMAND: Command = Command::new(
         rotate_tool,
         Call::new(call::rotate_items, r#"{"items":["wall"],"base":[0,0],"degrees":90}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::DEGREES],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::DEGREES, KEEP],
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
@@ -55,12 +63,7 @@ pub(crate) const MIRROR_COMMAND: Command = Command::new(
         mirror_tool,
         Call::new(call::mirror_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#),
     ),
-    &[
-        fields::ITEMS,
-        fields::BASE,
-        fields::TARGET,
-        ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#),
-    ],
+    &[fields::ITEMS, fields::BASE, fields::TARGET, KEEP],
 );
 
 pub(crate) const SCALE_COMMAND: Command = Command::new(
@@ -70,7 +73,7 @@ pub(crate) const SCALE_COMMAND: Command = Command::new(
         scale_tool,
         Call::new(call::scale_items, r#"{"items":["wall"],"base":[0,0],"factor":2}"#),
     ),
-    &[fields::ITEMS, fields::BASE, ("factor", r#"{"type":"number"}"#)],
+    &[fields::ITEMS, fields::BASE, ("factor", r#"{"type":"number"}"#), KEEP],
 );
 
 pub(crate) const ALIGN_COMMAND: Command = Command::new(
@@ -106,6 +109,21 @@ pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, co
     let was = sheet.live().map(|item| ItemId(item.meta.id.clone())).filter(|id| items.contains(id));
     let copied: Vec<_> = was.zip(fresh).collect();
     edits.extend(solids::along(cx, &copied, motion.mirrors()));
+    Ok(edits)
+}
+
+/// The same for a row of `count` copies, each one step on from the one before.
+pub(crate) fn carry_row(
+    cx: &mut Cx,
+    items: &[ItemId],
+    motion: &Motion,
+    copy: bool,
+    count: u32,
+) -> Result<Vec<Edit>, Fault> {
+    let mut edits = Vec::new();
+    for by in solids::row(*motion, 0.0, count) {
+        edits.extend(carry_selection(cx, items, &by.motion, copy)?);
+    }
     Ok(edits)
 }
 
@@ -146,8 +164,10 @@ struct Transform {
     refer: bool,
     /// Align: where the base goes, and then the point that sets the turn.
     more: Vec<Point2>,
-    /// Mirror keeps the originals; Align scales as well.
+    /// Mirror, Rotate and Scale keep the originals; Align scales as well.
     other: bool,
+    /// Copy: how many in a row the next pick makes, where that was typed.
+    count: Option<u32>,
 }
 
 impl Transform {
@@ -162,6 +182,7 @@ impl Transform {
             refer: false,
             more: Vec::new(),
             other: false,
+            count: None,
         })
     }
 
@@ -277,16 +298,23 @@ impl Transform {
         self.items.dedup();
     }
 
-    fn keep(&self, motion: &Motion, rise: f64, cx: &mut Cx) -> Outcome {
+    fn keep(&mut self, motion: &Motion, rise: f64, cx: &mut Cx) -> Outcome {
+        let count = self.count.unwrap_or(1);
         if !self.parts.is_empty() {
             let parts = self.picked(cx.book);
-            return solids::carry(cx, &parts, &Carry { motion: *motion, rise }, self.op)
-                .map_or_else(|fault| Outcome::refusal(fault.short()), Outcome::done);
+            let made = solids::carry(cx, &parts, &solids::row(*motion, rise, count), self.op, self.copies());
+            return made.map_or_else(|fault| Outcome::refusal(fault.short()), |edits| self.made(edits));
         }
-        match carry_selection(cx, &self.items, motion, self.copies()) {
-            Ok(edits) => Outcome::done(edits),
+        match carry_row(cx, &self.items, motion, self.copies(), count) {
+            Ok(edits) => self.made(edits),
             Err(_) => Outcome::clear(),
         }
+    }
+
+    /// Copy goes on from the same point until Enter; the others are done.
+    fn made(&mut self, edits: Vec<Edit>) -> Outcome {
+        self.count = None;
+        if self.op == Operation::Copy { Outcome::commit(edits) } else { Outcome::done(edits) }
     }
 
     /// The outlines of the solids in the model: where they go, or where they stand while nothing says where to.
@@ -295,23 +323,29 @@ impl Transform {
     }
 
     fn copies(&self) -> bool {
-        self.op == Operation::Copy || self.op == Operation::Mirror && self.other
+        self.op == Operation::Copy || (self.spins() || self.op == Operation::Mirror) && self.other
     }
 
     fn draft(&self, motion: Option<Motion>, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
+        // Of a long row the first ones say enough.
+        let count = self.count.unwrap_or(1).min(100);
+        let motions: Vec<Motion> =
+            motion.into_iter().flat_map(|m| solids::row(m, 0.0, count)).map(|by| by.motion).collect();
         if !self.parts.is_empty() {
             // Where each stands, and where it goes.
             for path in self.picked(cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
-                draft.parts.extend(motion.and_then(|m| m.path(&path, TOL).ok()).map(|moved| drawn(cx, moved)));
+                let moved = motions.iter().filter_map(|m| m.path(&path, TOL).ok());
+                draft.parts.extend(moved.map(|moved| drawn(cx, moved)));
                 draft.parts.push(drawn(cx, path));
             }
             return draft;
         }
-        if let (Some(motion), Some(sheet)) = (motion, cx.active()) {
+        let Some(sheet) = cx.active() else { return draft };
+        for motion in &motions {
             for (index, id) in self.items.iter().enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
-                let Ok(placed) = carried_item(item, &motion, index, TOL) else { return Draft::default() };
+                let Ok(placed) = carried_item(item, motion, index, TOL) else { return Draft::default() };
                 draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);
                 if !self.copies() {
                     draft.hidden.push(id.clone());
@@ -400,6 +434,15 @@ impl Steps for Transform {
                 }
                 None => Heard::Not,
             },
+            Act::Close if self.closes() => {
+                self.other = !self.other;
+                Heard::Again
+            }
+            Act::Text { text, .. } if self.op == Operation::Copy => {
+                let typed = text.parse().ok().filter(|n| (1..=MOST).contains(n));
+                self.count = typed.or(self.count);
+                Heard::Again
+            }
             Act::Reference if self.refers() => {
                 self.refer = true;
                 Heard::Again
@@ -452,6 +495,14 @@ impl Steps for Transform {
         Some(made)
     }
 
+    fn closes(&self) -> bool {
+        self.spins()
+    }
+
+    fn stays(&self) -> bool {
+        self.op == Operation::Copy && self.base.is_some()
+    }
+
     fn refers(&self) -> bool {
         self.spins() && self.base.is_some() && !self.refer
     }
@@ -483,7 +534,16 @@ impl Steps for Transform {
     }
 
     fn talk(&self, at: &Where) -> Talk {
-        let talk = self.steps_said();
+        let mut talk = self.steps_said();
+        if self.spins() {
+            let says = if self.other { "C makes no copy" } else { "C makes a copy" };
+            talk.wants = format!("{} · {says}", talk.wants).into();
+            talk = talk.does(&["copy"], "Copy");
+        }
+        if self.op == Operation::Copy {
+            let count = self.count.unwrap_or(1);
+            talk = talk.number(&["copies"], "Copies", Number::count(Some(f64::from(count)), 1).or_pointer());
+        }
         if self.solid() && (!self.parts.is_empty() || !solids::of(at.book, at.sheet, &self.items).is_empty()) {
             return talk.way(
                 &["items", "parts"],
@@ -505,7 +565,10 @@ impl Transform {
         };
         match self.op {
             Operation::Move | Operation::Copy => {
-                let to = "Pick where that point goes · Esc cancels";
+                let to = match self.op {
+                    Operation::Copy => "Pick where that point of a copy goes, then of the next · Enter is done",
+                    _ => "Pick where that point goes · Esc cancels",
+                };
                 says(true, "Pick a point to hold it by, or drag it from there", to, to)
             }
             Operation::Rotate => {

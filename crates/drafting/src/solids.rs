@@ -16,6 +16,8 @@ use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
 use ludwig_book::part::{Definition, How, WHOLE_TURN};
 use ludwig_book::places::{PartPlace, PlaceId};
 use ludwig_book::solids::said;
+use ludwig_plane::place::Motion;
+use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
 pub(crate) use places::{Carry, Taken, carried, edges, line, no_place, one_of, outlines, placed};
 use places::{along_with, middle, settled};
@@ -111,10 +113,15 @@ fn with_tools<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Result<Vec<&'a Part>, Faul
 }
 
 /// The edits that carry the solids through the motion, or that stand copies of them there. A copy of one place is one more place
-/// of the same solid. What a solid is made with shapes it where its first place is, so it goes with that one alone.
-pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Carry, op: Operation) -> Result<Vec<Edit>, Fault> {
+/// of the same solid, and with several motions there is a copy at each. What a solid is made with shapes it where its first place is, so it goes with that one alone.
+pub(crate) fn carry(
+    cx: &mut Cx,
+    taken: &[Taken],
+    all_by: &[Carry],
+    op: Operation,
+    copy: bool,
+) -> Result<Vec<Edit>, Fault> {
     let (_, figure) = extrude::figure(cx).map_err(Fault::Figure)?;
-    let copy = op == Operation::Copy;
     let first = |part: &Part, id: PlaceId| !copy && part.def.places.first().is_some_and(|p| p.id == id);
     let parts: Vec<&Part> =
         taken.iter().filter(|(p, place)| place.is_none_or(|id| first(p, id))).map(|(p, _)| *p).collect();
@@ -130,8 +137,10 @@ pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Carry, op: Operation) -> 
         }
         let mut def = part.def.clone();
         for id in taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).filter_map(|(_, place)| *place) {
-            let at = part.def.places.find(id).and_then(|p| by.of(&p.frame, &figure)).ok_or(Fault::Outside)?;
-            def.places.again(id, at);
+            for by in all_by {
+                let at = part.def.places.find(id).and_then(|p| by.of(&p.frame, &figure)).ok_or(Fault::Outside)?;
+                def.places.again(id, at);
+            }
         }
         if !edits.iter().any(|e| matches!(e, Edit::SetPart { id, .. } if id.0 == part.meta.id)) {
             edits.push(Edit::SetPart { id: part.id(), def });
@@ -142,22 +151,23 @@ pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Carry, op: Operation) -> 
         let mut of = taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).peekable();
         of.peek().is_none() || of.any(|(_, place)| place.is_none_or(|id| id == at.id))
     };
-    let called = copy.then(|| copied(cx, &all));
-    let mut ids: Vec<(PartId, PartId)> = Vec::new();
     let mut moved = Vec::new();
-    for part in all {
-        let mut def = part.def.clone();
-        let to = |at: &PartPlace| if goes(part, at) { by.of(&at.frame, &figure) } else { Some(at.frame) };
-        def.places = def.places.carried(to).ok_or(Fault::Outside)?;
-        let Some(called) = &called else {
-            moved.push((part.id(), def));
-            continue;
-        };
-        edits.push(own(cx, part.id(), def, called, &mut ids));
+    for (n, by) in all_by.iter().enumerate() {
+        let called = copy.then(|| copied(cx, &all, n));
+        let mut ids: Vec<(PartId, PartId)> = Vec::new();
+        for part in &all {
+            let mut def = part.def.clone();
+            let to = |at: &PartPlace| if goes(part, at) { by.of(&at.frame, &figure) } else { Some(at.frame) };
+            def.places = def.places.carried(to).ok_or(Fault::Outside)?;
+            match &called {
+                Some(called) => edits.push(own(cx, part.id(), def, called, &mut ids)),
+                None => moved.push((part.id(), def)),
+            }
+        }
     }
     edits.extend(settled(cx, moved));
     let does = match op {
-        Operation::Copy => "copies",
+        _ if copy => "copies",
         Operation::Rotate => "turns",
         _ => "moves",
     };
@@ -243,7 +253,7 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], mirrored: bool)
         return Vec::new();
     }
     let all = whole(cx, &come);
-    let called = copied(cx, &all);
+    let called = copied(cx, &all, 0);
     let now = |line: &mut ItemId| {
         if let Some((_, new)) = copied_as.iter().find(|(was, _)| was == line) {
             *line = new.clone();
@@ -283,14 +293,25 @@ pub(crate) fn tell(cx: &mut Cx, items: &[ItemId], how: &str) {
     }
 }
 
-/// What the names of the copies end in: ` copy`, or ` copy 2` where one of them is taken, and so on.
-fn copied(cx: &Cx, all: &[&Part]) -> String {
+/// What the names of the copies end in: ` copy`, or ` copy 2` where one of them is taken, and so on; `n` passes over as many
+/// that are free.
+fn copied(cx: &Cx, all: &[&Part], n: usize) -> String {
     let free = |end: &String| {
         let taken = |p: &Part| all.iter().any(|a| p.def.name.strip_prefix(&*a.def.name) == Some(end));
         !live(cx).any(taken)
     };
     let ends = std::iter::once(" copy".to_owned()).chain((2_u32..).map(|n| format!(" copy {n}")));
-    ends.into_iter().find(free).unwrap_or_default()
+    ends.filter(free).nth(n).unwrap_or_default()
+}
+
+/// A motion, and for a row of copies the same step again and again: `count` of them.
+pub(crate) fn row(motion: Motion, rise: f64, count: u32) -> Vec<Carry> {
+    if count == 1 {
+        return vec![Carry { motion, rise }];
+    }
+    let step = motion.point(Point2::ORIGIN) - Point2::ORIGIN;
+    let at = |n: u32| Carry { motion: Motion::moved(step * f64::from(n)), rise: rise * f64::from(n) };
+    (1..=count).map(at).collect()
 }
 
 /// `{"parts": ids or names, "place": the number of one place of one solid, "base": ref, "target": ref}`, or `"degrees"` for the
@@ -309,6 +330,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
     } else {
         call::motion(&f, &call::curves(cx), op).map(|(motion, _)| motion)
     };
-    let by = Carry { motion: motion.map_err(|e| e.to_string())?, rise: 0.0 };
-    carry(cx, &taken, &by, op).map_err(|fault| fault.words())
+    let copy = op == Operation::Copy || f.or("copy", false).map_err(|e| e.to_string())?;
+    let by = row(motion.map_err(|e| e.to_string())?, 0.0, call::count(&f, op)?);
+    carry(cx, &taken, &by, op, copy).map_err(|fault| fault.words())
 }

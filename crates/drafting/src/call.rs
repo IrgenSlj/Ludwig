@@ -7,7 +7,7 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
-use crate::operator::{Operation, carry_selection, rotation, scale};
+use crate::operator::{MOST, Operation, carry_row, rotation, scale};
 use crate::refs::{self, Curves, Fault, Ref, TOL};
 use crate::solids;
 use ludwig_book::edit::Edit;
@@ -61,7 +61,8 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
         }
     }
     let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
-    let edits = carry_selection(cx, &items, &motion, copy).map_err(|fault| match fault {
+    let count = Fields::of(args).map_err(|e| e.to_string()).and_then(|f| count(&f, op))?;
+    let edits = carry_row(cx, &items, &motion, copy, count).map_err(|fault| match fault {
         Fault::Missing(i) if i < items.len() => format!("`{}` is not on this sheet", items[i].0),
         fault => why(fault),
     })?;
@@ -91,12 +92,21 @@ fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<I
     let names: Vec<String> = f.req("items")?;
     if op == Operation::Scale
         && let Value::Obj(fields) = args
-        && fields.iter().any(|(key, _)| !matches!(&**key, "items" | "base" | "factor"))
+        && fields.iter().any(|(key, _)| !matches!(&**key, "items" | "base" | "factor" | "copy"))
     {
-        return Err(Error::new("uniform scale accepts items, base and one factor"));
+        return Err(Error::new("uniform scale accepts items, base, one factor and copy"));
     }
     let (motion, copy) = motion(&f, &curves(cx), op)?;
     Ok((motion, names.into_iter().map(ItemId).collect(), copy))
+}
+
+/// How many copies stand in a row, for Copy alone.
+pub(crate) fn count(f: &Fields, op: Operation) -> Result<u32, String> {
+    if op != Operation::Copy {
+        return Ok(1);
+    }
+    let count = f.or("copies", 1).map_err(|e| e.to_string())?;
+    if (1..=MOST).contains(&count) { Ok(count) } else { Err(format!("copies: from 1 to {MOST}")) }
 }
 
 /// What refuses a turn that is none.
@@ -112,7 +122,7 @@ pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Moti
         return Ok((motion, false));
     }
     let base = resolve("base")?;
-    let mut copy = op == Operation::Copy;
+    let copy = op == Operation::Copy || op != Operation::Move && f.or("copy", false)?;
     let motion = match op {
         Operation::Align => unreachable!("read above"),
         Operation::Move | Operation::Copy => {
@@ -123,11 +133,8 @@ pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Moti
             Motion::moved(to - base)
         }
         Operation::Rotate => rotation(base, f.req("degrees")?).ok_or_else(|| Error::new(TURN))?,
-        Operation::Mirror => {
-            copy = f.or("copy", false)?;
-            Motion::mirrored(base, resolve("target")?, TOL)
-                .map_err(|_| Error::new("mirror axis needs two distinct points in model space"))?
-        }
+        Operation::Mirror => Motion::mirrored(base, resolve("target")?, TOL)
+            .map_err(|_| Error::new("mirror axis needs two distinct points in model space"))?,
         Operation::Scale => scale(base, f.req("factor")?)
             .ok_or_else(|| Error::new("scale factor must be finite, positive and different from one"))?,
     };

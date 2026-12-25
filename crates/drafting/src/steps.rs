@@ -159,6 +159,16 @@ pub(crate) trait Steps {
         false
     }
 
+    /// Whether C is its own now ([`Tool::closes`]).
+    fn closes(&self) -> bool {
+        false
+    }
+
+    /// Whether what it holds stays in hand after it made something.
+    fn stays(&self) -> bool {
+        false
+    }
+
     /// Whether its next step is a place in a 3D view too.
     fn aims(&self) -> bool {
         false
@@ -311,6 +321,14 @@ impl Tool for Hand {
 
     fn backs(&self) -> bool {
         self.steps.begun() && !self.made && !self.steps.written().is_some_and(Tool::busy)
+    }
+
+    fn closes(&self) -> bool {
+        self.steps.closes()
+    }
+
+    fn stays(&self) -> bool {
+        self.steps.closes() || self.steps.stays()
     }
 
     fn abort(&mut self) -> Outcome {
