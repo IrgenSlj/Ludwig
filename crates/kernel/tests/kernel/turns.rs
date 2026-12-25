@@ -304,6 +304,16 @@ proptest! {
     }
 }
 
+/// Two sides of this outline are parallel, but for a rounding once they are turned: where they would pass each other was
+/// noise, and they were said to meet. Found by `an_outline_turns_exactly_when_it_sweeps`.
+#[test]
+fn an_outline_with_parallel_sides_turns() {
+    let r = straight(&vec![(60.0, 60.0), (20.0, 100.0), (10.0, 60.0), (50.0, 20.0)]);
+    let (m, angle) = (moments(&r), 3.4890806088919737);
+    let body = about_y(&[r], Some(angle)).unwrap().body;
+    close(body.measures().volume, m.area.abs() * m.centroid().unwrap().x * angle, 1e-13);
+}
+
 /// The edges of this ring are nearer than their chords bow, and get one part more or less: drawn as coarsely as asked, a
 /// triangle looked the wrong way. Found by the case above, about once in 57,000 shapes.
 #[test]

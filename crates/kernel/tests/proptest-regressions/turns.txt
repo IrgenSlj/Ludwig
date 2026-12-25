@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 9180b196cee56ed31d8bd628fba87ba125c1136373310c3c0d109d6e42273168 # shrinks to r = [((60.0, 60.0), Line), ((20.0, 100.0), Line), ((10.0, 60.0), Line), ((50.0, 20.0), Line)], hole = [((10.0, 0.0), Line), ((10.0, 0.0), Line), ((10.0, 0.0), Line)], holed = false, angle = 3.4890806088919737

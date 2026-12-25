@@ -71,9 +71,10 @@ pub(crate) fn segment_segment(s: [Point3; 2], t: [Point3; 2]) -> f64 {
     if n2 == 0.0 {
         return ends;
     }
-    // Where the two carriers pass each other, as fractions of each segment.
-    let (i, j) = (v.cross(w).dot(n) / n2, u.cross(w).dot(n) / n2);
-    if (0.0..=1.0).contains(&i) && (0.0..=1.0).contains(&j) { ends.min(w.dot(n).abs() / n.length()) } else { ends }
+    // Where along the first the two carriers pass each other. When they are parallel but for a rounding that place is noise,
+    // so what counts is how far it is from the second: never less than the truth.
+    let i = v.cross(w).dot(n) / n2;
+    if (0.0..=1.0).contains(&i) { ends.min(point_segment(s[0].lerp(s[1], i), t)) } else { ends }
 }
 
 impl Course {
@@ -305,5 +306,8 @@ mod tests {
         assert_eq!(segment_segment(s, [p(13.0, 4.0, 0.0), p(13.0, 9.0, 0.0)]), 5.0);
         assert_eq!(segment_segment(s, [p(2.0, 3.0, 0.0), p(20.0, 3.0, 0.0)]), 3.0);
         assert_eq!(segment_segment(s, [p(12.0, 0.0, 0.0), p(20.0, 0.0, 0.0)]), 2.0);
+        // Side by side but for a rounding, in one plane; and crossing at that slant, half way.
+        assert_eq!(segment_segment(s, [p(-1.0, 3.0, 0.0), p(11.0, 3.0 + 4e-16, 0.0)]), 3.0);
+        assert!(segment_segment(s, [p(0.0, -1e-9, 0.0), p(10.0, 1e-9, 0.0)]) < 1e-15);
     }
 }
