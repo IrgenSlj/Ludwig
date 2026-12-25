@@ -1,33 +1,30 @@
 /* The rail floats over the canvas. Rounded square keys reveal their faces on hover and selection. */
-:root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
-  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:1.25px;--gap:9px;--key-corner:15.3%;
-  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--pad-paper);color:var(--pad-ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:var(--drawing,crosshair);display:block}
 #pad.over{cursor:var(--drawing-over)}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #plot{display:none}
 /* The mark at 0,0,0 of the modelling space (PLAN M2). It lies over the drawing, not in it: no file or print has it. */
-#origin{position:fixed;left:-16px;top:-16px;width:32px;height:32px;pointer-events:none;display:none;fill:none;stroke:var(--ink);stroke-width:1.4}
+#origin{position:fixed;left:-16px;top:-16px;width:32px;height:32px;pointer-events:none;display:none;fill:none;stroke:var(--pad-ink);stroke-width:1.4}
 #origin.on{display:block}
 /* The parts of Ludwig's window (windows.js). The drawing worked on keeps the whole canvas; the other drawings and what takes
    the pointer of each 3D view lie over it, then one canvas that paints every 3D view on the plan's own white, and then the
    lines between the parts and the key with each view's name. */
 #parts :is(canvas,.eye){position:fixed;display:block;touch-action:none}
 #parts canvas{cursor:pointer}
-#parts .eye{cursor:var(--space);background:#FBFCFE}
+#parts .eye{cursor:var(--space);background:var(--sheet-matte)}
 #parts .eye.over{cursor:var(--space-over)}
 :is(#pad,#parts .eye).held{cursor:var(--hold,grabbing)}
-#parts .eye .frame{position:absolute;box-sizing:border-box;border:1px solid #3266C4;pointer-events:none}
-.live{position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FBFCFE}
+#parts .eye .frame{position:absolute;box-sizing:border-box;border:1px solid var(--pad-focus);pointer-events:none}
+.live{position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:var(--sheet-matte)}
 .live[hidden]{display:none}
 .live.on{background:#1B1C1E}
 .live video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.live p{margin:0;padding:0 24px;max-width:34em;text-align:center;color:var(--graphite)}
+.live p{margin:0;padding:0 24px;max-width:34em;text-align:center;color:var(--pad-graphite)}
 .live-keys{display:flex;gap:4px;position:relative}
-.live-keys button{min-height:34px;padding:0 14px;border:0;font-size:13px;cursor:pointer;border-radius:999px;background:var(--ink);color:#FDFCF8}
+.live-keys button{min-height:34px;padding:0 14px;border:0;font-size:13px;cursor:pointer;border-radius:999px;background:var(--pad-ink);color:var(--pill)}
 .live.on .live-keys{position:absolute;bottom:14px;padding:4px;border-radius:999px;background:#000A;opacity:0;transition:opacity .2s}
 .live.on:is(:hover,:focus-within) .live-keys{opacity:1}
 @media (hover:none){.live.on .live-keys{opacity:1}}
@@ -36,7 +33,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
 body.solid :is(#pad,#origin,#screen-view,#bar,#hint:not(.solids),#note,.flat){visibility:hidden}
 body.solid #values{display:none}
 .edge{position:fixed;z-index:1;touch-action:none}
-.edge::before{content:"";position:absolute;background:#B9B6AC}
+.edge::before{content:"";position:absolute;background:var(--view-line)}
 .edge::after{content:"";position:absolute}
 .edge.x{cursor:col-resize}
 .edge.x::before{left:-.5px;width:1px;height:100%}
@@ -47,36 +44,36 @@ body.solid #values{display:none}
 .edge.both{cursor:move}
 .edge.both::before{left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;opacity:0}
 .edge.both::after{left:-9px;top:-9px;width:18px;height:18px}
-.edge:hover::before{background:var(--ink);opacity:1}
-.view-key{position:fixed;margin:calc(12px + var(--m)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:#F7F6F2D9;color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
-.view-key:hover{background:#ECEAE3}
-.view-key.worked{background:var(--ink);color:#FDFCF8}
+.edge:hover::before{background:var(--pad-ink);opacity:1}
+.view-key{position:fixed;margin:calc(12px + var(--key-mark)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:#F7F6F2D9;color:var(--pad-ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+.view-key:hover{background:var(--view-key-hover)}
+.view-key.worked{background:var(--pad-ink);color:var(--pill)}
 #views{gap:6px;max-width:min(520px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
 #views [role=group]{display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding-left:62px;position:relative;min-height:30px}
 #views .label{position:absolute;left:4px;top:6px}
 #views button{min-height:30px;padding:0 9px;border-radius:999px;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis}
-#views button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
-#views .does{color:var(--graphite)}
+#views button[aria-pressed=true]{background:var(--pad-ink);color:var(--pill)}
+#views .does{color:var(--pad-graphite)}
 #views .shape svg{fill:none;stroke:currentColor;stroke-width:1.4}
 #views .shape:not([data-shape]){gap:5px}
 #view-sets{width:292px;max-height:calc(100vh - 16px);overflow:auto}
 .view-set{display:flex;align-items:center;gap:4px}
 .view-set button:first-child{flex:1;justify-content:flex-start;min-width:0;padding:4px 6px}
-.view-set button[aria-pressed=true]:first-child{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.view-set button[aria-pressed=true]:first-child{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
 .view-set span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.view-set .offer{font-size:12px;color:var(--ink);white-space:nowrap}
-.view-set .offer[aria-pressed=false]{color:var(--muted)}
+.view-set .offer{font-size:12px;color:var(--pad-ink);white-space:nowrap}
+.view-set .offer[aria-pressed=false]{color:var(--pad-muted)}
 #view-sets svg{fill:none;stroke:currentColor;stroke-width:1.4;flex:none}
-.view-plan{position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--rule)}
-.view-plan div{position:absolute;display:grid;grid-template-columns:minmax(0,max-content);place-content:center;padding:4px;box-shadow:inset 0 0 0 .5px var(--graphite)}
-.view-plan select{max-width:100%;font:inherit;font-size:12px;padding:3px;border:1px solid var(--rule);border-radius:6px;background:var(--paper);color:var(--ink)}
-#views input{width:11em;height:30px;font:inherit;padding:3px 10px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
-#solid-facts{position:fixed;left:calc(28px + var(--m));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
+.view-plan{position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--pad-rule)}
+.view-plan div{position:absolute;display:grid;grid-template-columns:minmax(0,max-content);place-content:center;padding:4px;box-shadow:inset 0 0 0 .5px var(--pad-graphite)}
+.view-plan select{max-width:100%;font:inherit;font-size:12px;padding:3px;border:1px solid var(--pad-rule);border-radius:6px;background:var(--pad-paper);color:var(--pad-ink)}
+#views input{width:11em;height:30px;font:inherit;padding:3px 10px;border:1px solid var(--pad-rule);border-radius:999px;background:#fff;color:var(--pad-ink);user-select:text;-webkit-user-select:text}
+#solid-facts{position:fixed;left:calc(28px + var(--key-mark));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--pad-graphite);pointer-events:none}
 #solid-facts ul{list-style:none;margin:0;padding:0}
 #solid-facts li+li,#solid-facts p{margin:6px 0 0}
-#solid-facts b{color:var(--ink);font-weight:600}
+#solid-facts b{color:var(--pad-ink);font-weight:600}
 #solid-facts span{display:block}
-#solid-facts .bad{color:#A6321A}
+#solid-facts .bad{color:var(--refusal)}
 #solid-facts .tone{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
 #solid-facts .tone i{width:10px;height:10px;border-radius:50%}
 @media print{
@@ -86,4 +83,4 @@ body.solid #values{display:none}
   #plot{display:block;width:100vw;height:100vh;object-fit:contain;break-inside:avoid;print-color-adjust:exact}
 }
 button{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+:focus-visible{outline:2px solid var(--pad-focus);outline-offset:2px}

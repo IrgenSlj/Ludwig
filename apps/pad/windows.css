@@ -2,99 +2,99 @@
 /* Panels: the file, the settings, the layers and the screen size. */
 .panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
   background:var(--grain) 0 0/96px 96px,#F7F6F2F2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
-  border:1px solid var(--rule);border-radius:14px;box-shadow:0 14px 30px -16px rgba(30,32,38,.5)}
+  border:1px solid var(--pad-rule);border-radius:14px;box-shadow:0 14px 30px -16px rgba(30,32,38,.5)}
 .panel.on{display:flex}
 .panel button{background:none;border:0;border-radius:8px;padding:5px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
 .panel button:hover{background:rgba(30,32,38,.06)}
 .panel button:disabled{opacity:.3;cursor:default;background:none}
-#play{right:calc(var(--k) + 24px);bottom:calc(18px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--k) - 48px));gap:6px}
+#play{right:calc(var(--key) + 24px);bottom:calc(18px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--key) - 48px));gap:6px}
 #play .line{display:flex;justify-content:space-between;gap:12px}
-#play .count,#play .said{color:var(--graphite)}
+#play .count,#play .said{color:var(--pad-graphite)}
 #play .said{height:2lh;overflow:hidden}
-#play progress{width:100%;height:3px;border:0;appearance:none;background:var(--rule)}
-#play progress::-webkit-progress-bar{background:var(--rule)}
-#play progress::-webkit-progress-value{background:var(--ink)}
-#play progress::-moz-progress-bar{background:var(--ink)}
+#play progress{width:100%;height:3px;border:0;appearance:none;background:var(--pad-rule)}
+#play progress::-webkit-progress-bar{background:var(--pad-rule)}
+#play progress::-webkit-progress-value{background:var(--pad-ink)}
+#play progress::-moz-progress-bar{background:var(--pad-ink)}
 body.presenting #play{display:none}
 .panel .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
-.panel .row button{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--rule)}
-.panel .row button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.panel .row button{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--pad-rule)}
+.panel .row button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
 .instrument-size input{width:5.5em;font:inherit}
 .instrument-size[hidden]{display:none}
-.panel .label{color:var(--muted);font-size:12px}
-.panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink);-webkit-user-select:text;user-select:text}
-.panel .note{margin:0;font-size:12px;color:var(--muted)}
+.panel .label{color:var(--pad-muted);font-size:12px}
+.panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink);-webkit-user-select:text;user-select:text}
+.panel .note{margin:0;font-size:12px;color:var(--pad-muted)}
 #file{width:330px}
 #settings{width:260px}
-.panel hr{width:100%;margin:2px 0;border:0;border-top:1px solid var(--rule)}
+.panel hr{width:100%;margin:2px 0;border:0;border-top:1px solid var(--pad-rule)}
 /* The file key: a size up from a group's, the mark filling most of it. */
-.key.mark{width:var(--m);height:var(--m)}
+.key.mark{width:var(--key-mark);height:var(--key-mark)}
 .key.mark svg{width:80%;height:80%}
 /* The close key a host gives the pad, and Ludwig's launch key: the very bottom, under the foot; the foot and the rail
    end above it. */
-:is(#close,#launch){position:fixed;left:calc(12px + (var(--m) - var(--s))/2);bottom:12px;z-index:2}
+:is(#close,#launch){position:fixed;left:calc(12px + (var(--key-mark) - var(--key-small))/2);bottom:12px;z-index:2}
 /* The pad in front of Ludwig: a frame over the whole window, kept, hidden, while Ludwig is in front. */
 #front{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;visibility:hidden}
 #front.on{visibility:visible}
-body.hosted #foot{bottom:calc(12px + var(--s) + var(--gap))}
-body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
+body.hosted #foot{bottom:calc(12px + var(--key-small) + var(--key-gap))}
+body.hosted #rail{bottom:calc(12px + 5*(var(--key-small) + var(--key-gap)))}
 /* The command line (line.js): its key at the bottom right and its window beside it; over it on a narrow screen. With a
    tool in hand what it wants and what can be set of it stand under the log, which gives them the room down to two lines;
    then the window grows (line.js keeps --line at its height). */
 body{--line:172px}
 #line-key{position:fixed;right:12px;bottom:12px;z-index:2}
-#line{right:calc(12px + var(--s) + var(--gap));bottom:12px;width:min(420px,calc(100vw - 48px - var(--m) - var(--s)));min-height:172px;box-sizing:border-box;gap:4px;font-size:12.5px;line-height:18px}
-#line .log{flex:1 1 36px;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;mask-image:linear-gradient(transparent,#000 12px);color:var(--graphite);-webkit-user-select:text;user-select:text}
+#line{right:calc(12px + var(--key-small) + var(--key-gap));bottom:12px;width:min(420px,calc(100vw - 48px - var(--key-mark) - var(--key-small)));min-height:172px;box-sizing:border-box;gap:4px;font-size:12.5px;line-height:18px}
+#line .log{flex:1 1 36px;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;mask-image:linear-gradient(transparent,#000 12px);color:var(--pad-graphite);-webkit-user-select:text;user-select:text}
 #line .log p{margin:0;overflow-wrap:anywhere}
 #line .log p:first-child{margin-top:auto}
-#line .log .typed{color:var(--muted)}
+#line .log .typed{color:var(--pad-muted)}
 #line .log .typed::before{content:"› "}
-#line .wants{color:var(--graphite);padding-top:4px;border-top:1px solid var(--rule)}
+#line .wants{color:var(--pad-graphite);padding-top:4px;border-top:1px solid var(--pad-rule)}
 #line :is(.wants,.options):empty{display:none}
 #line .options{display:flex;flex-wrap:wrap;gap:4px}
-#line .options button{gap:0;border:1px solid var(--rule);border-radius:999px;background:var(--paper);padding:0 8px;font:inherit;line-height:20px;color:var(--ink)}
-#line .options button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+#line .options button{gap:0;border:1px solid var(--pad-rule);border-radius:999px;background:var(--pad-paper);padding:0 8px;font:inherit;line-height:20px;color:var(--pad-ink)}
+#line .options button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
 #line .options u{text-underline-offset:2px}
-#line .ask{display:flex;align-items:baseline;gap:6px;padding-top:5px;border-top:1px solid var(--rule)}
+#line .ask{display:flex;align-items:baseline;gap:6px;padding-top:5px;border-top:1px solid var(--pad-rule)}
 #line .now{white-space:nowrap;font-weight:600}
-#line input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--ink);-webkit-user-select:text;user-select:text}
-@media (max-width:640px){#line{right:12px;left:calc(24px + var(--m));bottom:calc(12px + var(--s) + var(--gap));width:auto}}
+#line input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--pad-ink);-webkit-user-select:text;user-select:text}
+@media (max-width:640px){#line{right:12px;left:calc(24px + var(--key-mark));bottom:calc(12px + var(--key-small) + var(--key-gap));width:auto}}
 /* The AI window (agent.js): its key over the line's (beside it on a narrow screen), and beside the keys a quarter of the screen, from under the view's key
    down to the line. What is proposed is in the colour the drawing shows it in. On a narrow screen it has the whole width. */
 #ai-key{position:fixed;right:12px;bottom:12px;z-index:2}
-body.has-line #ai-key{bottom:calc(12px + var(--s) + var(--gap))}
-#ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--paper)}
-#agent{right:calc(12px + var(--s) + var(--gap));top:calc(12px + var(--m));width:clamp(264px,25vw,420px);overflow:auto;box-sizing:border-box}
+body.has-line #ai-key{bottom:calc(12px + var(--key-small) + var(--key-gap))}
+#ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--pad-paper)}
+#agent{right:calc(12px + var(--key-small) + var(--key-gap));top:calc(12px + var(--key-mark));width:clamp(264px,25vw,420px);overflow:auto;box-sizing:border-box}
 /* The properties window (properties.js): its key over the AI window's, and the window under that one, both over the line. */
-#props-key{position:fixed;right:12px;bottom:calc(12px + var(--under)*(var(--s) + var(--gap)));z-index:2}
-#properties{right:calc(12px + var(--s) + var(--gap));bottom:var(--floor);width:clamp(264px,25vw,300px);max-height:46vh;overflow:auto;box-sizing:border-box;z-index:2}
-#properties output{color:var(--ink)}
+#props-key{position:fixed;right:12px;bottom:calc(12px + var(--under)*(var(--key-small) + var(--key-gap)));z-index:2}
+#properties{right:calc(12px + var(--key-small) + var(--key-gap));bottom:var(--floor);width:clamp(264px,25vw,300px);max-height:46vh;overflow:auto;box-sizing:border-box;z-index:2}
+#properties output{color:var(--pad-ink)}
 #properties .grid-line{gap:6px}
 #properties .grid-line input{flex:1 1 0;min-width:0}
 #properties .grid-line input:first-child{flex:0 0 64px}
 body{--floor:12px}
-body.line-open{--floor:calc(12px + var(--line) + var(--gap))}
+body.line-open{--floor:calc(12px + var(--line) + var(--key-gap))}
 #agent{bottom:calc(var(--floor) + var(--props,0px))}
 /* Where the agent is while the window stays on another sheet: under the view's name, over the AI window, and beside both
    columns of the rail. */
-#agent-at{position:fixed;right:14px;top:calc(12px + var(--m)/2 + 22px);max-width:calc(100vw - 46px - var(--m) - var(--k));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--ink);color:#FDFCF8;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+#agent-at{position:fixed;right:14px;top:calc(12px + var(--key-mark)/2 + 22px);max-width:calc(100vw - 46px - var(--key-mark) - var(--key));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--pad-ink);color:var(--pill);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 #agent-at::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--agent)}
-body:has(#agent-at:not([hidden])) #agent{top:calc(12px + var(--m)/2 + 58px)}
+body:has(#agent-at:not([hidden])) #agent{top:calc(12px + var(--key-mark)/2 + 58px)}
 @media (max-width:640px){
   body:has(#agent.on) :is(#tools,#values){visibility:hidden}
-  body.has-line #ai-key{right:calc(12px + var(--s) + var(--gap));bottom:12px}
-  #props-key{right:calc(12px + var(--under)*(var(--s) + var(--gap)));bottom:12px}
-  body{--floor:calc(12px + var(--s) + var(--gap))}
-  body.line-open{--floor:calc(12px + var(--line) + var(--s) + 2*var(--gap))}
+  body.has-line #ai-key{right:calc(12px + var(--key-small) + var(--key-gap));bottom:12px}
+  #props-key{right:calc(12px + var(--under)*(var(--key-small) + var(--key-gap)));bottom:12px}
+  body{--floor:calc(12px + var(--key-small) + var(--key-gap))}
+  body.line-open{--floor:calc(12px + var(--line) + var(--key-small) + 2*var(--key-gap))}
   #agent{right:12px;left:12px;width:auto}
-  #properties{right:12px;left:calc(24px + var(--m));width:auto;max-height:36vh}
+  #properties{right:12px;left:calc(24px + var(--key-mark));width:auto;max-height:36vh}
 }
 #agent :is(.tabs,.proposed){display:flex;flex-direction:column;gap:8px}
 #agent .proposed:empty{display:none}
 #agent .talk{flex:1 1 60px;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:8px;-webkit-user-select:text;user-select:text}
 #agent .talk p{margin:0;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 #agent .talk .typed{align-self:flex-end;max-width:88%;padding:5px 9px;border-radius:10px;background:rgba(30,32,38,.07)}
-#agent .talk .waits{color:var(--muted)}
+#agent .talk .waits{color:var(--pad-muted)}
 #agent .write{flex-wrap:nowrap;align-items:flex-end}
 #agent .write textarea{flex:1;min-width:0;font:inherit;resize:none}
 #agent .asks{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
@@ -102,61 +102,61 @@ body:has(#agent-at:not([hidden])) #agent{top:calc(12px + var(--m)/2 + 58px)}
 #agent .row button{padding:5px 12px}
 #agent .ask button{padding:5px 8px}
 #agent .row .yes{background:var(--agent);color:#fff;box-shadow:none}
-#agent input{min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
-#agent summary{cursor:pointer;color:var(--muted);font-size:12px}
+#agent input{min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink)}
+#agent summary{cursor:pointer;color:var(--pad-muted);font-size:12px}
 #agent ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 #agent li{overflow-wrap:anywhere;line-height:1.35}
-#agent small{display:block;color:var(--muted);font-size:12px}
+#agent small{display:block;color:var(--pad-muted);font-size:12px}
 #layers{width:352px}
 #layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
-#layers .section{font-size:12px;color:var(--muted)}
+#layers .section{font-size:12px;color:var(--pad-muted)}
 #layers .section~.list{max-height:26vh}
-.panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
+.panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink)}
 /* A pop-up window (popup.js): head, then rows; it sits beside the panel that opened it. */
 .popup{width:292px;z-index:6}
-.popup .field select{flex:1;min-width:0;font:inherit;color:var(--ink)}
+.popup .field select{flex:1;min-width:0;font:inherit;color:var(--pad-ink)}
 .popup .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px 0 2px}
 .popup .title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .popup .body{display:flex;flex-direction:column;gap:8px}
 .popup .row{gap:5px}
-.popup .slider{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
-.popup .slider input{flex:1;accent-color:var(--graphite)}
-.popup .field{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.popup .slider{display:flex;align-items:center;gap:8px;color:var(--pad-muted);font-size:12px}
+.popup .slider input{flex:1;accent-color:var(--pad-graphite)}
+.popup .field{display:flex;align-items:center;gap:8px;color:var(--pad-muted);font-size:12px}
 .popup .field span{width:62px}
-.popup .field input{flex:1;min-width:0;font:inherit;color:var(--ink);padding:3px 6px;border:1px solid var(--rule);border-radius:6px;background:#fff}
+.popup .field input{flex:1;min-width:0;font:inherit;color:var(--pad-ink);padding:3px 6px;border:1px solid var(--pad-rule);border-radius:6px;background:#fff}
 .popup .asks{display:flex;flex-direction:column;gap:5px;max-height:30vh;overflow:auto}
-.popup .actions{border-top:1px solid var(--rule);padding-top:8px}
+.popup .actions{border-top:1px solid var(--pad-rule);padding-top:8px}
 .popup .actions .danger{margin-left:auto}
-.panel .row .stock{width:26px;height:26px;padding:0;border-radius:var(--key-corner);background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
-.panel .row .stock[aria-pressed=true]{background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22),0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)}
+.panel .row .stock{width:26px;height:26px;padding:0;border-radius:var(--radius-key);background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+.panel .row .stock[aria-pressed=true]{background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22),0 0 0 2px var(--pad-paper),0 0 0 3.5px var(--pad-ink)}
 #calibrate{max-width:calc(100vw - 100px)}
-#calibrate .card{flex:none;border:1.5px dashed var(--ink);border-radius:calc(var(--mm)*3.18);background:rgba(255,255,255,.35)}
-#calibrate input[type=range]{flex:1;min-width:120px;accent-color:var(--graphite)}
-#calibrate .ruler{position:relative;width:calc(var(--mm)*50);height:12px;margin:2px 0 14px;border-bottom:1px solid var(--ink);
-  background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px calc(var(--mm)*10)) 0 0/calc(var(--mm)*50 + 1px) 100% no-repeat}
-#calibrate .ruler span{position:absolute;left:0;top:14px;font-size:11px;color:var(--muted)}
+#calibrate .card{flex:none;border:1.5px dashed var(--pad-ink);border-radius:calc(var(--mm)*3.18);background:rgba(255,255,255,.35)}
+#calibrate input[type=range]{flex:1;min-width:120px;accent-color:var(--pad-graphite)}
+#calibrate .ruler{position:relative;width:calc(var(--mm)*50);height:12px;margin:2px 0 14px;border-bottom:1px solid var(--pad-ink);
+  background:repeating-linear-gradient(90deg,var(--pad-ink) 0 1px,transparent 1px calc(var(--mm)*10)) 0 0/calc(var(--mm)*50 + 1px) 100% no-repeat}
+#calibrate .ruler span{position:absolute;left:0;top:14px;font-size:11px;color:var(--pad-muted)}
 /* The scale bar: equal parts of a round length, at the foot beside the rail. */
-#bar{position:fixed;bottom:calc(16px + var(--part-below,0px));display:none;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--graphite);pointer-events:none;z-index:1;
-  background:var(--grain) 0 0/96px,#FDFCF8D9;border:1px solid var(--rule);border-radius:999px}
+#bar{position:fixed;bottom:calc(16px + var(--part-below,0px));display:none;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--pad-graphite);pointer-events:none;z-index:1;
+  background:var(--grain) 0 0/96px,#FDFCF8D9;border:1px solid var(--pad-rule);border-radius:999px}
 #bar.on{display:flex}
 /* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
 body:has(#column.on) #bar{visibility:hidden}
-#bar rect{fill:#FDFCF8;stroke:var(--ink);stroke-width:1}
-#bar rect.dark{fill:var(--ink)}
+#bar rect{fill:var(--pill);stroke:var(--pad-ink);stroke-width:1}
+#bar rect.dark{fill:var(--pad-ink)}
 .sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
 .sheet.layer{grid-template-columns:minmax(0,1fr) 56px repeat(2,28px) auto}
 .sheet .look{display:flex;align-items:center;gap:2px;font-size:12px}
-.sheet .holds{flex:none;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--ink)}
+.sheet .holds{flex:none;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--pad-ink)}
 .panel .row .line{width:44px;height:28px;padding:2px 5px}
 .panel .row .line svg{width:100%;height:100%}
-.panel .row .line[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.panel .row .line[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
 .popup .row .label{min-width:44px}
 /* What things may be chosen by (sift.js): a chip for each, with how many there are. */
 #sift{width:clamp(280px,28vw,340px)}
 #sift .label{min-width:62px}
 #sift .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;max-width:100%}
-#sift .chip small{color:var(--muted)}
-#sift .then{color:var(--muted)}
+#sift .chip small{color:var(--pad-muted)}
+#sift .then{color:var(--pad-muted)}
 #sift .row select{flex:1 1 90px;min-width:0}
 .popup .row .ink{width:14px;height:14px;border-radius:50%;background:var(--c,conic-gradient(#C0392B,#D4A017,#2E8B57,#2F6FB0,#C0392B));box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
 /* While a touch on the page is asked for (sheet.js). */
@@ -164,19 +164,19 @@ body:has(#column.on) #bar{visibility:hidden}
 /* The windows make way for the press that is asked for. */
 body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
 .panel .row .stock.own{outline:1.5px dashed #fff;outline-offset:-4px}
-.sheet .fade{width:56px;margin:0 2px;accent-color:var(--graphite)}
-.sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--graphite)}
-.sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--rule)}
+.sheet .fade{width:56px;margin:0 2px;accent-color:var(--pad-graphite)}
+.sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--pad-graphite)}
+.sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--pad-rule)}
 .sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
 .sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sheet.hidden .name,.sheet.faint .name{opacity:.5}
-.sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
-.screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--rule)}
-.screen-status{display:block;color:var(--graphite);padding:3px 8px 0}
-.panel .row .screen-share.sharing{background:#1E2026;color:white;box-shadow:none}
+.sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--pad-ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
+.screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--pad-rule)}
+.screen-status{display:block;color:var(--pad-graphite);padding:3px 8px 0}
+.panel .row .screen-share.sharing{background:var(--pad-ink);color:white;box-shadow:none}
 #screen-stop{position:fixed;top:10px;right:10px;z-index:5;padding:4px 10px;border:0;border-radius:8px;
-  color:#fff;background:#1E2026;font-size:12px;cursor:pointer}
-.panel button.ib{position:relative;width:28px;height:28px;padding:0;justify-content:center;border-radius:var(--key-corner)}
-.ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+  color:#fff;background:var(--pad-ink);font-size:12px;cursor:pointer}
+.panel button.ib{position:relative;width:28px;height:28px;padding:0;justify-content:center;border-radius:var(--radius-key)}
+.ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
 .ib.off svg{opacity:.4}
-.ib.off::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.5px;background:var(--ink);transform:rotate(-40deg)}
+.ib.off::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.5px;background:var(--pad-ink);transform:rotate(-40deg)}

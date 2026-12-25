@@ -107,7 +107,7 @@ export class Agent {
     this.key.setAttribute('aria-expanded', String(ai.open));
     this.key.setAttribute('aria-pressed', String(ai.open));
     this.el.classList.toggle('on', ai.open);
-    document.body.style.setProperty('--agent', s.accent ?? 'var(--ink)');
+    document.body.style.setProperty('--agent', s.accent ?? 'var(--pad-ink)');
     const at = s.sheets.find((sh) => sh.id === ai.away);
     this.away.hidden = APART.includes(this.link) || !(at || ai.views);
     this.away.textContent = at ? `The agent is on ${at.name}` : 'The agent chose other views';
