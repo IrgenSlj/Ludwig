@@ -177,7 +177,7 @@ fn a_proposed_change_shows_over_what_it_changes() {
     let request = r#"{"id":"move","args":{"items":["wall"],"base":[0,0],"target":[0,50]}}"#;
     r.pad.answer(&format!(r#"{{"at":{at}}},"ask":"propose","request":{request}}}"#));
     // The ink is the darker, so it comes first.
-    let shown = [ink & !0xff | 64, 0xd614_a8ff];
+    let shown = [ink & !0xff | 64, 0xb886_2bff];
     assert_eq!(colours(r.pad.take_scene()), shown);
     assert_eq!(colours(pane.take_scene(&r.pad)), shown, "the other window shows it too");
     let proposal = r.pad.chrome().agent[0].proposal.clone();

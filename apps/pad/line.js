@@ -11,6 +11,8 @@ import { key } from './keys.js';
 const [TYPED, MOST, LINES] = ['ludwig.line/1', 200, 1000];
 
 const TITLE = 'Command line: type a command, then Enter or space';
+/** What the window says before anything was typed. */
+const FIRST = 'Type a command, such as line or move.';
 
 /** The signs of a place that many keyboards type with Alt, which is then no chord. */
 const sign = (e) => e.altKey && ['@', '<'].includes(e.key);
@@ -152,10 +154,10 @@ export class CommandLine {
     return true;
   }
 
-  /** Whether a key pressed in the field is meant for the sheet: with nothing typed yet, a chord, Esc, Tab or Delete. Not
-   * Backspace, which is held to clear a word and would go on to what is selected. */
+  /** Whether a key pressed in the field is meant for the sheet: with nothing typed yet, or only what was not understood, a chord,
+   * Esc, Tab or Delete. Not Backspace, which is held to clear a word and would go on to what is selected. */
   passes(e) {
-    if (e.target !== this.field || this.field.value || sign(e)) return false;
+    if (e.target !== this.field || (this.field.value && this.field.value !== this.wrong) || sign(e)) return false;
     return e.ctrlKey || e.metaKey || ['Escape', 'Tab', 'Delete'].includes(e.key);
   }
 
@@ -165,7 +167,7 @@ export class CommandLine {
     const now = JSON.stringify([say, settings, taps, offers]);
     if (now === this.offered) return;
     this.offered = now;
-    this.wants.textContent = say;
+    this.wants.textContent = offers.length ? '' : say; // while one types only the commands that fit
     const option = (name, short, pressed, value = '') => {
       const b = h('button', { type: 'button', onclick: () => this.run(name) });
       if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
@@ -175,6 +177,7 @@ export class CommandLine {
     const commands = offers.map((o) => {
       const b = option(o.name, '', null, o.short && ` ${o.short}`);
       b.addEventListener('click', () => { this.field.value = ''; });
+      b.classList.toggle('taken', Boolean(o.taken)); // by Enter, as the letters stand
       return b;
     });
     this.options.replaceChildren(...commands.length ? commands : settings.flatMap((t) => {
@@ -218,10 +221,15 @@ export class CommandLine {
     this.frame.show(open);
     document.body.classList.toggle('has-line', Boolean(line));
     if (!line) return;
-    this.offer(say, s.talk, line.offers);
+    this.offer(line.told || line.command ? say : FIRST, s.talk, line.offers);
     this.inHand = Boolean(line.command); // Esc is the command's first
     this.now.textContent = line.asks ?? line.command ?? 'Command';
     this.field.placeholder = line.takes;
+    // What was not understood stays, marked as a whole: it can be put right, and what is typed next takes its place.
+    if (line.wrong && line.told !== this.told && !this.field.value) {
+      this.field.value = this.wrong = line.wrong;
+      this.field.select();
+    }
     this.add(line);
     const asked = line.asked ?? 0;
     if (asked === this.asked) return;

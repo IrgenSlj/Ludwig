@@ -132,10 +132,51 @@ fn a_wrong_word_changes_nothing_and_says_what_is_near() {
     typed(&mut r, "circel");
     assert_eq!(r.pad.chrome().current, "line", "the tool stays in hand");
     assert!(answer(&r).starts_with("No command “circel”") && answer(&r).contains("Circle"), "{}", answer(&r));
-    typed(&mut r, "rect");
-    assert!(answer(&r).contains("Rectangle"), "{}", answer(&r));
     typed(&mut r, "qqqqqq");
     assert_eq!(answer(&r), "No command “qqqqqq”.");
+}
+
+/// DS4: Enter takes the first command that the letters begin, which the line shows in black; what everyday words mean is only offered.
+#[test]
+fn enter_takes_the_first_that_the_letters_begin() {
+    let mut r = ludwig("design");
+    let taken = |r: &mut Rig, letters: &str| {
+        offered(r, letters);
+        let offers = r.pad.chrome().line.unwrap().offers;
+        offers.iter().filter(|o| o.taken).map(|o| o.name).collect::<Vec<_>>()
+    };
+    assert_eq!(taken(&mut r, "rect"), ["Rectangle"]);
+    assert_eq!(taken(&mut r, "mo"), ["Move"], "not Move edge");
+    assert_eq!(taken(&mut r, "circel"), [""; 0]);
+    assert_eq!(taken(&mut r, "explode"), ["Take apart"], "a word that drawing hands know");
+    typed(&mut r, "rect");
+    assert_eq!(r.pad.chrome().current, "rectangle");
+    // No number or place begins a name: X alone would be the construction line.
+    typed(&mut r, "line");
+    for text in ["@x", "12x"] {
+        assert_eq!(taken(&mut r, text), [""; 0], "{text}");
+        typed(&mut r, text);
+        assert_eq!(r.pad.chrome().current, "line", "{text}");
+    }
+}
+
+/// DS4: a word or a number that is not understood stays to be put right; at rest the empty line names what Enter starts again.
+#[test]
+fn what_was_not_understood_stays_and_enter_names_what_it_repeats() {
+    let mut r = ludwig("design");
+    let line = |r: &Rig| r.pad.chrome().line.unwrap();
+    typed(&mut r, "line");
+    for text in ["3o00", "qqqqqq"] {
+        typed(&mut r, text);
+        assert_eq!(line(&r).wrong, text);
+    }
+    typed(&mut r, "0,0");
+    assert_eq!(line(&r).wrong, "");
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(line(&r).takes, "Enter repeats Line");
+    typed(&mut r, "");
+    assert_eq!(r.pad.chrome().current, "line");
 }
 
 fn offered(r: &mut Rig, letters: &str) -> Vec<&'static str> {

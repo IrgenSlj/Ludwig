@@ -20,13 +20,13 @@ body[data-ground=blackboard]{--win:var(--window-glass-blackboard)}
 body:is([data-ground=blueprint],[data-ground=blackboard]) .panel button:is(.does,.actions *){background:none}
 .panel button:is(.does,.actions *):hover:enabled{background:color-mix(in srgb,var(--win-ink) 9%,#fff9)}
 .panel button:is(.does,.actions *):active:enabled{background:color-mix(in srgb,var(--win-ink) 20%,#fff9)}
-.panel button:is([aria-pressed=true],.yes):not(.ib,.stock,.key){background:none;box-shadow:none;color:var(--win-word);font-weight:700}
+.panel button:is([aria-pressed=true],.yes,.taken):not(.ib,.stock,.key){background:none;box-shadow:none;color:var(--win-word);font-weight:700}
 .panel button.yes{color:#fff}
-.panel button:is([aria-pressed=true],.yes):not(.ib,.stock,.key)::before{content:"";position:absolute;inset:0;z-index:-1;border:0 solid;border-image:var(--win-inked) 7 fill/7px stretch}
+.panel button:is([aria-pressed=true],.yes,.taken):not(.ib,.stock,.key)::before{content:"";position:absolute;inset:0;z-index:-1;border:0 solid;border-image:var(--win-inked) 7 fill/7px stretch}
 .panel button.yes::before{border-image-source:var(--inked-red)!important}
 .panel button[aria-pressed=true]:hover::before{opacity:.86}
 .panel button.yes:hover::before{filter:brightness(.88)}
-.panel button:is([aria-pressed=true],.yes):active .w{transform:translateY(1px)}
+.panel button:is([aria-pressed=true],.yes,.taken):active .w{transform:translateY(1px)}
 /* A word is as wide as it is in bold, so nothing moves when it is chosen. */
 .w{display:inline-grid;white-space:nowrap}
 .w::after{content:attr(data-w);height:0;overflow:hidden;visibility:hidden;font-weight:700;pointer-events:none}
@@ -100,15 +100,15 @@ body.has-line #ai-key{--n:1}
 #line.wide .f-sign{min-width:88px;justify-content:flex-start}
 #line input{height:100%;padding:0;border:0;outline:0;background:none;font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
 #line input::placeholder{color:var(--win-quiet);opacity:1}
-/* The AI window (agent.js): a dot on its key says that a proposal waits. What is proposed is in the colour the drawing shows it in. */
-#ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--pad-paper)}
+/* The AI window (agent.js): a dot on its key says that a proposal waits. It is in the ochre of the proposal on the drawing. */
+#ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--ochre-pencil);box-shadow:0 0 0 2px var(--pad-paper)}
 #properties .lengths{gap:6px}
 #properties .lengths input[type=text]{flex:1 1 0;min-width:0}
 #properties .tie{display:flex;align-items:center;gap:4px;font-size:12px}
 #properties .tie input{flex:none;width:14px;height:14px;margin:0;accent-color:var(--win-ink)}
 /* Where the agent is while the window stays on another sheet: under the view's name. */
 #agent-at{position:fixed;right:14px;top:calc(12px + var(--key-mark)/2 + 22px);max-width:calc(100vw - 46px - var(--key-mark) - var(--key));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--pad-ink);color:var(--pill);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
-#agent-at::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--agent)}
+#agent-at::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--ochre-pencil)}
 /* A finger's window is narrow: rows and buttons are larger, and the keys at the left make way for the line at the foot. */
 @media (max-width:640px){
   .panel{font-size:15px;line-height:21px}
@@ -137,7 +137,7 @@ body.has-line #ai-key{--n:1}
 #agent .talk .waits{color:var(--win-quiet)}
 #agent .write{flex-wrap:nowrap}
 #agent .write textarea{flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-bottom:1px solid;border-radius:0;outline:0;background:none;font:inherit;color:inherit;resize:none}
-#agent .asks{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#agent .asks{margin:0;line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
 #agent .row input{flex:1 1 120px}
 #agent input{min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink)}
 #agent summary{cursor:pointer;color:var(--win-quiet);font-size:12px}

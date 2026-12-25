@@ -110,7 +110,6 @@ export class Agent {
     this.key.title = ai.waits ? 'AI: a proposal waits for your yes or no' : TITLE;
     this.key.setAttribute('aria-label', this.key.title);
     this.frame.show(ai.open);
-    document.body.style.setProperty('--agent', s.accent ?? 'var(--pad-ink)');
     const at = s.sheets.find((sh) => sh.id === ai.away);
     this.away.hidden = APART.includes(this.link) || !(at || ai.views);
     this.away.textContent = at ? `The agent is on ${at.name}` : 'The agent chose other views';

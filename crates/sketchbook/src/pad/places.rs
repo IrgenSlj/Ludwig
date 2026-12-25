@@ -18,8 +18,6 @@ use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
 
-/// How each form is typed.
-pub(super) const FORMS: &str = "A place is typed 500,200, or @500,200 from the last one; a length 3000, or 3000<45.";
 const HALF: &str = "A place has two numbers, such as 500,200.";
 const NO_BASE: &str = "There is no place to measure from yet: type one, such as 500,200.";
 const WHICH_WAY: &str = "Say which way: 3000<45, or point there first.";
@@ -288,7 +286,9 @@ impl Pad {
             return self.zoom_talk(false).wants.into_owned();
         }
         if self.life.current() == REST {
-            return "Type a command".into();
+            // What an empty Enter starts, by `typed`: one done at once, else the tool that was in hand.
+            let last = self.line.at_once.map(|n| n.name).or_else(|| Some(self.life.again()?.name));
+            return last.map_or_else(|| "Type a command".into(), |name| format!("Enter repeats {name}"));
         }
         if self.places.half.is_some() {
             return "The second number".into();

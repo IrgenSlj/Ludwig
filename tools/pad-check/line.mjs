@@ -163,7 +163,7 @@ try {
     const drawn = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items).at(-1).body;
     return [drawn.start, ...drawn.spans.map((s) => s.to)];
   };
-  await until(tab, hint, (s) => s === 'Type a command', 'line: at rest it takes a command');
+  await until(tab, hint, (s) => s === 'Enter repeats Circle', 'line: at rest it says what Enter starts again');
   await type('pl ');
   await until(tab, hint, (s) => s === 'A place, such as 500,200', 'line: a command that starts takes a place');
   await type('500, 200 ');

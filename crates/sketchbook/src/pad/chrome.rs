@@ -1,6 +1,6 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
-use super::agent::{ACCENT, AiView, Said};
+use super::agent::{AiView, Said};
 use super::choose::ChooseView;
 use super::fitting::FitsView;
 use super::gather::Solid;
@@ -468,7 +468,6 @@ impl ToJson for Chrome {
             .field("prefs", &self.prefs)
             .field("notice", &self.notice)
             .field_if(self.line.is_some(), "line", &self.line)
-            .field_if(!self.agent.is_empty() || self.ai.away.is_some(), "accent", &Colour(ACCENT.0 >> 8).to_string())
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
             .field_if(LUDWIG, "ai", &self.ai)
             .field_if(LUDWIG, "properties", &self.properties)

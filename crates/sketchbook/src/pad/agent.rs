@@ -1,5 +1,5 @@
 //! What the person sees of a program that works beside the hand, and how they answer it (N3.7d). The proposal that stands
-//! is on the drawing in one accent colour, with what it would take away or change faded. The panel lists the last ones;
+//! is on the drawing in ochre, with what it would take away or change faded. The panel lists the last ones;
 //! a yes there commits the one that stands, and a no goes back to the program with the person's own words.
 
 use super::{Pad, PadError, ProposalRefusal};
@@ -13,8 +13,8 @@ use ludwig_book::model::SheetId;
 use ludwig_book::paint::Rgba;
 use ludwig_book::view::Viewport;
 
-/// What a proposal is drawn in: no pen's own colour, and not a selection's.
-pub(super) const ACCENT: Rgba = Rgba(0xd614_a8ff);
+/// What a proposal is drawn in: pencil is a proposal, ink is the model. The page's `--ochre-pencil` (`tokens.css`) is the same.
+const OCHRE: Rgba = Rgba(0xb886_2bff);
 /// How many proposals the panel lists.
 const LISTED: usize = 20;
 /// The longest answer a program is given, in characters.
@@ -399,7 +399,7 @@ impl Pad {
             if before.get(&item.meta.id) == Some(&(item.meta.version, item.meta.nonce)) {
                 before.remove(&item.meta.id);
             } else {
-                shown.parts.extend(ground::in_ink(&cache.get(&after, &said.on, item).parts, ACCENT));
+                shown.parts.extend(ground::in_ink(&cache.get(&after, &said.on, item).parts, OCHRE));
             }
         }
         // What is left was taken away or is other than it was.

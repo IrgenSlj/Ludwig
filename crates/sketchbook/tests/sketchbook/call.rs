@@ -269,13 +269,13 @@ fn sent(r: &mut Rig) -> (Vec<u32>, usize) {
     (d.upserts.iter().flat_map(|u| u.parts.iter().map(|p| p.colour.0)).collect(), d.removes.len())
 }
 
-/// N3.7d: what a program proposes is on the drawing in one accent colour until the person answers in the page.
+/// N3.7d: what a program proposes is on the drawing in ochre until the person answers in the page.
 #[test]
 fn a_proposal_shows_until_the_person_answers_it() {
     let mut r = rig();
     r.pad.take_scene();
     let p = proposed(&mut r);
-    let accent = 0xd614_a8ff;
+    let accent = 0xb886_2bff;
     assert_eq!(sent(&mut r), (vec![accent], 0));
     let said = r.pad.chrome().agent;
     assert_eq!((said.len(), said[0].stand, said[0].ok), (1, Stand::Open, true));

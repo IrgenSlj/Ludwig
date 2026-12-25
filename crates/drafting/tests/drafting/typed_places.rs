@@ -2,7 +2,7 @@
 //! to the bit, and the hand and the line may take turns inside one command.
 
 use crate::rig::Rig;
-use crate::rig::line::{answer, ludwig, ludwig_with, said, start, talk, tools, typed, ways};
+use crate::rig::line::{answer, ludwig, ludwig_with, not_a_place, said, start, talk, tools, typed, ways};
 use ludwig_book::json;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::Point2;
@@ -325,7 +325,6 @@ fn the_hand_and_the_line_take_turns_in_one_command() {
 fn what_cannot_be_placed_is_told_in_words() {
     const NO_BASE: &str = "There is no place to measure from yet: type one, such as 500,200.";
     const WHICH_WAY: &str = "Say which way: 3000<45, or point there first.";
-    const FORMS: &str = "A place is typed 500,200, or @500,200 from the last one; a length 3000, or 3000<45.";
     let mut r = ludwig(Mode::Design);
     for text in ["500,200", "3000", "@", "3000<45", "500,"] {
         assert_eq!(said(&mut r, text), "Start a command first, such as Line.", "{text}");
@@ -335,7 +334,7 @@ fn what_cannot_be_placed_is_told_in_words() {
         assert_eq!(said(&mut r, text), NO_BASE, "{text}");
     }
     for text in ["5,6,7", "3000<", "12x", "@x", "--5,3"] {
-        assert_eq!(said(&mut r, text), FORMS, "{text}");
+        assert_eq!(said(&mut r, text), not_a_place(text), "{text}");
     }
     assert_eq!(said(&mut r, "1e15,0"), "That is further off than a drawing reaches.");
     // No pointer has been over the sheet, so nothing says which way.
@@ -384,7 +383,7 @@ fn the_empty_line_says_what_can_be_typed() {
         texts.iter().for_each(|text| typed(&mut r, text));
         takes(&r)
     };
-    assert_eq!(takes(&ludwig(Mode::Design)), "Type a command");
+    assert_eq!(takes(&ludwig(Mode::Design)), "Enter repeats Line", "the page begins with Line in hand");
     assert_eq!(after("line", 0, &[]), "A place, such as 500,200");
     assert_eq!(after("line", 0, &["500,"]), "The second number");
     assert_eq!(after("line", 0, &["500,200"]), "Length, @500,200 or 3000<45");

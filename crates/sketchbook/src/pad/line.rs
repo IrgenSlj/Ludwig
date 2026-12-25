@@ -3,10 +3,10 @@
 //! rest, as they are letters for the line; the chords, such as undo, work on (`Pad::keys`).
 
 use super::by_layer::is_by_layer;
-use super::places::FORMS;
 use super::{Pad, PadError};
 use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::plain;
+use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
 use ludwig_ops::modes::Mode;
@@ -62,11 +62,13 @@ pub struct Offer {
     pub name: &'static str,
     /// Its short name; empty for none.
     pub short: &'static str,
+    /// Whether Enter takes it as the letters stand: the first that begins with them.
+    pub taken: bool,
 }
 
 impl ToJson for Offer {
     fn write(&self, out: &mut Out) {
-        out.obj().field("name", &self.name).field("short", &self.short);
+        out.obj().field("name", &self.name).field("short", &self.short).field_if(self.taken, "taken", &true);
     }
 }
 
@@ -86,6 +88,8 @@ pub struct LineView {
     pub said: Vec<Spoken>,
     /// How many lines there have been: the number of the last one.
     pub told: u32,
+    /// What was typed and not understood: it stays in the field, to be put right.
+    pub wrong: String,
     /// A command only the client can run, by id: saving, or 3D's own zoom. Its number grows, so each is run once.
     pub ask: Option<(u32, &'static str)>,
     /// The numbers typed after it.
@@ -102,6 +106,7 @@ impl ToJson for LineView {
             .field("said", &self.said)
             .field("told", &self.told);
         o.field_if(self.asks.is_some(), "asks", &self.asks);
+        o.field_if(!self.wrong.is_empty(), "wrong", &self.wrong);
         if let Some((seq, id)) = &self.ask {
             o.field("ask", id).field("asked", seq);
             o.field_if(!self.with.is_empty(), "with", &self.with);
@@ -116,6 +121,8 @@ pub(super) struct Line {
     pub asks: Option<&'static str>,
     /// The letters typed so far.
     typing: String,
+    /// What was typed last and not understood.
+    wrong: String,
     /// What the chrome last said can be typed.
     pub takes: String,
     said: Vec<Spoken>,
@@ -166,7 +173,7 @@ impl Line {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Named {
     id: &'static str,
-    name: &'static str,
+    pub(super) name: &'static str,
     row: &'static CommandSpec,
 }
 
@@ -187,7 +194,13 @@ impl Named {
     }
 
     fn begins(&self, word: &str) -> bool {
-        [self.row.alias, self.id, self.name].iter().any(|n| plain(n).starts_with(word))
+        self.left(word).is_some()
+    }
+
+    /// How many letters are left to type of the name that begins with these, the fewest of its names.
+    fn left(&self, word: &str) -> Option<usize> {
+        let names = [self.row.alias, self.id, self.name].map(plain);
+        names.iter().filter(|n| n.starts_with(word)).map(|n| n.len() - word.len()).min()
     }
 
     /// Its short name, where it is the row's own and no variant of it.
@@ -227,6 +240,7 @@ impl Pad {
             offers: self.offers(),
             said: self.line.said.clone(),
             told: self.line.told,
+            wrong: self.line.wrong.clone(),
             ask: self.line.ask,
             with: self.line.with.clone(),
         })
@@ -235,6 +249,7 @@ impl Pad {
     /// The letters typed so far; Enter comes as [`Pad::typed`].
     pub(super) fn typing(&mut self, text: &str) {
         text.trim().clone_into(&mut self.line.typing);
+        self.line.wrong.clear();
         self.changed.chrome = true;
     }
 
@@ -246,14 +261,35 @@ impl Pad {
             return Vec::new();
         }
         let here = self.typeable(self.mode);
-        let named = here.iter().filter(|n| n.is(&word)).chain(here.iter().filter(|n| n.begins(&word)));
+        let taken = self.taken(&self.line.typing, &here);
+        let begun = here.iter().filter(|n| n.begins(&word)).copied();
         let mut offers: Vec<Offer> = Vec::new();
-        for n in named.copied().chain(Self::meant(&self.line.typing, &here, OFFERS)) {
+        for n in taken.into_iter().chain(begun).chain(Self::meant(&self.line.typing, &here, OFFERS)) {
             if offers.len() < OFFERS && !offers.iter().any(|o| o.name == n.name) {
-                offers.push(Offer { name: n.name, short: n.short() });
+                offers.push(Offer { name: n.name, short: n.short(), taken: offers.is_empty() && taken.is_some() });
             }
         }
         offers
+    }
+
+    /// The command that Enter takes for these letters, and that the line shows in black: the one of that name, one that drawing
+    /// hands know by that word, or of those that begin so the one with the fewest letters left: Move before Move edge. No number or
+    /// place begins a name, nor does a word of the tool in hand.
+    fn taken(&self, text: &str, here: &[Named]) -> Option<Named> {
+        let word = plain(text);
+        let whole = here.iter().find(|n| n.is(&word)).or_else(|| here.iter().find(|n| n.known_as(&word)));
+        if whole.is_some() || word.is_empty() || Self::is_place(text) || self.talk().begins(&word) {
+            return whole.copied();
+        }
+        let mut nearest: Option<(usize, &Named)> = None;
+        for n in here {
+            if let Some(left) = n.left(&word)
+                && nearest.is_none_or(|(least, _)| left < least)
+            {
+                nearest = Some((left, n));
+            }
+        }
+        nearest.map(|(_, n)| *n)
     }
 
     /// Those of `here` that everyday words mean, the likeliest first.
@@ -295,6 +331,7 @@ impl Pad {
     pub(super) fn typed(&mut self, text: &str) -> Result<(), PadError> {
         self.changed.chrome = true;
         self.line.typing.clear();
+        self.line.wrong.clear();
         let text = text.trim();
         if self.turned(text) {
             return Ok(());
@@ -348,22 +385,23 @@ impl Pad {
         self.line.asks = None;
         let word = plain(text);
         let here = self.typeable(self.mode);
-        if let Some(found) = here.iter().find(|n| n.is(&word)) {
+        if let Some(found) = self.taken(text, &here) {
+            if !found.is(&word) {
+                self.run_named(found)?;
+                self.line.teach(&found);
+                return Ok(());
+            }
             // One that only a program calls names those that a hand has for the same thing, as Layer its seven.
             let of = |n: &&Named| n.id != found.id && n.id.split('_').any(|w| w.trim_end_matches('s') == found.id);
             let ways: Vec<String> = here.iter().filter(of).map(Named::both).collect();
             if LUDWIG && !ways.is_empty() && super::life::is_called(&self.catalogue, found.row) {
-                self.line.say(false, format!("{}: {}.", found.name, ways.join(", ")));
+                self.line.say(false, format!("{}: {}.", found.name, joined(&ways, ", ")));
                 return Ok(());
             }
-            return self.run_named(*found);
-        }
-        if let Some(found) = here.iter().find(|n| n.known_as(&word)) {
-            self.run_named(*found)?;
-            self.line.teach(found);
-            return Ok(());
+            return self.run_named(found);
         }
         let answer = self.unknown(text, &word);
+        text.clone_into(&mut self.line.wrong);
         self.line.say(false, answer);
         Ok(())
     }
@@ -427,7 +465,7 @@ impl Pad {
     /// The answer to a word that is no command here.
     fn unknown(&self, text: &str, word: &str) -> String {
         if Self::is_place(text) {
-            return FORMS.into();
+            return format!("Not a place or a length: “{text}”. Try 500,200, @500,200, 3000 or 3000<45.");
         }
         let elsewhere = self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake);
         for &mode in elsewhere {
@@ -450,7 +488,7 @@ impl Pad {
         let names: Vec<String> = near.iter().take(NEAR).map(Named::both).collect();
         match names.is_empty() {
             true => format!("No command “{text}”."),
-            false => format!("No command “{text}”. Near: {}.", names.join(", ")),
+            false => format!("No command “{text}”. Near: {}.", joined(&names, ", ")),
         }
     }
 }

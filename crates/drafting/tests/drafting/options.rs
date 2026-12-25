@@ -3,7 +3,7 @@
 //! written here.
 
 use crate::rig::Rig;
-use crate::rig::line::{answer, ludwig, ludwig_with, said, start, talk, tools, typed, ways};
+use crate::rig::line::{answer, ludwig, ludwig_with, not_a_place, said, start, talk, tools, typed, ways};
 use ludwig_book::json;
 use ludwig_drafting::ARGUMENTS;
 use ludwig_ops::modes::Mode;
@@ -431,9 +431,8 @@ fn a_number_goes_where_it_is_asked_for_and_a_scale_is_typed_as_it_is_written() {
     let mut r = ludwig_with(Mode::Design, "place_view");
     assert_eq!((said(&mut r, "1:20"), number(&r, "Scale")), ("Scale 1:20".into(), Some(20.0)));
     assert_eq!((said(&mut r, "100"), said(&mut r, "sill")), ("Scale 1:100".into(), "sill".into()));
-    const FORMS: &str = "A place is typed 500,200, or @500,200 from the last one; a length 3000, or 3000<45.";
     let mut r = ludwig_with(Mode::Design, "fillet");
-    assert_eq!(said(&mut r, "1:20"), FORMS, "a radius is no scale");
+    assert_eq!(said(&mut r, "1:20"), not_a_place("1:20"), "a radius is no scale");
     assert_eq!(number(&r, "Radius"), Some(250.0));
 }
 

@@ -56,6 +56,11 @@ pub fn answer(r: &Rig) -> String {
     said.last().filter(|s| !s.typed).map(|s| s.text.clone()).unwrap_or_default()
 }
 
+/// What the line answers to a number or a place it cannot read.
+pub fn not_a_place(text: &str) -> String {
+    format!("Not a place or a length: “{text}”. Try 500,200, @500,200, 3000 or 3000<45.")
+}
+
 pub fn talk(r: &Rig) -> Talk {
     r.pad.chrome().talk
 }
