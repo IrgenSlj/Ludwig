@@ -375,7 +375,7 @@ body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
 .sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--rule)}
 .sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
 .sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sheet.hidden .name{opacity:.5}
+.sheet.hidden .name,.sheet.faint .name{opacity:.5}
 .sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
 .screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--rule)}
 .screen-status{display:block;color:var(--graphite);padding:3px 8px 0}

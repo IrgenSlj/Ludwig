@@ -20,6 +20,10 @@ pub(crate) const HIDDEN: Field = (
 );
 pub(crate) const LOCKED: Field =
     ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#);
+pub(crate) const OTHERS: Field = (
+    "others",
+    r#"{"enum":["hide","show"],"description":"All other layers as well: hide them, so that this one is alone, or show and unlock them."}"#,
+);
 pub(crate) const SCALE: Field = (
     "scale",
     r#"{"anyOf":[{"type":"number","exclusiveMinimum":0},{"type":"null"}],"description":"N in 1:N, or null for a page without a model scale. For lay_out omit it: the largest standard scale at which all views fit."}"#,

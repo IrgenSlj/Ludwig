@@ -104,9 +104,14 @@ impl Part {
         material(self, Some(place)).is_some_and(Material::clear)
     }
 
-    /// Whether the layer it lies on at `place` hides it there.
+    /// The layer it lies on at `place`.
+    pub fn on_layer<'a>(&self, book: &'a Book, place: &PartPlace) -> Option<&'a Layer> {
+        layer(book, self, Some(place))
+    }
+
+    /// Whether that layer hides it there.
     pub fn hidden(&self, book: &Book, place: &PartPlace) -> bool {
-        layer(book, self, Some(place)).is_some_and(|l| l.def.hidden)
+        self.on_layer(book, place).is_some_and(|l| l.def.hidden)
     }
 }
 

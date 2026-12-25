@@ -5,7 +5,7 @@ use crate::Command;
 use crate::fields;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Named, Value};
-use ludwig_book::layer::{LayerDef, LayerId, Own, mm};
+use ludwig_book::layer::{Layer, LayerDef, LayerId, Own, mm};
 use ludwig_book::model::{Body, ItemId};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
@@ -27,6 +27,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::COLOUR,
         fields::HIDDEN,
         fields::LOCKED,
+        fields::OTHERS,
         fields::ITEMS,
         fields::VIEW,
         fields::REMOVE,
@@ -35,6 +36,7 @@ pub(crate) const COMMAND: Command = Command::new(
 
 /// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "locked", "name", "items": [ids]}` makes the layer or
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.
+/// `"others": "hide"` hides all but it, and `"show"` shows and unlocks them.
 /// `{"layer", "view": id, "hidden"}` is for that view alone. `{"layer", "remove": true}` removes it.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
@@ -43,10 +45,11 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
         let (layer, items) = (f.opt::<String>("layer")?, f.or("items", Vec::<String>::new())?);
-        Ok((layer, items, f.opt::<String>("view")?, f.or("remove", false)?, Relayer::read(&f)?))
+        let others = f.opt::<String>("others")?;
+        Ok((layer, items, f.opt::<String>("view")?, f.or("remove", false)?, others, Relayer::read(&f)?))
     };
-    let (layer, items, view, remove, change) = read().map_err(|e: json::Error| e.to_string())?;
-    let plain = change == Relayer::default();
+    let (layer, items, view, remove, others, change) = read().map_err(|e: json::Error| e.to_string())?;
+    let plain = change == Relayer::default() && others.is_none();
     let Some(name) = layer else {
         if items.is_empty() || view.is_some() || remove || !plain {
             return Err("`layer`: its name; null only takes `items` off their layers".into());
@@ -57,7 +60,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if view.is_some() || remove {
         let (id, def) = found.ok_or_else(|| format!("no layer is called {name}"))?;
         return match view {
-            Some(view) if !remove && items.is_empty() => leave_out(id, &def, view, change, cx),
+            Some(view) if !remove && items.is_empty() && others.is_none() => leave_out(id, &def, view, change, cx),
             None if plain && items.is_empty() => {
                 cx.notes.push(format!("{} goes, and what lies on it stays as it looks", def.name));
                 Ok(vec![Edit::DeleteLayer { id }])
@@ -85,7 +88,26 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             id
         }
     };
+    if let Some(others) = others {
+        edits.extend(set_others(&id, &others, cx)?);
+    }
     edits.extend(lay(items, Some(&id), cx));
+    Ok(edits)
+}
+
+/// Hides every layer but this one, or shows and unlocks them.
+fn set_others(but: &LayerId, others: &str, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let (hide, how) = match others {
+        "hide" => (true, "hidden"),
+        "show" => (false, "shown and unlocked"),
+        _ => return Err("`others`: \"hide\" or \"show\"".into()),
+    };
+    let set = |l: &Layer| {
+        let def = LayerDef { hidden: hide, locked: hide && l.def.locked, ..l.def.clone() };
+        (l.id() != *but && def != l.def).then(|| Edit::SetLayer { id: l.id(), def })
+    };
+    let edits: Vec<Edit> = cx.book.live_layers().filter_map(set).collect();
+    cx.notes.push(format!("{} other layers {how}", edits.len()));
     Ok(edits)
 }
 

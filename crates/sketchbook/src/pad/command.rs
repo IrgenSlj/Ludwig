@@ -239,6 +239,10 @@ pub enum Command {
         layer: String,
         out: bool,
     },
+    /// Hide every other layer, or bring them back as they were where one is alone.
+    LayerAlone {
+        layer: String,
+    },
     /// Run a row's call on a sheet, as one step: what the page's windows set is said as a program says it.
     Row {
         id: String,
@@ -553,6 +557,7 @@ impl Pad {
             | Command::SetLayer { .. }
             | Command::DeleteLayer { .. }
             | Command::LeaveOut { .. }
+            | Command::LayerAlone { .. }
             | Command::PickLayer { .. }
             | Command::Row { .. }
             | Command::Ai { .. }
@@ -578,6 +583,7 @@ impl Pad {
             Command::SetLayer { layer, change } => self.set_layer(&layer, change)?,
             Command::DeleteLayer { layer } => self.delete_layer(&layer)?,
             Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
+            Command::LayerAlone { layer } => self.layer_alone(&layer)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,
             Command::Ai { open, tab, model, ask, follow } => self.set_ai(open, tab, model, ask, follow)?,

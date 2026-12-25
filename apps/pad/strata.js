@@ -23,6 +23,7 @@ export class Strata {
     this.popup = new Popup('layer-settings', 'Layer settings');
     this.head = h('div', { class: 'section', role: 'status' }, 'Layers');
     this.key = h('button', { onclick: () => this.add() }, `${icon('layers', 18)}New layer`);
+    this.all = h('button', { onclick: () => this.send({ do: 'run', id: 'show_layers' }), title: 'Shows and unlocks every layer' }, 'Show all');
     this.id = null;
   }
 
@@ -50,7 +51,7 @@ export class Strata {
   row(l, on) {
     const inView = this.state.layers.view !== null;
     const hidden = inView ? l.out : l.hidden;
-    const row = h('div', { class: `sheet layer${on ? ' on' : ''}${hidden ? ' hidden' : ''}`, role: 'listitem' });
+    const row = h('div', { class: `sheet layer${on ? ' on' : ''}${hidden ? ' hidden' : ''}${l.faint ? ' faint' : ''}`, role: 'listitem' });
     const name = h(
       'button',
       {
@@ -121,7 +122,10 @@ export class Strata {
       weight,
       dash,
       colour,
-      actions([{ text: 'Remove', icon: 'remove', danger: true, title: 'What lies on it stays as it looks', run: () => this.send({ do: 'delete_layer', layer: l.id }) }]),
+      actions([
+        { text: 'Alone', title: 'Hides every other layer; once more brings them back as they were', run: () => this.send({ do: 'layer_alone', layer: l.id }) },
+        { text: 'Remove', icon: 'remove', danger: true, title: 'What lies on it stays as it looks', run: () => this.send({ do: 'delete_layer', layer: l.id }) },
+      ]),
     ];
   }
 }

@@ -37,6 +37,7 @@ macro_rules! cx {
 
 mod agent;
 mod answer;
+mod by_layer;
 mod call;
 mod chrome;
 mod command;
@@ -215,6 +216,10 @@ pub struct Pad {
     fitted: Option<zoom::Fitted>,
     /// Zoom waits for what to show.
     zooming: Option<zooming::Zooming>,
+    /// A layer command waits for what tells its layer.
+    asking: Option<by_layer::Asking>,
+    /// What Layer alone did, for the same key to bring it back.
+    alone: Option<by_layer::Alone>,
     /// Screen px per mm: nominal until the screen is calibrated.
     px_per_mm: f64,
     /// How the next paper sheet and the next trace sheet are cut.
@@ -297,6 +302,8 @@ impl Pad {
             room: Vec2::ZERO,
             fitted: None,
             zooming: None,
+            asking: None,
+            alone: None,
             lift: LiftOn::default(),
             stabilization: None,
             recognizer: Recognizer::new(LiftOn::default()),
@@ -409,6 +416,7 @@ impl Pad {
     fn finish_call(&mut self) -> Effects {
         self.sync_desk();
         self.show_proposal();
+        self.show_faint();
         let busy = self.tool.busy();
         if (!busy || self.changed.book) && self.tune.is_none() {
             let mut cx = cx!(self, self.entry);

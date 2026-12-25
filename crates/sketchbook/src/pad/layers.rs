@@ -24,6 +24,8 @@ pub struct LayerView {
     pub holds: bool,
     /// Whether the selected view leaves it out.
     pub out: bool,
+    /// Whether it is faint, as another one is alone.
+    pub faint: bool,
 }
 
 /// The layers as the page lists them, with the kinds and line weights on offer.
@@ -185,7 +187,7 @@ impl Pad {
         closed(&self.under(self.entry)?.def)
     }
 
-    fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
+    pub(super) fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
         let id = LayerId(id.to_owned());
         self.book.layer(&id).filter(|l| !l.meta.deleted).ok_or(PadError::NoLayer(id.0))
     }
@@ -267,11 +269,11 @@ impl Pad {
         }
         let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
         let on: Vec<&LayerId> = laid.iter().filter_map(|id| Some(&sheet?.item(id)?.on.as_ref()?.layer)).collect();
-        let viewed = self.viewed().map(|(_, v)| v);
+        let (viewed, faint) = (self.viewed().map(|(_, v)| v), self.faint());
         let view = |l: &Layer| {
             let id = l.id();
             let out = viewed.is_some_and(|v| v.without.contains(&id));
-            LayerView { holds: on.contains(&&id), out, id: id.0, def: l.def.clone() }
+            LayerView { holds: on.contains(&&id), out, faint: faint.contains(&id), id: id.0, def: l.def.clone() }
         };
         Some(LayersView {
             list: self.book.live_layers().map(view).collect(),
@@ -344,7 +346,8 @@ impl ToJson for LayerView {
             .field("hidden", &d.hidden)
             .field("locked", &d.locked)
             .field("holds", &self.holds)
-            .field("out", &self.out);
+            .field("out", &self.out)
+            .field_if(self.faint, "faint", &true);
     }
 }
 

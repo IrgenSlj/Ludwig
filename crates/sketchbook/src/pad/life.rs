@@ -2,6 +2,7 @@
 //! module carries out its steps on the pad: keep or drop what the tool has in progress, take a tool in hand, lay
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
+use super::by_layer::BY_LAYER;
 use super::gather::PREVIOUS;
 use super::lock::LOCK;
 use super::zooming::WAYS;
@@ -65,7 +66,7 @@ static INSTANTS: [Instant; 27] = [
 /// Those, and the other ways of Zoom.
 fn instants() -> impl Iterator<Item = &'static Instant> {
     let ways = WAYS.iter().map(|(_, way)| way).filter(|(c, _)| **c != s::ZOOM_SELECTION);
-    INSTANTS.iter().chain(ways).chain(PREVIOUS).chain(LOCK)
+    INSTANTS.iter().chain(ways).chain(PREVIOUS).chain(LOCK).chain(BY_LAYER)
 }
 
 /// What a program's row does by hand with nothing said beside it.
@@ -109,6 +110,7 @@ impl Pad {
     /// tool in hand, tapped again, puts it down: the pad rests in select.
     pub(super) fn pick(&mut self, name: &str) -> Result<(), PadError> {
         self.zoom_ends();
+        self.layer_ends();
         let entry = self
             .catalogue
             .find_in(self.mode, name)
@@ -228,7 +230,11 @@ impl Pad {
         if self.zoom_ends() {
             return self.show_all();
         }
-        if self.go_on() || !self.works() || self.life.current() == REST && !self.tool.busy() && self.again() {
+        if self.layer_goes()
+            || self.go_on()
+            || !self.works()
+            || self.life.current() == REST && !self.tool.busy() && self.again()
+        {
             return;
         }
         let steps = self.life.step(Input::Enter { busy: self.tool.busy() });
@@ -241,6 +247,7 @@ impl Pad {
     pub(super) fn aside(&mut self) {
         let resting = self.life.current() == REST;
         if self.zoom_ends()
+            || self.layer_goes()
             || !self.works()
             || self.presenting
             || self.values_home()
@@ -270,7 +277,7 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.zoom_ends() || self.line.asks.take().is_some() || self.places.let_half_go() {
+        if self.zoom_ends() || self.layer_ends() || self.line.asks.take().is_some() || self.places.let_half_go() {
             return;
         }
         // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
@@ -301,7 +308,7 @@ impl Pad {
 
     /// Carries out the machine's steps. `entry` is the one picked, for the tool it puts in hand; `key` the chord that
     /// ran an instant.
-    fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
+    pub(super) fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
         // Taken before the tool in hand is put down: putting it down may let its selection go.
         let mut handed = self.tool.selection();
         for step in steps {
@@ -360,6 +367,7 @@ impl Pad {
         self.line.asks = None;
         self.places.renew();
         self.gathering = false;
+        self.asking = None;
         self.entry = entry;
         let old = std::mem::replace(&mut self.tool, tool);
         let mut cx = cx!(self, self.entry);

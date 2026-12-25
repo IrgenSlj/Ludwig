@@ -27,6 +27,11 @@ Solids picked in 3D go the same way.
 What is on a locked layer can be picked and looked at, but a command by hand works on the rest and says how many stay as they are; a
 group with one of them stays whole. A call by a program that names a locked thing is refused, so that it knows. Extrude then takes its depth typed, or from a first place to a second.
 
+**The layer commands** go by pointing: what is picked tells the layer, or its name is typed. With something picked they work at once; else they
+ask, each click adds, and Enter goes on. Layer alone (`LI`) hides the others, and the same again brings back what it changed, but for
+what was changed since; `LF` has the others faint and locked instead, on the drawing. Hide (`LH`), Lock (`LK`), Work on (`LW`) and Put on layer (`LP`) do
+one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the list of layers has Alone and Show all.
+
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter repeats the last command.
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks

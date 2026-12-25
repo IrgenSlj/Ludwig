@@ -15,7 +15,7 @@ groups of features have one core each.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
 - **Next step: A2**, each command does its whole job: the list is tried, and its first three faults are mended (V225). Every command
   works on what was chosen before it, nothing locked keeps the rest from changing (V226), and the drawing and 3D show one model (V224, V227).
-  Then the layer commands (A3, V222), before the rest of A2. The order since V220 is A, B, C below; the rows after them wait. The faults
+  The layer commands are there too: a layer alone and back, hide, lock, work on, put on, show all (A3, V222). Now the rest of A2. The order since V220 is A, B, C below; the rows after them wait. The faults
   X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -43,7 +43,7 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | Step | Work | Done when |
 |---|---|---|
 | A2 | Each command that runs now does its whole job (X14), by the owner's comments below: by hand in 2D, in 3D where it means something, by finger, and by call, with its options. First a list, tried and not guessed: each command and option of the classic programs against ours (V221), with one word for each: have, mend, build, agent or no. The faults go before anything new | Each line of the list is mended or has its step; the check walks every command that runs |
-| A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): a layer alone, the grid with its locks, and a command that says who holds a thing | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
+| A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): the grid with its locks, and a command that says who holds a thing | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
 | B1 | What a building kernel needs of what the comparison kernel can do, against ours: one list with a reason for each yes and no; a note in our own words and its papers before each piece is built ([provenance](docs/decisions/kernel.md#accepted-kernel-provenance)) | The list stands in [KERNEL](docs/KERNEL.md); each yes has a step here |
 | B2 | OC15b to i below: arrays with a rise, stairs, sweeps, spirals, lofts, roofs, any one edge rounded, panels | As their rows say; each by a closed form or a bound of our own, and by the comparison kernel while it is here |
 | B3 | The rest of B1's yes: reading STEP, and free surfaces as far as a use in a building needs them | As B1's list says |

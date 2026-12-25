@@ -337,6 +337,12 @@ pub static SOLID: Profile = Profile {
         &l::PREVIOUS,
         &l::LOCK_AXIS,
         &l::REFERENCE,
+        &l::LAYER_ALONE,
+        &l::HIDE_LAYER,
+        &l::LOCK_LAYER,
+        &l::WORK_ON_LAYER,
+        &l::PUT_ON_LAYER,
+        &l::SHOW_LAYERS,
     ]),
 };
 

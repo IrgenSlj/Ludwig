@@ -18,6 +18,11 @@ const fn draw(id: &'static str, name: &'static str, alias: &'static str) -> C {
     C::new(id, name, F::Sketch, T::Draw, L::Tool).alias(alias).needs(Needs::WRITE)
 }
 
+/// A layer command by hand: on what is picked, or it asks.
+const fn by_layer(id: &'static str, name: &'static str, alias: &'static str) -> C {
+    C::new(id, name, F::Sheet, T::Make, L::Instant).alias(alias).needs(Needs::WRITE)
+}
+
 /// A reading of the model.
 const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str) -> C {
     C::new(id, name, F::Check, T::Look, life).alias(alias)
@@ -162,6 +167,19 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant)
     .alias("LA")
     .needs(Needs::WRITE)
     .words("hide lock show lineweight colour organise");
+/// Hides every layer but those of what is picked; the same again brings the others back as they were.
+pub static LAYER_ALONE: C = by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back");
+/// The same, but the others are faint and locked.
+pub static LAYER_FADE: C =
+    by_layer("layer_fade", "Layer alone, others faint", "LF").words("isolate fade dim lock others background back");
+pub static HIDE_LAYER: C = by_layer("hide_layer", "Hide layer", "LH").words("off freeze invisible pick");
+pub static LOCK_LAYER: C = by_layer("lock_layer", "Lock layer", "LK").words("protect freeze pick");
+/// Draws on the layer of what is picked.
+pub static WORK_ON_LAYER: C = by_layer("work_on_layer", "Work on layer", "LW").words("make current set active draw");
+/// Lays what is picked on the layer of another thing.
+pub static PUT_ON_LAYER: C = by_layer("put_on_layer", "Put on layer", "LP").words("match change move to");
+pub static SHOW_LAYERS: C =
+    by_layer("show_layers", "Show all layers", "LS").words("unhide unlock on thaw free everything unisolate");
 /// Gives items a look of their own, over their layer's. By hand the style keys do it to what is selected.
 pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::Instant)
     .words("color colour thickness weight dash dashed line type width thick thin red");
@@ -335,6 +353,13 @@ pub static ROWS: &[&C] = &[
     &SHEET,
     &PRINT_LOOK,
     &LAYER,
+    &LAYER_ALONE,
+    &LAYER_FADE,
+    &HIDE_LAYER,
+    &LOCK_LAYER,
+    &WORK_ON_LAYER,
+    &PUT_ON_LAYER,
+    &SHOW_LAYERS,
     &RESTYLE,
     &PLACE_VIEW,
     &LAY_OUT,

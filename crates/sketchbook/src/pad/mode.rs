@@ -280,6 +280,7 @@ impl Pad {
         if (mode, own) == (self.mode, self.own_at) {
             return Ok(());
         }
+        self.layer_ends();
         (self.mode, self.own_at) = (mode, own);
         self.changed.chrome = true;
         if !self.profile().on_drawing() {

@@ -70,6 +70,10 @@ impl Pad {
         if self.zoom_waiting() {
             return Talk::new(WANTS);
         }
+        if let Some(wants) = self.layer_wants() {
+            let talk = Talk::new(wants);
+            return if self.places.hand() == Pointer::Touch { talk.by_finger() } else { talk };
+        }
         let solids = !self.profile().on_drawing();
         let own = || self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
         let talk = self.offers_lock(self.offers_previous(self.gathers_solids().unwrap_or_else(own)));

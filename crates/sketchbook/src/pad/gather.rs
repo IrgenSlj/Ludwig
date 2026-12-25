@@ -141,7 +141,7 @@ impl Pad {
     /// with `more` beside them, and once more lets it go.
     pub(super) fn pick_solid(&mut self, solid: Option<Solid>, by: By) {
         self.pointed(by);
-        let more = by.more && self.idle();
+        let more = (by.more || self.layer_waits()) && self.idle();
         let known = solid.as_ref().and_then(|s| self.picked.iter().position(|p| p == s));
         if !more {
             self.picked.clear();
@@ -165,7 +165,7 @@ impl Pad {
         if self.gathering {
             return self.hold_more(solids);
         }
-        if !by.more {
+        if !by.more && !self.layer_waits() {
             self.picked.clear();
         }
         let new: Vec<_> = solids.into_iter().filter(|s| !self.picked.contains(s)).collect();

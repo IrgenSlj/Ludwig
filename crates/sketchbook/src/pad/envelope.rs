@@ -64,6 +64,7 @@ enum Verb {
     DeleteLayer,
     PickLayer,
     LeaveOut,
+    LayerAlone,
     Row,
     Ai,
     Answer,
@@ -122,6 +123,7 @@ names!(Verb {
     DeleteLayer: "delete_layer",
     PickLayer: "pick_layer",
     LeaveOut: "leave_out",
+    LayerAlone: "layer_alone",
     Row: "row",
     Ai: "ai",
     Answer: "answer",
@@ -217,6 +219,7 @@ impl FromJson for Command {
             Verb::SetLayer => Command::SetLayer { layer: f.req("layer")?, change: Relayer::read(&f)? },
             Verb::DeleteLayer => Command::DeleteLayer { layer: f.req("layer")? },
             Verb::LeaveOut => Command::LeaveOut { layer: f.req("layer")?, out: f.req("out")? },
+            Verb::LayerAlone => Command::LayerAlone { layer: f.req("layer")? },
             Verb::PickLayer => Command::PickLayer { layer: f.opt("layer")? },
             Verb::Row => {
                 let args = f.get("args")?.cloned().ok_or_else(|| Error::new("the row's arguments").in_field("args"))?;

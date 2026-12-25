@@ -2,6 +2,7 @@
 //! says back what it did, or what is near a word it does not know. While it is open the keys that type a character
 //! rest, as they are letters for the line; the chords, such as undo, work on (`Pad::keys`).
 
+use super::by_layer::is_by_layer;
 use super::places::FORMS;
 use super::{Pad, PadError};
 use crate::tool::catalogue::LUDWIG;
@@ -302,6 +303,10 @@ impl Pad {
             return Ok(());
         }
         self.zoom_ends();
+        if let Some(answer) = self.layer_typed(text) {
+            self.line.answer(text, answer);
+            return Ok(());
+        }
         if let Some(row) = self.own_word(text) {
             let before = self.last_notice();
             self.run_id(row.id, "")?;
@@ -356,7 +361,7 @@ impl Pad {
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
-        let waits = LUDWIG && (*row == s::ZOOM || *row == s::ZOOM_WINDOW);
+        let waits = LUDWIG && (*row == s::ZOOM || *row == s::ZOOM_WINDOW || is_by_layer(row));
         let paged = !waits && !self.profile().on_drawing() && super::life::is_instant(row);
         if super::life::is_clients(row) || paged {
             if id == l::ORBIT.id {

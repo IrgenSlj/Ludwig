@@ -47,7 +47,7 @@ export class Layers extends Panel {
       const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
       this.blocksHead = head('Blocks');
       this.blocks = h('div', { class: 'list', role: 'list', 'aria-label': 'Blocks' });
-      panel.append(head('Model'), this.list, row(this.newFigure), this.blocksHead, this.blocks, this.strata.head, this.strata.list, row(this.strata.key));
+      panel.append(head('Model'), this.list, row(this.newFigure), this.blocksHead, this.blocks, this.strata.head, this.strata.list, row(this.strata.key, this.strata.all));
       panel.append(head('Sheets'), this.pages, row(paper));
       panel.append(h('hr', {}), screenRow, row(trace, ...share), status);
     } else {

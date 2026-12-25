@@ -51,6 +51,16 @@ try {
   await until(tab, shown, (s) => s.on === 'Walls', 'a tap on the picked one renames it');
   await on(tab, title, 'Walls', 'Hide');
   await until(tab, list, (l) => l.list[0].hidden, 'hidden');
+  await on(tab, press, 'New layer');
+  await on(tab, title, 'Layer 1', 'Kind and look');
+  await on(tab, press, 'Show all');
+  await until(tab, list, (l) => l.list.every((x) => !x.hidden), 'all are shown again');
+  await on(tab, press, 'Alone', '#layer-settings');
+  await until(tab, list, (l) => l.list[0].hidden && !l.list[1].hidden, 'one alone hides the other');
+  await on(tab, press, 'Alone', '#layer-settings');
+  await until(tab, list, (l) => l.list.every((x) => !x.hidden), 'and once more brings it back');
+  await on(tab, press, 'Remove', '#layer-settings');
+  await until(tab, shown, (s) => s.rows.join() === 'No layer,Walls', 'one of the two removed');
   await on(tab, title, 'No layer', 'Draw on');
   await until(tab, shown, (s) => s.on === 'No layer', 'and let go');
   await on(tab, title, 'Walls', 'Kind and look');
