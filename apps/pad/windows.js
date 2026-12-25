@@ -7,6 +7,7 @@
 import { listen } from './pointer3d.js';
 import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
+import { GridNames } from './gridnames.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
@@ -48,6 +49,7 @@ export class Windows {
     this.deep = null; // the 3D view last in sight, and the drawing last worked on, for the switch
     this.drawn = null;
     this.panes = []; // the other drawings: `{ canvas, painter, part }`, by the pad's number for each
+    this.finger = matchMedia('(pointer: coarse)');
     this.live = new Live(); // what the person shares from elsewhere, in one part
     this.el.append(this.live.el);
     this.eyes = []; // what takes the pointer over each 3D part, by the part's place
@@ -115,6 +117,28 @@ export class Windows {
       this.set(this.now);
     }
     this.keys.render();
+    this.named(this.painter, -1, this.worked);
+    this.panes.forEach(({ painter, part }, at) => part && this.named(painter, at, part));
+  }
+
+  /** The names on the lines of the grid that a part shows: of the drawing worked on, with -1, or of a pane. */
+  named(painter, at, part) {
+    const names = (painter.names ??= new GridNames());
+    names.ends = part ? this.pad.gridEnds(at) : [];
+    painter.again();
+    if (!names.ends.length) return;
+    const { grid, grid_lines: lines = [] } = this.s.status;
+    const [x, y, width, height] = part.box ?? [0, 0, painter.canvas.clientWidth, painter.canvas.clientHeight];
+    const [left, top] = at < 0 ? [0, 0] : [x, y]; // a pane has a canvas of its own
+    // Every key that lies on the drawing; a window hides what is under it.
+    const keys = [...document.querySelectorAll('button, #bar')].filter((el) => !el.closest('.panel'));
+    const over = keys.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    Object.assign(names, {
+      room: [x - left, y - top, x - left + width, y - top + height],
+      taken: over.map((r) => [r.left - left, r.top - top, r.right - left, r.bottom - top]),
+      finger: this.finger.matches,
+      picked: (end) => end.grid === grid && (!lines.length || lines.includes(end.key)),
+    });
   }
 
   /** Gives a part the whole window; the live one takes the whole screen, for something is always worked in. */
@@ -343,6 +367,7 @@ export class Windows {
       if (between[of]) lay(el, besides(edge, between[of]));
     }
     this.keys.render();
+    this.named(this.painter, -1, worked);
     this.fx(1); // each canvas is painted at the next frame
   }
 
@@ -361,6 +386,7 @@ export class Windows {
       pane.painter.fit();
       this.pad.paneShow(at, part.sheet, part.box[2], part.box[3]);
       pane.painter.setView(this.pad.paneView(at));
+      this.named(pane.painter, at, part);
     }
   }
 
@@ -415,7 +441,7 @@ export class Windows {
     this.panes.forEach(({ painter, part }, at) => {
       if (!part) return;
       const scene = this.pad.paneScene(at);
-      if (scene.byteLength) painter.apply(scene);
+      if (scene.byteLength) painter.apply(scene), this.named(painter, at, part);
       painter.frame();
     });
   }

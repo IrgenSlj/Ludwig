@@ -192,7 +192,7 @@ impl Steps for Layer {
             if let (Some(grid), None) = (self.grid(cx.book), self.line) {
                 // A line of another grid, where it is drawn, takes that one in hand.
                 let other = || {
-                    let id = grid::shown::at(cx.book, cx.active()?, at, TOL.mm())?;
+                    let id = grid::shown::lines_at(cx.book, cx.active()?, at, TOL.mm()).into_iter().next()?.grid;
                     let grid = cx.book.live_grids().find(|g| g.id() == id)?;
                     Some((id, self.through(&grid.def, at, cx)?))
                 };

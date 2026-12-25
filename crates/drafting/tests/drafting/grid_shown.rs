@@ -5,7 +5,7 @@ use crate::rig::{Rig, path};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::grid::shown::LAYER;
+use ludwig_book::grid::shown::{self, LAYER};
 use ludwig_book::hit::{Bounds, Shape};
 use ludwig_book::model::{Anchor, Body, Item, ItemId, Place, SheetKind, View};
 use ludwig_book::placed;
@@ -55,6 +55,29 @@ fn every_plan_shows_the_grid_and_no_sheet_holds_it() {
     assert!(pages.flat_map(|s| beside::items(r.pad.book(), s)).count() == 0, "a page shows it through its views");
     r.cmd(r#"{"do":"undo"}"#);
     assert!(made(&r, "sill").is_empty());
+}
+
+/// A screen draws the names itself, at one size (DS6): it has the lines alone, and is told where each ends.
+#[test]
+fn a_screen_has_the_lines_alone_and_is_told_where_the_names_stand() {
+    let mut r = rig();
+    call(&mut r, "grid", r#"{"grid_line":"2","held":true}"#);
+    let ends = |r: &Rig, id| shown::ends(r.pad.book(), r.pad.book().sheet(&sid(id)).unwrap());
+    let items = beside::on_screen(r.pad.book(), r.pad.book().sheet(&sid("sill")).unwrap());
+    assert_eq!((items.len(), names(&items).len()), (4, 0));
+    let all = ends(&r, "sill");
+    let said: Vec<_> = all.iter().map(|e| (&*e.line.name, e.line.held)).collect();
+    assert_eq!(said, [("1", false), ("2", true), ("A", false), ("B", false)]);
+    // Each ends where the line is drawn to: 2 over B, A to the left of 1.
+    let line = boxed(&r, &items[1]);
+    assert!(
+        (all[1].to.y - line.max.y).abs() < 20.0 && (all[1].from.y - line.min.y).abs() < 20.0,
+        "{line:?} {:?}",
+        all[1].to
+    );
+    assert!(all[1].to.y > 5000.0 && all[2].to.x < 0.0);
+    call(&mut r, "layer", r#"{"layer":"Grid","hidden":true}"#);
+    assert!(ends(&r, "sill").is_empty());
 }
 
 #[test]

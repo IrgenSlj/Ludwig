@@ -28,6 +28,7 @@ export class Painter {
     this.dirty = true;
     this.screenLive = false;
     this.pictures = null; // kept pictures' bitmaps (pictures.js), set by the page
+    this.names = null; // those of the building's grid (gridnames.js), set by the page
   }
 
   /** CSS size of the canvas; returns it for the pad's resize command. */
@@ -114,8 +115,8 @@ export class Painter {
     const snapshot = new Painter(canvas);
     snapshot.off.width = canvas.width;
     snapshot.off.height = canvas.height;
-    const { m, dpr, layers, items, orders } = this;
-    Object.assign(snapshot, { m, dpr, layers, items, orders, plotting: true });
+    const { m, dpr, layers, items, orders, names } = this;
+    Object.assign(snapshot, { m, dpr, layers, items, orders, names, plotting: true });
     if (this.screenLive && !video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
       snapshot.plotVideo = video;
     }
@@ -161,6 +162,7 @@ export class Painter {
     const { canvas } = this;
     this.desk(0, 0, canvas.width, canvas.height);
     this.sheets(this.m, this.visible(this.m));
+    this.names?.draw(this.g, this.m, this.dpr);
     this.instruments.frame(this.m, this.dpr);
   }
 

@@ -48,7 +48,7 @@ const inked = async (tab, name) => {
   }, shot);
 };
 
-/** How long, in px, the pieces of the line through the second letter are, between the first two numbers. */
+/** How long, in px, the pieces of the line through the second letter are, between the second number and the third: the letter's name stands before them. */
 const pieces = async (tab) => {
   await wait(300);
   return on(tab, async (shot) => {
@@ -57,7 +57,7 @@ const pieces = async (tab) => {
     flat.drawImage(image, 0, 0);
     const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
     const at = (x, y) => [a * x + c * y + e, b * x + d * y + f];
-    const [[from, y], [to]] = [at(400, 5000), at(5600, 5000)];
+    const [[from, y], [to]] = [at(6400, 5000), at(11600, 5000)];
     const wide = Math.floor(to - from), { data } = flat.getImageData(from, y - 2, wide, 5);
     const ink = Array.from({ length: wide }, (_, x) => [0, 1, 2, 3, 4].some((v) => data[4 * (v * wide + x)] < 225));
     return ink.map((on) => (on ? '-' : ' ')).join('').split(/ +/).map((run) => run.length).slice(1, -1);

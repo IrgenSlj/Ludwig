@@ -93,10 +93,13 @@ pub(crate) fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
 
 /// What a tap at `p` can pick of the grids: each line seen there, then all of the grid that the first one is of.
 fn of_grids(cx: &Cx, p: Point2) -> Vec<OfGrid> {
-    let Some(sheet) = cx.active().filter(|_| LUDWIG && cx.layered) else { return Vec::new() };
     let mut out = Vec::new();
-    for (grid, key) in shown::lines_at(cx.book, sheet, p, cx.reach()) {
-        out.push(OfGrid { grid, lines: vec![key] });
+    if !LUDWIG || !cx.layered {
+        return out;
+    }
+    let Some(sheet) = cx.active() else { return out };
+    for end in shown::lines_at(cx.book, sheet, p, cx.reach()) {
+        out.push(OfGrid { grid: end.grid, lines: vec![end.line.key] });
     }
     if let Some(OfGrid { grid, .. }) = out.first() {
         out.push(OfGrid { grid: grid.clone(), lines: vec![] });
@@ -154,10 +157,7 @@ impl OfGrid {
         let lines = grid.def.across.iter().chain(&grid.def.up).filter(|l| self.lines.contains(&l.key));
         let names: Vec<&str> = lines.map(|l| l.name.as_str()).collect();
         let (s, them) = if names.len() == 1 { ("", "it") } else { ("s", "them") };
-        Talk::new(format!(
-            "Line{s} {} · Delete removes {them} · a second press takes the whole grid",
-            joined(&names, ", ")
-        ))
+        Talk::new(format!("Line{s} {} · Delete removes {them}", joined(&names, ", ")))
     }
 }
 
@@ -247,7 +247,9 @@ impl Select {
             grids.clear();
         }
         let items = choices.len();
-        choices.extend(grids.iter().map(|_| vec![])); // no item: what is of a grid
+        if LUDWIG {
+            choices.extend(grids.iter().map(|_| vec![])); // no item: what is of a grid
+        }
         if choices.is_empty() {
             self.stack = None;
             if !shift {
@@ -266,7 +268,7 @@ impl Select {
         };
         let ids = choices[pick].clone();
         self.stack = Some(Stack { at: p, choices, pick });
-        self.grid = pick.checked_sub(items).and_then(|i| grids.into_iter().nth(i));
+        self.grid = if LUDWIG { pick.checked_sub(items).and_then(|i| grids.into_iter().nth(i)) } else { None };
         if !shift {
             self.selected = ids;
         } else if ids.iter().all(|id| self.selected.contains(id)) {
@@ -525,8 +527,11 @@ impl Tool for Select {
 
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
-        let (grid, grid_lines) = self.grid.clone().map_or_else(Default::default, |of| (Some(of.grid), of.lines));
-        Status { selected: self.selected.len(), choice, grid, grid_lines, ..Status::default() }
+        let mut status = Status { selected: self.selected.len(), choice, ..Status::default() };
+        if LUDWIG && let Some(of) = &self.grid {
+            (status.grid, status.grid_lines) = (Some(of.grid.clone()), of.lines.clone());
+        }
+        status
     }
 
     fn talk(&self, at: &Where) -> Talk {

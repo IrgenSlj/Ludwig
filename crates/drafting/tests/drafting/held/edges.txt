@@ -99,8 +99,8 @@ rim 1: 7f8cd 7f8cd e4ca1 e4ca1 bd88e b718d 7e483 eabb9 88ff4 fdfb9 fdfb9
 rim 2: ad179 ad179 dee68 dee68 a6f70 22654 e8d3f b1af4 11352 fdfb9 fdfb9
 rim 3: 53879 53879 70368 70368 e0273 e5354 91446 a18cf 4d745 fdfb9 fdfb9
 delete_solid 0: 49a0a 49a0a f37c6 f37c6 37efd ea375 323b0 ce3ff 97653 d0c65 d0c65
-grid 0: 9efb1 1f597 3a920 ae8f1 aafdd 85eba 1bab1 3b2f7 2d6a3 78d6e aeb95
-grid 1: d1498 e8ba3 498d1 c5fbe a867b 6f2c6 ff3f3 c0ab9 60e82 bf30b aeb95
+grid 0: 9efb1 1f597 f905e ae8f1 3fff6 b2f09 4d602 3b2f7 384ec 78d6e aeb95
+grid 1: d1498 e8ba3 ff5c2 c5fbe 9b7cb 45279 cc749 c0ab9 7b937 bf30b aeb95
 restore 0: 4d7e4 fb516 7a1bd 88f4e 7a1bd 7a1bd 67302 59c71 59c71 6e188 d48b7
 stair 0: 5a0c1 a3bf6 dfc41 4f79a 229d0 3f7ec 23e54 43d03 ee8c7 c438d c438d
 stair 1: 4d11f 1ee8a b8d27 3f238 9ce89 bbbc3 1095a 3d178 80617 eaaac eaaac

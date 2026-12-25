@@ -244,7 +244,8 @@ impl Scene {
             let suggested = all_suggested.as_ref().filter(|s| s.sheet == sid);
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
-            let (strip, print) = (beside::items(book, sheet), book.print_on(&sid));
+            let strip = if LUDWIG { beside::on_screen(book, sheet) } else { beside::items(book, sheet) };
+            let print = book.print_on(&sid);
             cache.fill(book, &sid, sheet.live().chain(&strip));
             for item in sheet.live().chain(&strip) {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);

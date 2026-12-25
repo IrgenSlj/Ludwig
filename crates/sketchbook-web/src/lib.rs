@@ -211,6 +211,14 @@ pub extern "C" fn pad_grid(which: u32) -> u32 {
     with(|b| b.grid(which as usize))
 }
 
+/// Writes the lines of the grid that a drawing shows (`Bridge::grid_ends`): the one in hand, or that of the `pane`th pane from 1.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_grid_ends(pane: u32) -> u32 {
+    with(|b| b.grid_ends(pane.checked_sub(1)))
+}
+
 /// How much lies on each layer (`Bridge::on_layers`), as JSON in the buffer.
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

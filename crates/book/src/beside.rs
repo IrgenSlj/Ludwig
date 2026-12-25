@@ -17,11 +17,24 @@ pub const MARGIN: f64 = 10.0;
 
 /// All that `sheet` draws beside its own items, in paint order. Only the titles of its views stand on paper without a size.
 pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
+    let mut out = own(book, sheet);
+    out.extend(of_figure(book, sheet, None));
+    out
+}
+
+/// The same for a screen, which draws the names of the building's grid itself, at one size whatever the zoom ([`grid::shown::ends`]).
+pub fn on_screen(book: &Book, sheet: &Sheet) -> Vec<Item> {
+    let mut out = own(book, sheet);
+    out.extend(length::items(book, sheet));
+    out.extend(grid::shown::nameless(book, sheet));
+    out
+}
+
+fn own(book: &Book, sheet: &Sheet) -> Vec<Item> {
     let mut out = title::items(book, sheet);
     out.extend(legend::items(book, sheet));
     out.extend(list::items(book, sheet));
     out.extend(view_title::items(book, sheet));
-    out.extend(of_figure(book, sheet, None));
     out
 }
 

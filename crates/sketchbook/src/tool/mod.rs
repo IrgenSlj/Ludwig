@@ -665,6 +665,10 @@ impl ToJson for Status {
         if let Some(length) = self.limited_length {
             fields.field("limited_length", &length);
         }
-        fields.field_if(self.grid.is_some(), "grid", &true);
+        if catalogue::LUDWIG
+            && let Some(grid) = &self.grid
+        {
+            fields.field("grid", &grid.0).field("grid_lines", &self.grid_lines);
+        }
     }
 }

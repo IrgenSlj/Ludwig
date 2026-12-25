@@ -82,7 +82,8 @@ impl Steps for Apart {
                 shown(None, ring)
             }
             None => {
-                let under = cx.active().and_then(|s| drawn::at(cx.book, s, at, cx.reach()));
+                let lines = cx.active().map(|s| drawn::lines_at(cx.book, s, at, cx.reach())).unwrap_or_default();
+                let under = lines.into_iter().next().map(|end| end.grid);
                 if take {
                     if under.is_some() && under == self.0 {
                         return self.explode(cx);

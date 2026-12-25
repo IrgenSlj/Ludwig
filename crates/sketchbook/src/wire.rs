@@ -524,6 +524,17 @@ impl Bridge {
         self.put(text.as_bytes())
     }
 
+    /// Writes the lines of the grid as the drawing in hand shows them, or pane `i` ([`ludwig_book::grid::shown::ends`]); returns the length.
+    #[cfg(feature = "ludwig")]
+    pub fn grid_ends(&mut self, i: Option<u32>) -> u32 {
+        let pane = i.map(|i| self.pane(i));
+        let sheet = pane.map_or_else(|| self.pad.active_sheet(), |i| self.panes[i].sheet());
+        let book = self.pad.book();
+        let ends: Vec<_> = book.shown(sheet).flat_map(|s| ludwig_book::grid::shown::ends(book, s)).collect();
+        let text = json::to_string(&ends);
+        self.put(text.as_bytes())
+    }
+
     /// Writes how much lies on each layer ([`Pad::held_by_layers`]); returns the length.
     pub fn on_layers(&mut self) -> u32 {
         let text = json::to_string(&self.pad.held_by_layers());
