@@ -30,10 +30,11 @@ pub(super) fn solid(r: &mut Rig, name: &str, [x, y, to_x, to_y]: [f64; 4]) {
 }
 
 /// Three lines across, 6000 apart, and two up, 5000 apart; a post where 2 and B cross, a slab over all and a wall along A.
+/// All of it is bound.
 fn rig() -> Rig {
     let mut r = framed();
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
-    call(&mut r, "grid", r#"{"steps_across":"2x6000","steps_up":"5000"}"#);
+    call(&mut r, "grid", r#"{"steps_across":"2x6000","steps_up":"5000","binds":"all"}"#);
     solid(&mut r, "Post", [5800.0, 4800.0, 6200.0, 5200.0]);
     solid(&mut r, "Slab", [0.0, 0.0, 12_000.0, 5000.0]);
     solid(&mut r, "Wall", [0.0, -100.0, 12_000.0, 100.0]);

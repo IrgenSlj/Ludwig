@@ -82,6 +82,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("grid", &["row"], "the way the pointer lies from the last crossing"),
     ("grid", &["held", "rename", "after"], "the properties window, each line in a row of its own"),
     ("grid", &["run_past", "in_order"], "the foot of the properties window"),
+    ("grid", &["binds"], "the properties window"),
     ("trim", &["boundaries"], "it is cut at whatever crosses it"),
     ("extend", &["boundaries"], "it runs on to whatever it meets"),
     ("cut_paper", &["paper"], "the value key beside the tools"),

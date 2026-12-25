@@ -39,6 +39,10 @@ pub(crate) const COMMAND: Command = Command::new(
             r#"{"type":["string","null"],"description":"The name of the level the part stands on. Omit it where the height of its foot tells; null has that tell again."}"#,
         ),
         (
+            "loose",
+            r#"{"type":["boolean","null"],"description":"true lets the part loose: it stays where a line of the grid or a level that it stands on moves. null has its place say what its part says."}"#,
+        ),
+        (
             "about",
             r#"{"type":"array","minItems":1,"items":{"type":"object","properties":{"name":{"type":"string","minLength":1,"description":"Such as Fire rating or Supplier."},"to":{"type":["string","number","boolean","null"],"description":"A number with its unit is a measure: 30 min, 2.1 m, 0.18 W/m²K. null takes the property away."}},"required":["name","to"],"additionalProperties":false},"description":"What is known of the part, by name. Those not listed stay."}"#,
         ),
@@ -73,7 +77,7 @@ fn set(props: &mut Props, change: Change) -> String {
     said
 }
 
-/// `{"part": id}` with `"name"`, `"number"`, `"role"`, `"material"`, `"layer"`, `"on_level"` and `"about": [{"name", "to"},
+/// `{"part": id}` with `"name"`, `"number"`, `"role"`, `"material"`, `"layer"`, `"on_level"`, `"loose"` and `"about": [{"name", "to"},
 /// ...]`, each left as it is when it is not given and taken away by null. With `"place"`, the number of one of its places,
 /// it is said of that one alone, and null has it as its part again.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -88,6 +92,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let (number, role, material) = read().map_err(|e: Error| e.to_string())?;
     let read = || Ok((own(&f, "layer")?, own(&f, "on_level")?));
     let (layer, level) = read().map_err(|e: Error| e.to_string())?;
+    let loose = given::<bool>(&f, "loose").map_err(|e| e.to_string())?;
 
     let of = part(cx, &id)?;
     let mut def = of.def.clone();
@@ -143,6 +148,15 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
                 Some(level.id())
             }
         };
+    }
+    if let Some(loose) = loose {
+        let goes = if loose == Some(true) {
+            "stays where what it stands on moves"
+        } else {
+            "goes along with what it stands on"
+        };
+        said.push(format!("{who} {goes}"));
+        about.loose = loose.filter(|loose| *loose || place.is_some());
     }
     for change in changes {
         said.push(format!("{who} {}", set(&mut about.props, change)));

@@ -99,6 +99,33 @@ const foot = async (tab) => {
   check(await on(tab, grid), 'grid: one undo brings it back');
 };
 
+/** The building's floors in its window (V236): added there, and one that is higher takes the post under it along. */
+const floors = async (tab) => {
+  const told = () => [...document.querySelectorAll('#properties .grid-line[aria-label^="Floor "]')].map((r) => [...r.querySelectorAll('input')].map((i) => i.value).join(' ')).join();
+  const deep = () => JSON.parse(window.pad.pad.book()).parts[0].depth;
+  const type = async (field, text) => {
+    await on(tab, (field) => {
+      const all = [...document.querySelectorAll('#properties input')];
+      const at = all.find((i) => i.title === field || i.closest('label')?.firstChild.textContent === field);
+      at.scrollIntoView({ block: 'center' });
+      at.focus();
+      at.select();
+    }, field);
+    await tab.type(text);
+    await tab.tabKey();
+  };
+  await type('Add floor', '0');
+  await until(tab, told, (t) => t === 'Floor 0 0', 'grid: a floor is added in its window');
+  await type('Add floor', '3000');
+  await until(tab, told, (t) => t === 'Floor 1 3000,Floor 0 3000', 'grid: and the next over it');
+  await type('Floor Floor 0, mm up to the next floor', '3300');
+  await until(tab, told, (t) => t === 'Floor 1 3300,Floor 0 3300', 'grid: a floor is made higher');
+  check((await on(tab, deep)) === 3300, 'grid: and the post under it grows');
+  if (process.env.SHOT) await inked(tab, 'floors');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, deep, (d) => d === 3000, 'grid: in one step');
+};
+
 /** On a plan a click on a line of the grid chooses it, and the properties window tells and changes it line by line (G7). */
 const window_ = async (tab) => {
   await on(tab, send, { do: 'mode', mode: 'design' });
@@ -142,6 +169,10 @@ const window_ = async (tab) => {
   await on(tab, send, { do: 'undo' });
   await tab.click(...at);
   await until(tab, lines, (t) => t === said, 'grid: each was one step');
+  await floors(tab);
+  // An undo lets go of what was chosen.
+  await tab.click(...at);
+  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: chosen again');
   await foot(tab);
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'mode', mode: '3d' });
@@ -193,7 +224,12 @@ try {
   for (const at of [[0, 5000], [6000, 5000]]) await tab.click(...(await on(tab, ground, at)));
   const stands = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.items.length).items[0].body.start.join();
   await until(tab, stands, (at) => at === '7000,1000', 'grid: a click in 3D lands on a crossing');
-  // A line laid under the post, then moved: the post goes along, in the plan and in 3D.
+  // A line laid under the post, then moved: said to be a column the post goes along, in the plan and in 3D.
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const part = JSON.parse(pad.book()).parts[0].meta.id;
+    send({ do: 'row', id: 'describe', sheet: pad.chrome().sheet, args: { part, role: 'column' } });
+  });
   const row = (args) => {
     const { pad, send } = window.pad;
     send({ do: 'row', id: 'grid', sheet: pad.chrome().sheet, args });

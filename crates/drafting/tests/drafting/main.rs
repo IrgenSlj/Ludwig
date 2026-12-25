@@ -52,6 +52,7 @@ mod lamp;
 mod laser;
 mod lay_out;
 mod layers;
+mod level_leads;
 mod locked;
 mod move_edge;
 mod move_solid;

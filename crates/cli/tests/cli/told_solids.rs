@@ -65,3 +65,39 @@ fn a_solid_that_stands_askew_has_its_exact_box_or_none() {
     let two = shop.draw("array", json!({"part": post, "base": [0, 0], "count": 2, "degrees": 30}));
     assert_eq!(told(&two, &post), json!({"volume": 125_663.7}));
 }
+
+/// The floor of a small house made 300 mm higher in one call: walls grow, one with a door cut out of it, the slab and the roof go up
+/// whole, and a box without a role stays and is named (LC3, V236).
+#[test]
+fn a_house_grows_by_a_floor_that_is_made_higher() {
+    let shop = Shop::new("grows");
+    for (name, at) in [("Ground", 0), ("Eaves", 2800)] {
+        shop.draw("level", json!({"name": name, "level": at}));
+    }
+    let stand = |name: &str, role: Option<&str>, [x, y, to_x, to_y]: [i32; 4], [foot, top]: [i32; 2]| {
+        let outline = shop.drawn("rectangle", json!({"corners": [[x, y], [to_x, to_y]]}));
+        let of = json!({"outline": outline, "holes": [], "depth": top - foot, "name": name, "origins": [[0, 0, foot]]});
+        let part = shop.solid("extrude", of);
+        if let Some(role) = role {
+            shop.draw("describe", json!({"part": part, "role": role}));
+        }
+        part
+    };
+    let front = stand("Front", Some("wall"), [0, 0, 6000, 200], [0, 2600]);
+    let back = stand("Back", Some("wall"), [0, 4800, 6000, 5000], [0, 2600]);
+    let slab = stand("Slab", Some("slab"), [0, 0, 6000, 5000], [2600, 2800]);
+    let roof = stand("Roof", Some("roof"), [-500, -500, 6500, 5500], [2800, 3000]);
+    let store = stand("Store", None, [1000, 1000, 2000, 2000], [0, 2600]);
+    let door = stand("Door", None, [1000, 0, 2000, 200], [0, 2100]);
+    shop.draw("subtract", json!({"part": front, "with": [door]}));
+
+    let grown = shop.draw("level", json!({"name": "Ground", "storey": 3100}));
+    let volume = |part: &str| told(&grown, part)["volume"].as_f64().unwrap();
+    assert_eq!(volume(&back), 6000.0 * 200.0 * 2900.0);
+    assert_eq!(volume(&front), 6000.0 * 200.0 * 2900.0 - 1000.0 * 200.0 * 2100.0);
+    assert_eq!(told(&grown, &slab), json!({"volume": 6_000_000_000_i64, "box": [0, 0, 2900, 6000, 5000, 3100]}));
+    assert_eq!(told(&grown, &roof), json!({"volume": 8_400_000_000_i64, "box": [-500, -500, 3100, 6500, 5500, 3300]}));
+    let said = grown.to_string();
+    assert!(said.contains("nothing binds it") && said.contains("Store"), "{said}");
+    assert!(grown["solids"].as_array().unwrap().iter().all(|s| s["part"] != *store), "{said}");
+}

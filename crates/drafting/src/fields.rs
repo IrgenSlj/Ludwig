@@ -130,6 +130,10 @@ pub(crate) const GAP: Field = (
     "gap",
     r#"{"type":"number","minimum":0,"description":"The widest gap in the region's edge that is closed by a straight piece, in the sheet's units. Left out, a region with a gap is refused, and the refusal says where."}"#,
 );
+pub(crate) const ALONE: Field = (
+    "alone",
+    r#"{"type":"boolean","description":"Only the lines of the grid, or the level, move. Without it, what stands there goes along as far as the grid `binds` it."}"#,
+);
 pub(crate) const RENAME: Field = ("rename", r#"{"type":"string","minLength":1,"description":"Another name for it."}"#);
 pub(crate) const TYPE: Field = (
     "type",

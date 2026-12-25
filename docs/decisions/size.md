@@ -76,3 +76,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
 - **Raised (T9, 2026-12-25):** the 3D module reads a book's lines too, and those have a dash with lengths of its own: to 410,160 B, from
   400 to 408 KiB. No other code grew.
+- **Raised (G8b, 2026-12-25):** a floor that is made higher takes along what stands on it, and the grid's window lists the floors: the drafting
+  module from 832,559 to 840,369 B gzip, from 816 to 824 KiB. By function it is the new rule and its window; no code of the standard library came in.

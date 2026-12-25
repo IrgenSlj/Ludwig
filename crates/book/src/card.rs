@@ -3,6 +3,7 @@
 
 use crate::about::{About, Role, Said};
 use crate::facts::Fact;
+use crate::grid::Binds;
 use crate::json::{Named, Obj, Out, ToJson};
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
 use ludwig_material::catalogue::Material;
@@ -117,6 +118,11 @@ fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
             book.live_levels().map(|l| twice(&l.def.name)).collect(),
         ),
     ];
+    if let Some(place) = one.or(part.def.places.first())
+        && (book.live_grid().is_some() || book.live_levels().next().is_some())
+    {
+        rows.push(along(book, part, place, one.is_some()));
+    }
     let mut names: Vec<&String> = all.props.0.iter().map(|(name, _)| name).collect();
     for (name, _) in &own.props.0 {
         if !names.contains(&name) {
@@ -129,6 +135,24 @@ fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
     }
     rows
 }
+
+/// Whether it goes along with the line of the grid and the level it stands on (V236), here at `one` place or as the part.
+fn along(book: &Book, part: &Part, place: &PartPlace, one: bool) -> Row {
+    let own = if one { &place.about } else { &part.def.about }.loose;
+    let as_part = one && part.def.about.loose == Some(true);
+    let none = match book.live_grid().map_or(Binds::default(), |g| g.def.binds) {
+        _ if as_part => "As its part: stays",
+        Binds::None => "No: the grid takes nothing along",
+        Binds::Roles if part.role(place).is_none() => "No: it is not said what it is",
+        _ => WITH,
+    };
+    let mut choices = vec![(String::new(), none.to_owned()), ("true".into(), "No: let loose".into())];
+    choices.extend(as_part.then(|| ("false".to_owned(), WITH.to_owned())));
+    let said = own.map_or(String::new(), |loose| loose.to_string());
+    Row { field: "loose", label: "Goes along".into(), said, usual: String::new(), choices }
+}
+
+const WITH: &str = "With its line and floor";
 
 impl Row {
     pub(crate) fn fields(&self, out: &mut Obj) {

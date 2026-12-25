@@ -54,7 +54,7 @@ fn every(cx: &Cx, part: &Part) -> Result<Places, Fault> {
 pub(crate) fn stood(cx: &mut Cx, part: &Part) -> Result<Vec<Edit>, Fault> {
     let places = every(cx, part)?;
     cx.notes.push(format!("stands {} in {} places", part.def.name, places.len()));
-    given(cx, vec![(part, places)])
+    given(cx, vec![(part, places, None)])
 }
 
 /// Its outline on every crossing, as the plan in hand would show it.

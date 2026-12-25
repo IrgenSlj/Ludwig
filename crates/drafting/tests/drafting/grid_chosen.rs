@@ -50,7 +50,10 @@ fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
     assert!(said.starts_with("Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Text size: 3.5"), "{said}");
     let lines =
         "Corner: 0, 0 | Turned: 0 | Across: 3 lines, 700 mm | 1: 0 | 2: 400 | 3: 300 | Add:  | Up: 2 lines, 500 mm";
-    assert!(said.contains(lines) && said.ends_with("A: 0 | B: 500 | Add: "), "{said}");
+    assert!(
+        said.contains(lines) && said.contains("A: 0 | B: 500 | Add:  | Goes along: roles | Floors: none"),
+        "{said}"
+    );
 
     // Beside it nothing is chosen, and neither is it with something else.
     click(&mut r, 550.0, 250.0);
@@ -151,4 +154,25 @@ fn the_window_tells_the_grid_while_its_own_command_is_in_hand() {
     none.cmd(r#"{"do":"select","sheet":"sill"}"#);
     none.cmd(r#"{"do":"run","id":"grid"}"#);
     assert!(!none.pad.chrome().status.grid);
+}
+
+/// The floors stand in the same window, the highest first: each with how high it is, the highest with where it lies (V236).
+#[test]
+fn the_grids_window_lists_the_floors_and_sets_them() {
+    let mut r = rig();
+    for (name, at) in [("Ground", 0), ("First", 2800), ("Roof", 5600)] {
+        row(&mut r, "level", &format!(r#"{{"name":"{name}","level":{at}}}"#));
+    }
+    click(&mut r, 700.0, 250.0);
+    let said = told(&r).unwrap();
+    assert!(said.ends_with("Floors: 3 floors | Roof: 5600 | First: 2800 | Ground: 2800 | Add floor: "), "{said}");
+    let all = json::to_string(&r.pad.chosen(false, false).unwrap());
+    assert!(
+        all.contains(r#""field":"storey","label":"Ground""#) && all.contains(r#""to":[{"name":"Floor 3"}]"#),
+        "{all}"
+    );
+    row(&mut r, "level", r#"{"name":"Ground","storey":3100}"#);
+    row(&mut r, "grid", r#"{"binds":"all"}"#);
+    let said = told(&r).unwrap();
+    assert!(said.contains("Goes along: all") && said.contains("Roof: 5900 | First: 2800 | Ground: 3100"), "{said}");
 }

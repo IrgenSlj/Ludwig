@@ -254,12 +254,16 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
 - **transform:** move, copy, rotate, scale, align. Copy holds its first point: each further pick makes one more copy until Enter, and `copies 5` makes the next pick a row, each as far on from the one before (by call `copies`). Rotate and Scale keep the original where `C` or the word `copy` asks for it (by call `copy`). Of a solid that stands in several places, the one picked in 3D goes alone, by call its `place`; a copy of it is one more place of the same solid, and Delete solid takes that one away (OC18). Move, copy and rotate take solids too (OC10a): by hand a solid picked in 3D, or the second way of the tool where a solid's outline is selected; by call `parts`, ids or a name for all called so. The motion is one in the plane of the open figure; a solid's own lines go along, unless another solid still stands on them or they are locked (V224); what a solid is cut or joined with goes along, and a copy gets a name of its own. An outline that is moved, copied or deleted takes its solid with it (OC11d). The pad moves by selection.
 - **what a part is:** describe (its name, number, kind, material, layer, level and properties, of all its places or of one) and level (a named height;
   a part stands on the one under its foot until another is said). By hand they are the panel beside a picked part.
+  A level that moves takes along what stands on it and is bound (LC3): walls and columns that reach up to it, or to the slab there, grow; those
+  that reach from it to the next shrink; slabs, beams, windows and the roof over it keep their size. `storey` says how high a floor is, and
+  all over it goes along; `alone` moves the level alone. The answer names what goes and what stays. By hand: the floors in the grid's window.
 - **site and building:** site, setback, envelope, floors, and the grid (V228): one for the building, 1 2 3 across and A B C up, laid by its steps
   (`steps_across`: `3x6000 4500`); a line changed, added, held or removed by its name. By hand (`GR`): click the
   corner, then point right or up and type each step, or click where a line goes; Times makes several at once. Clicks of every tool land on its lines and crossings.
   The keys beside it are its look (`weight`, `dash`, `colour`), and Names the height of its names (`name_height`): set before the first click, or a
   key changes the grid that is there. What it does not say is its layer's.
-  A click on a line takes it: point and type how far it goes, or click its place, or Delete. What is centred on a line goes along (`alone` leaves it).
+  A click on a line takes it: point and type how far it goes, or click its place, or Delete. What is centred on a line goes along (`alone` leaves it), where it has a role in the building, as a wall or
+  a column; `binds` takes all or none along, and `loose` of describe lets one solid or one of its places loose (V236).
   Array stands a solid on every crossing (`crossings`), by hand its fifth way: one click.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).

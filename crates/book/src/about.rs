@@ -102,6 +102,8 @@ pub struct About {
     pub layer: Option<LayerId>,
     /// The level it stands on where that is not what its foot tells.
     pub level: Option<LevelId>,
+    /// Let loose: it stays where a line of the grid or a level that it stands on moves (V236).
+    pub loose: Option<bool>,
     pub props: Props,
 }
 
@@ -136,6 +138,7 @@ impl About {
             .field_if(self.material.is_some(), "material", &self.material)
             .field_if(self.layer.is_some(), "layer", &self.layer.as_ref().map(|l| &l.0))
             .field_if(self.level.is_some(), "level", &self.level.as_ref().map(|l| &l.0))
+            .field_if(self.loose.is_some(), "loose", &self.loose)
             .field_if(!self.props.0.is_empty(), "props", &self.props);
     }
 
@@ -151,6 +154,7 @@ impl About {
             material: f.opt("material")?,
             layer: f.opt("layer")?.map(LayerId),
             level: f.opt("level")?.map(LevelId),
+            loose: f.opt("loose")?,
             props: f.or("props", Props::default())?,
         })
     }

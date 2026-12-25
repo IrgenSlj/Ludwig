@@ -3,8 +3,8 @@
 
 use crate::Point2;
 use crate::edit::EditError;
-use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
-use crate::model::{Book, Meta};
+use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value, names};
+use crate::model::{Book, Meta, Part, PartPlace};
 use look::Look;
 use ludwig_math::tol::RESOLUTION;
 
@@ -39,6 +39,18 @@ pub struct GridLine {
     pub held: bool,
 }
 
+/// What goes along with a line of the grid, or a level, that moves (V236).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Binds {
+    /// What has a role in the building: a wall, a column, a slab.
+    #[default]
+    Roles,
+    All,
+    None,
+}
+
+names!(Binds { Roles: "roles", All: "all", None: "none" });
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct GridDef {
     /// The corner, in mm in the model's plan.
@@ -50,6 +62,7 @@ pub struct GridDef {
     pub up: Vec<GridLine>,
     /// The key the next new line gets.
     pub next: u32,
+    pub binds: Binds,
     pub look: Look,
 }
 
@@ -99,7 +112,15 @@ pub fn steps(text: &str) -> Option<Vec<f64>> {
 
 impl GridDef {
     pub fn new(corner: Point2, turned: f64) -> Self {
-        Self { corner, turned, across: Vec::new(), up: Vec::new(), next: 1, look: Look::default() }
+        Self {
+            corner,
+            turned,
+            across: Vec::new(),
+            up: Vec::new(),
+            next: 1,
+            binds: Binds::default(),
+            look: Look::default(),
+        }
     }
 
     pub fn row(&self, row: Row) -> &[GridLine] {
@@ -238,6 +259,17 @@ impl GridDef {
 }
 
 impl Book {
+    /// Whether a part goes along at `place` with what it stands on.
+    pub fn bound(&self, part: &Part, place: &PartPlace) -> bool {
+        let binds = self.live_grid().map_or(Binds::default(), |g| g.def.binds);
+        !part.loose(place)
+            && match binds {
+                Binds::Roles => part.role(place).is_some(),
+                Binds::All => true,
+                Binds::None => false,
+            }
+    }
+
     /// The building's grid.
     pub fn live_grid(&self) -> Option<&Grid> {
         self.grids.iter().find(|g| !g.meta.deleted)
@@ -269,6 +301,7 @@ impl ToJson for Grid {
         let mut o = out.obj();
         o.field("meta", &self.meta).field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
         o.field("across", &d.across).field("up", &d.up).field("next", &d.next);
+        o.field_if(d.binds != Binds::default(), "binds", &d.binds);
         d.look.fields(&mut o);
     }
 }
@@ -282,6 +315,7 @@ impl FromJson for Grid {
             across: f.req("across")?,
             up: f.req("up")?,
             next: f.req("next")?,
+            binds: f.or("binds", Binds::default())?,
             look: Look::read(&f)?,
         };
         Ok(Self { meta: f.req("meta")?, def })

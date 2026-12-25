@@ -14,7 +14,7 @@ const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
 /** A press makes the grid's lines so much longer or shorter, mm on paper. */
 const LONGER = 5;
-const NUMBERS = ['height', 'name_height', 'turned', 'stands', 'after'];
+const NUMBERS = ['storey', 'level', 'height', 'name_height', 'turned', 'stands', 'after'];
 
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
@@ -105,7 +105,7 @@ export class Properties {
       run: () => this.send({ do: 'run', id: 'match' }),
     }]);
     // The line at the foot holds the row used last, at first the first one that acts.
-    const rows = [['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run && r.held === undefined ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
+    const rows = [['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run && r.held === undefined && !r.floor ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
     const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
     this.frame.last.replaceChildren(...(line ? [line] : []));
     this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
@@ -117,7 +117,7 @@ export class Properties {
     const said = r.several ? null : r.said;
     if (!r.run) return h('div', { class: 'field' }, `<span>${esc(r.label)}</span><output>${esc(said ?? SEVERAL)}</output>`);
     const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })), r.label, value);
-    if (r.held !== undefined) return this.line(r, said, set);
+    if (r.held !== undefined || r.floor) return this.line(r, said, set);
     if (r.field === 'colour') return this.colours(r, said, set);
     if (r.field === 'dash') {
       const dash = keys(r.label, CHOICES.dash.map(([value, title]) => ({ value, title, pressed: value === said, cls: 'line' })), set);
@@ -175,17 +175,18 @@ export class Properties {
     return both;
   }
 
-  /** A line of the grid: its name, how far it stands, whether it is held, and a key that takes it out. */
+  /** A line of the grid, or a floor: its name, how far it stands, whether a line is held, and a key that takes it out. */
   line(r, said, set) {
     const run = (more) => this.run(r.run, r.to.map((to) => ({ ...to, ...more })));
-    const far = r.field === 'after' ? 'mm after the line before it' : 'mm from the corner';
-    const row = h('div', { class: 'field grid-line', role: 'group', 'aria-label': `Line ${r.label}` });
-    row.append(
-      typed({ value: r.label, label: `Name of line ${r.label}` }, (v) => v && v !== r.label && run({ rename: v })),
-      typed({ value: said, label: `Line ${r.label}, ${far}` }, (v) => v && set(v)),
-      h('button', { class: 'ib', 'aria-pressed': String(r.held), title: r.held ? 'Held where it is: let it go' : 'Hold it where it is', onclick: () => run({ held: !r.held }) }, icon('lock', 16)),
-      h('button', { class: 'ib', title: `Take line ${r.label} out`, onclick: () => run({ remove: true }) }, icon('close', 16)),
-    );
+    const what = r.floor ? 'floor' : 'line';
+    const far = { after: 'mm after the line before it', stands: 'mm from the corner', storey: 'mm up to the next floor', level: 'mm over zero' }[r.field];
+    const row = h('div', { class: 'field grid-line', role: 'group', 'aria-label': `${r.floor ? 'Floor' : 'Line'} ${r.label}` });
+    row.append(...[
+      typed({ value: r.label, label: `Name of ${what} ${r.label}` }, (v) => v && v !== r.label && run({ rename: v })),
+      typed({ value: said, label: `${r.floor ? 'Floor' : 'Line'} ${r.label}, ${far}` }, (v) => v && set(v)),
+      !r.floor && h('button', { class: 'ib', 'aria-pressed': String(r.held), title: r.held ? 'Held where it is: let it go' : 'Hold it where it is', onclick: () => run({ held: !r.held }) }, icon('lock', 16)),
+      h('button', { class: 'ib', title: `Take ${what} ${r.label} out`, onclick: () => run({ remove: true }) }, icon('close', 16)),
+    ].filter(Boolean));
     return row;
   }
 
@@ -237,6 +238,7 @@ export class Properties {
 /** The part of a call that says `value`: none for an empty one, a number where the field holds one. */
 function given({ field, label }, value) {
   if (field === 'about') return { about: [{ name: label, to: value || null }] };
+  if (field === 'loose') return { loose: value ? value === 'true' : null };
   if (field === 'weight') return { weight: hundredths(value) };
   if (field === 'corner') return { corner: value.split(/[\s,;]+/).map(Number) };
   const number = NUMBERS.includes(field) && value !== '' && Number.isFinite(Number(value));

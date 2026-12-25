@@ -87,7 +87,7 @@ try {
   await on(tab, () => [...document.querySelectorAll('#properties button')].find((b) => b.textContent === 'This one').click());
   await on(tab, type, 'Number', 'P-02');
   await until(tab, panel, (t) => t === 'P-02', 'about: one place has a number');
-  const usual = () => [...document.querySelectorAll('#properties select')].at(-1).selectedOptions[0].textContent;
+  const usual = () => [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Level').querySelector('select').selectedOptions[0].textContent;
   await until(tab, usual, (t) => t === 'By its foot: First', 'about: its foot tells its level');
   const kept = () => JSON.stringify(JSON.parse(window.pad.pad.book()).parts[1].places.map((p) => p.number ?? null));
   await until(tab, kept, (t) => t === '[null,"P-02"]', 'about: the book has it of that one alone');

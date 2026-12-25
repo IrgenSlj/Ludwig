@@ -1,6 +1,7 @@
 //! What stands on a line of the grid goes along when the line does (V228). It is found when the line moves and not kept: a solid stands
 //! on a line where it is centred on it and does not reach the lines beside it. So a post and a wall go, and a slab over
-//! three lines stays, though its middle lies on one.
+//! three lines stays, though its middle lies on one. Of these goes what is bound: what has a role in the building, or all, or nothing
+//! (V236).
 
 use super::held;
 use crate::refs::TOL;
@@ -14,7 +15,6 @@ use ludwig_book::grid::{Grid, GridDef, GridLine, Row};
 use ludwig_book::model::{Book, Part};
 use ludwig_book::outline::points;
 use ludwig_book::places::PartPlace;
-use ludwig_book::solids::said;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::{Point2, Point3, Vec2};
 
@@ -60,24 +60,18 @@ pub(super) fn moved(cx: &mut Cx, grid: &Grid, now: GridDef, alone: bool) -> Resu
         return Ok(edits);
     }
     let book = cx.book;
-    let with = shifted(cx, &|part, place| goes(book, was, &now, part, place)).map_err(Stuck::Solid)?;
-    if !with.parts.is_empty() {
-        cx.notes.push(format!("takes along {}", said(with.parts.iter().copied(), true)));
-    }
-    if !with.locked.is_empty() {
-        cx.notes.push(format!("stays, for its layer is locked: {}", said(with.locked.iter().copied(), true)));
-    }
-    edits.extend(with.edits);
+    let with = shifted(cx, &|part, place| goes(book, was, &now, part, place), &|_| None);
+    edits.extend(with.map_err(Stuck::Solid)?);
     Ok(edits)
 }
 
 /// The outlines of what would go along, where it would stand on the plan in hand.
 pub(super) fn seen(cx: &Cx, was: &GridDef, now: &GridDef, plan: &Frame) -> Vec<[Point2; 2]> {
     let to = |part: &Part, place: &PartPlace| goes(cx.book, was, now, part, place);
-    let [parts, _] = going(cx, &to);
     let mut all = Vec::new();
-    for part in parts {
-        for (place, to) in part.def.places.iter().filter_map(|p| Some((p, to(part, p)?))) {
+    for part in going(cx, &to, &|_| None).parts {
+        let bound = part.def.places.iter().filter(|p| cx.book.bound(part, p));
+        for (place, to) in bound.filter_map(|p| Some((p, to(part, p)?))) {
             all.extend(outline(cx, part, place, &to, plan));
         }
     }

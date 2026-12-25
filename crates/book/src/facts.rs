@@ -105,6 +105,21 @@ impl Part {
         material(self, Some(place)).is_some_and(Material::clear)
     }
 
+    /// Whether it was let loose at `place` from the grid and the levels.
+    pub fn loose(&self, place: &PartPlace) -> bool {
+        said(self, Some(place), |a| a.loose.as_ref()).copied().unwrap_or(false)
+    }
+
+    /// What it is in the building at `place`.
+    pub fn role(&self, place: &PartPlace) -> Option<Role> {
+        role(self, Some(place))
+    }
+
+    /// Whether its level was said at `place`, and is not told by its foot.
+    pub fn level_said(&self, place: &PartPlace) -> bool {
+        level(self, Some(place)).is_some()
+    }
+
     /// The layer it lies on at `place`.
     pub fn on_layer<'a>(&self, book: &'a Book, place: &PartPlace) -> Option<&'a Layer> {
         layer(book, self, Some(place))

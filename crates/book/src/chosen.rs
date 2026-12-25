@@ -27,6 +27,8 @@ enum To {
     GridLine(String),
     /// One of its rows, for a new line.
     GridRow(&'static str),
+    /// A level, by its name; a new one where there is none of that name.
+    Floor(String),
 }
 
 pub struct Row {
@@ -35,6 +37,8 @@ pub struct Row {
     several: bool,
     /// It is of a line that has a name to change, may be held and may be taken out: whether it is held.
     held: Option<bool>,
+    /// It is of a floor, which has a name to change and may be taken out.
+    floor: bool,
     /// How long the lines and gaps of a broken line are, in line widths, where all of them have the same.
     lengths: Option<[f64; 2]>,
     /// The command that sets it; without one the row is only read.
@@ -144,7 +148,7 @@ fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, Str
         Shared::Several => (String::new(), true),
     };
     let of = card::Row { field, label: label.into(), said, usual: String::new(), choices };
-    Some(Row { of, several, held: None, lengths: None, run: None, to: Vec::new() })
+    Some(Row { of, several, held: None, floor: false, lengths: None, run: None, to: Vec::new() })
 }
 
 impl Row {
@@ -257,7 +261,15 @@ fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
             let same = |r: &Row| r.of.field == of.field && r.of.label == of.label;
             let to = to.again();
             let Some(at) = rows.iter().position(same) else {
-                rows.push(Row { of, several: false, held: None, lengths: None, run: Some("describe"), to: vec![to] });
+                rows.push(Row {
+                    of,
+                    several: false,
+                    held: None,
+                    floor: false,
+                    lengths: None,
+                    run: Some("describe"),
+                    to: vec![to],
+                });
                 met.push(1);
                 continue;
             };
@@ -294,6 +306,7 @@ impl To {
             Self::Grid => Self::Grid,
             Self::GridLine(name) => Self::GridLine(name.clone()),
             Self::GridRow(row) => Self::GridRow(row),
+            Self::Floor(name) => Self::Floor(name.clone()),
         }
     }
 }
@@ -369,6 +382,7 @@ impl ToJson for To {
             Self::Grid => &mut o,
             Self::GridLine(name) => o.field("grid_line", name),
             Self::GridRow(row) => o.field("row", row),
+            Self::Floor(name) => o.field("name", name),
         };
     }
 }
@@ -377,7 +391,7 @@ impl ToJson for Row {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         self.of.fields(&mut o);
-        o.field_if(self.held.is_some(), "held", &self.held);
+        o.field_if(self.held.is_some(), "held", &self.held).field_if(self.floor, "floor", &true);
         o.field_if(self.lengths.is_some(), "lengths", &self.lengths);
         o.field_if(self.several, "several", &true).field_if(self.run.is_some(), "run", &self.run).field_if(
             self.run.is_some(),

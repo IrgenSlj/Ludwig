@@ -3,7 +3,7 @@
 use crate::parts::st;
 use ludwig_book::Point2;
 use ludwig_book::edit::{Edit, EditError, History, commit, merge, undo};
-use ludwig_book::grid::{GridDef, GridId, Row, name, steps};
+use ludwig_book::grid::{Binds, GridDef, GridId, Row, name, steps};
 use ludwig_book::inspect::Changes;
 use ludwig_book::model::Book;
 
@@ -68,6 +68,7 @@ fn a_grid_is_kept_changed_removed_and_taken_back() {
     let first = book.clone();
     let mut def = book.live_grid().unwrap().def.clone();
     def.change(2, |l| (l.place, l.held) = (6500.0, true));
+    def.binds = Binds::All;
     commit(&mut book, &mut h, vec![Edit::SetGrid { id: gid("g"), def: def.clone() }], st(2)).unwrap();
     assert_eq!(Book::from_json(&book.to_json()).unwrap(), book);
     assert_eq!(Changes::between(&first, &book, "none").grid, ["2"]);

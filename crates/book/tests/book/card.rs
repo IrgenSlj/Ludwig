@@ -50,6 +50,7 @@ fn a_card_says_all_of_a_part_and_what_one_place_says_itself() {
         "Material: LW-CONCRETE ()",
         "Layer:  ()",
         "Level:  (Ground)",
+        "Goes along:  ()",
         "Fire rating: 30 min ()",
     ];
     assert_eq!(read(&all), common);
@@ -59,6 +60,7 @@ fn a_card_says_all_of_a_part_and_what_one_place_says_itself() {
         "Material:  (Concrete, unreinforced)",
         "Layer:  ()",
         "Level:  (Ground)",
+        "Goes along:  ()",
         "Fire rating:  (30 min)",
         "Bolted: yes ()",
     ];
@@ -85,4 +87,26 @@ fn a_choice_says_what_holds_when_none_is_made() {
     assert_eq!(choices(None, 2)[3], pair("LW-CONCRETE", "Concrete, unreinforced"));
     assert_eq!(choices(None, 3), [pair("", "As drawn"), pair("Structure", "Structure")]);
     assert_eq!(choices(None, 4), [pair("", "By its foot: Ground"), pair("Ground", "Ground")]);
+}
+
+/// Whether it goes along with its line and floor is asked where there is a grid or a level, and what holds is said (V236).
+#[test]
+fn a_part_says_whether_it_goes_along() {
+    let mut book = book();
+    let read = |book: &Book, place: Option<u32>| -> Vec<String> {
+        let all = card(book, place);
+        let rows = all.get("rows").and_then(Value::as_array).unwrap();
+        let row = rows.iter().find(|r| r.get("field").and_then(Value::as_str) == Some("loose")).unwrap();
+        let choices = row.get("choices").and_then(Value::as_array).unwrap().iter();
+        choices.map(|c| c.as_array().unwrap()[1].as_str().unwrap().to_owned()).collect()
+    };
+    assert_eq!(read(&book, None), ["With its line and floor", "No: let loose"]);
+    let about = |book: &mut Book, with: &dyn Fn(&mut About)| {
+        with(&mut book.parts.iter_mut().find(|p| p.meta.id == "columns").unwrap().def.about);
+    };
+    about(&mut book, &|a| a.loose = Some(true));
+    assert_eq!(Book::from_json(&book.to_json()).unwrap(), book, "it is kept");
+    assert_eq!(read(&book, Some(2)), ["As its part: stays", "No: let loose", "With its line and floor"]);
+    about(&mut book, &|a| (a.loose, a.role) = (None, None));
+    assert_eq!(read(&book, None)[0], "No: it is not said what it is");
 }
