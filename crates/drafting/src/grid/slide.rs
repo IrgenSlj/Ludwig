@@ -220,12 +220,12 @@ impl Steps for Slide {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let (s, them) = if self.keys.len() == 1 { ("", "it") } else { ("s", "them") };
+        // Of several lines, the one that was pressed goes where the hand points.
+        let them = if self.keys.len() == 1 { "it" } else { "them" };
         let words = format!(
             "Point where line {} goes and click, or type how far · what stands on {them} goes along",
             self.lead.name
         );
-        let words = if s.is_empty() { words } else { words.replacen("line", "lines from", 1) };
         Talk::new(words).step(Step::Own("Distance")).is(&["alone"], "Alone", self.alone)
     }
 }

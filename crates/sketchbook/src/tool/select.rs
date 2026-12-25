@@ -185,8 +185,7 @@ impl OfGrid {
             && let Some(i) = row.iter().position(|l| l.key == one.key)
             && let Some(by) = row.get(if i == 0 { 1 } else { i - 1 })
         {
-            let far = length((one.place - by.place).abs());
-            said += &format!(", {} from line {}", far.trim_end_matches(" mm"), by.name);
+            said += &format!(", {} from line {}", length((one.place - by.place).abs()), by.name);
         }
         if lines.iter().any(|l| l.held) {
             said += ", locked";
