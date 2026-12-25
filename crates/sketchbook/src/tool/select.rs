@@ -26,7 +26,7 @@ use ludwig_book::group;
 use ludwig_book::hit::{self, Take, Window};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{Book, Item, ItemId, Place};
-use ludwig_book::paint::{self, Geom, Part, SELECT};
+use ludwig_book::paint::{self, CASING, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_math::angle;
 
@@ -69,6 +69,8 @@ pub struct Select {
     selected: Vec<ItemId>,
     /// A grid of the building is chosen, or lines of it, and nothing else.
     grid: Option<OfGrid>,
+    /// The line whose name the pointer is on: what lies under the name is not picked.
+    name: Option<OfGrid>,
     grip: Option<Grip>,
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
@@ -216,8 +218,12 @@ impl Select {
             }
         }
         if LUDWIG && let Some(of) = &self.grid {
+            // On a light casing, which carries it on a dark sheet.
             let segs = shown::lines(cx.book, sheet, &of.grid, &of.lines);
-            draft.parts.push(Part { geom: Geom::Lines { segs, width: 2.0 * cx.units_per_px }, colour: SELECT });
+            for (px, colour) in [(5.0, CASING), (2.0, SELECT)] {
+                let geom = Geom::Lines { segs: segs.clone(), width: px * cx.units_per_px };
+                draft.parts.push(Part { geom, colour });
+            }
         }
         match &self.grip {
             Some(Grip::Lasso(path)) => draft.parts.push(Part { geom: Geom::Frame(path.clone()), colour: SELECT }),
@@ -233,8 +239,11 @@ impl Select {
 
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
     fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
-        let mut choices = choices(cx, p);
-        let mut grids = if self.gathers() { Vec::new() } else { of_grids(cx, p) };
+        let (mut choices, mut grids) = match &self.name {
+            Some(line) if LUDWIG => (Vec::new(), vec![line.clone(), OfGrid { lines: vec![], ..line.clone() }]),
+            _ if self.gathers() => (choices(cx, p), Vec::new()),
+            _ => (choices(cx, p), of_grids(cx, p)),
+        };
         let was = self.grid.take();
         if LUDWIG && shift {
             // With Shift lines are added to lines, and things to things.
@@ -359,8 +368,9 @@ impl Tool for Select {
                 self.grid = self.grid.take().filter(|_| LUDWIG && p.mods.shift);
                 // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
                 // still draws a window between lines; a tap picks from as far as it reaches.
-                let held = under(cx, p.at).iter().any(|id| self.selected.contains(id));
-                let ids = within(cx, p.at, NEAR_PX * cx.units_per_px);
+                let named = LUDWIG && self.name.is_some();
+                let held = !named && under(cx, p.at).iter().any(|id| self.selected.contains(id));
+                let ids = if named { Vec::new() } else { within(cx, p.at, NEAR_PX * cx.units_per_px) };
                 self.grip = match held {
                     true => Some(Grip::Move {
                         from: p.at,
@@ -482,7 +492,12 @@ impl Tool for Select {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {
-            Act::Part(..) | Act::Parts(_) | Act::Grid(_) | Act::Dress(_) => Outcome::default(),
+            Act::Name(on) if LUDWIG => {
+                let line = |(grid, key): (GridId, u32)| OfGrid { grid, lines: vec![key] };
+                self.name = on.clone().map(line).filter(|_| !self.gathers());
+                Outcome::default()
+            }
+            Act::Part(..) | Act::Parts(_) | Act::Grid(_) | Act::Name(_) | Act::Dress(_) => Outcome::default(),
             Act::Delete if self.gathers() => Outcome::default(),
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };

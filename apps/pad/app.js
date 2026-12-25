@@ -329,7 +329,8 @@ async function main() {
   });
   if (LUDWIG) {
     const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
-    windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART });
+    windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART, lines: (lines) => chrome.grid.lit(lines) });
+    chrome.grid.points = (...at) => windows.litBy(...at);
   }
 
   /** The project's steps, played on an empty drawing: 3D above the figure drawn on, or 3D alone in a narrow window. */

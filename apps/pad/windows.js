@@ -7,7 +7,7 @@
 import { listen } from './pointer3d.js';
 import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
-import { GridNames } from './gridnames.js';
+import { GridNames, sameLine } from './gridnames.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
@@ -32,16 +32,23 @@ const lay = (el, [x, y, width, height]) => Object.assign(el.style, { left: `${x}
 
 export class Windows {
   /** `send(cmd)` runs a command, `fx(bits)` takes effects, `row(args)` calls the row that keeps views; `apart` ends the name
-   * the set-up is kept under, for a project that is kept apart from the person's own. */
-  constructor(doc, { pad, painter, solids, send, fx, row, apart }) {
+   * the set-up is kept under, for a project that is kept apart from the person's own. `lines` is told the lines of the grid that
+   * stand out on the drawing. */
+  constructor(doc, { pad, painter, solids, send, fx, row, apart, lines }) {
     this.at = STORE + apart;
-    Object.assign(this, { pad, painter, solids, send, fx, row });
+    Object.assign(this, { pad, painter, solids, send, fx, row, rows: lines });
     this.root = doc.documentElement;
     this.el = doc.getElementById('parts');
     this.free = h('div', { class: 'free-edge' });
     doc.getElementById('solid').after(this.free);
     this.cursor = new Cursor(this.root);
-    this.cursor.watch(painter.canvas, (at) => pad.takes(at));
+    this.cursor.watch(painter.canvas, (at) => this.over(at));
+    // Before the press goes to the pad: a finger comes without having moved there.
+    painter.canvas.addEventListener('pointerdown', (e) => {
+      const r = painter.canvas.getBoundingClientRect();
+      this.onName([e.clientX - r.left, e.clientY - r.top]);
+    }, true);
+    painter.canvas.addEventListener('pointerleave', () => this.lit([]));
     this.s = null; // the pad's last chrome
     this.now = null; // the set-up in sight, once the book is there
     this.last = null; // the last one of several parts
@@ -119,6 +126,39 @@ export class Windows {
     this.keys.render();
     this.named(this.painter, -1, this.worked);
     this.panes.forEach(({ painter, part }, at) => part && this.named(painter, at, part));
+  }
+
+  /** What a click at this point of the drawing takes; a line of the grid there answers, and so does its name. */
+  over(at) {
+    const { names } = this.painter;
+    if (!names?.ends.length) return this.pad.takes(at);
+    const name = this.onName(at);
+    const takes = name ? 1 : this.pad.takes(at);
+    this.lit([name ?? names.ends[takes - 2]].filter(Boolean));
+    return takes;
+  }
+
+  /** The line of the grid whose name is there; the pad is told, so that a press takes it. */
+  onName(at) {
+    const name = this.s?.current === 'select' ? this.painter.names?.at(at) ?? null : null;
+    if (!sameLine(name, this.under)) this.send({ do: 'on_name', ...(name && { grid: name.grid, key: name.key }) });
+    this.under = name;
+    return name;
+  }
+
+  /** Has these lines of the grid stand out on the drawing. */
+  lit(lines) {
+    const { names } = this.painter;
+    if (!names || (lines.length === names.over.length && lines.every((line, i) => sameLine(line, names.over[i])))) return;
+    names.over = lines;
+    this.painter.again();
+    this.painter.frame();
+    this.rows(lines);
+  }
+
+  /** The same for the lines of a grid that are called so. */
+  litBy(grid, called) {
+    this.lit(this.painter.names?.ends.filter((end) => end.grid === grid && called.includes(end.name)) ?? []);
   }
 
   /** The names on the lines of the grid that a part shows: of the drawing worked on, with -1, or of a pane. */

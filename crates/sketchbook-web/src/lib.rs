@@ -179,7 +179,7 @@ pub extern "C" fn pad_space() -> u32 {
     with(|b| b.space())
 }
 
-/// Whether a click there would select something (`Bridge::takes_at`).
+/// What a click there would select (`Bridge::takes_at`).
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

@@ -81,7 +81,7 @@ pub use checks::{Check, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use fitting::FitsView;
-pub use gather::{By, Solid};
+pub use gather::{By, Solid, Takes};
 pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;

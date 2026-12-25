@@ -9,6 +9,7 @@ use crate::tool::catalogue::{Entry, Kind, LUDWIG};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Select, Tool, under};
 use ludwig_book::Point2;
+use ludwig_book::grid::shown;
 use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{ItemId, PartId};
@@ -18,6 +19,15 @@ use ludwig_ops::table::ludwig as l;
 
 /// P, beside the pad's own instants.
 pub(super) static PREVIOUS: &[Instant] = if LUDWIG { &[(&l::PREVIOUS, Some(|p, _| p.previous()))] } else { &[] };
+
+/// What a click on the drawing would select.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    Nothing,
+    Things,
+    /// A line of the building's grid, by its place among [`shown::ends`] of the drawing.
+    Line(usize),
+}
 
 /// A solid picked in 3D, at one of its places.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -269,10 +279,21 @@ impl Pad {
         LUDWIG && (self.gathering || self.life.current() == REST)
     }
 
-    /// Whether such a click at this point of the screen takes something there: the page's pointer shows it.
-    pub fn takes_at(&mut self, at: Point2) -> bool {
+    /// What such a click at this point of the screen takes there: the page's pointer shows it.
+    pub fn takes_at(&mut self, at: Point2) -> Takes {
         let at = self.view.to_sheet(at);
-        self.picks() && !under(&mut self.call_cx(self.entry), at).is_empty()
+        if !self.picks() {
+            return Takes::Nothing;
+        }
+        let gathers = self.gathering;
+        let mut cx = self.call_cx(self.entry);
+        if !under(&mut cx, at).is_empty() {
+            return Takes::Things;
+        }
+        let Some(sheet) = cx.active().filter(|_| cx.layered && !gathers) else { return Takes::Nothing };
+        let line = shown::lines_at(cx.book, sheet, at, cx.reach()).into_iter().next();
+        let place = |line| shown::ends(cx.book, sheet).iter().position(|end| *end == line);
+        line.and_then(place).map_or(Takes::Nothing, Takes::Line)
     }
 
     /// Whether the tool in hand works on solids now, and not on lines.

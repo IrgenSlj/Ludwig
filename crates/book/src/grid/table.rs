@@ -42,6 +42,7 @@ struct Lines {
 /// One of the building's grids, and which there are.
 pub struct Table {
     names: Vec<String>,
+    id: Option<String>,
     grid: Option<(GridDef, bool, Dash)>,
     floors: Vec<Floor>,
 }
@@ -50,8 +51,10 @@ impl Table {
     /// Of `grid`, or of the first.
     pub fn of(book: &Book, grid: Option<&Grid>) -> Self {
         let look = |g: &Grid| (g.def.clone(), g.def.look.onto(look::layer(book)));
-        let grid = grid.or_else(|| book.live_grid()).map(look).map(|(def, layer)| (def, layer.hidden, layer.dash));
-        Self { names: book.live_grids().map(|g| g.def.name.clone()).collect(), grid, floors: floors(book) }
+        let grid = grid.or_else(|| book.live_grid());
+        let id = grid.map(|g| g.meta.id.clone());
+        let grid = grid.map(look).map(|(def, layer)| (def, layer.hidden, layer.dash));
+        Self { names: book.live_grids().map(|g| g.def.name.clone()).collect(), id, grid, floors: floors(book) }
     }
 }
 
@@ -130,7 +133,8 @@ impl ToJson for Table {
         o.field("next", &Short(next));
         let Some((def, hidden, dash)) = &self.grid else { return };
         let held = def.across.iter().chain(&def.up).all(|l| l.held);
-        o.field("name", &def.name)
+        o.field("id", &self.id)
+            .field("name", &def.name)
             .field("across", &lines(def, Row::Across))
             .field("up", &lines(def, Row::Up))
             .field("hidden", hidden)

@@ -16,6 +16,7 @@ use crate::{Point2, Vec2};
 use ludwig_book::collage::Craft;
 use ludwig_book::edit;
 use ludwig_book::eye::HOME;
+use ludwig_book::grid::GridId;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
@@ -95,6 +96,8 @@ pub enum Command {
     LightOn {
         layers: Vec<String>,
     },
+    /// The pointer is on the name of this line of a grid, as the page draws it; without one, on none. A press then takes that line.
+    OnName(Option<(GridId, u32)>),
     /// A click of the right button in a 3D view, screen px, over this solid; with no place, the keys it opened go.
     Aside {
         at: Option<Point2>,
@@ -465,6 +468,7 @@ impl Pad {
             | Command::Sift(_)
             | Command::Preview(_)
             | Command::LightOn { .. }
+            | Command::OnName(_)
             | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
@@ -579,6 +583,9 @@ impl Pad {
             Command::Sift(steps) if LUDWIG => self.sift(steps)?,
             Command::Preview(steps) if LUDWIG => self.preview(steps),
             Command::LightOn { layers } if LUDWIG => self.light_on(&layers),
+            Command::OnName(line) if LUDWIG => {
+                self.tell(&Act::Name(line));
+            }
             Command::Sight(sight) if LUDWIG => self.sighted(&sight),
             // The pad alone has no 3D and chooses nothing by what it is.
             _ if !LUDWIG => {}

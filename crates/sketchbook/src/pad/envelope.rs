@@ -9,6 +9,7 @@ use super::sight::Sighted;
 use super::{Relayer, Restyle};
 use crate::Point2;
 use crate::tool::catalogue::LUDWIG;
+use ludwig_book::grid::GridId;
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
 use ludwig_book::pen::Colour;
 
@@ -31,6 +32,7 @@ enum Verb {
     Sift,
     Preview,
     LightOn,
+    OnName,
     Sight,
     Delete,
     Text,
@@ -97,6 +99,7 @@ names!(Verb {
     Sift: "sift",
     Preview: "preview",
     LightOn: "light_on",
+    OnName: "on_name",
     Sight: "sight",
     Delete: "delete",
     Text: "text",
@@ -161,7 +164,14 @@ impl FromJson for Command {
             Verb::Cycle => Command::Cycle,
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
             // The pad alone has no 3D, and its module none of this.
-            Verb::Sight | Verb::Parts | Verb::Aside | Verb::Again | Verb::Sift | Verb::Preview | Verb::LightOn
+            Verb::Sight
+            | Verb::Parts
+            | Verb::Aside
+            | Verb::Again
+            | Verb::Sift
+            | Verb::Preview
+            | Verb::LightOn
+            | Verb::OnName
                 if !LUDWIG =>
             {
                 return Err(Error::new("only Ludwig has 3D"));
@@ -174,6 +184,7 @@ impl FromJson for Command {
             Verb::Sift => Command::Sift(f.req("steps")?),
             Verb::Preview => Command::Preview(f.opt("steps")?),
             Verb::LightOn => Command::LightOn { layers: f.or("layers", Vec::new())? },
+            Verb::OnName => Command::OnName(f.opt("grid")?.map(|id| Ok((GridId(id), f.req("key")?))).transpose()?),
             Verb::Sight => Command::Sight(Sighted::read(v)?),
             Verb::Delete => Command::Delete,
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },

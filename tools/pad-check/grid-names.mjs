@@ -2,7 +2,7 @@
 
 import { laid } from '../../apps/pad/gridnames.js';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 const still = [1, 0, 0, 1, 0, 0];
 const room = [0, 0, 1000, 800];
@@ -51,6 +51,35 @@ try {
   await on(tab, call, 'grid', { steps_across: '7200 7200', steps_up: '8000' });
   await on(tab, send, { do: 'pick', tool: 'select' });
   await looked(tab, 'on a wide screen', '1,2,3,A,B');
+  // A line and its name answer the pointer, with their row in the window; a press on the name takes the line.
+  await on(tab, send, { do: 'home' });
+  const two = (await until(tab, shown, (all) => all.length === 5, 'grid-names: all are back')).find((n) => n.name === '2').at;
+  await tab.click(...(await on(tab, () => {
+    const { left, top, width, height } = document.getElementById('grid-key').getBoundingClientRect();
+    return [left + width / 2, top + height / 2];
+  })));
+  const lit = () => [window.pad.painter.names.over, [...document.querySelectorAll('#grid .lit')]].map((all) => all.map((n) => n.name ?? n.dataset.lines.replace('\n', '+')).join()).join(' ');
+  for (const [where, spot] of [['its name', two], ['the line', [two[0] + 4, 500]]]) {
+    await tab.mouse('mouseMoved', ...spot);
+    await until(tab, lit, (now) => now === '2 2+3', `grid-names: the pointer on ${where} lights the line and its row`);
+    await tab.mouse('mouseMoved', two[0] + 150, 500);
+    await until(tab, lit, (now) => now === ' ', `grid-names: and off ${where} neither`);
+  }
+  const row = () => {
+    const { left, top } = document.querySelector('#grid .grid-line').getBoundingClientRect();
+    return [left + 60, top + 8];
+  };
+  await tab.mouse('mouseMoved', ...(await on(tab, row)));
+  await on(tab, () => Promise.all(document.getElementById('grid').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  await tab.mouse('mouseMoved', ...(await on(tab, row)));
+  await until(tab, lit, (now) => now === '2,3 2+3', 'grid-names: the pointer on a row lights its lines');
+  const picked = () => window.pad.pad.chrome().status.grid_lines?.length;
+  await tab.click(...two);
+  await until(tab, picked, (n) => n === 1, 'grid-names: a press on a name takes its line');
+  await wait(600);
+  await tab.click(...two);
+  await until(tab, picked, (n) => n === 0, 'grid-names: and the next one the whole grid');
+  await on(tab, send, { do: 'cancel' });
   await tab.handheld(390, 760);
   await until(tab, () => innerWidth, (w) => w === 390, 'grid-names: the page is as wide as a phone');
   await looked(tab, 'on a phone', '2,A,B');

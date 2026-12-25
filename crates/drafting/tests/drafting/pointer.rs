@@ -4,11 +4,12 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::pad::Takes;
 
 /// Whether a click right on this place of the sheet would select something.
 fn takes(r: &mut Rig, at: Point2) -> bool {
     let at = r.pad.viewport().to_screen(at);
-    r.pad.takes_at(at)
+    r.pad.takes_at(at) != Takes::Nothing
 }
 
 /// A line across the middle of the sheet, seen in Ludwig.

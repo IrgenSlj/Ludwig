@@ -253,9 +253,10 @@ export class Pad {
     return this.x.pad_space ? this.bytes(this.x.pad_space()).slice() : new Uint8Array();
   }
 
-  /** The drafting module only: whether a click at this point of the drawing's canvas selects something there. */
+  /** The drafting module only: what a click at this point of the drawing's canvas selects there: 0 for nothing, 1 for things, and
+   * from 2 on a line of the grid, by its place among `gridEnds()`. */
   takes(at) {
-    return Boolean(this.x.pad_takes_at?.(...at));
+    return this.x.pad_takes_at?.(...at) ?? 0;
   }
 
   /** The drafting module only: what the chosen things have in common, and the calls that set it; null where nothing is chosen.

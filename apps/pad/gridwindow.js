@@ -26,6 +26,8 @@ export class GridWindow {
     this.key = key(false, { id: 'grid-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'grid', onclick: () => this.toggle() }, keyIcon('grid'));
     this.el = h('div', { id: 'grid', class: 'popup', role: 'group', 'aria-label': 'Grid' });
     document.body.append(this.el);
+    this.points = () => {}; // told whose row the pointer is on: the grid, and the names of the lines
+    this.over = [];
     this.frame = new PanelFrame(side, this.el, { id: 'grid', name: 'Grid', sign: keyIcon('grid'), key: this.key, toggle: () => this.toggle(), way: 'left' });
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
     // The next field has the focus after the rows are built anew.
@@ -74,7 +76,24 @@ export class GridWindow {
     rows.replaceChildren(...[this.tabs(t), some && t.grids.length > 1 && !floors && this.several(t), ...(some || floors ? body() : none())].filter(Boolean));
     last.replaceChildren(...this.foot(t, some, floors));
     rows.scrollTop = scrollTop;
+    this.lit(this.over);
     if (this.next >= 0) this.stops()[this.next]?.focus();
+  }
+
+  /** Lights the rows of these lines: they stand out on the drawing. */
+  lit(lines) {
+    this.over = lines;
+    for (const row of this.el.querySelectorAll('.grid-line')) {
+      const own = row.dataset.lines?.split('\n') ?? [];
+      row.classList.toggle('lit', lines.some((line) => line.grid === this.t.id && own.includes(line.name)));
+    }
+  }
+
+  /** The pointer on this row has its lines stand out on the drawing. */
+  watch(row, lines) {
+    row.dataset.lines = lines.join('\n');
+    row.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && !e.buttons && this.points(this.t.id, lines));
+    row.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && this.points(this.t.id, []));
   }
 
   tabs(t) {
@@ -117,6 +136,7 @@ export class GridWindow {
     const all = this.row(`${from}–${to}`, `${r.lines.length} × ${spaced(r.far)}`, { grid_line: `${from}-${to}` }, r, t);
     const name = h('button', { class: 'named', 'aria-expanded': String(open), onclick: () => this.open(from, !open) }, `${esc(`${from}–${to}`)}<i>${open ? '▾' : '▸'}</i>`);
     all.querySelector('.grid-line').prepend(name);
+    this.watch(all.querySelector('.grid-line'), r.lines);
     return [all, ...(open ? r.lines.map((line) => this.line(line, r, t, true)) : [])];
   }
 
@@ -132,6 +152,7 @@ export class GridWindow {
     const held = Boolean(r.held?.includes(line));
     const row = this.row(line, spaced(r.far), { grid_line: line }, r, t, held);
     const el = row.querySelector('.grid-line');
+    this.watch(el, [line]);
     el.classList.toggle('inside', inside);
     el.classList.toggle('fresh', inside && this.fresh === r.lines[0]);
     const name = h('button', { class: 'named', title: `Line ${line}: press to rename`, onclick: () => rename(name, line, `Name of line ${line}`, (to) => this.set({ grid_line: line, rename: to }), () => this.fill(true)) }, esc(line));

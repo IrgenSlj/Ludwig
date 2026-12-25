@@ -56,7 +56,7 @@ use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
 #[cfg(feature = "ludwig")]
 use crate::pad::Play;
-use crate::pad::{Command, Config, Effects, Pad, Pane, Request};
+use crate::pad::{Command, Config, Effects, Pad, Pane, Request, Takes};
 use crate::scene::Delta;
 use crate::taps::Pointer;
 use crate::tool::catalogue::LUDWIG;
@@ -506,9 +506,17 @@ impl Bridge {
         self.put(&lines)
     }
 
-    /// Whether a click at this point of the screen would select something there (`Pad::takes_at`): 1 or 0.
+    /// What a click at this point of the screen would select there (`Pad::takes_at`): 0 for nothing, 1 for things, and from 2 on
+    /// a line of the grid, by its place among [`Self::grid_ends`].
     pub fn takes_at(&mut self, x: f64, y: f64) -> u32 {
-        (x.is_finite() && y.is_finite() && self.pad.takes_at(Point2::new(x, y))).into()
+        if !(x.is_finite() && y.is_finite()) {
+            return 0;
+        }
+        match self.pad.takes_at(Point2::new(x, y)) {
+            Takes::Nothing => 0,
+            Takes::Things => 1,
+            Takes::Line(i) => 2 + i as u32,
+        }
     }
 
     /// Writes what the chosen things have in common ([`Pad::chosen`]), or `null` where nothing is chosen; returns the length.

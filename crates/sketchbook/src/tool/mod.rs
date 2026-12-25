@@ -128,6 +128,8 @@ pub enum Act {
     Parts(Vec<(PartId, Option<PlaceId>)>),
     /// The grid that was chosen before the command.
     Grid(GridId),
+    /// The pointer is on the name of this line of a grid, which the page draws; on none.
+    Name(Option<(GridId, u32)>),
 }
 
 /// A note open for typing, for the client's text field.

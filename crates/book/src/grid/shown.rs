@@ -40,6 +40,7 @@ pub(crate) fn nameless(book: &Book, figure: &Sheet) -> Vec<Item> {
 }
 
 /// A line of the grid as a figure shows it, up to the end where its name stands: a screen draws the name there.
+#[derive(Clone, Debug, PartialEq)]
 pub struct End {
     pub grid: GridId,
     pub line: GridLine,
@@ -115,16 +116,17 @@ pub fn near(book: &Book, figure: &Sheet, view: Option<&View>, at: Point2, reach:
     lines_at(book, figure, at, reach).into_iter().filter_map(long).collect()
 }
 
-/// The lines drawn within `reach` of a point of the figure.
+/// The lines drawn within `reach` of a point of the figure, the nearest first.
 pub fn lines_at(book: &Book, figure: &Sheet, at: Point2, reach: f64) -> Vec<End> {
-    let mut out = ends(book, figure);
-    out.retain(|end| {
-        let Some(way) = Dir2::new(end.to - end.from) else { return false };
-        let along = (at - end.from).dot(way.vec());
-        let foot = end.from + way.vec() * along;
-        foot.distance(at) <= reach && along >= -reach && along <= end.from.distance(end.to) + reach
-    });
-    out
+    let far = |end: End| {
+        let way = Dir2::new(end.to - end.from)?.vec();
+        let along = (at - end.from).dot(way);
+        let off = (end.from + way * along).distance(at);
+        (off <= reach && along >= -reach && along <= end.from.distance(end.to) + reach).then_some((off, end))
+    };
+    let mut met: Vec<_> = ends(book, figure).into_iter().filter_map(far).collect();
+    ludwig_math::sorted::sort_by(&mut met, |a, b| a.0.total_cmp(&b.0));
+    met.into_iter().map(|(_, end)| end).collect()
 }
 
 /// The lines of one grid as long as the figure draws them: those with these `keys`, or all where there are none.

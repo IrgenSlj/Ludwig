@@ -3,7 +3,7 @@
 :root{
   /* Paper, ink and what says something. */
   --pad-paper:#F6F5F1;--pad-rule:#D8D6CF;--pad-ink:#1E2026;--pad-graphite:#5B6068;--pad-muted:#80848B;--pad-focus:#3266C4;--pad-latch:#E9A93A;
-  --mark-red:#C4401F;--refusal:#A6321A;--ochre-pencil:#B8862B;
+  --mark-red:#C4401F;--mark-casing:rgba(253,252,248,.92);--refusal:#A6321A;--ochre-pencil:#B8862B;
   --pill:#FDFCF8;--view-key-hover:#ECEAE3;--view-line:#B9B6AC;--sheet-matte:#FBFCFE;
   /* The keys. In a low window they shrink: --key is 47.6 px from 757 px on, 35.7 px at least. */
   --key:calc(clamp(42px,7.4vh,56px)*.85);--key-small:calc(var(--key)*.76);--key-mark:calc(var(--key)*1.18);--key-gap:9px;--key-rim:1.25px;--key-line:#22242A;--radius-key:15.3%;

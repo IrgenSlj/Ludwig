@@ -243,6 +243,7 @@ body:has(#column.on) #bar{visibility:hidden}
 #grid .named{flex:0 0 58px;padding:0;justify-content:flex-start;gap:4px;font-weight:700;color:var(--win-ink);white-space:nowrap}
 #grid .named~input{color:var(--win-ink);font-variant-numeric:tabular-nums}
 #grid .named i{font-style:normal;font-size:10px}
+#grid .grid-line.lit{background:color-mix(in srgb,var(--win-ink) 9%,transparent);border-radius:var(--radius-window)}
 #grid .inside{min-height:30px}
 #grid .inside .named{padding-left:12px;font-weight:400}
 #grid .inside.fresh{animation:spread var(--slide)}

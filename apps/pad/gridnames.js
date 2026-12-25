@@ -5,6 +5,10 @@
 /** The sizes for a mouse and for a finger, px: the circle's radius, the letters, the way to the next row, how near two names come, and the first row from the top and from the left. */
 const MOUSE = { radius: 13, letters: 13, step: 34, near: 27, top: 40, left: 40 };
 const FINGER = { radius: 16, letters: 15, step: 36, near: 33, top: 26, left: 22 };
+/** A finger takes a name from so far, px: 44 by 44. */
+const TOUCH = 22;
+/** The dashes of a line, px. */
+const DASHES = [16, 4, 2, 4];
 /** So many rows of names stand behind each other; one that fits in none is left out until there is room. */
 const ROWS = 3;
 /** The letters get smaller for a long name, to fit so much of the circle. */
@@ -29,6 +33,10 @@ function within(p, w, box) {
 
 /** Whether a circle at `p` lies over the box. */
 const over = ([x, y], r, [left, top, right, bottom]) => x + r > left && x - r < right && y + r > top && y - r < bottom;
+
+/** Whether both are the same line of the same grid, or both none. */
+export const sameLine = (a, b) => a?.key === b?.key && a?.grid === b?.grid;
+const stands = (lines, end) => lines.some((line) => sameLine(line, end));
 
 /**
  * Where the names stand: of `ends`, as the book tells them, each with its middle `at` on the screen. `m` turns places of the sheet
@@ -65,18 +73,43 @@ export class GridNames {
   constructor() {
     const css = getComputedStyle(document.documentElement);
     const token = (name) => css.getPropertyValue(name).trim();
-    this.look = { ink: token('--pad-ink'), ground: token('--pill'), picked: token('--pad-focus'), white: token('--mark-white') || '#fff', family: getComputedStyle(document.body).fontFamily };
-    Object.assign(this, { ends: [], room: [0, 0, 0, 0], taken: [], finger: false, picked: () => false, shown: [] });
+    this.look = { ink: token('--pad-ink'), ground: token('--pill'), over: token('--view-key-hover'), casing: token('--mark-casing'), picked: token('--pad-focus'), white: token('--mark-white') || '#fff', family: getComputedStyle(document.body).fontFamily };
+    Object.assign(this, { ends: [], room: [0, 0, 0, 0], taken: [], finger: false, picked: () => false, shown: [], over: [] });
+  }
+
+  /** The line whose name is at this point of the canvas, px. */
+  at([x, y]) {
+    const { radius } = this.finger ? { radius: TOUCH } : MOUSE;
+    const far = (end) => Math.hypot(end.at[0] - x, end.at[1] - y);
+    return this.shown.filter((end) => far(end) <= radius).sort((a, b) => far(a) - far(b))[0] ?? null;
   }
 
   /** Lays them for the view and draws them over it. */
   draw(g, m, dpr) {
     this.shown = laid(this.ends, m, this.room, this.taken, this.finger);
+    for (const end of this.ends) if (stands(this.over, end) && !this.picked(end)) heavier(g, on(m, end.from), on(m, end.to), dpr, this.look);
     if (this.shown.length) paint(g, this.shown, dpr, this);
   }
 }
 
-function paint(g, names, dpr, { finger, picked, look }) {
+/** The line under the pointer, on a light casing. */
+function heavier(g, from, to, dpr, { ink, casing }) {
+  g.save();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.beginPath();
+  g.moveTo(...from);
+  g.lineTo(...to);
+  g.lineWidth = 5;
+  g.strokeStyle = casing;
+  g.stroke();
+  g.setLineDash(DASHES);
+  g.lineWidth = 1.75;
+  g.strokeStyle = ink;
+  g.stroke();
+  g.restore();
+}
+
+function paint(g, names, dpr, { finger, picked, look, over }) {
   const { radius, letters } = finger ? FINGER : MOUSE;
   const { ink, ground, white, family } = look;
   g.save();
@@ -88,7 +121,7 @@ function paint(g, names, dpr, { finger, picked, look }) {
     const is = picked(end);
     const ring = (r) => (g.beginPath(), g.arc(x, y, r, 0, 2 * Math.PI));
     ring(radius - 0.625);
-    g.fillStyle = is ? look.picked : ground;
+    g.fillStyle = is ? look.picked : stands(over, end) ? look.over : ground;
     g.fill();
     g.lineWidth = 1.25;
     g.strokeStyle = is ? look.picked : ink;
