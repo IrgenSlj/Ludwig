@@ -62,6 +62,9 @@ fn what_lies_on_a_hidden_layer_is_neither_taken_nor_measured_by() {
     assert!(view.caught(r.solids.parts(), over, 400.0).is_none_or(|c| c.at[0] < 500.0));
     assert_eq!(taken(&r, &view, whole), ["square"]);
     assert!(from(&r, From::Top).px_per_mm() > view.px_per_mm(), "the view fits what is seen");
+    r.edit(vec![Edit::SetLayer { id: layer.clone(), def: LayerDef { faded: true, ..def.clone() } }]);
+    assert!(view.pick(r.solids.parts(), over).is_none(), "faded, a hand goes past it");
+    assert_eq!(taken(&r, &view, whole), ["square"]);
     r.edit(vec![Edit::SetLayer { id: layer, def }]);
     assert_eq!(taken(&r, &view, whole), ["square", "round"]);
 }

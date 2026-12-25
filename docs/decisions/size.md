@@ -89,3 +89,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (OC15d, 2026-12-25):** Sweep, an outline carried along a path: the 3D module from 413,433 to 424,200 B gzip, from 408 to 420 KiB; the pad,
   which reads and writes such a part, from 424,643 to 425,996 B, from 416 to 420 KiB; the drafting module to 873,486 B, within its guard;
   the files module, which reads such a part too, to 336,125 B, from 328 to 332 KiB.
+- **Raised (DS3, 2026-12-25):** the windows of the grid and of the layers, where several lines or layers change in one step and a layer fades or lies
+  in a system: the drafting module from 873,486 to 881,528 B gzip, from 856 to 864 KiB. Cutting a name by its bytes had brought in a table of
+  characters from the library: `get` does without.

@@ -100,7 +100,7 @@ fn part(cx: &mut Cx, line: &[Point2], closed: bool, torn: bool, only: Option<&st
     let book = cx.book;
     let paper = |i: &&Item| matches!(&i.body, Body::Hatch(h) if matches!(h.fill, Fill::Paper(_)));
     let live = book.sheet(cx.sheet).into_iter().flat_map(|s| s.live().rev()).filter(paper);
-    let mut under = live.filter(|i| only.is_none_or(|id| i.meta.id == id) && !book.hides(i)).peekable();
+    let mut under = live.filter(|i| only.is_none_or(|id| i.meta.id == id) && !book.passes(i)).peekable();
     if under.peek().is_none() {
         return Err("no paper lies there: Cut paper lays one");
     }

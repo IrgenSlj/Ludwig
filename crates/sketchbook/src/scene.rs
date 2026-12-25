@@ -24,7 +24,6 @@ use ludwig_book::cache::Cache;
 use ludwig_book::ground::{self, Ground};
 use ludwig_book::hit::Shape;
 use ludwig_book::keyed::Keyed;
-use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Book, ItemId, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind};
 use ludwig_book::paint::{self, Part, Rgba};
 use ludwig_book::placed;
@@ -190,8 +189,6 @@ pub struct Scene {
     /// The last of its parts is a window being drawn over it.
     windowed: bool,
     suggested: Option<Suggested>,
-    /// The layers that show faint, while another one is alone.
-    pub(crate) faint: Vec<LayerId>,
 }
 
 impl Scene {
@@ -257,8 +254,7 @@ impl Scene {
                     Some(look) => look.cut,
                     None => matches!(&cache.get(book, &sid, item).shape, Shape::Stretches(all) if ground.cuts(all)),
                 };
-                let aside = || item.on.as_ref().is_some_and(|on| self.faint.contains(&on.layer));
-                let faded = suggested.is_some_and(|s| s.faded.contains_key(&item.meta.id)) || aside();
+                let faded = suggested.is_some_and(|s| s.faded.contains_key(&item.meta.id));
                 let look = Look { version, nonce, dark: slot.dark, cut, faded, seen: placed::seen(book, print, item) };
                 let (handle, send) = match slot.items.get_mut(&item.meta.id) {
                     Some(s) => {

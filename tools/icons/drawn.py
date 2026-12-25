@@ -241,6 +241,7 @@ DRAWN = {
     "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
     # The layer rows' keys.
     "eye": ('<path d="M2.6 12.2C6 6.9 9 5.6 12.1 5.6C15.4 5.6 18.4 7.2 21.4 12.1C18.2 16.9 15.2 18.4 12 18.4C8.8 18.4 5.6 16.8 2.6 12.2Z"/><circle cx="12" cy="12.1" r="3.1" fill="currentColor"/>', INK),
+    "eye_faded": ('<path d="M2.6 12.2C6 6.9 9 5.6 12.1 5.6C15.4 5.6 18.4 7.2 21.4 12.1C18.2 16.9 15.2 18.4 12 18.4C8.8 18.4 5.6 16.8 2.6 12.2Z" stroke-dasharray="2.6 3.4"/><circle cx="12" cy="12.1" r="3.1"/>', INK),
     "eye_shut": ('<path d="M2.8 9.6C6 13.6 9 14.9 12 14.9C15.2 14.9 18.2 13.4 21.2 9.5"/><path d="M5.6 13.3L3.6 16.2M12 15.2V18.8M18.4 13.2L20.5 16"/>', INK),
     "plus": ('<path d="M12 4.6L12.1 19.4M4.6 12.1L19.4 11.9"/>', INK),
     "lock": ('<rect x="5" y="11" width="14" height="10"/><path d="M8 11V8C8 3 16 3 16 8V11"/>', INK),

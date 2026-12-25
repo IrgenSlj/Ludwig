@@ -76,6 +76,21 @@ fn what_lies_on_a_hidden_layer_is_seen_in_no_style() {
 }
 
 #[test]
+fn what_lies_on_a_faded_layer_is_seen_thin_and_hides_no_line_behind_it() {
+    let mut book = columns();
+    let (id, name) = (LayerId("guide".into()), "Guide".to_owned());
+    let mut def = book.part(&pid("columns")).unwrap().def.clone();
+    def.places.about(PlaceId(1)).unwrap().layer = Some(id.clone());
+    let faded = LayerDef { faded: true, ..LayerDef::new(name) };
+    let edits = vec![Edit::AddLayer { id, def: faded }, Edit::SetPart { id: pid("columns"), def }];
+    commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
+    let tones = tones(&book, "columns", &Dress { style: Style::Paper, by: Fact::Material, figures: false });
+    assert!(
+        tones.iter().enumerate().all(|(i, t)| (t.cover, t.hides) == if i == 1 { (0.3, false) } else { (1.0, true) })
+    );
+}
+
+#[test]
 fn a_dress_is_kept_in_few_words() {
     for (dress, text) in [
         (Dress::default(), r#"{"style":"paper"}"#),

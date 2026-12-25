@@ -66,6 +66,9 @@ const SMOKE: Tone = Tone { colour: Colour(0x7f_8a94), cover: 0.05, hides: true }
 /// Of what lies on a hidden layer: less than none, for a style may show a face by its edges alone.
 const UNSEEN: Tone = Tone { colour: WHITE, cover: -1.0, hides: false };
 
+/// How much of a part is there that lies on a faded layer.
+const FADED: f32 = 0.3;
+
 /// The colours of elements, one for each kind of part: soft, and next to each other as unlike as soft ones go.
 const SOFT: [Colour; 12] = [
     Colour(0xc4_d8f2),
@@ -110,7 +113,9 @@ impl Dress {
                 solid(key.iter().find(|(of, _)| Some(of) == said.as_ref()).map_or(PAPER, |(_, colour)| *colour))
             }
         };
-        part.def.places.iter().map(tone).collect()
+        let faded = |place: &PartPlace| part.on_layer(book, place).is_some_and(|l| l.def.faded);
+        let thin = |t: Tone| Tone { cover: t.cover * FADED, hides: false, ..t };
+        part.def.places.iter().map(|p| if faded(p) { thin(tone(p)) } else { tone(p) }).collect()
     }
 
     /// What the parts say of the fact the colours go by, each with its colour, in the order it is first said: so a part

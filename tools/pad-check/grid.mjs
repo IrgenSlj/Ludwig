@@ -201,7 +201,7 @@ const two = async (tab) => {
   const names = () => JSON.parse(window.pad.pad.book()).grids.filter((g) => !g.meta.deleted).map((g) => g.name ?? 'Grid').join();
   await until(tab, names, (n) => n === 'Grid,Barn', 'grid: a name is typed for that one alone');
   if (process.env.SHOT) await inked(tab, 'two');
-  check((await on(tab, () => document.querySelector('#grid select').selectedOptions[0].textContent)) === 'Barn', 'grid: its own window goes along with what is chosen');
+  await until(tab, () => document.querySelector('#grid select').selectedOptions[0].textContent, (n) => n === 'Barn', 'grid: its own window goes along with what is chosen');
   await press(tab, 'Look');
   await press(tab, 'Delete');
   const said = () => document.getElementById('grid').textContent;

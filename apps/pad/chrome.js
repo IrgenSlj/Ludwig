@@ -18,7 +18,8 @@ import { Modes } from './modes.js';
 import { ModeSets } from './modesets.js';
 import { Values } from './values.js';
 import { Import } from './import.js';
-import { Layers } from './layers.js';
+import { Drawings } from './drawings.js';
+import { LayerWindow } from './layerwindow.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
 import { FileMenu } from './file.js';
@@ -82,7 +83,7 @@ export class Chrome {
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
-    this.layers = new Layers($('#layers'), send, screen, on.ludwig);
+    this.drawings = new Drawings($('#drawings'), send, screen, on.ludwig);
     this.calibrate = new Calibrate($('#calibrate'), send);
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
@@ -98,8 +99,9 @@ export class Chrome {
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
     if (on.ludwig) {
       this.sift = new Sift(side, send);
-      document.body.style.setProperty('--more-keys', '1'); // the grid's, at the foot
+      document.body.style.setProperty('--more-keys', '2'); // the grid's and the layers', at the foot
       this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
+      this.layers = new LayerWindow(side, send, () => pad.onLayers());
     }
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
@@ -125,8 +127,10 @@ export class Chrome {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    const layers = plain('layers', 'Layers: paper, trace and Screen', () => this.layers.toggle(layers));
-    layers.setAttribute('aria-haspopup', 'dialog');
+    const title = this.layers ? 'Drawings: plans, sheets, blocks and traces' : 'Layers: paper, trace and Screen';
+    const drawings = plain(this.layers ? 'figure' : 'layers', title, () => this.drawings.toggle(drawings));
+    drawings.id = 'drawings-key';
+    drawings.setAttribute('aria-haspopup', 'dialog');
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
     const act = (id, cmd) => () => {
       if (cmd && cmd !== 'zoom_window') return this.on.act(cmd);
@@ -146,8 +150,8 @@ export class Chrome {
           );
     bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), fit: () => this.on.act('zoom_fit'), send: this.on.steer,
       gap: () => this.state?.tap_gap_ms ?? 500 });
-    for (const k of [layers, this.zoom]) k.classList.add('flat'); // they show the drawing's own state, which 3D has none of
-    this.el.foot.append(this.redo, this.undo, ...(this.grid ? [this.grid.key] : []), layers, this.zoom);
+    for (const k of [drawings, this.zoom]) k.classList.add('flat'); // they show the drawing's own state, which 3D has none of
+    this.el.foot.append(this.redo, this.undo, ...(this.layers ? [this.grid.key, this.layers.key] : []), drawings, this.zoom);
     if (!host) return;
     // The close key keeps the very bottom, under the rail, however the rail wraps.
     const shut = plain('close', `Close: back to ${host}`, close);
@@ -167,7 +171,7 @@ export class Chrome {
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.fits.close() || this.import.close() || this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
+    return this.fits.close() || this.import.close() || this.column.close() || this.layers?.close() || this.drawings.settings.close() || this.drawings.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   /** The switch of the modes stands beside the tools, and stays there as the value keys come and go: where a short window
@@ -195,7 +199,8 @@ export class Chrome {
     if (s.launch && !this.launchKey) this.launcher(s.launch);
     this.values.render(s);
     this.besides();
-    this.layers.render(s);
+    this.drawings.render(s);
+    this.layers?.render(s);
     this.settings.render(s);
     this.agent.render(s);
     const say = words(s);

@@ -169,7 +169,7 @@ impl Laser {
         let ids = under(cx, p);
         let (book, sheet) = (cx.book, cx.book.sheet(cx.sheet)?);
         let all: Vec<&Item> =
-            ids.iter().filter_map(|id| sheet.item(id)).filter(|i| takes(i, self.burn()) && !book.hides(i)).collect();
+            ids.iter().filter_map(|id| sheet.item(id)).filter(|i| takes(i, self.burn()) && !book.passes(i)).collect();
         all.iter().find(|i| !matches!(i.body, Body::Hatch(_))).or(all.first()).copied()
     }
 

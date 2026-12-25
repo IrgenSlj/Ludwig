@@ -402,7 +402,7 @@ impl View {
         let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - NEAR));
         let mut best: Option<(f64, Pick)> = None;
         for (id, placed) in parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?))) {
-            for Stood { id: place, at: stands, .. } in placed.seen() {
+            for Stood { id: place, at: stands, .. } in placed.taken() {
                 let own = stands.basis().transpose();
                 let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach };
                 let Some((height, face)) = line.meets(&placed.shape) else { continue };

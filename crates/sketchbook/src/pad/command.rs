@@ -91,6 +91,10 @@ pub enum Command {
     Sift(Kept),
     /// Lights what a step would choose, for the pointer on it; without steps nothing.
     Preview(Option<Kept>),
+    /// Lights what lies on these layers, for the pointer on their row.
+    LightOn {
+        layers: Vec<String>,
+    },
     /// A click of the right button in a 3D view, screen px, over this solid; with no place, the keys it opened go.
     Aside {
         at: Option<Point2>,
@@ -241,18 +245,22 @@ pub enum Command {
     NewLayer {
         name: String,
     },
-    /// Give a layer another name, kind or look; show, hide, lock or unlock it.
+    /// Give layers another name, kind or look; show, fade, hide, lock or unlock them, or put them in a system.
     SetLayer {
-        layer: String,
+        layers: Vec<String>,
         change: Relayer,
     },
-    /// Its items stay as they look.
+    /// All that lies on them goes too.
     DeleteLayer {
-        layer: String,
+        layers: Vec<String>,
     },
-    /// Leave a layer out of the selected view, or show it there again.
+    /// Choose all that lies on these layers, in what is worked on.
+    ChooseOn {
+        layers: Vec<String>,
+    },
+    /// Leave layers out of the selected view, or show them there again.
     LeaveOut {
-        layer: String,
+        layers: Vec<String>,
         out: bool,
     },
     /// Hide every other layer, or bring them back as they were where one is alone.
@@ -456,6 +464,7 @@ impl Pad {
             | Command::Aside { .. }
             | Command::Sift(_)
             | Command::Preview(_)
+            | Command::LightOn { .. }
             | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
@@ -504,6 +513,7 @@ impl Pad {
             | Command::NewLayer { .. }
             | Command::SetLayer { .. }
             | Command::DeleteLayer { .. }
+            | Command::ChooseOn { .. }
             | Command::LeaveOut { .. }
             | Command::LayerAlone { .. }
             | Command::PickLayer { .. }
@@ -568,6 +578,7 @@ impl Pad {
             Command::Aside { at, on } if LUDWIG => self.aside_at(at, on)?,
             Command::Sift(steps) if LUDWIG => self.sift(steps)?,
             Command::Preview(steps) if LUDWIG => self.preview(steps),
+            Command::LightOn { layers } if LUDWIG => self.light_on(&layers),
             Command::Sight(sight) if LUDWIG => self.sighted(&sight),
             // The pad alone has no 3D and chooses nothing by what it is.
             _ if !LUDWIG => {}
@@ -652,9 +663,10 @@ impl Pad {
                 self.title_sheet(&sheet, title)?;
             }
             Command::NewLayer { name } => self.new_layer(name)?,
-            Command::SetLayer { layer, change } => self.set_layer(&layer, change)?,
-            Command::DeleteLayer { layer } => self.delete_layer(&layer)?,
-            Command::LeaveOut { layer, out } => self.leave_out(&layer, out)?,
+            Command::SetLayer { layers, change } => self.set_layers(&layers, &change)?,
+            Command::DeleteLayer { layers } => self.delete_layers(&layers)?,
+            Command::ChooseOn { layers } => self.choose_on(&layers)?,
+            Command::LeaveOut { layers, out } => self.leave_out(&layers, out)?,
             Command::LayerAlone { layer } => self.layer_alone(&layer)?,
             Command::PickLayer { layer } => self.pick_layer(layer)?,
             Command::Row { id, sheet, args } => self.run_row(&id, &sheet, &args)?,

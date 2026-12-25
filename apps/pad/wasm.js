@@ -269,6 +269,11 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_grid(which))));
   }
 
+  /** The drafting module only: how much lies on each layer, and last on none. */
+  onLayers() {
+    return JSON.parse(dec.decode(this.bytes(this.x.pad_on_layers())));
+  }
+
   /** The drafting module only: cuts the sections again, now that the 3D module has come; returns effect bits. */
   follow() {
     return this.x.pad_follow();

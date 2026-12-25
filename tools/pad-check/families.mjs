@@ -52,9 +52,9 @@ try {
     window.plan = plan;
   });
   const open = async () => {
-    await on(tab, () => document.querySelector('#foot [title^=Layers]').click());
-    await until(tab, () => document.querySelector('#layers .sheet.on .name')?.textContent, (n) => n === 'Door', 'the block is the sheet drawn on');
-    await on(tab, () => document.querySelector('#layers .sheet.on .edit').click());
+    await on(tab, () => document.querySelector('#drawings-key').click());
+    await until(tab, () => document.querySelector('#drawings .sheet.on .name')?.textContent, (n) => n === 'Door', 'the block is the sheet drawn on');
+    await on(tab, () => document.querySelector('#drawings .sheet.on .edit').click());
   };
   await open();
   await press(tab, 'Name a value');
@@ -76,7 +76,7 @@ try {
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-block.png`, Buffer.from(await tab.shot(), 'base64'));
 
   // The windows close, as they lie over the door.
-  await on(tab, () => document.querySelector('#foot [title^=Layers]').click());
+  await on(tab, () => document.querySelector('#drawings-key').click());
   await on(tab, () => {
     window.pad.send({ do: 'select', sheet: window.plan });
     window.pad.send({ do: 'run', id: 'zoom_fit' });

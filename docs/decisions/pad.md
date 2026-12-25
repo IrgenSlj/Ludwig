@@ -143,7 +143,7 @@ drew like a primary one before; no requested gesture used it). On a short window
 - **Status:** accepted (owner, R7: "an opacity slider in the layers window", "a button EDIT that opens up the sheet
   artboard settings window", "the paper edges and corners become adjustable and the whole paper movable by click
   and drag", "a pop up windows design template"). Built in the sketchbook (`SheetHead.opacity`, `tool/framer.rs`,
-  `scene::Framing`), `ops` (`shared::EDIT_PAPER`) and `apps/pad/popup.js`, `layers.js`, `sheet.js`.
+  `scene::Framing`), `ops` (`shared::EDIT_PAPER`) and `apps/pad/popup.js`, `drawings.js`, `sheet.js`.
 - **Decision:**
   - A sheet's opacity (0.1 to 1, stored only when not 1) is its own value, set with hidden and locked in one
     `SheetState` edit. It is not the veil: the veil washes the sheets below, opacity fades the sheet itself. A sheet

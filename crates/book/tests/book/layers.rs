@@ -38,8 +38,7 @@ fn walls() -> LayerDef {
         weight: 50,
         dash: Dash::Dashed,
         colour: Some(RED),
-        hidden: false,
-        locked: false,
+        ..LayerDef::new(String::new())
     }
 }
 
@@ -146,10 +145,31 @@ fn leaving_a_layer_or_losing_it_changes_nothing_on_the_drawing() {
 }
 
 #[test]
+fn a_faded_layer_is_drawn_thin_wherever_it_is_shown_and_no_hand_takes_it() {
+    let (mut book, mut h) = scene();
+    let inks = |book: &Book, sheet: &str, id: &str| -> Vec<u32> {
+        Derived::of(book, item(book, sheet, id)).parts.iter().map(|p| p.colour.0 & 0xff).collect()
+    };
+    let (full, viewed) = (inks(&book, "plan", "a"), inks(&book, "page", "view"));
+    assert!(full.iter().chain(&viewed).all(|a| *a == 255));
+    let bounds = Derived::of(&book, item(&book, "plan", "a")).bounds;
+    assert_eq!(taken(&book), 2);
+    commit(&mut book, &mut h, vec![set(LayerDef { faded: true, ..walls() })], st(2)).unwrap();
+    assert!(inks(&book, "plan", "a").iter().all(|a| *a == 77), "30 % of its ink");
+    assert!(inks(&book, "page", "view").contains(&77), "on paper too");
+    assert_eq!(Derived::of(&book, item(&book, "plan", "a")).bounds, bounds, "it is still there");
+    assert_eq!(taken(&book), 1);
+}
+
+/// How many items of the plan a lasso about all of it takes.
+fn taken(book: &Book) -> usize {
+    let ring = [(-10.0, -10.0), (1010.0, -10.0), (1010.0, 510.0), (-10.0, 510.0)].map(|(x, y)| Point2::new(x, y));
+    lasso(book, book.sheet(&plan()).unwrap(), &ring, Take::Inside).len()
+}
+
+#[test]
 fn a_hidden_layer_is_neither_seen_nor_picked_and_its_views_still_show_it() {
     let (mut book, mut h) = scene();
-    let around = [(-10.0, -10.0), (1010.0, -10.0), (1010.0, 510.0), (-10.0, 510.0)].map(|(x, y)| Point2::new(x, y));
-    let taken = |book: &Book| lasso(book, book.sheet(&plan()).unwrap(), &around, Take::Inside).len();
     assert_eq!((taken(&book), seen(&book)), (2, 2));
     commit(&mut book, &mut h, vec![set(LayerDef { hidden: true, ..walls() })], st(2)).unwrap();
     let hidden = Derived::of(&book, item(&book, "plan", "a"));
@@ -266,6 +286,11 @@ fn a_changed_layer_reaches_the_sheets_that_look_different() {
     assert_eq!(reached(&book, set(LayerDef { colour: None, ..walls() }), &page), [plan()]);
     assert_eq!(reached(&book, set(LayerDef { hidden: true, ..walls() }), &plan()), [], "a page keeps its own choice");
     assert_eq!(reached(&book, set(LayerDef { hidden: true, ..walls() }), &page), [plan()]);
+    assert_eq!(
+        reached(&book, set(LayerDef { faded: true, ..walls() }), &plan()),
+        std::slice::from_ref(&page),
+        "thin on paper too"
+    );
     assert_eq!(reached(&book, set(LayerDef { name: "Outer walls".into(), ..walls() }), &page), []);
     let (mut book, mut h) = scene();
     let leave = Edit::LeaveOut { sheet: page.clone(), id: iid("view"), without: vec![lid("walls")] };

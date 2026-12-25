@@ -37,13 +37,16 @@ impl Derived {
         let drawn = book.dressed(item, print);
         let shape = if book.hides(item) { Shape::Seen(Vec::new()) } else { Shape::of(book, &drawn) };
         let bounds = shape.bounds();
-        let parts = match (&item.body, &shape) {
+        let mut parts = match (&item.body, &shape) {
             _ if book.hides(item) => Vec::new(),
             (Body::View(view), _) => placed::parts(book, print, view, item.place, drawn.pen(), None),
             (_, Shape::Line(nodes)) => paint::item(&drawn, nodes),
             (_, Shape::Stretches(all)) => paint::stretches(all, drawn.pen()),
             _ => paint::item(&drawn, &[]),
         };
+        if book.fades(item) {
+            paint::faint(&mut parts);
+        }
         Self {
             version: item.meta.version,
             nonce: item.meta.nonce,

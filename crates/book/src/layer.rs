@@ -4,7 +4,7 @@
 use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::media;
-use crate::model::{Body, Book, Item, Meta};
+use crate::model::{Body, Book, Item, ItemId, Meta, SheetId};
 use crate::pen::{Colour, Dash, Medium, Pen, Size};
 use crate::placed::PAPER;
 use crate::prints::Print;
@@ -63,8 +63,12 @@ pub struct LayerDef {
     pub colour: Option<Colour>,
     /// Not shown where it is drawn. A placed view keeps its own list of what it leaves out.
     pub hidden: bool,
+    /// Drawn thin, as a guide: a hand goes past it. A page prints it as it is.
+    pub faded: bool,
     /// Shown, but its items do not change.
     pub locked: bool,
+    /// The system it is listed under, by the name a person gave it; a system is there while a layer is in it.
+    pub system: Option<String>,
 }
 
 /// A layer, versioned as a sheet or an item is.
@@ -106,7 +110,17 @@ impl LayerDef {
 
     /// A layer that says nothing of itself yet: a fine solid line in the medium's colour.
     pub fn new(name: String) -> Self {
-        Self { name, kind: None, weight: Self::USUAL, dash: Dash::Solid, colour: None, hidden: false, locked: false }
+        Self {
+            name,
+            kind: None,
+            weight: Self::USUAL,
+            dash: Dash::Solid,
+            colour: None,
+            hidden: false,
+            faded: false,
+            locked: false,
+            system: None,
+        }
     }
 
     /// The heaviest line a layer gives, in hundredths of a mm: the heaviest an exchanged drawing can say.
@@ -115,6 +129,9 @@ impl LayerDef {
     pub(crate) fn check(&self) -> Result<(), EditError> {
         if self.name.trim().is_empty() {
             return Err(EditError::Invalid("a layer needs a name"));
+        }
+        if self.system.as_ref().is_some_and(|s| s.trim().is_empty()) {
+            return Err(EditError::Invalid("a system needs a name"));
         }
         if !(1..=Self::HEAVIEST).contains(&self.weight) {
             return Err(EditError::Invalid("a layer's line weight is from 0.01 to 2.11 mm"));
@@ -130,7 +147,14 @@ impl LayerDef {
             .field_if(!self.dash.is_solid(), "dash", &self.dash)
             .field_if(self.colour.is_some(), "colour", &self.colour)
             .field_if(self.hidden, "hidden", &self.hidden)
-            .field_if(self.locked, "locked", &self.locked);
+            .field_if(self.faded, "faded", &self.faded)
+            .field_if(self.locked, "locked", &self.locked)
+            .field_if(self.system.is_some(), "system", &self.system);
+    }
+
+    /// Whether a hand goes past what lies on it: it is hidden, or faded.
+    pub fn passed(&self) -> bool {
+        self.hidden || self.faded
     }
 
     /// The size of a nib of `medium` that draws a line of this weight, as near as a nib goes.
@@ -241,6 +265,33 @@ impl Book {
         self.layer_of(item).is_some_and(|l| l.def.hidden)
     }
 
+    /// Whether an item's layer has it drawn thin, as a guide.
+    pub fn fades(&self, item: &Item) -> bool {
+        self.layer_of(item).is_some_and(|l| l.def.faded)
+    }
+
+    /// Whether a hand goes past an item: its layer is hidden or faded.
+    pub fn passes(&self, item: &Item) -> bool {
+        self.layer_of(item).is_some_and(|l| l.def.passed())
+    }
+
+    /// What lies on a layer, on every sheet, but for an outline whose solid was laid on another one and needs it still.
+    pub fn lying_on(&self, id: &LayerId) -> Vec<(SheetId, ItemId)> {
+        let needed = |sheet: &SheetId, item: &Item| {
+            self.parts.iter().any(|p| {
+                let of_it = p.def.of == *sheet && p.def.outline.0 == item.meta.id && !p.meta.deleted;
+                of_it && p.def.places.iter().any(|at| p.on_layer(self, at).is_some_and(|l| l.id() != *id))
+            })
+        };
+        let mut all = Vec::new();
+        for sheet in self.sheets.iter().filter(|s| !s.head.meta.deleted) {
+            let of = sheet.id();
+            let on = sheet.live().filter(|i| i.on.as_ref().is_some_and(|on| on.layer == *id) && !needed(&of, i));
+            all.extend(on.map(|i| (of.clone(), ItemId(i.meta.id.clone()))));
+        }
+        all
+    }
+
     /// What of `pen` is an item's own when it is drawn with it: what its layer would draw otherwise.
     pub(crate) fn own(&self, item: &Item, pen: Pen) -> Own {
         self.under(item).map_or_else(Own::default, |l| l.def.own(&item.body, pen))
@@ -293,7 +344,9 @@ impl FromJson for LayerDef {
             dash: f.or("dash", Dash::Solid)?,
             colour: f.opt("colour")?,
             hidden: f.or("hidden", false)?,
+            faded: f.or("faded", false)?,
             locked: f.or("locked", false)?,
+            system: f.opt("system")?,
         })
     }
 }

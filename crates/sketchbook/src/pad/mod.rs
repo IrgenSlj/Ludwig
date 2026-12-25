@@ -452,7 +452,6 @@ impl Pad {
         self.note_view(false);
         self.sync_desk();
         self.show_proposal();
-        self.show_faint();
         let busy = self.tool.busy();
         if (!busy || self.changed.book) && self.tune.is_none() {
             let mut cx = cx!(self, self.entry);

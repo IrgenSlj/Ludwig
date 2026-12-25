@@ -56,8 +56,8 @@ By hand its steps go the way the pointer lies, and on that way until the pointer
 
 **The layer commands** go by pointing: what is picked tells the layer, or its name is typed. With something picked they work at once; else they
 ask, each click adds, and Enter goes on. Layer alone (`LI`) hides the others, and the same again brings back what it changed, but for
-what was changed since; `LF` has the others faint and locked instead, on the drawing. Hide (`LH`), Lock (`LK`), Work on (`LW`) and Put on layer (`LP`) do
-one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the list of layers has Alone and Show all.
+what was changed since; `LF` has the others faded instead: thin, on paper too, and no hand takes them. Hide (`LH`), Lock (`LK`), Work on (`LW`) and Put on layer (`LP`) do
+one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the window of the layers has Only this and Show all.
 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter and the space bar repeat the last command.
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. In the pad alone a click at rest starts the last command at once. Held, it brings the value keys to the pointer.

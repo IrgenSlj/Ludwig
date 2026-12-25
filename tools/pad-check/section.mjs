@@ -143,7 +143,7 @@ try {
 
   // The key in the sheet's settings lays the page's view out: 1:5 is the largest scale at which it fits.
   await on(tab, send, { do: 'select', sheet: await on(tab, () => window.pad.pad.chrome().sheets.find((s) => s.name === 'Sheet 1').id) });
-  await on(tab, () => document.querySelector('#layers.on') || document.querySelector('#foot [title^=Layers]').click());
+  await on(tab, () => document.querySelector('#drawings.on') || document.querySelector('#drawings-key').click());
   const inHand = () => document.querySelector('.sheet:not(.layer).on')?.textContent ?? '';
   await until(tab, inHand, (t) => t.includes('Sheet 1'), 'section: the sheet is listed');
   await on(tab, () => document.querySelector('.sheet:not(.layer).on .edit').click());

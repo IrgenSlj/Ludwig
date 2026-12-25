@@ -22,6 +22,10 @@ pub(crate) const HIDDEN: Field = (
     "hidden",
     r#"{"type":"boolean","description":"Not shown where it is drawn.","for":{"layer":"With view: that view leaves it out."}}"#,
 );
+pub(crate) const FADED: Field =
+    ("faded", r#"{"type":"boolean","description":"Drawn thin, as a guide; no hand takes it."}"#);
+pub(crate) const SYSTEM: Field =
+    ("system", r#"{"type":"string","description":"The system it is listed under, as Structure; empty for none."}"#);
 pub(crate) const LOCKED: Field =
     ("locked", r#"{"type":"boolean","description":"Shown, but nothing on it can change."}"#);
 pub(crate) const OTHERS: Field = (

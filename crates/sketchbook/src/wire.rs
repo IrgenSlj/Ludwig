@@ -524,6 +524,12 @@ impl Bridge {
         self.put(text.as_bytes())
     }
 
+    /// Writes how much lies on each layer ([`Pad::held_by_layers`]); returns the length.
+    pub fn on_layers(&mut self) -> u32 {
+        let text = json::to_string(&self.pad.held_by_layers());
+        self.put(text.as_bytes())
+    }
+
     /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
     /// `None` while nobody can answer. Points to look at follow the book on a line of their own.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {

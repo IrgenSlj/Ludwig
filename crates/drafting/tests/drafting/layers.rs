@@ -16,7 +16,7 @@ const RED: Colour = Colour(0xc0_2020);
 
 fn walls() -> LayerDef {
     let (name, colour) = ("Walls".into(), Some(RED));
-    LayerDef { name, kind: None, weight: 50, dash: Dash::Dashed, colour, hidden: false, locked: false }
+    LayerDef { weight: 50, dash: Dash::Dashed, colour, ..LayerDef::new(name) }
 }
 
 fn id() -> LayerId {

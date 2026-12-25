@@ -48,7 +48,7 @@ impl View {
         let mut points: Vec<(f64, Caught)> = Vec::new();
         let mut along: Vec<(f64, Caught)> = Vec::new();
         for placed @ Placed { shape, .. } in parts.iter().filter_map(|(_, made)| made.as_ref().ok()) {
-            for Stood { at: stands, .. } in placed.seen().filter(|s| self.near(shape, &s.at, at, px)) {
+            for Stood { at: stands, .. } in placed.taken().filter(|s| self.near(shape, &s.at, at, px)) {
                 for edge in &shape.edges {
                     let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
                     let mut put = |what, p: [f64; 3]| {

@@ -333,7 +333,7 @@ fn named(row: &str) -> Result<Row, String> {
 /// The lines that `2-8` names, with dashes of either length.
 fn run(def: &GridDef, name: &str) -> Option<(Row, Range<usize>)> {
     let dash = |(_, c): &(usize, char)| matches!(c, '-' | '\u{2013}');
-    let split = |(at, c): (usize, char)| def.run(&name[..at], &name[at + c.len_utf8()..]);
+    let split = |(at, c): (usize, char)| def.run(name.get(..at)?, name.get(at + c.len_utf8()..)?);
     name.char_indices().filter(dash).find_map(split)
 }
 

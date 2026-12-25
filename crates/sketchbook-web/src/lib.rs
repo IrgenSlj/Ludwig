@@ -211,6 +211,14 @@ pub extern "C" fn pad_grid(which: u32) -> u32 {
     with(|b| b.grid(which as usize))
 }
 
+/// How much lies on each layer (`Bridge::on_layers`), as JSON in the buffer.
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_on_layers() -> u32 {
+    with(|b| b.on_layers())
+}
+
 /// Cuts the sections again (`Bridge::follow`): the 3D module has come.
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

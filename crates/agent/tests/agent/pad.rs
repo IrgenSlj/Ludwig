@@ -378,7 +378,7 @@ fn a_call_draws_on_a_layer_and_the_lists_name_it() {
         // What the hand changes of a layer is told by its name.
         let id = row["id"].as_str().unwrap().to_owned();
         let change = Relayer { hidden: Some(true), ..Relayer::default() };
-        doc.pad().command(Command::SetLayer { layer: id, change }).unwrap();
+        doc.pad().command(Command::SetLayer { layers: vec![id], change }).unwrap();
         let now = doc.inspect(Query::Items { offset: 0 }).unwrap().record;
         assert_eq!(now["since"]["layers"], json!(["Walls"]));
     });

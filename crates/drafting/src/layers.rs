@@ -26,7 +26,9 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::DASH,
         fields::COLOUR,
         fields::HIDDEN,
+        fields::FADED,
         fields::LOCKED,
+        fields::SYSTEM,
         fields::OTHERS,
         fields::ITEMS,
         fields::VIEW,
@@ -34,10 +36,10 @@ pub(crate) const COMMAND: Command = Command::new(
     ],
 );
 
-/// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "locked", "name", "items": [ids]}` makes the layer or
+/// `{"layer": "Walls", "kind", "weight", "dash", "colour", "hidden", "faded", "locked", "system", "name", "items": [ids]}` makes the layer or
 /// changes what is given of it, then lays the items on it in its look; `"layer": null` takes them off theirs.
 /// `"others": "hide"` hides all but it, and `"show"` shows and unlocks them.
-/// `{"layer", "view": id, "hidden"}` is for that view alone. `{"layer", "remove": true}` removes it.
+/// `{"layer", "view": id, "hidden"}` is for that view alone. `{"layer", "remove": true}` removes it, with what lies on it.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no layers".into());
@@ -62,8 +64,15 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return match view {
             Some(view) if !remove && items.is_empty() && others.is_none() => leave_out(id, &def, view, change, cx),
             None if plain && items.is_empty() => {
-                cx.notes.push(format!("{} goes, and what lies on it stays as it looks", def.name));
-                Ok(vec![Edit::DeleteLayer { id }])
+                let mut edits: Vec<Edit> =
+                    cx.book.lying_on(&id).into_iter().map(|(sheet, id)| Edit::Delete { sheet, id }).collect();
+                cx.notes.push(match edits.len() {
+                    0 => format!("{} goes; nothing lies on it", def.name),
+                    1 => format!("{} goes, and the one thing on it", def.name),
+                    n => format!("{} goes, and the {n} things on it", def.name),
+                });
+                edits.push(Edit::DeleteLayer { id });
+                Ok(edits)
             }
             _ => Err("`view` and `remove` are given alone with `layer`, a view with `hidden`".into()),
         };
@@ -103,7 +112,7 @@ fn set_others(but: &LayerId, others: &str, cx: &mut Cx) -> Result<Vec<Edit>, Str
         _ => return Err("`others`: \"hide\" or \"show\"".into()),
     };
     let set = |l: &Layer| {
-        let def = LayerDef { hidden: hide, locked: hide && l.def.locked, ..l.def.clone() };
+        let def = LayerDef { hidden: hide, faded: hide && l.def.faded, locked: hide && l.def.locked, ..l.def.clone() };
         (l.id() != *but && def != l.def).then(|| Edit::SetLayer { id: l.id(), def })
     };
     let edits: Vec<Edit> = cx.book.live_layers().filter_map(set).collect();
@@ -145,6 +154,8 @@ fn told(def: &LayerDef) -> String {
     said.push(mm(def.weight));
     said.push(def.dash.said());
     said.extend(def.colour.map(|c| c.to_string()));
-    said.extend([(def.hidden, "hidden"), (def.locked, "locked")].iter().filter(|s| s.0).map(|s| s.1.to_owned()));
+    let states = [(def.hidden, "hidden"), (def.faded, "faded"), (def.locked, "locked")];
+    said.extend(states.iter().filter(|s| s.0).map(|s| s.1.to_owned()));
+    said.extend(def.system.iter().map(|s| format!("in {s}")));
     format!("{}: {}", def.name, said.join(", "))
 }

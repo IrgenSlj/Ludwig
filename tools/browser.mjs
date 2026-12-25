@@ -23,7 +23,7 @@ const runs = (c, flag) => c && spawnSync(c, [flag]).status === 0;
 
 /** The keys with names, by the number a browser knows them by, and the character they type. */
 const KEYS = {
-  Tab: [9], Enter: [13, '\r'], Escape: [27], Backspace: [8], Delete: [46], ' ': [32, ' '], ArrowUp: [38], ArrowDown: [40], PageUp: [33], PageDown: [34],
+  Tab: [9], Enter: [13, '\r'], Escape: [27], Backspace: [8], Delete: [46], ' ': [32, ' '], ArrowUp: [38], ArrowDown: [40], ArrowLeft: [37], ArrowRight: [39], PageUp: [33], PageDown: [34],
 };
 
 /** Starts a browser with a profile of its own: `path`, `tab(url)`, `thrown`, every error that a page threw and nobody caught,

@@ -600,7 +600,7 @@ pub(crate) fn within(cx: &mut Cx, p: Point2, reach: f64) -> Vec<ItemId> {
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
     let probe = ludwig_book::hit::Bounds { min: p, max: p };
     let mut met = Vec::new();
-    for item in sheet.live().rev() {
+    for item in sheet.live().rev().filter(|i| !cx.book.passes(i)) {
         let d = cx.cache.get(cx.book, cx.sheet, item);
         if !d.bounds.is_some_and(|b| b.grow(reach).contains(&probe)) || !d.shape.touches(p, reach) {
             continue;

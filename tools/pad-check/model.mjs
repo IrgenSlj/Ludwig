@@ -7,15 +7,15 @@ import { on, ready, served, wait } from './page.mjs';
 const { url, browser, close } = await served();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const send = (cmd) => window.pad.send(cmd);
-const press = (text) => [...document.querySelectorAll('#layers button')].find((b) => b.textContent === text).click();
+const press = (text) => [...document.querySelectorAll('#drawings button')].find((b) => b.textContent === text).click();
 const step = (name, title) => {
-  const row = [...document.querySelectorAll('#layers .sheet')].find((r) => r.querySelector('.name').textContent === name);
+  const row = [...document.querySelectorAll('#drawings .sheet')].find((r) => r.querySelector('.name').textContent === name);
   row.querySelector(`[title="${title}"]`).click();
 };
 /** Each list of sheets that shows in the open panel with its heading, top row first; the layers are in `strata.mjs`. */
 const lists = () => {
-  if (!document.querySelector('#layers.on')) document.querySelector('#foot [title^=Layers]').click();
-  return [...document.querySelectorAll('#layers .list:not(.strata)')].filter((l) => l.offsetParent).map((l) => [l.ariaLabel, [...l.querySelectorAll('.name')].map((n) => n.textContent)]);
+  if (!document.querySelector('#drawings.on')) document.querySelector('#drawings-key').click();
+  return [...document.querySelectorAll('#drawings .list')].filter((l) => l.offsetParent).map((l) => [l.ariaLabel, [...l.querySelectorAll('.name')].map((n) => n.textContent)]);
 };
 /** Asks until the lists are `want`, for the page answers at its next frame; then checks the last answer. */
 const expect = async (tab, want, what) => {

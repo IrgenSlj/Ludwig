@@ -92,7 +92,7 @@ impl Eraser {
         let tol = RUBBER_PX * cx.units_per_px;
         let Some(reach) = Bounds::of([a, b]).map(|r| r.grow(tol)) else { return };
         for item in sheet.live() {
-            if self.has(item) {
+            if self.has(item) || cx.book.passes(item) {
                 continue;
             }
             let d = cx.cache.get(cx.book, cx.sheet, item);

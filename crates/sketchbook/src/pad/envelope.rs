@@ -30,6 +30,7 @@ enum Verb {
     Again,
     Sift,
     Preview,
+    LightOn,
     Sight,
     Delete,
     Text,
@@ -68,6 +69,7 @@ enum Verb {
     NewLayer,
     SetLayer,
     DeleteLayer,
+    ChooseOn,
     PickLayer,
     LeaveOut,
     LayerAlone,
@@ -94,6 +96,7 @@ names!(Verb {
     Again: "again",
     Sift: "sift",
     Preview: "preview",
+    LightOn: "light_on",
     Sight: "sight",
     Delete: "delete",
     Text: "text",
@@ -132,6 +135,7 @@ names!(Verb {
     NewLayer: "new_layer",
     SetLayer: "set_layer",
     DeleteLayer: "delete_layer",
+    ChooseOn: "choose_on",
     PickLayer: "pick_layer",
     LeaveOut: "leave_out",
     LayerAlone: "layer_alone",
@@ -157,7 +161,9 @@ impl FromJson for Command {
             Verb::Cycle => Command::Cycle,
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
             // The pad alone has no 3D, and its module none of this.
-            Verb::Sight | Verb::Parts | Verb::Aside | Verb::Again | Verb::Sift | Verb::Preview if !LUDWIG => {
+            Verb::Sight | Verb::Parts | Verb::Aside | Verb::Again | Verb::Sift | Verb::Preview | Verb::LightOn
+                if !LUDWIG =>
+            {
                 return Err(Error::new("only Ludwig has 3D"));
             }
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
@@ -167,6 +173,7 @@ impl FromJson for Command {
             }
             Verb::Sift => Command::Sift(f.req("steps")?),
             Verb::Preview => Command::Preview(f.opt("steps")?),
+            Verb::LightOn => Command::LightOn { layers: f.or("layers", Vec::new())? },
             Verb::Sight => Command::Sight(Sighted::read(v)?),
             Verb::Delete => Command::Delete,
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },
@@ -213,9 +220,10 @@ impl FromJson for Command {
             Verb::MoveSheet => Command::MoveSheet { sheet: f.req("sheet")?, by: f.req("by")? },
             Verb::DeleteSheet => Command::DeleteSheet { sheet: f.req("sheet")? },
             Verb::NewLayer => Command::NewLayer { name: f.req("name")? },
-            Verb::SetLayer => Command::SetLayer { layer: f.req("layer")?, change: Relayer::read(&f)? },
-            Verb::DeleteLayer => Command::DeleteLayer { layer: f.req("layer")? },
-            Verb::LeaveOut => Command::LeaveOut { layer: f.req("layer")?, out: f.req("out")? },
+            Verb::SetLayer => Command::SetLayer { layers: layers(&f)?, change: Relayer::read(&f)? },
+            Verb::DeleteLayer => Command::DeleteLayer { layers: layers(&f)? },
+            Verb::ChooseOn => Command::ChooseOn { layers: layers(&f)? },
+            Verb::LeaveOut => Command::LeaveOut { layers: layers(&f)?, out: f.req("out")? },
             Verb::LayerAlone => Command::LayerAlone { layer: f.req("layer")? },
             Verb::PickLayer => Command::PickLayer { layer: f.opt("layer")? },
             Verb::Row => {
@@ -237,6 +245,11 @@ impl FromJson for Command {
             Verb::TouchPrint => Command::TouchPrint { x: f.req("x")?, y: f.req("y")? },
         })
     }
+}
+
+/// One `layer`, or several `layers` in one step.
+fn layers(f: &Fields) -> Result<Vec<String>, Error> {
+    f.opt("layers")?.map_or_else(|| Ok(vec![f.req("layer")?]), Ok)
 }
 
 fn style(f: &Fields) -> Result<Command, Error> {

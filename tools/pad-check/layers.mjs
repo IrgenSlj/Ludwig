@@ -1,0 +1,187 @@
+// The window of the project's layers, in a real browser (design system, `Layers`; R2b, V255): layers made, taken in hand, named,
+// given a look, faded, hidden and locked; put in systems by dragging; removed with what lies on them after a yes; left out of one
+// view. The sheets are in a window of their own, and the pad alone has no layers.
+
+import { check } from './common.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+const open = () => document.querySelector('#layers.on') || document.querySelector('#layers-key').click();
+/** Presses the key that says this, in the window or where `within` says, once the page shows what was done before. */
+const press = async (text, within = '#layers') => {
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  [...document.querySelectorAll(`${within} button`)].find((b) => b.offsetParent && (b.textContent.trim() === text || b.title.startsWith(text))).click();
+};
+/** Presses a key in the row of a layer or a system: its name, or the one whose class or name begins so. */
+const row = async (name, key = '.name') => {
+  for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+  [...document.querySelectorAll('#layers .layer')].find((r) => r.ariaLabel === name).querySelector(key).click();
+};
+const pick = (label, value) => {
+  const el = document.querySelector(`#layer-settings select[aria-label=${label}]`);
+  el.value = value;
+  el.dispatchEvent(new Event('change'));
+};
+const type = async (at, text) => {
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  const input = document.querySelector(at);
+  input.focus();
+  input.value = text;
+  input.blur();
+};
+/** The rows as they read: `▾Facade 1 of 2`, `*Glass 3`, the one in hand with a star. */
+const shown = () => [...document.querySelectorAll('#layers .layer')].map((r) => {
+  const name = r.querySelector('.name');
+  return `${r.classList.contains('on') ? '*' : ''}${name.textContent} ${r.querySelector('output').textContent}`;
+});
+const list = () => window.pad.pad.chrome().layers;
+const states = () => window.pad.pad.chrome().layers.list.map((l) => (l.hidden ? 'hidden' : l.faded ? 'faded' : 'shown'));
+const sub = () => document.querySelector('#layers .f-head span').textContent;
+const call = (id, args) => {
+  const { pad, send } = window.pad;
+  pad.commit(pad.call({ id, args }));
+  send({ do: 'cancel' });
+};
+/** Drags the row of one onto the row of another with the mouse. */
+const drag = async (tab, from, to) => {
+  const middle = async (name) => {
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    const r = [...document.querySelectorAll('#layers .layer')].find((x) => x.ariaLabel === name).querySelector('.name').getBoundingClientRect();
+    return [r.left + 12, r.top + r.height / 2];
+  };
+  const [a, b] = [await on(tab, middle, from), await on(tab, middle, to)];
+  await tab.drag(a, b);
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 900);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, open);
+  await until(tab, shown, (s) => s.join() === '*No layer –', 'layers: a new Ludwig draws on no layer');
+  check((await on(tab, () => document.querySelector('#layers .f-rows').textContent)).includes('Nothing is drawn yet.'), 'layers: and says that nothing is drawn');
+  await on(tab, press, 'A new layer');
+  await until(tab, () => document.activeElement.ariaLabel, (l) => l === 'Layer name', 'layers: a new layer waits for its name');
+  await on(tab, type, '#layers input', 'Walls');
+  await until(tab, shown, (s) => s.join() === 'No layer –,*Walls –', 'layers: it is in hand by that name');
+  // Its settings, from its colour.
+  await on(tab, row, 'Walls', 'button.ink');
+  await on(tab, () => document.querySelector('#layer-settings input[aria-label=Weight]').focus());
+  await tab.type('0.5');
+  await tab.key('Enter');
+  await until(tab, list, (l) => l.list[0].weight === 50, 'layers: its weight');
+  await on(tab, pick, 'Kind', 'wall');
+  await until(tab, list, (l) => l.list[0].kind === 'wall', 'layers: its kind');
+  await on(tab, () => document.querySelector('#layer-settings [title=Dashed]').click());
+  await until(tab, list, (l) => l.list[0].dash === 'dashed', 'layers: its line');
+  await on(tab, () => document.querySelectorAll('#layer-settings .stock')[2].click());
+  const colour = (await until(tab, list, (l) => l.list[0].colour !== null, 'layers: its colour')).list[0].colour;
+  await until(tab, () => document.querySelector('#layers .on .ink').getAttribute('style'), (c) => c === `--c:${colour}`, 'layers: the row shows it');
+  await on(tab, () => document.querySelector('#layer-settings [aria-label=Close]').click());
+
+  // The eye goes round in three steps, and the lock is one.
+  for (const step of ['faded', 'hidden', 'shown']) {
+    await on(tab, row, 'Walls', '.eye');
+    await until(tab, states, (s) => s.join() === step, `layers: the eye makes it ${step}`);
+  }
+  await on(tab, row, 'Walls', '.lock');
+  await until(tab, list, (l) => l.list[0].locked, 'layers: locked');
+  await on(tab, row, 'Walls', '.lock');
+  await until(tab, list, (l) => !l.list[0].locked, 'layers: and free');
+
+  // Things on it: counted, chosen, lit.
+  await on(tab, call, 'line', { refs: [[0, 0], [2000, 0]], layer: 'Walls' });
+  await on(tab, call, 'line', { refs: [[0, 500], [2000, 500]], layer: 'Walls' });
+  await until(tab, shown, (s) => s.join() === 'No layer –,*Walls 2', 'layers: what lies on it is counted');
+  await on(tab, press, 'Select');
+  await until(tab, () => window.pad.pad.chrome().status.selected, (n) => n === 2, 'layers: Select chooses all of it');
+
+  // Two more, dragged into a system that is named from the seven on offer.
+  for (const name of ['Glass', 'Frames']) {
+    await on(tab, press, 'A new layer');
+    await on(tab, type, '#layers input', name);
+  }
+  await until(tab, shown, (s) => s.join() === 'No layer –,Walls 2,Glass –,*Frames –', 'layers: three');
+  await drag(tab, 'Frames', 'Glass');
+  await until(tab, () => document.activeElement.ariaLabel, (l) => l === 'System', 'layers: one dragged onto another makes a system, whose name waits');
+  check((await on(tab, () => [...document.querySelectorAll('#layers .list li')].map((l) => l.textContent))).length === 7, 'layers: seven names are on offer');
+  await on(tab, type, '#layers .naming input', 'Facade');
+  await until(tab, shown, (s) => s.join() === 'No layer –,Walls 2,▾Facade 2,Glass –,*Frames –', 'layers: the system has both');
+  check((await on(tab, sub)) === '1 system, 3 layers', 'layers: and the title counts it');
+  await on(tab, row, 'Glass', '.eye');
+  await on(tab, row, 'Glass', '.eye');
+  await until(tab, shown, (s) => s[2] === '▾Facade 1 of 2', 'layers: one of the two is hidden');
+  await on(tab, row, 'Facade', '.eye');
+  await until(tab, states, (s) => s.join() === 'shown,shown,shown', 'layers: a press on the eye of the system makes them alike');
+  await on(tab, row, 'Facade', '.eye');
+  await until(tab, states, (s) => s.join() === 'shown,faded,faded', 'layers: and the next one goes on for all');
+  await on(tab, row, 'Glass');
+  await until(tab, states, (s) => s.join() === 'shown,shown,faded', 'layers: one taken in hand is shown');
+  await on(tab, press, 'Show and unlock');
+  await until(tab, states, (s) => s.join() === 'shown,shown,shown', 'layers: Show all');
+  await drag(tab, 'Walls', 'Facade');
+  await until(tab, list, (l) => l.list.every((x) => x.system === 'Facade'), 'layers: a third is put in');
+  await drag(tab, 'Walls', 'No layer');
+  await until(tab, list, (l) => l.list.map((x) => x.system ?? '').join() === ',Facade,Facade', 'layers: and taken out again');
+  await on(tab, row, 'Walls');
+  await on(tab, press, 'Hide all other');
+  await until(tab, states, (s) => s.join() === 'shown,hidden,hidden', 'layers: only this');
+  await on(tab, press, 'Hide all other');
+  await until(tab, states, (s) => s.join() === 'shown,shown,shown', 'layers: and back');
+  // The arrows fold a system and unfold it.
+  await on(tab, () => [...document.querySelectorAll('#layers .system .name')][0].focus());
+  await tab.key('ArrowLeft');
+  await until(tab, shown, (s) => s.length === 3 && s.some((t) => t === '▸Facade 2'), 'layers: folded with the arrow');
+  await tab.key('ArrowRight');
+  await until(tab, shown, (s) => s.length === 5, 'layers: and unfolded');
+
+  // Removed: an empty one at once, one with things after a yes that says what goes.
+  await on(tab, row, 'Frames', '.ink');
+  await on(tab, press, 'The layer and what', '#layer-settings');
+  await until(tab, list, (l) => l.list.map((x) => x.name).join() === 'Walls,Glass', 'layers: an empty one goes at once');
+  await on(tab, row, 'Walls', '.ink');
+  await on(tab, press, 'The layer and what', '#layer-settings');
+  const asks = () => document.querySelector('#layer-settings [role=alert]')?.textContent;
+  await until(tab, asks, (t) => t === 'Remove Walls? What lies there goes too: 2 things. Undo brings all of it back.', 'layers: what goes with it is told first');
+  await on(tab, press, 'Yes, remove', '#layer-settings');
+  await until(tab, list, (l) => l.list.length === 1, 'layers: removed');
+  check((await on(tab, () => JSON.parse(window.pad.pad.book()).sheets[0].items.filter((i) => !i.meta.deleted).length)) === 0, 'layers: with its lines');
+  await on(tab, () => window.pad.send({ do: 'undo' }));
+  await until(tab, shown, (s) => s.some((t) => t.endsWith('Walls 2')), 'layers: one undo brings all of it back');
+  await on(tab, row, 'Facade', '.more');
+  await on(tab, press, 'Its layers stay', '#layer-settings');
+  await until(tab, list, (l) => l.list.every((x) => !x.system), 'layers: a system taken apart leaves its layers');
+
+  // One view selected: the eyes are for that view alone, and a key takes its title off and puts it back.
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const call = (id, args) => pad.commit(pad.call({ id, args }));
+    const plan = pad.chrome().sheet;
+    send({ do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
+    call('place_view', { figure: plan, scale: 50, middle: [200, 150] });
+    send({ do: 'pick', tool: 'select' });
+  });
+  await wait(60);
+  const [x, y] = await on(tab, () => {
+    const [a, , , d, e, f] = window.pad.pad.view();
+    return [a * 200 + e, d * 155 + f]; // on one of its two lines
+  });
+  await tab.click(x, y);
+  await until(tab, sub, (t) => t === 'in the view of Plan', 'layers: the title names the view');
+  // A new view has its name and scale under it, until the key over the list takes them off.
+  const titled = () => document.querySelector('#layers [title^="Its name and scale"]')?.getAttribute('aria-pressed');
+  check((await on(tab, titled)) === 'true', 'a new view has its title');
+  await on(tab, () => document.querySelector('#layers [title^="Its name and scale"]').click());
+  await until(tab, titled, (t) => t === 'false', 'and a tap takes it off');
+  await on(tab, row, 'Walls', '.eye');
+  await until(tab, list, (l) => l.list.some((x) => x.name === 'Walls' && x.out && !x.hidden), 'left out of the view, shown in the model');
+
+  const pad = await browser.tab();
+  await pad.open(url('pad'));
+  await ready(pad);
+  await on(pad, () => document.querySelector('#drawings-key').click());
+  await until(pad, () => [document.querySelectorAll('#layers, #layers-key, #drawings .section').length, document.querySelectorAll('#drawings .sheet').length], (n) => n.join() === '0,1', 'the pad lists its paper alone');
+} finally {
+  await close();
+}

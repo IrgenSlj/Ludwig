@@ -47,7 +47,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Older pages** stay as they are: their views have no title until someone switches it on.
 - **Decided without the owner:** 3.5 mm letters for the name and 2.5 mm for the scale, from the view's left edge, 5 mm under its lowest line.
 - **Rejected:** a label drawn with the view: it is out of date after a rename, and it has to be moved and deleted with the view.
-- **Evidence:** `view_title.rs` (book), `a_new_view_has_its_title_until_it_is_switched_off` (drafting), `tools/pad-check/strata.mjs`.
+- **Evidence:** `view_title.rs` (book), `a_new_view_has_its_title_until_it_is_switched_off` (drafting), `tools/pad-check/layers.mjs`.
 
 ## A page starts at 0, 0 and lies on no other (V155, G1, 2026-12-24)
 

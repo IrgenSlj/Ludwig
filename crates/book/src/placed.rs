@@ -634,7 +634,7 @@ pub(crate) fn shape(book: &Book, view: &View, place: Place) -> Shape {
 pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen: Pen, swap: Swap) -> Vec<Part> {
     let frame = |ring: Vec<Point2>, colour| Part { geom: Geom::Frame(ring), colour };
     let mut out = Vec::new();
-    laid(book, print, view, place, swap, &mut |_, item| {
+    laid(book, print, view, place, swap, &mut |met, item| {
         let line = item.pen();
         if let Body::Hatch(h) = &item.body
             && hatch::fault(h, item.size).is_some()
@@ -649,6 +649,9 @@ pub fn parts(book: &Book, print: Option<&Print>, view: &View, place: Place, pen:
             && let Some(Part { geom: Geom::Path { width, .. }, .. }) = out.get_mut(from)
         {
             *width = 2.0 * line_radius(line.medium, line.size, PAPER);
+        }
+        if met.is_some_and(|m| book.fades(m.by)) {
+            paint::faint(&mut out[from..]);
         }
     });
     if out.is_empty() {

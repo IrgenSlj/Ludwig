@@ -51,6 +51,16 @@ pub fn sticky(s: Sticky) -> Colour {
 /// What a selection is outlined in.
 pub const SELECT: Rgba = Rgba(0x3266_c4ff);
 
+/// How much of its ink a mark on a faded layer keeps, of 255: 30 %, on the drawing and on paper.
+const FAINT: u32 = 77;
+
+/// Marks as a faded layer shows them.
+pub(crate) fn faint(parts: &mut [Part]) {
+    for part in parts {
+        part.colour = Rgba(part.colour.0 & !0xff | ((part.colour.0 & 0xff) * FAINT / 255));
+    }
+}
+
 /// The pen colour and its stored opacity. The medium supplies the colour when omitted.
 pub fn colour(pen: Pen) -> Rgba {
     let m = media::of(pen.medium);

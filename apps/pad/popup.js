@@ -76,6 +76,7 @@ export class Popup {
     this.el.classList.remove('on');
     this.unlisten?.();
     this.unlisten = null;
+    this.closed?.(); // who opened it may wait for that
     return true;
   }
 }

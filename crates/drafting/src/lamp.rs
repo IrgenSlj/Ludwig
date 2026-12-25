@@ -167,7 +167,7 @@ impl Lamp {
     fn at<'a>(p: Point2, cx: &mut Cx<'a>) -> Option<&'a Item> {
         let ids = under(cx, p);
         let (book, sheet) = (cx.book, cx.book.sheet(cx.sheet)?);
-        ids.iter().filter_map(|id| sheet.item(id)).find(|i| takes(i) && !book.hides(i))
+        ids.iter().filter_map(|id| sheet.item(id)).find(|i| takes(i) && !book.passes(i))
     }
 
     fn draft(&self, cx: &Cx) -> Outcome {

@@ -6,7 +6,7 @@ use crate::card::capital;
 use crate::chosen::{filled, inked, kind, many};
 use crate::facts::Fact;
 use crate::json::{Error, FromJson, Obj, Out, ToJson, Value};
-use crate::layer;
+use crate::layer::{self, Layer};
 use crate::model::{Book, Item, Part, PartPlace, Sheet};
 
 /// One of the things that are sifted.
@@ -50,13 +50,17 @@ impl FromJson for Kept {
 }
 
 impl Thing<'_> {
-    /// Whether its layer is locked: a hand does not choose it.
-    pub fn locked(&self, book: &Book) -> bool {
+    /// The layer it lies on.
+    pub fn layer<'a>(&self, book: &'a Book) -> Option<&'a Layer> {
         match self {
             Self::Item(item) => book.layer_of(item),
             Self::Solid(part, place) => part.on_layer(book, place),
         }
-        .is_some_and(|l| l.def.locked)
+    }
+
+    /// Whether its layer is locked: a hand does not choose it.
+    pub fn locked(&self, book: &Book) -> bool {
+        self.layer(book).is_some_and(|l| l.def.locked)
     }
 
     /// Its answer, and how a person reads it; `None` where it has none.
@@ -102,7 +106,7 @@ impl Thing<'_> {
 
 /// The things of a sheet that a click could choose.
 pub fn on<'a>(book: &'a Book, sheet: &'a Sheet) -> Vec<Thing<'a>> {
-    sheet.live().filter(|i| !book.hides(i)).map(Thing::Item).collect()
+    sheet.live().filter(|i| !book.passes(i)).map(Thing::Item).collect()
 }
 
 /// Every solid that shows, at each of its places.
@@ -110,7 +114,7 @@ pub fn solids(book: &Book) -> Vec<Thing<'_>> {
     let mut all = Vec::new();
     for part in book.parts.iter().filter(|p| !p.meta.deleted) {
         for place in part.def.places.iter() {
-            if !part.hidden(book, place) {
+            if !part.on_layer(book, place).is_some_and(|l| l.def.passed()) {
                 all.push(Thing::Solid(part, place));
             }
         }

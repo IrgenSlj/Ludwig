@@ -30,6 +30,17 @@ impl Held {
     }
 }
 
+fn held<'a>(things: impl Iterator<Item = Thing<'a>>) -> Held {
+    let mut held = Held::default();
+    for thing in things {
+        match thing {
+            Thing::Item(item) => held.items.push(ItemId(item.meta.id.clone())),
+            Thing::Solid(part, place) => held.solids.push(Solid { part: part.id(), place: Some(place.id.0) }),
+        }
+    }
+    held
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Choosing {
     open: bool,
@@ -53,7 +64,6 @@ pub struct ChooseView {
     solids: bool,
     /// How many more lie on locked layers that say what every step wants.
     locked: usize,
-    looked: Vec<Solid>,
 }
 
 impl Pad {
@@ -102,19 +112,20 @@ impl Pad {
 
     /// What the steps leave of it.
     fn gives(&self, among: Option<&Held>, steps: &Kept) -> Held {
-        let mut gives = Held::default();
-        for thing in sift::left(&self.book, self.among(among).0, steps) {
-            match thing {
-                Thing::Item(item) => gives.items.push(ItemId(item.meta.id.clone())),
-                Thing::Solid(part, place) => gives.solids.push(Solid { part: part.id(), place: Some(place.id.0) }),
-            }
-        }
-        gives
+        held(sift::left(&self.book, self.among(among).0, steps).into_iter())
     }
 
     /// Lights what `steps` would choose; without any nothing is lit.
     pub(super) fn preview(&mut self, steps: Option<Kept>) {
-        let looked = steps.map(|steps| self.gives(self.narrowing().0.as_ref(), &steps)).unwrap_or_default();
+        self.light(steps.map(|steps| self.gives(self.narrowing().0.as_ref(), &steps)).unwrap_or_default());
+    }
+
+    /// Lights all that lies on these layers, or nothing.
+    pub(super) fn light_on(&mut self, layers: &[String]) {
+        self.light(self.lies_on(layers));
+    }
+
+    fn light(&mut self, looked: Held) {
         if looked != self.choosing.looked {
             self.choosing.looked = looked;
             self.changed.chrome = true;
@@ -145,6 +156,14 @@ impl Pad {
         let (among, _) = self.narrowing();
         let chooses = among.is_some() || !steps.0.is_empty();
         let gives = if chooses { self.gives(among.as_ref(), &steps) } else { Held::default() };
+        self.gets(gives)?;
+        self.choosing =
+            Choosing { open: self.choosing.open, among, steps, gave: self.at_hand(), ..Choosing::default() };
+        Ok(())
+    }
+
+    /// Has these chosen, in what is worked on.
+    fn gets(&mut self, gives: Held) -> Result<(), PadError> {
         if self.profile().on_drawing() {
             // A command that asks what it works on is given it; any other tool gives way.
             if !self.gathering && self.entry.cmd != REST {
@@ -160,9 +179,27 @@ impl Pad {
             self.picked = gives.solids;
         }
         self.changed.chrome = true;
-        self.choosing =
-            Choosing { open: self.choosing.open, among, steps, gave: self.at_hand(), ..Choosing::default() };
         Ok(())
+    }
+
+    /// Chooses all that lies on these layers, whatever was chosen before.
+    pub(super) fn choose_on(&mut self, layers: &[String]) -> Result<(), PadError> {
+        let gives = self.lies_on(layers);
+        if gives.len() == 0 {
+            self.refuse("Nothing that can be chosen lies there on this drawing".into());
+        }
+        self.gets(gives)
+    }
+
+    /// What a hand can take of these layers, in what is worked on.
+    fn lies_on(&self, layers: &[String]) -> Held {
+        let on = |t: &Thing| t.layer(&self.book).is_some_and(|l| layers.contains(&l.meta.id));
+        held(self.among(None).0.into_iter().filter(on))
+    }
+
+    /// The solids that are lit, for 3D to show.
+    pub(super) fn looked(&self) -> Vec<Solid> {
+        self.choosing.looked.solids.clone()
     }
 
     pub(super) fn choose_view(&self) -> Option<ChooseView> {
@@ -174,8 +211,7 @@ impl Pad {
         let (free, held) = self.among(among.as_ref());
         let locked = sift::left(&self.book, held, &steps).len();
         let sifted = Sifted::of(&self.book, free, &steps);
-        let looked = self.choosing.looked.solids.clone();
-        Some(ChooseView { sifted, chosen: among.is_some(), solids, locked, looked })
+        Some(ChooseView { sifted, chosen: among.is_some(), solids, locked })
     }
 }
 
@@ -184,6 +220,6 @@ impl ToJson for ChooseView {
         let mut o = out.obj();
         self.sifted.fields(&mut o);
         o.field("chosen", &self.chosen).field("solids", &self.solids);
-        o.field("locked", &self.locked).field("looked", &self.looked);
+        o.field("locked", &self.locked);
     }
 }

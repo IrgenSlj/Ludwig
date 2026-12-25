@@ -128,6 +128,8 @@ pub struct Stood {
     pub clear: bool,
     /// Its layer is hidden: it is there, and no view shows it.
     pub hidden: bool,
+    /// Its layer is faded: it is seen thin, and a hand goes past it.
+    pub faded: bool,
 }
 
 /// A part's solid and where it stands.
@@ -144,6 +146,11 @@ impl Placed {
     /// The places a view shows.
     pub fn seen(&self) -> impl Iterator<Item = &Stood> {
         self.places.iter().filter(|s| !s.hidden)
+    }
+
+    /// The places a hand can take: those on a faded layer are only seen.
+    pub fn taken(&self) -> impl Iterator<Item = &Stood> {
+        self.seen().filter(|s| !s.faded)
     }
 }
 
@@ -263,7 +270,9 @@ impl Solids {
             let (made, serial) = self.made(&id).expect("every live part is made or refused");
             let placed = made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
                 let place = |s: &PartPlace| {
-                    Ok(Stood { id: s.id, at: stand(&s.frame)?, clear: part.clear(s), hidden: part.hidden(book, s) })
+                    let faded = part.on_layer(book, s).is_some_and(|l| l.def.faded);
+                    let (at, hidden) = (stand(&s.frame)?, part.hidden(book, s));
+                    Ok(Stood { id: s.id, at, clear: part.clear(s), hidden, faded })
                 };
                 let places = def.places.iter().map(place).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })

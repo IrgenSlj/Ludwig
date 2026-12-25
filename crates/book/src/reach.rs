@@ -110,7 +110,7 @@ impl<'a> Relaid<'a> {
     fn between(before: &'a Book, after: &Book) -> Self {
         let changed = |was: &Layer| {
             let now = after.layer(&was.id()).filter(|now| !now.meta.same(&was.meta))?;
-            let look = |l: &Layer| (l.def.weight, l.def.dash, l.def.colour);
+            let look = |l: &Layer| (l.def.weight, l.def.dash, l.def.colour, l.def.faded);
             let shown = |l: &Layer| !l.def.hidden || l.meta.deleted;
             let (looks, shows) = (look(was) != look(now), shown(was) != shown(now));
             (looks || shows || was.meta.deleted != now.meta.deleted).then(|| (was.id(), !looks))

@@ -305,6 +305,8 @@ pub struct Chrome {
     pub properties: bool,
     /// The window that chooses by what things are; `None` while it is shut.
     pub choose: Option<ChooseView>,
+    /// The solids that light up as the pointer is on what names them, in 3D.
+    pub looked: Vec<Solid>,
     /// The keys that fit what is chosen, while they are out.
     pub fits: Option<FitsView>,
 }
@@ -471,6 +473,7 @@ impl ToJson for Chrome {
             .field_if(LUDWIG, "ai", &self.ai)
             .field_if(LUDWIG, "properties", &self.properties)
             .field_if(LUDWIG && self.choose.is_some(), "choose", &self.choose.as_ref().filter(|_| LUDWIG))
+            .field_if(LUDWIG && !self.looked.is_empty(), "looked", &self.looked)
             .field_if(LUDWIG && self.fits.is_some(), "fits", &self.fits.as_ref().filter(|_| LUDWIG));
     }
 }
@@ -712,6 +715,7 @@ impl Pad {
             ai: self.ai_view(),
             properties: self.properties,
             choose: self.choose_view(),
+            looked: self.looked(),
             fits: self.fits_view(),
         }
     }

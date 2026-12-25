@@ -52,21 +52,21 @@ try {
   await tab.click(...(await on(tab, at, 2500, -1000)));
   await until(tab, book, (b) => b.plan.join() === 'path,view,view', 'a second copy');
 
-  await on(tab, () => document.querySelector('#foot [title^=Layers]').click());
-  const rows = (of) => [...document.querySelectorAll(`#layers [aria-label=${of}] .name`)].map((n) => n.textContent);
+  await on(tab, () => document.querySelector('#drawings-key').click());
+  const rows = (of) => [...document.querySelectorAll(`#drawings [aria-label=${of}] .name`)].map((n) => n.textContent);
   check((await on(tab, rows, 'Blocks')).join() === 'Block 1', 'the block has a list of its own');
   check((await on(tab, rows, 'Model')).join() === 'Plan', 'and is not among the figures');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 
   // The block is opened by its name and drawn in; every copy has it.
-  await on(tab, () => document.querySelector('#layers [aria-label=Blocks] .name').click());
+  await on(tab, () => document.querySelector('#drawings [aria-label=Blocks] .name').click());
   await until(tab, () => document.querySelector('.sheet.on .name')?.textContent, (n) => n === 'Block 1', 'the block is open');
   await on(tab, () => {
     const { pad } = window.pad;
     pad.commit(pad.call({ id: 'line', args: { refs: [[0, 0], [900, 0]] } }));
   });
   await until(tab, book, (b) => b.block === 3 && b.plan.join() === 'path,view,view', 'a line in the block is in no copy’s own');
-  await on(tab, () => document.querySelector('#layers [aria-label=Model] .name').click());
+  await on(tab, () => document.querySelector('#drawings [aria-label=Model] .name').click());
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'take_apart' }));
   await tab.click(...(await on(tab, at, 0, 450)));
   await until(tab, book, (b) => b.plan.join() === 'path,view,path,path,path', 'taken apart it is three lines, the new one too');

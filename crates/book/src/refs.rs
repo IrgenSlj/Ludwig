@@ -58,12 +58,12 @@ impl Curves {
 
     /// Those that show on their own sheet: a layer that is hidden has none to pick or snap to.
     pub fn shown(book: &Book, sheet: &Sheet, tol: Tol) -> Self {
-        Self::those(sheet, tol, |item| !book.hides(item))
+        Self::those(sheet, tol, |item| !book.passes(item))
     }
 
     /// Those shown that are drawn, without the construction lines.
     pub fn drawn(book: &Book, sheet: &Sheet, tol: Tol) -> Self {
-        Self::those(sheet, tol, |item| !book.hides(item) && matches!(item.body, Body::Path(_)))
+        Self::those(sheet, tol, |item| !book.passes(item) && matches!(item.body, Body::Path(_)))
     }
 
     /// Those of the figure that `view` shows.

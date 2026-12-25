@@ -56,13 +56,9 @@ fn rig() -> Rig {
 /// Each layer that is not as any new one: `Old hidden, Grid locked`, in the order of the list.
 fn odd(r: &Rig) -> String {
     let of = |l: &ludwig_book::layer::Layer| {
-        let said = match (l.def.hidden, l.def.locked) {
-            (true, true) => "hidden and locked",
-            (true, _) => "hidden",
-            (_, true) => "locked",
-            _ => return None,
-        };
-        Some(format!("{} {said}", l.def.name))
+        let states = [(l.def.hidden, "hidden"), (l.def.faded, "faded"), (l.def.locked, "locked")];
+        let said: Vec<&str> = states.iter().filter(|(is, _)| *is).map(|(_, said)| *said).collect();
+        (!said.is_empty()).then(|| format!("{} {}", l.def.name, said.join(" and ")))
     };
     r.pad.book().live_layers().filter_map(of).collect::<Vec<_>>().join(", ")
 }
@@ -139,16 +135,16 @@ fn after_an_undo_the_key_starts_anew() {
 }
 
 #[test]
-fn faded_the_others_are_seen_and_locked() {
+fn faded_the_others_are_seen_and_nothing_takes_them() {
     let mut r = rig();
     run(&mut r, "layer_alone");
     r.pick(p(400.0, 250.0));
     run(&mut r, "layer_fade");
-    assert_eq!(odd(&r), "Walls locked, Grid locked, Old hidden");
-    assert_eq!(notice(&r), "Doors alone: 2 more are faint and locked");
+    assert_eq!(odd(&r), "Walls faded, Grid faded and locked, Old hidden");
+    assert_eq!(notice(&r), "Doors alone: 2 more are faded");
     let faint = |r: &Rig| -> Vec<String> {
         let list = r.pad.chrome().layers.unwrap().list;
-        list.into_iter().filter(|l| l.faint).map(|l| l.def.name).collect()
+        list.into_iter().filter(|l| l.def.faded).map(|l| l.def.name).collect()
     };
     assert_eq!(faint(&r), ["Walls", "Grid"]);
     run(&mut r, "layer_fade");
@@ -298,4 +294,72 @@ fn the_list_has_a_layer_alone_and_brings_the_others_back() {
     assert_eq!(odd(&r), "Walls hidden, Doors hidden, Grid hidden and locked", "a hidden one is shown to be alone");
     r.cmd(r#"{"do":"layer_alone","layer":"Old"}"#);
     assert_eq!(odd(&r), AT_FIRST);
+}
+
+fn layers(r: &Rig) -> Vec<(String, Option<String>)> {
+    r.pad.book().live_layers().map(|l| (l.def.name.clone(), l.def.system.clone())).collect()
+}
+
+#[test]
+fn a_hand_goes_past_what_is_faded_and_a_lock_does_not_hide_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"set_layer","layer":"Walls","faded":true}"#);
+    r.pick(p(0.0, 250.0));
+    assert_eq!(r.pad.chrome().status.selected, 0);
+    r.drag(p(-50.0, 600.0), p(450.0, -100.0));
+    assert_eq!(r.pad.chrome().status.selected, 1, "c on Doors alone");
+    r.cmd(r#"{"do":"set_layer","layer":"Walls","faded":false}"#);
+    r.pick(p(0.0, 250.0));
+    assert_eq!(r.pad.chrome().status.selected, 1);
+}
+
+#[test]
+fn a_layer_taken_in_hand_is_shown() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"set_layer","layers":["Walls","Old"],"faded":true}"#);
+    r.cmd(r#"{"do":"pick_layer","layer":"Old"}"#);
+    assert_eq!(odd(&r), "Walls faded, Grid locked");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(odd(&r), "Walls faded, Grid locked, Old hidden and faded");
+}
+
+#[test]
+fn a_system_is_there_while_a_layer_is_in_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"set_layer","layers":["Walls","Doors"],"system":"Structure"}"#);
+    let of = |name: &str, system: Option<&str>| (name.to_owned(), system.map(str::to_owned));
+    let kept = [of("Walls", Some("Structure")), of("Doors", Some("Structure")), of("Grid", None), of("Old", None)];
+    assert_eq!(layers(&r), kept);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(layers(&r).iter().all(|(_, system)| system.is_none()), "one step");
+    r.cmd(r#"{"do":"set_layer","layer":"Walls","system":" Structure "}"#);
+    r.cmd(r#"{"do":"pick_layer","layer":"Walls"}"#);
+    r.cmd(r#"{"do":"new_layer","name":"Beams"}"#);
+    assert_eq!(layers(&r)[4], of("Beams", Some("Structure")), "a new one goes with the one in hand");
+    r.cmd(r#"{"do":"set_layer","layer":"Walls","system":""}"#);
+    assert_eq!(layers(&r)[0], of("Walls", None));
+}
+
+#[test]
+fn all_that_lies_on_layers_is_chosen_but_for_what_is_locked() {
+    let mut r = rig();
+    r.pick(p(800.0, 250.0));
+    r.cmd(r#"{"do":"choose_on","layers":["Walls","Doors","Grid"]}"#);
+    assert_eq!(r.pad.chrome().status.selected, 3, "a, b and c; not d, which is locked, nor e, which was chosen before");
+    let on = json::to_string(&r.pad.held_by_layers());
+    assert!(on.starts_with(r#"[{"id":"Walls","items":2,"sheets":1,"solids":0},{"id":"Doors","items":1,"#), "{on}");
+    assert!(on.contains(r#"{"id":"Old","items":0,"sheets":0,"solids":0},{"id":null,"items":"#), "{on}");
+}
+
+#[test]
+fn what_lies_on_a_layer_goes_with_it_and_one_undo_brings_all_back() {
+    let mut r = rig();
+    let there = |r: &Rig| r.sheet().live().filter(|i| ["a", "b", "c", "d", "e"].contains(&&*i.meta.id)).count();
+    r.cmd(r#"{"do":"delete_layer","layers":["Walls","Doors"]}"#);
+    assert_eq!((there(&r), layers(&r).len()), (2, 2));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((there(&r), layers(&r).len()), (5, 4));
+    let refused = r.pad.command(json::from_str(r#"{"do":"delete_layer","layer":"Grid"}"#).unwrap()).unwrap_err();
+    assert!(refused.to_string().contains("Grid"), "a locked one keeps what lies on it: {refused}");
+    assert_eq!((there(&r), layers(&r).len()), (5, 4));
 }

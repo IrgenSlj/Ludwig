@@ -62,7 +62,7 @@ export class Sift {
       this.key.style.top = `${(at.top + at.bottom - this.key.offsetHeight) / 2}px`;
     }
     this.frame.show(Boolean(c));
-    const now = c && JSON.stringify([{ ...c, looked: null }, this.by, s.status.selected]);
+    const now = c && JSON.stringify([c, this.by, s.status.selected]);
     if (now && now !== this.shown) this.fill(c);
     this.shown = now;
   }

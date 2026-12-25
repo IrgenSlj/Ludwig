@@ -16,7 +16,7 @@ impl View {
         let made = parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?)));
         let mut taken = Vec::new();
         for (id, placed @ Placed { shape, .. }) in made {
-            taken.extend(placed.seen().filter(|s| self.takes(window, shape, &s.at)).map(|s| (id.clone(), s.id)));
+            taken.extend(placed.taken().filter(|s| self.takes(window, shape, &s.at)).map(|s| (id.clone(), s.id)));
         }
         taken
     }

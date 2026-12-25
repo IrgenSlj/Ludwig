@@ -179,8 +179,7 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant)
 /// Hides every layer but those of what is picked; the same again brings the others back as they were.
 pub static LAYER_ALONE: C = by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back");
 /// The same, but the others are faint and locked.
-pub static LAYER_FADE: C =
-    by_layer("layer_fade", "Layer alone, others faint", "LF").words("isolate fade dim lock others background back");
+pub static LAYER_FADE: C = by_layer("layer_fade", "Layer alone, others faded", "LF").words("isolate dim others back");
 pub static HIDE_LAYER: C = by_layer("hide_layer", "Hide layer", "LH").words("off freeze invisible pick");
 pub static LOCK_LAYER: C = by_layer("lock_layer", "Lock layer", "LK").words("protect freeze pick");
 /// Draws on the layer of what is picked.

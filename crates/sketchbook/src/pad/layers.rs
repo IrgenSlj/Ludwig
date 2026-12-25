@@ -9,7 +9,7 @@ use crate::tool::{Act, Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
-use ludwig_book::model::{Body, CAPITAL, ItemId, View};
+use ludwig_book::model::{Body, Book, CAPITAL, Item, ItemId, View};
 use ludwig_book::paper::lettering;
 use ludwig_book::pen::{Dash, Pen};
 use ludwig_book::view::CSS_PX_PER_MM;
@@ -25,8 +25,6 @@ pub struct LayerView {
     pub holds: bool,
     /// Whether the selected view leaves it out.
     pub out: bool,
-    /// Whether it is faint, as another one is alone.
-    pub faint: bool,
 }
 
 /// The layers as the page lists them, with the kinds and line weights on offer.
@@ -40,8 +38,43 @@ pub struct LayersView {
     pub own: Own,
     /// The figure that the one selected view shows: the list's eyes are then for that view alone.
     pub view: Option<String>,
+    /// Whether one of them is alone, the others hidden until the same key again.
+    pub alone: bool,
     /// That view, and whether it has its title; `None` for a copy, which has none.
     pub titled: Option<(ItemId, bool)>,
+}
+
+/// How much lies on a layer, over the whole project.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnLayer {
+    /// None for what lies on no layer.
+    pub id: Option<LayerId>,
+    pub items: usize,
+    /// How many drawings they are on.
+    pub sheets: usize,
+    pub solids: usize,
+}
+
+impl OnLayer {
+    fn of(book: &Book, id: Option<LayerId>) -> Self {
+        let on = |item: &&Item| book.layer_of(item).map(Layer::id) == id;
+        let each = book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.live().filter(on).count());
+        let (items, sheets) = each.filter(|n| *n > 0).fold((0, 0), |(all, of), n| (all + n, of + 1));
+        let parts = book.parts.iter().filter(|p| !p.meta.deleted);
+        let solids = parts.flat_map(|p| p.def.places.iter().map(move |at| p.on_layer(book, at).map(Layer::id)));
+        let solids = solids.filter(|of| *of == id).count();
+        Self { id, items, sheets, solids }
+    }
+}
+
+impl ToJson for OnLayer {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("id", &self.id.as_ref().map(|id| &id.0))
+            .field("items", &self.items)
+            .field("sheets", &self.sheets)
+            .field("solids", &self.solids);
+    }
 }
 
 /// What a command changes of a layer; what is absent stays as it is.
@@ -53,7 +86,10 @@ pub struct Relayer {
     pub dash: Option<Dash>,
     pub colour: Option<Tint>,
     pub hidden: Option<bool>,
+    pub faded: Option<bool>,
     pub locked: Option<bool>,
+    /// The system it is put in; an empty name takes it out of the one it is in.
+    pub system: Option<String>,
 }
 
 /// What lies on a layer as a command gives it: a kind, or `"none"`.
@@ -70,7 +106,9 @@ impl Relayer {
             dash: f.opt("dash")?,
             colour: f.opt("colour")?,
             hidden: f.opt("hidden")?,
+            faded: f.opt("faded")?,
             locked: f.opt("locked")?,
+            system: f.opt("system")?,
         })
     }
 
@@ -82,7 +120,12 @@ impl Relayer {
             dash: self.dash.unwrap_or(was.dash),
             colour: self.colour.map_or(was.colour, Tint::colour),
             hidden: self.hidden.unwrap_or(was.hidden),
+            faded: self.faded.unwrap_or(was.faded),
             locked: self.locked.unwrap_or(was.locked),
+            system: match self.system {
+                Some(name) => Some(name.trim().to_owned()).filter(|n| !n.is_empty()),
+                None => was.system.clone(),
+            },
         }
     }
 }
@@ -256,9 +299,10 @@ impl Pad {
         found.cloned().ok_or_else(|| PadError::NoLayer(name.to_owned()))
     }
 
-    /// Makes a layer and picks it.
+    /// Makes a layer in the system of the picked one, and picks it.
     pub(super) fn new_layer(&mut self, name: String) -> Result<(), PadError> {
-        let def = LayerDef::new(name.trim().to_owned());
+        let system = self.picked().and_then(|l| l.def.system.clone());
+        let def = LayerDef { system, ..LayerDef::new(name.trim().to_owned()) };
         self.free_name(&def.name, None)?;
         let id = self.ids.layer(&self.book);
         self.commit_or_refuse(vec![Edit::AddLayer { id: id.clone(), def }])?;
@@ -266,21 +310,47 @@ impl Pad {
         Ok(())
     }
 
-    pub(super) fn set_layer(&mut self, layer: &str, change: Relayer) -> Result<(), PadError> {
-        let was = self.live_layer(layer)?;
-        let (id, def) = (was.id(), change.onto(&was.def));
-        if def == was.def {
+    /// The same change of all of them, as one step.
+    pub(super) fn set_layers(&mut self, layers: &[String], change: &Relayer) -> Result<(), PadError> {
+        let mut edits = Vec::new();
+        for layer in layers {
+            let was = self.live_layer(layer)?;
+            let (id, def) = (was.id(), change.clone().onto(&was.def));
+            if def != was.def {
+                self.free_name(&def.name, Some(&id))?;
+                edits.push(Edit::SetLayer { id, def });
+            }
+        }
+        if edits.is_empty() {
             return Ok(());
         }
-        self.free_name(&def.name, Some(&id))?;
         self.put_down();
-        self.commit_or_refuse(vec![Edit::SetLayer { id, def }])
+        self.commit_or_refuse(edits)
     }
 
-    pub(super) fn delete_layer(&mut self, layer: &str) -> Result<(), PadError> {
-        let id = self.live_layer(layer)?.id();
+    /// The layers go, and all that lies on them (V255): the page has told what that is, and asked.
+    pub(super) fn delete_layers(&mut self, layers: &[String]) -> Result<(), PadError> {
+        let mut edits = Vec::new();
+        for layer in layers {
+            let id = self.live_layer(layer)?.id();
+            edits.extend(self.book.lying_on(&id).into_iter().map(|(sheet, id)| Edit::Delete { sheet, id }));
+            edits.push(Edit::DeleteLayer { id });
+        }
         self.put_down();
-        self.commit_or_refuse(vec![Edit::DeleteLayer { id }])
+        self.commit_or_refuse(edits)
+    }
+
+    /// How much lies on each layer, for the window that lists them, with what lies on none under no name.
+    pub fn held_by_layers(&self) -> Vec<OnLayer> {
+        let layers = self.book.live_layers().map(|l| Some(l.id()));
+        layers.chain([None]).map(|id| OnLayer::of(&self.book, id)).collect()
+    }
+
+    /// Shows a layer that is hidden or faded: what is drawn on is seen.
+    pub(super) fn uncovers(&self, id: &LayerId) -> Option<Edit> {
+        let def = &self.book.layer(id)?.def;
+        let shown = || LayerDef { hidden: false, faded: false, ..def.clone() };
+        def.passed().then(|| Edit::SetLayer { id: id.clone(), def: shown() })
     }
 
     /// Picks the layer for what is drawn next, or none, and lays what is selected on it: all of its look is the
@@ -290,11 +360,9 @@ impl Pad {
         let (items, said) = self.free();
         let sheet = self.book.sheet(&self.sheet);
         let view = |id: &ItemId| sheet.and_then(|s| s.item(id)).is_some_and(|i| matches!(i.body, Body::View(_)));
-        let edits: Vec<Edit> = items
-            .into_iter()
-            .filter(|id| !view(id))
-            .map(|id| Edit::Lay { sheet: self.sheet.clone(), id, layer: layer.clone(), own: Own::default() })
-            .collect();
+        let laid = items.into_iter().filter(|id| !view(id));
+        let lay = |id| Edit::Lay { sheet: self.sheet.clone(), id, layer: layer.clone(), own: Own::default() };
+        let edits: Vec<Edit> = layer.iter().filter_map(|id| self.uncovers(id)).chain(laid.map(lay)).collect();
         if !edits.is_empty() {
             self.commit_or_refuse(edits)?;
             if let Some(said) = said {
@@ -319,16 +387,17 @@ impl Pad {
         }
         let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());
         let on: Vec<&LayerId> = laid.iter().filter_map(|id| Some(&sheet?.item(id)?.on.as_ref()?.layer)).collect();
-        let (viewed, faint) = (self.viewed().map(|(_, v)| v), self.faint());
+        let viewed = self.viewed().map(|(_, v)| v);
         let view = |l: &Layer| {
             let id = l.id();
             let out = viewed.is_some_and(|v| v.without.contains(&id));
-            LayerView { holds: on.contains(&&id), out, faint: faint.contains(&id), id: id.0, def: l.def.clone() }
+            LayerView { holds: on.contains(&&id), out, id: id.0, def: l.def.clone() }
         };
         Some(LayersView {
             list: self.book.live_layers().map(view).collect(),
             picked: self.picked().map(|l| l.id().0),
             own: self.own_in_hand(),
+            alone: self.one_alone(),
             view: viewed.and_then(|v| self.book.sheet(&v.of)).map(|s| s.head.name.clone()),
             titled: self.viewed().filter(|(_, v)| !v.copy).map(|(id, v)| (id, v.titled)),
         })
@@ -344,14 +413,16 @@ impl Pad {
     }
 
     /// Leaves the layer out of the selected view, or shows it there again.
-    pub(super) fn leave_out(&mut self, layer: &str, out: bool) -> Result<(), PadError> {
-        let layer = self.live_layer(layer)?.id();
+    pub(super) fn leave_out(&mut self, layers: &[String], out: bool) -> Result<(), PadError> {
+        let layers = layers.iter().map(|l| Ok(self.live_layer(l)?.id())).collect::<Result<Vec<_>, PadError>>()?;
         let (id, view) = self.viewed().ok_or(PadError::Invalid("select one view first"))?;
-        if view.without.contains(&layer) == out {
+        let mut without = view.without.clone();
+        without.retain(|l| !layers.contains(l));
+        without.extend(layers.into_iter().filter(|_| out));
+        if without == view.without {
             return Ok(());
         }
-        let edit = Edit::LeaveOut { sheet: self.sheet.clone(), id, without: view.leaving(&layer, out) };
-        self.commit_or_refuse(vec![edit])
+        self.commit_or_refuse(vec![Edit::LeaveOut { sheet: self.sheet.clone(), id, without }])
     }
 
     /// What the pen in hand has of its own on its layer.
@@ -362,9 +433,10 @@ impl Pad {
 
 /// Why nothing is drawn on a layer, if so.
 pub(super) fn closed(def: &LayerDef) -> Option<String> {
-    match (def.hidden, def.locked) {
-        (true, _) => Some(format!("{} is hidden", def.name)),
-        (_, true) => Some(format!("{} is locked", def.name)),
+    match (def.hidden, def.faded, def.locked) {
+        (true, ..) => Some(format!("{} is hidden", def.name)),
+        (_, true, _) => Some(format!("{} is faded", def.name)),
+        (.., true) => Some(format!("{} is locked", def.name)),
         _ => None,
     }
 }
@@ -376,6 +448,7 @@ impl ToJson for LayersView {
             .field("picked", &self.picked)
             .field("own", &self.own)
             .field("view", &self.view)
+            .field_if(self.alone, "alone", &true)
             .field_if(self.titled.is_some(), "titled", &self.titled.as_ref().map(|(_, on)| on))
             .field_if(self.titled.is_some(), "placed", &self.titled.as_ref().map(|(id, _)| &id.0))
             .field("kinds", &Kind::ALL)
@@ -397,7 +470,8 @@ impl ToJson for LayerView {
             .field("locked", &d.locked)
             .field("holds", &self.holds)
             .field("out", &self.out)
-            .field_if(self.faint, "faint", &true);
+            .field_if(d.faded, "faded", &true)
+            .field_if(d.system.is_some(), "system", &d.system);
     }
 }
 

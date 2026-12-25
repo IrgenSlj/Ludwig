@@ -14,15 +14,15 @@ enum Hand {
     /// This command.
     Run(&'static str),
     /// These words of a file of the page.
-    Layers(&'static str),
+    Drawings(&'static str),
     Sheet(&'static str),
-    Strata(&'static str),
+    Layers(&'static str),
     Family(&'static str),
     Views(&'static str),
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Family, Layers, Not, Run, Sheet, Strata, Views};
+use Hand::{Drawings, Family, Layers, Not, Run, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -32,14 +32,14 @@ macro_rules! page {
 
 /// The edit; how the hand makes it; the row that makes it by call, or why none.
 const WAYS: &[(&str, Hand, &str)] = &[
-    ("AddSheet", Layers("do: 'new_sheet'"), "new_figure"),
+    ("AddSheet", Drawings("do: 'new_sheet'"), "new_figure"),
     ("AddView", Run("section"), "section"),
     ("SetShows", Views("'beyond'"), "section"),
-    ("RenameSheet", Layers("do: 'rename_sheet'"), "title_block"),
+    ("RenameSheet", Drawings("do: 'rename_sheet'"), "title_block"),
     ("SetHome", Run("set_home"), "none: it is how a person's screen stands, and a program has no screen"),
     ("DeleteSheet", Sheet("do: 'delete_sheet'"), "sheet"),
-    ("SheetState", Layers("do: 'sheet_state'"), "sheet"),
-    ("MoveSheet", Layers("do: 'move_sheet'"), "sheet"),
+    ("SheetState", Drawings("do: 'sheet_state'"), "sheet"),
+    ("MoveSheet", Drawings("do: 'move_sheet'"), "sheet"),
     ("TurnSheet", Sheet("do: 'look'"), "none: paper and trace are the pad's, which no program draws in"),
     ("StyleSheet", Run("edit_paper"), "edit_paper"),
     ("ScaleSheet", Run("edit_paper"), "edit_paper"),
@@ -61,9 +61,9 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddPart", Run("extrude"), "extrude"),
     ("SetPart", Run("union"), "union"),
     ("DeletePart", Run("delete_solid"), "delete_solid"),
-    ("AddLayer", Strata("do: 'new_layer'"), "layer"),
-    ("SetLayer", Strata("do: 'set_layer'"), "layer"),
-    ("DeleteLayer", Strata("do: 'delete_layer'"), "layer"),
+    ("AddLayer", Layers("do: 'new_layer'"), "layer"),
+    ("SetLayer", Layers("do: 'set_layer'"), "layer"),
+    ("DeleteLayer", Layers("do: 'delete_layer'"), "layer"),
     ("AddPrint", Sheet("id: 'print_look'"), "print_look"),
     ("SetPrint", Sheet("set({ rest: value })"), "print_look"),
     ("DeletePrint", Sheet("set({ look, remove: true })"), "print_look"),
@@ -79,11 +79,11 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("PrintIn", Sheet("set({ look: name || null })"), "print_look"),
     ("LegendSheet", Sheet("set({ legend })"), "print_look"),
     ("ListParts", Run("part_list"), "part_list"),
-    ("Lay", Strata("do: 'pick_layer'"), "layer"),
+    ("Lay", Layers("do: 'pick_layer'"), "layer"),
     ("Tie", Run("group"), "group"),
-    ("LeaveOut", Strata("do: 'leave_out'"), "layer"),
+    ("LeaveOut", Layers("do: 'leave_out'"), "layer"),
     ("ShowWithin", Run("place_view"), "place_view"),
-    ("TitleView", Strata("titled: !titled"), "place_view"),
+    ("TitleView", Layers("titled: !titled"), "place_view"),
     ("Resize", Run("scale"), "scale"),
 ];
 
@@ -105,9 +105,9 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
         let page = |file: &str, words: &str| file.contains(words);
         let made = match hand {
             Run(id) => hosted(&catalogue).any(|c| c.id == *id),
-            Layers(words) => page(page!("layers.js"), words),
+            Drawings(words) => page(page!("drawings.js"), words),
             Sheet(words) => page(page!("sheet.js"), words),
-            Strata(words) => page(page!("strata.js"), words),
+            Layers(words) => page(page!("layerwindow.js"), words) || page(page!("layersettings.js"), words),
             Family(words) => page(page!("family.js"), words),
             Views(words) => page(page!("viewkey.js"), words),
             Not(plan) => !plan.is_empty(),
