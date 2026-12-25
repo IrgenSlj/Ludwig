@@ -14,7 +14,7 @@ groups of features have one core each.
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
 - **Next step: T2.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
-  (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the windows as designed, W1 to W5 (V248, V251). Then G8b with LC3, G8, G9, G10, and the order A, B, C
+  (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the windows as designed, W1 to W5 (V248, V251), and the logo key's window in the same frame (OC9). Then G8b with LC3, G8, G9, G10, and the order A, B, C
   since V220. The faults X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -46,13 +46,14 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | T1 | Fillet and Chamfer on a corner that has its arc already change that arc (V245), in one path and between separate lines; an arc that was only drawn there, or was taken out of a path, is left alone | Each corner of a rectangle takes 10, 20, 4 and 0 in turn, the closing one too. **Built 12-25**: `drafting/src/corner.rs`, `corner` on a path in the book; checks in `corner.rs` |
 | T2 | Grid, its faults: the direction stays while the pointer is still; `6000,6000,4500` typed gives three lines; it has a key in the 3D section, lit while it runs (V249); the dots of a thin line show (V240) | Steps typed one after the other go on the same way; a dash-dot line shows its dots at every zoom. **Built 12-25**: `drafting/src/grid/hand.rs`, `book/src/dash.rs` (3D had left out every dot); checks in `grid_hand.rs`, `figures.rs`, `pad-check/grid.mjs` |
 | T3 | Esc keeps what is drawn (V244), in every command that has something whole to keep | A polyline of three points stays after Esc; a line with one point leaves nothing. **Built 12-25**: `Tool::keeps` and `Input::Stop`; under an aid the line ends and the aid keeps its turn; checks in `step_back.rs` |
-| T4 | The letters (V239), in one table and one change; a two-letter word works with the command line closed, or the program says why not | No letter means two things in one place; the list in COMMANDS is written by its test |
+| T4 | The letters (V239), in one table and one change; a two-letter word works with the command line closed, or the program says why not | No letter means two things in one place; the list in COMMANDS is written by its test. **Built 12-25**: a second letter is Shift with the first one's key; Polygon, Ellipse and Export are typed only |
 | T5 | Copy by a distance first, `H`, `V` and `C` (V243); the view before (V238) | A copy 3000 to the right by one point and one number |
 | T6 | Thickness typed within its range, and more to choose from (V240) | The same number by hand and by call |
 | T7 | The right button's keys and Space (V246) | Each key shown does something to what is chosen; by two fingers too |
 | T8 | The foot of the grid's window, and names in order (V241, V242) | A grid deleted after a yes leaves every thing where it was; one undo |
 | T9 | The lengths of line and gap, tied or not (V240) | The same in 2D, 3D, print and the exchange file |
 | T10 | Zoom home when none is kept (V238), and the letters beside the keys (V247) | Each choice by hand; the setting holds after a reload |
+| T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
 | W1 | The frame of all windows by the design system (V248): see-through ground, one line and corner as a key's, four kinds of button, fields, "Several", locked, wrong, empty; the grain and shadow go. Settings, Part, Layers, Properties, Choose by, the command line and the proposal take it | Each window looks as its picture, on white, blueprint and blackboard; words keep 4.5 to 1 |
 | W2 | Windows fold to one line beside their key and share rows; the pointer opens one, a press on its name keeps it open; on a phone one at a time | Four windows folded take two rows and Properties a third; none covers another. Every window is narrow and tall or low and wide; on a phone, open and full, it takes at most two fifths of the height and its rows scroll |
 | W3 | A window is dragged away by its title and stays; near its place, or by a double click, it goes back; its top and left edges size it | It is where it was left after a reload |

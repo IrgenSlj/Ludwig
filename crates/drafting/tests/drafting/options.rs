@@ -375,10 +375,11 @@ fn no_pick_changes_the_words_in_silence() {
 }
 
 #[test]
-fn a_line_in_progress_closes_by_its_letter_and_a_circle_starts_by_the_same_one_after() {
+fn a_line_in_progress_closes_by_its_letter_and_copy_starts_by_the_same_one_after() {
     let mut r = ludwig_with(Mode::Design, "polyline");
-    assert_eq!(said(&mut r, "c"), "Circle", "nothing to close yet");
-    start(&mut r, "polyline");
+    assert_eq!(said(&mut r, "c"), "Copy", "nothing to close yet");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(r.pad.chrome().tool, "polyline", "the line that was in hand before comes back");
     r.pick(Point2::new(1000.0, 500.0));
     assert_eq!(said(&mut r, "c"), "Close: a line closes from three points on");
     r.pick(Point2::new(2000.0, 500.0));

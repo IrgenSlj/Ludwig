@@ -29,7 +29,7 @@ fn entries(r: &Rig) -> Vec<EntryView> {
 /// Every key the session sends names one command, starts it, and is what its key on the screen says.
 #[test]
 fn a_key_starts_its_command_at_once_in_every_mode() {
-    for (mode, least) in [(Mode::Sketch, 17), (Mode::Design, 41), (Mode::Art, 24), (Mode::Solid, 5)] {
+    for (mode, least) in [(Mode::Sketch, 17), (Mode::Design, 39), (Mode::Art, 22), (Mode::Solid, 5)] {
         let r = closed(mode);
         let keys = r.pad.chrome().keys;
         let chords: BTreeSet<&str> = keys.iter().map(|k| k.chord.as_str()).collect();
@@ -58,12 +58,9 @@ fn a_key_starts_its_command_at_once_in_every_mode() {
 fn an_open_line_takes_the_letters_and_the_keys_say_the_short_names() {
     let mut r = closed(Mode::Design);
     let by = |r: &Rig, id: &str| entries(r).into_iter().find(|e| e.id == id).unwrap().by;
-    assert_eq!(
-        (by(&r, "polyline"), by(&r, "trim"), by(&r, "edit_paper")),
-        ("Shift L".into(), "K".into(), String::new())
-    );
+    assert_eq!((by(&r, "polyline"), by(&r, "trim"), by(&r, "edit_paper")), ("P".into(), "K".into(), String::new()));
     r.cmd(r#"{"do":"line","open":true}"#);
-    assert_eq!((by(&r, "polyline"), by(&r, "trim"), by(&r, "edit_paper")), ("PL".into(), "TR".into(), String::new()));
+    assert_eq!((by(&r, "polyline"), by(&r, "trim"), by(&r, "edit_paper")), ("P".into(), "TR".into(), String::new()));
     let keys = r.pad.chrome().keys;
     assert!(keys.iter().all(|k| k.chord.starts_with("primary+") || k.chord.trim_start_matches("shift+").len() > 1));
     assert!(keys.iter().any(|k| k.chord == "primary+z") && keys.iter().any(|k| k.chord == "delete"));
@@ -76,12 +73,38 @@ fn an_open_line_takes_the_letters_and_the_keys_say_the_short_names() {
     }
 }
 
-/// C closes the line being drawn, and starts a circle when there is none.
+/// E deletes what is selected, and with nothing selected asks for it, as every command that works on things does. Shift E
+/// extrudes. The Delete key asks for nothing.
 #[test]
-fn c_closes_the_line_in_hand_and_else_starts_a_circle() {
+fn e_erases_what_is_picked_before_or_after_it() {
+    let mut r = closed(Mode::Design);
+    r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
+    let before = r.drawn().len();
+    let at = ludwig_sketchbook::Point2::new(150.0, 0.0);
+    r.pick(at);
+    assert_eq!(press(&mut r, "e"), Some("delete"));
+    let gone = r.drawn().len();
+    assert!(gone < before, "what was selected goes");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"run","id":"delete","key":"delete"}"#);
+    assert_eq!(r.pad.chrome().talk.wants, "", "the Delete key asks for nothing");
+    press(&mut r, "e");
+    assert!(r.pad.chrome().talk.wants.starts_with("Pick what to delete"), "{:?}", r.pad.chrome().talk.wants);
+    r.tap(at);
+    assert_eq!(r.drawn().len(), before, "not before Enter");
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!((r.drawn().len(), r.pad.chrome().status.selected), (gone, 0));
+    press(&mut r, "shift+e");
+    assert_eq!(r.pad.chrome().current, "extrude");
+}
+
+/// C closes the line being drawn, and copies when there is none (V239).
+#[test]
+fn c_closes_the_line_in_hand_and_else_copies() {
     let mut r = closed(Mode::Design);
     let before = r.drawn().len();
-    assert_eq!(press(&mut r, "shift+l"), Some("polyline"));
+    assert_eq!(press(&mut r, "p"), Some("polyline"));
     for (x, y) in [(200.0, 200.0), (400.0, 200.0), (400.0, 380.0)] {
         r.tap(ludwig_sketchbook::Point2::new(x, y));
     }
@@ -89,17 +112,18 @@ fn c_closes_the_line_in_hand_and_else_starts_a_circle() {
     let drawn = r.drawn();
     assert_eq!(drawn.len(), before + 1);
     assert!(crate::rig::path(drawn.last().unwrap()).closed());
-    assert_eq!(press(&mut r, "c"), Some("circle"));
+    assert_eq!(press(&mut r, "c"), Some("copy"));
+    assert_eq!(press(&mut r, "shift+c"), Some("circle"));
     assert_eq!(r.pad.chrome().current, "circle");
 }
 
-/// The pad has no 3D to see a solid in, so its E starts none; a mode of one's own never has a key twice.
+/// The pad has no 3D to see a solid in, so its Shift E starts none; a mode of one's own never has a key twice.
 #[test]
 fn a_key_is_there_only_with_its_command() {
     let mut r = framed();
     r.cmd(r#"{"do":"program","program":"pad"}"#);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!(press(&mut r, "e"), None);
+    assert_eq!(press(&mut r, "shift+e"), None);
     r.cmd(r#"{"do":"own_modes","modes":[{"name":"Mine","from":"design","rows":["brush","place_block","line"]}]}"#);
     r.cmd(r#"{"do":"mode","mode":"own:Mine"}"#);
     let of = |chord: &str| r.pad.chrome().keys.iter().filter(|k| k.chord == chord).count();

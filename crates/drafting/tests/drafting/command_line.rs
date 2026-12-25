@@ -43,8 +43,10 @@ fn every_command_of_a_mode_has_its_words_and_no_word_means_two() {
         let r = ludwig(mode.id());
         let mut words: BTreeMap<String, &str> = BTreeMap::new();
         let mut twice = Vec::new();
-        // The pad has no 3D to see a solid in, and a digit alone says which opacity.
-        let seen = |c: &CommandSpec| c.family != Family::Solid || matches!(mode, Mode::Design | Mode::Solid);
+        // The pad has no 3D to see a solid or a building in, and a digit alone says which opacity.
+        let seen = |c: &CommandSpec| {
+            !matches!(c.family, Family::Solid | Family::Building) || matches!(mode, Mode::Design | Mode::Solid)
+        };
         for c in hosted(r.pad.catalogue()).filter(|c| mode.profile().runs(c) && seen(c) && **c != p::OPACITY) {
             for word in [plain(c.id), plain(c.name), plain(c.alias)] {
                 if !word.is_empty() && *words.entry(word.clone()).or_insert(c.id) != c.id {
@@ -184,7 +186,10 @@ fn an_everyday_word_is_answered_with_what_it_may_mean() {
 fn the_word_that_a_hand_knows_a_command_by_runs_it() {
     for (word, name, now) in [
         ("explode", "Take apart (TA)", "take_apart"),
-        ("pline", "Polyline (PL)", "polyline"),
+        ("pline", "Polyline (P)", "polyline"),
+        // The short names they had before 2026-12-25.
+        ("pl", "Polyline (P)", "polyline"),
+        ("co", "Copy (C)", "copy"),
         ("edge", "Move edge (EDG)", "move_edge"),
         ("spline", "Smooth curve (SPL)", "smooth_curve"),
         ("insert", "Place block", "place_block"),
@@ -196,7 +201,7 @@ fn the_word_that_a_hand_knows_a_command_by_runs_it() {
     }
     let mut r = ludwig("design");
     typed(&mut r, "erase");
-    assert_eq!(answer(&r).split(':').next(), Some("Delete (DEL)"));
+    assert_eq!(answer(&r).split(':').next(), Some("Delete (E)"));
     typed(&mut r, "hide");
     assert_eq!(answer(&r).split(':').next(), Some("Hide layer (LH)"), "{}", answer(&r));
 }

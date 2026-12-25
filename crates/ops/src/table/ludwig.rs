@@ -58,22 +58,23 @@ pub static WORK_PLANE: C =
     C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").keys(&[Key::canvas("w")]);
 
 pub static POLYLINE: C =
-    draw("polyline", "Polyline", "PL").keys(&[Key::canvas_shift("l")]).words("path outline contour wall shape loop");
+    draw("polyline", "Polyline", "P").keys(&[Key::canvas("p")]).words("path outline contour wall shape loop");
 pub static RECTANGLE: C = draw("rectangle", "Rectangle", "REC")
     .pair(&["template"])
     .keys(&[Key::canvas("r")])
     .words("box square room slab block frame");
-pub static POLYGON: C =
-    draw("polygon", "Polygon", "POL").keys(&[Key::canvas_shift("r")]).words("triangle hexagon octagon pentagon");
+pub static POLYGON: C = draw("polygon", "Polygon", "POL").words("triangle hexagon octagon pentagon");
 /// A line without end, or from a point on, to snap to and measure from; it never prints.
 pub static CONSTRUCTION_LINE: C = draw("construction_line", "Construction line", "XL")
     .keys(&[Key::canvas_shift("x")])
     .words("guide axis infinite helper ray xline");
 pub static ARC: C =
     draw("arc", "Arc", "A").pair(&["compass"]).keys(&[Key::canvas("a")]).words("curve round bow door swing");
-pub static CIRCLE: C =
-    draw("circle", "Circle", "C").pair(&["compass"]).keys(&[Key::canvas("c")]).words("round disc column hole ring");
-pub static ELLIPSE: C = draw("ellipse", "Ellipse", "ELL").keys(&[Key::canvas_shift("c")]).words("oval round");
+pub static CIRCLE: C = draw("circle", "Circle", "CI")
+    .pair(&["compass"])
+    .keys(&[Key::canvas_shift("c")])
+    .words("round disc column hole ring");
+pub static ELLIPSE: C = draw("ellipse", "Ellipse", "ELL").words("oval round");
 /// A curve through every point picked, with one direction and one curvature at each.
 pub static SMOOTH_CURVE: C = draw("smooth_curve", "Smooth curve", "SPL")
     .keys(&[Key::canvas_shift("a")])
@@ -240,11 +241,11 @@ pub static ARRAY: C = on_selection("array", "Array", "AR")
     .keys(&[Key::canvas_shift("y")])
     .words("pattern grid repeat many copies columns circular radial");
 
-pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "E")
-    .keys(&[Key::canvas("e")])
+pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "EX")
+    .keys(&[Key::canvas_shift("e")])
     .words("wall slab column height 3d volume raise pull solid roof");
 pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
-    .keys(&[Key::canvas_shift("e")])
+    .keys(&[Key::canvas_shift("r")])
     .words("lathe round turn dome 3d solid");
 /// Straight bars between points in space.
 pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
@@ -261,7 +262,7 @@ pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI")
     .words("fillet chamfer bevel edge round 3d");
 /// Takes a part out of the project; its figure stays.
 pub static DELETE_SOLID: C = op("delete_solid", "Delete solid", F::Solid, T::Change, "DS")
-    .keys(&[Key::canvas("x").only(IN_3D)])
+    .keys(&[Key::canvas("e").only(IN_3D)])
     .words("remove erase demolish take away part 3d");
 pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN")
     .keys(&[Key::canvas("n").only(IN_3D)])
@@ -281,8 +282,7 @@ pub static DESCRIBE: C = C::new("describe", "Describe", F::Solid, T::Change, L::
     .words("property data wall material role tag fire rating bim name rename");
 
 pub static MOVE: C = on_selection("move", "Move", "M").keys(&[Key::canvas("m")]).words("shift displace drag");
-pub static COPY: C =
-    on_selection("copy", "Copy", "CO").keys(&[Key::canvas_shift("m")]).words("duplicate repeat again clone");
+pub static COPY: C = on_selection("copy", "Copy", "C").keys(&[Key::canvas("c")]).words("duplicate repeat again clone");
 pub static ROTATE: C = on_selection("rotate", "Rotate", "RO").keys(&[Key::canvas("q")]).words("turn spin angle");
 /// Scales the selection; the pad's sheet scale is a value of the sheet, not this command.
 pub static SCALE: C =

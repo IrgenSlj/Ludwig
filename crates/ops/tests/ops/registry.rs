@@ -66,13 +66,15 @@ fn the_owners_keys_are_kept() {
         let modes: Vec<Mode> = Mode::ALL.into_iter().filter(|m| m.profile().runs(table::find(id).unwrap())).collect();
         assert!(!modes.is_empty(), "{id} runs somewhere");
         for mode in modes {
-            let rows: Vec<&str> = keys_in(mode).filter(|(_, k)| k.chord() == chord).map(|(c, _)| c.id).collect();
+            let at_rest = |k: &Key| k.chord() == chord && !k.in_hand;
+            let rows: Vec<&str> = keys_in(mode).filter(|(_, k)| at_rest(k)).map(|(c, _)| c.id).collect();
             assert_eq!(rows, [id], "{chord} in {}", mode.id());
         }
     }
 }
 
-const OWNERS: [(&str, &str); 4] = [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours")];
+const OWNERS: [(&str, &str); 6] =
+    [("v", "select"), ("e", "eraser"), ("f", "full_screen"), ("x", "swap_colours"), ("c", "copy"), ("p", "polyline")];
 
 /// A letter means one command, typed with Enter or pressed alone: where a one-letter short name runs, that letter is its
 /// key or no one's, but for the owner's.

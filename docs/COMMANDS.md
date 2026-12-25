@@ -102,10 +102,13 @@ With the command line closed one key starts a command at once; while it is open 
 work on. A key belongs to its command's row in the table, and works wherever the command does. Where two commands share a letter the row
 names the modes. A test refuses a key that starts two commands in one mode, and writes this list.
 
-- The letter is the first of the name where that is free. Shift with it is the command's relative: `L` line, `Shift L` polyline.
-- A letter that is also a short name means the same command, typed or pressed.
-- `C` closes the line being drawn; with none it starts a circle.
-- `V`, `E`, `F` and `X` are the owner's and stay. `W` in Design is kept for walls.
+- The letter is the first of the name where that is free. Shift with it is the command's relative or the next of that letter: `C` copy,
+  `Shift C` circle.
+- A letter that is also a short name means the same command, typed or pressed. A word of two letters, such as `CI`, is for the open line;
+  with the line closed its first letter has started a command already, so Shift stands in for it, and the key on the screen says so.
+- `C` closes the line being drawn; with none it copies.
+- `V`, `E`, `F`, `X`, `C` and `P` are the owner's and stay (V239): `E` erases, in Sketch and Art with the eraser. It deletes what is selected,
+  and with nothing selected it asks for it. The Delete key asks for nothing. `W` in Design is kept for walls.
 - A command that is listed here and not built yet, such as watercolour, keeps its letter.
 - The keys on the screen say their letter, and their short name while the line is open.
 - A button or a slider just pressed keeps the focus and needs only Enter, the space bar and the arrows: letters still start commands.
@@ -113,11 +116,11 @@ names the modes. A test refuses a key that starts two commands in one mode, and 
 <!-- keys: written by the test -->
 | Mode | Keys |
 |---|---|
-| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `D` Default colours (Sketch, Art) · `F` Full screen · `Shift F` Present · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `X` Swap fill and stroke · `Z` Zoom · `{` Fainter · `}` Stronger · `Delete` `Backspace` Delete · `Tab` Next under the pointer |
-| Sketch | `B` Brush · `C` Compass · `E` Eraser · `H` Hatch · `I` Technical pen · `M` Marker · `N` Pencil · `Shift N` Pen · `P` Pan · `Shift P` Match properties · `Q` Free line · `R` Scale rule · `S` 45° set square · `Shift S` 30/60° set square · `T` Text · `Shift T` Sticky note · `V` Select · `W` Watercolour |
-| Design | `A` Arc · `Shift A` Smooth curve · `B` Place block · `Shift B` Make block · `C` Circle · `Shift C` Ellipse · `D` Dimension · `Shift D` Level mark · `E` Extrude · `Shift E` Revolve · `G` Break · `Shift G` Equal parts · `H` Hatch · `I` Fillet · `Shift I` Chamfer · `J` Join · `Shift J` Combine · `K` Trim · `Shift K` Extend · `L` Line · `Shift L` Polyline · `M` Move · `Shift M` Copy · `N` Boundary · `Shift N` Area · `O` Offset · `Shift O` Move edge · `P` Pan · `Shift P` Match properties · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Polygon · `S` Stretch · `Shift S` Scale · `T` Text · `Shift T` Leader · `V` Select · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
-| Art | `A` Arc · `Shift A` Smooth curve · `B` Brush · `C` Circle · `Shift C` Ellipse · `E` Eraser · `I` Technical pen · `K` Scissors · `Shift K` Cut paper · `L` Line · `Shift L` Polyline · `M` Marker · `N` Pencil · `Shift N` Pen · `P` Pan · `Shift P` Match properties · `Q` Free line · `R` Rectangle · `Shift R` Polygon · `S` 45° set square · `Shift S` 30/60° set square · `T` Typewriter · `V` Select · `W` Watercolour · `Shift X` Construction line |
-| 3D | `H` Shell · `I` Intersect · `M` Move · `Shift M` Copy · `N` Union · `O` Orbit · `Q` Rotate · `R` Rim · `S` Subtract · `W` Work plane · `X` Delete solid |
+| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `D` Default colours (Sketch, Art) · `E` `Delete` `Backspace` Delete (Design) · `F` Full screen · `Shift F` Present · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `X` Swap fill and stroke · `Z` Zoom · `{` Fainter · `}` Stronger · `Tab` Next under the pointer |
+| Sketch | `B` Brush · `C` Compass · `E` Eraser · `H` Hatch · `I` Technical pen · `M` Marker · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `P` Pan · `Q` Free line · `R` Scale rule · `S` 45° set square · `Shift S` 30/60° set square · `T` Text · `Shift T` Sticky note · `V` Select · `W` Watercolour |
+| Design | `A` Arc · `Shift A` Smooth curve · `B` Place block · `Shift B` Make block · `C` Copy · `Shift C` Circle · `D` Dimension · `Shift D` Level mark · `Shift E` Extrude · `G` Break · `Shift G` Equal parts · `H` Hatch · `I` Fillet · `Shift I` Chamfer · `J` Join · `Shift J` Combine · `K` Trim · `Shift K` Extend · `L` Line · `M` Move · `Shift M` Match properties · `N` Boundary · `Shift N` Area · `O` Offset · `Shift O` Move edge · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Revolve · `S` Stretch · `Shift S` Scale · `T` Text · `Shift T` Leader · `V` Select · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
+| Art | `A` Arc · `Shift A` Smooth curve · `B` Brush · `Shift C` Circle · `E` Eraser · `I` Technical pen · `K` Scissors · `Shift K` Cut paper · `L` Line · `M` Marker · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `P` Polyline · `Shift P` Pan · `Q` Free line · `R` Rectangle · `S` 45° set square · `Shift S` 30/60° set square · `T` Typewriter · `V` Select · `W` Watercolour · `Shift X` Construction line |
+| 3D | `C` Copy · `E` Delete solid · `H` Shell · `I` Intersect · `M` Move · `N` Union · `O` Orbit · `Q` Rotate · `R` Rim · `S` Subtract · `W` Work plane |
 <!-- keys: end -->
 
 ## The command line

@@ -5,7 +5,9 @@ use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as 
 
 pub static SELECT: C =
     C::new("select", "Select", F::View, T::Look, L::Tool).alias("SEL").keys(&[Key::canvas("v")]).needs(Needs::WRITE);
-pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("P").keys(&[Key::canvas("p")]);
+pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool)
+    .alias("PA")
+    .keys(&[Key::canvas("p").only(&[Mode::Sketch]), Key::canvas_shift("p").only(&[Mode::Design, Mode::Art])]);
 pub static ZOOM_FIT: C =
     C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant).alias("ZF").keys(&[Key::primary("0")]);
 /// Waits for a letter, A, S, W or H, for the four below, or for a window drawn by hand; again, or with Enter, it is the
@@ -57,11 +59,11 @@ pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw,
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")
     .needs(Needs::WRITE)
-    .keys(&[Key::canvas_shift("p")])
+    .keys(&[Key::canvas_shift("m")])
     .words("copy style properties paint same look");
 pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Instant)
-    .alias("DEL")
-    .keys(&[Key::canvas("Delete"), Key::canvas("Backspace")])
+    .alias("E")
+    .keys(&[Key::canvas("e").only(&[Mode::Design]), Key::canvas("Delete"), Key::canvas("Backspace")])
     .needs(Needs::SELECTION)
     .words("remove erase take away clear");
 /// Ties what is selected, so that it is picked and moved as one, whatever layers it lies on.
@@ -93,7 +95,7 @@ pub static REDO: C =
 pub static SAVE: C = C::new("save", "Save", F::Document, T::File, L::Instant).keys(&[Key::primary("s")]);
 pub static OPEN: C = C::new("open", "Open", F::Document, T::File, L::Instant).keys(&[Key::primary("o")]);
 pub static IMPORT: C = C::new("import", "Import", F::Document, T::File, L::Operator).alias("IM");
-pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Instant).alias("EX");
+pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Instant).alias("EXP");
 /// A sheet's paper: resize or move it by hand, or set a format and scale by call.
 pub static EDIT_PAPER: C = C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool)
     .needs(Needs::WRITE)

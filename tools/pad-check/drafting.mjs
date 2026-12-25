@@ -45,6 +45,7 @@ dPick(300, 300);
 dPick(600, 300);
 dPick(600, 500);
 dPad.command({ do: 'cancel' });
+dPad.command({ do: 'pick', tool: 'line' });
 const lines = paths();
 check(lines.length === 2 && bits(lines[1].start) === bits(lines[0].spans[0].to), 'line: two segments end to end');
 dDraft = null;

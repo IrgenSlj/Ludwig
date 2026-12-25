@@ -31,7 +31,7 @@ try {
 
   // One key at once; Shift for its relative; the line in hand is closed by C, held a little long or not.
   await press('r', 'rectangle');
-  await press('L', 'polyline', SHIFT);
+  await press('p', 'polyline');
   for (const at of [[500, 300], [800, 300], [800, 500]]) {
     await tab.click(...at);
     await wait(500); // each a tap of its own
@@ -41,8 +41,8 @@ try {
   });
   await until(tab, () => window.pad.pad.book().includes('"closed":true') || !window.pad.pad.chrome().keys.some((k) => k.id === 'close'),
     (s) => s, 'shortcuts: C closes the line');
-  check((await on(tab, tool)) === 'polyline', 'shortcuts: a held C starts no circle after it');
-  await press('c', 'circle');
+  check((await on(tab, tool)) === 'polyline', 'shortcuts: a held C starts no copy after it');
+  await press('C', 'circle', SHIFT);
 
   // A key of the rail pressed with the mouse keeps the focus; the letters work on.
   await tab.click(...(await middle('#rail .key[data-hue="lines"]')));

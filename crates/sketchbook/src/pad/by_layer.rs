@@ -6,16 +6,16 @@ use super::gather::Solid;
 use super::layers::closed;
 use super::life::Instant;
 use super::{Pad, PadError};
-use crate::tool::Select;
 use crate::tool::catalogue::LUDWIG;
+use crate::tool::{Act, Select};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::layer::{Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, SheetId};
 use ludwig_book::places::PlaceId;
 use ludwig_ops::modes::Mode;
-use ludwig_ops::table::ludwig as l;
-use ludwig_ops::{CommandSpec, Input, REST};
+use ludwig_ops::table::{ludwig as l, shared as s};
+use ludwig_ops::{CommandSpec, Family, Input, REST};
 
 /// What is done with the layer of what is picked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +30,8 @@ enum Way {
     WorkOn,
     /// First what goes there is picked, and then one thing that lies there.
     PutOn,
+    /// No layer is meant: the things themselves go (V239).
+    Erase,
 }
 
 impl Way {
@@ -41,6 +43,7 @@ impl Way {
             Self::Lock => l::LOCK_LAYER.name,
             Self::WorkOn => l::WORK_ON_LAYER.name,
             Self::PutOn => l::PUT_ON_LAYER.name,
+            Self::Erase => s::DELETE.name,
         }
     }
 }
@@ -98,6 +101,7 @@ impl Asking {
             (Way::WorkOn, _) => {
                 "Pick one thing on the layer to draw on, or type its name · Enter goes on · Esc cancels"
             }
+            (Way::Erase, _) => "Pick what to delete · Enter deletes · Esc cancels",
             (Way::PutOn, None) => "Pick what goes on another layer · Enter goes on · Esc cancels",
             (Way::PutOn, Some(_)) => {
                 "Pick one thing on the layer it goes to, or type its name · Enter goes on · Esc cancels"
@@ -138,6 +142,21 @@ fn names(defs: &[&LayerDef]) -> String {
 }
 
 impl Pad {
+    /// Whether this is Delete where it can ask what it deletes.
+    pub(super) fn erases(&self, id: &str) -> bool {
+        LUDWIG && self.mode == Mode::Design && id == s::DELETE.id
+    }
+
+    /// Deletes what is selected. With nothing selected a letter or a word asks for it, as every command that works on things
+    /// does; the Delete key, `key`, does nothing then.
+    pub(super) fn erase(&mut self, key: &str) {
+        let has = self.tool.busy() && (self.life.current() == REST || self.life.current().family == Family::Building);
+        if !self.erases(s::DELETE.id) || self.layer_waits() || has || key.len() > 1 {
+            return self.act(&Act::Delete);
+        }
+        self.by_layer(Way::Erase);
+    }
+
     fn by_layer(&mut self, way: Way) {
         if !LUDWIG {
             return;
@@ -245,6 +264,12 @@ impl Pad {
 
     /// Does it with the layers of what is picked; whether it was done.
     fn of_picked(&mut self, way: Way, goes: Option<Picked>, picked: &Picked) -> bool {
+        if way == Way::Erase {
+            // The things are the hand's again, and go as they do by the Delete key.
+            self.layer_ends();
+            self.act(&Act::Delete);
+            return true;
+        }
         let layers = self.layers_of(picked);
         self.with_layers(way, goes, layers)
     }

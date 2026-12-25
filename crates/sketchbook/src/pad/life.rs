@@ -47,7 +47,7 @@ static INSTANTS: [Instant; 28] = [
     ),
     (&s::ZOOM_IN, Some(|p, _| p.step(true))),
     (&s::ZOOM_OUT, Some(|p, _| p.step(false))),
-    (&s::DELETE, Some(|p, _| p.act(&Act::Delete))),
+    (&s::DELETE, Some(|p, key| p.erase(key))),
     (&s::GROUP, Some(|p, _| p.group(true))),
     (&s::UNGROUP, Some(|p, _| p.group(false))),
     (&s::TO_FRONT, Some(|p, _| p.reorder(front))),
@@ -143,6 +143,11 @@ impl Pad {
         // Z twice.
         let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
+        // The chord says whether it asks for its things.
+        if self.erases(id) {
+            let steps = self.life.step(Input::Start(&s::DELETE));
+            return self.carry(steps, None, key);
+        }
         if let Some(e) = row {
             let last = self.group_of(e).and_then(|g| self.last_in(g)).filter(|l| l.cmd == e.cmd);
             self.start(last.or_else(|| self.catalogue.find_in(self.mode, id)).unwrap_or(e));
@@ -159,7 +164,8 @@ impl Pad {
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
     pub(super) fn start(&mut self, entry: &'static Entry) {
-        if entry.cmd.needs.selection && !Self::gathers(entry) && self.tool.selection().is_empty() {
+        let asks = Self::gathers(entry) || self.erases(entry.id);
+        if entry.cmd.needs.selection && !asks && self.tool.selection().is_empty() {
             return self.refuse("nothing is selected".into());
         }
         if matches!(entry.kind, Kind::Instant(_)) {

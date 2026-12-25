@@ -113,7 +113,7 @@ try {
     const r = [...document.querySelectorAll('#line .options button')].find((b) => b.textContent.startsWith(name)).getBoundingClientRect();
     return [r.x + r.width / 2, r.y + r.height / 2];
   };
-  await type('c ');
+  await type('ci ');
   await until(tab, wants, (s) => s === 'Pick a centre, then a point on the circle', 'line: it says what the circle wants');
   check((await on(tab, chosen)) === 'Centre and radius', 'line: and which way it goes');
   check((await on(tab, () => document.querySelector('#line .options u').textContent)) === 'C', 'line: the letter that is enough is underlined');
@@ -144,7 +144,7 @@ try {
   await tab.key('Escape');
   await until(tab, tool, (s) => s === 'select', 'line: Esc puts the tool down');
   await until(tab, () => document.querySelectorAll('#line .options button').length, (n) => n === 0, 'line: and its options go');
-  await type('c ');
+  await type('ci ');
   await until(tab, chosen, (s) => s === 'All three tangents', 'line: it starts as it was left');
   await type('c ');
   await until(tab, chosen, (s) => s === 'Centre and radius', 'line: the same letter is now its way');

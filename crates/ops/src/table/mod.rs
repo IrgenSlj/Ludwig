@@ -26,12 +26,15 @@ pub fn find(id: &str) -> Option<&'static CommandSpec> {
 }
 
 /// Words that drawing hands know a command by, where ours has another name: typed whole, each runs its command.
-pub const KNOWN_AS: [(&str, &str); 25] = [
+pub const KNOWN_AS: [(&str, &str); 28] = [
     ("explode", "take_apart"),
     ("erase", "delete"),
     ("edge", "move_edge"),
     ("hide", "hide_layer"),
     ("pline", "polyline"),
+    ("pl", "polyline"),
+    ("co", "copy"),
+    ("del", "delete"),
     ("spline", "smooth_curve"),
     ("xline", "construction_line"),
     ("ray", "construction_line"),
