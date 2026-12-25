@@ -93,7 +93,7 @@ impl Steps for Apart {
                     }
                 }
                 // Its lines light up: the one that waits, else the one under the pointer.
-                let lines = |id: &GridId| Some(drawn::lines(cx.book, cx.active()?, id));
+                let lines = |id: &GridId| Some(drawn::lines(cx.book, cx.active()?, id, &[]));
                 let segs = self.0.as_ref().or(under.as_ref()).and_then(lines);
                 shown(
                     None,

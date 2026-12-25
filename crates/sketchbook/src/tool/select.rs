@@ -8,8 +8,8 @@
 //! is one undo step. The selection is outlined in the draft and lives only in
 //! the tool: undo drops what no longer exists.
 //!
-//! A tap on a line of the building's grid takes all of the grid, after the things that lie there: it is one thing until it is
-//! taken apart (V231).
+//! A tap on a line of the building's grid takes that line, after the things that lie there, and the next tap there all of the
+//! grid (DS6). Shift adds a line or takes it away again.
 //!
 //! A command that works on things, started with none selected, first has them picked by this same tool ([`Select::for_command`]):
 //! each tap and each window adds, nothing moves, and Enter goes on.
@@ -19,12 +19,13 @@ use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, region, under, within};
 use crate::taps::NEAR_PX;
 use crate::{Dir2, Point2, Vec2};
+use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::{GridId, shown};
 use ludwig_book::group;
 use ludwig_book::hit::{self, Take, Window};
 use ludwig_book::layer::Ink;
-use ludwig_book::model::{Item, ItemId, Place};
+use ludwig_book::model::{Book, Item, ItemId, Place};
 use ludwig_book::paint::{self, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
 use ludwig_math::angle;
@@ -56,11 +57,18 @@ struct Stack {
     pick: usize,
 }
 
+/// What is chosen of a grid of the building: the lines with these keys, or all of it where there are none.
+#[derive(Clone, Debug, PartialEq)]
+struct OfGrid {
+    grid: GridId,
+    lines: Vec<u32>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Select {
     selected: Vec<ItemId>,
-    /// A grid of the building is chosen, and nothing else.
-    grid: Option<GridId>,
+    /// A grid of the building is chosen, or lines of it, and nothing else.
+    grid: Option<OfGrid>,
     grip: Option<Grip>,
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
@@ -83,9 +91,74 @@ pub(crate) fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
     out
 }
 
-/// The grid that has a line seen at `p`.
-fn on_grid(cx: &Cx, p: Point2) -> Option<GridId> {
-    if LUDWIG && cx.layered { shown::at(cx.book, cx.active()?, p, cx.reach()) } else { None }
+/// What a tap at `p` can pick of the grids: each line seen there, then all of the grid that the first one is of.
+fn of_grids(cx: &Cx, p: Point2) -> Vec<OfGrid> {
+    let Some(sheet) = cx.active().filter(|_| LUDWIG && cx.layered) else { return Vec::new() };
+    let mut out = Vec::new();
+    for (grid, key) in shown::lines_at(cx.book, sheet, p, cx.reach()) {
+        out.push(OfGrid { grid, lines: vec![key] });
+    }
+    if let Some(OfGrid { grid, .. }) = out.first() {
+        out.push(OfGrid { grid: grid.clone(), lines: vec![] });
+    }
+    out
+}
+
+impl OfGrid {
+    /// It without the lines that are gone; `None` where none of them is left, or the grid is not.
+    fn left(mut self, book: &Book) -> Option<Self> {
+        let grid = book.grid(&self.grid)?;
+        let all = self.lines.is_empty();
+        self.lines.retain(|key| grid.def.across.iter().chain(&grid.def.up).any(|l| l.key == *key));
+        (all || !self.lines.is_empty()).then_some(self)
+    }
+
+    /// With the one line of `other` too, or without it where it was there. All of the lines are the grid.
+    fn with(mut self, other: Self, book: &Book) -> Option<Self> {
+        let grid = book.grid(&self.grid).filter(|_| self.grid == other.grid);
+        let (Some(grid), [key]) = (grid, &other.lines[..]) else { return Some(other) };
+        let all = || grid.def.across.iter().chain(&grid.def.up).map(|l| l.key);
+        if self.lines.is_empty() {
+            self.lines = all().collect();
+        }
+        if self.lines.contains(key) {
+            self.lines.retain(|k| k != key);
+            return (!self.lines.is_empty()).then_some(self);
+        }
+        self.lines.push(*key);
+        if all().all(|k| self.lines.contains(&k)) {
+            self.lines.clear();
+        }
+        Some(self)
+    }
+
+    /// Takes its lines away; what stands on them stays. All of a grid goes in its window: too much hangs on it for one key (V241).
+    fn delete(&self, book: &Book) -> Outcome {
+        let Some(grid) = book.grid(&self.grid).filter(|_| !self.lines.is_empty()) else {
+            return Outcome::default().saying("the grid stays: Delete in its window, under Look, takes it away");
+        };
+        let mut def = grid.def.clone();
+        for line in grid.def.across.iter().chain(&grid.def.up).filter(|l| self.lines.contains(&l.key)) {
+            if line.held {
+                return Outcome::default().saying(format!("Line {} is locked", line.name));
+            }
+            def.remove(line.key);
+        }
+        Outcome::commit(vec![Edit::SetGrid { id: grid.id(), def }])
+    }
+
+    fn talk(&self, book: &Book) -> Talk {
+        let Some(grid) = book.grid(&self.grid).filter(|_| !self.lines.is_empty()) else {
+            return Talk::new("The grid · its window has its lines, Properties its look");
+        };
+        let lines = grid.def.across.iter().chain(&grid.def.up).filter(|l| self.lines.contains(&l.key));
+        let names: Vec<&str> = lines.map(|l| l.name.as_str()).collect();
+        let (s, them) = if names.len() == 1 { ("", "it") } else { ("s", "them") };
+        Talk::new(format!(
+            "Line{s} {} · Delete removes {them} · a second press takes the whole grid",
+            joined(&names, ", ")
+        ))
+    }
 }
 
 fn same(a: &[Vec<ItemId>], b: &[Vec<ItemId>]) -> bool {
@@ -109,7 +182,9 @@ impl Select {
 
     /// Drop selected ids that are no longer live (an undo, a peer's delete).
     fn prune(&mut self, cx: &Cx) {
-        self.grid = self.grid.take().filter(|id| LUDWIG && cx.book.live_grids().any(|g| g.meta.id == id.0));
+        if LUDWIG {
+            self.grid = self.grid.take().and_then(|of| of.left(cx.book));
+        }
         let Some(sheet) = cx.active() else { return self.selected.clear() };
         self.selected.retain(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted));
     }
@@ -140,8 +215,8 @@ impl Select {
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }
         }
-        if LUDWIG && let Some(grid) = &self.grid {
-            let segs = shown::lines(cx.book, sheet, grid);
+        if LUDWIG && let Some(of) = &self.grid {
+            let segs = shown::lines(cx.book, sheet, &of.grid, &of.lines);
             draft.parts.push(Part { geom: Geom::Lines { segs, width: 2.0 * cx.units_per_px }, colour: SELECT });
         }
         match &self.grip {
@@ -159,11 +234,20 @@ impl Select {
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
     fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
         let mut choices = choices(cx, p);
-        self.grid = None;
-        let grid = if shift || self.gathers() { None } else { on_grid(cx, p) };
-        if grid.is_some() {
-            choices.push(vec![]); // no item: the grid itself
+        let mut grids = if self.gathers() { Vec::new() } else { of_grids(cx, p) };
+        let was = self.grid.take();
+        if LUDWIG && shift {
+            // With Shift lines are added to lines, and things to things.
+            if choices.is_empty() && self.selected.is_empty() && !grids.is_empty() {
+                let one = grids.swap_remove(0);
+                self.grid = if let Some(was) = was { was.with(one, cx.book) } else { Some(one) };
+                self.stack = None;
+                return;
+            }
+            grids.clear();
         }
+        let items = choices.len();
+        choices.extend(grids.iter().map(|_| vec![])); // no item: what is of a grid
         if choices.is_empty() {
             self.stack = None;
             if !shift {
@@ -182,7 +266,7 @@ impl Select {
         };
         let ids = choices[pick].clone();
         self.stack = Some(Stack { at: p, choices, pick });
-        self.grid = grid.filter(|_| LUDWIG && ids.is_empty());
+        self.grid = pick.checked_sub(items).and_then(|i| grids.into_iter().nth(i));
         if !shift {
             self.selected = ids;
         } else if ids.iter().all(|id| self.selected.contains(id)) {
@@ -270,7 +354,7 @@ impl Tool for Select {
                 self.show(cx)
             }
             Event::Begin { p, .. } => {
-                self.grid = None;
+                self.grid = self.grid.take().filter(|_| LUDWIG && p.mods.shift);
                 // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
                 // still draws a window between lines; a tap picks from as far as it reaches.
                 let held = under(cx, p.at).iter().any(|id| self.selected.contains(id));
@@ -414,11 +498,13 @@ impl Tool for Select {
                 self.tap(at, self.gathers(), cx);
                 self.show(cx)
             }
-            // Too much hangs on it for one key (V241).
-            Act::Delete if LUDWIG && self.grid.is_some() => Outcome {
-                said: Some("the grid stays: Delete in its window, under Look, takes it away".into()),
-                ..Outcome::default()
-            },
+            Act::Delete if LUDWIG && let Some(of) = &self.grid => {
+                let gone = of.delete(cx.book);
+                if !gone.edits.is_empty() {
+                    (self.grid, self.stack) = (None, None);
+                }
+                gone
+            }
             Act::Delete => {
                 let mut free = std::mem::take(&mut self.selected);
                 let said = cx.free(&mut free);
@@ -439,14 +525,15 @@ impl Tool for Select {
 
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
-        Status { selected: self.selected.len(), choice, grid: self.grid.clone(), ..Status::default() }
+        let (grid, grid_lines) = self.grid.clone().map_or_else(Default::default, |of| (Some(of.grid), of.lines));
+        Status { selected: self.selected.len(), choice, grid, grid_lines, ..Status::default() }
     }
 
-    fn talk(&self, _at: &Where) -> Talk {
+    fn talk(&self, at: &Where) -> Talk {
         let talk = match self.selected.len() {
             0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
             n if self.gathers() => Talk::picked(n),
-            0 if LUDWIG && self.grid.is_some() => Talk::new("The grid · its window has its lines, Properties its look"),
+            0 if LUDWIG && let Some(of) = &self.grid => of.talk(at.book),
             0 => Talk::default(),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };

@@ -39,6 +39,7 @@ mod grid_crossings;
 mod grid_explode;
 mod grid_hand;
 mod grid_leads;
+mod grid_lines;
 mod grid_look;
 mod grid_shown;
 mod grids;

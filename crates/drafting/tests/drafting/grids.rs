@@ -129,8 +129,9 @@ fn the_hand_goes_on_with_one_and_lays_another() {
     point(&mut r, 1900.0, 20.0);
     typed(&mut r, "600");
     assert_eq!(all(&r)[1].1, 3);
-    let shown =
-        |r: &Rig| ludwig_book::grid::shown::lines(r.pad.book(), r.sheet(), &r.pad.book().live_grid().unwrap().id());
+    let shown = |r: &Rig| {
+        ludwig_book::grid::shown::lines(r.pad.book(), r.sheet(), &r.pad.book().live_grid().unwrap().id(), &[])
+    };
     let end = shown(&r).into_iter().flatten().find(|p| (p.x - 400.0).abs() < 60.0).unwrap();
     r.pick(end);
     point(&mut r, 700.0, end.y);

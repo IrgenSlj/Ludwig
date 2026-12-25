@@ -1,5 +1,5 @@
-//! The building's grid as one thing that is chosen (G7, V231): a click on a line of it takes it all, its properties are told in the
-//! window, and what the window sets is the grid's own call.
+//! The building's grid as one thing that is chosen (G7, V231): its properties are told in the window, and what the window sets is
+//! the grid's own call. Which of its lines a click takes: `grid_lines`.
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
@@ -40,7 +40,7 @@ fn told(r: &Rig) -> Option<String> {
 }
 
 #[test]
-fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
+fn a_line_of_it_that_is_chosen_tells_of_its_grid() {
     let mut r = rig();
     assert!(r.pad.chrome().status.grid.is_none() && told(&r).is_none());
     click(&mut r, 700.0, 250.0);
@@ -57,13 +57,16 @@ fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
 }
 
 #[test]
-fn what_lies_on_a_line_of_it_comes_first_and_a_second_click_takes_the_grid() {
+fn what_lies_on_a_line_of_it_comes_first_then_that_line_then_the_grid() {
     let mut r = rig();
     click(&mut r, 400.0, 250.0);
     assert!(told(&r).unwrap().starts_with("Line |") && r.pad.chrome().status.grid.is_none());
     click(&mut r, 400.0, 250.0);
     assert!(told(&r).unwrap().starts_with("Grid |"));
-    assert_eq!(r.pad.chrome().status.selected, 0);
+    let status = r.pad.chrome().status;
+    assert_eq!((status.selected, status.grid_lines.len()), (0, 1));
+    click(&mut r, 400.0, 250.0);
+    assert!(r.pad.chrome().status.grid_lines.is_empty() && told(&r).unwrap().starts_with("Grid |"));
     click(&mut r, 400.0, 250.0);
     assert!(told(&r).unwrap().starts_with("Line |"));
 }
@@ -83,6 +86,7 @@ fn what_the_window_sets_is_one_step_and_the_grid_stays_chosen() {
 fn delete_leaves_the_grid_to_its_window_and_there_one_undo_brings_it_back() {
     let mut r = rig();
     let drawn = r.drawn().len();
+    click(&mut r, 700.0, 250.0);
     click(&mut r, 700.0, 250.0);
     r.cmd(r#"{"do":"delete"}"#);
     assert!(

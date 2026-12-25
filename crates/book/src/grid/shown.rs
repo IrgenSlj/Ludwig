@@ -51,37 +51,50 @@ fn sized(book: &Book, figure: &Sheet, runs: Vec<Run>, n: Option<f64>) -> Vec<Ite
 /// The lines of the grid within `reach` of a point of the figure, for a click to land on: as curves that end far from there, so
 /// that only where they cross something is a place of its own. None that is hidden, or left out of the `view` it is seen through.
 pub fn near(book: &Book, figure: &Sheet, view: Option<&View>, at: Point2, reach: f64) -> Vec<Curve> {
-    near_by(book, figure, view, at, reach).into_iter().map(|(_, line)| line).collect()
+    near_by(book, figure, view, at, reach).into_iter().map(|(.., line)| line).collect()
 }
 
 /// The grid that has a line within `reach` of a point of the figure.
 pub fn at(book: &Book, figure: &Sheet, at: Point2, reach: f64) -> Option<GridId> {
-    near_by(book, figure, None, at, reach).first().map(|(grid, _)| grid.id())
+    near_by(book, figure, None, at, reach).first().map(|(grid, ..)| grid.id())
 }
 
-fn near_by<'a>(book: &'a Book, figure: &Sheet, view: Option<&View>, at: Point2, reach: f64) -> Vec<(&'a Grid, Curve)> {
+/// The lines within `reach` of a point of the figure, each with its grid and its key.
+pub fn lines_at(book: &Book, figure: &Sheet, at: Point2, reach: f64) -> Vec<(GridId, u32)> {
+    near_by(book, figure, None, at, reach).into_iter().map(|(grid, key, _)| (grid.id(), key)).collect()
+}
+
+fn near_by<'a>(
+    book: &'a Book,
+    figure: &Sheet,
+    view: Option<&View>,
+    at: Point2,
+    reach: f64,
+) -> Vec<(&'a Grid, u32, Curve)> {
     let mut out = Vec::new();
     if let Some(layer) = book.layer_named(LAYER, None)
         && (layer.def.hidden || view.is_some_and(|v| v.without.contains(&layer.id())))
     {
         return out;
     }
-    for Run { of, from, to, .. } in runs(book, figure) {
+    for Run { of, line: GridLine { key, .. }, from, to } in runs(book, figure) {
         let Some(way) = Dir2::new(to - from) else { continue };
         let along = (at - from).dot(way.vec());
         if (from + way.vec() * along).distance(at) > reach || along < -reach || along > from.distance(to) + reach {
             continue;
         }
         if let Ok(line) = Seg::new(from - way.vec() * FAR, to + way.vec() * (2.0 * FAR), Tol::RESOLUTION) {
-            out.push((of, line.into()));
+            out.push((of, *key, line.into()));
         }
     }
     out
 }
 
-/// The lines of one grid as the figure shows them, from the last line each crosses to that at its other end.
-pub fn lines(book: &Book, figure: &Sheet, grid: &GridId) -> Vec<[Point2; 2]> {
+/// The lines of one grid as the figure shows them, from the last line each crosses to that at its other end: those with these
+/// `keys`, or all where there are none.
+pub fn lines(book: &Book, figure: &Sheet, grid: &GridId, keys: &[u32]) -> Vec<[Point2; 2]> {
     let own = runs(book, figure).into_iter().filter(|run| run.of.meta.id == grid.0);
+    let own = own.filter(|run| keys.is_empty() || keys.contains(&run.line.key));
     own.map(|run| [run.from, run.to]).collect()
 }
 

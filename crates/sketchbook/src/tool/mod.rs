@@ -158,8 +158,10 @@ pub struct Status {
     pub editing: Option<Editing>,
     /// A preview length reduced to fit its geometry, in sheet units.
     pub limited_length: Option<f64>,
-    /// A grid of the building is chosen, as one thing (G7).
+    /// A grid of the building is chosen (G7), or lines of it.
     pub grid: Option<GridId>,
+    /// The keys of those lines (DS6); none where all of it is chosen.
+    pub grid_lines: Vec<u32>,
 }
 
 /// What new marks are made with: the pen, the pattern a hatch lays, the material a section hatch lays, the paper a
