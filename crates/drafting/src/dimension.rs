@@ -14,7 +14,8 @@
 //! model mm, its number too, and `line` stays on the page. The hand reads through the view its first pick is in.
 //!
 //! The hand picks the same references with the line's snaps and builds the same arguments. A pick on an arc or a
-//! circle measures its radius; Tab makes it the diameter, then an arc's length; the next pick places it. At
+//! circle measures its radius; Tab makes it the diameter, then an arc's length; the next pick places it. A pick on
+//! the body of a line and one on open ground measure all of the line, a second on a curve is a second point. At
 //! points it takes two and a third for the line: linear, horizontal or vertical as its line lies off the two
 //! points; aligned after Tab; an angle after another, its vertex, a point on each arm and then its place, the
 //! angle the one its place lies in. Where a length cannot be measured, the pad's number field opens on it.
@@ -195,6 +196,13 @@ fn round(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<(CurveRef, bool)>
     }
 }
 
+/// The straight line whose body a pick is on.
+fn straight(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<CurveRef> {
+    let On::Nearest { curve, .. } = hit?.on else { return None };
+    let key = curves.key(curve)?;
+    matches!(curves.curve(key)?, Curve::Seg(_)).then(|| key.clone())
+}
+
 /// What Tab steps through on an arc or a circle; a circle has no arc length.
 const ROUND: [DimensionKind; 3] = [DimensionKind::Radius, DimensionKind::Diameter, DimensionKind::ArcLength];
 /// At points: linear, aligned, an angle.
@@ -213,6 +221,8 @@ struct Dimensioning {
     picks: Vec<(Point2, Ref)>,
     /// The arc or circle picked first, and whether it is an arc.
     round: Option<(CurveRef, bool)>,
+    /// The line whose body the first point is on: a next pick on open ground places the dimension of all of it.
+    line: Option<CurveRef>,
     /// Tab's choices, kept for the next dimension: at points linear, aligned or an angle (0 to 2); on a curve its
     /// radius, its diameter or an arc's length.
     points: usize,
@@ -253,16 +263,21 @@ impl Dimensioning {
             let (t, _) = curves.curve(curve)?.nearest(look.there(at.0))?;
             return Some(base(Some(kind), &centre, &on(On::Nearest { curve: curve.clone(), t }), None));
         }
+        let straight = |(pa, a): (Point2, &Ref), (pb, b): (Point2, &Ref)| {
+            let along = (self.points == 0).then(|| level(pa, pb, at.0));
+            Args { along, ..base(None, a, b, None) }
+        };
+        if let (Some(curve), [_]) = (&self.line, self.picks.as_slice()) {
+            let [a, b] = [0.0, 1.0].map(|t| Ref::On(On::End { curve: curve.clone(), t }));
+            return Some(straight((look.point(&a, "a").ok()?, &a), (look.point(&b, "b").ok()?, &b)));
+        }
         match self.picks.as_slice() {
             [(pa, a), (pb, b), (pc, c)] => {
                 // The angle the place lies in: from `b`'s arm to `c`'s, or the other way round.
                 let (b, c) = if turn(*pa, *pb, at.0) <= turn(*pa, *pb, *pc) { (b, c) } else { (c, b) };
                 Some(base(Some(DimensionKind::Angular), a, b, Some(c)))
             }
-            [(pa, a), (pb, b)] if self.points != ANGLE => {
-                let along = (self.points == 0).then(|| level(*pa, *pb, at.0));
-                Some(Args { along, ..base(None, a, b, None) })
-            }
+            [(pa, a), (pb, b)] if self.points != ANGLE => Some(straight((*pa, a), (*pb, b))),
             _ => None,
         }
     }
@@ -272,23 +287,32 @@ impl Dimensioning {
         self.round.is_some() || self.picks.len() == self.needs()
     }
 
-    /// The curves a pick at `p` is made on and its target there: any at first, then those of the first pick's view,
-    /// and the sheet's own for the line. An error where the pointer is on other curves than the first pick's.
-    fn aim(&self, p: Point2, cx: &mut Cx) -> Result<(Look, Option<Snap<usize>>), &'static str> {
+    /// The curves a pick at `p` is made on and its target there, and whether it places the dimension: any curves at
+    /// first, then those of the first pick's view, and the sheet's own for the line. An error where the pointer is on
+    /// other curves than the first pick's.
+    fn aim(&self, p: Point2, cx: &mut Cx) -> Result<(Look, Option<Snap<usize>>, bool), &'static str> {
         let last = self.picks.last().map(|x| x.0);
-        if self.placing() {
-            let own = Look::own(cx);
-            let hit = own.target(p, cx, last);
-            return Ok((own, hit));
+        if !self.placing() {
+            if self.picks.is_empty() {
+                let (look, hit) = look::find(p, cx, last);
+                return Ok((look, hit, false));
+            }
+            let second = look::again(p, self.view.as_ref(), cx, last);
+            // After a line's body, a pick on nothing of its curves is the place; a typed one is a point.
+            let on = |hit: &Option<Snap<usize>>| hit.as_ref().is_some_and(|s| !s.on.curves().is_empty());
+            let point = self.line.is_none() || self.points == ANGLE || self.picks.len() > 1 || cx.aim.exact;
+            if point || second.as_ref().is_ok_and(|(_, hit)| on(hit)) {
+                return second.map(|(look, hit)| (look, hit, false));
+            }
         }
-        if self.picks.is_empty() {
-            return Ok(look::find(p, cx, last));
-        }
-        look::again(p, self.view.as_ref(), cx, last)
+        let own = Look::own(cx);
+        // Nothing leads on from the place where a line's body was picked.
+        let hit = own.target(p, cx, last.filter(|_| self.placing()));
+        Ok((own, hit, true))
     }
 
     fn pick(&mut self, p: Point2, cx: &mut Cx) -> Outcome {
-        let (look, hit) = match self.aim(p, cx) {
+        let (look, hit, placing) = match self.aim(p, cx) {
             Ok(aim) => aim,
             Err(message) => return Outcome::refusal(message),
         };
@@ -300,8 +324,9 @@ impl Dimensioning {
                 self.curve = if arc { self.curve } else { self.curve.min(1) };
                 return self.show(p, cx);
             }
+            self.line = straight(&look.curves, hit.as_ref());
         }
-        if self.round.is_none() && self.picks.len() < self.needs() {
+        if !placing {
             if self.picks.iter().any(|(q, _)| q.distance(next.0) <= TOL.mm()) {
                 return Outcome::refusal(APART);
             }
@@ -324,11 +349,11 @@ impl Dimensioning {
 
     /// The draft: the dimension as the next pick would lay it, and the target's mark.
     fn show(&self, p: Point2, cx: &mut Cx) -> Outcome {
-        let Ok((aimed, hit)) = self.aim(p, cx) else { return Outcome::clear() };
+        let Ok((aimed, hit, placing)) = self.aim(p, cx) else { return Outcome::clear() };
         let next = aimed.taken(p, hit.as_ref());
         let pen = cx.style.pen;
         let laid = match self.picks.as_slice() {
-            _ if self.placing() => Look::at(cx, self.view.as_ref())
+            _ if placing => Look::at(cx, self.view.as_ref())
                 .ok()
                 .and_then(|look| self.args(next, &look).and_then(|args| dimension(&args, &look, cx).ok())),
             // An angle's second arm, to the cursor, on the side its arms are nearer.
@@ -386,11 +411,13 @@ impl Steps for Dimensioning {
     fn back(&mut self) {
         self.round = None;
         self.picks.pop();
+        self.line = self.line.take().filter(|_| !self.picks.is_empty());
     }
 
     fn forget(&mut self) {
         self.picks.clear();
         self.round = None;
+        self.line = None;
         self.view = None;
     }
 
@@ -417,7 +444,7 @@ impl Steps for Dimensioning {
             None => {
                 let wants = match self.points {
                     ANGLE => "Pick the corner, a point on each side, then where the number stands",
-                    _ => "Pick two points, or a circle or an arc, then where the number stands",
+                    _ => "Pick two points, or a line, a circle or an arc, then where the number stands",
                 };
                 Talk::new(wants).way(fields, "Kind", self.points, &["Level or upright", "Along the points", "Angle"])
             }

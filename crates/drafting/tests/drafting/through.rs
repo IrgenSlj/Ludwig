@@ -123,6 +123,27 @@ fn a_pick_in_either_view_names_the_same_jamb() {
     assert_eq!(texts, ["1450"]);
 }
 
+/// One pick on a line of the figure and one on the page, on open ground or on a line drawn there: the whole line.
+#[test]
+fn a_line_picked_in_a_view_is_measured_whole() {
+    let mut r = rig();
+    let place = far(600.0, 0.0) - Vec2::new(0.0, 5.0);
+    for on_a_line in [false, true] {
+        if on_a_line {
+            let args = format!(r#"{{"refs":[[{},{}],[{},{}]]}}"#, place.x - 30.0, place.y, place.x + 30.0, place.y);
+            call(&mut r, "line", &args).unwrap();
+        }
+        r.cmd(r#"{"do":"pick","tool":"select"}"#);
+        r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+        r.pick(far(400.0, 200.0));
+        r.pick(place);
+        let d = dimensions(&r).pop().unwrap_or_else(|| panic!("a dimension: {}", notice(&r)));
+        assert_eq!((d.text.as_str(), d.through.clone()), ("980", Some(iid("far"))));
+        assert_eq!((d.a, d.b), (far(110.0, 200.0), far(1090.0, 200.0)));
+        r.cmd(r#"{"do":"undo"}"#);
+    }
+}
+
 #[test]
 fn a_line_on_the_page_close_to_a_view_does_not_take_its_picks() {
     let mut r = rig();

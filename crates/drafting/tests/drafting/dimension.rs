@@ -99,6 +99,45 @@ fn a_dimension_picked_is_the_call_to_the_bit() {
     }
 }
 
+/// One pick on the body of a line, and one on open ground: the whole line, level or upright by its place, or along it.
+#[test]
+fn a_line_picked_is_measured_from_end_to_end() {
+    let whole = |item: &str, at: Point2, along: &str| {
+        let end = |t| format!(r#"{{"on":"end","curve":{{"item":"{item}"}},"t":{t}}}"#);
+        format!(r#"{{"a":{},"b":{},"line":{}{along}}}"#, end(0), end(1), point(at))
+    };
+    for (item, body, place, along, tabs) in [
+        ("wall", (-120.0, 0.0), (-90.0, -70.0), r#","along":0"#, 0),
+        ("beam", (-50.0, 90.0), (-130.0, 60.0), r#","along":90"#, 0),
+        ("wall", (-120.0, 0.0), (-90.0, -70.0), "", 1),
+    ] {
+        let mut hand = rig(Some(100.0));
+        hand.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+        for _ in 0..tabs {
+            hand.cmd(r#"{"do":"cycle"}"#);
+        }
+        hand.tap(hand.at(body.0, body.1));
+        let at = hand.tap(hand.at(place.0, place.1));
+        let mut typed_in = rig(Some(100.0));
+        call(&mut typed_in, "dimension", &whole(item, at, along)).unwrap();
+        assert_eq!(dimensions(&hand), dimensions(&typed_in), "{item} {along}");
+        assert_eq!(hand.pad.chrome().tool, "dimension", "and the next can be picked");
+    }
+}
+
+/// A second pick that lands on something is a second point, as before; so is a typed one.
+#[test]
+fn a_point_on_a_line_and_another_point_measure_between_the_two() {
+    let mut r = rig(Some(100.0));
+    r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+    let from = r.tap(r.at(-120.0, 0.0));
+    r.tap(r.at(-50.0, 150.0));
+    assert!(dimensions(&r).is_empty(), "two points, and its place is still to come");
+    r.tap(r.at(-90.0, -70.0));
+    let d = only(&r);
+    assert!(d.a.distance(from) < 1e-9 && d.b == r.at(-50.0, 150.0));
+}
+
 #[test]
 fn on_a_sheet_not_to_scale_the_number_is_typed() {
     let mut typed_in = rig(None);
