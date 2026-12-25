@@ -6,6 +6,7 @@ use crate::Command;
 use crate::extrude::{IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, holes, on_figure, part, rings};
 use crate::fields;
 use crate::refs::TOL;
+use crate::solids::line;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::tool::add;
 use ludwig_book::edit::Edit;
@@ -198,7 +199,14 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(Bar { drawn: false, of: None, from: None, round: [Some(50.0), Some(0.0)], heights: [Some(0.0), Some(3000.0)] })
+    hand(Bar {
+        drawn: false,
+        of: None,
+        from: None,
+        round: [Some(50.0), Some(0.0)],
+        heights: [Some(0.0), Some(3000.0)],
+        low: None,
+    })
 }
 
 /// Two places as the figure shows them, and how high over the figure each end is. The profile is round, or an outline that
@@ -210,13 +218,25 @@ struct Bar {
     /// The radius, and the wall of a tube: zero for none.
     round: [Option<f64>; 2],
     heights: [Option<f64>; 2],
+    /// How high the start is, where it was taken in 3D.
+    low: Option<f64>,
 }
 
 impl Bar {
+    /// How high over the figure the two ends are: as they were taken in 3D, else as typed. Two in one place there make a bar
+    /// that stands, as tall as the typed heights are apart.
+    fn high(&self, ends: [Point2; 2], cx: &Cx) -> Option<[f64; 2]> {
+        let [low, high] = self.heights;
+        let from = self.low.or(low)?;
+        let to = cx.high.or(high)?;
+        let one = self.low.is_some() && cx.high.is_some() && ends[0] == ends[1] && from == to;
+        Some([from, if one { from + (high? - low?) } else { to }])
+    }
+
     fn make(&self, ends: [Point2; 2], cx: &mut Cx) -> Result<Outcome, &'static str> {
         let (sheet, frame) = figure(cx)?;
         let Frame::Plane { u, v, .. } = frame else { return Err(OUTSIDE) };
-        let [Some(low), Some(high)] = self.heights else { return Err("type how high each end is") };
+        let [low, high] = self.high(ends, cx).ok_or("type how high each end is")?;
         let at = |p: Point2, high: f64| Some(frame.to_world(p)? + u.cross(v) * high);
         let line = [(ends[0], low), (ends[1], high)].map(|(p, high)| at(p, high));
         let [Some(from), Some(to)] = line else { return Err(OUTSIDE) };
@@ -255,7 +275,7 @@ impl Steps for Bar {
         }
         match self.from {
             None => {
-                self.from = take.then_some(at);
+                (self.from, self.low) = (take.then_some(at), cx.high);
                 shown(mark, None)
             }
             Some(from) if take => match self.make([from, at], cx) {
@@ -267,7 +287,9 @@ impl Steps for Bar {
             },
             Some(from) => {
                 let way = Geom::Lines { segs: vec![[from, at]], width: 1.5 * cx.units_per_px };
-                shown(mark, [Drawn { geom: way, colour: GUIDE }])
+                let ends = cx.high.and_then(|_| self.high([from, at], cx)).map(|[low, high]| [(from, low), (at, high)]);
+                let space = ends.and_then(|ends| line(cx, ends));
+                shown(mark, [Drawn { geom: way, colour: GUIDE }]).in_space(space.into_iter().collect())
             }
         }
     }
@@ -296,6 +318,11 @@ impl Steps for Bar {
 
     /// It is drawn from where it is pressed, as a line is.
     fn pressed(&self) -> bool {
+        !self.wants_outline()
+    }
+
+    /// An outline is picked on the drawing.
+    fn aims(&self) -> bool {
         !self.wants_outline()
     }
 

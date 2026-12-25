@@ -497,6 +497,12 @@ impl Bridge {
         self.put(&lines)
     }
 
+    /// Writes what the tool in hand shows in the model, as the figures' lines are written; returns the length.
+    pub fn space(&mut self) -> u32 {
+        let lines = ludwig_book::figures::packed(self.pad.space());
+        self.put(&lines)
+    }
+
     /// Writes the card of the part named by `{"part", "place"}` in the first `len` bytes of the buffer
     /// ([`ludwig_book::card::Card`]), or `null` where there is no such one; returns its length. Without a place it is of all.
     pub fn card(&mut self, len: usize) -> u32 {

@@ -30,6 +30,7 @@ mod floor_plan;
 mod group;
 mod held_hands;
 mod import;
+mod in_space;
 mod kept_view;
 mod label;
 mod lamp;

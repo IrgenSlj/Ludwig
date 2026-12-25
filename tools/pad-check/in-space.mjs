@@ -1,0 +1,121 @@
+// Move, Copy and Bar by clicks in 3D alone (PLAN OC18b): of four posts that are one solid one is moved, lifted and copied, and
+// a bar runs from the top of one to the top of another. No click lands in a drawing, for none is in sight.
+
+import { check } from './common.mjs';
+import { on, ready, served, until } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  return pad.commit(pad.call({ id, args }));
+};
+const hint = () => document.querySelector('#hint span').textContent;
+const parts = () => JSON.parse(window.pad.pad.book()).parts.filter((p) => !p.meta.deleted);
+/** Where the figure's zero stands at each place of the posts. */
+const stands = () => JSON.parse(window.pad.pad.book()).parts[0].places.map((p) => p.origin.map(Math.round).join()).join(' ');
+const middle = (selector) => {
+  const r = document.querySelector(selector).getBoundingClientRect();
+  return [r.x + r.width / 2, r.y + r.height / 2];
+};
+/** A point of the screen where a click takes this corner of a solid. */
+const corner = (to) => {
+  const { x, eye, json } = window.pad.solids;
+  const { left, top, width, height } = eye.el.getBoundingClientRect();
+  x.solid_look(eye.n);
+  for (let v = 4; v < height; v += 4) {
+    for (let u = 4; u < width; u += 4) {
+      const seen = json.call(window.pad.solids, x.solid_sight(u, v, 6));
+      if (seen?.caught === 'corner' && seen.at.every((n, i) => Math.abs(n - to[i]) < 1)) return [left + u, top + v];
+    }
+  }
+  return null;
+};
+/** A point of the screen where the post of this place is under the pointer. */
+const post = (place) => {
+  const { solids } = window.pad;
+  if (!solids.x || !solids.eye) return null;
+  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
+  solids.x.solid_look(solids.eye.n);
+  for (let y = 10; y < height; y += 6) {
+    for (let x = 10; x < width; x += 6) {
+      const under = solids.json(solids.x.solid_pick(x, y));
+      if (under?.name === 'Post' && under.place === place) return [left + x, top + y];
+    }
+  }
+  return null;
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Ground floor' });
+  await on(tab, call, 'rectangle', { corners: [[0, 0], [400, 400]] });
+  const outline = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items[0].meta.id);
+  await on(tab, call, 'extrude', { outline, depth: 3000, name: 'Post' });
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const part = JSON.parse(pad.book()).parts[0].meta.id;
+    send({ do: 'row', id: 'array', sheet: pad.chrome().sheet, args: { part, columns: 4, rows: 1, spacing: [2000, 0] } });
+  });
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, () => window.pad.solids.rows?.map((r) => r.places?.length ?? 0).join(), (t) => t === '4', 'in space: 3D shows four posts');
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+
+  /** Clicks the corner of a solid at this place of the model. */
+  const at = async (to) => {
+    const px = await until(tab, corner, Boolean, `in space: the corner ${to} is in sight`, to);
+    if (!px) throw new Error(`in space: no corner at ${to}`);
+    await tab.click(...px);
+  };
+  /** Takes a tool and picks the post of this place for it. */
+  const take = async (tool, place) => {
+    await on(tab, send, { do: 'run', id: tool });
+    const px = await until(tab, post, Boolean, `in space: post ${place} is in sight`, place);
+    await tab.click(...px);
+    await until(tab, hint, (t) => t.includes('hold it by'), `in space: a click on a post is what ${tool} waits for`);
+  };
+
+  await take('move', 1);
+  await at([2000, 0, 3000]);
+  await tab.mouse('mouseMoved', ...(await on(tab, corner, [4000, 0, 3000])));
+  // The edges of the post at both its ends, four each and four between, the way there and the mark under the pointer.
+  await until(tab, () => window.pad.pad.space().length / 32, (n) => n === 16, 'in space: the pointer carries the post along');
+  check(await on(tab, () => getComputedStyle(document.getElementById('hint')).visibility === 'visible'), 'in space: what the tool waits for is read in 3D');
+  if (process.env.SHOT) {
+    (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+  }
+  await at([4000, 0, 3000]);
+  await until(tab, stands, (t) => t === '0,0,0 4000,0,0 4000,0,0 6000,0,0', 'in space: one post moves from corner to corner');
+  await on(tab, send, { do: 'undo' });
+
+  await take('move', 0);
+  await at([0, 0, 0]);
+  await at([0, 0, 3000]);
+  await until(tab, stands, (t) => t === '0,0,3000 2000,0,0 4000,0,0 6000,0,0', 'in space: one post goes straight up');
+  await on(tab, send, { do: 'undo' });
+
+  await take('copy', 3);
+  await at([6000, 0, 0]);
+  await at([6000, 0, 3000]);
+  await until(tab, stands, (t) => t === '0,0,0 2000,0,0 4000,0,0 6000,0,0 6000,0,3000', 'in space: a copy stands on the post');
+  await on(tab, send, { do: 'undo' });
+
+  await on(tab, send, { do: 'run', id: 'bar' });
+  await at([0, 0, 3000]);
+  await at([2000, 0, 3000]);
+  const all = await until(tab, parts, (p) => p.length === 2, 'in space: a bar is made');
+  check(Math.abs(all[1].depth - 2000) < 1e-6 && Math.abs(all[1].places[0].origin[2] - 3000) < 60, `in space: it lies on the posts and is as long as they are apart: ${JSON.stringify(all[1])}`);
+  check((await on(tab, stands)) === '0,0,0 2000,0,0 4000,0,0 6000,0,0', 'in space: the posts stay');
+
+  // A drag still turns the view, with a tool in hand.
+  const [x, y] = await on(tab, middle, '#views');
+  const look = () => JSON.stringify(window.pad.solids.stands());
+  const was = await on(tab, look);
+  await tab.drag([x, y], [x + 40, y + 15], [x + 80, y + 30]);
+  check((await on(tab, look)) !== was && (await on(tab, parts)).length === 2, 'in space: a drag turns the view and takes no place');
+} finally {
+  await close();
+}

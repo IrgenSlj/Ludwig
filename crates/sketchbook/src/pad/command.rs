@@ -5,6 +5,7 @@
 
 use super::agent::{Ask, Tab};
 use super::mode::{ModeState, OwnMode};
+use super::sight::Sighted;
 use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
@@ -84,6 +85,8 @@ pub enum Command {
         part: Option<String>,
         place: Option<u32>,
     },
+    /// The pointer over a 3D view, or a tap there, for the tool in hand.
+    Sight(Sighted),
     /// Delete what the tool has selected.
     Delete,
     /// The text of the open note as typed; `width` is its widest line in em, measured by the client.
@@ -447,6 +450,11 @@ impl Pad {
                 self.picked = part.clone().map(|part| (part, place.unwrap_or(0)));
                 if let Some(part) = part {
                     self.act(&Act::Part(part, place.map(PlaceId)));
+                }
+            }
+            Command::Sight(sight) => {
+                if LUDWIG {
+                    self.sighted(&sight);
                 }
             }
             Command::Delete => self.act(&Act::Delete),

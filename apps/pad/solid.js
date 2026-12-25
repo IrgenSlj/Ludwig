@@ -7,6 +7,7 @@
 import { instantiate, served } from './wasm.js';
 import { esc } from './dom.js';
 import { Frame } from './frame.js';
+import { Sight } from './sight.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -130,9 +131,9 @@ export class Solids {
    * `parts()` gives the book's parts as the module takes them, `figures()` the lines drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(picked)` when a part is picked, `{ part, place }`, or null where nothing lies; `about` is the panel of the part that is picked;
-   * `framed()` when the window that Zoom waits for is drawn.
+   * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, say, came, named, pick, about, framed }) {
+  constructor(doc, { parts, figures, say, came, named, pick, about, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.facts = doc.getElementById('solid-facts');
     this.body = doc.body;
@@ -145,6 +146,9 @@ export class Solids {
       if (target.closest?.('.eye')) this.touched = true;
       else if (target.closest?.('canvas')) this.touched = false;
     }, true);
+    this.aims = false; // a tap is a place for the tool in hand, and picks no solid
+    this.taken = []; // the elements that take a pointer
+    this.sight = new Sight(this, { send, space });
     this.waits = false; // Zoom waits for a window to be drawn, or a letter
     this.frame = null; // that window, being drawn
     this.names = []; // the kept views, as the module read them from the book
@@ -517,13 +521,17 @@ export class Solids {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cross.ends);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
-    this.drawn = { lines: gl.createVertexArray(), held: gl.createBuffer(), ends: null };
-    gl.bindVertexArray(this.drawn.lines);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.drawn.held);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
-    gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+    const pen = () => {
+      const pen = { lines: gl.createVertexArray(), held: gl.createBuffer(), ends: null };
+      gl.bindVertexArray(pen.lines);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pen.held);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 16, 0);
+      gl.enableVertexAttribArray(1);
+      gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
+      return pen;
+    };
+    [this.drawn, this.draft] = [pen(), pen()];
     gl.bindVertexArray(null);
     // Faces lie a hair behind their edges, so an edge is never half hidden by its own face.
     gl.polygonOffset(1, 1);
@@ -685,9 +693,14 @@ export class Solids {
       gl.depthMask(true);
       gl.depthFunc(gl.LESS);
     }
-    if (dress?.figures) this.lines(looks.subarray(-MODEL - REST, -REST));
+    const clip = looks.subarray(-MODEL - REST, -REST);
+    if (dress?.figures) this.lines(this.drawn, this.figures, clip);
     gl.disable(gl.BLEND);
     this.edges(placed, line * dpr, INK[0], lies);
+    // What the tool shows is seen through the solids.
+    gl.disable(gl.DEPTH_TEST);
+    this.lines(this.draft, () => this.sight.lines, clip);
+    gl.enable(gl.DEPTH_TEST);
     gl.useProgram(at.program);
     if (looks.length >= CROSS + MODEL + REST) {
       ink(INK);
@@ -699,12 +712,25 @@ export class Solids {
     }
   }
 
-  /** What is drawn on the views of the building, in its place (`figures::bytes`); read again only where the book changed. */
-  lines(clip) {
-    const { gl, drawn } = this;
+  /** A tap is a place for the tool in hand, or no longer. */
+  aim(on) {
+    this.aims = on;
+    for (const el of this.taken) el.style.cursor = on ? 'crosshair' : '';
+  }
+
+  /** The tool in hand shows other lines in the model. */
+  drafted() {
+    if (this.draft) this.draft.ends = null;
+    this.again();
+  }
+
+  /** Lines in the model (`figures::bytes`): what is drawn on the views of the building, or what the tool shows. `read` gives them
+   * where they changed. */
+  lines(drawn, read, clip) {
+    const { gl } = this;
     gl.bindVertexArray(drawn.lines);
     if (drawn.ends === null) {
-      const ends = this.figures();
+      const ends = read() ?? new Uint8Array();
       gl.bindBuffer(gl.ARRAY_BUFFER, drawn.held);
       gl.bufferData(gl.ARRAY_BUFFER, ends, gl.STATIC_DRAW);
       drawn.ends = ends.length / 16;
@@ -794,6 +820,7 @@ export class Solids {
 
   /** Takes the pointer on `el` for whichever view lies there. */
   listen(el) {
+    this.taken.push(el);
     const pointers = new Map();
     let press = null;
     /** The view that lies there is the one last touched; none where `el` holds no view now. */
@@ -816,12 +843,16 @@ export class Solids {
       }
       pointers.set(e.pointerId, here(e));
       const pan = e.button !== 0 || e.shiftKey;
-      press = pointers.size === 1 ? { at: here(e), pan, moved: pan } : { ...press, moved: true };
+      press = pointers.size === 1 ? { at: here(e), pan, more: e.shiftKey, moved: e.button !== 0 } : { ...press, moved: true };
     });
     el.addEventListener('pointermove', (e) => {
       if (this.frame?.el === el) return this.frame.to(here(e));
       const was = pointers.get(e.pointerId);
-      if (!was) return;
+      if (!was) {
+        const v = this.aims && this.views.find((v) => v.el === el);
+        if (v) this.sight.hover(v, here(e), e.pointerType === 'touch');
+        return;
+      }
       const now = here(e);
       const [dx, dy] = [now[0] - was[0], now[1] - was[1]];
       const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
@@ -841,6 +872,8 @@ export class Solids {
       if (this.frame?.el === el) return this.frame.drawn && this.fill(this.frame);
       if (!pointers.delete(e.pointerId) || pointers.size) return;
       if (e.type === 'pointerup' && !press.moved && this.x) {
+        // With Shift one more solid is picked, once the tool waits for a place.
+        if (this.aims && !press.more) return this.sight.take(this.eye, here(e), e.pointerType === 'touch');
         this.x.solid_look(this.eye.n);
         this.picked = this.json(this.x.solid_pick(...here(e)));
         this.tell();

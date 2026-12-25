@@ -3,6 +3,7 @@
 //! drawn aside by nothing, so the same drawing by hand, by line and by call is the same to the bit.
 
 use super::Pad;
+use super::sight::Deep;
 use super::zooming::WANTS;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
@@ -105,8 +106,11 @@ pub(super) struct Places {
     /// What the tool saw last, and whether it looks for what is near.
     sight: Option<Sight>,
     looked: bool,
-    /// The last place taken on this sheet, by hand or typed.
+    /// The last place taken on this sheet, by hand or typed, and how high over the figure it was.
     last: Option<Point2>,
+    level: f64,
+    /// Where the pointer is while it is over a 3D view.
+    deep: Option<Deep>,
     /// Where the pointer is, screen px: a mouse or a pen, as a finger is nowhere once it is lifted.
     pub(super) pointer: Option<Point>,
     /// What the hand last pointed with.
@@ -124,8 +128,28 @@ impl Places {
     }
 
     pub(super) fn point(&mut self, input: &PointerInput) {
-        self.hand = Some(input.pointer);
+        (self.hand, self.deep) = (Some(input.pointer), None);
         self.pointer = (input.pointer != Pointer::Touch).then(|| Point { mods: Mods::default(), ..Point::of(input) });
+    }
+
+    /// The pointer is over a 3D view, and nowhere on the drawing.
+    pub(super) fn see(&mut self, deep: Deep, by: Pointer) {
+        (self.deep, self.hand, self.pointer) = (Some(deep), Some(by), None);
+    }
+
+    /// How high over the figure the pointer is; a drawing says nothing of it.
+    pub(super) fn high(&self) -> Option<f64> {
+        self.deep.map(|d| d.high)
+    }
+
+    /// Sheet units to a px where the pointer is in a 3D view.
+    pub(super) fn scale(&self) -> Option<f64> {
+        self.deep.map(|d| d.scale)
+    }
+
+    /// How high the last place was.
+    pub(super) fn level(&self) -> f64 {
+        self.level
     }
 
     /// Lets go of a place half typed; whether there was one.
@@ -158,7 +182,7 @@ impl Places {
         let [first, last] = aim.seen().unwrap_or([Sight { from: anchor, at: p }; 2]);
         (self.sight, self.looked) = (Some(last), aim.seen().is_some());
         if taken {
-            self.last = Some(first.at);
+            (self.last, self.level) = (Some(first.at), self.high().unwrap_or(0.0));
         }
     }
 }
@@ -247,7 +271,7 @@ impl Pad {
         if self.places.half.is_some() {
             return "The second number".into();
         }
-        if self.line.asks.is_some() || !self.profile().on_drawing() || talk.wants.is_empty() {
+        if self.line.asks.is_some() || !self.works() || talk.wants.is_empty() {
             return String::new();
         }
         match self.means(talk) {
@@ -261,7 +285,7 @@ impl Pad {
 
     /// Why nothing can be placed now.
     fn no_place(&mut self) -> Option<String> {
-        if !self.profile().on_drawing() {
+        if !self.works() {
             return Some(format!("Places are typed in {}.", self.program.word(Mode::Design)));
         }
         if self.life.current() == REST {
@@ -288,6 +312,10 @@ impl Pad {
     /// What the hand began is let go first.
     fn look(&mut self) {
         self.release();
+        // It looked just now, from where a 3D view has the pointer.
+        if self.places.deep.is_some() {
+            return;
+        }
         let last = self.places.last.map(|at| self.typed_point(self.view.to_screen(at)));
         if let Some(p) = self.places.pointer.or(last) {
             self.dispatch(&mut vec![Gesture::Hover { p }]);
@@ -299,6 +327,7 @@ impl Pad {
         if !in_plane(at) {
             return TOO_FAR.into();
         }
+        self.places.deep = None;
         self.heard(|pad| {
             if let Some(why) = pad.barred_at(at) {
                 return pad.refuse(why);
@@ -323,7 +352,7 @@ impl Pad {
         said
     }
 
-    fn typed_point(&self, at: Point2) -> Point {
+    pub(super) fn typed_point(&self, at: Point2) -> Point {
         let mods = Mods::default();
         Point { at, pressure: 0.5, tilt_deg: 0.0, t_ms: self.now_ms, pointer: Pointer::Mouse, mods }
     }

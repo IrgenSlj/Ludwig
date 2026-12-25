@@ -31,7 +31,7 @@ const PARTS = [
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'model', 'strata', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'about', 'looks', 'clash', 'revolve', 'bar', 'finish', 'open', 'line', 'shortcuts', 'play', 'wheel', 'live',
-  'move-solid',
+  'move-solid', 'in-space',
 ];
 const done = {};
 const left = [...PARTS];

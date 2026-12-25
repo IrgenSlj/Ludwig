@@ -2,7 +2,7 @@
 
 use crate::Command;
 use crate::refs::{Fault, TOL};
-use crate::solids::Taken;
+use crate::solids::{Carry, Taken};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{carried_item, carry};
 use crate::{call, fields, solids};
@@ -15,7 +15,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Piece3, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -139,6 +139,8 @@ struct Transform {
     /// Of a solid that stands in several places, one that was picked goes alone.
     parts: Vec<(PartId, Option<PlaceId>)>,
     base: Option<Point2>,
+    /// How high over the figure that is, where it was taken in 3D.
+    low: Option<f64>,
     /// Rotate and Scale: the point whose way from the base is turned, or whose distance grows.
     from: Option<Point2>,
     /// Align: where the base goes, and then the point that sets the turn.
@@ -149,12 +151,21 @@ struct Transform {
 
 impl Transform {
     fn boxed(op: Operation) -> Box<dyn Tool> {
-        hand(Self { op, items: Vec::new(), parts: Vec::new(), base: None, from: None, more: Vec::new(), other: false })
+        hand(Self {
+            op,
+            items: Vec::new(),
+            parts: Vec::new(),
+            base: None,
+            low: None,
+            from: None,
+            more: Vec::new(),
+            other: false,
+        })
     }
 
-    fn motion(&self, base: Point2, at: Point2) -> Option<Motion> {
+    fn motion(&self, base: Point2, at: Point2, rise: f64) -> Option<Motion> {
         let by = at - base;
-        if by == Vec2::ZERO {
+        if by == Vec2::ZERO && rise == 0.0 {
             return None;
         }
         match self.op {
@@ -178,6 +189,13 @@ impl Transform {
             Operation::Mirror => Motion::mirrored(base, at, TOL).ok(),
             Operation::Scale => scale(base, reference_length(by)? / (self.from? - base).length()),
         }
+    }
+
+    /// How far Move and Copy lift the solids, square to the figure: a line stays on its figure. Between two places taken in
+    /// 3D; a drawing says nothing of it.
+    fn rise(&self, cx: &Cx) -> f64 {
+        let lifts = matches!(self.op, Operation::Move | Operation::Copy) && !self.parts.is_empty();
+        self.low.zip(cx.high).filter(|_| lifts).map_or(0.0, |(low, high)| high - low)
     }
 
     /// The motion a number typed for its last step makes: how far it turns, how many times the size, or the length that the
@@ -228,16 +246,21 @@ impl Transform {
         self.items.dedup();
     }
 
-    fn keep(&self, motion: &Motion, cx: &mut Cx) -> Outcome {
+    fn keep(&self, motion: &Motion, rise: f64, cx: &mut Cx) -> Outcome {
         if !self.parts.is_empty() {
             let parts = self.picked(cx.book);
-            return solids::carry(cx, &parts, motion, self.op)
+            return solids::carry(cx, &parts, &Carry { motion: *motion, rise }, self.op)
                 .map_or_else(|fault| Outcome::refusal(fault.short()), Outcome::done);
         }
         match carry_selection(cx, &self.items, motion, self.copies()) {
             Ok(edits) => Outcome::done(edits),
             Err(_) => Outcome::clear(),
         }
+    }
+
+    /// The outlines of the solids in the model: where they go, or where they stand while nothing says where to.
+    fn space(&self, by: Option<Carry>, cx: &Cx) -> Vec<Piece3> {
+        self.picked(cx.book).into_iter().flat_map(|p| solids::edges(cx, p, by.as_ref())).collect()
     }
 
     fn copies(&self) -> bool {
@@ -303,21 +326,26 @@ impl Steps for Transform {
     }
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        let motion = self.base.and_then(|base| self.motion(base, at));
+        let rise = self.rise(cx);
+        let motion = self.base.and_then(|base| self.motion(base, at, rise));
         if let Some(base) = self.base {
             if take && matches!(self.op, Operation::Rotate | Operation::Scale) && self.from.is_none() {
                 self.from = reference_length(at - base).map(|_| at);
             } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
             } else if take && let Some(motion) = motion {
-                return self.keep(&motion, cx);
+                return self.keep(&motion, rise, cx);
             }
         } else if take {
-            self.base = Some(at);
+            (self.base, self.low) = (Some(at), cx.high);
         }
         let mut draft = self.draft(motion, cx);
         draft.parts.extend(mark);
-        Outcome::draft(draft)
+        let mut space = self.space(motion.map(|motion| Carry { motion, rise }), cx);
+        // From where it is held to where that goes.
+        let ends = self.base.zip(self.low).zip(cx.high).map(|((base, low), high)| [(base, low), (at, high)]);
+        space.extend(ends.and_then(|ends| solids::line(cx, ends)));
+        Outcome::draft(draft).in_space(space)
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
@@ -333,12 +361,12 @@ impl Steps for Transform {
             Act::Part(id, place) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
                 Some(part) => {
                     self.pick(part, *place, cx);
-                    Heard::Done(Outcome::draft(self.draft(None, cx)))
+                    Heard::Done(Outcome::draft(self.draft(None, cx)).in_space(self.space(None, cx)))
                 }
                 None => Heard::Not,
             },
             Act::Measure(n) => Heard::Done(match self.measured(*n) {
-                Some(motion) => self.keep(&motion, cx),
+                Some(motion) => self.keep(&motion, 0.0, cx),
                 None => Outcome::refusal("that changes nothing"),
             }),
             _ => Heard::Not,
@@ -350,7 +378,7 @@ impl Steps for Transform {
     }
 
     fn forget(&mut self) {
-        (self.base, self.from) = (None, None);
+        (self.base, self.low, self.from) = (None, None, None);
         self.more.clear();
     }
 
@@ -365,6 +393,12 @@ impl Steps for Transform {
 
     fn selection(&self) -> Vec<ItemId> {
         self.items.clone()
+    }
+
+    /// The motions that solids go through, once one is picked in 3D: with only lines picked on the drawing a click there still
+    /// says which of their solids is meant.
+    fn aims(&self) -> bool {
+        self.solid() && !self.parts.is_empty()
     }
 
     fn status(&self) -> Status {

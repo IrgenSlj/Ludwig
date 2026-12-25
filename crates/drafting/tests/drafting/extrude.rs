@@ -254,7 +254,11 @@ fn a_part_is_made_in_2d_and_the_hand_is_told_where_it_shows() {
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let c = r.pad.chrome();
     let groups: Vec<_> = c.groups.iter().map(|g| (g.id, g.on)).collect();
-    assert_eq!((groups, c.tool), (vec![("shape", false)], "extrude"), "the tool stays in hand behind 3D, on no key");
+    assert_eq!(
+        (groups, c.tool),
+        (vec![("stand", false), ("shape", false)], "extrude"),
+        "the tool stays in hand behind 3D, on no key"
+    );
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     assert_eq!(r.pad.chrome().tool, "extrude");
 }

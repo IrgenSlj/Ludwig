@@ -290,6 +290,7 @@ mod tests {
             guide: Guide::Hand,
             edge_ink: None,
             stabilization: None,
+            high: None,
             notes: Vec::new(),
             layered: false,
             layer: None,

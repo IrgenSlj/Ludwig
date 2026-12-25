@@ -1,0 +1,48 @@
+// Places taken in a 3D view for the tool in hand (PLAN OC18b). The 3D module says what lies under the pointer: the line of
+// sight, and the corner or edge of a solid near it. The session makes it a place of the figure (`pad/sight.rs`) and says what
+// the tool shows in the model; this file passes on the one and has the other painted.
+
+/** How near the pointer a corner or an edge catches it, px: more under a finger, as on a drawing (`taps.rs`). */
+const NEAR = { touch: 20, other: 6 };
+
+export class Sight {
+  /** `send` runs a command of the pad's, `space()` reads the lines that the tool shows in the model. */
+  constructor(solids, { send, space }) {
+    Object.assign(this, { solids, send, space });
+    this.over = 0; // the frame in which the pointer's place is asked for
+  }
+
+  /** The pointer lies over the view `v` at `[x, y]`, px; told once a frame. */
+  hover(v, at, touch) {
+    this.next = [v, at, touch];
+    this.over ||= requestAnimationFrame(() => {
+      this.over = 0;
+      if (this.solids.aims) this.tell(...this.next, false);
+    });
+  }
+
+  /** A tap there: the tool takes the place. */
+  take(v, at, touch) {
+    cancelAnimationFrame(this.over);
+    this.over = 0;
+    this.tell(v, at, touch, true);
+  }
+
+  tell(v, at, touch, take) {
+    const { x } = this.solids;
+    if (!x) return;
+    x.solid_look(v.n);
+    const seen = this.solids.json(x.solid_sight(...at, touch ? NEAR.touch : NEAR.other));
+    if (!seen) return;
+    this.send({ do: 'sight', ...seen, touch, take });
+    this.show();
+  }
+
+  /** What the tool shows in the model may have changed. */
+  show() {
+    const lines = this.space();
+    if (!lines.length && !this.lines?.length) return;
+    this.lines = lines;
+    this.solids.drafted();
+  }
+}

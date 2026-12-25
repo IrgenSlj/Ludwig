@@ -15,6 +15,7 @@ What a look finds is in its ledger row; all of these are on the test site unless
 says so, they stay as they are. Five looks at a time, the newest first.
 
 **Newest**
+- **Commands in 3D** (OC18b, V216, V218): in 3D take Move, Copy or Bar. For Move and Copy click a post, then a corner to hold it by, then where that goes: it can go up too. A drag still turns the view.
 - **Live view** (OC16a, V208): a view's name at the top right, Live, Tab or window. The words, the keys on the picture (Another, Full screen, Stop).
 - **Command line** (OC14, V191): an empty Enter does the last command again; the arrows bring back what was typed; what it shows scrolls back.
 - **Zoom keys** (OC5, V190): Z, then A all, S selection, W window, H home, in the view last touched.

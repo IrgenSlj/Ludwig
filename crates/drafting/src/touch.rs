@@ -35,8 +35,10 @@ impl Touch {
 /// Two outcomes of one event as one.
 pub(crate) fn then(mut first: Outcome, next: Outcome) -> Outcome {
     first.edits.extend(next.edits);
+    let space = if next.draft.is_some() { next.space } else { first.space };
     Outcome {
         edits: first.edits,
+        space,
         draft: next.draft.or(first.draft),
         refusal: next.refusal.or(first.refusal),
         said: next.said.or(first.said),

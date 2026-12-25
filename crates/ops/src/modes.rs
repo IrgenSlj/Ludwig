@@ -310,6 +310,8 @@ pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
         &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
+        // Their places are taken in the view itself.
+        &Group { id: "stand", name: "Place", rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::BAR] },
         &Group {
             id: "shape",
             name: "Shape",

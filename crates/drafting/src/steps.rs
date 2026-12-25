@@ -132,6 +132,11 @@ pub(crate) trait Steps {
         Status::default()
     }
 
+    /// Whether its next step is a place in a 3D view too.
+    fn aims(&self) -> bool {
+        false
+    }
+
     fn talk(&self, at: &Where) -> Talk;
 }
 
@@ -265,6 +270,10 @@ impl<T: Steps> Tool for Hand<T> {
 
     fn latching(&self) -> bool {
         false
+    }
+
+    fn aims(&self) -> bool {
+        self.steps.aims() && !self.steps.written().is_some_and(Tool::busy)
     }
 
     /// A step finds its own place; the pad's aids would move the point first.

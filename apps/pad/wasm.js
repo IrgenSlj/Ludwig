@@ -219,6 +219,11 @@ export class Pad {
     return this.bytes(this.x.pad_figures()).slice();
   }
 
+  /** The drafting module only: what the tool in hand shows in the model, written as the figures' lines are. */
+  space() {
+    return this.x.pad_space ? this.bytes(this.x.pad_space()).slice() : new Uint8Array();
+  }
+
   /** The drafting module only: what the book tells of a part, `{ part, place }`; null where there is no such one. */
   card(asked) {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_card, asked))));

@@ -30,10 +30,15 @@ pub fn pieces(book: &Book) -> Vec<Piece3> {
     out
 }
 
-/// The same as a painter takes it: for each end x, y, z as `f32`, then the colour's red, green, blue and alpha, a byte each.
+/// The same as a painter takes it.
 pub fn bytes(book: &Book) -> Vec<u8> {
+    packed(&pieces(book))
+}
+
+/// For each end x, y, z as `f32`, then the colour's red, green, blue and alpha, a byte each.
+pub fn packed(pieces: &[Piece3]) -> Vec<u8> {
     let mut out = Vec::new();
-    for piece in pieces(book) {
+    for piece in pieces {
         for end in piece.ends {
             [end.x, end.y, end.z].iter().for_each(|n| out.extend((*n as f32).to_le_bytes()));
             out.extend(piece.colour.0.to_be_bytes());

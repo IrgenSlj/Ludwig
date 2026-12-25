@@ -21,8 +21,9 @@ macro_rules! cx {
             style,
             layer,
             layered,
-            units_per_px: 1.0 / $pad.view.px_per_unit,
+            units_per_px: $pad.places.scale().unwrap_or(1.0 / $pad.view.px_per_unit),
             pointer: $pad.places.hand(),
+            high: $pad.places.high(),
             ids: &mut $pad.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
@@ -57,6 +58,7 @@ mod prints;
 mod record;
 mod settings;
 mod sheets;
+mod sight;
 mod steps;
 mod summary;
 mod tune;
@@ -89,7 +91,7 @@ use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{self, Catalogue, Entry};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Aim, Cx, Event, Ids, Outcome, Status, Style, Tool};
+use crate::tool::{Act, Aim, Cx, Event, Ids, Outcome, Piece3, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
@@ -217,6 +219,8 @@ pub struct Pad {
     line: line::Line,
     /// Where the tool in hand takes its places from (`places.rs`).
     places: places::Places,
+    /// What it shows in the model (`sight.rs`).
+    space: Vec<Piece3>,
     /// What the tools were last set to (`settings.rs`).
     settings: Vec<Kept>,
     /// Full screen, with the keys as they are; not kept for the next session.
@@ -326,6 +330,7 @@ impl Pad {
             waking: Vec::new(),
             gestures: Vec::new(),
             away: Vec::new(),
+            space: Vec::new(),
             notice: None,
             barred: None,
             values_at: None,
@@ -601,6 +606,7 @@ impl Pad {
         }
         if let Some(d) = out.draft {
             self.scene.draft(&self.sheet, &d, &out.aside);
+            self.space = out.space;
         }
         if let Some(s) = out.shift {
             self.view.centre = self.view.centre + s;

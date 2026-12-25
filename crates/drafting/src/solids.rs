@@ -15,9 +15,8 @@ use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
 use ludwig_book::part::{Definition, How, WHOLE_TURN};
 use ludwig_book::places::{PartPlace, PlaceId};
 use ludwig_book::solids::said;
-use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
-pub(crate) use places::{Taken, carried, no_place, one_of, outlines, placed};
+pub(crate) use places::{Carry, Taken, carried, edges, line, no_place, one_of, outlines, placed};
 use places::{along_with, middle};
 
 /// Why solids are not carried.
@@ -112,7 +111,7 @@ fn with_tools<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Result<Vec<&'a Part>, Faul
 
 /// The edits that carry the solids through the motion, or that stand copies of them there. A copy of one place is one more place
 /// of the same solid. What a solid is made with shapes it where its first place is, so it goes with that one alone.
-pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Motion, op: Operation) -> Result<Vec<Edit>, Fault> {
+pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Carry, op: Operation) -> Result<Vec<Edit>, Fault> {
     let (_, figure) = extrude::figure(cx).map_err(Fault::Figure)?;
     let copy = op == Operation::Copy;
     let first = |part: &Part, id: PlaceId| !copy && part.def.places.first().is_some_and(|p| p.id == id);
@@ -130,7 +129,7 @@ pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Motion, op: Operation) ->
         }
         let mut def = part.def.clone();
         for id in taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).filter_map(|(_, place)| *place) {
-            let at = part.def.places.find(id).and_then(|p| carried(&p.frame, &figure, by)).ok_or(Fault::Outside)?;
+            let at = part.def.places.find(id).and_then(|p| by.of(&p.frame, &figure)).ok_or(Fault::Outside)?;
             def.places.again(id, at);
         }
         if !edits.iter().any(|e| matches!(e, Edit::SetPart { id, .. } if id.0 == part.meta.id)) {
@@ -146,7 +145,7 @@ pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Motion, op: Operation) ->
     let mut ids: Vec<(PartId, PartId)> = Vec::new();
     for part in all {
         let mut def = part.def.clone();
-        let to = |at: &PartPlace| if goes(part, at) { carried(&at.frame, &figure, by) } else { Some(at.frame) };
+        let to = |at: &PartPlace| if goes(part, at) { by.of(&at.frame, &figure) } else { Some(at.frame) };
         def.places = def.places.carried(to).ok_or(Fault::Outside)?;
         let Some(called) = &called else {
             edits.push(Edit::SetPart { id: part.id(), def });
@@ -304,5 +303,6 @@ pub(crate) fn call(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
     } else {
         call::motion(&f, &call::curves(cx), op).map(|(motion, _)| motion)
     };
-    carry(cx, &taken, &motion.map_err(|e| e.to_string())?, op).map_err(|fault| fault.words())
+    let by = Carry { motion: motion.map_err(|e| e.to_string())?, rise: 0.0 };
+    carry(cx, &taken, &by, op).map_err(|fault| fault.words())
 }

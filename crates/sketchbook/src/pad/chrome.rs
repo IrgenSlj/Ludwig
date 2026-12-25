@@ -243,6 +243,8 @@ pub struct Chrome {
     pub presenting: bool,
     /// Zoom waits for a letter, or for a window drawn over a view: the page takes one over the solids.
     pub zooming: bool,
+    /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
+    pub aims: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -416,6 +418,7 @@ impl ToJson for Chrome {
             .field("full", &self.full)
             .field("presenting", &self.presenting)
             .field_if(LUDWIG && self.zooming, "zooming", &true)
+            .field_if(LUDWIG && self.aims, "aims", &true)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -631,6 +634,7 @@ impl Pad {
             full: self.full,
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
+            aims: LUDWIG && self.aims(),
             current: current.id,
             desk: self
                 .catalogue

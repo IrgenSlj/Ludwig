@@ -171,6 +171,14 @@ pub extern "C" fn pad_parts() -> u32 {
     with(|b| b.parts())
 }
 
+/// Writes what the tool in hand shows in the model, for the 3D view (`Bridge::space`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_space() -> u32 {
+    with(|b| b.space())
+}
+
 /// Writes the drawn figures' lines for the 3D view (`Bridge::figures`).
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

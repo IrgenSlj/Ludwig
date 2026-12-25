@@ -49,6 +49,7 @@ use ludwig_book::cache::Cache;
 use ludwig_book::collage::Craft;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::EyeId;
+pub use ludwig_book::figures::Piece3;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerId};
@@ -264,6 +265,8 @@ pub struct Cx<'a> {
     pub guide: Guide,
     pub edge_ink: Option<ludwig_book::model::EdgeInk>,
     pub stabilization: Option<u32>,
+    /// How high over the figure's plane the place is, where it is taken in a 3D view; a drawing says nothing of it.
+    pub high: Option<f64>,
     /// What a call has to say beside its edits, for whoever approves them.
     pub notes: Vec<String>,
     pub aim: Aim,
@@ -339,6 +342,8 @@ pub struct Outcome {
     pub edits: Vec<Edit>,
     /// The new draft; `None` leaves the shown draft as it is.
     pub draft: Option<Draft>,
+    /// What the draft shows in the model, for the 3D views.
+    pub space: Vec<Piece3>,
     /// The draft's parts on sheets other than the active one.
     pub aside: Vec<(SheetId, Vec<Part>)>,
     /// Move the view so the sheet shifts by this, in sheet units.
@@ -382,6 +387,11 @@ impl Outcome {
 
     pub fn refusal(message: &'static str) -> Self {
         Self { refusal: Some(message), ..Self::clear() }
+    }
+
+    /// The same, with what the draft shows in the model.
+    pub fn in_space(self, space: Vec<Piece3>) -> Self {
+        Self { space, ..self }
     }
 
     /// Clear the draft.
@@ -434,6 +444,11 @@ pub trait Tool {
     /// An instrument the tool holds while it works (the compass), drawn on the desk.
     fn figure(&self, _scope: &Scope) -> Option<Shown> {
         None
+    }
+
+    /// Whether it takes its next place in a 3D view too.
+    fn aims(&self) -> bool {
+        false
     }
 
     /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).

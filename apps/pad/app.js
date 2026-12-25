@@ -276,7 +276,7 @@ async function main() {
   });
 
   solids = new Solids(document, {
-    parts: () => pad.parts(), figures: () => pad.figures(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
+    send, space: () => pad.space(), parts: () => pad.parts(), figures: () => pad.figures(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
     pick: (picked) => send({ do: 'part', part: picked?.part, place: picked?.place }), framed: () => send({ do: 'cancel' }),
     about: new PartAbout((args) => send({ do: 'row', id: 'describe', sheet: pad.chrome().sheet, args }), (asked) => pad.card(asked)),
   });
@@ -331,6 +331,7 @@ async function main() {
     scheduled = false;
     if (bits & FX.SCENE) {
       painter.apply(pad.scene());
+      solids?.sight.show();
     }
     if (bits & FX.VIEW) {
       const m = pad.view();
@@ -342,6 +343,7 @@ async function main() {
       const s = pad.chrome();
       keys = s.keys;
       solids.wait(Boolean(s.zooming));
+      solids.aim(Boolean(s.aims));
       windows?.render(s); // before the keys are placed: 3D shows fewer
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));

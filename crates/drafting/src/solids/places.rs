@@ -7,10 +7,13 @@ use ludwig_book::extent;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::Fields;
 use ludwig_book::model::Part;
+use ludwig_book::outline;
+use ludwig_book::paint::SELECT;
+use ludwig_book::part::How;
 use ludwig_book::places::{PartPlace, PlaceId};
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::tool::{Cx, GUIDE, Piece3};
 use ludwig_sketchbook::{Point2, Vec2, Vec3};
 
 /// A solid that a command takes, at one of its places or, without one, at all of them.
@@ -81,6 +84,57 @@ pub(crate) fn carried(at: &Frame, figure: &Frame, by: &Motion) -> Option<Frame> 
         w + x * (a * c - b * s - c) + y * (b * c + a * s - s)
     };
     Some(Frame::Plane { origin: zero + turned(origin - zero) + step, u: turned(u), v: turned(v) })
+}
+
+/// A motion in the plane of the figure in hand, and how far square to it.
+#[derive(Clone, Copy)]
+pub(crate) struct Carry {
+    pub motion: Motion,
+    pub rise: f64,
+}
+
+impl Carry {
+    pub(super) fn of(&self, at: &Frame, figure: &Frame) -> Option<Frame> {
+        let (Frame::Plane { origin, u, v }, Frame::Plane { u: x, v: y, .. }) =
+            (carried(at, figure, &self.motion)?, *figure)
+        else {
+            return None;
+        };
+        Some(Frame::Plane { origin: origin + x.cross(y) * self.rise, u, v })
+    }
+}
+
+/// The edges of a solid in the model, where it stands or, with `by`, where that takes it: its outline at both ends, and up from
+/// each corner of it. One that is turned about an axis shows its outline.
+pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Piece3> {
+    let shown = || {
+        let (_, figure) = extrude::figure(cx).ok()?;
+        let path = extrude::closed(cx.book.sheet(&part.def.of)?.item(&part.def.outline)?)?;
+        let ring = outline::points(&path);
+        let ends = if let How::Depth(depth) = part.def.how { vec![0.0, depth] } else { vec![0.0] };
+        let mut all = Vec::new();
+        for place in places((part, only)) {
+            let Frame::Plane { origin, u, v } = by.map_or(Some(place.frame), |by| by.of(&place.frame, &figure))? else {
+                return None;
+            };
+            let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + u.cross(v) * high;
+            let edge = |ends| Piece3 { ends, colour: SELECT };
+            for &end in &ends {
+                all.extend(ring.windows(2).map(|side| edge([at(side[0], end), at(side[1], end)])));
+            }
+            if let [low, high] = ends[..] {
+                all.extend(path.spans().map(|side| edge([at(side.to(), low), at(side.to(), high)])));
+            }
+        }
+        Some(all)
+    };
+    shown().unwrap_or_default()
+}
+
+/// A line in the model between two places of the figure in hand, each so high over it.
+pub(crate) fn line(cx: &Cx, ends: [(Point2, f64); 2]) -> Option<Piece3> {
+    let (_, Frame::Plane { origin, u, v }) = extrude::figure(cx).ok()? else { return None };
+    Some(Piece3 { ends: ends.map(|(p, high)| origin + u * p.x + v * p.y + u.cross(v) * high), colour: GUIDE })
 }
 
 /// `at` as it lies to `was`, but to `now`.
