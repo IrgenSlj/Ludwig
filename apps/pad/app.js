@@ -14,6 +14,7 @@ import { Solids } from './solid.js';
 import { Windows } from './windows.js';
 import * as shown from './shown.js';
 import { Player } from './play.js';
+import { stopped } from './stopped.js';
 
 // One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
 // page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
@@ -142,6 +143,7 @@ async function main() {
   let flowTimer = 0; // the next frame of a liquid's moving light
   let asleep = false; // behind the other program: no frames, no timers, no resize work
   let missed = false; // a resize came while asleep
+  let link = null; // to the program that opened the page, once it has the drawing
   const report = (message, recovery) => chrome.file.autosaveStatus(message, recovery);
   // The program on this computer that opened the page, if one did: it has the book's file, and asks the pad for an
   // agent. Only Ludwig's module can answer it.
@@ -171,8 +173,20 @@ async function main() {
     return autosave.flush();
   };
 
+  // The module stopped: the page draws and saves no more, and offers to open what is saved.
+  pad.stopped = (e) => {
+    console.error(e.cause);
+    clearTimeout(saveTimer);
+    const kept = autosave.halt();
+    link?.stop();
+    const open = () => store().finally(() => location.reload());
+    const copy = !program && (() => chrome.file.download(autosave.copy()));
+    stopped({ name: LUDWIG ? 'Ludwig' : 'Ludwig Pad', kept, open, copy });
+  };
+
   let keys = []; // the table's keys, as the pad last sent them
   const fx = (bits) => {
+    if (pad.over) return;
     if (bits & FX.BOOK && autosave.change()) {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(store, 400);
@@ -188,6 +202,7 @@ async function main() {
 
   /** Runs a command; says whether the pad took it. */
   const send = (cmd) => {
+    if (pad.over) return false;
     try {
       fx(pad.command(cmd));
       if (cmd.do === 'open') solids.opened();
@@ -344,6 +359,7 @@ async function main() {
     const bits = pending;
     pending = 0;
     scheduled = false;
+    if (pad.over) return;
     if (bits & FX.SCENE) {
       painter.apply(pad.scene());
       solids?.sight.show();
@@ -377,7 +393,7 @@ async function main() {
   // A liquid's light moves while it lies on the desk: the view is drawn again about 15 times a second.
   function flow() {
     flowTimer = 0;
-    if (asleep) return;
+    if (asleep || pad.over) return;
     painter.again();
     if (!scheduled) {
       scheduled = true;
@@ -396,13 +412,14 @@ async function main() {
 
   // While a tap series is open, the pad needs the time to settle it.
   function tick() {
+    if (pad.over) return;
     const bits = pad.tick(performance.now());
     ticking = false;
     fx(bits);
   }
 
   const resize = () => {
-    if (asleep) missed = true;
+    if (asleep || pad.over) missed = true;
     else if (windows) windows.layout(true);
     else send({ do: 'resize', ...painter.fit() });
   };
@@ -501,7 +518,7 @@ async function main() {
       if (JSON.parse(question).ask === 'propose') await solids?.load().catch(() => {});
       return answer(question);
     };
-    const link = new Beside({ token: program, page, answer: tried, save: store, say });
+    link = new Beside({ token: program, page, answer: tried, save: store, say });
     // The person ran the program that opened this page, so its tab is on until they choose another.
     if (!pad.chrome().ai.tab) send({ do: 'ai', tab: 'mcp' });
     const call = (path, body) => fetch(path, {

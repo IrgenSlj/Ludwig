@@ -14,6 +14,16 @@ const golden = (name) => readFileSync(new URL(`../../crates/book/tests/golden/${
 const written = (made, kind) => files.write(kind, made.chrome().sheet, made.book());
 const refused = (made, kind) => written(made, kind).then(() => '', (e) => e.message);
 
+// A fault in it is told, and the next file is written by a fresh one (LC9).
+const x = await files.load();
+let fault = '';
+try {
+  x.io_reserve(-1); // more than there is: the module traps
+} catch (e) {
+  fault = e.message;
+}
+check(/stopped; try again/.test(fault) && (await files.load()) !== x, `a files module that stopped is loaded anew: ${fault}`);
+
 for (const made of [new Pad(await instantiate(bytes), 9, 0), await drafting(4, analysis)]) {
   made.command({ do: 'load', book: golden('page-a4-book.json') });
   for (const kind of ['svg', 'pdf']) {

@@ -21,6 +21,25 @@ export async function instantiate(source, modules = null) {
   return exports;
 }
 
+/**
+ * A module's exports, watched. A fault inside a module leaves it unusable: `stopped` hears of the first one, and every call
+ * from then on fails with the same words.
+ */
+function watched(exports, stopped) {
+  let over = null;
+  const call = (f) => (...args) => {
+    if (over) throw over;
+    try {
+      return f(...args);
+    } catch (cause) {
+      over = new Error('that part of the program stopped; try again', { cause });
+      stopped(over);
+      throw over;
+    }
+  };
+  return Object.fromEntries(Object.entries(exports).map(([name, f]) => [name, typeof f === 'function' ? call(f) : f]));
+}
+
 /** Hands a module `bytes` through its buffer and copies the answer out; `run` is the export that answers. */
 export function served(x, run, bytes) {
   const at = x.io_reserve(bytes.length);
@@ -88,12 +107,16 @@ export class Files {
     this.loading = null;
   }
 
-  /** Loads the module once; one that did not come is asked for again next time. */
+  /** Loads the module once; one that did not come, or that stopped, is asked for again next time. */
   load() {
-    this.loading ??= instantiate(this.source).catch((e) => {
-      this.loading = null;
-      throw e;
-    });
+    const again = () => (this.loading = null);
+    this.loading ??= instantiate(this.source).then(
+      (x) => watched(x, again),
+      (e) => {
+        again();
+        throw e;
+      },
+    );
     return this.loading;
   }
 
@@ -159,10 +182,13 @@ export class Files {
 }
 
 export class Pad {
+  /** Whether the module has stopped: it answers nothing more, and what it held is lost. `stopped` hears of it. */
+  over = false;
+  stopped = null;
+
   /** `seed` keeps item ids distinct between devices; `epoch` is the wall clock in ms. */
   constructor(exports, seed, epoch) {
-    this.x = exports;
-    this.fx = exports.pad_new(seed >>> 0, epoch);
+    this.swap(exports, seed, epoch);
   }
 
   /**
@@ -170,8 +196,11 @@ export class Pad {
    * hands it the book and the settings. Everything holding this pad goes on calling the new module.
    */
   swap(exports, seed, epoch) {
-    this.x = exports;
-    this.fx = exports.pad_new(seed >>> 0, epoch);
+    this.x = watched(exports, (e) => {
+      this.over = true;
+      this.stopped?.(e);
+    });
+    this.fx = this.x.pad_new(seed >>> 0, epoch);
   }
 
   /** The exchange buffer's bytes `[0, len)`, valid until the next call into the module. */

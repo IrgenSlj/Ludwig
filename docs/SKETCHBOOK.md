@@ -110,6 +110,8 @@ Outside the two crates:
       and the pad's answers back ([the page's side](AGENT-HOSTS.md#hosts)).
     - `filebook.js`: the book in that program's file, in place of the browser's autosave: one write at a time, tried
       again when it fails, stopped when the file or the drawing is another's.
+    - `stopped.js`: the window for when the module that holds the drawing has stopped (LC9): what is saved of it, and to open
+      it again.
     - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message
       to the parent frame (`{ludwig: 'pad', event: 'close'}`), or back in history.
     - `front.js`: the pad in front of Ludwig. Ludwig's launch key opens the pad's page in a same-origin frame over
@@ -192,6 +194,11 @@ once a book has read back from the database. The database does not finish a larg
 leaving, an unsaved book is also written there at once; if it does not fit, the browser asks before it closes the page.
 It carries the number its version would have: one more than a save still being written, which may land after the page.
 `tools/pad-check/store.mjs` checks all of this in a real browser.
+
+A fault inside a module leaves it unusable, so the page watches every call (`watched` in `apps/pad/wasm.js`). When the module
+that holds the drawing stops, the page saves no more, says what is saved (all of it, or not the last change: a save comes 400 ms
+after one) and offers to open it again, or a copy as a file; nothing else on the page takes a press. The analysis, files and 3D
+modules hold nothing of their own: they are loaded anew, and the drawing goes on. `tools/pad-check/stopped.mjs` checks it.
 
 When a drawing workflow needs callouts, start with one leader anchored to a persistent item or view reference. Test
 the anchor after move, delete, undo and reopen before adding elbow routing. Keep symbols and templates as

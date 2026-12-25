@@ -43,6 +43,14 @@ export class FileBook {
     return !this.paused;
   }
 
+  /** The book can't be read any more: saves nothing further. What the file has of it, as `BookAutosave.halt` says it. */
+  halt() {
+    const kept = this.paused ? 'none' : this.dirty ? 'most' : 'all';
+    this.dirty = false;
+    this.paused = true;
+    return kept;
+  }
+
   /** Something the person drew is not in the file yet. */
   get unsaved() {
     return this.dirty || this.saving;

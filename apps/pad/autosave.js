@@ -122,6 +122,20 @@ export class BookAutosave {
     return !this.paused;
   }
 
+  /** The book can't be read any more: saves nothing further. What is kept of it: `all`, `most` (not the last change) or `none` of
+   * what was drawn since the page saves no more. */
+  halt() {
+    const kept = this.paused ? 'none' : this.dirty ? 'most' : 'all';
+    this.paused = true;
+    return kept;
+  }
+
+  /** The newest copy the browser keeps, once what is being written has landed. */
+  async copy() {
+    await this.saving;
+    return (await this.store.newest())?.book ?? this.former.read();
+  }
+
   /** Saves what changed, one version at a time: what changes meanwhile goes into the next. */
   async flush() {
     if (!this.dirty || this.paused) return this.saving;

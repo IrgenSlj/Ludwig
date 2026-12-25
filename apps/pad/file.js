@@ -96,9 +96,10 @@ export class FileMenu extends Panel {
     if (message) this.toast(message);
   }
 
-  async download() {
+  /** Saves the book as a file; `given` is another than the one that is open, or its promise. */
+  async download(given = null) {
     try {
-      const { blob, missing } = await this.mies.write(this.pad.book());
+      const { blob, missing } = await this.mies.write((await given) ?? this.pad.book());
       this.book(blob, 'sketch');
       const are = missing > 1 ? 's are' : ' is';
       if (missing) this.toast(`${missing} kept picture${are} not in this browser: saved without`);
