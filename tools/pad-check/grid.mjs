@@ -62,6 +62,15 @@ try {
   check(laid > bare + 300, `grid: a plan shows it: ${bare} px drawn, then ${laid}`);
   await on(tab, send, { do: 'mode', mode: '3d' });
   await until(tab, lines, (n) => n > 100, 'grid: 3D shows it');
+  // Its keys stand beside it, and one changes what is laid.
+  await on(tab, send, { do: 'run', id: 'grid' });
+  const keys = await on(tab, () => window.pad.pad.chrome().controls.join());
+  check(keys === 'size,dash,colour', `grid: its keys are there: ${keys}`);
+  const red = () => on(tab, () => JSON.parse(window.pad.pad.book()).grids[0].colour ?? '');
+  await on(tab, send, { do: 'style', colour: '#c02020' });
+  check((await red()) === '#c02020', 'grid: a colour goes on it at once');
+  await on(tab, send, { do: 'undo' });
+  check((await red()) === '', 'grid: and one undo takes it back');
   // The lines run on behind all else there is.
   const space = await inked(tab, 'space');
   check(space > 1000, `grid: and as far as they run: ${space} px`);

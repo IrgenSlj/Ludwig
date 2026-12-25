@@ -160,6 +160,12 @@ impl LayerDef {
     }
 }
 
+/// How wide a line of this pen is on paper, in hundredths of a mm, as a layer says it.
+pub fn weight(pen: Pen) -> u32 {
+    let mm = pen.size.factor() * media::of(pen.medium).nib_px() * PAPER;
+    ((mm * 100.0).round() as u32).clamp(1, LayerDef::HEAVIEST)
+}
+
 /// A line weight as it is read: `0.35 mm`.
 pub fn mm(weight: u32) -> String {
     format!("{}.{:02} mm", weight / 100, weight % 100)

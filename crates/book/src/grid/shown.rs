@@ -3,13 +3,14 @@
 //!
 //! Every page carries this, so it is plain loops.
 
-use super::{GridDef, GridLine, Row};
+use super::look::{self, HEIGHT};
+use super::{Grid, GridDef, GridLine, Row};
 use crate::beside::Made;
 use crate::frame::{AXIS_TOL, Frame};
 use crate::layer::{Layered, Own};
 use crate::model::{Anchor, Body, Book, Item, Meta, Note, Path, Sheet, SheetKind, View};
 use crate::nib;
-use crate::pen::{Dash, Size};
+use crate::pen::{Colour, Dash, Medium, Size};
 use crate::placed::{self, PAPER};
 use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::angle;
@@ -23,9 +24,8 @@ pub const LAYER: &str = "Grid";
 
 /// How far a line runs past the last one it crosses, at its plain end and at the one with its name, in mm on paper.
 const PAST: [f64; 2] = [5.0, 10.0];
-/// The circle round a name, and how high the name is lettered, in mm on paper.
+/// The circle round a name of the usual height, in mm on paper.
 const RADIUS: f64 = 4.0;
-const HEIGHT: f64 = 3.5;
 /// How long the lines are when there is no row across them, in mm in the model.
 const ALONE: f64 = 10_000.0;
 
@@ -98,7 +98,8 @@ fn runs<'a>(book: &'a Book, figure: &Sheet) -> Vec<Run<'a>> {
 }
 
 fn drawn(book: &Book, runs: &[Run], n: f64) -> Vec<Item> {
-    let mut lines = Lines::new(book, n);
+    let Some(grid) = book.live_grid() else { return Vec::new() };
+    let mut lines = Lines::new(book, grid, n);
     for run in runs {
         lines.add(run.line, run.from, run.to);
     }
@@ -180,14 +181,34 @@ struct Lines {
     /// N of 1:N.
     n: f64,
     on: Option<Layered>,
+    size: Size,
+    dash: Dash,
+    colour: Option<Colour>,
+    /// How high a name is lettered, in mm on paper.
+    names: f64,
 }
 
 impl Lines {
-    fn new(book: &Book, n: f64) -> Self {
-        // The dash is the layer's for the lines alone.
-        let own = Own { weight: false, dash: true, colour: false };
+    fn new(book: &Book, grid: &Grid, n: f64) -> Self {
+        let look = grid.def.look;
+        let own = Own { weight: look.weight.is_some(), dash: look.dash.is_some(), colour: look.colour.is_some() };
         let on = book.layer_named(LAYER, None).map(|l| Layered { layer: l.id(), own });
-        Self { made: Made::new("grid", &[n]), n, on }
+        let def = look.onto(look::layer(book));
+        let (size, dash, colour) = (def.size(Medium::TechnicalPen), def.dash, def.colour);
+        let names = look.names.unwrap_or(HEIGHT);
+        // One that looks different has another state.
+        let tint = colour.map_or(-1.0, |c| f64::from(c.0));
+        let made = Made::new("grid", &[n, f64::from(def.weight), f64::from(dash as u8), tint, names]);
+        Self { made, n, on, size, dash, colour, names }
+    }
+
+    /// One of its marks, in its look; a `line` alone has the dash.
+    fn mark(&mut self, body: Body, said: &str, line: bool) {
+        let on = self.on.clone().map(|on| Layered { own: Own { dash: on.own.dash || !line, ..on.own }, ..on });
+        let item = self.made.add(self.size, body, said);
+        item.dash = if line { self.dash } else { Dash::Solid };
+        item.colour = self.colour;
+        item.on = on;
     }
 
     /// One line from its plain end to the one with its name, each run past.
@@ -199,22 +220,20 @@ impl Lines {
         }
         let way = way * (self.n / long);
         let (from, to) = (from - way * PAST[0], to + way * PAST[1]);
-        let middle = to + way * RADIUS;
+        let radius = RADIUS * self.names / HEIGHT;
+        let middle = to + way * radius;
         // An item that lies elsewhere has another state.
         self.made.at(&[from.x, from.y, to.x, to.y]);
-        let Ok(round) = Circle::new(middle, RADIUS * self.n, Tol::RESOLUTION) else { return };
+        let Ok(round) = Circle::new(middle, radius * self.n, Tol::RESOLUTION) else { return };
         let Ok(round) = path::Path::from_circle(round, Tol::RESOLUTION) else { return };
         let Ok(run) = path::Path::new(from, &[path::Span::Line { to }], Tol::RESOLUTION) else { return };
-        let on = self.on.clone();
-        let item = self.made.add(Size::FINE, Body::Path(Path::new(run, PAPER * self.n)), "");
-        item.dash = Dash::DashDot;
-        item.on = on.clone().map(|on| Layered { own: Own { dash: false, ..on.own }, ..on });
-        self.made.add(Size::FINE, Body::Path(Path::new(round, PAPER * self.n)), "").on = on.clone();
+        self.mark(Body::Path(Path::new(run, PAPER * self.n)), "", true);
+        self.mark(Body::Path(Path::new(round, PAPER * self.n)), "", false);
         // As high as fits: a long name is lettered smaller.
-        let wide = letter::width(&line.name, HEIGHT).unwrap_or(HEIGHT);
-        let small = (1.6 * RADIUS / wide).min(1.0) * self.n;
-        let size = Vec2::new(wide, HEIGHT) * small;
+        let wide = letter::width(&line.name, self.names).unwrap_or(self.names);
+        let small = (1.6 * radius / wide).min(1.0) * self.n;
+        let size = Vec2::new(wide, self.names) * small;
         let name = Note::standing(line.name.clone(), middle - size * 0.5, size.y);
-        self.made.add(Size::FINE, Body::Note(name), &line.name).on = on;
+        self.mark(Body::Note(name), &line.name, false);
     }
 }

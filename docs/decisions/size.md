@@ -69,4 +69,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   borrowed names built in one go had cost 6 KB of sorting code; a plain list does for the few solids that shape others.
 - **Raised (LC2, 2026-12-25):** an answer tells each solid it makes or changes by volume, box and pieces: the drafting module from 802,769 to
   803,661 B gzip, its guard to 792 KiB; the list in a proposal takes the pad from 1,097,711 to 1,097,800 B raw, 72 B over, its raw guard to 1,080 KiB.
+- **The grid's own look** (G6, 12-25): the pad from 416,216 to 417,457 B gzip, 335 B under its guard, which goes to 412 KiB, as GitHub's build is a little larger
+  than a Mac's; the drawing module from 803,661 to 806,473 B gzip.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

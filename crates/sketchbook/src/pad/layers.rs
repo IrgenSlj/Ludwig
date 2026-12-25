@@ -5,15 +5,16 @@
 use super::Pad;
 use super::command::{PadError, Tint};
 use crate::tool::catalogue::{Control, Entry, LUDWIG};
-use crate::tool::{Style, nib_on};
+use crate::tool::{Act, Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
 use ludwig_book::layer::{Kind, Layer, LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, CAPITAL, ItemId, View};
 use ludwig_book::paper::lettering;
-use ludwig_book::pen::Dash;
+use ludwig_book::pen::{Dash, Pen};
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_ops::modes::Mode;
+use std::borrow::Cow;
 
 /// A layer as the list shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -127,11 +128,37 @@ impl Pad {
         picked.filter(kept).or_else(|| self.book.live_layers().find(kept)).or(picked)
     }
 
+    /// The look the marks of `entry` start from, by the name it is known by: the tool's own, or that of the layer they go on;
+    /// and what the pen in hand has beside it.
+    fn worn(&self, entry: &Entry) -> Option<(LayerId, Cow<'_, LayerDef>, Own)> {
+        if let Some((def, made)) = self.own_look(entry) {
+            let id = LayerId(entry.id.to_owned());
+            // What is made says it all, but for the size being dragged.
+            let own = if made && self.tune.is_none() { Own::default() } else { self.own_on(&id) };
+            return Some((id, Cow::Owned(def), own));
+        }
+        let layer = self.under(entry)?;
+        Some((layer.id(), Cow::Borrowed(&layer.def), self.own_on(&layer.id())))
+    }
+
+    fn own_look(&self, entry: &Entry) -> Option<(LayerDef, bool)> {
+        let own = LUDWIG && self.mode != Mode::Sketch && entry.id == self.entry.id;
+        if own { self.tool.look(&self.book) } else { None }
+    }
+
+    /// The look the tool in hand starts from, by its name.
+    pub(super) fn look_in_hand(&self) -> Option<(LayerId, u32)> {
+        self.worn(self.entry).map(|(id, def, _)| (id, def.weight))
+    }
+
     /// The style as `entry` draws with it: the pen has the look of its layer, but for what was set by hand since.
     fn styled(&self, entry: &Entry) -> Style {
         let mut style = self.style;
-        if let Some(layer) = self.under(entry) {
-            style.pen = layer.def.onto(style.pen, entry.kind.rules(), self.own_on(&layer.id()));
+        if let Some(Pen { size, dash, colour, .. }) = self.apart.filter(|_| self.own_look(entry).is_some()) {
+            style.pen = Pen { size, dash, colour, ..style.pen };
+        }
+        if let Some((_, def, own)) = self.worn(entry) {
+            style.pen = def.onto(style.pen, entry.kind.rules(), own);
         }
         style
     }
@@ -149,10 +176,12 @@ impl Pad {
     /// the same.
     pub(super) fn wear(&mut self, style: Style) {
         let was = self.style();
-        if let Some(layer) = self.under(self.entry) {
-            let id = layer.id();
-            let (ruled, mut own) = (self.entry.kind.rules(), self.own_on(&id));
-            let look = layer.def.onto(style.pen, ruled, Own::default());
+        if self.tune.is_none() && self.own_look(self.entry).is_some_and(|(_, made)| made) {
+            return self.dress(was.pen, style.pen);
+        }
+        if let Some((id, def, mut own)) = self.worn(self.entry) {
+            let ruled = self.entry.kind.rules();
+            let look = def.onto(style.pen, ruled, Own::default());
             if style.pen.size != was.pen.size {
                 own.weight = ruled && style.pen.size != look.size;
             }
@@ -165,18 +194,39 @@ impl Pad {
             self.own = (Some(id), own);
         }
         // Only what was set: the rest shows the layer's look, and the pen's own waits for where there is none.
+        let own = self.own_look(self.entry).is_some();
+        let before = self.apart.filter(|_| own).unwrap_or(self.style.pen);
         let mut kept = style;
         if style.pen.size == was.pen.size {
-            kept.pen.size = self.style.pen.size;
+            kept.pen.size = before.size;
         }
         if style.pen.dash == was.pen.dash {
-            kept.pen.dash = self.style.pen.dash;
+            kept.pen.dash = before.dash;
         }
         if style.pen.colour == was.pen.colour {
-            kept.pen.colour = self.style.pen.colour;
+            kept.pen.colour = before.colour;
+        }
+        if own {
+            self.apart = Some(kept.pen);
+            let Pen { size, dash, colour, .. } = self.style.pen;
+            kept.pen = Pen { size, dash, colour, ..kept.pen };
         }
         self.style = kept;
         self.changed.chrome = true;
+    }
+
+    /// What the tool in hand has made takes the pen. A size that is turned on and on is one step to undo.
+    fn dress(&mut self, was: Pen, pen: Pen) {
+        let before = self.revision;
+        self.act(&Act::Dress(pen));
+        if self.revision == before {
+            return;
+        }
+        let turned = was.size != pen.size && Pen { size: pen.size, ..was } == pen;
+        if turned && self.turned == Some(before) {
+            self.history.join();
+        }
+        self.turned = turned.then_some(self.revision);
     }
 
     /// Why nothing is drawn on the layer of the tool in hand, if so.
@@ -184,7 +234,7 @@ impl Pad {
         if !self.entry.kind.controls().contains(&Control::Colour) {
             return None;
         }
-        closed(&self.under(self.entry)?.def)
+        closed(&self.worn(self.entry)?.1)
     }
 
     pub(super) fn live_layer(&self, id: &str) -> Result<&Layer, PadError> {
@@ -306,7 +356,7 @@ impl Pad {
 
     /// What the pen in hand has of its own on its layer.
     pub(super) fn own_in_hand(&self) -> Own {
-        self.under(self.entry).map(|l| self.own_on(&l.id())).unwrap_or_default()
+        self.worn(self.entry).map(|(_, _, own)| own).unwrap_or_default()
     }
 }
 

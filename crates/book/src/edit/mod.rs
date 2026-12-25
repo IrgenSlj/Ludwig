@@ -455,6 +455,15 @@ impl History {
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
+    /// Makes the last two steps one, for a value that is turned: one undo takes it back to where it began.
+    pub fn join(&mut self) {
+        if self.undo.len() > 1
+            && let Some(last) = self.undo.pop()
+            && let Some(step) = self.undo.last_mut()
+        {
+            step.extend(last);
+        }
+    }
     /// The items the last step changed after its `edits`, which [`commit`] records one change each: what followed
     /// them, such as a dimension kept on a curve that moved.
     pub fn followed(&self, edits: usize) -> impl Iterator<Item = (&SheetId, &Item)> {

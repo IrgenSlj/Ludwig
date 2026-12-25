@@ -133,3 +133,4 @@ The rows live in four files, by area; a new row goes at the end of its section t
   agent, session follow-through, plan review.
 - [The project, its sheets and files](backlog/project.md): V93 on, the linked project, layers, blocks, sheets, printing,
   exchange.
+- [The commands](backlog/commands.md): V215 on, in 2D and 3D, the grid, choosing things and their properties.

@@ -100,6 +100,7 @@ impl ToJson for GridShown<'_> {
         let mut o = out.obj();
         o.field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
         o.field("across", &LineRows(&d.across)).field("up", &LineRows(&d.up));
+        d.look.fields(&mut o);
     }
 }
 
@@ -342,7 +343,7 @@ pub struct Changes {
     pub views: Vec<String>,
     /// Levels, by name.
     pub levels: Vec<String>,
-    /// The grid's lines that are new, renamed or stand elsewhere, by name.
+    /// The grid's lines that are new, renamed, stand elsewhere or look different, by name.
     pub grid: Vec<String>,
     /// The print looks new or changed, by name.
     pub prints: Vec<String>,
@@ -381,8 +382,9 @@ impl Changes {
         let was = before.live_grid().map(|g| &g.def);
         let there = |l: &&GridLine| was.is_some_and(|d| d.across.iter().chain(&d.up).any(|w| w == *l));
         if let Some(now) = after.live_grid().map(|g| &g.def) {
-            // Turned or moved as a whole, every line stands elsewhere.
-            let whole = was.is_none_or(|was| was.corner != now.corner || was.turned != now.turned);
+            // Moved, turned or drawn otherwise as a whole, it is every line that changes.
+            let same = |was: &GridDef| was.corner == now.corner && was.turned == now.turned && was.look == now.look;
+            let whole = !was.is_some_and(same);
             let lines = now.across.iter().chain(&now.up).filter(|l| whole || !there(l));
             out.grid = lines.map(|l| l.name.clone()).collect();
         }

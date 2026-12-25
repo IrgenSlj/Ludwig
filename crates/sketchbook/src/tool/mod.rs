@@ -54,7 +54,7 @@ use ludwig_book::grid::GridId;
 use ludwig_book::group;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::layer::{Ink, LayerId};
+use ludwig_book::layer::{Ink, LayerDef, LayerId};
 use ludwig_book::level::LevelId;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Anchor, Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
@@ -118,6 +118,8 @@ pub enum Act {
     Reference,
     /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
     Restyle(Change),
+    /// The pen as a key set it, for a tool that says its own look ([`Tool::look`]) and has made what has it: that takes it.
+    Dress(Pen),
     /// A part picked where it is seen as a solid, at one of its places; without one, all of it.
     Part(PartId, Option<PlaceId>),
     /// The parts that were picked before the command, for one that does not ask for its things itself.
@@ -548,6 +550,11 @@ pub trait Tool {
 
     fn status(&self) -> Status {
         Status::default()
+    }
+
+    /// How what it makes is drawn, for a tool that says so itself, and whether that is made: a key then changes it ([`Act::Dress`]).
+    fn look(&self, _book: &Book) -> Option<(LayerDef, bool)> {
+        None
     }
 
     /// What it wants next and what can be set of it, in the words a person reads ([`talk`]).

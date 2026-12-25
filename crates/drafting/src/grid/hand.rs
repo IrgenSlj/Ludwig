@@ -2,14 +2,17 @@
 //! to the right or up as the pointer is, and each pick is a line where it falls. A pick on a line takes that one, and the next says
 //! where it goes, with what stands on it.
 
-use super::first;
 use super::leads::{moved, seen};
+use super::{drawn, first};
 use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
+use ludwig_book::grid::look::{self, HEIGHT};
 use ludwig_book::grid::{GridDef, GridLine, Row};
 use ludwig_book::json;
-use ludwig_book::model::Anchor;
+use ludwig_book::layer::LayerDef;
+use ludwig_book::model::{Anchor, Book};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::{Point2, Point3};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
@@ -24,6 +27,8 @@ struct Layer {
     times: Option<f64>,
     /// How far a new grid is turned, in degrees.
     turned: f64,
+    /// How high its names are, in mm on paper.
+    names: f64,
     /// The line taken, by its key.
     line: Option<u32>,
     /// What stands on a line stays.
@@ -31,7 +36,8 @@ struct Layer {
 }
 
 pub(super) fn tool() -> Box<dyn Tool> {
-    hand(Layer { corner: None, over: Point2::default(), times: Some(1.0), turned: 0.0, line: None, alone: false })
+    let (corner, over, line) = (None, Point2::default(), None);
+    hand(Layer { corner, over, times: Some(1.0), turned: 0.0, names: HEIGHT, line, alone: false })
 }
 
 /// A place that is typed, from the last line on or from where the line was, or picked, from the corner.
@@ -55,6 +61,8 @@ impl Layer {
     fn def(&self, cx: &Cx) -> Option<GridDef> {
         cx.book.live_grid().map(|g| g.def.clone()).or_else(|| {
             let mut def = GridDef::new(self.corner?, self.turned);
+            def.look = drawn(def.look, cx.style.pen, cx);
+            def.look.names = (self.names != HEIGHT).then_some(self.names);
             def.lay(Row::Across, &[0.0]);
             def.lay(Row::Up, &[0.0]);
             Some(def)
@@ -165,7 +173,8 @@ impl Steps for Layer {
                 let numbers =
                     json::from_str::<Vec<Option<f64>>>(text).unwrap_or_else(|_| vec![json::from_str(text).ok()]);
                 self.times = numbers[0].filter(|n| (1.0..=MOST).contains(n));
-                self.turned = numbers.get(1).copied().flatten().unwrap_or(self.turned);
+                let more = |n: usize, was: f64| numbers.get(n).copied().flatten().unwrap_or(was);
+                (self.turned, self.names) = (more(1, self.turned), more(2, self.names));
                 Heard::Again
             }
             Act::Cycle => {
@@ -178,6 +187,14 @@ impl Steps for Layer {
                 self.forget();
                 let edits = moved(cx, grid, def, true);
                 Heard::Done(edits.map_or_else(|why| Outcome::refusal(why.short()), Outcome::commit))
+            }
+            Act::Dress(pen) if let Some(grid) = cx.book.live_grid() => {
+                let look = drawn(grid.def.look, *pen, cx);
+                if look == grid.def.look {
+                    return Heard::Again;
+                }
+                let def = GridDef { look, ..grid.def.clone() };
+                Heard::Done(Outcome::commit(vec![Edit::SetGrid { id: grid.id(), def }]))
             }
             Act::Measure(step) => Heard::Done(self.make(&To::On(*step), cx)),
             _ => Heard::Not,
@@ -197,6 +214,11 @@ impl Steps for Layer {
         true
     }
 
+    fn look(&self, book: &Book) -> Option<(LayerDef, bool)> {
+        let (layer, grid) = (look::layer(book), book.live_grid());
+        Some((grid.map_or(layer.clone(), |g| g.def.look.onto(layer)), grid.is_some()))
+    }
+
     fn talk(&self, at: &Where) -> Talk {
         let there = at.book.live_grid().is_some();
         let talk = Talk::new(if self.line.is_some() {
@@ -210,7 +232,15 @@ impl Steps for Layer {
         });
         let talk = talk.step(Step::Own("Step"));
         let talk = talk.number(&["steps_across", "steps_up"], "Times", Number::count(self.times, 1));
-        let talk = if there { talk } else { talk.number(&["turned"], "Turned", Number::angle(Some(self.turned))) };
+        let talk = if there {
+            talk
+        } else {
+            talk.number(&["turned"], "Turned", Number::angle(Some(self.turned))).number(
+                &["name_height"],
+                "Names",
+                Number::length(Some(self.names)),
+            )
+        };
         talk.is(&["alone"], "Alone", self.alone)
     }
 }

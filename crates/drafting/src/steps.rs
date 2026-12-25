@@ -8,8 +8,9 @@ use crate::mark;
 use crate::refs::{CurveRef, Curves, Ref};
 use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
+use ludwig_book::layer::LayerDef;
 use ludwig_book::model;
-use ludwig_book::model::{ItemId, PartId};
+use ludwig_book::model::{Book, ItemId, PartId};
 use ludwig_book::paint::{self, Part};
 use ludwig_book::places::PlaceId;
 use ludwig_plane::path::Path;
@@ -172,6 +173,11 @@ pub(crate) trait Steps {
     /// Whether its next step is a place in a 3D view too.
     fn aims(&self) -> bool {
         false
+    }
+
+    /// How what it makes is drawn, as [`Tool::look`] says.
+    fn look(&self, _book: &Book) -> Option<(LayerDef, bool)> {
+        None
     }
 
     fn talk(&self, at: &Where) -> Talk;
@@ -343,6 +349,10 @@ impl Tool for Hand {
 
     fn status(&self) -> Status {
         self.steps.written().filter(|f| f.busy()).map_or_else(|| self.steps.status(), Tool::status)
+    }
+
+    fn look(&self, book: &Book) -> Option<(LayerDef, bool)> {
+        self.steps.look(book)
     }
 
     fn talk(&self, at: &Where) -> Talk {

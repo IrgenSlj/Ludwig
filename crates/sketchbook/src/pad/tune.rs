@@ -10,9 +10,9 @@ use crate::gesture::{Button, Phase, PointerInput};
 use crate::tool::catalogue::Control;
 use crate::tool::{Draft, Style, circle_guide};
 use crate::{Point2, Vec2};
-use ludwig_book::layer::{Layer, LayerDef, Own};
+use ludwig_book::layer::{LayerDef, Own};
 use ludwig_book::paint::{self, Geom, Part};
-use ludwig_book::pen::{Change, Opacity, Size};
+use ludwig_book::pen::{Change, Opacity, Pen, Size};
 use ludwig_book::view::CSS_PX_PER_MM;
 
 /// A size turned this near to one worth finding again, in ladder stops, rests on it.
@@ -44,7 +44,7 @@ pub(super) struct Tune {
     from: Point2,
     /// The style at the press, and as it was kept, which Esc puts back.
     start: Style,
-    kept: (Style, Own),
+    kept: (Style, Own, Option<Pen>),
     axis: Option<Axis>,
     /// Where the size stands on its ladder, and the pointer's x that brought it there.
     place: f64,
@@ -78,7 +78,7 @@ impl Pad {
                 let (a, b) = (widths.get(above.wrapping_sub(1))?, widths.get(above)?);
                 Some((above - 1) as f64 + (px - a) / (b - a))
             };
-            let own = self.under(self.entry).map(|l| l.def.weight);
+            let own = self.look_in_hand().map(|(_, weight)| weight);
             own.iter().chain(&LayerDef::WEIGHTS).filter_map(place).find(near)
         } else {
             Some(to.round()).filter(near)
@@ -104,7 +104,7 @@ impl Pad {
                     id: e.id,
                     from: e.at,
                     start,
-                    kept: (self.style, self.own_in_hand()),
+                    kept: (self.style, self.own_in_hand(), self.apart),
                     axis: None,
                     place,
                     x: e.at.x,
@@ -170,10 +170,11 @@ impl Pad {
 
     /// Ends the drag: `keep`, its values as one change; otherwise those it began with.
     fn tune_end(&mut self, keep: bool) {
-        let Some(t) = self.tune.take() else { return };
+        let Some(t) = self.tune else { return };
         let end = self.style();
-        self.style = t.kept.0;
-        self.own = (self.under(self.entry).map(Layer::id), t.kept.1);
+        self.tune = None;
+        (self.style, self.apart) = (t.kept.0, t.kept.2);
+        self.own = (self.look_in_hand().map(|(id, _)| id), t.kept.1);
         if keep {
             let mut style = t.start;
             (style.pen.size, style.radius) = (end.pen.size, end.radius);

@@ -103,6 +103,7 @@ use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
 use ludwig_book::gone;
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Book, SheetId, SheetKind};
+use ludwig_book::pen::Pen;
 use ludwig_book::section::{Built, Bulk};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::modes::{Mode, Program};
@@ -211,6 +212,10 @@ pub struct Pad {
     touched: Option<(SheetId, LayerId)>,
     /// What the pen in hand has of its own on a layer, until another one takes its marks.
     own: (Option<LayerId>, Own),
+    /// The pen of a tool that says its own look ([`crate::tool::Tool::look`]), so that the pen of the others stays as it is.
+    apart: Option<Pen>,
+    /// The revision that turning a size made last of what the tool in hand has made.
+    turned: Option<u64>,
     /// Where the view was on the stacks of sheets left before.
     away: Vec<(sheets::Stack, Viewport)>,
     /// What the view was fitted to, while it stands so.
@@ -328,6 +333,8 @@ impl Pad {
             layer: None,
             touched: None,
             own: Default::default(),
+            apart: None,
+            turned: None,
             px_per_mm: CSS_PX_PER_MM,
             blanks: [Blank::for_kind(SheetKind::Paper), Blank::for_kind(SheetKind::Trace)],
             display: ludwig_ops::Display::default(),

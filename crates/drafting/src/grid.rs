@@ -9,14 +9,16 @@ use crate::fields;
 use leads::moved;
 use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
+use ludwig_book::grid::look::{self, Look};
 use ludwig_book::grid::shown::LAYER;
 use ludwig_book::grid::{GridDef, GridLine, Row, steps};
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::layer::LayerDef;
-use ludwig_book::pen::Dash;
+use ludwig_book::layer::{LayerDef, weight};
+use ludwig_book::pen::Pen;
 use ludwig_ops::table::ludwig;
+use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
+use ludwig_sketchbook::tool::catalogue::{Call, Control, Entry, Field};
 
 const ACROSS: Field = (
     "steps_across",
@@ -56,10 +58,32 @@ const ALONE: Field = (
     r#"{"type":"boolean","description":"Only the lines of the grid move. Without it, solids centred on a line go along with it."}"#,
 );
 
+const NAMES: Field = (
+    "name_height",
+    r#"{"type":"number","minimum":1,"maximum":50,"description":"How high the names of the grid's lines are, in mm on paper; 3.5 when left out of a new grid."}"#,
+);
+
 pub(crate) const COMMAND: Command = Command::new(
     "Lays the building's grid of named lines, or changes it.",
-    Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#)),
-    &[ACROSS, UP, CORNER, TURNED, LINE, ROW, STANDS, HELD, ALONE, fields::RENAME, fields::REMOVE],
+    Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#))
+        .controls(&[Control::Size, Control::Dash, Control::Colour]),
+    &[
+        ACROSS,
+        UP,
+        CORNER,
+        TURNED,
+        LINE,
+        ROW,
+        STANDS,
+        HELD,
+        ALONE,
+        fields::WEIGHT,
+        fields::DASH,
+        fields::COLOUR,
+        NAMES,
+        fields::RENAME,
+        fields::REMOVE,
+    ],
 );
 
 /// What a call says of one line.
@@ -72,7 +96,7 @@ struct Said {
 }
 
 /// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew. `{"grid_line": "B", …}` changes one
-/// line, or adds it with `row` and `stands`. `{"remove": true}` alone takes the grid away.
+/// line, or adds it with `row` and `stands`. `weight`, `dash`, `colour` and `name_height` are the look of all of it. `{"remove": true}` alone takes the grid away.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no grid".into());
@@ -95,14 +119,16 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok((f.opt::<String>("grid_line")?, said, whole))
     };
     let (line, said, (across, up, corner, turned)) = read().map_err(|e: Error| e.to_string())?;
-    let alone = Fields::of(args).and_then(|f| f.or("alone", false)).map_err(|e| e.to_string())?;
+    let more = |f: Fields| Ok((f.or("alone", false)?, Relayer::read(&f)?, f.opt::<f64>("name_height")?));
+    let (alone, lines, names) = Fields::of(args).and_then(more).map_err(|e| e.to_string())?;
     let grid = cx.book.live_grid();
-    let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some();
+    let looks = lines != Relayer::default() || names.is_some();
+    let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some() || looks;
     let one = said.row.is_some() || said.stands.is_some() || said.held.is_some() || said.rename.is_some();
     if let Some(name) = line {
         if whole {
             return Err(
-                "`grid_line` changes one line: give the steps, the corner and `turned` in a call of their own".into()
+                "`grid_line` changes one line: give the steps, the corner, `turned` and the look in a call of their own".into()
             );
         }
         let grid = grid.ok_or(NONE)?;
@@ -131,6 +157,8 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             steps(&text).ok_or_else(|| format!("`{name}`: write steps in mm, as 6000 6000 4500 or 3x6000 4500"))?;
         def.lay(row, &places);
     }
+    def.look = def.look.with(&lines.onto(&def.look.onto(look::layer(cx.book))), &look::layer(cx.book));
+    def.look.names = names.or(def.look.names);
     match grid {
         Some(grid) => moved(cx, grid, def, alone).map_err(|why| why.words()),
         None => Ok(first(cx, def)),
@@ -144,12 +172,15 @@ fn first(cx: &mut Cx, def: GridDef) -> Vec<Edit> {
 
 /// The one layer the grid is hidden with; none when it is there.
 fn layer(cx: &mut Cx) -> Option<Edit> {
-    let def = LayerDef { weight: WEIGHT, dash: Dash::DashDot, ..LayerDef::new(LAYER.into()) };
-    cx.book.layer_named(LAYER, None).is_none().then(|| Edit::AddLayer { id: cx.ids.layer(cx.book), def })
+    let none = cx.book.layer_named(LAYER, None).is_none();
+    none.then(|| Edit::AddLayer { id: cx.ids.layer(cx.book), def: look::layer(cx.book) })
 }
 
-/// How wide its lines are, in hundredths of a mm.
-const WEIGHT: u32 = 13;
+/// The look of a grid that is drawn with `pen`.
+fn drawn(look: Look, pen: Pen, cx: &Cx) -> Look {
+    let layer = look::layer(cx.book);
+    look.with(&LayerDef { weight: weight(pen), dash: pen.dash, colour: pen.colour, ..layer.clone() }, &layer)
+}
 
 const NONE: &str = "there is no grid yet; `steps_across` and `steps_up` lay one by its steps, as 6000 6000 4500";
 

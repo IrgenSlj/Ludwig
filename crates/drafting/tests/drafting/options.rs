@@ -85,6 +85,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("extend", &["boundaries"], "it runs on to whatever it meets"),
     ("cut_paper", &["paper"], "the value key beside the tools"),
     ("screen_print", &["colour"], "the value key beside the tools"),
+    ("grid", &["weight", "dash", "colour"], "the value keys beside the tools"),
     ("neon", &["glow"], "the value key beside the tools"),
     ("leds", &["glow"], "the value key beside the tools"),
     ("hatch", &["material"], "the value key beside the tools"),

@@ -5,8 +5,10 @@ use crate::Point2;
 use crate::edit::EditError;
 use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta};
+use look::Look;
 use ludwig_math::tol::RESOLUTION;
 
+pub mod look;
 pub mod shown;
 
 /// The most lines a row holds.
@@ -48,6 +50,7 @@ pub struct GridDef {
     pub up: Vec<GridLine>,
     /// The key the next new line gets.
     pub next: u32,
+    pub look: Look,
 }
 
 /// The grid, versioned as a layer is.
@@ -96,7 +99,7 @@ pub fn steps(text: &str) -> Option<Vec<f64>> {
 
 impl GridDef {
     pub fn new(corner: Point2, turned: f64) -> Self {
-        Self { corner, turned, across: Vec::new(), up: Vec::new(), next: 1 }
+        Self { corner, turned, across: Vec::new(), up: Vec::new(), next: 1, look: Look::default() }
     }
 
     pub fn row(&self, row: Row) -> &[GridLine] {
@@ -175,6 +178,7 @@ impl GridDef {
         if !(self.corner.is_finite() && self.turned.is_finite()) {
             return bad("a grid needs a corner and an angle");
         }
+        self.look.check()?;
         if self.across.is_empty() && self.up.is_empty() {
             return bad("a grid needs a line");
         }
@@ -233,6 +237,7 @@ impl ToJson for Grid {
         let mut o = out.obj();
         o.field("meta", &self.meta).field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
         o.field("across", &d.across).field("up", &d.up).field("next", &d.next);
+        d.look.fields(&mut o);
     }
 }
 
@@ -245,6 +250,7 @@ impl FromJson for Grid {
             across: f.req("across")?,
             up: f.req("up")?,
             next: f.req("next")?,
+            look: Look::read(&f)?,
         };
         Ok(Self { meta: f.req("meta")?, def })
     }
