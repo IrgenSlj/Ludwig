@@ -184,10 +184,16 @@ impl TimedStream {
     }
 }
 
+/// Some systems take no time limit for a socket whose other end has hung up. It needs none: a read gives at once what still
+/// lies there, or the end, and a write its error.
+fn limited(set: io::Result<()>) -> io::Result<()> {
+    set.or_else(|e| if e.kind() == ErrorKind::InvalidInput { Ok(()) } else { Err(e) })
+}
+
 impl Read for TimedStream {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.wait(|socket, left| {
-            socket.set_read_timeout(Some(left))?;
+            limited(socket.set_read_timeout(Some(left)))?;
             socket.read(buf)
         })
     }
@@ -196,7 +202,7 @@ impl Read for TimedStream {
 impl Write for TimedStream {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.wait(|socket, left| {
-            socket.set_write_timeout(Some(left))?;
+            limited(socket.set_write_timeout(Some(left)))?;
             socket.write(buf)
         })
     }
@@ -476,6 +482,24 @@ mod tests {
         let why = |code: &str| Some(Failure::Server(format!("the model server returned HTTP {code}")));
         assert_eq!(answers(&[BAD, BAD, BAD]).failure, why("500: invalid arguments"));
         assert_eq!(answers(&[NONE]).failure, why("404"), "any other refusal stands");
+    }
+
+    /// A server may answer and hang up before it has read all of the question: the system then takes no time limit for the
+    /// socket any more, and the answer still lies there.
+    #[test]
+    fn an_answer_is_read_though_the_server_has_hung_up() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut socket = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        socket.write_all(b"a question").unwrap();
+        let (mut server, _) = listener.accept().unwrap();
+        server.peek(&mut [0; 1]).unwrap();
+        server.write_all(b"no").unwrap();
+        drop(server);
+        thread::sleep(Duration::from_millis(50));
+        let mut stream = TimedStream { socket, deadline: Instant::now() + Duration::from_secs(10) };
+        let mut said = [0; 2];
+        assert_eq!(stream.read(&mut said).map_err(|e| e.to_string()), Ok(2));
+        assert_eq!(&said, b"no");
     }
 
     #[test]
