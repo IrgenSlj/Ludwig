@@ -58,4 +58,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   752,305 B gzip, most of it new behaviour of 11 commands. What is locked never keeps the rest from changing: 753,940 B, and the pad from
   408,120 to 409,287 B gzip and from 1,073,145 to 1,076,226 B raw. The guards go to 744 KiB for the drafting module, and to 402 KiB gzip and
   1,056 KiB raw for the pad.
+- **Raised (A2, 2026-12-25):** Send to back, words from elsewhere that run a command, and an answer that names the layer commands take the pad from
+  411,168 to 411,729 B gzip and from 1,080,678 to 1,083,674 B raw. Its guards go to 404 KiB gzip and 1,064 KiB raw.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

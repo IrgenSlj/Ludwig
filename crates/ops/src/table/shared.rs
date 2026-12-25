@@ -81,6 +81,11 @@ pub static TO_FRONT: C = C::new("to_front", "Bring to front", F::Change, T::Chan
     .alias("BF")
     .needs(Needs::SELECTION)
     .words("raise above top over order");
+/// Lays what is selected under everything else on its sheet.
+pub static TO_BACK: C = C::new("to_back", "Send to back", F::Change, T::Change, L::Instant)
+    .alias("BK")
+    .needs(Needs::SELECTION)
+    .words("lower below under behind bottom order");
 pub static UNDO: C =
     C::new("undo", "Undo", F::Document, T::File, L::Instant).alias("U").keys(&[Key::primary("z"), Key::canvas("u")]);
 pub static REDO: C =
@@ -119,6 +124,7 @@ pub static ROWS: &[&C] = &[
     &GROUP,
     &UNGROUP,
     &TO_FRONT,
+    &TO_BACK,
     &UNDO,
     &REDO,
     &SAVE,

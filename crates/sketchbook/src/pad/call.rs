@@ -601,6 +601,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Restyle { sheet, .. }
         | Edit::Refill { sheet, .. }
         | Edit::Raise { sheet, .. }
+        | Edit::Lower { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
         | Edit::ScaleSheet { sheet, .. }
         | Edit::SetShows { sheet, .. }

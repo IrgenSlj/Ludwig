@@ -119,6 +119,16 @@ fn a_block_is_placed_by_a_snap_and_carried_by_the_motions() {
 }
 
 #[test]
+fn ungroup_on_a_copy_names_the_command_that_takes_it_apart() {
+    let mut r = rig();
+    let two = ids(r.sheet());
+    call(&mut r, "make_block", &format!(r#"{{"items":["{}","{}"],"base":[1000,0]}}"#, two[0], two[1])).unwrap();
+    let copy = copies(r.sheet())[0].0.meta.id.clone();
+    let why = call(&mut r, "ungroup", &format!(r#"{{"items":["{copy}"]}}"#)).unwrap_err();
+    assert!(why.contains("Take apart (TA)"), "{why}");
+}
+
+#[test]
 fn a_copy_taken_apart_lies_as_it_did_and_follows_no_more() {
     let (mut r, own) = (rig(), rig());
     let two = ids(r.sheet());

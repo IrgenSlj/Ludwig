@@ -45,6 +45,7 @@ one thing each, and `LS` shows and unlocks all. Each is one step to undo. They h
 - **Undo while a command asks for its things** lets the last pick go, on the drawing and in 3D; with none picked it undoes what was done before.
 - **Undo with something in progress** takes back its last point, and the command goes on from the point before; when none is left, undo
   takes back what was done before. A line's pieces are kept one by one, so each goes with its point.
+- **Words from elsewhere:** the line also runs a command by the word that drawing hands know it by, such as `explode` or `pline` (`ludwig_ops::table::KNOWN_AS`), and answers with our name and its letters.
 - **C closes a line in progress (B25):** the last point joins the first, and the tool stays in hand.
 - **Values follow the command:** a value key shows only while a command that reads it runs. Select reads none; a selection brings the colour, and a pick recolours the selection as one undo step.
 - **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.
@@ -67,7 +68,7 @@ by hand in Sketch, a section hatch in Design). Art takes the exact one.
 | Mode | Groups |
 |---|---|
 | Sketch (pad) | Select: select, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Select: select, group, ungroup, bring to front · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, bar, loft, sweep, union, subtract, intersect, split, shell, rim, delete solid · Issue: sheets (SVG at N9, PDF at N10) |
+| Design (pad, Ludwig 2D) | Select: select, group, ungroup, bring to front, send to back · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, bar, loft, sweep, union, subtract, intersect, split, shell, rim, delete solid · Issue: sheets (SVG at N9, PDF at N10) |
 | Art (pad) | Select · Draw: free line and the media, as in Sketch · Shapes: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve · Guides: construction line, scale rule, set squares, shape template, compass · Erase. What paints, cuts and glows joins as it is built (PLAN, group 8) |
 | 3D (Ludwig) | View: orbit, work plane · Shape: union, subtract, intersect, shell, rim, delete solid. The solids have the whole window, so a row that works on the drawing has no key here and its shortcut does not run; undo, redo, save, open, full screen and zoom do. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right. A group with nothing built does not show |
 

@@ -53,6 +53,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("RebuildPath", Run("trim"), "trim"),
     ("Restyle", Run("match"), "restyle"),
     ("Raise", Run("to_front"), "to_front"),
+    ("Lower", Run("to_back"), "to_back"),
     ("Refill", Run("match"), "match"),
     ("Recut", Run("scissors"), "scissors"),
     ("Above", Run("cut_paper"), "cut_paper"),

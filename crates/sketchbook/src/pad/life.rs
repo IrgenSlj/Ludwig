@@ -4,6 +4,7 @@
 
 use super::by_layer::BY_LAYER;
 use super::gather::PREVIOUS;
+use super::group::{back, front};
 use super::lock::LOCK;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
@@ -20,7 +21,7 @@ type Run = Option<fn(&mut Pad, &str)>;
 pub(super) type Instant = (&'static CommandSpec, Run);
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [Instant; 27] = [
+static INSTANTS: [Instant; 28] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -47,7 +48,8 @@ static INSTANTS: [Instant; 27] = [
     (&s::DELETE, Some(|p, _| p.act(&Act::Delete))),
     (&s::GROUP, Some(|p, _| p.group(true))),
     (&s::UNGROUP, Some(|p, _| p.group(false))),
-    (&s::TO_FRONT, Some(|p, _| p.raise())),
+    (&s::TO_FRONT, Some(|p, _| p.reorder(front))),
+    (&s::TO_BACK, Some(|p, _| p.reorder(back))),
     (&p::CYCLE, Some(|p, _| p.act(&Act::Cycle))),
     (&p::CLOSE, Some(|p, _| p.close())),
     (&p::SWAP_COLOURS, Some(|p, _| p.change(Change::Swap))),
@@ -98,6 +100,12 @@ pub fn hosted(catalogue: &Catalogue) -> impl Iterator<Item = &'static CommandSpe
 /// Whether the pad runs this row at once, and the client does where the mode shows no drawing.
 pub(super) fn is_instant(row: &CommandSpec) -> bool {
     instants().any(|(c, _)| *c == row)
+}
+
+/// Whether only a program calls the row: a hand has a panel or a key of the page's for it.
+pub(super) fn is_called(catalogue: &Catalogue, row: &CommandSpec) -> bool {
+    let instant = catalogue.entries().iter().any(|e| e.cmd == row && matches!(e.kind, Kind::Instant(_)));
+    instant && !is_instant(row) && !BARE.iter().any(|(c, _)| *c == row)
 }
 
 /// Whether the row is the client's to run: it has the files.

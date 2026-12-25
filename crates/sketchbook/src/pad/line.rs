@@ -143,6 +143,15 @@ impl Line {
         self.told = self.told.wrapping_add(1);
     }
 
+    /// The last answer begins with the command's short name too: it was typed by another word.
+    fn teach(&mut self, named: &Named) {
+        if let Some(last) = self.said.last_mut()
+            && let Some(rest) = last.text.strip_prefix(named.name)
+        {
+            last.text = named.both() + rest;
+        }
+    }
+
     /// What was typed, and what it is answered with where there is something to say.
     fn answer(&mut self, text: &str, answer: String) {
         for (typed, text) in [(true, text), (false, &answer)] {
@@ -164,6 +173,17 @@ pub(super) struct Named {
 impl Named {
     fn is(&self, word: &str) -> bool {
         [self.row.alias, self.id, self.name].iter().any(|n| !n.is_empty() && plain(n) == word)
+    }
+
+    /// Whether drawing hands know it by this word.
+    fn known_as(&self, word: &str) -> bool {
+        LUDWIG && table::KNOWN_AS.iter().any(|(known, id)| *known == word && *id == self.id)
+    }
+
+    /// Its name, and its short name after it.
+    fn both(&self) -> String {
+        let short = self.short();
+        if short.is_empty() { self.name.to_owned() } else { format!("{} ({short})", self.name) }
     }
 
     fn begins(&self, word: &str) -> bool {
@@ -346,13 +366,25 @@ impl Pad {
         self.line.say(true, text);
         self.line.asks = None;
         let word = plain(text);
-        let found = self.typeable(self.mode).into_iter().find(|n| n.is(&word));
-        let Some(found) = found else {
-            let answer = self.unknown(text, &word);
-            self.line.say(false, answer);
+        let here = self.typeable(self.mode);
+        if let Some(found) = here.iter().find(|n| n.is(&word)) {
+            // One that only a program calls names those that a hand has for the same thing, as Layer its seven.
+            let of = |n: &&Named| n.id != found.id && n.id.split('_').any(|w| w.trim_end_matches('s') == found.id);
+            let ways: Vec<String> = here.iter().filter(of).map(Named::both).collect();
+            if LUDWIG && !ways.is_empty() && super::life::is_called(&self.catalogue, found.row) {
+                self.line.say(false, format!("{}: {}.", found.name, ways.join(", ")));
+                return Ok(());
+            }
+            return self.run_named(*found);
+        }
+        if let Some(found) = here.iter().find(|n| n.known_as(&word)) {
+            self.run_named(*found)?;
+            self.line.teach(found);
             return Ok(());
-        };
-        self.run_named(found)
+        }
+        let answer = self.unknown(text, &word);
+        self.line.say(false, answer);
+        Ok(())
     }
 
     /// Runs a command by its name, and says what it did.
@@ -418,7 +450,7 @@ impl Pad {
         }
         let elsewhere = self.program.modes.iter().filter(|&&m| m != self.mode && m.profile().awake);
         for &mode in elsewhere {
-            if let Some(n) = self.typeable(mode).iter().find(|n| n.is(word)) {
+            if let Some(n) = self.typeable(mode).iter().find(|n| n.is(word) || n.known_as(word)) {
                 return format!("{} works in {}.", n.name, self.program.word(mode));
             }
         }
@@ -434,14 +466,7 @@ impl Pad {
                 near.push(n);
             }
         }
-        let names: Vec<String> = near
-            .iter()
-            .take(NEAR)
-            .map(|n| {
-                let short = n.short();
-                if short.is_empty() { n.name.to_owned() } else { format!("{} ({short})", n.name) }
-            })
-            .collect();
+        let names: Vec<String> = near.iter().take(NEAR).map(Named::both).collect();
         match names.is_empty() {
             true => format!("No command “{text}”."),
             false => format!("No command “{text}”. Near: {}.", names.join(", ")),

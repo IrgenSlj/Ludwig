@@ -32,6 +32,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::RebuildPath { sheet, id, path, kept, .. } => w.rebuild_path(&sheet, &id, path, &kept),
         Edit::Restyle { sheet, id, pen } => w.restyle(&sheet, &id, pen),
         Edit::Raise { sheet, id } => w.raise(&sheet, &id),
+        Edit::Lower { sheet, id } => w.lower(&sheet, &id),
         Edit::Above { sheet, id, of } => w.above(&sheet, &id, &of),
         Edit::Refill { sheet, id, fill } => w.refill(&sheet, &id, fill),
         Edit::Recut { sheet, id, hatch } => w.recut(&sheet, &id, hatch),

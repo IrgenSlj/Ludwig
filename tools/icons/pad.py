@@ -361,7 +361,8 @@ DRAWN = {
     "floor_plan": ('<path d="M10 19H4V4h16v15h-3"/>' f'<path d="M17 19v-7M17 12a7 7 0 0 0-7 7"{ACT}/>', BLUE),
     # A group: two shapes held in one frame; ungroup, the frame open and the shapes apart.
     "group": ('<path d="M7 7h5v5H7z"/><circle cx="15" cy="15" r="2.5"/>' f'<path d="M3 6V3h3M18 3h3v3M21 18v3h-3M6 21H3v-3"{ACT}/>', BLUE),
-    # Three sheets of a pile, the one that acts on top.
+    # Three sheets of a pile, the one that is laid on top or under in the accent.
+    "to_back": (f'<path d="M9 8V3H3v11h5M16 10h5v11H10v-5"{ACT}/>' '<path d="M8 8h8v8H8z"/>', BLUE),
     "to_front": ('<path d="M9 8V3H3v11h5M16 10h5v11H10v-5"/>' f'<path d="M8 8h8v8H8z"{ACT}/>', BLUE),
     "ungroup": ('<path d="M9 10h5v5H9z"/>' f'<path d="M3 6V3h3M6 21H3v-3M15 9l6-6M21 7.5V3h-4.5M15 16l6 5M21 16.5V21h-4.5"{ACT}/>', BLUE),
     # Blocks: a door drawn once; the same with a cross where it goes; the door in pieces.
@@ -460,7 +461,7 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "bar", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front"]
+TOOLS += ["modify", "extrude", "revolve", "bar", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
 
 
 def prepare(svg, act, fill, colour):

@@ -46,9 +46,12 @@ const MATCH: Takes = Takes {
 const TO_FRONT: Takes =
     Takes { id: "to_front", does: "Lays items above all others on the sheet.", reads: false, fields: &[fields::ITEMS] };
 
+const TO_BACK: Takes =
+    Takes { id: "to_back", does: "Lays items under all others on the sheet.", reads: false, fields: &[fields::ITEMS] };
+
 /// In the order of the catalogue: the commands of this crate, then the session's own.
-const ROWS: [Takes; COMMANDS.len() + 7] = {
-    let mut rows = [EDIT_PAPER; COMMANDS.len() + 7];
+const ROWS: [Takes; COMMANDS.len() + 8] = {
+    let mut rows = [EDIT_PAPER; COMMANDS.len() + 8];
     let mut i = 0;
     while i < COMMANDS.len() {
         rows[i] = Takes {
@@ -66,6 +69,7 @@ const ROWS: [Takes; COMMANDS.len() + 7] = {
     rows[i + 4] = GROUP;
     rows[i + 5] = UNGROUP;
     rows[i + 6] = TO_FRONT;
+    rows[i + 7] = TO_BACK;
     rows
 };
 

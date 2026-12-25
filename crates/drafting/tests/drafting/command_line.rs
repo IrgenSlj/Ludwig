@@ -4,7 +4,7 @@ use crate::rig::Rig;
 use crate::rig::framed::framed;
 use crate::rig::line::{answer, typed};
 use ludwig_ops::modes::Mode;
-use ludwig_ops::table::{pad as p, shared as s};
+use ludwig_ops::table::{self, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Family};
 use ludwig_sketchbook::pad::hosted;
 use std::collections::BTreeMap;
@@ -177,6 +177,47 @@ fn an_everyday_word_is_answered_with_what_it_may_mean() {
     let mut r = ludwig("design");
     typed(&mut r, "spline");
     assert!(answer(&r).contains("Smooth curve (SPL)"), "{}", answer(&r));
+}
+
+/// A word that drawing hands know a command by runs it, and the answer teaches our name and short name.
+#[test]
+fn the_word_that_a_hand_knows_a_command_by_runs_it() {
+    for (word, name, now) in [
+        ("explode", "Take apart (TA)", "take_apart"),
+        ("pline", "Polyline (PL)", "polyline"),
+        ("edge", "Move edge (EDG)", "move_edge"),
+        ("spline", "Smooth curve (SPL)", "smooth_curve"),
+        ("insert", "Place block", "place_block"),
+    ] {
+        let mut r = ludwig("design");
+        typed(&mut r, word);
+        assert_eq!(r.pad.chrome().current, now, "{word}: {}", answer(&r));
+        assert!(answer(&r).starts_with(name), "{word}: {}", answer(&r));
+    }
+    let mut r = ludwig("design");
+    typed(&mut r, "erase");
+    assert_eq!(answer(&r).split(':').next(), Some("Delete (DEL)"));
+    typed(&mut r, "hide");
+    assert_eq!(answer(&r).split(':').next(), Some("Hide layer (LH)"), "{}", answer(&r));
+}
+
+/// Each such word is no name of ours, and what it means can be typed in some mode.
+#[test]
+fn a_word_known_from_elsewhere_hides_no_command() {
+    for (word, id) in table::KNOWN_AS {
+        assert!(table::find(id).is_some(), "{word}: no command {id}");
+        let own = table::all().find(|c| [c.id, c.name, c.alias].map(plain).contains(&plain(word)));
+        assert!(own.is_none(), "{word} is the name of {}", own.unwrap().id);
+    }
+}
+
+#[test]
+fn the_word_layer_says_what_can_be_done_with_layers() {
+    let mut r = ludwig("design");
+    typed(&mut r, "layer");
+    for one in ["Layer alone (LI)", "Hide layer (LH)", "Lock layer (LK)", "Show all layers (LS)"] {
+        assert!(answer(&r).contains(one), "{}", answer(&r));
+    }
 }
 
 #[test]

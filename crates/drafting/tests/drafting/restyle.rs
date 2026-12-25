@@ -123,6 +123,26 @@ fn what_is_brought_to_the_front_keeps_its_own_order() {
 }
 
 #[test]
+fn what_is_sent_to_the_back_keeps_its_own_order() {
+    let (mut r, [a, b, t]) = rig();
+    let order = |r: &Rig| {
+        let mut all: Vec<_> = [&a, &b, &t].map(|id| (item(r, id).meta.order.clone(), id.clone())).to_vec();
+        ludwig_math::sorted::sort_by(&mut all, |x, y| x.0.cmp(&y.0));
+        all.into_iter().map(|(_, id)| id).collect::<Vec<_>>()
+    };
+    call(&mut r, "to_back", &format!(r#"{{"items":["{t}","{b}"]}}"#)).unwrap();
+    assert_eq!(order(&r), [&b, &t, &a].map(String::clone));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(order(&r), [&a, &b, &t].map(String::clone));
+    // By hand, on what is selected.
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.pick(r.at(150.0, 0.0));
+    r.cmd(r#"{"do":"run","id":"to_front"}"#);
+    r.cmd(r#"{"do":"run","id":"to_back"}"#);
+    assert_eq!(order(&r), [&a, &b, &t].map(String::clone));
+}
+
+#[test]
 fn a_program_takes_back_its_own_changes_and_no_others() {
     let (mut r, [a, ..]) = rig();
     let look = |r: &Rig| pen(r, &a).dash;

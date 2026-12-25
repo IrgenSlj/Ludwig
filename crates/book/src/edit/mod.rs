@@ -180,6 +180,11 @@ pub enum Edit {
         sheet: SheetId,
         id: ItemId,
     },
+    /// Paint below everything else on the sheet.
+    Lower {
+        sheet: SheetId,
+        id: ItemId,
+    },
     /// Fill a hatch with another pattern or section.
     Refill {
         sheet: SheetId,

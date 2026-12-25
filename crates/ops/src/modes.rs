@@ -145,7 +145,7 @@ pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 pub static SELECT: Group = Group {
     id: "select",
     name: "Select",
-    rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP, &s::TO_FRONT],
+    rows: &[&s::SELECT, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP, &s::TO_FRONT, &s::TO_BACK],
 };
 
 /// The media, in the hand's modes.

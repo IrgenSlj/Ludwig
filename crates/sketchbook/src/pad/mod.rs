@@ -74,7 +74,7 @@ pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, 
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use gather::{By, Solid};
-pub(crate) use group::{delete_call, dissolve_call, front_call, named, tie_call};
+pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
 pub use line::{LineKept, LineView, Spoken};

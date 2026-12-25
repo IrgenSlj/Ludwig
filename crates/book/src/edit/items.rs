@@ -1,7 +1,7 @@
 //! Edits of what lies on a sheet: strokes, lines, paths, hatches, notes, dimensions and placed views.
 
 use super::checks::{NO_PART, NO_TYPE, check_body, check_fit, check_place, check_rigid, check_view};
-use super::writer::{Writer, free, live_layer, live_sheet, made, open_layer, open_sheet, top};
+use super::writer::{Writer, bottom, free, live_layer, live_sheet, made, open_layer, open_sheet, top};
 use super::{Change, EditError, State, fresh};
 use crate::Vec2;
 use crate::family::Fit;
@@ -121,6 +121,12 @@ impl Writer<'_> {
     pub fn raise(&mut self, sheet: &SheetId, id: &ItemId) -> Changed {
         let item = self.live_item(sheet, id)?;
         let order = top(live_sheet(self.book, sheet)?)?;
+        Ok(self.item(sheet, item, |i| i.meta.order = order))
+    }
+
+    pub fn lower(&mut self, sheet: &SheetId, id: &ItemId) -> Changed {
+        let item = self.live_item(sheet, id)?;
+        let order = bottom(live_sheet(self.book, sheet)?)?;
         Ok(self.item(sheet, item, |i| i.meta.order = order))
     }
 

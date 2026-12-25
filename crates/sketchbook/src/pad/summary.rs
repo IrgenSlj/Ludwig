@@ -148,6 +148,7 @@ impl Proposal {
             (of(|e| matches!(e, Edit::Restyle { .. })), "gives", "another look"),
             (of(|e| matches!(e, Edit::Refill { .. })), "gives", "another hatch"),
             (of(|e| matches!(e, Edit::Raise { .. })), "lays", "on top"),
+            (of(|e| matches!(e, Edit::Lower { .. })), "lays", "at the bottom"),
         ] {
             if n > 0 {
                 effects.push(format!("{does} {} {how}", count(n, "item")));
