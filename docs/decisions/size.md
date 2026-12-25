@@ -87,4 +87,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (OC15b and OC15c, 2026-12-25):** arrays with a rise and stairs, which gain and lose steps when a level moves, take the drafting module
   from 857,587 to 865,676 B gzip, and its guard goes from 840 to 856 KiB. It loads after the first paint; the pad grew by 73 B.
 - **Raised (OC15d, 2026-12-25):** Sweep, an outline carried along a path: the 3D module from 413,433 to 424,200 B gzip, from 408 to 420 KiB; the pad,
-  which reads and writes such a part, from 424,643 to 425,996 B, from 416 to 420 KiB; the drafting module to 873,486 B, within its guard.
+  which reads and writes such a part, from 424,643 to 425,996 B, from 416 to 420 KiB; the drafting module to 873,486 B, within its guard;
+  the files module, which reads such a part too, to 336,125 B, from 328 to 332 KiB.
