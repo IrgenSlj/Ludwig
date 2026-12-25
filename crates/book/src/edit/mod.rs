@@ -6,9 +6,14 @@
 //! to the same item since. [`merge`] joins a copy from a peer and never touches local history.
 
 mod change;
+mod checks;
 mod follow;
+mod heads;
 mod index;
+mod items;
+mod named;
 mod recut;
+mod writer;
 
 use crate::Vec2;
 use crate::eye::{Eye, EyeDef, EyeId};

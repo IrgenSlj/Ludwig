@@ -1,0 +1,117 @@
+//! Edits of what the book keeps beside its sheets, each by an id of its own: parts, layers, print looks, kept views, levels.
+
+use super::writer::{Writer, free, live_layer, made};
+use super::{Change, EditError, State};
+use crate::eye::{Eye, EyeDef, EyeId};
+use crate::layer::{Layer, LayerDef, LayerId};
+use crate::level::{Level, LevelDef, LevelId};
+use crate::part::{Definition, Part, PartId};
+use crate::prints::{Print, PrintDef, PrintId};
+
+type Changed = Result<Change, EditError>;
+
+impl<'a> Writer<'a> {
+    pub fn add_part(&self, id: &PartId, def: Definition) -> Changed {
+        free(self.book.part(id).is_some(), &id.0)?;
+        def.check(id, self.book)?;
+        let meta = self.first(&id.0, self.book.parts.last().map(|p| &p.meta))?;
+        Ok(made(State::Part(Part { meta, def })))
+    }
+
+    pub fn set_part(&self, id: &PartId, def: Definition) -> Changed {
+        let part = self.live_part(id)?;
+        def.check(id, self.book)?;
+        Ok(self.rewritten(part.clone(), State::Part, |p| p.def = def))
+    }
+
+    pub fn delete_part(&self, id: &PartId) -> Changed {
+        Ok(self.rewritten(self.live_part(id)?.clone(), State::Part, |p| p.meta.deleted = true))
+    }
+
+    fn live_part(&self, id: &PartId) -> Result<&'a Part, EditError> {
+        self.book.part(id).filter(|p| !p.meta.deleted).ok_or_else(|| EditError::NoPart(id.clone()))
+    }
+
+    pub fn add_layer(&self, id: &LayerId, def: LayerDef) -> Changed {
+        free(self.book.layer(id).is_some(), &id.0)?;
+        def.check()?;
+        let meta = self.first(&id.0, self.book.layers.last().map(|l| &l.meta))?;
+        Ok(made(State::Layer(Layer { meta, def })))
+    }
+
+    pub fn set_layer(&self, id: &LayerId, def: LayerDef) -> Changed {
+        def.check()?;
+        Ok(self.rewritten(live_layer(self.book, id)?.clone(), State::Layer, |l| l.def = def))
+    }
+
+    pub fn delete_layer(&self, id: &LayerId) -> Changed {
+        Ok(self.rewritten(live_layer(self.book, id)?.clone(), State::Layer, |l| l.meta.deleted = true))
+    }
+
+    pub fn add_print(&self, id: &PrintId, def: PrintDef) -> Changed {
+        free(self.book.print(id).is_some(), &id.0)?;
+        def.check(self.book, None)?;
+        let meta = self.first(&id.0, self.book.prints.last().map(|p| &p.meta))?;
+        Ok(made(State::Print(Print { meta, def })))
+    }
+
+    pub fn set_print(&self, id: &PrintId, def: PrintDef) -> Changed {
+        let print = self.live_print(id)?;
+        def.check(self.book, Some(&print.def))?;
+        Ok(self.rewritten(print.clone(), State::Print, |p| p.def = def))
+    }
+
+    pub fn delete_print(&self, id: &PrintId) -> Changed {
+        let print = self.live_print(id)?;
+        if self.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.print.as_ref() == Some(id)) {
+            return Err(EditError::Invalid("a page prints in this look: give it another one first"));
+        }
+        Ok(self.rewritten(print.clone(), State::Print, |p| p.meta.deleted = true))
+    }
+
+    pub fn live_print(&self, id: &PrintId) -> Result<&'a Print, EditError> {
+        self.book.live_prints().find(|p| p.meta.id == id.0).ok_or_else(|| EditError::NoPrint(id.clone()))
+    }
+
+    pub fn add_eye(&self, id: &EyeId, def: EyeDef) -> Changed {
+        free(self.book.eye(id).is_some(), &id.0)?;
+        def.check(self.book, None)?;
+        let meta = self.first(&id.0, self.book.eyes.last().map(|e| &e.meta))?;
+        Ok(made(State::Eye(Eye { meta, def })))
+    }
+
+    pub fn set_eye(&self, id: &EyeId, def: EyeDef) -> Changed {
+        let eye = self.live_eye(id)?;
+        def.check(self.book, Some(id))?;
+        Ok(self.rewritten(eye.clone(), State::Eye, |e| e.def = def))
+    }
+
+    pub fn delete_eye(&self, id: &EyeId) -> Changed {
+        Ok(self.rewritten(self.live_eye(id)?.clone(), State::Eye, |e| e.meta.deleted = true))
+    }
+
+    fn live_eye(&self, id: &EyeId) -> Result<&'a Eye, EditError> {
+        self.book.live_eyes().find(|e| e.meta.id == id.0).ok_or_else(|| EditError::NoEye(id.clone()))
+    }
+
+    pub fn add_level(&self, id: &LevelId, def: LevelDef) -> Changed {
+        free(self.book.level(id).is_some(), &id.0)?;
+        def.check(self.book, None)?;
+        let meta = self.first(&id.0, self.book.levels.last().map(|l| &l.meta))?;
+        Ok(made(State::Level(Level { meta, def })))
+    }
+
+    pub fn set_level(&self, id: &LevelId, def: LevelDef) -> Changed {
+        let level = self.live_level(id)?;
+        def.check(self.book, Some(id))?;
+        Ok(self.rewritten(level.clone(), State::Level, |l| l.def = def))
+    }
+
+    pub fn delete_level(&self, id: &LevelId) -> Changed {
+        Ok(self.rewritten(self.live_level(id)?.clone(), State::Level, |l| l.meta.deleted = true))
+    }
+
+    fn live_level(&self, id: &LevelId) -> Result<&'a Level, EditError> {
+        self.book.live_levels().find(|l| l.meta.id == id.0).ok_or_else(|| EditError::NoLevel(id.clone()))
+    }
+}

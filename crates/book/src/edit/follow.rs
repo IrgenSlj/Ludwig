@@ -9,7 +9,7 @@
 //! - a measured number is measured again where its points, its place or its sheet's scale changed;
 //! - a level mark's zero is the figure's origin, found again each time, unless it is kept on a curve.
 
-use super::change::check_body;
+use super::checks::check_body;
 use super::{Change, Stamp, State, Went, bump};
 use crate::Point2;
 use crate::model::{Body, Book, Dimension, DimensionKind, Item, Place};

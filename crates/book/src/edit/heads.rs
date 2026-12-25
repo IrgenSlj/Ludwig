@@ -1,0 +1,217 @@
+//! Edits of a sheet's head: what it is called, how it lies and looks, and what stands on it beside its items.
+
+use super::checks::{NOT_ITS_PAPER, check_fit};
+use super::writer::{Writer, free, live_sheet, made, open_sheet};
+use super::{Change, EditError, State, fresh};
+use crate::Point2;
+use crate::facts::Question;
+use crate::family::Family;
+use crate::frame::Frame;
+use crate::list::List;
+use crate::model::{
+    Anchor, Body, DEFAULT_VEIL, Edge, MAX_VEIL, MIN_OPACITY, Rect, Sheet, SheetHead, SheetId, SheetKind,
+};
+use crate::order::OrderKey;
+use crate::paper::Stock;
+use crate::placed;
+use crate::prints::PrintId;
+use crate::section::{self, Shows};
+use crate::title::Title;
+use crate::view::Home;
+
+type Changed = Result<Change, EditError>;
+
+/// Refuses what stands on a sheet of paper only.
+fn on_paper(head: &SheetHead, why: &'static str) -> Result<(), EditError> {
+    if head.anchor.paper_per_unit() == Some(1.0) { Ok(()) } else { Err(EditError::Invalid(why)) }
+}
+
+impl Writer<'_> {
+    /// A new sheet of paper with nothing on it, its place in the stack still to be given.
+    fn blank(&self, id: &SheetId, name: String, anchor: Anchor) -> SheetHead {
+        SheetHead {
+            meta: fresh(&id.0, OrderKey::first(), self.stamp),
+            name,
+            kind: SheetKind::Paper,
+            anchor,
+            paper: None,
+            veil: DEFAULT_VEIL,
+            edge: Edge::Cut,
+            rect: None,
+            home: None,
+            hidden: false,
+            locked: false,
+            opacity: 1.0,
+            title: None,
+            print: None,
+            legend: false,
+            lists: Vec::new(),
+            family: None,
+            shows: None,
+        }
+    }
+
+    /// Puts a new sheet over all others.
+    fn added(&self, mut head: SheetHead) -> Changed {
+        free(self.book.sheet(&SheetId(head.meta.id.clone())).is_some(), &head.meta.id)?;
+        head.anchor.check().map_err(EditError::Invalid)?;
+        head.meta.order = OrderKey::between(self.book.sheets.last().map(|s| &s.head.meta.order), None)?;
+        Ok(made(State::Head(head)))
+    }
+
+    pub fn add_sheet(&self, id: &SheetId, name: String, kind: SheetKind, anchor: Anchor) -> Changed {
+        self.added(SheetHead { kind, ..self.blank(id, name, anchor) })
+    }
+
+    pub fn add_view(&self, id: &SheetId, name: String, frame: Frame, shows: Shows) -> Changed {
+        if !matches!(frame, Frame::Plane { .. }) {
+            return Err(EditError::Invalid("a view of the solids lies on a plane"));
+        }
+        self.added(SheetHead { shows: Some(shows), ..self.blank(id, name, section::anchor(id, frame)) })
+    }
+
+    pub fn set_shows(&self, sheet: &SheetId, beyond: bool, hidden: bool) -> Changed {
+        let head = self.live_head(sheet)?;
+        let Some(shows) = head.shows else {
+            return Err(EditError::Invalid("only a view of the solids shows what lies beyond its cut"));
+        };
+        Ok(self.head(head, |h| h.shows = Some(Shows { beyond, hidden, ..shows })))
+    }
+
+    pub fn set_home(&self, sheet: &SheetId, home: Option<Home>) -> Changed {
+        if let Some(h) = &home {
+            h.check().map_err(EditError::Invalid)?;
+        }
+        Ok(self.head(self.live_head(sheet)?, |h| h.home = home))
+    }
+
+    pub fn rename_sheet(&self, sheet: &SheetId, name: String) -> Changed {
+        Ok(self.head(self.live_head(sheet)?, |h| h.name = name))
+    }
+
+    pub fn delete_sheet(&self, sheet: &SheetId) -> Changed {
+        Ok(self.head(self.live_head(sheet)?, |h| h.meta.deleted = true))
+    }
+
+    pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {
+        if !(MIN_OPACITY..=1.0).contains(&opacity) {
+            return Err(EditError::Invalid("a sheet's opacity must lie within 0..=1"));
+        }
+        Ok(self.head(self.live_head(sheet)?, |h| (h.hidden, h.locked, h.opacity) = (hidden, locked, opacity)))
+    }
+
+    pub fn move_sheet(&self, sheet: &SheetId, above: Option<&SheetId>) -> Changed {
+        let head = self.live_head(sheet)?;
+        let others: Vec<&OrderKey> =
+            self.book.sheets.iter().filter(|s| s.head.meta.id != sheet.0).map(|s| &s.head.meta.order).collect();
+        let at = match above {
+            Some(a) if a == sheet => return Err(EditError::Invalid("a sheet cannot go above itself")),
+            Some(a) => {
+                let lo = &self.live_head(a)?.meta.order;
+                others.iter().position(|o| *o == lo).map_or(others.len(), |i| i + 1)
+            }
+            None => 0,
+        };
+        let order = OrderKey::between(at.checked_sub(1).map(|i| others[i]), others.get(at).copied())?;
+        Ok(self.head(head, |h| h.meta.order = order))
+    }
+
+    pub fn turn_sheet(&self, sheet: &SheetId, kind: SheetKind) -> Changed {
+        Ok(self.head(self.live_head(sheet)?, |h| (h.kind, h.paper) = (kind, None)))
+    }
+
+    pub fn style_sheet(
+        &self,
+        sheet: &SheetId,
+        paper: Option<Stock>,
+        veil: f64,
+        edge: Edge,
+        rect: Option<Rect>,
+    ) -> Changed {
+        if !(0.0..=MAX_VEIL).contains(&veil) {
+            return Err(EditError::Invalid("veil must lie within 0..=0.9"));
+        }
+        if rect.is_some_and(|r| !(r.min.is_finite() && r.max.is_finite() && r.min.x < r.max.x && r.min.y < r.max.y)) {
+            return Err(EditError::Invalid("a sheet's rectangle must be finite and not empty"));
+        }
+        let head = self.live_head(sheet)?;
+        if paper.is_some_and(|p| p.look().trace != (head.kind == SheetKind::Trace)) {
+            return Err(EditError::Invalid("paper sheets take opaque stock, trace sheets trace stock"));
+        }
+        Ok(self.head(head, |h| (h.paper, h.veil, h.edge, h.rect) = (paper, veil, edge, rect)))
+    }
+
+    pub fn scale_sheet(&self, sheet: &SheetId, scale: Option<f64>) -> Changed {
+        let page = live_sheet(self.book, sheet)?;
+        let Anchor::Page { .. } = page.head.anchor else {
+            return Err(EditError::Invalid("only a page has a scale of its own"));
+        };
+        let anchor = Anchor::Page { scale };
+        anchor.check().map_err(EditError::Invalid)?;
+        if !placed::holds_views(&anchor) && page.live().any(|i| matches!(i.body, Body::View(_))) {
+            return Err(NOT_ITS_PAPER);
+        }
+        Ok(self.head(&page.head, |h| h.anchor = anchor))
+    }
+
+    pub fn title_sheet(&self, sheet: &SheetId, title: Option<Title>) -> Changed {
+        let head = self.live_head(sheet)?;
+        if title.is_some() {
+            on_paper(head, "a title block stands on paper")?;
+        }
+        Ok(self.head(head, |h| h.title = title))
+    }
+
+    pub fn legend_sheet(&self, sheet: &SheetId, legend: bool) -> Changed {
+        let head = self.live_head(sheet)?;
+        if legend {
+            on_paper(head, "a legend stands on paper")?;
+        }
+        Ok(self.head(head, |h| h.legend = legend))
+    }
+
+    pub fn print_in(&self, sheet: &SheetId, print: Option<PrintId>) -> Changed {
+        let head = self.live_head(sheet)?;
+        if let Some(id) = &print {
+            self.live_print(id)?;
+            on_paper(head, "a print look is for a sheet of paper")?;
+        }
+        Ok(self.head(head, |h| h.print = print))
+    }
+
+    pub fn list_parts(&self, sheet: &SheetId, of: Question, at: Option<Point2>) -> Changed {
+        let head = self.live_head(sheet)?;
+        if let Some(at) = at {
+            on_paper(head, "a list of parts stands on paper")?;
+            if !at.is_finite() {
+                return Err(EditError::Invalid("a list of parts stands at a finite point"));
+            }
+        }
+        let mut lists = head.lists.clone();
+        match (lists.iter().position(|l| l.of == of), at) {
+            (Some(i), Some(at)) => lists[i].at = at,
+            (None, Some(at)) => lists.push(List { of, at }),
+            (Some(i), None) => drop(lists.remove(i)),
+            (None, None) => return Err(EditError::Invalid("the sheet has no such list of parts")),
+        }
+        Ok(self.head(head, |h| h.lists = lists))
+    }
+
+    pub fn set_family(&self, sheet: &SheetId, family: Option<Family>) -> Changed {
+        let block = open_sheet(self.book, sheet)?;
+        if !placed::is_block(block) {
+            return Err(EditError::Invalid("named values are a block's"));
+        }
+        if let Some(family) = &family {
+            family.check(block).map_err(EditError::Breaks)?;
+        }
+        for item in self.book.sheets.iter().filter(|s| !s.head.meta.deleted).flat_map(Sheet::live) {
+            if let Body::View(view) = &item.body
+                && view.of == *sheet
+            {
+                check_fit(block, family.as_ref(), &view.fit)?;
+            }
+        }
+        Ok(self.head(&block.head, |h| h.family = family))
+    }
+}

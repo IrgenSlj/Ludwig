@@ -103,8 +103,9 @@ site, icons and focused replays: `DEVELOPMENT.md`.
 A command touches these in order; most steps are a slice of this path, and each stop has its own tests:
 
 1. **Record** (`crates/book`): the item, sheet or project record with its JSON (`format/`, or beside the type), the `Edit` that
-   changes it (`edit/mod.rs`, checked and applied in `edit/change.rs`), and what is derived from it for every painter and file
-   (`cache.rs`, `placed.rs`, `paint.rs`, then `page.rs` for SVG and PDF, `dxf.rs` for DXF).
+   changes it (`edit/mod.rs`, a line in `edit/change.rs`, the work in `edit/heads.rs`, `items.rs` or `named.rs`), and what is
+   derived from it for every painter and file (`cache.rs`, `placed.rs`, `paint.rs`, then `page.rs` for SVG and PDF, `dxf.rs`
+   for DXF).
 2. **Row** (`crates/ops/src/table/`): the command's one id, name and key.
 3. **Tool and call** (`crates/drafting`, or `sketchbook/src/tool` for the pad's own): the hand's `Tool` and the typed `call` build
    the same edits. Both stand in the command's own module, as one `Command` record: what it does, its entry and the fields of

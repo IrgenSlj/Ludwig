@@ -158,8 +158,7 @@ The exact Art tools stay in the drafting module (V142). Where a tool has a real 
 
 - Text cut by byte position (`string_slice`, 18 places: `book` 9, `cli` 5): each that can meet outside text takes `get`.
 - `engine::solids::follow` looks parts up in a list for every part; fine at 400 walls (20 ms an edit), measure at 4,000.
-- Seven functions are over the length limit; the first are `kernel/src/eased.rs:420`, `plane/src/graph/faces.rs:28` and
-  `book/src/edit/change.rs:213`.
+- Functions over 100 lines: `agora health` lists them; the first are in `kernel/src/eased.rs` and `plane/src/graph/faces.rs`.
 - 61 test files define their own `p(x, y)`: one test helper a crate, as `drafting` and `kernel` have in `rig`.
 - Every check runs on Linux. The tests run once a week on macOS too, the system Ludwig is used on.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case,

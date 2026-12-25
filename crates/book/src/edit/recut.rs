@@ -1,7 +1,7 @@
 //! What an engine cut, written into the sections of the book ([`crate::section`]). It is no edit a person or a program can
 //! ask for: it follows from the parts, as a dimension's number follows from its curves.
 
-use super::{Change, EditError, History, Stamp, State, bump, change, follow, fresh, index::Index, put};
+use super::{Change, EditError, History, Stamp, State, bump, follow, fresh, index::Index, put, writer};
 use crate::facts;
 use crate::hatch::{self, PX_PER_MM};
 use crate::hit::{Bounds, path_bounds};
@@ -37,7 +37,7 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
             // Each new line goes over the one before it, and each new hatch under all there is.
             let c = match c {
                 Change { before: None, after: State::Item(id, mut item) } => {
-                    let end = if section::is_fill(&item) { change::bottom } else { change::top };
+                    let end = if section::is_fill(&item) { writer::bottom } else { writer::top };
                     let Some(Ok(order)) = book.sheet(&id).map(end) else { continue };
                     item.meta.order = order;
                     Change { before: None, after: State::Item(id, item) }
