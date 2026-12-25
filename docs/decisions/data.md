@@ -24,6 +24,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   what stands shows the lines it sees end on, 3D shows them once on the ground. Sized for the scale of the view. One layer, Grid, has the look and hides it.
 - **By hand (2026-12-25):** each step is a line of its own and an undo of its own, so uneven steps need no list to type and the grid is there after the
   first. A click finds its lines as a tool's temporary curves (`shown::near`), so a place on a crossing is kept as a point: what stands on a line is found when the line moves.
+- **It leads (2026-12-25):** `drafting/src/grid/leads.rs` finds what stands on a line when the line moves, and keeps no tie: a solid centred on it that does not reach the
+  lines beside it. So posts and walls go, at each of their places by itself, and a slab over three lines stays. A held line and a solid on a locked layer do not move, and the answer names what went.
+  The steps are carried by `solids/shift.rs`, which a level that moves will use too (LC3). Weak spot: what lies there by chance goes too; the preview shows it, `alone` leaves it, one undo takes it back.
 - **Rejected:** lines written into each sheet on a locked layer: every tool that walks a sheet's items would need an exception; a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
   building on a site (nobody asked; the list in the file has room for it).
 - **Would reverse:** a project with two buildings on two grids.

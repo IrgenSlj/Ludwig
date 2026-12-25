@@ -65,4 +65,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   776 KiB. Read with the standard library's number reader the steps had cost 14.8 KB more; `json::from_str` is there already.
 - **Measured (V228, 2026-12-25):** the grid as it is drawn takes the pad to 1,097,148 B raw and 416,014 B gzip, 580 B under its raw guard. Sine and
   cosine come from `ludwig_math`: the standard library's were 8 KB more.
+- **Raised (V228, 2026-12-25):** what stands on a line goes along: the drafting module from 791,817 to 796,989 B, and its guard to 784 KiB. A set of
+  borrowed names built in one go had cost 6 KB of sorting code; a plain list does for the few solids that shape others.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

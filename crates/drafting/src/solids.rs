@@ -6,6 +6,7 @@
 //! (OC11d). Where solids stand is in [`places`].
 
 mod places;
+pub(crate) mod shift;
 
 use crate::combine::live;
 use crate::operator::{Operation, rotation};

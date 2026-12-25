@@ -33,6 +33,7 @@ mod finish;
 mod floor_plan;
 mod grid;
 mod grid_hand;
+mod grid_leads;
 mod grid_shown;
 mod group;
 mod held_hands;

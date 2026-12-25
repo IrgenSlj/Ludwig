@@ -81,6 +81,15 @@ try {
   for (const at of [[0, 5000], [6000, 5000]]) await tab.click(...(await on(tab, ground, at)));
   const stands = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.items.length).items[0].body.start.join();
   await until(tab, stands, (at) => at === '7000,1000', 'grid: a click in 3D lands on a crossing');
+  // A line laid under the post, then moved: the post goes along, in the plan and in 3D.
+  const row = (args) => {
+    const { pad, send } = window.pad;
+    send({ do: 'row', id: 'grid', sheet: pad.chrome().sheet, args });
+  };
+  await on(tab, row, { grid_line: '2', stands: 7200 });
+  check((await on(tab, stands)) === '7000,1000', 'grid: a line that comes to a post does not push it');
+  await on(tab, row, { grid_line: '2', stands: 7700 });
+  await until(tab, stands, (at) => at === '7500,1000', 'grid: a post goes along with its line');
   await on(tab, call, 'layer', { layer: 'Grid', hidden: true });
   await until(tab, lines, (n) => n === 0, 'grid: its layer hides it in 3D');
   await on(tab, send, { do: 'mode', mode: 'design' });

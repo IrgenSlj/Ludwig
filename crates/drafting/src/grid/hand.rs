@@ -1,15 +1,17 @@
 //! The building's grid by hand (A3, V228): a pick sets its corner, then each number typed is one more line so far on from the last,
-//! to the right or up as the pointer is, and each pick is a line where it falls.
+//! to the right or up as the pointer is, and each pick is a line where it falls. A pick on a line takes that one, and the next says
+//! where it goes, with what stands on it.
 
-use super::{first, set};
+use super::first;
+use super::leads::{moved, seen};
+use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
-use ludwig_book::Point2;
-use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::grid::{GridDef, Row};
+use ludwig_book::grid::{GridDef, GridLine, Row};
 use ludwig_book::json;
 use ludwig_book::model::Anchor;
 use ludwig_book::paint::{Geom, Part};
+use ludwig_book::{Point2, Point3};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Tool};
 
@@ -22,13 +24,17 @@ struct Layer {
     times: Option<f64>,
     /// How far a new grid is turned, in degrees.
     turned: f64,
+    /// The line taken, by its key.
+    line: Option<u32>,
+    /// What stands on a line stays.
+    alone: bool,
 }
 
 pub(super) fn tool() -> Box<dyn Tool> {
-    hand(Layer { corner: None, over: Point2::default(), times: Some(1.0), turned: 0.0 })
+    hand(Layer { corner: None, over: Point2::default(), times: Some(1.0), turned: 0.0, line: None, alone: false })
 }
 
-/// A place that is typed, from the last line on, or picked, from the corner.
+/// A place that is typed, from the last line on or from where the line was, or picked, from the corner.
 enum To {
     On(f64),
     At(Point2),
@@ -40,7 +46,7 @@ fn frame(cx: &Cx) -> Result<Frame, &'static str> {
     }
     match cx.active().map(|s| &s.head.anchor) {
         Some(Anchor::View { frame, .. }) if frame.is_plan() => Ok(*frame),
-        _ => Err("the grid is laid on a floor plan"),
+        _ => Err(NO_PLAN),
     }
 }
 
@@ -55,24 +61,50 @@ impl Layer {
         })
     }
 
-    /// The grid with the lines of this step.
+    /// The grid with the lines of this step, or with the line taken where it goes.
     fn with(&self, mut def: GridDef, to: &To, cx: &Cx) -> Result<GridDef, &'static str> {
-        let over = if let To::At(p) = to { *p } else { self.over };
-        let over = frame(cx)?.to_world(over).ok_or("the grid is laid on a floor plan")?;
-        let last = [Row::Across, Row::Up].map(|row| def.row(row).last().map_or(0.0, |l| l.place));
-        let at = def.places(over);
+        let at = def.places(self.under(if let To::At(p) = to { *p } else { self.over }, cx)?);
+        if let Some((i, line)) = self.taken(&def) {
+            let place = match to {
+                To::At(_) => at[i],
+                To::On(far) => line.place + far * (at[i] - line.place).signum(),
+            };
+            let key = line.key;
+            free(&def, ROWS[i], place)?;
+            def.change(key, |l| l.place = place);
+            return Ok(def);
+        }
+        let last = ROWS.map(|row| def.row(row).last().map_or(0.0, |l| l.place));
         // The way the pointer lies from the last crossing says which row.
-        let up = (at[1] - last[1]).abs() > (at[0] - last[0]).abs();
-        let (row, i) = if up { (Row::Up, 1) } else { (Row::Across, 0) };
+        let i = usize::from((at[1] - last[1]).abs() > (at[0] - last[0]).abs());
         let step = if let To::On(step) = to { *step } else { at[i] - last[i] };
         for n in 1..=self.times.map_or(1, |n| n as usize) {
             let place = last[i] + step * n as f64;
-            if def.row(row).iter().any(|l| (l.place - place).abs() <= crate::refs::TOL.mm()) {
-                return Err("a line of the grid is there");
-            }
-            def.add_next(row, place);
+            free(&def, ROWS[i], place)?;
+            def.add_next(ROWS[i], place);
         }
         Ok(def)
+    }
+
+    /// The place in the model under a point of the plan.
+    fn under(&self, p: Point2, cx: &Cx) -> Result<Point3, &'static str> {
+        frame(cx)?.to_world(p).ok_or(NO_PLAN)
+    }
+
+    /// The line taken, and which row it is of.
+    fn taken<'a>(&self, def: &'a GridDef) -> Option<(usize, &'a GridLine)> {
+        let of = |i: usize| def.row(ROWS[i]).iter().find(|l| Some(l.key) == self.line).map(|l| (i, l));
+        of(0).or_else(|| of(1))
+    }
+
+    /// The one line that goes through a point; none where two cross.
+    fn through(&self, def: &GridDef, p: Point2, cx: &Cx) -> Option<u32> {
+        let at = def.places(self.under(p, cx).ok()?);
+        let on = |i: usize| def.row(ROWS[i]).iter().find(|l| (l.place - at[i]).abs() <= TOL.mm());
+        match (on(0), on(1)) {
+            (Some(line), None) | (None, Some(line)) => Some(line.key),
+            _ => None,
+        }
     }
 
     fn make(&mut self, to: &To, cx: &mut Cx) -> Outcome {
@@ -81,12 +113,12 @@ impl Layer {
             Ok(def) => def,
             Err(why) => return Outcome::refusal(why),
         };
-        self.corner = None;
-        let edits: Vec<Edit> = match cx.book.live_grid() {
-            Some(grid) => set(grid, def),
-            None => first(cx, def),
+        self.forget();
+        let edits = match cx.book.live_grid() {
+            Some(grid) => moved(cx, grid, def, self.alone),
+            None => Ok(first(cx, def)),
         };
-        Outcome::commit(edits)
+        edits.map_or_else(|why| Outcome::refusal(why.short()), Outcome::commit)
     }
 }
 
@@ -108,10 +140,22 @@ impl Steps for Layer {
             }
             return shown(mark, None);
         };
+        let through = if self.line.is_none() { self.through(&def, at, cx) } else { None };
         if take {
+            if cx.book.live_grid().is_some() && through.is_some() {
+                self.line = through;
+                return shown(mark, None);
+            }
             return self.make(&To::At(at), cx);
         }
-        let lines = self.with(def, &To::At(at), cx).map(|def| def.on(&frame)).unwrap_or_default();
+        if through.is_some() {
+            return shown(mark, None);
+        }
+        let Ok(now) = self.with(def.clone(), &To::At(at), cx) else { return shown(mark, None) };
+        let mut lines = now.on(&frame);
+        if self.line.is_some() && !self.alone {
+            lines.extend(seen(cx, &def, &now, &frame));
+        }
         shown(mark, [Part { geom: Geom::Lines { segs: lines, width: cx.units_per_px }, colour: GUIDE }])
     }
 
@@ -124,6 +168,17 @@ impl Steps for Layer {
                 self.turned = numbers.get(1).copied().flatten().unwrap_or(self.turned);
                 Heard::Again
             }
+            Act::Cycle => {
+                self.alone = !self.alone;
+                Heard::Again
+            }
+            Act::Delete if let (Some(key), Some(grid)) = (self.line, cx.book.live_grid()) => {
+                let mut def = grid.def.clone();
+                def.remove(key);
+                self.forget();
+                let edits = moved(cx, grid, def, true);
+                Heard::Done(edits.map_or_else(|why| Outcome::refusal(why.short()), Outcome::commit))
+            }
             Act::Measure(step) => Heard::Done(self.make(&To::On(*step), cx)),
             _ => Heard::Not,
         }
@@ -131,10 +186,11 @@ impl Steps for Layer {
 
     fn forget(&mut self) {
         self.corner = None;
+        self.line = None;
     }
 
     fn begun(&self) -> bool {
-        self.corner.is_some()
+        self.corner.is_some() || self.line.is_some()
     }
 
     fn aims(&self) -> bool {
@@ -143,16 +199,29 @@ impl Steps for Layer {
 
     fn talk(&self, at: &Where) -> Talk {
         let there = at.book.live_grid().is_some();
-        let talk = Talk::new(if there || self.begun() {
-            "Point right or up and type the step to the next line, or pick where it goes"
+        let talk = Talk::new(if self.line.is_some() {
+            "Point where the line goes and type how far, or pick its place · Delete takes it away"
+        } else if there {
+            "Point right or up and type the step to the next line, or pick its place · a pick on a line moves that one"
+        } else if self.begun() {
+            "Point right or up and type the step to the next line, or pick its place"
         } else {
             "Pick the corner of the grid"
         });
         let talk = talk.step(Step::Own("Step"));
         let talk = talk.number(&["steps_across", "steps_up"], "Times", Number::count(self.times, 1));
-        if there { talk } else { talk.number(&["turned"], "Turned", Number::angle(Some(self.turned))) }
+        let talk = if there { talk } else { talk.number(&["turned"], "Turned", Number::angle(Some(self.turned))) };
+        talk.is(&["alone"], "Alone", self.alone)
     }
 }
 
+/// Whether a line of the row can stand there.
+fn free(def: &GridDef, row: Row, place: f64) -> Result<(), &'static str> {
+    let there = def.row(row).iter().any(|l| (l.place - place).abs() <= TOL.mm());
+    if there { Err("a line of the grid is there") } else { Ok(()) }
+}
+
+const ROWS: [Row; 2] = [Row::Across, Row::Up];
+const NO_PLAN: &str = "the grid is laid on a floor plan";
 /// The most lines of one step.
 const MOST: f64 = 100.0;

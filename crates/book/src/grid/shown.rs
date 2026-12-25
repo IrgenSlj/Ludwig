@@ -150,6 +150,12 @@ impl GridDef {
         }
     }
 
+    /// The grid as a plane on the ground: its corner, the way its row across goes and the way its row up goes.
+    pub fn frame(&self) -> Frame {
+        let origin = Point3::new(self.corner.x, self.corner.y, 0.0);
+        Frame::Plane { origin, u: self.way(Row::Up), v: self.way(Row::Across) }
+    }
+
     /// How far across and how far up from the corner a point lies.
     pub fn places(&self, p: Point3) -> [f64; 2] {
         let off = p - Point3::new(self.corner.x, self.corner.y, p.z);

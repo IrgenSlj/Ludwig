@@ -52,7 +52,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("array", &["items"]),
     // The solid picked in 3D, where it stands.
     ("delete_solid", &["place"]),
-    ("grid", &["corner"]),
+    ("grid", &["corner", "grid_line", "stands", "remove"]),
     ("hatch", &["at"]),
     ("text", &["start", "item"]),
     ("place_view", &["middle", "within", "view"]),
@@ -79,8 +79,8 @@ const PICKED: &[(&str, &[&str])] = &[
 
 /// What the hand sets another way, and which.
 const ELSEWHERE: &[(&str, &[&str], &str)] = &[
-    // Step 4 of the grid gives a hand its lines to pick.
-    ("grid", &["grid_line", "row", "stands", "held", "rename", "remove"], "one line is changed by a call so far"),
+    ("grid", &["row"], "the way the pointer lies from the last crossing"),
+    ("grid", &["held", "rename"], "one line is held or renamed by a call so far"),
     ("trim", &["boundaries"], "it is cut at whatever crosses it"),
     ("extend", &["boundaries"], "it runs on to whatever it meets"),
     ("cut_paper", &["paper"], "the value key beside the tools"),

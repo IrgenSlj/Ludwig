@@ -1,13 +1,15 @@
 //! The building's grid (A3, V228): laid by its steps, then changed line by line, by call or by hand.
 
 mod hand;
+mod leads;
 
 use crate::Command;
 use crate::fields;
+use leads::moved;
 use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::shown::LAYER;
-use ludwig_book::grid::{Grid, GridDef, GridLine, Row, steps};
+use ludwig_book::grid::{GridDef, GridLine, Row, steps};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::LayerDef;
 use ludwig_book::pen::Dash;
@@ -48,10 +50,15 @@ const HELD: Field = (
     r#"{"type":"boolean","description":"Whether that line of the grid is held: it does not move until it is let go."}"#,
 );
 
+const ALONE: Field = (
+    "alone",
+    r#"{"type":"boolean","description":"Only the lines of the grid move. Without it, solids centred on a line go along with it."}"#,
+);
+
 pub(crate) const COMMAND: Command = Command::new(
     "Lays the building's grid of named lines, or changes it.",
     Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#)),
-    &[ACROSS, UP, CORNER, TURNED, LINE, ROW, STANDS, HELD, fields::RENAME, fields::REMOVE],
+    &[ACROSS, UP, CORNER, TURNED, LINE, ROW, STANDS, HELD, ALONE, fields::RENAME, fields::REMOVE],
 );
 
 /// What a call says of one line.
@@ -87,6 +94,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         Ok((f.opt::<String>("grid_line")?, said, whole))
     };
     let (line, said, (across, up, corner, turned)) = read().map_err(|e: Error| e.to_string())?;
+    let alone = Fields::of(args).and_then(|f| f.or("alone", false)).map_err(|e| e.to_string())?;
     let grid = cx.book.live_grid();
     let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some();
     let one = said.row.is_some() || said.stands.is_some() || said.held.is_some() || said.rename.is_some();
@@ -99,7 +107,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let grid = grid.ok_or(NONE)?;
         let mut def = grid.def.clone();
         change(&mut def, &name, said)?;
-        return Ok(set(grid, def));
+        return moved(cx, grid, def, alone).map_err(|why| why.words());
     }
     if one {
         return Err("`row`, `stands`, `held` and `rename` are of one line: name it with `grid_line`".into());
@@ -120,15 +128,12 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let Some(text) = text else { continue };
         let places =
             steps(&text).ok_or_else(|| format!("`{name}`: write steps in mm, as 6000 6000 4500 or 3x6000 4500"))?;
-        if let Some(line) = def.row(row).iter().enumerate().find(|(n, l)| l.held && places.get(*n) != Some(&l.place)) {
-            return Err(held(line.1));
-        }
         def.lay(row, &places);
     }
-    Ok(match grid {
-        Some(grid) => set(grid, def),
-        None => first(cx, def),
-    })
+    match grid {
+        Some(grid) => moved(cx, grid, def, alone).map_err(|why| why.words()),
+        None => Ok(first(cx, def)),
+    }
 }
 
 /// The building's first grid.
@@ -149,10 +154,6 @@ const NONE: &str = "there is no grid yet; `steps_across` and `steps_up` lay one 
 
 fn held(line: &GridLine) -> String {
     format!("line {} is held where it is; let it go first with \"held\": false", line.name)
-}
-
-fn set(grid: &Grid, def: GridDef) -> Vec<Edit> {
-    (def != grid.def).then(|| Edit::SetGrid { id: grid.id(), def }).into_iter().collect()
 }
 
 fn change(def: &mut GridDef, name: &str, said: Said) -> Result<(), String> {
@@ -176,10 +177,6 @@ fn change(def: &mut GridDef, name: &str, said: Said) -> Result<(), String> {
     };
     if said.row.is_some() {
         return Err(format!("line {} is there: `row` is only for a new one", line.name));
-    }
-    let moves = said.remove || said.stands.is_some_and(|at| at != line.place);
-    if line.held && moves && said.held != Some(false) {
-        return Err(held(line));
     }
     let key = line.key;
     if said.remove {
