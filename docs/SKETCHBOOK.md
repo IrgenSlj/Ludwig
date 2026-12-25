@@ -72,6 +72,11 @@ Outside the two crates:
       lists them in two sections: Model, what lies in the modelling space, and Sheets, the pages it is shown on.
     - `strata.js`: the project's layers, between those two in Ludwig alone: a line in the layer's look, eye, lock, and in
       its Edit the kind, weight, line and colour. A tap picks the layer for what is drawn and lays the selection on it.
+    - `tokens.css`: every colour and size of the design system, by its name there; the other style files only use them.
+    - `panelframe.js`, `frames.js`, `tiles.js`: the windows beside the keys at the bottom right (Properties, the chat, the
+      command line). Each is one line in the row of its key; the pointer or its key opens it, a press on its name keeps it
+      open, its title drags it away and home. `tiles.js` is only sums: who folds, how wide and how high each one is.
+    - `facts.js`: the line about the parts at the foot of a 3D view. It goes after 6 s and stays when a part did not pass.
     - `properties.js`: Ludwig alone: what is chosen, told as one thing by the book, each row with the call that sets it (G6b).
     - `sheet.js`: a sheet's settings in a pop-up beside the layers: tone, paper and size, stand or landscape,
       edge, scale, the title block's words, edit paper, remove.

@@ -20,7 +20,7 @@ const middle = (selector, text) => {
 };
 const press = async (tab, selector, text) => tab.click(...(await on(tab, middle, selector, text)));
 const list = async (tab) => (await on(tab, () => document.getElementById('views').classList.contains('on'))) || press(tab, '.view-key');
-const facts = () => document.getElementById('solid-facts').innerText;
+const facts = () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim();
 /** What is painted: how much of the view is wholly covered, half covered, and has a colour in place of a grey. */
 const painted = () => {
   const { solids } = window.pad;
@@ -52,7 +52,7 @@ try {
     await on(tab, call, 'describe', { part: id, role: name === 'Wall' ? 'wall' : 'window', material });
   }
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, facts, (t) => t.trim() === '2 parts, all passed their checks. Pick one to read it.', 'looks: both stand, and one line says so');
+  await until(tab, facts, (t) => t.trim() === '2 parts · all passed · pick one to read it', 'looks: both stand, and one line says so');
   await list(tab);
   check((await on(tab, row, 'Look')) === 'Paper*,White,See-through,Lines,By element,Drawn figures', `looks: a project opens as paper: ${await on(tab, row, 'Look')}`);
   const paper = await on(tab, painted);

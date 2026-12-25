@@ -11,7 +11,7 @@ import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
-import { PLACES, SHAPES, SHAPE_FOR, boxes, dragged, edges, flat, inSpace, named, plain, read, same, shaped, straightened } from './setup.js';
+import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
 const STORE = 'ludwig.window/1';
@@ -37,6 +37,8 @@ export class Windows {
     Object.assign(this, { pad, painter, solids, send, fx, row });
     this.root = doc.documentElement;
     this.el = doc.getElementById('parts');
+    this.free = h('div', { class: 'free-edge' });
+    doc.getElementById('solid').after(this.free);
     this.cursor = new Cursor(this.root);
     this.cursor.watch(painter.canvas, (at) => pad.takes(at));
     this.s = null; // the pad's last chrome
@@ -316,7 +318,9 @@ export class Windows {
     const worked = now && this.worked;
     const alone = now && now.parts.length > 1 && w < NARROW ? worked ?? now.parts.find((p) => p === this.solids.eye) ?? now.parts.find((p) => !p.live) : null;
     const setup = alone ? { shape: 'one', parts: [alone] } : now;
-    const all = setup ? boxes(setup, w, height) : [];
+    const edge = free(setup);
+    const all = setup ? boxes(setup, w - edge, height).map((box) => besides(edge, box)) : [];
+    this.free.classList.toggle('on', edge > 0);
     const size = fit ? this.painter.fit() : { width: w, height };
     this.parts = setup?.parts ?? []; // those in sight
     this.parts.forEach((p, i) => (p.box = all[i]));
@@ -325,14 +329,18 @@ export class Windows {
     // What belongs to the drawing worked on, such as its scale bar, lies in its part.
     this.root.style.setProperty('--part-left', `${x}px`);
     this.root.style.setProperty('--part-below', `${height - y - down}px`);
+    // The windows at the right open to half the height of the view they lie over (frames.js).
+    const under = all.find(([l, t, wide, tall]) => l + wide >= w - 1 && t + tall >= height - 1);
+    this.root.style.setProperty('--view-tall', `${under?.[3] ?? height}px`);
+    dispatchEvent(new Event('views'));
     if (!now) return;
     this.layPanes(this.parts.filter((p) => flat(p) && p !== worked));
     this.layEyes(this.parts.filter(inSpace));
     this.layLive(this.parts.find((p) => p.live));
-    const between = edges(setup, w, height);
+    const between = edges(setup, w - edge, height);
     for (const { of, el } of this.lines) {
       el.hidden = !between[of];
-      if (between[of]) lay(el, between[of]);
+      if (between[of]) lay(el, besides(edge, between[of]));
     }
     this.keys.render();
     this.fx(1); // each canvas is painted at the next frame
@@ -429,7 +437,7 @@ export class Windows {
       el.setPointerCapture(e.pointerId);
       held = { setup: { ...this.now }, x: e.clientX, y: e.clientY };
     });
-    el.addEventListener('pointermove', (e) => held && lie(dragged(held.setup, of, [e.clientX - held.x, e.clientY - held.y], this.painter.canvas.clientWidth, this.painter.canvas.clientHeight)));
+    el.addEventListener('pointermove', (e) => held && lie(dragged(held.setup, of, [e.clientX - held.x, e.clientY - held.y], this.painter.canvas.clientWidth - FREE, this.painter.canvas.clientHeight)));
     for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => ((held = null), this.keep()));
     el.addEventListener('dblclick', () => (lie(straightened(this.now, of)), this.keep()));
     this.el.after(el);

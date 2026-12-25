@@ -1,7 +1,7 @@
 /* The short words over the sheet: the hint and the notice, and the note that is being typed. */
 /* What the tool holds, beside its key; why a change was refused, at the top. */
-#hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--pad-graphite);white-space:nowrap;pointer-events:none;z-index:2;
-  background:var(--grain) 0 0/96px,#FDFCF8EE;border:1px solid var(--pad-rule);border-radius:999px}
+#hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--pad-ink);white-space:nowrap;pointer-events:none;z-index:2;
+  background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px}
 #hint.on{display:flex}
 #taps{display:contents}
 /* A finger's screen may be narrow: the words wrap, and the keys are large enough to tap. */

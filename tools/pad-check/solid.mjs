@@ -9,7 +9,13 @@ import { on, ready, served, until, wait } from './page.mjs';
 export const sBytes = readFileSync(new URL('../../apps/pad/solid.wasm', import.meta.url));
 
 const { url, browser, asked, close } = await served();
-const facts = () => document.getElementById('solid-facts').innerText;
+/** The line at the foot of the view; about one part alone also what is said of it once it is picked. */
+const facts = () => {
+  const { solids } = window.pad;
+  const words = document.createElement('div');
+  words.innerHTML = document.getElementById('solid-facts').innerHTML + (solids.facts.line && solids.rows.length === 1 ? solids.row(solids.rows[0]) : '');
+  return words.textContent.replace(/\s+/g, ' ').trim();
+};
 const send = (cmd) => window.pad.send(cmd);
 /** Waits until the readout says it, and answers with what it says. */
 const says = async (tab, what) => {
@@ -83,7 +89,7 @@ try {
   const place2d = () => [...window.pad.pad.view()].join();
   const flat = await on(tab, place2d);
   await go(tab, '3d');
-  check(/No solids yet/.test(await says(tab, /No solids/)), '3D: with no part the view says what to do');
+  check(/No parts yet/.test(await says(tab, /No parts/)), '3D: with no part the view says what to do');
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
@@ -101,7 +107,7 @@ try {
   await until(tab, () => document.getElementById('toast').textContent, (t) => t === 'Part 1 is made: it shows in 3D', '3D: the hand is told where the part shows');
   await go(tab, '3d');
   const made = await says(tab, /0\.052524/);
-  check(made.trim() === 'Part 1 1200 × 1450 × 90 mm · 0.052524 m³. Pick it to read more.', `3D: the frame is made, and one line says so: ${made}`);
+  check(made.startsWith('1 part · passed') && made.includes('1200 × 1450 × 90 mm · 0.052524 m³'), `3D: the frame is made, and one line says so: ${made}`);
   const [any, , shade] = await on(tab, painted);
   check(any > 0.05 && any < 0.95, `3D: the solid is painted (${any.toFixed(3)} of the view)`);
   await on(tab, () => window.pad.solids.move(0, 0, -200));

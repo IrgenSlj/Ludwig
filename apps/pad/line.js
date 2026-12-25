@@ -3,6 +3,7 @@
 // typed on the sheet goes into the field, and Enter or a space sends what stands in it.
 
 import { esc, h } from './dom.js';
+import { PanelFrame } from './panelframe.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 
@@ -36,8 +37,9 @@ function underlined(name, short) {
 }
 
 export class CommandLine {
-  /** `send(cmd)` runs a pad command; `act(id)` runs one by its id as its key does, for what only the page can do. */
-  constructor(el, send, act) {
+  /** `side` holds the window; `send(cmd)` runs a pad command; `act(id)` runs one by its id as its key does, for what only the
+   * page can do. */
+  constructor(el, side, send, act) {
     this.el = el;
     this.send = send;
     this.act = act;
@@ -56,9 +58,6 @@ export class CommandLine {
     this.field = h('input', {
       type: 'text', 'aria-label': 'Command', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'go',
     });
-    const row = h('label', { class: 'ask' });
-    row.append(this.now, this.field);
-    el.append(this.log, this.wants, this.options, row);
     // A space ends a word as Enter does; read here, as a phone's keyboard names no key.
     // What the arrows brought back may have one in it, which ends nothing.
     this.field.addEventListener('input', (e) => {
@@ -74,18 +73,24 @@ export class CommandLine {
     });
     this.key = key(false, { id: 'line-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('command_line'));
     document.body.append(this.key);
+    this.frame = new PanelFrame(side, el, { id: 'line', name: 'Command line', sign: '', key: this.key, toggle: () => this.toggle(), at: () => 0, busy: () => this.inHand });
+    this.frame.sign.append(this.now);
+    this.frame.last.append(this.field);
+    this.frame.rows.append(this.log, this.wants, this.options);
   }
 
   toggle() {
-    const open = !this.el.classList.contains('on');
+    if (this.frame.bring()) return this.field.focus();
+    const open = !this.frame.on;
     this.send({ do: 'line', open });
-    this.el.classList.toggle('on', open); // now, as the field of a window out of sight takes no caret
+    this.frame.show(open); // now, as the field of a window out of sight takes no caret
     if (open) this.field.focus();
   }
 
   enter() {
     const text = this.field.value;
     this.field.value = '';
+    this.frame.hold(false);
     this.run(text);
   }
 
@@ -123,6 +128,7 @@ export class CommandLine {
   /** Tells what is typed so far, for what it may become; with `text`, that stands in the field. */
   letters(text = this.field.value) {
     this.field.value = text;
+    this.frame.hold(text !== ''); // open for what it may become
     this.send({ do: 'typing', text });
   }
 
@@ -163,7 +169,7 @@ export class CommandLine {
     const option = (name, short, pressed, value = '') => {
       const b = h('button', { type: 'button', onclick: () => this.run(name) });
       if (pressed != null) b.setAttribute('aria-pressed', String(pressed));
-      b.innerHTML = `${underlined(name, short)}${esc(value)}`;
+      b.innerHTML = `<span class="w" data-w="${esc(name + value)}"><span>${underlined(name, short)}${esc(value)}</span></span>`;
       return b;
     };
     const commands = offers.map((o) => {
@@ -179,12 +185,12 @@ export class CommandLine {
       b.addEventListener('click', () => this.field.focus()); // for the number it asks for then
       return b;
     }));
-    document.body.style.setProperty('--line', `${this.el.offsetHeight || 172}px`); // for what stands over it
     this.follow();
   }
 
   /** Shows the last line again, unless the person reads further up. */
   follow() {
+    this.log.style.setProperty('--last', `${this.log.lastElementChild?.offsetHeight ?? 0}px`);
     if (this.end) this.log.scrollTop = this.log.scrollHeight;
   }
 
@@ -209,14 +215,12 @@ export class CommandLine {
     const open = Boolean(line?.open);
     this.typing = open && !s.presenting;
     this.key.hidden = !line;
-    this.key.setAttribute('aria-expanded', String(open));
-    this.key.setAttribute('aria-pressed', String(open));
-    this.el.classList.toggle('on', open);
+    this.frame.show(open);
     document.body.classList.toggle('has-line', Boolean(line));
-    document.body.classList.toggle('line-open', open);
     if (!line) return;
     this.offer(say, s.talk.settings, line.offers);
-    this.now.textContent = line.asks || line.command ? `${line.asks ?? line.command}:` : '›';
+    this.inHand = Boolean(line.command); // Esc is the command's first
+    this.now.textContent = line.asks ?? line.command ?? 'Command';
     this.field.placeholder = line.takes;
     this.add(line);
     const asked = line.asked ?? 0;

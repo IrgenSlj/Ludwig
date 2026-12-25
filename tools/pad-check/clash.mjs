@@ -10,7 +10,7 @@ const call = (id, args) => {
   const { pad } = window.pad;
   return pad.commit(pad.call({ id, args }));
 };
-const facts = () => document.getElementById('solid-facts').innerText;
+const facts = () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim();
 const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items.at(-1).meta.id;
 
 try {
@@ -27,7 +27,7 @@ try {
   await block('Column', [[1000, 100], [1300, 400]]);
   await block('Bench', [[0, 500], [400, 900]]);
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, facts, (t) => t.trim() === '3 parts, all passed their checks. Pick one to read it.', 'clash: the parts stand, and one line says so');
+  await until(tab, facts, (t) => t.trim() === '3 parts · all passed · pick one to read it', 'clash: the parts stand, and one line says so');
   check(!/Clashes|Nearest/.test(await on(tab, facts)), 'clash: nothing is picked, so nothing is said');
   const at = await on(tab, () => {
     const { solids } = window.pad;
@@ -65,11 +65,14 @@ try {
   await seen();
   await until(tab, facts, (t) => t.includes('Wall in one place') && !/Table|Column in|Bench in/.test(t), 'clash: of four parts the picked one alone is told');
   await tab.click(1190, 790);
-  await until(tab, facts, (t) => t.trim() === '4 parts, all passed their checks. Pick one to read it.', 'clash: with none picked one line counts the parts');
+  await until(tab, facts, (t) => t.trim() === '4 parts · all passed · pick one to read it', 'clash: with none picked one line counts the parts');
   await block('Stool', [[3000, 1500], [3400, 1900]]);
   await on(tab, call, 'subtract', { part: await on(tab, id, 'Table'), with: [await on(tab, id, 'Bench')] });
   await seen();
-  const fault = await until(tab, facts, (t) => t.startsWith('4 parts, 1 with a fault') && t.includes('Cut by Bench, which does not touch it'), 'clash: a part with a fault is told');
+  const fault = await until(tab, facts, (t) => t === '! 4 parts · 1 did not pass · press to see them', 'clash: a part with a fault is told').then(async () => {
+    await on(tab, () => document.querySelector('#solid-facts button').click());
+    return until(tab, facts, (t) => t.includes('Cut by Bench, which does not touch it'), 'clash: and a press on it shows why');
+  });
   check(!/Wall|Column/.test(fault), `clash: and no part without one: ${fault}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 } finally {

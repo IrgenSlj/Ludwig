@@ -88,6 +88,21 @@ const window_ = async (tab) => {
   await on(tab, () => document.querySelector('#properties [title="Hold it where it is"]').click());
   await until(tab, lines, (t) => t.startsWith('1 0*,2 7700'), 'grid: a line is held');
   if (process.env.SHOT) await inked(tab, 'window');
+  // What is refused stays in its field, and the window says why.
+  const size = () => {
+    const f = [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Text size').querySelector('input');
+    f.focus();
+    f.select();
+  };
+  await on(tab, size);
+  await tab.type('askew');
+  await tab.tabKey();
+  const wrong = () => {
+    const f = document.querySelector('#properties .field.wrong');
+    return f && [f.querySelector('input').value, f.parentElement.querySelector('[role=alert]').textContent];
+  };
+  const [stays, why] = (await until(tab, wrong, (w) => w?.[0] === 'askew', 'grid: a wrong value stays in its field')) ?? [];
+  check(why?.length > 5, `grid: and the window says why: ${stays}, ${why}`);
   await on(tab, send, { do: 'undo' });
   await on(tab, send, { do: 'undo' });
   await tab.click(...at);

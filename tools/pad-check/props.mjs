@@ -22,7 +22,7 @@ const rows = () => {
     return row.querySelector('[aria-pressed=true]')?.title ?? '…';
   };
   const list = [...el.querySelectorAll('.field, .row:not(.actions)')].map((r) => `${r.querySelector('span').textContent}: ${say(r)}`);
-  return [el.querySelector('.title').textContent, ...list].join(' | ');
+  return [el.querySelector('.f-head span').textContent, ...list].join(' | ');
 };
 const box = (id) => {
   const { left, top, right, bottom } = document.getElementById(id).getBoundingClientRect();
@@ -80,10 +80,10 @@ try {
   // With the AI window open too, one stands over the other, and on a narrow screen as well.
   await on(tab, send, { do: 'ai', open: true });
   const apart = async (what) => {
-    const [top, low] = [await on(tab, box, 'agent'), await on(tab, box, 'properties')];
+    const [top, low] = [await on(tab, box, 'properties'), await on(tab, box, 'agent')];
     check(top.bottom <= low.top && low.bottom <= (await on(tab, () => innerHeight)), `props: ${what}: ${JSON.stringify([top, low])}`);
   };
-  await apart('the AI window ends over it');
+  await apart('it stands over the AI window');
   await shot(tab, 'SHOT_AI');
   await on(tab, send, { do: 'ai', open: false });
   await tab.size(390, 780);
@@ -98,7 +98,7 @@ try {
   await until(tab, rows, (t) => t === null, 'props: with nothing chosen it goes');
   await tab.click(...at[0]);
   await until(tab, rows, (t) => t?.startsWith('Line'), 'props: and comes back with the next choice');
-  await on(tab, () => [...document.querySelectorAll('#properties .actions button')].find((b) => b.textContent === 'Match properties').click());
+  await on(tab, () => [...document.querySelectorAll('#properties .actions button')].find((b) => b.textContent === 'Match').click());
   await tab.click(...at[1]);
   await until(tab, items, ([a, b]) => JSON.stringify(a.pen) === JSON.stringify(b.pen) && JSON.stringify(a.on) === JSON.stringify(b.on), 'props: Match gives the look to the next thing clicked');
 } finally {

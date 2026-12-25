@@ -18,6 +18,7 @@ import { Values } from './values.js';
 import { Import } from './import.js';
 import { Layers } from './layers.js';
 import { CommandLine } from './line.js';
+import { Frames } from './frames.js';
 import { FileMenu } from './file.js';
 import { Settings } from './settings.js';
 import { host, close } from './host.js';
@@ -89,10 +90,11 @@ export class Chrome {
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });
     this.writer = new Writer($('#note'), send);
-    this.agent = new Agent($('#agent'), send);
-    this.properties = new Properties(send, (...asked) => pad.chosen(...asked), on.solids);
+    const side = new Frames(() => this.folded());
+    this.agent = new Agent($('#agent'), side, send);
+    this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
     this.sift = new Sift(send);
-    this.line = new CommandLine($('#line'), send, on.act);
+    this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
     this.state = null;
     this.head();
@@ -178,6 +180,10 @@ export class Chrome {
     this.tools.render(s);
     this.modes.render([...s.modes, ...(s.own_modes ?? [])]);
     this.modeSets.render();
+    // The windows and the switch are dark on a dark sheet, light over 3D.
+    const paper = s.sheets.find((sh) => sh.id === s.sheet)?.paper;
+    document.body.style.setProperty('--sheet', s.stocks.find((st) => st.id === paper)?.tone ?? '');
+    document.body.dataset.ground = s.modes.some((m) => m.on && m.id === '3d') ? '' : paper ?? '';
     if (s.launch && !this.launchKey) this.launcher(s.launch);
     this.values.render(s);
     this.besides();
@@ -206,6 +212,13 @@ export class Chrome {
       this.noticeSeq = s.notice.seq;
       this.toast(s.notice.text);
     }
+  }
+
+  /** A window at the right opened or folded: what the tool wants stands in the command line only while that is open. */
+  folded() {
+    if (!this.state) return;
+    this.hint(this.state, words(this.state));
+    this.properties.folded();
   }
 
   /** The view moved. */
@@ -250,12 +263,12 @@ export class Chrome {
   }
 
   /** What the tool in hand says of itself (`talk`), beside its key: what it wants next, the way Tab changes and the
-   * numbers it takes. While the command line is open it is said there. */
+   * numbers it takes. While the command line is open, not folded, it is said there. */
   hint(s, say) {
     const { settings } = s.talk;
     const box = this.el.hint;
     const copies = this.copyFields.render(s);
-    const here = !(s.line?.open && !s.latched);
+    const here = !(this.line.frame.open && !s.latched);
     const way = here && settings.find((t) => t.ways || 'is' in t);
     this.toolMode.hidden = !way;
     if (way) {

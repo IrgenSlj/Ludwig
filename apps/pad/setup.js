@@ -38,6 +38,12 @@ function lines({ x = 1, y = 1, below = x, right = y }, w, h) {
   return { x: at(x, w), below: at(below, w), y: at(y, h), right: at(right, h) };
 }
 
+/** The free edge at the left that the keys stand on where the window is split, px: the views begin beside it. */
+export const FREE = 80;
+export const free = (setup) => (setup && setup.parts.length > 1 ? FREE : 0);
+/** A box moved over by the edge. */
+export const besides = (px, [x, ...rest]) => [x + px, ...rest];
+
 /** The parts' boxes, `[x, y, width, height]` in px, in order: from the left, then from the top. */
 export function boxes(setup, w, h) {
   const { x, below, y, right } = lines(setup, w, h);

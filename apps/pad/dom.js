@@ -12,6 +12,11 @@ export function h(tag, attrs = {}, html = '') {
   return el;
 }
 
+/** A word of a button: as wide as it is in bold, so that nothing moves when it is chosen. */
+export function word(text) {
+  return `<span class="w" data-w="${esc(text)}">${esc(text)}</span>`;
+}
+
 export function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }

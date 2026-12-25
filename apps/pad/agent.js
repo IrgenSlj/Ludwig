@@ -5,7 +5,9 @@
 // decides what a yes does; this file only shows it.
 
 import { Chat } from './chat.js';
-import { esc, h } from './dom.js';
+import { esc, h, word } from './dom.js';
+import { PanelFrame } from './panelframe.js';
+import { ABOVE } from './tiles.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { keys } from './popup.js';
@@ -46,21 +48,25 @@ const ENDED = {
 };
 
 export class Agent {
-  constructor(el, send) {
-    Object.assign(this, { el, send, link: null });
+  constructor(el, side, send) {
+    Object.assign(this, { send, link: null });
     this.shown = '';
     this.tabs = h('div', { class: 'tabs' });
     this.list = h('div', { class: 'proposed' });
-    el.append(this.tabs, this.list);
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
     // Under the view's name: where the agent is, or that it chose other views, while the person's hand keeps the window as it
     // is. It takes them there.
     this.away = h('button', { type: 'button', id: 'agent-at', class: 'flat', hidden: '', onclick: () => this.along() });
     document.body.append(this.key, this.away);
+    this.frame = new PanelFrame(side, el, {
+      id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(),
+      at: () => (document.body.classList.contains('has-line') ? 1 : 0), most: (below) => innerHeight - ABOVE - below,
+    });
+    this.frame.rows.append(this.tabs, this.list);
   }
 
   toggle() {
-    this.send({ do: 'ai', open: !this.el.classList.contains('on') });
+    if (!this.frame.bring()) this.send({ do: 'ai', open: !this.frame.on });
   }
 
   /** The window goes along with the agent from now on. */
@@ -104,9 +110,7 @@ export class Agent {
     this.key.classList.toggle('waits', ai.waits);
     this.key.title = ai.waits ? 'AI: a proposal waits for your yes or no' : TITLE;
     this.key.setAttribute('aria-label', this.key.title);
-    this.key.setAttribute('aria-expanded', String(ai.open));
-    this.key.setAttribute('aria-pressed', String(ai.open));
-    this.el.classList.toggle('on', ai.open);
+    this.frame.show(ai.open);
     document.body.style.setProperty('--agent', s.accent ?? 'var(--pad-ink)');
     const at = s.sheets.find((sh) => sh.id === ai.away);
     this.away.hidden = APART.includes(this.link) || !(at || ai.views);
@@ -121,20 +125,27 @@ export class Agent {
     const last = all.at(-1);
     const open = last?.stand === 'open' ? last : null;
     const before = all.filter((one) => one !== open).reverse();
-    const kept = this.el.querySelector('details')?.open;
+    const kept = this.list.querySelector('details')?.open;
     const words = open?.proposal === this.asked ? this.list.querySelector('input') : null;
     this.asked = open?.proposal;
+    const who = keys('', TABS.map(([value, text]) => ({ value, text, pressed: value === tab })), (value) => this.send({ do: 'ai', tab: value }));
+    // The line at the foot: the answer that is waited for, but not in the place of what is being typed there; else what one
+    // says to the model, else who it is for.
+    const answers = open && ai.waits ? this.answers(open) : null;
+    const typing = chat && (chat.foot.contains(document.activeElement) || chat.foot.querySelector('textarea').value);
+    const line = answers && !typing ? answers : chat ? [chat.foot] : [who];
     this.tabs.replaceChildren(
-      keys('', TABS.map(([value, text]) => ({ value, text, pressed: value === tab })), (value) => this.send({ do: 'ai', tab: value })),
+      ...(line[0] === who ? [] : [who]),
       ...(chat ? [] : [h('p', { class: 'note', role: 'status' }, esc(SAYS[tab](this.link)))]),
       ...(chat || tab === 'mcp' ? this.permits(ai.ask) : []),
     );
     // The chat keeps its place, or what is typed in it would lose the caret.
     if (this.chatOn !== chat) {
       this.chatOn = chat;
-      this.el.replaceChildren(this.tabs, ...(chat?.head ?? []), this.list, ...(chat ? [chat.foot] : []));
+      this.frame.rows.replaceChildren(this.tabs, ...(chat?.head ?? []), this.list);
     }
-    this.list.replaceChildren(...(open ? this.asks(open, s, words?.value ?? '') : []));
+    if (line.length !== 1 || line[0] !== this.frame.last.firstChild) this.frame.last.replaceChildren(...line);
+    this.list.replaceChildren(...(open ? this.asks(open, s, words?.value ?? '') : []), ...(typing && answers ? [answers[0]] : []));
     if (words) this.list.querySelector('input').focus();
     if (before.length) {
       const list = before.map((one) => `<li>${esc(one.summary)}<small>${ENDED[one.stand](one)}</small></li>`).join('');
@@ -152,7 +163,17 @@ export class Agent {
     return [row, h('p', { class: 'note' }, esc(ASK.find(([value]) => value === ask)[2]))];
   }
 
-  asks({ proposal, summary, ok, on }, { sheet, ai }, typed) {
+  /** Yes and No, and what they are about. */
+  answers({ proposal, summary, ok }) {
+    const answer = (yes) => this.send({ do: 'answer', proposal, yes, words: yes ? '' : this.list.querySelector('input')?.value ?? '' });
+    const row = h('div', { class: 'row' });
+    // One whose checks failed cannot be saved.
+    if (ok) row.append(h('button', { type: 'button', class: 'yes', onclick: () => answer(true) }, word('Yes')));
+    row.append(h('button', { type: 'button', class: 'no does', onclick: () => answer(false) }, word('No')));
+    return [row, h('span', { class: 'f-about', title: summary }, esc(summary))];
+  }
+
+  asks({ proposal, summary, on }, { sheet, ai }, typed) {
     const said = h('p', { class: 'asks', role: 'status' }, esc(summary));
     // It waits for nobody: its program saves it next.
     if (!ai.waits) return [h('span', { class: 'label' }, 'The agent draws'), said];
@@ -162,19 +183,16 @@ export class Agent {
         // The keys of the drawing are not for what is typed here.
         e.stopPropagation();
         if (e.key === 'Escape') words.blur();
-        if (e.key === 'Enter' && words.value.trim()) answer(false);
+        if (e.key === 'Enter' && words.value.trim()) this.send({ do: 'answer', proposal, yes: false, words: words.value });
       },
     });
     words.value = typed;
-    const answer = (yes) => this.send({ do: 'answer', proposal, yes, words: yes ? '' : words.value });
     const row = h('div', { class: 'row' });
-    // One whose checks failed cannot be saved.
-    if (ok) row.append(h('button', { type: 'button', class: 'yes', onclick: () => answer(true) }, 'Yes'));
-    row.append(h('button', { type: 'button', class: 'no', onclick: () => answer(false) }, 'No'), words);
+    row.append(words);
     // It may be on a sheet that is not open: the person can go there to look, which is no yes.
     if (on !== sheet) {
       const go = () => (on === ai.away ? this.along() : this.send({ do: 'select', sheet: on }));
-      row.append(h('button', { type: 'button', class: 'there', onclick: go }, 'Go to its sheet'));
+      row.append(h('button', { type: 'button', class: 'there does', onclick: go }, word('Go to its sheet')));
     }
     return [h('span', { class: 'label' }, 'The agent proposes'), said, row];
   }

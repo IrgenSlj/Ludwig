@@ -19,7 +19,7 @@ const things = () => {
 };
 const step = () => Number(document.querySelector('#play .count').textContent.split(' ')[0]);
 const halves = () => window.pad.windows.parts.map((p) => `${p.kept ?? 'drawing'} ${p.box.join()}`).join(' | ');
-const HALVES = 'Home 0,0,1200,400 | drawing 0,400,1200,400';
+const HALVES = 'Home 80,0,1120,400 | drawing 80,400,1120,400';
 const shot = async (tab, name) => process.env.SHOT && (await import('node:fs')).writeFileSync(`${process.env.SHOT}-${name}.png`, Buffer.from(await tab.shot(), 'base64'));
 
 try {

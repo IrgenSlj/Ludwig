@@ -45,9 +45,9 @@ body.solid #values{display:none}
 .edge.both::before{left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;opacity:0}
 .edge.both::after{left:-9px;top:-9px;width:18px;height:18px}
 .edge:hover::before{background:var(--pad-ink);opacity:1}
-.view-key{position:fixed;margin:calc(12px + var(--key-mark)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:#F7F6F2D9;color:var(--pad-ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+.view-key{position:fixed;margin:calc(12px + var(--key-mark)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--view-key-ground);color:var(--pad-ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
 .view-key:hover{background:var(--view-key-hover)}
-.view-key.worked{background:var(--pad-ink);color:var(--pill)}
+.view-key.worked{background:var(--pad-ink);color:var(--pill);font-weight:700}
 #views{gap:6px;max-width:min(520px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
 #views [role=group]{display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding-left:62px;position:relative;min-height:30px}
 #views .label{position:absolute;left:4px;top:6px}
@@ -68,14 +68,31 @@ body.solid #values{display:none}
 .view-plan div{position:absolute;display:grid;grid-template-columns:minmax(0,max-content);place-content:center;padding:4px;box-shadow:inset 0 0 0 .5px var(--pad-graphite)}
 .view-plan select{max-width:100%;font:inherit;font-size:12px;padding:3px;border:1px solid var(--pad-rule);border-radius:6px;background:var(--pad-paper);color:var(--pad-ink)}
 #views input{width:11em;height:30px;font:inherit;padding:3px 10px;border:1px solid var(--pad-rule);border-radius:999px;background:#fff;color:var(--pad-ink);user-select:text;-webkit-user-select:text}
-#solid-facts{position:fixed;left:calc(28px + var(--key-mark));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--pad-graphite);pointer-events:none}
+/* The free edge: where the window is split the keys stand on the sheet, and the views begin beside it. */
+.free-edge{position:fixed;inset:0 auto 0 0;width:var(--free-edge);background:var(--sheet,var(--pad-paper));transform:translateX(-100%);transition:transform var(--slide)}
+.free-edge.on{transform:none}
+/* The line about the parts and the words about the one that is picked (facts.js), at the foot of the 3D view: on the pill's own
+   ground, under the windows, and over the line of one that would cover them. */
+#solid-facts{--view:max(var(--left,0px),var(--free-edge));position:fixed;left:calc(var(--view) + 16px);bottom:max(calc(var(--below,0px) + 26px),var(--lift,0px));max-width:calc(100vw - var(--view) - var(--right,0px) - 32px);
+  font-size:13px;line-height:18px;color:var(--pad-ink);background:var(--pill-ground);border:1px solid var(--pill-line);pointer-events:none;transition:opacity .18s ease-out,visibility .18s}
+#solid-facts.gone{opacity:0;visibility:hidden;transition:opacity .7s ease-in,visibility .7s}
+#solid-facts.line{border-radius:var(--radius-pill);pointer-events:auto}
+#solid-facts.line :is(span,button){display:block;min-height:var(--pill-row);padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#solid-facts button{width:100%;border:0;border-radius:inherit;background:none;color:inherit;font:inherit;cursor:pointer}
+#solid-facts.bad-parts{border:1.5px solid var(--key-line)}
+#solid-facts.card{max-height:40vh;overflow:auto;padding:6px 12px;border-radius:var(--radius-window);font-size:12px}
 #solid-facts ul{list-style:none;margin:0;padding:0}
-#solid-facts li+li,#solid-facts p{margin:6px 0 0}
-#solid-facts b{color:var(--pad-ink);font-weight:600}
-#solid-facts span{display:block}
+#solid-facts :is(li+li,p+ul:not(:empty),ul:not(:empty)~p){margin-top:6px}
+#solid-facts p{margin:0}
+#solid-facts.card span{display:block}
 #solid-facts .bad{color:var(--refusal)}
-#solid-facts .tone{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
+#solid-facts.card .tone{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
 #solid-facts .tone i{width:10px;height:10px;border-radius:50%}
+@media (max-width:640px){#solid-facts{--view:0px;left:14px;max-width:calc(100vw - 80px)}
+  body:has(.framed.open) #solid-facts{display:none}
+  /* The keys at the foot stand over it for as long as it is there (facts.js). */
+  :is(#foot,#close,#launch){translate:0 calc(-1*var(--told,0px));transition:translate .18s ease-out}}
+@media (prefers-reduced-motion:reduce){.free-edge,#solid-facts,#solid-facts.gone{transition:none}}
 @media print{
   @page{margin:8mm}
   html,body{margin:0;height:auto;overflow:visible;background:#fff}

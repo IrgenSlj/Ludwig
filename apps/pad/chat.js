@@ -21,7 +21,7 @@ export class Chat {
     this.note = h('p', { class: 'note', role: 'status' });
     this.log = h('div', { class: 'talk', role: 'log', 'aria-label': 'Said and answered' });
     this.field = h('textarea', {
-      rows: '3', maxlength: '4000', placeholder: 'What should be drawn or changed?', 'aria-label': 'To the model',
+      rows: '1', maxlength: '4000', placeholder: 'What should be drawn or changed?', 'aria-label': 'To the model',
       onkeydown: (e) => {
         // The keys of the drawing are not for what is typed here.
         e.stopPropagation();
@@ -31,7 +31,7 @@ export class Chat {
         this.say();
       },
     });
-    this.key = h('button', { type: 'button', class: 'say', onclick: () => (this.busy ? this.end() : this.say()) });
+    this.key = h('button', { type: 'button', class: 'say does', onclick: () => (this.busy ? this.end() : this.say()) });
     this.head = [this.picker, this.note, this.log];
     this.foot = h('div', { class: 'row write' });
     this.foot.append(this.field, this.key);

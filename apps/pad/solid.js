@@ -5,6 +5,7 @@
 // the whole window paints all the parts, so the solids are uploaded once.
 
 import { instantiate, served } from './wasm.js';
+import { Facts } from './facts.js';
 import { esc } from './dom.js';
 import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
@@ -132,7 +133,8 @@ export class Solids {
    */
   constructor(doc, { parts, figures, say, came, named, pick, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
-    this.facts = doc.getElementById('solid-facts');
+    this.words = doc.getElementById('solid-facts');
+    this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
     Object.assign(this, { parts, figures, say, came, named, pick, framed });
     this.views = []; // those in sight
@@ -203,16 +205,16 @@ export class Solids {
     this.alone = alone;
     if (!views.includes(this.eye)) this.eye = views[0] ?? null;
     this.body.classList.toggle('solid', alone);
-    this.canvas.hidden = this.facts.hidden = !this.on;
+    this.canvas.hidden = this.words.hidden = !this.on;
+    this.facts.room();
     if (!this.on) return;
     const [x, y, w, h] = views[0].box;
-    const px = (n) => `${n + 14}px`;
-    Object.assign(this.facts.style, { left: x ? px(x) : '', right: px(innerWidth - x - w), bottom: px(innerHeight - y - h) });
+    for (const [name, px] of Object.entries({ left: x, right: innerWidth - x - w, below: innerHeight - y - h })) this.words.style.setProperty(`--${name}`, `${px}px`);
     if (this.gl) {
       this.size();
       return this.again();
     }
-    this.facts.textContent = 'Opening 3D…';
+    this.facts.say('Opening 3D…');
     this.opening ??= this.load()
       .then(() => {
         this.paint(); // where the browser cannot, 3D stays closed and says why
@@ -221,7 +223,7 @@ export class Solids {
       })
       .catch((e) => {
         this.gl = null;
-        this.facts.textContent = '3D did not open.';
+        this.facts.say('3D did not open.');
         this.say(`3D did not open: ${e.message}`);
       })
       .finally(() => (this.opening = null)); // the next opening tries again
@@ -261,7 +263,7 @@ export class Solids {
     this.rows = [];
     for (const id of [...this.meshes.keys()]) this.free(id);
     this.stale = true;
-    this.facts.textContent = again ? '3D stopped on this drawing. It tries again after the next change.' : 'Opening 3D again…';
+    this.facts.say(again ? '3D stopped on this drawing. It tries again after the next change.' : 'Opening 3D again…');
     this.say(again ? '3D stopped again; it tries again after the next change' : '3D stopped and opens again; the drawing is as it was');
     if (!again) this.fresh();
   }
@@ -365,7 +367,7 @@ export class Solids {
     this.anew = false;
     if (home) this.go(this.eye, home);
     for (const v of this.views) this.stand(v);
-    this.tell();
+    this.tell(true);
     if (names) this.named();
   }
 
@@ -798,26 +800,26 @@ export class Solids {
         ${withs}<span${r.checked ? '' : ' class="bad"'}>${r.checked ? 'The solid passed its checks' : 'The solid is not checked'}</span></li>`;
   }
 
-  /** The part that is picked. With none picked one line: how big the only one is, or how many there are; and those with a fault,
-   * `FEW` of them. */
-  tell() {
+  /** The part that is picked, or the few that are; with none picked one line, how many there are and whether they passed, which
+   * comes anew when they were checked just now (`fresh`). */
+  tell(fresh = false) {
     this.told = JSON.stringify(this.eye?.key ?? []);
-    if (!this.rows.length) {
-      this.facts.textContent = 'No solids yet. In 2D, take Extrude, pick a closed path and give its depth, or turn one with Revolve.';
-      return;
-    }
     const p = this.picked;
-    const [only, ...more] = this.rows;
+    const lit = new Set(p ? [p.part] : this.lit.map((s) => s.part));
     const bad = this.rows.filter(faulty);
+    const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
+    if (!lit.size && !key) return this.facts.parts(this.rows.length, bad.length, fresh);
+    const told = lit.size > FEW ? bad.filter((r) => lit.has(r.id)).slice(0, FEW) : this.rows.filter((r) => lit.has(r.id));
     const several = this.lit.length > 1 ? `<p>${this.lit.length} picked</p>` : '';
-    const told = p ? this.rows.filter((r) => r.id === p.part) : bad.slice(0, FEW);
-    const count = p ? '' : more.length
-      ? `<p>${this.rows.length} parts, ${bad.length ? `${bad.length} with a fault${bad.length > FEW ? `, the first ${FEW} of them here` : ''}` : 'all passed their checks'}. Pick one to read it.</p>`
-      : bad.length ? '' : `<p><b>${esc(only.name)}</b> ${size(only)}. Pick it to read more.</p>`;
     const side = p && { start: 'the figure’s side', end: 'the far side', top: 'the top', bottom: 'the bottom', front: 'the front', back: 'the back', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
-    const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
-    this.facts.innerHTML = `${key && `<p>${key}</p>`}${several}${count}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`;
+    this.facts.say(`${key && `<p>${key}</p>`}${several}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`);
+  }
+
+  /** The parts that did not pass are picked and shown. */
+  faults() {
+    this.sight.send({ do: 'parts', parts: this.rows.filter(faulty).map((r) => ({ part: r.id })), more: false });
+    this.keys.zoom_selection();
   }
 
   /** Nothing is picked any more, and whoever works beside the person is told so. */

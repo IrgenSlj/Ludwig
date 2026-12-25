@@ -3,7 +3,7 @@
 // way of the panel that holds it, and closes on its close key, on Escape and on a press outside it and the
 // elements it belongs to. Its rows are built again from the state each time the pad answers, as panels are.
 
-import { h, esc, onPressOutside } from './dom.js';
+import { h, esc, onPressOutside, word } from './dom.js';
 import { icon } from './icons.js';
 
 export class Popup {
@@ -88,7 +88,7 @@ export function keys(label, options, pick) {
       style: o.style,
       onclick: () => pick(o.value),
     };
-    row.append(h('button', attrs, o.text ? esc(o.text) : ''));
+    row.append(h('button', attrs, o.text ? word(o.text) : ''));
   }
   return row;
 }
@@ -118,7 +118,7 @@ export function typed({ value, hint, name, label }, set) {
     onblur: (e) => document.activeElement !== e.target && set(e.target.value.trim()),
     onfocus: (e) => (value = e.target.value),
     onkeydown: (e) => {
-      if (e.key === 'Escape') e.target.value = value;
+      if (e.key === 'Escape' && e.target.value !== value) (e.target.value = value), e.preventDefault(); // the next one is the window's
       if (e.key === 'Enter') e.target.blur();
     },
   });

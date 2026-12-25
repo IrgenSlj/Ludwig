@@ -51,8 +51,8 @@ try {
   await press(tab);
   got = await until(tab, look, (g) => g.shown && g.tab, 'the key opens it');
   check(got.tabs === 'No AI,Local model,MCP' && got.tab === 'No AI', `with No AI on: ${got.tabs}, ${got.tab}`);
-  check(got.at.width >= 264 && Math.abs(got.at.width / got.wide - 0.25) < 0.02, `a quarter of the screen: ${got.at.width}`);
-  check(got.at.top < 80 && got.high - got.at.bottom < 20, `as high as the screen: ${got.at.top} to ${got.at.bottom}`);
+  check(got.at.width === 236, `alone it is slim: ${got.at.width}`);
+  check(got.at.top >= 64 && Math.abs(got.at.bottom - got.key.bottom) < 1, `a line beside its key, and open upwards from it: ${got.at.top} to ${got.at.bottom}`);
   check(apart(got.at, got.key) && apart(got.at, got.line), 'the keys stay free');
   await shoot(tab, 'none');
   await on(tab, () => window.pad.send({ do: 'line', open: true }));
@@ -78,7 +78,7 @@ try {
   await tab.size(390, 780);
   await wait(300);
   got = await on(tab, look);
-  check(got.at.left <= 12 && got.wide - got.at.right <= 12, `a phone's whole width: ${got.at.left} to ${got.at.right} of ${got.wide}`);
+  check(got.at.left <= 12 && got.key.left - got.at.right <= 12, `a phone's whole width beside the keys: ${got.at.left} to ${got.at.right} of ${got.wide}`);
   check(apart(got.key, got.line) && apart(got.at, got.key) && apart(got.at, got.line), 'its keys stay free there too');
   await shoot(tab, 'phone');
 

@@ -3,7 +3,7 @@
 // none under two, so a lone mode shows no switch. The ones a person made come after ours, and a small key at the end opens
 // their panel (modesets.js). This file draws them and passes a press on.
 
-import { esc, h } from './dom.js';
+import { h, word } from './dom.js';
 
 export class Modes {
   /** `press(mode)` acts on a mode the pad sent: `{id, name, on, state}`; `more(switch)` opens the panel of one's own. */
@@ -27,7 +27,7 @@ export class Modes {
       this.el.replaceChildren(this.thumb, ...modes.map((m) => {
         const b = document.createElement('button');
         b.title = m.name;
-        b.innerHTML = `<span>${esc(m.name)}</span>`;
+        b.innerHTML = word(m.name);
         return b;
       }), this.more);
     }

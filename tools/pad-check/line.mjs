@@ -26,7 +26,7 @@ try {
   await ready(tab);
   await until(tab, () => !document.getElementById('line-key').hidden, (s) => s, 'line: 2D has its key');
   const k = await box('#line-key');
-  check(k.right === 1188 && k.bottom === 788, `line: the key is at the bottom right: ${JSON.stringify(k)}`);
+  check(k.right === 1187 && k.bottom === 787, `line: the key is at the bottom right: ${JSON.stringify(k)}`);
   check(!(await on(tab, open)), 'line: it is closed at first');
 
   await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
@@ -104,6 +104,12 @@ try {
   await tab.key('Delete');
   await until(tab, () => window.pad.pad.chrome().status.selected, (n) => n === 0, 'line: Delete with nothing typed does');
 
+  // Folded by the press on the sheet; its sign keeps it open.
+  const frame = () => document.querySelector('#line').className;
+  await until(tab, frame, (c) => !/open/.test(c), 'line: a press on the sheet folds it to its line');
+  await tab.click(...(await on(tab, () => { const r = document.querySelector('#line .f-sign').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })));
+  await until(tab, frame, (c) => /open kept/.test(c), 'line: a press on its name keeps it open');
+
   // With a tool in hand the window says what it wants and what can be set of it: by its letters, a number, a press or Tab.
   const wants = () => document.querySelector('#line .wants').textContent;
   const chosen = () => document.querySelector('#line .options [aria-pressed=true]')?.textContent;
@@ -121,7 +127,7 @@ try {
   const letters = () => {
     const [u, b] = [document.querySelector('#line .options u'), document.querySelector('#line .options button')].map((e) => e.getBoundingClientRect());
     const rest = document.createRange();
-    rest.selectNodeContents(document.querySelector('#line .options button').lastChild);
+    rest.selectNodeContents(document.querySelector('#line .options u').nextSibling);
     return [rest.getBoundingClientRect().left - u.right, b.height];
   };
   const [gap] = await on(tab, letters);
@@ -136,7 +142,7 @@ try {
   await until(tab, radius, (s) => s === 'Radius 20 mm', 'line: a letter with a number sets the number');
   await shot('number');
   await tab.click(...(await on(tab, option, 'Radius')));
-  await until(tab, prompt, (s) => s === 'Radius:', 'line: a press on the number asks for it');
+  await until(tab, prompt, (s) => s === 'Radius', 'line: a press on the number asks for it');
   await type('35 ');
   await until(tab, radius, (s) => s === 'Radius 35 mm', 'line: and takes it');
   await tab.key('Tab');
@@ -265,7 +271,7 @@ try {
   await until(tab, open, (s) => !s, 'line: its key closes it');
   check((await on(tab, short)) > 0, 'line: and the keys are back');
 
-  // A phone: over its key, beside the rail, inside the window. The pad's Sketch has it once it is asked for.
+  // A phone: beside its key, under the other keys, inside the window. The pad's Sketch has it once it is asked for.
   await tab.size(390, 844);
   await tab.open(url('pad'));
   await ready(tab);
@@ -274,7 +280,7 @@ try {
   await until(tab, open, (s) => s, 'line: Sketch has it when asked');
   await wait(1500);
   const [w, key, rail] = [await box('#line'), await box('#line-key'), await box('#foot')];
-  check(w.bottom <= key.top && w.left >= rail.right && w.right <= 390 && w.wide > 280, `line: it fits a phone: ${JSON.stringify([w, key, rail])}`);
+  check(w.right <= key.left && w.bottom === key.bottom && w.left === 10 && w.wide > 280 && (w.bottom - w.top > 44 || rail.bottom <= w.top), `line: it fits a phone: ${JSON.stringify([w, key, rail])}`);
   await shot('phone');
   await tab.open(url('ludwig'));
   await ready(tab);
@@ -283,12 +289,13 @@ try {
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'circle' }));
   await on(tab, () => window.pad.send({ do: 'typed', text: 'two tangents' }));
   await until(tab, chosen, (s) => s === 'Two tangents and radius', 'line: a phone has the options too');
-  const parts = () => ['#line', '#line .log', '#line .wants', '#line .options', '#line .ask'].map((q) => {
+  await wait(400); // it grows
+  const parts = () => ['#line', '#line .log', '#line .wants', '#line .options', '#line .f-foot'].map((q) => {
     const r = document.querySelector(q).getBoundingClientRect();
     return [Math.round(r.top), Math.round(r.bottom)];
   });
   const [all, log, ...rest] = await on(tab, parts);
-  check(rest.every(([top, bottom]) => top >= all[0] && bottom <= all[1]) && log[1] - log[0] >= 36, `line: with much to say it grows, and keeps two answers in sight: ${JSON.stringify([all, log, rest])}`);
+  check(rest.every(([top, bottom]) => top >= all[0] && bottom <= all[1]) && log[1] - log[0] >= 18, `line: with much to say it grows, and keeps the last answer in sight: ${JSON.stringify([all, log, rest])}`);
   await shot('phone-options');
 } finally {
   await close();

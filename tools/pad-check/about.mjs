@@ -42,7 +42,7 @@ try {
   const wall = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items[0].meta.id);
   await on(tab, call, 'extrude', { outline: wall, depth: 2700, holes: [], name: 'Wall' });
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, () => document.getElementById('solid-facts').innerText, (t) => t.includes('2.16 m³'), 'about: the wall stands');
+  await until(tab, () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim(), (t) => t === '1 part · passed', 'about: the wall stands');
   check((await on(tab, panel)) === null, 'about: nothing is picked, so nothing is asked');
   const at = await on(tab, () => {
     const { solids } = window.pad;
@@ -65,7 +65,7 @@ try {
   await until(tab, panel, (t) => t === 'Wall|wall|EI 30|0.18 W/m²K', 'about: and a number that knows what it measures');
   await on(tab, type, 'Name', 'North wall');
   await until(tab, part, (t) => t === '{"name":"North wall","role":"wall","props":{"Fire rating":"EI 30","U":{"value":0.18,"unit":"W/m²K"}}}', 'about: the book has it all');
-  await until(tab, () => document.getElementById('solid-facts').innerText, (t) => t.includes('North wall, wall, in one place') && t.includes('North wall, place 1'), 'about: the facts say it');
+  await until(tab, () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim(), (t) => t.includes('North wall, wall, in one place') && t.includes('North wall, place 1'), 'about: the facts say it');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   const labels = () => [...document.querySelectorAll('#properties label.field span')].map((s) => s.textContent).join();
   await on(tab, type, 'U', '');
@@ -84,7 +84,7 @@ try {
     window.pad.send({ do: 'part', part: post.id, place: 1 });
   });
   await until(tab, panel, (t) => t === 'Post', 'about: another part, of which nothing is said');
-  await on(tab, () => [...document.querySelectorAll('#properties button')].find((b) => b.textContent === 'This one alone').click());
+  await on(tab, () => [...document.querySelectorAll('#properties button')].find((b) => b.textContent === 'This one').click());
   await on(tab, type, 'Number', 'P-02');
   await until(tab, panel, (t) => t === 'P-02', 'about: one place has a number');
   const usual = () => [...document.querySelectorAll('#properties select')].at(-1).selectedOptions[0].textContent;

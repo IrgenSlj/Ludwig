@@ -66,8 +66,8 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
 .key.out::after{content:"";position:absolute;right:3%;top:3%;width:18%;height:18%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle at 40% 35%,#fff 0 18%,#8FD4CB 45%,#3E8F86 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 1px 2px rgba(30,32,38,.35)}
 @keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--key-rim) + 1.5px) color-mix(in oklab,var(--pad-latch) 45%,var(--pad-ink))}}
-.key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--pad-rule);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
-.key .name kbd{margin-left:7px;font:inherit;color:var(--pad-muted)}
+.key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
+.key .name kbd{margin-left:7px;font:inherit;color:var(--pad-graphite)}
 @media (pointer:coarse){.key .name kbd{display:none}}
 .key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
 /* Touch browsers can leave :hover on the last tap. Keep the pressed and keyboard states on a touch-only screen. */
@@ -80,15 +80,18 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
 #column{position:fixed;display:none;flex-direction:column;gap:var(--key-gap);z-index:3}
 /* The mode switch beside the mark (board "Modes", option B): one switch, a word per mode; the inked thumb slides to the
    chosen one. It shows only with two modes or more. */
-#modes{--h:calc(var(--key)*.72);--p:2.4px;position:fixed;top:calc(12px + (var(--key-mark) - var(--h))/2);left:calc(24px + var(--key-mark));
-  display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:var(--h);padding:var(--p);box-sizing:border-box;
-  border:1.25px solid #2A2C31;border-radius:calc(var(--h)/2);background:linear-gradient(150deg,#FCFBF7,#E3E0D6);z-index:2;
-  transition:opacity .18s ease-out}
+#modes{--p:3px;position:fixed;top:calc(12px + (var(--key-mark) - var(--window-row))/2);left:calc(24px + var(--key-mark));
+  display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:var(--window-row);padding:var(--p);
+  border-radius:calc(var(--window-row)/2);z-index:2;transition:opacity .18s ease-out}
 #modes[hidden]{display:none}
 #modes .thumb{position:absolute;top:var(--p);bottom:var(--p);left:var(--p);width:calc((100% - 2*var(--p))/var(--n));
-  border-radius:calc(var(--h)/2);background:var(--pad-ink);transform:translateX(calc(var(--i)*100%));transition:transform .18s ease-out}
-#modes button{position:relative;padding:0 14px;border:0;background:none;color:var(--pad-ink);font-size:14px;cursor:pointer;transition:color .18s ease-out}
-#modes button[aria-pressed=true]{color:var(--pill);font-weight:700;cursor:default}
+  border:0 solid;border-image:var(--win-inked-round) 13 fill/13px stretch;transform:translateX(calc(var(--i)*100%));transition:transform .18s ease-out}
+@media (prefers-reduced-motion:reduce){#modes .thumb{transition:none}}
+#modes button{position:relative;min-width:46px;padding:0 14px;border:0;border-radius:14px;background:none;color:inherit;font-size:14px;cursor:pointer;transition:color .18s ease-out}
+#modes>button[aria-pressed=false]:hover{background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
+#modes>button[aria-pressed=false]:active{background:color-mix(in srgb,var(--win-ink) 20%,transparent)}
+@media (max-width:640px){#modes button{font-size:15px;border-radius:19px}}
+#modes button[aria-pressed=true]{color:var(--win-word);font-weight:700;cursor:default}
 #modes button{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #modes .more{position:absolute;left:calc(100% + 5px);top:0;bottom:0;display:grid}
 #modes .more[hidden]{display:none}
@@ -107,7 +110,7 @@ body.presenting #rail>.key.mark{pointer-events:auto}
 .wheel{position:relative;width:var(--key-small);height:calc(var(--key)*3.4);touch-action:none;cursor:ns-resize;outline-offset:3px;border-radius:calc(var(--key-small)/2)}
 .wheel .drum{position:absolute;inset:0;overflow:hidden;-webkit-mask:linear-gradient(#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(#0000,#000 22%,#000 78%,#0000)}
 .wheel .drum::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:var(--mark-red)}
-.wheel .out{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--pad-rule);border-radius:999px;pointer-events:none}
+.wheel .out{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;white-space:nowrap;font-size:12px;background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px;pointer-events:none}
 .wheel .out.stacked{flex-direction:column;gap:3px}
 .wheel .out b{font:600 12px/1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .wheel .wedge{position:absolute;left:0;top:50%;overflow:visible;pointer-events:none;transform:translateY(var(--turn,0));transition:transform .15s ease-out,height .15s ease-out}

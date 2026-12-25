@@ -3,6 +3,7 @@
 // and knows none of them. A change goes to all that is chosen that has it, as one step.
 
 import { h, esc } from './dom.js';
+import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { actions, choose, field, keys, note, typed } from './popup.js';
@@ -13,10 +14,10 @@ const SEVERAL = 'Several';
 const NUMBERS = ['weight', 'height', 'name_height', 'turned', 'stands', 'after'];
 
 export class Properties {
-  /** `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
-  constructor(send, chosen, seen) {
-    Object.assign(this, { send, chosen, seen, state: null, alone: false, shown: '', held: false });
-    this.el = h('div', { id: 'properties', class: 'panel popup', role: 'group', 'aria-label': 'Properties of what is chosen' });
+  /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
+  constructor(side, send, chosen, seen, why) {
+    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', held: false, used: null, lastly: null, wrong: null });
+    this.el = h('div', { id: 'properties', class: 'popup', role: 'group', 'aria-label': 'Properties of what is chosen' });
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
     // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
     this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
@@ -27,6 +28,10 @@ export class Properties {
     this.el.addEventListener('focusout', () => setTimeout(() => this.fill()));
     this.key = key(false, { id: 'props-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'properties', onclick: () => this.toggle() }, keyIcon('properties'));
     document.body.append(this.key, this.el);
+    this.frame = new PanelFrame(side, this.el, {
+      id: 'properties', name: 'Properties', sign: keyIcon('properties'), key: this.key, toggle: () => this.toggle(),
+      at: () => document.querySelectorAll('#line-key:not([hidden]), #ai-key:not([hidden])').length, // over the corner's other keys
+    });
   }
 
   /** What in it takes the focus, in order. */
@@ -40,7 +45,15 @@ export class Properties {
   }
 
   toggle() {
-    this.send({ do: 'run', id: 'properties' });
+    if (!this.frame.bring()) this.send({ do: 'run', id: 'properties' });
+  }
+
+  /** Once it is folded, its line holds the row used last. */
+  folded() {
+    if (this.frame.open || this.lastly === this.used) return;
+    this.lastly = this.used;
+    this.shown = '';
+    this.fill();
   }
 
   /** The key is there while something is chosen; the window, once opened, comes with each choice until its key is pressed again. */
@@ -51,35 +64,30 @@ export class Properties {
     if (!some) this.alone = false;
     const open = some && s.properties;
     this.key.hidden = !some;
-    this.key.setAttribute('aria-expanded', String(open));
-    this.key.setAttribute('aria-pressed', String(open));
-    // Over the keys of the corner that are there.
-    this.key.style.setProperty('--under', String(document.querySelectorAll('#line-key:not([hidden]), #ai-key:not([hidden])').length));
-    this.el.classList.toggle('on', open);
-    if (!open) this.shown = '';
+    this.key.style.setProperty('--under', String(this.frame.at()));
+    if (!open) this.shown = this.who = '';
+    const was = this.who;
+    this.on = open;
     this.fill();
-    document.body.style.setProperty('--props', open ? `${this.el.offsetHeight + 8}px` : '0px'); // for the window over it
+    this.frame.show(open, was !== this.who); // something else is chosen: one alone opens for it
   }
 
   fill() {
-    if (!this.el.classList.contains('on') || this.held) return;
+    if (!this.on || this.held) return;
     const all = this.chosen(this.seen(), this.alone);
-    if (!all) return void this.el.classList.remove('on');
+    if (!all) return void this.frame.show(false);
     const now = JSON.stringify(all);
     if (now === this.shown) return;
     // What is typed is not taken away under the person's hand, unless they chose something else.
     const who = JSON.stringify([all.title, all.rows.map((r) => r.to)]);
     if (who === this.who && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
+    if (who !== this.who) this.wrong = null;
     Object.assign(this, { shown: now, who });
     const s = this.state;
-    const head = h('div', { class: 'head' });
-    head.append(
-      h('span', { class: 'title' }, esc(all.title)),
-      h('button', { class: 'ib', title: 'Close', 'aria-label': 'Close', onclick: () => this.toggle() }, icon('close', 16)),
-    );
+    this.frame.sub.textContent = all.title;
     const of = all.places && keys('', [
-      { text: 'All its places', value: false, pressed: !this.alone, title: 'What is said is of all its places' },
-      { text: 'This one alone', value: true, pressed: this.alone, title: 'What is said is of the picked place alone' },
+      { text: 'All places', value: false, pressed: !this.alone, title: 'What is said is of all its places' },
+      { text: 'This one', value: true, pressed: this.alone, title: 'What is said is of the picked place alone' },
     ], (alone) => ((this.alone = alone), this.fill()));
     // A new one in one line: its name, a colon and what it says.
     const add = all.solids && field('Add', { value: '', hint: 'Fire rating: 30 min' }, (text) => {
@@ -87,18 +95,22 @@ export class Properties {
       if (name) this.run('describe', all.solids.map((to) => ({ ...to, about: [{ name: name.trim(), to: said.trim() }] })));
     });
     const like = s.status.selected && !this.solids && actions([{
-      text: 'Match properties', icon: 'match', disabled: s.status.selected > 1,
+      text: 'Match', icon: 'match', disabled: s.status.selected > 1,
       title: s.status.selected > 1 ? 'Choose one thing to take the look from' : 'Take this look, then click each thing to give it to',
       run: () => this.send({ do: 'run', id: 'match' }),
     }]);
-    this.el.replaceChildren(...[head, of, ...all.rows.map((r) => this.row(r)), add, all.stays && note(all.stays), like].filter(Boolean));
+    // The line at the foot holds the row used last, at first the first one that acts.
+    const rows = [['Match', like], ['Places', of], ...all.rows.map((r) => [r.run && r.held === undefined ? r.label : null, this.row(r)]), ['Add', add]].filter(([, row]) => row);
+    const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
+    this.frame.last.replaceChildren(...(line ? [line] : []));
+    this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
     if (this.next >= 0) this.stops()[this.next]?.focus();
   }
 
   row(r) {
     const said = r.several ? null : r.said;
     if (!r.run) return h('div', { class: 'field' }, `<span>${esc(r.label)}</span><output>${esc(said ?? SEVERAL)}</output>`);
-    const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })));
+    const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })), r.label, value);
     if (r.held !== undefined) return this.line(r, said, set);
     if (r.field === 'colour') return this.colours(r, said, set);
     if (r.field === 'dash') {
@@ -107,8 +119,18 @@ export class Properties {
       return dash;
     }
     // Several are left as they are until something is typed.
-    if (!r.choices) return field(r.label, { value: r.said, hint: r.several ? SEVERAL : r.usual || (r.said && 'empty takes it away') }, (v) => (v || said) && set(v));
-    const row = h('label', { class: 'field' }, `<span>${esc(r.label)}</span>`);
+    if (!r.choices) {
+      const wrong = this.wrong?.label === r.label ? this.wrong : null;
+      const box = field(r.label, { value: wrong?.value ?? r.said, hint: r.several ? SEVERAL : r.usual || (r.said && 'empty takes it away') }, (v) => (v || said) && set(v));
+      box.classList.toggle('several', Boolean(r.several && !wrong));
+      if (!wrong) return box;
+      box.classList.add('wrong');
+      box.querySelector('input').setAttribute('aria-invalid', 'true');
+      const both = h('div', { class: 'why' });
+      both.append(box, h('p', { class: 'note', role: 'alert' }, esc(wrong.why)));
+      return both;
+    }
+    const row = h('label', { class: r.several ? 'field several' : 'field' }, `<span>${esc(r.label)}</span>`);
     const options = r.choices.map(([v, t]) => [v, t]);
     row.append(choose(r.label, r.several ? [[SEVERAL, SEVERAL, true], ...options] : options, said ?? SEVERAL, set));
     return row;
@@ -137,9 +159,13 @@ export class Properties {
   }
 
   /** One step, however many calls. A field holds what was typed, so it is painted again whatever the book then says. */
-  run(id, args) {
+  run(id, args, label, value) {
     this.shown = '';
-    this.send({ do: 'row', id, sheet: this.state.sheet, args });
+    this.used = label ?? this.used;
+    this.wrong = null;
+    const took = this.send({ do: 'row', id, sheet: this.state.sheet, args });
+    // A value that was refused stays in its field, with the reason under it.
+    if (!took && label) this.wrong = { label, value, why: this.why() };
     this.fill();
   }
 }

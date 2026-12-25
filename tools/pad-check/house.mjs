@@ -57,7 +57,7 @@ try {
 
   const asked = Date.now();
   const tab = await fresh(address);
-  await until(tab, facts, (f) => /^88 parts, all passed/.test(f), 'house: every part is there and checked');
+  await until(tab, facts, (f) => /^88 parts · all passed/.test(f), 'house: every part is there and checked');
   const took = Date.now() - asked;
   // Where the processor paints, as on the check's own machine, the time says nothing about a person's: it is only told.
   const painter = await on(tab, () => {
@@ -78,10 +78,10 @@ try {
   const slow = await browser.tab();
   await slow.size(1200, 800);
   await slow.open(address);
-  await until(slow, facts, (f) => /^No solids yet/.test(f), 'house: 3D stands before the house arrives');
+  await until(slow, facts, (f) => /^No parts yet/.test(f), 'house: 3D stands before the house arrives');
   held = null;
   arrive();
-  await until(slow, facts, (f) => /^88 parts, all passed/.test(f), 'house: 3D shows a house that arrives late');
+  await until(slow, facts, (f) => /^88 parts · all passed/.test(f), 'house: 3D shows a house that arrives late');
   await until(slow, () => document.querySelector('.view-key').textContent, (k) => k === 'Home', 'house: a late one too is seen from Home');
   await slow.close();
   await on(tab, () => new Promise(requestAnimationFrame));

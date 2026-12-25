@@ -68,8 +68,8 @@ try {
   // From one view it opens beside the drawing, and the browser is asked at once, without the sound: that stays where it runs.
   await press(tab, '.view-key');
   await press(tab, '#views button', 'Tab or window');
-  await until(tab, parts, (p) => p === 'Frame* 0,0,600,800 | Live 600,0,600,800', 'live: it opens beside the drawing');
-  await until(tab, live, (l) => l?.colour === 'red' && l.box === '600,0,600,800', 'live: its picture runs in its own part');
+  await until(tab, parts, (p) => p === 'Frame* 80,0,560,800 | Live 640,0,560,800', 'live: it opens beside the drawing');
+  await until(tab, live, (l) => l?.colour === 'red' && l.box === '640,0,560,800', 'live: its picture runs in its own part');
   check(JSON.stringify(await on(tab, () => window.shares[0].asked)) === '{"video":true,"audio":false}', 'live: the picture alone is asked for');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-live.png`, Buffer.from(await tab.shot(), 'base64'));
 
@@ -84,11 +84,11 @@ try {
   // Another set-up keeps it, and it is in one part only.
   await press(tab, '.view-key', 'Live');
   await press(tab, '[data-shape=four]');
-  await until(tab, parts, (p) => /^Frame\* 0,0,600,400 \| Live 600,0,600,400 \| /.test(p), 'live: four views, one of them live');
-  await until(tab, live, (l) => l?.colour === 'red' && l.box === '600,0,600,400', 'live: it runs on in its new place');
+  await until(tab, parts, (p) => /^Frame\* 80,0,560,400 \| Live 640,0,560,400 \| /.test(p), 'live: four views, one of them live');
+  await until(tab, live, (l) => l?.colour === 'red' && l.box === '640,0,560,400', 'live: it runs on in its new place');
   await press(tab, '.view-key', 'Perspective');
   await press(tab, '#views button', 'Tab or window');
-  await until(tab, parts, (p) => /^Frame\* 0,0,600,400 \| Perspective 600,0,600,400 \| Live 0,400,600,400 \| /.test(p), 'live: in another part it changes places with what was there');
+  await until(tab, parts, (p) => /^Frame\* 80,0,560,400 \| Perspective 640,0,560,400 \| Live 80,400,560,400 \| /.test(p), 'live: in another part it changes places with what was there');
   await until(tab, live, (l) => l?.colour === 'green', 'live: another choice takes the place of the first');
   check((await on(tab, ended)) === 'ended,live', 'live: and the first one is let go');
 
