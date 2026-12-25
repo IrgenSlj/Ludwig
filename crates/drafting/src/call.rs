@@ -53,6 +53,7 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     if matches!(op, Operation::Move | Operation::Copy | Operation::Rotate) {
         let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
         match (given("items"), given("parts")) {
+            (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
             (true, false) => {}
             (false, true) => return solids::call(args, cx, op),
             (true, true) => return Err("give `items` or `parts`, not both: solids go by `parts` alone".into()),

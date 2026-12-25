@@ -40,6 +40,7 @@ mod move_edge;
 mod move_solid;
 mod new_page;
 mod offset;
+mod one_place;
 mod open_book;
 mod options;
 mod pane;

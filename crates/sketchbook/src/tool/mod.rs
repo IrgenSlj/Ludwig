@@ -59,6 +59,7 @@ use ludwig_book::nib;
 use ludwig_book::paint::Part;
 use ludwig_book::paper;
 use ludwig_book::pen::{Change, Outline, Pen, Size, em_px};
+use ludwig_book::places::PlaceId;
 use ludwig_book::prints::{Print, PrintId};
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_material::catalogue::Material;
@@ -110,8 +111,8 @@ pub enum Act {
     Measure(f64),
     /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
     Restyle(Change),
-    /// A part picked where it is seen as a solid.
-    Part(PartId),
+    /// A part picked where it is seen as a solid, at one of its places; without one, all of it.
+    Part(PartId, Option<PlaceId>),
 }
 
 /// A note open for typing, for the client's text field.

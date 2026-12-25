@@ -67,7 +67,7 @@ fn an_agent_is_told_which_solid_the_person_picked() {
     let origins = json!([[0, 0, 0], [900, 0, 0]]);
     let post = draw(doc, "extrude", json!({"outline": outline, "depth": 2500, "name": "Post", "origins": origins}));
     let id = post["parts"][0]["id"].as_str().unwrap().to_owned();
-    let pick = |part: Option<&String>, place| Command::Part { part: part.cloned(), place };
+    let pick = |part: Option<&String>, place| Command::Part { part: part.cloned(), place: Some(place) };
     doc.pad().command(pick(Some(&id), 1)).unwrap();
     let figure = scope(doc).sheet;
     assert_eq!(person(doc), json!({"solid": {"id": id, "name": "Post", "sheet": figure, "place": 1, "places": 2}}));

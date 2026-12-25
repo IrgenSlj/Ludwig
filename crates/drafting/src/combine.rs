@@ -199,7 +199,7 @@ impl Steps for Combine {
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
-        let Act::Part(id) = act else { return Heard::Not };
+        let Act::Part(id, _) = act else { return Heard::Not };
         let picked = live(cx).find(|p| p.meta.id == id.0);
         picked.map_or(Heard::Not, |part| Heard::Done(self.choose(part, cx)))
     }

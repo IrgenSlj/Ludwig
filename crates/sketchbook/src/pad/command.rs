@@ -19,6 +19,7 @@ use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
+use ludwig_book::places::PlaceId;
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::modes::Mode;
@@ -81,7 +82,7 @@ pub enum Command {
     /// A part picked in 3D, at which of its places, for the tool in hand and for a program beside it; none: nothing is picked.
     Part {
         part: Option<String>,
-        place: u32,
+        place: Option<u32>,
     },
     /// Delete what the tool has selected.
     Delete,
@@ -443,9 +444,9 @@ impl Pad {
             Command::Cycle => self.act(&Act::Cycle),
             Command::Part { part, place } => {
                 let part = part.map(PartId);
-                self.picked = part.clone().map(|part| (part, place));
+                self.picked = part.clone().map(|part| (part, place.unwrap_or(0)));
                 if let Some(part) = part {
-                    self.act(&Act::Part(part));
+                    self.act(&Act::Part(part, place.map(PlaceId)));
                 }
             }
             Command::Delete => self.act(&Act::Delete),

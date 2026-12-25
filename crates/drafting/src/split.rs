@@ -199,7 +199,7 @@ impl Steps for Split {
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
-        let Act::Part(id) = act else { return Heard::Not };
+        let Act::Part(id, _) = act else { return Heard::Not };
         let Some(picked) = live(cx).find(|p| p.meta.id == id.0) else { return Heard::Not };
         self.of = Some((picked.id(), None));
         Heard::Done(self.show(cx, None))

@@ -48,6 +48,15 @@ impl Places {
         id
     }
 
+    /// Stands the part once more as it is at the place `of`, on another plane. What was that one's alone, such as its number, is
+    /// not said of the new one.
+    pub fn again(&mut self, of: PlaceId, frame: Frame) -> Option<PlaceId> {
+        let about = self.find(of)?.about.clone().of_a_copy();
+        let id = self.add(frame);
+        *self.about(id)? = about;
+        Some(id)
+    }
+
     /// Takes a place away. The others keep their numbers.
     pub fn take(&mut self, id: PlaceId) -> Option<PartPlace> {
         let at = self.all.iter().position(|s| s.id == id)?;
@@ -55,8 +64,8 @@ impl Places {
     }
 
     /// Stands every place elsewhere; each keeps its number and what is said of it. `None` where one cannot stand there.
-    pub fn carried(&self, by: impl Fn(&Frame) -> Option<Frame>) -> Option<Self> {
-        let carry = |p: &PartPlace| Some(PartPlace { frame: by(&p.frame)?, ..p.clone() });
+    pub fn carried(&self, by: impl Fn(&PartPlace) -> Option<Frame>) -> Option<Self> {
+        let carry = |p: &PartPlace| Some(PartPlace { frame: by(p)?, ..p.clone() });
         Some(Self { all: self.all.iter().map(carry).collect::<Option<_>>()?, next: self.next })
     }
 

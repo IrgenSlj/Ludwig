@@ -45,11 +45,11 @@ export const ready = (tab) =>
   });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
-export const until = async (tab, f, is, what) => {
-  let got = await on(tab, f);
+export const until = async (tab, f, is, what, ...args) => {
+  let got = await on(tab, f, ...args);
   for (let i = 0; i < 100 && !is(got); i++) {
     await wait(20);
-    got = await on(tab, f);
+    got = await on(tab, f, ...args);
   }
   check(is(got), `${what}: ${JSON.stringify(got)}`);
   return got;

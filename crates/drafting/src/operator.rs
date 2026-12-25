@@ -2,12 +2,14 @@
 
 use crate::Command;
 use crate::refs::{Fault, TOL};
+use crate::solids::Taken;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{carried_item, carry};
 use crate::{call, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Book, ItemId, Part, PartId};
+use ludwig_book::places::PlaceId;
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
@@ -23,7 +25,7 @@ pub(crate) const MOVE_COMMAND: Command = Command::new(
         move_tool,
         Call::new(call::move_items, r#"{"items":["wall"],"base":[0,0],"target":[1000,0]}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::BASE, fields::TARGET],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET],
 );
 
 pub(crate) const COPY_COMMAND: Command = Command::new(
@@ -33,7 +35,7 @@ pub(crate) const COPY_COMMAND: Command = Command::new(
         copy_tool,
         Call::new(call::copy_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::BASE, fields::TARGET],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET],
 );
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
@@ -43,7 +45,7 @@ pub(crate) const ROTATE_COMMAND: Command = Command::new(
         rotate_tool,
         Call::new(call::rotate_items, r#"{"items":["wall"],"base":[0,0],"degrees":90}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::BASE, fields::DEGREES],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::DEGREES],
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
@@ -134,7 +136,8 @@ struct Transform {
     op: Operation,
     items: Vec<ItemId>,
     /// Move, Copy and Rotate: the solids that go in place of the items, which are then their outlines. None are the items.
-    parts: Vec<PartId>,
+    /// Of a solid that stands in several places, one that was picked goes alone.
+    parts: Vec<(PartId, Option<PlaceId>)>,
     base: Option<Point2>,
     /// Rotate and Scale: the point whose way from the base is turned, or whose distance grows.
     from: Option<Point2>,
@@ -195,25 +198,34 @@ impl Transform {
     }
 
     /// The solids in hand that are still there.
-    fn picked<'a>(&self, book: &'a Book) -> Vec<&'a Part> {
-        self.parts.iter().filter_map(|id| book.part(id)).filter(|p| !p.meta.deleted).collect()
+    fn picked<'a>(&self, book: &'a Book) -> Vec<Taken<'a>> {
+        let there = |(id, place): &(PartId, Option<PlaceId>)| {
+            let part = book.part(id).filter(|p| !p.meta.deleted)?;
+            place.is_none_or(|id| part.def.places.find(id).is_some()).then_some((part, *place))
+        };
+        self.parts.iter().filter_map(there).collect()
     }
 
     /// The solids of the lines that are selected in place of those lines, or the lines again.
     fn other_way(&mut self, cx: &Cx) {
         let solids = if self.parts.is_empty() { solids::of(cx.book, cx.sheet, &self.items) } else { Vec::new() };
-        self.parts = solids.into_iter().map(Part::id).collect();
+        self.parts = solids.into_iter().map(|p| (p.id(), None)).collect();
     }
 
-    /// A solid picked in 3D goes too, and stays when it is picked again. The last one is let go by Esc.
-    fn pick(&mut self, part: &Part, cx: &Cx) {
-        let id = part.id();
+    /// A solid picked in 3D goes too, and stays when it is picked again. The last one is let go by Esc. One that was in hand
+    /// whole narrows to the place that is picked.
+    fn pick(&mut self, part: &Part, place: Option<PlaceId>, cx: &Cx) {
+        let id = (part.id(), solids::one_of(part, place));
+        if id.1.is_some() {
+            self.parts.retain(|p| *p != (part.id(), None));
+        }
         match self.parts.iter().position(|p| *p == id) {
             Some(at) if self.parts.len() > 1 => drop(self.parts.remove(at)),
             Some(_) => {}
             None => self.parts.push(id),
         }
-        self.items = self.picked(cx.book).into_iter().map(|p| p.def.outline.clone()).collect();
+        self.items = self.picked(cx.book).into_iter().map(|(p, _)| p.def.outline.clone()).collect();
+        self.items.dedup();
     }
 
     fn keep(&self, motion: &Motion, cx: &mut Cx) -> Outcome {
@@ -235,8 +247,8 @@ impl Transform {
     fn draft(&self, motion: Option<Motion>, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
         if !self.parts.is_empty() {
-            // Where each stands, and where it goes. One of another figure has no outline here.
-            for path in self.picked(cx.book).into_iter().filter_map(|p| solids::outline(cx, p)) {
+            // Where each stands, and where it goes.
+            for path in self.picked(cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
                 draft.parts.extend(motion.and_then(|m| m.path(&path, TOL).ok()).map(|moved| drawn(cx, moved)));
                 draft.parts.push(drawn(cx, path));
             }
@@ -318,9 +330,9 @@ impl Steps for Transform {
                 self.other_way(cx);
                 Heard::Again
             }
-            Act::Part(id) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
+            Act::Part(id, place) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
                 Some(part) => {
-                    self.pick(part, cx);
+                    self.pick(part, *place, cx);
                     Heard::Done(Outcome::draft(self.draft(None, cx)))
                 }
                 None => Heard::Not,
@@ -357,7 +369,7 @@ impl Steps for Transform {
 
     fn status(&self) -> Status {
         Status {
-            selected: self.items.len(),
+            selected: self.items.len().max(self.parts.len()),
             choice: matches!(self.op, Operation::Mirror | Operation::Align).then_some([usize::from(self.other), 2]),
             ..Status::default()
         }

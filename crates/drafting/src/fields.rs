@@ -41,6 +41,10 @@ pub(crate) const PARTS: Field = (
     "parts",
     r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so. Only the solids go, no line; turned without base, about their middle."}"#,
 );
+pub(crate) const PLACE: Field = (
+    "place",
+    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it: that one alone goes, or is described, where null has it as its part again. Omit it for all of them."}"#,
+);
 pub(crate) const LEVEL: Field = (
     "level",
     r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm. For a floor plan, how high over the figure's plane the parts are cut: 1000 when left out. For a level, how high over the model's zero it lies."}"#,

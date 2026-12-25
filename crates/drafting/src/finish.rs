@@ -222,7 +222,7 @@ impl Steps for Finish {
                 self.way = (self.way + 1) % OPEN.len();
                 Heard::Done(Outcome::default())
             }
-            Act::Part(id) => match live(cx).find(|p| p.meta.id == id.0) {
+            Act::Part(id, _) => match live(cx).find(|p| p.meta.id == id.0) {
                 Some(of) => Heard::Done(self.choose(of, cx)),
                 None => Heard::Not,
             },

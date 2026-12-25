@@ -339,7 +339,14 @@ impl Pad {
         if edits.is_empty() {
             return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
-        let deletes = deletes(&edits);
+        // One place of a solid that is taken away is a deletion as well.
+        let leaves = |e: &Edit| match e {
+            Edit::SetPart { id, def } => {
+                self.book.part(id).is_some_and(|p| p.def.places.iter().any(|at| def.places.find(at.id).is_none()))
+            }
+            _ => false,
+        };
+        let deletes = deletes(&edits) || LUDWIG && edits.iter().any(leaves);
         Ok(Ran { layers: layer.map(|l| l.def.name.clone()).into_iter().collect(), edits, notes, deletes })
     }
 

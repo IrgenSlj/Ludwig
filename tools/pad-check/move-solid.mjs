@@ -18,20 +18,25 @@ const model = () => {
   const lines = book.sheets.flatMap((s) => s.items).filter((i) => !i.meta.deleted).length;
   return `${parts.join(' | ')}; ${lines} lines`;
 };
+/** Where the figure's zero stands at each place of the first solid. */
+const stands = () => JSON.parse(window.pad.pad.book()).parts[0].places.map((p) => p.origin.slice(0, 2).map(Math.round).join()).join(' ');
 /** Where a place of the plan is on the screen. */
 const place = (x, y) => {
   const m = window.pad.pad.view();
   const r = document.getElementById('pad').getBoundingClientRect();
   return [r.left + m[0] * x + m[2] * y + m[4], r.top + m[1] * x + m[3] * y + m[5]];
 };
-/** A point of the 3D view where the post is under the pointer. */
-const seen = () => {
+/** A point of the 3D view where the post is under the pointer, at the place of this number. */
+const seen = (place = 0) => {
   const { solids } = window.pad;
   if (!solids.x || !solids.eye) return null; // the module has not come yet
   const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
   solids.x.solid_look(solids.eye.n);
   for (let y = 10; y < height; y += 6) {
-    for (let x = 10; x < width; x += 6) if (solids.json(solids.x.solid_pick(x, y))?.name === 'Post') return [left + x + 3, top + y + 3];
+    for (let x = 10; x < width; x += 6) {
+      const under = solids.json(solids.x.solid_pick(x, y));
+      if (under?.name === 'Post' && under.place === place) return [left + x + 3, top + y + 3];
+    }
   }
   return null;
 };
@@ -78,6 +83,24 @@ try {
 
   await on(tab, call, 'delete_solid', { parts: ['Post copy'] });
   await until(tab, model, (t) => !t.includes('copy') && t.startsWith('Post 0,0'), 'move solid: the copy alone is deleted by its name');
+
+  // Of a post that stands in three places, the one picked in 3D goes alone (V215).
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const part = JSON.parse(pad.book()).parts[0].meta.id;
+    send({ do: 'row', id: 'array', sheet: pad.chrome().sheet, args: { part, columns: 3, rows: 1, spacing: [800, 0] } });
+  });
+  await until(tab, () => window.pad.solids.rows.map((r) => r.places?.length ?? 0).join(), (t) => t === '3', 'move solid: 3D shows three');
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+  await on(tab, send, { do: 'pick', tool: 'move' });
+  const second = await until(tab, seen, Boolean, 'move solid: the second post is in sight', 1);
+  if (!second) throw new Error('move solid: no second post to pick');
+  await tab.click(...second);
+  await until(tab, hint, (t) => t.includes('hold it by'), 'move solid: a pick of one of three is what Move waits for');
+  await tab.click(...(await on(tab, place, 0, 0)));
+  await tab.click(...(await on(tab, place, 0, 600)));
+  const moved = await until(tab, stands, (t) => !/^0,0 800,0 /.test(t), 'move solid: the one picked moves');
+  check(/^0,0 (799|80\d),(59\d|60\d) 1600,0$/.test(moved), `move solid: the others stay: ${moved}`);
 } finally {
   await close();
 }

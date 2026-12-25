@@ -28,10 +28,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ),
     &[
         fields::PART,
-        (
-            "place",
-            r#"{"type":"integer","minimum":0,"description":"The number of one place of the part, as inspect gives it: what is said is of that one alone, and null has it as its part again. Omit it for all of them."}"#,
-        ),
+        fields::PLACE,
         fields::NAME,
         fields::NUMBER,
         fields::ROLE,
@@ -108,10 +105,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let about = match place {
         None => &mut def.about,
-        Some(place) => def.places.about(place).ok_or_else(|| {
-            let all: Vec<String> = of.def.places.iter().map(|p| p.id.0.to_string()).collect();
-            format!("{} has no place {}; its places: {}", of.def.name, place.0, all.join(", "))
-        })?,
+        Some(place) => def.places.about(place).ok_or_else(|| crate::solids::no_place(of, place))?,
     };
     if let Some(number) = number {
         said.push(number.as_ref().map_or(format!("{who} has no number"), |n| format!("{who} has the number {n}")));
