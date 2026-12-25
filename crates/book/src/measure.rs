@@ -1,5 +1,6 @@
 //! A number that knows what it measures (G2, V156). It is kept in the unit it was given in, and compared across units.
 
+use crate::card::joined;
 use crate::json::{self, Error, Fields, FromJson, Named, Out, ToJson, Value, names};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,7 +96,7 @@ pub fn number(text: &str) -> Option<f64> {
         None => ("", text.strip_prefix('+').unwrap_or(text)),
     };
     let zero = if rest.starts_with('.') { "0" } else { "" };
-    json::from_str(&[minus, zero, rest].concat()).ok()
+    json::from_str(&joined(&[minus, zero, rest], "")).ok()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

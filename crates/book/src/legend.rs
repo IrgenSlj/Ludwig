@@ -2,6 +2,7 @@
 //! prints otherwise than the rest, and the layers one could tell apart when they were drawn and no longer can in print.
 
 use crate::beside::{MARGIN, Made};
+use crate::card::joined;
 use crate::layer::{Layer, LayerId, Layered, Own};
 use crate::model::{Body, Book, Fill, Hatch, Item, Note, Sheet};
 use crate::pen::{Colour, Size};
@@ -138,10 +139,10 @@ pub fn alike(book: &Book, sheet: &Sheet, print: &Print) -> Option<String> {
         let names: Vec<&str> = same.iter().take(NAMED).map(|s| s.layer.def.name.as_str()).collect();
         let more = same.len() - names.len();
         said.push(match (more, names.split_last()) {
-            (0, Some((last, rest))) => format!("{} and {last}", rest.join(", ")),
-            _ => format!("{} and {} more", names.join(", "), more),
+            (0, Some((last, rest))) => format!("{} and {last}", joined(rest, ", ")),
+            _ => format!("{} and {} more", joined(&names, ", "), more),
         });
     }
-    let one = if said.is_empty() { None } else { Some(said.join("; ")) };
+    let one = if said.is_empty() { None } else { Some(joined(&said, "; ")) };
     one.map(|said| format!("told apart by colour alone, these now print the same: {said}"))
 }

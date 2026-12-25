@@ -19,6 +19,7 @@ use super::{Effects, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, LUDWIG, Measure, Run};
+use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::gone;
 use ludwig_book::inspect::Shape;
@@ -331,7 +332,7 @@ impl Pad {
             return self.propose_back();
         }
         let Ran { edits, mut notes, layers, deletes, made: things } = self.run_steps(steps)?;
-        let layer = (!layers.is_empty()).then(|| layers.join(", "));
+        let layer = (!layers.is_empty()).then(|| joined(&layers, ", "));
         // The same commit the proposal's will be, on a copy.
         let (mut copy, mut history) = (self.book.clone(), History::default());
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })

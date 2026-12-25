@@ -5,6 +5,7 @@
 //! tells is read from the drawing: a part lies on the layer its outline lies on, and stands on the level under its foot.
 
 use crate::about::{About, Role, Said};
+use crate::card::joined;
 use crate::json::{Error, Fields, FromJson, Key, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
@@ -192,7 +193,7 @@ impl Question {
             (Fact::Prop(name), Some(said)) => format!("{name} {}", said.shown()),
             (_, Some(said)) => fact.read(book, said),
         });
-        wants.collect::<Vec<_>>().join(", ")
+        joined(&wants.collect::<Vec<_>>(), ", ")
     }
 
     /// Whether it wants a role or nothing, and no more.

@@ -7,6 +7,7 @@
 //! derived ([`crate::placed`]). [`Family::check`] draws the block at every type and at the ends of every range before the book
 //! keeps it, and names what breaks.
 
+use crate::card::joined;
 use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Body, Item, ItemId, Place, Sheet};
 use crate::placed;
@@ -185,7 +186,7 @@ impl Family {
         let at = || {
             let all: Vec<String> =
                 self.values.iter().filter_map(|v| Some(format!("{} {}", v.name, mm(asked(v)?)))).collect();
-            let all = all.join(", ");
+            let all = joined(&all, ", ");
             if called.is_empty() { all } else { format!("type {called} ({all})") }
         };
         let shift = self.shift(block, fit);

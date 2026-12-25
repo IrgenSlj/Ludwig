@@ -26,6 +26,16 @@ pub struct Card<'a> {
     pub(crate) rows: Vec<Row>,
 }
 
+/// The words with `by` between them. The library's own `join` is compiled once more for each kind of text, at 1 KB of every page.
+pub fn joined(words: &[impl AsRef<str>], by: &str) -> String {
+    let mut out = String::new();
+    for (i, word) in words.iter().enumerate() {
+        out.push_str(if i == 0 { "" } else { by });
+        out.push_str(word.as_ref());
+    }
+    out
+}
+
 /// A name in small letters as a heading.
 pub(crate) fn capital(name: &str) -> String {
     let mut all = name.chars();

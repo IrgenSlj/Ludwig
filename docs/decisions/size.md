@@ -92,3 +92,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (DS3, 2026-12-25):** the windows of the grid and of the layers, where several lines or layers change in one step and a layer fades or lies
   in a system: the drafting module from 873,486 to 881,528 B gzip, from 856 to 864 KiB. Cutting a name by its bytes had brought in a table of
   characters from the library: `get` does without.
+- **Words joined by one helper** (DS4, 2026-12-25): the library's `join` stood in the pad twice, once for borrowed and once for owned words, at 1,083 B
+  each. `card::joined` does it in 280 B: the pad from 1,122,518 to 1,120,326 B raw, where it was 214 B over its guard. The guard stays.

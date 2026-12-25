@@ -4,6 +4,7 @@
 
 mod grid;
 
+use crate::card::joined;
 use crate::card::{self, Card};
 use crate::group;
 use crate::inspect::{Shape, Short};
@@ -116,7 +117,7 @@ fn counted(names: impl Iterator<Item = &'static str>) -> String {
         .iter()
         .map(|(name, n)| if *n == 1 { format!("1 {name}") } else { format!("{n} {}", many(name)) })
         .collect();
-    said.join(", ")
+    joined(&said, ", ")
 }
 
 fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, String)>) -> Option<Row> {
@@ -326,7 +327,7 @@ impl Chosen {
             more => Some(format!("{} solids", more.len())),
         };
         let drawn = (!all.is_empty()).then(|| counted(all.iter().map(|i| kind(i))));
-        let title = drawn.into_iter().chain(named).collect::<Vec<_>>().join(", ");
+        let title = joined(&drawn.into_iter().chain(named).collect::<Vec<_>>(), ", ");
         let in_mm = on.is_some_and(|s| is_figure(s) || is_block(s) || s.head.anchor.paper_per_unit().is_some());
         let solids = cards.iter().map(|(to, _)| to.again()).collect();
         let mut rows = items(book, in_mm, &free);

@@ -3,6 +3,7 @@
 use super::Proposal;
 use super::call::length;
 use super::checks::failure;
+use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
@@ -26,7 +27,7 @@ impl Proposal {
             let shown: Vec<_> = lengths.iter().take(LENGTHS).map(|&l| short(l)).collect();
             let more = if lengths.len() > LENGTHS { ", …" } else { "" };
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
-            makes.push_str(&format!(" ({noun} {}{more})", shown.join(", ")));
+            makes.push_str(&format!(" ({noun} {}{more})", joined(&shown, ", ")));
         }
         let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
         let page = |of: &SheetId| {
@@ -93,7 +94,7 @@ impl Proposal {
         match &layers[..] {
             [] => {}
             [one] => effects.push(format!("makes the layer {one}")),
-            all => effects.push(format!("makes {}: {}", count(all.len(), "layer"), all.join(", "))),
+            all => effects.push(format!("makes {}: {}", count(all.len(), "layer"), joined(all, ", "))),
         }
         for edit in &self.edits {
             match edit {
@@ -200,10 +201,10 @@ impl Proposal {
         let checks = match (self.verdicts.len(), failed.len()) {
             (0, _) => "no checks".to_owned(),
             (n, 0) => format!("{} passed", count(n, "check")),
-            (n, f) => format!("{f} of {} failed: {}", count(n, "check"), failed.join("; ")),
+            (n, f) => format!("{f} of {} failed: {}", count(n, "check"), joined(&failed, "; ")),
         };
         let notes: String = self.notes.iter().map(|note| format!("{note}; ")).collect();
-        format!("{row} on {sheet}: {}; {notes}{checks}.", effects.join(", "))
+        format!("{row} on {sheet}: {}; {notes}{checks}.", joined(&effects, ", "))
     }
 }
 

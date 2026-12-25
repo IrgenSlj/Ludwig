@@ -3,6 +3,7 @@
 //! items of a sheet or the solids; a person presses, and a program names the steps ([`crate::inspect`]).
 
 use crate::card::capital;
+use crate::card::joined;
 use crate::chosen::{filled, inked, kind, many};
 use crate::facts::Fact;
 use crate::json::{Error, FromJson, Obj, Out, ToJson, Value};
@@ -39,7 +40,7 @@ impl FromJson for Kept {
         let mut steps = Vec::new();
         for (by, is) in fields {
             if !OF_ITEMS.iter().chain(&OF_SOLIDS).any(|(name, _)| **by == **name) {
-                let names = OF_ITEMS.map(|(name, _)| name).join(", ");
+                let names = joined(&OF_ITEMS.map(|(name, _)| name), ", ");
                 return Err(Error::new(format!("no `{}` to choose by: {names}", &**by)));
             }
             let is = is.as_str().ok_or_else(|| Error::expected("a string", is).in_field(by))?;

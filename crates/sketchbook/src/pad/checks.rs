@@ -6,6 +6,7 @@
 use super::steps::named;
 use super::summary::{count, number};
 use crate::tool::catalogue::LUDWIG;
+use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::PartId;
 use ludwig_book::section::{Bulk, Held};
@@ -135,7 +136,7 @@ fn aside(bulk: &Bulk, sides: &[f64; 6]) -> Option<String> {
 
 /// Why a point is not as filled or as empty as it should be.
 fn misplaced(p: [f64; 3], held: &Held, filled: bool) -> Option<String> {
-    let names = |all: &[PartId]| all.iter().map(|id| &*id.0).collect::<Vec<_>>().join(", ");
+    let names = |all: &[PartId]| joined(&all.iter().map(|id| &*id.0).collect::<Vec<_>>(), ", ");
     match (&held.within[..], &held.on[..]) {
         ([], []) if filled => Some(format!("nothing is at {}", numbers(&p))),
         ([], on @ [_, ..]) => Some(format!("{} is on a face of {}: ask beside it", numbers(&p), names(on))),
@@ -148,7 +149,7 @@ fn misplaced(p: [f64; 3], held: &Held, filled: bool) -> Option<String> {
 fn numbers(all: &[f64]) -> String {
     let all: Vec<f64> = all.iter().map(|x| (x * 1000.0).round() / 1000.0).collect();
     let all: Vec<String> = all.into_iter().map(number).collect();
-    format!("[{}]", all.join(", "))
+    format!("[{}]", joined(&all, ", "))
 }
 
 impl Verdict {

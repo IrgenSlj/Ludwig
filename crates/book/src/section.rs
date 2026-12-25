@@ -8,6 +8,7 @@
 //! that are hidden. All three are one thing, a view (V155): its plane is where it is looked at from and where it cuts, and
 //! [`Shows`] says what of the solids is drawn.
 
+use crate::card::joined;
 use crate::frame::Frame;
 use crate::inspect::Short;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
@@ -158,7 +159,7 @@ pub(crate) fn is_fill(item: &Item) -> bool {
 /// What the ids of an elevation's line begin with: whether it is hidden, its part and place, and its faces. A line that goes
 /// from seen to hidden is another one, as it is drawn in another way.
 pub(crate) fn line_id(l: &Line) -> String {
-    format!("{}{}/{}/{}", if l.hidden { HIDDEN } else { SEEN }, l.part.0, l.place.0, l.faces.join("+"))
+    format!("{}{}/{}/{}", if l.hidden { HIDDEN } else { SEEN }, l.part.0, l.place.0, joined(&l.faces, "+"))
 }
 
 names!(Seen { Plan: "plan", Section: "section", Elevation: "elevation" });

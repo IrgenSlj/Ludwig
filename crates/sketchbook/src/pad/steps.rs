@@ -4,6 +4,7 @@
 
 use super::call::{Ran, Request};
 use super::{Pad, PadError};
+use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
 use ludwig_book::model::{Book, SheetId};
@@ -56,7 +57,7 @@ impl Steps {
     /// Its rows, for the line that a person reads: `rectangle, extrude`.
     pub fn rows(&self) -> String {
         let all: Vec<&str> = std::iter::once(&*self.first.id).chain(self.then.iter().map(|s| &*s.id)).collect();
-        all.join(", ")
+        joined(&all, ", ")
     }
 }
 
