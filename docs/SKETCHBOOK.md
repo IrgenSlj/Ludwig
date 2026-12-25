@@ -116,7 +116,7 @@ Outside the two crates:
     Ludwig command-icon pen: sketched filled outlines, colour by kind of action, filled arrowheads, solid dots.
     Each icon is fitted to its face: the smallest circle round its ink reaches 0.80 of a round key's radius (0.92
     of a square tile's half side), and the pen is a fixed share of the face, so every key draws the same line.
-    `keyIcon(id)` fills a key (`svg.fit`, sized in `index.html`); `icon(id, px)` is for panel rows.
+    `keyIcon(id)` fills a key (`svg.fit`, sized in `pad.css`); `icon(id, px)` is for panel rows.
     `--sheet OUT.svg` writes the review sheet of both fits. A tool that is also a Ludwig command (pan, polyline,
     delete, undo, zoom fit, import, export) uses that command's drawing and seed.
   - `app.js` wires them together and keeps the book and the settings record (`ludwig.prefs/1`) in browser storage.

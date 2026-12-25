@@ -6,7 +6,7 @@ import { extname } from 'node:path';
 import { launch } from '../browser.mjs';
 import { check } from './common.mjs';
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const files = new URL('../../apps/pad/', import.meta.url);
 
 /** Serves the page's own files and starts a browser: `url(program)`, `browser`, `asked` (every file so far), `close()`.

@@ -183,6 +183,7 @@ fn media(name: &str) -> Option<&'static str> {
     }
     match name.rsplit_once('.')?.1 {
         "html" => Some("text/html; charset=utf-8"),
+        "css" => Some("text/css; charset=utf-8"),
         "js" => Some("text/javascript; charset=utf-8"),
         "wasm" => Some("application/wasm"),
         _ => None,

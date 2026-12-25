@@ -1,0 +1,414 @@
+/* The rail floats over the canvas. Rounded square keys reveal their faces on hover and selection. */
+:root{--paper:#F6F5F1;--rule:#D8D6CF;--ink:#1E2026;--graphite:#5B6068;--muted:#80848B;--focus:#3266C4;--latch:#E9A93A;
+  --k:calc(clamp(42px,7.4vh,56px)*.85);--s:calc(var(--k)*.76);--m:calc(var(--k)*1.18);--rim:1.25px;--gap:9px;--key-corner:15.3%;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .12 0 0 0 0 .12 0 0 0 0 .14 .8 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23g)'/%3E%3C/svg%3E")}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#plot{display:none}
+/* The mark at 0,0,0 of the modelling space (PLAN M2). It lies over the drawing, not in it: no file or print has it. */
+#origin{position:fixed;left:-16px;top:-16px;width:32px;height:32px;pointer-events:none;display:none;fill:none;stroke:var(--ink);stroke-width:1.4}
+#origin.on{display:block}
+/* The parts of Ludwig's window (windows.js). The drawing worked on keeps the whole canvas; the other drawings and what takes
+   the pointer of each 3D view lie over it, then one canvas that paints every 3D view on the plan's own white, and then the
+   lines between the parts and the key with each view's name. */
+#parts :is(canvas,.eye){position:fixed;display:block;touch-action:none}
+#parts canvas{cursor:pointer}
+#parts .eye{cursor:grab;background:#FBFCFE}
+#parts .eye:active{cursor:grabbing}
+#parts .eye .frame{position:absolute;box-sizing:border-box;border:1px solid #3266C4;pointer-events:none}
+.live{position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FBFCFE}
+.live[hidden]{display:none}
+.live.on{background:#1B1C1E}
+.live video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.live p{margin:0;padding:0 24px;max-width:34em;text-align:center;color:var(--graphite)}
+.live-keys{display:flex;gap:4px;position:relative}
+.live-keys button{min-height:34px;padding:0 14px;border:0;font-size:13px;cursor:pointer;border-radius:999px;background:var(--ink);color:#FDFCF8}
+.live.on .live-keys{position:absolute;bottom:14px;padding:4px;border-radius:999px;background:#000A;opacity:0;transition:opacity .2s}
+.live.on:is(:hover,:focus-within) .live-keys{opacity:1}
+@media (hover:none){.live.on .live-keys{opacity:1}}
+#solid{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+/* With no drawing in sight every key and field that works on one is out of sight too. It waits behind at its own size, so it is where it was on the way back. */
+body.solid :is(#pad,#origin,#screen-view,#bar,#hint:not(.solids),#note,.flat){visibility:hidden}
+body.solid #values{display:none}
+.edge{position:fixed;z-index:1;touch-action:none}
+.edge::before{content:"";position:absolute;background:#B9B6AC}
+.edge::after{content:"";position:absolute}
+.edge.x{cursor:col-resize}
+.edge.x::before{left:-.5px;width:1px;height:100%}
+.edge.x::after{left:-6px;width:12px;height:100%}
+.edge.y{cursor:row-resize}
+.edge.y::before{top:-.5px;height:1px;width:100%}
+.edge.y::after{top:-6px;height:12px;width:100%}
+.edge.both{cursor:move}
+.edge.both::before{left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;opacity:0}
+.edge.both::after{left:-9px;top:-9px;width:18px;height:18px}
+.edge:hover::before{background:var(--ink);opacity:1}
+.view-key{position:fixed;margin:calc(12px + var(--m)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:#F7F6F2D9;color:var(--ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+.view-key:hover{background:#ECEAE3}
+.view-key.worked{background:var(--ink);color:#FDFCF8}
+#views{gap:6px;max-width:min(520px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto}
+#views [role=group]{display:flex;flex-wrap:wrap;gap:2px;align-items:center;padding-left:62px;position:relative;min-height:30px}
+#views .label{position:absolute;left:4px;top:6px}
+#views button{min-height:30px;padding:0 9px;border-radius:999px;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis}
+#views button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
+#views .does{color:var(--graphite)}
+#views .shape svg{fill:none;stroke:currentColor;stroke-width:1.4}
+#views .shape:not([data-shape]){gap:5px}
+#view-sets{width:292px;max-height:calc(100vh - 16px);overflow:auto}
+.view-set{display:flex;align-items:center;gap:4px}
+.view-set button:first-child{flex:1;justify-content:flex-start;min-width:0;padding:4px 6px}
+.view-set button[aria-pressed=true]:first-child{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.view-set span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.view-set .offer{font-size:12px;color:var(--ink);white-space:nowrap}
+.view-set .offer[aria-pressed=false]{color:var(--muted)}
+#view-sets svg{fill:none;stroke:currentColor;stroke-width:1.4;flex:none}
+.view-plan{position:relative;background:#fff;box-shadow:inset 0 0 0 1px var(--rule)}
+.view-plan div{position:absolute;display:grid;grid-template-columns:minmax(0,max-content);place-content:center;padding:4px;box-shadow:inset 0 0 0 .5px var(--graphite)}
+.view-plan select{max-width:100%;font:inherit;font-size:12px;padding:3px;border:1px solid var(--rule);border-radius:6px;background:var(--paper);color:var(--ink)}
+#views input{width:11em;height:30px;font:inherit;padding:3px 10px;border:1px solid var(--rule);border-radius:999px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
+#solid-facts{position:fixed;left:calc(28px + var(--m));right:14px;bottom:12px;max-height:40vh;overflow:auto;font-size:12px;color:var(--graphite);pointer-events:none}
+#solid-facts ul{list-style:none;margin:0;padding:0}
+#solid-facts li+li,#solid-facts p{margin:6px 0 0}
+#solid-facts b{color:var(--ink);font-weight:600}
+#solid-facts span{display:block}
+#solid-facts .bad{color:#A6321A}
+#solid-facts .tone{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
+#solid-facts .tone i{width:10px;height:10px;border-radius:50%}
+@media print{
+  @page{margin:8mm}
+  html,body{margin:0;height:auto;overflow:visible;background:#fff}
+  body>:not(#plot){display:none!important}
+  #plot{display:block;width:100vw;height:100vh;object-fit:contain;break-inside:avoid;print-color-adjust:exact}
+}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* The rail: the file key, the tools and what the tool draws with; on a short window they wrap into a second column.
+   The foot under it is one block that never wraps: undo, redo, the layers and the zoom, and the close key under
+   them when a host opened the pad. */
+#rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 4*(var(--s) + var(--gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--gap) 12px;z-index:2;pointer-events:none}
+#rail>*,#rail>*>*{pointer-events:auto}
+#tools{display:contents}
+/* The value keys are one block under the last tool key, always (B22); on a short window they move to the next column
+   together, never one alone. */
+#values{display:flex;flex-direction:column;align-items:center;gap:var(--gap);order:1000}
+#rail>#values{pointer-events:none}
+/* In a column of their own they begin under the switch of the modes, which stays where it is. */
+#rail>#values.under{margin-top:calc(var(--m) + var(--gap))}
+#rail .gap{flex:none;height:3px;pointer-events:none;order:999}
+#foot{position:fixed;left:12px;bottom:12px;width:var(--m);display:flex;flex-direction:column;align-items:center;gap:var(--gap);z-index:2;pointer-events:none}
+#foot>*{pointer-events:auto}
+/* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
+body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch),body.rest-line :is(#line-key,#ai-key:not(.waits)){opacity:0;pointer-events:none;
+  transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
+/* While the page opens on the mark alone, what stands beside the keys waits too. */
+.view-key,#agent-at,#hint,#bar{transition:opacity .18s ease-out}
+body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opacity:0}
+.key{--f1:#FCFBF7;--f2:#E3E0D6;position:relative;flex:none;display:grid;place-items:center;width:var(--k);height:var(--k);padding:0;border:0;border-radius:var(--key-corner);cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;color:var(--ink);
+  background:transparent;transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .18s ease-out}
+.key.s{width:var(--s);height:var(--s)}
+.key:is(:hover,:focus-visible,:active,.hot,[aria-pressed=true]){
+  background:linear-gradient(150deg,color-mix(in oklab,var(--f1) 70%,white),color-mix(in oklab,var(--f2) 70%,white));
+  box-shadow:0 0 0 1px #22242a}
+.key::before{content:"";position:absolute;inset:0;border-radius:inherit;border:var(--rim) solid #fff;pointer-events:none;opacity:0}
+.key:is(:hover,:focus-visible,:active,.hot,[aria-pressed=true])::before{opacity:1}
+.key:active,.key.hot,.key[aria-pressed=true]{
+  box-shadow:inset 0 0 0 calc(var(--rim) + 1.65px) #22242a}
+.key:disabled{cursor:default;opacity:.45}
+.key svg{pointer-events:none}
+.key svg.fit{width:calc(var(--k) - 2*var(--rim));height:calc(var(--k) - 2*var(--rim))}
+.key.s svg.fit{width:calc(var(--s) - 2*var(--rim));height:calc(var(--s) - 2*var(--rim))}
+/* Group washes: bright but soft, one hue per kind of work; a group's id is its mode's (ludwig_ops::modes).
+   Paper and Issue keep the cream of the values. */
+.key:is([data-hue=select],[data-hue=lines],[data-hue=shapes],[data-hue=view]){--f1:#E1EAFBE6;--f2:#A9C2F0E6}
+.key[data-hue=draw]{--f1:#FDEFCCE6;--f2:#F2C673E6}
+.key:is([data-hue=erase],[data-hue=modify],[data-hue=transform],[data-hue=edges]){--f1:#FBE2EEE6;--f2:#E8A3C4E6}
+.key:is([data-hue=instruments],[data-hue=guides],[data-hue=dimension],[data-hue=area]){--f1:#D9F3EFE6;--f2:#8FD4CBE6}
+.key:is([data-hue=hatch],[data-hue=collage],[data-hue=light],[data-hue=type]){--f1:#FDE2D7E6;--f2:#F0A88EE6}
+.key:is([data-hue=notes],[data-hue=annotate]){--f1:#E3F3DAE6;--f2:#A8D794E6}
+.key[data-hue=solids]{--f1:#E9E3FBE6;--f2:#BBA9EDE6}
+/* A colour key uses its swatch as the icon. */
+.key.swatch{--f1:color-mix(in oklab,var(--c) 78%,white);--f2:color-mix(in oklab,var(--c) 92%,black)}
+.key.swatch::after{content:"";position:absolute;inset:24%;border-radius:27%;background:var(--c);box-shadow:0 0 0 1px #22242a50;pointer-events:none}
+.key.swatch.own::after{outline:1.5px dashed #fff;outline-offset:-3px}
+.key.any{--f1:#FCFBF7;--f2:#E3E0D6}
+.key.any b{font:500 20px/1 system-ui;color:var(--graphite)}
+.key.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border-radius:inherit}
+.key .read{font:600 11px/1 ui-rounded,system-ui,sans-serif;letter-spacing:-.01em;color:var(--graphite);pointer-events:none}
+/* The opacity key: a dab of the ink at that opacity over a light check, its percent on top. */
+.key .dab{position:absolute;inset:calc(var(--rim) + 6px);border-radius:50%;pointer-events:none;background:var(--c,var(--ink))}
+.key .dab+.read{position:relative;padding:1px 3px;border-radius:4px;background:#FDFCF8D0}
+/* The outline key (H10): a ring in the outline's colour, struck through for none; the swap key under it is small. */
+.key.outline::after{content:"";position:absolute;inset:calc(var(--rim) + 5px);border-radius:50%;border:4px solid var(--c);pointer-events:none}
+.key.outline.none::after{border:1.5px solid var(--graphite);background:linear-gradient(135deg,transparent calc(50% - 1px),#B5462F calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px))}
+.key.swap{--s:28px;margin-top:calc(-1*var(--gap) + 2px)}
+.key.swap svg.fit{width:20px;height:20px}
+/* The values at the pointer (C7): the value keys float beside it, out of the rail, until they are sent back. */
+#values.near{position:fixed;z-index:3}
+.key.latched{animation:latched 1.6s ease-in-out infinite}
+/* An instrument out on the desk: a small lit jewel on its group's key. */
+.key.out::after{content:"";position:absolute;right:3%;top:3%;width:18%;height:18%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle at 40% 35%,#fff 0 18%,#8FD4CB 45%,#3E8F86 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 1px 2px rgba(30,32,38,.35)}
+@keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--rim) + 1.5px) color-mix(in oklab,var(--latch) 45%,var(--ink))}}
+.key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
+.key .name kbd{margin-left:7px;font:inherit;color:var(--muted)}
+@media (pointer:coarse){.key .name kbd{display:none}}
+.key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
+/* Touch browsers can leave :hover on the last tap. Keep the pressed and keyboard states on a touch-only screen. */
+@media (hover:none){
+  .key:hover:not(:is(:focus-visible,:active,.hot,[aria-pressed=true])){background:transparent;box-shadow:none}
+  .key:hover:not(:is(:focus-visible,:active,.hot,[aria-pressed=true]))::before,
+  .key:hover:not(:is(:focus-visible,:active,.hot,[aria-pressed=true])) .name{opacity:0}
+}
+/* A key's choices, beside the rail. */
+#column{position:fixed;display:none;flex-direction:column;gap:var(--gap);z-index:3}
+/* The mode switch beside the mark (board "Modes", option B): one switch, a word per mode; the inked thumb slides to the
+   chosen one. It shows only with two modes or more. */
+#modes{--h:calc(var(--k)*.72);--p:2.4px;position:fixed;top:calc(12px + (var(--m) - var(--h))/2);left:calc(24px + var(--m));
+  display:grid;grid-auto-flow:column;grid-auto-columns:1fr;height:var(--h);padding:var(--p);box-sizing:border-box;
+  border:1.25px solid #2A2C31;border-radius:calc(var(--h)/2);background:linear-gradient(150deg,#FCFBF7,#E3E0D6);z-index:2;
+  transition:opacity .18s ease-out}
+#modes[hidden]{display:none}
+#modes .thumb{position:absolute;top:var(--p);bottom:var(--p);left:var(--p);width:calc((100% - 2*var(--p))/var(--n));
+  border-radius:calc(var(--h)/2);background:var(--ink);transform:translateX(calc(var(--i)*100%));transition:transform .18s ease-out}
+#modes button{position:relative;padding:0 14px;border:0;background:none;color:var(--ink);font-size:14px;cursor:pointer;transition:color .18s ease-out}
+#modes button[aria-pressed=true]{color:#FDFCF8;font-weight:700;cursor:default}
+#modes button{max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#modes .more{position:absolute;left:calc(100% + 5px);top:0;bottom:0;display:grid}
+#modes .more[hidden]{display:none}
+#modes .more button{padding:0 8px;color:var(--graphite)}
+#mode-sets{width:min(460px,calc(100vw - 28px));max-height:calc(100vh - 32px - var(--m));overflow:auto}
+.mode-tools{display:flex;flex-wrap:wrap;gap:4px;position:relative;padding-left:70px;min-height:24px}
+.mode-tools .label{position:absolute;left:0;top:4px}
+.mode-tools button{min-height:24px;padding:0 8px;font-size:12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--rule)}
+.mode-tools button[aria-pressed=true]{background:var(--ink);color:#FDFCF8}
+/* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
+body.presenting :is(#rail,#modes,#foot,#close,#launch,#line-key,#ai-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.presenting #rail>.key.mark{pointer-events:auto}
+/* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
+   length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width
+   as it lands. */
+.wheel{position:relative;width:var(--s);height:calc(var(--k)*3.4);touch-action:none;cursor:ns-resize;outline-offset:3px;border-radius:calc(var(--s)/2)}
+.wheel .drum{position:absolute;inset:0;overflow:hidden;-webkit-mask:linear-gradient(#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(#0000,#000 22%,#000 78%,#0000)}
+.wheel .drum::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#C4401F}
+.wheel .out{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;white-space:nowrap;font-size:12px;background:var(--grain) 0 0/96px,#FDFCF8F0;border:1px solid var(--rule);border-radius:999px;pointer-events:none}
+.wheel .out.stacked{flex-direction:column;gap:3px}
+.wheel .out b{font:600 12px/1 ui-rounded,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wheel .wedge{position:absolute;left:0;top:50%;overflow:visible;pointer-events:none;transform:translateY(var(--turn,0));transition:transform .15s ease-out,height .15s ease-out}
+.wheel.turning .wedge{transition:none}
+@media (prefers-reduced-motion:reduce){.wheel .wedge{transition:none}}
+.wheel .sample{flex:none;display:block}
+.wheel .spot{flex:none;min-width:1px;min-height:1px;border-radius:50%;background:var(--c)}
+.wheel .spot.ring{background:none;border:1.5px solid var(--graphite)}
+#column.on{display:flex}
+/* A group previewed by a resting pointer: half size until the pointer comes onto it. */
+#column{transform-origin:left center;transition:transform .12s ease-out}
+#column.peek{transform:scale(.5)}
+@media (prefers-reduced-motion:reduce){#column{transition:none}}
+#column.grid.on{display:grid;grid-template-columns:repeat(2,var(--s))}
+/* The materials (N5a): one row a group, the group's name after it; a key's name shows over it, at its row's end. */
+#column.rows.on{display:grid;grid-template-columns:repeat(4,var(--s)) auto;align-items:center}
+#column .group{grid-column:5;padding-left:6px;font-size:12px;color:var(--muted);white-space:nowrap;pointer-events:none}
+#column.rows .key .name{left:calc(100% + 15px + (3 - var(--col))*(var(--s) + var(--gap)))}
+#column.rows .key:is(:hover,.hot,:focus-visible) .name{z-index:1}
+/* The key's name takes its row's group name's place; a row has at most four keys. */
+#column.rows .key:is(:hover,.hot,:focus-visible) + .group,
+#column.rows .key:is(:hover,.hot,:focus-visible) + .key + .group,
+#column.rows .key:is(:hover,.hot,:focus-visible) + .key + .key + .group,
+#column.rows .key:is(:hover,.hot,:focus-visible) + .key + .key + .key + .group{visibility:hidden}
+/* Panels: the file, the settings, the layers and the screen size. */
+.panel{position:fixed;display:none;flex-direction:column;gap:8px;padding:10px;font-size:13px;z-index:5;
+  background:var(--grain) 0 0/96px 96px,#F7F6F2F2;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  border:1px solid var(--rule);border-radius:14px;box-shadow:0 14px 30px -16px rgba(30,32,38,.5)}
+.panel.on{display:flex}
+.panel button{background:none;border:0;border-radius:8px;padding:5px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.panel button:hover{background:rgba(30,32,38,.06)}
+.panel button:disabled{opacity:.3;cursor:default;background:none}
+#play{right:calc(var(--k) + 24px);bottom:calc(18px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 2*var(--k) - 48px));gap:6px}
+#play .line{display:flex;justify-content:space-between;gap:12px}
+#play .count,#play .said{color:var(--graphite)}
+#play .said{height:2lh;overflow:hidden}
+#play progress{width:100%;height:3px;border:0;appearance:none;background:var(--rule)}
+#play progress::-webkit-progress-bar{background:var(--rule)}
+#play progress::-webkit-progress-value{background:var(--ink)}
+#play progress::-moz-progress-bar{background:var(--ink)}
+body.presenting #play{display:none}
+.panel .row{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.panel .row button{background:rgba(255,255,255,.6);box-shadow:inset 0 0 0 1px var(--rule)}
+.panel .row button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.instrument-size input{width:5.5em;font:inherit}
+.instrument-size[hidden]{display:none}
+.panel .label{color:var(--muted);font-size:12px}
+.panel textarea{font:12px ui-monospace,monospace;resize:vertical;padding:6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink);-webkit-user-select:text;user-select:text}
+.panel .note{margin:0;font-size:12px;color:var(--muted)}
+#file{width:330px}
+#settings{width:260px}
+.panel hr{width:100%;margin:2px 0;border:0;border-top:1px solid var(--rule)}
+/* The file key: a size up from a group's, the mark filling most of it. */
+.key.mark{width:var(--m);height:var(--m)}
+.key.mark svg{width:80%;height:80%}
+/* The close key a host gives the pad, and Ludwig's launch key: the very bottom, under the foot; the foot and the rail
+   end above it. */
+:is(#close,#launch){position:fixed;left:calc(12px + (var(--m) - var(--s))/2);bottom:12px;z-index:2}
+/* The pad in front of Ludwig: a frame over the whole window, kept, hidden, while Ludwig is in front. */
+#front{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;visibility:hidden}
+#front.on{visibility:visible}
+body.hosted #foot{bottom:calc(12px + var(--s) + var(--gap))}
+body.hosted #rail{bottom:calc(12px + 5*(var(--s) + var(--gap)))}
+/* The command line (line.js): its key at the bottom right and its window beside it; over it on a narrow screen. With a
+   tool in hand what it wants and what can be set of it stand under the log, which gives them the room down to two lines;
+   then the window grows (line.js keeps --line at its height). */
+body{--line:172px}
+#line-key{position:fixed;right:12px;bottom:12px;z-index:2}
+#line{right:calc(12px + var(--s) + var(--gap));bottom:12px;width:min(420px,calc(100vw - 48px - var(--m) - var(--s)));min-height:172px;box-sizing:border-box;gap:4px;font-size:12.5px;line-height:18px}
+#line .log{flex:1 1 36px;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;mask-image:linear-gradient(transparent,#000 12px);color:var(--graphite);-webkit-user-select:text;user-select:text}
+#line .log p{margin:0;overflow-wrap:anywhere}
+#line .log p:first-child{margin-top:auto}
+#line .log .typed{color:var(--muted)}
+#line .log .typed::before{content:"› "}
+#line .wants{color:var(--graphite);padding-top:4px;border-top:1px solid var(--rule)}
+#line :is(.wants,.options):empty{display:none}
+#line .options{display:flex;flex-wrap:wrap;gap:4px}
+#line .options button{gap:0;border:1px solid var(--rule);border-radius:999px;background:var(--paper);padding:0 8px;font:inherit;line-height:20px;color:var(--ink)}
+#line .options button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+#line .options u{text-underline-offset:2px}
+#line .ask{display:flex;align-items:baseline;gap:6px;padding-top:5px;border-top:1px solid var(--rule)}
+#line .now{white-space:nowrap;font-weight:600}
+#line input{flex:1;min-width:0;padding:0;border:0;outline:0;background:none;font:inherit;color:var(--ink);-webkit-user-select:text;user-select:text}
+@media (max-width:640px){#line{right:12px;left:calc(24px + var(--m));bottom:calc(12px + var(--s) + var(--gap));width:auto}}
+/* The AI window (agent.js): its key over the line's (beside it on a narrow screen), and beside the keys a quarter of the screen, from under the view's key
+   down to the line. What is proposed is in the colour the drawing shows it in. On a narrow screen it has the whole width. */
+#ai-key{position:fixed;right:12px;bottom:12px;z-index:2}
+body.has-line #ai-key{bottom:calc(12px + var(--s) + var(--gap))}
+#ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--agent);box-shadow:0 0 0 2px var(--paper)}
+#agent{right:calc(12px + var(--s) + var(--gap));top:calc(12px + var(--m));bottom:12px;width:clamp(264px,25vw,420px);overflow:auto;box-sizing:border-box}
+body.line-open #agent{bottom:calc(12px + var(--line) + var(--gap))}
+/* Where the agent is while the window stays on another sheet: under the view's name, over the AI window, and beside both
+   columns of the rail. */
+#agent-at{position:fixed;right:14px;top:calc(12px + var(--m)/2 + 22px);max-width:calc(100vw - 46px - var(--m) - var(--k));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--ink);color:#FDFCF8;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+#agent-at::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--agent)}
+body:has(#agent-at:not([hidden])) #agent{top:calc(12px + var(--m)/2 + 58px)}
+@media (max-width:640px){
+  body:has(#agent.on) :is(#tools,#values){visibility:hidden}
+  body.has-line #ai-key{right:calc(12px + var(--s) + var(--gap));bottom:12px}
+  #agent{right:12px;left:12px;width:auto;bottom:calc(12px + var(--s) + var(--gap))}
+  body.line-open #agent{bottom:calc(12px + var(--line) + var(--s) + 2*var(--gap))}
+}
+#agent :is(.tabs,.proposed){display:flex;flex-direction:column;gap:8px}
+#agent .proposed:empty{display:none}
+#agent .talk{flex:1 1 60px;min-height:60px;overflow:auto;display:flex;flex-direction:column;gap:8px;-webkit-user-select:text;user-select:text}
+#agent .talk p{margin:0;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+#agent .talk .typed{align-self:flex-end;max-width:88%;padding:5px 9px;border-radius:10px;background:rgba(30,32,38,.07)}
+#agent .talk .waits{color:var(--muted)}
+#agent .write{flex-wrap:nowrap;align-items:flex-end}
+#agent .write textarea{flex:1;min-width:0;font:inherit;resize:none}
+#agent .asks{margin:0;padding-left:8px;border-left:3px solid var(--agent);line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#agent .row input{flex:1 1 120px}
+#agent .row button{padding:5px 12px}
+#agent .ask button{padding:5px 8px}
+#agent .row .yes{background:var(--agent);color:#fff;box-shadow:none}
+#agent input{min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
+#agent summary{cursor:pointer;color:var(--muted);font-size:12px}
+#agent ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+#agent li{overflow-wrap:anywhere;line-height:1.35}
+#agent small{display:block;color:var(--muted);font-size:12px}
+#layers{width:352px}
+#layers .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
+#layers .section{font-size:12px;color:var(--muted)}
+#layers .section~.list{max-height:26vh}
+.panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--ink)}
+/* A pop-up window (popup.js): head, then rows; it sits beside the panel that opened it. */
+.popup{width:292px;z-index:6}
+.popup .field select{flex:1;min-width:0;font:inherit;color:var(--ink)}
+#part-about{right:14px;bottom:12px;width:250px;max-height:60vh;overflow:auto}
+body.presenting #part-about{display:none}
+.popup .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px -2px 0 2px}
+.popup .title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.popup .body{display:flex;flex-direction:column;gap:8px}
+.popup .row{gap:5px}
+.popup .slider{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.popup .slider input{flex:1;accent-color:var(--graphite)}
+.popup .field{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+.popup .field span{width:62px}
+.popup .field input{flex:1;min-width:0;font:inherit;color:var(--ink);padding:3px 6px;border:1px solid var(--rule);border-radius:6px;background:#fff}
+.popup .asks{display:flex;flex-direction:column;gap:5px;max-height:30vh;overflow:auto}
+.popup .actions{border-top:1px solid var(--rule);padding-top:8px}
+.popup .actions .danger{margin-left:auto}
+.panel .row .stock{width:26px;height:26px;padding:0;border-radius:var(--key-corner);background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+.panel .row .stock[aria-pressed=true]{background:var(--grain) 0 0/48px 48px,var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22),0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)}
+#calibrate{max-width:calc(100vw - 100px)}
+#calibrate .card{flex:none;border:1.5px dashed var(--ink);border-radius:calc(var(--mm)*3.18);background:rgba(255,255,255,.35)}
+#calibrate input[type=range]{flex:1;min-width:120px;accent-color:var(--graphite)}
+#calibrate .ruler{position:relative;width:calc(var(--mm)*50);height:12px;margin:2px 0 14px;border-bottom:1px solid var(--ink);
+  background:repeating-linear-gradient(90deg,var(--ink) 0 1px,transparent 1px calc(var(--mm)*10)) 0 0/calc(var(--mm)*50 + 1px) 100% no-repeat}
+#calibrate .ruler span{position:absolute;left:0;top:14px;font-size:11px;color:var(--muted)}
+/* The scale bar: equal parts of a round length, at the foot beside the rail. */
+#bar{position:fixed;bottom:calc(16px + var(--part-below,0px));display:none;align-items:center;gap:8px;padding:5px 10px;font-size:11px;color:var(--graphite);pointer-events:none;z-index:1;
+  background:var(--grain) 0 0/96px,#FDFCF8D9;border:1px solid var(--rule);border-radius:999px}
+#bar.on{display:flex}
+/* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
+body:has(#column.on) #bar{visibility:hidden}
+#bar rect{fill:#FDFCF8;stroke:var(--ink);stroke-width:1}
+#bar rect.dark{fill:var(--ink)}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
+.sheet.layer{grid-template-columns:minmax(0,1fr) 56px repeat(2,28px) auto}
+.sheet .look{display:flex;align-items:center;gap:2px;font-size:12px}
+.sheet .holds{flex:none;width:6px;height:6px;margin-left:6px;border-radius:50%;background:var(--ink)}
+.panel .row .line{width:44px;height:28px;padding:2px 5px}
+.panel .row .line svg{width:100%;height:100%}
+.panel .row .line[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.popup .row .label{min-width:44px}
+.popup .row .ink{width:14px;height:14px;border-radius:50%;background:var(--c,conic-gradient(#C0392B,#D4A017,#2E8B57,#2F6FB0,#C0392B));box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+/* While a touch on the page is asked for (sheet.js). */
+#touch{position:fixed;inset:0;z-index:4;cursor:crosshair}
+/* The windows make way for the press that is asked for. */
+body:has(#touch) :is(#layers,.popup){opacity:.15;pointer-events:none}
+.panel .row .stock.own{outline:1.5px dashed #fff;outline-offset:-4px}
+.sheet .fade{width:56px;margin:0 2px;accent-color:var(--graphite)}
+.sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--graphite)}
+.sheet.on{background:rgba(255,255,255,.65);box-shadow:inset 0 0 0 1px var(--rule)}
+.sheet .name{justify-content:flex-start;min-width:0;padding:4px 6px}
+.sheet .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet.hidden .name{opacity:.5}
+.sheet input:is([type=text],[type=number]){min-width:0;font:inherit;padding:3px 6px;border:1px solid var(--ink);border-radius:6px;background:#fff;-webkit-user-select:text;user-select:text}
+.screen-layer{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 6px;padding:5px 8px;border-block-start:1px solid var(--rule)}
+.screen-status{display:block;color:var(--graphite);padding:3px 8px 0}
+.panel .row .screen-share.sharing{background:#1E2026;color:white;box-shadow:none}
+#screen-stop{position:fixed;top:10px;right:10px;z-index:5;padding:4px 10px;border:0;border-radius:8px;
+  color:#fff;background:#1E2026;font-size:12px;cursor:pointer}
+.panel button.ib{position:relative;width:28px;height:28px;padding:0;justify-content:center;border-radius:var(--key-corner)}
+.ib[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+.ib.off svg{opacity:.4}
+.ib.off::after{content:"";position:absolute;left:6px;right:6px;top:50%;height:1.5px;background:var(--ink);transform:rotate(-40deg)}
+/* What the tool holds, beside its key; why a change was refused, at the top. */
+#hint{position:fixed;display:none;align-items:center;gap:7px;padding:4px 11px;font-size:12px;color:var(--graphite);white-space:nowrap;pointer-events:none;z-index:2;
+  background:var(--grain) 0 0/96px,#FDFCF8EE;border:1px solid var(--rule);border-radius:999px}
+#hint.on{display:flex}
+#taps{display:contents}
+/* A finger's screen may be narrow: the words wrap, and the keys are large enough to tap. */
+@media (pointer:coarse){#hint{flex-wrap:wrap;white-space:normal;max-width:calc(100vw - var(--k) - 48px);border-radius:16px}
+  #hint button{padding:7px 12px!important}}
+body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
+:is(#tool-mode,#taps button){border:1px solid var(--rule);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;padding:2px 7px;cursor:pointer}
+#tool-mode[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--ink)}
+#hint.numeric-tool{flex-wrap:wrap;white-space:normal;max-width:min(330px,calc(100vw - var(--k) - 48px));border-radius:12px}
+#hint .number{display:flex;align-items:baseline;gap:5px}
+#hint .number[hidden]{display:none}
+#hint .number input{pointer-events:auto;font:inherit;width:5em;padding:2px 6px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);background:var(--paper);user-select:text}
+#hint .number input:invalid{border-color:var(--latch)}
+#copy-fields{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;pointer-events:auto}
+#copy-fields[hidden]{display:none}
+#copy-fields :is(input,select){font:inherit;padding:2px 6px;border:1px solid var(--rule);border-radius:6px;color:var(--ink);background:var(--paper);user-select:text}
+#copy-fields input{width:5em;margin-left:5px}
+.family{border-collapse:collapse;font-size:12px;color:var(--muted)}
+.family td{padding:1px 6px 1px 0}
+.family input{width:5.5em;font:inherit;color:var(--ink);padding:3px 6px;border:1px solid var(--rule);border-radius:6px;background:#fff}
+#hint.latched::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--latch)}
+#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:6px 14px;background:var(--ink);color:var(--paper);border-radius:999px;font-size:13px;opacity:0;transition:opacity .14s;pointer-events:none;z-index:6}
+#toast.on{opacity:1}
+/* The note being typed: a bare field over the note, in the note's type. */
+#note{position:fixed;display:none;margin:0;padding:0;border:0;outline:0;background:transparent;resize:none;overflow:hidden;white-space:pre;color:var(--ink);caret-color:var(--focus);z-index:1;
+  font-family:ui-rounded,system-ui,sans-serif;line-height:1.3;-webkit-user-select:text;user-select:text}
+#note.on{display:block}

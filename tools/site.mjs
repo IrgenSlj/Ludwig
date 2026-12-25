@@ -33,7 +33,7 @@ function app(from, to, files, attrs = '') {
       return `${quote}${file}${v}${quote}`;
     });
     if (f.endsWith('.html')) {
-      text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace('<html', `<html data-build="${build}"${attrs}`);
+      text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace(/href="([\w-]+\.css)"/g, `href="$1${v}"`).replace('<html', `<html data-build="${build}"${attrs}`);
     }
     writeFileSync(`${out}/${to}/${f}`, text);
   }
@@ -44,7 +44,7 @@ function app(from, to, files, attrs = '') {
 rmSync(out, { recursive: true, force: true });
 // One Ludwig (decision "Ludwig is one program"): the root is Ludwig 2D, and the same page gives the pad on
 // `?program=pad`.
-app('apps/pad', '.', (f) => /\.(js|html|wasm|mies)$|-steps\.json$/.test(f), ' data-program="ludwig"');
+app('apps/pad', '.', (f) => /\.(js|css|html|wasm|mies)$|-steps\.json$/.test(f), ' data-program="ludwig"');
 
 // The page can be installed as a program, and then a `.mies` file opens in it with a double click (PLAN O11), in the window that is
 // open. Only the site says so: a page opened by `ludwig draft open` belongs to one file.

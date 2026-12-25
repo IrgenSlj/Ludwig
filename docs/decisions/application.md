@@ -278,7 +278,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
     `#EEF0D6`→`#C3C98A`, change rose `#FBE2EE`→`#E8A3C4`, at the Pad's alpha (`E6`). Values and the foot are
     cream. The Pad's erase group shares change's rose: both alter what exists.
   - The icon keeps the colour of its action (`ops::Tone`); the wash names the group.
-- **One source:** the washes and the key rules live in `apps/pad/index.html`. When Ludwig's client gets its rail,
+- **One source:** the washes and the key rules live in `apps/pad/pad.css`. When Ludwig's client gets its rail,
   both pages load one key stylesheet instead of each holding a copy.
 - **Rejected:** draft 3's square toolbar buttons, ink-filled when on (two looks for one family of programs);
   building sharing solid's lilac (both `Tone::Make`, but a stage preset may show both keys at once).
