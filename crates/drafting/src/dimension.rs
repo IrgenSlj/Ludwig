@@ -196,9 +196,9 @@ fn round(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<(CurveRef, bool)>
     }
 }
 
-/// The straight line whose body a pick is on.
+/// The straight line whose body a pick is on, its middle too: a hand that means the line clicks there.
 fn straight(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<CurveRef> {
-    let On::Nearest { curve, .. } = hit?.on else { return None };
+    let (On::Nearest { curve, .. } | On::Middle { curve }) = hit?.on else { return None };
     let key = curves.key(curve)?;
     matches!(curves.curve(key)?, Curve::Seg(_)).then(|| key.clone())
 }

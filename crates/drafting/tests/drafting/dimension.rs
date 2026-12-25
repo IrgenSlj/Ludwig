@@ -125,6 +125,23 @@ fn a_line_picked_is_measured_from_end_to_end() {
     }
 }
 
+/// The middle is a place of its own, and yet the first click there means the line; to a second pick it is a point.
+#[test]
+fn a_line_clicked_in_its_middle_is_measured_whole() {
+    let mut r = rig(Some(100.0));
+    let (a, b) = (r.at(-150.0, -250.0), r.at(50.0, -250.0));
+    call(&mut r, "line", &format!(r#"{{"refs":[{},{}]}}"#, point(a), point(b))).unwrap();
+    r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+    r.tap(r.at(-50.0, -250.0));
+    r.tap(r.at(-30.0, -200.0));
+    let d = only(&r);
+    assert!(d.a.distance(a) < 1e-9 && d.b.distance(b) < 1e-9, "{d:?}");
+    r.cmd(r#"{"do":"undo"}"#);
+    r.tap(r.at(-200.0, 0.0));
+    r.tap(r.at(-50.0, -250.0));
+    assert!(dimensions(&r).is_empty(), "two points, and its place is still to come");
+}
+
 /// A second pick that lands on something is a second point, as before; so is a typed one.
 #[test]
 fn a_point_on_a_line_and_another_point_measure_between_the_two() {
