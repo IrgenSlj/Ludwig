@@ -7,7 +7,7 @@ import { PanelFrame } from './panelframe.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { hundredths, listed, thickness } from './listed.js';
-import { actions, choose, field, keys, note, reason, typed } from './popup.js';
+import { actions, choose, field, holds, keys, note, reason, typed } from './popup.js';
 import { CHOICES } from './values.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
@@ -17,12 +17,10 @@ const NUMBERS = ['level', 'height', 'run_past'];
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
   constructor(side, send, chosen, seen, why) {
-    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', held: false, used: null, lastly: null, wrong: null, tied: true });
+    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', used: null, lastly: null, wrong: null, tied: true });
     this.el = h('div', { id: 'properties', class: 'popup', role: 'group', 'aria-label': 'Properties of what is chosen' });
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
-    // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
-    this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
-    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
+    holds(this);
     // A field that is left sends what it says, and the rows are built anew before the next one has the focus: it gets it there.
     this.el.addEventListener('blur', (e) => (this.next = this.stops().indexOf(e.relatedTarget)), true);
     this.el.addEventListener('focusin', () => (this.next = -1));

@@ -6,7 +6,7 @@ import { h, esc, rename } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
-import { actions, choose, field, keys, note, reason, typed } from './popup.js';
+import { actions, choose, field, holds, keys, note, reason, typed } from './popup.js';
 
 const TITLE = 'Grid: its lines, the floors and the look';
 const LOOKS = [['dash_dot', 'Centre'], ['solid', 'Solid']];
@@ -28,9 +28,8 @@ export class GridWindow {
     document.body.append(this.el);
     this.frame = new PanelFrame(side, this.el, { id: 'grid', name: 'Grid', sign: keyIcon('grid'), key: this.key, toggle: () => this.toggle(), way: 'left' });
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
-    // A press ends with its release: rows built anew in between, as a field is left, would lose it. The next field has the focus after that.
-    this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
-    for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
+    // The next field has the focus after the rows are built anew.
+    holds(this);
     this.el.addEventListener('blur', (e) => (this.next = this.stops().indexOf(e.relatedTarget)), true);
     this.el.addEventListener('focusin', () => (this.next = -1));
   }

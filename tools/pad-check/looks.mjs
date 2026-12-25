@@ -84,6 +84,16 @@ try {
   await press(tab, '#views [aria-label=Colours] button', 'Material');
   await until(tab, facts, (t) => /^\S*[Cc]oncrete/.test(t), 'looks: then by material');
 
+  // The rows are built anew after a release, but not under a press that has begun by then: that one would be lost.
+  const quick = () => {
+    const at = (name) => [...document.querySelectorAll('#views [aria-label=Colours] button')].find((b) => b.textContent === name);
+    const does = (el, kind) => el.dispatchEvent(new PointerEvent(kind, { bubbles: true }));
+    const next = at('Layer');
+    does(at('Material'), 'pointerdown'), does(at('Material'), 'pointerup'), does(next, 'pointerdown');
+    return new Promise((r) => setTimeout(() => (r(next.isConnected), does(window, 'pointerup')), 60));
+  };
+  check(await on(tab, quick), 'looks: a press that comes right after another keeps its key');
+
   // A kept view keeps its look, and a look of another kind is no longer the kept view.
   await press(tab, '#views .keep');
   await tab.type('Coloured');
@@ -96,6 +106,7 @@ try {
   await until(tab, () => window.pad.solids.eye.dress.style, (s) => s === 'element', 'looks: which comes back as it was kept');
   await press(tab, '#views [aria-label=From] button', 'Front');
   await press(tab, '#views [aria-label=Look] button', 'Lines');
+  await until(tab, () => Boolean(document.querySelector('#views [aria-label=Colours]')), (is) => !is, 'looks: the row of colours goes with the look');
   // What is drawn on the plan stands on the ground among the solids, in every look, and the window keeps it.
   await on(tab, call, 'line', { refs: [[-3000, -2000], [7000, 5000]] });
   await until(tab, () => window.pad.solids.stale, (stale) => !stale, 'looks: 3D follows the line');

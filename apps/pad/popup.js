@@ -6,6 +6,19 @@
 import { h, esc, onPressOutside, word } from './dom.js';
 import { icon } from './icons.js';
 
+/** A press on a key ends with its release: rows built anew in between, as a field is left, would lose it. So `held` of a window
+ * says that a key is down, and the window fills itself again after the release, unless the next press has begun by then. */
+export function holds(win) {
+  win.held = false;
+  win.el.addEventListener('pointerdown', (e) => (win.held = e.target.closest('button') && e));
+  for (const end of ['pointerup', 'pointercancel']) {
+    window.addEventListener(end, () => {
+      const press = win.held;
+      if (press) setTimeout(() => (win.held && win.held !== press) || ((win.held = false), win.fill()));
+    });
+  }
+}
+
 export class Popup {
   constructor(id, label) {
     this.el = h('div', { id, class: 'panel popup', role: 'dialog', 'aria-label': label });
@@ -20,12 +33,7 @@ export class Popup {
       e.stopPropagation();
       if (!e.defaultPrevented) this.close(); // a field puts back what it was first
     });
-    // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
-    this.held = false;
-    this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
-    for (const end of ['pointerup', 'pointercancel']) {
-      window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
-    }
+    holds(this);
     this.el.addEventListener('lists', () => this.at && this.place());
     document.body.append(this.el);
     this.at = null;

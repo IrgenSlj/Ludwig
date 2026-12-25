@@ -67,7 +67,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddPrint", Sheet("id: 'print_look'"), "print_look"),
     ("SetPrint", Sheet("set({ rest: value })"), "print_look"),
     ("DeletePrint", Sheet("set({ look, remove: true })"), "print_look"),
-    ("AddEye", Views("'Keep view'"), "view"),
+    ("AddEye", Views("stand: windows.solids.stands()"), "view"),
     ("SetEye", Views("windows.row({ kept: name, name: to })"), "view"),
     ("DeleteEye", Views("windows.row({ kept: name, remove: true })"), "view"),
     ("AddLevel", Not("X14: with the floors that levels name"), "level"),
