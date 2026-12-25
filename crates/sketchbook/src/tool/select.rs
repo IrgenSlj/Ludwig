@@ -59,6 +59,8 @@ pub struct Select {
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
     gathers: bool,
+    /// What was picked before each pick for that command, for undo.
+    before: Vec<Vec<ItemId>>,
 }
 
 /// What a tap at `p` can pick.
@@ -300,6 +302,7 @@ impl Tool for Select {
             }
             Event::End { p, .. } => {
                 let shift = p.mods.shift || self.gathers();
+                let was = self.gathers().then(|| self.selected.clone());
                 match self.grip.take() {
                     Some(Grip::Move { from, moved: true, copy, along, .. }) => {
                         let d = if shift { held(p.at - from) } else { p.at - from };
@@ -330,6 +333,7 @@ impl Tool for Select {
                     }
                     None => {}
                 }
+                self.before.extend(was.filter(|was| *was != self.selected));
                 self.show(cx)
             }
             Event::Cancel => {
@@ -346,6 +350,7 @@ impl Tool for Select {
 
     fn abort(&mut self) -> Outcome {
         self.selected.clear();
+        self.before.clear();
         self.grip = None;
         self.stack = None;
         Outcome::clear()
@@ -353,6 +358,10 @@ impl Tool for Select {
 
     fn busy(&self) -> bool {
         !self.selected.is_empty() || self.grip.is_some()
+    }
+
+    fn backs(&self) -> bool {
+        self.gathers() && !self.before.is_empty()
     }
 
     fn follow(&mut self, cx: &mut Cx) -> Option<Draft> {
@@ -388,7 +397,13 @@ impl Tool for Select {
                 Outcome { said, ..Outcome::commit(edits) }
             }
             Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),
-            Act::Text { .. } | Act::Close | Act::Back | Act::Reference | Act::Measure(_) => Outcome::default(),
+            Act::Back => {
+                self.selected = self.before.pop().unwrap_or_default();
+                self.stack = None;
+                self.prune(cx);
+                self.show(cx)
+            }
+            Act::Text { .. } | Act::Close | Act::Reference | Act::Measure(_) => Outcome::default(),
         }
     }
 

@@ -557,3 +557,19 @@ fn a_line_that_points_at_the_eye_holds_no_place() {
     level(&mut r, [0.0, 0.0, 1.0], [1300.0, 200.0, 0.0], false);
     assert!(notice(&mut r).contains("points at you"), "{}", notice(&mut r));
 }
+
+#[test]
+fn undo_lets_the_last_of_several_solids_go_and_the_command_goes_on() {
+    let mut r = posts();
+    let was = stands(&r);
+    run(&mut r, "move");
+    pick(&mut r, 1);
+    pick(&mut r, 0);
+    assert_eq!(r.pad.chrome().solids.len(), 2);
+    run(&mut r, "undo");
+    assert_eq!((r.pad.chrome().solids.len(), stands(&r)), (1, was.clone()));
+    enter(&mut r);
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r).iter().zip(&was).filter(|(a, b)| a != b).count(), 1, "one was moved");
+}

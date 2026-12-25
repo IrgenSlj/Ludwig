@@ -36,6 +36,7 @@ one thing each, and `LS` shows and unlocks all. Each is one step to undo. They h
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
+- **Undo while a command asks for its things** lets the last pick go, on the drawing and in 3D; with none picked it undoes what was done before.
 - **Undo with something in progress** takes back its last point, and the command goes on from the point before; when none is left, undo
   takes back what was done before. A line's pieces are kept one by one, so each goes with its point.
 - **C closes a line in progress (B25):** the last point joins the first, and the tool stays in hand.

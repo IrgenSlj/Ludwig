@@ -118,6 +118,30 @@ impl Pad {
         LUDWIG && self.idle() && !std::mem::take(&mut self.picked).is_empty()
     }
 
+    /// Undo while a command asks for its solids lets the one picked last go; whether there was one.
+    pub(super) fn lets_last_go(&mut self) -> bool {
+        if !LUDWIG || self.profile().on_drawing() {
+            return false;
+        }
+        self.changed.chrome = true;
+        if self.layer_waits() {
+            return self.picked.pop().is_some();
+        }
+        let held = self.tool.solids().filter(|_| self.gathering).unwrap_or_default();
+        let several = held.len() > 1;
+        let Some((part, place)) = held.into_iter().next_back() else { return false };
+        self.picked.clear();
+        if several {
+            // Once more on a solid that is held lets it go.
+            self.act(&Act::Part(part, place));
+        } else {
+            // With none it asks as it did at first.
+            self.swap(self.entry, Box::new(Select::for_command()), Vec::new());
+            self.gathering = true;
+        }
+        true
+    }
+
     /// Whether nothing is in hand for the solids: a tool of the drawing waits for it to be back in sight.
     fn idle(&self) -> bool {
         self.life.current() == REST || !self.works()

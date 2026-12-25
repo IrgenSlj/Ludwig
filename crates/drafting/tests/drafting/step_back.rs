@@ -173,3 +173,45 @@ fn redo_keeps_a_line_in_progress_first() {
     key(&mut r, "redo");
     assert_eq!(drawn(&r), Some(vec![vec![A, B], vec![B, C]]));
 }
+
+/// How many things the command holds that asks for them.
+fn held(r: &Rig) -> usize {
+    r.pad.chrome().status.selected
+}
+
+#[test]
+fn what_was_picked_last_for_a_command_is_let_go_and_no_line_is_undone() {
+    let mut r = rig("line");
+    picks(&mut r, &[A, B]);
+    take(&mut r, "select");
+    r.cmd(r#"{"do":"cancel"}"#);
+    take(&mut r, "move");
+    picks(&mut r, &[p(-75.0, -70.0), p(30.0, -60.0)]);
+    assert_eq!(held(&r), 2);
+    key(&mut r, "undo");
+    assert_eq!((held(&r), drawn(&r).unwrap().len()), (1, 1));
+    // A thing that was let go by a second tap comes back.
+    picks(&mut r, &[p(-75.0, -70.0)]);
+    assert_eq!(held(&r), 0);
+    key(&mut r, "undo");
+    assert_eq!(held(&r), 1);
+    key(&mut r, "undo");
+    assert_eq!((held(&r), drawn(&r).unwrap().len()), (0, 1));
+    key(&mut r, "undo");
+    assert_eq!(drawn(&r).unwrap().len(), 0, "then the book");
+}
+
+#[test]
+fn a_solid_picked_last_is_let_go() {
+    let mut r = crate::rig::line::ludwig(ludwig_ops::modes::Mode::Solid);
+    let revision = r.pad.revision();
+    for command in ["move", "hide_layer"] {
+        r.cmd(&format!(r#"{{"do":"run","id":"{command}"}}"#));
+        r.cmd(r#"{"do":"part","part":"frame","place":0}"#);
+        assert_eq!(r.pad.chrome().solids.len(), 1, "{command}");
+        key(&mut r, "undo");
+        assert_eq!((r.pad.chrome().solids.len(), r.pad.revision()), (0, revision), "{command}");
+        r.cmd(r#"{"do":"cancel"}"#);
+        r.cmd(r#"{"do":"cancel"}"#);
+    }
+}

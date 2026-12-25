@@ -604,6 +604,9 @@ impl Pad {
             self.changed.chrome = true;
             return self.apply(out);
         }
+        if back && self.lets_last_go() {
+            return;
+        }
         if !(crate::tool::catalogue::LUDWIG && back && self.tool.closes()) {
             self.put_down();
         }
