@@ -57,7 +57,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("Refill", Run("match"), "match"),
     ("Recut", Run("scissors"), "scissors"),
     ("Above", Run("cut_paper"), "cut_paper"),
-    ("Retext", Run("text"), "none: a program deletes the label and writes it again"),
+    ("Retext", Run("text"), "text"),
     ("AddPart", Run("extrude"), "extrude"),
     ("SetPart", Run("union"), "union"),
     ("DeletePart", Run("delete_solid"), "delete_solid"),

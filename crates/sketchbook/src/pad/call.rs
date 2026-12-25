@@ -591,7 +591,7 @@ impl Pad {
 }
 
 /// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new
-/// figure, a layer, a print look or a kept view.
+/// figure, a layer, a print look or a kept view. Every edit is named, so the compiler asks about a new one.
 fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
     match edit {
         Edit::Add { sheet, .. }
@@ -604,6 +604,9 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::RebuildPath { sheet, .. }
         | Edit::Restyle { sheet, .. }
         | Edit::Refill { sheet, .. }
+        | Edit::Recut { sheet, .. }
+        | Edit::Retext { sheet, .. }
+        | Edit::Above { sheet, .. }
         | Edit::Raise { sheet, .. }
         | Edit::Lower { sheet, .. }
         | Edit::StyleSheet { sheet, .. }
@@ -636,7 +639,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
         // And the grid, which every plan shows.
         Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
-        _ => false,
+        // How a sheet is framed on the screen, and whether it is paper or a trace, is the person's.
+        Edit::SetHome { .. } | Edit::TurnSheet { .. } => false,
     }
 }
 

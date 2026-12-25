@@ -73,6 +73,17 @@ pub(crate) fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId>
     (0..inside.len()).filter(clear).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
 }
 
+/// The closed paths in the outline that touch it: they look like holes, and are none.
+fn touching(figure: &Sheet, outline: &str, around: &Laid) -> Vec<String> {
+    let of = |path: &Laid| Outline::of(path.curves(), TOL);
+    let Some(around) = of(around) else { return Vec::new() };
+    let on = |i: &&Item| {
+        let lies = || Some(of(&closed(i)?)?.lies(&around, TOL));
+        i.meta.id != outline && matches!(lies(), Some(Lies::In { touching: true }))
+    };
+    figure.live().filter(on).map(|i| i.meta.id.clone()).collect()
+}
+
 /// The closed paths among these that make something: one that is a hole of another is not one more, and one in that hole is.
 pub(crate) fn outlines(cx: &Cx, items: &[ItemId]) -> Vec<ItemId> {
     let Some(sheet) = cx.active() else { return Vec::new() };
@@ -201,7 +212,14 @@ pub(crate) fn called(
     let how = how(&fields, sheet, &around)?;
     let holes = match named {
         Some(ids) => ids.into_iter().map(ItemId).collect(),
-        None => holes(sheet, &outline.0, &around),
+        None => {
+            let touching = touching(sheet, &outline.0, &around);
+            if !touching.is_empty() {
+                let ids = touching.join(", ");
+                cx.notes.push(format!("no hole is made of {ids}: a closed line that touches the outline is none"));
+            }
+            holes(sheet, &outline.0, &around)
+        }
     };
     let mut def = part(cx, (sheet, frame), outline, holes, how);
     if let Some(name) = name {

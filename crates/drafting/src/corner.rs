@@ -254,7 +254,13 @@ impl Operation {
             Self::Fillet => [fields.req(key).map_err(|e| e.to_string())?; 2],
             Self::Chamfer => fields.req(key).map_err(|e| e.to_string())?,
         };
-        Ok(self.changes(cx, [&a, &b], lengths)?.edits(cx))
+        let made = self.changes(cx, [&a, &b], lengths)?;
+        // The hand sees the smaller one it is given instead; a program would take the size it asked for as drawn.
+        if let Some(most) = made.limited_radius {
+            let (asked, most) = (json::to_string(&lengths[0]), json::to_string(&((most * 100.0).floor() / 100.0)));
+            cx.notes.push(format!("a radius of {asked} does not fit this corner: it is {most}, the most here"));
+        }
+        Ok(made.edits(cx))
     }
 
     fn tool(self) -> Box<dyn Tool> {

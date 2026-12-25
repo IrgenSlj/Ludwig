@@ -172,3 +172,17 @@ fn separate_lines_run_on_to_their_corner() {
         }
     }
 }
+
+/// A radius the corner has no room for is made smaller; the answer says so, or a program takes the one it asked for as drawn.
+#[test]
+fn a_radius_that_does_not_fit_is_told() {
+    let mut r = rig();
+    let a = run(&mut r, "polyline", r#"{"refs":[[0,0],[100,0],[100,50]]}"#);
+    let picks = [(&a, 0, p(50.0, 0.0)), (&a, 1, p(100.0, 25.0))];
+    let notes = |r: &mut Rig, radius: &str| {
+        r.pad.call("fillet", &args(picks[0], picks[1], radius), vec![]).unwrap().notes.clone()
+    };
+    assert_eq!(notes(&mut r, r#""radius":20"#), [""; 0]);
+    let said = "a radius of 500.0 does not fit this corner: it is 50.0, the most here";
+    assert_eq!(notes(&mut r, r#""radius":500"#), [said]);
+}

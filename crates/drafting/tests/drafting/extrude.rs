@@ -303,3 +303,16 @@ fn a_hole_where_another_part_stands_is_called_by_its_name() {
     by_hand(&mut r, "90", p(1200.0, 700.0));
     assert_eq!(notice(&r), "Part 2 is made, with a hole where Column stands: it shows in 3D");
 }
+
+/// A closed line that touches the outline cuts no hole, and the answer says which one, not only that the part is made.
+#[test]
+fn a_closed_line_that_touches_the_outline_is_told() {
+    let mut r = rig();
+    let slot = [p(3000.0, 0.0), p(4200.0, 0.0), p(4200.0, 600.0), p(3000.0, 600.0), p(3000.0, 0.0)];
+    draw(&mut r, "slot", &slot);
+    draw(&mut r, "touching", &square(3000.0, 100.0, 200.0));
+    draw(&mut r, "clear", &square(3500.0, 100.0, 200.0));
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let made = r.pad.call("extrude", &json::parse(r#"{"outline":"slot","depth":90}"#).unwrap(), vec![]).unwrap();
+    assert_eq!(made.notes, ["no hole is made of touching: a closed line that touches the outline is none"]);
+}

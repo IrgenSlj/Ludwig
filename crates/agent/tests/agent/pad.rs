@@ -384,6 +384,23 @@ fn a_call_draws_on_a_layer_and_the_lists_name_it() {
     });
 }
 
+/// Until 2026-12-25 these were always out of scope: the list of what a program may change had left them out.
+#[test]
+fn a_program_changes_the_words_of_a_text_and_cuts_a_paper() {
+    on_both(|doc| {
+        let run = |doc: &mut dyn Desk, id: &str, args: Value| {
+            let base = scope(doc);
+            let p = doc.propose(&base, &json!({"id": id, "args": args})).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            doc.commit(&p.scope, &p.id).unwrap();
+            p.record
+        };
+        let text = run(doc, "text", json!({"start": [0, 0], "text": "Kitchen", "height": 5}))["made"][0]["id"].clone();
+        run(doc, "text", json!({"item": text, "text": "Bath"}));
+        run(doc, "cut_paper", json!({"refs": [[0, 0], [100, 0], [100, 60], [0, 60]]}));
+        run(doc, "scissors", json!({"refs": [[30, -5], [30, 65]]}));
+    });
+}
+
 /// The grid is laid by one call and read with the levels, each line by the name a call changes it by.
 #[test]
 fn a_program_lays_the_grid_and_reads_it() {
