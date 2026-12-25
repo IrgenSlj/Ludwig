@@ -40,6 +40,7 @@ mod answer;
 mod been;
 mod by_layer;
 mod call;
+mod checks;
 mod choose;
 mod chosen;
 mod chrome;
@@ -74,7 +75,8 @@ mod zoom;
 mod zooming;
 
 pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
-pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
+pub use call::{Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request};
+pub use checks::{Check, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
 pub use fitting::FitsView;

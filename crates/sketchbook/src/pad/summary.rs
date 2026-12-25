@@ -1,7 +1,8 @@
 //! A proposal in one line, for the person who approves it: what it makes, changes and removes, and its checks.
 
+use super::Proposal;
 use super::call::length;
-use super::{Proposal, Verdict};
+use super::checks::failure;
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
@@ -205,22 +206,13 @@ impl Proposal {
     }
 }
 
-fn failure(v: &Verdict) -> String {
-    match (&v.why, v.is) {
-        (Some(why), _) => why.clone(),
-        (None, is) => {
-            format!("item {} is {} long, not {}", v.check.item, number(is.unwrap_or(0.0)), number(v.check.length))
-        }
-    }
-}
-
 /// To a thousandth of a sheet unit, the way a person reads a length.
 fn short(length: f64) -> String {
     number((length * 1000.0).round() / 1000.0)
 }
 
 /// As the book writes it, without a trailing `.0`: the standard printer would add 9 KB to the page's module.
-fn number(x: f64) -> String {
+pub(super) fn number(x: f64) -> String {
     let text = json::to_string(&x);
     text.strip_suffix(".0").map(str::to_owned).unwrap_or(text)
 }
