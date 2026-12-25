@@ -41,13 +41,13 @@ use ludwig_sketchbook::{Point2, Vec2};
 pub(crate) const BOUNDARY_COMMAND: Command = Command::new(
     "Keeps the outline of the area round a point as closed paths.",
     Entry::tool(&ludwig::BOUNDARY, boundary_tool, Call::new(boundary_call, r#"{"at":[50,50]}"#)).controls(CONTROLS),
-    &[fields::AT],
+    &[fields::AT, fields::GAP],
 );
 
 pub(crate) const AREA_COMMAND: Command = Command::new(
     "Reads the exact area, perimeter and middle round a point.",
     Entry::tool(&ludwig::AREA, area_tool, Call::read(area_read, r#"{"at":[50,50]}"#)).controls(CONTROLS),
-    &[fields::AT],
+    &[fields::AT, fields::GAP],
 );
 
 /// A host's answer to a region or offset question, all in exact bytes (`ludwig_plane::region` and `offset`), or `None`
@@ -110,7 +110,7 @@ impl Lack {
             }
             Lack::Miss(Miss::Open(ends)) => {
                 let mut text = String::from("the point is in no closed region");
-                for (i, p) in ends.iter().enumerate() {
+                for (i, p) in ends.iter().take(2).enumerate() {
                     text += if i == 0 { "; it is open at " } else { " and " };
                     text += &at(p);
                 }
@@ -129,12 +129,30 @@ pub(crate) fn asked(question: &[u8]) -> Result<Vec<u8>, Lack> {
 
 /// The face under `p`: its loops and measures. A construction line bounds none.
 pub(crate) fn region(cx: &Cx, p: Point2) -> Result<Region, Lack> {
+    over(cx, p, 0.0).map(|(r, _)| r)
+}
+
+/// The same where a gap in its edge, no wider than `gap`, is closed by a straight piece; and whether one was.
+pub(crate) fn over(cx: &Cx, p: Point2, gap: f64) -> Result<(Region, bool), Lack> {
     let curves = cx.active().map(|s| Curves::drawn(cx.book, s, TOL)).unwrap_or_default();
-    let all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
+    let mut all: Vec<Curve> = curves.iter().map(|(_, c)| *c).collect();
+    let open = match around(&all, p) {
+        Err(Lack::Miss(Miss::Open(ends))) if gap > 0.0 => ends,
+        found => return found.map(|r| (r, false)),
+    };
+    let more = region::bridges(&all, &open, gap, TOL);
+    if more.is_empty() {
+        return Err(Lack::Miss(Miss::Open(open)));
+    }
+    all.extend(more.into_iter().map(Curve::from));
+    around(&all, p).map(|r| (r, true))
+}
+
+fn around(all: &[Curve], p: Point2) -> Result<Region, Lack> {
     #[cfg(feature = "analysis")]
-    let found = region::find(&all, p, TOL);
+    let found = region::find(all, p, TOL);
     #[cfg(not(feature = "analysis"))]
-    let found = region::answer(&asked(&region::ask(&all, p, TOL))?, TOL).ok_or(Lack::Foreign)?;
+    let found = region::answer(&asked(&region::ask(all, p, TOL))?, TOL).ok_or(Lack::Foreign)?;
     found.map_err(Lack::Miss)
 }
 
@@ -149,13 +167,17 @@ pub(crate) fn faces(cx: &Cx, items: &[ItemId]) -> Vec<Vec<Path>> {
     outlines(cx, items).into_iter().filter_map(loops).collect()
 }
 
-/// The face under a call's point, `{"at": ref}`.
+/// The face under a call's point, `{"at": ref}`, over gaps as wide as its `gap`.
 pub(crate) fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let at: Ref = fields.req("at").map_err(|e| e.to_string())?;
     let curves = crate::call::curves(cx);
     let p = curves.resolve(&at, TOL).ok_or("reference at does not resolve on the sheet's curves")?;
-    region(cx, p).map_err(|m| m.call())
+    let gap = fields.opt::<f64>("gap").map_err(|e| e.to_string())?.unwrap_or(0.0);
+    if !gap.is_finite() || gap < 0.0 {
+        return Err("gap is a width, zero or more".into());
+    }
+    over(cx, p, gap).map(|(r, _)| r).map_err(|m| m.call())
 }
 
 /// Keep the loops of the face under a point: `{"at": ref}`.
@@ -190,15 +212,16 @@ impl Steps for Boundary {
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         let (pen, scale) = (cx.style.pen, cx.nib());
-        match region(cx, at) {
-            Ok(r) if take => {
+        match over(cx, at, cx.aperture()) {
+            Ok((r, closed)) if take => {
+                let gap = if closed { ", and a small gap closed" } else { "" };
                 let words = match r.loops.len() {
-                    1 => "Its edge is drawn over the lines, as one shape".to_owned(),
-                    n => format!("Its edges are drawn over the lines, as {n} shapes"),
+                    1 => format!("Its edge is drawn over the lines, as one shape{gap}"),
+                    n => format!("Its edges are drawn over the lines, as {n} shapes{gap}"),
                 };
                 Outcome::commit(r.loops.into_iter().map(|path| add(cx, pen, scale, path)).collect()).saying(words)
             }
-            Ok(r) => shown(None, r.loops.into_iter().map(|path| drawn(cx, path))),
+            Ok((r, _)) => shown(None, r.loops.into_iter().map(|path| drawn(cx, path))),
             Err(miss) if take => Outcome::refusal(miss.hand()),
             Err(_) => Outcome::clear(),
         }
@@ -230,8 +253,8 @@ impl Steps for Area {
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        let r = match region(cx, at) {
-            Ok(r) => r,
+        let r = match over(cx, at, cx.aperture()) {
+            Ok((r, _)) => r,
             Err(miss) if take => return Outcome::refusal(miss.hand()),
             Err(_) => return Outcome::clear(),
         };

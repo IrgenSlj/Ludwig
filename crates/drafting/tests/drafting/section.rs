@@ -161,3 +161,43 @@ fn the_material_argument_names_the_catalogue() {
     let names: Vec<String> = Material::ALL.iter().map(|m| format!("\"{}\"", m.name())).collect();
     assert!(schema.contains(&format!("[{}]", names.join(","))), "{schema}");
 }
+
+/// A room of four lines, one of them short of its corner by `gap`, clear of the rig's own lines.
+fn room(r: &mut Rig, gap: f64) {
+    let ends = [[0.0, 0.0, 100.0, 0.0], [100.0, 0.0, 100.0, 80.0], [100.0, 80.0, 0.0, 80.0], [0.0, 80.0, 0.0, gap]];
+    for [a, b, c, d] in ends {
+        let line = json::parse(&format!(r#"{{"refs":[[{},{}],[{},{}]]}}"#, a + 200.0, b - 200.0, c + 200.0, d - 200.0))
+            .unwrap();
+        let proposal = r.pad.call("line", &line, vec![]).unwrap();
+        let (base, id) = (proposal.base, proposal.id.clone());
+        r.pad.commit_proposal(base, &id).unwrap();
+    }
+}
+
+#[test]
+fn a_gap_too_small_to_see_is_closed_by_hand_and_by_its_width_in_a_call() {
+    let mut hand = rig();
+    room(&mut hand, 2.0);
+    hand.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    hand.pick(p(250.0, -160.0));
+    let laid = hatches(&hand);
+    assert_eq!(laid.len(), 1);
+    assert!((hatch::area(&laid[0]) - 8000.0).abs() < 1e-9);
+    let said = hand.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
+    assert!(said.contains("gap"), "{said}");
+
+    let mut typed = rig();
+    room(&mut typed, 2.0);
+    let refused = call(&mut typed, r#"{"at":[250,-160],"material":"LW-CONCRETE"}"#).unwrap_err();
+    assert!(refused.contains("open at"), "a call closes only what it names: {refused}");
+    assert!(call(&mut typed, r#"{"at":[250,-160],"material":"LW-CONCRETE","gap":1}"#).is_err(), "too narrow");
+    assert!(call(&mut typed, r#"{"at":[250,-160],"material":"LW-CONCRETE","gap":-1}"#).is_err());
+    call(&mut typed, r#"{"at":[250,-160],"material":"LW-CONCRETE","gap":2}"#).unwrap();
+    assert_eq!(hatches(&typed), laid);
+
+    let mut wide = rig();
+    room(&mut wide, 40.0);
+    wide.cmd(r#"{"do":"pick","tool":"hatch"}"#);
+    wide.pick(p(250.0, -160.0));
+    assert!(hatches(&wide).is_empty(), "a door is no small gap");
+}

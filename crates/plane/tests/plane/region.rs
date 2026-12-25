@@ -5,7 +5,7 @@ use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
 use ludwig_plane::graph::{Refusal, arrange};
-use ludwig_plane::region::{Cache, Miss, Region, answer, ask, find, serve};
+use ludwig_plane::region::{Cache, Miss, Region, answer, ask, bridges, find, serve};
 
 const T: Tol = Tol::RESOLUTION;
 
@@ -133,4 +133,49 @@ fn cached_picks_agree_with_fresh_arrangements_after_edits_and_undo() {
             assert!(cache.serve(&question[..question.len() - 1]).is_empty());
         }
     }
+}
+
+/// The area round `at` once the gaps no wider than `gap` are closed.
+fn bridged(curves: &[Curve], at: Point2, gap: f64) -> Option<f64> {
+    let Err(Miss::Open(ends)) = find(curves, at, T) else { panic!("it is open") };
+    let more = bridges(curves, &ends, gap, T).into_iter().map(Curve::from);
+    let all: Vec<Curve> = curves.iter().copied().chain(more).collect();
+    find(&all, at, T).ok().map(|r| r.moments.area)
+}
+
+#[test]
+fn gaps_between_ends_and_short_of_a_curve_are_closed_up_to_a_width() {
+    // One corner of a square is 3 short on one side; the next side stops 2 below the top, which runs on past it.
+    let room = [
+        seg((0.0, 0.0), (100.0, 0.0)),
+        seg((100.0, 0.0), (100.0, 98.0)),
+        seg((120.0, 100.0), (0.0, 100.0)),
+        seg((0.0, 100.0), (0.0, 3.0)),
+    ];
+    let at = p(50.0, 50.0);
+    let area = bridged(&room, at, 3.5).expect("both are closed");
+    assert!((area - 10_000.0).abs() < 1e-9, "{area}");
+    assert_eq!(bridged(&room, at, 2.5), None, "one is wider than that");
+}
+
+#[test]
+fn a_line_that_runs_past_another_and_a_stray_one_cut_nothing_off() {
+    // The left side runs 2 past the bottom at a slant, a stray line stands in the room, and only the top has a gap.
+    let room = [
+        seg((-0.5, -2.0), (25.0, 100.0)),
+        seg((-20.0, 0.0), (100.0, 0.0)),
+        seg((100.0, 0.0), (100.0, 100.0)),
+        seg((100.0, 100.0), (27.0, 100.0)),
+        seg((60.0, 40.0), (60.0, 60.0)),
+    ];
+    let Err(Miss::Open(ends)) = find(&room, p(50.0, 50.0), T) else { panic!("it is open") };
+    assert_eq!(bridges(&room, &ends, 3.0, T), [Seg::new(p(27.0, 100.0), p(25.0, 100.0), T).unwrap()]);
+}
+
+#[test]
+fn an_arc_that_nearly_closes_is_closed_from_end_to_end() {
+    let (c, a) = (p(0.0, 0.0), 0.02_f64);
+    let arc = Arc::new(c, p(50.0, 0.0), p(50.0 * a.cos(), -50.0 * a.sin()), true, T).unwrap();
+    let area = bridged(&[arc.into()], c, 1.5).expect("closed");
+    assert!((area - 2500.0 * std::f64::consts::PI).abs() < 0.01, "{area}");
 }

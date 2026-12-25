@@ -142,6 +142,55 @@ fn a_line_clicked_in_its_middle_is_measured_whole() {
     assert!(dimensions(&r).is_empty(), "two points, and its place is still to come");
 }
 
+/// A quarter of a circle is a place of its own, and yet a click there and one on open ground mean the circle.
+#[test]
+fn a_circle_clicked_at_its_quarter_is_measured_whole() {
+    for (tabs, kind) in [(0, DimensionKind::Radius), (1, DimensionKind::Diameter), (2, DimensionKind::Radius)] {
+        let mut r = rig(Some(100.0));
+        let (c, east) = (r.at(-50.0, -250.0), r.at(-10.0, -250.0));
+        call(&mut r, "circle", &format!(r#"{{"center":{},"radius":{}}}"#, point(c), c.distance(east))).unwrap();
+        r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+        r.tap(east);
+        for _ in 0..tabs {
+            r.cmd(r#"{"do":"cycle"}"#);
+        }
+        r.tap(r.at(20.0, -200.0));
+        let d = only(&r);
+        assert_eq!(d.kind, kind);
+        assert!(d.a.distance(c) < 1e-9, "{d:?}");
+    }
+}
+
+/// So does the middle of an arc, a place of its own too.
+#[test]
+fn an_arc_clicked_in_its_middle_is_measured_whole() {
+    let mut r = rig(Some(100.0));
+    let (c, radius, _) = arc(&r);
+    let half = 60.0 * std::f64::consts::FRAC_1_SQRT_2;
+    r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+    r.tap(r.at(100.0 + half, 60.0 - half));
+    r.tap(r.at(200.0, 20.0));
+    let d = only(&r);
+    assert_eq!((d.kind, d.a), (DimensionKind::Radius, c));
+    let Measure::Length(measured) = d.measure() else { panic!("a length") };
+    assert!((measured - radius).abs() < 1e-9);
+}
+
+/// From a quarter of a circle to another point it is the distance between the two.
+#[test]
+fn a_quarter_of_a_circle_and_another_point_measure_between_the_two() {
+    let mut r = rig(Some(100.0));
+    let (c, east) = (r.at(-50.0, -250.0), r.at(-10.0, -250.0));
+    call(&mut r, "circle", &format!(r#"{{"center":{},"radius":{}}}"#, point(c), c.distance(east))).unwrap();
+    r.cmd(r#"{"do":"pick","tool":"dimension"}"#);
+    r.tap(east);
+    r.tap(r.at(-50.0, 150.0));
+    assert!(dimensions(&r).is_empty(), "two points, and its place is still to come");
+    r.tap(r.at(-90.0, -70.0));
+    let d = only(&r);
+    assert!(d.a.distance(east) < 1e-9 && d.b == r.at(-50.0, 150.0), "{d:?}");
+}
+
 /// A second pick that lands on something is a second point, as before; so is a typed one.
 #[test]
 fn a_point_on_a_line_and_another_point_measure_between_the_two() {

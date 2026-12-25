@@ -9,18 +9,22 @@
 use crate::bytes::{Reader, arrangement, count, num, point, refusal, spans, way};
 use crate::curve::{Arc, Circle, Curve, Free, Refusal as CurveRefusal, Seg};
 use crate::graph::{Graph, Refusal, arrange};
+use crate::hit::{Hit, hits};
 use crate::path::{Path, Span};
 use ludwig_math::area::Moments;
 use ludwig_math::interval::Box2;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 
-/// The bytes' version, and the mark of a region question ([`crate::offset`] has its own). Both modules come from one
-/// build; a page holding one from another build gets no answer.
-const VERSION: u8 = 2;
+/// The bytes' version, and the mark of a region question: [`crate::offset`] and [`crate::shapes`] have 3 and 4. Both
+/// modules come from one build; a page holding one from another build gets no answer.
+const VERSION: u8 = 5;
 
-/// How many open ends a miss names.
-const ENDS: usize = 2;
+/// How many open ends a miss names: as many gaps as [`bridges`] can close round one point.
+const ENDS: usize = 32;
+
+/// How much farther along a curve than the gap itself it may meet another and still be taken to run past it there.
+const PAST: f64 = 4.0;
 
 /// The face under a point.
 #[derive(Debug, PartialEq)]
@@ -46,6 +50,44 @@ pub enum Miss {
 pub fn find(curves: &[Curve], p: Point2, tol: Tol) -> Result<Region, Miss> {
     let g = arrange(curves, tol).map_err(Miss::Arrange)?;
     locate(&g, g.face_at(p), p, tol)
+}
+
+/// The straight pieces that close the gaps of `curves` no wider than `gap`: from each of these open ends to the open end
+/// nearest it, or else to the nearest curve. An end that only runs a little past a curve leaves no gap there.
+pub fn bridges(curves: &[Curve], ends: &[Point2], gap: f64, tol: Tol) -> Vec<Seg> {
+    let ends_of = |c: &Curve| c.ends().map(|(a, b)| [a, b]);
+    let owner = |e: Point2| {
+        curves.iter().position(|c| ends_of(c).is_some_and(|ab| ab.iter().any(|p| p.distance(e) <= 2.0 * tol.mm())))
+    };
+    let owned: Vec<(Point2, usize)> = ends.iter().filter_map(|&e| Some((e, owner(e)?))).collect();
+    let past = |e: Point2, a: usize, b: usize| {
+        let near = |p: Point2| p.distance(e) <= PAST * gap;
+        a != b
+            && hits(&curves[a], &curves[b], tol).iter().any(|h| match h {
+                Hit::Cross { at, .. } | Hit::Touch { at, .. } => near(*at),
+                Hit::Overlap { at, .. } => at.iter().any(|p| near(*p)),
+            })
+    };
+    let mut out: Vec<Seg> = Vec::new();
+    for &(e, own) in &owned {
+        let closer = |to: Option<Point2>, p: Point2, k: usize| {
+            let d = p.distance(e);
+            let gap = d <= gap && d > tol.mm() && to.is_none_or(|q| d < q.distance(e)) && !past(e, own, k);
+            if gap { Some(p) } else { to }
+        };
+        // The two ends of one short piece are no gap.
+        let apart = |k: usize| k != own || curves[k].length() > PAST * gap;
+        let end = owned.iter().filter(|(_, k)| apart(*k)).fold(None, |to, &(p, k)| closer(to, p, k));
+        let to = end.or_else(|| {
+            let by =
+                |b: Box2| e.x >= b.min.x - gap && e.x <= b.max.x + gap && e.y >= b.min.y - gap && e.y <= b.max.y + gap;
+            let near = curves.iter().enumerate().filter(|(k, c)| *k != own && by(c.bbox()));
+            near.fold(None, |to, (k, c)| c.nearest(e).map_or(to, |(_, p)| closer(to, p, k)))
+        });
+        let new = |p: &Point2| !out.iter().any(|s| s.a() == *p && s.b() == e);
+        out.extend(to.filter(new).and_then(|p| Seg::new(e, p, tol).ok()));
+    }
+    out
 }
 
 fn locate(g: &Graph, face: Option<usize>, p: Point2, tol: Tol) -> Result<Region, Miss> {

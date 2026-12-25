@@ -123,6 +123,10 @@ pub(crate) const AT: Field = (
     "at",
     r##"{"$ref":"#/$defs/ref","description":"A point inside the region, whose islands count; for a break, where on the path; for a block, where its origin goes; for a leader or a level mark, where its words or its mark stand, on the page; for a list, its top left corner, or left out the page's."}"##,
 );
+pub(crate) const GAP: Field = (
+    "gap",
+    r#"{"type":"number","minimum":0,"description":"The widest gap in the region's edge that is closed by a straight piece, in the sheet's units. Left out, a region with a gap is refused, and the refusal says where."}"#,
+);
 pub(crate) const RENAME: Field = ("rename", r#"{"type":"string","minLength":1,"description":"Another name for it."}"#);
 pub(crate) const TYPE: Field = (
     "type",

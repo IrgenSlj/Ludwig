@@ -11,7 +11,7 @@ use crate::Command;
 use crate::HATCH_CONTROLS;
 use crate::extrude::NONE_CLOSED;
 use crate::fields;
-use crate::region::{faces, region, region_at};
+use crate::region::{faces, over, region_at};
 use crate::steps::{Found, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
@@ -32,7 +32,7 @@ pub(crate) const COMMAND: Command = Command::new(
     Entry::tool(&shared::HATCH, hatch_tool, Call::new(hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#))
         .controls(HATCH_CONTROLS)
         .makes(layer::Kind::Hatch),
-    &[fields::AT, fields::MATERIAL],
+    &[fields::AT, fields::GAP, fields::MATERIAL],
 );
 
 /// The material a call names, or why it names none.
@@ -107,14 +107,19 @@ impl Steps for SectionHatch {
     }
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        let f = match region(cx, at) {
-            Ok(r) => lay(&r, cx.style.material, cx),
+        let (f, closed) = match over(cx, at, cx.aperture()) {
+            Ok((r, closed)) => (lay(&r, cx.style.material, cx), closed),
             Err(miss) if take => return Outcome::refusal(miss.hand()),
             Err(_) => return self.show(cx),
         };
         if take {
             self.of.clear();
-            return keep(f, cx).map_or_else(Outcome::refusal, |edit| Outcome::commit(vec![edit]));
+            let laid = keep(f, cx).map_or_else(Outcome::refusal, |edit| Outcome::commit(vec![edit]));
+            return if closed && !laid.edits.is_empty() {
+                laid.saying("A small gap in its edge was closed")
+            } else {
+                laid
+            };
         }
         let pen = cx.style.pen;
         if let Some((_, _, parts)) = self.shown.as_ref().filter(|(g, p, _)| *g == f && *p == pen) {

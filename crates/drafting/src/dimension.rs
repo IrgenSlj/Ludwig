@@ -196,6 +196,18 @@ fn round(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<(CurveRef, bool)>
     }
 }
 
+/// The circle or arc that a pick is on at a place with a name, a quarter of the one or the middle of the other: a hand that
+/// means the curve clicks there too.
+fn around(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<(CurveRef, bool)> {
+    let (On::Quadrant { curve, .. } | On::Middle { curve }) = hit?.on else { return None };
+    let key = curves.key(curve)?;
+    match curves.curve(key)? {
+        Curve::Arc(_) => Some((key.clone(), true)),
+        Curve::Circle(_) => Some((key.clone(), false)),
+        Curve::Seg(_) | Curve::Free(_) => None,
+    }
+}
+
 /// The straight line whose body a pick is on, its middle too: a hand that means the line clicks there.
 fn straight(curves: &Curves, hit: Option<&Snap<usize>>) -> Option<CurveRef> {
     let (On::Nearest { curve, .. } | On::Middle { curve }) = hit?.on else { return None };
@@ -223,6 +235,8 @@ struct Dimensioning {
     round: Option<(CurveRef, bool)>,
     /// The line whose body the first point is on: a next pick on open ground places the dimension of all of it.
     line: Option<CurveRef>,
+    /// The same for the circle or arc that the first point is a named place of.
+    around: Option<(CurveRef, bool)>,
     /// Tab's choices, kept for the next dimension: at points linear, aligned or an angle (0 to 2); on a curve its
     /// radius, its diameter or an arc's length.
     points: usize,
@@ -237,6 +251,12 @@ impl Dimensioning {
         if self.points == ANGLE { 3 } else { 2 }
     }
 
+    /// The circle or arc that the next pick on open ground dimensions.
+    fn curved(&self) -> Option<&(CurveRef, bool)> {
+        let around = || self.around.as_ref().filter(|_| self.picks.len() == 1 && self.points != ANGLE);
+        self.round.as_ref().or_else(around)
+    }
+
     /// The arguments the picks and one more build.
     fn args(&self, at: (Point2, Ref), look: &Look) -> Option<Args> {
         let curves = &look.curves;
@@ -249,7 +269,7 @@ impl Dimensioning {
             along: None,
             text: None,
         };
-        if let Some((curve, _)) = &self.round {
+        if let Some((curve, _)) = self.curved() {
             let kind = ROUND[self.curve];
             let on = |on: On<CurveRef>| Ref::On(on);
             let centre = on(On::Centre { curve: curve.clone() });
@@ -298,9 +318,10 @@ impl Dimensioning {
                 return Ok((look, hit, false));
             }
             let second = look::again(p, self.view.as_ref(), cx, last);
-            // After a line's body, a pick on nothing of its curves is the place; a typed one is a point.
+            // After a line's body or a quarter of a circle, a pick on nothing of its curves is the place; a typed one is a point.
             let on = |hit: &Option<Snap<usize>>| hit.as_ref().is_some_and(|s| !s.on.curves().is_empty());
-            let point = self.line.is_none() || self.points == ANGLE || self.picks.len() > 1 || cx.aim.exact;
+            let whole = self.line.is_some() || self.around.is_some();
+            let point = !whole || self.points == ANGLE || self.picks.len() > 1 || cx.aim.exact;
             if point || second.as_ref().is_ok_and(|(_, hit)| on(hit)) {
                 return second.map(|(look, hit)| (look, hit, false));
             }
@@ -325,6 +346,10 @@ impl Dimensioning {
                 return self.show(p, cx);
             }
             self.line = straight(&look.curves, hit.as_ref());
+            self.around = around(&look.curves, hit.as_ref());
+            if let Some((_, false)) = self.around {
+                self.curve = self.curve.min(1);
+            }
         }
         if !placing {
             if self.picks.iter().any(|(q, _)| q.distance(next.0) <= TOL.mm()) {
@@ -375,8 +400,8 @@ impl Dimensioning {
 
     /// Tab: the next kind, on the curve picked or at points.
     fn cycle(&mut self) {
-        match self.round {
-            Some((_, arc)) => self.curve = (self.curve + 1) % if arc { 3 } else { 2 },
+        match self.curved() {
+            Some((_, arc)) => self.curve = (self.curve + 1) % if *arc { 3 } else { 2 },
             None => {
                 self.points = (self.points + 1) % 3;
                 self.picks.truncate(self.needs());
@@ -412,12 +437,14 @@ impl Steps for Dimensioning {
         self.round = None;
         self.picks.pop();
         self.line = self.line.take().filter(|_| !self.picks.is_empty());
+        self.around = self.around.take().filter(|_| !self.picks.is_empty());
     }
 
     fn forget(&mut self) {
         self.picks.clear();
         self.round = None;
         self.line = None;
+        self.around = None;
         self.view = None;
     }
 
@@ -426,8 +453,8 @@ impl Steps for Dimensioning {
     }
 
     fn status(&self) -> Status {
-        let choice = match self.round {
-            Some((_, arc)) => Some([self.curve, if arc { 3 } else { 2 }]),
+        let choice = match self.curved() {
+            Some((_, arc)) => Some([self.curve, if *arc { 3 } else { 2 }]),
             None => (!self.picks.is_empty()).then_some([self.points, 3]),
         };
         Status { choice, ..Status::default() }
@@ -436,10 +463,11 @@ impl Steps for Dimensioning {
     fn talk(&self, _at: &Where) -> Talk {
         let fields = &["measures"];
         let ways: &[&str] = &["Radius", "Diameter", "Arc length"];
-        match self.round {
+        match self.curved() {
             Some((_, arc)) => {
-                let ways = if arc { ways } else { &ways[..2] };
-                Talk::new("Pick where the number stands").way(fields, "Kind", self.curve, ways)
+                let ways = if *arc { ways } else { &ways[..2] };
+                let or = if self.round.is_none() { ", or a second point" } else { "" };
+                Talk::new(format!("Pick where the number stands{or}")).way(fields, "Kind", self.curve, ways)
             }
             None => {
                 let wants = match self.points {
