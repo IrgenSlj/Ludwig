@@ -74,8 +74,6 @@ says so, they stay as they are. Five looks at a time, the newest first.
 **Questions**
 - **What a page holds** (V120): how much is drawn at each scale, and the usual paper of each kind of drawing. Nothing waits on it.
 - **Q21**: a dimension's number takes our technical lettering (ISO 3098 type B) in the pad too, notes keep the hand. Taken 2026-12-17; say if not.
-- **The menu of ten signs** (OC18b): names beside them while it is open, and the whole bar drawn in the plan? Recommended: yes to both.
-- **3D with Move loaded** (OC18b): a plain click is a point, Shift and a click adds a solid? Recommended: yes.
 
 ## Stages still open
 
