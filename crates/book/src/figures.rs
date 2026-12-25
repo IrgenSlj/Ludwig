@@ -30,6 +30,7 @@ pub fn pieces(book: &Book) -> Vec<Piece3> {
     let mut out = Vec::new();
     let shown = placed::figures(book).filter(|s| placed::seen_as(s).is_some());
     shown.for_each(|sheet| of(book, sheet, sheet.live(), &mut out));
+    grid(book, &mut out);
     out
 }
 
@@ -46,6 +47,7 @@ pub fn loose(book: &Book) -> Vec<Piece3> {
         let line = |i: &&Item| matches!(i.body, Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_));
         of(book, sheet, sheet.live().filter(line).filter(|i| !made.contains(&&i.meta.id)), &mut out);
     }
+    grid(book, &mut out);
     out
 }
 
@@ -66,8 +68,18 @@ pub fn packed(pieces: &[Piece3]) -> Vec<u8> {
     out
 }
 
+/// The building's grid lies on the ground, once.
+fn grid(book: &Book, out: &mut Vec<Piece3>) {
+    on(book, &Frame::plan(Point3::default()), crate::grid::shown::ground(book).iter(), out);
+}
+
 fn of<'a>(book: &Book, sheet: &Sheet, items: impl Iterator<Item = &'a Item>, out: &mut Vec<Piece3>) {
-    let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { return };
+    if let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor {
+        on(book, frame, items, out);
+    }
+}
+
+fn on<'a>(book: &Book, frame: &Frame, items: impl Iterator<Item = &'a Item>, out: &mut Vec<Piece3>) {
     let mut put = |ends: [Point2; 2], colour| {
         if let [Some(a), Some(b)] = ends.map(|p| frame.to_world(p)) {
             out.push(Piece3 { ends: [a, b], colour });

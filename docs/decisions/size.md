@@ -63,4 +63,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (V228, 2026-12-25):** the building's grid, a record of the book with its edits, takes the pad from 411,729 to 414,055 B gzip and from
   1,083,674 to 1,093,669 B raw; its guards go to 408 KiB and 1,072 KiB. The call takes the drafting module from 777,279 to 784,936 B, and its guard to
   776 KiB. Read with the standard library's number reader the steps had cost 14.8 KB more; `json::from_str` is there already.
+- **Measured (V228, 2026-12-25):** the grid as it is drawn takes the pad to 1,097,148 B raw and 416,014 B gzip, 580 B under its raw guard. Sine and
+  cosine come from `ludwig_math`: the standard library's were 8 KB more.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

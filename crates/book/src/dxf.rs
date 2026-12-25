@@ -98,11 +98,13 @@ const WEIGHTS: [u16; 24] =
 pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
     if placed::is_figure(sheet) {
         let blocks = blocks(book, sheet.live());
-        let mut draw = Draw::new(book, sheet.live().chain(blocks.iter().flat_map(|b| b.live())), true);
+        let beside = beside::items(book, sheet);
+        let all = sheet.live().chain(blocks.iter().flat_map(|b| b.live())).chain(&beside);
+        let mut draw = Draw::new(book, all, true);
         for item in sheet.live() {
             draw.item(item, &Place::IDENTITY, true);
         }
-        for item in &beside::items(book, sheet) {
+        for item in &beside {
             draw.item(item, &Place::IDENTITY, true);
         }
         // The format wants a sheet of paper in every file, so an empty one.
@@ -137,13 +139,15 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         let behind = behind(book, sheet);
         let drawn = || behind.iter().flat_map(|b| b.figure.live());
         let blocks = blocks(book, drawn());
+        let beside: Vec<Vec<Item>> = behind.iter().map(|b| beside::of_figure(book, b.figure, Some(b.scale))).collect();
         let all = shown(book, sheet).chain(drawn()).chain(blocks.iter().flat_map(|b| b.live()));
+        let all = all.chain(beside.iter().flatten());
         let mut draw = Draw { behind: true, ..Draw::new(book, all, false) };
-        for b in &behind {
+        for (b, beside) in behind.iter().zip(&beside) {
             for item in b.figure.live().filter(in_model) {
                 draw.item(item, &Place::translate(b.shift), true);
             }
-            for item in &beside::items(book, b.figure) {
+            for item in beside {
                 draw.item(item, &Place::translate(b.shift), true);
             }
         }
@@ -215,10 +219,14 @@ fn behind<'a>(book: &'a Book, page: &Sheet) -> Vec<Behind<'a>> {
     let mut all: Vec<Behind> = Vec::new();
     for item in page.live() {
         let (Some(figure), Some(scale)) = (placed::figure(book, item), placed::scale(item)) else { continue };
-        if let Some(b) = all.iter_mut().find(|b| b.figure.id() == figure.id()) {
-            b.scale = b.scale.max(scale);
-        } else if let Some(extent) = placed::extent(book, figure, &Default::default()) {
-            all.push(Behind { figure, extent, scale, shift: Vec2::ZERO });
+        let had = all.iter_mut().find(|b| b.figure.id() == figure.id());
+        if had.as_ref().is_some_and(|b| b.scale >= scale) {
+            continue;
+        }
+        let Some(extent) = placed::extent(book, figure, &Default::default(), Some(scale)) else { continue };
+        match had {
+            Some(b) => (b.scale, b.extent) = (scale, extent),
+            None => all.push(Behind { figure, extent, scale, shift: Vec2::ZERO }),
         }
     }
     let mut taken: Option<f64> = None;
@@ -316,7 +324,7 @@ struct Look {
 impl<'a> Draw<'a> {
     /// `items` are all that will be drawn: their layers are the file's. One hidden in the model is off there, but a
     /// page has its own word on what its views leave out.
-    fn new(book: &'a Book, items: impl Iterator<Item = &'a Item>, model: bool) -> Self {
+    fn new<'i>(book: &'a Book, items: impl Iterator<Item = &'i Item>, model: bool) -> Self {
         let mut layers: Vec<FileLayer> = Vec::new();
         let items: Vec<&Item> = items.collect();
         // The windows' layer is never printed, and in a block 0 is the layer of its copy, so none of ours can be those.

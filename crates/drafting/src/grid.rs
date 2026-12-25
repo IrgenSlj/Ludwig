@@ -4,8 +4,11 @@ use crate::Command;
 use crate::fields;
 use ludwig_book::Point2;
 use ludwig_book::edit::Edit;
+use ludwig_book::grid::shown::LAYER;
 use ludwig_book::grid::{Grid, GridDef, GridLine, Row, steps};
 use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::layer::LayerDef;
+use ludwig_book::pen::Dash;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
@@ -122,9 +125,18 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     Ok(match grid {
         Some(grid) => set(grid, def),
-        None => vec![Edit::AddGrid { id: cx.ids.grid(cx.book), def }],
+        None => layer(cx).into_iter().chain([Edit::AddGrid { id: cx.ids.grid(cx.book), def }]).collect(),
     })
 }
+
+/// The one layer the grid is hidden with; none when it is there.
+fn layer(cx: &mut Cx) -> Option<Edit> {
+    let def = LayerDef { weight: WEIGHT, dash: Dash::DashDot, ..LayerDef::new(LAYER.into()) };
+    cx.book.layer_named(LAYER, None).is_none().then(|| Edit::AddLayer { id: cx.ids.layer(cx.book), def })
+}
+
+/// How wide its lines are, in hundredths of a mm.
+const WEIGHT: u32 = 13;
 
 const NONE: &str = "there is no grid yet; `steps_across` and `steps_up` lay one by its steps, as 6000 6000 4500";
 

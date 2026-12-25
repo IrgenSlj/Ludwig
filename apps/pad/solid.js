@@ -66,7 +66,8 @@ void main() {
   gl_Position = end ? b : a;
   gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * px / size * gl_Position.w;
 }`;
-// A line that is drawn in the model may lie before or behind all of the solids: it stays at the end of their depth then.
+// A line that is drawn in the model may lie before or behind all of the solids: it stays at the end of their depth then,
+// just before where there is nothing, or it would not be nearer than that.
 const DRAWN = `#version 300 es
 layout(location=0) in vec3 at;
 layout(location=1) in vec4 colour;
@@ -79,7 +80,7 @@ precision highp float;
 in vec4 ink;
 in vec2 deep;
 out vec4 colour;
-void main() { gl_FragDepth = clamp(deep.x / deep.y * 0.5 + 0.5, 0.0, 1.0); colour = vec4(ink.rgb * ink.a, ink.a); }`;
+void main() { gl_FragDepth = clamp(deep.x / deep.y * 0.5 + 0.5, 0.0, 0.999999); colour = vec4(ink.rgb * ink.a, ink.a); }`;
 const FLAT = `#version 300 es
 precision mediump float;
 uniform vec4 ink;

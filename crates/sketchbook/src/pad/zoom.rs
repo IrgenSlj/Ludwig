@@ -8,10 +8,10 @@ use super::prefs::PX_PER_MM;
 use crate::gesture::ViewMove;
 use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
+use ludwig_book::beside;
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Bounds;
-use ludwig_book::length;
 use ludwig_book::model::{Anchor, Book, SheetId};
 use ludwig_book::placed::{is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
@@ -26,20 +26,21 @@ static PAGE: Anchor = Anchor::PAGE;
 /// All that is on a sheet, a page with its paper.
 pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
-    let whole = length::items(book, sheet);
+    let whole = beside::of_figure(book, sheet, None);
     let drawn = sheet.live().chain(&whole).filter_map(|item| cache.get(book, id, item).extent());
     let paper = sheet.head.rect.map(|r| Bounds { min: r.min, max: r.max });
     Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max]))
 }
 
 /// What a sheet opens with where no home was set: all that is on it, a page with its paper; of drawings that lie far apart, the
-/// main one.
+/// main one, and with none the building's grid.
 pub(super) fn opening(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
     if !LUDWIG || sheet.head.rect.is_some() {
         return extent(book, id, cache);
     }
-    main_of(sheet.live().filter_map(|item| cache.get(book, id, item).extent()).collect())
+    let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent()).collect();
+    main_of(drawn).or_else(|| extent(book, id, cache))
 }
 
 /// Across or up.

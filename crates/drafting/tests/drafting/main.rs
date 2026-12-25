@@ -32,6 +32,7 @@ mod figure;
 mod finish;
 mod floor_plan;
 mod grid;
+mod grid_shown;
 mod group;
 mod held_hands;
 mod how_far;

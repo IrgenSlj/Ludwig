@@ -7,6 +7,8 @@ use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::{Book, Meta};
 use ludwig_math::tol::RESOLUTION;
 
+pub mod shown;
+
 /// The most lines a row holds.
 pub const MOST: usize = 200;
 /// The letters that name lines: I and O would be read as 1 and 0.

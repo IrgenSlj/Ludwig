@@ -20,7 +20,9 @@ The index is [DECISIONS.md](../DECISIONS.md).
   again. It is not lines on a sheet.
 - **Why:** the owner wants one grid on all plans, in 3D and in sections, changed once. Lines on a sheet would be copied and drift apart. A key
   lets a dimension or a wall name a line that is renamed or gets a neighbour.
-- **Rejected:** a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
+- **Shown (2026-12-25):** `grid/shown.rs` derives lines, circles and names for each figure, as the title block is derived for a page: plans show all,
+  what stands shows the lines it sees end on, 3D shows them once on the ground. Sized for the scale of the view. One layer, Grid, has the look and hides it.
+- **Rejected:** lines written into each sheet on a locked layer: every tool that walks a sheet's items would need an exception; a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
   building on a site (nobody asked; the list in the file has room for it).
 - **Would reverse:** a project with two buildings on two grids.
 

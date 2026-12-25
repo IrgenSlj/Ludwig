@@ -12,12 +12,14 @@
 
 use crate::Point2;
 use crate::Vec2;
+use crate::beside;
 use crate::family::{self, Fit, Shift};
 use crate::frame::{AXIS_TOL, Frame};
+use crate::grid;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds, winding};
 use crate::layer::{LayerId, Layered, Own};
-use crate::length;
+
 use crate::model;
 use crate::model::{
     Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, SheetId, SheetKind, View,
@@ -179,7 +181,11 @@ pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
 /// The middle of what a view of `figure` shows, in model mm: of the part it is given, else of the lines' and areas' own
 /// geometry, whatever pens drew them; an empty figure's origin.
 pub fn middle(book: &Book, figure: &Sheet, within: Option<Rect>) -> Point2 {
-    let shown = within.map(|r| Bounds { min: r.min, max: r.max }).or_else(|| extent(book, figure, &Fit::default()));
+    middle_at(book, figure, within, None)
+}
+
+fn middle_at(book: &Book, figure: &Sheet, within: Option<Rect>, n: Option<f64>) -> Point2 {
+    let shown = within.map(|r| Bounds { min: r.min, max: r.max }).or_else(|| extent(book, figure, &Fit::default(), n));
     shown.map_or(Point2::ORIGIN, |b| b.min.lerp(b.max, 0.5))
 }
 
@@ -331,23 +337,32 @@ pub(crate) fn shows_sheet(book: &Book, of: &SheetId, is: &SheetId) -> bool {
     false
 }
 
-/// What a view of the whole `figure` shows, in model mm, at the values it has; `None` for an empty figure.
-pub(crate) fn extent(book: &Book, figure: &Sheet, fit: &Fit) -> Option<Bounds> {
+/// What a view of the whole `figure` shows at 1:`n`, in model mm, at the values it has; `None` for an empty figure.
+pub(crate) fn extent(book: &Book, figure: &Sheet, fit: &Fit, n: Option<f64>) -> Option<Bounds> {
+    let beside = beside::of_figure(book, figure, n);
+    let beside = beside.iter().filter_map(|i| Met::own(i).boxed());
+    Bounds::of(held(book, figure, fit).into_iter().chain(beside).flat_map(|b| [b.min, b.max]))
+}
+
+/// What the figure's own items take up, in model mm; `None` for an empty figure.
+pub(crate) fn content(book: &Book, figure: &Sheet) -> Option<Bounds> {
+    held(book, figure, &Fit::default())
+}
+
+fn held(book: &Book, figure: &Sheet, fit: &Fit) -> Option<Bounds> {
     let mut all: Option<Bounds> = None;
     walk(book, &View { fit: fit.clone(), ..View::whole(figure.id(), 1.0) }, &mut |m| {
         if let Some(b) = m.boxed() {
             all = Bounds::of(all.into_iter().chain([b]).flat_map(|b| [b.min, b.max]));
         }
     });
-    let whole = length::items(book, figure);
-    let whole = whole.iter().filter_map(|i| Met::own(i).boxed());
-    Bounds::of(all.into_iter().chain(whole).flat_map(|b| [b.min, b.max]))
+    all
 }
 
 /// Where all of its figure lies on the sheet of a view item, whatever part of it shows.
 pub fn whole(book: &Book, item: &Item) -> Option<Bounds> {
     let Body::View(view) = &item.body else { return None };
-    let (all, onto) = (extent(book, figure(book, item)?, &view.fit)?, onto(item)?);
+    let (all, onto) = (extent(book, figure(book, item)?, &view.fit, Some(view.scale))?, onto(item)?);
     Bounds::of(all.ring().into_iter().map(|p| onto.apply(p)))
 }
 
@@ -357,12 +372,12 @@ pub fn shown(book: &Book, figure: &Sheet, view: &View, place: Place) -> Option<B
         return Bounds::of(corners);
     }
     let onto = at_scale(view, place);
-    Bounds::of(extent(book, figure, &view.fit)?.ring().into_iter().map(|p| onto.apply(p)))
+    Bounds::of(extent(book, figure, &view.fit, Some(view.scale))?.ring().into_iter().map(|p| onto.apply(p)))
 }
 
 /// Where a view of `figure` lies when the [`middle`] of what it shows is at `at`.
 pub fn centred(book: &Book, figure: &Sheet, view: &View, at: Point2) -> Place {
-    Place::translate(at.to_vec() - middle(book, figure, view.within).to_vec() * (1.0 / view.scale))
+    Place::translate(at.to_vec() - middle_at(book, figure, view.within, Some(view.scale)).to_vec() * (1.0 / view.scale))
 }
 
 /// The figure a view shows; `None` when it is deleted or not on a plane.
@@ -525,7 +540,8 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
             mark = head(mark, view);
         }
     });
-    // What is drawn of its parts beside its items.
+    // What is drawn beside its items: of its parts, and of the grid.
+    mark = grid::shown::metas(book).into_iter().flatten().fold(mark, fold);
     book.parts.iter().filter(|p| p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
 }
 
@@ -533,7 +549,7 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
 pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 
 /// What a view shows as it lies on the view's sheet, but for what is wholly outside the part shown: on paper at the widths and
-/// spacing it has there, in a copy at its own. What is drawn beside the figure's items ([`length`]) comes last, met as none.
+/// spacing it has there, in a copy at its own. What is drawn beside the figure's items ([`beside::of_figure`]) comes last, met as none.
 fn laid<'a>(
     book: &'a Book,
     print: Option<&Print>,
@@ -564,7 +580,7 @@ fn laid<'a>(
         };
         out(Some(m), paper(item));
     });
-    for item in shown_by(book, view).map_or_else(Vec::new, |figure| length::items(book, figure)) {
+    for item in shown_by(book, view).map_or_else(Vec::new, |figure| beside::of_figure(book, figure, Some(view.scale))) {
         let met = Met::own(&item);
         if inside(view, &met) && !view.leaves_out(book, &item) {
             out(None, paper(met.laid(book, print, &onto)));
