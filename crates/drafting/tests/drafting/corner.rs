@@ -133,3 +133,42 @@ fn consumed_standalone_span_is_deleted_in_the_same_undo_step() {
     assert_eq!(geometry(&r, &b).start(), p(30.0, -35.0));
     assert!(r.sheet().item(&connector).unwrap().meta.deleted);
 }
+
+/// Two lines that stop short of their corner, or run past it, meet there in one step: sharp, round and cut off.
+#[test]
+fn separate_lines_run_on_to_their_corner() {
+    let corner = p(80.0, -80.0);
+    for (level, upright) in [
+        ([p(10.0, -80.0), p(60.0, -80.0)], [p(80.0, -60.0), p(80.0, -20.0)]),
+        ([p(60.0, -80.0), p(10.0, -80.0)], [p(80.0, -90.0), p(80.0, -20.0)]),
+        ([p(10.0, -80.0), p(95.0, -80.0)], [p(80.0, -20.0), p(80.0, -60.0)]),
+    ] {
+        for (tool, typed) in [("fillet", "0"), ("fillet", "10"), ("chamfer", "10")] {
+            let mut r = rig();
+            let line = |r: &mut Rig, [a, b]: [Point2; 2]| {
+                run(r, "line", &format!(r#"{{"refs":[[{},{}],[{},{}]]}}"#, a.x, a.y, b.x, b.y))
+            };
+            let (a, b) = (line(&mut r, level), line(&mut r, upright));
+            let before = [&a, &b].map(|id| geometry(&r, id).clone());
+            r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+            r.cmd(&format!(r#"{{"do":"text","text":"{typed}"}}"#));
+            r.tap(p(30.0, -80.0));
+            r.tap(p(80.0, -40.0));
+            let whole = |at: Point2| p((at.x * 1e6).round() / 1e6, (at.y * 1e6).round() / 1e6);
+            let ends: Vec<Point2> = r
+                .drawn()
+                .iter()
+                .flat_map(|i| path(i).curves().to_vec())
+                .flat_map(|c| [whole(c.at(0.0)), whole(c.at(1.0))])
+                .collect();
+            let off = typed.parse::<f64>().unwrap();
+            let wanted = [p(10.0, -80.0), p(80.0, -20.0), p(corner.x - off, corner.y), p(corner.x, corner.y + off)];
+            for at in wanted {
+                assert!(ends.contains(&at), "{tool} {typed}: {at:?} in {ends:?}");
+            }
+            assert!(ends.iter().all(|at| wanted.contains(at)), "{tool} {typed}: nothing else: {ends:?}");
+            r.cmd(r#"{"do":"undo"}"#);
+            assert_eq!([&a, &b].map(|id| geometry(&r, id).clone()), before, "one step");
+        }
+    }
+}

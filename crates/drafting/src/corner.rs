@@ -266,7 +266,7 @@ fn refusal(fault: Fault) -> &'static str {
     match fault {
         Fault::InvalidValue => "enter a finite, non-negative corner length",
         Fault::InvalidPick => "pick distinct spans on the sides to keep",
-        Fault::NoCorner => "the picked spans do not meet",
+        Fault::NoCorner => "the two do not meet, however long",
         Fault::Ambiguous => "pick nearer the intended crossing",
         Fault::Overlap => "the picked spans overlap",
         Fault::SetbackTooLong => "a setback exceeds the available span",

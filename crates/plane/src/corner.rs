@@ -3,6 +3,7 @@
 mod offset;
 
 use crate::curve::{Arc, Curve, Refusal, Seg, in_space};
+use crate::cut;
 use crate::hit::{Hit, hits};
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Dir2, Point2};
@@ -215,9 +216,11 @@ fn ordered<T: Copy>(
 
 fn corner(picks: [Pick; 2], tol: Tol) -> Result<(Point2, [Edge; 2]), Fault> {
     let [a, b] = picks.map(|p| p.curve);
-    let [Some((u, _)), Some((v, _))] =
-        picks.map(|p| (p.curve.ends().is_some() && in_space(p.near)).then(|| p.curve.nearest(p.near)).flatten())
-    else {
+    if picks.iter().any(|p| p.curve.ends().is_none() || !in_space(p.near)) {
+        return Err(Fault::InvalidPick);
+    }
+    let [a, b] = if hits(&a, &b, tol).is_empty() { cut::meeting([a, b], tol).ok_or(Fault::NoCorner)? } else { [a, b] };
+    let [Some((u, _)), Some((v, _))] = [a.nearest(picks[0].near), b.nearest(picks[1].near)] else {
         return Err(Fault::InvalidPick);
     };
     let mut nearest = None;

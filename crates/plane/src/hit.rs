@@ -179,6 +179,24 @@ pub(crate) fn circle_hits(circle: &Circle2, boundary: &Curve, tol: Tol) -> Optio
     Some(points)
 }
 
+/// Where the whole lines and circles of two curves cross; none for a free curve.
+pub(crate) fn crossings(a: &Curve, b: &Curve, tol: Tol) -> Vec<Point2> {
+    let found = match (carrier(a), carrier(b)) {
+        (Carrier::Line(a), Carrier::Line(b)) => match line_line_2d(&a, &b, tol) {
+            LineLine2::Point { at, .. } => return vec![at],
+            _ => Hits2::None,
+        },
+        (Carrier::Line(l), Carrier::Circle(c)) | (Carrier::Circle(c), Carrier::Line(l)) => line_circle_2d(&l, &c, tol),
+        (Carrier::Circle(a), Carrier::Circle(b)) => circle_circle_2d(&a, &b, tol),
+        _ => Hits2::None,
+    };
+    match found {
+        Hits2::Two(p, q) => vec![p, q],
+        Hits2::Tangent(p) => vec![p],
+        Hits2::None | Hits2::Coincident => Vec::new(),
+    }
+}
+
 #[derive(Clone, Copy)]
 enum Kind {
     Cross,
@@ -219,7 +237,7 @@ fn decided(a: &Curve, b: &Curve, h: Hits2, tol: Tol) -> Vec<Hit> {
     }
 }
 
-fn on(c: &Curve, p: Point2, tol: Tol) -> bool {
+pub(crate) fn on(c: &Curve, p: Point2, tol: Tol) -> bool {
     c.point_on(p, tol).is_some()
 }
 

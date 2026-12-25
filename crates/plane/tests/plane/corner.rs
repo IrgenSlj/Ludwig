@@ -119,6 +119,43 @@ fn picks_resolve_crossing_sides_and_refuse_overlap_or_an_unresolved_corner() {
     assert_eq!(fillet([a, Pick { near: p(0.0, 0.0), ..b }], 1.0, TOL), Err(Fault::InvalidPick));
     let same = line(p(1.0, 0.0), p(8.0, 0.0), p(3.0, 0.0));
     assert_eq!(fillet([a, same], 0.0, TOL), Err(Fault::Overlap));
-    let disjoint = line(p(11.0, 0.0), p(11.0, 10.0), p(11.0, 3.0));
-    assert_eq!(fillet([a, disjoint], 0.0, TOL), Err(Fault::NoCorner));
+    let beside = line(p(-10.0, 5.0), p(10.0, 5.0), p(3.0, 5.0));
+    assert_eq!(fillet([a, beside], 1.0, TOL), Err(Fault::NoCorner));
+}
+
+#[test]
+fn spans_that_end_short_of_each_other_run_on_to_their_corner() {
+    // Both short, only one, and one past the corner it is cut back to.
+    let up = |from: f64, to: f64| line(p(25.0, from), p(25.0, to), p(25.0, 20.0));
+    for (a, b) in [
+        (line(p(0.0, 0.0), p(20.0, 0.0), p(15.0, 0.0)), up(5.0, 30.0)),
+        (line(p(20.0, 0.0), p(0.0, 0.0), p(1.0, 0.0)), up(5.0, 30.0)),
+        (line(p(0.0, 0.0), p(20.0, 0.0), p(15.0, 0.0)), up(-7.0, 30.0)),
+        (line(p(0.0, 0.0), p(40.0, 0.0), p(15.0, 0.0)), up(5.0, 30.0)),
+    ] {
+        let sharp = fillet([a, b], 0.0, TOL).unwrap();
+        assert_eq!(sharp.sides.map(|s| s.contact), [p(25.0, 0.0); 2]);
+        assert_eq!(sharp.sides.map(|s| s.kept.unwrap().at(1.0)), [p(0.0, 0.0), p(25.0, 30.0)]);
+        let round = fillet([a, b], 3.0, TOL).unwrap();
+        assert_eq!(round.sides.map(|s| s.contact), [p(22.0, 0.0), p(25.0, 3.0)]);
+        let Some(Curve::Arc(bridge)) = round.bridge else { panic!("a round corner") };
+        assert_eq!((bridge.center(), bridge.radius()), (p(22.0, 3.0), 3.0));
+        let turned = fillet([b, a], 3.0, TOL).unwrap();
+        assert_eq!(turned.sides, [round.sides[1], round.sides[0]]);
+        let cut = chamfer([a, b], [2.0, 4.0], TOL).unwrap();
+        assert_eq!(cut.sides.map(|s| s.contact), [p(23.0, 0.0), p(25.0, 4.0)]);
+    }
+}
+
+#[test]
+fn an_arc_runs_on_round_its_own_centre() {
+    // A quarter from the east to the north about the origin, and a line that crosses the circle in the west.
+    let a = arc(p(0.0, 0.0), p(10.0, 0.0), p(0.0, 10.0), true, p(6.0, 8.0));
+    let b = line(p(-30.0, 0.0), p(-14.0, 0.0), p(-20.0, 0.0));
+    let sharp = fillet([a, b], 0.0, TOL).unwrap();
+    let [round, straight] = sharp.sides;
+    assert!(round.contact.distance(p(-10.0, 0.0)) <= TOL.mm() && straight.contact.distance(round.contact) <= TOL.mm());
+    let Some(Curve::Arc(kept)) = round.kept else { panic!("the arc stays one") };
+    close(kept.sweep().abs(), std::f64::consts::PI);
+    assert_eq!(kept.end(), p(10.0, 0.0));
 }

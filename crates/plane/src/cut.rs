@@ -1,7 +1,7 @@
 //! Trim finite spans at their nearest boundary hits and extend their open ends to finite boundaries.
 
 use crate::curve::{Arc, Curve, Free, Refusal, Seg, Way, in_space};
-use crate::hit::{Hit, circle_hits, hits, line_hits};
+use crate::hit::{Hit, circle_hits, crossings, hits, line_hits, on};
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::num::atan2;
 use ludwig_math::tol::Tol;
@@ -135,6 +135,24 @@ pub fn extend(curve: &Curve, end: End, boundaries: impl IntoIterator<Item = Curv
     };
     let (start, finish) = if end == End::Start { (to, b) } else { (a, to) };
     with_ends(curve, start, finish, tol).map_err(Fault::from)
+}
+
+/// Two spans that end short of each other, each run on along its own line or circle to where the two meet: the place that asks
+/// for the least new length. One that reaches that place already stays as it is, and a free curve runs on nowhere.
+pub(crate) fn meeting([a, b]: [Curve; 2], tol: Tol) -> Option<[Curve; 2]> {
+    let new = |[a, b]: &[Curve; 2]| a.length() + b.length();
+    let at = |p: Point2| Some([reaching(a, p, tol)?, reaching(b, p, tol)?]);
+    crossings(&a, &b, tol).into_iter().filter_map(at).min_by(|p, q| new(p).total_cmp(&new(q)))
+}
+
+/// The span run on to a point of its line or circle, by the end that is nearer along it.
+fn reaching(curve: Curve, to: Point2, tol: Tol) -> Option<Curve> {
+    if on(&curve, to, tol) {
+        return Some(curve);
+    }
+    let (a, b) = curve.ends()?;
+    let longer = [(to, b), (a, to)].into_iter().filter_map(|(a, b)| with_ends(&curve, a, b, tol).ok());
+    longer.filter(|c| on(c, a, tol) && on(c, b, tol)).min_by(|p, q| p.length().total_cmp(&q.length()))
 }
 
 fn parameter(curve: &Curve, near: Point2) -> Result<f64, Fault> {
