@@ -176,6 +176,7 @@ async function main() {
     try {
       fx(pad.command(cmd));
       if (cmd.do === 'open') solids.opened();
+      if (cmd.do === 'cancel') solids?.drop();
       return true;
     } catch (e) {
       chrome.toast(e.message);
@@ -277,7 +278,7 @@ async function main() {
 
   solids = new Solids(document, {
     send, space: () => pad.space(), parts: () => pad.parts(), figures: () => pad.figures(), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
-    pick: (picked) => send({ do: 'part', part: picked?.part, place: picked?.place }), framed: () => send({ do: 'cancel' }),
+    pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), framed: () => send({ do: 'cancel' }),
     about: new PartAbout((args) => send({ do: 'row', id: 'describe', sheet: pad.chrome().sheet, args }), (asked) => pad.card(asked)),
   });
   if (LUDWIG) {
@@ -344,7 +345,7 @@ async function main() {
       keys = s.keys;
       solids.wait(Boolean(s.zooming));
       solids.aim(Boolean(s.aims));
-      solids.lets(Boolean(s.solid));
+      solids.lets(s.solids ?? [], Boolean(s.windows));
       windows?.render(s); // before the keys are placed: 3D shows fewer
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));

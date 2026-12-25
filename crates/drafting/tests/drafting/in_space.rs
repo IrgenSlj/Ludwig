@@ -240,7 +240,7 @@ fn a_solid_picked_before_the_command_goes_straight_to_the_places() {
     corner(&mut r, [5000.0, 0.0, 500.0]);
     assert_eq!(stands(&r)[2], [2000, 0, 500]);
     // Done, it lets the solid go, and selects no line in its place: the next command asks.
-    assert!(!r.pad.chrome().solid);
+    assert!(r.pad.chrome().solids.is_empty());
     assert_eq!(r.pad.chrome().status.selected, 0);
     run(&mut r, "move");
     assert!(!r.pad.chrome().aims && wants(&r).starts_with("Pick"), "{}", wants(&r));
@@ -403,4 +403,100 @@ fn r_turns_a_solid_in_3d_from_one_corner_to_another() {
     let by_one = turned(&[[4000.0, -2000.0, 0.0]], false);
     assert_eq!(stands(&by_two), stands(&by_one));
     assert_ne!(stands(&by_two), stands(&posts()));
+}
+
+/// A window over these places of the post, as the page sends what lies in it.
+fn window(r: &mut Rig, places: &[u32], more: bool) {
+    let post = part(r, "Post").id().0;
+    let all: Vec<String> = places.iter().map(|at| format!(r#"{{"part":"{post}","place":{at}}}"#)).collect();
+    r.cmd(&format!(r#"{{"do":"parts","parts":[{}],"more":{more}}}"#, all.join(",")));
+}
+
+/// The places of the post that show as picked.
+fn lit(r: &Rig) -> Vec<Option<u32>> {
+    r.pad.chrome().solids.iter().map(|s| s.place).collect()
+}
+
+#[test]
+fn a_window_before_the_command_hands_it_all_that_lies_in_it() {
+    let mut r = posts();
+    assert!(r.pad.chrome().windows, "nothing is in hand");
+    window(&mut r, &[1, 2], false);
+    assert_eq!(lit(&r), [Some(1), Some(2)]);
+    run(&mut r, "move");
+    assert!(r.pad.chrome().aims && !r.pad.chrome().windows, "straight to the points: {}", wants(&r));
+    corner(&mut r, [5000.0, 0.0, 0.0]);
+    corner(&mut r, [5000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r), [[0, 0, 0], [1000, 0, 500], [2000, 0, 500], [3000, 0, 0]]);
+    assert_eq!(lit(&r), [], "done, it lets them go");
+}
+
+#[test]
+fn a_window_takes_the_place_of_what_was_picked_and_with_shift_adds_to_it() {
+    let mut r = posts();
+    window(&mut r, &[0, 1], false);
+    window(&mut r, &[1, 2], true);
+    assert_eq!(lit(&r), [Some(0), Some(1), Some(2)]);
+    let post = part(&r, "Post").id().0;
+    r.cmd(&format!(r#"{{"do":"part","part":"{post}","place":1,"more":true}}"#));
+    assert_eq!(lit(&r), [Some(0), Some(2)], "a click with Shift lets it go");
+    window(&mut r, &[3], false);
+    assert_eq!(lit(&r), [Some(3)]);
+    window(&mut r, &[], false);
+    assert_eq!(lit(&r), []);
+}
+
+#[test]
+fn a_window_adds_to_what_a_command_asks_for_and_lets_none_go() {
+    let mut r = posts();
+    run(&mut r, "copy");
+    assert!(r.pad.chrome().windows);
+    pick(&mut r, 1);
+    window(&mut r, &[1, 2], false);
+    assert!(wants(&r).starts_with("2 picked"), "{}", wants(&r));
+    assert_eq!(lit(&r), [Some(1), Some(2)]);
+    window(&mut r, &[], false);
+    assert_eq!(lit(&r), [Some(1), Some(2)], "an empty one changes nothing");
+    enter(&mut r);
+    assert!(r.pad.chrome().aims && !r.pad.chrome().windows);
+}
+
+#[test]
+fn escape_ends_the_command_and_once_more_lets_the_solids_go() {
+    let mut r = posts();
+    window(&mut r, &[1, 2], false);
+    run(&mut r, "move");
+    corner(&mut r, [5000.0, 0.0, 0.0]);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((r.pad.chrome().current, wants(&r)), ("select", String::new()));
+    assert_eq!(lit(&r), [Some(1), Some(2)]);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(lit(&r), []);
+}
+
+#[test]
+fn a_tool_of_the_drawing_in_hand_leaves_the_solids_to_a_window() {
+    let mut r = posts();
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    assert_eq!(r.pad.chrome().current, "line");
+    assert!(r.pad.chrome().windows);
+    window(&mut r, &[1, 2], false);
+    window(&mut r, &[3], true);
+    assert_eq!(lit(&r), [Some(1), Some(2), Some(3)]);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!(lit(&r), []);
+}
+
+#[test]
+fn a_finger_that_picks_solids_has_a_key_for_enter() {
+    let mut r = posts();
+    let post = part(&r, "Post").id().0;
+    run(&mut r, "move");
+    r.cmd(&format!(r#"{{"do":"parts","parts":[{{"part":"{post}","place":1}}],"touch":true}}"#));
+    let taps: Vec<_> = r.pad.chrome().talk.taps.iter().map(|t| t.name.to_string()).collect();
+    assert!(taps.contains(&"Done".to_owned()), "{taps:?}");
+    r.cmd(&format!(r#"{{"do":"part","part":"{post}","place":2,"touch":false}}"#));
+    assert!(r.pad.chrome().talk.taps.is_empty(), "a mouse has the keyboard beside it");
 }

@@ -1,9 +1,11 @@
 //! What the exports do: one book's solids and the views of them that share the window, with the answers in the forms a page reads. Facts go
 //! out as JSON, and what a graphics buffer takes as bytes.
 
+use ludwig_book::Point2;
 use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
 use ludwig_book::facts::Fact;
+use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Out, ToJson};
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
@@ -275,6 +277,13 @@ impl Host {
         json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces })
     }
 
+    /// The solids that a window from the first of these corners to the second takes, as a JSON list ([`View::within`]).
+    pub fn within(&self, from: [f64; 2], to: [f64; 2]) -> String {
+        let [from, to] = [from, to].map(|[x, y]| Point2::new(x, y));
+        let found = self.view().within(self.solids.parts(), &Window { from, to });
+        json::to_string(&found.iter().map(|(part, place)| Stands { part, place: *place }).collect::<Vec<_>>())
+    }
+
     /// What a command in hand is told of a point of the screen, as JSON: the line of sight there, and the place on a solid no more
     /// than `px` from it.
     pub fn sight(&self, x: f64, y: f64, px: f64) -> String {
@@ -288,6 +297,17 @@ impl Host {
         let found = part.and_then(|part| self.solids.beside(&part, place).ok()).unwrap_or_default();
         let rows: Vec<Near> = found.iter().map(|b| Near(self, b)).collect();
         json::to_string(&rows)
+    }
+}
+
+struct Stands<'a> {
+    part: &'a PartId,
+    place: PlaceId,
+}
+
+impl ToJson for Stands<'_> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("part", &self.part.0).field("place", &self.place.0);
     }
 }
 

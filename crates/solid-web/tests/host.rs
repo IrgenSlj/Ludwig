@@ -186,6 +186,12 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_eq!(left, json!({"part": "frame", "name": "Frame", "place": 0, "from": null, "to": null, "face": "top"}));
     assert_eq!(right["place"], 1);
     assert_eq!(pick(&host, 400.0, 5.0), Value::Null);
+    // A window to the right takes the one that lies wholly in it, the same one to the left the other as well.
+    let within = |a: [f64; 2], b: [f64; 2]| -> Value { serde_json::from_str(&host.within(a, b)).unwrap() };
+    let [first, second] = [0, 1].map(|n| json!({"part": "frame", "place": n}));
+    assert_eq!(within([1.0, 1.0], [725.0, 599.0]), json!([first]));
+    assert_eq!(within([725.0, 599.0], [1.0, 1.0]), json!([first, second]));
+    assert_eq!(within([398.0, 1.0], [402.0, 5.0]), json!([]));
     // Low from the front, the outline's own first edge.
     host.turn(Move::of(0, 0.0, -360.0, 0.0).unwrap());
     let front = pick(&host, 200.0, 300.0);

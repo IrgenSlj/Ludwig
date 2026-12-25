@@ -126,7 +126,7 @@ export class Solids {
   /**
    * `parts()` gives the book's parts as the module takes them, `figures()` the lines drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
-   * `pick(picked)` when a part is picked, `{ part, place }`, or null where nothing lies; `about` is the panel of the part that is picked;
+   * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not; `about` is the panel of the part that is picked;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
   constructor(doc, { parts, figures, say, came, named, pick, about, framed, send, space }) {
@@ -146,7 +146,9 @@ export class Solids {
     this.taken = []; // the elements that take a pointer
     this.sight = new Sight(this, { send, space });
     this.waits = false; // Zoom waits for a window to be drawn, or a letter
-    this.frame = null; // that window, being drawn
+    this.framing = false; // a tap beside the solids begins a window that picks
+    this.frame = null; // the window of either, being drawn
+    this.lit = []; // the solids that are picked, as the session has them: `{ part, place }`, all its places where that is null
     this.names = []; // the kept views, as the module read them from the book
     this.labels = []; // what elements can be coloured by, each with its `id` and `name`
     const fit = () => this.move(MOVE.FIT);
@@ -157,7 +159,7 @@ export class Solids {
       zoom_fit: fit,
       zoom_all: fit,
       zoom_selection: () => {
-        const at = this.rows.findIndex((r) => r.id === this.picked?.part);
+        const at = this.rows.findIndex((r) => r.id === (this.picked ?? this.lit.at(-1))?.part);
         at < 0 ? fit() : this.move(MOVE.PART, at);
       },
       zoom_home: () => (this.names.includes(HOME) ? this.go(this.eye, HOME) : fit()),
@@ -352,7 +354,7 @@ export class Solids {
     });
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.free(id);
     // Its triangles are the same while its solid is.
-    if (!this.rows.some((r) => r.id === this.picked?.part && !r.anew)) this.unpick();
+    if (!this.rows.some((r) => r.id === (this.picked ?? this.lit.at(-1))?.part && !r.anew)) this.unpick();
     const home = this.anew && views.find((n) => n.toLowerCase() === 'home');
     this.anew = false;
     if (home) this.go(this.eye, home);
@@ -456,10 +458,20 @@ export class Solids {
 
   /** Zoom waits in the session for a window (`pad/zooming.rs`), or it does no more. */
   wait(on) {
+    if (this.waits !== on) this.drop();
     this.waits = on;
-    if (on) return;
+  }
+
+  /** The window that is being drawn goes. */
+  drop() {
     this.frame?.remove();
     this.frame = null;
+  }
+
+  /** The window that picks is drawn: the session takes what lies in it, `by` as `pick` has it. */
+  within({ at, end }, by) {
+    this.x.solid_look(this.eye.n);
+    this.sight.send({ do: 'parts', parts: this.json(this.x.solid_within(...at, ...end)), ...by });
   }
 
   /** The window is drawn: what is in it fills the view. */
@@ -662,7 +674,8 @@ export class Solids {
       gl.uniform3fv(at.eye, look.subarray(EYE, FOOT));
       gl.bindVertexArray(mesh.faces);
       const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
-      const { from, to } = this.picked?.part === row.id && this.picked.place === place ? this.picked : { from: 0, to: 0 };
+      const lit = this.lit.some((s) => s.part === row.id && (s.place ?? place) === place);
+      const { from, to } = this.picked?.part === row.id && this.picked.place === place ? this.picked : { from: 0, to: lit ? mesh.indices : 0 };
       const [r, g, b, much] = look.subarray(TONE);
       ink([thin([r, g, b], much), thin([r * AWAY[0], g * AWAY[1], b * AWAY[2]], much)]);
       if (from) triangles(0, from);
@@ -782,6 +795,7 @@ export class Solids {
     const p = this.picked;
     const [only, ...more] = this.rows;
     const bad = this.rows.filter(faulty);
+    const several = this.lit.length > 1 ? `<p>${this.lit.length} picked</p>` : '';
     const told = p ? this.rows.filter((r) => r.id === p.part) : bad.slice(0, FEW);
     const count = p ? '' : more.length
       ? `<p>${this.rows.length} parts, ${bad.length ? `${bad.length} with a fault${bad.length > FEW ? `, the first ${FEW} of them here` : ''}` : 'all passed their checks'}. Pick one to read it.</p>`
@@ -789,21 +803,25 @@ export class Solids {
     const side = p && { start: 'the figure’s side', end: 'the far side', top: 'the top', bottom: 'the bottom', front: 'the front', back: 'the back', side: `edge ${p.span + 1} of its path`, inside: 'the inside of its shell', rim: 'its rim' }[p.face];
     const picked = p ? `<p>${esc(this.rows.find((r) => r.id === p.part)?.name ?? p.name)}, place ${p.place + 1}: ${side ?? 'a face with no single name'}${p.of ? ` of ${esc(p.of)}` : ''}</p>` : '';
     const key = (this.eye?.key ?? []).map(({ name, colour }) => `<span class="tone"><i style="background:${esc(colour)}"></i>${esc(name)}</span>`).join('');
-    this.facts.innerHTML = `${key && `<p>${key}</p>`}${count}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`;
+    this.facts.innerHTML = `${key && `<p>${key}</p>`}${several}${count}<ul>${told.map((r) => this.row(r)).join('')}</ul>${picked}${this.on && p ? this.beside(p) : ''}`;
     this.about.show(this.on ? p : null);
   }
 
   /** Nothing is picked any more, and whoever works beside the person is told so. */
   unpick() {
-    if (!this.picked) return;
+    if (!this.picked && !this.lit.length) return;
     this.picked = null;
     this.pick(null);
   }
 
-  /** The session says whether a solid is still picked: a command that is done lets it go. */
-  lets(picked) {
-    if (picked || !this.picked) return;
-    this.picked = null;
+  /** The session says which solids are picked, for a command that is done lets them go, and whether a window picks now. */
+  lets(lit, framing) {
+    this.framing = framing;
+    if (!framing && !this.waits) this.drop();
+    if (JSON.stringify(lit) === JSON.stringify(this.lit)) return;
+    this.lit = lit;
+    const { part, place } = this.picked ?? {};
+    if (!lit.some((s) => s.part === part && (s.place ?? place) === place)) this.picked = null;
     this.tell();
     this.again();
   }

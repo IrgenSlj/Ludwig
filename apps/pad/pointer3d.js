@@ -1,5 +1,6 @@
 // The pointer over the 3D views: one finger or the left button turns the view, two or the right button move it, the wheel comes
-// closer, and a tap picks a solid or is a place for the tool in hand.
+// closer, and a tap picks a solid or is a place for the tool in hand. A tap beside the solids is the first corner of a window
+// that picks, the next one closes it.
 
 import { Frame } from './frame.js';
 
@@ -27,8 +28,9 @@ export function listen(solids, el) {
     if (!touch()) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
+    if (solids.frame?.el !== el) solids.drop();
     if (solids.waits && e.button === 0) {
-      if (solids.frame?.el !== el) solids.wait(true), (solids.frame = new Frame(el, here(e)));
+      solids.frame ??= new Frame(el, here(e));
       return;
     }
     pointers.set(e.pointerId, here(e));
@@ -36,8 +38,9 @@ export function listen(solids, el) {
     press = pointers.size === 1 ? { at: here(e), pan, more: e.shiftKey, moved: e.button !== 0 } : { ...press, moved: true };
   });
   el.addEventListener('pointermove', (e) => {
-    if (solids.frame?.el === el) return solids.frame.to(here(e));
+    const frame = solids.frame?.el === el ? solids.frame : null;
     const was = pointers.get(e.pointerId);
+    if (frame && (solids.waits || !was)) return frame.to(here(e));
     if (!was) {
       const v = solids.aims && solids.views.find((v) => v.el === el);
       if (v) solids.sight.hover(v, here(e), e.pointerType === 'touch');
@@ -48,27 +51,39 @@ export function listen(solids, el) {
     const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
     if (other) {
       // Two fingers: what is under them stays under them.
+      solids.drop();
       const apart = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1;
       solids.move(MOVE.PAN, dx / 2, dy / 2);
       solids.move(MOVE.ZOOM, (now[0] + other[0]) / 2, (now[1] + other[1]) / 2, apart(now) / apart(was));
     } else {
       press.moved ||= Math.hypot(now[0] - press.at[0], now[1] - press.at[1]) > TAP;
       if (!press.moved) return;
-      solids.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
+      // A finger draws the window that a tap began, since it cannot hover; a mouse turns the view as ever.
+      if (frame && e.pointerType === 'touch') frame.to(now);
+      else solids.drop(), solids.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
     }
     pointers.set(e.pointerId, now);
   });
   const up = (e) => {
-    if (solids.frame?.el === el) return solids.frame.drawn && solids.fill(solids.frame);
+    const frame = solids.frame?.el === el ? solids.frame : null;
+    if (frame && solids.waits) return frame.to(here(e)), frame.drawn && solids.fill(frame);
     if (!pointers.delete(e.pointerId) || pointers.size) return;
+    const touch = e.pointerType === 'touch';
+    if (frame) {
+      frame.to(here(e));
+      solids.drop();
+      if (e.type === 'pointerup' && frame.drawn) solids.within(frame, { more: frame.more || press.more, touch });
+      return;
+    }
     if (e.type === 'pointerup' && !press.moved && solids.x) {
       // With Shift one more solid is picked, once the tool waits for a place.
-      if (solids.aims && !press.more) return solids.sight.take(solids.eye, here(e), e.pointerType === 'touch');
+      if (solids.aims && !press.more) return solids.sight.take(solids.eye, here(e), touch);
       solids.x.solid_look(solids.eye.n);
       solids.picked = solids.json(solids.x.solid_pick(...here(e)));
       solids.tell();
       solids.again();
-      solids.pick(solids.picked);
+      solids.pick(solids.picked, { more: press.more, touch });
+      if (!solids.picked && solids.framing) solids.frame = new Frame(el, here(e), { picks: true, more: press.more });
     }
   };
   el.addEventListener('pointerup', up);

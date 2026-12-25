@@ -118,6 +118,7 @@ try {
   await on(tab, send, { do: 'undo' });
 
   // Two posts, brought back by P for the next command; and one that was picked before it goes in at once.
+  await until(tab, corner, Boolean, 'in space: the post is down again', [2000, 0, 0]);
   await on(tab, send, { do: 'run', id: 'move' });
   for (const place of [1, 2]) await tab.click(...(await on(tab, post, place)));
   await until(tab, hint, (t) => t.startsWith('2 picked'), 'in space: two posts are picked for one Move');
@@ -125,15 +126,73 @@ try {
   await tab.key('Escape');
   await on(tab, () => window.pad.solids.unpick());
   await on(tab, send, { do: 'run', id: 'copy' });
+  await until(tab, hint, (t) => t.startsWith('Pick what'), 'in space: with none picked Copy asks for them');
   await tab.key('p');
-  await tab.key('Enter'); // the command line is open
   await until(tab, hint, (t) => t.startsWith('2 picked'), 'in space: P brings both back');
   await tab.key('Escape');
   await tab.click(...(await on(tab, post, 2)));
   await on(tab, send, { do: 'run', id: 'move' });
   await until(tab, hint, (t) => t.includes('hold it by'), 'in space: a post picked before is what Move takes');
   await tab.key('Escape');
-  await on(tab, () => window.pad.solids.unpick());
+  await tab.key('Escape');
+
+  // A window by two clicks: to the left it takes all that it touches, and Move takes them; to the right what lies in it.
+  // Escape drops one, and with a finger the second tap closes it.
+  const lit = () => window.pad.solids.lit.map((s) => s.place).sort().join();
+  const framed = () => document.querySelector('#parts .eye .frame')?.style.borderStyle ?? null;
+  /** Two points beside the posts: before the first and past the last, above them all and below. */
+  const round = () => {
+    const { solids } = window.pad;
+    const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
+    solids.x.solid_look(solids.eye.n);
+    const box = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let y = 2; y < height; y += 4) {
+      for (let x = 2; x < width; x += 4) {
+        if (solids.x.solid_pick(x, y)) box.splice(0, 4, Math.min(box[0], x), Math.min(box[1], y), Math.max(box[2], x), Math.max(box[3], y));
+      }
+    }
+    return [[left + box[0] - 12, top + box[1] - 12], [left + box[2] + 12, top + box[3] + 12]];
+  };
+  const [head, foot] = await on(tab, round);
+  await tab.click(...foot);
+  await tab.mouse('mouseMoved', ...head);
+  await until(tab, framed, (f) => f === 'dashed', 'in space: a window to the left is dashed');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-window.png`, Buffer.from(await tab.shot(), 'base64'));
+  await tab.click(...head);
+  await until(tab, lit, (t) => t === '0,1,2,3', 'in space: it takes every post');
+  check((await on(tab, framed)) === null, 'in space: and is gone');
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-lit.png`, Buffer.from(await tab.shot(), 'base64'));
+  await on(tab, send, { do: 'run', id: 'move' });
+  await until(tab, hint, (t) => t.includes('hold it by'), 'in space: Move takes what the window took');
+  await tab.key('Escape');
+  await tab.key('Escape');
+  await until(tab, lit, (t) => t === '', 'in space: Escape ends it, and once more lets them go');
+  await tab.click(...head);
+  await tab.mouse('mouseMoved', ...foot);
+  await until(tab, framed, (f) => f === '', 'in space: a window to the right is not dashed');
+  await tab.key('Escape');
+  await until(tab, framed, (f) => f === null, 'in space: Escape drops a window');
+
+  // By finger: a tap beside the posts and one across, or a drag for the second, and a key on the screen in place of Enter.
+  await on(tab, send, { do: 'run', id: 'move' });
+  await tab.tap(...foot);
+  await tab.touch('touchStart', [foot[0] - 40, foot[1] - 40]);
+  await tab.touch('touchMove', [head[0] + 40, head[1] + 40]);
+  await tab.touch('touchMove', head);
+  await until(tab, framed, (f) => f === 'dashed', 'in space: a finger draws a window and does not turn the view');
+  await tab.touch('touchEnd');
+  await until(tab, lit, (t) => t === '0,1,2,3', 'in space: and it takes every post');
+  const done = () => {
+    const key = [...document.querySelectorAll('#hint button')].find((b) => b.textContent === 'Done');
+    if (!key) return null;
+    const r = key.getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  };
+  const goes = await until(tab, done, Boolean, 'in space: a key on the screen goes on');
+  if (goes) await tab.tap(...goes);
+  await until(tab, hint, (t) => t.includes('hold it by'), 'in space: to where Move holds them');
+  await tab.key('Escape');
+  await tab.key('Escape');
 
   // R, after the origin of a turn: from the way back along x to the way along y.
   await on(tab, send, { do: 'run', id: 'rotate' });

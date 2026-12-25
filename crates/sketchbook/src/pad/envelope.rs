@@ -4,6 +4,7 @@
 
 use super::command::{Command, Tint};
 use super::display::Stored;
+use super::gather::By;
 use super::sight::Sighted;
 use super::{Relayer, Restyle};
 use crate::tool::catalogue::LUDWIG;
@@ -23,6 +24,7 @@ enum Verb {
     Turn,
     Cycle,
     Part,
+    Parts,
     Sight,
     Delete,
     Text,
@@ -80,6 +82,7 @@ names!(Verb {
     Turn: "turn",
     Cycle: "cycle",
     Part: "part",
+    Parts: "parts",
     Sight: "sight",
     Delete: "delete",
     Text: "text",
@@ -152,9 +155,10 @@ impl FromJson for Command {
             },
             Verb::Turn => Command::Turn { to: f.req("to")?, fine: f.or("fine", false)? },
             Verb::Cycle => Command::Cycle,
-            Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")? },
+            Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
             // The pad alone has no 3D, and its module none of this.
-            Verb::Sight if !LUDWIG => return Err(Error::new("only Ludwig has 3D")),
+            Verb::Sight | Verb::Parts if !LUDWIG => return Err(Error::new("only Ludwig has 3D")),
+            Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
             Verb::Sight => Command::Sight(Sighted::read(v)?),
             Verb::Delete => Command::Delete,
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },

@@ -158,7 +158,7 @@ pub type Word = (usize, Option<usize>);
 impl Talk {
     /// So many things are picked for the command in hand, which asks for more until Enter.
     pub(crate) fn picked(n: usize) -> Self {
-        Self::new(format!("{n} picked · pick more, or Enter goes on"))
+        Self::new(format!("{n} picked · pick more · Enter goes on"))
     }
 
     pub fn new(wants: impl Into<Cow<'static, str>>) -> Self {

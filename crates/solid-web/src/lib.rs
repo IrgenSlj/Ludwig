@@ -144,6 +144,13 @@ pub extern "C" fn solid_pick(x: f64, y: f64) -> u32 {
     put(HOST.with(|h| h.borrow().pick(x, y)))
 }
 
+/// The solids in a window from corner to corner of it, px of the view ([`Host::within`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_within(x0: f64, y0: f64, x1: f64, y1: f64) -> u32 {
+    put(HOST.with(|h| h.borrow().within([x0, y0], [x1, y1])))
+}
+
 /// The line of sight under a point of the screen, and the place on a solid within `px` of it ([`Host::sight`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

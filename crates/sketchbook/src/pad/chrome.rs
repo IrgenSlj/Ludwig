@@ -1,6 +1,7 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
 use super::agent::{ACCENT, AiView, Said};
+use super::gather::Solid;
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
@@ -245,8 +246,10 @@ pub struct Chrome {
     pub zooming: bool,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
-    /// Whether a solid is picked in 3D: a command that is done lets it go.
-    pub solid: bool,
+    /// The solids picked in 3D, or those the command in hand works on: one that is done lets them go.
+    pub solids: Vec<Solid>,
+    /// Whether two clicks beside the solids draw a window that picks: nothing is in hand, or what is asks for its solids.
+    pub windows: bool,
     /// The entry whose key shows pressed: the tool in hand's, or the instrument's whose turn it is.
     pub current: &'static str,
     /// The entries whose instruments are out on the desk.
@@ -421,7 +424,8 @@ impl ToJson for Chrome {
             .field("presenting", &self.presenting)
             .field_if(LUDWIG && self.zooming, "zooming", &true)
             .field_if(LUDWIG && self.aims, "aims", &true)
-            .field_if(LUDWIG && self.solid, "solid", &true)
+            .field_if(LUDWIG && !self.solids.is_empty(), "solids", &self.solids)
+            .field_if(LUDWIG && self.windows, "windows", &true)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -638,7 +642,8 @@ impl Pad {
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
             aims: LUDWIG && self.aims(),
-            solid: LUDWIG && self.picked.is_some(),
+            solids: self.lit(),
+            windows: self.windows(),
             current: current.id,
             desk: self
                 .catalogue

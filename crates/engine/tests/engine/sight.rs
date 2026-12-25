@@ -15,7 +15,7 @@ const SIZE: [f64; 2] = [800.0, 600.0];
 /// How far from the pointer a place is taken, px.
 const REACH: f64 = 10.0;
 
-fn from(r: &Rig, at: From) -> View {
+pub fn from(r: &Rig, at: From) -> View {
     let mut view = View::new(SIZE[0], SIZE[1]);
     view.stand(at, r.solids.parts());
     view
@@ -28,7 +28,7 @@ fn beside(r: &Rig, view: &View, place: DVec3, [dx, dy]: [f64; 2]) -> Option<Caug
 }
 
 /// A post of 200 by 200 and 3000 high, and a round one of radius 150 beside it.
-fn posts() -> Rig {
+pub fn posts() -> Rig {
     let mut r = Rig::new();
     let def = |id: &str, name: &str| Definition {
         name: name.into(),

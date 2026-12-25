@@ -12,8 +12,8 @@
 //! | `{"ask":"views","shape":SHAPE or null,"show":[SHEET or a view's name] or null}` | the page's own, which knows what lies where (`windows.js`): `{"shape","show"}` as in sight, and a `"note"` |
 //! | `{"ask":"look","mode":MODE or null,"sheet":SHEET or null}` | what the page asks before it lays those views out: `{"set":true}`, or `{"waiting":true}` until the person goes along |
 //!
-//! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"holds":COMMAND}`, what they have selected, the solid
-//! picked in 3D and the command in their hand, each left out where there is none.
+//! A read tells the person's `"hand"` too: `{"items":[ID],"count","solid":{"part","place"},"solids":[the same],"holds":COMMAND}`, what they have selected, the solid
+//! picked last in 3D, all of them where they are several, and the command in their hand, each left out where there is none.
 //!
 //! `AT` is where the book was read: `"session"`, `"revision"`, `"sheet"`, which is the program's to choose. A question that cannot be met is answered
 //! `{"refused":{"code","message"}}`. `on` is the sheet the program works on, if it chose one: the window goes there with it until the
@@ -21,10 +21,11 @@
 //! a yes is then found as done, and a no is refused as `declined` with their words. A lost answer to a commit is
 //! asked for again as a receipt, so nothing is made twice.
 
+use super::gather::Solid;
 use super::record::InShort;
 use super::{Effects, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::model::{ItemId, PartId};
+use ludwig_book::model::ItemId;
 
 /// The book a program has a copy of.
 struct Known {
@@ -69,15 +70,14 @@ const TOLD: usize = 24;
 /// What the person has selected and in hand: what they mean by "this".
 struct Hand<'a> {
     items: Vec<ItemId>,
-    solid: Option<(&'a PartId, u32)>,
+    solids: Vec<&'a Solid>,
     holds: &'a str,
 }
 
 impl<'a> Hand<'a> {
     fn of(pad: &'a Pad) -> Self {
-        let live = |(part, _): &&(PartId, u32)| pad.book.part(part).is_some_and(|p| !p.meta.deleted);
-        let solid = pad.picked.as_ref().filter(live).map(|(part, place)| (part, *place));
-        Self { items: pad.tool.selection(), solid, holds: pad.entry.cmd.id }
+        let live = |s: &&Solid| pad.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
+        Self { items: pad.tool.selection(), solids: pad.picked.iter().filter(live).collect(), holds: pad.entry.cmd.id }
     }
 }
 
@@ -86,9 +86,11 @@ impl ToJson for Hand<'_> {
         let ids: Vec<&str> = self.items.iter().take(TOLD).map(|id| id.0.as_str()).collect();
         let mut o = out.obj();
         o.field_if(!ids.is_empty(), "items", &ids).field_if(self.items.len() > TOLD, "count", &self.items.len());
-        if let Some((part, place)) = self.solid {
-            o.field("solid", &Answer(&[("part", &part.0), ("place", &place)]));
+        if let Some(last) = self.solids.last() {
+            o.field("solid", &Answer(&[("part", &last.part.0), ("place", &last.place.unwrap_or(0))]));
         }
+        let told = &self.solids[..self.solids.len().min(TOLD)];
+        o.field_if(told.len() > 1, "solids", &told);
         o.field_if(self.holds != "select", "holds", &self.holds);
     }
 }

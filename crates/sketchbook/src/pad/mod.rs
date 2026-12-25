@@ -72,6 +72,7 @@ pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
+pub use gather::{By, Solid};
 pub(crate) use group::{delete_call, dissolve_call, front_call, named, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
@@ -200,8 +201,8 @@ pub struct Pad {
     program: &'static Program,
     /// What new marks are made with where no layer says otherwise ([`Pad::style`]).
     style: Style,
-    /// The part picked in 3D, and at which of its places.
-    picked: Option<(ludwig_book::model::PartId, u32)>,
+    /// The solids picked in 3D, the last one last.
+    picked: Vec<gather::Solid>,
     /// The layer picked for what is drawn.
     layer: Option<LayerId>,
     /// The layer last touched to ask how it prints, and the page.
@@ -315,7 +316,7 @@ impl Pad {
             offering: false,
             program: &ludwig_ops::modes::PAD,
             style: entry.preset(Style::default()),
-            picked: None,
+            picked: Vec::new(),
             layer: None,
             touched: None,
             own: Default::default(),
@@ -645,7 +646,7 @@ impl Pad {
         if out.done && self.entry.cmd.life == ludwig_ops::Life::Operator && self.life.current() == self.entry.cmd {
             self.life.step(ludwig_ops::Input::Done);
             if self.holds_solids() {
-                self.picked = None;
+                self.picked.clear();
             }
             self.surface();
         }

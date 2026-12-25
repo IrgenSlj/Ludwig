@@ -19,5 +19,6 @@ pub mod section;
 pub mod sight;
 pub mod solids;
 pub mod view;
+mod window;
 
 pub use region::Refusal;

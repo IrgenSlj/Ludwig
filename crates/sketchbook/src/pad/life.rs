@@ -284,7 +284,7 @@ impl Pad {
             self.full &= keys;
             return;
         }
-        if !on {
+        if self.lets_go() || !on {
             return;
         }
         let steps = self.life.step(Input::Esc { busy: self.tool.busy() });

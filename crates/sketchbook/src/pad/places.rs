@@ -134,6 +134,11 @@ impl Places {
         self.hand.unwrap_or(Pointer::Mouse)
     }
 
+    /// What points now, where a click says so and is no place.
+    pub(super) fn picks(&mut self, by: Pointer) {
+        self.hand = Some(by);
+    }
+
     pub(super) fn point(&mut self, input: &PointerInput) {
         (self.hand, self.deep) = (Some(input.pointer), None);
         self.pointer = (input.pointer != Pointer::Touch).then(|| Point { mods: Mods::default(), ..Point::of(input) });
@@ -164,14 +169,14 @@ impl Places {
         self.half.take().is_some()
     }
 
-    /// Another tool is in hand; the last place stays.
+    /// Another tool is in hand; the last place stays, and what points.
     pub(super) fn renew(&mut self) {
-        *self = Self { last: self.last, pointer: self.pointer, ..Self::default() };
+        *self = Self { last: self.last, hand: self.hand, pointer: self.pointer, ..Self::default() };
     }
 
     /// Another sheet is open.
     pub(super) fn forget(&mut self) {
-        *self = Self { pointer: self.pointer, ..Self::default() };
+        *self = Self { hand: self.hand, pointer: self.pointer, ..Self::default() };
     }
 
     /// Notes what an event was to the tool: `seen` where it looked, else its `anchor` and the place itself.

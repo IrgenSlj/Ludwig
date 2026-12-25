@@ -5,7 +5,7 @@ use crate::pad::{Desk, Open, pad, scope};
 use ludwig_agent::page::PageDocument;
 use ludwig_agent::port::Query;
 use ludwig_sketchbook::gesture::{Button, Mods, Phase, PointerInput, Resting};
-use ludwig_sketchbook::pad::Command;
+use ludwig_sketchbook::pad::{By, Command};
 use ludwig_sketchbook::{Point2, taps::Pointer};
 use serde_json::{Value, json};
 
@@ -67,7 +67,8 @@ fn an_agent_is_told_which_solid_the_person_picked() {
     let origins = json!([[0, 0, 0], [900, 0, 0]]);
     let post = draw(doc, "extrude", json!({"outline": outline, "depth": 2500, "name": "Post", "origins": origins}));
     let id = post["parts"][0]["id"].as_str().unwrap().to_owned();
-    let pick = |part: Option<&String>, place| Command::Part { part: part.cloned(), place: Some(place) };
+    let pick =
+        |part: Option<&String>, place| Command::Part { part: part.cloned(), place: Some(place), by: By::default() };
     doc.pad().command(pick(Some(&id), 1)).unwrap();
     let figure = scope(doc).sheet;
     assert_eq!(person(doc), json!({"solid": {"id": id, "name": "Post", "sheet": figure, "place": 1, "places": 2}}));

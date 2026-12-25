@@ -4,6 +4,7 @@
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
 use super::agent::{Ask, Tab};
+use super::gather::{By, Solid};
 use super::mode::{ModeState, OwnMode};
 use super::sight::Sighted;
 use super::zoom::Fitted;
@@ -20,7 +21,6 @@ use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
 use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
-use ludwig_book::places::PlaceId;
 use ludwig_book::title::Title;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::modes::Mode;
@@ -84,6 +84,12 @@ pub enum Command {
     Part {
         part: Option<String>,
         place: Option<u32>,
+        by: By,
+    },
+    /// The solids that a window over a 3D view takes: in place of those that are picked, or beside them.
+    Parts {
+        parts: Vec<Solid>,
+        by: By,
     },
     /// The pointer over a 3D view, or a tap there, for the tool in hand.
     Sight(Sighted),
@@ -445,13 +451,10 @@ impl Pad {
                 self.wear(style);
             }
             Command::Cycle => self.act(&Act::Cycle),
-            Command::Part { part, place } => {
-                let part = part.map(PartId);
-                self.picked = part.clone().map(|part| (part, place.unwrap_or(0)));
-                if let Some(part) = part {
-                    self.act(&Act::Part(part, place.map(PlaceId)));
-                }
+            Command::Part { part, place, by } => {
+                self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
             }
+            Command::Parts { parts, by } => self.pick_solids(parts, by),
             Command::Sight(sight) => {
                 if LUDWIG {
                     self.sighted(&sight);
