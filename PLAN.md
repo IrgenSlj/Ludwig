@@ -13,8 +13,8 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC18b**, commands in the 3D view, then the first rows of the table below, in its order; N3.8h goes with OC11c. The faults
-  X21 and X22, which can turn a full check red by chance, go between them. After every third step the owner looks at five changes.
+- **Next step: OC18b**, commands in the 3D view. The order since V220 is A, B, C below; the rows after them wait. The faults
+  X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -36,7 +36,20 @@ receipt is the commit.
 is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
-### The owner's comments (V175 to V218), in this order
+### The order since 2026-12-25 (V220): commands whole, kernel whole, then alone
+
+| Step | Work | Done when |
+|---|---|---|
+| A1 | OC18b to d and OC19 below: the commands of now in the 3D view | As their rows say |
+| A2 | Each command that runs now does its whole job (X14), by the owner's comments below: by hand in 2D, in 3D where it means something, by finger, and by call, with its options. First a list, tried and not guessed: each command and option of the classic programs against ours (V221), with one word for each: have, mend, build, agent or no. The faults go before anything new | Each line of the list is mended or has its step; the check walks every command that runs |
+| A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): a layer alone, the grid with its locks, and a command that says who holds a thing | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
+| B1 | What a building kernel needs of what the comparison kernel can do, against ours: one list with a reason for each yes and no; a note in our own words and its papers before each piece is built ([provenance](docs/decisions/kernel.md#accepted-kernel-provenance)) | The list stands in [KERNEL](docs/KERNEL.md); each yes has a step here |
+| B2 | OC15b to i below: arrays with a rise, stairs, sweeps, spirals, lofts, roofs, any one edge rounded, panels | As their rows say; each by a closed form or a bound of our own, and by the comparison kernel while it is here |
+| B3 | The rest of B1's yes: reading STEP, and free surfaces as far as a use in a building needs them | As B1's list says |
+| C1 | Each comparison gets a test of our own: a closed form, an invariant, or another way to the same number (cuts, turned bodies, the arched frame, STEP read back) | A fault put in on purpose, which the comparison finds, is found by the new test too |
+| C2 | The comparison kernel goes: its crate, its feature, its tests and every word that leans on it, and what is left of the time before our own kernel. The pad's instruments stay as they are | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds, tests and runs with none of it on the computer; git keeps the last commit that had it, named in `docs/decisions/kernel.md` |
+
+### The owner's comments (V175 to V219), in this order
 
 A new comment gets its row at once. One is built at a time, pushed and shown before the next. Shown means: a line with the
 link and one thing to try, and every third step the five oldest or weightiest looks of BACKLOG are walked through together. A step
@@ -44,7 +57,9 @@ starts with what the person will press, on the page, then what lies under it (V2
 
 | Step | Work | Done when |
 |---|---|---|
-| OC18b | The points of Move, Copy and Rotate, and a bar, are taken in a 3D view too, on the corners and edges of the solids, and a picked solid is dragged there: level in Top, Perspective and Axonometric, in the plane of the view in Front and Side (V216, V218). The order of V219: the things until Enter or the confirm key, then origin and destination; a lock on an axis, P and R. The menu of ten signs has names beside them, and the plan draws the whole bar (owner, 2026-12-25) | One of four posts moved and copied, and a bar drawn, by clicks in 3D alone, the other posts as they were, by test and check; the owner looks |
+| OC18b | Move, Copy, Rotate and a bar take their points in a 3D view, on the corners of the solids and on the plane of the open figure, and what they would do shows there (V216, V218) | One of four posts moved and copied, and a bar drawn, by clicks in 3D alone, the other posts as they were, by test and check; the owner looks |
+| OC18c | The order of V219 in 2D and 3D: the things until Enter or the confirm key, windows left and right in 3D too, then origin and destination; a lock on an axis, upright first; P for the things of the last command; R for a reference in Rotate and Scale | Each option by hand, by typing and by finger, by check |
+| OC18d | In Front and Side what is held moves in the plane of the view. The menu of ten signs has names beside them, and the plan draws the whole bar | By check; the owner looks |
 | OC19 | The pointer says what a click does (V217): ready to select, over a thing that can be selected, a command in hand with its own small sign, and holding the view. The same in the drawing and in 3D | Its look is chosen: an arrow and a thin open cross with the command's sign, in the style of the logo and the icons; by check in 2D and 3D |
 | OC11g | Ludwig's own loop minds the small model (V211). a: a model thinks as much as suits it, a thought that finds no end is cut short and asked again, and an answer has its time by the computer: of nine jobs that went wrong on this computer six ended by their limits, not by a wrong answer. b: it hands in the few commands that the request's words call for, sets the size of the model's memory, and gives time by the computer. A key in the AI window sets a local model to quick or thorough (V214) | The jobs of the bench for a model of 4B, 9B and 12B, each more often right than on 2026-12-24 |
 | OC11c | A look says in words how the solids stand to each other (V209): what rests on what, what stands behind, beside, over and between, the rows, each measured by Ludwig, beside the table of exact numbers, short and the same for every model. In a test on this computer a 12B and a 9B model placed 16 of 18 things right with words and table, 12 and 3 with the table alone | The five tasks (FH6) and the request of V207, before and after, on both models: more right, no more read |
