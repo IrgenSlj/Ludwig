@@ -51,4 +51,7 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (OC18c, 2026-12-25):** a place held to one line, upright, along x or along y, took the pad from 403,972 to 404,626 B gzip, 146 B
   over its guard, which goes from 395 to 397 KiB. Its raw guard goes from 1,040 to 1,048 KiB (1,065,777 B).
   R, a reference for Rotate and Scale, takes the drafting module from 734,360 to 737,463 B gzip and its guard from 720 to 728 KiB.
+- **Raised (V225, 2026-12-25):** undo that takes back one point of what is being drawn took the pad to 1,073,354 B raw in GitHub's build, 202 B over
+  its guard (1,072,948 B on a Mac), which goes from 1,048 to 1,052 KiB. Gzip stays under its own at 407,714 B; there input p99 is 0.48 ms and
+  the load 137 ms.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

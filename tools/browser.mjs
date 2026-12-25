@@ -143,10 +143,12 @@ export function launch() {
         }
         await mouse('mouseReleased', ...line[line.length - 1], left);
       };
+      /** Whether the screen takes fingers. Without it a tap on a key may be no click (GitHub's computers, 2026-12-25). */
+      const fingers = (enabled) => send('Emulation.setTouchEmulationEnabled', { enabled, ...(enabled && { maxTouchPoints: 5 }) }, sessionId);
       /** A phone's or a tablet's screen, touched with fingers: nothing hovers. */
       const handheld = async (width, height) => {
         await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, sessionId);
-        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sessionId);
+        await fingers(true);
       };
       /** Fingers on the screen: `touchStart`, `touchMove` with every finger that is down, `touchEnd` with those that stay. */
       const touch = (type, ...at) =>
@@ -164,7 +166,7 @@ export function launch() {
       };
       const tabKey = () => key('Tab');
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, handheld, touch, tap, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, handheld, fingers, touch, tap, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {
