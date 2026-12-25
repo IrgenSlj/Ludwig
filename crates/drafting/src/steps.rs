@@ -159,8 +159,8 @@ pub(crate) trait Steps {
 }
 
 /// A hand on a tool's steps: the one way from a pointer, a key or a number to a step.
-pub(crate) struct Hand<T> {
-    steps: T,
+pub(crate) struct Hand {
+    steps: Box<dyn Steps>,
     /// Where the pointer was last, or a finger.
     over: Option<Point2>,
     /// Where the press that is down began.
@@ -172,10 +172,10 @@ pub(crate) struct Hand<T> {
 
 /// A tool of these steps, for the catalogue.
 pub(crate) fn hand<T: Steps + 'static>(steps: T) -> Box<dyn Tool> {
-    Box::new(Hand { steps, over: None, from: None, press: None, touch: Touch::default() })
+    Box::new(Hand { steps: Box::new(steps), over: None, from: None, press: None, touch: Touch::default() })
 }
 
-impl<T: Steps> Hand<T> {
+impl Hand {
     fn go(&mut self, at: Point2, take: bool, cx: &mut Cx) -> Outcome {
         self.over = Some(at);
         let found = Found::by(at, &self.steps.takes(cx), cx);
@@ -203,7 +203,7 @@ pub(crate) fn shown(mark: Option<Part>, made: impl IntoIterator<Item = Part>) ->
     Outcome::draft(Draft { parts: made.into_iter().chain(mark).collect(), hidden: Vec::new() })
 }
 
-impl<T: Steps> Tool for Hand<T> {
+impl Tool for Hand {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         if let Some(field) = self.steps.field().filter(|f| f.busy()) {
             // A press elsewhere keeps what is typed; its release picks.
