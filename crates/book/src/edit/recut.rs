@@ -10,7 +10,7 @@ use crate::model::{Body, Book, Hatch, Item, Path, Pen, Place, Sheet, SheetId};
 use crate::pen::{Dash, Medium, Size};
 use crate::placed::PAPER;
 use crate::scale::STOPS;
-use crate::section::{self, Built, Cut, Left, Loop};
+use crate::section::{self, Built, Cut, Loop};
 use ludwig_material::catalogue::Material;
 use ludwig_plane::path;
 use std::collections::{HashMap, HashSet};
@@ -85,9 +85,9 @@ pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book) -> Option<B> + 'stati
 }
 
 impl Follower {
-    /// The parts of `book` that have no solid; `None` while the engine cannot answer.
-    pub fn left(&mut self, book: &Book) -> Option<Vec<Left>> {
-        (self.ask)(book).map(|built| built.left)
+    /// What the engine says of `book`, which it is not brought up with; `None` while it cannot answer.
+    pub fn built(&mut self, book: &Book) -> Option<Built> {
+        (self.ask)(book)
     }
 
     /// Brings the sections up to the parts; the engine is asked only when the book has one.

@@ -67,6 +67,8 @@ pub struct Measures {
 /// A part's solid, in the figure's own coordinates.
 pub struct Shape {
     pub measures: Measures,
+    /// More than one where it was cut apart.
+    pub pieces: u32,
     pub mesh: Arc<DisplayMesh>,
     /// The edges one sees, to the last digit: a click takes a place on them, and the mesh is rounded for the screen.
     pub edges: Vec<EdgeInfo>,
@@ -86,8 +88,15 @@ impl Shape {
             max: solid.bounds.max,
             verified: solid.validity.valid,
         };
-        let mut shape =
-            Self { measures, mesh: solid.mesh, edges: Vec::new(), faces, diagnostics: solid.diagnostics, apart };
+        let mut shape = Self {
+            measures,
+            pieces: solid.validity.solids,
+            mesh: solid.mesh,
+            edges: Vec::new(),
+            faces,
+            diagnostics: solid.diagnostics,
+            apart,
+        };
         let edges = solid.edges.into_iter().enumerate();
         shape.edges = edges.filter(|(i, _)| shape.seen(*i)).map(|(_, e)| e).collect();
         shape

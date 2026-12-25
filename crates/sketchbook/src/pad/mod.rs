@@ -103,6 +103,7 @@ use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
 use ludwig_book::gone;
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Book, SheetId, SheetKind};
+use ludwig_book::section::{Built, Bulk};
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::modes::{Mode, Program};
 
@@ -693,20 +694,20 @@ impl Pad {
     }
 
     /// Why `to` cannot stand in the book's place: a part of it has no solid that has one now. What the engine leaves open is
-    /// a note: a part that had none before, or that it is not there yet to answer.
-    fn unbuilt(&mut self, to: &Book) -> Result<Option<String>, String> {
+    /// a note: a part that had none before, or that it is not there yet to answer. The solids there would be come with it.
+    fn unbuilt(&mut self, to: &Book) -> Result<(Option<String>, Vec<Bulk>), String> {
         // As text, for which the code is there already.
         let made_from = |book: &Book| book.of_parts().to_json();
         let asks = |_: &&mut Follower| !to.parts.is_empty() && made_from(to) != made_from(&self.book);
-        let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(None) };
-        let Some(now) = engine.left(to) else {
-            return Ok(Some("not tried as a solid yet: the engine is still loading".into()));
+        let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(Default::default()) };
+        let Some(Built { left: now, solids, .. }) = engine.built(to) else {
+            return Ok((Some("not tried as a solid yet: the engine is still loading".into()), Vec::new()));
         };
-        let Some(first) = now.first() else { return Ok(None) };
-        let was = engine.left(&self.book).unwrap_or_default();
+        let Some(first) = now.first() else { return Ok((None, solids)) };
+        let was = engine.built(&self.book).unwrap_or_default().left;
         match now.iter().find(|l| !was.iter().any(|w| w.part == l.part)) {
             Some(new) => Err(new.why.clone()),
-            None => Ok(Some(format!("still without a solid, {}", first.why))),
+            None => Ok((Some(format!("still without a solid, {}", first.why)), solids)),
         }
     }
 

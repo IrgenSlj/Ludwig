@@ -2,17 +2,18 @@
 
 use ludwig_book::edit::{self, Follower};
 use ludwig_book::frame::Frame;
-use ludwig_book::model::Book;
-use ludwig_book::section::{Built, Cut, Left, Loop, views};
+use ludwig_book::model::{Book, PartId};
+use ludwig_book::section::{Built, Bulk, Cut, Left, Loop, views};
 use ludwig_book::{Point2, Vec2};
 use ludwig_geometry::kernel::{CurveKind, KernelAdapter, SectionPlane};
+use ludwig_geometry::placement::Placement;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{Path, Span};
 
 use crate::region::Refusal;
 use crate::section::{CutEdge, CutLoop};
-use crate::solids::Solids;
+use crate::solids::{Placed, Solids};
 
 const TOL: Tol = Tol::RESOLUTION;
 
@@ -31,7 +32,10 @@ impl Solids {
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
         };
-        Built { left: self.parts().iter().filter_map(left).collect(), cuts: self.cuts(book) }
+        let left = self.parts().iter().filter_map(left).collect();
+        let solid = |(part, made): &(_, Result<Placed, _>)| made.as_ref().ok().map(|placed| bulk(part, placed));
+        let solids = self.parts().iter().filter_map(solid).collect();
+        Built { left, solids, cuts: self.cuts(book) }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].
@@ -74,6 +78,34 @@ impl Solids {
         });
         loops.collect()
     }
+}
+
+/// What is told of a part's solid. Where it stands askew its box is that of its corners, which is right while all its edges are straight.
+fn bulk(part: &PartId, placed: &Placed) -> Bulk {
+    let (shape, own) = (&placed.shape, &placed.shape.measures);
+    // Each of its own axes lies along one of the project's.
+    let square = |at: &Placement| at.basis().to_cols_array().iter().all(|n| n.abs().min((1.0 - n.abs()).abs()) < 1e-9);
+    let straight = !shape.edges.is_empty() && shape.edges.iter().all(|e| e.kind == CurveKind::Line);
+    let known = straight || placed.places.iter().all(|s| square(&s.at));
+    let mut room =
+        [f64::INFINITY, f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+    for stood in &placed.places {
+        let mut take = |p: [f64; 3]| {
+            let p = stood.at.transform_point(p.into()).to_array();
+            for i in 0..3 {
+                room[i] = room[i].min(p[i]);
+                room[i + 3] = room[i + 3].max(p[i]);
+            }
+        };
+        if square(&stood.at) {
+            take(own.min);
+            take(own.max);
+        } else {
+            shape.edges.iter().for_each(|e| take(e.start));
+        }
+    }
+    let room = (known && !placed.places.is_empty()).then_some(room);
+    Bulk { part: part.clone(), volume: own.volume_mm3, room, pieces: shape.pieces }
 }
 
 /// A closed loop of the world, in the plane it lies on.

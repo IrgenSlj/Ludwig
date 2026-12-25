@@ -6,13 +6,13 @@ use serde_json::{Value, json};
 use std::path::PathBuf;
 
 /// A book of one figure, in a folder of its own.
-struct Shop {
+pub(super) struct Shop {
     book: PathBuf,
-    figure: String,
+    pub(super) figure: String,
 }
 
 impl Shop {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("ludwig-no-solid-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let mut shop = Self { book: folder.join(format!("{name}.json")), figure: "sheet-1".into() };
@@ -34,20 +34,20 @@ impl Shop {
         }
     }
 
-    fn draw(&self, row: &str, args: Value) -> Value {
+    pub(super) fn draw(&self, row: &str, args: Value) -> Value {
         self.call(row, &args).unwrap_or_else(|why| panic!("{row}: {why}"))
     }
 
-    fn drawn(&self, row: &str, args: Value) -> String {
+    pub(super) fn drawn(&self, row: &str, args: Value) -> String {
         id(&self.draw(row, args)["made"][0])
     }
 
-    fn solid(&self, row: &str, args: Value) -> String {
+    pub(super) fn solid(&self, row: &str, args: Value) -> String {
         id(self.draw(row, args)["parts"].as_array().unwrap().last().unwrap())
     }
 
     /// An upright post of radius 20 round the origin, 100 long.
-    fn post(&self, name: &str, x: f64) -> String {
+    pub(super) fn post(&self, name: &str, x: f64) -> String {
         let outline = self.drawn("circle", json!({"center": [x, 0], "radius": 20}));
         self.solid("extrude", json!({"outline": outline, "depth": 100, "name": name, "holes": []}))
     }
@@ -66,7 +66,7 @@ impl Shop {
     }
 }
 
-fn id(of: &Value) -> String {
+pub(super) fn id(of: &Value) -> String {
     of["id"].as_str().unwrap().to_owned()
 }
 

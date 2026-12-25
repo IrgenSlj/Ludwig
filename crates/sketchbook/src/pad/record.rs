@@ -3,6 +3,7 @@
 
 use super::Proposal;
 use super::call::length;
+use crate::tool::catalogue::LUDWIG;
 use ludwig_book::inspect::{Shape, Short};
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::model::{Body, Definition, ItemId, PartId, Place, SheetId};
@@ -102,8 +103,8 @@ impl Proposal {
         let reset: Vec<Solid> = self.reset().map(|(id, def)| Solid(id, def)).take(TOLD).collect();
         let reset_count = self.reset().count();
         let removed: Vec<_> = self.removed().map(|id| &id.0).collect();
-        out.obj()
-            .field("base", &self.base)
+        let mut o = out.obj();
+        o.field("base", &self.base)
             .field("proposal", &self.id)
             .field("made", &&made[..of(made.len())])
             .field_if(made.len() > most, "made_count", &made.len())
@@ -118,8 +119,15 @@ impl Proposal {
             .field_if(removed.len() > most, "removed_count", &removed.len())
             .field_if(self.deletes(), "deletes", &true)
             .field_if(self.paper.is_some(), "paper", &self.paper)
-            .field_if(!self.reach.is_empty(), "reach", &self.reach)
-            .field_if(self.layer.is_some(), "layer", &self.layer)
+            .field_if(!self.reach.is_empty(), "reach", &self.reach);
+        if LUDWIG {
+            o.field_if(!self.solids.is_empty(), "solids", &&self.solids[..self.solids.len().min(TOLD)]).field_if(
+                self.solids.len() > TOLD,
+                "solid_count",
+                &self.solids.len(),
+            );
+        }
+        o.field_if(self.layer.is_some(), "layer", &self.layer)
             .field_if(!self.notes.is_empty(), "notes", &self.notes)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());

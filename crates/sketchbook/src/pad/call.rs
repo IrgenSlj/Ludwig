@@ -27,6 +27,7 @@ use ludwig_book::layer::Own;
 use ludwig_book::model::{Anchor, Body, Book, Definition, Item, ItemId, PartId, Place, Rect, Sheet, SheetId};
 use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
+use ludwig_book::section::Bulk;
 use ludwig_book::solids;
 use ludwig_math::tol::RESOLUTION;
 
@@ -140,6 +141,8 @@ pub struct Proposal {
     pub verdicts: Vec<Verdict>,
     /// The edges it moves, and the parts and other sheets that follow.
     pub reach: Reach,
+    /// The solids it makes or changes, where an engine built them.
+    pub solids: Vec<Bulk>,
     /// The layer its new marks go on, by name.
     pub layer: Option<String>,
     /// What the row says beside its edits: what of a file it could not read.
@@ -363,8 +366,12 @@ impl Pad {
         let (mut copy, mut history) = (self.book.clone(), History::default());
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
+        let mut solids = Vec::new();
         if LUDWIG {
-            notes.extend(self.unbuilt(&copy).map_err(|why| PadError::Call(format!("no solid comes of it. {why}")))?);
+            let no_solid = |why| PadError::Call(format!("no solid comes of it. {why}"));
+            let (note, all) = self.unbuilt(&copy).map_err(no_solid)?;
+            notes.extend(note);
+            solids = all;
         }
         if LUDWIG && let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
             notes.push(format!("flat, where most outlines here make solids ({names}): extrude makes it one"));
@@ -422,6 +429,10 @@ impl Pad {
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
         let reach = Reach::between(&self.book, &copy, &self.sheet);
+        if LUDWIG {
+            let new = |s: &Bulk| edits.iter().any(|e| matches!(e, Edit::AddPart { id, .. } if *id == s.part));
+            solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));
+        }
         let away = edits.iter().any(|e| match e {
             Edit::AddSheet { id, .. } => copy.sheet(id).is_none_or(|s| !is_block(s)),
             _ => false,
@@ -434,6 +445,7 @@ impl Pad {
             paper,
             verdicts,
             reach,
+            solids,
             layer,
             notes,
             deletes,
@@ -461,6 +473,7 @@ impl Pad {
             paper: None,
             verdicts: Vec::new(),
             reach,
+            solids: Vec::new(),
             layer: None,
             notes: Vec::new(),
             deletes: false,

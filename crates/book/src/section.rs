@@ -9,6 +9,7 @@
 //! [`Shows`] says what of the solids is drawn.
 
 use crate::frame::Frame;
+use crate::inspect::Short;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{self, Anchor, Body, Book, Item, PartId, PlaceId, Sheet, SheetId};
 use crate::placed::{self, Seen};
@@ -202,6 +203,19 @@ impl FromJson for Cut {
 pub struct Built {
     pub cuts: Vec<Cut>,
     pub left: Vec<Left>,
+    pub solids: Vec<Bulk>,
+}
+
+/// The solid of a part as it was built: what tells a wrong one from a right one (LC2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bulk {
+    pub part: PartId,
+    /// Of one of its places, in cubic millimetres.
+    pub volume: f64,
+    /// Round all its places in the space of the project: its lowest corner, then its highest. None where that is not known exactly.
+    pub room: Option<[f64; 6]>,
+    /// More than one where it was cut apart.
+    pub pieces: u32,
 }
 
 /// A part that is in the book and stands nowhere, and why.
@@ -213,20 +227,24 @@ pub struct Left {
 
 impl From<Vec<Cut>> for Built {
     fn from(cuts: Vec<Cut>) -> Self {
-        Self { cuts, left: Vec::new() }
+        Self { cuts, ..Self::default() }
     }
 }
 
 impl ToJson for Built {
     fn write(&self, out: &mut Out) {
-        out.obj().field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left);
+        out.obj().field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left).field_if(
+            !self.solids.is_empty(),
+            "solids",
+            &self.solids,
+        );
     }
 }
 
 impl FromJson for Built {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { cuts: f.req("cuts")?, left: f.or("left", Vec::new())? })
+        Ok(Self { cuts: f.req("cuts")?, left: f.or("left", Vec::new())?, solids: f.or("solids", Vec::new())? })
     }
 }
 
@@ -240,6 +258,24 @@ impl FromJson for Left {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         Ok(Self { part: PartId(f.req("part")?), why: f.req("why")? })
+    }
+}
+
+impl ToJson for Bulk {
+    fn write(&self, out: &mut Out) {
+        out.obj()
+            .field("part", &self.part.0)
+            .field("volume", &Short(self.volume))
+            .field_if(self.room.is_some(), "box", &self.room.map(|r| r.map(Short)))
+            .field_if(self.pieces > 1, "pieces", &self.pieces);
+    }
+}
+
+impl FromJson for Bulk {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let (part, volume) = (PartId(f.req("part")?), f.req("volume")?);
+        Ok(Self { part, volume, room: f.opt("box")?, pieces: f.or("pieces", 1)? })
     }
 }
 

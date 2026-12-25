@@ -67,4 +67,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   cosine come from `ludwig_math`: the standard library's were 8 KB more.
 - **Raised (V228, 2026-12-25):** what stands on a line goes along: the drafting module from 791,817 to 796,989 B, and its guard to 784 KiB. A set of
   borrowed names built in one go had cost 6 KB of sorting code; a plain list does for the few solids that shape others.
+- **Raised (LC2, 2026-12-25):** an answer tells each solid it makes or changes by volume, box and pieces: the drafting module from 802,769 to
+  803,661 B gzip, its guard to 792 KiB; the list in a proposal takes the pad from 1,097,711 to 1,097,800 B raw, 72 B over, its raw guard to 1,080 KiB.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.
