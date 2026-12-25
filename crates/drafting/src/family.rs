@@ -7,7 +7,7 @@ use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
 use crate::refs::{CurveRef, Curves, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::{Family, Fit, Move, Named, Type, Values};
 use ludwig_book::hit::Bounds;
@@ -532,6 +532,10 @@ impl Steps for Measure {
             }
             Err(why) => Outcome::refusal(why),
         }
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        unused(&items, "pick the edges themselves: what was selected does not count here")
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {

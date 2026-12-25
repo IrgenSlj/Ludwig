@@ -118,6 +118,8 @@ pub enum Act {
     Restyle(Change),
     /// A part picked where it is seen as a solid, at one of its places; without one, all of it.
     Part(PartId, Option<PlaceId>),
+    /// The parts that were picked before the command, for one that does not ask for its things itself.
+    Parts(Vec<(PartId, Option<PlaceId>)>),
 }
 
 /// A note open for typing, for the client's text field.

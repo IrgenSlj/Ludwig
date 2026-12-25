@@ -10,7 +10,7 @@ use crate::refs::TOL;
 use crate::region::{Lack, asked};
 use crate::region::{region, region_at};
 use crate::shapes::shape;
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use crate::tool::{add, add_in};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Error, Fields, Value};
@@ -149,6 +149,8 @@ enum Of {
     Region(Vec<Path>),
 }
 
+const ONE: &str = "one path is offset at a time: pick it";
+
 /// Pick a path, or inside a region away from any, then the side: the offset follows the pointer from one side to the other until the second pick.
 struct OffsetTool {
     source: Option<(SheetId, Of)>,
@@ -224,6 +226,15 @@ impl Steps for OffsetTool {
 
     fn step(&mut self, found: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.source.is_some() { self.side(found.at, take, cx) } else { self.pick(found, take, cx) }
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let [id] = &items[..] else { return unused(&items, ONE) };
+        match Source::new(cx, id) {
+            Ok(_) => self.source = Some((cx.sheet.clone(), Of::Item(id.clone()))),
+            Err(why) => return Outcome::refusal(why),
+        }
+        Outcome::clear()
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {

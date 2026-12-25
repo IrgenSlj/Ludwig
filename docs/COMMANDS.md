@@ -21,6 +21,9 @@ The table is the crate `ludwig-ops` (`crates/ops`): one static row per command, 
 
 An operator that works on what is selected, started with nothing selected, has it picked first: each click and each window adds,
 and Enter, or a right click, goes on (SC1, V155). Delete, Group and the like still say that nothing is selected.
+What is selected before any other command is what that works on too (V219, V226): Extrude, Revolve, Hatch, Area, Combine and the
+commands on solids take all of it, Offset and Break one path, and a command that must be shown a side, an edge or a point says so.
+Solids picked in 3D go the same way. Extrude then takes its depth typed, or from a first place to a second.
 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter repeats the last command.
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.

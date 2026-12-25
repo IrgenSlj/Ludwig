@@ -5,7 +5,7 @@ use crate::cut::{Piece, placed_path};
 use crate::fields;
 use crate::length::Length;
 use crate::refs::{CurveRef, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand};
+use crate::steps::{Found, Heard, Steps, Takes, hand, unused};
 use crate::tool::add_in;
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
@@ -350,6 +350,10 @@ impl Steps for CornerTool {
             }
         }
         Outcome::draft(draft)
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        unused(&items, "pick the two sides themselves: where you click is what stays")
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {

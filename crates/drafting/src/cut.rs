@@ -2,7 +2,7 @@
 
 use crate::Command;
 use crate::refs::{CurveRef, Curves, TOL};
-use crate::steps::{Found, Steps, Takes, hand};
+use crate::steps::{Found, Steps, Takes, hand, unused};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
@@ -354,6 +354,10 @@ impl Steps for Operation {
             Err(message) if take => Outcome::refusal(message),
             Err(_) => Outcome::clear(),
         }
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        unused(&items, "every line here is an edge to cut at or to reach, selected or not")
     }
 
     fn talk(&self, _at: &Where) -> Talk {

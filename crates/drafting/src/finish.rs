@@ -2,14 +2,14 @@
 //! or cut off (PLAN K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
 
 use crate::Command;
-use crate::combine::{live, outline, part, under};
+use crate::combine::{NO_PART, live, of_outlines, outline, part, under, whole};
 use crate::fields;
 use crate::length::Length;
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::model::{Anchor, End, How, Part, Rim, Shell};
+use ludwig_book::model::{Anchor, End, How, ItemId, Part, PartId, Rim, Shell};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
@@ -158,11 +158,11 @@ pub(crate) fn rim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn shell_tool() -> Box<dyn Tool> {
-    hand(Finish { rim: false, size: Length::Paper(SHELL), way: 0 })
+    hand(Finish { rim: false, size: Length::Paper(SHELL), way: 0, of: Vec::new() })
 }
 
 pub(crate) fn rim_tool() -> Box<dyn Tool> {
-    hand(Finish { rim: true, size: Length::Paper(RIM), way: 0 })
+    hand(Finish { rim: true, size: Length::Paper(RIM), way: 0, of: Vec::new() })
 }
 
 /// What the page's field starts with, in mm on the drawing's paper: 50 and 25 mm at 1:50.
@@ -180,22 +180,29 @@ struct Finish {
     rim: bool,
     size: Length,
     way: usize,
+    /// The parts selected before: Enter gives it to each.
+    of: Vec<PartId>,
 }
 
 impl Finish {
     fn choose(&self, of: &Part, cx: &mut Cx) -> Outcome {
-        let made = match self.size.at(cx.nib()) {
+        self.edits(of, cx).map_or_else(Outcome::refusal, Outcome::commit)
+    }
+
+    fn edits(&self, of: &Part, cx: &mut Cx) -> Result<Vec<Edit>, &'static str> {
+        match self.size.at(cx.nib()) {
             None => Err(SIZE),
             Some(size) if self.rim => {
                 let (end, how) = RIMS[self.way];
                 rim(cx, of, end, how(size))
             }
             Some(size) => shell(cx, of, size, OPEN[self.way].to_vec()),
-        };
-        match made {
-            Ok(edits) => Outcome::commit(edits),
-            Err(why) => Outcome::refusal(why),
         }
+    }
+
+    fn show(&self, hover: Option<&Part>, cx: &Cx) -> Outcome {
+        let held = self.of.iter().filter_map(|id| cx.book.part(id));
+        shown(None, held.chain(hover).filter_map(|p| outline(cx, p)))
     }
 }
 
@@ -208,8 +215,30 @@ impl Steps for Finish {
         match under(cx, at, None) {
             Ok(part) if take => self.choose(part, cx),
             Err(why) if take => Outcome::refusal(why),
-            hover => shown(None, hover.ok().and_then(|p| outline(cx, p))),
+            hover => self.show(hover.ok(), cx),
         }
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.of = of_outlines(cx, &items);
+        if self.of.is_empty() { unused(&items, NO_PART) } else { self.show(None, cx) }
+    }
+
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        if self.of.is_empty() {
+            return None;
+        }
+        let parts: Vec<&Part> = self.of.iter().filter_map(|id| cx.book.part(id)).collect();
+        let edits: Result<Vec<_>, _> = parts.into_iter().map(|of| self.edits(of, cx)).collect();
+        Some(edits.map_or_else(Outcome::refusal, |edits| Outcome::commit(edits.concat())))
+    }
+
+    fn forget(&mut self) {
+        self.of.clear();
+    }
+
+    fn begun(&self) -> bool {
+        !self.of.is_empty()
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
@@ -221,6 +250,10 @@ impl Steps for Finish {
             Act::Cycle => {
                 self.way = (self.way + 1) % OPEN.len();
                 Heard::Done(Outcome::default())
+            }
+            Act::Parts(parts) => {
+                self.of = whole(parts);
+                Heard::Done(self.show(None, cx))
             }
             Act::Part(id, _) => match live(cx).find(|p| p.meta.id == id.0) {
                 Some(of) => Heard::Done(self.choose(of, cx)),
@@ -237,7 +270,10 @@ impl Steps for Finish {
     fn talk(&self, at: &Where) -> Talk {
         let (what, of) =
             (if self.rim { "size" } else { "wall" }, if at.solids { "the part" } else { "the outline of the part" });
-        let talk = Talk::new(format!("Type the {what}, then pick {of} · 0 takes it away"));
+        let talk = Talk::new(match self.of.len() {
+            0 => format!("Type the {what}, then pick {of} · 0 takes it away"),
+            _ => format!("Type the {what} · Enter gives it to what was selected · 0 takes it away"),
+        });
         let size = Number::length(self.size.at(at.nib));
         let (opens, rims) = ends(at);
         if self.rim {

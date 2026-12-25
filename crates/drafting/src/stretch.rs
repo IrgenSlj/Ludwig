@@ -6,7 +6,7 @@ use crate::call::two;
 use crate::cut::{placed_path, refusal};
 use crate::fields;
 use crate::refs::TOL;
-use crate::steps::{Found, Steps, Takes, hand};
+use crate::steps::{Found, Steps, Takes, hand, unused};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Window;
@@ -127,6 +127,10 @@ impl Steps for Stretch {
         }
         draft.parts.extend(mark);
         Outcome::draft(draft)
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        unused(&items, "draw a window round the corners that move: what was selected does not count here")
     }
 
     fn pressed(&self) -> bool {

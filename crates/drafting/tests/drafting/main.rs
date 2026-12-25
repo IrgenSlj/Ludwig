@@ -9,6 +9,7 @@ mod bar;
 mod beside;
 mod block;
 mod call;
+mod chosen;
 mod circle;
 mod combine;
 mod command_line;

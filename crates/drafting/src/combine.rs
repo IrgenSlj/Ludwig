@@ -5,11 +5,12 @@
 use crate::Command;
 use crate::fields;
 use crate::refs::TOL;
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::model::{By, Part, PartId, Path, Place, With};
+use ludwig_book::model::{By, ItemId, Part, PartId, Path, Place, With};
 use ludwig_book::paint;
+use ludwig_book::places::PlaceId;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
@@ -39,7 +40,7 @@ pub(crate) const INTERSECT_COMMAND: Command = Command::new(
     &[fields::PART, WITH, fields::REMOVE],
 );
 
-const NO_PART: &str = "pick the outline of a part: Extrude makes one";
+pub(crate) const NO_PART: &str = "pick the outline of a part: Extrude makes one";
 const ITSELF: &str = "pick another part: this one is the part to change";
 
 pub(crate) fn live<'a>(cx: &Cx<'a>) -> impl DoubleEndedIterator<Item = &'a Part> + use<'a> {
@@ -157,6 +158,23 @@ pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Res
     best.filter(|(d, _)| *d <= cx.aperture()).map(|(_, part)| part).ok_or(NO_PART)
 }
 
+/// The parts whose outlines are among these.
+pub(crate) fn of_outlines(cx: &Cx, items: &[ItemId]) -> Vec<PartId> {
+    let parts = live(cx).filter(|p| p.def.of == *cx.sheet && items.contains(&p.def.outline));
+    parts.map(Part::id).collect()
+}
+
+/// The parts among these picks, each once.
+pub(crate) fn whole(picks: &[(PartId, Option<PlaceId>)]) -> Vec<PartId> {
+    let mut parts: Vec<PartId> = Vec::new();
+    for (part, _) in picks {
+        if !parts.contains(part) {
+            parts.push(part.clone());
+        }
+    }
+    parts
+}
+
 /// The outline of a part of the active sheet, in the pen in hand.
 pub(crate) fn outline(cx: &Cx, p: &Part) -> Option<paint::Part> {
     let item = cx.book.sheet(&p.def.of).filter(|s| s.id() == *cx.sheet)?.item(&p.def.outline)?;
@@ -168,6 +186,23 @@ impl Combine {
     fn show(&self, cx: &Cx, hover: Option<&Part>) -> Outcome {
         let of = self.of.as_ref().and_then(|id| cx.book.part(id));
         shown(None, of.into_iter().chain(hover).filter_map(|p| outline(cx, p)))
+    }
+
+    /// Several are joined at once. Of the other two ways the part to change comes first, and a window has no first.
+    fn hold(&mut self, parts: &[PartId], cx: &mut Cx) -> Outcome {
+        match (parts, self.by) {
+            ([], _) => Outcome::default(),
+            ([one], _) => {
+                self.of = Some(one.clone());
+                self.show(cx, None)
+            }
+            ([one, others @ ..], By::Join) => {
+                self.of = Some(one.clone());
+                let edits = cx.book.part(one).map(|of| with(of, others, Some(By::Join))).unwrap_or_default();
+                Outcome { edits, ..self.show(cx, None) }
+            }
+            _ => Outcome::refusal("pick the part to change first, then each other one"),
+        }
     }
 
     fn choose(&mut self, picked: &Part, cx: &mut Cx) -> Outcome {
@@ -190,6 +225,11 @@ impl Steps for Combine {
         Takes::Side
     }
 
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let parts = of_outlines(cx, &items);
+        if parts.is_empty() { unused(&items, NO_PART) } else { self.hold(&parts, cx) }
+    }
+
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         match under(cx, at, self.of.as_ref()) {
             Ok(part) if take => self.choose(part, cx),
@@ -199,7 +239,11 @@ impl Steps for Combine {
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
-        let Act::Part(id, _) = act else { return Heard::Not };
+        let id = match act {
+            Act::Part(id, _) => id,
+            Act::Parts(parts) => return Heard::Done(self.hold(&whole(parts), cx)),
+            _ => return Heard::Not,
+        };
         let picked = live(cx).find(|p| p.meta.id == id.0);
         picked.map_or(Heard::Not, |part| Heard::Done(self.choose(part, cx)))
     }

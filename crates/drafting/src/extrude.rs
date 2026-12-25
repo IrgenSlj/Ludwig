@@ -6,7 +6,7 @@ use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
 use crate::refs::TOL;
-use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
@@ -41,6 +41,7 @@ pub(crate) const COMMAND: Command = Command::new(
 
 const NOT_A_FIGURE: &str = "a part is made from a figure, a sheet drawn in model mm, and this sheet is none: name a figure's, or make one first with `new_figure`";
 const NO_DEPTH: &str = "that is no depth: type a number above zero";
+pub(crate) const NONE_CLOSED: &str = "nothing that was selected is a closed path: pick one";
 pub(crate) const NOT_CLOSED: &str = "pick a closed path, the outline of the part";
 
 /// The active sheet, when it is a figure, and the plane it lies on.
@@ -70,6 +71,18 @@ pub(crate) fn holes(figure: &Sheet, outline: &str, around: &Laid) -> Vec<ItemId>
     let outlines: Vec<&Outline> = inside.iter().map(|(_, o)| o).collect();
     let clear = |i: &usize| outermost(&outlines, *i, TOL);
     (0..inside.len()).filter(clear).map(|i| ItemId(inside[i].0.meta.id.clone())).collect()
+}
+
+/// The closed paths among these that make something: one that is a hole of another is not one more, and one in that hole is.
+pub(crate) fn outlines(cx: &Cx, items: &[ItemId]) -> Vec<ItemId> {
+    let Some(sheet) = cx.active() else { return Vec::new() };
+    let all: Vec<(&ItemId, Vec<ItemId>)> =
+        items.iter().filter_map(|id| Some((id, holes(sheet, &id.0, &closed(sheet.item(id)?)?)))).collect();
+    let deep = |id: &ItemId| {
+        let up = |id: &ItemId| all.iter().find(|(_, holes)| holes.contains(id)).map(|(around, _)| *around);
+        std::iter::successors(up(id), |id| up(id)).count()
+    };
+    all.iter().filter(|(id, _)| deep(id) % 2 == 0).map(|(id, _)| (*id).clone()).collect()
 }
 
 /// The part a region of the figure makes, standing where that lies, under the next name.
@@ -112,6 +125,29 @@ pub(crate) fn made(cx: &mut Cx, def: Definition) -> Outcome {
     let with = pierced(cx, &def).map(|holes| format!(", with {holes}")).unwrap_or_default();
     let said = format!("{} is made{with}: {IN_3D}", def.name);
     Outcome::commit(edit(cx, def)).saying(said)
+}
+
+/// One part of each of these outlines, as `how` says for it.
+pub(crate) fn made_of(
+    cx: &mut Cx,
+    outlines: &[ItemId],
+    how: impl Fn(&Laid) -> Result<How, &'static str>,
+) -> Result<Outcome, &'static str> {
+    let (sheet, frame) = figure(cx)?;
+    let mut defs = Vec::with_capacity(outlines.len());
+    for outline in outlines {
+        let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
+        let holes = holes(sheet, &outline.0, &around);
+        let mut def = part(cx, (sheet, frame), outline.clone(), holes, how(&around)?);
+        def.name = format!("Part {}", cx.book.parts.len() + defs.len() + 1);
+        defs.push(def);
+    }
+    if defs.len() < 2 {
+        return Ok(defs.pop().map_or_else(Outcome::default, |def| made(cx, def)));
+    }
+    let said = format!("{} parts are made: they show in 3D", defs.len());
+    let edits = defs.into_iter().flat_map(|def| edit(cx, def)).collect();
+    Ok(Outcome::commit(edits).saying(said))
 }
 
 pub(crate) const IN_3D: &str = "it shows in 3D";
@@ -197,13 +233,15 @@ pub(crate) fn on_figure(at: &Where) -> bool {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(Extrude { of: None, depth: None, pulled: None })
+    hand(Extrude { of: Vec::new(), from: None, depth: None, pulled: None })
 }
 
 /// The outline and its depth, in either order: a pick makes the part at once when the depth is typed before it. Else the
-/// outline is held, and the depth is typed, or is how far the pointer is from where the outline was picked.
+/// outline is held, and the depth is typed, or is how far the pointer is from where the outline was picked. Of outlines that
+/// were selected before, that is first a place and then another.
 struct Extrude {
-    of: Option<(ItemId, Point2)>,
+    of: Vec<ItemId>,
+    from: Option<Point2>,
     depth: Option<f64>,
     pulled: Option<f64>,
 }
@@ -229,32 +267,38 @@ pub(crate) fn rings(outline: &ItemId, cx: &Cx) -> Result<Vec<Drawn>, &'static st
 }
 
 impl Extrude {
-    /// The part of the outline held.
+    /// A part of each outline held.
     fn make(&mut self, depth: f64, cx: &mut Cx) -> Outcome {
-        let Some((outline, _)) = self.of.take() else { return Outcome::default() };
-        self.pulled = None;
-        let found = figure(cx).and_then(|(sheet, frame)| {
-            let around = sheet.item(&outline).and_then(closed).ok_or(NOT_CLOSED)?;
-            Ok(part(cx, (sheet, frame), outline.clone(), holes(sheet, &outline.0, &around), How::Depth(depth)))
-        });
-        found.map_or_else(Outcome::refusal, |def| made(cx, def))
+        let of = std::mem::take(&mut self.of);
+        (self.from, self.pulled) = (None, None);
+        made_of(cx, &of, |_| Ok(How::Depth(depth))).unwrap_or_else(Outcome::refusal)
+    }
+
+    fn show(&self, way: Option<Drawn>, cx: &Cx) -> Outcome {
+        let rings: Result<Vec<_>, _> = self.of.iter().map(|outline| rings(outline, cx)).collect();
+        rings.map_or_else(|_| Outcome::clear(), |rings| shown(way, rings.into_iter().flatten()))
     }
 }
 
 impl Steps for Extrude {
     fn takes(&mut self, _cx: &Cx) -> Takes {
-        if self.of.is_some() { Takes::Side } else { Takes::Curve }
+        if self.of.is_empty() { Takes::Curve } else { Takes::Side }
     }
 
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        if let Some((outline, from)) = &self.of {
-            self.pulled = pulled(at.distance(*from), cx.units_per_px);
+        if !self.of.is_empty() {
+            self.pulled = self.from.and_then(|from| pulled(at.distance(from), cx.units_per_px));
             if take && let Some(depth) = self.depth.or(self.pulled) {
                 return self.make(depth, cx);
             }
-            let way = Geom::Lines { segs: vec![[*from, at]], width: 1.5 * cx.units_per_px };
-            let way = Drawn { geom: way, colour: GUIDE };
-            return rings(outline, cx).map_or_else(|_| Outcome::clear(), |rings| shown(Some(way), rings));
+            if take {
+                self.from.get_or_insert(at);
+            }
+            let way = self.from.map(|from| {
+                let geom = Geom::Lines { segs: vec![[from, at]], width: 1.5 * cx.units_per_px };
+                Drawn { geom, colour: GUIDE }
+            });
+            return self.show(way, cx);
         }
         let found = curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item)));
         match found {
@@ -262,7 +306,7 @@ impl Steps for Extrude {
             Err(_) => Outcome::clear(),
             Ok((rings, outline)) => {
                 if take {
-                    self.of = Some((outline, at));
+                    (self.of, self.from) = (vec![outline], Some(at));
                     if let Some(depth) = self.depth {
                         return self.make(depth, cx);
                     }
@@ -270,6 +314,11 @@ impl Steps for Extrude {
                 shown(None, rings)
             }
         }
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.of = if figure(cx).is_ok() { outlines(cx, &items) } else { Vec::new() };
+        if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(None, cx) }
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
@@ -281,22 +330,21 @@ impl Steps for Extrude {
         self.depth = depth.filter(|n| n.is_finite() && *n > 0.0);
         match (act, self.depth) {
             (Act::Measure(_), None) => Heard::Done(Outcome::refusal(NO_DEPTH)),
-            (Act::Measure(_), Some(depth)) if self.of.is_some() => Heard::Done(self.make(depth, cx)),
+            (Act::Measure(_), Some(depth)) if !self.of.is_empty() => Heard::Done(self.make(depth, cx)),
             _ => Heard::Again,
         }
     }
 
     fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
-        self.of.as_ref()?;
-        self.depth.map(|depth| self.make(depth, cx))
+        self.depth.filter(|_| !self.of.is_empty()).map(|depth| self.make(depth, cx))
     }
 
     fn forget(&mut self) {
-        (self.of, self.pulled) = (None, None);
+        (self.of, self.from, self.pulled) = (Vec::new(), None, None);
     }
 
     fn begun(&self) -> bool {
-        self.of.is_some()
+        !self.of.is_empty()
     }
 
     /// The outline is pulled from where it is pressed.
@@ -305,11 +353,14 @@ impl Steps for Extrude {
     }
 
     fn talk(&self, at: &Where) -> Talk {
-        let wants = match (&self.of, self.depth) {
+        let wants = match (self.of.is_empty(), self.depth) {
             _ if !on_figure(at) => NO_FIGURE,
-            (Some(_), _) => "Type its depth, or point how far and click · Enter makes it · Esc cancels",
-            (None, Some(_)) => "Pick the outline",
-            (None, None) => "Pick the outline, then its depth, or pull it from there",
+            (false, None) if self.from.is_none() => {
+                "Type the depth, or click from where and how far · Enter makes it · Esc cancels"
+            }
+            (false, _) => "Type its depth, or point how far and click · Enter makes it · Esc cancels",
+            (true, Some(_)) => "Pick the outline",
+            (true, None) => "Pick the outline, then its depth, or pull it from there",
         };
         let depth = Number::length(self.depth.or(self.pulled)).or_pointer();
         Talk::new(wants).step(Step::Own("Depth")).number(&["depth"], "Depth", depth)

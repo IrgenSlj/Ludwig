@@ -6,7 +6,7 @@ use crate::cut::{Change, Piece, placed_path, refusal};
 use crate::fields;
 use crate::mark;
 use crate::refs::{Ref, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, ItemId};
@@ -196,6 +196,15 @@ impl Steps for Break {
         }
     }
 
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let [id] = &items[..] else { return unused(&items, "one path is broken at a time: pick it") };
+        if let Err(why) = Source::new(cx, id) {
+            return Outcome::refusal(why);
+        }
+        self.item = Some(id.clone());
+        Outcome::clear()
+    }
+
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         let Act::Cycle = act else { return Heard::Not };
         (self.gap, self.from) = (!self.gap, None);
@@ -237,12 +246,31 @@ impl Steps for Break {
 }
 
 pub(crate) fn parts_tool() -> Box<dyn Tool> {
-    hand(Parts { count: Some(2) })
+    hand(Parts { count: Some(2), of: Vec::new() })
 }
 
-/// Hover a path to see where its even parts meet; a pick puts a corner at each.
+/// Hover a path to see where its even parts meet; a pick puts a corner at each, and Enter on each path selected before.
 struct Parts {
     count: Option<u32>,
+    of: Vec<ItemId>,
+}
+
+impl Parts {
+    /// The paths in hand cut in even parts, and where these meet.
+    fn all(&self, cx: &Cx) -> Result<Vec<(Change, Vec<Point2>)>, &'static str> {
+        let count = self.count.ok_or(COUNT)?;
+        self.of.iter().map(|id| Source::new(cx, id)?.parted(count)).collect()
+    }
+
+    fn done(&self, edits: Vec<Edit>) -> Outcome {
+        let words = format!("{} even parts now, with a corner where they meet", self.count.unwrap_or_default());
+        Outcome::commit(edits).saying(words)
+    }
+}
+
+fn marks(points: &[Point2], units_per_px: f64) -> impl Iterator<Item = ludwig_book::paint::Part> {
+    let end = |at: &Point2| Snap { at: *at, on: On::<usize>::End { curve: 0, t: 0.0 } };
+    points.iter().map(move |at| mark::mark(&end(at), units_per_px))
 }
 
 impl Steps for Parts {
@@ -255,16 +283,51 @@ impl Steps for Parts {
         let made = curve.and_then(|key| Source::new(cx, &key.item)).and_then(|s| s.parted(count?));
         match made {
             Ok((change, _)) if take => {
-                let words = format!("{} even parts now, with a corner where they meet", self.count.unwrap_or_default());
-                Outcome::commit(change.edits(cx)).saying(words)
+                self.of.clear();
+                self.done(change.edits(cx))
             }
-            Ok((_, points)) => {
-                let end = |at: &Point2| Snap { at: *at, on: On::<usize>::End { curve: 0, t: 0.0 } };
-                shown(None, points.iter().map(|at| mark::mark(&end(at), cx.units_per_px)))
-            }
+            Ok((_, points)) => shown(None, marks(&points, cx.units_per_px)),
             Err(why) if take => Outcome::refusal(why),
-            Err(_) => Outcome::clear(),
+            Err(_) => {
+                let points: Vec<_> = self.all(cx).into_iter().flatten().flat_map(|(_, points)| points).collect();
+                shown(None, marks(&points, cx.units_per_px))
+            }
         }
+    }
+
+    fn given(&mut self, mut items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let some = !items.is_empty();
+        items.retain(|id| Source::new(cx, id).is_ok());
+        self.of = items;
+        match self.all(cx) {
+            Ok(all) if !all.is_empty() => {
+                shown(None, all.iter().flat_map(|(_, points)| marks(points, cx.units_per_px)))
+            }
+            Err(why) => Outcome::refusal(why),
+            _ if some => Outcome::refusal("nothing that was selected is a path"),
+            _ => Outcome::default(),
+        }
+    }
+
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        if self.of.is_empty() {
+            return None;
+        }
+        Some(match self.all(cx) {
+            Ok(all) => {
+                let edits = all.into_iter().flat_map(|(change, _)| change.edits(cx)).collect();
+                self.done(edits)
+            }
+            Err(why) => Outcome::refusal(why),
+        })
+    }
+
+    fn forget(&mut self) {
+        self.of.clear();
+    }
+
+    fn begun(&self) -> bool {
+        !self.of.is_empty()
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
@@ -275,6 +338,11 @@ impl Steps for Parts {
 
     fn talk(&self, _at: &Where) -> Talk {
         let count = Number::count(self.count.map(f64::from), 2);
-        Talk::new("Type how many parts, then pick the path").number(&["count"], "Parts", count)
+        let wants = if self.of.is_empty() {
+            "Type how many parts, then pick the path"
+        } else {
+            "Type how many parts · Enter makes them"
+        };
+        Talk::new(wants).number(&["count"], "Parts", count)
     }
 }

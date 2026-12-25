@@ -127,9 +127,10 @@ pub(crate) trait Steps {
         None
     }
 
-    /// What was selected when the tool was taken up.
-    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
-        None
+    /// Takes what was selected when the tool was taken up (V219). One that cannot use it says so with [`unused`]; only a tool that
+    /// draws something new says nothing.
+    fn given(&mut self, _items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        Outcome::default()
     }
 
     fn selection(&self) -> Vec<ItemId> {
@@ -213,6 +214,11 @@ pub(crate) fn kept(cx: &mut Cx, path: Path) -> Outcome {
     Outcome::commit(vec![add(cx, cx.style.pen, cx.nib(), path)])
 }
 
+/// What a tool says of things selected before it that it cannot use.
+pub(crate) fn unused(items: &[ItemId], why: &'static str) -> Outcome {
+    if items.is_empty() { Outcome::default() } else { Outcome::refusal(why) }
+}
+
 /// What a step shows: its mark, and what it would make.
 pub(crate) fn shown(mark: Option<Part>, made: impl IntoIterator<Item = Part>) -> Outcome {
     Outcome::draft(Draft { parts: made.into_iter().chain(mark).collect(), hidden: Vec::new() })
@@ -278,11 +284,9 @@ impl Tool for Hand {
         }
     }
 
-    fn hand(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
-        self.steps.items().map_or_else(Outcome::default, |own| {
-            *own = items;
-            Outcome::clear()
-        })
+    fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let out = self.steps.given(items, cx);
+        self.taken(out)
     }
 
     fn selection(&self) -> Vec<ItemId> {

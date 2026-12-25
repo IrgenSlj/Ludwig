@@ -73,7 +73,9 @@ impl Pad {
     pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, handed: Vec<ItemId>) -> Box<dyn Tool> {
         let of_solids = LUDWIG && !self.profile().on_drawing() && op.solids().is_some();
         if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
-            return self.swap(entry, op, handed);
+            let under = self.swap(entry, op, handed);
+            self.gives_picked();
+            return under;
         }
         let under = self.swap(entry, Box::new(Select::for_command()), Vec::new());
         self.gathering = true;
@@ -84,6 +86,20 @@ impl Pad {
             self.go_on();
         }
         under
+    }
+
+    /// The solids picked at rest go to the command that starts, where it works on parts; what it changed is picked no more.
+    fn gives_picked(&mut self) {
+        if !LUDWIG || self.profile().on_drawing() || self.picked.is_empty() {
+            return;
+        }
+        let there = |s: &&Solid| self.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
+        let parts = self.picked.iter().filter(there).map(|s| (s.part.clone(), s.place.map(PlaceId))).collect();
+        let out = self.tell(&Act::Parts(parts));
+        if !out.edits.is_empty() {
+            self.picked.clear();
+        }
+        self.apply(out);
     }
 
     /// Escape at rest lets the solids go; says whether there were any.

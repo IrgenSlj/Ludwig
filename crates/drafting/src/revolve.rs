@@ -3,10 +3,10 @@
 //! follows the drawing.
 
 use crate::Command;
-use crate::extrude::{self, NO_FIGURE, NOT_CLOSED, closed, figure, holes, on_figure};
+use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, NOT_CLOSED, closed, figure, holes, on_figure};
 use crate::fields;
 use crate::refs::{TOL, segment};
-use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
 use ludwig_book::model::{How, Item, ItemId, Sheet, Turn, WHOLE_TURN};
@@ -69,14 +69,14 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(Revolve { degrees: WHOLE_TURN, of: None })
+    hand(Revolve { degrees: WHOLE_TURN, of: Vec::new() })
 }
 
 /// The outline is picked, then the line. Over a line the image of the outline on its other side shows what comes.
 struct Revolve {
     /// No number where what is typed is none.
     degrees: f64,
-    of: Option<ItemId>,
+    of: Vec<ItemId>,
 }
 
 /// The nearest curve under the pointer of which `of` makes something. Of two on each other either will do.
@@ -104,37 +104,38 @@ fn axis_at(cx: &Cx, sheet: &Sheet, at: Point2) -> Option<(CurveRef, [Point2; 2])
 
 impl Revolve {
     fn pick(&mut self, at: Point2, cx: &mut Cx) -> Result<Outcome, &'static str> {
-        let (sheet, frame) = figure(cx)?;
-        let of = self.of.as_ref().and_then(|id| Some((id.clone(), sheet.item(id).and_then(closed)?)));
-        let Some((id, outline)) = of else {
-            self.of = Some(outline_at(cx, sheet, at).ok_or(NOT_CLOSED)?);
+        let (sheet, _) = figure(cx)?;
+        self.of.retain(|id| sheet.item(id).and_then(closed).is_some());
+        if self.of.is_empty() {
+            self.of.push(outline_at(cx, sheet, at).ok_or(NOT_CLOSED)?);
             return Ok(self.show(cx, None));
-        };
+        }
         let (about, at) = axis_at(cx, sheet, at).ok_or(NO_LINE)?;
-        let how = how(self.degrees, &outline, about, at)?;
-        let holes = holes(sheet, &id.0, &outline);
-        let def = extrude::part(cx, (sheet, frame), id, holes, how);
-        self.of = None;
-        Ok(extrude::made(cx, def))
+        // The line it turns about may have been selected with them.
+        let of: Vec<ItemId> = self.of.iter().filter(|id| **id != about.item || self.of.len() == 1).cloned().collect();
+        let out = extrude::made_of(cx, &of, |outline| how(self.degrees, outline, about.clone(), at))?;
+        self.of.clear();
+        Ok(out)
     }
 
-    /// The outline in hand or under the pointer with its holes, and over a line that line and their image.
+    /// The outlines in hand or the one under the pointer with their holes, and over a line that line and their image.
     fn show(&self, cx: &Cx, hover: Option<Point2>) -> Outcome {
         let mut paths = Vec::new();
-        if let Ok((sheet, _)) = figure(cx)
-            && let Some(id) = self.of.clone().or_else(|| outline_at(cx, sheet, hover?))
-            && let Some(outline) = sheet.item(&id).and_then(closed)
-        {
-            paths.extend(holes(sheet, &id.0, &outline).iter().filter_map(|id| closed(sheet.item(id)?)));
-            paths.push(outline);
-            if self.of.is_some()
-                && let Some((_, [a, b])) = hover.and_then(|at| axis_at(cx, sheet, at))
-                && let Ok(over) = Motion::mirrored(a, b, TOL)
-            {
-                let images: Vec<Laid> = paths.iter().filter_map(|path| over.path(path, TOL).ok()).collect();
-                paths.extend(images);
-                paths.extend(segment(a, b, TOL));
+        let Ok((sheet, _)) = figure(cx) else { return shown(None, None) };
+        let under = hover.filter(|_| self.of.is_empty()).and_then(|at| outline_at(cx, sheet, at));
+        for id in self.of.iter().chain(&under) {
+            if let Some(outline) = sheet.item(id).and_then(closed) {
+                paths.extend(holes(sheet, &id.0, &outline).iter().filter_map(|id| closed(sheet.item(id)?)));
+                paths.push(outline);
             }
+        }
+        if !self.of.is_empty()
+            && let Some((_, [a, b])) = hover.and_then(|at| axis_at(cx, sheet, at))
+            && let Ok(over) = Motion::mirrored(a, b, TOL)
+        {
+            let images: Vec<Laid> = paths.iter().filter_map(|path| over.path(path, TOL).ok()).collect();
+            paths.extend(images);
+            paths.extend(segment(a, b, TOL));
         }
         shown(None, paths.into_iter().map(|path| drawn(cx, path)))
     }
@@ -155,23 +156,28 @@ impl Steps for Revolve {
         Heard::Done(Outcome::default())
     }
 
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.of = if figure(cx).is_ok() { extrude::outlines(cx, &items) } else { Vec::new() };
+        if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(cx, None) }
+    }
+
     fn forget(&mut self) {
-        self.of = None;
+        self.of.clear();
     }
 
     fn begun(&self) -> bool {
-        self.of.is_some()
+        !self.of.is_empty()
     }
 
     fn status(&self) -> Status {
-        Status { choice: Some([usize::from(self.of.is_some()), 2]), ..Status::default() }
+        Status { choice: Some([usize::from(!self.of.is_empty()), 2]), ..Status::default() }
     }
 
     fn talk(&self, at: &Where) -> Talk {
-        let wants = match self.of {
+        let wants = match self.of[..] {
             _ if !on_figure(at) => NO_FIGURE,
-            Some(_) => "Pick the straight line it turns about, or a side of it · Esc ends",
-            None => "Pick the outline, then the line it turns about",
+            [_, ..] => "Pick the straight line it turns about, or a side of it · Esc ends",
+            [] => "Pick the outline, then the line it turns about",
         };
         let turned = Some(self.degrees).filter(|n| n.is_finite());
         Talk::new(wants).number(&["degrees"], "Turned", Number::angle(turned))

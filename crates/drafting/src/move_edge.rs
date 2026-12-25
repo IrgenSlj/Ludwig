@@ -7,7 +7,7 @@ use crate::cut::placed_path;
 use crate::fields;
 use crate::look::{Look, find_edge};
 use crate::refs::{CurveRef, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand};
+use crate::steps::{Found, Heard, Steps, Takes, hand, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::why;
 use ludwig_book::json::{self, Fields, Value};
@@ -248,6 +248,10 @@ impl Steps for MoveEdge {
 
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         self.choose(at, take, cx)
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        unused(&items, "pick the edge itself: what was selected does not count here")
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {

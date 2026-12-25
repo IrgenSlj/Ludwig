@@ -2,9 +2,9 @@
 //! its own name. Both keep the outline and name the line, so both solids follow the drawing, and one undo makes them one.
 
 use crate::Command;
-use crate::combine::{live, outline, part, under};
+use crate::combine::{NO_PART, live, of_outlines, outline, part, under, whole};
 use crate::fields;
-use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
@@ -171,6 +171,8 @@ impl Split {
     }
 }
 
+const ONE: &str = "one part is split at a time: pick it";
+
 impl Steps for Split {
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Side
@@ -198,8 +200,26 @@ impl Steps for Split {
         }
     }
 
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        match &of_outlines(cx, &items)[..] {
+            [one] => {
+                self.of = Some((one.clone(), None));
+                self.show(cx, None)
+            }
+            [] => unused(&items, NO_PART),
+            _ => Outcome::refusal(ONE),
+        }
+    }
+
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
-        let Act::Part(id, _) = act else { return Heard::Not };
+        let id = match act {
+            Act::Part(id, _) => id,
+            Act::Parts(parts) => match &whole(parts)[..] {
+                [one] => &one.clone(),
+                _ => return Heard::Done(Outcome::refusal(ONE)),
+            },
+            _ => return Heard::Not,
+        };
         let Some(picked) = live(cx).find(|p| p.meta.id == id.0) else { return Heard::Not };
         self.of = Some((picked.id(), None));
         Heard::Done(self.show(cx, None))

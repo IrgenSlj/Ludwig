@@ -1,14 +1,14 @@
 //! Delete solid, by one pick each and by one call for several: a part goes, in 2D by its outline or in 3D by any face. Its figure stays,
 //! and what was made with it is made without it, in the same step.
 
-use crate::combine::{live, outline, part, under};
+use crate::combine::{NO_PART, live, of_outlines, outline, part, under, whole};
 use crate::solids::{Fault, named};
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use crate::{Command, fields, solids};
 use ludwig_book::edit::Edit;
 use ludwig_book::gone;
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::model::Part;
+use ludwig_book::model::{ItemId, Part, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::solids::said;
 use ludwig_ops::table::ludwig;
@@ -33,8 +33,33 @@ fn delete(cx: &mut Cx, gone: &[&Part]) -> Vec<Edit> {
 /// One place of a solid goes alone, or all of it does.
 fn one(cx: &mut Cx, part: &Part, place: Option<PlaceId>) -> Result<Vec<Edit>, Fault> {
     match solids::one_of(part, place) {
-        Some(place) => solids::take(cx, part, place),
+        Some(place) => solids::take(cx, part, &[place]),
         None => Ok(delete(cx, &[part])),
+    }
+}
+
+/// Just the places that are picked go; a part goes whole where that is all of them.
+fn several(cx: &mut Cx, picks: &[(PartId, Option<PlaceId>)]) -> Result<Vec<Edit>, &'static str> {
+    let (mut gone, mut less) = (Vec::new(), Vec::new());
+    for part in whole(picks).iter().filter_map(|id| cx.book.part(id)) {
+        let of = picks.iter().filter(|(id, _)| id.0 == part.meta.id);
+        let places: Option<Vec<PlaceId>> = of.map(|(_, place)| *place).collect();
+        match places.filter(|places| part.def.places.iter().any(|p| !places.contains(&p.id))) {
+            Some(places) => less.push((part, places)),
+            None => gone.push(part),
+        }
+    }
+    let mut edits = if gone.is_empty() { Vec::new() } else { delete(cx, &gone) };
+    for (part, places) in less {
+        edits.extend(solids::take(cx, part, &places).map_err(|fault| fault.short())?);
+    }
+    // Each edit holds the whole of its part, so of two for one part the first would be lost.
+    let sets = |edit: &Edit| if let Edit::SetPart { id, .. } = edit { Some(id.clone()) } else { None };
+    let set: Vec<PartId> = edits.iter().filter_map(sets).collect();
+    if (1..set.len()).any(|i| set[..i].contains(&set[i])) {
+        Err("some of these are made with one another: delete them one at a time")
+    } else {
+        Ok(edits)
     }
 }
 
@@ -70,9 +95,21 @@ impl Steps for DeleteSolid {
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
-        let Act::Part(id, place) = act else { return Heard::Not };
+        let (id, place) = match act {
+            Act::Part(id, place) => (id, place),
+            Act::Parts(parts) => {
+                return Heard::Done(several(cx, parts).map_or_else(Outcome::refusal, Outcome::commit));
+            }
+            _ => return Heard::Not,
+        };
         let Some(part) = live(cx).find(|p| p.meta.id == id.0) else { return Heard::Not };
         Heard::Done(one(cx, part, *place).map_or_else(|fault| Outcome::refusal(fault.short()), Outcome::commit))
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let parts = of_outlines(cx, &items);
+        let gone: Vec<&Part> = parts.iter().filter_map(|id| cx.book.part(id)).collect();
+        if gone.is_empty() { unused(&items, NO_PART) } else { Outcome::commit(delete(cx, &gone)) }
     }
 
     fn talk(&self, at: &Where) -> Talk {

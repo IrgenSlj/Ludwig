@@ -16,17 +16,21 @@
 
 use crate::CONTROLS;
 use crate::Command;
+use crate::extrude::{NONE_CLOSED, closed, holes, outlines};
 use crate::fields;
 use crate::refs::{Curves, Ref, TOL};
-use crate::steps::{Found, Steps, Takes, drawn, hand, shown};
+use crate::section::net;
+use crate::steps::{Found, Steps, Takes, drawn, hand, shown, unused};
 use crate::tool::add;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::model::ItemId;
 use ludwig_book::paint;
 use ludwig_book::scale;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::curve::{Curve, Refusal as CurveRefusal};
 use ludwig_plane::graph::Refusal;
+use ludwig_plane::path::Path;
 use ludwig_plane::region::{self, Miss, Region};
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
@@ -134,6 +138,17 @@ pub(crate) fn region(cx: &Cx, p: Point2) -> Result<Region, Lack> {
     found.map_err(Lack::Miss)
 }
 
+/// The closed shapes among these, each with the closed shapes in it as its holes: faces that need no point.
+pub(crate) fn faces(cx: &Cx, items: &[ItemId]) -> Vec<Vec<Path>> {
+    let Some(sheet) = cx.active() else { return Vec::new() };
+    let loops = |id: ItemId| {
+        let around = closed(sheet.item(&id)?)?;
+        let holes: Vec<Path> = holes(sheet, &id.0, &around).iter().filter_map(|id| closed(sheet.item(id)?)).collect();
+        Some(std::iter::once(around).chain(holes).collect())
+    };
+    outlines(cx, items).into_iter().filter_map(loops).collect()
+}
+
 /// The face under a call's point, `{"at": ref}`.
 pub(crate) fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
@@ -189,18 +204,25 @@ impl Steps for Boundary {
         }
     }
 
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        unused(&items, "pick inside the shape: its edge is found round that point")
+    }
+
     fn talk(&self, _at: &Where) -> Talk {
         Talk::new("Pick inside a closed shape to draw its edge")
     }
 }
 
 pub(crate) fn area_tool() -> Box<dyn Tool> {
-    hand(Area)
+    hand(Area::default())
 }
 
 /// A hover over a region shows its loops and, where the sheet is to scale, its area beside the pointer; a pick keeps
-/// nothing, and one in no region is refused.
-struct Area;
+/// nothing, and one in no region is refused. Of closed shapes selected before, the hint says the area together.
+#[derive(Default)]
+struct Area {
+    sum: Option<String>,
+}
 
 impl Steps for Area {
     fn takes(&mut self, _cx: &Cx) -> Takes {
@@ -222,7 +244,31 @@ impl Steps for Area {
         shown(None, r.loops.into_iter().map(|path| drawn(cx, path)).chain(text.into_iter().flatten()))
     }
 
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let faces = faces(cx, &items);
+        if faces.is_empty() {
+            return unused(&items, NONE_CLOSED);
+        }
+        let Some(k) = cx.active().and_then(|s| s.head.anchor.world_per_unit()) else {
+            return Outcome::refusal("this sheet has no scale to read an area at");
+        };
+        let sum = scale::area(faces.iter().map(|loops| net(loops)).sum::<f64>() * k * k);
+        self.sum = Some(match faces.len() {
+            1 => format!("What was selected: {sum}"),
+            n => format!("The {n} shapes selected: {sum} together"),
+        });
+        shown(None, faces.into_iter().flatten().map(|path| drawn(cx, path)))
+    }
+
+    fn forget(&mut self) {
+        self.sum = None;
+    }
+
     fn talk(&self, _at: &Where) -> Talk {
-        Talk::new("Point inside a closed shape to read its area")
+        const POINT: &str = "Point inside a closed shape to read its area";
+        match &self.sum {
+            Some(sum) => Talk::new(format!("{sum} · {POINT}")),
+            None => Talk::new(POINT),
+        }
     }
 }

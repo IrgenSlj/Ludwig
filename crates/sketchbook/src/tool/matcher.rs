@@ -5,6 +5,7 @@
 //! on empty paper or on the item it took from, or Escape, lets the style go, and the next tap takes again. The item
 //! it took from is outlined while it holds the style.
 
+use super::catalogue::LUDWIG;
 use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool, under};
 use crate::Point2;
@@ -119,6 +120,17 @@ impl Tool for Matcher {
             }
             _ => Outcome::default(),
         }
+    }
+
+    /// In Ludwig the one thing selected before is what the look comes from (V219).
+    fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        if !LUDWIG || items.is_empty() {
+            return Outcome::default();
+        }
+        let [id] = &items[..] else { return Outcome::refusal("the look comes from one thing: click it") };
+        let one = cx.book.sheet(cx.sheet).and_then(|s| s.item(id));
+        self.taken = one.map(|item| take(item, cx.book));
+        Outcome::draft(self.draft(cx))
     }
 
     fn abort(&mut self) -> Outcome {

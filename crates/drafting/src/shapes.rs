@@ -3,12 +3,13 @@
 
 use crate::Command;
 use crate::cut::placed_path;
+use crate::extrude::NONE_CLOSED;
 use crate::fields;
 use crate::offset::refusal;
 use crate::refs::{CurveRef, TOL};
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
-use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, unused};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
@@ -157,13 +158,32 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(Combine { first: None, way: 0 })
+    hand(Combine { of: Vec::new(), way: 0 })
 }
 
-/// Pick a closed path, then each other one, a step each. What would be made shows under the pointer.
+/// Pick a closed path, then each other one, a step each. What would be made shows under the pointer. Enter makes one of those
+/// that were selected before.
 struct Combine {
-    first: Option<(SheetId, ItemId)>,
+    /// The sheet they are on, and the first of them, which keeps its look; more only where they were selected before.
+    of: Vec<(SheetId, ItemId)>,
     way: usize,
+}
+
+impl Combine {
+    fn ids(&self) -> Vec<ItemId> {
+        self.of.iter().map(|(_, id)| id.clone()).collect()
+    }
+
+    /// What these would be as one, in their place.
+    fn show(&self, ids: Vec<ItemId>, cx: &Cx) -> Outcome {
+        made(cx, &ids, WAYS[self.way].1).map_or_else(
+            |_| Outcome::clear(),
+            |(_, loops)| {
+                let parts = loops.into_iter().map(|path| drawn(cx, path)).collect();
+                Outcome::draft(Draft { parts, hidden: ids })
+            },
+        )
+    }
 }
 
 impl Steps for Combine {
@@ -172,28 +192,40 @@ impl Steps for Combine {
     }
 
     fn step(&mut self, Found { curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        if self.first.as_ref().is_some_and(|(sheet, id)| sheet != cx.sheet || closed(cx, id).is_err()) {
-            self.first = None;
+        if self.of.iter().any(|(sheet, id)| sheet != cx.sheet || closed(cx, id).is_err()) {
+            self.of.clear();
         }
-        let how = WAYS[self.way].1;
-        let result = curve.map(|key| key.item).and_then(|id| match &self.first {
-            None => closed(cx, &id).map(|shape| (id, vec![shape.path])),
-            Some((_, first)) => made(cx, &[first.clone(), id.clone()], how).map(|(_, loops)| (id, loops)),
-        });
-        let (id, loops) = match result {
-            Ok(found) => found,
-            Err(why) if take => return Outcome::refusal(why),
-            Err(_) => return Outcome::clear(),
-        };
-        if take {
-            let Some((_, first)) = &self.first else {
-                self.first = Some((cx.sheet.clone(), id));
-                return Outcome::clear();
-            };
-            return combine(cx, &[first.clone(), id], how).map_or_else(Outcome::refusal, Outcome::commit);
+        let mut ids = self.ids();
+        let added = curve.map(|key| key.item).and_then(|id| closed(cx, &id).map(|shape| (id, shape.path)));
+        match added {
+            Err(why) if take => Outcome::refusal(why),
+            Err(_) if ids.len() > 1 => self.show(ids, cx),
+            Err(_) => Outcome::clear(),
+            Ok((id, _)) if !take && ids.len() > 1 && ids.contains(&id) => self.show(ids, cx),
+            Ok((id, _)) if take && ids.is_empty() => {
+                self.of.push((cx.sheet.clone(), id));
+                Outcome::clear()
+            }
+            Ok((id, path)) if ids.is_empty() => {
+                Outcome::draft(Draft { parts: vec![drawn(cx, path)], hidden: vec![id] })
+            }
+            Ok((id, _)) => {
+                ids.push(id);
+                if !take {
+                    return self.show(ids, cx);
+                }
+                let made = combine(cx, &ids, WAYS[self.way].1);
+                if made.is_ok() {
+                    self.of.truncate(1);
+                }
+                made.map_or_else(Outcome::refusal, Outcome::commit)
+            }
         }
-        let hidden = self.first.iter().map(|(_, first)| first.clone()).chain([id]).collect();
-        Outcome::draft(Draft { parts: loops.into_iter().map(|path| drawn(cx, path)).collect(), hidden })
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.of = items.iter().filter(|id| closed(cx, id).is_ok()).map(|id| (cx.sheet.clone(), id.clone())).collect();
+        if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(self.ids(), cx) }
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
@@ -202,26 +234,28 @@ impl Steps for Combine {
         Heard::Again
     }
 
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        let ids = self.ids();
+        (ids.len() > 1).then(|| combine(cx, &ids, WAYS[self.way].1).map_or_else(Outcome::refusal, Outcome::commit))
+    }
+
     fn forget(&mut self) {
-        self.first = None;
+        self.of.clear();
     }
 
     fn begun(&self) -> bool {
-        self.first.is_some()
+        !self.of.is_empty()
     }
 
     fn status(&self) -> Status {
-        Status {
-            selected: usize::from(self.first.is_some()),
-            choice: Some([self.way, WAYS.len()]),
-            ..Status::default()
-        }
+        Status { selected: self.of.len(), choice: Some([self.way, WAYS.len()]), ..Status::default() }
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let wants = match self.first {
-            None => "Pick the closed shape to keep · Tab for the way",
-            Some(_) => "Pick each other shape · Enter ends",
+        let wants = match self.of.len() {
+            0 => "Pick the closed shape to keep · Tab for the way",
+            1 => "Pick each other shape · Enter ends",
+            _ => "Enter makes one of what was selected · Tab for the way",
         };
         Talk::new(wants).way(&["how"], "Way", self.way, &["Together", "Without the others", "What they share"])
     }

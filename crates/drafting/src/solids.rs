@@ -180,13 +180,16 @@ fn told(taken: &[Taken]) -> String {
     all.join(", and ")
 }
 
-/// The edits that take one place of a solid away; it stands in others. What it is made with goes where the next one stands, if
-/// that was the first.
-pub(crate) fn take(cx: &mut Cx, part: &Part, place: PlaceId) -> Result<Vec<Edit>, Fault> {
+/// The edits that take places of a solid away; it stands in others. What it is made with goes where the next one stands, if
+/// the first went.
+pub(crate) fn take(cx: &mut Cx, part: &Part, places: &[PlaceId]) -> Result<Vec<Edit>, Fault> {
     let mut def = part.def.clone();
-    let gone = def.places.take(place).ok_or(Fault::Outside)?;
+    let mut gone = Vec::with_capacity(places.len());
+    for place in places {
+        gone.push((part, Some(def.places.take(*place).ok_or(Fault::Outside)?.id)));
+    }
     let mut edits = Vec::new();
-    if let (Some(was), Some(now)) = (part.def.places.first().filter(|p| p.id == place), def.places.first()) {
+    if let (Some(was), Some(now)) = (part.def.places.first().filter(|p| places.contains(&p.id)), def.places.first()) {
         let tools = with_tools(cx, &[part])?;
         for tool in tools.into_iter().filter(|p| p.meta.id != part.meta.id) {
             let mut def = tool.def.clone();
@@ -195,7 +198,7 @@ pub(crate) fn take(cx: &mut Cx, part: &Part, place: PlaceId) -> Result<Vec<Edit>
             edits.push(Edit::SetPart { id: tool.id(), def });
         }
     }
-    cx.notes.push(format!("removes {}", told(&[(part, Some(gone.id))])));
+    cx.notes.push(format!("removes {}", told(&gone)));
     edits.push(Edit::SetPart { id: part.id(), def });
     Ok(edits)
 }

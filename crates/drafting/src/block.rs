@@ -6,7 +6,7 @@ use crate::Command;
 use crate::call::curves;
 use crate::fields;
 use crate::refs::{CurveRef, Ref, TOL};
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use crate::transform::carried_item;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
@@ -298,8 +298,9 @@ impl Steps for Make {
         }
     }
 
-    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
-        Some(&mut self.0)
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        self.0 = items;
+        Outcome::clear()
     }
 
     fn selection(&self) -> Vec<ItemId> {
@@ -408,6 +409,12 @@ impl Steps for Apart {
             None if take => Outcome::refusal(NO_COPY),
             None => Outcome::clear(),
         }
+    }
+
+    /// The copies among what was selected come apart at once.
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        let edits: Vec<Edit> = items.iter().filter_map(|id| apart(cx, id).ok()).flatten().collect();
+        if edits.is_empty() { unused(&items, NO_COPY) } else { Outcome::commit(edits) }
     }
 
     fn talk(&self, _at: &Where) -> Talk {

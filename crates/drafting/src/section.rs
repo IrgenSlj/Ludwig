@@ -9,17 +9,19 @@
 
 use crate::Command;
 use crate::HATCH_CONTROLS;
+use crate::extrude::NONE_CLOSED;
 use crate::fields;
-use crate::region::{region, region_at};
-use crate::steps::{Found, Steps, Takes, hand, shown};
+use crate::region::{faces, region, region_at};
+use crate::steps::{Found, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer;
-use ludwig_book::model::{Body, Hatch, Pen};
+use ludwig_book::model::{Body, Hatch, ItemId, Pen};
 use ludwig_book::paint::{self, Geom, Part};
 use ludwig_material::catalogue::Material;
 use ludwig_ops::table::shared;
+use ludwig_plane::path::Path;
 use ludwig_plane::region::Region;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
@@ -43,9 +45,18 @@ fn material(name: &str) -> Result<Material, String> {
 
 /// The face hatched in `m` on the active sheet, its loops as rings with their spans beside them.
 fn lay(r: &Region, m: Material, cx: &Cx) -> Hatch {
+    laid(&r.loops, r.moments.area, m, cx)
+}
+
+/// The area a closed path bounds, less those of its holes, which come after it.
+pub(crate) fn net(loops: &[Path]) -> f64 {
+    hatch::area(&hatch::section(Material::ALL[0], loops, 1.0, 1.0, 1.0))
+}
+
+fn laid(loops: &[Path], area: f64, m: Material, cx: &Cx) -> Hatch {
     let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
     let paper = paper.unwrap_or(1.0 / (PX_PER_MM * cx.nib()));
-    hatch::section(m, &r.loops, r.moments.area, cx.nib(), paper)
+    hatch::section(m, loops, area, cx.nib(), paper)
 }
 
 /// The edit that keeps a hatch in the style's pen, or why it cannot be kept.
@@ -71,11 +82,23 @@ pub(crate) fn hatch_tool() -> Box<dyn Tool> {
     hand(SectionHatch::default())
 }
 
-/// A pick inside a region hatches it; the hover shows the hatch it would lay.
+/// A pick inside a region hatches it, and Enter each closed shape that was selected; the hover shows the hatch it would lay.
 #[derive(Default)]
 struct SectionHatch {
     /// The hatch the hover showed last, its pen and its marks: a hover that stays in one face paints them once.
     shown: Option<(Hatch, Pen, Vec<Part>)>,
+    /// The closed shapes selected before, with their holes.
+    of: Vec<Vec<Path>>,
+}
+
+impl SectionHatch {
+    fn all(&self, cx: &Cx) -> Vec<Hatch> {
+        self.of.iter().map(|loops| laid(loops, net(loops), cx.style.material, cx)).collect()
+    }
+
+    fn show(&self, cx: &Cx) -> Outcome {
+        shown(None, self.all(cx).iter().flat_map(|f| paint::hatch(f, cx.style.pen, &|p| p, 1.0)))
+    }
 }
 
 impl Steps for SectionHatch {
@@ -87,9 +110,10 @@ impl Steps for SectionHatch {
         let f = match region(cx, at) {
             Ok(r) => lay(&r, cx.style.material, cx),
             Err(miss) if take => return Outcome::refusal(miss.hand()),
-            Err(_) => return Outcome::clear(),
+            Err(_) => return self.show(cx),
         };
         if take {
+            self.of.clear();
             return keep(f, cx).map_or_else(Outcome::refusal, |edit| Outcome::commit(vec![edit]));
         }
         let pen = cx.style.pen;
@@ -103,7 +127,32 @@ impl Steps for SectionHatch {
         shown(None, parts)
     }
 
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.of = faces(cx, &items);
+        if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(cx) }
+    }
+
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        if self.of.is_empty() {
+            return None;
+        }
+        let edits: Result<Vec<_>, _> = self.all(cx).into_iter().map(|f| keep(f, cx)).collect();
+        Some(edits.map_or_else(Outcome::refusal, Outcome::commit))
+    }
+
+    fn forget(&mut self) {
+        self.of.clear();
+    }
+
+    fn begun(&self) -> bool {
+        !self.of.is_empty()
+    }
+
     fn talk(&self, _at: &Where) -> Talk {
-        Talk::new("Pick inside a closed shape to hatch it")
+        Talk::new(if self.of.is_empty() {
+            "Pick inside a closed shape to hatch it"
+        } else {
+            "Enter hatches what was selected · or pick inside a closed shape"
+        })
     }
 }

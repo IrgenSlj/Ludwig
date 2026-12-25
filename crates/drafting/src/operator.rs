@@ -413,8 +413,9 @@ impl Steps for Transform {
         }
     }
 
-    fn items(&mut self) -> Option<&mut Vec<ItemId>> {
-        Some(&mut self.items)
+    fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
+        self.items = items;
+        Outcome::clear()
     }
 
     fn back(&mut self) {
