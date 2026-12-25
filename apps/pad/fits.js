@@ -1,0 +1,74 @@
+// The keys that fit what is chosen (T7, V246): a quick click of the right button at rest, or two fingers tapped, opens them where
+// it happened, the last command on top. The pad says which fit (crates/sketchbook/src/pad/fitting.rs); this file paints them.
+
+import { h, esc } from './dom.js';
+import { icon } from './icons.js';
+import { Popup } from './popup.js';
+
+/** The icons of commands that have none of their own. */
+const LIKE = { put_on_layer: 'layers', hide_layer: 'layers', layer_alone: 'eye', delete: 'remove' };
+const row = (e, last, run) =>
+  h('button', { class: last ? 'fit last' : 'fit', 'data-run': last ? 'again' : e.id, title: last ? `${e.name}: the last command again` : null, onclick: run },
+    `${icon(LIKE[e.id] ?? e.id, 20) || '<svg width="20" height="20"></svg>'}<span>${esc(e.name)}</span>${last || e.by ? `<kbd>${esc(last ? 'Space' : e.by)}</kbd>` : ''}`);
+
+export class Fits extends Popup {
+  /** `act(id)` starts a command; `zero()` is where the pad's own px begin on the page. */
+  constructor(send, act, zero) {
+    super('fits', 'What fits what is chosen');
+    Object.assign(this, { send, act, zero });
+    this.el.addEventListener('keydown', (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (!step) return;
+      const all = [...this.body.querySelectorAll('.fit')];
+      all[(all.indexOf(document.activeElement) + step + all.length) % all.length]?.focus();
+      e.preventDefault();
+      e.stopPropagation();
+    });
+    // A press beside them only puts them away: on the sheet and on a view it does nothing more. The right button opens them anew.
+    window.addEventListener('pointerdown', (e) => {
+      if (!this.open || this.el.contains(e.target)) return;
+      const over = e.target instanceof Element && e.target.closest('canvas, .eye');
+      if (over && e.button === 2) return;
+      this.close();
+      if (over) e.stopPropagation(), e.preventDefault();
+    }, true);
+  }
+
+  /** Open while the pad says so. */
+  render(s) {
+    const now = s.fits ? JSON.stringify(s.fits) : null;
+    if (now === this.shown) return;
+    this.shown = now;
+    this.gone();
+    if (!now) return;
+    const { at, chosen, again, keys } = s.fits;
+    const zero = this.zero();
+    const [x, y] = [zero.left + at[0], zero.top + at[1]];
+    this.title = () => (chosen ? `${chosen} chosen` : 'Nothing chosen');
+    this.rows = () => [
+      again && row(again, true, () => (this.close(), this.send({ do: 'again' }))),
+      ...keys.map((k) => row(k, false, () => (this.close(), this.act(k.id)))),
+    ];
+    this.at = { left: x + 4, right: x - 4, top: y - 8 };
+    this.el.classList.add('on');
+    this.held = false;
+    super.fill();
+    this.body.querySelector('.fit')?.focus({ preventScroll: true, focusVisible: false });
+  }
+
+  /** The rows stand as they were opened, and the focus on one of them. */
+  fill() {}
+
+  /** Out of sight, and without the focus: the next key is the sheet's at once. */
+  gone() {
+    if (this.el.contains(document.activeElement)) document.activeElement.blur();
+    return super.close();
+  }
+
+  /** Closed here, the pad is told; what is chosen stays. */
+  close() {
+    const was = this.gone();
+    if (was) this.send({ do: 'aside' });
+    return was;
+  }
+}

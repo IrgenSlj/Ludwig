@@ -31,6 +31,7 @@ mod family;
 mod fence;
 mod figure;
 mod finish;
+mod fits;
 mod floor_plan;
 mod grid;
 mod grid_chosen;

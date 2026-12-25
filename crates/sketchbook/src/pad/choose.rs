@@ -17,9 +17,15 @@ pub(super) static CHOOSE: &[Instant] = if LUDWIG { &[(&l::CHOOSE, Some(|p, _| p.
 
 /// What is chosen: items of the open sheet, or solids.
 #[derive(Clone, Debug, Default, PartialEq)]
-struct Held {
+pub(super) struct Held {
     items: Vec<ItemId>,
     solids: Vec<Solid>,
+}
+
+impl Held {
+    pub(super) fn len(&self) -> usize {
+        self.items.len() + self.solids.len()
+    }
 }
 
 #[derive(Debug, Default)]
@@ -49,7 +55,7 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    fn at_hand(&self) -> Held {
+    pub(super) fn at_hand(&self) -> Held {
         if self.profile().on_drawing() {
             Held { items: self.laid(), solids: Vec::new() }
         } else {

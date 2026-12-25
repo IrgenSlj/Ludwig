@@ -115,6 +115,8 @@ body.has-line #ai-key{--n:1}
   .panel :is(.label,.note),.popup .field{font-size:14px}
   .panel .row{gap:4px}
   .panel button{padding:0 11px}
+  #fits{max-height:50vh}
+  #fits .fit{height:44px}
   .f-head{height:44px;padding-left:14px}
   .f-rows{padding:0 14px 8px}
   .f-edge{display:none!important}
@@ -202,6 +204,15 @@ body:has(#column.on) #bar{visibility:hidden}
 .framed .f-rows .row{min-height:32px}
 /* What things may be chosen by (sift.js): a chip for each, with how many there are. */
 #sift{width:clamp(280px,28vw,340px)}
+/* The keys that fit (fits.js): narrow and tall, in rows; the last command stands apart on top. */
+#fits{width:212px;max-height:calc(100vh - 16px)}
+#fits .body{gap:0;overflow:auto;scrollbar-width:thin}
+#fits .fit{flex:none;gap:10px;height:32px;text-align:left}
+#fits .fit span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fits .fit kbd{font:12px system-ui,sans-serif}
+@media (pointer:coarse){#fits kbd{display:none}}
+#fits .fit:focus-visible{outline-offset:-2px}
+#fits .last:not(:last-child){height:36px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);border-radius:3px 3px 0 0}
 #sift .label{min-width:62px}
 #sift .chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;max-width:100%}
 #sift .chip small{color:inherit}

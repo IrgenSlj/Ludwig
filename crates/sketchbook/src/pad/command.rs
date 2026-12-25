@@ -92,6 +92,13 @@ pub enum Command {
         sheet: Option<String>,
         steps: Kept,
     },
+    /// A click of the right button in a 3D view, screen px, over this solid; with no place, the keys it opened go.
+    Aside {
+        at: Option<Point2>,
+        on: Option<Solid>,
+    },
+    /// The last command, on what is chosen; with something in progress that goes on.
+    Again,
     /// The solids that a window over a 3D view takes: in place of those that are picked, or beside them.
     Parts {
         parts: Vec<Solid>,
@@ -468,6 +475,16 @@ impl Pad {
                 self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
             }
             Command::Parts { parts, by } => self.pick_solids(parts, by),
+            Command::Again => {
+                if LUDWIG {
+                    self.last_again();
+                }
+            }
+            Command::Aside { at, on } => {
+                if LUDWIG {
+                    self.aside_at(at, on)?;
+                }
+            }
             Command::Sift { sheet, steps } => {
                 if LUDWIG {
                     self.sift(sheet, steps)?;

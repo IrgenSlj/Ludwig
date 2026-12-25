@@ -54,8 +54,8 @@ try {
   await wait(3600);
   check((await shown()) === ALL, `and stays: ${await shown()}`);
 
-  // The right button by a real mouse in Design (B25), then in Sketch and Art (V149): it finishes and leaves, then starts the
-  // command again; held, it brings the values.
+  // The right button by a real mouse in Ludwig's Design (B25): it finishes and leaves, and Space starts the command again (V246).
+  // In the pad's Sketch and Art (V149) a second click does; held, it brings the values.
   await tab.open(url('ludwig'));
   await ready(tab);
   await on(tab, () => {
@@ -80,7 +80,9 @@ try {
   await right();
   await until(tab, state, (s) => s === 'select true', 'a right click finishes the line and leaves it');
   await right();
-  await until(tab, state, (s) => s === 'polyline true', 'the next starts it again');
+  await until(tab, () => Boolean(window.pad.pad.chrome().fits), Boolean, 'the next opens the keys that fit');
+  await tab.key(' ');
+  await until(tab, state, (s) => s === 'polyline true', 'the space bar starts it again');
   const look = () => {
     const c = window.pad.pad.chrome();
     return `${c.tool} ${c.style.pen.colour} ${c.style.pen.size} ${c.values_at ? 'values' : 'none'}`;

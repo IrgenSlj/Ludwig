@@ -50,8 +50,8 @@ ask, each click adds, and Enter goes on. Layer alone (`LI`) hides the others, an
 what was changed since; `LF` has the others faint and locked instead, on the drawing. Hide (`LH`), Lock (`LK`), Work on (`LW`) and Put on layer (`LP`) do
 one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the list of layers has Alone and Show all.
 
-- **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter repeats the last command.
-- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.
+- **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter and the space bar repeat the last command.
+- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
 - **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call). A number makes Extend run an end on by so much, whatever is there (`longer_by`); 0 is back to what it meets.
@@ -129,7 +129,7 @@ Typed commands are the table's own (V150, T1): there is no second list. A word i
 variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a word that means two
 commands in one mode.
 
-- **Enter or the space bar** runs the word. With nothing typed they finish the command and leave it, as a right click does, and at rest
+- **Enter or the space bar** runs the word. With nothing typed they finish the command and leave it, and at rest
   they do the last one again, whatever kind it is: a line, or a zoom or a save that was typed.
 - **As a terminal** (V191): the up and down arrows bring back what was typed, on this visit and before, to be changed or sent again; then
   what was being typed. What was typed and answered, a thousand lines of it, is read back with the wheel, a finger or the page keys, and stays

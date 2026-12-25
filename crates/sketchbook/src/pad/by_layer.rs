@@ -274,6 +274,11 @@ impl Pad {
         self.with_layers(way, goes, layers)
     }
 
+    /// Whether what is picked lies on a layer, or some of it.
+    pub(super) fn on_layers(&self) -> bool {
+        self.layers_of(&self.picked_now()).iter().any(Option::is_some)
+    }
+
     /// The layers these lie on, each once; `None` for what lies on none.
     fn layers_of(&self, picked: &Picked) -> Vec<Option<LayerId>> {
         let mut all: Vec<Option<LayerId>> = Vec::new();

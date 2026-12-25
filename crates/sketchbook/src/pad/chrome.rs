@@ -2,6 +2,7 @@
 
 use super::agent::{ACCENT, AiView, Said};
 use super::choose::ChooseView;
+use super::fitting::FitsView;
 use super::gather::Solid;
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
@@ -29,10 +30,9 @@ use ludwig_book::section::Shows;
 use ludwig_book::title::{self, Title};
 
 use super::display::Stored;
-use crate::tool::catalogue::Entry;
 use crate::tool::talk::Talk;
 use crate::tool::{Status, Style};
-use ludwig_ops::{Display, Key, REST};
+use ludwig_ops::{CommandSpec, Display, Key, REST};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EntryView {
@@ -303,6 +303,8 @@ pub struct Chrome {
     pub properties: bool,
     /// The window that chooses by what things are; `None` while it is shut.
     pub choose: Option<ChooseView>,
+    /// The keys that fit what is chosen, while they are out.
+    pub fits: Option<FitsView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -462,7 +464,8 @@ impl ToJson for Chrome {
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
             .field_if(LUDWIG, "ai", &self.ai)
             .field_if(LUDWIG, "properties", &self.properties)
-            .field_if(LUDWIG && self.choose.is_some(), "choose", &self.choose.as_ref().filter(|_| LUDWIG));
+            .field_if(LUDWIG && self.choose.is_some(), "choose", &self.choose.as_ref().filter(|_| LUDWIG))
+            .field_if(LUDWIG && self.fits.is_some(), "fits", &self.fits.as_ref().filter(|_| LUDWIG));
     }
 }
 
@@ -482,7 +485,7 @@ impl Pad {
 
     /// The keys that act now, each once: what works on the line in hand first. Letters go to the command line while it is
     /// open. A mode of one's own may hold two commands of one letter; the first has it.
-    fn keys(&self) -> Vec<KeyView> {
+    pub(super) fn keys(&self) -> Vec<KeyView> {
         let typing = self.line_open();
         let mut keys: Vec<KeyView> = Vec::new();
         if self.zoom_waiting() && !typing {
@@ -508,16 +511,13 @@ impl Pad {
         keys
     }
 
-    /// What starts an entry now, as the screen says it beside the name.
-    fn reach(&self, e: &Entry, keys: &[KeyView]) -> String {
-        if e.id != e.cmd.id {
-            return String::new();
-        }
+    /// What starts a command now, as the screen says it beside the name.
+    pub(super) fn reach(&self, cmd: &CommandSpec, keys: &[KeyView]) -> String {
         if self.line_open() {
-            return e.cmd.alias.into();
+            return cmd.alias.into();
         }
-        let acts = |k: &&Key| keys.iter().any(|v| v.id == e.cmd.id && v.chord == k.chord());
-        e.cmd.keys.iter().find(acts).map(Key::label).unwrap_or_default()
+        let acts = |k: &&Key| keys.iter().any(|v| v.id == cmd.id && v.chord == k.chord());
+        cmd.keys.iter().find(acts).map(Key::label).unwrap_or_default()
     }
 }
 
@@ -601,7 +601,10 @@ impl Pad {
                 let on = held && (current.cmd != REST || std::ptr::eq(last, current));
                 let entries = self
                     .entries_of(g)
-                    .map(|e| EntryView { id: e.id, name: e.name, by: self.reach(e, &keys) })
+                    .map(|e| {
+                        let by = if e.id == e.cmd.id { self.reach(e.cmd, &keys) } else { String::new() };
+                        EntryView { id: e.id, name: e.name, by }
+                    })
                     .collect();
                 let used = self.last.contains_key(g.id);
                 Some(GroupView { id: g.id, name: g.name, last: last.id, on, used, entries })
@@ -691,6 +694,7 @@ impl Pad {
             ai: self.ai_view(),
             properties: self.properties,
             choose: self.choose_view(),
+            fits: self.fits_view(),
         }
     }
 }

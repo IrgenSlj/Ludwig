@@ -171,12 +171,15 @@ pub enum Gesture {
         p: Point,
     },
     View(ViewMove),
-    /// A quick secondary click (the right button, two fingers on a trackpad): finishes and leaves the command, or starts
-    /// the last one again (B25). Never a contact: it draws nothing.
-    Aside,
-    /// The secondary button held, or two fingers tapped on glass: the values the tool reads come to the pointer (C7).
+    /// A quick secondary click (the right button, two fingers on a trackpad): finishes and leaves the command, and at rest
+    /// starts the last one again (B25) or opens the keys that fit what is chosen (V246). Never a contact: it draws nothing.
+    Aside {
+        at: Point2,
+    },
+    /// The secondary button held, or two `fingers` tapped on glass: the values the tool reads come to the pointer (C7).
     Values {
         at: Point2,
+        fingers: bool,
     },
 }
 
@@ -268,7 +271,7 @@ impl Recognizer {
         self.settle(t_ms - SETTLE_GRACE_MS, out);
         if let Some(a) = self.aside.as_mut().filter(|a| !a.held && t_ms - SETTLE_GRACE_MS - a.t_ms >= HOLD_MS) {
             a.held = true;
-            out.push(Gesture::Values { at: a.at });
+            out.push(Gesture::Values { at: a.at, fingers: false });
         }
     }
 
@@ -424,7 +427,7 @@ impl Recognizer {
                     && self.touches.is_empty()
                     && pinch.tap.is_some_and(|(t0, _, _)| e.t_ms - t0 <= TWO_TAP_MS)
                 {
-                    out.push(Gesture::Values { at: pinch.a.1.lerp(pinch.b.1, 0.5) });
+                    out.push(Gesture::Values { at: pinch.a.1.lerp(pinch.b.1, 0.5), fingers: true });
                 }
                 self.pinch = self.touches.pop().map(|t| Pinch {
                     a: t,
@@ -447,7 +450,12 @@ impl Recognizer {
         if let Some(a) = self.aside.filter(|a| a.id == e.id) {
             self.aside = None;
             if !cancelled && !a.held {
-                out.push(if e.t_ms - a.t_ms < HOLD_MS { Gesture::Aside } else { Gesture::Values { at: a.at } });
+                let quick = e.t_ms - a.t_ms < HOLD_MS;
+                out.push(if quick {
+                    Gesture::Aside { at: a.at }
+                } else {
+                    Gesture::Values { at: a.at, fingers: false }
+                });
             }
             return;
         }

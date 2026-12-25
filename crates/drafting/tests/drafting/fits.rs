@@ -1,0 +1,159 @@
+//! The keys that fit what is chosen (V246): a quick click of the right button at rest, or two fingers tapped on glass, opens them.
+//! Each key that shows changes something, the last command is on top, and the letters stand beside the names.
+
+use crate::rig::Rig;
+use crate::rig::framed::{commit, framed, sid};
+use ludwig_book::edit::Edit;
+use ludwig_book::layer::{LayerDef, LayerId, Own};
+use ludwig_book::model::{Body, ItemId, Path};
+use ludwig_drafting::refs::TOL;
+use ludwig_plane::path::{Path as PlanePath, Span};
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::pad::FitsView;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+/// a and b meet at a corner; c stands alone, on the layer Walls.
+fn rig() -> Rig {
+    let mut r = framed();
+    let pen = r.pad.style().pen;
+    let walls = LayerId("Walls".into());
+    let mut edits = vec![Edit::AddLayer { id: walls.clone(), def: LayerDef::new("Walls".into()) }];
+    for (id, from, to) in [
+        ("a", p(0.0, 0.0), p(0.0, 500.0)),
+        ("b", p(0.0, 500.0), p(600.0, 500.0)),
+        ("c", p(900.0, 0.0), p(900.0, 500.0)),
+    ] {
+        let body = Body::Path(Path::new(PlanePath::new(from, &[Span::Line { to }], TOL).unwrap(), 1.0));
+        edits.push(Edit::Add { sheet: sid("sill"), id: ItemId(id.into()), pen, layer: None, body });
+    }
+    edits.push(Edit::Lay { sheet: sid("sill"), id: ItemId("c".into()), layer: Some(walls), own: Own::default() });
+    commit(&mut r, edits);
+    for cmd in [
+        r#"{"do":"select","sheet":"sill"}"#,
+        r#"{"do":"program","program":"ludwig"}"#,
+        r#"{"do":"mode","mode":"design"}"#,
+        r#"{"do":"pick","tool":"select"}"#,
+        r#"{"do":"run","id":"zoom_fit"}"#,
+    ] {
+        r.cmd(cmd);
+    }
+    r
+}
+
+fn choose(r: &mut Rig, of: &[(f64, f64)]) {
+    for (i, &(x, y)) in of.iter().enumerate() {
+        r.mods.shift = i > 0;
+        r.pick(p(x, y));
+    }
+    r.mods.shift = false;
+}
+
+const A: (f64, f64) = (0.0, 200.0);
+const B: (f64, f64) = (300.0, 500.0);
+const C: (f64, f64) = (900.0, 200.0);
+const BESIDE: (f64, f64) = (450.0, 200.0);
+
+fn click(r: &mut Rig, (x, y): (f64, f64)) -> Option<FitsView> {
+    let at = r.pad.viewport().to_screen(p(x, y));
+    r.right_at(at, 0.0);
+    r.pad.chrome().fits
+}
+
+fn ids(fits: &FitsView) -> Vec<&'static str> {
+    fits.keys.iter().map(|k| k.id).collect()
+}
+
+fn count(r: &Rig) -> usize {
+    r.drawn().len()
+}
+
+#[test]
+fn only_what_changes_something_has_a_key() {
+    let mut r = rig();
+    let common = ["to_front", "to_back", "put_on_layer"];
+    choose(&mut r, &[A, B]);
+    let two = click(&mut r, BESIDE).unwrap();
+    assert_eq!(two.chosen, 2, "beside everything the choice stays");
+    assert_eq!(ids(&two), [&["join", "group"], &common[..], &["delete"]].concat());
+    // The ends of these do not meet, and one of them lies on a layer.
+    choose(&mut r, &[A, C]);
+    let apart = click(&mut r, BESIDE).unwrap();
+    assert_eq!(ids(&apart), [&["group"], &common[..], &["hide_layer", "layer_alone", "delete"]].concat());
+    r.cmd(r#"{"do":"run","id":"group"}"#);
+    assert_eq!(r.pad.chrome().fits, None, "a command puts the keys away");
+    let tied = click(&mut r, BESIDE).unwrap();
+    assert_eq!(ids(&tied)[0], "ungroup", "one group is not tied again");
+}
+
+#[test]
+fn each_key_does_what_it_says() {
+    for (key, left) in [("join", 2), ("group", 3), ("to_front", 3), ("to_back", 3), ("delete", 1)] {
+        let mut r = rig();
+        choose(&mut r, &[A, B]);
+        assert!(ids(&click(&mut r, BESIDE).unwrap()).contains(&key));
+        let was = r.pad.book().clone();
+        r.cmd(&format!(r#"{{"do":"run","id":"{key}"}}"#));
+        assert!(*r.pad.book() != was, "{key} changes something");
+        assert_eq!(count(&r), left, "{key}");
+    }
+}
+
+#[test]
+fn trying_keeps_nothing() {
+    let mut r = rig();
+    choose(&mut r, &[A, B]);
+    r.cmd(r#"{"do":"run","id":"group"}"#);
+    let was = r.pad.book().clone();
+    click(&mut r, BESIDE).unwrap();
+    assert!(*r.pad.book() == was);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(*r.pad.book() != was, "and is no step to undo");
+}
+
+#[test]
+fn a_click_on_something_else_chooses_it() {
+    let mut r = rig();
+    choose(&mut r, &[A, B]);
+    let one = click(&mut r, C).unwrap();
+    assert_eq!((one.chosen, r.pad.chrome().status.selected), (1, 1));
+    assert!(!ids(&one).contains(&"join") && !ids(&one).contains(&"group"), "one thing alone");
+    choose(&mut r, &[A, B]);
+    assert_eq!(click(&mut r, A).unwrap().chosen, 2, "one that is chosen keeps the others");
+}
+
+#[test]
+fn the_last_command_is_on_top_and_escape_puts_them_away() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    let fits = click(&mut r, BESIDE).unwrap();
+    let again = fits.again.unwrap();
+    assert_eq!((again.id, again.by.as_str(), fits.keys.len()), ("polyline", "P", 0));
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((r.pad.chrome().fits, r.pad.chrome().tool), (None, "select"));
+}
+
+#[test]
+fn the_space_bar_takes_the_last_command_on_what_is_chosen() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"pick","tool":"move"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    choose(&mut r, &[A, B]);
+    r.cmd(r#"{"do":"again"}"#);
+    let now = r.pad.chrome();
+    assert_eq!((now.tool, now.status.selected), ("move", 2));
+}
+
+#[test]
+fn two_fingers_open_them_too() {
+    let mut r = rig();
+    choose(&mut r, &[A, B]);
+    let at = r.pad.viewport().to_screen(p(BESIDE.0, BESIDE.1));
+    r.two_fingers(at);
+    assert_eq!(r.pad.chrome().fits.unwrap().chosen, 2);
+    assert_eq!(r.pad.chrome().values_at, None);
+}

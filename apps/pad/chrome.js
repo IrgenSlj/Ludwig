@@ -6,6 +6,7 @@
 
 import { Agent } from './agent.js';
 import { Properties } from './properties.js';
+import { Fits } from './fits.js';
 import { Sift } from './sift.js';
 import { esc, h, railEdge } from './dom.js';
 import { CopyFields } from './family.js';
@@ -95,6 +96,7 @@ export class Chrome {
     this.agent = new Agent($('#agent'), side, send);
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
     this.sift = new Sift(send);
+    this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
     this.state = null;
@@ -160,7 +162,7 @@ export class Chrome {
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.import.close() || this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
+    return this.fits.close() || this.import.close() || this.column.close() || this.layers.settings.close() || this.layers.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   /** The switch of the modes stands beside the tools, and stays there as the value keys come and go: where a short window
@@ -195,6 +197,7 @@ export class Chrome {
     this.line.render(s, say);
     this.properties.render(s); // over the keys of the line and the AI window
     this.sift.render(s, this.tools.keys.get('select') ?? this.el.rail.querySelector('.mark'));
+    this.fits.render(s);
     this.calibrate.render(s);
     const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {

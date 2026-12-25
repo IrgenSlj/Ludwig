@@ -5,10 +5,16 @@
 
 use super::Pad;
 use crate::Point2;
+use crate::tool::catalogue::LUDWIG;
+use ludwig_ops::REST;
 
 impl Pad {
-    /// The values come to `at`, screen px, when the tool reads any and nothing is in progress.
-    pub(super) fn values_here(&mut self, at: Point2) {
+    /// The values come to `at`, screen px, when the tool reads any and nothing is in progress. At rest two `fingers` open
+    /// the keys that fit what is chosen.
+    pub(super) fn values_here(&mut self, at: Point2, fingers: bool) {
+        if LUDWIG && fingers && self.life.current() == REST {
+            return self.secondary(at, None);
+        }
         if self.controls().is_empty() || self.tool.busy() || self.presenting {
             return;
         }

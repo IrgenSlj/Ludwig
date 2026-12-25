@@ -433,6 +433,11 @@ async function main() {
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
   // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
   // letter typed on the sheet, or on a key just pressed, goes to it.
+  // A press on the sheet or a view ends the focus of a key pressed before, or Enter and Space would go to that key.
+  window.addEventListener('pointerdown', (e) => {
+    const on = document.activeElement;
+    if (LUDWIG && e.target instanceof Element && e.target.closest('canvas, .eye') && on?.tagName === 'BUTTON') on.blur();
+  }, true);
   window.addEventListener('keydown', (e) => {
     const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
     const passed = chrome.line.passes(e);
@@ -447,6 +452,7 @@ async function main() {
     // A letter held a little long starts its command once: C would close the line and then start a circle.
     if (bound) (e.repeat && letter) || act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
+    else if (LUDWIG && k === ' ' && onSheet) e.repeat || send({ do: 'again' });
     else if (e.key === 'Escape') windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();

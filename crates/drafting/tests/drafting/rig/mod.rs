@@ -79,12 +79,28 @@ impl Rig {
 
     /// The right button, held this long, ms.
     pub fn right(&mut self, hold_ms: f64) {
+        self.right_at(Point2::new(500.0, 300.0), hold_ms);
+    }
+
+    pub fn right_at(&mut self, at: Point2, hold_ms: f64) {
         self.button = Button::Secondary;
-        self.ev(Phase::Down, Point2::new(500.0, 300.0));
+        self.ev(Phase::Down, at);
         self.t += hold_ms;
         self.pad.tick(self.t);
-        self.ev(Phase::Up, Point2::new(500.0, 300.0));
+        self.ev(Phase::Up, at);
         self.button = Button::Primary;
+    }
+
+    /// Two fingers tapped on glass, on both sides of this place.
+    pub fn two_fingers(&mut self, at: Point2) {
+        let was = std::mem::replace(&mut self.pointer, Pointer::Touch);
+        let beside = |d: f64| at + ludwig_sketchbook::Vec2::new(d, 0.0);
+        for (phase, id, d) in
+            [(Phase::Down, 1, -30.0), (Phase::Down, 2, 30.0), (Phase::Up, 1, -30.0), (Phase::Up, 2, 30.0)]
+        {
+            self.finger(id, phase, beside(d));
+        }
+        self.pointer = was;
     }
 
     /// Taps 2 px off a sheet point and lets the series settle.

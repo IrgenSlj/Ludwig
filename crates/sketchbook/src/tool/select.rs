@@ -70,7 +70,7 @@ pub struct Select {
 }
 
 /// What a tap at `p` can pick.
-fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
+pub(crate) fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
     let ids = under(cx, p);
     let mut out: Vec<Vec<ItemId>> = Vec::new();
     for id in ids {

@@ -352,6 +352,19 @@ pub static SOLID: Profile = Profile {
     ]),
 };
 
+/// The commands offered on what is chosen (V246), in the order of their keys. The pad shows those that would change something.
+pub struct Offers {
+    /// What works on several things at once, or on one.
+    pub works: &'static [&'static C],
+    pub delete: &'static C,
+}
+
+pub static ON_DRAWN: Offers = Offers {
+    works: &[&l::JOIN, &s::GROUP, &s::UNGROUP, &l::TAKE_APART, &s::TO_FRONT, &s::TO_BACK],
+    delete: &s::DELETE,
+};
+pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };
+
 /// The modes that show a row.
 pub fn modes(row: &C) -> impl Iterator<Item = Mode> + '_ {
     Mode::ALL.into_iter().filter(move |m| m.profile().group_of(row).is_some())

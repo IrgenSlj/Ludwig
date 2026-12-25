@@ -7,6 +7,7 @@ use super::display::Stored;
 use super::gather::By;
 use super::sight::Sighted;
 use super::{Relayer, Restyle};
+use crate::Point2;
 use crate::tool::catalogue::LUDWIG;
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
 use ludwig_book::pen::Colour;
@@ -25,6 +26,8 @@ enum Verb {
     Cycle,
     Part,
     Parts,
+    Aside,
+    Again,
     Sift,
     Sight,
     Delete,
@@ -85,6 +88,8 @@ names!(Verb {
     Cycle: "cycle",
     Part: "part",
     Parts: "parts",
+    Aside: "aside",
+    Again: "again",
     Sift: "sift",
     Sight: "sight",
     Delete: "delete",
@@ -161,8 +166,14 @@ impl FromJson for Command {
             Verb::Cycle => Command::Cycle,
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
             // The pad alone has no 3D, and its module none of this.
-            Verb::Sight | Verb::Parts | Verb::Sift if !LUDWIG => return Err(Error::new("only Ludwig has 3D")),
+            Verb::Sight | Verb::Parts | Verb::Aside | Verb::Again | Verb::Sift if !LUDWIG => {
+                return Err(Error::new("only Ludwig has 3D"));
+            }
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
+            Verb::Again => Command::Again,
+            Verb::Aside => {
+                Command::Aside { at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)), on: f.opt("on")? }
+            }
             Verb::Sift => Command::Sift { sheet: f.opt("sheet")?, steps: f.req("steps")? },
             Verb::Sight => Command::Sight(Sighted::read(v)?),
             Verb::Delete => Command::Delete,

@@ -19,7 +19,7 @@ mod look;
 mod matcher;
 mod polyline;
 mod region;
-mod select;
+pub(crate) mod select;
 mod sweeper;
 pub mod talk;
 pub(crate) mod writer;

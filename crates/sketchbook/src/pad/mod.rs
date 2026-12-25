@@ -47,6 +47,7 @@ mod command;
 mod desk;
 mod display;
 mod envelope;
+mod fitting;
 mod gather;
 mod group;
 mod layers;
@@ -76,6 +77,7 @@ pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
 pub use call::{Check, Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
+pub use fitting::FitsView;
 pub use gather::{By, Solid};
 pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named, tie_call};
 pub use layers::{Filed, LayerView, LayersView, Relayer};
@@ -235,6 +237,8 @@ pub struct Pad {
     properties: bool,
     /// The window that chooses by what things are.
     choosing: choose::Choosing,
+    /// The keys that fit what is chosen, while they are out.
+    fitting: Option<fitting::Fitting>,
     /// What Layer alone did, for the same key to bring it back.
     alone: Option<by_layer::Alone>,
     /// Screen px per mm: nominal until the screen is calibrated.
@@ -323,6 +327,7 @@ impl Pad {
             asking: None,
             properties: false,
             choosing: Default::default(),
+            fitting: None,
             alone: None,
             lift: LiftOn::default(),
             stabilization: None,
@@ -528,11 +533,11 @@ impl Pad {
         for g in gestures.drain(..) {
             match g {
                 Gesture::View(m) => self.move_view(m),
-                Gesture::Aside => self.aside(),
-                Gesture::Values { at } => self.values_here(at),
+                Gesture::Aside { at } => self.secondary(at, None),
+                Gesture::Values { at, fingers } => self.values_here(at, fingers),
                 _ => {}
             }
-            if matches!(g, Gesture::View(_) | Gesture::Aside | Gesture::Values { .. }) {
+            if matches!(g, Gesture::View(_) | Gesture::Aside { .. } | Gesture::Values { .. }) {
                 continue;
             }
             let Some(ev) = self.event_of(g) else { continue };
@@ -590,7 +595,7 @@ impl Pad {
             }
             Gesture::Settled { count, at } => Event::Settled { count, at: self.view.to_sheet(at) },
             Gesture::Hover { p } => Event::Hover { p: point(p, anchor, &self.aids, &self.view) },
-            Gesture::View(_) | Gesture::Aside | Gesture::Values { .. } => return None,
+            Gesture::View(_) | Gesture::Aside { .. } | Gesture::Values { .. } => return None,
         })
     }
 

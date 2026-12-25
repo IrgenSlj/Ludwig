@@ -8,6 +8,8 @@ import { Frame } from './frame.js';
 export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, PART: 8, KEEP: 9, BACK: 10 };
 /** Px a press may wander and still be a tap. */
 const TAP = 4;
+/** Ms a press of the right button, or of two fingers, may last and still be a quick one. */
+const QUICK = 350;
 
 /** Takes the pointer on `el` for whichever view of `solids` lies there. */
 export function listen(solids, el) {
@@ -23,6 +25,11 @@ export function listen(solids, el) {
     const r = el.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
+  /** Between two fingers. */
+  const between = () => {
+    const [a, b] = [...pointers.values()];
+    return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  };
   el.addEventListener('pointerdown', (e) => {
     if (!touch()) return;
     e.preventDefault();
@@ -34,7 +41,8 @@ export function listen(solids, el) {
     }
     pointers.set(e.pointerId, here(e));
     const pan = e.button !== 0 || e.shiftKey;
-    press = pointers.size === 1 ? { at: here(e), pan, more: e.shiftKey, moved: e.button !== 0 } : { ...press, moved: true };
+    press = pointers.size === 1 ? { at: here(e), pan, more: e.shiftKey, moved: e.button !== 0, aside: e.button === 2 && here(e) } : { ...press, moved: true, aside: pointers.size === 2 && between() };
+    press.since ??= e.timeStamp;
   });
   el.addEventListener('pointermove', (e) => {
     const frame = solids.frame?.el === el ? solids.frame : null;
@@ -47,6 +55,7 @@ export function listen(solids, el) {
     }
     const now = here(e);
     const [dx, dy] = [now[0] - was[0], now[1] - was[1]];
+    press.went = (press.went ?? 0) + Math.hypot(dx, dy);
     const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
     if (other) {
       // Two fingers: what is under them stays under them.
@@ -68,6 +77,7 @@ export function listen(solids, el) {
     if (frame && solids.waits) return frame.to(here(e)), frame.drawn && solids.fill(frame);
     if (!pointers.delete(e.pointerId) || pointers.size) return;
     const touch = e.pointerType === 'touch';
+    if (e.type === 'pointerup' && press.aside && (press.went ?? 0) <= 2 * TAP && e.timeStamp - press.since < QUICK) return solids.aside(el, press.aside);
     if (frame) {
       frame.to(here(e));
       solids.drop();

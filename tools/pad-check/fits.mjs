@@ -1,0 +1,138 @@
+// The keys that fit what is chosen (PLAN T7, V246): the right button opens them where it was pressed, in 2D and in 3D, two fingers
+// on glass do too, and the space bar takes the last command again.
+
+import { writeFileSync } from 'node:fs';
+import { check } from './common.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  return pad.commit(pad.call({ id, args }));
+};
+/** The window as it reads, a row by a row; null while it is away. */
+const reads = () => {
+  const el = document.getElementById('fits');
+  if (!el.checkVisibility()) return null;
+  return [el.querySelector('.title').textContent, ...[...el.querySelectorAll('.fit')].map((b) => [...b.querySelectorAll('span,kbd')].map((x) => x.textContent).join(' '))].join(', ');
+};
+const tool = () => window.pad.pad.chrome().tool;
+const chosen = () => window.pad.pad.chrome().status.selected;
+const things = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Second floor').items.filter((i) => !i.meta.deleted).length;
+const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Second floor').items.at(-1).meta.id;
+const place = (at) => {
+  const [a, b, c, d, e, f] = window.pad.pad.view();
+  const { left, top } = document.getElementById('pad').getBoundingClientRect();
+  return [left + a * at[0] + c * at[1] + e, top + b * at[0] + d * at[1] + f];
+};
+const row = (id) => {
+  const r = document.querySelector(`#fits [data-run="${id}"]`).getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2];
+};
+/** A point of the 3D view on a solid. */
+const solid = () => {
+  const { solids } = window.pad;
+  if (!solids.x || !solids.eye) return null;
+  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
+  solids.x.solid_look(solids.eye.n);
+  for (let y = 10; y < height; y += 10) {
+    for (let x = 10; x < width; x += 10) if (solids.x.solid_pick(x, y)) return [left + x + 3, top + y + 3];
+  }
+  return null;
+};
+
+try {
+  const tab = await browser.tab();
+  const shot = async (name) => process.env[name] && writeFileSync(process.env[name], Buffer.from(await tab.shot(), 'base64'));
+  const press = async ([x, y], button, buttons, modifiers = 0) => {
+    await tab.mouse('mouseMoved', x, y);
+    await tab.mouse('mousePressed', x, y, { button, buttons, modifiers, clickCount: 1 });
+    await tab.mouse('mouseReleased', x, y, { button, modifiers, clickCount: 1 });
+  };
+  const right = (at) => press(at, 'right', 2);
+  await tab.size(1200, 800);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Second floor' });
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, call, 'line', { refs: [[0, 0], [0, 2000]] });
+  await on(tab, call, 'line', { refs: [[0, 2000], [3000, 2000]] });
+  await on(tab, call, 'line', { refs: [[4000, 0], [4000, 2000]] });
+  await on(tab, send, { do: 'pick', tool: 'move' });
+  await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await on(tab, send, { do: 'run', id: 'zoom_fit' });
+  const [up, over, apart, free] = [await on(tab, place, [0, 1000]), await on(tab, place, [1500, 2000]), await on(tab, place, [4000, 1000]), await on(tab, place, [1500, 2900])];
+
+  await right(up);
+  await until(tab, reads, (t) => t?.startsWith('1 chosen, Move Space'), 'fits: a right click chooses what lies there, the last command on top');
+  await press(free, 'left', 1);
+  await until(tab, reads, (t) => t === null, 'fits: a press beside them puts them away');
+  await wait(400);
+  check((await on(tab, chosen)) === 1, 'fits: and does nothing more');
+
+  await press(over, 'left', 1, 8);
+  await until(tab, chosen, (n) => n === 2, 'fits: two are chosen');
+  await press(apart, 'left', 1, 8);
+  await until(tab, chosen, (n) => n === 3, 'fits: all three are chosen');
+  await right(free);
+  await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Group') && t.includes('Delete') && !t.includes('Ungroup'), 'fits: beside everything the choice stays');
+  await shot('SHOT');
+  await tab.click(...(await on(tab, row, 'group')));
+  await until(tab, reads, (t) => t === null, 'fits: a key pressed puts them away');
+  await right(apart);
+  await until(tab, reads, (t) => t?.startsWith('3 chosen') && t.includes('Ungroup'), 'fits: and it grouped them');
+  await tab.key('ArrowUp');
+  await until(tab, () => document.activeElement?.dataset.run, (id) => id === 'delete', 'fits: the arrows go round');
+  await tab.key('Escape');
+  await until(tab, reads, (t) => t === null, 'fits: Escape puts them away');
+  check((await on(tab, chosen)) === 3, 'fits: with what is chosen kept');
+
+  // The space bar, after a key of the rail had the focus.
+  await tab.key(' ');
+  await until(tab, tool, (t) => t === 'move', 'fits: the space bar takes the last command again');
+  await tab.key('Escape');
+  await tab.key('Escape');
+  await tab.click(...over);
+  await right(over);
+  await until(tab, reads, Boolean, 'fits: they come again');
+  await tab.click(...(await on(tab, row, 'delete')));
+  await until(tab, things, (n) => n === 0, 'fits: Delete takes the group away');
+
+  // In 3D, over a solid.
+  await on(tab, call, 'rectangle', { corners: [[0, 0], [2000, 2000]] });
+  await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 1000, holes: [], name: 'Block' });
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  const px = await until(tab, solid, Boolean, 'fits: a solid is in sight');
+  await right(px);
+  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: in 3D over a solid');
+  await shot('SHOT3');
+  await tab.key('Escape');
+  await until(tab, reads, (t) => t === null, 'fits: Escape in 3D');
+
+  // Two fingers on a phone, on a view and on the sheet: at most half the screen, inside it.
+  await tab.handheld(390, 844);
+  const two = async ([x, y]) => {
+    await tab.touch('touchStart', [x - 40, y], [x + 40, y]);
+    await tab.touch('touchEnd');
+  };
+  const small = () => {
+    const r = document.getElementById('fits').getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.height <= innerHeight / 2;
+  };
+  await wait(300);
+  await two(await until(tab, solid, Boolean, 'fits: the solid is on the phone'));
+  await until(tab, reads, (t) => t?.startsWith('1 chosen'), 'fits: two fingers on a solid');
+  check(await on(tab, small), 'fits: small on a phone in 3D');
+  await on(tab, send, { do: 'aside' });
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, send, { do: 'run', id: 'zoom_fit' });
+  await wait(300);
+  await two(await on(tab, place, [0, 1000]));
+  await until(tab, reads, (t) => t?.startsWith('1 chosen') && t.includes('Delete'), 'fits: two fingers on a line');
+  check(await on(tab, small), 'fits: small on a phone');
+  await shot('SHOTP');
+} finally {
+  await close();
+}

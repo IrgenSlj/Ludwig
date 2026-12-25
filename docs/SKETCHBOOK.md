@@ -68,6 +68,7 @@ Outside the two crates:
     - `panel.js`: a panel beside the rail (toggle, place, Escape closes).
     - `popup.js`: the one pop-up template (L18): a title, a close key, rows of controls bound to commands, one
       spacing scale; a pop-up is described as rows and drawn by this one renderer.
+    - `fits.js`: the keys that fit what is chosen, where the right button or two fingers were pressed (`pad/fitting.rs` tries each).
     - `layers.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit. Ludwig
       lists them in two sections: Model, what lies in the modelling space, and Sheets, the pages it is shown on.
     - `strata.js`: the project's layers, between those two in Ludwig alone: a line in the layer's look, eye, lock, and in

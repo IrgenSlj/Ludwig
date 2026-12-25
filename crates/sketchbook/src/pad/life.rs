@@ -140,6 +140,7 @@ impl Pad {
     /// Runs a command of the table by id, or a rail entry by its own. A command the rail offers in variants (the
     /// eraser's ways) runs as the variant last picked.
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
+        self.fits_end();
         // Z twice.
         let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
@@ -258,8 +259,9 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// A quick secondary click, the same in every mode: it finishes the command and leaves it, and at rest starts the last one
-    /// again, on what is selected (B25, V149). Held, the button brings the values (C7), and a quick click sends them home.
+    /// Enter in the empty command line, and a quick secondary click with something in progress, the same in every mode: it finishes
+    /// the command and leaves it, and at rest starts the last one again, on what is selected (B25, V149); there a click opens
+    /// the keys that fit in Ludwig ([`Pad::secondary`]). Held, the button brings the values (C7), and a quick click sends them home.
     pub(super) fn aside(&mut self) {
         let resting = self.life.current() == REST;
         if self.zoom_ends()
@@ -278,7 +280,7 @@ impl Pad {
     }
 
     /// Starts the last command again, as it was picked and with the colour it had; whether there is one the mode runs.
-    fn again(&mut self) -> bool {
+    pub(super) fn again(&mut self) -> bool {
         let Some(c) = self.life.again() else { return false };
         // An instrument that is out needs no starting, and its key would take it away.
         !self.life.is_out(c) && self.run_id(c.id, "").is_ok()
@@ -293,7 +295,12 @@ impl Pad {
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
-        if self.zoom_ends() || self.layer_ends() || self.line.asks.take().is_some() || self.places.let_half_go() {
+        if self.fits_end()
+            || self.zoom_ends()
+            || self.layer_ends()
+            || self.line.asks.take().is_some()
+            || self.places.let_half_go()
+        {
             return;
         }
         // Behind a mode without a drawing the drawing's tool waits as it is; only presenting and full screen are there to
