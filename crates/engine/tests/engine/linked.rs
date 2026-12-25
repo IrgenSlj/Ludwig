@@ -13,7 +13,7 @@ use ludwig_geometry::kernel::{
     StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::Profile;
+use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
@@ -434,6 +434,11 @@ impl KernelAdapter for Counted {
         angle: Option<f64>,
     ) -> Result<ShapeKey, KernelError> {
         let made = self.kernel.revolve(o, h, axis, angle)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn carry(&mut self, o: &Profile, h: &[Profile], way: &[Segment], closed: bool) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.carry(o, h, way, closed)?;
         self.held.set(self.held.get() + 1);
         Ok(made)
     }

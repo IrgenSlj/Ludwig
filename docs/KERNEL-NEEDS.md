@@ -30,7 +30,7 @@ kernels is no reason. A no says what serves instead. Before a yes is built it ge
 
 | What | The part of a building | Now | Step |
 |---|---|---|---|
-| Along a path, flat and rising | Handrail, gutter, moulding, ramp | Straight bars only | B2: OC15d, g |
+| Along a path, flat and rising | Handrail, gutter, moulding, ramp | Flat paths of lines and arcs (Sweep) | B2: OC15g |
 | Turned with a rise | Spiral stair, its rail, a round ramp | Refused | B2: OC15e |
 | Through outlines, to a point, a slope for each side | Roof, tapered column, hopper | Refused | B2: OC15h |
 | Any one edge rounded or cut | Worktop, step's nose, bevelled beam | Uprights and rims | B2: OC15h |

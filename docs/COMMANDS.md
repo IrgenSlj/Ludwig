@@ -275,6 +275,8 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
   Stair (`STA`, OC15c) lays them by itself, from the figure's level to the next one or between two `levels`: pick the middle of its foot, then which way it
   goes; or, Round, the middle and where its first step reaches. The height is shared by as many steps as come nearest to 175 mm (Rise), each as deep as walks
   well with it, and the last step is the floor it leads to. What walks badly is told. When a level moves, the steps are told anew.
+  Sweep (`SW`, OC15d) carries a closed path along another one of lines and arcs: a handrail, a gutter, a frame. Pick the outline, then the path. It stands upright on
+  that by the middle of its foot, as much over it as Rise says; its right lies right of the path, and outside round a closed one, and Tab turns it over. It follows both drawings.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 

@@ -4,6 +4,7 @@
 //! on each change, a deleted flag (a tombstone, never removed) and an order key. Two copies merge item by item
 //! with [`Meta::wins_over`], so every peer reaches the same book whatever order changes arrive in.
 
+pub use crate::along::Along;
 use crate::burn::Burn;
 use crate::collage::Cutout;
 use crate::eye::Eye;

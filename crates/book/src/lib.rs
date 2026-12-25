@@ -24,6 +24,7 @@
 #![forbid(unsafe_code)]
 
 pub mod about;
+pub mod along;
 pub mod beside;
 pub mod burn;
 pub mod cache;

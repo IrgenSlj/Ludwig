@@ -65,6 +65,7 @@ impl Proposal {
                 let how = match &part.how {
                     How::Depth(depth) => format!("{} mm deep", short(*depth)),
                     How::Turn(turn) => format!("turned {} degrees about a line", short(turn.degrees)),
+                    How::Along(_) => "carried along a path".into(),
                 };
                 let places = count(part.places.len(), "place");
                 effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));

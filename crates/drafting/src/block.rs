@@ -53,10 +53,7 @@ pub(crate) const PLACE_BLOCK_COMMAND: Command = Command::new(
             "size",
             r#"{"type":"number","exclusiveMinimum":0,"description":"How many times as large as drawn; 1 when left out."}"#,
         ),
-        (
-            "mirrored",
-            r#"{"type":"boolean","description":"Mirrored across its own upright line first, then turned: a door that opens the other way."}"#,
-        ),
+        fields::MIRRORED,
         fields::TYPE,
         fields::VALUES,
     ],

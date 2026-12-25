@@ -42,6 +42,7 @@ says so, they stay as they are. Five looks at a time, the newest first.
 
 **3D and solids**
 - **The bar** (OC15a, V195): the icon, the four numbers beside the key, its start as a round bar of 100 mm that rises 3 m.
+- **Sweep** (OC15d): the icon, Rise and Mirrored beside the key, the foot's middle on the path to start with.
 - **Solids moved, copied, turned** (OC10a, V207): the words Lines and Solids, "Post copy", and a copy: the drawing shows it, without a line of its own to pick.
 - **3D's look** (L5): parallel, from the front left; paper tones, ink edges, blue for the face tapped; the Extrude icon.
 - **3D in the whole window** (W1): almost no keys; Extrude between Area and Issue; the words "Part 1 is made: it shows in 3D".

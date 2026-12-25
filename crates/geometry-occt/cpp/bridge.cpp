@@ -18,6 +18,7 @@
 #include <BRepGProp.hxx>
 #include <BRepMesh_IncrementalMesh.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
+#include <BRepOffsetAPI_MakePipeShell.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <BRep_Tool.hxx>
@@ -144,11 +145,11 @@ void Session::release(uint32_t key) {
 
 namespace {
 
-TopoDS_Face region(rust::Slice<const Seg> segs, double base_z) {
-  if (segs.size() < 2) fail("invalid_input", "profile needs at least 2 segments");
+TopoDS_Wire chain(rust::Slice<const Seg> segs, double base_z, bool closed) {
   // One vertex per joint, shared by the edges on either side.
   std::vector<TopoDS_Vertex> v;
   for (const Seg &s : segs) v.push_back(BRepBuilderAPI_MakeVertex(gp_Pnt(s.x0, s.y0, base_z)));
+  if (!closed) v.push_back(BRepBuilderAPI_MakeVertex(gp_Pnt(segs[segs.size() - 1].x1, segs[segs.size() - 1].y1, base_z)));
   BRepBuilderAPI_MakeWire wire;
   for (size_t i = 0; i < segs.size(); ++i) {
     const Seg &s = segs[i];
@@ -167,7 +168,12 @@ TopoDS_Face region(rust::Slice<const Seg> segs, double base_z) {
     wire.Add(e);
     if (!wire.IsDone()) fail("operation_failed", "wire rejected edge " + std::to_string(i));
   }
-  BRepBuilderAPI_MakeFace face(wire.Wire(), Standard_True);
+  return wire.Wire();
+}
+
+TopoDS_Face region(rust::Slice<const Seg> segs, double base_z) {
+  if (segs.size() < 2) fail("invalid_input", "profile needs at least 2 segments");
+  BRepBuilderAPI_MakeFace face(chain(segs, base_z, true), Standard_True);
   if (!face.IsDone()) fail("operation_failed", "planar face");
   return face.Face();
 }
@@ -185,6 +191,24 @@ uint32_t Session::revolve(rust::Slice<const Seg> segs, double ax, double ay, dou
   BRepPrimAPI_MakeRevol revol(region(segs, 0.0), axis, angle);
   if (!revol.IsDone()) fail("operation_failed", "revolve");
   return store(revol.Shape());
+}
+
+// The profile stands upright at the start of the way: its x to the right, its y along Z.
+uint32_t Session::carry(rust::Slice<const Seg> segs, rust::Slice<const Seg> way, bool closed) {
+  if (way.empty()) fail("invalid_input", "the way needs a segment");
+  const Seg &s = way[0];
+  gp_Dir ahead = s.is_arc ? (s.ccw ? gp_Dir(s.cy - s.y0, s.x0 - s.cx, 0.0) : gp_Dir(s.y0 - s.cy, s.cx - s.x0, 0.0))
+                          : gp_Dir(s.x1 - s.x0, s.y1 - s.y0, 0.0);
+  gp_Trsf stand;
+  stand.SetValues(ahead.Y(), 0.0, -ahead.X(), s.x0, -ahead.X(), 0.0, -ahead.Y(), s.y0, 0.0, 1.0, 0.0, 0.0);
+  BRepOffsetAPI_MakePipeShell pipe(chain(way, 0.0, closed));
+  pipe.SetMode(gp::DZ());
+  pipe.SetTransitionMode(BRepBuilderAPI_RightCorner);
+  pipe.Add(TopoDS::Wire(chain(segs, 0.0, true).Moved(TopLoc_Location(stand))));
+  if (!pipe.IsReady()) fail("invalid_input", "carry");
+  pipe.Build();
+  if (!pipe.IsDone() || !pipe.MakeSolid()) fail("operation_failed", "carry");
+  return store(pipe.Shape());
 }
 
 uint32_t Session::cut(uint32_t target, uint32_t tool) {

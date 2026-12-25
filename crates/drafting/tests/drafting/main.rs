@@ -99,6 +99,7 @@ mod step_back;
 mod steps;
 mod straight_shapes;
 mod stretch;
+mod sweep;
 mod table;
 mod tangent_circle;
 mod tangent_polyline;

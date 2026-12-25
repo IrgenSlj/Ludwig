@@ -372,16 +372,17 @@ refusals and rollback on native and WASI. For the backend transition and size ev
 
 ## Shapes along a path (K6a, designed)
 
-Designed 2026-12-24 (V195); the bar is built, the rest is not; the order is PLAN's OC15. The aim is one new kind of surface and one new kind of edge,
+Designed 2026-12-24 (V195); the bar and the flat path are built, the rest is not; the order is PLAN's OC15. The aim is one new kind of surface and one new kind of edge,
 and all else out of what is there.
 
 - **Bar** (built, `crates/drafting/src/bar.rs`). A profile drawn up from a plane that stands square to the line between two points: an
   extrusion in a place of its own. The profile's upright side stays as near to upright as the bar lets it; for an upright bar the
   call says which way it faces. Bars of one length are one part in many places. A tower of 102 bars (`crates/cli/tests/house/leaning.rs`)
   is made in 2 ms, cut in a plan in 0.47 s and seen in an elevation of 442 lines in 1.57 s (release build, 2026-12-24).
-- **Along a flat path.** The profile stands upright, or keeps its angle to the path; on a flat path the two are one. A line of the path gives an extruded piece and an arc a turned one. Where the path has a corner, both
-  pieces end in the plane that halves it. Planes, cylinders and the turned surface are enough. A profile wider than an arc's
-  radius is refused by name.
+- **Along a flat path** (built 2026-12-25, `crates/kernel/src/along.rs`). The profile stands upright and square to the path, of lines and arcs, open or closed. A line of it gives an extruded piece and an arc a turned one. Where two lines meet in a corner, both
+  pieces end in the plane that halves it. The faces are planes, cylinders and turned ones, one name for each side of the profile.
+  Refused by name: a corner at an arc, a profile that reaches an arc's middle, a line too short for its mitres, a path that turns
+  back or crosses itself. Twenty pairs of profile and path agree with the comparison kernel (`crates/cli/tests/cli/carried_occt.rs`).
 - **Turn with a rise.** `turn` gets a rise: the meridian, a line or an arc, goes up evenly while it is carried round. An upright line
   still gives a cylinder; any other gives the new surface, and each corner the new edge, a helix. Rise 0 is today's surface
   to the bit. With a rise it may go round more than once, as long as one turn clears the next. The rise moves each upright slice as a whole, so the volume is that of the turn without it: a test in closed form.

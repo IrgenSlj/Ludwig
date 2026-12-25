@@ -154,6 +154,8 @@ struct Inputs {
     finish: Finish,
     /// The line it is turned about, where that lies now.
     axis: Option<[Point2; 2]>,
+    /// The path it is carried along.
+    way: Option<Input>,
     /// Whether the figure is there.
     figure: bool,
     /// The outline, then the holes.
@@ -451,8 +453,9 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
         Some(_) => Input::NotAPath,
     };
     let axis = if let How::Turn(turn) = &def.how { side(figure, &turn.about) } else { None };
+    let way = if let How::Along(along) = &def.how { Some(read(&along.path)) } else { None };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
-    Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, figure: figure.is_some(), paths }
+    Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, way, figure: figure.is_some(), paths }
 }
 
 fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
@@ -462,8 +465,14 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     }
     // The curve of the figure behind each segment of the outline, then of each hole.
     let (mut profiles, mut curves) = (Vec::new(), Vec::new());
+    let onto = if let (How::Along(along), Some((id, input))) = (&from.how, from.paths.first()) {
+        let flat = || refused("path_unusable", format!("path {} has no height or no width", id.0));
+        Some(along.laid(&path(id, input)?).ok_or_else(flat)?)
+    } else {
+        None
+    };
     for (id, input) in &from.paths {
-        let (profile, keys) = read(id, input, policy)?;
+        let (profile, keys) = read(id, input, onto.as_ref(), policy)?;
         profiles.push(profile);
         curves.push(keys);
     }
@@ -481,6 +490,7 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
             let part = turn.degrees.abs();
             region::How::Turn { axis, angle: (part < WHOLE_TURN).then(|| part.to_radians()) }
         }
+        How::Along(along) => way(&along.path, from.way.as_ref().unwrap_or(&Input::Gone), along.mirrored)?,
     };
     check_region(&outer, &openings, |i| format!("hole {}", from.paths[i + 1].0.0), policy)?;
     let geometry = PartGeometry { outer, how, openings };
@@ -488,35 +498,74 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     let face = |s: &FaceSource| match *s {
         FaceSource::Start => Some(Face::Start),
         FaceSource::End => Some(Face::End),
-        FaceSource::Side { profile, segment } | FaceSource::Back { profile, segment } => {
-            curves.get(profile)?.get(segment).cloned().map(Face::Side)
-        }
+        FaceSource::Side { profile, segment }
+        | FaceSource::Back { profile, segment }
+        | FaceSource::Along { profile, segment, .. } => curves.get(profile)?.get(segment).cloned().map(Face::Side),
     };
     let faces = solid.faces.iter().map(|f| f.iter().filter_map(face).collect()).collect();
     let (key, shape) = (solid.shape, Shape::new(solid, faces, Vec::new()));
     finish::make(kernel, (key, Arc::new(shape)), &from.finish)
 }
 
-/// A path of the figure where it lies, as a checked outline, with the name of the curve behind each segment.
-fn read(id: &ItemId, input: &Input, policy: Policy) -> Result<(Profile, Vec<CurveRef>), Refusal> {
-    let bad = |code, why: &str| Refusal::new(code, format!("path {} {why}", id.0));
-    let (drafted, place) = match input {
-        Input::Gone => return Err(bad("path_gone", "is gone")),
-        Input::NotAPath => return Err(bad("not_a_path", "is not a drafted path")),
-        Input::Path(path, _) if !path.path.closed() => return Err(bad("path_open", "is open")),
-        Input::Path(path, place) => (path, place),
+fn bad(id: &ItemId, code: &'static str, why: &str) -> Refusal {
+    Refusal::new(code, format!("path {} {why}", id.0))
+}
+
+/// A path of the figure where it lies.
+fn path(id: &ItemId, input: &Input) -> Result<ludwig_plane::path::Path, Refusal> {
+    match input {
+        Input::Gone => Err(bad(id, "path_gone", "is gone")),
+        Input::NotAPath => Err(bad(id, "not_a_path", "is not a drafted path")),
+        Input::Path(path, place) => {
+            laid(path, place).ok_or_else(|| bad(id, "path_unusable", "cannot be laid where it is placed"))
+        }
+    }
+}
+
+/// Its curves as segments, each called by its place in it.
+fn segments(id: &ItemId, path: &ludwig_plane::path::Path) -> Result<Vec<Segment>, Refusal> {
+    let segment = |(i, curve): (usize, &Curve)| match curve {
+        Curve::Free(_) => {
+            Err(bad(id, "curve_unsupported", "has an ellipse or a smooth curve, which no solid takes yet"))
+        }
+        curve => Ok(Segment { id: SegmentId::new(i.to_string()), curve: *curve }),
     };
-    let path = laid(drafted, place).ok_or_else(|| bad("path_unusable", "cannot be laid where it is placed"))?;
+    path.curves().iter().enumerate().map(segment).collect()
+}
+
+/// What a region is carried along, `back` from its end to its start.
+fn way(id: &ItemId, input: &Input, back: bool) -> Result<region::How, Refusal> {
+    let path = path(id, input)?;
+    let mut way = segments(id, &path)?;
+    if back {
+        way.reverse();
+        way.iter_mut().for_each(|s| s.curve = s.curve.reversed());
+    }
+    Ok(region::How::Along { way, closed: path.closed() })
+}
+
+/// A path of the figure where it lies, or where `onto` lays it from there, as a checked outline, with the name of the curve
+/// behind each segment.
+fn read(
+    id: &ItemId,
+    input: &Input,
+    onto: Option<&Motion>,
+    policy: Policy,
+) -> Result<(Profile, Vec<CurveRef>), Refusal> {
+    let mut path = path(id, input)?;
+    let Input::Path(drafted, _) = input else { return Err(bad(id, "path_gone", "is gone")) };
+    if !path.closed() {
+        return Err(bad(id, "path_open", "is open"));
+    }
+    if let Some(onto) = onto {
+        path =
+            onto.path(&path, Tol::RESOLUTION).map_err(|_| bad(id, "path_unusable", "cannot be stood on the path"))?;
+    }
     // A full circle is drawn as arcs and is one span.
     let round = path.circle().is_some();
-    let (mut segments, mut keys) = (Vec::new(), Vec::new());
-    for (i, curve) in path.curves().iter().enumerate() {
-        if matches!(curve, Curve::Free(_)) {
-            return Err(bad("curve_unsupported", "has an ellipse or a smooth curve, which no solid takes yet"));
-        }
-        segments.push(Segment { id: SegmentId::new(i.to_string()), curve: *curve });
-        keys.push(CurveRef { item: id.clone(), span: drafted.names.name(if round { 0 } else { i }) });
-    }
+    let segments = segments(id, &path)?;
+    let span = |i| CurveRef { item: id.clone(), span: drafted.names.name(if round { 0 } else { i }) };
+    let keys = (0..segments.len()).map(span).collect();
     let profile = Profile::new(segments, policy.coincidence_tol_mm)
         .map_err(|e| Refusal::new(e.code(), format!("path {}: {e}", id.0)))?;
     Ok((profile, keys))
@@ -566,7 +615,7 @@ mod tests {
         let circle = Circle::new(Point2::new(5.0, 5.0), 3.0, Tol::RESOLUTION).unwrap();
         let path = Path::new(ludwig_plane::path::Path::from_circle(circle, Tol::RESOLUTION).unwrap(), 1.0);
         let id = ItemId("hole".into());
-        let (profile, keys) = read(&id, &Input::Path(path, Place::IDENTITY), Policy::default()).unwrap();
+        let (profile, keys) = read(&id, &Input::Path(path, Place::IDENTITY), None, Policy::default()).unwrap();
         assert!(profile.segments().len() > 1 && profile.segments().len() == keys.len());
         assert!(keys.iter().all(|k| *k == CurveRef { item: id.clone(), span: 0 }));
         assert!((profile.area() - 9.0 * std::f64::consts::PI).abs() < 1e-12);

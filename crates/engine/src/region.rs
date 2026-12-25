@@ -43,13 +43,18 @@ impl Default for Policy {
 }
 
 /// How the region becomes a solid.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum How {
     Depth(PositiveDepthMm),
     /// About the line from the first point to the second, by so many radians or all the way.
     Turn {
         axis: [DVec2; 2],
         angle: Option<f64>,
+    },
+    /// Along these lines and arcs, and back to the first where they are closed; the region's zero runs on them.
+    Along {
+        way: Vec<Segment>,
+        closed: bool,
     },
 }
 

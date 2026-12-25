@@ -18,6 +18,7 @@ mod native {
         "TKDESTEP",
         "TKXSBase",
         "TKDE",
+        "TKOffset",
         "TKBool",
         "TKBO",
         "TKShHealing",

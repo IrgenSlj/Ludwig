@@ -50,7 +50,7 @@ pub(crate) const RIM_COMMAND: Command = Command::new(
 );
 
 const SIZE: &str = "type a size first; zero takes it away";
-const TURNED: &str = "a turned part has no rim to ease: round the corner of its outline";
+const TURNED: &str = "a turned part has no rim to ease, nor one carried along a path: round the corner of its outline";
 const NO_END: &str = "a part turned all the way round has no end to open";
 const SHARP: &str = "a round cannot turn a sharp corner: fillet the corners of the outline first, or cut the rim";
 const SAME: &str = "it is so already: it shows in 3D";
@@ -68,8 +68,12 @@ fn sharp(path: &Laid) -> bool {
 
 /// `of` with a wall `thick` mm wide, open at those ends; solid again at zero.
 fn shell(cx: &mut Cx, of: &Part, thick: f64, open: Vec<End>) -> Result<Vec<Edit>, &'static str> {
-    if matches!(&of.def.how, How::Turn(t) if t.degrees.abs() >= 360.0) && !open.is_empty() {
-        return Err(NO_END);
+    let path = |id| cx.book.sheet(&of.def.of).and_then(|s| s.item(id)).and_then(crate::extrude::closed);
+    match &of.def.how {
+        _ if open.is_empty() => {}
+        How::Turn(t) if t.degrees.abs() >= 360.0 => return Err(NO_END),
+        How::Along(a) if path(&a.path).is_some() => return Err("a part on a closed path has no end to open"),
+        _ => {}
     }
     let mut def = of.def.clone();
     let words: Vec<&str> = open.iter().map(|e| e.word()).collect();

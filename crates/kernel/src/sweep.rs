@@ -20,6 +20,8 @@ pub enum Source {
     Side { ring: usize, span: usize },
     /// The same span on the far half of a whole turn.
     Back { ring: usize, span: usize },
+    /// The same span along one piece of the path it was carried along.
+    Along { ring: usize, span: usize, piece: usize },
 }
 
 /// A swept or turned body and the source of each face, by the face's number. Two faces never have the same source, however they

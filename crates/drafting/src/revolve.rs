@@ -62,8 +62,8 @@ fn how(degrees: f64, outline: &Laid, about: CurveRef, at: [Point2; 2]) -> Result
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     extrude::called(args, cx, |fields, sheet, outline, was| {
         let was = match was {
-            Some(How::Depth(_)) => return Err("it goes by a depth: `extrude` changes it".into()),
             Some(How::Turn(turn)) => Some(turn),
+            Some(how) => return Err(extrude::changed_by(how).into()),
             None => None,
         };
         let about = fields.opt::<CurveRef>("axis").map_err(|e| e.to_string())?;

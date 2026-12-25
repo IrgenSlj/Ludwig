@@ -1,9 +1,10 @@
 //! Parts: solids as the book keeps them. A part names a closed path of a figure as its outline, other paths of it as
-//! holes, how deep it goes or what line it is turned about, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
+//! holes, how deep it goes, what line it is turned about or what path it is carried along, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
 //! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
 use crate::Point2;
 use crate::about::About;
+use crate::along::Along;
 use crate::edit::EditError;
 use crate::finish::Finish;
 use crate::frame::Frame;
@@ -14,6 +15,7 @@ use crate::places::Places;
 use crate::refs::CurveRef;
 use crate::section;
 use ludwig_math::tol::RESOLUTION;
+use ludwig_plane::curve::Curve;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PartId(pub String);
@@ -79,6 +81,7 @@ pub enum How {
     /// It goes this far from the figure's plane, on the side the figure is seen from, in model mm.
     Depth(f64),
     Turn(Turn),
+    Along(Along),
 }
 
 /// All the way round.
@@ -143,10 +146,14 @@ impl Definition {
         std::iter::once(&self.outline).chain(&self.holes)
     }
 
-    /// All it takes from its figure: its paths, what it is turned about, then the lines it is split by.
+    /// All it takes from its figure: its paths, what it is turned about or carried along, then the lines it is split by.
     pub fn drawn(&self) -> impl Iterator<Item = &ItemId> {
-        let axis = if let How::Turn(t) = &self.how { Some(&t.about.item) } else { None };
-        self.paths().chain(axis).chain(self.halves.iter().map(|h| &h.line))
+        let by = match &self.how {
+            How::Depth(_) => None,
+            How::Turn(t) => Some(&t.about.item),
+            How::Along(a) => Some(&a.path),
+        };
+        self.paths().chain(by).chain(self.halves.iter().map(|h| &h.line))
     }
 
     /// Whether the same solids stand in the same places, whatever they are called and known by.
@@ -189,6 +196,7 @@ impl Definition {
             How::Turn(t) if t.degrees == 0.0 || !(-WHOLE_TURN..=WHOLE_TURN).contains(&t.degrees) => {
                 return bad("a part is turned by up to 360 degrees, either way");
             }
+            How::Along(a) if !a.sound() => return bad("a part goes along its path by finite numbers"),
             _ => {}
         }
         if !self.places.iter().all(|s| matches!(s.frame, Frame::Plane { .. }) && s.frame.check().is_ok()) {
@@ -211,6 +219,12 @@ impl Definition {
             let line = figure.item(&t.about.item).filter(|i| !i.meta.deleted);
             if axis(line.ok_or_else(|| EditError::NoItem(t.about.item.clone()))?, t.about.span).is_none() {
                 return bad("a part is turned about a straight line of its figure");
+            }
+        }
+        if let How::Along(a) = &self.how {
+            let path = figure.item(&a.path).filter(|i| !i.meta.deleted);
+            if !carries(path.ok_or_else(|| EditError::NoItem(a.path.clone()))?) || self.paths().any(|p| *p == a.path) {
+                return bad("a part goes along another path of its figure, of lines and arcs");
             }
         }
         for (i, half) in self.halves.iter().enumerate() {
@@ -243,6 +257,11 @@ pub fn axis(item: &Item, span: usize) -> Option<[Point2; 2]> {
         _ => return None,
     };
     (ends[0].distance(ends[1]) > RESOLUTION).then_some(ends)
+}
+
+/// Whether an outline can be carried along this: a drafted path of lines and arcs.
+pub fn carries(item: &Item) -> bool {
+    matches!(&item.body, Body::Path(p) if p.path.curves().iter().all(|c| !matches!(c, Curve::Free(_))))
 }
 
 impl Book {
@@ -319,9 +338,10 @@ impl Definition {
 
     fn written(&self, o: &mut Obj, places: bool) {
         let d = self;
-        let (depth, turn) = match &d.how {
-            How::Depth(depth) => (Some(depth), None),
-            How::Turn(turn) => (None, Some(turn)),
+        let (depth, turn, along) = match &d.how {
+            How::Depth(depth) => (Some(depth), None, None),
+            How::Turn(turn) => (None, Some(turn), None),
+            How::Along(along) => (None, None, Some(along)),
         };
         o.field("name", &d.name)
             .field("of", &d.of.0)
@@ -329,6 +349,7 @@ impl Definition {
             .field_if(!d.holes.is_empty(), "holes", &d.holes.iter().map(|h| &h.0).collect::<Vec<_>>())
             .field_if(depth.is_some(), "depth", &depth)
             .field_if(turn.is_some(), "turn", &turn)
+            .field_if(along.is_some(), "along", &along)
             .field_if(d.finish != Finish::default(), "finish", &d.finish)
             .field_if(places, "places", &d.places)
             .field_if(places && d.places.next().is_some(), "next_place", &d.places.next())
@@ -346,9 +367,10 @@ impl FromJson for Part {
             of: SheetId(f.req("of")?),
             outline: ItemId(f.req("outline")?),
             holes: f.or("holes", Vec::new())?.into_iter().map(ItemId).collect(),
-            how: match f.opt("turn")? {
-                Some(turn) => How::Turn(turn),
-                None => How::Depth(f.req("depth")?),
+            how: match (f.opt("turn")?, f.opt("along")?) {
+                (Some(turn), _) => How::Turn(turn),
+                (None, Some(along)) => How::Along(along),
+                (None, None) => How::Depth(f.req("depth")?),
             },
             finish: f.or("finish", Finish::default())?,
             places: Places::read(f.need("places")?, f.opt("next_place")?).map_err(|e| e.in_field("places"))?,

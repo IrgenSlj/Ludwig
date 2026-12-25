@@ -49,9 +49,9 @@ pub(crate) fn baluster() -> Profile {
     ])
 }
 
-type Made = (Box<dyn KernelAdapter>, ShapeKey);
+pub(crate) type Made = (Box<dyn KernelAdapter>, ShapeKey);
 
-fn both(make: impl Fn(&mut dyn KernelAdapter) -> ShapeKey) -> [Made; 2] {
+pub(crate) fn both(make: impl Fn(&mut dyn KernelAdapter) -> ShapeKey) -> [Made; 2] {
     let kernels: [Box<dyn KernelAdapter>; 2] =
         [Box::new(SolidKernel::default()), ludwig_geometry_occt::open().expect("the independent kernel")];
     kernels.map(|mut k| {
@@ -60,12 +60,12 @@ fn both(make: impl Fn(&mut dyn KernelAdapter) -> ShapeKey) -> [Made; 2] {
     })
 }
 
-fn same(what: &str, made: &mut [Made; 2]) {
+pub(crate) fn same(what: &str, made: &mut [Made; 2]) {
     near(what, made, 1e-9, 1e-5);
 }
 
 /// The same within a share of the volume and the area, and this far off in place, mm.
-fn near(what: &str, made: &mut [Made; 2], share: f64, far: f64) {
+pub(crate) fn near(what: &str, made: &mut [Made; 2], share: f64, far: f64) {
     let [(m, b, v), (n, c, w)] = made.each_mut().map(|(k, s)| {
         let valid = k.validate(*s).unwrap();
         (k.mass(*s).unwrap(), k.bounds(*s).unwrap(), (valid.valid, valid.solids, valid.shells))
@@ -84,7 +84,7 @@ fn volume((k, s): &mut Made) -> f64 {
 }
 
 /// The length of the lines and arcs of a cut.
-fn cut(made: &mut [Made; 2], plane: &SectionPlane) -> [f64; 2] {
+pub(crate) fn cut(made: &mut [Made; 2], plane: &SectionPlane) -> [f64; 2] {
     made.each_mut().map(|(k, s)| {
         let loops = k.section(*s, plane).unwrap();
         assert!(!loops.is_empty() && loops.iter().all(|l| l.closed));

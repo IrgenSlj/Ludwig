@@ -79,7 +79,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar stair split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar stair sweep split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -113,7 +113,7 @@ pub(crate) const GRID: Field = (
 );
 pub(crate) const ITEM: Field = (
     "item",
-    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along, of lines and arcs.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
 );
 pub(crate) const ITEMS: Field = (
     "items",
@@ -133,7 +133,7 @@ pub(crate) const TO: Field = (
 );
 pub(crate) const AT: Field = (
     "at",
-    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","place_block":"Where its origin goes.","leader":"Where its words stand, on the page.","level_mark":"Where its mark stands, on the page.","part_list":"Its top left corner; left out, the page's."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","place_block":"Where its origin goes.","leader":"Where its words stand, on the page.","level_mark":"Where its mark stands, on the page.","part_list":"Its top left corner; left out, the page's."}}"##,
 );
 pub(crate) const GAP: Field = (
     "gap",
@@ -168,7 +168,11 @@ pub(crate) const DEGREES: Field = (
 );
 pub(crate) const RISE: Field = (
     "rise",
-    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
+    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
+);
+pub(crate) const MIRRORED: Field = (
+    "mirrored",
+    r#"{"type":"boolean","for":{"place_block":"Mirrored across its own upright line first, then turned: a door that opens the other way.","sweep":"What is right on the outline's drawing goes to the left of the path as it runs. Without it, to the right, and outside round a closed path."}}"#,
 );
 pub(crate) const COUNT: Field = (
     "count",

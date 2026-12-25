@@ -6,6 +6,7 @@
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
+//! - [`along()`]: a flat region with holes carried along a flat path of lines and arcs, its corners mitred.
 //! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
 //! - [`Body::with_edges_eased`]: edges rounded with a constant radius, or cut off.
@@ -19,6 +20,7 @@
 #![forbid(unsafe_code)]
 
 mod adapter;
+mod along;
 mod band;
 mod between;
 mod body;
@@ -44,6 +46,7 @@ mod turn;
 mod turned;
 
 pub use adapter::SolidKernel;
+pub use along::{Uncarried, along};
 pub use body::{Body, Counts, Joint};
 pub use boolean::{Join, Joined, Operand, Refusal, join};
 pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};

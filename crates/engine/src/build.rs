@@ -40,9 +40,10 @@ pub(crate) fn solid(
     called: &dyn std::fmt::Display,
     tol: f64,
 ) -> Result<Solid, Refusal> {
-    let shape = match g.how {
-        How::Depth(depth) => kernel.extrude(&g.outer, &g.openings, 0.0, depth),
-        How::Turn { axis, angle } => kernel.revolve(&g.outer, &g.openings, axis, angle),
+    let shape = match &g.how {
+        How::Depth(depth) => kernel.extrude(&g.outer, &g.openings, 0.0, *depth),
+        How::Turn { axis, angle } => kernel.revolve(&g.outer, &g.openings, *axis, *angle),
+        How::Along { way, closed } => kernel.carry(&g.outer, &g.openings, way, *closed),
     };
     let shape = shape.map_err(kernel_error)?;
     let mut faced = || {

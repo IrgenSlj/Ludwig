@@ -15,11 +15,12 @@ use ludwig_geometry::kernel::{
     KernelErrorCode, MassProps, SectionLoop, SectionPlane, ShapeKey, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::{Curve, Profile};
+use ludwig_geometry::profile::{Curve, Profile, Segment};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 
 #[cxx::bridge(namespace = "ludwig_occt")]
 mod ffi {
+    #[derive(Clone)]
     struct Seg {
         is_arc: bool,
         x0: f64,
@@ -121,6 +122,7 @@ mod ffi {
             by: f64,
             angle: f64,
         ) -> Result<u32>;
+        fn carry(self: Pin<&mut Session>, segs: &[Seg], way: &[Seg], closed: bool) -> Result<u32>;
         fn cut(self: Pin<&mut Session>, target: u32, tool: u32) -> Result<u32>;
         fn place(self: Pin<&mut Session>, shape: u32, m: &[f64]) -> Result<u32>;
         fn validate(self: &Session, shape: u32) -> Result<ValidityOut>;
@@ -174,10 +176,8 @@ fn edge(e: ffi::EdgeOut) -> EdgeInfo {
     EdgeInfo { kind, start: e.start, mid: e.mid, end: e.end, length: e.length }
 }
 
-fn segs(profile: &Profile) -> Vec<ffi::Seg> {
-    profile
-        .segments()
-        .iter()
+fn segs(of: &[Segment]) -> Vec<ffi::Seg> {
+    of.iter()
         .map(|s| {
             let [from, to] = s.ends();
             let straight = ffi::Seg {
@@ -227,7 +227,11 @@ impl KernelAdapter for OcctKernel {
     }
 
     fn prism(&mut self, profile: &Profile, base_z: f64, depth: PositiveDepthMm) -> Result<ShapeKey, KernelError> {
-        self.session.pin_mut().prism(&segs(profile), base_z, depth.mm()).map(ShapeKey).map_err(|e| err("prism", e))
+        self.session
+            .pin_mut()
+            .prism(&segs(profile.segments()), base_z, depth.mm())
+            .map(ShapeKey)
+            .map_err(|e| err("prism", e))
     }
 
     /// Each hole is turned too and cut out.
@@ -240,11 +244,39 @@ impl KernelAdapter for OcctKernel {
     ) -> Result<ShapeKey, KernelError> {
         let angle = angle.unwrap_or(std::f64::consts::TAU);
         let mut turned = |profile: &Profile| {
-            let made = self.session.pin_mut().revolve(&segs(profile), a.x, a.y, b.x, b.y, angle);
+            let made = self.session.pin_mut().revolve(&segs(profile.segments()), a.x, a.y, b.x, b.y, angle);
             made.map(ShapeKey).map_err(|e| err("revolve", e))
         };
         let mut shape = turned(outer)?;
         let tools = holes.iter().map(turned).collect::<Result<Vec<_>, _>>()?;
+        for tool in tools {
+            shape = self.cut(shape, tool)?;
+        }
+        Ok(shape)
+    }
+
+    /// Each hole is carried too and cut out. A closed way starts in the middle of its first line, where it has one.
+    fn carry(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        way: &[Segment],
+        closed: bool,
+    ) -> Result<ShapeKey, KernelError> {
+        let mut way = segs(way);
+        if let Some(i) = way.iter().position(|s| closed && !s.is_arc) {
+            way.rotate_left(i);
+            let first = way[0].clone();
+            let (x, y) = ((first.x0 + first.x1) / 2.0, (first.y0 + first.y1) / 2.0);
+            way[0] = ffi::Seg { x0: x, y0: y, ..first.clone() };
+            way.push(ffi::Seg { x1: x, y1: y, ..first });
+        }
+        let mut carried = |profile: &Profile| {
+            let made = self.session.pin_mut().carry(&segs(profile.segments()), &way, closed);
+            made.map(ShapeKey).map_err(|e| err("carry", e))
+        };
+        let mut shape = carried(outer)?;
+        let tools = holes.iter().map(carried).collect::<Result<Vec<_>, _>>()?;
         for tool in tools {
             shape = self.cut(shape, tool)?;
         }

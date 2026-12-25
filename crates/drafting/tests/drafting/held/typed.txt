@@ -104,6 +104,8 @@ grid 1: 04b34 47b89 37410 932a6 8bb3a c2a4a d3a1e abd32 8d3d2 0caf9 0caf9
 restore 0: a5865 bc902 d4ac2 ebfed d4ac2 d4ac2 d4ac2 8184e 9bf9a 9bf9a 5914c
 stair 0: 74bc8 3c3c3 d3bd7 25eb7 2d01c 190a0 6f0bd 251a5 7b4a9 7b4a9 02510
 stair 1: e6ef0 24ef1 fe9f0 da8f3 b9ed6 b0873 48341 e1d16 b27ea b27ea b9b95
+sweep 0: ceaad ceaad a08d3 ef6be 833a9 833a9 93d5d d8375 0cf10 0cf10 d99c2
+sweep 1: 5a79f 5a79f 6ce31 634ba 89dbb 89dbb 2256f 70aba 0f334 0f334 d99c2
 free 0: e1e83 8329a b928c cd39f b928c b928c b928c b928c b3ae6 b3ae6 b3ae6
 pan 0: 8329a 8329a 188ae 188ae 188ae 188ae 188ae 188ae 64d90 64d90 64d90
 select 0: 4adc6 8329a 7c522 89f9a 7c522 7c522 7c522 7c522 f0598 f0598 c47cd

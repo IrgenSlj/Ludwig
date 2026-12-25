@@ -108,7 +108,10 @@ pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, co
     // The copies are named in the sheet's order.
     let was = sheet.live().map(|item| ItemId(item.meta.id.clone())).filter(|id| items.contains(id));
     let copied: Vec<_> = was.zip(fresh).collect();
-    edits.extend(solids::along(cx, &copied, motion.mirrors()));
+    edits.extend(solids::along(cx, &copied, motion));
+    if !copy {
+        edits.extend(solids::upright(cx, items, motion));
+    }
     Ok(edits)
 }
 

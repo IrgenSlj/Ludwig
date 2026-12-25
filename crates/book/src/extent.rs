@@ -90,6 +90,16 @@ pub fn along(book: &Book, part: &Part, frame: &Frame, way: Vec3) -> Option<[f64;
             }
             0.0
         }
+        How::Along(path) => {
+            // It stands on the figure's plane, so only the way square to that is told by its outline.
+            let up = u.cross(v).dot(way);
+            if up.abs() < 1.0 - AXIS_TOL {
+                return None;
+            }
+            let [_, _, low, high] = upright(outline, path.up)?;
+            let [a, b] = [-path.at.y, high - low - path.at.y].map(|h| origin.to_vec().dot(way) + up * h);
+            return Some([a.min(b), a.max(b)]);
+        }
     };
     let [low, high] = match Dir2::new(up) {
         // It lies flat.
@@ -98,6 +108,13 @@ pub fn along(book: &Book, part: &Part, frame: &Frame, way: Vec3) -> Option<[f64;
     };
     let [low, high] = [low + through.min(0.0), high + through.max(0.0)].map(|h| origin.to_vec().dot(way) + h);
     (low.is_finite() && high.is_finite()).then_some([low, high])
+}
+
+/// From where to where an outline lies across the way `up` on the drawing, to the right of it, and then along it.
+pub fn upright(outline: &Path, up: Vec2) -> Option<[f64; 4]> {
+    let ends = ends(outline, &[], up);
+    let ([left, right], [low, high]) = (reach(&ends, &[], -up.perp()), reach(&ends, &[], up));
+    (right > left && high > low).then_some([left, right, low, high])
 }
 
 /// A path of the figure a part is drawn on, while both are there.

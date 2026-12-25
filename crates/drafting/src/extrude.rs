@@ -23,6 +23,7 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Tool};
+use std::mem::discriminant;
 
 pub(crate) const COMMAND: Command = Command::new(
     "Makes a solid of a closed path, by a height.",
@@ -52,11 +53,15 @@ pub(crate) fn figure<'a>(cx: &Cx<'a>) -> Result<(&'a Sheet, Frame), &'static str
     Ok((sheet, frame))
 }
 
-/// A closed drafted path, where it lies.
-pub(crate) fn closed(item: &Item) -> Option<Laid> {
+/// A drafted path, where it lies.
+pub(crate) fn laid(item: &Item) -> Option<Laid> {
     let Body::Path(Path { path, .. }) = &item.body else { return None };
-    let laid = if item.place.is_identity() { path.clone() } else { placed_path(item, path).ok()? };
-    (!item.meta.deleted && laid.closed()).then_some(laid)
+    if item.place.is_identity() { Some(path.clone()) } else { placed_path(item, path).ok() }
+}
+
+/// The same of a closed one that is there.
+pub(crate) fn closed(item: &Item) -> Option<Laid> {
+    laid(item).filter(|path| !item.meta.deleted && path.closed())
 }
 
 /// The closed paths that lie wholly in the outline, clear of it, and in no other of them, in the order of the sheet.
@@ -145,11 +150,21 @@ fn standing<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId) -> Vec<&'a Pa
     book.parts.iter().filter(of).collect()
 }
 
-/// The one solid made of an outline that a depth, or another angle, changes; none where several are, for the hand names none.
-fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, turned: bool) -> Option<&'a Part> {
+/// The one solid made of an outline that a depth, another angle or another path changes, as it was made so before; none where
+/// several are, for the hand names none.
+fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, how: &How) -> Option<&'a Part> {
     let all = standing(book, sheet, outline);
     let [part] = all[..] else { return None };
-    (matches!(part.def.how, How::Turn(_)) == turned).then_some(part)
+    (discriminant(&part.def.how) == discriminant(how)).then_some(part)
+}
+
+/// Which command changes a solid made so.
+pub(crate) fn changed_by(how: &How) -> &'static str {
+    match how {
+        How::Depth(_) => "it goes by a depth: `extrude` changes it",
+        How::Turn(_) => "it is turned about a line: `revolve` changes it",
+        How::Along(_) => "it is carried along a path: `sweep` changes it",
+    }
 }
 
 /// One part of each of these outlines, as `how` says for it. The one solid that an outline has already is changed.
@@ -163,7 +178,7 @@ pub(crate) fn made_of(
     for outline in outlines {
         let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
         let how = how(&around)?;
-        if let Some(part) = changes(cx.book, cx.sheet, outline, matches!(how, How::Turn(_))) {
+        if let Some(part) = changes(cx.book, cx.sheet, outline, &how) {
             changed.push(Edit::SetPart { id: part.id(), def: Definition { how, ..part.def.clone() } });
             continue;
         }
@@ -210,8 +225,8 @@ fn about(cx: &Cx, outline: &Item) -> About {
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     called(args, cx, |fields, _, _, was| {
         let was = match was {
-            Some(How::Turn(_)) => return Err("it is turned about a line: `revolve` changes it".into()),
             Some(How::Depth(depth)) => Some(*depth),
+            Some(how) => return Err(changed_by(how).into()),
             None => None,
         };
         let depth = match (fields.opt::<f64>("depth").map_err(|e| e.to_string())?, was) {
@@ -434,7 +449,7 @@ impl Steps for Extrude {
     fn talk(&self, at: &Where) -> Talk {
         let wants = match (self.of.is_empty(), self.depth) {
             _ if !on_figure(at) => NO_FIGURE,
-            (false, None) if self.of.iter().any(|o| changes(at.book, at.sheet, o, false).is_some()) => {
+            (false, None) if self.of.iter().any(|o| changes(at.book, at.sheet, o, &How::Depth(0.0)).is_some()) => {
                 "It has a solid: type its new depth, or click from where and how far · Enter changes it · Esc cancels"
             }
             (false, None) if self.from.is_none() => {

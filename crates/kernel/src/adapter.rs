@@ -3,6 +3,7 @@
 //! What it cannot do yet it says: joins that slant to a round face, sections that slant to a ring's, and reading an exchange
 //! file, are `Unsupported`.
 
+use crate::along::along;
 use crate::body::{Body, Course, Joint};
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::eased::{Ease, From};
@@ -20,7 +21,7 @@ use ludwig_geometry::kernel::{
     SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
 };
 use ludwig_geometry::placement::Placement;
-use ludwig_geometry::profile::Profile;
+use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
 use ludwig_math::curve::{Arc3, Plane};
@@ -160,6 +161,7 @@ impl SolidKernel {
             Source::End => FaceSource::End,
             Source::Side { ring, span } => FaceSource::Side { profile: ring, segment: span },
             Source::Back { ring, span } => FaceSource::Back { profile: ring, segment: span },
+            Source::Along { ring, span, piece } => FaceSource::Along { profile: ring, segment: span, piece },
         };
         let sources = made.sources.iter().map(|s| Some(source(s))).collect();
         self.keep(made.body, sources)
@@ -217,6 +219,22 @@ impl KernelAdapter for SolidKernel {
         let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
         let made = turn(&rings, &frame, axis.map(|p| Point2::new(p.x, p.y)), angle, tol);
         made.map(|made| self.swept(made)).map_err(|e| refused("revolve", e.to_string()))
+    }
+
+    fn carry(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        way: &[Segment],
+        closed: bool,
+    ) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "carry")?;
+        let at = |p: DVec2| Point2::new(p.x, p.y);
+        let path: Vec<_> = way.iter().map(|s| (at(s.start()), s.curve.way())).collect();
+        let end = way.last().filter(|_| !closed).map(|s| at(s.end()));
+        let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
+        let made = along(&rings, &path, end, &frame, tol);
+        made.map(|made| self.swept(made)).map_err(|e| refused("carry", e.to_string()))
     }
 
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {

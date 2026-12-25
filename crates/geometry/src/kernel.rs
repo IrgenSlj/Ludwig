@@ -13,7 +13,7 @@ use ludwig_math::vec::Point2;
 
 use crate::DVec2;
 use crate::placement::Placement;
-use crate::profile::Profile;
+use crate::profile::{Profile, Segment};
 use crate::units::{LengthUnit, PositiveDepthMm};
 
 /// Transient key to a shape held by one adapter instance. Never persisted.
@@ -260,6 +260,8 @@ pub enum FaceSource {
     Side { profile: usize, segment: usize },
     /// The other half of what a segment makes when it goes all the way round.
     Back { profile: usize, segment: usize },
+    /// What a segment makes along one piece of the path it was carried along, by the piece's place in that.
+    Along { profile: usize, segment: usize, piece: usize },
 }
 
 /// One face, in the order [`DisplayMesh::face_starts`] uses.
@@ -483,6 +485,18 @@ pub trait KernelAdapter {
         _angle: Option<f64>,
     ) -> Result<ShapeKey, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "revolve", "this kernel does not turn profiles"))
+    }
+
+    /// Carries the region inside `outer` and outside every one of `holes` along `way`, lines and arcs in the XY plane that join, back to
+    /// its start where it is `closed`. The region stands upright on it: its x goes to the right of the way as it runs, its y along +Z.
+    fn carry(
+        &mut self,
+        _outer: &Profile,
+        _holes: &[Profile],
+        _way: &[Segment],
+        _closed: bool,
+    ) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "carry", "this kernel carries nothing along a path"))
     }
 
     /// What is left when `shape` is hollowed out to a wall `thick` mm wide, with none at the faces `open`. A face of the hollow

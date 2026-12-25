@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC15d (B2), then OC15c2; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
+- **Next step: OC15c2 (B2), then OC15e; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
   (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the design system's parts in its own order, DS1 to DS11 (V253). Then the order A, B, C
   since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -139,7 +139,7 @@ leaning tower need, what K6 left for later, and what a modelling program is expe
 | OC15b | Array with a rise: each place as much higher as is said, in a row or round a point | Built 12-25: the treads of a spiral stair are one part in many places |
 | OC15c | Stair: straight or round a point, from one level to another. The height gives the number of steps. With a landing between two flights: OC15c2 | Built 12-25: a changed level changes the steps; a step too high or too short is told, not refused |
 | OC15c2 | A stair that turns: two flights and a landing, or steps that turn round the corner | As OC15c, and the landing goes along |
-| OC15d | Sweep along a flat path of lines and arcs: a handrail, a gutter, a frame. The profile stands upright or follows the path; corners are mitred | The volume is the profile's area times the way its centre goes; OCCT agrees |
+| OC15d | Sweep along a flat path of lines and arcs: a handrail, a gutter, a frame. Corners between lines are mitred | Built 12-25: twenty pairs agree with OCCT; a corner at an arc is refused by name |
 | OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring | The volume is that of the same turn without the rise; what can't be cut yet is refused by name |
 | OC15f | Spiral, drawn in 2D as arcs that run on into each other: first and last radius, turns or the way between them, left or right | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
 | OC15g | Sweep along a path that rises, and between two paths, the inner and the outer edge | The leaning tower with smooth spirals; a ramp that widens as it climbs |

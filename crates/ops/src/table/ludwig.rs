@@ -265,7 +265,9 @@ pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
 pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
     .words("steps treads flight spiral staircase climb floor up 3d solid");
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
-pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW");
+/// Carries an outline along a path.
+pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW")
+    .words("path follow along profile handrail rail gutter frame moulding skirting pipe extrude 3d solid");
 /// Hollows a part out to a wall, open at either end or closed.
 pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH")
     .keys(&[Key::canvas("h").only(IN_3D)])

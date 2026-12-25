@@ -65,6 +65,7 @@ mod stair;
 mod steps;
 mod straight_shapes;
 mod stretch;
+mod sweep;
 mod take_apart;
 mod tangent_circle;
 mod there;
@@ -100,7 +101,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 77] = [
+const COMMANDS: [Command; 78] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -178,6 +179,7 @@ const COMMANDS: [Command; 77] = [
     describe::COMMAND,
     restore::COMMAND,
     stair::COMMAND,
+    sweep::COMMAND,
 ];
 
 /// Drafting catalogue entries for precise drawing and transforms.

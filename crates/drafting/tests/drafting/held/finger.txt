@@ -104,6 +104,8 @@ grid 1: d1498 fa8d3 fc890 3a35d b0e85 c8880 a0d97
 restore 0: c0107 7931c 7931c e2e0d e2e0d 7931c 8329a
 stair 0: 2a5bf bdf16 7015d 76c5a 0621e 1973b a9c6d
 stair 1: 369d9 bae88 5a578 a912b 606b6 7abbb a06e3
+sweep 0: ebabb c3dcf 088b8 b9020 f34f3 fd3b4 f82bf
+sweep 1: 9aa48 ed686 2d279 85534 248a8 c523d f82bf
 free 0: 4eeaf 9272f ef333 79e46 43dbd 9bada 8329a
 pan 0: 8329a 8329a 8329a 8329a 8329a 8329a 8329a
 select 0: 86821 0c997 4adc6 c1cf6 5af72 aa480 8329a

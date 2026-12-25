@@ -44,6 +44,7 @@ class Session {
  public:
   uint32_t prism(rust::Slice<const Seg> segs, double base_z, double depth);
   uint32_t revolve(rust::Slice<const Seg> segs, double ax, double ay, double bx, double by, double angle);
+  uint32_t carry(rust::Slice<const Seg> segs, rust::Slice<const Seg> way, bool closed);
   uint32_t cut(uint32_t target, uint32_t tool);
   uint32_t place(uint32_t shape, rust::Slice<const double> m);
   ValidityOut validate(uint32_t shape) const;
