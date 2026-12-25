@@ -143,7 +143,6 @@ export class Solids {
       else if (target.closest?.('canvas')) this.touched = false;
     }, true);
     this.aims = false; // a tap is a place for the tool in hand, and picks no solid
-    this.taken = []; // the elements that take a pointer
     this.sight = new Sight(this, { send, space });
     this.waits = false; // Zoom waits for a window to be drawn, or a letter
     this.framing = false; // a tap beside the solids begins a window that picks
@@ -721,10 +720,17 @@ export class Solids {
     }
   }
 
+  /** Whether a click there, px of the view on `el`, picks a solid. */
+  takes(el, at) {
+    const v = !this.aims && !this.waits && this.views.find((v) => v.el === el);
+    if (!v || !this.x) return false;
+    this.x.solid_look(v.n);
+    return Boolean(this.json(this.x.solid_pick(...at)));
+  }
+
   /** A tap is a place for the tool in hand, or no longer. */
   aim(on) {
     this.aims = on;
-    for (const el of this.taken) el.style.cursor = on ? 'crosshair' : '';
   }
 
   /** The tool in hand shows other lines in the model. */

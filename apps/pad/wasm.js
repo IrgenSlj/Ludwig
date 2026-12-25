@@ -224,6 +224,11 @@ export class Pad {
     return this.x.pad_space ? this.bytes(this.x.pad_space()).slice() : new Uint8Array();
   }
 
+  /** The drafting module only: whether a click at this point of the drawing's canvas selects something there. */
+  takes(at) {
+    return Boolean(this.x.pad_takes_at?.(...at));
+  }
+
   /** The drafting module only: what the book tells of a part, `{ part, place }`; null where there is no such one. */
   card(asked) {
     return JSON.parse(dec.decode(this.bytes(this.send(this.x.pad_card, asked))));

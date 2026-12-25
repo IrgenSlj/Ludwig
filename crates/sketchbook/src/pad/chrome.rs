@@ -246,6 +246,8 @@ pub struct Chrome {
     pub zooming: bool,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
+    /// Whether a click on the drawing selects, for the hand or for the command that waits: the page's pointer is an arrow.
+    pub picks: bool,
     /// The solids picked in 3D, or those the command in hand works on: one that is done lets them go.
     pub solids: Vec<Solid>,
     /// Whether two clicks beside the solids draw a window that picks: nothing is in hand, or what is asks for its solids.
@@ -424,6 +426,7 @@ impl ToJson for Chrome {
             .field("presenting", &self.presenting)
             .field_if(LUDWIG && self.zooming, "zooming", &true)
             .field_if(LUDWIG && self.aims, "aims", &true)
+            .field_if(LUDWIG && self.picks, "picks", &true)
             .field_if(LUDWIG && !self.solids.is_empty(), "solids", &self.solids)
             .field_if(LUDWIG && self.windows, "windows", &true)
             .field("current", &self.current)
@@ -642,6 +645,7 @@ impl Pad {
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
             aims: LUDWIG && self.aims(),
+            picks: self.picks(),
             solids: self.lit(),
             windows: self.windows(),
             current: current.id,

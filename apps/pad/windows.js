@@ -5,6 +5,7 @@
 // each part; what each view shows is the module's.
 
 import { listen } from './pointer3d.js';
+import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
@@ -36,6 +37,8 @@ export class Windows {
     Object.assign(this, { pad, painter, solids, send, fx, row });
     this.root = doc.documentElement;
     this.el = doc.getElementById('parts');
+    this.cursor = new Cursor(this.root);
+    this.cursor.watch(painter.canvas, (at) => pad.takes(at));
     this.s = null; // the pad's last chrome
     this.now = null; // the set-up in sight, once the book is there
     this.last = null; // the last one of several parts
@@ -88,6 +91,7 @@ export class Windows {
   /** The pad said how it stands. */
   render(s) {
     this.s = s;
+    this.cursor.show(s);
     // The 2D mode in hand, one of one's own or not, is the one a drawing comes back in.
     this.flat = [...s.modes, ...(s.own_modes ?? [])].find((m) => m.on && m.id !== '3d')?.id ?? this.flat;
     if (!this.now) return;
@@ -389,6 +393,7 @@ export class Windows {
         this.eyes[i] = h('div', { class: 'eye' });
         this.el.append(this.eyes[i]);
         listen(this.solids, this.eyes[i]);
+        this.cursor.watch(this.eyes[i], (at) => this.solids.takes(this.eyes[i], at));
       }
       part.el = this.eyes[i];
       part.el.hidden = false;

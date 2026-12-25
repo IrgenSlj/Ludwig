@@ -503,6 +503,11 @@ impl Bridge {
         self.put(&lines)
     }
 
+    /// Whether a click at this point of the screen would select something there (`Pad::takes_at`): 1 or 0.
+    pub fn takes_at(&mut self, x: f64, y: f64) -> u32 {
+        (x.is_finite() && y.is_finite() && self.pad.takes_at(Point2::new(x, y))).into()
+    }
+
     /// Writes the card of the part named by `{"part", "place"}` in the first `len` bytes of the buffer
     /// ([`ludwig_book::card::Card`]), or `null` where there is no such one; returns its length. Without a place it is of all.
     pub fn card(&mut self, len: usize) -> u32 {

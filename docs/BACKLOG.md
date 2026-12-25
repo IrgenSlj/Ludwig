@@ -15,6 +15,8 @@ What a look finds is in its ledger row; all of these are on the test site unless
 says so, they stay as they are. Five looks at a time, the newest first.
 
 **Newest**
+- **The pointer** (OC19, V217): an arrow selects, and is blue over what a click takes. Take Move: the arrow has its sign while it waits for its things,
+  then a thin cross with the sign asks for a place. A hand holds the view. The same in the drawing and in 3D.
 - **Commands in 3D** (OC18b, V216, V218): in 3D take Move, Copy or Bar. For Move and Copy click the posts, Enter, then a corner to hold them by, then where that goes: it can go up too. A drag still turns the view.
 - **The order of a command** (OC18c, V219): in 3D click beside the posts, then across them: to the left takes what the window touches, to the right what lies in it. Then
   Move goes straight to its points. L holds it upright, then along x, then y; P brings the last things back; in Rotate and Scale R asks for a reference. On a tablet each has a key.

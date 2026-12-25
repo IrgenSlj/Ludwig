@@ -7,7 +7,8 @@ use super::life::Instant;
 use crate::taps::Pointer;
 use crate::tool::catalogue::{Entry, Kind, LUDWIG};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Select, Tool};
+use crate::tool::{Act, Select, Tool, under};
+use ludwig_book::Point2;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::places::PlaceId;
@@ -202,6 +203,17 @@ impl Pad {
     /// A solid was picked in place of the lines a command started with: more are asked for, as with none.
     pub(super) fn asks_more(&mut self) {
         self.gathering |= Self::gathers(self.entry) && self.tool.aims() && !self.tool.busy();
+    }
+
+    /// Whether a click on the drawing selects: with nothing in hand, or for the command that waits for its things.
+    pub(super) fn picks(&self) -> bool {
+        LUDWIG && (self.gathering || self.life.current() == REST)
+    }
+
+    /// Whether such a click at this point of the screen takes something there: the page's pointer shows it.
+    pub fn takes_at(&mut self, at: Point2) -> bool {
+        let at = self.view.to_sheet(at);
+        self.picks() && !under(&mut self.call_cx(self.entry), at).is_empty()
     }
 
     /// Whether the tool in hand works on solids now, and not on lines.

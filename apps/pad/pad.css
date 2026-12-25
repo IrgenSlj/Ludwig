@@ -5,7 +5,8 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#pad{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:var(--drawing,crosshair);display:block}
+#pad.over{cursor:var(--drawing-over)}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #plot{display:none}
 /* The mark at 0,0,0 of the modelling space (PLAN M2). It lies over the drawing, not in it: no file or print has it. */
@@ -16,8 +17,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);color:var
    lines between the parts and the key with each view's name. */
 #parts :is(canvas,.eye){position:fixed;display:block;touch-action:none}
 #parts canvas{cursor:pointer}
-#parts .eye{cursor:grab;background:#FBFCFE}
-#parts .eye:active{cursor:grabbing}
+#parts .eye{cursor:var(--space);background:#FBFCFE}
+#parts .eye.over{cursor:var(--space-over)}
+:is(#pad,#parts .eye).held{cursor:var(--hold,grabbing)}
 #parts .eye .frame{position:absolute;box-sizing:border-box;border:1px solid #3266C4;pointer-events:none}
 .live{position:fixed;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#FBFCFE}
 .live[hidden]{display:none}

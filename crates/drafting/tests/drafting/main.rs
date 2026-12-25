@@ -50,6 +50,7 @@ mod part_list;
 mod pieces;
 mod place_view;
 mod pointed;
+mod pointer;
 mod press;
 mod print_look;
 mod random_hand;

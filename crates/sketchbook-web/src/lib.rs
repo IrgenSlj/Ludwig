@@ -179,6 +179,14 @@ pub extern "C" fn pad_space() -> u32 {
     with(|b| b.space())
 }
 
+/// Whether a click there would select something (`Bridge::takes_at`).
+#[cfg(feature = "drafting")]
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pad_takes_at(x: f64, y: f64) -> u32 {
+    with(|b| b.takes_at(x, y))
+}
+
 /// Writes the drawn figures' lines for the 3D view (`Bridge::figures`).
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]

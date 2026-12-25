@@ -11,7 +11,6 @@ const TAP = 4;
 
 /** Takes the pointer on `el` for whichever view of `solids` lies there. */
 export function listen(solids, el) {
-  solids.taken.push(el);
   const pointers = new Map();
   let press = null;
   /** The view that lies there is the one last touched; none where `el` holds no view now. */
@@ -60,7 +59,7 @@ export function listen(solids, el) {
       if (!press.moved) return;
       // A finger draws the window that a tap began, since it cannot hover; a mouse turns the view as ever.
       if (frame && e.pointerType === 'touch') frame.to(now);
-      else solids.drop(), solids.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
+      else el.classList.add('held'), solids.drop(), solids.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
     }
     pointers.set(e.pointerId, now);
   });

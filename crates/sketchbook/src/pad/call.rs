@@ -531,7 +531,7 @@ impl Pad {
     }
 
     /// What a program's call reads: the active sheet at this zoom, in the hand's guide.
-    fn call_cx(&mut self, entry: &Entry) -> Cx<'_> {
+    pub(super) fn call_cx(&mut self, entry: &Entry) -> Cx<'_> {
         // A call points with nothing: what a hand did before it changes no answer.
         let units_per_px = 1.0 / self.view.px_per_unit;
         Cx { pointer: Pointer::Mouse, units_per_px, high: None, lock: None, ..cx!(self, entry) }
