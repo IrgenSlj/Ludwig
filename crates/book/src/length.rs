@@ -28,6 +28,9 @@ pub fn items(book: &Book, figure: &Sheet) -> Vec<Item> {
         }
         for place in part.def.places.iter() {
             let Frame::Plane { origin: at, u: right, v: up } = place.frame else { continue };
+            if part.hidden(book, place) {
+                continue;
+            }
             let through = right.cross(up);
             if through.cross(u.cross(v)).length() <= AXIS_TOL {
                 let by = at - origin;

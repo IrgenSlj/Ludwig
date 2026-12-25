@@ -608,7 +608,8 @@ export class Solids {
     for (const row of this.rows) {
       const mesh = this.meshes.get(row.id);
       for (const place of row.places ?? []) {
-        if (mesh && look + LOOK <= looks.length) yield { row, place, mesh, look: looks.subarray(look, look + LOOK) };
+        const one = looks.subarray(look, look + LOOK);
+        if (mesh && one[TONE + 3] >= 0) yield { row, place, mesh, look: one }; // less than none is on a hidden layer
         look += LOOK;
       }
     }

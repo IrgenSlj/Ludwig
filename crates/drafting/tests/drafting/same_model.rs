@@ -135,3 +135,20 @@ fn a_copy_in_space_is_in_the_plan_and_one_that_goes_up_is_there_once() {
     by_hand(&mut r, "copy", 0, [3000.0, 0.0, 0.0], [3000.0, 0.0, 500.0]);
     assert_eq!(drawn(&r), [[3000, 0]], "it stands on the other");
 }
+
+#[test]
+fn posts_on_a_hidden_layer_are_in_neither() {
+    let mut r = posts(3);
+    let round = post(&r).def.outline.0.clone();
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    call(&mut r, "layer", &format!(r#"{{"layer":"Posts","items":["{round}"]}}"#));
+    let seen = |r: &Rig| {
+        let book = r.pad.book();
+        let post = post(r);
+        let plan = beside::items(book, book.sheet(&sid("frame")).unwrap()).len();
+        (plan, post.def.places.iter().filter(|p| !post.hidden(book, p)).count())
+    };
+    assert_eq!(seen(&r), (2, 3));
+    call(&mut r, "layer", r#"{"layer":"Posts","hidden":true}"#);
+    assert_eq!(seen(&r), (0, 0));
+}

@@ -237,7 +237,7 @@ impl Host {
 
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
     /// then the way to the eye, then the 16 numbers to the ground under it, then its tone: red, green, blue and how much there
-    /// is of it, and 1 where it hides the edges behind it, else 0; all `f32`. After them all the origin's mark, four
+    /// is of it, less than none where a hidden layer hides it, and 1 where it hides the edges behind it, else 0; all `f32`. After them all the origin's mark, four
     /// line ends of three numbers, the 16 numbers from the model to clip space, how wide the edges are in px and how strong those behind a face, and 1 where the shade on
     /// the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {

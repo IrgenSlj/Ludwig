@@ -402,7 +402,7 @@ impl View {
         let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - NEAR));
         let mut best: Option<(f64, Pick)> = None;
         for (id, placed) in parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?))) {
-            for Stood { id: place, at: stands, .. } in &placed.places {
+            for Stood { id: place, at: stands, .. } in placed.seen() {
                 let own = stands.basis().transpose();
                 let line = Line { from: own * (through - stands.origin()), eye: own * eye, reach };
                 let Some((height, face)) = line.meets(&placed.shape) else { continue };
@@ -453,7 +453,7 @@ fn corners(shape: &Shape) -> [DVec3; 8] {
 /// The least and greatest of each coordinate over the corners of every placed solid's box, as `of` gives them.
 fn extent(parts: &Parts, of: impl Fn(DVec3) -> DVec3) -> Option<[DVec3; 2]> {
     let placed = parts.iter().filter_map(|(_, made)| made.as_ref().ok());
-    let corners = placed.flat_map(|p| p.places.iter().flat_map(|s| corners(&p.shape).map(|c| s.at.transform_point(c))));
+    let corners = placed.flat_map(|p| p.seen().flat_map(|s| corners(&p.shape).map(|c| s.at.transform_point(c))));
     corners.map(of).map(|p| [p, p]).reduce(|[a, b], [c, d]| [a.min(c), b.max(d)])
 }
 

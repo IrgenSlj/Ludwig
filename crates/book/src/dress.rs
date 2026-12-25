@@ -63,6 +63,8 @@ const PAPER: Colour = Colour(0xfc_fbf7);
 const WHITE: Colour = Colour(0xff_ffff);
 const GLASS: Tone = Tone { colour: Colour(0xa9_c6d1), cover: 0.22, hides: false };
 const SMOKE: Tone = Tone { colour: Colour(0x7f_8a94), cover: 0.05, hides: true };
+/// Of what lies on a hidden layer: less than none, for a style may show a face by its edges alone.
+const UNSEEN: Tone = Tone { colour: WHITE, cover: -1.0, hides: false };
 
 /// The colours of elements, one for each kind of part: soft, and next to each other as unlike as soft ones go.
 const SOFT: [Colour; 12] = [
@@ -97,6 +99,7 @@ impl Dress {
     pub fn tones(&self, book: &Book, part: &Part, key: &[(Said, Colour)]) -> Vec<Tone> {
         let solid = |colour| Tone { colour, cover: 1.0, hides: true };
         let tone = |place: &PartPlace| match self.style {
+            _ if part.hidden(book, place) => UNSEEN,
             Style::Clear => Tone { hides: !part.clear(place), ..SMOKE },
             Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(place) },
             _ if part.clear(place) => GLASS,

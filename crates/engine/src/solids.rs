@@ -117,6 +117,8 @@ pub struct Stood {
     pub at: Placement,
     /// It is of what one sees through, as glass is.
     pub clear: bool,
+    /// Its layer is hidden: it is there, and no view shows it.
+    pub hidden: bool,
 }
 
 /// A part's solid and where it stands.
@@ -128,6 +130,11 @@ pub struct Placed {
 impl Placed {
     pub fn at(&self, place: PlaceId) -> Option<&Placement> {
         self.places.iter().find(|s| s.id == place).map(|s| &s.at)
+    }
+
+    /// The places a view shows.
+    pub fn seen(&self) -> impl Iterator<Item = &Stood> {
+        self.places.iter().filter(|s| !s.hidden)
     }
 }
 
@@ -244,7 +251,9 @@ impl Solids {
             let (id, def) = (part.id(), &part.def);
             let (made, serial) = self.made(&id).expect("every live part is made or refused");
             let placed = made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
-                let place = |s: &PartPlace| Ok(Stood { id: s.id, at: stand(&s.frame)?, clear: part.clear(s) });
+                let place = |s: &PartPlace| {
+                    Ok(Stood { id: s.id, at: stand(&s.frame)?, clear: part.clear(s), hidden: part.hidden(book, s) })
+                };
                 let places = def.places.iter().map(place).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })
             });

@@ -6,6 +6,7 @@ use ludwig_book::dress::{Dress, Style, Tone, labels};
 use ludwig_book::edit::{Edit, History, commit};
 use ludwig_book::facts::Fact;
 use ludwig_book::json;
+use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Book, PlaceId};
 use ludwig_material::catalogue::Material;
 
@@ -55,6 +56,23 @@ fn what_is_of_glass_is_seen_through_in_every_style() {
         assert!(tones.iter().enumerate().all(|(i, t)| i == 1 || (t.hides && (t.cover < 1.0) == through)), "{style:?}");
     }
     assert!(by("material").key(&book).iter().all(|(said, _)| said.shown() != Material::Glass.name()));
+}
+
+/// By the layer of the one place, the others stay seen.
+#[test]
+fn what_lies_on_a_hidden_layer_is_seen_in_no_style() {
+    let mut book = columns();
+    let (id, name) = (LayerId("away".into()), "Away".to_owned());
+    let mut def = book.part(&pid("columns")).unwrap().def.clone();
+    def.places.about(PlaceId(1)).unwrap().layer = Some(id.clone());
+    let hidden = LayerDef { hidden: true, ..LayerDef::new(name) };
+    let edits = vec![Edit::AddLayer { id, def: hidden }, Edit::SetPart { id: pid("columns"), def }];
+    commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
+    for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
+        let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, figures: false });
+        assert!(tones.iter().enumerate().all(|(i, t)| (t.cover < 0.0) == (i == 1)), "{style:?}");
+        assert!(!tones[1].hides, "{style:?}");
+    }
 }
 
 #[test]

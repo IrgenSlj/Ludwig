@@ -103,6 +103,11 @@ impl Part {
     pub fn clear(&self, place: &PartPlace) -> bool {
         material(self, Some(place)).is_some_and(Material::clear)
     }
+
+    /// Whether the layer it lies on at `place` hides it there.
+    pub fn hidden(&self, book: &Book, place: &PartPlace) -> bool {
+        layer(book, self, Some(place)).is_some_and(|l| l.def.hidden)
+    }
 }
 
 /// The layer a part lies on at one of its places: the one that was said, or that of its outline.
