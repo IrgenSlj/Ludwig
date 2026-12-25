@@ -43,7 +43,7 @@ pub(crate) struct Found {
 }
 
 impl Found {
-    fn by(at: Point2, takes: &Takes, cx: &Cx) -> Self {
+    pub(crate) fn by(at: Point2, takes: &Takes, cx: &Cx) -> Self {
         const NO_CURVE: &str = "this step takes no curve";
         let px = cx.units_per_px;
         match *takes {
@@ -140,6 +140,11 @@ pub(crate) trait Steps {
         None
     }
 
+    /// Whether it can be given a reference now ([`Tool::refers`]).
+    fn refers(&self) -> bool {
+        false
+    }
+
     /// Whether a place can be held to one way from the one before ([`Tool::locks`]).
     fn locks(&self) -> bool {
         false
@@ -160,12 +165,14 @@ pub(crate) struct Hand<T> {
     over: Option<Point2>,
     /// Where the press that is down began.
     from: Option<Point2>,
+    /// Whether the contact there is now picks as it goes down: what it began as holds until it ends.
+    press: Option<bool>,
     touch: Touch,
 }
 
 /// A tool of these steps, for the catalogue.
 pub(crate) fn hand<T: Steps + 'static>(steps: T) -> Box<dyn Tool> {
-    Box::new(Hand { steps, over: None, from: None, touch: Touch::default() })
+    Box::new(Hand { steps, over: None, from: None, press: None, touch: Touch::default() })
 }
 
 impl<T: Steps> Hand<T> {
@@ -202,7 +209,14 @@ impl<T: Steps> Tool for Hand<T> {
             // A press elsewhere keeps what is typed; its release picks.
             return if let Event::Begin { .. } = ev { field.finish(cx) } else { Outcome::default() };
         }
-        if self.steps.pressed() {
+        if let Event::Begin { .. } = ev {
+            self.press = Some(self.steps.pressed());
+        }
+        let press = self.press.unwrap_or_else(|| self.steps.pressed());
+        if matches!(ev, Event::End { .. } | Event::Cancel) {
+            self.press = None;
+        }
+        if press {
             let points = self.touch.points(ev, cx.units_per_px).into_iter().flatten();
             let out = points.fold(Outcome::default(), |out, (at, take)| then(out, self.go(at, take, cx)));
             return if let Event::Cancel = ev { self.again(cx) } else { out };
@@ -291,6 +305,10 @@ impl<T: Steps> Tool for Hand<T> {
 
     fn locks(&self) -> bool {
         self.steps.locks()
+    }
+
+    fn refers(&self) -> bool {
+        self.steps.refers()
     }
 
     fn aims(&self) -> bool {

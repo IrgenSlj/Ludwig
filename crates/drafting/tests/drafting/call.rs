@@ -578,6 +578,7 @@ fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
     hand.pick(hand.at(-130.0, 0.0));
     hand.cmd(r#"{"do":"pick","tool":"scale"}"#);
     hand.pick(pivot);
+    hand.cmd(r#"{"do":"run","id":"reference"}"#);
     hand.pick(hand.at(-50.0, 0.0));
     hand.ev(ludwig_sketchbook::gesture::Phase::Move, hand.pad.viewport().to_screen(last));
     let draft = hand.pad.take_scene().draft.unwrap();

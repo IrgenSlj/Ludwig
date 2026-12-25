@@ -1,17 +1,20 @@
 //! L holds the next place to one line from the place before it (V219): upright first, for a thing in a model mostly goes up, then
 //! along the figure's x and its y, and free again. What is near still says how far along that line it is, and a number typed
-//! goes along it, from no place at all where the command holds its things already.
+//! goes along it, from no place at all where the command holds its things already. With it, whose a letter is while a command
+//! asks: P, L and R are the command's own then, whatever they start at rest.
 
 use super::Pad;
 use super::life::Instant;
+use crate::tool::Act;
 use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::{Talk, plain};
 use crate::{Point2, Vec2};
 use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{CommandSpec, REST};
 
-/// L, beside the pad's own instants.
-pub(super) static LOCK: &[Instant] = if LUDWIG { &[(&l::LOCK_AXIS, Some(|p, _| p.lock_next()))] } else { &[] };
+/// L and R, beside the pad's own instants.
+pub(super) static LOCK: &[Instant] =
+    if LUDWIG { &[(&l::LOCK_AXIS, Some(|p, _| p.lock_next())), (&l::REFERENCE, Some(|p, _| p.refer()))] } else { &[] };
 
 /// What the next place is held to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,11 +68,25 @@ impl Pad {
         self.changed.chrome = true;
     }
 
+    /// Whether R is a reference's now: the command in hand has its origin.
+    fn refers(&self) -> bool {
+        LUDWIG && !self.gathering && self.works() && self.life.current() != REST && self.tool.refers()
+    }
+
+    fn refer(&mut self) {
+        if !self.refers() {
+            return self.refuse("R takes a reference once Rotate or Scale has its origin".into());
+        }
+        self.act(&Act::Reference);
+        self.changed.chrome = true;
+    }
+
     /// Whether a key that only a command in hand has is its own now.
     pub(super) fn owns(&self, row: &CommandSpec) -> bool {
         match row {
             row if *row == l::PREVIOUS => self.gathering,
             row if *row == l::LOCK_AXIS => self.locks(),
+            row if *row == l::REFERENCE => self.refers(),
             _ => self.tool.closes(),
         }
     }
@@ -77,7 +94,7 @@ impl Pad {
     /// The row that the command in hand has for what was typed, before any command of that name.
     pub(super) fn own_word(&self, text: &str) -> Option<&'static CommandSpec> {
         let word = plain(text);
-        let mut rows = [&l::PREVIOUS, &l::LOCK_AXIS].into_iter();
+        let mut rows = [&l::PREVIOUS, &l::LOCK_AXIS, &l::REFERENCE].into_iter();
         rows.find(|row| LUDWIG && !word.is_empty() && self.owns(row) && plain(row.name).starts_with(&word))
     }
 

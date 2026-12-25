@@ -110,6 +110,8 @@ pub enum Act {
     Text { text: String, width: Option<f64> },
     /// A number typed for what the tool measures itself now ([`talk::Step::Own`]): the radius about a centre picked.
     Measure(f64),
+    /// R: the next place is one of what is there, and the one after it what that has to match.
+    Reference,
     /// A value picked or a shortcut (a colour, an opacity, an outline, X, D): the selection takes it, as one edit.
     Restyle(Change),
     /// A part picked where it is seen as a solid, at one of its places; without one, all of it.
@@ -460,6 +462,11 @@ pub trait Tool {
 
     /// Whether its places can be held to one way from the place before.
     fn locks(&self) -> bool {
+        false
+    }
+
+    /// Whether it can be given a reference now ([`Act::Reference`]).
+    fn refers(&self) -> bool {
         false
     }
 

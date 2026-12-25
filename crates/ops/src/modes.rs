@@ -336,6 +336,7 @@ pub static SOLID: Profile = Profile {
         &s::ZOOM_HOME,
         &l::PREVIOUS,
         &l::LOCK_AXIS,
+        &l::REFERENCE,
     ]),
 };
 

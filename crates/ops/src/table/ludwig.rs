@@ -34,6 +34,10 @@ pub static PREVIOUS: C = C::new("previous", "Previous selection", F::Change, T::
 pub static LOCK_AXIS: C = C::new("lock_axis", "Lock axis", F::Change, T::Look, L::Instant)
     .keys(&[Key::canvas("l").in_hand()])
     .words("ortho upright vertical level straight hold constrain");
+/// R, once Rotate or Scale has its origin: a place of what is there, and then what that has to match.
+pub static REFERENCE: C = C::new("reference", "Reference", F::Change, T::Look, L::Instant)
+    .keys(&[Key::canvas("r").in_hand()])
+    .words("match onto absolute angle length");
 /// Turns the solids on the screen, as a drag does: `orbit 30`, or `orbit 30,15` to rise too, in degrees.
 pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Instant)
     .alias("O")
@@ -293,6 +297,7 @@ pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant
 pub static ROWS: &[&C] = &[
     &PREVIOUS,
     &LOCK_AXIS,
+    &REFERENCE,
     &ORBIT,
     &VIEW,
     &WORK_PLANE,

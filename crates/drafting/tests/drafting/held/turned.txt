@@ -51,10 +51,10 @@ boundary 0: c17c1 c17c1 c17c1 1c988 1c988 1c988 49198 49198 8a248 8a248
 area 0: 0ee74 0ee74 0ee74 5d0f0 5d0f0 5d0f0 68f0d 68f0d a8138 a8138
 move 0: 1b03a f61ee 79e1d a1a94 8efeb 8efeb 2b00a d26c2 2b00a 5b87b
 copy 0: 1b03a f61ee 74b96 43b85 8efeb 8efeb 2b00a c381c 2b00a 198bc
-rotate 0: 89561 a76b8 674ea c93db c93db 01261 3f401 d26c2 2b00a 86361
+rotate 0: 17a25 05df4 fbef6 f2f19 8efeb 8efeb 2b00a d26c2 2b00a 86377
 mirror 0: 52036 4898a 953d4 9fe72 8efeb 8efeb 2b00a c381c 2b00a b5ebd
 mirror 1: a2078 c3a6f d78a4 5bc77 8efeb 8efeb 2b00a d26c2 2b00a 7eaf8
-scale 0: 5e96c 6c673 32dfe 7c611 7c611 cce8d 3d3a2 d26c2 2b00a b859d
+scale 0: 983b6 64ff3 54cbe 2f978 d7d3f 80b75 857b3 857e0 8cfdd 1b8ac
 align 0: 52e6d b0c03 82bdc d1e31 9de33 e1e36 a570b 2133a 9332c 2133a
 align 1: 26db9 473e1 840d2 9de33 d1e31 6b6ac f8349 23a9e 1a731 23a9e
 array 0: 48902 4167c b2f29 62efc 8efeb 8efeb 2b00a 9fc96 2b00a d49b9

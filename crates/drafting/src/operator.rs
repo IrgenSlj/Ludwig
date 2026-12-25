@@ -141,8 +141,9 @@ struct Transform {
     base: Option<Point2>,
     /// How high over the figure that is, where it was taken in 3D.
     low: Option<f64>,
-    /// Rotate and Scale: the point whose way from the base is turned, or whose distance grows.
+    /// Rotate and Scale: the reference, whose way from the base is turned, or whose distance grows; and whether it is asked for.
     from: Option<Point2>,
+    refer: bool,
     /// Align: where the base goes, and then the point that sets the turn.
     more: Vec<Point2>,
     /// Mirror keeps the originals; Align scales as well.
@@ -158,6 +159,7 @@ impl Transform {
             base: None,
             low: None,
             from: None,
+            refer: false,
             more: Vec::new(),
             other: false,
         })
@@ -170,7 +172,8 @@ impl Transform {
         }
         match self.op {
             Operation::Rotate => {
-                let was = self.from? - base;
+                // Without a reference it is the things' own x that turns.
+                let was = if self.refer { self.from? - base } else { Vec2::new(1.0, 0.0) };
                 reference_length(by)?;
                 match (polar(was), polar(by)) {
                     (Some(was), Some(by)) => rotation(base, f64::from(by) - f64::from(was)),
@@ -198,15 +201,43 @@ impl Transform {
         self.low.zip(cx.high).filter(|_| lifts).map_or(0.0, |(low, high)| high - low)
     }
 
-    /// The motion a number typed for its last step makes: how far it turns, how many times the size, or the length that the
-    /// one picked becomes.
+    /// The motion a number typed for its last step makes: how far it turns or how many times the size, and with a reference the
+    /// angle or the length that this one becomes.
     fn measured(&self, n: f64) -> Option<Motion> {
         let base = self.base?;
         match (self.op, self.from) {
-            (Operation::Rotate, _) => rotation(base, n),
+            (Operation::Rotate, None) => rotation(base, n),
+            (Operation::Rotate, Some(from)) => {
+                let was = polar(from - base).map_or_else(|| angle::degrees(from - base), f64::from);
+                rotation(base, n - was)
+            }
             (Operation::Scale, None) => scale(base, n),
             (Operation::Scale, Some(from)) => scale(base, n / (from - base).length()),
             _ => None,
+        }
+    }
+
+    /// Whether it turns or scales, which takes a reference.
+    fn spins(&self) -> bool {
+        matches!(self.op, Operation::Rotate | Operation::Scale)
+    }
+
+    /// Whether the next place is the reference.
+    fn wants_reference(&self) -> bool {
+        self.refer && self.from.is_none()
+    }
+
+    /// The reference typed: its angle, or how far it is from the base.
+    fn referred(&mut self, n: f64) -> Heard {
+        let by = match self.op {
+            Operation::Rotate => angle::direction(n).map(Dir2::vec),
+            _ => Some(Vec2::new(n, 0.0)).filter(|_| n > 0.0),
+        };
+        self.from = self.base.zip(by.filter(|by| reference_length(*by).is_some())).map(|(base, by)| base + by);
+        if self.from.is_some() {
+            Heard::Again
+        } else {
+            Heard::Done(Outcome::refusal("a reference is longer than zero"))
         }
     }
 
@@ -291,6 +322,8 @@ impl Transform {
     }
 }
 
+const NO_FACTOR: &str = "type how many times the size, or press R to pick a length and what it becomes";
+
 fn reference_length(by: Vec2) -> Option<f64> {
     let length = by.length();
     (length.is_finite() && length > TOL.mm()).then_some(length)
@@ -329,7 +362,9 @@ impl Steps for Transform {
         let rise = self.rise(cx);
         let motion = self.base.and_then(|base| self.motion(base, at, rise));
         if let Some(base) = self.base {
-            if take && matches!(self.op, Operation::Rotate | Operation::Scale) && self.from.is_none() {
+            if take && self.op == Operation::Scale && !self.refer {
+                return Outcome::refusal(NO_FACTOR);
+            } else if take && self.wants_reference() {
                 self.from = reference_length(at - base).map(|_| at);
             } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
@@ -365,6 +400,11 @@ impl Steps for Transform {
                 }
                 None => Heard::Not,
             },
+            Act::Reference if self.refers() => {
+                self.refer = true;
+                Heard::Again
+            }
+            Act::Measure(n) if self.wants_reference() => self.referred(*n),
             Act::Measure(n) => Heard::Done(match self.measured(*n) {
                 Some(motion) => self.keep(&motion, 0.0, cx),
                 None => Outcome::refusal("that changes nothing"),
@@ -378,7 +418,7 @@ impl Steps for Transform {
     }
 
     fn forget(&mut self) {
-        (self.base, self.low, self.from) = (None, None, None);
+        (self.base, self.low, self.from, self.refer) = (None, None, None, false);
         self.more.clear();
     }
 
@@ -386,9 +426,27 @@ impl Steps for Transform {
         self.base.is_some()
     }
 
-    /// A drag picks at both its ends: a thing is moved from where it is pressed, and a turn starts there.
+    /// A drag picks at both its ends: a thing is moved from where it is pressed. From the origin of a turn or a scale it is not
+    /// known yet whether it is a click.
     fn pressed(&self) -> bool {
-        true
+        !self.refers()
+    }
+
+    /// After the origin of a turn or a scale, a drag is the reference and what it has to match in one.
+    fn drag(&mut self, from: Point2, to: Point2, take: bool, cx: &mut Cx) -> Option<Outcome> {
+        let base = self.base.filter(|_| self.refers())?;
+        let from = Found::by(from, &Takes::Place(Some(base)), cx).at;
+        reference_length(from - base)?;
+        (self.refer, self.from) = (true, Some(from));
+        let found = Found::by(to, &Takes::Place(Some(base)), cx);
+        let made = self.step(found, take, cx);
+        // Let go, or not far enough to be anything: the origin stays, without the reference.
+        (self.refer, self.from) = (false, None);
+        Some(made)
+    }
+
+    fn refers(&self) -> bool {
+        self.spins() && self.base.is_some() && !self.refer
     }
 
     fn selection(&self) -> Vec<ItemId> {
@@ -443,24 +501,40 @@ impl Transform {
                 let to = "Pick where that point goes · Esc cancels";
                 says(true, "Pick a point to hold it by, or drag it from there", to, to)
             }
-            Operation::Rotate => says(
-                self.from.is_some(),
-                "Pick the point it turns about",
-                "Pick where the turn starts, or drag from there, or type the angle · Esc cancels",
-                "Pick where the turn ends, or type the angle · Esc cancels",
-            )
-            .step(self.base.map_or_else(Step::default, |_| Step::Own("Angle"))),
-            Operation::Scale => says(
-                self.from.is_some(),
-                "Pick the point that stays where it is",
-                "Pick a point of it, or drag from there, or type how many times the size · Esc cancels",
-                "Pick how far out that point goes, or type its new distance · Esc cancels",
-            )
-            .step(match (self.base, self.from) {
-                (None, _) => Step::default(),
-                (_, None) => Step::Own("Factor"),
-                _ => Step::Own("New length"),
-            }),
+            Operation::Rotate => {
+                let (wants, step) = match (self.base, self.refer, self.from) {
+                    (None, ..) => ("Pick the point it turns about", Step::default()),
+                    (_, false, _) => (
+                        "Pick where its x goes, or type the angle · R takes a reference · Esc cancels",
+                        Step::Own("Angle"),
+                    ),
+                    (_, _, None) => (
+                        "Pick a point of it as the reference, or type its angle · Esc cancels",
+                        Step::Own("Reference angle"),
+                    ),
+                    _ => {
+                        ("Pick where that point turns to, or type its new angle · Esc cancels", Step::Own("New angle"))
+                    }
+                };
+                Talk::new(wants).step(step)
+            }
+            Operation::Scale => {
+                let (wants, step) = match (self.base, self.refer, self.from) {
+                    (None, ..) => ("Pick the point that stays where it is", Step::default()),
+                    (_, false, _) => {
+                        ("Type how many times the size · R takes a reference · Esc cancels", Step::Own("Factor"))
+                    }
+                    (_, _, None) => (
+                        "Pick a point of it as the reference, or type its distance · Esc cancels",
+                        Step::Own("Reference length"),
+                    ),
+                    _ => (
+                        "Pick how far out that point goes, or type its new distance · Esc cancels",
+                        Step::Own("New length"),
+                    ),
+                };
+                Talk::new(wants).step(step)
+            }
             Operation::Mirror => {
                 let to = "Pick a second point of the line · Esc cancels";
                 says(true, "Pick two points of the line it is mirrored over", to, to).is(

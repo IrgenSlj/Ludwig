@@ -384,3 +384,23 @@ fn on_a_drawing_l_holds_up_and_down_then_level() {
         assert!(times > 2 || by.x == 0.0 || by.y == 0.0, "nothing aside: {by:?}");
     }
 }
+
+#[test]
+fn r_turns_a_solid_in_3d_from_one_corner_to_another() {
+    let turned = |picks: &[[f64; 3]], refer: bool| {
+        let mut r = posts();
+        run(&mut r, "rotate");
+        take(&mut r, 1);
+        corner(&mut r, [4000.0, 0.0, 0.0]);
+        if refer {
+            run(&mut r, "reference");
+        }
+        picks.iter().for_each(|at| corner(&mut r, *at));
+        r
+    };
+    // From the way back along x to the way along y is a quarter back; the one click says where x goes.
+    let by_two = turned(&[[3000.0, 0.0, 0.0], [4000.0, 2000.0, 0.0]], true);
+    let by_one = turned(&[[4000.0, -2000.0, 0.0]], false);
+    assert_eq!(stands(&by_two), stands(&by_one));
+    assert_ne!(stands(&by_two), stands(&posts()));
+}

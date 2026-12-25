@@ -382,7 +382,7 @@ impl Tool for Select {
                 Outcome::commit(edits)
             }
             Act::Restyle(change) => self.restyle(cx, &|p| change.apply(p)),
-            Act::Text { .. } | Act::Close | Act::Measure(_) => Outcome::default(),
+            Act::Text { .. } | Act::Close | Act::Reference | Act::Measure(_) => Outcome::default(),
         }
     }
 

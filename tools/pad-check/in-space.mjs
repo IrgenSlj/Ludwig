@@ -135,6 +135,20 @@ try {
   await tab.key('Escape');
   await on(tab, () => window.pad.solids.unpick());
 
+  // R, after the origin of a turn: from the way back along x to the way along y.
+  await on(tab, send, { do: 'run', id: 'rotate' });
+  await tab.click(...(await on(tab, post, 1)));
+  await tab.key('Enter');
+  await at([2000, 0, 0]);
+  await until(tab, hint, (t) => t.includes('R takes a reference'), 'in space: the hint offers a reference');
+  await tab.key('r');
+  await until(tab, hint, (t) => t.includes('as the reference'), 'in space: R asks for it');
+  await at([0, 0, 0]);
+  await until(tab, hint, (t) => t.includes('turns to'), 'in space: and then for what it has to match');
+  await tab.key('Escape');
+  await tab.key('Escape');
+  await on(tab, () => window.pad.solids.unpick());
+
   await on(tab, send, { do: 'run', id: 'bar' });
   await at([0, 0, 3000]);
   await at([2000, 0, 3000]);

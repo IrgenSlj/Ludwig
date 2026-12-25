@@ -223,7 +223,7 @@ fn a_drawing_typed_is_the_one_a_call_makes() {
         ("rotate", 0, &["0,0", "22.5"], r#"{"items":items,"base":[0,0],"degrees":22.5}"#.into()),
         ("mirror", 0, &["0,0", "1000<90"], format!(r#"{{"items":items,"base":[0,0],"target":{up}}}"#)),
         ("scale", 0, &["0,0", "2"], r#"{"items":items,"base":[0,0],"factor":2}"#.into()),
-        ("scale", 0, &["0,0", "@200,0", "500"], r#"{"items":items,"base":[0,0],"factor":2.5}"#.into()),
+        ("scale", 0, &["0,0", "r", "@200,0", "500"], r#"{"items":items,"base":[0,0],"factor":2.5}"#.into()),
         (
             "array",
             0,
