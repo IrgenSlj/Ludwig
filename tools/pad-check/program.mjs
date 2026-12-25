@@ -63,7 +63,7 @@ try {
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     const { sheet, sheets, ai } = window.pad.pad.chrome();
     const at = document.querySelector('#agent-at');
-    return { on: sheets.find((s) => s.id === sheet).name, tab: ai.tab, yes: !!document.querySelector('#agent .yes'), at: at.hidden ? null : at.textContent };
+    return { on: sheets.find((s) => s.id === sheet).name, tab: ai.tab, yes: !!document.querySelector('#agent .proposal .yes'), at: at.hidden ? null : at.textContent };
   };
   const press = (selector) => on(tab, (selector) => document.querySelector(selector).click(), selector);
   const seen = await until(tab, window_, (w) => w.tab === 'mcp', 'program: its page is open to agents');
@@ -76,7 +76,7 @@ try {
   const agreed = async (sheet, row, args, what) => {
     const saved = draw(sheet, row, args);
     await until(tab, window_, (w) => w.yes, `program: ${what} waits for a yes`);
-    await press('#agent .yes');
+    await press('#agent .proposal .yes');
     const { revision, refused } = await saved;
     check(revision !== undefined, `program: ${what} is saved: ${JSON.stringify(refused)}`);
   };

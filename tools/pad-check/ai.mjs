@@ -24,15 +24,20 @@ const { url, browser, asked, close } = await served(host);
 const look = () => {
   const [p, key, line] = ['#agent', '#ai-key', '#line-key'].map((q) => document.querySelector(q));
   const box = (el) => (({ left, right, top, bottom, width }) => ({ left, right, top, bottom, width }))(el.getBoundingClientRect());
-  const tabs = [...p.querySelectorAll('button')].filter((b) => b.hasAttribute('aria-pressed'));
+  const tabs = [...p.querySelectorAll('[aria-label="What may answer"] button')];
   return {
     shown: getComputedStyle(p).display !== 'none', key: !key.hidden && box(key), line: box(line), at: box(p), wide: innerWidth, high: innerHeight,
-    tabs: tabs.map((b) => b.textContent).join(), tab: tabs.find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent ?? null,
+    tabs: tabs.map((b) => b.textContent).join(), tab: p.querySelector('.name').textContent.split(' · ')[0],
+    on: tabs.find((b) => b.ariaPressed === 'true')?.textContent, asks: p.querySelector('[aria-label="When the agent asks you"]')?.textContent, field: p.querySelector('textarea').placeholder,
     says: p.querySelector('.note')?.textContent ?? '', waits: key.classList.contains('waits'),
   };
 };
 const press = (tab) => on(tab, () => document.querySelector('#ai-key').click());
-const choose = (tab, name) => on(tab, (name) => [...document.querySelectorAll('#agent button')].find((b) => b.textContent === name).click(), name);
+/** What may answer: the name in the head shows the choices. */
+const choose = (tab, name) => on(tab, (name) => {
+  if (document.querySelector('#agent .who').hidden) document.querySelector('#agent .name').click();
+  [...document.querySelectorAll('#agent .who button')].find((b) => b.textContent === name).click();
+}, name);
 const apart = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
 const shoot = async (tab, name) => {
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-${name}.png`, Buffer.from(await tab.shot(), 'base64'));
@@ -50,8 +55,9 @@ try {
   const before = asked.length;
   await press(tab);
   got = await until(tab, look, (g) => g.shown && g.tab, 'the key opens it');
-  check(got.tabs === 'No AI,Local model,MCP' && got.tab === 'No AI', `with No AI on: ${got.tabs}, ${got.tab}`);
-  check(got.at.width === 236, `alone it is slim: ${got.at.width}`);
+  check(got.tabs === 'Local model,MCP,No AI' && got.tab === 'No AI' && got.on === 'No AI', `with No AI on: ${got.tabs}, ${got.tab}`);
+  check(got.asks === 'Ask each timeAsk when it mattersNever ask' && got.field === 'Choose a model first', `it asks for a model: ${got.asks}, ${got.field}`);
+  got = await until(tab, look, (g) => g.at.width === 360, 'open it is as wide as a talk');
   check(got.at.top >= 64 && Math.abs(got.at.bottom - got.key.bottom) < 1, `a line beside its key, and open upwards from it: ${got.at.top} to ${got.at.bottom}`);
   check(apart(got.at, got.key) && apart(got.at, got.line), 'the keys stay free');
   await shoot(tab, 'none');
@@ -142,8 +148,8 @@ try {
   const talk = () => {
     const p = document.querySelector('#agent');
     return {
-      models: [...p.querySelectorAll('option')].map((o) => o.value).join(), model: p.querySelector('select')?.value, key: p.querySelector('.say')?.textContent,
-      said: [...p.querySelectorAll('.talk p')].map((l) => `${l.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.yes'),
+      models: [...p.querySelectorAll('option')].map((o) => o.value).join(), model: p.querySelector('select')?.value, key: p.querySelector('.say').title,
+      said: [...p.querySelectorAll('.log p')].map((l) => `${l.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
     };
   };
   await choose(other, 'Local model');
@@ -162,7 +168,7 @@ try {
   check(t.said[0] === 'typed: a wall' && t.said[1].startsWith('waits:'), `what was typed stands: ${t.said}`);
   for (let i = 0; i < 100 && !talks.length; i++) await wait(20);
   check(talks[0]?.model === 'large' && talks[0].text === 'a wall' && talks[0].page, `the program hears it: ${talks[0]?.text}`);
-  // Its proposal stands between the log and the field, and the caret stays.
+  // Its proposal stands under what was said, and the caret stays.
   await on(other, () => {
     const ask = (q) => JSON.parse(window.pad.answer(JSON.stringify(q)));
     const { session, revision, sheet } = ask({ ask: 'read' });
@@ -171,7 +177,7 @@ try {
   t = await until(other, talk, (t) => t.yes, 'its proposal stands in the chat');
   check(t.caret === 'TEXTAREA' && (await on(other, look)).tab === 'Local model', `the caret and the tab stay: ${t.caret}`);
   await shoot(other, 'chat');
-  await on(other, () => document.querySelector('#agent .yes').click());
+  await on(other, () => document.querySelector('#agent .proposal .yes').click());
   json(talks[0].a, { outcome: 'answered', text: 'Drawn <b>.' });
   t = await until(other, talk, (t) => t.key === 'Send', 'its answer comes');
   check(t.said[1] === 'said: Drawn <b>.', `as text: ${t.said[1]}`);

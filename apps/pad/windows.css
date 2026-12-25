@@ -76,7 +76,7 @@ body.has-line #ai-key{--n:1}
 .f-rows>*{flex:none}
 .framed.sized .f-rows{flex:1}
 .f-sign{flex:none;padding:0 6px!important;font-weight:700}
-:is([data-ground=blueprint],[data-ground=blackboard]) .f-sign svg{filter:invert(1) hue-rotate(180deg)}
+:is([data-ground=blueprint],[data-ground=blackboard]) :is(.f-sign,.f-head .ib,.f-foot .ib,.say) svg{filter:invert(1) hue-rotate(180deg)}
 .f-sign svg.fit{width:26px;height:26px;margin:0 -3px}
 .f-last{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;height:100%}
 .f-last>*{flex:none}
@@ -120,6 +120,8 @@ body.has-line #ai-key{--n:1}
   .f-head{height:44px;padding-left:14px}
   .f-rows{padding:0 14px 8px}
   .f-edge{display:none!important}
+  #agent summary{min-height:44px;line-height:44px;font-size:14px}
+  #agent .say{padding:0 8px}
   #sift .step{height:44px}
   #sift .step+.step::before{height:23px}
   #sift .away{width:34px;height:34px}
@@ -129,21 +131,37 @@ body.has-line #ai-key{--n:1}
   body.has-window #foot{bottom:calc(2*var(--window-edge) + var(--window-row))}
   body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + (4 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)))}
 }
-#agent :is(.tabs,.proposed){display:flex;flex-direction:column;gap:8px}
-#agent .proposed:empty{display:none}
-#agent .talk{flex:none;min-height:60px;max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:8px;-webkit-user-select:text;user-select:text}
-#agent .talk p{margin:0;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
-#agent .talk .typed{align-self:flex-end;max-width:88%;padding:5px 9px;border-radius:10px;background:rgba(30,32,38,.07)}
-#agent .talk .waits{color:var(--win-quiet)}
-#agent .write{flex-wrap:nowrap}
-#agent .write textarea{flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-bottom:1px solid;border-radius:0;outline:0;background:none;font:inherit;color:inherit;resize:none}
-#agent .asks{margin:0;line-height:1.4;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#agent .row input{flex:1 1 120px}
-#agent input{min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink)}
-#agent summary{cursor:pointer;color:var(--win-quiet);font-size:12px}
-#agent ul{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
-#agent li{overflow-wrap:anywhere;line-height:1.35}
-#agent small{display:block;color:var(--win-quiet);font-size:12px}
+/* The AI window (agent.js): what answers in its head, when it asks, then the talk, which alone scrolls. */
+#agent .name{min-height:22px;max-width:100%;padding:0 6px;margin-left:-6px;font-size:12px;color:var(--win-quiet)}
+#agent .f-rows{overflow:hidden;gap:6px;padding:0 0 6px}
+#agent .f-rows>*{margin:0;padding:0 12px}
+#agent .f-rows>.note:has(b){color:inherit;font-size:inherit}
+#agent .note b{display:block;margin-bottom:6px;font-weight:400}
+#agent .who .row{gap:4px}
+#agent .who select{margin-top:6px;max-width:100%}
+#agent .talk{display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid color-mix(in srgb,var(--win-ink) 20%,transparent);padding-top:6px;-webkit-user-select:text;user-select:text}
+#agent .talk:not(:has(>:not([hidden],:empty))){display:none}
+#agent.sized .talk{flex:1}
+#agent .talk>*{flex:none}
+#agent .talk p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+#agent .log:not([hidden],:empty){display:flex;flex-direction:column;gap:8px}
+#agent .log p:not(.typed){padding-right:18px}
+#agent .log .typed{align-self:flex-end;margin-left:36px;padding:5px 10px;border-radius:var(--radius-window);color:var(--pad-ink);background:color-mix(in srgb,var(--pill) 92%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pad-ink) 30%,transparent)}
+#agent .log .waits{color:var(--win-quiet)}
+#agent .proposal{--win-ink:var(--pad-ink);padding:8px 10px 8px 15px;border-radius:var(--radius-window);color:var(--pad-ink);background:color-mix(in srgb,var(--pill) 92%,transparent);box-shadow:inset 0 0 0 1px var(--pad-ink),inset 4px 0 0 var(--ochre-pencil)}
+#agent .proposal b{display:block}
+#agent .proposal .row{gap:4px;margin-top:8px}
+#agent summary{min-height:26px;line-height:26px;cursor:pointer;color:var(--win-quiet);font-size:12px}
+#agent ul{margin:0;padding:0;list-style:none}
+#agent li{padding:3px 0;overflow-wrap:anywhere}
+/* Its foot: the field on a line, blue while one types, or the short question of the folded window. */
+#agent :is(.write,.question){display:flex;align-items:center;gap:4px;flex:1;min-width:0}
+#agent .write textarea{flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;box-shadow:0 1px 0 color-mix(in srgb,var(--win-ink) 62%,transparent);font:inherit;color:inherit;resize:none;scrollbar-width:none}
+#agent .write textarea:focus{box-shadow:0 2px 0 var(--pad-focus)}
+#agent .write textarea::placeholder{color:var(--win-quiet);opacity:1}
+#agent .write textarea:disabled{box-shadow:none}
+#agent .say{padding:0 4px}
+#agent.asks-you:not(.open) .write,#agent:is(.open,:not(.asks-you)) .question{display:none}
 #drawings{width:352px}
 #drawings .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
 #drawings .section{font-size:12px;color:var(--win-quiet)}

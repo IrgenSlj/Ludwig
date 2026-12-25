@@ -1,32 +1,32 @@
-// The AI window (docs/AGENT-MODEL.md "The open drawing"): its key stands over the command line's, and it stays open until
-// that is pressed. A tab says who it is for. With No AI nothing is loaded, asked or sent. Under MCP it shows whether a program
-// is connected; under Local model is the chat (chat.js). Three keys say which steps wait for the person. What either proposes stands here and on the drawing, in the same
-// colour, with the person's yes or no and a word back, over what became of the ones before. The pad keeps the list and
-// decides what a yes does; this file only shows it.
+// The AI window (docs/AGENT-MODEL.md "The open drawing"; design system, `AiWindow`): its key stands over the command line's, and
+// it stays there until that is pressed. Beside its name it says what answers. With No AI nothing is loaded, asked or sent; MCP is a
+// program that is connected; Local model has the talk (chat.js). Three choices say which steps wait for the person. What either
+// proposes stands here and on the drawing, in the same colour, with Yes, No and a word back. The pad keeps the list and decides
+// what a yes does; this file only shows it. Each part has its place for good, so that what is typed keeps the caret.
 
 import { Chat } from './chat.js';
 import { esc, h, word } from './dom.js';
 import { PanelFrame } from './panelframe.js';
-import { keyIcon } from './icons.js';
+import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { keys } from './popup.js';
 
 const TITLE = 'AI: none, a model on this computer, or a program that is connected';
-const TABS = [['none', 'No AI'], ['local', 'Local model'], ['mcp', 'MCP']];
+/** What may answer, as the window calls it. */
+const WHO = [['local', 'Local model'], ['mcp', 'MCP'], ['none', 'No AI']];
+/** Its least width, px: a talk needs more than a slim window has. */
+const LEAST = 360;
 
-/** The keys under a tab that has an agent, and what each means: the pad decides by it which steps wait (N3.8b). */
+/** The three choices, and what each means: the pad decides by it which steps wait (N3.8b, V256). */
 const ASK = [
   ['each', 'Ask each time', 'Every step waits for your yes.'],
   ['matters', 'Ask when it matters', 'A step is drawn at once. One waits for your yes if it deletes, makes a figure, changes a sheet you did not open, or touches more than one storey or 20 things.'],
   ['never', 'Never ask', 'Every step is drawn at once, and Undo takes it back. Only a deletion still waits for your yes.'],
 ];
 
-/** What a tab says for itself. */
-const SAYS = {
-  none: () => 'Nothing is loaded, asked or sent.',
-  local: () => 'This page cannot reach a model on this computer. The program can: open the drawing with ludwig draft open.',
-  mcp: (link) => LINK[link] ?? LINK.none,
-};
+/** What the window says for itself. */
+const NONE = '<b>No model is chosen.</b>Choose what may answer. Nothing leaves this computer with a local model.';
+const ALONE = 'This page cannot reach a model on this computer. The program can: open the drawing with ludwig draft open.';
 /** How the program that opened this page stands. */
 const LINK = {
   none: 'No program is connected. One on this computer connects when it opens the drawing: ludwig draft open.',
@@ -39,29 +39,80 @@ const LINK = {
 /** With the link so, no program works on this drawing. */
 const APART = ['lost', 'taken', 'refused'];
 
-/** How one before ended, as the list says it. */
+/** How a step ended, before what it was. */
 const ENDED = {
-  saved: () => 'Saved',
-  declined: (s) => (s.words ? `No: ${esc(s.words)}` : 'No'),
-  gone: () => 'The drawing changed first',
+  saved: () => 'Done.',
+  declined: ({ words }) => (words ? `No: ${words}` : 'No.'),
+  gone: () => 'The drawing changed first.',
 };
+
+/** A step's words, without what says nothing to a person. */
+const plain = (summary) => summary.replace(/; no checks\.$/, '.');
+
+/** The same as `[what, what of it]`: the pad says both in one line. */
+function parted(summary) {
+  const at = summary.indexOf(': ');
+  if (at < 0) return [summary, ''];
+  const rest = summary.slice(at + 2);
+  return [summary.slice(0, at), rest.charAt(0).toUpperCase() + rest.slice(1)];
+}
+
+/** Whether its last line is in sight, but for a few px. */
+const talkEnds = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 8;
 
 export class Agent {
   constructor(el, side, send) {
-    Object.assign(this, { send, link: null });
+    Object.assign(this, { send, link: null, tab: null, open: null, changing: false, choosing: false });
     this.shown = '';
-    this.tabs = h('div', { class: 'tabs' });
-    this.list = h('div', { class: 'proposed' });
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
     // Under the view's name: where the agent is, or that it chose other views, while the person's hand keeps the window as it
     // is. It takes them there.
     this.away = h('button', { type: 'button', id: 'agent-at', class: 'flat', hidden: '', onclick: () => this.along() });
     document.body.append(this.key, this.away);
     this.frame = new PanelFrame(side, el, {
-      id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(),
+      id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(), own: LEAST,
       at: () => (document.body.classList.contains('has-line') ? 1 : 0),
     });
-    this.frame.rows.append(this.tabs, this.list);
+    this.name = h('button', { type: 'button', class: 'name', title: 'Choose what may answer', onclick: () => this.choose(!this.choosing) });
+    this.frame.sub.append(this.name);
+    this.permits = h('div', { class: 'ask' });
+    this.who = h('div', { class: 'who' });
+    this.note = h('p', { class: 'note', role: 'status' });
+    this.earlier = h('details', { hidden: '' });
+    this.last = h('p', { class: 'step', hidden: '' });
+    this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
+    this.talk = h('div', { class: 'talk' });
+    this.talk.append(this.earlier, this.last, this.box);
+    this.ends = true; // the person is at its end
+    this.talk.addEventListener('scroll', () => (this.ends = talkEnds(this.talk)));
+    this.frame.rows.append(this.permits, this.note, this.who, this.talk);
+    this.question = h('div', { class: 'question' });
+    this.frame.last.append(this.question, this.line());
+  }
+
+  /** The line at the foot: what one says to the model, or to whoever proposes. */
+  line() {
+    this.field = h('textarea', {
+      rows: '1', maxlength: '4000', 'aria-label': 'Ask or tell',
+      oninput: () => this.typed(),
+      onfocus: () => this.typed(),
+      onblur: () => this.typed(),
+      onkeydown: (e) => {
+        // The keys of the drawing are not for what is typed here.
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+          if (!this.field.value) this.change(false);
+          this.frame.sign.focus(); // the next Escape folds the window
+        }
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+        e.preventDefault();
+        this.say();
+      },
+    });
+    this.sends = h('button', { type: 'button', class: 'say', onclick: () => (this.stops ? this.chat.end() : this.say()) });
+    const row = h('div', { class: 'write' });
+    row.append(this.field, this.sends);
+    return row;
   }
 
   toggle() {
@@ -73,10 +124,15 @@ export class Agent {
     this.send({ do: 'ai', follow: true });
   }
 
-  /** For the page a program opened: `chosen(tab)` hears which tab is on, now and at each change, and `call` asks the program. */
+  /** For the page a program opened: `chosen(tab)` hears what may answer, now and at each change, and `call` asks the program. */
   follow(chosen, call) {
-    const model = (model) => this.send({ do: 'ai', model });
-    this.chat = new Chat({ call, model, stop: () => this.state?.ai.waits && this.send({ do: 'answer', proposal: this.asked, yes: false, words: '' }) });
+    this.chat = new Chat({
+      call,
+      keep: (model) => this.send({ do: 'ai', model }),
+      stop: () => this.waits && this.send({ do: 'answer', proposal: this.open.proposal, yes: false, words: '' }),
+      changed: () => (this.choose(this.choosing), this.typed(), this.follows()),
+    });
+    this.earlier.after(this.chat.log);
     this.chosen = (tab) => {
       chosen(tab);
       if (tab === 'local') this.chat.find(this.state?.prefs.ai?.model);
@@ -94,7 +150,17 @@ export class Agent {
     if (this.state) this.render(this.state);
   }
 
-  /** Shows the window as the pad has it; what is being typed stays while the proposal does. */
+  /** Whether a proposal waits for the person. */
+  get waits() {
+    return Boolean(this.open && this.state.ai.waits);
+  }
+
+  /** Whether the key at the field stops the answer that is on its way. */
+  get stops() {
+    return this.tab === 'local' && Boolean(this.chat?.busy) && !this.field.value.trim();
+  }
+
+  /** Shows the window as the pad has it. */
   render(s) {
     const { ai } = s;
     if (!ai) return; // the pad alone has none
@@ -115,83 +181,133 @@ export class Agent {
     this.away.textContent = at ? `The agent is on ${at.name}` : 'The agent chose other views';
     this.away.title = `${at ? `Go to ${at.name}` : 'See them'}, and go along with the agent until you draw or move the view`;
     if (!ai.open) return;
-    const chat = tab === 'local' ? this.chat : null;
-    const all = tab === 'none' ? [] : (s.agent ?? []);
-    const now = JSON.stringify([tab, this.link, all, s.sheet, ai.ask, ai.waits]);
+    const steps = tab === 'none' ? [] : (s.agent ?? []);
+    const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.waits]);
     if (now === this.shown) return;
     this.shown = now;
-    const last = all.at(-1);
-    const open = last?.stand === 'open' ? last : null;
-    const before = all.filter((one) => one !== open).reverse();
-    const kept = this.list.querySelector('details')?.open;
-    const words = open?.proposal === this.asked ? this.list.querySelector('input') : null;
-    this.asked = open?.proposal;
-    const who = keys('', TABS.map(([value, text]) => ({ value, text, pressed: value === tab })), (value) => this.send({ do: 'ai', tab: value }));
-    // The line at the foot: the answer that is waited for, but not in the place of what is being typed there; else what one
-    // says to the model, else who it is for.
-    const answers = open && ai.waits ? this.answers(open) : null;
-    const typing = chat && (chat.foot.contains(document.activeElement) || chat.foot.querySelector('textarea').value);
-    const line = answers && !typing ? answers : chat ? [chat.foot] : [who];
-    this.tabs.replaceChildren(
-      ...(line[0] === who ? [] : [who]),
-      ...(chat ? [] : [h('p', { class: 'note', role: 'status' }, esc(SAYS[tab](this.link)))]),
-      ...(chat || tab === 'mcp' ? this.permits(ai.ask) : []),
-    );
-    // The chat keeps its place, or what is typed in it would lose the caret.
-    if (this.chatOn !== chat) {
-      this.chatOn = chat;
-      this.frame.rows.replaceChildren(this.tabs, ...(chat?.head ?? []), this.list);
-    }
-    if (line.length !== 1 || line[0] !== this.frame.last.firstChild) this.frame.last.replaceChildren(...line);
-    this.list.replaceChildren(...(open ? this.asks(open, s, words?.value ?? '') : []), ...(typing && answers ? [answers[0]] : []));
-    if (words) this.list.querySelector('input').focus();
-    if (before.length) {
-      const list = before.map((one) => `<li>${esc(one.summary)}<small>${ENDED[one.stand](one)}</small></li>`).join('');
-      const old = h('details', {}, `<summary>${open ? 'Before' : ENDED[before[0].stand](before[0])}</summary><ul>${list}</ul>`);
-      old.open = !!kept;
-      this.list.append(old);
-    }
-  }
-
-  /** The keys that say when a step waits for a yes, and what the pressed one means. */
-  permits(ask) {
-    const row = keys('', ASK.map(([value, text]) => ({ value, text, pressed: value === ask })), (value) => this.send({ do: 'ai', ask: value }));
-    row.classList.add('ask');
+    const row = keys('', ASK.map(([value, text, title]) => ({ value, text, title, pressed: value === ai.ask })), (value) => this.send({ do: 'ai', ask: value }));
     row.setAttribute('aria-label', 'When the agent asks you');
-    return [row, h('p', { class: 'note' }, esc(ASK.find(([value]) => value === ask)[2]))];
+    this.permits.replaceChildren(row);
+    this.choose(this.choosing);
+    const open = steps.at(-1)?.stand === 'open' ? steps.at(-1) : null;
+    const fresh = open?.proposal !== this.open?.proposal;
+    this.open = open;
+    if (fresh) this.changing = false;
+    this.steps(steps.filter((one) => one !== open));
+    this.proposes(open, s);
+    this.typed();
+    if (fresh) this.follows(true);
   }
 
-  /** Yes and No, and what they are about. */
-  answers({ proposal, summary, ok }) {
-    const answer = (yes) => this.send({ do: 'answer', proposal, yes, words: yes ? '' : this.list.querySelector('input')?.value ?? '' });
-    const row = h('div', { class: 'row' });
-    // One whose checks failed cannot be saved.
-    if (ok) row.append(h('button', { type: 'button', class: 'yes', onclick: () => answer(true) }, word('Yes')));
-    row.append(h('button', { type: 'button', class: 'no does', onclick: () => answer(false) }, word('No')));
-    return [row, h('span', { class: 'f-about', title: summary }, esc(summary))];
+  /** What may answer: at rest its name alone stands in the head, and a press on that shows the choices. */
+  choose(choosing) {
+    const { tab, chat } = this;
+    this.choosing = choosing;
+    const shows = choosing || tab === 'none';
+    const model = tab === 'local' && chat?.picker.value;
+    this.name.textContent = WHO.find(([id]) => id === (tab ?? 'none'))[1] + (model ? ` · ${model}` : '');
+    this.name.setAttribute('aria-expanded', String(shows));
+    this.who.hidden = !shows;
+    if (!shows) this.who.replaceChildren();
+    else {
+      const row = keys('', WHO.map(([value, text]) => ({ value, text, pressed: value === tab, cls: 'does' })), (value) => this.send({ do: 'ai', tab: value }));
+      row.setAttribute('aria-label', 'What may answer');
+      this.who.replaceChildren(row, ...(tab === 'local' && chat ? [chat.picker] : []));
+    }
+    if (tab === 'none') this.note.innerHTML = NONE;
+    else this.note.textContent = tab === 'mcp' ? LINK[this.link] ?? LINK.none : chat ? chat.note : ALONE;
+    this.note.hidden = !this.note.textContent;
+    if (chat) chat.log.hidden = tab !== 'local';
   }
 
-  asks({ proposal, summary, on }, { sheet, ai }, typed) {
-    const said = h('p', { class: 'asks', role: 'status' }, esc(summary));
+  /** What became of the steps before: the last one stands in the talk of a program, and those before it are folded. */
+  steps(all) {
+    const last = this.tab === 'mcp' ? all.at(-1) : null;
+    const old = last ? all.slice(0, -1) : all;
+    const text = (one) => `<b>${esc(ENDED[one.stand](one))}</b> ${esc(plain(one.summary))}`;
+    this.last.hidden = !last;
+    if (last) this.last.innerHTML = text(last);
+    this.earlier.hidden = !old.length;
+    const list = old.map((one) => `<li>${text(one)}</li>`).join('');
+    this.earlier.innerHTML = `<summary>Earlier · ${old.length} step${old.length === 1 ? '' : 's'}</summary><ul>${list}</ul>`;
+  }
+
+  /** The proposal that waits, in the talk and as a short question in the folded line. */
+  proposes(open, { sheet, ai }) {
+    this.box.hidden = !open;
+    this.question.replaceChildren();
+    if (!open) return this.box.replaceChildren();
+    const [what, more] = parted(plain(open.summary));
+    const said = h('p', { class: 'asks', role: 'status' }, `<b>${ai.waits ? 'Proposal' : 'Working …'}: ${esc(what)}</b>${esc(more)}`);
     // It waits for nobody: its program saves it next.
-    if (!ai.waits) return [h('span', { class: 'label' }, 'The agent draws'), said];
-    const words = h('input', {
-      type: 'text', maxlength: '500', placeholder: 'What should change?', 'aria-label': 'What should change, for the agent',
-      onkeydown: (e) => {
-        // The keys of the drawing are not for what is typed here.
-        e.stopPropagation();
-        if (e.key === 'Escape') words.blur();
-        if (e.key === 'Enter' && words.value.trim()) this.send({ do: 'answer', proposal, yes: false, words: words.value });
-      },
-    });
-    words.value = typed;
+    if (!ai.waits) return this.box.replaceChildren(said);
     const row = h('div', { class: 'row' });
-    row.append(words);
+    const change = h('button', { type: 'button', class: 'change does', onclick: () => this.change(!this.changing) }, word('Change it'));
+    row.append(...this.answers(open), change);
     // It may be on a sheet that is not open: the person can go there to look, which is no yes.
-    if (on !== sheet) {
-      const go = () => (on === ai.away ? this.along() : this.send({ do: 'select', sheet: on }));
+    if (open.on !== sheet) {
+      const go = () => (open.on === ai.away ? this.along() : this.send({ do: 'select', sheet: open.on }));
       row.append(h('button', { type: 'button', class: 'there does', onclick: go }, word('Go to its sheet')));
     }
-    return [h('span', { class: 'label' }, 'The agent proposes'), said, row];
+    this.box.replaceChildren(said, row);
+    this.question.append(h('span', { class: 'f-about', title: open.summary }, `${esc(what.split(' on ')[0])}?`), ...this.answers(open));
+  }
+
+  /** Yes and No. One whose checks failed cannot be saved. */
+  answers({ proposal, ok }) {
+    const key = (yes) => h('button', { type: 'button', class: yes ? 'yes' : 'no does', onclick: () => this.send({ do: 'answer', proposal, yes, words: '' }) }, word(yes ? 'Yes' : 'No'));
+    return ok ? [key(true), key(false)] : [key(false)];
+  }
+
+  /** The caret goes to the field, for what should change; until that is sent Yes waits. */
+  change(changing) {
+    this.changing = changing && this.waits;
+    this.typed();
+    if (this.changing) this.field.focus();
+  }
+
+  /** The foot as it stands with what is typed. */
+  typed() {
+    const { waits, tab, chat, field } = this;
+    const talks = tab === 'local' && chat?.models?.length > 0;
+    const text = field.value.trim();
+    field.disabled = !waits && !talks;
+    field.placeholder = this.changing ? 'What should change?'
+      : waits || talks ? 'Ask or tell'
+      : tab === 'none' ? 'Choose a model first' : tab === 'mcp' ? 'Ask in the program itself' : 'No model yet';
+    for (const yes of this.frame.el.querySelectorAll('.yes')) yes.disabled = this.changing;
+    this.box.querySelector('.change')?.setAttribute('aria-expanded', String(this.changing));
+    const does = this.stops ? 'Stop' : 'Send';
+    if (this.sends.title !== does) {
+      this.sends.title = does;
+      this.sends.setAttribute('aria-label', does);
+      this.sends.innerHTML = this.stops ? word('Stop') : icon('send', 18);
+    }
+    this.sends.disabled = !this.stops && (!text || field.disabled);
+    // The line of the folded window has the question, but not in the place of what is being typed there.
+    const typing = Boolean(text) || document.activeElement === field;
+    this.frame.el.classList.toggle('asks-you', waits && !typing);
+    // It stays open over what is not sent yet.
+    this.frame.hold(typing && (waits || (Boolean(text) && this.frame.open)));
+  }
+
+  /** What is typed goes to whoever proposes, as a no with words, or to the model. */
+  say() {
+    const text = this.field.value.trim();
+    if (!text) return;
+    if (this.waits) {
+      this.field.value = '';
+      this.send({ do: 'answer', proposal: this.open.proposal, yes: false, words: text });
+    } else if (this.tab === 'local' && this.chat?.say(text)) {
+      this.field.value = '';
+      this.choose(false);
+    }
+    this.typed();
+  }
+
+  /** The talk goes on at its end where the person is there, or `always`. */
+  follows(always = false) {
+    const { talk } = this;
+    if (always || this.ends) talk.scrollTop = talk.scrollHeight;
   }
 }

@@ -19,7 +19,7 @@ const panel = () => {
   const text = (q) => p.querySelector(q)?.textContent ?? null;
   const shown = getComputedStyle(p).display !== 'none';
   const items = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).filter((i) => !i.meta.deleted).length;
-  return { shown, asks: text('.asks'), yes: text('.yes'), no: text('.no'), before: text('details'), items };
+  return { shown, asks: text('.asks'), yes: text('.proposal .yes'), no: text('.proposal .no'), last: text('.step'), before: text('details'), items };
 };
 const line = { id: 'line', args: { refs: [[0, 0], [60, 40]] } };
 try {
@@ -31,30 +31,51 @@ try {
 
   const first = await on(tab, propose, line);
   let got = await until(tab, panel, (p) => p.shown, 'a proposal opens the panel');
-  check(/^Line on .+: makes 1 item/.test(got.asks) && got.yes === 'Yes' && got.no === 'No', `it says what: ${got.asks}`);
+  check(/^Proposal: Line on .+Makes 1 item/.test(got.asks) && got.yes === 'Yes' && got.no === 'No', `it says what: ${got.asks}`);
   check((await on(tab, ask, first)).waiting === true && got.items === 0, 'the program waits, and nothing is drawn yet');
-  await on(tab, () => document.querySelector('#agent .yes').click());
+  await on(tab, () => document.querySelector('#agent .proposal .yes').click());
   got = await until(tab, panel, (p) => p.items === 1 && p.yes === null, 'a yes draws it');
-  check(got.yes === null && /Saved/.test(got.before), `and the panel says so: ${got.before}`);
+  check(got.yes === null && /^Done\. Line on/.test(got.last), `and the panel says so: ${got.last}`);
   check((await on(tab, ask, first)).revision > first.at.revision, 'the program finds it saved');
 
   const second = await on(tab, propose, line);
   await until(tab, panel, (p) => p.yes === 'Yes', 'the next one asks again');
   // What is typed here is no key of the drawing, and Enter is a no with words.
-  await on(tab, () => document.querySelector('#agent input').focus());
+  await on(tab, () => document.querySelector('#agent textarea').focus());
   await tab.type('longer');
   await on(tab, () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
   got = await until(tab, panel, (p) => p.yes === null, 'a word and Enter answers it');
   const { refused } = await on(tab, ask, second);
   check(refused.code === 'declined' && refused.message.endsWith('said: longer'), `the word goes back: ${refused.message}`);
-  check(got.items === 1 && /No: longer/.test(got.before), `the panel keeps it: ${got.before}`);
+  check(got.items === 1 && /^No: longer/.test(got.last) && /^Earlier · 1 step/.test(got.before), `the panel keeps it: ${got.last}, ${got.before}`);
+
+  // Folded, the line asks shortly and has both answers. "Change it" gives the caret to the field, and Yes waits for that.
+  await on(tab, propose, line);
+  await until(tab, panel, (p) => p.yes === 'Yes', 'a third one');
+  const seen = () => {
+    const there = (q) => Boolean(document.querySelector(`#agent ${q}`)?.checkVisibility({ visibilityProperty: true }));
+    const off = document.querySelector('#agent .proposal .yes')?.disabled;
+    return { open: there('.proposal'), asks: there('.question .yes'), field: there('textarea'), says: document.querySelector('#agent .question').textContent, off, caret: document.activeElement.tagName };
+  };
+  let at = await until(tab, seen, (w) => w.open && !w.asks && w.field, 'open, it is asked in the talk, over the field');
+  await on(tab, () => document.querySelector('#agent .change').click());
+  at = await until(tab, seen, (w) => w.off, 'while it is changed Yes waits');
+  check(at.caret === 'TEXTAREA' && at.open, `and the caret is in the field: ${at.caret}`);
+  const escape = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await on(tab, escape);
+  at = await until(tab, seen, (w) => !w.off, 'Escape leaves the field, and Yes is there again');
+  await on(tab, escape);
+  at = await until(tab, seen, (w) => !w.open && w.asks && !w.field, 'the next one folds the window to a question');
+  check(at.says === 'Line?YesNo', `it is short: ${at.says}`);
+  await on(tab, () => document.querySelector('#agent .question .no').click());
+  await until(tab, seen, (w) => !w.asks && w.field, 'answered there, the line is for words again');
 
   // One whose check fails can only be turned down; a stroke of the hand takes it away.
   await on(tab, propose, { ...line, checks: [{ item: 0, length: 5 }] });
   await until(tab, panel, (p) => p.no === 'No' && p.yes === null, 'no yes for one that failed its check');
   await on(tab, () => window.pad.send({ do: 'undo' }));
   got = await until(tab, panel, (p) => p.asks === null && p.items === 0, 'the drawing changed: nothing left to answer');
-  check(/The drawing changed first/.test(got.before), 'and it says why');
+  check(/^The drawing changed first/.test(got.last), 'and it says why');
 
   // On a sheet that is not open even a program that need not ask waits; the person can go and look, and a yes draws it there.
   const page = await on(tab, () => window.pad.pad.chrome().sheet);
@@ -71,13 +92,13 @@ try {
   await until(tab, () => ({ on: window.pad.pad.chrome().sheet, key: !!document.querySelector('#agent .there') }),
     (p) => p.on === page && !p.key, 'the key goes to its sheet');
   check((await on(tab, ask, away)).waiting === true, 'going there is no yes');
-  await on(tab, () => document.querySelector('#agent .yes').click());
+  await on(tab, () => document.querySelector('#agent .proposal .yes').click());
   await until(tab, panel, (p) => p.items === 1 && p.yes === null, 'a yes draws it there');
   if (process.env.SHOT) {
     const room = { id: 'polyline', args: { refs: [[0, 0], [400, 0], [400, 260], [0, 260]], closed: true } };
     await on(tab, propose, room);
     await until(tab, panel, (p) => p.yes === 'Yes', 'a room');
-    await on(tab, () => document.querySelector('#agent .yes').click());
+    await on(tab, () => document.querySelector('#agent .proposal .yes').click());
     await until(tab, panel, (p) => p.items === 2 && p.yes === null, 'drawn');
     await on(tab, () => window.pad.send({ do: 'run', id: 'zoom_fit' }));
     const [{ meta }] = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).filter((i) => !i.meta.deleted));

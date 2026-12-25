@@ -59,6 +59,8 @@ try {
   // The pointer opens a line and folds it again; a press on its sign keeps it, and Esc folds it.
   await tab.mouse('mouseMoved', ...(await middle('#agent .f-last')));
   await are('line', 'open', false, 'the pointer opens one');
+  await wait(300);
+  same((await on(tab, seen)).agent.at.filter((_, i) => i % 2 === 0), [661, 483], 'and its sign stays where the pointer finds it');
   await tab.mouse('mouseMoved', 500, 300);
   await are('line', 'line', false, 'and it folds once the pointer left');
   await tab.click(...(await middle('#agent .f-sign')));

@@ -120,7 +120,7 @@ export class Frames {
     const right = on('right');
     const left = phone ? shown.filter((w) => w.way !== 'right') : on('left');
     for (const w of shown) {
-      const wide = width(w.way === 'right' ? right.length : 1, w.wide, innerWidth, innerHeight);
+      const wide = width(w.way === 'right' ? right.length : 1, w.wide, innerWidth, innerHeight, w.own);
       w.el.style.width = `${wide}px`;
       w.el.classList.toggle('wide', wide > 300);
       w.el.classList.toggle('two', wide > 300 && !phone); // two columns

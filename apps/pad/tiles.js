@@ -37,12 +37,14 @@ export function asides(all) {
   return all.map((w, i) => i > 0 && (all[0].open || Boolean(w.open && w.aside)));
 }
 
-/** How wide one of `count` windows is: two have a row each and are wide, one alone and more than two are slim. */
-export function width(count, wide, across, height) {
+/** How wide one of `count` windows is: two have a row each and are wide, one alone and more than two are slim. `own` is the
+ * least width of one that needs more, until the person sizes it: folded too, so that its sign stays under the pointer that opens it. */
+export function width(count, wide, across, height, own = 0) {
   const m = measures(across, height);
   if (across <= PHONE) return across - m.edge - 2 * m.key - m.row - 1;
   const most = across - 2 * m.edge - m.row - m.key - 80; // beside the keys at the left too
-  return Math.min(wide ?? count === 2 ? WIDE : SLIM, most);
+  const least = wide === undefined || wide === null ? own : 0;
+  return Math.min(Math.max(least, wide ?? count === 2 ? WIDE : SLIM), most);
 }
 
 /**
