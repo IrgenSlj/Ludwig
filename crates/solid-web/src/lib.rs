@@ -144,6 +144,13 @@ pub extern "C" fn solid_pick(x: f64, y: f64) -> u32 {
     put(HOST.with(|h| h.borrow().pick(x, y)))
 }
 
+/// The line of sight under a point of the screen, and the place on a solid within `px` of it ([`Host::sight`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_sight(x: f64, y: f64, px: f64) -> u32 {
+    put(HOST.with(|h| h.borrow().sight(x, y, px)))
+}
+
 /// What the part at `i` of the report clashes with at one of its places, and the nearest of the others ([`Host::beside`]);
 /// its length.
 #[allow(unsafe_code)]

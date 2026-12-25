@@ -18,7 +18,7 @@ use ludwig_book::model::{
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Line;
 use ludwig_geometry::kernel::{
-    DisplayMesh, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
+    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
@@ -68,6 +68,8 @@ pub struct Measures {
 pub struct Shape {
     pub measures: Measures,
     pub mesh: Arc<DisplayMesh>,
+    /// The edges one sees, to the last digit: a click takes a place on them, and the mesh is rounded for the screen.
+    pub edges: Vec<EdgeInfo>,
     /// What each face may be, in the mesh's order. One is its name; none or several mean it has no single name.
     pub faces: Vec<Vec<Face>>,
     pub diagnostics: Vec<String>,
@@ -84,7 +86,16 @@ impl Shape {
             max: solid.bounds.max,
             verified: solid.validity.valid,
         };
-        Self { measures, mesh: solid.mesh, faces, diagnostics: solid.diagnostics, apart }
+        let mut shape =
+            Self { measures, mesh: solid.mesh, edges: Vec::new(), faces, diagnostics: solid.diagnostics, apart };
+        let edges = solid.edges.into_iter().enumerate();
+        shape.edges = edges.filter(|(i, _)| shape.seen(*i)).map(|(_, e)| e).collect();
+        shape
+    }
+
+    /// Whether the mesh's edge at `i` is one to see: where the halves of a round side join there is nothing.
+    pub fn seen(&self, i: usize) -> bool {
+        self.mesh.edge_faces.get(i).is_none_or(|[a, b]| !self.one_curve(*a as usize, *b as usize))
     }
 
     /// Whether two faces are parts of one: a circle is one curve of the figure and its side is made in halves.

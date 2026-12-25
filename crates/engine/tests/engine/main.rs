@@ -10,5 +10,6 @@ mod hatched;
 mod joined;
 mod linked;
 mod section;
+mod sight;
 mod turned;
 mod view;

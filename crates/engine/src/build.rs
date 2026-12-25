@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use ludwig_geometry::kernel::{
-    Bounds, Deflection, DisplayMesh, FaceSource, KernelAdapter, KernelError, KernelErrorCode, MassProps, ShapeKey,
-    Validity,
+    Bounds, Deflection, DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, KernelError, KernelErrorCode, MassProps,
+    ShapeKey, Validity,
 };
 
 use crate::naming;
@@ -22,6 +22,8 @@ pub(crate) struct Solid {
     pub mass: MassProps,
     pub bounds: Bounds,
     pub mesh: Arc<DisplayMesh>,
+    /// Its edges as the kernel has them, in the mesh's order.
+    pub edges: Vec<EdgeInfo>,
     /// What may have made each face, in the mesh's order; empty when the kernel cannot report its faces.
     pub faces: Vec<Vec<FaceSource>>,
     pub diagnostics: Vec<String>,
@@ -81,5 +83,6 @@ pub(crate) fn measure(
     let mass = kernel.mass(shape).map_err(kernel_error)?;
     let bounds = kernel.bounds(shape).map_err(kernel_error)?;
     let mesh = Arc::new(kernel.tessellate(shape, DISPLAY_DEFLECTION).map_err(kernel_error)?);
-    Ok(Solid { shape, validity: v, mass, bounds, mesh, faces: Vec::new(), diagnostics })
+    let edges = kernel.edges(shape).map_err(kernel_error)?;
+    Ok(Solid { shape, validity: v, mass, bounds, mesh, edges, faces: Vec::new(), diagnostics })
 }

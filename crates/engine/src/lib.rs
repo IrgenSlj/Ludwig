@@ -16,6 +16,7 @@ mod joined;
 mod naming;
 mod region;
 pub mod section;
+pub mod sight;
 pub mod solids;
 pub mod view;
 

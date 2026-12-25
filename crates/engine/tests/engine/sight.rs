@@ -1,0 +1,140 @@
+//! What a click in 3D takes: a corner, a middle, a centre or a place on an edge, to the last digit, and nothing hidden.
+
+use crate::linked::{Rig, add, frame, iid, p, pid, rectangle};
+use ludwig_book::edit::Edit;
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{Definition, How};
+use ludwig_engine::sight::{Catch, Caught};
+use ludwig_engine::view::{From, View};
+use ludwig_geometry::DVec3;
+use ludwig_math::tol::Tol;
+use ludwig_plane::curve::Circle;
+use ludwig_plane::path::Path;
+
+const SIZE: [f64; 2] = [800.0, 600.0];
+/// How far from the pointer a place is taken, px.
+const REACH: f64 = 10.0;
+
+fn from(r: &Rig, at: From) -> View {
+    let mut view = View::new(SIZE[0], SIZE[1]);
+    view.stand(at, r.solids.parts());
+    view
+}
+
+/// What is caught this many px beside where a place shows.
+fn beside(r: &Rig, view: &View, place: DVec3, [dx, dy]: [f64; 2]) -> Option<Caught> {
+    let [x, y] = view.screen(place);
+    view.caught(r.solids.parts(), [x + dx, y + dy], REACH)
+}
+
+/// A post of 200 by 200 and 3000 high, and a round one of radius 150 beside it.
+fn posts() -> Rig {
+    let mut r = Rig::new();
+    let def = |id: &str, name: &str| Definition {
+        name: name.into(),
+        outline: iid(id),
+        holes: vec![],
+        how: How::Depth(3000.0),
+        places: vec![Frame::plan(Default::default())].into(),
+        ..frame()
+    };
+    let round = Circle::new(p(1000.0, 100.0), 150.0, Tol::RESOLUTION).unwrap();
+    let round = Path::from_circle(round, Tol::RESOLUTION).unwrap();
+    r.edit(vec![
+        Edit::DeletePart { id: pid("frame") },
+        add("square", rectangle(p(0.0, 0.0), p(200.0, 200.0))),
+        add("round", round),
+        Edit::AddPart { id: pid("square"), def: def("square", "Square") },
+        Edit::AddPart { id: pid("round"), def: def("round", "Round") },
+    ]);
+    r
+}
+
+#[test]
+fn a_corner_near_the_pointer_is_caught_to_the_last_digit() {
+    let r = Rig::new();
+    let corner = DVec3::new(2550.0, 0.0, 90.0);
+    for at in [From::Axonometric, From::Perspective, From::Top] {
+        let caught = beside(&r, &from(&r, at), corner, [3.0, -2.0]);
+        assert_eq!(caught, Some(Caught { what: Catch::Corner, at: corner }), "{at:?}");
+    }
+    let far = beside(&r, &from(&r, From::Top), DVec3::new(1275.0, 725.0, 90.0), [0.0, 0.0]);
+    assert_eq!(far, None, "between two frames there is nothing in reach");
+}
+
+#[test]
+fn what_a_solid_hides_is_not_caught() {
+    let r = posts();
+    let mut view = from(&r, From::Axonometric);
+    // The eye is at the front left and above: the foot at the back right is behind the post.
+    let hidden = DVec3::new(200.0, 200.0, 0.0);
+    view.zoom(view.screen(hidden), 4.0);
+    assert_eq!(beside(&r, &view, hidden, [0.0, 0.0]), None);
+    let seen = DVec3::new(0.0, 0.0, 0.0);
+    assert_eq!(beside(&r, &view, seen, [1.0, 1.0]).map(|c| c.at), Some(seen));
+}
+
+#[test]
+fn from_straight_above_the_head_of_a_post_is_meant_and_not_its_foot() {
+    let r = posts();
+    for (x, y) in [(0.0, 0.0), (200.0, 0.0), (200.0, 200.0), (0.0, 200.0)] {
+        let head = DVec3::new(x, y, 3000.0);
+        assert_eq!(beside(&r, &from(&r, From::Top), head, [0.0, 0.0]).map(|c| c.at), Some(head));
+    }
+}
+
+#[test]
+fn a_middle_and_a_centre_are_places_and_a_round_rim_has_no_corner() {
+    let r = posts();
+    let mut view = from(&r, From::Axonometric);
+    let head = DVec3::new(1000.0, 100.0, 3000.0);
+    view.zoom(view.screen(head), 6.0);
+    assert_eq!(beside(&r, &view, head, [2.0, 2.0]), Some(Caught { what: Catch::Centre, at: head }));
+    // Where the halves of the rim meet nothing is to be seen, so it is a place on the edge as any other.
+    for (x, y) in [(850.0, 100.0), (1150.0, 100.0), (1000.0, -50.0), (1000.0, 250.0)] {
+        let on = beside(&r, &view, DVec3::new(x, y, 3000.0), [0.0, 0.0]).unwrap();
+        assert_eq!(on.what, Catch::Edge);
+        assert!(on.at.distance(DVec3::new(x, y, 3000.0)) < 1e-3, "{on:?}");
+    }
+    let mut view = from(&r, From::Axonometric);
+    let middle = DVec3::new(100.0, 0.0, 3000.0);
+    view.zoom(view.screen(middle), 6.0);
+    assert_eq!(beside(&r, &view, middle, [2.0, 1.0]), Some(Caught { what: Catch::Middle, at: middle }));
+}
+
+#[test]
+fn with_no_corner_in_reach_the_nearest_place_on_the_edge_is_taken() {
+    let r = posts();
+    for at in [From::Axonometric, From::Perspective] {
+        let view = from(&r, at);
+        // A fifth up the upright edge nearest the eye.
+        let place = DVec3::new(0.0, 0.0, 600.0);
+        let [x, y] = view.screen(place);
+        let caught = beside(&r, &view, place, [4.0, 0.0]).unwrap();
+        assert_eq!((caught.what, caught.at.x, caught.at.y), (Catch::Edge, 0.0, 0.0), "{at:?}");
+        let [cx, cy] = view.screen(caught.at);
+        // Square to the edge as it shows: no farther than the pointer was moved, and no nearer place on it.
+        let far = |z: f64| {
+            let [ex, ey] = view.screen(DVec3::new(0.0, 0.0, z));
+            (ex - x - 4.0).hypot(ey - y)
+        };
+        assert!((cx - x - 4.0).hypot(cy - y) <= 4.0 + 1e-9);
+        assert!(far(caught.at.z) <= far(caught.at.z - 5.0) && far(caught.at.z) <= far(caught.at.z + 5.0), "{at:?}");
+    }
+}
+
+#[test]
+fn every_point_of_a_line_of_sight_shows_where_it_was_asked() {
+    let r = posts();
+    for at in From::ALL {
+        let view = from(&r, at);
+        let sight = view.sight([250.0, 410.0]);
+        assert_eq!(sight.away.is_some(), matches!(at, From::Perspective | From::EyeLevel));
+        assert!((sight.eye.length() - 1.0).abs() < 1e-12);
+        for along in [-5000.0, 0.0, 700.0] {
+            let [x, y] = view.screen(sight.through + sight.eye * along);
+            assert!((x - 250.0).abs() < 1e-6 && (y - 410.0).abs() < 1e-6, "{at:?}: {x} {y}");
+        }
+        assert!((sight.mm_per_px * view.px_per_mm() - 1.0).abs() < 1e-12);
+    }
+}

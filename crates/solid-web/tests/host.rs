@@ -138,6 +138,30 @@ fn the_mesh_is_whole_and_its_corners_carry_their_normals() {
     assert!(bytes[from..from + indices * 4].chunks(4).all(|b| index(b) < corners));
 }
 
+/// A command in hand asks what a click would take: a corner to the last digit when one is near, else only the line of sight.
+#[test]
+fn a_point_of_the_screen_gives_its_line_of_sight_and_the_corner_near_it() {
+    let (mut host, _) = opened();
+    // The plan as it is drawn: a px is as much of the model everywhere, and the eye stands nowhere.
+    host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
+    host.turn(Move::Fit);
+    let ask = |x: f64, y: f64, px: f64| serde_json::from_str::<Value>(&host.sight(x, y, px)).unwrap();
+    let free = ask(400.0, 5.0, 8.0);
+    assert_eq!((&free["away"], &free["caught"], &free["at"]), (&Value::Null, &Value::Null, &Value::Null));
+    assert_eq!(free["eye"], json!([0.0, 0.0, 1.0]));
+    let (scale, from) = (free["mm_per_px"].as_f64().unwrap(), free["through"].clone());
+    let of = |v: &Value, k: usize| v[k].as_f64().unwrap();
+    // Where the first frame's far left corner shows, two px beside it: the head of the frame, 90 up, and not its foot.
+    let (x, y) = (400.0 - of(&from, 0) / scale, 5.0 + (of(&from, 1) - 1450.0) / scale);
+    let near = ask(x + 1.5, y + 1.5, 8.0);
+    assert_eq!((&near["caught"], &near["at"]), (&json!("corner"), &json!([0.0, 1450.0, 90.0])));
+    assert_eq!(ask(x + 1.5, y + 1.5, 1.0)["caught"], Value::Null, "farther than asked");
+    // In perspective the eye stands somewhere.
+    host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
+    let there: Value = serde_json::from_str(&host.sight(400.0, 300.0, 8.0)).unwrap();
+    assert!(there["away"].as_f64().unwrap() > 1000.0, "{there}");
+}
+
 #[test]
 fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let (mut host, _) = opened();

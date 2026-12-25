@@ -34,7 +34,7 @@ const REACH: f64 = 7.0 / 6.0;
 /// In perspective nothing nearer the eye than this share of its way to the middle is painted or picked.
 const NEAR: f64 = 0.01;
 
-type Parts = [(PartId, Result<Placed, Refusal>)];
+pub(crate) type Parts = [(PartId, Result<Placed, Refusal>)];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
@@ -112,6 +112,18 @@ pub struct Pick {
     pub face: usize,
     /// Where on it, in the model.
     pub at: DVec3,
+}
+
+/// The points of the model under one point of the screen: from `through`, towards the eye.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sight {
+    pub through: DVec3,
+    /// The way to the eye, one long.
+    pub eye: DVec3,
+    /// How far from `through` the eye stands, mm; in a parallel view it is nowhere.
+    pub away: Option<f64>,
+    /// How much of the model a px shows at `through`, mm. Nearer the eye it is less, by the way that is left.
+    pub mm_per_px: f64,
 }
 
 impl View {
@@ -280,6 +292,34 @@ impl View {
         [self.size[0] / 2.0 + right.dot(d) * scale, self.size[1] / 2.0 - up.dot(d) * scale]
     }
 
+    /// How far off a point lies: 1 at the middle, 0 at the eye, less behind it. In a parallel view all are 1 off.
+    pub(crate) fn how_far(&self, p: DVec3) -> f64 {
+        self.off(self.axes().eye.dot(p - self.middle))
+    }
+
+    /// Whether a point is one the view shows: in perspective, before the eye.
+    pub(crate) fn in_front(&self, p: DVec3) -> bool {
+        self.how_far(p) > NEAR
+    }
+
+    /// Whether a solid that stands there may show within `px` of a point of the screen: by its box.
+    pub(crate) fn near(&self, shape: &Shape, stands: &Placement, at: [f64; 2], px: f64) -> bool {
+        let corners = corners(shape).map(|c| stands.transform_point(c));
+        if !corners.iter().all(|c| self.in_front(*c)) {
+            return true;
+        }
+        let shown = corners.map(|c| self.screen(c));
+        (0..2).all(|k| shown.iter().any(|s| s[k] >= at[k] - px) && shown.iter().any(|s| s[k] <= at[k] + px))
+    }
+
+    /// The points of the model that show at `at`.
+    pub fn sight(&self, at: [f64; 2]) -> Sight {
+        let (eye, through) = (self.axes().eye, self.through(at));
+        let to = self.away().map(|away| self.middle + eye * away - through);
+        let mm_per_px = self.px_per_mm.recip();
+        Sight { through, eye: to.map_or(eye, DVec3::normalize), away: to.map(DVec3::length), mm_per_px }
+    }
+
     /// For each part, in order, what to paint each of its places with; none for a part with no solid.
     pub fn looks(&self, parts: &Parts) -> Vec<Vec<Look>> {
         let (eye, rows) = (self.axes().eye, self.rows(parts));
@@ -357,15 +397,9 @@ impl View {
 
     /// The nearest face under a point of the screen.
     pub fn pick(&self, parts: &Parts, at: [f64; 2]) -> Option<Pick> {
-        let (axes, through) = (self.axes(), self.through(at));
-        // From the point of the middle's plane to the eye, and how far a face on the way may lie.
-        let (eye, reach) = match self.away() {
-            Some(away) => {
-                let to = self.middle + axes.eye * away - through;
-                (to.normalize(), to.length() * (1.0 - NEAR))
-            }
-            None => (axes.eye, f64::INFINITY),
-        };
+        let Sight { through, eye, away, .. } = self.sight(at);
+        // How far a face on the way to the eye may lie.
+        let reach = away.map_or(f64::INFINITY, |away| away * (1.0 - NEAR));
         let mut best: Option<(f64, Pick)> = None;
         for (id, placed) in parts.iter().filter_map(|(id, made)| Some((id, made.as_ref().ok()?))) {
             for Stood { id: place, at: stands, .. } in &placed.places {
@@ -410,15 +444,16 @@ impl Line {
     }
 }
 
+/// The corners of a solid's box, in its own coordinates.
+fn corners(shape: &Shape) -> [DVec3; 8] {
+    let (min, max) = (shape.measures.min, shape.measures.max);
+    std::array::from_fn(|i| DVec3::from_array(std::array::from_fn(|k| if i >> k & 1 == 0 { min[k] } else { max[k] })))
+}
+
 /// The least and greatest of each coordinate over the corners of every placed solid's box, as `of` gives them.
 fn extent(parts: &Parts, of: impl Fn(DVec3) -> DVec3) -> Option<[DVec3; 2]> {
     let placed = parts.iter().filter_map(|(_, made)| made.as_ref().ok());
-    let corners = placed.flat_map(|p| {
-        let (min, max) = (p.shape.measures.min, p.shape.measures.max);
-        let corner =
-            move |i: usize| DVec3::from_array(std::array::from_fn(|k| if i >> k & 1 == 0 { min[k] } else { max[k] }));
-        p.places.iter().flat_map(move |s| (0..8).map(move |i| s.at.transform_point(corner(i))))
-    });
+    let corners = placed.flat_map(|p| p.places.iter().flat_map(|s| corners(&p.shape).map(|c| s.at.transform_point(c))));
     corners.map(of).map(|p| [p, p]).reduce(|[a, b], [c, d]| [a.min(c), b.max(d)])
 }
 

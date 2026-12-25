@@ -9,6 +9,7 @@ use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
+use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
@@ -201,9 +202,7 @@ impl Host {
     pub fn mesh(&self, i: usize) -> Vec<u8> {
         let Some((_, Ok(Placed { shape, .. }))) = self.solids.parts().get(i) else { return Vec::new() };
         let mesh = &shape.mesh;
-        // Where the halves of a round side join nothing is to be seen.
-        let shown = |e: &usize| mesh.edge_faces.get(*e).is_none_or(|[a, b]| !shape.one_curve(*a as usize, *b as usize));
-        let edges = (0..mesh.edges.len()).filter(shown).map(|e| &mesh.edges[e]);
+        let edges = (0..mesh.edges.len()).filter(|e| shape.seen(*e)).map(|e| &mesh.edges[e]);
         let lines: Vec<[f32; 3]> = edges.flat_map(|e| e.windows(2).flatten().copied()).collect();
         let counts = [mesh.positions.len(), mesh.triangles.len() * 3, lines.len()].map(|n| n as u32);
         let corners = mesh.positions.iter().zip(&mesh.normals).flat_map(|(p, n)| p.iter().chain(n));
@@ -274,6 +273,13 @@ impl Host {
         let start = |face: usize| mesh.face_starts.get(face).map_or(mesh.triangles.len(), |t| *t as usize) * 3;
         let (from, to) = (start(first), start(last + 1));
         json::to_string(&Picked { host: self, part: &pick.part, place: pick.place, from, to, faces })
+    }
+
+    /// What a command in hand is told of a point of the screen, as JSON: the line of sight there, and the place on a solid no more
+    /// than `px` from it.
+    pub fn sight(&self, x: f64, y: f64, px: f64) -> String {
+        let caught = self.view().caught(self.solids.parts(), [x, y], px);
+        json::to_string(&Aimed { sight: self.view().sight([x, y]), caught })
     }
 
     /// What the part at `i` stands beside at one of its places, as a JSON list; empty when it has no solid.
@@ -395,6 +401,28 @@ impl ToJson for Row<'_> {
             Err(why) => {
                 o.field("refused", &why.code).field("why", &why.detail);
             }
+        }
+    }
+}
+
+struct Aimed {
+    sight: ludwig_engine::view::Sight,
+    caught: Option<Caught>,
+}
+
+impl ToJson for Aimed {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("through", &self.sight.through.to_array()).field("eye", &self.sight.eye.to_array());
+        o.field("away", &self.sight.away).field("mm_per_px", &self.sight.mm_per_px);
+        if let Some(Caught { what, at }) = self.caught {
+            let what = match what {
+                Catch::Corner => "corner",
+                Catch::Middle => "middle",
+                Catch::Centre => "centre",
+                Catch::Edge => "edge",
+            };
+            o.field("caught", &what).field("at", &at.to_array());
         }
     }
 }
