@@ -500,3 +500,60 @@ fn a_finger_that_picks_solids_has_a_key_for_enter() {
     r.cmd(&format!(r#"{{"do":"part","part":"{post}","place":2,"touch":false}}"#));
     assert!(r.pad.chrome().talk.taps.is_empty(), "a mouse has the keyboard beside it");
 }
+
+/// A tap in the front view, which looks along y, or in the one from the right, which looks along x; near a corner or in the free.
+fn level(r: &mut Rig, eye: [f64; 3], [x, y, z]: [f64; 3], caught: bool) {
+    let at = if caught { format!(r#","at":[{x},{y},{z}]"#) } else { String::new() };
+    r.cmd(&format!(
+        r#"{{"do":"sight","through":[{x},{y},{z}],"eye":[{},{},{}],"mm_per_px":2{at},"take":true}}"#,
+        eye[0], eye[1], eye[2]
+    ));
+}
+
+const FRONT: [f64; 3] = [0.0, -1.0, 0.0];
+const RIGHT: [f64; 3] = [1.0, 0.0, 0.0];
+
+#[test]
+fn from_the_front_or_the_side_it_moves_in_the_plane_of_the_view() {
+    let mut r = posts();
+    run(&mut r, "move");
+    take(&mut r, 1);
+    level(&mut r, FRONT, [1000.0, 0.0, 0.0], true);
+    // In the free, far in front of the post: it goes right and up, and stays as deep as it was.
+    level(&mut r, FRONT, [1300.0, -4000.0, 700.0], false);
+    assert_eq!(stands(&r)[1], [1300, 0, 700], "{}", notice(&mut r));
+    r.cmd(r#"{"do":"undo"}"#);
+    // To a corner that stands deeper: beside it, and no deeper itself.
+    run(&mut r, "move");
+    take(&mut r, 1);
+    level(&mut r, RIGHT, [1000.0, 0.0, 0.0], true);
+    level(&mut r, RIGHT, [2000.0, 250.0, 2500.0], true);
+    assert_eq!(stands(&r)[1], [1000, 250, 2500], "{}", notice(&mut r));
+    r.cmd(r#"{"do":"undo"}"#);
+    // Held in the free as well: only the way between the two places counts.
+    run(&mut r, "copy");
+    take(&mut r, 0);
+    level(&mut r, FRONT, [5000.0, -4000.0, 100.0], false);
+    level(&mut r, FRONT, [5000.0, -4000.0, 600.0], false);
+    assert_eq!(stands(&r).last(), Some(&[0, 0, 500]), "{}", notice(&mut r));
+}
+
+#[test]
+fn what_lies_in_the_figure_is_not_turned_from_its_edge() {
+    let mut r = posts();
+    run(&mut r, "rotate");
+    take(&mut r, 1);
+    level(&mut r, FRONT, [1300.0, -4000.0, 700.0], false);
+    assert!(notice(&mut r).contains("from its edge"), "{}", notice(&mut r));
+}
+
+#[test]
+fn a_line_that_points_at_the_eye_holds_no_place() {
+    let mut r = posts();
+    run(&mut r, "move");
+    take(&mut r, 1);
+    corner(&mut r, [1000.0, 0.0, 0.0]);
+    run(&mut r, "lock_axis");
+    level(&mut r, [0.0, 0.0, 1.0], [1300.0, 200.0, 0.0], false);
+    assert!(notice(&mut r).contains("points at you"), "{}", notice(&mut r));
+}

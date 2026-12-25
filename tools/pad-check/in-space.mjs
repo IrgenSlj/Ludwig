@@ -208,6 +208,19 @@ try {
   await tab.key('Escape');
   await on(tab, () => window.pad.solids.unpick());
 
+  // From the front, a place aside goes right and up, and no deeper.
+  const from = (place) => window.pad.solids.go(window.pad.solids.eye, place);
+  await on(tab, from, 1);
+  await take('move', 1);
+  await at([2000, 0, 0]);
+  const [u, v] = await on(tab, corner, [2000, 0, 0]);
+  await tab.click(u + 120, v - 200);
+  const went = await until(tab, stands, (t) => /^0,0,0 2\d\d\d,0,[1-9]\d* 4000,0,0 6000,0,0$/.test(t), 'in space: from the front a post moves in the plane of the view');
+  check(went !== null, `in space: ${went}`);
+  await on(tab, send, { do: 'undo' });
+  await on(tab, from, 4);
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+
   await on(tab, send, { do: 'run', id: 'bar' });
   await at([0, 0, 3000]);
   await at([2000, 0, 3000]);

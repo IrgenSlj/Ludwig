@@ -15,6 +15,7 @@ use ludwig_math::tol::in_plane;
 use ludwig_ops::REST;
 
 const EDGE_ON: &str = "The figure is seen from its edge here: look from higher up, or pick a corner of a solid.";
+const AT_YOU: &str = "The line it is held to points at you here: turn the view, or type how far.";
 const NO_FIGURE: &str = "Open a figure of the building first: what is picked in 3D lies on it.";
 
 /// Below this the figure is seen too much from its edge for a place on it to be meant: the sine of three degrees.
@@ -63,6 +64,19 @@ pub(super) struct Deep {
     pub(super) scale: f64,
 }
 
+/// What a place is asked for with.
+struct Asked<'a> {
+    frame: &'a Frame,
+    /// How high over the figure a place in the free lies.
+    high: f64,
+    /// The place before it, in the figure.
+    before: Option<Point2>,
+    /// The line it is held to ([`Pad::held_line`]).
+    held: Option<(Point2, [f64; 3])>,
+    /// Whether the tool takes places that are not in the figure.
+    rises: bool,
+}
+
 impl Sighted {
     /// The place of the line through `from` along `way`, one long, that is beside the corner it is near, or nearest to the line of
     /// sight; none where the eye looks along it.
@@ -76,12 +90,17 @@ impl Sighted {
     }
 
     /// Where it is on the figure in this plane: the corner it is near, or where the line of sight comes through the plane `high`
-    /// over the figure's own.
-    fn on(&self, frame: &Frame, high: f64, held: Option<(Point2, [f64; 3])>) -> Option<Deep> {
+    /// over the figure's own. From the front or the side, where that plane is a line, it is as deep as the place before.
+    fn on(&self, &Asked { frame, high, before, held, rises }: &Asked) -> Option<Deep> {
         let Frame::Plane { origin, u, v } = *frame else { return None };
         let up = u.cross(v);
+        let level = rises && self.away.is_none() && self.eye.dot(up).abs() < FLAT;
         let place = if let Some((base, way)) = held {
             self.along(origin + u * base.x + v * base.y + up * high, u * way[0] + v * way[1] + up * way[2])
+        } else if level && (before.is_some() || self.at.is_none()) {
+            let from = before.map_or(origin, |b| origin + u * b.x + v * b.y);
+            let seen = self.at.unwrap_or(self.through);
+            Some(seen + self.eye * (from - seen).dot(self.eye))
         } else {
             self.at
         }
@@ -145,11 +164,12 @@ impl Pad {
             _ => return,
         };
         // What is dragged or drawn on goes on at the height of the place before.
-        let level = if self.tool.busy() { self.places.level() } else { 0.0 };
+        let high = if self.tool.busy() { self.places.level() } else { 0.0 };
+        let before = self.base().filter(|_| self.tool.busy());
         let held = self.held_line();
-        let Some(deep) = by.on(&frame, level, held) else {
+        let Some(deep) = by.on(&Asked { frame: &frame, high, before, held, rises: self.tool.locks() }) else {
             if by.take {
-                self.refuse(EDGE_ON.into());
+                self.refuse(if held.is_some() { AT_YOU } else { EDGE_ON }.into());
             }
             return;
         };
