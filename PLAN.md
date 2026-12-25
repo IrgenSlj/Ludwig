@@ -13,7 +13,8 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: A2**, each command does its whole job: first the list, tried. The order since V220 is A, B, C below; the rows after them wait. The faults
+- **Next step: A2**, each command does its whole job: the list is tried, and its first three faults are mended (V225). Then the layer
+  commands (A3, V222), before the rest of A2; a post moved in 3D shows in the plan where it stands (V224). The order since V220 is A, B, C below; the rows after them wait. The faults
   X21 and X22, which can turn a full check red by chance, go between. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
