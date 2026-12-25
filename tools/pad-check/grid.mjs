@@ -67,7 +67,9 @@ const pieces = async (tab) => {
 /** The foot of its window: longer, hidden and shown, and deleted after a yes alone (V241). */
 const foot = async (tab) => {
   const press = async (text) => {
-    const at = await on(tab, (text) => {
+    // The book changes before the window is drawn anew: a key pressed in between is gone before it is let go.
+    const at = await on(tab, async (text) => {
+      for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
       const key = [...document.querySelectorAll('#properties .tail button')].find((b) => b.textContent === text);
       const { left, top, width, height } = key?.getBoundingClientRect() ?? {};
       return key && [left + width / 2, top + height / 2];
