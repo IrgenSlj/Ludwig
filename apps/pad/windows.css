@@ -76,7 +76,7 @@ body.has-line #ai-key{--n:1}
 .f-rows>*{flex:none}
 .framed.sized .f-rows{flex:1}
 .f-sign{flex:none;padding:0 6px!important;font-weight:700}
-:is([data-ground=blueprint],[data-ground=blackboard]) :is(.f-sign,.f-head .ib,.f-foot .ib,.say) svg{filter:invert(1) hue-rotate(180deg)}
+:is([data-ground=blueprint],[data-ground=blackboard]) :is(.f-sign,.f-head .ib,.f-foot .ib,.say,.plus,.forgets,.search,.talks-key[aria-pressed=false]) svg{filter:invert(1) hue-rotate(180deg)}
 .f-sign svg.fit{width:26px;height:26px;margin:0 -3px}
 .f-last{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;height:100%}
 .f-last>*{flex:none}
@@ -121,7 +121,6 @@ body.has-line #ai-key{--n:1}
   .f-rows{padding:0 14px 8px}
   .f-edge{display:none!important}
   #agent summary{min-height:44px;line-height:44px;font-size:14px}
-  #agent .say{padding:0 8px}
   #sift .step{height:44px}
   #sift .step+.step::before{height:23px}
   #sift .away{width:34px;height:34px}
@@ -139,26 +138,58 @@ body.has-line #ai-key{--n:1}
 #agent .note b{display:block;margin-bottom:6px;font-weight:400}
 #agent .who .row{gap:4px}
 #agent .who select{margin-top:6px;max-width:100%}
-#agent .talk{display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;border-top:1px solid color-mix(in srgb,var(--win-ink) 20%,transparent);padding-top:6px;-webkit-user-select:text;user-select:text}
-#agent .talk:not(:has(>:not([hidden],:empty))){display:none}
+#agent .talk:not([hidden]){display:flex;flex-direction:column;gap:8px;flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;padding-top:2px;-webkit-user-select:text;user-select:text}
+#agent .talk:not(:has(>:not([hidden],:empty,.off))),#agent .off{display:none}
 #agent.sized .talk{flex:1}
 #agent .talk>*{flex:none}
 #agent .talk p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
-#agent .log:not([hidden],:empty){display:flex;flex-direction:column;gap:8px}
-#agent .log p:not(.typed){padding-right:18px}
+#agent .log:not(:empty,.off){display:flex;flex-direction:column;gap:8px}
+#agent :is(.log p:not(.typed),.waits){padding-right:18px}
 #agent .log .typed{align-self:flex-end;margin-left:36px;padding:5px 10px;border-radius:var(--radius-window);color:var(--pad-ink);background:color-mix(in srgb,var(--pill) 92%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pad-ink) 30%,transparent)}
-#agent .log .waits{color:var(--win-quiet)}
+#agent .waits{color:var(--win-quiet)}
 #agent .proposal{--win-ink:var(--pad-ink);padding:8px 10px 8px 15px;border-radius:var(--radius-window);color:var(--pad-ink);background:color-mix(in srgb,var(--pill) 92%,transparent);box-shadow:inset 0 0 0 1px var(--pad-ink),inset 4px 0 0 var(--ochre-pencil)}
 #agent .proposal b{display:block}
 #agent .proposal .row{gap:4px;margin-top:8px}
 #agent summary{min-height:26px;line-height:26px;cursor:pointer;color:var(--win-quiet);font-size:12px}
-#agent ul{margin:0;padding:0;list-style:none}
-#agent li{padding:3px 0;overflow-wrap:anywhere}
+#agent details[open]>.log{margin-top:4px}
+/* A tab for each of the last talks (talkview.js), the open one one piece with the talk under it. */
+#agent .tabs{display:flex;align-items:flex-end;padding:0 8px;box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--win-ink) 30%,transparent);overflow-x:auto;scrollbar-width:none}
+#agent .tabs[hidden]{display:none}
+#agent .tab{flex:0 1 auto;min-width:72px;height:28px;min-height:0;padding:0 9px;border-radius:5px 5px 0 0;justify-content:flex-start}
+#agent .tab span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#agent .tab[aria-selected=true]{flex-shrink:.4;font-weight:700;box-shadow:inset 1px 1px 0 var(--win-ink),inset -1px 0 0 var(--win-ink),inset 0 -2.5px 0 var(--win-ink)}
+#agent .plus{flex:none;height:28px;min-height:0;padding:0 8px}
+#agent .tabs input{flex:1;min-width:72px;height:26px;font:inherit}
+/* All of them, in place of the talk, and what a search finds. */
+#agent .list:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:0 1 auto}
+#agent .search{display:flex;align-items:center;gap:6px;flex:none}
+#agent .search input{flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;box-shadow:0 1px 0 color-mix(in srgb,var(--win-ink) 62%,transparent);font:inherit;color:inherit}
+#agent .search input:focus{box-shadow:0 2px 0 var(--pad-focus)}
+#agent .found{overflow:auto;min-height:0;scrollbar-width:thin;margin:4px -12px 0;padding:0 4px}
+#agent .talk-row{display:flex;align-items:center}
+#agent .goes{flex:1;min-width:0;height:auto;min-height:42px;padding:4px 8px;display:block;text-align:left;line-height:17px}
+#agent .goes :is(b,span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#agent .goes span{font-size:12px;color:var(--win-quiet)}
+#agent mark{color:var(--pad-ink);background:#EACB6B;font-weight:600}
+#agent .forgets{flex:none;padding:0 6px;opacity:0}
+#agent :is(.talk-row:hover,.talk-row:focus-within) .forgets{opacity:1}
+#agent .asks-first{display:block;padding:6px 8px}
+#agent .asks-first p{margin:0 0 6px}
+#agent .talks-key{padding:0 4px}
+body:not([data-ground=blueprint],[data-ground=blackboard]) #agent .talks-key[aria-pressed=true] svg{filter:brightness(0) invert(1)}
+@media (max-width:640px){
+  #agent :is(.say,.talks-key){padding:0 8px}
+  #agent :is(.tab,.tab[aria-selected=true],.plus){height:44px;flex-shrink:0;max-width:60%}
+  #agent .goes{min-height:48px}
+  #agent .goes span{font-size:14px}
+  #agent .forgets{opacity:1;min-width:44px}
+}
+@media (hover:none){#agent .forgets{opacity:1}}
 /* Its foot: the field on a line, blue while one types, or the short question of the folded window. */
 #agent :is(.write,.question){display:flex;align-items:center;gap:4px;flex:1;min-width:0}
 #agent .write textarea{flex:1;min-width:0;height:var(--button);padding:3px 0;border:0;border-radius:0;outline:0;background:none;box-shadow:0 1px 0 color-mix(in srgb,var(--win-ink) 62%,transparent);font:inherit;color:inherit;resize:none;scrollbar-width:none}
 #agent .write textarea:focus{box-shadow:0 2px 0 var(--pad-focus)}
-#agent .write textarea::placeholder{color:var(--win-quiet);opacity:1}
+#agent :is(.write textarea,.search input)::placeholder{color:var(--win-quiet);opacity:1}
 #agent .write textarea:disabled{box-shadow:none}
 #agent .say{padding:0 4px}
 #agent.asks-you:not(.open) .write,#agent:is(.open,:not(.asks-you)) .question{display:none}

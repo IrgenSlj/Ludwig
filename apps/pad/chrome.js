@@ -5,6 +5,7 @@
 // settings, and presenting hides them all. Every key sends a command; nothing here decides.
 
 import { Agent } from './agent.js';
+import { PART as TALKS, TYPE as TALKS_TYPE } from './talks.js';
 import { Properties } from './properties.js';
 import { Fits } from './fits.js';
 import { GridWindow } from './gridwindow.js';
@@ -95,7 +96,18 @@ export class Chrome {
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });
     this.writer = new Writer($('#note'), send);
     const side = new Frames(() => this.folded());
-    this.agent = new Agent($('#agent'), side, send);
+    const { mies } = this.file;
+    this.agent = new Agent($('#agent'), side, send, (text) => {
+      mies.put(TALKS, TALKS_TYPE, text).catch(() => toast('This browser does not keep the talk: save the project as a file'));
+      on.beyond();
+    });
+    // The talks of a book come with it.
+    mies.came = async () => {
+      const { beside } = mies;
+      const text = await mies.text(TALKS);
+      if (mies.beside === beside) this.agent.reads(text);
+    };
+    mies.came();
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
     if (on.ludwig) {
       this.sift = new Sift(side, send);

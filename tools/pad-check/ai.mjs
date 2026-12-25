@@ -8,10 +8,15 @@ let book = '';
 const waiting = [];
 const talks = [];
 let stops = 0;
+let saved = null; // the file as the page wrote it last
 const json = (a, body) => a.writeHead(200).end(JSON.stringify(body));
 /** A program on this computer that opened the page: it gives the drawing, takes it back, and has no question. */
 const host = (name, q, a) => {
-  if (name === 'page/book') return a.writeHead(200).end(q.method === 'GET' ? book : '{}'), true;
+  if (name === 'page/book') {
+    const sent = [];
+    q.on('data', (part) => sent.push(part)).on('end', () => (q.method === 'POST' && (saved = Buffer.concat(sent)), a.writeHead(200).end(q.method === 'GET' ? book : '{}')));
+    return true;
+  }
   if (name === 'page/next') return waiting.push(a), true;
   if (name === 'page/models') return json(a, { models: ['small', 'large'] }), true;
   if (name === 'page/stop') return stops++, json(a, {}), true;
@@ -149,7 +154,7 @@ try {
     const p = document.querySelector('#agent');
     return {
       models: [...p.querySelectorAll('option')].map((o) => o.value).join(), model: p.querySelector('select')?.value, key: p.querySelector('.say').title,
-      said: [...p.querySelectorAll('.log p')].map((l) => `${l.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
+      works: !p.querySelector('.waits').hidden, said: [...p.querySelectorAll('.log p')].map((l) => `${l.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
     };
   };
   await choose(other, 'Local model');
@@ -165,9 +170,9 @@ try {
   const enter = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   await on(other, enter);
   let t = await until(other, talk, (t) => t.key === 'Stop', 'sent, it can be stopped');
-  check(t.said[0] === 'typed: a wall' && t.said[1].startsWith('waits:'), `what was typed stands: ${t.said}`);
+  check(t.said.join() === 'typed: a wall' && t.works, `what was typed stands: ${t.said}`);
   for (let i = 0; i < 100 && !talks.length; i++) await wait(20);
-  check(talks[0]?.model === 'large' && talks[0].text === 'a wall' && talks[0].page, `the program hears it: ${talks[0]?.text}`);
+  check(talks[0]?.model === 'large' && talks[0].text === 'a wall' && talks[0].page && !talks[0].before.length, `the program hears it: ${talks[0]?.text}`);
   // Its proposal stands under what was said, and the caret stays.
   await on(other, () => {
     const ask = (q) => JSON.parse(window.pad.answer(JSON.stringify(q)));
@@ -178,19 +183,106 @@ try {
   check(t.caret === 'TEXTAREA' && (await on(other, look)).tab === 'Local model', `the caret and the tab stay: ${t.caret}`);
   await shoot(other, 'chat');
   await on(other, () => document.querySelector('#agent .proposal .yes').click());
+  await until(other, talk, (t) => t.said.length === 2, 'the step stands in the talk');
   json(talks[0].a, { outcome: 'answered', text: 'Drawn <b>.' });
   t = await until(other, talk, (t) => t.key === 'Send', 'its answer comes');
-  check(t.said[1] === 'said: Drawn <b>.', `as text: ${t.said[1]}`);
+  check(/^step: Done\. Line on /.test(t.said[1]) && t.said[2] === 'said: Drawn <b>.' && !t.works, `after its step, as text: ${t.said}`);
   await other.type('and');
   await on(other, enter);
   await until(other, talk, (t) => t.key === 'Stop', 'another');
   for (let i = 0; i < 100 && talks.length < 2; i++) await wait(20);
+  check(JSON.stringify(talks[1]?.before) === '[{"text":"a wall","answer":"Drawn <b>.","read":false}]', `what was said goes along: ${JSON.stringify(talks[1]?.before)}`);
   await on(other, () => document.querySelector('#agent .say').click());
   for (let i = 0; i < 100 && !stops; i++) await wait(20);
   check(stops === 1, 'Stop tells the program');
   json(talks[1].a, { outcome: 'cancelled', text: '' });
   t = await until(other, talk, (t) => t.key === 'Send', 'and it ends');
   check(t.said.at(-1) === 'said: Stopped.', `the log says so: ${t.said.at(-1)}`);
+
+  // Each talk has a tab; all of them are in the project's file, and there again when it is opened.
+  const shows = () => {
+    const p = document.querySelector('#agent');
+    const all = (q) => [...p.querySelectorAll(q)].filter((el) => el.checkVisibility()).map((el) => el.textContent);
+    return { tabs: all('.tab'), on: all('.tab[aria-selected=true]').join(), said: all('.log p').length, rows: all('.goes'), marked: all('mark').join(), asks: all('.asks-first').length, name: all('.name').join() };
+  };
+  const click = (q) => on(other, (q) => document.querySelector(q).click(), q);
+  await click('#agent .plus');
+  let s = await until(other, shows, (s) => s.on === 'New talk', 'plus begins a new talk');
+  check(s.tabs.join() === 'a wall,New talk' && s.said === 0, `beside the first: ${s.tabs}, ${s.said}`);
+  await on(other, () => document.querySelector('#agent textarea').focus());
+  await other.type('The stairs, wider');
+  await on(other, enter);
+  for (let i = 0; i < 100 && talks.length < 3; i++) await wait(20);
+  check(talks[2]?.before.length === 0, 'it begins with nothing');
+  // Its answer goes to it, also while another is open.
+  await on(other, () => document.querySelector('#agent .tab').click());
+  json(talks[2].a, { outcome: 'answered', text: 'Two steps more.' });
+  await until(other, talk, (t) => t.key === 'Send', 'answered meanwhile');
+  s = await on(other, shows);
+  check(s.on === 'a wall' && s.said === 5, `the open talk stays as it is: ${s.on}, ${s.said}`);
+  await shoot(other, 'tabs');
+  await click('#agent .talks-key');
+  s = await until(other, shows, (s) => s.rows.length === 2 && !s.said, 'the list of all stands in place of the talk');
+  check(/^The stairs, wider/.test(s.rows[0]), `the latest first: ${s.rows}`);
+  await shoot(other, 'list');
+  await other.type('STEPS');
+  s = await until(other, shows, (s) => s.marked === 'steps', 'a search marks what it found');
+  check(s.rows.join() === 'The stairs, wider“Two steps more.”', `and where: ${s.rows}`);
+  await shoot(other, 'search');
+  const escape = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  await on(other, escape);
+  await until(other, shows, (s) => s.rows.length === 2, 'Escape empties it');
+  await on(other, escape);
+  await until(other, shows, (s) => s.said === 5, 'and the next one leaves the list');
+  await on(other, () => document.querySelector('#agent .tab').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  await other.type('Walls');
+  await on(other, enter);
+  await until(other, shows, (s) => s.on === 'Walls', 'a double press renames it');
+
+  const file = () => String(saved ?? '');
+  for (let i = 0; i < 200 && !file().includes('"Walls"'); i++) await wait(20);
+  check(file().includes('talks.json') && file().includes('Two steps more.'), 'the file of the project has them');
+  book = saved;
+  const again = await browser.tab();
+  await again.size(1200, 800);
+  await again.open(`${url('ludwig').replace('127.0.0.1', 'localhost')}#${TOKEN}`);
+  await ready(again);
+  s = await until(again, shows, (s) => s.tabs.length === 2, 'opened again, it has its talks');
+  check(s.tabs.sort().join() === 'The stairs, wider,Walls' && s.said > 0, `as they were: ${JSON.stringify(s)}`);
+  await on(again, () => [...document.querySelectorAll('#agent .tab')].find((b) => b.textContent === 'Walls').click());
+  const count = talks.length;
+  await until(again, () => !document.querySelector('#agent textarea').disabled, Boolean, 'it can be gone on with');
+  await on(again, () => document.querySelector('#agent textarea').focus());
+  await again.type('and a door');
+  await on(again, enter);
+  for (let i = 0; i < 100 && talks.length === count; i++) await wait(20);
+  check(talks.at(-1).before.length === 2 && talks.at(-1).before.every((b) => b.read), `what the file told is marked: ${JSON.stringify(talks.at(-1).before)}`);
+  json(talks.at(-1).a, { outcome: 'answered', text: 'A door.' });
+
+  // Share asks whether they go along: what one says to an agent is one's own.
+  const shared = async (which) => {
+    await on(again, () => {
+      navigator.canShare = () => true;
+      navigator.share = async ({ files }) => (window.shared = new TextDecoder('latin1').decode(await files[0].arrayBuffer()));
+      window.shared = null;
+      const { file } = window.pad.chrome;
+      if (!file.open) file.toggle();
+      [...document.querySelectorAll('#file button')].find((b) => b.textContent === 'Share').click();
+    });
+    const key = (which) => ((b) => (b?.click(), Boolean(b)))([...document.querySelectorAll('#file button')].find((b) => b.textContent === which));
+    await until(again, key, Boolean, 'Share asks first', which);
+    return (await until(again, () => window.shared, Boolean, 'and shares')).includes('talks.json');
+  };
+  check(!(await shared('Without the talks')) && (await shared('With them')), 'the talks go along only when one says so');
+
+  // One that is deleted is gone from the file too, after a question.
+  await on(again, () => document.querySelector('#agent .talks-key').click());
+  await on(again, () => document.querySelector('#agent [aria-label="Delete the talk The stairs, wider"]').click());
+  await until(again, shows, (s) => s.asks === 1 && s.rows.length === 1, 'it asks first');
+  await on(again, () => [...document.querySelectorAll('#agent .asks-first button')].find((b) => b.textContent === 'Yes, delete').click());
+  await until(again, shows, (s) => s.rows.length === 1 && !s.asks, 'then it is gone');
+  for (let i = 0; i < 200 && file().includes('Two steps more.'); i++) await wait(20);
+  check(!file().includes('Two steps more.') && file().includes('Walls'), 'and gone from the file');
 } finally {
   waiting.forEach((a) => a.end());
   await close();

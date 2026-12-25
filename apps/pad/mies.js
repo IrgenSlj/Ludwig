@@ -14,12 +14,13 @@ export class Mies {
    */
   constructor({ files, pictures, named, name }) {
     Object.assign(this, { files, pictures, named, name });
+    this.came = null; // hears that another book's parts are here
     this.beside = name ? pictures.beside(name).catch(() => []) : [];
   }
 
-  /** The file for `book`; `missing` counts the pictures this browser does not have. */
-  async write(book) {
-    const parts = [...(await this.beside)];
+  /** The file for `book`, but for its parts named in `less`; `missing` counts the pictures this browser does not have. */
+  async write(book, less = []) {
+    const parts = (await this.beside).filter((p) => !less.includes(p.name));
     let missing = 0;
     for (const hash of this.named()) {
       const blob = await this.pictures.blob(hash);
@@ -50,6 +51,22 @@ export class Mies {
   /** From now on the open book has these parts beside it. */
   async keep(beside) {
     this.beside = beside;
+    this.came?.();
     if (this.name) await this.pictures.keepBeside(this.name, beside);
+  }
+
+  /** The text of one of these parts, or null. */
+  async text(name) {
+    return (await this.beside).find((p) => p.name === name)?.blob.text() ?? null;
+  }
+
+  /** One of these parts has this text from now on, or is gone where it is null. */
+  async put(name, type, text) {
+    const now = Promise.resolve(this.beside).then((all) => {
+      const others = all.filter((p) => p.name !== name);
+      return text === null ? others : [...others, { name, blob: new Blob([text], { type }) }];
+    });
+    this.beside = now; // the next change goes on from this one
+    if (this.name) await this.pictures.keepBeside(this.name, await now);
   }
 }

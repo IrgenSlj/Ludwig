@@ -28,7 +28,7 @@ await page('autosave');
 // the check's machine, and the longest part had its answer after 50 s, or not within the minute it may take (2026-12-24).
 const AT_ONCE = Number(process.env.AT_ONCE) || availableParallelism();
 const PARTS = [
-  'beside', 'agent', 'ai', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
+  'beside', 'agent', 'ai', 'talks', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'play', 'wheel', 'live',

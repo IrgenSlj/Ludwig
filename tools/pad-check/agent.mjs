@@ -19,7 +19,7 @@ const panel = () => {
   const text = (q) => p.querySelector(q)?.textContent ?? null;
   const shown = getComputedStyle(p).display !== 'none';
   const items = JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).filter((i) => !i.meta.deleted).length;
-  return { shown, asks: text('.asks'), yes: text('.proposal .yes'), no: text('.proposal .no'), last: text('.step'), before: text('details'), items };
+  return { shown, asks: text('.asks'), yes: text('.proposal .yes'), no: text('.proposal .no'), last: text('.log .step:last-child'), before: document.querySelectorAll('#agent .log .step').length, items };
 };
 const line = { id: 'line', args: { refs: [[0, 0], [60, 40]] } };
 try {
@@ -47,7 +47,7 @@ try {
   got = await until(tab, panel, (p) => p.yes === null, 'a word and Enter answers it');
   const { refused } = await on(tab, ask, second);
   check(refused.code === 'declined' && refused.message.endsWith('said: longer'), `the word goes back: ${refused.message}`);
-  check(got.items === 1 && /^No: longer/.test(got.last) && /^Earlier · 1 step/.test(got.before), `the panel keeps it: ${got.last}, ${got.before}`);
+  check(got.items === 1 && /^No: longer/.test(got.last) && got.before === 2, `the panel keeps it: ${got.last}, ${got.before}`);
 
   // Folded, the line asks shortly and has both answers. "Change it" gives the caret to the field, and Yes waits for that.
   await on(tab, propose, line);

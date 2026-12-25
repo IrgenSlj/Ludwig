@@ -10,6 +10,8 @@ import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { keys } from './popup.js';
+import { Talks } from './talks.js';
+import { TalkView } from './talkview.js';
 
 const TITLE = 'AI: none, a model on this computer, or a program that is connected';
 /** What may answer, as the window calls it. */
@@ -27,6 +29,7 @@ const ASK = [
 /** What the window says for itself. */
 const NONE = '<b>No model is chosen.</b>Choose what may answer. Nothing leaves this computer with a local model.';
 const ALONE = 'This page cannot reach a model on this computer. The program can: open the drawing with ludwig draft open.';
+const UNREAD = 'This Ludwig cannot read the talks in this file. They stay in it; what is said now is not kept.';
 /** How the program that opened this page stands. */
 const LINK = {
   none: 'No program is connected. One on this computer connects when it opens the drawing: ludwig draft open.',
@@ -38,13 +41,6 @@ const LINK = {
 
 /** With the link so, no program works on this drawing. */
 const APART = ['lost', 'taken', 'refused'];
-
-/** How a step ended, before what it was. */
-const ENDED = {
-  saved: () => 'Done.',
-  declined: ({ words }) => (words ? `No: ${words}` : 'No.'),
-  gone: () => 'The drawing changed first.',
-};
 
 /** A step's words, without what says nothing to a person. */
 const plain = (summary) => summary.replace(/; no checks\.$/, '.');
@@ -61,9 +57,12 @@ function parted(summary) {
 const talkEnds = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 8;
 
 export class Agent {
-  constructor(el, side, send) {
-    Object.assign(this, { send, link: null, tab: null, open: null, changing: false, choosing: false });
+  /** `keep(text)` puts the talks into the project's file. */
+  constructor(el, side, send, keep) {
+    Object.assign(this, { send, link: null, tab: null, open: null, changing: false, choosing: false, kept: true });
     this.shown = '';
+    this.ended = new Set(); // the proposals whose end is in a talk
+    this.talks = new Talks({ keep });
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
     // Under the view's name: where the agent is, or that it chose other views, while the person's hand keeps the window as it
     // is. It takes them there.
@@ -78,16 +77,18 @@ export class Agent {
     this.permits = h('div', { class: 'ask' });
     this.who = h('div', { class: 'who' });
     this.note = h('p', { class: 'note', role: 'status' });
-    this.earlier = h('details', { hidden: '' });
-    this.last = h('p', { class: 'step', hidden: '' });
+    this.view = new TalkView(this.talks, () => this.turned());
+    const { view } = this;
+    this.works = h('p', { class: 'waits', hidden: '' }, 'Working …');
     this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
     this.talk = h('div', { class: 'talk' });
-    this.talk.append(this.earlier, this.last, this.box);
+    this.talk.append(view.earlier, view.log, this.works, this.box);
     this.ends = true; // the person is at its end
     this.talk.addEventListener('scroll', () => (this.ends = talkEnds(this.talk)));
-    this.frame.rows.append(this.permits, this.note, this.who, this.talk);
+    this.frame.rows.append(this.permits, this.note, this.who, view.tabs, this.talk, view.list);
     this.question = h('div', { class: 'question' });
     this.frame.last.append(this.question, this.line());
+    this.turned();
   }
 
   /** The line at the foot: what one says to the model, or to whoever proposes. */
@@ -111,7 +112,7 @@ export class Agent {
     });
     this.sends = h('button', { type: 'button', class: 'say', onclick: () => (this.stops ? this.chat.end() : this.say()) });
     const row = h('div', { class: 'write' });
-    row.append(this.field, this.sends);
+    row.append(this.field, this.sends, this.view.key);
     return row;
   }
 
@@ -130,9 +131,8 @@ export class Agent {
       call,
       keep: (model) => this.send({ do: 'ai', model }),
       stop: () => this.waits && this.send({ do: 'answer', proposal: this.open.proposal, yes: false, words: '' }),
-      changed: () => (this.choose(this.choosing), this.typed(), this.follows()),
+      changed: () => (this.choose(this.choosing), this.turned()),
     });
-    this.earlier.after(this.chat.log);
     this.chosen = (tab) => {
       chosen(tab);
       if (tab === 'local') this.chat.find(this.state?.prefs.ai?.model);
@@ -150,6 +150,28 @@ export class Agent {
     if (this.state) this.render(this.state);
   }
 
+  /** The talks of the open project, as its file has them. */
+  reads(text) {
+    this.kept = this.talks.read(text);
+    this.view.show();
+    if (this.state) this.choose(this.choosing);
+  }
+
+  /** Another talk is open, or what stands in it changed. */
+  turned() {
+    if (!this.view || !this.field) return; // not built yet
+    const answers = (this.tab ?? 'none') !== 'none';
+    const { listing } = this.view;
+    this.view.tabs.hidden = this.view.key.hidden = !answers;
+    this.view.list.hidden = !(listing && answers);
+    // What waits stands over the list too.
+    this.talk.hidden = !answers || (listing && !this.open);
+    for (const el of [this.view.log, this.view.earlier]) el.classList.toggle('off', listing);
+    this.works.hidden = listing || !this.chat?.talk || this.chat.talk !== this.talks.on || Boolean(this.open);
+    this.typed();
+    this.follows();
+  }
+
   /** Whether a proposal waits for the person. */
   get waits() {
     return Boolean(this.open && this.state.ai.waits);
@@ -157,7 +179,7 @@ export class Agent {
 
   /** Whether the key at the field stops the answer that is on its way. */
   get stops() {
-    return this.tab === 'local' && Boolean(this.chat?.busy) && !this.field.value.trim();
+    return this.tab === 'local' && Boolean(this.chat?.talk) && !this.field.value.trim();
   }
 
   /** Shows the window as the pad has it. */
@@ -180,8 +202,9 @@ export class Agent {
     this.away.hidden = APART.includes(this.link) || !(at || ai.views);
     this.away.textContent = at ? `The agent is on ${at.name}` : 'The agent chose other views';
     this.away.title = `${at ? `Go to ${at.name}` : 'See them'}, and go along with the agent until you draw or move the view`;
-    if (!ai.open) return;
     const steps = tab === 'none' ? [] : (s.agent ?? []);
+    this.steps(steps);
+    if (!ai.open) return;
     const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.waits]);
     if (now === this.shown) return;
     this.shown = now;
@@ -193,9 +216,8 @@ export class Agent {
     const fresh = open?.proposal !== this.open?.proposal;
     this.open = open;
     if (fresh) this.changing = false;
-    this.steps(steps.filter((one) => one !== open));
     this.proposes(open, s);
-    this.typed();
+    this.turned();
     if (fresh) this.follows(true);
   }
 
@@ -215,21 +237,17 @@ export class Agent {
       this.who.replaceChildren(row, ...(tab === 'local' && chat ? [chat.picker] : []));
     }
     if (tab === 'none') this.note.innerHTML = NONE;
-    else this.note.textContent = tab === 'mcp' ? LINK[this.link] ?? LINK.none : chat ? chat.note : ALONE;
+    else this.note.textContent = [tab === 'mcp' ? LINK[this.link] ?? LINK.none : chat ? chat.note : ALONE, !this.kept && UNREAD].filter(Boolean).join(' ');
     this.note.hidden = !this.note.textContent;
-    if (chat) chat.log.hidden = tab !== 'local';
   }
 
-  /** What became of the steps before: the last one stands in the talk of a program, and those before it are folded. */
+  /** Each step that ended is a line of the talk it came from. */
   steps(all) {
-    const last = this.tab === 'mcp' ? all.at(-1) : null;
-    const old = last ? all.slice(0, -1) : all;
-    const text = (one) => `<b>${esc(ENDED[one.stand](one))}</b> ${esc(plain(one.summary))}`;
-    this.last.hidden = !last;
-    if (last) this.last.innerHTML = text(last);
-    this.earlier.hidden = !old.length;
-    const list = old.map((one) => `<li>${text(one)}</li>`).join('');
-    this.earlier.innerHTML = `<summary>Earlier · ${old.length} step${old.length === 1 ? '' : 's'}</summary><ul>${list}</ul>`;
+    for (const { proposal, stand, words, summary } of all) {
+      if (stand === 'open' || this.ended.has(proposal)) continue;
+      this.ended.add(proposal);
+      this.view.add(this.chat?.talk ?? this.talks.on, { who: 'step', stand, ...(words && { words }), text: plain(summary) });
+    }
   }
 
   /** The proposal that waits, in the talk and as a short question in the folded line. */
@@ -298,9 +316,15 @@ export class Agent {
     if (this.waits) {
       this.field.value = '';
       this.send({ do: 'answer', proposal: this.open.proposal, yes: false, words: text });
-    } else if (this.tab === 'local' && this.chat?.say(text)) {
+    } else if (this.tab === 'local' && this.chat?.ready) {
       this.field.value = '';
       this.choose(false);
+      if (this.view.listing) this.view.lists(false);
+      const talk = this.talks.on;
+      const before = this.talks.before(talk);
+      this.view.add(talk, { who: 'person', text });
+      this.follows(true);
+      this.chat.answer(talk, text, before).then((end) => this.view.add(talk, { who: 'answer', text: end }));
     }
     this.typed();
   }

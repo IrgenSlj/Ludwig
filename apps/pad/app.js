@@ -185,13 +185,17 @@ async function main() {
   };
 
   let keys = []; // the table's keys, as the pad last sent them
-  const fx = (bits) => {
-    if (pad.over) return;
-    if (bits & FX.BOOK && autosave.change()) {
+  /** The file is behind: the book changed, or what stands beside it. */
+  const changed = () => {
+    if (autosave.change()) {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(store, 400);
     }
-    if (bits & FX.BOOK) chrome.file.changed();
+    chrome.file.changed();
+  };
+  const fx = (bits) => {
+    if (pad.over) return;
+    if (bits & FX.BOOK) changed();
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
     pending |= bits & ~FX.WAKE; // a change of the book may be in another part of the window alone
@@ -321,7 +325,7 @@ async function main() {
     return part;
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, view, slot: STORE,
+    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, beyond: () => changed(), step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, view, slot: STORE,
   });
 
   solids = new Solids(document, {

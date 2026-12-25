@@ -6,6 +6,7 @@ import { h, esc } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
 import { icon } from './icons.js';
 import { TYPE } from './mies.js';
+import { PART as TALKS } from './talks.js';
 import { Popup, actions, field, keys, note } from './popup.js';
 import { Projects, since, when } from './projects.js';
 import { read } from './shown.js';
@@ -189,6 +190,14 @@ export class FileWindow extends Hanging {
 
   asking() {
     const { asks } = this;
+    if (asks.shares) {
+      const share = (talks) => ((this.asks = null), this.again(), this.share(talks));
+      return [note('The project holds your talks with the agent. Do they go along?'), actions([
+        { text: 'Without the talks', cls: 'yes', run: () => share(false) },
+        { text: 'With them', run: () => share(true) },
+        { text: 'Cancel', run: () => ((this.asks = null), this.again()) },
+      ])];
+    }
     const named = field('Name', { value: asks.name }, (name) => (asks.name = name || asks.name));
     const place = this.beside ? null : keys('Place', [
       { value: false, text: 'In this browser', pressed: !asks.file, title: 'Among your projects, as a picture' },
@@ -329,9 +338,14 @@ export class FileWindow extends Hanging {
   }
 
   /** Hands the drawing's file to the device's own window for sharing (V255); a browser without one saves the file, and says so. */
-  async share() {
+  async share(talks = null) {
+    // What was said to an agent is the person's own: whether it goes along is theirs to say (docs/decisions/agent.md).
+    if (talks === null && (await this.mies.text(TALKS))) {
+      Object.assign(this, { ways: false, asks: { shares: true } });
+      return this.again();
+    }
     try {
-      const { blob } = await this.mies.write(this.pad.book());
+      const { blob } = await this.mies.write(this.pad.book(), talks ? [] : [TALKS]);
       const file = new File([blob], `${this.called}.mies`, { type: TYPE });
       if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: this.called });
       this.book(blob, this.called);

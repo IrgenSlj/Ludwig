@@ -146,7 +146,7 @@ const apart = async (tab, at) => {
 };
 
 /** Types into the field of its window that is called so, and leaves it. */
-const type = async (tab, field, text) => {
+const type = async (tab, field, text, tries = 3) => {
   const there = await on(tab, async (field) => {
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     const at = [...document.querySelectorAll('#grid input')].find((i) => i.title === field || i.closest('label')?.firstChild.textContent === field);
@@ -157,6 +157,9 @@ const type = async (tab, field, text) => {
   }, field);
   check(there, `grid: its window has the field ${field}`);
   await tab.type(text);
+  // On a busy computer the window may be drawn anew between the two, and the caret is gone.
+  const stands = await on(tab, (text) => document.activeElement.value === text, text);
+  if (!stands && tries) return type(tab, field, text, tries - 1);
   await tab.tabKey();
 };
 
@@ -181,11 +184,13 @@ const floors = async (tab) => {
 const two = async (tab) => {
   await on(tab, call, 'grid', { grid: 'Annex', corner: [-4000, 0], turned: 90, steps_across: '6000', steps_up: '5000' });
   await on(tab, send, { do: 'run', id: 'zoom_all' });
+  // On a busy computer a window that folds may still be over the place.
   const pick = async (x, y) =>
-    tab.click(...(await on(tab, ([x, y]) => {
+    tab.click(...(await until(tab, ([x, y]) => {
       const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
-      return [a * x + c * y + e, b * x + d * y + f];
-    }, [x, y])));
+      const at = [a * x + c * y + e, b * x + d * y + f];
+      return document.elementFromPoint(...at)?.localName === 'canvas' ? at : null;
+    }, Boolean, 'grid: the place on the drawing is free', [x, y])));
   const named = () => [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Name')?.querySelector('input').value;
   await pick(12000, 2500);
   await until(tab, named, (name) => name === 'Grid', 'grid: of two, a click takes the one it is on');

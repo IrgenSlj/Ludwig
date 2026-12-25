@@ -100,9 +100,12 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     on the drawing the views wait: the answer says so in a `note`, and they come when the person goes along again. They change
     nothing in the drawing and are never taken for the person's hand.
   - *The chat* (T6, `draft/agent/chat.rs`, `apps/pad/chat.js`). `GET /page/models` names the models of the server at `--models`, a
-    loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text}` is answered when the run ends:
+    loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text, before}` is answered when the run ends:
     `{outcome, text}`, as `draft agent` ends. Its calls reach the page over the same relay, as `local`, and each commit waits
     for the person as long as they need. `POST /page/stop` ends the run and the model's reply; so does another window.
+    The page keeps the talks (`apps/pad/talks.js`), as the part `talks.json` of the project's file, and sends with a text what was
+    said `before`: up to eight `{text, answer, read}`. What it `read` from the file may be a stranger's: the model gets it as a
+    quotation. Share asks whether the talks go along; a talk that is deleted is gone from the file.
   - *Who is let in.* Everything but the page's own files needs the drawing's token (`X-Ludwig-Session`, or
     `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
     body is read. The server is our own, one request a connection (`crates/local/src/http.rs`).
