@@ -132,6 +132,12 @@ try {
   await patient(3);
   check(next() === 3, 'MCP asks again');
 
+  // What a program draws is tried as solids before it is kept: its first step waits for the 3D module.
+  check(!asked.includes('solid.wasm'), 'no 3D module before a program draws');
+  waiting.at(-1).writeHead(200).end(JSON.stringify({ id: 1, question: JSON.stringify({ ask: 'propose' }) }));
+  await patient(4);
+  check(asked.includes('solid.wasm') && asked.indexOf('solid.wasm') < asked.lastIndexOf('page/next'), 'its first step is answered when that is here');
+
   // The chat with a model on this computer.
   const talk = () => {
     const p = document.querySelector('#agent');

@@ -10,8 +10,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Why:** a program reads only the answer, and "ok" was false. A person sees the 3D, and may be half way through a change of an outline.
 - **Rejected:** a warning in the answer (a model passes over it, and the book is saved by then); refusing the hand as well (an outline
   often makes no solid between two moves of its points).
-- **Costs:** the parts are made once more for each step that touches one; only what changed is made anew. While the page still loads its engine a step
-  is accepted with a note that it was not tried.
+- **Costs:** the parts are made once more for each step that touches one; only what changed is made anew. The page sends for its engine with a
+  program's first step, which waits for it; where it does not come, the step is accepted with a note that it was not tried.
 - **Would reverse:** a book so large that the trial is felt; then the trial covers the parts in reach alone.
 
 ## The building's grid is a record of the project (V228, 2026-12-25)

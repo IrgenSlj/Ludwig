@@ -54,7 +54,7 @@ export class Beside {
         tries = 0;
         this.stands('open');
         if (next?.save) await this.save();
-        said = next?.id ? { id: next.id, answer: this.answer(next.question) } : {};
+        said = next?.id ? { id: next.id, answer: await this.answer(next.question) } : {};
       } catch {
         if (signal.aborted) return;
         // What the pad said is kept and sent again: the program knows its question by the id.

@@ -274,7 +274,8 @@ export class Solids {
     );
   }
 
-  /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). */
+  /** The sections of the book in `question` (`Pad.parts`), cut; null while the module is on its way (`came`). It is sent
+   *  for when a view is to be cut; whether each part has a solid is only answered when the module is here. */
   cut = (question) => {
     if (this.x) {
       try {
@@ -285,6 +286,8 @@ export class Solids {
       }
     }
     if (this.broke) return null; // `fresh` asks again
+    const { sheets } = JSON.parse(new TextDecoder().decode(question));
+    if (!sheets.some(({ head }) => head.shows && !head.meta.deleted)) return null;
     this.load().then(this.came, (e) => this.say(`The sections are not cut: ${e.message}`));
     return null;
   };

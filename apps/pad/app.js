@@ -476,7 +476,12 @@ async function main() {
   };
   if (program && restored) {
     const say = (state) => (chrome.agent.stands(state), LINK[state] && chrome.toast(LINK[state]));
-    const link = new Beside({ token: program, page, answer, save: store, say });
+    // Each step of a program is tried as solids before it is kept, from the first one on.
+    const tried = async (question) => {
+      if (JSON.parse(question).ask === 'propose') await solids?.load().catch(() => {});
+      return answer(question);
+    };
+    const link = new Beside({ token: program, page, answer: tried, save: store, say });
     // The person ran the program that opened this page, so its tab is on until they choose another.
     if (!pad.chrome().ai.tab) send({ do: 'ai', tab: 'mcp' });
     const call = (path, body) => fetch(path, {
