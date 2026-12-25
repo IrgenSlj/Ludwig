@@ -151,6 +151,7 @@ export class Solids {
     this.framing = false; // a tap beside the solids begins a window that picks
     this.frame = null; // the window of either, being drawn
     this.lit = []; // the solids that are picked, as the session has them: `{ part, place }`, all its places where that is null
+    this.looked = []; // those that a step would choose which the pointer is on (sift.js)
     this.names = []; // the kept views, as the module read them from the book
     this.labels = []; // what elements can be coloured by, each with its `id` and `name`
     const fit = () => this.move(MOVE.FIT);
@@ -699,7 +700,7 @@ export class Solids {
       gl.uniform3fv(at.eye, look.subarray(EYE, FOOT));
       gl.bindVertexArray(mesh.faces);
       const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
-      const lit = this.lit.some((s) => s.part === row.id && (s.place ?? place) === place);
+      const lit = [...this.lit, ...this.looked].some((s) => s.part === row.id && (s.place ?? place) === place);
       const { from, to } = this.picked?.part === row.id && this.picked.place === place ? this.picked : { from: 0, to: lit ? mesh.indices : 0 };
       const [r, g, b, much] = look.subarray(TONE);
       ink([thin([r, g, b], much), thin([r * AWAY[0], g * AWAY[1], b * AWAY[2]], much)]);
@@ -846,10 +847,12 @@ export class Solids {
   }
 
   /** The session says which solids are picked, for a command that is done lets them go, and whether a window picks now. */
-  lets(lit, framing) {
+  lets(lit, framing, looked = []) {
     this.framing = framing;
     if (!framing && !this.waits) this.drop();
-    if (JSON.stringify(lit) === JSON.stringify(this.lit)) return;
+    const same = JSON.stringify(looked) === JSON.stringify(this.looked);
+    this.looked = looked;
+    if (JSON.stringify(lit) === JSON.stringify(this.lit)) return void (same || this.again());
     this.lit = lit;
     const { part, place } = this.picked ?? {};
     if (!lit.some((s) => s.part === part && (s.place ?? place) === place)) this.picked = null;

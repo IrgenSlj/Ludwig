@@ -17,7 +17,7 @@
 const GROUPS = {
   file: () => document.querySelectorAll('#rail > .key.mark'),
   modes: () => document.querySelectorAll('#modes'), // the whole switch, its track too
-  tools: () => document.querySelectorAll('#tools > *'),
+  tools: () => document.querySelectorAll('#tools > *, #choose-key'),
   values: () => document.querySelectorAll('#values > *'),
   foot: () => document.querySelectorAll('#foot > *, #close, #launch'),
   line: () => document.querySelectorAll('#line-key, #ai-key:not(.waits), #props-key'), // a corner of its own
@@ -198,7 +198,7 @@ export class Rest {
     this.timer = 0;
     if (!this.on) return;
     const now = performance.now();
-    const open = document.querySelector('#column.on, .panel.on:not(#line, #agent, #properties), #note.on');
+    const open = document.querySelector('#column.on, .panel.on:not(.framed), #note.on');
     const order = [...OTHERS, 'file']; // the file key rests last
     for (const g of order) {
       if (this.asleep.has(g) || !(this.due[g] <= now)) continue;

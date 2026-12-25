@@ -1,7 +1,7 @@
 // The windows beside the keys at the bottom right (apps/pad/panelframe.js, frames.js): a line each, which opens under the
 // pointer and stays open at a press; and what stands over the drawing: the line about the parts and the free edge.
 
-import { measures, stack, width } from '../../apps/pad/tiles.js';
+import { asides, hanging, measures, most, stack, width } from '../../apps/pad/tiles.js';
 import { words } from '../../apps/pad/facts.js';
 import { check } from './common.mjs';
 import { on, ready, served, until, wait } from './page.mjs';
@@ -14,6 +14,10 @@ same(stack(with_(1), 1200, 800).map((w) => w.below), [13, 58, 269], 'one that op
 same(stack(with_(0, 1, 2), 1200, 600).map((w) => w.tall > 100), [false, true, true], 'without room the one used longest ago folds');
 same([1, 2, 3].map((n) => width(n, null, 1200, 800)), [236, 483, 236], 'two have a wide row each, one or three are slim');
 same([width(1, null, 390, 844), measures(390, 844).row], [317, 44], "a phone's reaches from its edge to the keys");
+same([most(13, 1200, 800), most(103, 1200, 800), most(13, 1200, 400), most(10, 390, 844)], [400, 400, 200, 770], 'half the window at most, on a phone up to the top');
+same([hanging(83, 0, 800), hanging(83, 300, 800), hanging(700, 0, 800)], [705, 405, 120], 'one that hangs stays off the bottom, and off a window there');
+const left = (...open) => asides(open.map((o) => ({ open: Boolean(o), aside: o === 2 })));
+same([left(1, 0), left(0, 1), left(0, 2), left(1, 1)], [[false, true], [false, false], [false, true], [false, true]], 'at the left one stands beside the other that is open');
 same(words(1, 0, false).join(' · '), '1 part · passed', 'one part alone');
 same(words(88, 2, true).join(' · '), '88 parts · 2 did not pass · tap to see', 'by a finger');
 

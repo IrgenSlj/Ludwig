@@ -87,11 +87,10 @@ pub enum Command {
         place: Option<u32>,
         by: By,
     },
-    /// Chooses the things that say what each step wants, on another sheet where one is named.
-    Sift {
-        sheet: Option<String>,
-        steps: Kept,
-    },
+    /// Chooses the things that say what each step wants.
+    Sift(Kept),
+    /// Lights what a step would choose, for the pointer on it; without steps nothing.
+    Preview(Option<Kept>),
     /// A click of the right button in a 3D view, screen px, over this solid; with no place, the keys it opened go.
     Aside {
         at: Option<Point2>,
@@ -455,7 +454,8 @@ impl Pad {
             | Command::Parts { .. }
             | Command::Again
             | Command::Aside { .. }
-            | Command::Sift { .. }
+            | Command::Sift(_)
+            | Command::Preview(_)
             | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
@@ -566,7 +566,8 @@ impl Pad {
             Command::Parts { parts, by } => self.pick_solids(parts, by),
             Command::Again if LUDWIG => self.last_again(),
             Command::Aside { at, on } if LUDWIG => self.aside_at(at, on)?,
-            Command::Sift { sheet, steps } if LUDWIG => self.sift(sheet, steps)?,
+            Command::Sift(steps) if LUDWIG => self.sift(steps)?,
+            Command::Preview(steps) if LUDWIG => self.preview(steps),
             Command::Sight(sight) if LUDWIG => self.sighted(&sight),
             // The pad alone has no 3D and chooses nothing by what it is.
             _ if !LUDWIG => {}

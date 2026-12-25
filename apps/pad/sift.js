@@ -1,68 +1,159 @@
-// The window that chooses by what things are (G7b, V234), beside Select's key: chips for what is there, each with its count.
-// One press keeps those that say it, the next narrows what is left, and a step pressed again is taken away. The pad says what
-// there is (crates/sketchbook/src/pad/choose.rs); this file paints it.
+// The window that chooses by what things are (G7b, V234; design system, `ChooseBy`). Its key stands beside Select's while that
+// is in hand. Each step keeps some of what there is and stands one line lower, further in, like a stair; under it the values
+// that would still divide what is left, one list at a time. The pad says what there is (crates/sketchbook/src/pad/choose.rs);
+// this file paints it.
 
-import { h, esc } from './dom.js';
-import { icon } from './icons.js';
-import { choose, note, Popup } from './popup.js';
+import { h, esc, railEdge } from './dom.js';
+import { icon, keyIcon } from './icons.js';
+import { key } from './keys.js';
+import { PanelFrame } from './panelframe.js';
+import { keys, note } from './popup.js';
 
-const MOST = 7; // chips in a row; the rest wait in a list
+const [ASIDE, DEEP] = [16, 5]; // px from the tools to its key; how many steps stand further in
+const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
-export class Sift extends Popup {
-  constructor(send) {
-    super('sift', 'Choose by what things are');
+export class Sift {
+  /** `side` holds the window; `send(cmd)` runs a pad command. */
+  constructor(side, send) {
     this.send = send;
+    this.by = null; // the list that is looked at
+    this.key = key(false, { id: 'choose-key', hidden: '', title: 'Choose by', 'aria-label': 'Choose by', onclick: () => this.toggle() }, keyIcon('choose'));
+    const el = h('div', { id: 'sift', class: 'panel', role: 'dialog', 'aria-label': 'Choose by' });
+    document.body.append(this.key, el);
+    this.frame = new PanelFrame(side, el, { id: 'choose', name: 'Choose by', sign: keyIcon('choose'), key: this.key, toggle: () => this.toggle(), way: 'under' });
+    this.clear = h('button', { class: 'does', onclick: () => this.go({}) }, 'Clear');
+    this.chosen = h('span', { class: 'f-about', role: 'status' });
+    this.frame.last.append(this.chosen, this.clear);
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Backspace' || !this.steps.length) return;
+      e.stopPropagation();
+      this.go(this.but(this.steps.length - 1), true);
+    });
   }
 
-  /** Open while the pad says so, beside `anchor`. */
-  render(s, anchor) {
+  toggle() {
+    if (!this.frame.bring()) this.send({ do: 'run', id: 'choose' });
+  }
+
+  get steps() {
+    return this.state?.choose?.steps ?? [];
+  }
+
+  /** The steps but the one at `i`, with `more` after them. */
+  but(i, more = {}) {
+    return { ...Object.fromEntries(this.steps.filter((_, at) => at !== i).map((s) => [s.by, s.is])), ...more };
+  }
+
+  /** Makes the steps; `first` puts the hand on the first value of what is left. */
+  go(steps, first = false) {
+    this.first = first;
+    this.send({ do: 'sift', steps });
+  }
+
+  /** `select` is the key of Select, where there is one; `on` says that it is in hand. */
+  render(s, select, on) {
     this.state = s;
-    if (!s.choose) return void super.close();
-    if (this.open) this.fill();
-    else this.show(anchor, () => 'Choose by', () => this.chips());
+    const c = s.choose;
+    this.key.hidden = !(select && on) && !c;
+    document.body.classList.toggle('chooses', !this.key.hidden);
+    if (!this.key.hidden) {
+      const at = (select ?? document.querySelector('#rail .mark')).getBoundingClientRect();
+      this.key.style.left = `${railEdge('#rail .key.mark, #tools .key') + ASIDE}px`;
+      this.key.style.top = `${(at.top + at.bottom - this.key.offsetHeight) / 2}px`;
+    }
+    this.frame.show(Boolean(c));
+    const now = c && JSON.stringify([{ ...c, looked: null }, this.by, s.status.selected]);
+    if (now && now !== this.shown) this.fill(c);
+    this.shown = now;
   }
 
-  /** Closed here, the pad is told; what is chosen stays. */
-  close() {
-    const was = super.close();
-    if (was && this.state?.choose) this.send({ do: 'run', id: 'choose' });
-    return was;
+  fill(c) {
+    const { steps, offers } = c;
+    const chosen = c.solids ? this.state.solids.length : this.state.status.selected;
+    this.chosen.innerHTML = `<b>${chosen}</b> chosen`;
+    this.clear.disabled = !steps.length;
+    this.frame.sub.textContent = steps.length ? `${steps.at(-1).left} of ${c.whole}` : count(c.whole, 'thing');
+    const { rows } = this.frame;
+    const { scrollTop } = rows;
+    if (!c.whole && !c.locked) rows.replaceChildren(note('There is nothing here yet.'), note('Draw something, then choose from it.'));
+    else rows.replaceChildren(this.stair(c), this.values(c, offers));
+    rows.scrollTop = scrollTop;
+    if (this.first) (rows.querySelector('.value') ?? rows.querySelector('.away'))?.focus();
+    this.first = false;
   }
 
-  chips() {
-    const { choose: c, sheet, palette, own } = this.state;
-    if (!c) return null;
-    const steps = Object.fromEntries(c.steps.map((s) => [s.by, s.is]));
-    const go = (steps, sheet) => this.send({ do: 'sift', sheet, steps });
-    const tone = (by, is) => (by !== 'colour' ? null : is === 'medium' ? own : is);
-    const chip = (by, is, said, of, on, run) => {
-      const name = by === 'colour' ? (palette.find((p) => p.colour === is)?.name ?? said) : said;
-      const dot = tone(by, is) ? `<span class="ink" style="--c:${esc(tone(by, is))}"></span>` : '';
-      const title = on ? `${name}: ${of} left · press to take it away` : `Keep only: ${name}, ${of}`;
-      return h('button', { class: 'chip', title, 'aria-pressed': on ? 'true' : null, 'data-by': by, onclick: run }, `${dot}${esc(name)} <small>${of}</small>${on ? icon('close', 12) : ''}`);
-    };
-    const row = (label, ...of) => {
-      const el = h('div', { class: 'row', role: 'group', 'aria-label': label }, `<span class="label">${esc(label)}</span>`);
-      el.append(...of.filter(Boolean));
+  /** A colour has its square and its name. */
+  named(by, { is, said }) {
+    if (by !== 'colour') return esc(said);
+    const name = this.state.palette.find((p) => p.colour.toLowerCase() === is.toLowerCase())?.name ?? said;
+    return `<i class="ink" style="--c:${esc(is === 'medium' ? this.state.own : is)}"></i>${esc(name)}`;
+  }
+
+  stair({ whole, steps, locked }) {
+    const all = h('div', { class: 'stair' });
+    const row = (i, name, n, ...more) => {
+      const el = h('div', { class: `step${i === steps.length ? ' last' : ''}`, style: `--in:${Math.min(i, DEEP)}` }, `<span>${name}</span><b>${n}</b>`);
+      el.append(...more);
       return el;
     };
-
-    const what = c.solids ? 'solid' : 'thing';
-    const from = c.chosen ? `Of the ${c.whole} chosen` : `Of ${c.whole} ${what}${c.whole === 1 ? '' : 's'} ${c.solids ? 'in the model' : 'on the sheet'}`;
-    const where = c.sheets.length > 1 && row('Where', choose('Where', c.sheets.map((s) => [s.id, `${s.name} (${s.of})`]), sheet, (to) => go(steps, to)));
-    const trail = c.steps.length > 0 && row(
-      'Kept',
-      ...c.steps.flatMap((s, i) => {
-        const { [s.by]: _, ...rest } = steps;
-        return [i > 0 && h('span', { class: 'then' }, '›'), chip(s.by, s.is, s.said, s.left, true, () => go(rest))];
-      }),
-    );
-    const offers = c.offers.map((o) => {
-      const more = o.choices.length > MOST ? o.choices.slice(MOST - 1) : [];
-      const shown = o.choices.slice(0, o.choices.length - more.length);
-      const list = more.length > 0 && choose(`${o.label}, more`, [['', `${more.length} more`, true], ...more.map((m, i) => [String(i), `${m.said} (${m.of})`])], '', (i) => go({ ...steps, [o.by]: more[i].is }));
-      return row(o.label, ...shown.map((m) => chip(o.by, m.is, m.said, m.of, false, () => go({ ...steps, [o.by]: m.is }))), list);
+    const without = h('p', { class: 'note', role: 'status' });
+    without.hidden = !locked;
+    const tell = (text) => {
+      without.textContent = text || (locked ? `${locked} more ${locked === 1 ? 'lies on a locked layer' : 'lie on locked layers'}.` : '');
+      without.hidden = !without.textContent;
+    };
+    tell('');
+    all.append(row(0, 'Everything', whole));
+    steps.forEach((s, i) => {
+      const name = this.named(s.by, s);
+      const label = `Take away ${s.said}`;
+      const away = h('button', { class: 'ib away', title: label, 'aria-label': label, onclick: () => this.go(this.but(i), true) }, icon('close', 14));
+      const el = row(i + 1, name, s.left, away);
+      const over = (is) => {
+        el.classList.toggle('goes', is);
+        tell(is && `Without ${el.firstChild.textContent}: ${s.without}`);
+        this.look(is ? this.but(i) : null);
+      };
+      this.watch(away, over);
+      all.append(el);
     });
-    return [where, h('p', { class: 'note', role: 'status' }, esc(from)), trail, ...offers, c.offers.length === 0 && c.steps.length === 0 && note('Nothing here to tell them apart')];
+    all.append(without);
+    return all;
+  }
+
+  values({ whole, steps }, offers) {
+    const box = h('div', { class: 'values' });
+    const left = steps.length ? steps.at(-1).left : whole;
+    const list = offers.find((o) => o.by === this.by) ?? offers[0];
+    if (!list) {
+      box.append(note(left === 1 ? 'This one is left.' : `These ${left} are alike.`));
+      return box;
+    }
+    const tabs = keys('', offers.map((o) => ({ value: o.by, text: o.label, pressed: o === list })), (by) => {
+      this.by = by;
+      this.fill(this.state.choose);
+    });
+    tabs.setAttribute('aria-label', 'Keep only');
+    const most = Math.max(...list.choices.map((o) => o.of));
+    box.append(note('Keep only'), tabs, ...list.choices.map((o) => {
+      const steps = this.but(-1, { [list.by]: o.is });
+      const el = h('button', { class: 'value', style: `--much:${Math.max(3, (80 * o.of) / most)}%`, onclick: () => this.go(steps, true) }, `<span>${this.named(list.by, o)}</span><b>${o.of}</b>`);
+      this.watch(el, (is) => this.look(is ? steps : null));
+      return el;
+    }));
+    return box;
+  }
+
+  /** `over(is)` hears of the pointer and of the focus. */
+  watch(el, over) {
+    el.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && over(true));
+    el.addEventListener('pointerleave', () => over(false));
+    el.addEventListener('focus', () => el.matches(':focus-visible') && over(true));
+    el.addEventListener('blur', () => over(false));
+  }
+
+  /** What the step would choose lights up on the drawing. */
+  look(steps) {
+    this.send(steps ? { do: 'preview', steps } : { do: 'preview' });
   }
 }

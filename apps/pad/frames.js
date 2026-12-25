@@ -1,8 +1,9 @@
-// The windows beside the keys at the bottom right (design system, `Panel`): the command line lowest, then the AI window,
-// then the properties. One alone stands open; as soon as two are there both fold to a line. On a phone one is there at a
-// time, and the others are keys. Which one the person keeps open, how large it is and where they put it is kept by the browser.
+// The windows beside the keys (design system, `Panel`). At the bottom right the command line is lowest, then the AI window,
+// then the properties; at the bottom left the grid's stands over the layers'; and one hangs from its key beside Select. One
+// alone on its side stands open; as soon as two are there both fold to a line. On a phone one is there at a time, whatever its
+// side, and the others are keys. Which one the person keeps open, how large it is and where they put it is kept by the browser.
 
-import { ABOVE, LEAST, PHONE, measures, stack, width } from './tiles.js';
+import { ABOVE, LEAST, PHONE, asides, hanging, measures, most, stack, width } from './tiles.js';
 
 const STORE = 'ludwig.frames/1';
 
@@ -19,10 +20,10 @@ export class Frames {
   /** `changed()` hears that a window opened or folded. */
   constructor(changed) {
     this.kept = stored();
-    this.all = []; // from the lowest up
+    this.all = []; // from the lowest up, on each side
     this.hears = changed;
     this.touched = 0;
-    this.there = 0;
+    this.there = {}; // how many stand on each side
     this.lastly = null; // the one used last, which a phone shows
     for (const it of ['resize', 'views']) addEventListener(it, () => this.lay());
     // A press on the sheet folds a window that is not kept open.
@@ -55,11 +56,11 @@ export class Frames {
     frame.on = on;
     if (!on) frame.over = frame.stands = frame.held = false;
     if (comes) this.touch(frame);
-    const there = this.all.filter((w) => w.on && !w.moved);
-    if (there.length === 1 && (there.length !== this.there || fresh)) there[0].stands = true;
+    const there = this.all.filter((w) => w.on && !w.moved && w.way === frame.way);
+    if (there.length === 1 && (there.length !== this.there[frame.way] || fresh)) there[0].stands = true;
     if (there.length > 1 && comes) for (const w of there) w.stands = false;
     if (comes && frame.moved) frame.stands = true; // away from the others it stands as one alone
-    this.there = there.length;
+    this.there[frame.way] = there.length;
     this.changed();
   }
 
@@ -94,15 +95,14 @@ export class Frames {
     return px > (width(1, false, innerWidth, innerHeight) + width(1, true, innerWidth, innerHeight)) / 2;
   }
 
-  /** Half the height of the view that lies under the windows. */
-  get half() {
-    return (parseFloat(document.documentElement.style.getPropertyValue('--view-tall')) || innerHeight) / 2;
-  }
-
-  /** Where one that was moved belongs: its left edge, and its foot from the bottom. */
+  /** Where the line of a window belongs: its left edge, and how far it is from the bottom, or from the top where it hangs. */
   home(frame) {
     const m = measures(innerWidth, innerHeight);
-    return [innerWidth - m.edge - m.row - m.key - frame.el.offsetWidth, m.edge + frame.at() * (m.row + m.gap)];
+    if (this.phone) return [m.edge, m.edge];
+    if (frame.way === 'right') return [innerWidth - m.edge - m.row - m.key - frame.el.offsetWidth, m.edge + frame.at() * (m.row + m.gap)];
+    const r = frame.key.getBoundingClientRect();
+    const middle = (r.top + r.bottom) / 2;
+    return [(r.left + r.right + m.row) / 2 + m.key, (frame.hangs ? middle : innerHeight - middle) - m.row / 2];
   }
 
   lay() {
@@ -113,42 +113,64 @@ export class Frames {
     for (const w of this.all) {
       const there = shown.includes(w);
       w.el.classList.toggle('on', there);
+      w.el.classList.toggle('hangs', w.hangs);
       for (const it of ['aria-expanded', 'aria-pressed']) w.key?.setAttribute(it, String(there));
     }
-    const beside = shown.filter((w) => phone || !w.moved);
-    const across = innerWidth;
+    const on = (way) => shown.filter((w) => w.way === way && (phone || !w.moved));
+    const right = on('right');
+    const left = phone ? shown.filter((w) => w.way !== 'right') : on('left');
     for (const w of shown) {
-      const wide = width(beside.length, w.wide, across, innerHeight);
+      const wide = width(w.way === 'right' ? right.length : 1, w.wide, innerWidth, innerHeight);
       w.el.style.width = `${wide}px`;
       w.el.classList.toggle('wide', wide > 300);
+      w.el.classList.toggle('two', wide > 300 && !phone); // two columns
       w.el.classList.toggle('sized', !phone && Boolean(w.high));
-      const below = phone ? m.edge : w.moved?.[1] ?? m.edge + w.at() * (m.row + m.gap);
-      const most = Math.max(LEAST, Math.min(w.most?.(below) ?? this.half, innerHeight - ABOVE - below));
-      // One that the person made higher is as high as they made it.
-      const high = !phone && w.high ? Math.max(LEAST, Math.min(w.high, innerHeight - ABOVE - below)) : null;
-      w.body.style.height = high ? `${high - m.row}px` : '';
-      w.body.style.maxHeight = `${(high ?? most) - m.row}px`;
-      w.tall = m.row + w.body.offsetHeight;
+      if (!w.hangs) this.size(w, most((!phone && w.moved?.[1]) || this.home(w)[1], innerWidth, innerHeight));
     }
-    const laid = stack(beside.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, open: w.open, used: w.used })), across, innerHeight);
-    const right = m.edge + m.row + m.key;
-    beside.forEach((w, i) => this.put(w, laid[i], { right: `${right}px`, left: '' }));
-    for (const w of shown.filter((w) => !beside.includes(w))) {
-      const left = Math.max(0, Math.min(w.moved[0], innerWidth - w.el.offsetWidth));
-      const below = Math.max(0, Math.min(w.moved[1], innerHeight - m.row));
-      this.put(w, { below, tall: w.open ? w.tall : m.row }, { left: `${left}px`, right: '' });
+    const laid = stack(right.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, open: w.open, used: w.used })), innerWidth, innerHeight);
+    const edge = m.edge + m.row + m.key;
+    right.forEach((w, i) => this.put(w, laid[i], { right: `${edge}px`, left: '' }));
+    const beside = asides(left);
+    left.forEach((w, i) => {
+      w.aside = !phone && beside[i];
+      const [from, below] = this.home(w);
+      const over = w.aside ? parseFloat(left[0].el.style.width) + m.gap : 0;
+      this.put(w, { below, tall: w.open ? w.tall : m.row }, { left: `${from + over}px`, right: '' });
+    });
+    for (const w of shown.filter((w) => w.moved && !phone && !w.hangs)) {
+      const [x, y] = [Math.min(w.moved[0], innerWidth - w.el.offsetWidth), Math.min(w.moved[1], innerHeight - m.row)].map((n) => Math.max(0, n));
+      this.put(w, { below: y, tall: w.open ? w.tall : m.row }, { left: `${x}px`, right: '' });
+    }
+    for (const w of shown.filter((w) => w.hangs)) {
+      const [from, top] = w.moved ?? this.home(w);
+      const till = from + parseFloat(w.el.style.width);
+      const under = left.filter((l) => parseFloat(l.el.style.left) < till);
+      this.size(w, hanging(top, Math.max(0, ...under.map((l) => parseFloat(l.el.style.bottom) + parseFloat(l.el.style.height))), innerHeight));
+      this.put(w, { top, tall: w.open ? w.tall : m.row }, { left: `${from}px`, right: '' });
     }
     // What they would cover at the foot, the scale and the line about the parts, stands over them.
-    const top = laid.length ? Math.max(...laid.map((l) => l.below + l.tall)) : 0;
-    const from = phone ? 0 : innerWidth - right - Math.max(0, ...beside.map((w) => parseFloat(w.el.style.width)));
+    const low = phone ? shown : right;
+    const top = Math.max(0, ...low.map((w) => parseFloat(w.el.style.bottom) + parseFloat(w.el.style.height)));
+    const from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w) => parseFloat(w.el.style.width)));
     for (const el of document.querySelectorAll('#bar, #solid-facts')) el.style.setProperty('--lift', top && el.getBoundingClientRect().right > from ? `${top + 12}px` : '0px');
     document.body.classList.toggle('has-window', shown.length > 0);
   }
 
-  put(w, { below, tall }, sides) {
+  /** As high as its rows ask for, `most` at most; one that the person made higher is as high as they made it. */
+  size(w, most) {
+    const { row } = measures(innerWidth, innerHeight);
+    const least = (high) => Math.max(LEAST, Math.min(high, innerHeight - ABOVE));
+    const high = !this.phone && w.high ? least(w.high) : null;
+    w.body.style.height = high ? `${high - row}px` : '';
+    w.body.style.maxHeight = `${(high ?? most) - row}px`;
+    w.tall = row + w.body.offsetHeight;
+  }
+
+  put(w, { below, top, tall }, sides) {
     const open = tall > measures(innerWidth, innerHeight).row;
     const over = this.all.filter((o) => o.moved && o.used < w.used).length;
-    Object.assign(w.el.style, { zIndex: String(3 + (w.moved ? over : 0)), bottom: `${below}px`, height: `${tall}px` }, sides);
+    const at = { top: top === undefined ? '' : `${top}px`, bottom: below === undefined ? '' : `${below}px` };
+    Object.assign(w.el.style, { zIndex: String(3 + (w.moved ? over : 0)), height: `${tall}px` }, at, sides);
     w.el.classList.toggle('open', open);
     w.el.classList.toggle('kept', w.kept && open);
     w.body.inert = !open;
@@ -156,4 +178,4 @@ export class Frames {
   }
 }
 
-const ORDER = ['line', 'agent', 'properties'];
+const ORDER = ['line', 'agent', 'properties', 'layers', 'grid', 'choose'];

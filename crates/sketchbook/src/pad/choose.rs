@@ -1,6 +1,7 @@
 //! Choosing by what things are (G7b, V234): a window whose steps narrow what is chosen, one after the other
 //! ([`ludwig_book::sift`]). It starts from what the hand has chosen, else from all there is: on the sheet, or in 3D the solids.
-//! Whatever else changes the choice starts it anew.
+//! Whatever else changes the choice starts it anew. What lies on a locked layer is not chosen, only told; what a step would
+//! choose lights up before it is made.
 
 use super::Pad;
 use super::command::PadError;
@@ -8,7 +9,8 @@ use super::gather::Solid;
 use super::life::Instant;
 use crate::tool::catalogue::LUDWIG;
 use ludwig_book::json::{Out, ToJson};
-use ludwig_book::model::{ItemId, SheetId};
+use ludwig_book::model::ItemId;
+use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_book::sift::{self, Kept, Sifted, Thing};
 use ludwig_ops::REST;
 use ludwig_ops::table::ludwig as l;
@@ -36,6 +38,10 @@ pub(super) struct Choosing {
     steps: Kept,
     /// What the last of them chose: while that is still chosen, the steps hold.
     gave: Held,
+    /// What a step would choose that the pointer is on.
+    looked: Held,
+    /// Whether their boxes are on the drawing.
+    boxed: bool,
 }
 
 /// What the window shows.
@@ -45,13 +51,15 @@ pub struct ChooseView {
     /// It narrows what the hand had chosen, not all there is.
     chosen: bool,
     solids: bool,
-    /// The other places to look, with how many things are there; none in 3D.
-    sheets: Vec<(String, String, usize)>,
+    /// How many more lie on locked layers that say what every step wants.
+    locked: usize,
+    looked: Vec<Solid>,
 }
 
 impl Pad {
     fn show_choose(&mut self) {
         self.choosing.open = !self.choosing.open;
+        self.choosing.looked = Held::default();
         self.changed.chrome = true;
     }
 
@@ -74,7 +82,8 @@ impl Pad {
         (several.then_some(now), Kept::default())
     }
 
-    fn among<'a>(&'a self, held: Option<&Held>) -> Vec<Thing<'a>> {
+    /// What there is to choose from, and what of it lies on locked layers.
+    fn among<'a>(&'a self, held: Option<&Held>) -> (Vec<Thing<'a>>, Vec<Thing<'a>>) {
         let mut all = match self.book.sheet(&self.sheet) {
             _ if !self.profile().on_drawing() => sift::solids(&self.book),
             Some(sheet) => sift::on(&self.book, sheet),
@@ -88,29 +97,54 @@ impl Pad {
                 }
             });
         }
-        all
+        all.into_iter().partition(|t| !t.locked(&self.book))
     }
 
-    /// Chooses what is left after `steps`, on another sheet where one is named; without a step what they started from.
-    pub(super) fn sift(&mut self, sheet: Option<String>, steps: Kept) -> Result<(), PadError> {
-        let (mut among, _) = self.narrowing();
-        if let Some(sheet) = sheet.map(SheetId).filter(|s| *s != self.sheet) {
-            if self.book.sheet(&sheet).is_none_or(|s| s.head.meta.deleted) {
-                return Err(PadError::NoSheet(sheet.0));
-            }
-            self.put_down();
-            self.turn_to(sheet);
-            among = None;
-        }
+    /// What the steps leave of it.
+    fn gives(&self, among: Option<&Held>, steps: &Kept) -> Held {
         let mut gives = Held::default();
-        if among.is_some() || !steps.0.is_empty() {
-            for thing in sift::left(&self.book, self.among(among.as_ref()), &steps) {
-                match thing {
-                    Thing::Item(item) => gives.items.push(ItemId(item.meta.id.clone())),
-                    Thing::Solid(part, place) => gives.solids.push(Solid { part: part.id(), place: Some(place.id.0) }),
-                }
+        for thing in sift::left(&self.book, self.among(among).0, steps) {
+            match thing {
+                Thing::Item(item) => gives.items.push(ItemId(item.meta.id.clone())),
+                Thing::Solid(part, place) => gives.solids.push(Solid { part: part.id(), place: Some(place.id.0) }),
             }
         }
+        gives
+    }
+
+    /// Lights what `steps` would choose; without any nothing is lit.
+    pub(super) fn preview(&mut self, steps: Option<Kept>) {
+        let looked = steps.map(|steps| self.gives(self.narrowing().0.as_ref(), &steps)).unwrap_or_default();
+        if looked != self.choosing.looked {
+            self.choosing.looked = looked;
+            self.changed.chrome = true;
+        }
+    }
+
+    /// The boxes of the items that are lit, over the draft; or, where some were, none.
+    pub(super) fn show_looked(&mut self) {
+        let boxed = !self.choosing.looked.items.is_empty();
+        if !std::mem::replace(&mut self.choosing.boxed, boxed) && !boxed {
+            return;
+        }
+        let mut segs = Vec::new();
+        for id in &self.choosing.looked.items {
+            if let Some(item) = self.book.sheet(&self.sheet).and_then(|s| s.item(id))
+                && let Some(b) = self.cache.get(&self.book, &self.sheet, item).extent()
+            {
+                let ring = b.ring();
+                segs.extend((0..4).map(|i| [ring[i], ring[(i + 1) % 4]]));
+            }
+        }
+        let geom = Geom::Lines { segs, width: 1.5 / self.view.px_per_unit };
+        self.scene.window(&self.sheet, boxed.then_some(Part { geom, colour: SELECT }));
+    }
+
+    /// Chooses what is left after `steps`; without a step what they started from.
+    pub(super) fn sift(&mut self, steps: Kept) -> Result<(), PadError> {
+        let (among, _) = self.narrowing();
+        let chooses = among.is_some() || !steps.0.is_empty();
+        let gives = if chooses { self.gives(among.as_ref(), &steps) } else { Held::default() };
         if self.profile().on_drawing() {
             // A command that asks what it works on is given it; any other tool gives way.
             if !self.gathering && self.entry.cmd != REST {
@@ -126,7 +160,8 @@ impl Pad {
             self.picked = gives.solids;
         }
         self.changed.chrome = true;
-        self.choosing = Choosing { open: self.choosing.open, among, steps, gave: self.at_hand() };
+        self.choosing =
+            Choosing { open: self.choosing.open, among, steps, gave: self.at_hand(), ..Choosing::default() };
         Ok(())
     }
 
@@ -136,28 +171,19 @@ impl Pad {
         }
         let (among, steps) = self.narrowing();
         let solids = !self.profile().on_drawing();
-        let mut sheets = Vec::new();
-        if !solids {
-            for sheet in self.book.sheets.iter().filter(|s| !s.head.meta.deleted) {
-                sheets.push((sheet.id().0, sheet.head.name.clone(), sift::on(&self.book, sheet).len()));
-            }
-        }
-        let sifted = Sifted::of(&self.book, self.among(among.as_ref()), &steps);
-        Some(ChooseView { sifted, chosen: among.is_some(), solids, sheets })
+        let (free, held) = self.among(among.as_ref());
+        let locked = sift::left(&self.book, held, &steps).len();
+        let sifted = Sifted::of(&self.book, free, &steps);
+        let looked = self.choosing.looked.solids.clone();
+        Some(ChooseView { sifted, chosen: among.is_some(), solids, locked, looked })
     }
 }
 
 impl ToJson for ChooseView {
     fn write(&self, out: &mut Out) {
-        struct There<'a>(&'a (String, String, usize));
-        impl ToJson for There<'_> {
-            fn write(&self, out: &mut Out) {
-                out.obj().field("id", &self.0.0).field("name", &self.0.1).field("of", &self.0.2);
-            }
-        }
         let mut o = out.obj();
         self.sifted.fields(&mut o);
         o.field("chosen", &self.chosen).field("solids", &self.solids);
-        o.field("sheets", &self.sheets.iter().map(There).collect::<Vec<_>>());
+        o.field("locked", &self.locked).field("looked", &self.looked);
     }
 }

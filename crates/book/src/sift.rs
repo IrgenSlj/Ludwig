@@ -22,7 +22,7 @@ const OF_ITEMS: [(&str, &str); 6] = [
     ("layer", "Layer"),
     ("colour", "Colour"),
     ("dash", "Line"),
-    ("weight", "Thickness"),
+    ("weight", "Size"),
     ("material", "Fill"),
 ];
 const OF_SOLIDS: [(&str, &str); 4] =
@@ -50,6 +50,15 @@ impl FromJson for Kept {
 }
 
 impl Thing<'_> {
+    /// Whether its layer is locked: a hand does not choose it.
+    pub fn locked(&self, book: &Book) -> bool {
+        match self {
+            Self::Item(item) => book.layer_of(item),
+            Self::Solid(part, place) => part.on_layer(book, place),
+        }
+        .is_some_and(|l| l.def.locked)
+    }
+
     /// Its answer, and how a person reads it; `None` where it has none.
     fn says(&self, book: &Book, by: &str) -> Option<(String, String)> {
         let on_none = || Some((String::new(), "No layer".to_owned()));
@@ -129,6 +138,8 @@ struct Step {
     is: String,
     read: String,
     left: usize,
+    /// How many there would be at the end if it were taken away.
+    without: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -158,12 +169,18 @@ pub struct Sifted {
 impl Sifted {
     pub fn of(book: &Book, mut things: Vec<Thing<'_>>, steps: &Kept) -> Self {
         let whole = things.len();
+        let all = things.clone();
+        let without = |i: usize| {
+            let mut others = steps.clone();
+            others.0.remove(i);
+            left(book, all.clone(), &others).len()
+        };
         let mut told = Vec::new();
-        for (by, is) in &steps.0 {
+        for (i, (by, is)) in steps.0.iter().enumerate() {
             keep(book, &mut things, by, is);
             // As it is read, where any is left to read it from.
             let read = things.first().and_then(|t| t.says(book, by)).map_or_else(|| is.clone(), |(_, read)| read);
-            told.push(Step { by: by.clone(), is: is.clone(), read, left: things.len() });
+            told.push(Step { by: by.clone(), is: is.clone(), read, left: things.len(), without: without(i) });
         }
         let rows = match things.first() {
             Some(Thing::Solid(..)) => &OF_SOLIDS[..],
@@ -209,7 +226,12 @@ impl ToJson for Sifted {
 
 impl ToJson for Step {
     fn write(&self, out: &mut Out) {
-        out.obj().field("by", &self.by).field("is", &self.is).field("said", &self.read).field("left", &self.left);
+        out.obj()
+            .field("by", &self.by)
+            .field("is", &self.is)
+            .field("said", &self.read)
+            .field("left", &self.left)
+            .field("without", &self.without);
     }
 }
 

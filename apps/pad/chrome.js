@@ -95,7 +95,7 @@ export class Chrome {
     const side = new Frames(() => this.folded());
     this.agent = new Agent($('#agent'), side, send);
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
-    this.sift = new Sift(send);
+    if (on.ludwig) this.sift = new Sift(side, send);
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
@@ -196,7 +196,7 @@ export class Chrome {
     const say = words(s);
     this.line.render(s, say);
     this.properties.render(s); // over the keys of the line and the AI window
-    this.sift.render(s, this.tools.keys.get('select') ?? this.el.rail.querySelector('.mark'));
+    this.sift?.render(s, this.tools.keys.get('select'), this.selects());
     this.fits.render(s);
     this.calibrate.render(s);
     const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
@@ -216,6 +216,12 @@ export class Chrome {
       this.noticeSeq = s.notice.seq;
       this.toast(s.notice.text);
     }
+  }
+
+  /** Whether Select is in hand. */
+  selects() {
+    const k = this.tools.active();
+    return Boolean(k) && k === this.tools.keys.get('select');
   }
 
   /** A window at the right opened or folded: what the tool wants stands in the command line only while that is open. */
@@ -331,7 +337,10 @@ export class Chrome {
       box.style.top = '12px';
       return;
     }
-    box.style.left = `${k.right + 12}px`;
+    // Beside Select stands the key of Choose by.
+    const beside = this.sift && !this.sift.key.hidden && this.selects() ? this.sift.key.getBoundingClientRect().right : k.right;
+    box.style.left = `${beside + 12}px`;
+    box.style.maxWidth = `${innerWidth - beside - 24}px`;
     box.style.top = `${k.top + k.height / 2 - box.offsetHeight / 2}px`;
   }
 

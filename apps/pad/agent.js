@@ -7,7 +7,6 @@
 import { Chat } from './chat.js';
 import { esc, h, word } from './dom.js';
 import { PanelFrame } from './panelframe.js';
-import { ABOVE } from './tiles.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { keys } from './popup.js';
@@ -60,7 +59,7 @@ export class Agent {
     document.body.append(this.key, this.away);
     this.frame = new PanelFrame(side, el, {
       id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(),
-      at: () => (document.body.classList.contains('has-line') ? 1 : 0), most: (below) => innerHeight - ABOVE - below,
+      at: () => (document.body.classList.contains('has-line') ? 1 : 0),
     });
     this.frame.rows.append(this.tabs, this.list);
   }

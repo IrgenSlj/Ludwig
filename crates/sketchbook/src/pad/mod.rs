@@ -461,6 +461,9 @@ impl Pad {
                 self.scene.draft(&self.sheet, &d, &[]);
             }
         }
+        if catalogue::LUDWIG {
+            self.show_looked();
+        }
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
         fx.tick = self.recognizer.pending();

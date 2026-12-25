@@ -94,17 +94,57 @@ fn it_narrows_what_is_chosen_and_gives_that_back() {
 }
 
 #[test]
-fn it_goes_to_another_sheet_and_gives_a_command_what_it_asks_for() {
+fn it_gives_a_command_what_it_asks_for() {
     let mut r = three();
-    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
     r.cmd(r#"{"do":"run","id":"choose"}"#);
-    r.cmd(r##"{"do":"sift","sheet":"sill","steps":{"colour":"#A84A2C"}}"##);
-    assert_eq!((r.pad.active_sheet().clone(), chosen(&r)), (sid("sill"), 2));
-
-    r.cmd(r#"{"do":"cancel"}"#);
     said(&mut r, "M");
     assert_eq!(chosen(&r), 0);
     sift(&mut r, r##"{"colour":"#A84A2C","dash":"dashed"}"##);
     assert_eq!(chosen(&r), 1);
     assert_eq!(r.pad.chrome().tool, "move", "it still asks what to move");
+}
+
+#[test]
+fn what_lies_on_a_locked_layer_is_told_and_not_chosen() {
+    let mut r = three();
+    r.cmd(r#"{"do":"run","id":"choose"}"#);
+    sift(&mut r, r#"{"kind":"line"}"#);
+    r.cmd(r#"{"do":"new_layer","name":"Kept"}"#);
+    let layer = r.pad.book().layers.iter().find(|l| l.def.name == "Kept").unwrap().meta.id.clone();
+    r.cmd(&format!(r#"{{"do":"pick_layer","layer":"{layer}"}}"#));
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(&format!(r#"{{"do":"set_layer","layer":"{layer}","locked":true}}"#));
+    let now = window(&r);
+    let locked = |v: &Value| matches!(v.get("locked"), Some(Value::Uint(n)) if *n >= 3);
+    assert!(locked(&now), "{now:?}");
+    assert_eq!(told(&r).1, 0);
+    sift(&mut r, r#"{"kind":"line"}"#);
+    assert_eq!(chosen(&r), 0);
+    assert!(locked(&window(&r)), "of the lines too");
+}
+
+#[test]
+fn a_step_that_is_looked_at_lights_its_things_and_chooses_nothing() {
+    let mut r = three();
+    r.cmd(r#"{"do":"run","id":"choose"}"#);
+    let lines = |r: &mut Rig| {
+        let draft = r.pad.take_scene().draft.map(|d| d.parts).unwrap_or_default();
+        draft
+            .iter()
+            .map(|p| if let ludwig_book::paint::Geom::Lines { segs, .. } = &p.geom { segs.len() } else { 0 })
+            .sum::<usize>()
+    };
+    r.cmd(r##"{"do":"preview","steps":{"colour":"#A84A2C"}}"##);
+    assert_eq!((chosen(&r), lines(&mut r)), (0, 8), "a box of four sides round each");
+    r.cmd(r#"{"do":"preview"}"#);
+    assert_eq!(lines(&mut r), 0);
+
+    // How many there would be without a step, before it is taken away.
+    sift(&mut r, r##"{"kind":"line","colour":"#A84A2C","dash":"dashed"}"##);
+    let w = window(&r);
+    let steps = w.get("steps").and_then(Value::as_array).unwrap();
+    assert!(
+        matches!(steps[2].get("without"), Some(Value::Uint(2)))
+            && matches!(steps[1].get("without"), Some(Value::Uint(1)))
+    );
 }

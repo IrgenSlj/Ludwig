@@ -29,6 +29,7 @@ enum Verb {
     Aside,
     Again,
     Sift,
+    Preview,
     Sight,
     Delete,
     Text,
@@ -92,6 +93,7 @@ names!(Verb {
     Aside: "aside",
     Again: "again",
     Sift: "sift",
+    Preview: "preview",
     Sight: "sight",
     Delete: "delete",
     Text: "text",
@@ -155,7 +157,7 @@ impl FromJson for Command {
             Verb::Cycle => Command::Cycle,
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
             // The pad alone has no 3D, and its module none of this.
-            Verb::Sight | Verb::Parts | Verb::Aside | Verb::Again | Verb::Sift if !LUDWIG => {
+            Verb::Sight | Verb::Parts | Verb::Aside | Verb::Again | Verb::Sift | Verb::Preview if !LUDWIG => {
                 return Err(Error::new("only Ludwig has 3D"));
             }
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
@@ -163,7 +165,8 @@ impl FromJson for Command {
             Verb::Aside => {
                 Command::Aside { at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)), on: f.opt("on")? }
             }
-            Verb::Sift => Command::Sift { sheet: f.opt("sheet")?, steps: f.req("steps")? },
+            Verb::Sift => Command::Sift(f.req("steps")?),
+            Verb::Preview => Command::Preview(f.opt("steps")?),
             Verb::Sight => Command::Sight(Sighted::read(v)?),
             Verb::Delete => Command::Delete,
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },

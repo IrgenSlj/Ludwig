@@ -32,10 +32,11 @@ something is chosen, on the sheet or in 3D. It tells what the chosen things have
 goes to all of them that have it, as one undo step: layer, colour, line, thickness, fill, the size of a text, and all that `describe`
 says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match properties has its key in it.
 
-**Choose by** (`QS`, V234), under Select's key, opens a window of chips that choose by what things are: kind, layer, colour, line
-type, thickness and fill on a sheet; role, material, level and layer in 3D. Each chip has its count and narrows what the one before
-it left; a kept one pressed again widens it. It starts from what is chosen, where that is more than one thing, else from all there
-is, and may go to another sheet with the same steps. A command that asks what to work on is given what is chosen. Any other change of the
+**Choose by** (`QS`, V234, V249), a key beside Select's, chooses by what things are: kind, layer, colour, line type, thickness and
+fill on a sheet; role, material, level and layer in 3D. The window is a stair: each step keeps some of what the one before it left and
+says how many, and under it stand the values that still divide the rest. What the pointer is on lights up first and is not chosen yet.
+Any step may be taken away. Things on a locked layer are not counted; the window says how many. It starts from what is chosen, where that
+is more than one thing, else from all there is. A command that asks what to work on is given what is chosen. Any other change of the
 choice starts it anew. A program says the same in one call: `inspect` with `what` as `items` and `like`; `narrow` in the answer
 tells what they differ in. The rules are in `book/src/sift.rs`.
 

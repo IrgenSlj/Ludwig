@@ -1,5 +1,6 @@
-// Where the windows at the right stand (design system, `Panel`): each in the row of its key, and one that opens pushes up
-// only what stands above it. Sums alone, so that a test can ask them (tools/pad-check/frames.mjs).
+// Where the windows beside the keys stand (design system, `Panel`): each in the row of its key. At the right one that opens
+// pushes up only what stands above it; at the left it stands beside the other. Sums alone, so that a test can ask them
+// (tools/pad-check/frames.mjs).
 
 /** A window no wider than this, px, has one window at a time, over the whole width beside the keys. */
 export const PHONE = 640;
@@ -16,6 +17,25 @@ const WIDE = 483;
 /** The least a window opens to, and what stays free above the highest one, px. */
 export const LEAST = 120;
 export const ABOVE = 64;
+/** What stays free under one that hangs from its key, px. */
+export const UNDER = 12;
+
+/** How high a window may be whose foot is so far from the bottom: half the program's window, on a phone up to what stays free. */
+export function most(below, across, height) {
+  const free = height - ABOVE - below;
+  return Math.max(LEAST, across <= PHONE ? free : Math.min(height / 2, free));
+}
+
+/** How high one may be that hangs from so far under the top, over windows that reach so far up from the bottom. */
+export function hanging(top, reach, height) {
+  return Math.max(LEAST, height - Math.max(UNDER, reach && reach + UNDER) - top);
+}
+
+/** Which of the windows at the left stand beside the first one, `{ open, aside }` from the lowest up: a line, or one that is
+ * open already, moves there while the one under it is open; one open there stays until it folds, so that nothing moves under a hand. */
+export function asides(all) {
+  return all.map((w, i) => i > 0 && (all[0].open || Boolean(w.open && w.aside)));
+}
 
 /** How wide one of `count` windows is: two have a row each and are wide, one alone and more than two are slim. */
 export function width(count, wide, across, height) {

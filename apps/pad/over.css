@@ -5,7 +5,7 @@
 #hint.on{display:flex}
 #taps{display:contents}
 /* A finger's screen may be narrow: the words wrap, and the keys are large enough to tap. */
-@media (pointer:coarse){#hint{flex-wrap:wrap;white-space:normal;max-width:calc(100vw - var(--key) - 48px);border-radius:16px}
+@media (pointer:coarse),(max-width:640px){#hint{flex-wrap:wrap;white-space:normal;max-width:calc(100vw - var(--key) - 48px);border-radius:16px}
   #hint button{padding:7px 12px!important}}
 body:not(.presenting) :is(#tool-mode,#taps button){pointer-events:auto}
 :is(#tool-mode,#taps button){border:1px solid var(--pad-rule);border-radius:999px;background:var(--pad-paper);color:var(--pad-ink);font:inherit;padding:2px 7px;cursor:pointer}
