@@ -139,7 +139,13 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
             let asks = asks.map(read).transpose().map_err(|e| refuse("bad_arguments", format!("`asks`: {e}")))?;
             decode_record(&inspect::parts(book, asks.as_ref(), offset))?
         }
-        Query::Levels { offset } => decode_record(&inspect::levels(book, offset))?,
+        Query::Levels { offset } => {
+            let mut record = decode_record(&inspect::levels(book, offset))?;
+            if let Some(grid) = book.live_grid() {
+                record["grid"] = decode_record(&inspect::GridShown(&grid.def))?;
+            }
+            record
+        }
         Query::Layers { offset } => decode_record(&inspect::layers(book, offset))?,
         Query::Item { id } => {
             let detail = inspect::item(book, &sheet.0, id).map_err(|_| refuse("no_item", not_here(book, id)))?;

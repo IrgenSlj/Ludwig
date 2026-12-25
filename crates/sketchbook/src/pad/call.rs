@@ -269,7 +269,8 @@ fn deletes(edits: &[Edit]) -> bool {
         | Edit::DeleteLayer { .. }
         | Edit::DeletePrint { .. }
         | Edit::DeleteEye { .. }
-        | Edit::DeleteLevel { .. } => true,
+        | Edit::DeleteLevel { .. }
+        | Edit::DeleteGrid { .. } => true,
         _ => false,
     })
 }
@@ -630,6 +631,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } => true,
         // And the levels, which the parts stand on.
         Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
+        // And the grid, which every plan shows.
+        Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
         _ => false,
     }
 }

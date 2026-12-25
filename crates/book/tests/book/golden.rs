@@ -250,6 +250,7 @@ fn book() -> Book {
         prints: Vec::new(),
         eyes: Vec::new(),
         levels: Vec::new(),
+        grids: Vec::new(),
     }
 }
 

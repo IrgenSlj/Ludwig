@@ -50,6 +50,7 @@ use ludwig_book::collage::Craft;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::EyeId;
 pub use ludwig_book::figures::Piece3;
+use ludwig_book::grid::GridId;
 use ludwig_book::group;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -228,6 +229,11 @@ impl Ids {
     /// A fresh id for a kept view of `book`.
     pub fn eye(&mut self, book: &Book) -> EyeId {
         EyeId(self.free(|id| book.eye(&EyeId(id.into())).is_none()))
+    }
+
+    /// A fresh id for the grid of `book`.
+    pub fn grid(&mut self, book: &Book) -> GridId {
+        GridId(self.free(|id| book.grid(&GridId(id.into())).is_none()))
     }
 
     /// A fresh id for a level of `book`.

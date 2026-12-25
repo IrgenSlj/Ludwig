@@ -60,4 +60,7 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   1,056 KiB raw for the pad.
 - **Raised (A2, 2026-12-25):** Send to back, words from elsewhere that run a command, and an answer that names the layer commands take the pad from
   411,168 to 411,729 B gzip and from 1,080,678 to 1,083,674 B raw. Its guards go to 404 KiB gzip and 1,064 KiB raw.
+- **Raised (V228, 2026-12-25):** the building's grid, a record of the book with its edits, takes the pad from 411,729 to 414,055 B gzip and from
+  1,083,674 to 1,093,669 B raw; its guards go to 408 KiB and 1,072 KiB. The call takes the drafting module from 777,279 to 784,936 B, and its guard to
+  776 KiB. Read with the standard library's number reader the steps had cost 14.8 KB more; `json::from_str` is there already.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

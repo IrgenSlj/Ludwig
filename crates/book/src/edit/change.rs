@@ -60,5 +60,8 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::AddLevel { id, def } => w.add_level(&id, def),
         Edit::SetLevel { id, def } => w.set_level(&id, def),
         Edit::DeleteLevel { id } => w.delete_level(&id),
+        Edit::AddGrid { id, def } => w.add_grid(&id, def),
+        Edit::SetGrid { id, def } => w.set_grid(&id, def),
+        Edit::DeleteGrid { id } => w.delete_grid(&id),
     }
 }

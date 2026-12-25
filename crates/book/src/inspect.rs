@@ -5,6 +5,7 @@ use crate::eye::Eye;
 use crate::facts::Question;
 use crate::family::Told;
 use crate::frame::Frame;
+use crate::grid::{GridDef, GridLine};
 use crate::json::{self, Obj, Out, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
@@ -87,6 +88,35 @@ impl ToJson for LevelRow<'_> {
     fn write(&self, out: &mut Out) {
         let LevelDef { name, height } = &self.0.def;
         out.obj().field("id", &self.0.meta.id).field("name", name).field("height", height);
+    }
+}
+
+/// The building's grid as a program reads it: its lines as names with their places from the corner, in mm.
+pub struct GridShown<'a>(pub &'a GridDef);
+
+impl ToJson for GridShown<'_> {
+    fn write(&self, out: &mut Out) {
+        let d = self.0;
+        let mut o = out.obj();
+        o.field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
+        o.field("across", &LineRows(&d.across)).field("up", &LineRows(&d.up));
+    }
+}
+
+struct LineRows<'a>(&'a [GridLine]);
+
+impl ToJson for LineRows<'_> {
+    fn write(&self, out: &mut Out) {
+        self.0.iter().map(LineRow).collect::<Vec<_>>().write(out);
+    }
+}
+
+struct LineRow<'a>(&'a GridLine);
+
+impl ToJson for LineRow<'_> {
+    fn write(&self, out: &mut Out) {
+        let GridLine { name, place, held, .. } = self.0;
+        out.obj().field("grid_line", name).field("stands", place).field_if(*held, "held", held);
     }
 }
 
@@ -306,6 +336,8 @@ pub struct Changes {
     pub views: Vec<String>,
     /// Levels, by name.
     pub levels: Vec<String>,
+    /// The grid's lines that are new, renamed or stand elsewhere, by name.
+    pub grid: Vec<String>,
     /// The print looks new or changed, by name.
     pub prints: Vec<String>,
 }
@@ -340,6 +372,14 @@ impl Changes {
         out.views = after.eyes.iter().filter(kept).map(|e| e.def.name.clone()).collect();
         let kept = |l: &&Level| !before.levels.iter().any(|b| b.meta.id == l.meta.id && b.meta.same(&l.meta));
         out.levels = after.levels.iter().filter(kept).map(|l| l.def.name.clone()).collect();
+        let was = before.live_grid().map(|g| &g.def);
+        let there = |l: &&GridLine| was.is_some_and(|d| d.across.iter().chain(&d.up).any(|w| w == *l));
+        if let Some(now) = after.live_grid().map(|g| &g.def) {
+            // Turned or moved as a whole, every line stands elsewhere.
+            let whole = was.is_none_or(|was| was.corner != now.corner || was.turned != now.turned);
+            let lines = now.across.iter().chain(&now.up).filter(|l| whole || !there(l));
+            out.grid = lines.map(|l| l.name.clone()).collect();
+        }
         let kept = |p: &&Print| !before.prints.iter().any(|b| b.meta.id == p.meta.id && b.meta.same(&p.meta));
         out.prints = after.prints.iter().filter(kept).map(|p| p.def.name.clone()).collect();
         out
@@ -363,6 +403,7 @@ impl ToJson for Changes {
             ("prints", &self.prints),
             ("views", &self.views),
             ("levels", &self.levels),
+            ("grid", &self.grid),
         ];
         for (name, ids) in lists {
             o.field_if(!ids.is_empty(), name, &&ids[..ids.len().min(PAGE_SIZE)]);

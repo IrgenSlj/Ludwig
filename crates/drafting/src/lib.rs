@@ -26,6 +26,7 @@ mod fields;
 mod figure;
 mod finish;
 mod floor_plan;
+mod grid;
 mod import;
 mod join;
 mod kept_view;
@@ -94,7 +95,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 74] = [
+const COMMANDS: [Command; 75] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -168,6 +169,7 @@ const COMMANDS: [Command; 74] = [
     finish::RIM_COMMAND,
     delete_solid::COMMAND,
     levels::COMMAND,
+    grid::COMMAND,
     describe::COMMAND,
 ];
 

@@ -27,6 +27,7 @@ mod file;
 mod frames;
 mod free;
 mod golden;
+mod grid;
 mod inspect;
 mod kinds;
 mod laser;

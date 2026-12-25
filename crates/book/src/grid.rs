@@ -1,0 +1,243 @@
+//! The grid of the building (A3, V228): named lines across and up, square to each other, that every plan shows. A line has a
+//! key that is never given again, so what names it keeps it through another name, another place and lines added between.
+
+use crate::Point2;
+use crate::edit::EditError;
+use crate::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
+use crate::model::{Book, Meta};
+use ludwig_math::tol::RESOLUTION;
+
+/// The most lines a row holds.
+pub const MOST: usize = 200;
+/// The letters that name lines: I and O would be read as 1 and 0.
+const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct GridId(pub String);
+
+/// The two rows of lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row {
+    /// Lines beside each other from left to right: 1, 2, 3.
+    Across,
+    /// Lines over each other from the bottom up: A, B, C.
+    Up,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct GridLine {
+    /// Its own in this grid for good.
+    pub key: u32,
+    pub name: String,
+    /// In mm from the grid's corner.
+    pub place: f64,
+    /// It stays where it is.
+    pub held: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct GridDef {
+    /// The corner, in mm in the model's plan.
+    pub corner: Point2,
+    /// How far it is turned about the corner, in degrees against the clock.
+    pub turned: f64,
+    /// Each row from its first line to its last.
+    pub across: Vec<GridLine>,
+    pub up: Vec<GridLine>,
+    /// The key the next new line gets.
+    pub next: u32,
+}
+
+/// The grid, versioned as a layer is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Grid {
+    pub meta: Meta,
+    pub def: GridDef,
+}
+
+impl Grid {
+    pub fn id(&self) -> GridId {
+        GridId(self.meta.id.clone())
+    }
+}
+
+/// The name of the `n`th line of a row, from 0: 1, 2, 3 across, and A to Z, then AA, AB up.
+pub fn name(row: Row, n: usize) -> String {
+    if row == Row::Across {
+        return (n + 1).to_string();
+    }
+    let (mut left, mut name) = (n + 1, String::new());
+    while left > 0 {
+        left -= 1;
+        name.insert(0, char::from(LETTERS[left % LETTERS.len()]));
+        left /= LETTERS.len();
+    }
+    name
+}
+
+/// The places of the lines that steps such as `6000 6000 4500` or `5x6000 3000` lay, the first at 0; none where they
+/// cannot be read or go nowhere.
+pub fn steps(text: &str) -> Option<Vec<f64>> {
+    let mut places = vec![0.0];
+    for word in text.split_whitespace() {
+        let (times, step) = match word.split_once(['x', 'X', '\u{d7}']) {
+            Some((times, step)) => (times.parse::<usize>().ok().filter(|n| (1..MOST).contains(n))?, step),
+            None => (1, word),
+        };
+        let step = json::from_str::<f64>(step).ok().filter(|s| s.is_finite() && *s > RESOLUTION)?;
+        // Each from where the run began, so that many equal steps add up to their product.
+        let from = places[places.len() - 1];
+        places.extend((1..=times).map(|n| from + step * n as f64));
+    }
+    (1..=MOST).contains(&places.len()).then_some(places)
+}
+
+impl GridDef {
+    pub fn new(corner: Point2, turned: f64) -> Self {
+        Self { corner, turned, across: Vec::new(), up: Vec::new(), next: 1 }
+    }
+
+    pub fn row(&self, row: Row) -> &[GridLine] {
+        match row {
+            Row::Across => &self.across,
+            Row::Up => &self.up,
+        }
+    }
+
+    fn row_mut(&mut self, row: Row) -> &mut Vec<GridLine> {
+        match row {
+            Row::Across => &mut self.across,
+            Row::Up => &mut self.up,
+        }
+    }
+
+    /// The line of that name, whatever its case, and its row.
+    pub fn line(&self, name: &str) -> Option<(Row, &GridLine)> {
+        let find = |row| self.row(row).iter().find(|l| l.name.eq_ignore_ascii_case(name.trim())).map(|l| (row, l));
+        find(Row::Across).or_else(|| find(Row::Up))
+    }
+
+    /// Lays a whole row anew. A line keeps its key and its name where the row had one with the same number.
+    pub fn lay(&mut self, row: Row, places: &[f64]) {
+        let had = std::mem::take(self.row_mut(row));
+        let mut lines: Vec<GridLine> =
+            had.into_iter().zip(places).map(|(line, place)| GridLine { place: *place, ..line }).collect();
+        for place in places.iter().skip(lines.len()) {
+            let name = self.free(row, lines.len(), &lines);
+            lines.push(GridLine { key: self.next, name, place: *place, held: false });
+            self.next += 1;
+        }
+        *self.row_mut(row) = lines;
+    }
+
+    /// The first name from the `n`th on that no line has.
+    fn free(&self, row: Row, n: usize, more: &[GridLine]) -> String {
+        let taken = |name: &String| self.line(name).is_some() || more.iter().any(|l| l.name.eq_ignore_ascii_case(name));
+        (n..).map(|n| name(row, n)).find(|name| !taken(name)).unwrap_or_default()
+    }
+
+    /// Changes one line by its key; its row stays in order.
+    pub fn change(&mut self, key: u32, with: impl FnOnce(&mut GridLine)) {
+        for row in [Row::Across, Row::Up] {
+            let lines = self.row_mut(row);
+            if let Some(line) = lines.iter_mut().find(|l| l.key == key) {
+                with(line);
+                ludwig_math::sorted::sort_by(lines, |a, b| a.place.total_cmp(&b.place));
+                return;
+            }
+        }
+    }
+
+    /// One more line in a row.
+    pub fn add(&mut self, row: Row, name: &str, place: f64) {
+        let line = GridLine { key: self.next, name: name.trim().into(), place, held: false };
+        self.next += 1;
+        let lines = self.row_mut(row);
+        lines.push(line);
+        ludwig_math::sorted::sort_by(lines, |a, b| a.place.total_cmp(&b.place));
+    }
+
+    pub fn remove(&mut self, key: u32) {
+        self.across.retain(|l| l.key != key);
+        self.up.retain(|l| l.key != key);
+    }
+
+    pub(crate) fn check(&self) -> Result<(), EditError> {
+        let bad = |why| Err(EditError::Invalid(why));
+        if !(self.corner.is_finite() && self.turned.is_finite()) {
+            return bad("a grid needs a corner and an angle");
+        }
+        if self.across.is_empty() && self.up.is_empty() {
+            return bad("a grid needs a line");
+        }
+        if self.across.len().max(self.up.len()) > MOST {
+            return bad("a row of a grid holds 200 lines at most");
+        }
+        for row in [&self.across, &self.up] {
+            if row.iter().any(|l| !l.place.is_finite()) {
+                return bad("a line of a grid needs a place");
+            }
+            if row.windows(2).any(|two| two[1].place - two[0].place <= RESOLUTION) {
+                return bad("two lines of a grid lie at one place");
+            }
+        }
+        let all = || self.across.iter().chain(&self.up);
+        if all().any(|l| l.name.trim().is_empty()) {
+            return bad("a line of a grid needs a name");
+        }
+        if all().enumerate().any(|(n, a)| all().skip(n + 1).any(|b| a.name.eq_ignore_ascii_case(&b.name))) {
+            return bad("another line of the grid has that name");
+        }
+        let kept = all().enumerate().all(|(n, a)| a.key < self.next && all().skip(n + 1).all(|b| a.key != b.key));
+        if kept { Ok(()) } else { bad("two lines of a grid have one key") }
+    }
+}
+
+impl Book {
+    /// The building's grid.
+    pub fn live_grid(&self) -> Option<&Grid> {
+        self.grids.iter().find(|g| !g.meta.deleted)
+    }
+
+    pub fn grid(&self, id: &GridId) -> Option<&Grid> {
+        self.grids.iter().find(|g| g.meta.id == id.0)
+    }
+}
+
+impl ToJson for GridLine {
+    fn write(&self, out: &mut Out) {
+        let mut o = out.obj();
+        o.field("key", &self.key).field("name", &self.name).field("place", &self.place);
+        o.field_if(self.held, "held", &self.held);
+    }
+}
+
+impl FromJson for GridLine {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { key: f.req("key")?, name: f.req("name")?, place: f.req("place")?, held: f.or("held", false)? })
+    }
+}
+
+impl ToJson for Grid {
+    fn write(&self, out: &mut Out) {
+        let d = &self.def;
+        let mut o = out.obj();
+        o.field("meta", &self.meta).field("corner", &d.corner).field_if(d.turned != 0.0, "turned", &d.turned);
+        o.field("across", &d.across).field("up", &d.up).field("next", &d.next);
+    }
+}
+
+impl FromJson for Grid {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let def = GridDef {
+            corner: f.req("corner")?,
+            turned: f.or("turned", 0.0)?,
+            across: f.req("across")?,
+            up: f.req("up")?,
+            next: f.req("next")?,
+        };
+        Ok(Self { meta: f.req("meta")?, def })
+    }
+}

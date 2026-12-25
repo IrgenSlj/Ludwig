@@ -1,8 +1,9 @@
-//! Edits of what the book keeps beside its sheets, each by an id of its own: parts, layers, print looks, kept views, levels.
+//! Edits of what the book keeps beside its sheets, each by an id of its own: parts, layers, print looks, kept views, levels, the grid.
 
 use super::writer::{Writer, free, live_layer, made};
 use super::{Change, EditError, State};
 use crate::eye::{Eye, EyeDef, EyeId};
+use crate::grid::{Grid, GridDef, GridId};
 use crate::layer::{Layer, LayerDef, LayerId};
 use crate::level::{Level, LevelDef, LevelId};
 use crate::part::{Definition, Part, PartId};
@@ -113,5 +114,28 @@ impl<'a> Writer<'a> {
 
     fn live_level(&self, id: &LevelId) -> Result<&'a Level, EditError> {
         self.book.live_levels().find(|l| l.meta.id == id.0).ok_or_else(|| EditError::NoLevel(id.clone()))
+    }
+
+    pub fn add_grid(&self, id: &GridId, def: GridDef) -> Changed {
+        free(self.book.grid(id).is_some(), &id.0)?;
+        def.check()?;
+        if self.book.live_grid().is_some() {
+            return Err(EditError::Invalid("the building has its grid"));
+        }
+        let meta = self.first(&id.0, self.book.grids.last().map(|g| &g.meta))?;
+        Ok(made(State::Grid(Grid { meta, def })))
+    }
+
+    pub fn set_grid(&self, id: &GridId, def: GridDef) -> Changed {
+        def.check()?;
+        Ok(self.rewritten(self.the_grid(id)?.clone(), State::Grid, |g| g.def = def))
+    }
+
+    pub fn delete_grid(&self, id: &GridId) -> Changed {
+        Ok(self.rewritten(self.the_grid(id)?.clone(), State::Grid, |g| g.meta.deleted = true))
+    }
+
+    fn the_grid(&self, id: &GridId) -> Result<&'a Grid, EditError> {
+        self.book.grid(id).filter(|g| !g.meta.deleted).ok_or_else(|| EditError::NoGrid(id.clone()))
     }
 }

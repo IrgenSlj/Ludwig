@@ -38,7 +38,7 @@ pub enum Query<'a> {
         offset: usize,
         asks: Option<&'a Value>,
     },
-    /// The levels of the whole book.
+    /// The levels of the whole book, and its grid.
     Levels {
         offset: usize,
     },

@@ -18,6 +18,7 @@ mod writer;
 use crate::Vec2;
 use crate::eye::{Eye, EyeDef, EyeId};
 use crate::family::{Family, Fit};
+use crate::grid::{Grid, GridDef, GridId};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::level::{Level, LevelDef, LevelId};
@@ -275,6 +276,18 @@ pub enum Edit {
     DeleteLevel {
         id: LevelId,
     },
+    /// Lay the building's grid; there is one.
+    AddGrid {
+        id: GridId,
+        def: GridDef,
+    },
+    SetGrid {
+        id: GridId,
+        def: GridDef,
+    },
+    DeleteGrid {
+        id: GridId,
+    },
     /// The look a sheet of paper prints in; `None` is as drawn.
     PrintIn {
         sheet: SheetId,
@@ -343,6 +356,7 @@ pub enum EditError {
     NoPrint(PrintId),
     NoEye(EyeId),
     NoLevel(LevelId),
+    NoGrid(GridId),
     /// The sheet or the layer is locked: its items do not change.
     Locked(String),
     /// The id is taken (deleted things keep their ids).
@@ -363,6 +377,7 @@ impl std::fmt::Display for EditError {
             EditError::NoPrint(p) => write!(f, "no print look `{}`", p.0),
             EditError::NoEye(e) => write!(f, "no kept view `{}`", e.0),
             EditError::NoLevel(l) => write!(f, "no level `{}`", l.0),
+            EditError::NoGrid(g) => write!(f, "no grid `{}`", g.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
             EditError::Exists(id) => write!(f, "id `{id}` is taken"),
             EditError::Invalid(why) => write!(f, "invalid edit: {why}"),
@@ -390,6 +405,7 @@ enum State {
     Print(Print),
     Eye(Eye),
     Level(Level),
+    Grid(Grid),
 }
 
 impl State {
@@ -402,6 +418,7 @@ impl State {
             State::Print(p) => &p.meta,
             State::Eye(e) => &e.meta,
             State::Level(l) => &l.meta,
+            State::Grid(g) => &g.meta,
         }
     }
     fn meta_mut(&mut self) -> &mut Meta {
@@ -413,6 +430,7 @@ impl State {
             State::Print(p) => &mut p.meta,
             State::Eye(e) => &mut e.meta,
             State::Level(l) => &mut l.meta,
+            State::Grid(g) => &mut g.meta,
         }
     }
 }
@@ -460,6 +478,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::Print(p) => book.print(&p.id()).map(|p| State::Print(p.clone())),
         State::Eye(e) => book.eye(&e.id()).map(|e| State::Eye(e.clone())),
         State::Level(l) => book.level(&l.id()).map(|l| State::Level(l.clone())),
+        State::Grid(g) => book.grid(&g.id()).map(|g| State::Grid(g.clone())),
     }
 }
 
@@ -518,6 +537,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(l) => *l = level,
             None => book.levels.push(level),
         },
+        State::Grid(grid) => match book.grids.iter_mut().find(|g| g.meta.id == grid.meta.id) {
+            Some(g) => *g = grid,
+            None => book.grids.push(grid),
+        },
     }
 }
 
@@ -536,6 +559,7 @@ fn remove(book: &mut Book, state: &State) {
         State::Print(print) => book.prints.retain(|p| p.meta.id != print.meta.id),
         State::Eye(eye) => book.eyes.retain(|e| e.meta.id != eye.meta.id),
         State::Level(level) => book.levels.retain(|l| l.meta.id != level.meta.id),
+        State::Grid(grid) => book.grids.retain(|g| g.meta.id != grid.meta.id),
     }
 }
 
@@ -703,6 +727,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.prints, &remote.prints, |p| &p.meta);
     taken += join(&mut local.eyes, &remote.eyes, |e| &e.meta);
     taken += join(&mut local.levels, &remote.levels, |l| &l.meta);
+    taken += join(&mut local.grids, &remote.grids, |g| &g.meta);
     local.sort();
     taken
 }

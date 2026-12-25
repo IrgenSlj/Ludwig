@@ -31,6 +31,7 @@ mod fence;
 mod figure;
 mod finish;
 mod floor_plan;
+mod grid;
 mod group;
 mod held_hands;
 mod how_far;

@@ -274,6 +274,7 @@ impl Book {
             prints: Vec::new(),
             eyes: self.live_eyes().cloned().collect(),
             levels: self.levels.clone(),
+            grids: self.grids.clone(),
         }
     }
 }

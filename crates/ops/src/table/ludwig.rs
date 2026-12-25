@@ -285,7 +285,11 @@ pub static SITE: C = op("site", "Site", F::Building, T::Make, "SITE");
 pub static SETBACK: C = op("setback", "Setback", F::Building, T::Make, "SB");
 pub static ENVELOPE: C = op("envelope", "Envelope", F::Building, T::Make, "ENV");
 pub static FLOORS: C = op("floors", "Floors", F::Building, T::Make, "FL");
-pub static GRID: C = op("grid", "Grid", F::Building, T::Make, "GR");
+/// The building's named lines, which its plans share (V228).
+pub static GRID: C = C::new("grid", "Grid", F::Building, T::Make, L::Instant)
+    .alias("GR")
+    .needs(Needs::WRITE)
+    .words("axis axes column lines raster structure bay");
 /// Names a height, on which the parts of a building stand (G2).
 pub static LEVEL: C = C::new("level", "Level", F::Building, T::Make, L::Instant)
     .alias("LV")

@@ -117,6 +117,10 @@ impl Proposal {
                 Edit::AddLevel { def, .. } => effects.push(format!("names the level {}", def.name)),
                 Edit::SetLevel { def, .. } => effects.push(format!("changes the level {}", def.name)),
                 Edit::DeleteLevel { .. } => effects.push("removes a level".into()),
+                Edit::AddGrid { def, .. } | Edit::SetGrid { def, .. } => {
+                    effects.push(format!("the grid has {} lines across and {} up", def.across.len(), def.up.len()));
+                }
+                Edit::DeleteGrid { .. } => effects.push("removes the grid".into()),
                 Edit::PrintIn { print: Some(_), .. } => effects.push("prints the page in that look".into()),
                 Edit::PrintIn { print: None, .. } => effects.push("prints the page as drawn".into()),
                 Edit::LegendSheet { legend: true, .. } => effects.push("stands a legend on the page".into()),

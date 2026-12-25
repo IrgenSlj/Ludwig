@@ -384,6 +384,26 @@ fn a_call_draws_on_a_layer_and_the_lists_name_it() {
     });
 }
 
+/// The grid is laid by one call and read with the levels, each line by the name a call changes it by.
+#[test]
+fn a_program_lays_the_grid_and_reads_it() {
+    on_both(|doc| {
+        for args in [
+            json!({"steps_across": "2x6000", "steps_up": "5000", "corner": [100, 0]}),
+            json!({"grid_line": "B", "held": true}),
+        ] {
+            let base = scope(doc);
+            let p = doc.propose(&base, &json!({"id": "grid", "args": args})).unwrap();
+            doc.commit(&p.scope, &p.id).unwrap();
+        }
+        let mut table = Table::new(&ludwig_drafting::ARGUMENTS);
+        let read = table.call(&mut *doc, "inspect", &json!({"what": "levels"})).ok().unwrap();
+        let across = json!([{"grid_line": "1", "stands": 0.0}, {"grid_line": "2", "stands": 6000.0}, {"grid_line": "3", "stands": 12000.0}]);
+        let up = json!([{"grid_line": "A", "stands": 0.0}, {"grid_line": "B", "stands": 5000.0, "held": true}]);
+        assert_eq!(read["record"]["grid"], json!({"corner": [100.0, 0.0], "across": across, "up": up}));
+    });
+}
+
 /// One question finds parts for a program, with the places that answer it; the levels are a list of their own.
 #[test]
 fn a_program_asks_for_parts_and_reads_the_levels() {
@@ -404,6 +424,7 @@ fn a_program_asks_for_parts_and_reads_the_levels() {
         let mut ask = |asked: Value| table.call(&mut *doc, "inspect", &asked);
         let levels = ask(json!({"what": "levels"})).ok().unwrap()["record"]["rows"].clone();
         assert_eq!((&levels[1]["name"], &levels[1]["height"]), (&json!("First"), &json!(3000.0)));
+        assert!(ask(json!({"what": "levels"})).ok().unwrap()["record"].get("grid").is_none(), "none is laid yet");
         let parts = |answer: Value| answer["record"]["rows"].clone();
         let up = parts(ask(json!({"what": "parts", "asks": {"level": "First", "role": null}})).ok().unwrap());
         assert_eq!((&up[0]["name"], &up[0]["answers"]), (&json!("Post"), &json!([1])));

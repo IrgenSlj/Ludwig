@@ -3,6 +3,16 @@
 A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## The building's grid is a record of the project (V228, 2026-12-25)
+
+- **Decision:** one live grid in a book, beside its levels: a corner, an angle, and two rows of named lines. Each line has a key that is never given
+  again. It is not lines on a sheet.
+- **Why:** the owner wants one grid on all plans, in 3D and in sections, changed once. Lines on a sheet would be copied and drift apart. A key
+  lets a dimension or a wall name a line that is renamed or gets a neighbour.
+- **Rejected:** a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
+  building on a site (nobody asked; the list in the file has room for it).
+- **Would reverse:** a project with two buildings on two grids.
+
 ## An exact pen is as wide as its paper says (G3, V155, 2026-12-24)
 
 - **Decision.** In Ludwig, what is exact (a line, a dimension, lettering, a hatch's pitch) is sized in mm on the paper it is printed on, never by

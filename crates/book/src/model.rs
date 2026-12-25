@@ -9,6 +9,7 @@ use crate::collage::Cutout;
 use crate::eye::Eye;
 pub use crate::finish::{End, Finish, Rim, Shell};
 use crate::frame::Frame;
+use crate::grid::Grid;
 use crate::hatch::Pattern;
 use crate::json::names;
 pub use crate::layer::{Layer, LayerId, Layered};
@@ -829,6 +830,8 @@ pub struct Book {
     /// The views of its solids that are kept.
     pub eyes: Vec<Eye>,
     pub levels: Vec<Level>,
+    /// The grid of its building; one is live.
+    pub grids: Vec<Grid>,
 }
 
 impl Book {
@@ -843,6 +846,7 @@ impl Book {
             prints,
             eyes: Vec::new(),
             levels: Vec::new(),
+            grids: Vec::new(),
         }
     }
     pub fn sheet(&self, id: &SheetId) -> Option<&Sheet> {
@@ -914,6 +918,9 @@ impl Book {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.levels, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.grids, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.prints, |a, b| {

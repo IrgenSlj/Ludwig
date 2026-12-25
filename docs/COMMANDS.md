@@ -222,7 +222,8 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
 - **transform:** move, copy, rotate, scale, align. Copy holds its first point: each further pick makes one more copy until Enter, and `copies 5` makes the next pick a row, each as far on from the one before (by call `copies`). Rotate and Scale keep the original where `C` or the word `copy` asks for it (by call `copy`). Of a solid that stands in several places, the one picked in 3D goes alone, by call its `place`; a copy of it is one more place of the same solid, and Delete solid takes that one away (OC18). Move, copy and rotate take solids too (OC10a): by hand a solid picked in 3D, or the second way of the tool where a solid's outline is selected; by call `parts`, ids or a name for all called so. The motion is one in the plane of the open figure; a solid's own lines go along, unless another solid still stands on them or they are locked (V224); what a solid is cut or joined with goes along, and a copy gets a name of its own. An outline that is moved, copied or deleted takes its solid with it (OC11d). The pad moves by selection.
 - **what a part is:** describe (its name, number, kind, material, layer, level and properties, of all its places or of one) and level (a named height;
   a part stands on the one under its foot until another is said). By hand they are the panel beside a picked part.
-- **site and building:** site, setback, envelope, floors, grid.
+- **site and building:** site, setback, envelope, floors, and the grid (V228): one for the building, 1 2 3 across and A B C up, laid by its steps
+  (`steps_across`: `3x6000 4500`); a line changed, added, held or removed by its name. By call so far; it is not drawn yet.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 
