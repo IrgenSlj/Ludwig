@@ -11,6 +11,7 @@ use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Bounds;
+use ludwig_book::length;
 use ludwig_book::model::{Anchor, Book, SheetId};
 use ludwig_book::placed::{is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
@@ -25,7 +26,8 @@ static PAGE: Anchor = Anchor::PAGE;
 /// All that is on a sheet, a page with its paper.
 pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
-    let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent());
+    let whole = length::items(book, sheet);
+    let drawn = sheet.live().chain(&whole).filter_map(|item| cache.get(book, id, item).extent());
     let paper = sheet.head.rect.map(|r| Bounds { min: r.min, max: r.max });
     Bounds::of(drawn.chain(paper).flat_map(|b| [b.min, b.max]))
 }

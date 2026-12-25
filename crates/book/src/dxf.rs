@@ -102,6 +102,9 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         for item in sheet.live() {
             draw.item(item, &Place::IDENTITY, true);
         }
+        for item in &beside::items(book, sheet) {
+            draw.item(item, &Place::IDENTITY, true);
+        }
         // The format wants a sheet of paper in every file, so an empty one.
         let paper = Paper { name: "Layout1".into(), size: Vec2::new(210.0, 297.0), first: false };
         return Ok(Dxf {
@@ -138,6 +141,9 @@ pub fn dxf(book: &Book, sheet: &Sheet) -> Result<Dxf, Unwritten> {
         let mut draw = Draw { behind: true, ..Draw::new(book, all, false) };
         for b in &behind {
             for item in b.figure.live().filter(in_model) {
+                draw.item(item, &Place::translate(b.shift), true);
+            }
+            for item in &beside::items(book, b.figure) {
                 draw.item(item, &Place::translate(b.shift), true);
             }
         }

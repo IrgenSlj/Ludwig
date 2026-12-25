@@ -17,6 +17,7 @@ use crate::frame::{AXIS_TOL, Frame};
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds, winding};
 use crate::layer::{LayerId, Layered, Own};
+use crate::length;
 use crate::model;
 use crate::model::{
     Anchor, Body, Book, Dimension, Fill, Item, ItemId, Meta, Path, Pen, Place, Rect, Sheet, SheetId, SheetKind, View,
@@ -195,6 +196,11 @@ pub(crate) struct Met<'s, 'a> {
 }
 
 impl<'a> Met<'_, 'a> {
+    /// An item of the figure itself, as it is drawn.
+    fn own(item: &'a Item) -> Self {
+        Met { item, by: item, onto: Onto::SELF, shift: const { &Vec::new() } }
+    }
+
     pub fn on(&self) -> Option<&'a Layered> {
         self.by.on.as_ref()
     }
@@ -333,7 +339,9 @@ pub(crate) fn extent(book: &Book, figure: &Sheet, fit: &Fit) -> Option<Bounds> {
             all = Bounds::of(all.into_iter().chain([b]).flat_map(|b| [b.min, b.max]));
         }
     });
-    all
+    let whole = length::items(book, figure);
+    let whole = whole.iter().filter_map(|i| Met::own(i).boxed());
+    Bounds::of(all.into_iter().chain(whole).flat_map(|b| [b.min, b.max]))
 }
 
 /// Where all of its figure lies on the sheet of a view item, whatever part of it shows.
@@ -517,41 +525,51 @@ pub fn seen(book: &Book, print: Option<&Print>, item: &Item) -> u64 {
             mark = head(mark, view);
         }
     });
-    mark
+    // What is drawn of its parts beside its items.
+    book.parts.iter().filter(|p| p.def.of == view.of).fold(mark, |mark, p| fold(mark, &p.meta))
 }
 
 /// A path of the figure as a tool would leave it, by its item's id, to show in the view before it is kept.
 pub type Swap<'a> = Option<(&'a ItemId, &'a Path)>;
 
 /// What a view shows as it lies on the view's sheet, but for what is wholly outside the part shown: on paper at the widths and
-/// spacing it has there, in a copy at its own.
+/// spacing it has there, in a copy at its own. What is drawn beside the figure's items ([`length`]) comes last, met as none.
 fn laid<'a>(
     book: &'a Book,
     print: Option<&Print>,
     view: &'a View,
     place: Place,
     swap: Swap,
-    out: &mut dyn FnMut(Met<'_, 'a>, Item),
+    out: &mut dyn FnMut(Option<Met<'_, 'a>>, Item),
 ) {
     let onto = at_scale(view, place);
+    let paper = |mut item: Item| {
+        if !view.copy {
+            let scale = PAPER / item.place.scale();
+            rescale(&mut item.body, |_| scale);
+        }
+        item
+    };
     walk(book, view, &mut |m| {
         if matches!(m.item.body, Body::View(_)) || !inside(view, &m) {
             return;
         }
         let swapped = swap.filter(|(id, _)| id.0 == m.item.meta.id && m.onto == Onto::SELF);
-        let mut item = match swapped {
+        let item = match swapped {
             Some((_, path)) => {
                 let item = Item { body: Body::Path(path.clone()), place: Place::IDENTITY, ..m.item.clone() };
                 Met { item: &item, by: &item, ..m }.laid(book, print, &onto)
             }
             None => m.laid(book, print, &onto),
         };
-        if !view.copy {
-            let scale = PAPER / item.place.scale();
-            rescale(&mut item.body, |_| scale);
-        }
-        out(m, item);
+        out(Some(m), paper(item));
     });
+    for item in shown_by(book, view).map_or_else(Vec::new, |figure| length::items(book, figure)) {
+        let met = Met::own(&item);
+        if inside(view, &met) && !view.leaves_out(book, &item) {
+            out(None, paper(met.laid(book, print, &onto)));
+        }
+    }
 }
 
 /// Each thing a view shows, as it lies on the view's sheet.
@@ -570,7 +588,9 @@ pub fn at<'a>(book: &'a Book, sheet: &'a Sheet, p: Point2, reach: f64) -> Option
         }
         let mut top = None;
         laid(book, None, view, item.place, None, &mut |met, item| {
-            if under(&item) {
+            if let Some(met) = met
+                && under(&item)
+            {
                 top = Some(if met.on().is_some() { met.by } else { met.item });
             }
         });

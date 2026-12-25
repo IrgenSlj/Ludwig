@@ -1,5 +1,6 @@
 //! What a page draws beside its drawing: the title block ([`crate::title`]), the legend of its print look
-//! ([`crate::legend`]), its lists of parts ([`crate::list`]) and the titles of its views ([`crate::view_title`]). Each is
+//! ([`crate::legend`]), its lists of parts ([`crate::list`]) and the titles of its views ([`crate::view_title`]); and what a
+//! figure draws only the profile of ([`crate::length`]). Each is
 //! derived as plain items, lines, areas and labels, so every painter and writer draws it as it draws those. They are in no sheet, so no tool picks, moves or erases them, and none can be out of date.
 
 use crate::hit::{Bounds, Shape};
@@ -7,7 +8,7 @@ use crate::model::{Body, Book, Item, Meta, Path, Place, Sheet};
 use crate::order::OrderKey;
 use crate::pen::{Dash, Medium, Opacity, Outline, Size};
 use crate::placed::PAPER;
-use crate::{Point2, legend, list, title, view_title};
+use crate::{Point2, legend, length, list, title, view_title};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::Span;
 
@@ -20,6 +21,7 @@ pub fn items(book: &Book, sheet: &Sheet) -> Vec<Item> {
     out.extend(legend::items(book, sheet));
     out.extend(list::items(book, sheet));
     out.extend(view_title::items(book, sheet));
+    out.extend(length::items(book, sheet));
     out
 }
 

@@ -63,6 +63,7 @@ mod rig;
 mod said;
 mod section;
 mod section_line;
+mod seen_whole;
 mod shapes;
 mod sheet;
 mod shortcuts;

@@ -1,9 +1,9 @@
 // What every part of the pad check shares: the budgets and the list of failed checks.
 
 // docs/DECISIONS.md, "Ludwig Pad's module budget": the input and load times are the gates; the size ceilings only
-// catch unusual growth, such as a stray dependency (owner, 2026-12-16). 392 to 394 KiB for the size wheel (V185): 402,135 bytes; 395 since a tool can show what it does in the model (OC18b): 403,610.
-export const BUDGET = { rawBytes: 1048 * 1024, gzipBytes: 397 * 1024, inputP99Ms: 1, loadMs: 1500 };
-/** Ludwig's 2D module: 602,405 bytes with the typed commands, 614,417 since every tool says itself what it wants and what can be set of it, which the page said before (V150, 2026-12-24), 633,784 since views have titles and lay themselves out on a page (V160, V161), 650,887 since parts have a material, a number and a level, one question finds them, and a cut is hatched (G2), 702,889 with bars between points in space (OC15a), 709,337 since solids are moved, copied and turned (OC10a), 725,616 with the zoom keys (OC5) and one place of a solid taken alone (OC18a), 730,356 since places are taken in 3D (OC18b). */
+// catch unusual growth, such as a stray dependency (owner, 2026-12-16). 392 to 394 KiB for the size wheel (V185): 402,135 bytes; 395 since a tool can show what it does in the model (OC18b): 403,610; 399 since a figure draws the whole of a bar (OC18d): 407,900.
+export const BUDGET = { rawBytes: 1048 * 1024, gzipBytes: 399 * 1024, inputP99Ms: 1, loadMs: 1500 };
+/** Ludwig's 2D module: 602,405 bytes with the typed commands, 614,417 since every tool says itself what it wants and what can be set of it, which the page said before (V150, 2026-12-24), 633,784 since views have titles and lay themselves out on a page (V160, V161), 650,887 since parts have a material, a number and a level, one question finds them, and a cut is hatched (G2), 702,889 with bars between points in space (OC15a), 709,337 since solids are moved, copied and turned (OC10a), 725,616 with the zoom keys (OC5) and one place of a solid taken alone (OC18a), 730,356 since places are taken in 3D (OC18b), 741,730 since a figure draws the whole of a bar (OC18d). */
 export const DRAFTING_GZIP = 728 * 1024;
 /** The analysis module (docs/PLANE.md 11.4a). */
 export const ANALYSIS_GZIP = 80 * 1024;
