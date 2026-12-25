@@ -20,22 +20,24 @@ const TOL: Tol = Tol::RESOLUTION;
 /// What a session's book is brought up with after each change (`ludwig_book::edit::Follower`), on `kernel`.
 pub fn follower(kernel: Box<dyn KernelAdapter>) -> Follower {
     let mut solids = Solids::new(kernel);
-    edit::follower(move |book| {
+    edit::follower(move |book, points| {
         solids.follow(book);
-        Some(solids.built(book))
+        Some(solids.built(book, points))
     })
 }
 
 impl Solids {
-    /// What this engine says of `book` as of the last [`Solids::follow`]: its views, and the parts with no solid.
-    pub fn built(&mut self, book: &Book) -> Built {
+    /// What this engine says of `book` as of the last [`Solids::follow`]: its views, the parts with no solid,
+    /// and what holds each of `points`.
+    pub fn built(&mut self, book: &Book, points: &[[f64; 3]]) -> Built {
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
         };
         let left = self.parts().iter().filter_map(left).collect();
         let solid = |(part, made): &(_, Result<Placed, _>)| made.as_ref().ok().map(|placed| bulk(part, placed));
         let solids = self.parts().iter().filter_map(solid).collect();
-        Built { left, solids, cuts: self.cuts(book) }
+        let held = points.iter().map(|p| self.held(*p)).collect();
+        Built { left, solids, cuts: self.cuts(book), held }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].

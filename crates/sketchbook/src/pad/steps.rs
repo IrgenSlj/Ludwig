@@ -81,7 +81,7 @@ pub(super) fn made(edits: &[Edit], before: &Book) -> Vec<String> {
 }
 
 /// The thing `name` stands for, where it names one that an earlier row made.
-fn named(name: &str, made: &[Vec<String>]) -> Result<Option<String>, String> {
+pub(super) fn named(name: &str, made: &[Vec<String>]) -> Result<Option<String>, String> {
     let Some(at) = name.strip_prefix(MADE) else { return Ok(None) };
     let (step, nth) = at.split_once('.').unwrap_or((at, "0"));
     let (Ok(step), Ok(nth)) = (step.parse::<usize>(), nth.parse::<usize>()) else {
@@ -121,7 +121,9 @@ impl Pad {
     pub(super) fn run_steps(&mut self, steps: &Steps) -> Result<Ran, PadError> {
         let first = &steps.first;
         if steps.then.is_empty() {
-            return self.run_step(first.layer.as_deref(), &first.id, &first.args);
+            let mut ran = self.run_step(first.layer.as_deref(), &first.id, &first.args)?;
+            ran.made.push(made(&ran.edits, &self.book));
+            return Ok(ran);
         }
         // Each row reads the book as the ones before left it: a copy, with what is derived from it.
         let (book, sheet, cache) = (self.book.clone(), self.sheet.clone(), std::mem::take(&mut self.cache));
@@ -170,6 +172,7 @@ impl Pad {
                 .map_err(|e| fault(e.to_string()))?;
             all.add(ran);
         }
+        all.made = things;
         Ok(all)
     }
 }

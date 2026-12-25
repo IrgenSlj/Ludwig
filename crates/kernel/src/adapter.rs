@@ -361,6 +361,10 @@ impl KernelAdapter for SolidKernel {
         Ok(cut.loops.iter().map(closed).collect())
     }
 
+    fn holds(&mut self, shape: ShapeKey, [x, y, z]: [f64; 3]) -> Result<Option<bool>, KernelError> {
+        Ok(self.get(shape, "holds")?.body.contains(Point3::new(x, y, z)))
+    }
+
     fn stand(&mut self, shapes: [(ShapeKey, Placement); 2]) -> Result<Standing, KernelError> {
         let body = |(shape, at): (ShapeKey, Placement)| {
             let moved = self.get(shape, "stand")?.body.placed(&standing(&at));

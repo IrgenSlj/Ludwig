@@ -12,7 +12,7 @@
 //! A reading's row (area) is not proposed: [`Pad::measure`] gives its exact values and keeps nothing.
 
 use super::agent::Stand;
-use super::checks::{Check, Verdict};
+use super::checks::{Check, Outcome, Tried, Verdict};
 use super::layers::closed;
 use super::steps::Steps;
 use super::{Effects, Pad, PadError};
@@ -210,6 +210,8 @@ pub(super) struct Ran {
     /// The layers its new marks go on, by name.
     pub layers: Vec<String>,
     pub deletes: bool,
+    /// What each step made, as `step:0` names it.
+    pub made: Vec<Vec<String>>,
 }
 
 impl Ran {
@@ -318,7 +320,8 @@ impl Pad {
             _ => false,
         };
         let deletes = deletes(&edits) || LUDWIG && edits.iter().any(leaves);
-        Ok(Ran { layers: layer.map(|l| l.def.name.clone()).into_iter().collect(), edits, notes, deletes })
+        let layers = layer.map(|l| l.def.name.clone()).into_iter().collect();
+        Ok(Ran { layers, edits, notes, deletes, made: Vec::new() })
     }
 
     /// Runs a call's rows dry and keeps the answer.
@@ -327,18 +330,19 @@ impl Pad {
         if steps.then.is_empty() && matches!(self.batch(&steps.first.id)?.1, Run::Back) {
             return self.propose_back();
         }
-        let Ran { edits, mut notes, layers, deletes } = self.run_steps(steps)?;
+        let Ran { edits, mut notes, layers, deletes, made: things } = self.run_steps(steps)?;
         let layer = (!layers.is_empty()).then(|| layers.join(", "));
         // The same commit the proposal's will be, on a copy.
         let (mut copy, mut history) = (self.book.clone(), History::default());
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
-        let mut solids = Vec::new();
+        let checks = &steps.first.checks[..];
+        let mut tried = Tried::default();
         if LUDWIG {
             let no_solid = |why| PadError::Call(format!("no solid comes of it. {why}"));
-            let (note, all) = self.unbuilt(&copy).map_err(no_solid)?;
-            notes.extend(note);
-            solids = all;
+            let points: Vec<[f64; 3]> = checks.iter().filter_map(Check::point).collect();
+            tried = self.unbuilt(&copy, checks.iter().any(Check::of_solids), &points).map_err(no_solid)?;
+            notes.extend(tried.note);
         }
         if LUDWIG && let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
             notes.push(format!("flat, where most outlines here make solids ({names}): extrude makes it one"));
@@ -376,8 +380,9 @@ impl Pad {
         } else {
             ("makes", made)
         };
-        let checks = steps.first.checks.iter().cloned();
-        let verdicts = checks.map(|check| Verdict::of(check, does, &lengths)).collect();
+        let outcome =
+            Outcome { does, lengths: &lengths, made: &things, solids: tried.solids.as_deref(), held: &tried.held };
+        let verdicts = outcome.judge(checks);
         for (_, item) in history.followed(edits.len()) {
             changed.push(ProposedChange {
                 id: ItemId(item.meta.id.clone()),
@@ -396,6 +401,7 @@ impl Pad {
             })
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
         let reach = Reach::between(&self.book, &copy, &self.sheet);
+        let mut solids = tried.solids.unwrap_or_default();
         if LUDWIG {
             let new = |s: &Bulk| edits.iter().any(|e| matches!(e, Edit::AddPart { id, .. } if *id == s.part));
             solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));

@@ -406,6 +406,24 @@ fn it_cuts_the_sections_and_the_view_still_hears_what_is_new() {
     assert!(host.cut(b"{").is_err());
 }
 
+/// Points on a line under the book are answered with the cuts; the same book without them is not that answer.
+#[test]
+fn it_tells_what_lies_at_the_points_asked_for() {
+    let (mut host, book) = (Host::default(), book());
+    let text = book.of_parts().to_json();
+    let ask = |host: &mut Host, text: &str| {
+        ludwig_book::json::from_str::<Built>(host.cut(text.as_bytes()).unwrap()).unwrap().held
+    };
+    assert_eq!(ask(&mut host, &text), []);
+    // In the frame's second place, in its opening, and on its lower face.
+    let held = ask(&mut host, &format!("{text}\n[[1400,100,45],[600,700,45],[50,100,0]]"));
+    let frame = || vec![PartId("frame".into())];
+    let told: Vec<_> = held.into_iter().map(|h| (h.within, h.on)).collect();
+    assert_eq!(told, [(frame(), vec![]), (vec![], vec![]), (vec![], frame())]);
+    assert_eq!(ask(&mut host, &text), []);
+    assert!(host.cut(format!("{text}\n[[1,2]]").as_bytes()).is_err());
+}
+
 /// A part cut by another: one row for both, the other named in it and on the faces it left.
 #[test]
 fn a_part_made_with_another_is_one_row_that_names_both() {

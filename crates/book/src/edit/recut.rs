@@ -68,8 +68,8 @@ pub struct Follower {
     uncut: Vec<(SheetId, String)>,
 }
 
-/// What the engine says of a book; nothing while it cannot answer.
-type Ask = Box<dyn FnMut(&Book) -> Option<Built>>;
+/// What the engine says of a book and of points in it; nothing while it cannot answer.
+type Ask = Box<dyn FnMut(&Book, &[[f64; 3]]) -> Option<Built>>;
 
 /// What a [`Follower`] did.
 #[derive(Default)]
@@ -80,14 +80,14 @@ pub struct Followed {
 }
 
 /// The follower whose engine is `ask`.
-pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book) -> Option<B> + 'static) -> Follower {
-    Follower { ask: Box::new(move |book| ask(book).map(Into::into)), uncut: Vec::new() }
+pub fn follower<B: Into<Built>>(mut ask: impl FnMut(&Book, &[[f64; 3]]) -> Option<B> + 'static) -> Follower {
+    Follower { ask: Box::new(move |book, points| ask(book, points).map(Into::into)), uncut: Vec::new() }
 }
 
 impl Follower {
-    /// What the engine says of `book`, which it is not brought up with; `None` while it cannot answer.
-    pub fn built(&mut self, book: &Book) -> Option<Built> {
-        (self.ask)(book)
+    /// What the engine says of `book`, which it is not brought up with, and of `points` in it; `None` while it cannot answer.
+    pub fn built(&mut self, book: &Book, points: &[[f64; 3]]) -> Option<Built> {
+        (self.ask)(book, points)
     }
 
     /// Brings the sections up to the parts; the engine is asked only when the book has one.
@@ -95,7 +95,7 @@ impl Follower {
         if section::views(book).next().is_none() {
             return Followed::default();
         }
-        let Some(Built { cuts, .. }) = (self.ask)(book) else { return Followed::default() };
+        let Some(Built { cuts, .. }) = (self.ask)(book, &[]) else { return Followed::default() };
         let changed = recut(book, history, &cuts, stamp);
         let was = std::mem::take(&mut self.uncut);
         self.uncut.extend(cuts.into_iter().filter_map(|c| {

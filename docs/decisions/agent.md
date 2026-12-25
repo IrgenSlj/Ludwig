@@ -142,6 +142,10 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **An answer tells each solid it makes or changes** (`solids`, LC2): the `volume` of one of its places in mm³, the `box` round all of them, and
   `pieces` where it was cut apart; up to 8, then `solid_count`. A solid that only follows, as when its outline moves, is told too. The box is
   exact or left out: a round thing that stands askew has none.
+- **A call says what its solids should come to** (`checks`, LC4): beside an item's length, a part's `volume` or `box`, a point that must be `filled`
+  and one that must be `empty`. One that fails, and nothing is drawn. Volume and box let a door pass that is cut a metre aside, and a roof the wrong
+  way round; a point in the doorway does not. A point on a face fails either way and says so. A volume holds within a ten-thousandth, a side of a box
+  within 0.01 mm. A new part is named `step:0`; a call that touches no solid may ask as well. `crates/cli/tests/cli/checked_solids.rs`.
 - **Evidence:** the house is built through the agent's own port, its paving by three such calls (`crates/cli/tests/house`); the book that
   comes out has every place where it was.
 - **Rejected:** a higher limit for the record (a model reads what it is sent, and 392 origins tell it nothing).

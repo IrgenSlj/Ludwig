@@ -61,7 +61,8 @@ fn a_line_called_is_the_hand_to_the_bit() {
     let mut called = rig();
     let close = format!(r#",{{"on":"end","curve":{{"item":"{first}"}},"t":0}}"#);
     let wall = points[0].distance(points[1]);
-    let checks = vec![Check { item: 0, length: wall }, Check { item: 3, length: points[3].distance(points[0]) }];
+    let checks =
+        vec![Check::Length { item: 0, length: wall }, Check::Length { item: 3, length: points[3].distance(points[0]) }];
     assert!(call(&mut called, "line", &format!(r#"{{"refs":[{TYPED}{close}]}}"#), checks));
     same(&hand.drawn(), &called.drawn());
 }
@@ -354,7 +355,7 @@ fn a_call_that_makes_nothing_says_why() {
 fn a_check_reads_what_a_call_changes_when_it_makes_nothing() {
     let mut r = rig();
     let beam = path(r.sheet().item(&ItemId("beam".into())).unwrap()).curves().iter().map(|c| c.length()).sum::<f64>();
-    let by = |item: usize, length: f64| vec![Check { item, length }];
+    let by = |item: usize, length: f64| vec![Check::Length { item, length }];
     let moved = args(r#"{"items":["beam"],"base":[0,0],"target":[10,0]}"#);
     let p = r.pad.call("move", &moved, by(0, beam)).unwrap();
     assert!(p.ok(), "{}", json::to_string(p));

@@ -29,8 +29,10 @@ fn a_checked_tangent_circle_honors_both_sides_and_reopens() {
         let radius = rig.at(30.0, 0.0).distance(rig.at(0.0, 0.0));
         let picks = [("wall", rig.at(-50.0 + 30.0 * x, 2.0 * y)), ("beam", rig.at(-50.0 + 2.0 * x, 30.0 * y))];
         let before = rig.pad.book().to_json();
-        let proposal =
-            rig.pad.call("circle", &args(picks, radius), vec![Check { item: 0, length: TAU * radius }]).unwrap();
+        let proposal = rig
+            .pad
+            .call("circle", &args(picks, radius), vec![Check::Length { item: 0, length: TAU * radius }])
+            .unwrap();
         assert!(proposal.ok());
         let (base, id) = (proposal.base, proposal.id.clone());
         assert_eq!(rig.pad.book().to_json(), before);

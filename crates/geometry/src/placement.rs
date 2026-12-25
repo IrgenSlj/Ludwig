@@ -91,6 +91,11 @@ impl Placement {
         self.basis * p + self.origin
     }
 
+    /// Where a point of the space it stands in lies in its own: the way back of [`Placement::transform_point`].
+    pub fn own_point(&self, p: DVec3) -> DVec3 {
+        self.basis.transpose() * (p - self.origin)
+    }
+
     /// Row-major 3×4 matrix `[R | t]` for a kernel transform.
     pub fn row_major_3x4(&self) -> [f64; 12] {
         let m = self.basis;

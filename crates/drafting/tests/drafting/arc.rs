@@ -63,8 +63,10 @@ fn pointer_arcs_match_typed_geometry_after_reopen() {
         let [Curve::Arc(arc)] = drawn.curves() else { panic!("one analytic arc") };
 
         let mut typed = Rig::new(Catalogue::with(&ENTRIES));
-        let proposal =
-            typed.pad.call("arc", &json::parse(&args).unwrap(), vec![Check { item: 0, length: arc.length() }]).unwrap();
+        let proposal = typed
+            .pad
+            .call("arc", &json::parse(&args).unwrap(), vec![Check::Length { item: 0, length: arc.length() }])
+            .unwrap();
         assert!(proposal.ok());
         let (base, id) = (proposal.base, proposal.id.clone());
         typed.pad.commit_proposal(base, &id).unwrap();

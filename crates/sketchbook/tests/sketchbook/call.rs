@@ -92,8 +92,11 @@ const THREE_FOUR: &str = r#"{"from": [0, 0], "to": [3000, 4000]}"#;
 fn a_dry_call_proposes_and_the_commit_makes_exactly_that() {
     let mut r = rig();
     let before = r.pad.book().to_json();
-    let checks =
-        vec![Check { item: 0, length: 5000.0 }, Check { item: 0, length: 4999.0 }, Check { item: 1, length: 1.0 }];
+    let checks = vec![
+        Check::Length { item: 0, length: 5000.0 },
+        Check::Length { item: 0, length: 4999.0 },
+        Check::Length { item: 1, length: 1.0 },
+    ];
     let p = r.pad.call("line", &args(THREE_FOUR), checks).unwrap().clone();
     assert_eq!(r.pad.book().to_json(), before, "a dry call leaves the book as it is");
     let made: Vec<_> = p.made().map(|(id, body)| (id.clone(), body.clone())).collect();
@@ -103,7 +106,8 @@ fn a_dry_call_proposes_and_the_commit_makes_exactly_that() {
     assert!(!p.ok());
 
     assert!(r.pad.commit_proposal(p.base, &p.id).is_err());
-    let accepted = r.pad.call("line", &args(THREE_FOUR), vec![Check { item: 0, length: 5000.0 }]).unwrap().clone();
+    let accepted =
+        r.pad.call("line", &args(THREE_FOUR), vec![Check::Length { item: 0, length: 5000.0 }]).unwrap().clone();
     assert_eq!(accepted.base, p.base);
     assert_ne!(accepted.id, p.id);
     assert!(r.pad.commit_proposal(p.base, &p.id).is_err());

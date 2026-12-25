@@ -56,7 +56,8 @@ fn pointer_and_typed_shapes_agree_with_preview_and_reopen() {
         };
         let mut typed = Rig::new(Catalogue::with(&ENTRIES));
         let length = drawn.curves().iter().map(|c| c.length()).sum();
-        let proposal = typed.pad.call(tool, &json::parse(&args).unwrap(), vec![Check { item: 0, length }]).unwrap();
+        let proposal =
+            typed.pad.call(tool, &json::parse(&args).unwrap(), vec![Check::Length { item: 0, length }]).unwrap();
         assert!(proposal.ok());
         let (base, id) = (proposal.base, proposal.id.clone());
         typed.pad.commit_proposal(base, &id).unwrap();

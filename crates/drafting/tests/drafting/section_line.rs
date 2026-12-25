@@ -167,7 +167,7 @@ fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
     let mut r = rig();
     let asked = Rc::new(RefCell::new((true, 0)));
     let host = asked.clone();
-    r.pad.follow_with(follower(move |book| {
+    r.pad.follow_with(follower(move |book, _| {
         host.borrow_mut().1 += 1;
         host.borrow().0.then(|| cut(book))
     }));

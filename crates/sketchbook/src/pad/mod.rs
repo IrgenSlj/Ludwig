@@ -76,6 +76,7 @@ mod zooming;
 
 pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
 pub use call::{Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request};
+use checks::Tried;
 pub use checks::{Check, Verdict};
 pub use chrome::{Chrome, EntryView, KeyView, Notice, SheetView, StockView, WheelView};
 pub use command::{Command, PadError, Tint};
@@ -111,7 +112,7 @@ use ludwig_book::gone;
 use ludwig_book::layer::{LayerId, Own};
 use ludwig_book::model::{Book, SheetId, SheetKind};
 use ludwig_book::pen::Pen;
-use ludwig_book::section::{Built, Bulk};
+use ludwig_book::section::Built;
 use ludwig_book::view::{CSS_PX_PER_MM, Viewport};
 use ludwig_ops::modes::{Mode, Program};
 
@@ -740,20 +741,23 @@ impl Pad {
     }
 
     /// Why `to` cannot stand in the book's place: a part of it has no solid that has one now. What the engine leaves open is
-    /// a note: a part that had none before, or that it is not there yet to answer. The solids there would be come with it.
-    fn unbuilt(&mut self, to: &Book) -> Result<(Option<String>, Vec<Bulk>), String> {
+    /// a note: a part that had none before, or that it is not there yet to answer. The solids there would be come with it, and
+    /// what lies at `points`. A call that touches no part does not ask, unless `asked` to.
+    fn unbuilt(&mut self, to: &Book, asked: bool, points: &[[f64; 3]]) -> Result<Tried, String> {
         // As text, for which the code is there already.
         let made_from = |book: &Book| book.of_parts().to_json();
-        let asks = |_: &&mut Follower| !to.parts.is_empty() && made_from(to) != made_from(&self.book);
+        let asks = |_: &&mut Follower| asked || !to.parts.is_empty() && made_from(to) != made_from(&self.book);
         let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(Default::default()) };
-        let Some(Built { left: now, solids, .. }) = engine.built(to) else {
-            return Ok((Some("not tried as a solid yet: the engine is still loading".into()), Vec::new()));
+        let Some(Built { left: now, solids, held, .. }) = engine.built(to, points) else {
+            let note = Some("not tried as a solid yet: the engine is still loading".into());
+            return Ok(Tried { note, ..Tried::default() });
         };
-        let Some(first) = now.first() else { return Ok((None, solids)) };
-        let was = engine.built(&self.book).unwrap_or_default().left;
+        let tried = |note| Tried { note, solids: Some(solids), held };
+        let Some(first) = now.first() else { return Ok(tried(None)) };
+        let was = engine.built(&self.book, &[]).unwrap_or_default().left;
         match now.iter().find(|l| !was.iter().any(|w| w.part == l.part)) {
             Some(new) => Err(new.why.clone()),
-            None => Ok((Some(format!("still without a solid, {}", first.why)), solids)),
+            None => Ok(tried(Some(format!("still without a solid, {}", first.why)))),
         }
     }
 

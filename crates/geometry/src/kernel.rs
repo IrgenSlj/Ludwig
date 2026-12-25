@@ -517,6 +517,11 @@ pub trait KernelAdapter {
         Err(KernelError::new(KernelErrorCode::Unsupported, "stand", "this kernel measures no distances"))
     }
 
+    /// Whether a shape's solid holds a point; `None` for one on its surface, or too near that to tell.
+    fn holds(&mut self, _shape: ShapeKey, _point: [f64; 3]) -> Result<Option<bool>, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "holds", "this kernel looks for no point"))
+    }
+
     /// The parts as the text of one STEP file in mm, named `title` and made at `when` (`2026-12-23T12:00:00`).
     fn step(&mut self, _title: &str, _when: &str, _parts: &[StepPart]) -> Result<String, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "step", "this kernel writes no file of several parts"))

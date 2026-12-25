@@ -16,7 +16,7 @@ use ludwig_book::model::{
     WHOLE_TURN,
 };
 use ludwig_book::refs::CurveRef;
-use ludwig_book::section::Line;
+use ludwig_book::section::{Held, Line};
 use ludwig_geometry::kernel::{
     DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
 };
@@ -402,6 +402,31 @@ impl Solids {
         let reach = if through { -THROUGH_MM } else { self.policy.coincidence_tol_mm };
         section::cut(self.kernel.as_mut(), parts, plane, reach)
             .map_err(|(of, why)| Refusal::new(why.code, [self.called(of), why.detail].concat()))
+    }
+
+    /// What lies at a point of the project: the parts whose solid holds it, and those that have it on a face.
+    pub(crate) fn held(&mut self, point: [f64; 3]) -> Held {
+        let (built, joined) = (&self.built, &self.joined);
+        let made = |id| joined.get(id).map(|j| &j.made).or_else(|| built.get(id).map(|b| &b.made));
+        let mut all = Held::default();
+        for (id, placed) in &self.parts {
+            let (Ok(placed), Some(Ok((shape, _)))) = (placed, made(id)) else { continue };
+            let own = &placed.shape.measures;
+            for stood in &placed.places {
+                let p = stood.at.own_point(point.into()).to_array();
+                if (0..3).any(|i| p[i] < own.min[i] - 1.0 || p[i] > own.max[i] + 1.0) {
+                    continue;
+                }
+                match self.kernel.holds(*shape, p) {
+                    Ok(Some(true)) => all.within.push(id.clone()),
+                    Ok(Some(false)) => {}
+                    Ok(None) | Err(_) => all.on.push(id.clone()),
+                }
+            }
+        }
+        all.within.dedup();
+        all.on.dedup();
+        all
     }
 
     fn release(&mut self, old: Option<Made>) {

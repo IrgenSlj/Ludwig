@@ -52,6 +52,23 @@ impl Shop {
         self.solid("extrude", json!({"outline": outline, "depth": 100, "name": name, "holes": []}))
     }
 
+    /// The same with checks: the answer, and the line for a person.
+    pub(super) fn checked(&self, row: &str, args: Value, checks: Value) -> Result<(Value, String), String> {
+        let (args, checks) = (args.to_string(), checks.to_string());
+        let asked = ["call", self.path(), row, &args, "--sheet", &self.figure, "--checks", &checks];
+        let out = run(&asked, "");
+        let said = String::from_utf8(out.stderr).unwrap();
+        if out.status.success() { Ok((serde_json::from_slice(&out.stdout).unwrap(), said)) } else { Err(said) }
+    }
+
+    /// A check is not met: the call says `why` and changes nothing.
+    pub(super) fn fails(&self, row: &str, args: Value, checks: Value, why: &str) {
+        let book = std::fs::read(&self.book).unwrap();
+        let said = self.checked(row, args, checks).expect_err(row);
+        assert!(said.contains("a check is not met") && said.contains(why), "{row}: {said}");
+        assert!(std::fs::read(&self.book).unwrap() == book, "{row} changed the book");
+    }
+
     /// The solids of its STEP file.
     fn solids(&self) -> usize {
         String::from_utf8(run(&["step", self.path()], "").stdout).unwrap().matches("MANIFOLD_SOLID_BREP(").count()

@@ -59,6 +59,7 @@ use crate::pad::Play;
 use crate::pad::{Command, Config, Effects, Pad, Pane, Request};
 use crate::scene::Delta;
 use crate::taps::Pointer;
+use crate::tool::catalogue::LUDWIG;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit;
 use ludwig_book::figures;
@@ -518,10 +519,15 @@ impl Bridge {
     }
 
     /// Has the sections cut by `ask`: the least of the book in, what the engine says of it out ([`ludwig_book::section::Built`]), both as JSON;
-    /// `None` while nobody can answer.
+    /// `None` while nobody can answer. Points to look at follow the book on a line of their own.
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
-        self.pad.follow_with(edit::follower(move |book| {
-            let answer = ask(book.of_parts().to_json().as_bytes())?;
+        self.pad.follow_with(edit::follower(move |book, points| {
+            let mut text = book.of_parts().to_json();
+            if LUDWIG && !points.is_empty() {
+                text.push('\n');
+                text.push_str(&json::to_string(points));
+            }
+            let answer = ask(text.as_bytes())?;
             json::from_str::<Built>(std::str::from_utf8(&answer).ok()?).ok()
         }));
         self

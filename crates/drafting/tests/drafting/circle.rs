@@ -43,7 +43,7 @@ fn the_three_pointer_constructions_match_typed_proposals() {
             _ => format!(r#"{{"through":[{WALL},{CROSS},{BEAM}]}}"#),
         };
         let mut typed = Rig::new(Catalogue::with(&ENTRIES));
-        let checks = vec![Check { item: 0, length: circle.length() }];
+        let checks = vec![Check::Length { item: 0, length: circle.length() }];
         let p = typed.pad.call("circle", &json::parse(&args).unwrap(), checks).unwrap();
         assert!(p.ok());
         let (base, id) = (p.base, p.id.clone());

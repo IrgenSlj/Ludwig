@@ -518,15 +518,31 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     doc.views(shape, show.transpose()?.as_deref())
 }
 
-/// `{"item": n, "length": x}`, the `i`th check.
+/// The forms a check has: the fields that make it one, and no others.
+const CHECKS: [&[&str]; 5] = [&["item", "length"], &["part", "volume"], &["part", "box"], &["filled"], &["empty"]];
+
+/// The `i`th check, in one of the forms of [`CHECKS`].
 fn check((i, v): (usize, &Value)) -> Result<Value, Refusal> {
-    let a = Args::of(v, &["item", "length"]).map_err(|r| bad(format!("`checks[{i}]`: {}", r.message)))?;
-    let item = a.0.get("item").and_then(Value::as_u64).filter(|&n| u32::try_from(n).is_ok());
-    let length = a.0.get("length").and_then(Value::as_f64).filter(|x| x.is_finite());
-    match (item, length) {
-        (Some(item), Some(length)) => Ok(json!({"item": item, "length": length})),
-        _ => Err(bad(format!("`checks[{i}]`: needs `item`, a count from 0, and `length`, a number"))),
+    let a = Args::of(v, &["item", "length", "part", "volume", "box", "filled", "empty"])
+        .map_err(|r| bad(format!("`checks[{i}]`: {}", r.message)))?;
+    let numbers = |v: &Value, n: usize| {
+        v.as_array().is_some_and(|v| v.len() == n && v.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)))
+    };
+    let right = a.0.iter().all(|(key, v)| match key.as_str() {
+        "item" => v.as_u64().is_some_and(|n| u32::try_from(n).is_ok()),
+        "part" => v.is_string(),
+        "box" => numbers(v, 6),
+        "filled" | "empty" => numbers(v, 3),
+        _ => v.as_f64().is_some_and(f64::is_finite),
+    });
+    let form = |keys: &&[&str]| keys.len() == a.0.len() && keys.iter().all(|k| a.0.contains_key(*k));
+    if right && CHECKS.iter().any(form) {
+        return Ok(v.clone());
     }
+    Err(bad(format!(
+        "`checks[{i}]`: one of `item`, a count from 0, and `length`; `part`, an id or step:0, and `volume` or `box`, six \
+         numbers; `filled` or `empty`, a point of three"
+    )))
 }
 
 /// A tool's arguments: an object holding only the keys its schema names.

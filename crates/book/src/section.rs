@@ -204,6 +204,17 @@ pub struct Built {
     pub cuts: Vec<Cut>,
     pub left: Vec<Left>,
     pub solids: Vec<Bulk>,
+    /// For each point it was asked for, in that order.
+    pub held: Vec<Held>,
+}
+
+/// What lies at a point of the project.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Held {
+    /// The parts whose solid holds it.
+    pub within: Vec<PartId>,
+    /// Those that have it on a face, or so near one that it has no side.
+    pub on: Vec<PartId>,
 }
 
 /// The solid of a part as it was built: what tells a wrong one from a right one (LC2).
@@ -233,18 +244,33 @@ impl From<Vec<Cut>> for Built {
 
 impl ToJson for Built {
     fn write(&self, out: &mut Out) {
-        out.obj().field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left).field_if(
-            !self.solids.is_empty(),
-            "solids",
-            &self.solids,
-        );
+        let mut o = out.obj();
+        o.field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left);
+        o.field_if(!self.solids.is_empty(), "solids", &self.solids);
+        o.field_if(!self.held.is_empty(), "held", &self.held);
     }
 }
 
 impl FromJson for Built {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { cuts: f.req("cuts")?, left: f.or("left", Vec::new())?, solids: f.or("solids", Vec::new())? })
+        let (left, solids, held) = (f.or("left", Vec::new())?, f.or("solids", Vec::new())?, f.or("held", Vec::new())?);
+        Ok(Self { cuts: f.req("cuts")?, left, solids, held })
+    }
+}
+
+impl ToJson for Held {
+    fn write(&self, out: &mut Out) {
+        let ids = |all: &[PartId]| -> Vec<String> { all.iter().map(|id| id.0.clone()).collect() };
+        out.obj().field("within", &ids(&self.within)).field("on", &ids(&self.on));
+    }
+}
+
+impl FromJson for Held {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let ids = |key| Ok::<_, Error>(f.req::<Vec<String>>(key)?.into_iter().map(PartId).collect());
+        Ok(Self { within: ids("within")?, on: ids("on")? })
     }
 }
 

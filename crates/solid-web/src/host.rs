@@ -179,8 +179,15 @@ impl Host {
     /// answer at once.
     pub fn cut(&mut self, text: &[u8]) -> Result<&str, String> {
         if self.cut.0 != text {
-            self.read(text)?;
-            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book)));
+            // A book is one line; the points that are asked for are the next.
+            let (book, points) = match text.iter().position(|b| *b == b'\n') {
+                Some(at) => (&text[..at], &text[at + 1..]),
+                None => (text, &b"[]"[..]),
+            };
+            let points = std::str::from_utf8(points).map_err(|e| e.to_string())?;
+            let points: Vec<[f64; 3]> = json::from_str(points).map_err(|e| e.to_string())?;
+            self.read(book)?;
+            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book, &points)));
         }
         Ok(&self.cut.1)
     }
