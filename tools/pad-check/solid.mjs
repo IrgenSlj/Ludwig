@@ -248,6 +248,22 @@ try {
   await go(tab, 'design'); // the next tab opens in the mode this one leaves, and is to open 3D only when told
   solidReport = { painted: +any.toFixed(3) };
 
+  // A program asks for a place in the solids before 3D was ever opened: the first answer says wait, and the module comes for it.
+  const early = await browser.tab();
+  await early.open(url('ludwig'));
+  await ready(early);
+  const asks = () => {
+    try {
+      return JSON.stringify(window.pad.pad.call({ id: 'rectangle', args: { corners: [[0, 0], [10, 10]] }, checks: [{ empty: [1e6, 0, 0] }] }));
+    } catch (e) {
+      return `refused: ${e.message}`;
+    }
+  };
+  const soon = await on(early, asks);
+  check(/still loading/.test(soon), `3D: a place asked for too early is told to wait: ${soon.slice(0, 200)}`);
+  await until(early, asks, (t) => !/still loading|refused/.test(t), '3D: asked again it is told');
+  await early.close();
+
   // A browser that cannot paint 3D says so, and the drawing goes on in 2D.
   const plain = await browser.tab();
   await plain.open(url('ludwig'));
