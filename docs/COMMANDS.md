@@ -44,8 +44,10 @@ A broken line has lengths of its own where the window's Lengths say so (V240): t
 along) or not. The call's `dash` says them in line widths, `dashed 10 5` or `dotted 4`, so that they grow with the line's thickness; the same is
 drawn in 2D, 3D and print, and the exchange file has a line type for it.
 
-With Select, a click on a line of a grid of the building chooses all of that grid (a second click, where a thing lies on the line).
-Properties then tells its look; its lines have a window of their own, behind the key over the one of Layers, in 2D and 3D: the numbers, the letters,
+With Select, a click on a line of a grid of the building, or on its name, chooses that line, and the next click there all of the grid; Shift adds a line. A chosen line
+is dragged, on a plan and in 3D, or moved with M or Enter and a number, or with an arrow key by one round step, and what stands on it goes along unless
+`Alone` says no (Tab). In 3D a drag from a name or a chosen line moves it, and any other drag turns the view.
+Properties then tells the grid's look; its lines have a window of their own, behind the key over the one of Layers, in 2D and 3D: the numbers, the letters,
 the floors and the look, one at a time, or numbers and letters side by side where it is wide. Lines that stand equally far apart share a row, `2–8  7 × 7 200`:
 a press on its name spreads it, one distance typed there goes to all of them, and `7x7200` says how many as well (`grid` with `grid_line` `2-8` and
 `after` `7x7200`). Each line has its name, how far it stands after the one before, a lock and a key that takes it out. A step that is changed pushes the

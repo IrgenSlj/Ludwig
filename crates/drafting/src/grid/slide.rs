@@ -98,7 +98,19 @@ impl Slide {
             let (there, mine) = (all.get(i)?, all.get(i.checked_add_signed(if way < 0 { 1 } else { -1 })?)?);
             Some((there.key, (there.place - mine.place).abs()))
         };
-        self.shift = Shift { by, beside: [line(-1), line(1)], along: counted(&went) };
+        let far = |w: &Went| match (&w.place.frame, &w.to) {
+            (Frame::Plane { origin: from, .. }, Frame::Plane { origin: to, .. }) => {
+                let by = *to - *from;
+                [by.x, by.y, by.z]
+            }
+            _ => [0.0; 3],
+        };
+        self.shift = Shift {
+            by,
+            beside: [line(-1), line(1)],
+            along: counted(&went),
+            went: went.iter().map(|w| (w.part.id(), w.place.id, far(w))).collect(),
+        };
         self.now = Some(Grid { meta: grid.meta.clone(), def: now });
         let mut parts = Vec::new();
         if let Some(Anchor::View { frame, .. }) = cx.active().map(|s| &s.head.anchor).filter(|_| !went.is_empty()) {

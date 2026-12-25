@@ -145,6 +145,11 @@ export class GridSpace {
     return [some((end) => stands(this.over, end) && !picked(end), POINTED), some(picked, CHOSEN)].filter((s) => s.ends.length);
   }
 
+  /** The things that go along with a line on its way, `{ part, place, by }`, which are painted where they would stand. */
+  went() {
+    return this.now.shift?.went ?? [];
+  }
+
   /** Draws the names of every view, after its solids. */
   draw(views) {
     const { canvas, g, now } = this;

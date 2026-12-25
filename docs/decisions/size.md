@@ -94,3 +94,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   characters from the library: `get` does without.
 - **Words joined by one helper** (DS4, 2026-12-25): the library's `join` stood in the pad twice, once for borrowed and once for owned words, at 1,083 B
   each. `card::joined` does it in 280 B: the pad from 1,122,518 to 1,120,326 B raw, where it was 214 B over its guard. The guard stays.
+- **Raised (DS6, 2026-12-25):** the grid on the drawing, its lines chosen, dragged, typed and moved by an arrow key in 2D and 3D: the drafting module
+  from 881,528 to 902,709 B gzip with the command line's step before it, from 864 to 884 KiB. The pad keeps its guard with 5 B to spare
+  (1,122,299 of 1,122,304 raw), so whatever comes next there makes room first.

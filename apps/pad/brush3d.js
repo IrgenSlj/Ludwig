@@ -97,6 +97,21 @@ const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
 /** So much of a colour, as the canvas takes it. */
 const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
 
+/** What to paint a place with (`looks`) when it stands `by` further in the model, which `clip` shows. */
+function moved(look, clip, by) {
+  const now = look.slice();
+  for (const at of [0, FOOT]) for (let i = 0; i < 4; i++) now[at + 12 + i] += clip[i] * by[0] + clip[4 + i] * by[1] + clip[8 + i] * by[2];
+  return now;
+}
+
+/** The same matrix with room before and behind: the depths of a view end where the solids do that stand in it, and what is moved
+ * beyond them would be cut off. */
+function roomy(matrix) {
+  const now = matrix.slice();
+  for (const k of [2, 6, 10, 14]) now[k] /= 10;
+  return now;
+}
+
 export class Brush {
   constructor(canvas) {
     this.canvas = canvas;
@@ -263,6 +278,15 @@ export class Brush {
     const lies = [left, height - bottom, right - left, bottom - top]; // from the bottom, as the graphics count
     const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
     const placed = [...this.placed(rows, looks)];
+    const went = grid?.went() ?? [];
+    let clip = this.seen({ looks });
+    if (went.length) {
+      for (const p of placed) {
+        p.went = went.find((s) => s.part === p.row.id && s.place === p.place);
+        p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0]));
+      }
+      clip = roomy(clip);
+    }
     gl.disable(gl.DEPTH_TEST);
     const [line, behind, ground] = looks.subarray(-REST);
     if (ground) {
@@ -297,12 +321,12 @@ export class Brush {
     gl.enable(gl.DEPTH_TEST);
     gl.useProgram(at.program);
     const cover = (p) => p.look[TONE + 3];
-    const faces = ({ row, place, mesh, look }) => {
+    const faces = ({ row, place, mesh, look, went }) => {
       gl.uniformMatrix4fv(at.clip, false, look.subarray(0, EYE));
       gl.uniform3fv(at.eye, look.subarray(EYE, FOOT));
       gl.bindVertexArray(mesh.faces);
       const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
-      const lit = [...chosen, ...looked].some((s) => s.part === row.id && (s.place ?? place) === place);
+      const lit = went || [...chosen, ...looked].some((s) => s.part === row.id && (s.place ?? place) === place);
       const { from, to } = picked?.part === row.id && picked.place === place ? picked : { from: 0, to: lit ? mesh.indices : 0 };
       const [r, g, b, much] = look.subarray(TONE);
       ink([thin([r, g, b], much), thin([r * AWAY[0], g * AWAY[1], b * AWAY[2]], much)]);
@@ -330,7 +354,6 @@ export class Brush {
       gl.depthMask(true);
       gl.depthFunc(gl.LESS);
     }
-    const clip = this.seen({ looks });
     const all = Boolean(dress?.figures);
     this.lines(all ? this.drawn : this.loose, () => figures(all), clip);
     this.laying(grid?.lines() ?? [], clip, dpr, lies);

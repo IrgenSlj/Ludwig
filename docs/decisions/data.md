@@ -31,6 +31,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
   fills up after a new line. One drawn beside the grid goes to the nearest crossing first.
 - **Several (G8):** a call and the window name the grid only where there are several, so that calls and files of one grid stay as they were. What goes
   along (`binds`) is said alike in all of them: a post on two grids would else follow two rules.
+- **On the drawing (DS6, V257, V258, 2026-12-25)** the page paints the names (`gridnames.js` on a plan, `gridspace.js` in 3D), so that they stay in sight and off the
+  keys; the session says where they may stand (`grid/shown.rs`) and prints them at the lines' ends as before. Moving a line is the command Move with lines
+  in hand (`drafting/src/grid/slide.rs`): a drag, M, Enter, a number, an arrow key and 3D all go through it. Without anything to catch, a line goes in round
+  steps by the zoom. A finger moves only a line that is chosen, for it would else take one when it means to pan. What stands on two lines does not
+  stretch. Names that find no room in three rows are left out until one zooms in.
 - **Explode (G9)** writes what `shown::of` gives into each figure that shows it, sections too, so nothing seen changes; the group on each has the grid's
   id, so that Restore (G10) can tell what it was. A program's call may only edit its own sheet: these new marks are the one exception, tied to the
   grid that ends in the same call, and the person says yes first as for every deletion.

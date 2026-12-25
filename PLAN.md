@@ -13,11 +13,11 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: DS6, then DS8, DS5, DS11 (owner, 2026-12-25: the design's missing parts first); then OC15c2 (B2) and OC15e.** Then the order A, B, C
+- **Next step: DS8, then DS5, DS11, DS9b (owner, 2026-12-25: the design's missing parts first); then OC15c2 (B2) and OC15e.** Then the order A, B, C
   since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
-Finished steps and their receipts are in git (this file at `e2af387`; T1 to T10, DS1 to DS3, G6b to G10, LC2 to LC10 and OC15b to d at `b5af8c59`), the ledger and [PLANE](docs/PLANE.md#reviews).
+Finished steps and their receipts are in git (this file at `e2af387`; T1 to T10, DS1 to DS4, DS6, G6b to G10, LC2 to LC10 and OC15b to d at `b5af8c59`), the ledger and [PLANE](docs/PLANE.md#reviews).
 
 ## Now and next
 
@@ -44,7 +44,6 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): the grid with its locks. Who works on what grows step by step and never as a wall of locks (V233): nothing is refused at first, it is only shown | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
 | T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
 | DS5 | Properties, the grid's window and Choose by (V249): rows and lists, equal steps of the grid in one row, `7x7200`, the kept steps as a stair. T8's and T9's keys go in here | The eight points of each page hold; what a page leaves open is asked first |
-| DS6 | The grid on the drawing: names in circles, a line pointed at, picked, moved and typed | As the pictures, in 2D and 3D; the names stay readable on a phone |
 | DS7 | Layers and systems (V237, V250). After the talk about G11 | As the pictures; one press shows one layer alone |
 | DS8 | The AI window: the chat, and what is asked before something is done | As the pictures; Yes and No within reach of a thumb |
 | DS11 | Marks and pointers in 3D while something is moved, and one order of a command's steps (V219) | As the pictures, by mouse and by finger |

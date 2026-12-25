@@ -169,7 +169,7 @@ pub struct Status {
 }
 
 /// How far lines of a grid are from where they were, for the words beside them.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shift {
     /// To the right or up, or less than none, in mm.
     pub by: f64,
@@ -177,12 +177,27 @@ pub struct Shift {
     pub beside: [Option<(u32, f64)>; 2],
     /// How many posts, walls and other things go along.
     pub along: [u32; 3],
+    /// Those things, each the part, its place and how far it goes in the building, for who shows them in 3D.
+    pub went: Vec<(PartId, PlaceId, [f64; 3])>,
+}
+
+struct Goes<'a> {
+    part: &'a PartId,
+    place: PlaceId,
+    by: &'a [f64; 3],
+}
+
+impl ToJson for Goes<'_> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("part", &self.part.0).field("place", &self.place).field("by", self.by);
+    }
 }
 
 impl ToJson for Shift {
     fn write(&self, out: &mut Out) {
         let beside: Vec<_> = self.beside.iter().map(|b| b.map(|(key, far)| [f64::from(key), far])).collect();
-        out.obj().field("by", &self.by).field("beside", &beside).field("along", &self.along);
+        let went: Vec<_> = self.went.iter().map(|(part, place, by)| Goes { part, place: *place, by }).collect();
+        out.obj().field("by", &self.by).field("beside", &beside).field("along", &self.along).field("went", &went);
     }
 }
 

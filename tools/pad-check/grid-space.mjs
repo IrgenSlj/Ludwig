@@ -68,6 +68,7 @@ try {
   const gone = () => window.pad.solids.grid.now.shift;
   const shift = await until(tab, gone, (s) => s?.by, 'grid-space: a drag from a name moves the line');
   is('the post goes along', shift?.along, [0, 0, 1]);
+  is('and stands there', shift?.went.map(({ place, by }) => [place, by]), [[0, [shift?.by, 0, 0]]]);
   await tab.mouse('mouseReleased', two[0] + 60, two[1], { button: 'left', clickCount: 1 });
   await until(tab, place, (t) => t === `0,${7200 + Math.round(shift?.by ?? 0)},14400`, 'grid-space: let go, it stands there');
   check((await on(tab, eyes)) === before, 'grid-space: and the view did not turn');

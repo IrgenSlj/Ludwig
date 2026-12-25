@@ -6,6 +6,7 @@ use crate::rig::framed::framed;
 use crate::rig::line::talk;
 use ludwig_book::Point2;
 use ludwig_book::paint::{Geom, PICKED_LIT};
+use ludwig_book::places::PlaceId;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::Shift;
@@ -42,7 +43,7 @@ pub(crate) fn places(r: &Rig) -> Vec<f64> {
 }
 
 pub(crate) fn shift(r: &Rig) -> Option<Shift> {
-    r.pad.grid_now().map(|(_, shift)| *shift)
+    r.pad.grid_now().map(|(_, shift)| shift.clone())
 }
 
 fn hand(r: &Rig) -> (&'static str, usize) {
@@ -64,6 +65,8 @@ fn a_drag_moves_the_line_square_to_itself_with_what_stands_on_it() {
     ev(&mut r, Phase::Move, 7000.0, 3700.0);
     let now = shift(&r).unwrap();
     assert_eq!((now.by, now.along), (1000.0, [1, 1, 0]));
+    let went = ["Post", "Wall"].map(|name| (part(&r, name).id(), PlaceId(0), [1000.0, 0.0, 0.0]));
+    assert_eq!(now.went, went, "3D shows them there");
     let beside = now.beside.map(|b| b.unwrap().1);
     assert_eq!(beside, [7000.0, 5000.0]);
     let lit = r.take_draft().unwrap().into_iter().find(|part| part.colour == PICKED_LIT).unwrap();
