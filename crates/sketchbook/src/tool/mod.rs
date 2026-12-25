@@ -130,6 +130,8 @@ pub enum Act {
     Grid(GridId, Vec<u32>),
     /// The pointer is on the name of this line of a grid, which the page draws; on none.
     Name(Option<(GridId, u32)>),
+    /// An arrow key: what is chosen of a grid goes one round step right or up, or with less than none left or down.
+    Arrow([f64; 2]),
 }
 
 /// A note open for typing, for the client's text field.

@@ -495,8 +495,10 @@ async function main() {
     const passed = chrome.line.passes(e);
     if (at.closest(TYPED) && !passed) return;
     const onSheet = passed || !at.closest('button, label, select, input');
-    if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const k = chord(e);
+    const way = { arrowright: [1, 0], arrowleft: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
+    if (LUDWIG && way && onSheet && !passed && !e.altKey && pad.chrome().status.grid_lines?.length) return e.preventDefault(), send({ do: 'arrow', way });
+    if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const letter = /^(shift\+)?[a-z]$/.test(k);
     // A button just pressed keeps the focus, and needs only Enter and the space bar: a letter goes on to its command.
     const free = onSheet || (letter && !at.closest('select'));

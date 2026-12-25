@@ -28,6 +28,7 @@ use ludwig_book::layer::Ink;
 use ludwig_book::model::{Book, Item, ItemId, Place};
 use ludwig_book::paint::{self, CASING, Geom, Part, SELECT};
 use ludwig_book::pen::Pen;
+use ludwig_book::scale::length;
 use ludwig_math::angle;
 
 /// A move held to the nearest of level, plumb and the two diagonals (Shift while moving), its length along it kept.
@@ -173,10 +174,26 @@ impl OfGrid {
         let Some(grid) = book.grid(&self.grid).filter(|_| !self.lines.is_empty()) else {
             return Talk::new("The grid · its window has its lines, Properties its look");
         };
-        let lines = grid.def.across.iter().chain(&grid.def.up).filter(|l| self.lines.contains(&l.key));
-        let names: Vec<&str> = lines.map(|l| l.name.as_str()).collect();
+        let rows = [&grid.def.across, &grid.def.up];
+        let lines: Vec<_> = rows.into_iter().flatten().filter(|l| self.lines.contains(&l.key)).collect();
+        let names: Vec<&str> = lines.iter().map(|l| l.name.as_str()).collect();
         let (s, them) = if names.len() == 1 { ("", "it") } else { ("s", "them") };
-        Talk::new(format!("Line{s} {} · Delete removes {them}", joined(&names, ", ")))
+        // One line says where it is too, for who does not see the numbers on it.
+        let mut said = format!("Grid line{s} {}", joined(&names, ", "));
+        if let [one] = lines[..]
+            && let Some(row) = rows.into_iter().find(|row| row.iter().any(|l| l.key == one.key))
+            && let Some(i) = row.iter().position(|l| l.key == one.key)
+            && let Some(by) = row.get(if i == 0 { 1 } else { i - 1 })
+        {
+            let far = length((one.place - by.place).abs());
+            said += &format!(", {} from line {}", far.trim_end_matches(" mm"), by.name);
+        }
+        if lines.iter().any(|l| l.held) {
+            said += ", locked";
+        } else {
+            said += &format!(" · Enter or an arrow key moves {them}");
+        }
+        Talk::new(format!("{said} · Delete removes {them}"))
     }
 }
 
@@ -561,7 +578,9 @@ impl Tool for Select {
                 self.prune(cx);
                 self.show(cx)
             }
-            Act::Part(..) | Act::Parts(_) | Act::Grid(..) | Act::Name(_) | Act::Dress(_) => Outcome::default(),
+            Act::Part(..) | Act::Parts(_) | Act::Grid(..) | Act::Name(_) | Act::Arrow(_) | Act::Dress(_) => {
+                Outcome::default()
+            }
             Act::Delete if self.gathers() => Outcome::default(),
             Act::Cycle
                 if LUDWIG

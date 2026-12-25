@@ -98,6 +98,8 @@ pub enum Command {
     },
     /// The pointer is on the name of this line of a grid, as the page draws it; without one, on none. A press then takes that line.
     OnName(Option<(GridId, u32)>),
+    /// An arrow key with lines of a grid chosen: one step right or up, or with less than none left or down.
+    Arrow([f64; 2]),
     /// A click of the right button in a 3D view, screen px, over this solid; with no place, the keys it opened go.
     Aside {
         at: Option<Point2>,
@@ -469,6 +471,7 @@ impl Pad {
             | Command::Preview(_)
             | Command::LightOn { .. }
             | Command::OnName(_)
+            | Command::Arrow(_)
             | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
@@ -586,6 +589,11 @@ impl Pad {
             Command::OnName(line) if LUDWIG => {
                 self.tell(&Act::Name(line));
             }
+            Command::Arrow(way) if LUDWIG => {
+                if self.moves_lines() && self.life.current() != ludwig_ops::REST {
+                    self.act(&Act::Arrow(way));
+                }
+            }
             Command::Sight(sight) if LUDWIG => self.sighted(&sight),
             // The pad alone has no 3D and chooses nothing by what it is.
             _ if !LUDWIG => {}
@@ -619,7 +627,7 @@ impl Pad {
             Command::PanView { dx, dy } => {
                 let delta = crate::Vec2::new(dx, dy);
                 if !delta.is_finite() || !self.view.pan(delta).centre.is_finite() {
-                    return Err(PadError::Invalid("a pan needs a finite screen offset"));
+                    return Err(PadError::Invalid("a pan needs a finite offset"));
                 }
                 self.move_view(crate::gesture::ViewMove::Pan(delta));
             }

@@ -3,6 +3,7 @@
 use crate::grid_leads::{call, part, solid, stands};
 use crate::rig::Rig;
 use crate::rig::framed::framed;
+use crate::rig::line::talk;
 use ludwig_book::Point2;
 use ludwig_book::paint::{Geom, PICKED_LIT};
 use ludwig_sketchbook::gesture::Phase;
@@ -122,6 +123,61 @@ fn enter_begins_and_takes_the_place_and_esc_puts_it_back() {
     r.cmd(r#"{"do":"cancel"}"#);
     r.cmd(r#"{"do":"cancel"}"#);
     assert_eq!(hand(&r), ("select", 0));
+}
+
+#[test]
+fn an_arrow_key_is_one_round_step_the_way_the_line_can_go() {
+    let mut r = rig();
+    let arrow = |r: &mut Rig, way: &str| r.cmd(&format!(r#"{{"do":"arrow","way":{way}}}"#));
+    arrow(&mut r, "[1,0]");
+    assert_eq!((places(&r)[1], hand(&r)), (6000.0, ("select", 0)), "nothing is chosen");
+    two(&mut r);
+    let px = 1.0 / r.pad.viewport().px_per_unit;
+    arrow(&mut r, "[1,0]");
+    let step = places(&r)[1] - 6000.0;
+    assert!(
+        step >= px && step < 2.51 * px && [1.0, 2.0, 5.0, 10.0, 20.0, 50.0].contains(&step),
+        "{step} mm at {px} mm a px"
+    );
+    assert_eq!(
+        (stands(&r, "Post"), hand(&r)),
+        (vec![[5800.0 + step, 4800.0]], ("select", 1)),
+        "what stands on it goes along"
+    );
+    arrow(&mut r, "[0,1]");
+    assert_eq!((places(&r)[1], hand(&r)), (6000.0 + step, ("select", 1)), "it goes no other way");
+    arrow(&mut r, "[-1,0]");
+    assert_eq!(places(&r)[1], 6000.0);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(places(&r)[1], 6000.0 + step, "each is a step of its own");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(places(&r)[1], 6000.0, "and an arrow for nothing is none");
+    two(&mut r);
+    call(&mut r, "grid", r#"{"grid_line":"2","held":true}"#);
+    arrow(&mut r, "[1,0]");
+    assert_eq!(r.pad.chrome().notice.unwrap().text, "Line 2 is locked");
+    assert_eq!((places(&r)[1], hand(&r)), (6000.0, ("select", 1)));
+}
+
+#[test]
+fn a_chosen_line_says_where_it_is() {
+    let mut r = rig();
+    // After these it says that Tab goes on to the whole grid.
+    let said = |r: &Rig| talk(r).wants.split(" · 1 of").next().unwrap().to_string();
+    two(&mut r);
+    assert_eq!(said(&r), "Grid line 2, 6\u{2009}000 from line 1 · Enter or an arrow key moves it · Delete removes it");
+    call(&mut r, "grid", r#"{"grid_line":"2","held":true}"#);
+    assert_eq!(said(&r), "Grid line 2, 6\u{2009}000 from line 1, locked · Delete removes it");
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.pick(p(3000.0, 0.0));
+    assert_eq!(
+        said(&r).split(" · ").next(),
+        Some("Grid line A, 5\u{2009}000 from line B"),
+        "the first counts from the next"
+    );
+    r.mods.shift = true;
+    r.pick(p(12_000.0, 4000.0));
+    assert_eq!(said(&r), "Grid lines 3, A · Enter or an arrow key moves them · Delete removes them");
 }
 
 #[test]

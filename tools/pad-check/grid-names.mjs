@@ -111,6 +111,13 @@ try {
   await on(tab, send, { do: 'undo' });
   await until(tab, place, (now) => now === '0,7200,14400', 'grid-names: and one undo has it back');
   await on(tab, send, { do: 'cancel' });
+  await tab.click(two[0], 500);
+  await until(tab, picked, (n) => n === 1, 'grid-names: a press on the line takes it');
+  await tab.key('ArrowRight');
+  await until(tab, place, (now) => Number(now.split(',')[1]) > 7200, 'grid-names: an arrow key moves the line that is chosen');
+  await tab.key('ArrowLeft');
+  await until(tab, place, (now) => now === '0,7200,14400', 'grid-names: and the other one back');
+  await on(tab, send, { do: 'cancel' });
   await tab.handheld(390, 760);
   await until(tab, () => innerWidth, (w) => w === 390, 'grid-names: the page is as wide as a phone');
   await looked(tab, 'on a phone', '2,A,B');

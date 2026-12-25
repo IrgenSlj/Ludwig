@@ -26,7 +26,7 @@ struct Slide {
     /// The grid as it would be, once they have moved.
     now: Option<Grid>,
     shift: Shift,
-    /// A drag moves them, and ends the command.
+    /// A drag moves them, or an arrow key, and ends the command.
     dragged: bool,
 }
 
@@ -167,6 +167,16 @@ impl Steps for Slide {
                 // The way the pointer has them go, else to the right or up; a number less than none is the other way.
                 let way = if self.shift.by < 0.0 { -1.0 } else { 1.0 };
                 Heard::Done(self.keep(far * way, cx))
+            }
+            // Of the two ways an arrow may point, the lines go one; the other does nothing.
+            Act::Arrow([right, up]) => {
+                self.dragged = true;
+                let way = if self.row == Row::Across { right } else { up };
+                Heard::Done(if *way == 0.0 {
+                    Outcome::done(vec![])
+                } else {
+                    self.keep(way * round(cx.units_per_px), cx)
+                })
             }
             Act::Cycle => {
                 self.alone = !self.alone;
