@@ -49,8 +49,8 @@ move_edge 1: a5c03 a5c03 15b7b c1fd4 5aba0 5aba0 488b9 df7ab efed6 efed6 de91f
 stretch 0: 16b61 574ee c9d7b a9edf b3dd1 b3dd1 b3dd1 db91a b857e b857e 7499f
 boundary 0: c17c1 c17c1 c68f4 fb4c0 fb4c0 fb4c0 fb4c0 57dca b486f b486f a5e52
 area 0: 0ee74 0ee74 bd81e 431ee 431ee 431ee 431ee aef1b 8c8da 8c8da 5ada4
-move 0: dbbcf 82ef8 3aa17 d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
-copy 0: dbbcf 8b875 7d0ca d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
+move 0: fc9c5 8c0d7 3aa17 d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
+copy 0: fc9c5 7c7de 7d0ca d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 rotate 0: 6254d 7a80a 45d2e d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 mirror 0: 7ae83 272f8 690c2 d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 mirror 1: 54e3d f5dc6 236bf d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
@@ -82,7 +82,7 @@ elevation 0: e73e7 cbc05 98ecf 86236 7c4a2 7c4a2 7c4a2 7c4a2 be9a3 be9a3 ee31a
 floor_plan 0: 29811 29811 e2f52 de477 e2f52 e2f52 e2f52 e2f52 be9a3 be9a3 490f0
 extrude 0: d7a2c d7a2c eaac1 6a0f8 ba3a1 ba3a1 4f044 93b09 8c5b5 8c5b5 17333
 revolve 0: b35a8 b35a8 f2dc3 77a7f eed5d eed5d e3a2c d021f ed0b2 ed0b2 d329c
-bar 0: d5998 d1a62 83f7a 6c2fa 02e05 5c98e e7ccd 104ae 6726b 6726b b9b95
+bar 0: 3fe12 41f62 83f7a 7851f 47caf b7b7d e7ccd f8133 17c74 17c74 b9b95
 bar 1: 83280 83280 448a6 b5968 7bdad 7bdad 3c09b b0b40 d0b2c d0b2c 0d1b7
 union 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 23eff 15963 15963 9d54b
 subtract 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 26108 de915 de915 084a8

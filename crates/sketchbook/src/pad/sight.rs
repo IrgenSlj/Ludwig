@@ -56,7 +56,7 @@ impl FromJson for Sighted {
 /// A place of the drawing as it is seen in 3D.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Deep {
-    at: Point2,
+    pub(super) at: Point2,
     /// How high over the figure.
     pub(super) high: f64,
     /// Sheet units to a px there.
@@ -64,12 +64,31 @@ pub(super) struct Deep {
 }
 
 impl Sighted {
+    /// The place of the line through `from` along `way`, one long, that is beside the corner it is near, or nearest to the line of
+    /// sight; none where the eye looks along it.
+    fn along(&self, from: Point3, way: Vec3) -> Option<Point3> {
+        if let Some(at) = self.at {
+            return Some(from + way * (at - from).dot(way));
+        }
+        let (off, slant) = (from - self.through, way.dot(self.eye));
+        let square = 1.0 - slant * slant;
+        (square >= FLAT * FLAT).then(|| from + way * ((slant * off.dot(self.eye) - off.dot(way)) / square))
+    }
+
     /// Where it is on the figure in this plane: the corner it is near, or where the line of sight comes through the plane `high`
     /// over the figure's own.
-    fn on(&self, frame: &Frame, high: f64) -> Option<Deep> {
+    fn on(&self, frame: &Frame, high: f64, held: Option<(Point2, [f64; 3])>) -> Option<Deep> {
         let Frame::Plane { origin, u, v } = *frame else { return None };
         let up = u.cross(v);
-        let place = self.at.or_else(|| {
+        let place = if let Some((base, way)) = held {
+            self.along(origin + u * base.x + v * base.y + up * high, u * way[0] + v * way[1] + up * way[2])
+        } else {
+            self.at
+        }
+        .or_else(|| {
+            if held.is_some() {
+                return None;
+            }
             let slant = self.eye.dot(up);
             let along = (origin + up * high - self.through).dot(up) / slant;
             // What is behind the eye is not seen.
@@ -78,6 +97,8 @@ impl Sighted {
         let (at, over) = (place - origin, (place - self.through).dot(self.eye));
         let nearer = self.away.map_or(1.0, |away| (away - over) / away);
         let deep = Deep { at: Point2::new(at.dot(u), at.dot(v)), high: at.dot(up), scale: self.mm_per_px * nearer };
+        // The sum of three ways may miss the place before by a rounding.
+        let deep = held.filter(|(_, way)| way[2] == 1.0).map_or(deep, |(base, _)| Deep { at: base, ..deep });
         (in_plane(deep.at) && deep.high.is_finite() && deep.scale.is_finite() && deep.scale > 0.0).then_some(deep)
     }
 }
@@ -94,6 +115,18 @@ fn mark(frame: &Frame, deep: &Deep, caught: bool) -> Vec<Piece3> {
     let (arm, colour) = (ARM * deep.scale, if caught { SELECT } else { GUIDE });
     [u, v, up].map(|way| Piece3 { ends: [c - way * arm, c + way * arm], colour }).into()
 }
+
+/// The line that the place is held to, as far as a view shows of it.
+fn rail(frame: &Frame, deep: &Deep, [x, y, z]: [f64; 3]) -> Option<Piece3> {
+    let Frame::Plane { origin, u, v } = *frame else { return None };
+    let up = u.cross(v);
+    let c = origin + u * deep.at.x + v * deep.at.y + up * deep.high;
+    let far = (u * x + v * y + up * z) * (RAIL * deep.scale);
+    Some(Piece3 { ends: [c - far, c + far], colour: GUIDE })
+}
+
+/// How far it goes each way, px.
+const RAIL: f64 = 2000.0;
 
 impl Pad {
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
@@ -113,7 +146,8 @@ impl Pad {
         };
         // What is dragged or drawn on goes on at the height of the place before.
         let level = if self.tool.busy() { self.places.level() } else { 0.0 };
-        let Some(deep) = by.on(&frame, level) else {
+        let held = self.held_line();
+        let Some(deep) = by.on(&frame, level, held) else {
             if by.take {
                 self.refuse(EDGE_ON.into());
             }
@@ -122,12 +156,15 @@ impl Pad {
         self.release();
         self.places.see(deep, if by.touch { Pointer::Touch } else { Pointer::Mouse });
         // The figure's own lines draw a place aside only where it lies among them.
-        let near = by.at.is_none() && deep.high == 0.0;
+        let near = by.at.is_none() && held.is_none() && deep.high == 0.0;
         let aim = || if near { Aim::default() } else { Aim::exact() };
         let p = self.typed_point(deep.at);
         if !by.take {
             let out = self.run(Some(&Event::Hover { p }), aim());
             self.apply(out);
+            if let Some((_, way)) = held {
+                self.space.extend(rail(&frame, &deep, way));
+            }
             return self.space.extend(mark(&frame, &deep, by.at.is_some()));
         }
         if let Some(why) = self.barred_at(deep.at) {

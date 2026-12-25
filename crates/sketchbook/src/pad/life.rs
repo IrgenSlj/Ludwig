@@ -3,6 +3,7 @@
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
 use super::gather::PREVIOUS;
+use super::lock::LOCK;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
 use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
@@ -64,7 +65,7 @@ static INSTANTS: [Instant; 27] = [
 /// Those, and the other ways of Zoom.
 fn instants() -> impl Iterator<Item = &'static Instant> {
     let ways = WAYS.iter().map(|(_, way)| way).filter(|(c, _)| **c != s::ZOOM_SELECTION);
-    INSTANTS.iter().chain(ways).chain(PREVIOUS)
+    INSTANTS.iter().chain(ways).chain(PREVIOUS).chain(LOCK)
 }
 
 /// What a program's row does by hand with nothing said beside it.

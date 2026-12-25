@@ -399,6 +399,10 @@ impl Steps for Transform {
         self.solid().then(|| self.parts.clone())
     }
 
+    fn locks(&self) -> bool {
+        matches!(self.op, Operation::Move | Operation::Copy)
+    }
+
     /// The motions that solids go through, once one is picked in 3D: with only lines picked on the drawing a click there still
     /// says which of their solids is meant.
     fn aims(&self) -> bool {

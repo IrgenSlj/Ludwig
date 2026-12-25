@@ -302,10 +302,10 @@ impl Pad {
             return Ok(());
         }
         self.zoom_ends();
-        if self.previous_typed(text) {
+        if let Some(row) = self.own_word(text) {
             let before = self.last_notice();
-            self.run_id(l::PREVIOUS.id, "")?;
-            let done = self.done(l::PREVIOUS.name, before);
+            self.run_id(row.id, "")?;
+            let done = self.done(row.name, before);
             self.line.answer(text, done);
             return Ok(());
         }

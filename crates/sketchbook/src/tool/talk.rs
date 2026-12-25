@@ -38,7 +38,8 @@ pub struct Tap {
 
 /// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
 /// has a key beside the words already.
-const KEYS: [(&str, Option<Tap>); 10] = [
+const KEYS: [(&str, Option<Tap>); 11] = [
+    ("L ", Some(Tap { name: "Lock", sends: "lock_axis" })),
     ("P ", Some(Tap { name: "Previous", sends: "previous" })),
     ("Enter ", Some(Tap { name: "Done", sends: "finish" })),
     ("right click ", Some(Tap { name: "Done", sends: "finish" })),
@@ -346,7 +347,7 @@ impl ToJson for Sent {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         match self.0 {
-            "close" | "previous" => o.field("do", &"run").field("id", &self.0),
+            "close" | "previous" | "lock_axis" => o.field("do", &"run").field("id", &self.0),
             own => o.field("do", &own),
         };
     }

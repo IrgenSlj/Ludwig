@@ -49,7 +49,9 @@ impl Found {
         match *takes {
             Takes::Place(from) => {
                 let (curves, hit) = target(at, cx, from, &[]);
-                let (at, of) = picked(at, &curves, hit.as_ref());
+                let (near, of) = picked(at, &curves, hit.as_ref());
+                let at = cx.hold(from, near);
+                let of = if at == near { of } else { Ref::At(at) };
                 Self { at, of, curve: Err(NO_CURVE), curves, mark: hit.map(|s| mark::mark(&s, px)) }
             }
             Takes::Curve => {
@@ -136,6 +138,11 @@ pub(crate) trait Steps {
     /// The solids in hand ([`Tool::solids`]).
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         None
+    }
+
+    /// Whether a place can be held to one way from the one before ([`Tool::locks`]).
+    fn locks(&self) -> bool {
+        false
     }
 
     /// Whether its next step is a place in a 3D view too.
@@ -280,6 +287,10 @@ impl<T: Steps> Tool for Hand<T> {
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         self.steps.solids()
+    }
+
+    fn locks(&self) -> bool {
+        self.steps.locks()
     }
 
     fn aims(&self) -> bool {

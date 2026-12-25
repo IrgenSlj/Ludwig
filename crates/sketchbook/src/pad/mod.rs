@@ -24,6 +24,7 @@ macro_rules! cx {
             units_per_px: $pad.places.scale().unwrap_or(1.0 / $pad.view.px_per_unit),
             pointer: $pad.places.hand(),
             high: $pad.places.high(),
+            lock: $pad.places.lock(),
             ids: &mut $pad.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
@@ -47,6 +48,7 @@ mod group;
 mod layers;
 mod life;
 mod line;
+mod lock;
 mod mode;
 mod near;
 mod pane;

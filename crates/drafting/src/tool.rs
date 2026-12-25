@@ -103,7 +103,7 @@ struct Live {
 pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
     let curves = crate::call::curves(cx);
     let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, own) };
-    cx.aim.saw(last, picked(at, &curves, hit.as_ref()).0);
+    cx.aim.saw(last, cx.hold(last, picked(at, &curves, hit.as_ref()).0));
     (curves, hit)
 }
 

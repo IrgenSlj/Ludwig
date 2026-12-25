@@ -30,6 +30,10 @@ const IN_3D: &[Mode] = &[Mode::Solid];
 pub static PREVIOUS: C = C::new("previous", "Previous selection", F::Change, T::Look, L::Instant)
     .keys(&[Key::canvas("p").in_hand()])
     .words("last again same things");
+/// L, while Move, Copy or Bar asks for a place: held upright, then along x, along y, and free again.
+pub static LOCK_AXIS: C = C::new("lock_axis", "Lock axis", F::Change, T::Look, L::Instant)
+    .keys(&[Key::canvas("l").in_hand()])
+    .words("ortho upright vertical level straight hold constrain");
 /// Turns the solids on the screen, as a drag does: `orbit 30`, or `orbit 30,15` to rise too, in degrees.
 pub static ORBIT: C = C::new("orbit", "Orbit", F::View, T::Look, L::Instant)
     .alias("O")
@@ -288,6 +292,7 @@ pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant
 
 pub static ROWS: &[&C] = &[
     &PREVIOUS,
+    &LOCK_AXIS,
     &ORBIT,
     &VIEW,
     &WORK_PLANE,

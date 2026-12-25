@@ -30,7 +30,6 @@ use super::display::Stored;
 use crate::tool::catalogue::Entry;
 use crate::tool::talk::Talk;
 use crate::tool::{Status, Style};
-use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{Display, Key, REST};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -470,7 +469,7 @@ impl Pad {
     /// The keys that act now, each once: what works on the line in hand first. Letters go to the command line while it is
     /// open. A mode of one's own may hold two commands of one letter; the first has it.
     fn keys(&self) -> Vec<KeyView> {
-        let (typing, drawing) = (self.line_open(), self.tool.closes());
+        let typing = self.line_open();
         let mut keys: Vec<KeyView> = Vec::new();
         if self.zoom_waiting() && !typing {
             let letter = |name: &str| name.chars().take(1).collect();
@@ -480,7 +479,7 @@ impl Pad {
             for c in super::life::hosted(&self.catalogue).filter(|c| self.runs(c) && self.seen(c)) {
                 let acts = |k: &&Key| {
                     k.in_hand == in_hand
-                        && (!in_hand || if *c == l::PREVIOUS { self.gathering } else { drawing })
+                        && (!in_hand || self.owns(c))
                         && k.acts_in(self.mode)
                         && (!typing || k.primary || k.key.len() > 1)
                 };

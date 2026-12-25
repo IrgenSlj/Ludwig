@@ -86,9 +86,6 @@ try {
   // The edges of the post at both its ends, four each and four between, the way there and the mark under the pointer.
   await until(tab, () => window.pad.pad.space().length / 32, (n) => n === 16, 'in space: the pointer carries the post along');
   check(await on(tab, () => getComputedStyle(document.getElementById('hint')).visibility === 'visible'), 'in space: what the tool waits for is read in 3D');
-  if (process.env.SHOT) {
-    (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
-  }
   await at([4000, 0, 3000]);
   await until(tab, stands, (t) => t === '0,0,0 4000,0,0 4000,0,0 6000,0,0', 'in space: one post moves from corner to corner');
   await on(tab, send, { do: 'undo' });
@@ -103,6 +100,21 @@ try {
   await at([6000, 0, 0]);
   await at([6000, 0, 3000]);
   await until(tab, stands, (t) => t === '0,0,0 2000,0,0 4000,0,0 6000,0,0 6000,0,3000', 'in space: a copy stands on the post');
+  await on(tab, send, { do: 'undo' });
+
+  // L holds it upright: a click far aside lifts the post and moves it nowhere else.
+  await take('move', 1);
+  await at([2000, 0, 0]);
+  await on(tab, send, { do: 'run', id: 'lock_axis' });
+  await until(tab, hint, (t) => t.includes('upright only'), 'in space: the hint says that it is held upright');
+  const aside = await on(tab, corner, [6000, 0, 3000]);
+  await tab.mouse('mouseMoved', ...aside);
+  await until(tab, () => window.pad.pad.space().length / 32, (n) => n === 17, 'in space: the line it is held to shows');
+  if (process.env.SHOT) {
+    (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+  }
+  await tab.click(...aside);
+  await until(tab, stands, (t) => t === '0,0,0 2000,0,3000 4000,0,0 6000,0,0', 'in space: held upright, it only goes up');
   await on(tab, send, { do: 'undo' });
 
   // Two posts, brought back by P for the next command; and one that was picked before it goes in at once.

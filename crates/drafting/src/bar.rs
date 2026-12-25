@@ -321,6 +321,10 @@ impl Steps for Bar {
         !self.wants_outline()
     }
 
+    fn locks(&self) -> bool {
+        self.from.is_some()
+    }
+
     /// An outline is picked on the drawing.
     fn aims(&self) -> bool {
         !self.wants_outline()

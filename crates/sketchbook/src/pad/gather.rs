@@ -5,7 +5,7 @@
 use super::Pad;
 use super::life::Instant;
 use crate::tool::catalogue::{Entry, Kind, LUDWIG};
-use crate::tool::talk::{Talk, plain};
+use crate::tool::talk::Talk;
 use crate::tool::{Act, Select, Tool};
 use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::places::PlaceId;
@@ -139,11 +139,5 @@ impl Pad {
             self.refuse("nothing was picked before".into());
         }
         self.changed.chrome = true;
-    }
-
-    /// Whether P, or its name, was typed for that.
-    pub(super) fn previous_typed(&self, text: &str) -> bool {
-        let word = plain(text);
-        LUDWIG && self.gathering && !word.is_empty() && l::PREVIOUS.id.starts_with(&word)
     }
 }

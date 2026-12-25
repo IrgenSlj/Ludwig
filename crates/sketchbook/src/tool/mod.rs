@@ -267,6 +267,8 @@ pub struct Cx<'a> {
     pub stabilization: Option<u32>,
     /// How high over the figure's plane the place is, where it is taken in a 3D view; a drawing says nothing of it.
     pub high: Option<f64>,
+    /// The one way the next place may lie from the one before, along the sheet; none at all while it is held upright in 3D.
+    pub lock: Option<Vec2>,
     /// What a call has to say beside its edits, for whoever approves them.
     pub notes: Vec<String>,
     pub aim: Aim,
@@ -275,6 +277,11 @@ pub struct Cx<'a> {
 impl Cx<'_> {
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
+    }
+
+    /// The place taken for `at`, from the one before it: on the line that the lock holds it to.
+    pub fn hold(&self, from: Option<Point2>, at: Point2) -> Point2 {
+        self.lock.zip(from).map_or(at, |(way, from)| from + way * (at - from).dot(way))
     }
 
     /// How far past its ink a whole thing is still picked, sheet units.
@@ -449,6 +456,11 @@ pub trait Tool {
     /// The solids in hand, each whole or one of its places; none where it takes no solids.
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         None
+    }
+
+    /// Whether its places can be held to one way from the place before.
+    fn locks(&self) -> bool {
+        false
     }
 
     /// Whether it takes its next place in a 3D view too.

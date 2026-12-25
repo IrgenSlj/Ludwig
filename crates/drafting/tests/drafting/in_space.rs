@@ -289,3 +289,98 @@ fn p_brings_back_the_lines_of_the_command_before() {
     run(&mut r, "previous");
     assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
 }
+
+fn typed(r: &mut Rig, text: &str) {
+    r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
+}
+
+/// Move in hand with the second post, held at its corner in the plan, and L pressed so many times.
+fn locked(times: usize) -> Rig {
+    let mut r = posts();
+    run(&mut r, "move");
+    take(&mut r, 1);
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    (0..times).for_each(|_| run(&mut r, "lock_axis"));
+    r
+}
+
+#[test]
+fn l_holds_a_move_upright_then_along_x_then_along_y() {
+    for (times, to) in [(1, [1000, 0, 767]), (2, [2200, 0, 0]), (3, [1000, 575, 0]), (4, [2200, 575, 0])] {
+        let mut r = locked(times);
+        // The line of sight passes the upright at 767, and comes down on the plan 575 behind.
+        tap(&mut r, [5200.0, 200.0, 500.0]);
+        let got = stands(&r)[1];
+        assert!(got.iter().zip(to).all(|(a, b): (&i64, i64)| (a - b).abs() <= 1), "{times}: {got:?}, not {to:?}");
+    }
+}
+
+#[test]
+fn a_corner_says_how_far_along_the_lock() {
+    let mut r = locked(1);
+    corner(&mut r, [6000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r)[1], [1000, 0, 500], "as high as that corner, and nothing aside");
+}
+
+#[test]
+fn a_number_goes_along_the_lock_with_or_without_a_place() {
+    let mut r = locked(1);
+    typed(&mut r, "750");
+    assert_eq!(stands(&r)[1], [1000, 0, 750]);
+    let mut r = locked(1);
+    sight(&mut r, [4000.0, 0.0, -100.0], false, false);
+    typed(&mut r, "200");
+    assert_eq!(stands(&r)[1], [1000, 0, -200], "the pointer says up or down");
+    for (times, to) in [(1, [1000, 0, 300]), (2, [1300, 0, 0]), (3, [1000, 300, 0])] {
+        let mut r = posts();
+        run(&mut r, "move");
+        take(&mut r, 1);
+        (0..times).for_each(|_| run(&mut r, "lock_axis"));
+        typed(&mut r, "300");
+        assert_eq!(stands(&r)[1], to, "{times}");
+    }
+}
+
+#[test]
+fn l_is_the_locks_only_while_a_place_is_asked_for_and_the_hint_names_it() {
+    let mut r = posts();
+    let l = |r: &Rig| r.pad.chrome().keys.iter().find(|k| k.chord == "l").map(|k| k.id);
+    run(&mut r, "move");
+    assert_ne!(l(&r), Some("lock_axis"), "things are asked for");
+    take(&mut r, 1);
+    assert_eq!(l(&r), Some("lock_axis"));
+    assert!(wants(&r).ends_with("L holds it upright"), "{}", wants(&r));
+    typed(&mut r, "l");
+    assert!(wants(&r).contains("upright only"), "{}", wants(&r));
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    run(&mut r, "bar");
+    assert!(!wants(&r).contains("upright only"), "each command starts free: {}", wants(&r));
+    corner(&mut r, [3000.0, 0.0, 500.0]);
+    run(&mut r, "lock_axis");
+    tap(&mut r, [3700.0, 0.0, 1500.0]);
+    let bar = r.pad.book().parts.last().unwrap();
+    assert!(matches!(bar.def.how, How::Depth(d) if (d - 1000.0).abs() < 1.0), "{:?}", bar.def.how);
+}
+
+#[test]
+fn on_a_drawing_l_holds_up_and_down_then_level() {
+    for (times, to) in [(1, [0.0, 900.0]), (2, [700.0, 0.0]), (3, [700.0, 900.0])] {
+        let mut r = posts();
+        r.cmd(r#"{"do":"mode","mode":"design"}"#);
+        run(&mut r, "select");
+        r.pick(Point2::new(3050.0, 0.0));
+        run(&mut r, "move");
+        let place =
+            |r: &Rig| r.pad.book().sheets.iter().find(|s| s.id().0 == "frame").unwrap().live().last().unwrap().clone();
+        let was = place(&r);
+        r.pick(Point2::new(5000.0, 5000.0));
+        (0..times).for_each(|_| run(&mut r, "lock_axis"));
+        r.pick(Point2::new(5700.0, 5900.0));
+        let start = |i: &ludwig_book::model::Item| crate::rig::path(i).start();
+        let by = start(&place(&r)) - start(&was);
+        // The places picked are the pixel's, a few mm off in this view.
+        assert!((by.x - to[0]).abs() < 30.0 && (by.y - to[1]).abs() < 30.0, "{times}: {by:?}");
+        assert!(times > 2 || by.x == 0.0 || by.y == 0.0, "nothing aside: {by:?}");
+    }
+}

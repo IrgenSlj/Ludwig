@@ -48,4 +48,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (OC18b, 2026-12-25):** places taken in a 3D view. The drafting module comes to 730,365 B gzip and its guard goes from 712 to 720 KiB;
   the solid module, which says what lies under the pointer, to 403,554 B and from 392 to 400 KiB; the pad, whose tools can now show
   something in the model, to 403,610 B and from 394 to 395 KiB.
+- **Raised (OC18c, 2026-12-25):** a place held to one line, upright, along x or along y, took the pad from 403,972 to 404,626 B gzip, 146 B
+  over its guard, which goes from 395 to 397 KiB. The drafting module, at 734,360 B, keeps its own.
 - **Left as it is:** the pad holds the changes only Ludwig makes (5.7 KB), as leaving them out would split one document's rules in two.

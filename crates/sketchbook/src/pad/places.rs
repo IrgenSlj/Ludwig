@@ -3,6 +3,7 @@
 //! drawn aside by nothing, so the same drawing by hand, by line and by call is the same to the bit.
 
 use super::Pad;
+use super::lock::Axis;
 use super::sight::Deep;
 use super::zooming::WANTS;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
@@ -12,7 +13,7 @@ use crate::tool::{Act, Aim, Event, Sight, polar};
 use crate::{Point2, Vec2};
 use ludwig_book::measure::number;
 use ludwig_math::angle;
-use ludwig_math::tol::{Tol, in_plane};
+use ludwig_math::tol::{EXTENT, Tol, in_plane};
 use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
@@ -116,9 +117,15 @@ pub(super) struct Places {
     /// What the hand last pointed with.
     hand: Option<Pointer>,
     half: Option<Half>,
+    pub(super) axis: Option<Axis>,
 }
 
 impl Places {
+    /// The way along the sheet that the lock leaves; none at all for upright in 3D.
+    pub(super) fn lock(&self) -> Option<Vec2> {
+        self.axis.map(|axis| axis.way(self.deep.is_some()))
+    }
+
     pub(super) fn sight(&self) -> Option<Sight> {
         self.sight
     }
@@ -235,6 +242,7 @@ impl Pad {
         match (self.means(&talk), no_place) {
             (Means::Set(i), _) => self.numbered(&talk, i, n),
             (_, Some(why)) => why,
+            _ if self.lifts() => self.lift(n),
             (Means::Own(_), _) => self.heard(|pad| pad.act(&Act::Measure(n))),
             (Means::Corner, _) => CORNER.into(),
             (Means::Length(_, base), _) => match self.towards(base, n) {
@@ -299,12 +307,15 @@ impl Pad {
     }
 
     /// Where a length starts: the place the tool draws from, or the last one where it is in the middle of something.
-    fn base(&self) -> Option<Point2> {
+    pub(super) fn base(&self) -> Option<Point2> {
         let from = self.places.sight.and_then(|s| s.from);
         from.or_else(|| self.places.last.filter(|_| self.places.looked && self.tool.busy()))
     }
 
     fn towards(&self, base: Point2, n: f64) -> Result<Point2, &'static str> {
+        if let Some(at) = self.along_lock(base, n) {
+            return Ok(at);
+        }
         self.places.sight.and_then(|s| towards(base, s.at, n)).ok_or(WHICH_WAY)
     }
 
@@ -324,11 +335,19 @@ impl Pad {
 
     /// A tap exactly there: no aid, no instrument and nothing near draws it aside.
     fn tap(&mut self, at: Point2) -> String {
-        if !in_plane(at) {
+        self.tap_at(at, None)
+    }
+
+    /// The same, so high over the figure.
+    pub(super) fn tap_at(&mut self, at: Point2, high: Option<f64>) -> String {
+        if !in_plane(at) || !high.is_none_or(|h| h.abs() <= EXTENT) {
             return TOO_FAR.into();
         }
-        self.places.deep = None;
-        self.heard(|pad| {
+        let scale = self.places.scale().unwrap_or(1.0 / self.view.px_per_unit);
+        self.places.deep = high.map(|high| Deep { at, high, scale });
+        // What is typed is exact: no lock draws it aside.
+        let axis = self.places.axis.take();
+        let said = self.heard(|pad| {
             if let Some(why) = pad.barred_at(at) {
                 return pad.refuse(why);
             }
@@ -338,7 +357,11 @@ impl Pad {
                 let out = pad.run(Some(&ev), Aim::exact());
                 pad.apply(out);
             }
-        })
+        });
+        if self.tool.locks() && self.life.current() != REST {
+            self.places.axis = axis;
+        }
+        said
     }
 
     /// Does something for the tool in hand, shows the pointer what it draws now, and says what a notice says of it.
