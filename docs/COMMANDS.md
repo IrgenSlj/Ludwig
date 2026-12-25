@@ -226,6 +226,7 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
   (`steps_across`: `3x6000 4500`); a line changed, added, held or removed by its name. By hand (`GR`): click the
   corner, then point right or up and type each step, or click where a line goes; Times makes several at once. Clicks of every tool land on its lines and crossings.
   A click on a line takes it: point and type how far it goes, or click its place, or Delete. What is centred on a line goes along (`alone` leaves it).
+  Array stands a solid on every crossing (`crossings`), by hand its fifth way: one click.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 

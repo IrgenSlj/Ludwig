@@ -27,6 +27,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **It leads (2026-12-25):** `drafting/src/grid/leads.rs` finds what stands on a line when the line moves, and keeps no tie: a solid centred on it that does not reach the
   lines beside it. So posts and walls go, at each of their places by itself, and a slab over three lines stays. A held line and a solid on a locked layer do not move, and the answer names what went.
   The steps are carried by `solids/shift.rs`, which a level that moves will use too (LC3). Weak spot: what lies there by chance goes too; the preview shows it, `alone` leaves it, one undo takes it back.
+- **A solid on every crossing (2026-12-25)** is a way of Array (`drafting/src/grid/crossings.rs`), not a command of its own: its middle on each, only where none stands yet, so the call
+  fills up after a new line. One drawn beside the grid goes to the nearest crossing first.
 - **Rejected:** lines written into each sheet on a locked layer: every tool that walks a sheet's items would need an exception; a figure shown under the others (its lines would be items like any other, to be trimmed or deleted by accident); a grid for each
   building on a site (nobody asked; the list in the file has room for it).
 - **Would reverse:** a project with two buildings on two grids.

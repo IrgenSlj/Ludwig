@@ -1,5 +1,6 @@
 //! The building's grid (A3, V228): laid by its steps, then changed line by line, by call or by hand.
 
+pub(crate) mod crossings;
 mod hand;
 mod leads;
 

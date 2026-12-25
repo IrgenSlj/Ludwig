@@ -7,7 +7,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Part, PartId};
 use ludwig_book::part::Definition;
-use ludwig_book::places::PartPlace;
+use ludwig_book::places::{PartPlace, Places};
 use ludwig_sketchbook::tool::Cx;
 
 /// Where a place of a solid goes; `None` for one that stays.
@@ -41,10 +41,18 @@ pub(crate) fn going<'a>(cx: &Cx<'a>, to: To) -> [Vec<&'a Part>; 2] {
 /// Every solid at the places where `to` stands it, `None` for a place that stays. What a solid is made with goes with it.
 pub(crate) fn shifted<'a>(cx: &Cx<'a>, to: To) -> Result<Shifted<'a>, Fault> {
     let [parts, locked] = going(cx, to);
-    let mut defs: Vec<(PartId, Definition)> = Vec::new();
+    let mut all = Vec::new();
     for &part in &parts {
-        let places = part.def.places.carried(|p| Some(to(part, p).unwrap_or(p.frame))).ok_or(Fault::Outside)?;
-        // What it is made with shapes it where its first place is.
+        let places = part.def.places.carried(|p| Some(to(part, p).unwrap_or(p.frame)));
+        all.push((part, places.ok_or(Fault::Outside)?));
+    }
+    Ok(Shifted { edits: given(cx, all)?, parts, locked })
+}
+
+/// The edits that give solids these places. What one is made with shapes it where its first place is, so it goes with that.
+pub(crate) fn given<'a>(cx: &Cx<'a>, all: Vec<(&'a Part, Places)>) -> Result<Vec<Edit>, Fault> {
+    let mut defs: Vec<(PartId, Definition)> = Vec::new();
+    for (part, places) in all {
         if let (Some(was), Some(now)) = (part.def.places.first(), places.first())
             && was.frame != now.frame
         {
@@ -56,7 +64,7 @@ pub(crate) fn shifted<'a>(cx: &Cx<'a>, to: To) -> Result<Shifted<'a>, Fault> {
         }
         defs.push((part.id(), Definition { places, ..part.def.clone() }));
     }
-    Ok(Shifted { edits: settled(cx, defs), parts, locked })
+    Ok(settled(cx, defs))
 }
 
 /// `at` as it lies to `was`, but to `now`; a step alone is added as it is.

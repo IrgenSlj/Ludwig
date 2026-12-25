@@ -111,6 +111,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("extrude", &["origins"], "Array lets a solid stand again"),
     ("revolve", &["origins"], "Array lets a solid stand again"),
     ("array", &["part"], "two more ways of it, where the outline of a solid is selected"),
+    ("array", &["crossings"], "a fifth way of it, where the building has a grid too"),
     ("move", &["parts"], "a second way of it, where the outline of a solid is selected; or a solid picked in 3D"),
     ("copy", &["parts"], "a second way of it, where the outline of a solid is selected; or a solid picked in 3D"),
     ("rotate", &["parts"], "a second way of it, where the outline of a solid is selected; or a solid picked in 3D"),

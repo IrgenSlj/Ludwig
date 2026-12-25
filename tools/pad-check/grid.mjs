@@ -90,6 +90,15 @@ try {
   check((await on(tab, stands)) === '7000,1000', 'grid: a line that comes to a post does not push it');
   await on(tab, row, { grid_line: '2', stands: 7700 });
   await until(tab, stands, (at) => at === '7500,1000', 'grid: a post goes along with its line');
+  // And one stands on every crossing: five lines across, three up.
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const part = JSON.parse(pad.book()).parts[0].meta.id;
+    send({ do: 'row', id: 'array', sheet: pad.chrome().sheet, args: { part, crossings: true } });
+  });
+  await until(tab, () => JSON.parse(window.pad.pad.book()).parts[0].places.length, (n) => n === 15, 'grid: a post stands on every crossing');
+  await inked(tab, 'posts');
+  await on(tab, send, { do: 'undo' });
   await on(tab, call, 'layer', { layer: 'Grid', hidden: true });
   await until(tab, lines, (n) => n === 0, 'grid: its layer hides it in 3D');
   await on(tab, send, { do: 'mode', mode: 'design' });

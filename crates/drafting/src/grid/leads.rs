@@ -12,11 +12,11 @@ use ludwig_book::extent;
 use ludwig_book::frame::Frame;
 use ludwig_book::grid::{Grid, GridDef, GridLine, Row};
 use ludwig_book::model::{Book, Part};
-use ludwig_book::outline;
+use ludwig_book::outline::points;
 use ludwig_book::places::PartPlace;
 use ludwig_book::solids::said;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::{Point2, Point3};
+use ludwig_sketchbook::{Point2, Point3, Vec2};
 
 /// Why a line does not move.
 pub(super) enum Stuck {
@@ -77,21 +77,23 @@ pub(super) fn seen(cx: &Cx, was: &GridDef, now: &GridDef, plan: &Frame) -> Vec<[
     let [parts, _] = going(cx, &to);
     let mut all = Vec::new();
     for part in parts {
-        for place in part.def.places.iter() {
-            let ends = to(part, place).and_then(|to| {
-                Some([
-                    plan.from_world(place.frame.to_world(Point2::ORIGIN)?)?,
-                    plan.from_world(to.to_world(Point2::ORIGIN)?)?,
-                ])
-            });
-            let Some([from, to]) = ends else { continue };
-            for path in outlines(cx, (part, Some(place.id))) {
-                let ring = outline::points(&path);
-                all.extend(ring.windows(2).map(|side| [side[0] + (to - from), side[1] + (to - from)]));
-            }
+        for (place, to) in part.def.places.iter().filter_map(|p| Some((p, to(part, p)?))) {
+            all.extend(outline(cx, part, place, &to, plan));
         }
     }
     all
+}
+
+/// The outline of a solid at one of its places as the plan in hand shows it, but standing at `to`, which is not turned.
+pub(super) fn outline(cx: &Cx, part: &Part, at: &PartPlace, to: &Frame, plan: &Frame) -> Vec<[Point2; 2]> {
+    let on = |frame: &Frame| plan.from_world(frame.to_world(Point2::ORIGIN)?);
+    let (Some(from), Some(to)) = (on(&at.frame), on(to)) else { return Vec::new() };
+    let mut sides = Vec::new();
+    for path in outlines(cx, (part, Some(at.id))) {
+        let ring = points(&path);
+        sides.extend(ring.windows(2).map(|side| [side[0] + (to - from), side[1] + (to - from)]));
+    }
+    sides
 }
 
 /// Where a solid's place goes when the grid that was becomes the one that is `now`; `None` where it stands on no line.
@@ -104,19 +106,28 @@ fn goes(book: &Book, was: &GridDef, now: &GridDef, part: &Part, place: &PartPlac
         let to = now.row(row).iter().find(|l| l.key == line.key);
         by[i] = to.map_or(0.0, |to| to.place - line.place);
     }
-    let [from, to] = [was, now].map(|def| def.frame());
     stands.then_some(())?;
-    let frame = along(&place.frame, &from, &to)?;
-    let (Frame::Plane { origin, u, v }, Frame::Plane { u: x, v: y, .. }) = (frame, to) else { return None };
-    Some(Frame::Plane { origin: origin + x * by[0] + y * by[1], u, v })
+    let frame = along(&place.frame, &was.frame(), &now.frame())?;
+    stepped(&frame, now, Vec2::new(by[0], by[1]))
+}
+
+/// A frame so far across the grid and so far up it.
+pub(super) fn stepped(frame: &Frame, def: &GridDef, by: Vec2) -> Option<Frame> {
+    let (Frame::Plane { origin, u, v }, Frame::Plane { u: x, v: y, .. }) = (*frame, def.frame()) else { return None };
+    Some(Frame::Plane { origin: origin + x * by.x + y * by.y, u, v })
+}
+
+/// How far a solid reaches along a row of the grid at one of its places, from the corner on.
+pub(super) fn span(book: &Book, def: &GridDef, row: Row, part: &Part, at: &Frame) -> Option<[f64; 2]> {
+    let Frame::Plane { origin, u, v } = def.frame() else { return None };
+    let way = if row == Row::Across { u } else { v };
+    let zero = (origin - Point3::default()).dot(way);
+    Some(extent::along(book, part, at, way)?.map(|at| at - zero))
 }
 
 /// The line of the row on which it stands.
 fn on<'a>(book: &Book, def: &'a GridDef, row: Row, part: &Part, place: &PartPlace) -> Option<&'a GridLine> {
-    let Frame::Plane { origin, u, v } = def.frame() else { return None };
-    let way = if row == Row::Across { u } else { v };
-    let zero = (origin - Point3::default()).dot(way);
-    let [low, high] = extent::along(book, part, &place.frame, way)?.map(|at| at - zero);
+    let [low, high] = span(book, def, row, part, &place.frame)?;
     let (lines, near) = (def.row(row), TOL.mm());
     let i = lines.iter().position(|l| (l.place - (low + high) / 2.0).abs() <= near)?;
     let free = lines[..i].last().is_none_or(|l| l.place < low - near)

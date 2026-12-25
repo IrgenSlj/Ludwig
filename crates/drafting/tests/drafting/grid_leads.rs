@@ -10,7 +10,7 @@ use ludwig_book::paint::Geom;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Request;
 
-fn ask(r: &mut Rig, row: &str, args: &str) -> Result<Vec<String>, String> {
+pub(super) fn ask(r: &mut Rig, row: &str, args: &str) -> Result<Vec<String>, String> {
     let ask = Request { id: row.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
     let made = r.pad.propose(ask).map_err(|e| e.to_string())?;
     let (id, notes) = (made.id.clone(), made.notes.clone());
@@ -18,12 +18,12 @@ fn ask(r: &mut Rig, row: &str, args: &str) -> Result<Vec<String>, String> {
     Ok(notes)
 }
 
-fn call(r: &mut Rig, row: &str, args: &str) -> Vec<String> {
+pub(super) fn call(r: &mut Rig, row: &str, args: &str) -> Vec<String> {
     ask(r, row, args).unwrap()
 }
 
 /// A solid 3000 high over a rectangle of the plan in hand.
-fn solid(r: &mut Rig, name: &str, [x, y, to_x, to_y]: [f64; 4]) {
+pub(super) fn solid(r: &mut Rig, name: &str, [x, y, to_x, to_y]: [f64; 4]) {
     call(r, "rectangle", &format!(r#"{{"corners":[[{x},{y}],[{to_x},{to_y}]]}}"#));
     let outline = r.drawn().last().unwrap().meta.id.clone();
     call(r, "extrude", &format!(r#"{{"outline":"{outline}","depth":3000,"name":"{name}"}}"#));
@@ -40,12 +40,12 @@ fn rig() -> Rig {
     r
 }
 
-fn part<'a>(r: &'a Rig, name: &str) -> &'a Part {
+pub(super) fn part<'a>(r: &'a Rig, name: &str) -> &'a Part {
     r.pad.book().parts.iter().find(|p| p.def.name == name && !p.meta.deleted).unwrap()
 }
 
 /// Where the first corner of its outline stands in the model, at each of its places.
-fn stands(r: &Rig, name: &str) -> Vec<[f64; 2]> {
+pub(super) fn stands(r: &Rig, name: &str) -> Vec<[f64; 2]> {
     let part = part(r, name);
     let sheet = r.pad.book().sheet(&sid("sill")).unwrap();
     let item = sheet.item(&part.def.outline).unwrap();
