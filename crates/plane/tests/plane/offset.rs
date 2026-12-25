@@ -766,3 +766,43 @@ proptest! {
         prop_assert_eq!(offset::serve(&question[..question.len() - 1]), Some(Vec::new()));
     }
 }
+
+#[test]
+fn an_offset_through_a_point_comes_through_it_at_a_side_a_corner_and_past_an_end() {
+    let path = Path::new(
+        p(0.0, 0.0),
+        &[
+            Span::Line { to: p(1000.0, 0.0) },
+            Span::Line { to: p(1300.0, 800.0) },
+            Span::Arc { center: p(1300.0, 1300.0), to: p(1300.0, 1800.0), ccw: false },
+        ],
+        TOL,
+    )
+    .unwrap();
+    let joins = [Join::Miter { limit: 4.0 }, Join::Round, Join::Bevel];
+    let mut tried = 0;
+    for join in joins {
+        for (x, y) in (-1..9).flat_map(|i| (-2..11).map(move |j| (f64::from(i) * 170.0, f64::from(j) * 190.0 + 7.0))) {
+            let at = p(x, y);
+            let by = offset::side(&path, at) * offset::through(&path, at, join);
+            // Far off on the inner side of a corner nothing of that part is left.
+            let Ok(made) = offset::path(&path, by, join, TOL) else { continue };
+            let far = |c: &Curve| c.nearest(at).map_or(f64::MAX, |(_, q)| q.distance(at));
+            let near = made.iter().flat_map(|m| m.curves()).map(far).fold(f64::MAX, f64::min);
+            let ends = [path.start(), path.end()].map(|e| e.distance(at)).into_iter().fold(f64::MAX, f64::min);
+            let end = ends <= path.curves().iter().map(far).fold(f64::MAX, f64::min) + 1e-9;
+            assert!(near < 1e-6 || end, "{at:?} {join:?}: {near} off at {by}");
+            tried += usize::from(near < 1e-6);
+        }
+    }
+    assert!(tried > 200, "{tried}");
+}
+
+#[test]
+fn past_an_open_end_it_is_as_far_as_the_line_of_that_end() {
+    let path = Path::new(p(0.0, 0.0), &[Span::Line { to: p(1000.0, 0.0) }], TOL).unwrap();
+    for x in [-400.0, 500.0, 1700.0] {
+        assert_eq!(offset::through(&path, p(x, 250.0), Join::Round), 250.0);
+    }
+    assert_eq!(offset::through(&path, p(500.0, 0.0), Join::Round), 0.0);
+}

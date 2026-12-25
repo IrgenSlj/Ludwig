@@ -20,8 +20,8 @@ polygon 0: dfc17 c16dc ab74e 95055 f89e0 03448 13b9f 2d63a c94e4 c94e4 c94e4
 polygon 1: 7b0b9 e0411 39fa2 3cc49 c4596 67443 05004 12aee 68c1a 68c1a 68c1a
 trim 0: 27e92 27e92 e851a f9623 f9623 f9623 f9623 51042 eb6f1 eb6f1 f5c1c
 trim 1: 93617 93617 9005a 06bd9 06bd9 06bd9 06bd9 45d3a 2bf73 2bf73 f5c1c
-extend 0: 5c349 5c349 c94fe 2fa23 2fa23 2fa23 2fa23 6fcd9 9c0db 9c0db eadae
-extend 1: 06858 06858 a244e 10cbf 10cbf 10cbf 10cbf c6f24 842d2 842d2 eadae
+extend 0: 50089 50089 d18a9 45a97 b79c0 b79c0 8c736 61f0e df5e8 df5e8 eadae
+extend 1: 9a238 9a238 116de 0264d 9f3ee 9f3ee d2abc baa96 9ca46 9ca46 eadae
 break 0: ef05c ef05c 3ef34 1de99 1de99 1de99 1de99 c8faf 85f21 85f21 4346c
 break 1: 7ffa6 7ffa6 03036 a090e a090e a090e a090e 69301 58b35 58b35 4346c
 equal_parts 0: 09951 09951 572fa f0c42 ea589 ea589 bee1e 754b2 ba758 ba758 340c6
@@ -43,9 +43,9 @@ leds 1: 51093 51093 0ff1a d0da5 d0da5 d0da5 d0da5 3428d 0fd6c 0fd6c 0fd6c
 typewriter 0: 09e2e 6ca82 c064c 15498 19a22 19a22 19a22 0c301 ade70 ade70 731da
 fillet 0: 45450 45450 97603 4380c 505cb 505cb e397a 17b13 8ceaa 8ceaa 215dc
 chamfer 0: e1b3a e1b3a f1bf0 5855b 19e21 19e21 3ec2d 8d884 0d0c5 0d0c5 b8c1b
-offset 0: 6e872 6e872 2bcdb fa493 3a6cd 3a6cd f4cac ef54a 00da6 00da6 b14dd
-offset 1: 318f5 318f5 e2b51 33cbf 70d16 70d16 5dc87 43775 f792d f792d b14dd
-offset 2: 33abb 33abb 3c9f0 3003c fa663 fa663 6dea0 c9a84 80acc 80acc b14dd
+offset 0: 6e40e 6e40e 42e01 2bd07 cce54 cce54 ecba4 9e836 a864d a864d b14dd
+offset 1: b88d9 b88d9 a79ba 1e61b f4407 f4407 419ad 783e7 7222a 7222a b14dd
+offset 2: f31ab f31ab 2e5ba 50597 8011e 8011e 937f6 4a686 eaaca eaaca b14dd
 move_edge 0: cd730 cd730 a1ad0 a5a59 4627d 4627d 600e8 12a85 bb38c bb38c de91f
 move_edge 1: a5c03 a5c03 15b7b c1fd4 5aba0 5aba0 488b9 df7ab efed6 efed6 de91f
 stretch 0: 16b61 574ee c9d7b a9edf b3dd1 b3dd1 b3dd1 db91a b857e b857e 7499f
@@ -56,7 +56,7 @@ copy 0: 1787a b56e6 09bf9 4c7bc b853b ef2d1 e849f 52509 4697b 4697b 95546
 rotate 0: 838cd eaa83 45d2e d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 mirror 0: 7ae83 272f8 690c2 d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 mirror 1: 54e3d f5dc6 236bf d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
-scale 0: 406af 18b55 67b7c d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
+scale 0: 80ce0 9ccda 67b7c d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 align 0: 01b9f 38363 680f7 dc679 1b08e 2169c 7aacf 7aacf a1d10 29b9c c7d2e
 align 1: f84d2 64801 de6d4 2fa54 72e4e 2169c 7aacf 7aacf a1d10 29b9c c7d2e
 array 0: 22659 64f3e 38ff3 d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e

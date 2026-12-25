@@ -33,6 +33,7 @@ mod finish;
 mod floor_plan;
 mod group;
 mod held_hands;
+mod how_far;
 mod import;
 mod in_space;
 mod kept_view;

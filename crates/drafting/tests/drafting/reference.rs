@@ -84,19 +84,18 @@ fn after_r_a_number_is_the_new_angle_and_the_reference_can_be_typed() {
 }
 
 #[test]
-fn a_click_scales_nothing_until_r_and_says_so() {
-    let mut r = at_start("scale");
-    let [start, end] = ends(&r);
-    let half = start + (end - start) * 0.5;
-    r.pick(half);
-    r.pick(end);
-    is(&r, [1.0, 0.0]);
-    let said = r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
-    assert!(said.contains("R"), "{said}");
-    reference(&mut r);
-    r.pick(half);
-    r.pick(end);
-    is(&r, [2.0, 0.0]);
+fn a_click_to_scale_by_is_the_reference_with_r_or_without() {
+    for with_r in [true, false] {
+        let mut r = at_start("scale");
+        let [start, end] = ends(&r);
+        if with_r {
+            reference(&mut r);
+        }
+        r.pick(start + (end - start) * 0.5);
+        is(&r, [1.0, 0.0]);
+        r.pick(end);
+        is(&r, [2.0, 0.0]);
+    }
 }
 
 #[test]

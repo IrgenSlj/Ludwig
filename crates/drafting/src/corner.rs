@@ -258,7 +258,8 @@ impl Operation {
     }
 
     fn tool(self) -> Box<dyn Tool> {
-        hand(CornerTool { op: self, first: None, length: Length::Paper(START), limited_radius: None })
+        let length = Length::Paper(START);
+        hand(CornerTool { op: self, first: None, length, sharp: false, limited_radius: None })
     }
 }
 
@@ -297,6 +298,8 @@ struct CornerTool {
     op: Operation,
     first: Option<(SheetId, Witness)>,
     length: Length,
+    /// Shift is down: the two sides just meet.
+    sharp: bool,
     limited_radius: Option<f64>,
 }
 
@@ -309,6 +312,10 @@ fn mark(draft: &mut Draft, curves: &crate::refs::Curves, p: &Witness, units_per_
 impl Steps for CornerTool {
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Curve
+    }
+
+    fn shifted(&mut self, down: bool) {
+        self.sharp = down;
     }
 
     fn step(&mut self, Found { at: near, curve, curves, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
@@ -328,7 +335,8 @@ impl Steps for CornerTool {
                 mark(&mut draft, &curves, &second, cx.units_per_px);
                 return Ok(None);
             };
-            let length = self.length.at(cx.nib()).ok_or("enter a finite, non-negative corner length")?;
+            let length = if self.sharp { Some(0.0) } else { self.length.at(cx.nib()) };
+            let length = length.ok_or("enter a finite, non-negative corner length")?;
             self.op.changes(cx, [first, &second], [length; 2]).map(Some)
         });
         match result {
@@ -376,7 +384,7 @@ impl Steps for CornerTool {
 
     fn talk(&self, at: &Where) -> Talk {
         let wants = match self.first {
-            Some(_) => "Pick the second side to keep",
+            Some(_) => "Pick the second side to keep · Shift leaves it sharp",
             None => "Pick the first side to keep",
         };
         let length = Number::length(self.length.at(at.nib));

@@ -1,7 +1,7 @@
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
-use ludwig_plane::cut::{End, Fault, extend, picked_end, trim};
+use ludwig_plane::cut::{End, Fault, extend, lengthen, picked_end, trim};
 
 const TOL: Tol = Tol::RESOLUTION;
 
@@ -86,4 +86,24 @@ fn arc_extension_stays_on_the_carrier_in_both_directions() {
     let overlap = Arc::new(Point2::ORIGIN, p(0.0, 10.0), p(-10.0, 0.0), true, TOL).unwrap();
     assert_eq!(extend(&arc.into(), End::Finish, [overlap.into()], TOL), Err(Fault::Overlap));
     assert_eq!(extend(&arc.into(), End::Finish, [line((6.0, 7.0), (6.0, 9.0))], TOL), Err(Fault::NoBoundary));
+}
+
+#[test]
+fn a_line_and_an_arc_grow_by_the_length_asked_at_the_end_asked() {
+    let edge = line((0.0, 0.0), (30.0, 40.0));
+    assert_eq!(lengthen(&edge, End::Finish, 50.0, TOL).unwrap().ends(), Some((p(0.0, 0.0), p(60.0, 80.0))));
+    assert_eq!(lengthen(&edge, End::Start, 50.0, TOL).unwrap().ends(), Some((p(-30.0, -40.0), p(30.0, 40.0))));
+    for ccw in [true, false] {
+        let end = if ccw { p(0.0, 100.0) } else { p(0.0, -100.0) };
+        let quarter: Curve = Arc::new(p(0.0, 0.0), p(100.0, 0.0), end, ccw, TOL).unwrap().into();
+        for at in [End::Start, End::Finish] {
+            let longer = lengthen(&quarter, at, 75.0, TOL).unwrap();
+            assert!((longer.length() - quarter.length() - 75.0).abs() < 1e-9);
+            let (was, now) = (quarter.ends().unwrap(), longer.ends().unwrap());
+            assert_eq!(if at == End::Start { was.1 } else { was.0 }, if at == End::Start { now.1 } else { now.0 });
+        }
+        assert_eq!(lengthen(&quarter, End::Finish, 480.0, TOL), Err(Fault::NoBoundary), "no more than once round");
+    }
+    let round = Circle::new(p(0.0, 0.0), 10.0, TOL).unwrap().into();
+    assert_eq!(lengthen(&round, End::Finish, 5.0, TOL), Err(Fault::NoEnd));
 }

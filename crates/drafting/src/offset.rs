@@ -5,7 +5,7 @@ use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
 use crate::length::Length;
-use crate::refs::TOL;
+use crate::refs::{Ref, TOL};
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
 use crate::region::{region, region_at};
@@ -39,6 +39,10 @@ pub(crate) const COMMAND: Command = Command::new(
         (
             "join",
             r#"{"enum":["miter","round","bevel"],"description":"How the outer side of a corner is filled; miter, sharp, when left out."}"#,
+        ),
+        (
+            "through_point",
+            r##"{"$ref":"#/$defs/ref","description":"A point it comes through, in place of side and distance."}"##,
         ),
     ],
 );
@@ -109,38 +113,78 @@ fn around(loops: &[Path], out: f64, join: Join) -> Result<Vec<Path>, &'static st
     shape(loops, How::Offset { out, join })
 }
 
+/// Where a call puts it.
+enum By {
+    Side(f64, f64),
+    Through(Ref),
+}
+
+/// 1 for a point outside a region's outline or in one of its islands, −1 for one in the region.
+fn outside(loops: &[Path], at: Point2) -> f64 {
+    if loops.iter().filter(|l| l.holds(at)).count() == 1 { -1.0 } else { 1.0 }
+}
+
+/// How far a region is offset to come through a point, by the loop of it that is nearest.
+fn region_through(loops: &[Path], at: Point2, join: Join) -> f64 {
+    loops.iter().map(|l| offset::through(l, at, join)).fold(f64::INFINITY, f64::min)
+}
+
 /// `{"item": id, "side": "left", "distance": number, "join": "miter"}`: the item's offset as new items in its pen,
 /// one for each part. The side is seen along the item's path, from its start. Or `{"at": ref, "side": "inside", ...}`: the
-/// region at the point with its islands, in the pen in hand.
+/// region at the point with its islands, in the pen in hand. With `"through_point": ref` in place of the side and the distance it comes through that point.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         let item = f.opt::<String>("item")?.map(ItemId);
+        let join = f.or("join", JOINS[0].0.to_string())?;
+        let join = JOINS.iter().find(|(name, _)| *name == join);
+        let join = join.ok_or_else(|| Error::new("expected miter, round or bevel").in_field("join"))?.1;
+        if let Some(through) = f.opt::<Ref>("through_point")? {
+            if f.opt::<Value>("side")?.is_some() || f.opt::<Value>("distance")?.is_some() {
+                return Err(Error::new("give it in place of side and distance").in_field("through_point"));
+            }
+            return Ok((item, By::Through(through), join));
+        }
         let side = match (item.is_some(), f.req::<String>("side")?.as_str()) {
             (true, "left") | (false, "outside") => 1.0,
             (true, "right") | (false, "inside") => -1.0,
             (true, _) => return Err(Error::new("expected left or right, the sides of an item").in_field("side")),
             _ => return Err(Error::new("expected inside or outside, of the region at a point").in_field("side")),
         };
-        let join = f.or("join", JOINS[0].0.to_string())?;
-        let join = JOINS.iter().find(|(name, _)| *name == join);
-        let join = join.ok_or_else(|| Error::new("expected miter, round or bevel").in_field("join"))?.1;
-        Ok::<_, Error>((item, side, f.req("distance")?, join))
+        Ok::<_, Error>((item, By::Side(side, f.req("distance")?), join))
     };
-    let (id, side, distance, join) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let (id, by, join) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let to = match &by {
+        By::Side(..) => None,
+        By::Through(r) => Some(
+            crate::call::curves(cx)
+                .resolve(r, TOL)
+                .ok_or("reference through_point does not resolve on the sheet's curves")?,
+        ),
+    };
     let Some(id) = id else {
         let loops = region_at(args, cx)?.loops;
         let (pen, scale) = (cx.style.pen, cx.nib());
+        let (side, distance) = match by {
+            By::Side(side, distance) => (side, distance),
+            By::Through(_) => to.map_or((0.0, 0.0), |p| (outside(&loops, p), region_through(&loops, p, join))),
+        };
         let made = around(&loops, side * within(distance)?, join)?;
         return Ok(made.into_iter().map(|path| add(cx, pen, scale, path)).collect());
     };
     let source = Source::new(cx, &id)?;
+    let (side, distance) = match by {
+        By::Side(side, distance) => (side, distance),
+        By::Through(_) => {
+            to.map_or((0.0, 0.0), |p| (offset::side(&source.path, p), offset::through(&source.path, p, join)))
+        }
+    };
     let made = source.offsets(side, distance, join)?;
     let Source { ink, scale, .. } = source;
     Ok(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    hand(OffsetTool { source: None, distance: Length::Paper(START), join: 0 })
+    hand(OffsetTool { source: None, distance: Length::Paper(START), through: false, join: 0 })
 }
 
 /// What was picked: a path, or a point inside a region for its loops.
@@ -155,10 +199,17 @@ const ONE: &str = "one path is offset at a time: pick it";
 struct OffsetTool {
     source: Option<(SheetId, Of)>,
     distance: Length,
+    /// The second pick is a point it comes through, however far that is.
+    through: bool,
     join: usize,
 }
 
 impl OffsetTool {
+    /// How far: as far as `through` says, or what is typed.
+    fn far(&self, cx: &Cx, through: impl Fn() -> f64) -> Result<f64, &'static str> {
+        if self.through { within(through()) } else { self.distance.at(cx.nib()).ok_or(DISTANCE) }
+    }
+
     /// The second pick: the side.
     fn side(&mut self, at: Point2, place: bool, cx: &mut Cx) -> Outcome {
         let Some((_, of)) = &self.source else { return Outcome::default() };
@@ -166,9 +217,8 @@ impl OffsetTool {
         let ink = Ink { pen: cx.style.pen, layer: cx.layer.clone() };
         let made = match of {
             Of::Region(loops) => {
-                // Inside its outline and outside its islands.
-                let side = if loops.iter().filter(|l| l.holds(at)).count() == 1 { -1.0 } else { 1.0 };
-                let made = self.distance.at(cx.nib()).ok_or(DISTANCE).and_then(|d| around(loops, side * d, join));
+                let far = || region_through(loops, at, join);
+                let made = self.far(cx, far).and_then(|d| around(loops, outside(loops, at) * d, join));
                 made.map(|made| (made, ink, cx.nib()))
             }
             Of::Item(id) => Source::new(cx, id).and_then(|source| {
@@ -177,7 +227,7 @@ impl OffsetTool {
                 let made = if side == 0.0 {
                     Vec::new()
                 } else {
-                    source.offsets(side, self.distance.at(cx.nib()).ok_or(DISTANCE)?, join)?
+                    source.offsets(side, self.far(cx, || offset::through(&source.path, at, join))?, join)?
                 };
                 Ok((made, source.ink, source.scale))
             }),
@@ -221,7 +271,11 @@ impl OffsetTool {
 impl Steps for OffsetTool {
     fn takes(&mut self, cx: &Cx) -> Takes {
         self.source.take_if(|(sheet, _)| sheet != cx.sheet);
-        if self.source.is_some() { Takes::Side } else { Takes::Curve }
+        match self.source {
+            Some(_) if self.through => Takes::Place(None),
+            Some(_) => Takes::Side,
+            None => Takes::Curve,
+        }
     }
 
     fn step(&mut self, found: Found, take: bool, cx: &mut Cx) -> Outcome {
@@ -240,8 +294,10 @@ impl Steps for OffsetTool {
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
+                self.through = false;
                 self.distance = Length::Typed(json::from_str::<f64>(text).ok().filter(|n| n.is_finite() && *n > 0.0));
             }
+            Act::Close => self.through = !self.through,
             Act::Cycle => self.join = (self.join + 1) % JOINS.len(),
             _ => return Heard::Not,
         }
@@ -266,14 +322,18 @@ impl Steps for OffsetTool {
 
     fn talk(&self, at: &Where) -> Talk {
         let wants = match self.source {
+            Some(_) if self.through => "Pick a point it comes through",
             Some(_) => "Pick the side to offset to",
             None => "Pick the path to offset, or inside a region",
         };
-        Talk::new(wants).number(&["distance"], "Distance", Number::length(self.distance.at(at.nib))).way(
-            &["join"],
-            "Corners",
-            self.join,
-            &["Sharp corners", "Round corners", "Bevelled corners"],
-        )
+        let distance = match self.through {
+            true => Number::length(None).or_pointer(),
+            false => Number::length(self.distance.at(at.nib)),
+        };
+        let corners = &["Sharp corners", "Round corners", "Bevelled corners"];
+        Talk::new(wants)
+            .number(&["distance"], "Distance", distance)
+            .way(&["join"], "Corners", self.join, corners)
+            .does(&["through_point"], "Through a point")
     }
 }

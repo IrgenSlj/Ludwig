@@ -3,7 +3,7 @@
 use crate::curve::{Arc, Circle, Curve, Free, Refusal, Seg, Way, in_space};
 use crate::hit::{Hit, circle_hits, crossings, hits, line_hits, on};
 use ludwig_math::curve::{Circle2, Line2};
-use ludwig_math::num::atan2;
+use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Dir2, Point2, Vec2};
 use std::f64::consts::TAU;
@@ -145,6 +145,26 @@ pub fn extend(curve: &Curve, end: End, boundaries: impl IntoIterator<Item = Curv
         Curve::Arc(arc) => around_arc(arc, from, end, boundaries, tol)?,
         Curve::Free(free) => return around_ellipse(free, end, boundaries, tol),
         Curve::Circle(_) => return Err(Fault::NoEnd),
+    };
+    let (start, finish) = if end == End::Start { (to, b) } else { (a, to) };
+    with_ends(curve, start, finish, tol).map_err(Fault::from)
+}
+
+/// The span run on along its line or circle by this much more length, at one end. An arc stays short of one full turn.
+pub fn lengthen(curve: &Curve, end: End, by: f64, tol: Tol) -> Result<Curve, Fault> {
+    let (a, b) = curve.ends().ok_or(Fault::NoEnd)?;
+    let (from, t) = if end == End::Start { (a, 0.0) } else { (b, 1.0) };
+    let to = match curve {
+        Curve::Seg(seg) => from + seg.tangent(t) * if end == End::Start { -by } else { by },
+        Curve::Arc(arc) => {
+            if by + arc.length() >= TAU * arc.radius() - tol.mm() {
+                return Err(Fault::NoBoundary);
+            }
+            let sign = if arc.ccw() == (end == End::Finish) { 1.0 } else { -1.0 };
+            let (radial, turn) = (from - arc.center(), sign * by / arc.radius());
+            arc.center() + radial * cos(turn) + radial.perp() * sin(turn)
+        }
+        Curve::Circle(_) | Curve::Free(_) => return Err(Fault::NoEnd),
     };
     let (start, finish) = if end == End::Start { (to, b) } else { (a, to) };
     with_ends(curve, start, finish, tol).map_err(Fault::from)

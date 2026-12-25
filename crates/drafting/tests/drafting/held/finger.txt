@@ -20,8 +20,8 @@ polygon 0: b9bf6 0a4f9 201c8 7b0f9 08ee1 edae3 f959c
 polygon 1: a8531 6107b 5f3f8 a93b3 7f1b7 76d35 f959c
 trim 0: bd3a4 27e92 25ae1 7cde4 8988d 0f1cc 6c84e
 trim 1: b25e1 93617 9b26f 130a2 e2bb2 553f1 3e0b9
-extend 0: d4c2d 07125 f6c87 e0d26 b0638 01b35 39cfb
-extend 1: 0c172 d5482 9e16c 6d70d c3d3e 8461a 39cfb
+extend 0: ad46a b3162 09d71 0d72c 3c2a5 a6208 39cfb
+extend 1: 433e1 a87b7 f4c39 cd1e7 ae714 1c880 39cfb
 break 0: 1048a 90561 84e23 03371 8dc10 03371 b4a9d
 break 1: 0722e 50853 bac8e ee3fa bb455 4cc38 f4545
 equal_parts 0: 657ba 470c5 4779a 16ba8 60975 f2286 98a17
@@ -41,11 +41,11 @@ neon 0: 3550b b5396 3550b 40bc8 0615f 3879f 8329a
 leds 0: 14166 d755e 14166 8ba63 b73b9 263f5 8329a
 leds 1: e143c 60c5f e143c c72e5 5a2ba 5f3cb 8329a
 typewriter 0: aa993 35042 124c6 90332 90332 35042 8329a
-fillet 0: 99c72 ae07d adbaa d1611 7cb15 eff97 d5267
-chamfer 0: 76559 47dc3 c33d7 68991 cb5c0 bb30f d5267
-offset 0: e2245 dc5d1 e368e 07b00 28534 895d9 4adc6
-offset 1: 13d16 6e047 2d592 bab5e e4f24 085e8 4adc6
-offset 2: ee39d bdd29 20e21 c995a 2adf6 cbefe 4adc6
+fillet 0: a6a43 a893b cd0ed 0e90f a31f8 eff97 d5267
+chamfer 0: 9bdd7 a2b23 02c41 2589e be87e bb30f d5267
+offset 0: eaddb 0a566 0f2c6 8e47a 30bf8 a8160 4adc6
+offset 1: df617 7e513 011f8 fc137 e4b2b 5dca7 4adc6
+offset 2: b8406 09a38 cf7b5 a5aa8 27aba a5afb 4adc6
 move_edge 0: 61bdf 72214 03f9d 381b3 a2228 2dab3 aad31
 move_edge 1: e9035 54597 c4322 1d0fb 4f09d fc622 7d6a6
 stretch 0: 16b61 c23f0 8496d 198e3 f3ed8 77784 f79c9
@@ -56,7 +56,7 @@ copy 0: b6271 d4acb 7b51d d47ec 13032 e6aee 86821
 rotate 0: 4c850 e32bd e0705 9dc6c 4adc6 f6ba3 8329a
 mirror 0: 10ea9 d5bda 5bba9 e1ad7 4adc6 f6ba3 8329a
 mirror 1: 73c93 df9ff 972c9 b6745 d11a8 d26c2 8329a
-scale 0: caafe de576 ed8cb 36c8e 29317 164f0 a5515
+scale 0: 7f8a9 f3669 fa63d 61607 5c301 c2b00 8329a
 align 0: ac7e7 b61a2 c4e89 32191 02155 1c663 86821
 align 1: 09910 133aa 79ac0 4d0d8 f0e5f bec27 86821
 array 0: 22659 e30f3 a2036 07f58 eb66e 298c9 d7ac3

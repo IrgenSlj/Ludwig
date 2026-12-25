@@ -5,7 +5,7 @@ use crate::refs::{CurveRef, Curves, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, unused};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
-use ludwig_book::json::{Fields, Value};
+use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId};
 use ludwig_book::paint;
@@ -19,7 +19,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
-use ludwig_sketchbook::tool::talk::{Talk, Where};
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 
 const PICK: Field = ("pick", r##"{"$ref":"#/$defs/pick"}"##);
@@ -41,7 +41,12 @@ pub(crate) const EXTEND_COMMAND: Command = Command::new(
         extend_tool,
         Call::new(extend_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#),
     ),
-    &[PICK, BOUNDARIES, DRAWN_ON],
+    &[PICK, BOUNDARIES, DRAWN_ON, BY],
+);
+
+const BY: Field = (
+    "longer_by",
+    r#"{"type":"number","exclusiveMinimum":0,"description":"So much longer, whatever is there; in place of boundaries and drawn_on."}"#,
 );
 
 const DRAWN_ON: Field = (
@@ -53,6 +58,8 @@ const DRAWN_ON: Field = (
 enum Operation {
     Trim,
     Extend,
+    /// Runs on by so much, whatever is there.
+    Longer(f64),
 }
 
 pub(crate) fn trim_tool() -> Box<dyn Tool> {
@@ -187,18 +194,26 @@ impl Change {
 impl Operation {
     fn call(self, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if let Value::Obj(keys) = args
-            && keys.iter().any(|(key, _)| !matches!(&**key, "pick" | "boundaries" | "drawn_on"))
+            && keys.iter().any(|(key, _)| !matches!(&**key, "pick" | "boundaries" | "drawn_on" | "longer_by"))
         {
-            return Err("expected pick, and optional boundaries and drawn_on".into());
+            return Err("expected pick, and optional boundaries and drawn_on; for extend also longer_by".into());
         }
         let fields = Fields::of(args).map_err(|e| e.to_string())?;
+        let has = |key| fields.opt::<Value>(key).is_ok_and(|v| v.is_some());
+        let op = match (self, fields.opt::<f64>("longer_by").map_err(|e| e.to_string())?) {
+            (Self::Extend, Some(by)) if by > 0.0 && !has("boundaries") && !has("drawn_on") => Self::Longer(by),
+            (_, Some(_)) => {
+                return Err("longer_by is for extend alone: above zero, without boundaries and drawn_on".into());
+            }
+            (op, None) => op,
+        };
         let pick = fields.need("pick").and_then(Fields::of).map_err(|e| e.to_string())?;
         let key = pick.req("curve").map_err(|e| e.to_string())?;
         let near = pick.req("near").map_err(|e| e.to_string())?;
         let explicit: Option<Vec<CurveRef>> = fields.opt("boundaries").map_err(|e| e.to_string())?;
         let curves = crate::call::curves(cx);
         let on = fields.opt("drawn_on").map_err(|e| e.to_string())?.unwrap_or(false);
-        let change = self.change(cx, &curves, &[(key, near)], explicit.as_deref(), on)?;
+        let change = op.change(cx, &curves, &[(key, near)], explicit.as_deref(), on)?;
         Ok(change.edits(cx))
     }
 
@@ -246,8 +261,11 @@ impl Operation {
     fn cut(self, of: &Piece, span: usize, near: Point2, edges: Vec<Curve>) -> Result<Vec<Piece>, &'static str> {
         let mut pieces = match self {
             Self::Trim => trim_path(&of.path, span, near, edges)?,
-            Self::Extend => {
-                let path = extend_path(&of.path, span, near, edges)?;
+            Self::Extend | Self::Longer(_) => {
+                let path = extend_path(&of.path, span, near, |curve, end| match self {
+                    Self::Longer(by) => cut::lengthen(curve, end, by, TOL),
+                    _ => cut::extend(curve, end, edges, TOL),
+                })?;
                 vec![Piece { path, sources: (0..of.sources.len()).map(Source::Span).collect() }]
             }
         };
@@ -312,7 +330,13 @@ fn trim_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -> 
     Ok([Piece::from_parts(left)?, Piece::from_parts(right)?].into_iter().flatten().collect())
 }
 
-fn extend_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -> Result<Path, &'static str> {
+/// The path with the span at a free end of it run on.
+fn extend_path(
+    path: &Path,
+    span: usize,
+    near: Point2,
+    on: impl FnOnce(&Curve, End) -> Result<Curve, Fault>,
+) -> Result<Path, &'static str> {
     if path.closed() {
         return Err("extension needs an open path");
     }
@@ -322,7 +346,7 @@ fn extend_path(path: &Path, span: usize, near: Point2, boundaries: Vec<Curve>) -
     if (end == End::Start && span != 0) || (end == End::Finish && span + 1 != path.curves().len()) {
         return Err("pick near a free end of the path");
     }
-    *picked = cut::extend(picked, end, boundaries, TOL).map_err(reason)?;
+    *picked = on(picked, end).map_err(reason)?;
     path_from(curves)?.ok_or("extension produced an empty path")
 }
 
@@ -388,17 +412,19 @@ struct Hands {
     of: Operation,
     shift: bool,
     drawn_on: bool,
+    /// Extend: by so much, where that was typed.
+    by: Option<f64>,
 }
 
 impl Hands {
     fn of(of: Operation) -> Self {
-        Self { of, shift: false, drawn_on: false }
+        Self { of, shift: false, drawn_on: false, by: None }
     }
 
     fn now(&self) -> Operation {
         match (self.of, self.shift) {
             (Operation::Trim, false) | (Operation::Extend, true) => Operation::Trim,
-            _ => Operation::Extend,
+            _ => self.by.filter(|by| *by > 0.0).map_or(Operation::Extend, Operation::Longer),
         }
     }
 }
@@ -473,10 +499,13 @@ impl Steps for Hands {
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
-        if *act != Act::Cycle {
-            return Heard::Not;
+        match act {
+            Act::Cycle => self.drawn_on = !self.drawn_on,
+            Act::Text { text, .. } if matches!(self.of, Operation::Extend) => {
+                self.by = json::from_str::<f64>(text).ok().filter(|by| by.is_finite() && *by >= 0.0);
+            }
+            _ => return Heard::Not,
         }
-        self.drawn_on = !self.drawn_on;
         Heard::Again
     }
 
@@ -491,8 +520,12 @@ impl Steps for Hands {
     fn talk(&self, _at: &Where) -> Talk {
         let talk = Talk::new(match self.of {
             Operation::Trim => "Pick the part to remove, or drag across several · Shift extends",
-            Operation::Extend => "Pick near the end to extend, or drag across several · Shift trims",
+            _ => "Pick near the end to extend, or drag across several · Shift trims",
         });
-        talk.is(&["drawn_on"], "To lines drawn on", self.drawn_on)
+        let talk = talk.is(&["drawn_on"], "To lines drawn on", self.drawn_on);
+        match self.of {
+            Operation::Trim => talk,
+            _ => talk.number(&["longer_by"], "Longer by", Number::length(self.by).or_pointer()),
+        }
     }
 }

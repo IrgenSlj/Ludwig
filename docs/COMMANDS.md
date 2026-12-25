@@ -36,7 +36,10 @@ one thing each, and `LS` shows and unlocks all. Each is one step to undo. They h
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
-- **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call).
+- **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call). A number makes Extend run an end on by so much, whatever is there (`longer_by`); 0 is back to what it meets.
+- **Fillet and Chamfer** leave the corner sharp with Shift down at the second pick; the length stays for the next one.
+- **Offset** goes a typed distance to the side that is picked or, after the word `through`, through the point that is picked (`through_point`).
+- **Scale** takes a factor, or two clicks: a point of the thing, then where that goes.
 - **Undo while a command asks for its things** lets the last pick go, on the drawing and in 3D; with none picked it undoes what was done before.
 - **Undo with something in progress** takes back its last point, and the command goes on from the point before; when none is left, undo
   takes back what was done before. A line's pieces are kept one by one, so each goes with its point.

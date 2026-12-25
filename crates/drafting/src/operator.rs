@@ -356,8 +356,6 @@ impl Transform {
     }
 }
 
-const NO_FACTOR: &str = "type how many times the size, or press R to pick a length and what it becomes";
-
 fn reference_length(by: Vec2) -> Option<f64> {
     let length = by.length();
     (length.is_finite() && length > TOL.mm()).then_some(length)
@@ -396,9 +394,9 @@ impl Steps for Transform {
         let rise = self.rise(cx);
         let motion = self.base.and_then(|base| self.motion(base, at, rise));
         if let Some(base) = self.base {
-            if take && self.op == Operation::Scale && !self.refer {
-                return Outcome::refusal(NO_FACTOR);
-            } else if take && self.wants_reference() {
+            // A point picked to scale by is the reference: the next one says where it goes.
+            self.refer |= take && self.op == Operation::Scale;
+            if take && self.wants_reference() {
                 self.from = reference_length(at - base).map(|_| at);
             } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
@@ -591,9 +589,10 @@ impl Transform {
             Operation::Scale => {
                 let (wants, step) = match (self.base, self.refer, self.from) {
                     (None, ..) => ("Pick the point that stays where it is", Step::default()),
-                    (_, false, _) => {
-                        ("Type how many times the size · R takes a reference · Esc cancels", Step::Own("Factor"))
-                    }
+                    (_, false, _) => (
+                        "Type how many times the size, or pick a point of it and then where that goes · R takes a reference · Esc cancels",
+                        Step::Own("Factor"),
+                    ),
                     (_, _, None) => (
                         "Pick a point of it as the reference, or type its distance · Esc cancels",
                         Step::Own("Reference length"),

@@ -97,6 +97,31 @@ pub fn curve(c: &Curve, d: f64, tol: Tol) -> Result<Curve, Fault> {
 
 /// Which side of a path a point lies on, by the path's nearest point: 1 for the left, −1 for the right, 0 on it.
 pub fn side(path: &Path, p: Point2) -> f64 {
+    let Some((q, (a, b))) = beside(path, p) else { return 0.0 };
+    let side = (a.vec() + b.map_or(Vec2::ZERO, |d| d.vec())).cross(p - q);
+    if side == 0.0 { 0.0 } else { side.signum() }
+}
+
+/// How far to offset a path for it to come through a point, on the point's side of it. Past an open end that is how far the
+/// point lies from the end's own line.
+pub fn through(path: &Path, p: Point2, join: Join) -> f64 {
+    let Some((q, (a, b))) = beside(path, p) else { return 0.0 };
+    let by = p - q;
+    let off = |d: Dir2| d.vec().cross(by).abs();
+    match (b, join) {
+        (None, _) => off(a),
+        (Some(_), Join::Round) => by.length(),
+        (Some(b), Join::Miter { .. }) => off(a).max(off(b)),
+        // The bevel lies square to the way between the two.
+        (Some(b), Join::Bevel) => {
+            let way = a.vec() + b.vec();
+            way.cross(by).abs() / way.dot(a.vec())
+        }
+    }
+}
+
+/// The nearest point of a path, and which way it goes there: at a corner both ways, the second one that of the other span.
+fn beside(path: &Path, p: Point2) -> Option<(Point2, (Dir2, Option<Dir2>))> {
     let far = |c: &Curve| c.nearest(p).map_or(f64::MAX, |(_, q)| q.distance(p));
     let curves = path.curves();
     let mut near = 0;
@@ -105,7 +130,7 @@ pub fn side(path: &Path, p: Point2) -> f64 {
             near = i;
         }
     }
-    let Some((t, q)) = curves[near].nearest(p) else { return 0.0 };
+    let (t, q) = curves[near].nearest(p)?;
     // At a corner both spans have a say: the point lies between their normals.
     let other = if t <= 0.0 {
         near.checked_sub(1).or(path.closed().then_some(curves.len() - 1)).map(|i| curves[i].tangent(1.0))
@@ -115,9 +140,7 @@ pub fn side(path: &Path, p: Point2) -> f64 {
     } else {
         None
     };
-    let along = curves[near].tangent(t).vec() + other.map_or(Vec2::ZERO, |d| d.vec());
-    let side = along.cross(p - q);
-    if side == 0.0 { 0.0 } else { side.signum() }
+    Some((q, (curves[near].tangent(t), other)))
 }
 
 /// The raw offset of a path `d` mm to its left: every span's own offset, joined into one connected path. A closed path
