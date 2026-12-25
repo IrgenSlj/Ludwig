@@ -167,6 +167,24 @@ pub fn bracketed_root(f: impl Fn(f64) -> f64, mut lo: f64, mut hi: f64, x_tol: f
     Some(lo + 0.5 * (hi - lo))
 }
 
+/// The most below `size`, in hundredths, that `works`, for a size that does not; `None` where a thousandth of it does not
+/// either, as then something else is wrong. The answer itself was tried.
+pub fn most(size: f64, mut works: impl FnMut(f64) -> bool) -> Option<f64> {
+    let mut over = (size * 100.0).ceil();
+    if !(over > 1.0 && over < 1e12) {
+        return None;
+    }
+    let mut most = (over / 1000.0).floor().max(1.0);
+    if !works(most / 100.0) {
+        return None;
+    }
+    while over - most > 1.0 {
+        let middle = ((over + most) / 2.0).floor();
+        if works(middle / 100.0) { most = middle } else { over = middle }
+    }
+    Some(most / 100.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +243,19 @@ mod tests {
         assert_eq!(bracketed_root(|x| x, 1.0, -1.0, 1e-12), None);
         let r = bracketed_root(|x| (x - 0.3).powi(3), 0.0, 1.0, 1e-12).unwrap();
         assert!((r - 0.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_most_that_works_was_tried_and_a_hundredth_more_does_not() {
+        for limit in [0.02, 0.5, 39.999, 40.0, 123.456, 9999.99] {
+            let found = most(limit * 7.0 + 1.0, |x| x <= limit).unwrap();
+            assert!(found <= limit && found + 0.0101 > limit, "{limit}: {found}");
+        }
+        assert_eq!(most(10.0, |_| false), None);
+        // Works only far below a thousandth of what was asked.
+        assert_eq!(most(10_000.0, |x| x <= 0.02), None);
+        for odd in [0.0, -3.0, 0.005, f64::NAN, f64::INFINITY] {
+            assert_eq!(most(odd, |_| true), None, "{odd}");
+        }
     }
 }

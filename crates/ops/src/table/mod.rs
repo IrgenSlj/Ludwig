@@ -84,6 +84,40 @@ pub fn search(asked: &str, among: &[&'static CommandSpec], most: usize) -> Vec<&
     best
 }
 
+/// The rows of `among` that a wrong id is nearest to: a slip of the keys first, then what its words may mean.
+pub fn nearest(id: &str, among: &[&'static CommandSpec], most: usize) -> Vec<&'static CommandSpec> {
+    let mut found: Vec<&'static CommandSpec> = Vec::new();
+    for off in 1..=2 {
+        found.extend(among.iter().copied().filter(|row| off * 2 < id.len() && differ(id, row.id) == off));
+    }
+    for row in search(&id.replace('_', " "), among, most) {
+        if !found.iter().any(|f| f.id == row.id) {
+            found.push(row);
+        }
+    }
+    found.truncate(most);
+    found
+}
+
+/// The letters to add, drop, change or swap with the next to make `a` into `b`.
+pub fn differ(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
+    for i in 0..=a.len() {
+        for j in 0..=b.len() {
+            rows[i][j] = if i == 0 || j == 0 {
+                i + j
+            } else {
+                let same = rows[i - 1][j - 1] + usize::from(a[i - 1] != b[j - 1]);
+                let least = same.min(rows[i - 1][j] + 1).min(rows[i][j - 1] + 1);
+                let swapped = i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1];
+                if swapped { least.min(rows[i - 2][j - 2] + 1) } else { least }
+            };
+        }
+    }
+    rows[a.len()][b.len()]
+}
+
 /// More than words that are only like a name can add up to.
 const NAMED: u32 = 1 << 20;
 

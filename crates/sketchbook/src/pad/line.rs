@@ -201,28 +201,9 @@ impl Named {
         if word.chars().count() > 1 && name.starts_with(word) {
             return Some(0);
         }
-        let off = differ(word, &name);
+        let off = table::differ(word, &name);
         (off <= 2 && off * 2 < word.chars().count()).then_some(off)
     }
-}
-
-/// The letters to add, drop, change or swap with the next to make `a` into `b`.
-fn differ(a: &str, b: &str) -> usize {
-    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
-    let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
-    for i in 0..=a.len() {
-        for j in 0..=b.len() {
-            rows[i][j] = if i == 0 || j == 0 {
-                i + j
-            } else {
-                let same = rows[i - 1][j - 1] + usize::from(a[i - 1] != b[j - 1]);
-                let least = same.min(rows[i - 1][j] + 1).min(rows[i][j - 1] + 1);
-                let swapped = i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1];
-                if swapped { least.min(rows[i - 2][j - 2] + 1) } else { least }
-            };
-        }
-    }
-    rows[a.len()][b.len()]
 }
 
 impl Pad {
@@ -480,7 +461,10 @@ mod tests {
 
     #[test]
     fn a_swap_of_two_letters_is_one_slip() {
-        assert_eq!((differ("circel", "circle"), differ("lne", "line"), differ("", "ab")), (1, 1, 2));
+        assert_eq!(
+            (table::differ("circel", "circle"), table::differ("lne", "line"), table::differ("", "ab")),
+            (1, 1, 2)
+        );
         assert_eq!(plain("Title block"), "titleblock");
     }
 }

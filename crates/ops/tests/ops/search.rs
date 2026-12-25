@@ -68,3 +68,16 @@ fn a_command_that_is_named_comes_before_one_that_shares_a_word() {
         assert!(search(asked, 2).contains(&id), "{asked}: {:?}", search(asked, 4));
     }
 }
+
+#[test]
+fn a_slip_of_the_keys_finds_the_command_before_words_that_are_like_it() {
+    let rows: Vec<_> = table::all().collect();
+    let near = |id: &str| table::nearest(id, &rows, 6).iter().map(|c| c.id).collect::<Vec<_>>();
+    for (wrong, right) in [("extrud", "extrude"), ("chamfre", "chamfer"), ("ofset", "offset"), ("poliline", "polyline")]
+    {
+        assert_eq!(near(wrong)[0], right, "{wrong}");
+    }
+    assert!(near("xyzzy").is_empty());
+    let all = near("line");
+    assert!(all.len() == 6 && (1..6).all(|i| !all[..i].contains(&all[i])), "{all:?}");
+}

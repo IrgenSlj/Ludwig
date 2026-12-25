@@ -1,6 +1,7 @@
 //! The length a tool works with: what was typed, and until then one that is as long on paper at every scale.
 
-use ludwig_book::nib;
+use ludwig_book::{json, nib};
+use ludwig_math::num;
 
 /// The length a tool has in hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,5 +19,13 @@ impl Length {
             Self::Paper(mm) => Some(nib::start(mm, nib)),
             Self::Typed(length) => length,
         }
+    }
+}
+
+/// Why a size is refused: where `why` says that it is `too_far`, with the most that `works` instead of `size`.
+pub(crate) fn up_to(why: &str, too_far: &str, size: f64, works: impl FnMut(f64) -> bool) -> String {
+    match (why == too_far).then(|| num::most(size, works)).flatten() {
+        Some(most) => format!("{why}; up to {} works", json::to_string(&most)),
+        None => why.into(),
     }
 }

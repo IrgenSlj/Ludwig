@@ -4,7 +4,7 @@
 use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
-use crate::length::Length;
+use crate::length::{Length, up_to};
 use crate::refs::{Ref, TOL};
 #[cfg(not(feature = "analysis"))]
 use crate::region::{Lack, asked};
@@ -55,6 +55,7 @@ const START: f64 = 5.0;
 const JOINS: [(&str, Join); 3] =
     [("miter", Join::Miter { limit: 4.0 }), ("round", Join::Round), ("bevel", Join::Bevel)];
 
+const COLLAPSED: &str = "nothing is left at this distance on that side";
 const DISTANCE: &str = "enter a distance above zero";
 
 /// The path to offset, with the pen its offsets take.
@@ -100,7 +101,7 @@ fn within(distance: f64) -> Result<f64, &'static str> {
 
 pub(crate) fn refusal(fault: Fault) -> &'static str {
     match fault {
-        Fault::Collapsed => "nothing is left at this distance on that side",
+        Fault::Collapsed => COLLAPSED,
         Fault::MeetsItself { .. } => "the closed path crosses or touches itself",
         Fault::Arranged(_) => "parts of the offset lie too close to tell apart; change the distance a little",
         Fault::Refused(Refusal::OutOfSpace) => "the offset leaves model space",
@@ -168,7 +169,8 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             By::Side(side, distance) => (side, distance),
             By::Through(_) => to.map_or((0.0, 0.0), |p| (outside(&loops, p), region_through(&loops, p, join))),
         };
-        let made = around(&loops, side * within(distance)?, join)?;
+        let made = around(&loops, side * within(distance)?, join)
+            .map_err(|why| up_to(why, COLLAPSED, distance, |d| around(&loops, side * d, join).is_ok()))?;
         return Ok(made.into_iter().map(|path| add(cx, pen, scale, path)).collect());
     };
     let source = Source::new(cx, &id)?;
@@ -178,7 +180,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             to.map_or((0.0, 0.0), |p| (offset::side(&source.path, p), offset::through(&source.path, p, join)))
         }
     };
-    let made = source.offsets(side, distance, join)?;
+    let made = source
+        .offsets(side, distance, join)
+        .map_err(|why| up_to(why, COLLAPSED, distance, |d| source.offsets(side, d, join).is_ok()))?;
     let Source { ink, scale, .. } = source;
     Ok(made.into_iter().map(|path| add_in(cx, ink.clone(), scale, path)).collect())
 }

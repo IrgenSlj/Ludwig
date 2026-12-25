@@ -103,10 +103,14 @@ fn rows(then: Value) -> Result<Value, String> {
 pub fn run(args: &[String]) -> Result<(), String> {
     let asked = Asked::read(args)?;
     let record = with_book(&asked.book, |doc| {
-        let row = doc.rows().into_iter().find(|r| r.id == asked.row).ok_or_else(|| {
-            format!("no row {:?}: ludwig draft capabilities lists them, each with an example", asked.row)
-        })?;
         let table = Table::new(&ludwig_drafting::ARGUMENTS);
+        let row = doc.rows().into_iter().find(|r| r.id == asked.row).ok_or_else(|| {
+            let near = table.unknown(&asked.row).message;
+            near.replace(
+                "rows without ids lists them all",
+                "ludwig draft capabilities lists them, each with an example",
+            )
+        })?;
         table.fits(row.id, &asked.args, "").map_err(said)?;
         for (i, step) in asked.then.as_array().into_iter().flatten().enumerate() {
             let (id, args) = (step["id"].as_str().unwrap_or_default(), step.get("args").unwrap_or(&Value::Null));

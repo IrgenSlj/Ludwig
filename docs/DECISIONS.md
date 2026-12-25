@@ -113,6 +113,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Agents: [decisions/agent.md](decisions/agent.md)
 
+- A refusal names the most that works, and an unknown command the nearest (LC6, 2026-12-25)
 - The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
 - An agent draws a step in one call (OC11f, V211, 2026-12-24)
 - A solid goes with its outline: moved, copied and deleted with it (OC11d, V211, 2026-12-24)
@@ -173,12 +174,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - The small comments: what a person tried and expected (V155, SC1 to SC4, 2026-12-24)
 - G6, one answer to what lies inside: its receipt (V155, 2026-12-24)
 - G5, hand tools with one core: its receipt (V155, V163, 2026-12-24)
-- An instrument moves from its body and turns about a centre mark (D15, D16, D17, 2026-12-16)
-- Round glasses and a cocktail glass: lenses drawn again, not copied (D10, D11, 2026-12-13)
 - Measure is a plain dimension in the pad (G4, 2026-12-12)
-- The protractor and the template come in sizes, set by a knob (D8, 2026-12-12)
-- The eraser is drawn as a rubber block at its true width (D7, 2026-12-12)
-- The instruments a size smaller, to fit a laptop screen at true size (D12, 2026-12-12)
 - Size and opacity by Alt + drag on the paper (C2, 2026-12-12)
 - Circle hatch and window hatch take whole regions (H8, 2026-12-12)
 - Match properties is a tool that gives a style mark by mark (H6, 2026-12-12)
@@ -192,6 +188,14 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A pad draws only where the drawing shows (F9, 2026-12-12)
 - Interaction: grouped tools show the last used; taps are a recognizer (2026-12-12)
 - The pad hands you what you used last (2026-12-12)
+
+## The instruments on the desk: [decisions/instruments.md](decisions/instruments.md)
+
+- An instrument moves from its body and turns about a centre mark (D15, D16, D17, 2026-12-16)
+- Round glasses and a cocktail glass: lenses drawn again, not copied (D10, D11, 2026-12-13)
+- The protractor and the template come in sizes, set by a knob (D8, 2026-12-12)
+- The eraser is drawn as a rubber block at its true width (D7, 2026-12-12)
+- The instruments a size smaller, to fit a laptop screen at true size (D12, 2026-12-12)
 - Drafting instruments lie on the desk; pose on the paper, size on the glass (2026-12-12)
 
 ## Superseded

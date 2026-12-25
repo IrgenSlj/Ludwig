@@ -2,6 +2,19 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A refusal names the most that works, and an unknown command the nearest (LC6, 2026-12-25)
+
+- **A wall, a rim, an offset or a chamfer that is too large** is refused with the size that would do: "up to 39.99 works", a chamfer with
+  one length for each side. The size is found by halving, in hundredths of a millimetre, with the same operation (`most` in
+  `math/src/num.rs`), and what is named was made once. A fillet was already made as large as fits, with a note.
+- **Nothing is named** where a thousandth of the size asked for fails as well: then something else is wrong, such as a sharp corner that no
+  round can turn.
+- **The hand** reads it for walls and rims, in the engine's own reason. For an offset or a chamfer its picture goes away at the limit, and
+  the words stay as they were.
+- **An unknown command** is answered by the names one or two letters away, then by those its words may mean (`nearest` in
+  `ops/src/table`), the same for an agent, for `ludwig draft call` and for a step after the first.
+- **Tests:** `crates/cli/tests/cli/limits.rs` draws what each refusal names, and is refused a little above it.
+
 ## The AI window asks, talks and remembers (N3.8, V178, 2026-12-24)
 
 - **Status:** decided; the steps are PLAN N3.8a to h. Built: the three keys (N3.8b, V204, 2026-12-24), but that Never ask still asks for a

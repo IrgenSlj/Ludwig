@@ -26,7 +26,7 @@ impl Shop {
         self.book.to_str().unwrap()
     }
 
-    fn call(&self, row: &str, args: &Value) -> Result<Value, String> {
+    pub(super) fn call(&self, row: &str, args: &Value) -> Result<Value, String> {
         let out = run(&["call", self.path(), row, &args.to_string(), "--sheet", &self.figure], "");
         match out.status.success() {
             true => Ok(serde_json::from_slice(&out.stdout).unwrap()),

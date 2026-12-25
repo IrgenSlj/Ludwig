@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use ludwig_book::model::{End, Finish, Rim};
 use ludwig_geometry::kernel::{Ease, KernelAdapter, KernelError, Operand, ShapeKey};
+use ludwig_math::num;
 
 use crate::build;
 use crate::region::Refusal;
@@ -38,8 +39,10 @@ fn finished(
     if let Some(shell) = &finish.shell {
         let open = shell.open.iter().map(|at| end(faces, *at).ok_or_else(|| missing("its shell", *at)));
         let open = open.collect::<Result<Vec<_>, _>>()?;
-        let failed = |e: KernelError| Refusal::new(e.code.as_str(), format!("its shell: {}", e.detail));
-        let made = kernel.shell(*shape, shell.thick, &open).map_err(failed)?;
+        let made = kernel.shell(*shape, shell.thick, &open).map_err(|e| {
+            let most = most(kernel, shell.thick, |kernel, thick| Ok(kernel.shell(*shape, thick, &open)?.shape));
+            Refusal::new(e.code.as_str(), format!("its shell: {}{most}", e.detail))
+        })?;
         let name = |(of, face): &(Operand, usize)| {
             let own = faces.get(*face).cloned().unwrap_or_default();
             match of {
@@ -53,13 +56,14 @@ fn finished(
     }
     for (at, rim) in finish.rims() {
         let face = end(faces, at).ok_or_else(|| missing("its rim", at))?;
-        let ease = match rim {
-            Rim::Round(size) => Ease::Round(size),
-            Rim::Cut(size) => Ease::Cut(size),
+        let (size, ease): (f64, fn(f64) -> Ease) = match rim {
+            Rim::Round(size) => (size, Ease::Round),
+            Rim::Cut(size) => (size, Ease::Cut),
         };
-        let failed =
-            |e: KernelError| Refusal::new(e.code.as_str(), format!("the rim of its {}: {}", at.word(), e.detail));
-        let made = kernel.ease(*shape, face, ease).map_err(failed)?;
+        let made = kernel.ease(*shape, face, ease(size)).map_err(|e| {
+            let most = most(kernel, size, |kernel, size| Ok(kernel.ease(*shape, face, ease(size))?.shape));
+            Refusal::new(e.code.as_str(), format!("the rim of its {}: {}{most}", at.word(), e.detail))
+        })?;
         let name = |from: &Vec<usize>| match from[..] {
             [one] => faces.get(one).cloned().unwrap_or_default(),
             // The end first, whichever way the edge ran.
@@ -75,6 +79,16 @@ fn finished(
         *faces = names;
     }
     Ok(())
+}
+
+/// The words for the largest size that can be made where `size` cannot; none where the size is not what is wrong.
+fn most(
+    kernel: &mut dyn KernelAdapter,
+    size: f64,
+    make: impl Fn(&mut dyn KernelAdapter, f64) -> Result<ShapeKey, KernelError>,
+) -> String {
+    let most = num::most(size, |size| make(kernel, size).map(|made| kernel.release(made)).is_ok());
+    most.map_or_else(String::new, |most| format!("; up to {most} works"))
 }
 
 fn rim_of(end: &Face, side: &Face) -> Face {

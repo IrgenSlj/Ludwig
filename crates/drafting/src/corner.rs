@@ -13,6 +13,7 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId, Sheet, SheetId};
 use ludwig_book::paint;
+use ludwig_math::num;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::corner::{self, Corner, Fault, Pick, Side};
 use ludwig_plane::curve::{Curve, Refusal};
@@ -283,6 +284,20 @@ impl Operation {
         Ok(CornerEdit { changes, limited_radius })
     }
 
+    /// Why a chamfer is refused, with the longest setbacks that work where they are too long: each side has its own.
+    fn fitting(self, why: &str, cx: &Cx, picks: [&Witness; 2], lengths: [f64; 2]) -> String {
+        let works = |lengths| self.changes(cx, picks, lengths).is_ok();
+        let most = |size: f64, with: &dyn Fn(f64) -> [f64; 2]| {
+            if works(with(size)) { Some(size) } else { num::most(size, |size| works(with(size))) }
+        };
+        // The other side is as good as uncut meanwhile.
+        let longest = || Some([most(lengths[0], &|size| [size, 0.01])?, most(lengths[1], &|size| [0.01, size])?]);
+        match (why == TOO_LONG).then(longest).flatten().filter(|both| works(*both)) {
+            Some([a, b]) => format!("{why}; up to [{}, {}] works", json::to_string(&a), json::to_string(&b)),
+            None => why.into(),
+        }
+    }
+
     fn call(self, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let key = match self {
             Self::Fillet => "radius",
@@ -305,7 +320,7 @@ impl Operation {
             Self::Fillet => [fields.req(key).map_err(|e| e.to_string())?; 2],
             Self::Chamfer => fields.req(key).map_err(|e| e.to_string())?,
         };
-        let made = self.changes(cx, [&a, &b], lengths)?;
+        let made = self.changes(cx, [&a, &b], lengths).map_err(|why| self.fitting(why, cx, [&a, &b], lengths))?;
         // The hand sees the smaller one it is given instead; a program would take the size it asked for as drawn.
         if let Some(most) = made.limited_radius {
             let (asked, most) = (json::to_string(&lengths[0]), json::to_string(&((most * 100.0).floor() / 100.0)));
@@ -320,6 +335,8 @@ impl Operation {
     }
 }
 
+const TOO_LONG: &str = "a setback exceeds the available span";
+
 fn refusal(fault: Fault) -> &'static str {
     match fault {
         Fault::InvalidValue => "enter a finite, non-negative corner length",
@@ -327,7 +344,7 @@ fn refusal(fault: Fault) -> &'static str {
         Fault::NoCorner => "the two do not meet, however long",
         Fault::Ambiguous => "pick nearer the intended crossing",
         Fault::Overlap => "the picked spans overlap",
-        Fault::SetbackTooLong => "a setback exceeds the available span",
+        Fault::SetbackTooLong => TOO_LONG,
         Fault::NoFillet => "no resolved fillet fits this corner",
         Fault::Refused(Refusal::OutOfSpace) => "the corner leaves model space",
         Fault::Refused(Refusal::Degenerate) => "the connector is at or below model resolution",

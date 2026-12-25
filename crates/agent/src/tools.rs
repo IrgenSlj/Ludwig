@@ -259,11 +259,7 @@ impl Table {
         let mut whole = Vec::new();
         let mut parts = BTreeSet::new();
         for id in ids {
-            let row = rows.iter().find(|r| r.id == id).ok_or_else(|| {
-                let near = near(&id.replace('_', " ")).join(", ");
-                let near = if near.is_empty() { String::new() } else { format!("; near it: {near}") };
-                refuse("unknown_row", format!("no row `{id}`{near}. rows without ids lists them all"))
-            })?;
+            let row = rows.iter().find(|r| r.id == id).ok_or_else(|| self.unknown(id))?;
             let example: Value = serde_json::from_str(row.example)
                 .map_err(|e| refuse("bad_record", format!("row `{}`: example: {e}", row.id)))?;
             let takes = self.arguments.rows.iter().find(|r| r.id == id).map_or(&[][..], |r| r.fields);
@@ -445,9 +441,17 @@ impl Table {
     /// Whether `args` are what `row` takes, each field known and of its kind; `at` is where they stand in the call. Every host
     /// asks it before a row runs, as a row itself passes over a field it does not know.
     pub fn fits(&self, row: &str, args: &Value, at: &str) -> Result<(), Refusal> {
-        let Some(schema) = self.args_of(row) else { return Ok(()) };
+        let schema = self.args_of(row).ok_or_else(|| self.unknown(row))?;
         check::check_at(Some(&self.parts), &schema, args, &format!("{at}args"))
             .map_err(|why| bad(self.way_on(row, args, why)))
+    }
+
+    /// No row has this id: the nearest are told.
+    pub fn unknown(&self, id: &str) -> Refusal {
+        let specs: Vec<_> = self.arguments.rows.iter().filter_map(|r| table::find(r.id)).collect();
+        let near: Vec<_> = table::nearest(id, &specs, 6).iter().map(|c| c.id).collect();
+        let near = if near.is_empty() { String::new() } else { format!("; near it: {}", near.join(", ")) };
+        refuse("unknown_row", format!("no row `{id}`{near}. rows without ids lists them all"))
     }
 
     /// A field that `row` does not take is told with those it does.
