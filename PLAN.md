@@ -74,6 +74,29 @@ starts with what the person will press, on the page, then what lies under it (V2
 | OC6 | The included houses in Ludwig's own file, detailed step by step as tests need them (V175): the steel house, whose "See it built" works on the public site again, the leaning tower for steel in space once its rights are clear (V196), and one of concrete by the rule of V193, in place of the one the tests build. | They open from the list; a build can leave them out; no test needs the concrete house of now |
 | OC13 | The window for plotting, with drawing sets (V182) | With O4 |
 
+### From the last comparison (LC, V230), between the steps of A3
+
+Three rounds against two other programs, on design by numbers, what can be built, the interface, agents, the code and the command line. What was wrong
+in Ludwig is mended (V229). These are taken, each in its smallest useful form; each starts with the test its build note names. New features wait
+for their turn here, faults do not.
+
+| Step | Work | Done when |
+|---|---|---|
+| LC1 | What stands is changed by calling its maker again (OC10): `extrude` with a part and a new depth, outline or holes, `revolve` with new degrees, `dimension` and `hatch` with an item and new words or material. By hand, Extrude on an outline that has a part asks its new depth | The same part with its places, joints and look; `inspect` tells the words, the material and the depth |
+| LC2 | An answer tells each part it made or changed by volume, box and number of solids | An agent sees a wrong depth, a lost step and a part in two pieces without a second call |
+| LC3 | A level that moves takes along what stands at it: feet, tops, slabs and the roof over it. The same rule as the grid's lines (A3), so one piece of code | A small house grows by 300 mm in one call and one undo, its volume right to the mm³; what was at that height and stayed is listed |
+| LC4 | Checks with a drawing: this point is filled, that one is empty, this volume, this box; one that fails draws nothing | A door a metre aside and a roof the wrong way round are refused, which volume and box alone let pass |
+| LC5 | No key is lost for a finger: the words never go blank, Shift gets a button, and the buttons stay while the command line is open | A test over every tool; tried on a phone |
+| LC6 | A refusal names the limit that would work (a radius, a wall, a depth), and an unknown command the nearest one | Each limit is tried and holds; the words stay short (OC11) |
+| LC7 | The command line tells a refusal as data with its code and step, ends with 1 refused, 2 wrong use, 3 file, and shows the help of one command | One table of examples, tested |
+| LC8 | The meanings of a command's fields say only what holds for it, and answers leave out what is as always (OC11) | A sixth fewer characters over the bench's tasks, as many right |
+| LC9 | A module that stops says so: the page keeps the drawing saved and offers to open it again, instead of standing still | A stop put in from the check's side: the bar is there, the drawing whole after it |
+| LC10 | Areas of a very large drawing are found in one walk, not once for each line around (`plane/src/graph/faces.rs`) | The same answers to the bit; the steps counted grow with the drawing, not with its square |
+
+Not taken, with the reasons in the lab's note: a history of features to roll back, a solver, a language of formulas, a `set` command for all, joints
+between bodies, a script tool, a typed command line for agents, a part kept without its bad step. Round faces that cross at an angle are B1's; a rail
+that rises is OC15d's mitre.
+
 ### Shapes along a path, spirals, stairs and roofs (OC15, V195, V198)
 
 What Ludwig has no command for, found by four questions: which rows have a name and nothing behind them, what the houses and the
