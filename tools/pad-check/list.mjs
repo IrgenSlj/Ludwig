@@ -64,7 +64,7 @@ try {
   const kinds = () => [...document.querySelectorAll('#sheet-settings [aria-label=Lists] button')]
     .map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(' ');
   const press = (text) => [...document.querySelectorAll('#sheet-settings [aria-label=Lists] button')].find((b) => b.textContent === text).click();
-  await on(tab, () => document.querySelector('#foot [title^="Layers"]').click());
+  await on(tab, () => document.querySelector('#drawings-key').click());
   await until(tab, () => document.querySelector('.sheet:not(.layer).on .edit') !== null, (x) => x, 'list: the page is listed');
   await on(tab, () => document.querySelector('.sheet:not(.layer).on .edit').click());
   await until(tab, kinds, (k) => k === 'Parts* Walls Doors*', 'list: the settings say what is listed');

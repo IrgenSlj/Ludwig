@@ -44,7 +44,7 @@ try {
   const settings = () => on(tab, () => document.querySelector('.sheet.on .edit').click());
   await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Sheet 1' });
   await on(tab, send, { do: 'look', sheet: await sheet(), format: 'A4' });
-  await on(tab, () => document.querySelector('#foot [title^="Layers"]').click());
+  await on(tab, () => document.querySelector('#drawings-key').click());
   await until(tab, listed, 'Sheet 1');
   await settings();
   await until(tab, () => !!document.querySelector('.popup.on [aria-label="Title block"]'), true);
