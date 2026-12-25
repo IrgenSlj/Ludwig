@@ -218,7 +218,7 @@ body:has(#column.on) #bar{visibility:hidden}
 #fits .body{gap:0;overflow:auto;scrollbar-width:thin}
 #fits .fit{flex:none;gap:10px;height:32px;text-align:left}
 #fits .fit span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#fits .fit kbd{font:12px system-ui,sans-serif}
+#fits .fit kbd{font:10px system-ui,sans-serif}
 @media (pointer:coarse){#fits kbd{display:none}}
 #fits .fit:focus-visible{outline-offset:-2px}
 #fits .last:not(:last-child){height:36px;margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);border-radius:3px 3px 0 0}

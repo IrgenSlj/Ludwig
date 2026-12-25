@@ -1,14 +1,21 @@
 //! Zoom as a command (V190): Z waits for a letter, A for all of the sheet, S for what is selected, H for home, P for the view
 //! before (V238), or for a window drawn by hand, from corner to corner or by two clicks. Only the view moves: the tool in
-//! hand rests meanwhile, and a line in progress goes on after it.
+//! hand rests meanwhile, and a line in progress goes on after it. Home, where none is kept, waits in the same way for what is to
+//! be home (V238): a window, all, what is selected, a share of all, a sheet's size, or the view as it stands.
 
 use super::Pad;
 use super::life::Instant;
+use super::zoom::extent;
 use crate::Point2;
+use crate::Vec2;
 use crate::gesture::{Button, Gesture, Phase, PointerInput, ViewMove};
 use crate::tool::catalogue::LUDWIG;
-use crate::tool::talk::plain;
+use crate::tool::talk::{Talk, plain};
+use ludwig_book::hit::Bounds;
+use ludwig_book::measure::number;
 use ludwig_book::paint::{Geom, Part, SELECT};
+use ludwig_book::paper::Format;
+use ludwig_book::scale::{STOPS, ratio};
 use ludwig_ops::table::shared as s;
 
 /// What it can be told, each by its first letter. The pad's zoom key has them in one.
@@ -17,7 +24,7 @@ pub(super) static WAYS: &[(&str, Instant)] = if LUDWIG {
         ("all", (&s::ZOOM_ALL, Some(|p, _| p.show_sheet()))),
         ("selection", (&s::ZOOM_SELECTION, Some(|p, _| p.show_all()))),
         ("window", (&s::ZOOM_WINDOW, Some(|p, _| p.zoom_waits()))),
-        ("home", (&s::ZOOM_HOME, Some(|p, _| p.open_view()))),
+        ("home", (&s::ZOOM_HOME, Some(|p, _| p.zoom_home()))),
         ("previous", (&s::ZOOM_PREVIOUS, Some(|p, _| p.view_before()))),
     ]
 } else {
@@ -25,12 +32,18 @@ pub(super) static WAYS: &[(&str, Instant)] = if LUDWIG {
 };
 
 /// What it says while it waits.
-pub(super) const WANTS: &str = "Draw a window, or A all · S selection · H home · P previous";
+const WANTS: &str = "Draw a window, or A all · S selection · H home · P previous";
+const HOME_WANTS: &str =
+    "No home yet: draw its window · A all · Enter as it is · 80 for 80 % of all · A3 or 600x400 a sheet";
+/// A number and a sheet are typed, so with the line closed or by finger there are these.
+const HOME_TAPS: &str = "No home yet: draw its window · A all · Enter as it is";
 
 /// It waits: the first corner of the window, on the sheet, once there is one.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Zooming {
     from: Option<Point2>,
+    /// What is shown next is kept as home.
+    home: bool,
 }
 
 impl Pad {
@@ -49,6 +62,87 @@ impl Pad {
         }
         self.zooming = Some(Zooming::default());
         self.changed.chrome = true;
+    }
+
+    /// Home; where none is kept and something is drawn, it asks what is to be home.
+    fn zoom_home(&mut self) {
+        let kept = self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_some());
+        if kept || !self.profile().on_drawing() || self.all().is_none() {
+            return self.go_home();
+        }
+        self.zoom_waits();
+        self.zooming = Some(Zooming { from: None, home: true });
+    }
+
+    fn all(&mut self) -> Option<Bounds> {
+        extent(&self.book, &self.sheet, &mut self.cache)
+    }
+
+    /// Whether it waits for what is to be home.
+    pub(super) fn home_waits(&self) -> bool {
+        LUDWIG && self.zooming.is_some_and(|z| z.home)
+    }
+
+    /// Runs what was chosen while it waited for home, and keeps the view that gives. A window is still to be drawn, and H and P are
+    /// none.
+    pub(super) fn home_chosen(&mut self, id: &str) {
+        if id == s::ZOOM_WINDOW.id {
+            self.zooming = Some(Zooming { from: None, home: true });
+        } else if [s::ZOOM_ALL.id, s::ZOOM_SELECTION.id].contains(&id) {
+            self.keep_home();
+        }
+    }
+
+    /// Enter while it waits for home: the view as it stands.
+    pub(super) fn home_here(&mut self) -> bool {
+        let waits = self.home_waits();
+        if waits {
+            self.zoom_ends();
+            self.keep_home();
+        }
+        waits
+    }
+
+    /// What was typed for home and is no letter: a share of all, or a sheet, at the finest standard scale all fits it at.
+    fn home_typed(&mut self, word: &str) -> Option<String> {
+        let all = self.all()?;
+        let share = word.strip_suffix('%').unwrap_or(word).trim_end();
+        if let Some(n) = number(share) {
+            if !(1.0..=1000.0).contains(&n) {
+                return Some("A share of all is from 1 to 1000 %".into());
+            }
+            self.zoom_ends();
+            self.fit(all);
+            self.move_view(ViewMove::Zoom { about: self.view.at, k: n / 100.0 });
+            self.keep_home();
+            return Some(format!("Home is {share} % of all"));
+        }
+        let paper = match word.split_once('x') {
+            Some((w, h)) => Vec2::new(number(w)?, number(h)?),
+            None => Format::find(&word.to_ascii_uppercase())?.size((all.max - all.min).x >= (all.max - all.min).y),
+        };
+        if !(paper.x >= 10.0 && paper.y >= 10.0) {
+            return Some("A sheet is at least 10 mm wide and high".into());
+        }
+        let per_mm = 1.0 / self.anchor().paper_per_unit().unwrap_or(1.0);
+        let size = all.max - all.min;
+        let least = (size.x / paper.x).max(size.y / paper.y) / per_mm;
+        let scale = STOPS.into_iter().find(|&n| n >= least).unwrap_or(least);
+        let middle = all.min.lerp(all.max, 0.5);
+        let half = paper * (0.5 * scale * per_mm);
+        self.zoom_ends();
+        self.fit(Bounds { min: middle - half, max: middle + half });
+        self.keep_home();
+        Some(format!("Home is {word} at {}", ratio(scale)))
+    }
+
+    /// What it says while it waits.
+    pub(super) fn zoom_talk(&self, touch: bool) -> Talk {
+        match (self.home_waits(), touch) {
+            (false, _) => Talk::new(WANTS),
+            (true, false) => Talk::new(if self.line_open() { HOME_WANTS } else { HOME_TAPS }),
+            (true, true) => Talk::new(HOME_TAPS).by_finger(),
+        }
     }
 
     pub(super) fn zoom_waiting(&self) -> bool {
@@ -72,6 +166,15 @@ impl Pad {
             return None;
         }
         let word = plain(text);
+        if self.home_waits() {
+            if word.is_empty() {
+                self.home_here();
+                return Some("Home is the view as it stands".into());
+            }
+            if let Some(said) = self.home_typed(&text.trim().to_ascii_lowercase()) {
+                return Some(said);
+            }
+        }
         let (row, _) = if word.is_empty() { &WAYS[1].1 } else { &WAYS.iter().find(|(n, _)| n.starts_with(&word))?.1 };
         self.run_id(row.id, "").ok()?;
         Some(row.name.into())
@@ -86,7 +189,8 @@ impl Pad {
         let begins = e.phase == Phase::Down && e.button == Button::Primary && self.recognizer.idle();
         let Some(from) = from else {
             if begins {
-                self.zooming = Some(Zooming { from: Some(self.view.to_sheet(e.at)) });
+                let home = self.home_waits();
+                self.zooming = Some(Zooming { from: Some(self.view.to_sheet(e.at)), home });
             }
             return begins;
         };
@@ -101,10 +205,14 @@ impl Pad {
             }
             // A click is the first corner: the next one is the other.
             Phase::Up if across.max(down) > e.pointer.slop_px() => {
+                let home = self.home_waits();
                 self.zoom_ends();
                 self.view.centre = self.view.to_sheet(a.lerp(b, 0.5));
                 let k = (self.room.x / across.max(1.0)).min(self.room.y / down.max(1.0));
                 self.move_view(ViewMove::Zoom { about: self.view.at, k });
+                if home {
+                    self.keep_home();
+                }
                 // What the tool in hand shows is of the view as it is now.
                 if let Some(p) = self.places.pointer {
                     self.dispatch(&mut vec![Gesture::Hover { p }]);

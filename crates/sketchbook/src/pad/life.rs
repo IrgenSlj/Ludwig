@@ -142,6 +142,7 @@ impl Pad {
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
         self.fits_end();
         // Z twice.
+        let for_home = self.home_waits();
         let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
         let row = self.catalogue.of(self.mode).find(|e| e.cmd.id == id);
         // The chord says whether it asks for its things.
@@ -160,7 +161,11 @@ impl Pad {
         }
         let (cmd, _) = instants().find(|(c, _)| c.id == id).ok_or_else(|| PadError::UnknownTool(id.into()))?;
         let steps = self.life.step(Input::Start(cmd));
-        self.carry(steps, None, key)
+        let ran = self.carry(steps, None, key);
+        if for_home {
+            self.home_chosen(id);
+        }
+        ran
     }
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.
@@ -244,6 +249,9 @@ impl Pad {
 
     /// Enter.
     pub(super) fn enter(&mut self) {
+        if self.home_here() {
+            return;
+        }
         if self.zoom_ends() {
             return self.show_all();
         }

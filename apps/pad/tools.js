@@ -4,7 +4,7 @@
 // hands the turn back. The key of whatever has the turn shows pressed (the pad says which: `current`); a key with
 // an instrument out wears a dot. The keys keep their order in the rail by `order`; the value keys sit under the last.
 
-import { esc } from './dom.js';
+import { esc, letters } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
 
@@ -73,7 +73,7 @@ export class Tools {
           'aria-pressed': String(e.id === s.current),
           onclick: () => this.pick(e.id),
         },
-        `${keyIcon(e.id)}<span class="name">${esc(e.name)}${e.by && `<kbd>${esc(e.by)}</kbd>`}</span>`,
+        `${keyIcon(e.id)}<span class="name">${esc(e.name)}${letters(e)}</span>`,
       ),
     );
     this.column.show(this.keys.get(id), items, { named: true, focus, label: g.name, preview });

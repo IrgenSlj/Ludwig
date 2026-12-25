@@ -315,6 +315,9 @@ export class Chrome {
     this.numbersOf = s.tool;
     this.own = here && s.talk.own; // a number alone is the tool's next step
     box.classList.toggle('numeric-tool', numbers.length > 0 || copies);
+    // Where no home is kept, Home in the zoom key's menu asks for a window: the menu makes way.
+    if (s.zooming && !this.zooming && this.column.shows(this.zoom)) this.column.close();
+    this.zooming = s.zooming;
     // Seen in 3D too, but only beside its key: a command of the drawing waits there.
     box.classList.toggle('solids', Boolean(s.zooming || (s.talk.wants && this.tools.active())));
     const on = copies || here && say !== '';

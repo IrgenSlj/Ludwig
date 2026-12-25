@@ -2,7 +2,6 @@
 //! takes all three the same way ([`Act`]); what it says of itself ([`Talk`]) names what can be set. A setting is kept
 //! as last chosen, for the next time the command starts and from one visit to the next.
 
-use super::zooming::WANTS;
 use super::{Cx, Pad};
 use crate::taps::Pointer;
 use crate::tool::talk::{Number, Setting, Talk, Unit, Val, Where};
@@ -68,7 +67,7 @@ impl Pad {
     /// What the tool in hand says.
     pub(super) fn talk(&self) -> Talk {
         if self.zoom_waiting() {
-            return Talk::new(WANTS);
+            return self.zoom_talk(self.places.hand() == Pointer::Touch);
         }
         if let Some(wants) = self.layer_wants() {
             let talk = Talk::new(wants);

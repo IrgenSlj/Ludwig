@@ -116,7 +116,11 @@ names the modes. A test refuses a key that starts two commands in one mode, and 
 - `V`, `E`, `F`, `X`, `C` and `P` are the owner's and stay (V239): `E` erases, in Sketch and Art with the eraser. It deletes what is selected,
   and with nothing selected it asks for it. The Delete key asks for nothing. `W` in Design is kept for walls.
 - A command that is listed here and not built yet, such as watercolour, keeps its letter.
-- The keys on the screen say their letter, and their short name while the line is open.
+- `Z H` goes home. Where a drawing keeps no home yet it asks for one (V238): a window drawn over the sheet, `A` all, `S` what is selected,
+  Enter the view as it stands, and typed in the command line a number for a share of all (`80`) or a sheet (`A3`, `600x400` mm) at the finest standard scale that all
+  fits it at. The choice is kept, one step for undo; Set home view changes it.
+- The keys on the screen say their letter, and their short name while the line is open, small beside the name (V247). Underlined is the
+  letter that starts the command alone when the line is closed. Settings, "Letters beside the keys", puts them off.
 - A button or a slider just pressed keeps the focus and needs only Enter, the space bar and the arrows: letters still start commands.
 
 <!-- keys: written by the test -->

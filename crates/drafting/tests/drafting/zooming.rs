@@ -52,7 +52,7 @@ const ANNEX: [f64; 4] = [14000.0, 0.0, 20000.0, 6000.0];
 const BOTH: [f64; 4] = [0.0, 0.0, 20000.0, 9000.0];
 
 #[test]
-fn z_and_a_letter_shows_all_the_selection_or_home() {
+fn z_and_a_letter_shows_all_or_the_selection() {
     let mut r = drawn(&[HOUSE, ANNEX]);
     r.cmd(r#"{"do":"zoom","k":3}"#);
     let near = view(&r);
@@ -71,9 +71,6 @@ fn z_and_a_letter_shows_all_the_selection_or_home() {
     key(&mut r, "z");
     key(&mut r, "s");
     assert!(fills(&view(&r), ANNEX), "{:?}", view(&r));
-    key(&mut r, "z");
-    key(&mut r, "h");
-    assert!(fills(&view(&r), BOTH), "home is the view the drawing opens with");
     // Twice, or with Enter, it is the selection, or all where nothing is selected.
     key(&mut r, "z");
     key(&mut r, "z");
@@ -95,6 +92,92 @@ fn home_is_what_the_person_set() {
     run(&mut r, "zoom_home");
     let now = view(&r);
     assert!(now.centre.distance(set.centre) < 1e-6 && (now.px_per_unit / set.px_per_unit - 1.0).abs() < 1e-9);
+}
+
+/// Where no home is kept, Z H asks what is to be home (V238), and keeps what is chosen.
+#[test]
+fn home_asks_when_there_is_none_and_keeps_the_answer() {
+    let home = |r: &Rig| r.pad.book().sheet(r.pad.active_sheet()).unwrap().head.home;
+    // Each choice by what is typed for it: how much of the window's height or width the house takes then.
+    for (typed_as, share, said) in [
+        ("a", 0.8, ""),
+        ("50", 0.4, "50 % of all"),
+        ("25%", 0.2, "25 % of all"),
+        // 12 m by 9 m on 420 mm by 297 mm: 1:50 holds it, the sheet fills four fifths and the house its part of that.
+        ("a3", 0.8 * 12000.0 / (420.0 * 50.0), "a3 at 1:50"),
+        ("600x400", 0.8 * 12000.0 / (600.0 * 25.0), "600x400 at 1:25"),
+    ] {
+        let mut r = drawn(&[HOUSE]);
+        r.cmd(r#"{"do":"zoom","k":3}"#);
+        let near = view(&r);
+        typed(&mut r, "zh");
+        assert_eq!((view(&r), home(&r)), (near, None), "it waits");
+        assert!(r.pad.chrome().talk.wants.starts_with("No home yet"), "{:?}", r.pad.chrome().talk);
+        typed(&mut r, typed_as);
+        let v = view(&r);
+        let got = (12000.0 * v.px_per_unit / ROOM.0).max(9000.0 * v.px_per_unit / ROOM.1);
+        assert!(
+            (got - share).abs() < 0.01, // the lines are a little wide
+            "{typed_as}: {got} not {share}"
+        );
+        assert!(answer(&r).contains(said), "{typed_as}: {}", answer(&r));
+        assert!(home(&r).is_some(), "{typed_as} is kept");
+        // From now on it goes there at once.
+        r.cmd(r#"{"do":"pan_view","dx":300,"dy":100}"#);
+        run(&mut r, "zoom_home");
+        assert!(view(&r).centre.distance(v.centre) < 1e-6 && (view(&r).px_per_unit / v.px_per_unit - 1.0).abs() < 1e-9);
+    }
+}
+
+/// Beside a key stands what starts it; while the line is open, whether the first letter would do alone with it closed (V247).
+#[test]
+fn the_letters_say_which_starts_alone() {
+    let mut r = drawn(&[]);
+    let by = |r: &Rig, id: &str| {
+        let chrome = r.pad.chrome();
+        let e = chrome.groups.iter().flat_map(|g| &g.entries).find(|e| e.id == id).unwrap_or_else(|| panic!("{id}"));
+        (e.by.clone(), e.alone)
+    };
+    r.cmd(r#"{"do":"line","open":false}"#);
+    assert_eq!([by(&r, "polyline"), by(&r, "circle")], [("P".into(), false), ("Shift C".into(), false)]);
+    r.cmd(r#"{"do":"line","open":true}"#);
+    assert_eq!(by(&r, "circle"), ("CI".into(), false), "C alone copies");
+    assert_eq!(by(&r, "trim"), ("TR".into(), false), "its key is K");
+    let chrome = r.pad.chrome();
+    let alone: Vec<_> =
+        chrome.groups.iter().flat_map(|g| &g.entries).filter(|e| e.alone).map(|e| (e.id, &*e.by)).collect();
+    assert!(alone.iter().all(|(_, by)| by.len() > 1) && !alone.is_empty(), "{alone:?}");
+}
+
+#[test]
+fn home_takes_a_window_or_the_view_as_it_stands_and_escape_keeps_none() {
+    let home = |r: &Rig| r.pad.book().sheet(r.pad.active_sheet()).unwrap().head.home;
+    let mut r = drawn(&[HOUSE]);
+    run(&mut r, "zoom_home");
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((home(&r), r.pad.chrome().talk.wants.contains("home")), (None, false));
+    run(&mut r, "zoom_home");
+    typed(&mut r, "0");
+    assert!(answer(&r).contains("from 1 to 1000"), "{}", answer(&r));
+    let was = view(&r);
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(view(&r), was, "Enter: as it stands");
+    assert!(home(&r).is_some());
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(home(&r), None);
+    // A letter first, then the window.
+    run(&mut r, "zoom_home");
+    key(&mut r, "w");
+    for (phase, at) in [(Phase::Down, (400.0, 150.0)), (Phase::Move, (600.0, 250.0)), (Phase::Up, (600.0, 250.0))] {
+        r.ev(phase, Point2::new(at.0, at.1));
+    }
+    assert!((view(&r).px_per_unit / was.px_per_unit - 4.0).abs() < 1e-9, "{:?}", view(&r));
+    let kept = home(&r).unwrap();
+    assert!(kept.centre.distance(view(&r).centre) < 1e-6);
+    // With nothing drawn there is nothing to ask.
+    let mut r = drawn(&[]);
+    run(&mut r, "zoom_home");
+    assert!(!r.pad.chrome().talk.wants.contains("home"));
 }
 
 #[test]
@@ -157,7 +240,7 @@ fn two_clicks_draw_the_window_and_escape_lets_it_go() {
 fn the_same_is_typed_whole_or_in_two_words() {
     let mut r = drawn(&[HOUSE, ANNEX]);
     r.cmd(r#"{"do":"line","open":true}"#);
-    for words in [&["za"][..], &["z", "a"], &["Z", ""], &["zoom all"], &["z", "all"], &["zh"], &["z", "h"], &["zs"]] {
+    for words in [&["za"][..], &["z", "a"], &["Z", ""], &["zoom all"], &["z", "all"], &["zs"]] {
         r.cmd(r#"{"do":"zoom","k":3}"#);
         for word in words {
             typed(&mut r, word);
@@ -211,8 +294,6 @@ fn of_drawings_far_apart_the_main_one_is_home() {
     let far = [200000.0, 0.0, 212000.0, 9000.0];
     let inner = [201000.0, 1000.0, 205000.0, 4000.0];
     let mut r = drawn(&[HOUSE, far, inner]);
-    run(&mut r, "zoom_home");
-    assert!(fills(&view(&r), far), "{:?}", view(&r));
     run(&mut r, "zoom_all");
     assert!(fills(&view(&r), [0.0, 0.0, 212000.0, 9000.0]), "{:?}", view(&r));
     let book = r.pad.book().to_json();

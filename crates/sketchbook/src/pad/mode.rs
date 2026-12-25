@@ -171,6 +171,7 @@ impl Pad {
                 id: r.id,
                 name: r.name,
                 by: String::new(),
+                alone: false,
             });
             let rows: Vec<_> = rows.collect();
             match offers.iter_mut().find(|o| o.name == g.name) {

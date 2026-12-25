@@ -56,6 +56,16 @@ try {
   await until(tab, says, (s) => s.includes('trim K') && s.includes('extend Shift K'), 'shortcuts: the column says the letters');
   await until(tab, () => getComputedStyle(document.getElementById('hint')).opacity, (s) => s === '0', 'shortcuts: the hint does not lie over the column');
   await shot('column');
+  // They can be put off, and stay so (V247).
+  const seen = () => getComputedStyle(document.querySelector('#column.on .key kbd')).display !== 'none';
+  check(await on(tab, seen), 'shortcuts: the letters show at first');
+  const box = () => {
+    const row = [...document.querySelectorAll('label.row')].find((l) => l.textContent === 'Letters beside the keys');
+    row.querySelector('input').click();
+    return localStorage.getItem('ludwig.letters/1');
+  };
+  check((await on(tab, box)) === 'off' && !(await on(tab, seen)), 'shortcuts: a setting puts them off, and is kept');
+  check((await on(tab, box)) === 'on' && (await on(tab, seen)), 'shortcuts: and on again');
 
   // Each sign has its name in sight, and a press on the name is one on the key (OC18d).
   const plain = () => [...document.querySelectorAll('#column.on .key .name')].filter((n) => getComputedStyle(n).opacity !== '1').length;
@@ -91,6 +101,13 @@ try {
     await drawn();
     await tab.click(...(await middle(`#column.on .key[aria-label^="${name}"]`)));
   };
+  await choose('Home');
+  await until(tab, hint, ([seen, says]) => seen === '1' && says.includes('No home yet'), 'shortcuts: with no home kept, it asks for one');
+  await shot('home');
+  await tab.key('a');
+  await until(tab, () => JSON.parse(window.pad.pad.book()).sheets.some((s) => s.head.home), (s) => s, 'shortcuts: what is chosen is kept as home');
+  await tab.key('=');
+  await wait(500); // a press of its own on the zoom key, not the second of two
   await choose('Home');
   await until(tab, zoom, (n) => Math.abs(n / whole - 1) < 1e-9, 'shortcuts: Home in the menu');
   await choose('Window');

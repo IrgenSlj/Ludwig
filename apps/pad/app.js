@@ -32,6 +32,7 @@ const APART = SHOWN ? `:${SHOWN.id}` : '';
 const STORE = (LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1') + APART;
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
 const PREFS = (LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1') + APART;
+const LETTERS = 'ludwig.letters/1';
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
 const TYPED = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])';
@@ -107,7 +108,22 @@ async function main() {
   const ludwig = host();
   const sources = ludwig ? [DISPLAY, view(ludwig, 'Ludwig')] : [DISPLAY];
   const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, sources);
+  const letters = {
+    get on() {
+      return !document.body.classList.contains('no-letters');
+    },
+    set(on) {
+      document.body.classList.toggle('no-letters', !on);
+      try {
+        localStorage.setItem(LETTERS, on ? 'on' : 'off');
+      } catch {
+        // This session still uses the selected setting.
+      }
+    },
+  };
+  document.body.classList.toggle('no-letters', stored(LETTERS) === 'off');
   const plot = {
+    letters,
     instruments: stored(PLOT_INSTRUMENTS) !== 'off',
     set(instruments) {
       this.instruments = instruments;

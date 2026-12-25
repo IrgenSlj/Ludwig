@@ -40,6 +40,8 @@ pub struct EntryView {
     pub name: &'static str,
     /// What starts it now: its key, or its short name while the command line is open. Empty where there is none.
     pub by: String,
+    /// The first letter of that short name starts it alone while the line is closed.
+    pub alone: bool,
 }
 
 /// A key that runs a command: its chord (`ludwig_ops::Key::chord`), whether it acts only over the canvas.
@@ -328,7 +330,11 @@ pub struct Notice {
 
 impl ToJson for EntryView {
     fn write(&self, out: &mut Out) {
-        out.obj().field("id", &self.id).field("name", &self.name).field("by", &self.by);
+        out.obj()
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("by", &self.by)
+            .field_if(self.alone, "alone", &true);
     }
 }
 
@@ -512,12 +518,18 @@ impl Pad {
     }
 
     /// What starts a command now, as the screen says it beside the name.
-    pub(super) fn reach(&self, cmd: &CommandSpec, keys: &[KeyView]) -> String {
+    pub(super) fn reach(&self, cmd: &CommandSpec, keys: &[KeyView]) -> (String, bool) {
         if self.line_open() {
-            return cmd.alias.into();
+            let first = |k: &Key| {
+                let bare = !(k.shift || k.primary || k.in_hand) && k.acts_in(self.mode);
+                bare && k.key.len() == 1
+                    && cmd.alias.len() > 1
+                    && cmd.alias.as_bytes()[0].eq_ignore_ascii_case(&k.key.as_bytes()[0])
+            };
+            return (cmd.alias.into(), LUDWIG && cmd.keys.iter().any(first));
         }
         let acts = |k: &&Key| keys.iter().any(|v| v.id == cmd.id && v.chord == k.chord());
-        cmd.keys.iter().find(acts).map(Key::label).unwrap_or_default()
+        (cmd.keys.iter().find(acts).map(Key::label).unwrap_or_default(), false)
     }
 }
 
@@ -602,8 +614,8 @@ impl Pad {
                 let entries = self
                     .entries_of(g)
                     .map(|e| {
-                        let by = if e.id == e.cmd.id { self.reach(e.cmd, &keys) } else { String::new() };
-                        EntryView { id: e.id, name: e.name, by }
+                        let (by, alone) = if e.id == e.cmd.id { self.reach(e.cmd, &keys) } else { Default::default() };
+                        EntryView { id: e.id, name: e.name, by, alone }
                     })
                     .collect();
                 let used = self.last.contains_key(g.id);
@@ -635,7 +647,12 @@ impl Pad {
             modes: self.modes(),
             own_modes: self.own_views(),
             offer: self.offer(),
-            launch: self.program.launches.map(|r| EntryView { id: r.id, name: r.name, by: String::new() }),
+            launch: self.program.launches.map(|r| EntryView {
+                id: r.id,
+                name: r.name,
+                by: String::new(),
+                alone: false,
+            }),
             style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),

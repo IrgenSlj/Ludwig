@@ -67,7 +67,9 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
   background:radial-gradient(circle at 40% 35%,#fff 0 18%,#8FD4CB 45%,#3E8F86 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 1px 2px rgba(30,32,38,.35)}
 @keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--key-rim) + 1.5px) color-mix(in oklab,var(--pad-latch) 45%,var(--pad-ink))}}
 .key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
-.key .name kbd{margin-left:7px;font:inherit;color:var(--pad-graphite)}
+.key .name kbd{margin-left:7px;font:10px system-ui,sans-serif;color:var(--pad-graphite)}
+kbd u{text-underline-offset:2px}
+.no-letters :is(.key .name,#fits) kbd{display:none}
 @media (pointer:coarse){.key .name kbd{display:none}}
 .key:hover .name,.key.hot .name,.key:focus-visible .name,.key[aria-pressed=true] .name{opacity:1}
 /* Touch browsers can leave :hover on the last tap. Keep the pressed and keyboard states on a touch-only screen. */

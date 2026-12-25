@@ -144,7 +144,10 @@ impl Pad {
     pub(super) fn fits_view(&self) -> Option<FitsView> {
         let Fitting { at, chosen, keys } = self.fitting.as_ref().filter(|_| LUDWIG)?;
         let bound = self.keys();
-        let view = |c: &'static CommandSpec| EntryView { id: c.id, name: c.name, by: self.reach(c, &bound) };
+        let view = |c: &'static CommandSpec| {
+            let (by, alone) = self.reach(c, &bound);
+            EntryView { id: c.id, name: c.name, by, alone }
+        };
         Some(FitsView {
             at: [at.x, at.y],
             chosen: *chosen,

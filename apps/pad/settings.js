@@ -64,6 +64,11 @@ export class Settings extends Panel {
     instruments.addEventListener('change', () => plot.set(instruments.checked));
     const plotOptions = h('label', { class: 'row' });
     plotOptions.append(instruments, 'Include instruments when plotting');
+    const beside = h('input', { type: 'checkbox' });
+    beside.checked = plot.letters.on;
+    beside.addEventListener('change', () => plot.letters.set(beside.checked));
+    const lettersRow = h('label', { class: 'row' });
+    lettersRow.append(beside, 'Letters beside the keys');
     // Sketch and Art are drawn in by hand, often on a small screen: there the command line waits to be asked for.
     this.line = h('input', { type: 'checkbox' });
     this.line.addEventListener('change', () => send({ do: 'line', everywhere: this.line.checked }));
@@ -93,6 +98,7 @@ export class Settings extends Panel {
       ...this.sizes.map(({ row }) => row),
       plotOptions,
       this.lineRow,
+      lettersRow,
       h('p', { class: 'note' }, 'Double-tap the small cross to reposition a move or rotate handle.'),
       h(
         'button',

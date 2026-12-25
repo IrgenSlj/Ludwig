@@ -1,7 +1,7 @@
 // The keys that fit what is chosen (T7, V246): a quick click of the right button at rest, or two fingers tapped, opens them where
 // it happened, the last command on top. The pad says which fit (crates/sketchbook/src/pad/fitting.rs); this file paints them.
 
-import { h, esc } from './dom.js';
+import { h, esc, letters } from './dom.js';
 import { icon } from './icons.js';
 import { Popup } from './popup.js';
 
@@ -9,7 +9,7 @@ import { Popup } from './popup.js';
 const LIKE = { put_on_layer: 'layers', hide_layer: 'layers', layer_alone: 'eye', delete: 'remove' };
 const row = (e, last, run) =>
   h('button', { class: last ? 'fit last' : 'fit', 'data-run': last ? 'again' : e.id, title: last ? `${e.name}: the last command again` : null, onclick: run },
-    `${icon(LIKE[e.id] ?? e.id, 20) || '<svg width="20" height="20"></svg>'}<span>${esc(e.name)}</span>${last || e.by ? `<kbd>${esc(last ? 'Space' : e.by)}</kbd>` : ''}`);
+    `${icon(LIKE[e.id] ?? e.id, 20) || '<svg width="20" height="20"></svg>'}<span>${esc(e.name)}</span>${letters(last ? { by: 'Space' } : e)}`);
 
 export class Fits extends Popup {
   /** `act(id)` starts a command; `zero()` is where the pad's own px begin on the page. */

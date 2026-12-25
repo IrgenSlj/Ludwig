@@ -5,7 +5,6 @@
 use super::Pad;
 use super::lock::Axis;
 use super::sight::Deep;
-use super::zooming::WANTS;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
 use crate::tool::catalogue::LUDWIG;
@@ -286,7 +285,7 @@ impl Pad {
     /// What can be typed now, for the empty line to say.
     pub(super) fn takes(&self, talk: &Talk) -> String {
         if self.zoom_waiting() {
-            return WANTS.into();
+            return self.zoom_talk(false).wants.into_owned();
         }
         if self.life.current() == REST {
             return "Type a command".into();

@@ -15,7 +15,7 @@ use ludwig_book::hit::Bounds;
 use ludwig_book::model::{Anchor, Book, SheetId};
 use ludwig_book::placed::{is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
-use ludwig_book::view::Viewport;
+use ludwig_book::view::{Home, Viewport};
 use ludwig_math::sorted::sort_by;
 
 /// The longest a scale bar is drawn, screen px.
@@ -118,9 +118,19 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// Keeps how the active sheet stands now as its home; the same again lets it go.
+    /// How the active sheet stands now.
+    fn framing(&self) -> Home {
+        Viewport { centre: self.view.to_sheet(self.view.at), ..self.view }.home(self.px_per_mm)
+    }
+
+    /// Keeps that as its home.
+    pub(super) fn keep_home(&mut self) {
+        self.commit(vec![Edit::SetHome { sheet: self.sheet.clone(), home: Some(self.framing()) }]);
+    }
+
+    /// Keeps it; the same again lets it go.
     pub(super) fn set_home(&mut self) {
-        let now = Viewport { centre: self.view.to_sheet(self.view.at), ..self.view }.home(self.px_per_mm);
+        let now = self.framing();
         let was = self.book.sheet(&self.sheet).and_then(|s| s.head.home);
         let same = was.is_some_and(|h| {
             h.centre.distance(now.centre) * now.mm_per_unit < 0.1

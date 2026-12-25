@@ -21,6 +21,12 @@ export function esc(s) {
   return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 }
 
+/** What starts a command, beside its name (V247): underlined, the letter that does alone while the command line is closed. */
+export function letters({ by, alone }) {
+  if (!by) return '';
+  return `<kbd>${alone ? `<u>${esc(by[0])}</u>${esc(by.slice(1))}` : esc(by)}</kbd>`;
+}
+
 /** Puts a field in place of a row's name: `set` gets another name when it is kept, `done` runs after either way. */
 export function rename(button, was, label, set, done) {
   const input = h('input', { type: 'text', value: was, 'aria-label': label, maxlength: '60' });
