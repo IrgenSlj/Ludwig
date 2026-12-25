@@ -56,6 +56,7 @@ export class Popup {
     this.title = title;
     this.rows = rows;
     this.el.classList.add('on');
+    this.held = false; // the press that closed it is over
     this.fill();
     this.unlisten = onPressOutside([this.el, anchor, ...inside], () => this.close());
   }

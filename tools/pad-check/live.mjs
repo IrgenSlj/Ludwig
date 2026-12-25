@@ -90,8 +90,14 @@ try {
   await press(tab, '[data-shape=four]');
   await until(tab, parts, (p) => /^Frame\* 80,0,560,400 \| Live 640,0,560,400 \| /.test(p), 'live: four views, one of them live');
   await until(tab, live, (l) => l?.colour === 'red' && l.box === '640,0,560,400', 'live: it runs on in its new place');
-  await press(tab, '#views .ib');
-  await press(tab, '.view-key', 'Perspective');
+  // Closed and opened again at once, as a busy page has it: the menu is of the view that was pressed.
+  const again = () => {
+    const press = (el) => (['pointerdown', 'pointerup'].forEach((t) => el.dispatchEvent(new PointerEvent(t, { bubbles: true }))), el.click());
+    press(document.querySelector('#views .ib'));
+    press([...document.querySelectorAll('.view-key')].find((key) => key.textContent === 'Perspective'));
+    return document.querySelector('#views .sub').textContent;
+  };
+  check((await on(tab, again)) === 'Perspective', 'live: the menu opened at once is not the one that was closed');
   await choose();
   await until(tab, parts, (p) => /^Frame\* 80,0,560,400 \| Perspective 640,0,560,400 \| Live 80,400,560,400 \| /.test(p), 'live: in another part it changes places with what was there');
   await until(tab, live, (l) => l?.colour === 'green', 'live: another choice takes the place of the first');
