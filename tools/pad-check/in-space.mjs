@@ -200,8 +200,8 @@ try {
   const goes = await until(tab, done, Boolean, 'in space: a key on the screen goes on');
   await on(tab, () => {
     window.heard = [];
-    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'click']) {
-      window.addEventListener(type, (e) => window.heard.push(`${type} ${e.target.textContent?.slice(0, 12)}`), { capture: true });
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'contextmenu', 'click']) {
+      window.addEventListener(type, (e) => window.heard.push(`${type} ${e.target.textContent?.slice(0, 12)} ${Math.round(e.timeStamp)}`), { capture: true });
     }
   });
   if (goes) await tab.tap(...goes);

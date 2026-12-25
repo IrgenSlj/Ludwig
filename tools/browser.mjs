@@ -143,7 +143,7 @@ export function launch() {
         }
         await mouse('mouseReleased', ...line[line.length - 1], left);
       };
-      /** Whether the screen takes fingers. Without it a tap on a key may be no click (GitHub's computers, 2026-12-25). */
+      /** Whether the screen takes fingers. */
       const fingers = (enabled) => send('Emulation.setTouchEmulationEnabled', { enabled, ...(enabled && { maxTouchPoints: 5 }) }, sessionId);
       /** A phone's or a tablet's screen, touched with fingers: nothing hovers. */
       const handheld = async (width, height) => {
@@ -153,10 +153,8 @@ export function launch() {
       /** Fingers on the screen: `touchStart`, `touchMove` with every finger that is down, `touchEnd` with those that stay. */
       const touch = (type, ...at) =>
         send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) }, sessionId);
-      const tap = async (x, y) => {
-        await touch('touchStart', [x, y]);
-        await touch('touchEnd');
-      };
+      // In one go too: a finger that comes up late may be a long press, which is no click.
+      const tap = (x, y) => Promise.all([touch('touchStart', [x, y]), touch('touchEnd')]);
       const type = (text) => send('Input.insertText', { text }, sessionId);
       const key = async (name, modifiers = 0) => {
         const [number, text] = KEYS[name] ?? [name.toUpperCase().charCodeAt(0), modifiers ? undefined : name];
