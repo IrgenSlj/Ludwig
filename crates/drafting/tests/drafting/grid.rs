@@ -91,3 +91,24 @@ fn a_grid_says_why_it_cannot_be() {
     why(r#"{"grid_line":"2","row":"up"}"#, "only for a new one");
     why(r#"{"remove":true,"steps_up":"5"}"#, "given alone");
 }
+
+#[test]
+fn a_step_is_changed_and_the_lines_behind_it_keep_theirs() {
+    let mut r = rig();
+    grid(&mut r, r#"{"steps_across":"2x6000 4500","steps_up":"5000"}"#).unwrap();
+    grid(&mut r, r#"{"grid_line":"2","after":7000}"#).unwrap();
+    assert_eq!(lines(&r), "1@0 2@7000 3@13000 4@17500 | A@0 B@5000");
+    grid(&mut r, r#"{"row":"across","after":3000}"#).unwrap();
+    grid(&mut r, r#"{"row":"up","after":2500}"#).unwrap();
+    assert_eq!(lines(&r), "1@0 2@7000 3@13000 4@17500 5@20500 | A@0 B@5000 C@7500");
+
+    let first = grid(&mut r, r#"{"grid_line":"1","after":100}"#).unwrap_err();
+    assert!(first.contains("`stands`"), "{first}");
+    assert!(grid(&mut r, r#"{"grid_line":"2","after":100,"stands":100}"#).is_err());
+    assert!(grid(&mut r, r#"{"row":"across","after":0}"#).is_err());
+    // A held line is not pushed by one before it.
+    grid(&mut r, r#"{"grid_line":"4","held":true}"#).unwrap();
+    let held = grid(&mut r, r#"{"grid_line":"2","after":6000}"#).unwrap_err();
+    assert!(held.contains("line 4 is held"), "{held}");
+    assert!(lines(&r).starts_with("1@0 2@7000 3@13000 4*@17500"));
+}

@@ -32,6 +32,7 @@ mod figure;
 mod finish;
 mod floor_plan;
 mod grid;
+mod grid_chosen;
 mod grid_crossings;
 mod grid_hand;
 mod grid_leads;

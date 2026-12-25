@@ -5,12 +5,12 @@
 import { h, esc } from './dom.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
-import { actions, choose, field, keys, note } from './popup.js';
+import { actions, choose, field, keys, note, typed } from './popup.js';
 import { CHOICES } from './values.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
-const NUMBERS = ['weight', 'height'];
+const NUMBERS = ['weight', 'height', 'name_height', 'turned', 'stands', 'after'];
 
 export class Properties {
   /** `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
@@ -21,9 +21,17 @@ export class Properties {
     // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
     this.el.addEventListener('pointerdown', (e) => (this.held = Boolean(e.target.closest('button'))));
     for (const end of ['pointerup', 'pointercancel']) window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
+    // A field that is left sends what it says, and the rows are built anew before the next one has the focus: it gets it there.
+    this.el.addEventListener('blur', (e) => (this.next = this.stops().indexOf(e.relatedTarget)), true);
+    this.el.addEventListener('focusin', () => (this.next = -1));
     this.el.addEventListener('focusout', () => setTimeout(() => this.fill()));
     this.key = key(false, { id: 'props-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'properties', onclick: () => this.toggle() }, keyIcon('properties'));
     document.body.append(this.key, this.el);
+  }
+
+  /** What in it takes the focus, in order. */
+  stops() {
+    return [...this.el.querySelectorAll('input, select, button')];
   }
 
   /** Whether solids are chosen, and in sight. */
@@ -39,7 +47,7 @@ export class Properties {
   render(s) {
     if (s.properties === undefined) return; // the pad alone has none
     this.state = s;
-    const some = Boolean(s.status.selected || this.solids);
+    const some = Boolean(s.status.selected || s.status.grid || this.solids);
     if (!some) this.alone = false;
     const open = some && s.properties;
     this.key.hidden = !some;
@@ -84,12 +92,14 @@ export class Properties {
       run: () => this.send({ do: 'run', id: 'match' }),
     }]);
     this.el.replaceChildren(...[head, of, ...all.rows.map((r) => this.row(r)), add, all.stays && note(all.stays), like].filter(Boolean));
+    if (this.next >= 0) this.stops()[this.next]?.focus();
   }
 
   row(r) {
     const said = r.several ? null : r.said;
     if (!r.run) return h('div', { class: 'field' }, `<span>${esc(r.label)}</span><output>${esc(said ?? SEVERAL)}</output>`);
     const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })));
+    if (r.held !== undefined) return this.line(r, said, set);
     if (r.field === 'colour') return this.colours(r, said, set);
     if (r.field === 'dash') {
       const dash = keys(r.label, CHOICES.dash.map(([value, title]) => ({ value, title, pressed: value === said, cls: 'line' })), set);
@@ -101,6 +111,20 @@ export class Properties {
     const row = h('label', { class: 'field' }, `<span>${esc(r.label)}</span>`);
     const options = r.choices.map(([v, t]) => [v, t]);
     row.append(choose(r.label, r.several ? [[SEVERAL, SEVERAL, true], ...options] : options, said ?? SEVERAL, set));
+    return row;
+  }
+
+  /** A line of the grid: its name, how far it stands, whether it is held, and a key that takes it out. */
+  line(r, said, set) {
+    const run = (more) => this.run(r.run, r.to.map((to) => ({ ...to, ...more })));
+    const far = r.field === 'after' ? 'mm after the line before it' : 'mm from the corner';
+    const row = h('div', { class: 'field grid-line', role: 'group', 'aria-label': `Line ${r.label}` });
+    row.append(
+      typed({ value: r.label, label: `Name of line ${r.label}` }, (v) => v && v !== r.label && run({ rename: v })),
+      typed({ value: said, label: `Line ${r.label}, ${far}` }, (v) => v && set(v)),
+      h('button', { class: 'ib', 'aria-pressed': String(r.held), title: r.held ? 'Held where it is: let it go' : 'Hold it where it is', onclick: () => run({ held: !r.held }) }, icon('lock', 16)),
+      h('button', { class: 'ib', title: `Take line ${r.label} out`, onclick: () => run({ remove: true }) }, icon('close', 16)),
+    );
     return row;
   }
 
@@ -123,6 +147,7 @@ export class Properties {
 /** The part of a call that says `value`: none for an empty one, a number where the field holds one. */
 function given({ field, label }, value) {
   if (field === 'about') return { about: [{ name: label, to: value || null }] };
+  if (field === 'corner') return { corner: value.split(/[\s,;]+/).map(Number) };
   const number = NUMBERS.includes(field) && value !== '' && Number.isFinite(Number(value));
   return { [field]: number ? Number(value) : value || null };
 }

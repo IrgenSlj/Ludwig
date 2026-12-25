@@ -80,7 +80,7 @@ const PICKED: &[(&str, &[&str])] = &[
 /// What the hand sets another way, and which.
 const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("grid", &["row"], "the way the pointer lies from the last crossing"),
-    ("grid", &["held", "rename"], "one line is held or renamed by a call so far"),
+    ("grid", &["held", "rename", "after"], "the properties window, each line in a row of its own"),
     ("trim", &["boundaries"], "it is cut at whatever crosses it"),
     ("extend", &["boundaries"], "it runs on to whatever it meets"),
     ("cut_paper", &["paper"], "the value key beside the tools"),

@@ -638,7 +638,7 @@ impl Pad {
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
             crafts: Craft::ALL.iter().map(|&id| Paper { id, colour: Colour(id.look().0).to_string() }).collect(),
             glows: Glow::ALL.iter().map(|&id| Paper { id, colour: id.colour().to_string() }).collect(),
-            status: self.status.clone(),
+            status: Status { grid: self.on_grid(), ..self.status.clone() },
             talk: self.talk(),
             latched: self.recognizer.latched(),
             lift: self.lift,

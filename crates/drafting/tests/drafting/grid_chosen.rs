@@ -1,0 +1,107 @@
+//! The building's grid as one thing that is chosen (G7, V231): a click on a line of it takes it all, its properties are told in the
+//! window, and what the window sets is the grid's own call.
+
+use crate::rig::Rig;
+use crate::rig::framed::framed;
+use ludwig_book::Point2;
+use ludwig_book::json::{self, Value};
+use ludwig_book::pen::Colour;
+
+/// Lines 1 to 3 and A, B, and one drawn line on line 2, with Select in hand.
+fn rig() -> Rig {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    row(&mut r, "grid", r#"{"steps_across":"400 300","steps_up":"500"}"#);
+    row(&mut r, "line", r#"{"refs":[[400,100],[400,400]]}"#);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
+    r
+}
+
+fn row(r: &mut Rig, id: &str, args: &str) {
+    r.cmd(&format!(r#"{{"do":"row","id":"{id}","sheet":"sill","args":{args}}}"#));
+}
+
+fn click(r: &mut Rig, x: f64, y: f64) {
+    r.pick(Point2::new(x, y));
+}
+
+/// The window's rows as `label: what it says`, a held line with a star; `None` with nothing chosen.
+fn told(r: &Rig) -> Option<String> {
+    let all = json::parse(&json::to_string(&r.pad.chosen(false, false)?)).unwrap();
+    let text = |v: &Value, field: &str| v.get(field).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let rows = all.get("rows").and_then(Value::as_array).unwrap();
+    let star = |v: &Value| if v.get("held") == Some(&Value::Bool(true)) { "*" } else { "" };
+    let rows: Vec<String> =
+        rows.iter().map(|v| format!("{}{}: {}", text(v, "label"), star(v), text(v, "said"))).collect();
+    Some(format!("{} | {}", text(&all, "title"), rows.join(" | ")))
+}
+
+#[test]
+fn a_click_on_a_line_of_it_takes_all_of_the_grid() {
+    let mut r = rig();
+    assert!(!r.pad.chrome().status.grid && told(&r).is_none());
+    click(&mut r, 700.0, 250.0);
+    assert!(r.pad.chrome().status.grid);
+    assert_eq!(r.pad.chrome().status.selected, 0);
+    let said = told(&r).unwrap();
+    assert!(said.starts_with("Grid | Colour: medium | Line: dash_dot | Thickness: 13 | Text size: 3.5"), "{said}");
+    let lines =
+        "Corner: 0, 0 | Turned: 0 | Across: 3 lines, 700 mm | 1: 0 | 2: 400 | 3: 300 | Add:  | Up: 2 lines, 500 mm";
+    assert!(said.contains(lines) && said.ends_with("A: 0 | B: 500 | Add: "), "{said}");
+
+    // Beside it nothing is chosen, and neither is it with something else.
+    click(&mut r, 550.0, 250.0);
+    assert!(told(&r).is_none());
+}
+
+#[test]
+fn what_lies_on_a_line_of_it_comes_first_and_a_second_click_takes_the_grid() {
+    let mut r = rig();
+    click(&mut r, 400.0, 250.0);
+    assert!(told(&r).unwrap().starts_with("Line |") && !r.pad.chrome().status.grid);
+    click(&mut r, 400.0, 250.0);
+    assert!(told(&r).unwrap().starts_with("Grid |"));
+    assert_eq!(r.pad.chrome().status.selected, 0);
+    click(&mut r, 400.0, 250.0);
+    assert!(told(&r).unwrap().starts_with("Line |"));
+}
+
+#[test]
+fn what_the_window_sets_is_one_step_and_the_grid_stays_chosen() {
+    let mut r = rig();
+    click(&mut r, 700.0, 250.0);
+    row(&mut r, "grid", r##"[{"colour":"#c02020"}]"##);
+    assert_eq!(r.pad.book().live_grid().unwrap().def.look.colour, Some(Some(Colour(0xc0_2020))));
+    row(&mut r, "grid", r#"[{"grid_line":"2","after":500}]"#);
+    row(&mut r, "grid", r#"[{"grid_line":"3","held":true}]"#);
+    row(&mut r, "grid", r#"[{"name_height":5}]"#);
+    let said = told(&r).unwrap();
+    assert!(said.contains("Colour: #c02020") && said.contains("Text size: 5"), "{said}");
+    assert!(said.contains("1: 0 | 2: 500 | 3*: 300 | Add"), "{said}");
+}
+
+#[test]
+fn with_the_grid_chosen_delete_takes_it_away_and_undo_brings_it_back() {
+    let mut r = rig();
+    let drawn = r.drawn().len();
+    click(&mut r, 700.0, 250.0);
+    r.cmd(r#"{"do":"delete"}"#);
+    assert!(r.pad.book().live_grid().is_none() && told(&r).is_none() && !r.pad.chrome().status.grid);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(r.pad.book().live_grid().is_some());
+    assert_eq!(r.drawn().len(), drawn, "what is drawn on the sheet stays");
+}
+
+#[test]
+fn the_window_tells_the_grid_while_its_own_command_is_in_hand() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"run","id":"grid"}"#);
+    assert!(r.pad.chrome().status.grid && told(&r).unwrap().starts_with("Grid |"));
+    let mut none = framed();
+    none.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    none.cmd(r#"{"do":"run","id":"grid"}"#);
+    assert!(!none.pad.chrome().status.grid);
+}

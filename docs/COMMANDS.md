@@ -32,6 +32,11 @@ something is chosen, on the sheet or in 3D. It tells what the chosen things have
 goes to all of them that have it, as one undo step: layer, colour, line, thickness, fill, the size of a text, and all that `describe`
 says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match properties has its key in it.
 
+With Select, a click on a line of the building's grid chooses all of the grid (a second click, where a thing lies on the line).
+The window then tells its look, text size, corner and turn, and each line: its name, how far it stands after the one before,
+a lock and a key that takes it out. A step that is changed pushes the lines behind it along (`grid` with `grid_line` and
+`after`); `row` with `after` adds the next line. The same shows while the grid's own command is in hand.
+
 **The layer commands** go by pointing: what is picked tells the layer, or its name is typed. With something picked they work at once; else they
 ask, each click adds, and Enter goes on. Layer alone (`LI`) hides the others, and the same again brings back what it changed, but for
 what was changed since; `LF` has the others faint and locked instead, on the drawing. Hide (`LH`), Lock (`LK`), Work on (`LW`) and Put on layer (`LP`) do

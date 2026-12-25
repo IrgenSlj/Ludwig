@@ -292,6 +292,9 @@ body.has-line #ai-key{bottom:calc(12px + var(--s) + var(--gap))}
 #props-key{position:fixed;right:12px;bottom:calc(12px + var(--under)*(var(--s) + var(--gap)));z-index:2}
 #properties{right:calc(12px + var(--s) + var(--gap));bottom:var(--floor);width:clamp(264px,25vw,300px);max-height:46vh;overflow:auto;box-sizing:border-box;z-index:2}
 #properties output{color:var(--ink)}
+#properties .grid-line{gap:6px}
+#properties .grid-line input{flex:1 1 0;min-width:0}
+#properties .grid-line input:first-child{flex:0 0 64px}
 body{--floor:12px}
 body.line-open{--floor:calc(12px + var(--line) + var(--gap))}
 #agent{bottom:calc(var(--floor) + var(--props,0px))}

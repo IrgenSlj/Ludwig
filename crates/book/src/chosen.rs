@@ -2,6 +2,8 @@
 //! has, "several" where they differ, and the call that gives it to those that have it. The page paints the rows and knows
 //! none of them; a program makes the same calls.
 
+mod grid;
+
 use crate::card::{self, Card};
 use crate::group;
 use crate::inspect::{Shape, Short};
@@ -19,12 +21,20 @@ enum To {
     /// A call for each.
     Item(String),
     Part(String, Option<PlaceId>),
+    /// The building's grid, all of it.
+    Grid,
+    /// One of its lines, by its name.
+    GridLine(String),
+    /// One of its rows, for a new line.
+    GridRow(&'static str),
 }
 
 pub struct Row {
     of: card::Row,
     /// They differ: `said` is empty then.
     several: bool,
+    /// It is of a line that has a name to change, may be held and may be taken out: whether it is held.
+    held: Option<bool>,
     /// The command that sets it; without one the row is only read.
     run: Option<&'static str>,
     to: Vec<To>,
@@ -111,7 +121,7 @@ fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, Str
         Shared::Several => (String::new(), true),
     };
     let of = card::Row { field, label: label.into(), said, usual: String::new(), choices };
-    Some(Row { of, several, run: None, to: Vec::new() })
+    Some(Row { of, several, held: None, run: None, to: Vec::new() })
 }
 
 impl Row {
@@ -144,6 +154,21 @@ fn id(item: &Item) -> String {
     item.meta.id.clone()
 }
 
+fn dashes() -> Vec<(String, String)> {
+    Dash::ALL.iter().map(|d| (d.name().to_owned(), card::capital(&d.name().replace('_', " ")))).collect()
+}
+
+/// The usual thicknesses, and the `one` there is where that is another.
+fn weights(one: Option<u32>) -> Vec<(String, String)> {
+    let mut all = LayerDef::WEIGHTS.to_vec();
+    if let Some(one) = one
+        && let Err(at) = all.binary_search(&one)
+    {
+        all.insert(at, one);
+    }
+    all.iter().map(|w| (w.to_string(), layer::mm(*w))).collect()
+}
+
 /// The rows of the items of one sheet.
 fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     let named = |which: &dyn Fn(&Item) -> bool| all.iter().filter(|i| which(i)).map(|i| id(i)).collect::<Vec<_>>();
@@ -163,18 +188,12 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     rows.extend(row("colour", "Colour", tone, Vec::new()).map(|r| r.set_by("restyle", vec![To::Items(named(&inked))])));
 
     let line = || vec![To::Items(named(&|i| ruled(&i.body)))];
-    let dashes = Dash::ALL.iter().map(|d| (d.name().to_owned(), card::capital(&d.name().replace('_', " ")))).collect();
     let dash = shared(&mut lines().map(|i| book.pen(i).dash.name().to_owned()));
-    rows.extend(row("dash", "Line", dash, dashes).map(|r| r.set_by("restyle", line())));
+    rows.extend(row("dash", "Line", dash, dashes()).map(|r| r.set_by("restyle", line())));
 
-    let mut weights = LayerDef::WEIGHTS.to_vec();
     let thick = shared(&mut lines().map(|i| layer::weight(book.pen(i)).to_string()));
-    if let (Shared::One(_), Some(one)) = (&thick, lines().next())
-        && let Err(at) = weights.binary_search(&layer::weight(book.pen(one)))
-    {
-        weights.insert(at, layer::weight(book.pen(one)));
-    }
-    let weights = weights.iter().map(|w| (w.to_string(), layer::mm(*w))).collect();
+    let one = lines().next().filter(|_| matches!(thick, Shared::One(_))).map(|i| layer::weight(book.pen(i)));
+    let weights = weights(one);
     rows.extend(row("weight", "Thickness", thick, weights).map(|r| r.set_by("restyle", line())));
 
     let fills: Vec<_> = all.iter().filter_map(|i| filled(i)).collect();
@@ -210,7 +229,7 @@ fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
             let same = |r: &Row| r.of.field == of.field && r.of.label == of.label;
             let to = to.again();
             let Some(at) = rows.iter().position(same) else {
-                rows.push(Row { of, several: false, run: Some("describe"), to: vec![to] });
+                rows.push(Row { of, several: false, held: None, run: Some("describe"), to: vec![to] });
                 met.push(1);
                 continue;
             };
@@ -244,6 +263,9 @@ impl To {
             Self::Items(ids) => Self::Items(ids.clone()),
             Self::Item(id) => Self::Item(id.clone()),
             Self::Part(id, place) => Self::Part(id.clone(), *place),
+            Self::Grid => Self::Grid,
+            Self::GridLine(name) => Self::GridLine(name.clone()),
+            Self::GridRow(row) => Self::GridRow(row),
         }
     }
 }
@@ -316,6 +338,9 @@ impl ToJson for To {
             Self::Items(ids) => o.field("items", ids),
             Self::Item(id) => o.field("item", id),
             Self::Part(id, place) => o.field("part", id).field_if(place.is_some(), "place", &place.map(|p| p.0)),
+            Self::Grid => &mut o,
+            Self::GridLine(name) => o.field("grid_line", name),
+            Self::GridRow(row) => o.field("row", row),
         };
     }
 }
@@ -324,6 +349,7 @@ impl ToJson for Row {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
         self.of.fields(&mut o);
+        o.field_if(self.held.is_some(), "held", &self.held);
         o.field_if(self.several, "several", &true).field_if(self.run.is_some(), "run", &self.run).field_if(
             self.run.is_some(),
             "to",

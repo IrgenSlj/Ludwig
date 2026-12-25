@@ -48,6 +48,10 @@ const STANDS: Field = (
     "stands",
     r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"How far that line of the grid stands from the corner, in mm."}"#,
 );
+const AFTER: Field = (
+    "after",
+    r#"{"type":"number","exclusiveMinimum":0,"maximum":10000000,"description":"How far that line stands after the one before it, in mm; the lines behind it go along. With `row` alone it is a new line after the last."}"#,
+);
 const HELD: Field = (
     "held",
     r#"{"type":"boolean","description":"Whether that line of the grid is held: it does not move until it is let go."}"#,
@@ -75,6 +79,7 @@ pub(crate) const COMMAND: Command = Command::new(
         LINE,
         ROW,
         STANDS,
+        AFTER,
         HELD,
         ALONE,
         fields::WEIGHT,
@@ -90,13 +95,15 @@ pub(crate) const COMMAND: Command = Command::new(
 struct Said {
     row: Option<String>,
     stands: Option<f64>,
+    after: Option<f64>,
     held: Option<bool>,
     rename: Option<String>,
     remove: bool,
 }
 
 /// `{"steps_across": "3x6000 4500", "steps_up": "2x5000"}` lays the grid, or lays those rows of it anew. `{"grid_line": "B", …}` changes one
-/// line, or adds it with `row` and `stands`. `weight`, `dash`, `colour` and `name_height` are the look of all of it. `{"remove": true}` alone takes the grid away.
+/// line, or adds it with `row` and
+/// `stands`; `{"row": "across", "after": 6000}` adds the next one by itself. `weight`, `dash`, `colour` and `name_height` are the look of all of it. `{"remove": true}` alone takes the grid away.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
         return Err("a sketch has no grid".into());
@@ -106,6 +113,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let said = Said {
             row: f.opt("row")?,
             stands: f.opt("stands")?,
+            after: f.opt("after")?,
             held: f.opt("held")?,
             rename: f.opt("rename")?,
             remove: f.or("remove", false)?,
@@ -124,7 +132,11 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let grid = cx.book.live_grid();
     let looks = lines != Relayer::default() || names.is_some();
     let whole = across.is_some() || up.is_some() || corner.is_some() || turned.is_some() || looks;
-    let one = said.row.is_some() || said.stands.is_some() || said.held.is_some() || said.rename.is_some();
+    let one = said.row.is_some()
+        || said.stands.is_some()
+        || said.after.is_some()
+        || said.held.is_some()
+        || said.rename.is_some();
     if let Some(name) = line {
         if whole {
             return Err(
@@ -136,8 +148,18 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         change(&mut def, &name, said)?;
         return moved(cx, grid, def, alone).map_err(|why| why.words());
     }
+    if let Said { row: Some(row), stands: None, after: Some(after), held: None, rename: None, remove: false } = &said
+        && !whole
+    {
+        let grid = grid.ok_or(NONE)?;
+        let mut def = grid.def.clone();
+        let row = named(row)?;
+        let last = def.row(row).last().map_or(0.0, |l| l.place);
+        def.add_next(row, last + after);
+        return moved(cx, grid, def, alone).map_err(|why| why.words());
+    }
     if one {
-        return Err("`row`, `stands`, `held` and `rename` are of one line: name it with `grid_line`".into());
+        return Err("`row`, `stands`, `after`, `held` and `rename` are of one line: name it with `grid_line`".into());
     }
     if said.remove {
         if whole {
@@ -188,20 +210,24 @@ fn held(line: &GridLine) -> String {
     format!("line {} is held where it is; let it go first with \"held\": false", line.name)
 }
 
+fn named(row: &str) -> Result<Row, String> {
+    match row {
+        "across" => Ok(Row::Across),
+        "up" => Ok(Row::Up),
+        _ => Err("`row` is across or up".into()),
+    }
+}
+
 fn change(def: &mut GridDef, name: &str, said: Said) -> Result<(), String> {
     let Some((_, line)) = def.line(name) else {
-        let Said { row: Some(row), stands: Some(stands), held, rename: None, remove: false } = said else {
+        let Said { row: Some(row), stands: Some(stands), after: None, held, rename: None, remove: false } = said else {
             let names: Vec<&str> = def.across.iter().chain(&def.up).map(|l| &*l.name).collect();
             let names = names.join(", ");
             return Err(format!(
                 "no line of the grid is called {name} (lines: {names}); `row` and `stands` make a new one"
             ));
         };
-        let row = match &*row {
-            "across" => Row::Across,
-            "up" => Row::Up,
-            _ => return Err("`row` is across or up".into()),
-        };
+        let row = named(&row)?;
         let key = def.next;
         def.add(row, name, stands);
         def.change(key, |l| l.held = held.unwrap_or(false));
@@ -210,13 +236,21 @@ fn change(def: &mut GridDef, name: &str, said: Said) -> Result<(), String> {
     if said.row.is_some() {
         return Err(format!("line {} is there: `row` is only for a new one", line.name));
     }
-    let key = line.key;
+    let (key, called) = (line.key, line.name.clone());
     if said.remove {
-        if said.stands.is_some() || said.rename.is_some() {
+        if said.stands.is_some() || said.after.is_some() || said.rename.is_some() {
             return Err("`remove` is given alone with `grid_line`".into());
         }
         def.remove(key);
         return Ok(());
+    }
+    if let Some(after) = said.after {
+        if said.stands.is_some() {
+            return Err("a line has one place: `stands` from the corner, or `after` the line before it".into());
+        }
+        if !def.space(key, after) {
+            return Err(format!("line {called} is the first of its row: `stands` says where it is"));
+        }
     }
     def.change(key, |l| {
         l.place = said.stands.unwrap_or(l.place);

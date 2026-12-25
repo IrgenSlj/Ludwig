@@ -62,6 +62,11 @@ pub fn near(book: &Book, figure: &Sheet, view: Option<&View>, at: Point2, reach:
     out
 }
 
+/// The lines of the grid as the figure shows them, from the last line each crosses to that at its other end.
+pub fn lines(book: &Book, figure: &Sheet) -> Vec<[Point2; 2]> {
+    runs(book, figure).into_iter().map(|run| [run.from, run.to]).collect()
+}
+
 /// How much longer than drawn a line is for a click, in mm in the model.
 const FAR: f64 = 1e6;
 

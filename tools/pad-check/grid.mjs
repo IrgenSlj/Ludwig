@@ -48,6 +48,38 @@ const inked = async (tab, name) => {
   }, shot);
 };
 
+/** On a plan a click on a line of the grid chooses it, and the properties window tells and changes it line by line (G7). */
+const window_ = async (tab) => {
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await on(tab, send, { do: 'home' });
+  const at = await on(tab, () => {
+    const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
+    return [a * 12000 + c * 2500 + e, b * 12000 + d * 2500 + f];
+  });
+  await tab.click(...at);
+  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: a click on a line chooses it');
+  await on(tab, () => document.getElementById('props-key').click());
+  const lines = () => [...document.querySelectorAll('#properties .grid-line')].map((r) => [...r.querySelectorAll('input')].map((i) => i.value).join(' ') + (r.querySelector('[aria-pressed=true]') ? '*' : '')).join();
+  const said = await until(tab, lines, (t) => t.startsWith('1 0,2 7700,3 4300'), 'grid: its lines are told');
+  // Typed, then Tab: the next field has the focus, though the rows are built anew.
+  await on(tab, () => document.querySelector('#properties [title^="Line 3,"]').focus());
+  await on(tab, () => document.activeElement.select());
+  await tab.type('5000');
+  await tab.tabKey();
+  check((await on(tab, () => document.activeElement.title)) === 'Hold it where it is', 'grid: and Tab goes on to its next key');
+  await until(tab, lines, (t) => t.startsWith('1 0,2 7700,3 5000,'), 'grid: a step is typed');
+  await on(tab, () => document.querySelector('#properties [title="Hold it where it is"]').click());
+  await until(tab, lines, (t) => t.startsWith('1 0*,2 7700'), 'grid: a line is held');
+  if (process.env.SHOT) await inked(tab, 'window');
+  await on(tab, send, { do: 'undo' });
+  await on(tab, send, { do: 'undo' });
+  await tab.click(...at);
+  await until(tab, lines, (t) => t === said, 'grid: each was one step');
+  await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'mode', mode: '3d' });
+};
+
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
@@ -108,6 +140,7 @@ try {
   await until(tab, () => JSON.parse(window.pad.pad.book()).parts[0].places.length, (n) => n === 15, 'grid: a post stands on every crossing');
   await inked(tab, 'posts');
   await on(tab, send, { do: 'undo' });
+  await window_(tab);
   await on(tab, call, 'layer', { layer: 'Grid', hidden: true });
   await until(tab, lines, (n) => n === 0, 'grid: its layer hides it in 3D');
   await on(tab, send, { do: 'mode', mode: 'design' });

@@ -153,6 +153,22 @@ impl GridDef {
         }
     }
 
+    /// Puts a line so far after the one before it in its row; those behind it keep their steps, and go along. False for the
+    /// first of a row, which stands after none.
+    pub fn space(&mut self, key: u32, after: f64) -> bool {
+        for row in [Row::Across, Row::Up] {
+            let lines = self.row_mut(row);
+            let Some(i) = lines.iter().position(|l| l.key == key) else { continue };
+            let Some(before) = i.checked_sub(1) else { return false };
+            let (from, to) = (lines[i].place, lines[before].place + after);
+            for line in &mut lines[i..] {
+                line.place = to + (line.place - from);
+            }
+            return true;
+        }
+        false
+    }
+
     /// One more line in a row.
     pub fn add(&mut self, row: Row, name: &str, place: f64) {
         let line = GridLine { key: self.next, name: name.trim().into(), place, held: false };

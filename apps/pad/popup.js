@@ -106,8 +106,14 @@ export function choose(label, options, value, set) {
  */
 export function field(label, { value, hint, name }, set) {
   const box = h('label', { class: 'field' }, `<span>${esc(label)}</span>`);
-  const input = h('input', {
-    type: 'text', value, placeholder: hint, name, maxlength: '80', autocomplete: 'off',
+  box.append(typed({ value, hint, name }, set));
+  return box;
+}
+
+/** The input of such a field; `label` names one that stands without. */
+export function typed({ value, hint, name, label }, set) {
+  return h('input', {
+    type: 'text', value, placeholder: hint, name, 'aria-label': label, title: label, maxlength: '80', autocomplete: 'off',
     // At once, so that the press on a key that ends it finds the text; a window that is left keeps its field.
     onblur: (e) => document.activeElement !== e.target && set(e.target.value.trim()),
     onfocus: (e) => (value = e.target.value),
@@ -116,8 +122,6 @@ export function field(label, { value, hint, name }, set) {
       if (e.key === 'Enter') e.target.blur();
     },
   });
-  box.append(input);
-  return box;
 }
 
 /** A slider that sends once, where it is let go: one change, one undo step. */
