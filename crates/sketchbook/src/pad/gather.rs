@@ -123,9 +123,19 @@ impl Pad {
         self.apply(out);
     }
 
-    /// Escape at rest lets the solids go; says whether there were any.
+    /// Escape at rest lets the solids go, and what is chosen of the grid; says whether there were any.
     pub(super) fn lets_go(&mut self) -> bool {
-        LUDWIG && self.idle() && !std::mem::take(&mut self.picked).is_empty()
+        LUDWIG && self.idle() && (!std::mem::take(&mut self.picked).is_empty() | self.leaves_grid())
+    }
+
+    /// Lets go what is chosen of the grid; whether there was any.
+    fn leaves_grid(&mut self) -> bool {
+        let some = LUDWIG && self.life.current() == REST && self.status.grid.is_some();
+        if some {
+            let out = self.tool.hand(Vec::new(), &mut cx!(self, self.entry));
+            self.apply(out);
+        }
+        some
     }
 
     /// Undo while a command asks for its solids lets the one picked last go; whether there was one.
@@ -206,7 +216,9 @@ impl Pad {
         self.picked.extend(new);
     }
 
+    /// A press in 3D that is on no line of the grid.
     fn pointed(&mut self, by: By) {
+        self.leaves_grid();
         if let Some(touch) = by.touch {
             self.places.picks(if touch { Pointer::Touch } else { Pointer::Mouse });
         }

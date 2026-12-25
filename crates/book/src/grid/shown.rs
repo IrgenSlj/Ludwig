@@ -64,15 +64,20 @@ pub fn ends(book: &Book, figure: &Sheet) -> Vec<End> {
 
 /// The same with one grid as it is `now`, while a hand moves its lines.
 pub fn ends_with(book: &Book, figure: &Sheet, now: Option<&Grid>) -> Vec<End> {
+    let runs = runs(book, figure, now);
+    if runs.is_empty() { Vec::new() } else { ended(book, runs, scale(book, figure)) }
+}
+
+/// The lines as they lie on the ground, for the usual scale: what a view in 3D shows, which stands their names up itself.
+pub fn on_ground(book: &Book, now: Option<&Grid>) -> Vec<End> {
+    ended(book, plans(book, &Frame::plan(Point3::default()), now), crate::scale::USUAL)
+}
+
+fn ended(book: &Book, runs: Vec<Run>, n: f64) -> Vec<End> {
     let mut out = Vec::new();
     if book.layer_named(LAYER, None).is_some_and(|l| l.def.hidden) {
         return out;
     }
-    let runs = runs(book, figure, now);
-    if runs.is_empty() {
-        return out;
-    }
-    let n = scale(book, figure);
     for Run { of, line, from, to } in runs {
         if let Some((from, to)) = past(from, to, n * of.def.look.past.unwrap_or(PAST)) {
             out.push(End { grid: of.id(), line: line.clone(), from, to });
@@ -191,9 +196,9 @@ fn drawn(book: &Book, runs: &[Run], n: f64, named: bool) -> Vec<Item> {
     made.out
 }
 
-/// All of the grids on the ground, for the usual scale.
+/// The lines of all the grids on the ground, for the usual scale, without their names ([`on_ground`]).
 pub(crate) fn ground(book: &Book) -> Vec<Item> {
-    drawn(book, &plans(book, &Frame::plan(Point3::default()), None), crate::scale::USUAL, true)
+    drawn(book, &plans(book, &Frame::plan(Point3::default()), None), crate::scale::USUAL, false)
 }
 
 /// What a mark that shows the grids is as new as: each of them, and their layer.

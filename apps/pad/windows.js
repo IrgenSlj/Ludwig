@@ -8,6 +8,7 @@ import { listen } from './pointer3d.js';
 import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
 import { GridNames, sameLine } from './gridnames.js';
+import { GridSpace } from './gridspace.js';
 import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
@@ -63,6 +64,11 @@ export class Windows {
     this.finger = matchMedia('(pointer: coarse)');
     this.live = new Live(); // what the person shares from elsewhere, in one part
     this.el.append(this.live.el);
+    this.stand = []; // the lines of the grid that stand out, under the pointer or by their row
+    solids.grid = new GridSpace(doc.getElementById('solid-names'), solids, {
+      told: (line) => this.lit([this.onLine(line)].filter(Boolean)),
+      chooses: () => this.s?.current === 'select',
+    });
     this.eyes = []; // what takes the pointer over each 3D part, by the part's place
     this.own = []; // the set-ups a person made: `{ name, setup }`
     this.hidden = []; // those the view key does not offer: a shape's id, or `own:` and a name
@@ -130,6 +136,13 @@ export class Windows {
     this.keys.render();
     this.named(this.painter, -1, this.worked);
     this.panes.forEach(({ painter, part }, at) => part && this.named(painter, at, part));
+    this.ground();
+  }
+
+  /** The names on the lines of the grid in 3D. */
+  ground() {
+    const ends = this.solids.on ? this.pad.groundEnds() : { ends: [], shift: null };
+    this.solids.grid.set({ ...ends, ...this.about(), finger: this.finger.matches });
   }
 
   /** What a click at this point of the drawing takes; a line of the grid there answers, and so does its name. */
@@ -144,10 +157,14 @@ export class Windows {
 
   /** The line of the grid whose name is there; the pad is told, so that a press takes it. */
   onName(at) {
-    const name = this.s?.current === 'select' ? this.painter.names?.at(at) ?? null : null;
-    if (!sameLine(name, this.under)) this.send({ do: 'on_name', ...(name && { grid: name.grid, key: name.key }) });
-    this.under = name;
-    return name;
+    return this.onLine(this.s?.current === 'select' ? this.painter.names?.at(at) ?? null : null);
+  }
+
+  /** The pad is told once which line the pointer is on. */
+  onLine(line) {
+    if (!sameLine(line, this.under)) this.send({ do: 'on_name', ...(line && { grid: line.grid, key: line.key }) });
+    this.under = line;
+    return line;
   }
 
   /** The names of these lines are pressed, until they are let go. */
@@ -161,17 +178,21 @@ export class Windows {
 
   /** Has these lines of the grid stand out on the drawing. */
   lit(lines) {
-    const { names } = this.painter;
-    if (!names || (lines.length === names.over.length && lines.every((line, i) => sameLine(line, names.over[i])))) return;
-    names.over = lines;
-    this.painter.again();
-    this.painter.frame();
+    if (lines.length === this.stand.length && lines.every((line, i) => sameLine(line, this.stand[i]))) return;
+    this.stand = lines;
+    this.solids.grid.lit(lines);
+    if (this.painter.names) {
+      this.painter.names.over = lines;
+      this.painter.again();
+      this.painter.frame();
+    }
     this.rows(lines);
   }
 
   /** The same for the lines of a grid that are called so. */
   litBy(grid, called) {
-    this.lit(this.painter.names?.ends.filter((end) => end.grid === grid && called.includes(end.name)) ?? []);
+    const ends = this.solids.on ? this.solids.grid.now.ends : this.painter.names?.ends ?? [];
+    this.lit(ends.filter((end) => end.grid === grid && called.includes(end.name)));
   }
 
   /** The names on the lines of the grid that a part shows: of the drawing worked on, with -1, or of a pane. */
@@ -180,18 +201,26 @@ export class Windows {
     Object.assign(names, part ? this.pad.gridEnds(at) : { ends: [], shift: null });
     painter.again();
     if (!names.ends.length) return;
-    const { grid, grid_lines: lines = [] } = this.s.status;
+    const { taken, picked } = this.about();
     const [x, y, width, height] = part.box ?? [0, 0, painter.canvas.clientWidth, painter.canvas.clientHeight];
     const [left, top] = at < 0 ? [0, 0] : [x, y]; // a pane has a canvas of its own
-    // Every key that lies on the drawing; a window hides what is under it.
-    const keys = [...document.querySelectorAll('button, #bar')].filter((el) => !el.closest('.panel'));
-    const over = keys.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
     Object.assign(names, {
       room: [x - left, y - top, x - left + width, y - top + height],
-      taken: over.map((r) => [r.left - left, r.top - top, r.right - left, r.bottom - top]),
+      taken: taken.map((b) => [b[0] - left, b[1] - top, b[2] - left, b[3] - top]),
       finger: this.finger.matches,
-      picked: (end) => end.grid === grid && (!lines.length || lines.includes(end.key)),
+      picked,
     });
+  }
+
+  /** What is chosen of the grid, and the boxes of all keys that lie on the views, in px of the window; a panel hides what is under it. */
+  about() {
+    const { grid, grid_lines: lines = [] } = this.s.status;
+    const keys = [...document.querySelectorAll('button, #bar')].filter((el) => !el.closest('.panel'));
+    const over = keys.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    return {
+      taken: over.map((r) => [r.left, r.top, r.right, r.bottom]),
+      picked: (end) => end.grid === grid && (!lines.length || lines.includes(end.key)),
+    };
   }
 
   /** Gives a part the whole window; the live one takes the whole screen, for something is always worked in. */
@@ -487,6 +516,7 @@ export class Windows {
       lay(part.el, part.box);
     });
     this.solids.show(parts, !this.worked);
+    this.ground();
   }
 
   /** Paints the other drawings: only what changed in them is read. */

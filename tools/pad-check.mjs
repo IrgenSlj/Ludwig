@@ -31,7 +31,7 @@ const PARTS = [
   'beside', 'agent', 'ai', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
-  'notes', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'play', 'wheel', 'live',
+  'notes', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'play', 'wheel', 'live',
   'move-solid', 'in-space', 'pointer',
 ];
 const done = {};

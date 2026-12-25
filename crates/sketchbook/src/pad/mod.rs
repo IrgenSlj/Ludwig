@@ -564,18 +564,23 @@ impl Pad {
                 }
                 let kept_off = (self.barred.is_some() || self.homing) && !matches!(ev, Event::Hover { .. });
                 if !kept_off && self.blocked().is_none() {
-                    let out = self.run(Some(&ev), Aim::default());
-                    self.apply(out);
-                    if catalogue::LUDWIG
-                        && let (Some(from), Event::Move { p }) = (self.tool.drags(), ev)
-                    {
-                        self.drags_line(from, p);
-                    }
+                    self.feed(ev, Aim::default());
                 }
                 if matches!(ev, Event::End { .. } | Event::Cancel) {
                     self.let_go();
                 }
             }
+        }
+    }
+
+    /// The tool in hand gets the event; one that begins to drag a line of the grid gives it to the command that moves lines.
+    fn feed(&mut self, ev: Event, aim: Aim) {
+        let out = self.run(Some(&ev), aim);
+        self.apply(out);
+        if catalogue::LUDWIG
+            && let (Some(from), Event::Move { p }) = (self.tool.drags(), ev)
+        {
+            self.drags_line(from, p);
         }
     }
 

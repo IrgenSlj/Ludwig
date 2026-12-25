@@ -28,13 +28,18 @@ export class Sight {
     this.tell(v, at, touch, true);
   }
 
-  tell(v, at, touch, take) {
+  /** What a hand does there to a line of the grid: `tap`, `more`, `hold`, `drag`, `drop` or `leave` (`pad/sight.rs`). */
+  grid(v, at, touch, press) {
+    this.tell(v, at, touch, false, press);
+  }
+
+  tell(v, at, touch, take, grid) {
     const { x } = this.solids;
     if (!x) return;
     x.solid_look(v.n);
     const seen = this.solids.json(x.solid_sight(...at, touch ? NEAR.touch : NEAR.other));
     if (!seen) return;
-    this.send({ do: 'sight', ...seen, touch, take });
+    this.send({ do: 'sight', ...seen, touch, take, ...(grid && { grid }) });
     this.show();
   }
 

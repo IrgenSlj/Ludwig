@@ -275,6 +275,11 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_grid_ends(pane + 1))));
   }
 
+  /** The same as they lie on the ground, for the views in 3D. */
+  groundEnds() {
+    return JSON.parse(dec.decode(this.bytes(this.x.pad_ground_ends())));
+  }
+
   /** The drafting module only: how much lies on each layer, and last on none. */
   onLayers() {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_on_layers())));

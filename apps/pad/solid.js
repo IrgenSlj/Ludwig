@@ -61,6 +61,7 @@ export class Solids {
     this.waits = false; // Zoom waits for a window to be drawn, or a letter
     this.framing = false; // a tap beside the solids begins a window that picks
     this.frame = null; // the window of either, being drawn
+    this.grid = null; // the names of the building's grid (gridspace.js), set by the page
     this.lit = []; // the solids that are picked, as the session has them: `{ part, place }`, all its places where that is null
     this.looked = []; // those that a step would choose which the pointer is on (sift.js)
     this.names = []; // the kept views, as the module read them from the book
@@ -120,6 +121,7 @@ export class Solids {
     if (!views.includes(this.eye)) this.eye = views[0] ?? null;
     this.body.classList.toggle('solid', alone);
     this.canvas.hidden = this.words.hidden = !this.on;
+    if (this.grid) this.grid.canvas.hidden = !this.on;
     this.facts.room();
     if (!this.on) return;
     const [x, y, w, h] = views[0].box;
@@ -464,6 +466,7 @@ export class Solids {
     this.brush.clear();
     for (const v of this.views) if (v.looks) this.brush.view(v, this);
     gl.bindVertexArray(null);
+    this.grid?.draw(this.views);
   }
 
   /** Paints the solids small into `canvas`, seen from a place in a dress, at the next frame: first where they were not yet so. */
@@ -493,7 +496,7 @@ export class Solids {
       this.view(v, MOVE.RESIZE, ...v.box.slice(2));
       this.view(v, MOVE.STAND, place);
       this.brush.clear();
-      this.brush.view(v, this);
+      this.brush.view(v, Object.create(this, { grid: { value: null } })); // nothing of the grid stands out in it
       const done = Object.assign(document.createElement('canvas'), { width: w, height: h });
       done.getContext('2d').drawImage(this.canvas, 0, 0, w, h, 0, 0, w, h);
       this.portraits.set(known, done);
@@ -507,6 +510,11 @@ export class Solids {
   takes(el, at) {
     const v = !this.aims && !this.waits && this.views.find((v) => v.el === el);
     if (!v || !this.x) return false;
+    return Boolean(this.grid?.hover(v, at)) || this.pointed(v, at);
+  }
+
+  /** Whether a solid lies there. */
+  pointed(v, at) {
     this.x.solid_look(v.n);
     return Boolean(this.json(this.x.solid_pick(...at)));
   }

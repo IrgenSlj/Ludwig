@@ -106,7 +106,8 @@ Outside the two crates:
       every key, and three taps or a hold on the mark's unseen place bring them back. Both ask for the browser's own full
       screen where it allows, and leaving that leaves them.
     - `solid.js`: the parts as solids beside the sheet, in Ludwig's 3D: it fetches `solid.wasm` when 3D is first
-      opened, paints what the module gives and passes the pointer on.
+      opened, lays the views and passes the pointer on. `brush3d.js` paints one view of them, and `gridspace.js` the
+      names of the building's grid on its ground, which are pressed and dragged there as `gridnames.js` has them on a plan.
     - `beside.js`: the program on this computer that opened the page: it carries that program's questions to the pad
       and the pad's answers back ([the page's side](AGENT-HOSTS.md#hosts)).
     - `filebook.js`: the book in that program's file, in place of the browser's autosave: one write at a time, tried

@@ -538,8 +538,21 @@ impl Bridge {
         let pane = i.map(|i| self.pane(i));
         let sheet = pane.map_or_else(|| self.pad.active_sheet(), |i| self.panes[i].sheet());
         let book = self.pad.book();
-        let (now, shift) = self.pad.grid_now().unzip();
-        let ends: Vec<_> = book.shown(sheet).flat_map(|s| ludwig_book::grid::shown::ends_with(book, s, now)).collect();
+        let now = self.pad.grid_now().map(|(now, _)| now);
+        let ends = book.shown(sheet).flat_map(|s| ludwig_book::grid::shown::ends_with(book, s, now)).collect();
+        self.put_ends(ends)
+    }
+
+    /// The same as they lie on the ground, for a view in 3D ([`ludwig_book::grid::shown::on_ground`]).
+    #[cfg(feature = "ludwig")]
+    pub fn ground_ends(&mut self) -> u32 {
+        let now = self.pad.grid_now().map(|(now, _)| now);
+        self.put_ends(ludwig_book::grid::shown::on_ground(self.pad.book(), now))
+    }
+
+    #[cfg(feature = "ludwig")]
+    fn put_ends(&mut self, ends: Vec<ludwig_book::grid::shown::End>) -> u32 {
+        let shift = self.pad.grid_now().map(|(_, shift)| shift);
         let mut out = json::Out::default();
         out.obj().field("ends", &ends).field("shift", &shift);
         self.put(out.into_string().as_bytes())

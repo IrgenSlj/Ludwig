@@ -16,6 +16,7 @@ use ludwig_ops::REST;
 
 const EDGE_ON: &str = "The figure is seen from its edge here: look from higher up, or pick a corner of a solid.";
 const AT_YOU: &str = "The line it is held to points at you here: turn the view, or type how far.";
+const NO_PLAN: &str = "Open a plan first: a line of the grid is moved on one.";
 const NO_FIGURE: &str = "Open a figure of the building first: what is picked in 3D lies on it.";
 
 /// Below this the figure is seen too much from its edge for a place on it to be meant: the sine of three degrees.
@@ -36,6 +37,37 @@ pub struct Sighted {
     /// A tap, and not the pointer alone.
     take: bool,
     touch: bool,
+    /// It is on a line of the grid, or its name, which the tool was told ([`crate::tool::Act::Name`]).
+    grid: Option<Press>,
+}
+
+/// What a hand does to a line of the grid in a 3D view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Press {
+    /// Chooses it alone.
+    Tap,
+    /// Adds it to the lines that are chosen, or takes it away.
+    More,
+    /// Takes hold of it, to drag it.
+    Hold,
+    Drag,
+    Drop,
+    /// Lets it go where it was.
+    Leave,
+}
+
+impl FromJson for Press {
+    fn read(v: &Value) -> Result<Self, Error> {
+        Ok(match v.as_str() {
+            Some("tap") => Self::Tap,
+            Some("more") => Self::More,
+            Some("hold") => Self::Hold,
+            Some("drag") => Self::Drag,
+            Some("drop") => Self::Drop,
+            Some("leave") => Self::Leave,
+            _ => return Err(Error::new("a press on the grid is a tap, more, hold, drag, drop or leave")),
+        })
+    }
 }
 
 impl FromJson for Sighted {
@@ -50,6 +82,7 @@ impl FromJson for Sighted {
             at: f.opt("at")?,
             take: f.or("take", false)?,
             touch: f.or("touch", false)?,
+            grid: f.opt("grid")?,
         })
     }
 }
@@ -78,6 +111,11 @@ struct Asked<'a> {
 }
 
 impl Sighted {
+    /// A corner of a solid is the place itself.
+    fn aim(&self) -> Aim {
+        if self.at.is_some() { Aim::exact() } else { Aim::default() }
+    }
+
     /// The place of the line through `from` along `way`, one long, that is beside the corner it is near, or nearest to the line of
     /// sight; none where the eye looks along it.
     fn along(&self, from: Point3, way: Vec3) -> Option<Point3> {
@@ -155,8 +193,14 @@ impl Pad {
 
     /// The pointer is over a 3D view, or taps there: the tool in hand sees it as a place of the figure.
     pub(super) fn sighted(&mut self, by: &Sighted) {
+        if let Some(press) = by.grid {
+            return self.on_line(by, press);
+        }
         if !self.aims() {
             return;
+        }
+        if !self.status.grid_lines.is_empty() {
+            return self.slides(by);
         }
         let frame = match self.book.sheet(&self.sheet).map(|s| &s.head.anchor) {
             Some(Anchor::View { frame, .. }) => *frame,
@@ -173,8 +217,7 @@ impl Pad {
             }
             return;
         };
-        self.release();
-        self.places.see(deep, if by.touch { Pointer::Touch } else { Pointer::Mouse });
+        self.points(by, deep);
         // The figure's own lines draw a place aside only where it lies among them.
         let near = by.at.is_none() && held.is_none() && deep.high == 0.0;
         let aim = || if near { Aim::default() } else { Aim::exact() };
@@ -200,5 +243,75 @@ impl Pad {
     /// What the tool in hand shows in the model.
     pub fn space(&self) -> &[Piece3] {
         &self.space
+    }
+
+    /// The place under the pointer on the ground, where the grid lies, as a point of the plan in hand; none where no plan is.
+    fn ground(&self, by: &Sighted) -> Option<(Deep, Point2)> {
+        let Some(Anchor::View { frame, .. }) = self.book.sheet(&self.sheet).map(|s| &s.head.anchor) else {
+            return None;
+        };
+        let ground = Frame::plan(Point3::default());
+        let deep = by.on(&Asked { frame: &ground, high: 0.0, before: None, held: None, rises: false })?;
+        let at = frame.from_world(ground.to_world(deep.at)?).filter(|_| frame.is_plan())?;
+        Some((deep, at))
+    }
+
+    /// Lines of the grid are in hand: they go to the pointer, or are left there.
+    fn slides(&mut self, by: &Sighted) {
+        let Some((deep, at)) = self.ground(by) else {
+            if by.take {
+                self.refuse(NO_PLAN.into());
+            }
+            return;
+        };
+        self.points(by, Deep { at, high: 0.0, ..deep });
+        let (p, aim) = (self.typed_point(at), || by.aim());
+        if by.take {
+            self.feed(Event::Begin { p, count: 1, latched: false }, aim());
+            self.feed(Event::End { p, tap: Some(1) }, aim());
+        } else {
+            self.feed(Event::Hover { p }, aim());
+        }
+    }
+
+    /// A press on a line of the grid or on its name, or a drag that began there.
+    fn on_line(&mut self, by: &Sighted, press: Press) {
+        // To choose a line its name is enough.
+        let named = matches!(press, Press::Tap | Press::More).then(|| {
+            let at = Point2::default();
+            (Deep { at, high: 0.0, scale: by.mm_per_px }, at)
+        });
+        let Some((deep, at)) = self.ground(by).or(named) else {
+            // Beyond the horizon a drag waits where it was.
+            return match press {
+                Press::Drop | Press::Leave => self.feed(Event::Cancel, Aim::default()),
+                Press::Hold if !self.on_plan() => self.refuse(NO_PLAN.into()),
+                _ => {}
+            };
+        };
+        self.points(by, Deep { at, high: 0.0, ..deep });
+        let mut p = self.typed_point(at);
+        p.mods.shift = press == Press::More;
+        let begin = Event::Begin { p, count: 1, latched: false };
+        match press {
+            Press::Tap | Press::More => {
+                self.feed(begin, Aim::default());
+                self.feed(Event::End { p, tap: Some(1) }, Aim::default());
+            }
+            Press::Hold => self.feed(begin, Aim::default()),
+            Press::Drag => self.feed(Event::Move { p }, by.aim()),
+            Press::Drop => self.feed(Event::End { p, tap: None }, by.aim()),
+            Press::Leave => self.feed(Event::Cancel, Aim::default()),
+        }
+    }
+
+    fn on_plan(&self) -> bool {
+        let anchor = self.book.sheet(&self.sheet).map(|s| &s.head.anchor);
+        matches!(anchor, Some(Anchor::View { frame, .. }) if frame.is_plan())
+    }
+
+    fn points(&mut self, by: &Sighted, deep: Deep) {
+        self.release();
+        self.places.see(deep, if by.touch { Pointer::Touch } else { Pointer::Mouse });
     }
 }

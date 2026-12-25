@@ -30,6 +30,14 @@ export function listen(solids, el) {
     const [a, b] = [...pointers.values()];
     return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   };
+  /** A drag of a line of the grid ends with nothing: a second finger came, or the system took the first. */
+  const leave = () => {
+    const { line } = press;
+    if (!line) return;
+    if (line.held) solids.sight.grid(line.v, press.at, line.touch, 'leave');
+    solids.grid.hold(line.v, []);
+    press.line = null;
+  };
   el.addEventListener('pointerdown', (e) => {
     if (!touch()) return;
     e.preventDefault();
@@ -43,6 +51,9 @@ export function listen(solids, el) {
     const pan = e.button !== 0 || e.shiftKey;
     press = pointers.size === 1 ? { at: here(e), pan, more: e.shiftKey, moved: e.button !== 0, aside: e.button === 2 && here(e) } : { ...press, moved: true, aside: pointers.size === 2 && between() };
     press.since ??= e.timeStamp;
+    if (pointers.size > 1) return void leave();
+    const line = !solids.aims && e.button === 0 && solids.grid?.press(solids.eye, press.at, e.pointerType === 'touch');
+    if (line) press.line = { ...line, v: solids.eye, touch: e.pointerType === 'touch' };
   });
   el.addEventListener('pointermove', (e) => {
     const frame = solids.frame?.el === el ? solids.frame : null;
@@ -66,6 +77,11 @@ export function listen(solids, el) {
     } else {
       press.moved ||= Math.hypot(now[0] - press.at[0], now[1] - press.at[1]) > TAP;
       if (!press.moved) return;
+      const { line } = press;
+      if (line?.drags && !press.pan) {
+        if (!line.held) (line.held = true), solids.drop(), solids.sight.grid(line.v, press.at, line.touch, 'hold');
+        return solids.sight.grid(line.v, now, line.touch, 'drag');
+      }
       // A finger draws the window that a tap began, since it cannot hover; a mouse turns the view as ever.
       if (frame && e.pointerType === 'touch') frame.to(now);
       else el.classList.add('held'), solids.drop(), solids.move(press.pan ? MOVE.PAN : MOVE.ORBIT, dx, dy);
@@ -77,6 +93,13 @@ export function listen(solids, el) {
     if (frame && solids.waits) return frame.to(here(e)), frame.drawn && solids.fill(frame);
     if (!pointers.delete(e.pointerId) || pointers.size) return;
     const touch = e.pointerType === 'touch';
+    const { line } = press;
+    if (line && e.type === 'pointercancel') return leave();
+    if (line) {
+      solids.grid.hold(line.v, []);
+      if (line.held) return solids.sight.grid(line.v, here(e), touch, 'drop');
+      if (!press.moved) return solids.unpick(), solids.sight.grid(line.v, here(e), touch, press.more ? 'more' : 'tap');
+    }
     if (e.type === 'pointerup' && press.aside && (press.went ?? 0) <= 2 * TAP && e.timeStamp - press.since < QUICK) return solids.aside(el, press.aside);
     if (frame) {
       frame.to(here(e));
@@ -97,7 +120,8 @@ export function listen(solids, el) {
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
-  el.addEventListener('dblclick', () => touch() && solids.move(MOVE.FIT));
+  el.addEventListener('pointerleave', (e) => e.buttons || solids.grid?.told(null));
+  el.addEventListener('dblclick', () => touch() && !press?.line && solids.move(MOVE.FIT));
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('wheel', (e) => {
     if (!touch()) return;

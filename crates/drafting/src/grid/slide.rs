@@ -138,6 +138,11 @@ impl Steps for Slide {
         Takes::Place(None)
     }
 
+    /// On the ground, where a view in 3D shows them.
+    fn aims(&self) -> bool {
+        true
+    }
+
     fn step(&mut self, Found { at, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.dragged && !take {
             // A second finger, or a palm: the drag was none.

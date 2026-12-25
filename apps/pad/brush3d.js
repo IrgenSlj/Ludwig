@@ -25,12 +25,12 @@ uniform vec4 dark;
 out vec4 colour;
 void main() { colour = mix(dark, lit, clamp(facing, 0.0, 1.0)); }`;
 // An edge wider than a px of the screen, which is all a line can be here: a strip between its two ends.
-const STRIP = `#version 300 es
+const strip = (more, last) => `#version 300 es
 layout(location=0) in vec3 from;
 layout(location=1) in vec3 to;
 uniform mat4 clip;
 uniform vec2 size;
-uniform float px;
+uniform float px;${more}
 void main() {
   vec4 a = clip * vec4(from, 1.0), b = clip * vec4(to, 1.0);
   // What lies behind an eye in perspective is cut away.
@@ -41,8 +41,11 @@ void main() {
   vec2 aside = vec2(-along.y, along.x) * (float(gl_VertexID & 1) * 2.0 - 1.0);
   bool end = gl_VertexID > 1;
   gl_Position = end ? b : a;
-  gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * px / size * gl_Position.w;
+  gl_Position.xy += (aside + along * (end ? 0.5 : -0.5)) * px / size * gl_Position.w;${last}
 }`;
+const STRIP = strip('', '');
+// One that lies in the model as `DRAWN` does.
+const LAID = strip('\nuniform vec4 colour;\nout vec4 ink;\nout vec2 deep;', '\n  deep = gl_Position.zw;\n  ink = colour;\n  gl_Position.z = 0.0;');
 // A line that is drawn in the model may lie before or behind all of the solids: it stays at the end of their depth then,
 // just before where there is nothing, or it would not be nearer than that.
 const DRAWN = `#version 300 es
@@ -120,6 +123,11 @@ export class Brush {
     this.at = made(VERTEX, FRAGMENT, ['clip', 'eye', 'lit', 'dark']);
     this.strip = made(STRIP, FLAT, ['clip', 'size', 'px', 'ink']);
     this.pens = made(DRAWN, DEEP, ['clip']);
+    this.laid = made(LAID, DEEP, ['clip', 'size', 'px', 'colour']);
+    this.ground = { strips: gl.createVertexArray(), ends: gl.createBuffer() };
+    gl.bindVertexArray(this.ground.strips);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.ground.ends);
+    this.pairs();
     this.shade = made(WINDOW, SHADE, ['feet', 'px']);
     this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer() };
     this.texture();
@@ -185,13 +193,24 @@ export class Brush {
     // The same ends, both of an edge at once.
     const strips = gl.createVertexArray();
     gl.bindVertexArray(strips);
+    this.pairs();
+    gl.bindVertexArray(null);
+    this.meshes.set(id, { faces, edges, strips, indices, ends, held });
+  }
+
+  /** The buffer in hand has two ends, x, y, z each, for one strip. */
+  pairs() {
+    const { gl } = this;
     for (const k of [0, 1]) {
       gl.enableVertexAttribArray(k);
       gl.vertexAttribPointer(k, 3, gl.FLOAT, false, 24, 12 * k);
       gl.vertexAttribDivisor(k, 1);
     }
-    gl.bindVertexArray(null);
-    this.meshes.set(id, { faces, edges, strips, indices, ends, held });
+  }
+
+  /** The matrix from the model to the clip space of a view, by columns. */
+  seen({ looks }) {
+    return looks.length ? looks.subarray(-MODEL - REST, -REST) : null;
   }
 
   /** A part has no mesh any more. */
@@ -235,7 +254,7 @@ export class Brush {
   }
 
   /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. */
-  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, figures, sight }) {
+  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, figures, sight, grid }) {
     const { gl, at } = this;
     const dpr = this.canvas.width / this.canvas.clientWidth;
     const { width, height } = this.canvas;
@@ -311,9 +330,10 @@ export class Brush {
       gl.depthMask(true);
       gl.depthFunc(gl.LESS);
     }
-    const clip = looks.subarray(-MODEL - REST, -REST);
+    const clip = this.seen({ looks });
     const all = Boolean(dress?.figures);
     this.lines(all ? this.drawn : this.loose, () => figures(all), clip);
+    this.laying(grid?.lines() ?? [], clip, dpr, lies);
     gl.disable(gl.BLEND);
     this.edges(placed, line * dpr, INK[0], lies);
     // What the tool shows is seen through the solids.
@@ -345,6 +365,23 @@ export class Brush {
     gl.useProgram(this.pens.program);
     gl.uniformMatrix4fv(this.pens.clip, false, clip);
     gl.drawArrays(gl.LINES, 0, drawn.ends);
+  }
+
+  /** Lines on the ground that stand out: `ends`, x, y, z each, `px` wide in the colour `ink`. The solids hide what is behind them. */
+  laying(lines, clip, dpr, [, , width, height]) {
+    const { gl, laid, ground } = this;
+    if (!lines.length) return;
+    gl.useProgram(laid.program);
+    gl.uniformMatrix4fv(laid.clip, false, clip);
+    gl.uniform2f(laid.size, width, height);
+    gl.bindVertexArray(ground.strips);
+    gl.bindBuffer(gl.ARRAY_BUFFER, ground.ends);
+    for (const { ends, px, ink } of lines) {
+      gl.uniform1f(laid.px, px * dpr);
+      gl.uniform4fv(laid.colour, ink);
+      gl.bufferData(gl.ARRAY_BUFFER, ends, gl.DYNAMIC_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ends.length / 6);
+    }
   }
 
   /** The edges of each place in one colour, `px` of the screen wide; 0 is as thin as there is. */

@@ -10,7 +10,7 @@ use ludwig_sketchbook::taps::Pointer;
 use ludwig_sketchbook::tool::Shift;
 
 /// Lines 1 to 3, 6000 apart, and A, B, 5000 apart, a post where 2 and B cross and a wall on 2, all bound, with Select in hand.
-fn rig() -> Rig {
+pub(crate) fn rig() -> Rig {
     let mut r = framed();
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     call(&mut r, "grid", r#"{"steps_across":"2x6000","steps_up":"5000","binds":"all"}"#);
@@ -35,12 +35,12 @@ fn ev(r: &mut Rig, phase: Phase, x: f64, y: f64) {
     r.ev(phase, r.pad.viewport().to_screen(p(x, y)));
 }
 
-fn places(r: &Rig) -> Vec<f64> {
+pub(crate) fn places(r: &Rig) -> Vec<f64> {
     let def = &r.pad.book().live_grid().unwrap().def;
     def.across.iter().chain(&def.up).map(|l| l.place).collect()
 }
 
-fn shift(r: &Rig) -> Option<Shift> {
+pub(crate) fn shift(r: &Rig) -> Option<Shift> {
     r.pad.grid_now().map(|(_, shift)| *shift)
 }
 

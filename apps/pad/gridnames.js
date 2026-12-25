@@ -3,16 +3,16 @@
 // something lies there, or another name, it steps on along the line. Paper has names of its own, sized for the paper (crates/book/src/grid/shown.rs).
 
 /** The sizes for a mouse and for a finger, px: the circle's radius, the letters, the way to the next row, how near two names come, and the first row from the top and from the left. */
-const MOUSE = { radius: 13, letters: 13, step: 34, near: 27, top: 40, left: 40 };
-const FINGER = { radius: 16, letters: 15, step: 36, near: 33, top: 26, left: 22 };
+export const MOUSE = { radius: 13, letters: 13, step: 34, near: 27, top: 40, left: 40 };
+export const FINGER = { radius: 16, letters: 15, step: 36, near: 33, top: 26, left: 22 };
 /** A finger takes a name from so far, px: 44 by 44. */
 const TOUCH = 22;
 /** The dashes of a line, px. */
 const DASHES = [16, 4, 2, 4];
 /** So many rows of names stand behind each other; one that fits in none is left out until there is room. */
-const ROWS = 3;
+export const ROWS = 3;
 /** A drawing less wide than this has the short words, px. */
-const NARROW = 600;
+export const NARROW = 600;
 /** The letters get smaller for a long name, to fit so much of the circle. */
 const FITS = 1.6;
 
@@ -51,11 +51,11 @@ export function shifted({ by, along }, short = false) {
 }
 
 /** Whether a circle at `p` lies over the box. */
-const over = ([x, y], r, [left, top, right, bottom]) => x + r > left && x - r < right && y + r > top && y - r < bottom;
+export const over = ([x, y], r, [left, top, right, bottom]) => x + r > left && x - r < right && y + r > top && y - r < bottom;
 
 /** Whether both are the same line of the same grid, or both none. */
 export const sameLine = (a, b) => a?.key === b?.key && a?.grid === b?.grid;
-const stands = (lines, end) => lines.some((line) => sameLine(line, end));
+export const stands = (lines, end) => lines.some((line) => sameLine(line, end));
 
 /**
  * Where the names stand: of `ends`, as the book tells them, each with its middle `at` on the screen. `m` turns places of the sheet
@@ -130,7 +130,9 @@ export class GridNames {
     this.step();
     for (const end of this.ends) if (stands(this.over, end) && !this.picked(end)) heavier(g, on(m, end.from), on(m, end.to), dpr, this.look);
     if (this.shift) moving(g, this, m, dpr);
-    if (this.shown.length) paint(g, this.shown, dpr, this);
+    if (!this.shown.length) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint(g, this.shown, this);
   }
 }
 
@@ -208,7 +210,7 @@ function moving(g, { ends, shown, picked, shift, look, room, taken }, m, dpr) {
 }
 
 /** Words on the ground of a pill; with its size, in its edge too. */
-function label(g, words, [x, y], { ink, pill }, size) {
+export function label(g, words, [x, y], { ink, pill }, size) {
   const [w, h] = size ?? [g.measureText(words).width + 8, 18];
   g.beginPath();
   g.roundRect(x - w / 2, y - h / 2, w, h, h / 2);
@@ -223,11 +225,11 @@ function label(g, words, [x, y], { ink, pill }, size) {
   g.fillText(words, x, y + 0.5);
 }
 
-function paint(g, names, dpr, { finger, picked, look, over, pressed }) {
+/** The names, each at its place `at`. */
+export function paint(g, names, { finger, picked, look, over, pressed }) {
   const { radius, letters } = finger ? FINGER : MOUSE;
   const { ink, ground, white, family } = look;
   g.save();
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   for (const end of names) {

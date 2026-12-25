@@ -317,6 +317,7 @@ async function main() {
     g.fillStyle = '#FBFCFE';
     g.fillRect(0, 0, w, tall);
     g.drawImage(from, x, y, w, tall, 0, 0, w, tall);
+    if (solids?.near) g.drawImage(solids.grid.canvas, x, y, w, tall, 0, 0, w, tall);
     return part;
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
