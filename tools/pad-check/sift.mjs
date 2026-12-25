@@ -43,13 +43,17 @@ try {
   const ids = await on(tab, () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Second floor').items.map((i) => i.id ?? i.meta.id));
   await on(tab, call, 'restyle', { items: ids.slice(1, 3), colour: '#A84A2C' });
   await on(tab, call, 'restyle', { items: ids.slice(2, 3), dash: 'dashed' });
-  await on(tab, send, { do: 'pick', tool: 'line' });
-  await until(tab, () => document.getElementById('choose-key').hidden, (is) => is, 'sift: its key is there only with Select');
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
 
-  // Its key stands beside Select's, and its window hangs from it, the line above.
-  await until(tab, () => !document.getElementById('choose-key').hidden, (is) => is, 'sift: its key comes with Select');
+  // Its key stands beside Select's, and its window hangs from it, the line above. The page begins with Line in hand, and Line picked
+  // again would be put down: so Select comes first, and each answer is one that only a new frame gives.
+  const kept = () => document.getElementById('choose-key').hidden;
+  await until(tab, kept, (is) => !is, 'sift: its key comes with Select');
+  await on(tab, send, { do: 'pick', tool: 'line' });
+  await until(tab, kept, (is) => is, 'sift: its key is there only with Select');
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await until(tab, kept, (is) => !is, 'sift: its key comes back with Select');
   const at = await on(tab, box, '#choose-key');
   await tab.click(...(await middle('#choose-key')));
   await until(tab, reads, (t) => t === 'Everything 4 | Kind: Lines 3, Circles 1', 'sift: it opens with what is there');
