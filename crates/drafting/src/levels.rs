@@ -1,6 +1,7 @@
 //! Levels by call (G2, V156): a height gets a name, by which the parts that stand on it are found.
 
 mod leads;
+mod stairs;
 
 use crate::Command;
 use crate::fields;
@@ -10,17 +11,12 @@ use ludwig_book::level::{Level, LevelDef, LevelId};
 use ludwig_book::model::Book;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
-
-const STOREY: Field = (
-    "storey",
-    r#"{"type":"number","exclusiveMinimum":0,"maximum":10000000,"description":"How high the floor of that level is up to the next level over it, in mm; the levels over that go along."}"#,
-);
+use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Names a height of the building.",
     Entry::program(&ludwig::LEVEL, Call::new(call, r#"{"name":"First floor","level":2800}"#)),
-    &[fields::NAME, fields::LEVEL, STOREY, fields::ALONE, fields::RENAME, fields::REMOVE],
+    &[fields::NAME, fields::LEVEL, fields::STOREY, fields::ALONE, fields::RENAME, fields::REMOVE],
 );
 
 /// The level of that name, or what to say when there is none.

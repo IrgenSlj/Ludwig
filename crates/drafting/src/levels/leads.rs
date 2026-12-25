@@ -2,10 +2,11 @@
 //! the level it stands on. One that reaches from there up to a level that stays, or up to the slab there, keeps its top, so walls
 //! and columns grow and shrink; a slab hangs under its level, and a roof lies over the lowest level that it covers.
 
+use super::stairs::Climb;
 use crate::combine::live;
 use crate::refs::TOL;
 use crate::solids::Fault;
-use crate::solids::shift::{locked, normal, shifted, stepped};
+use crate::solids::shift::{given, locked, normal, shifted, stepped};
 use ludwig_book::about::Role;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
@@ -25,7 +26,7 @@ struct Slab {
 }
 
 /// The levels that move, each with its new height.
-struct Rise<'a> {
+pub(super) struct Rise<'a> {
     book: &'a Book,
     to: &'a [(LevelId, f64)],
     slabs: Vec<Slab>,
@@ -49,16 +50,24 @@ pub(super) fn moved(cx: &mut Cx, to: &[(LevelId, f64)]) -> Result<Vec<Edit>, Fau
             said(short.iter().copied(), true)
         ));
     }
-    let deep = |part: &Part| rise.deep(part).map(|(_, deep)| deep);
+    let stairs: Vec<(&Part, Climb)> = live(cx).filter_map(|p| Some((p, Climb::of(cx, &rise, p)?))).collect();
+    let other = |part: &Part| !stairs.iter().any(|(stair, _)| stair.meta.id == part.meta.id);
+    let deep = |part: &Part| rise.deep(part).filter(|_| other(part)).map(|(_, deep)| deep);
     if live(cx).filter(|part| rise.any_bound(part)).filter_map(deep).any(|deep| deep.abs() <= TOL.mm()) {
         return Err(Fault::Figure("a solid between two levels would have no height left"));
     }
-    shifted(cx, &|part, place| rise.goes(part, place), &deep)
+    let mut edits = shifted(cx, &|part, place| rise.goes(part, place).filter(|_| other(part)), &deep)?;
+    let mut anew = Vec::new();
+    for (part, climb) in stairs.iter().filter(|(_, climb)| climb.goes()) {
+        anew.push((*part, climb.laid(part, &mut cx.notes)?, None));
+    }
+    edits.extend(given(cx, anew)?);
+    Ok(edits)
 }
 
 impl<'a> Rise<'a> {
     /// How far a level goes.
-    fn by(&self, level: &Level) -> f64 {
+    pub(super) fn by(&self, level: &Level) -> f64 {
         self.to.iter().find(|(id, _)| id.0 == level.meta.id).map_or(0.0, |(_, to)| to - level.def.height)
     }
 
@@ -149,4 +158,4 @@ fn lies(book: &Book, part: &Part, place: &PartPlace) -> Option<[[f64; 2]; 2]> {
 }
 
 /// The cosine from which on a solid stands upright.
-const UPRIGHT: f64 = 1.0 - 1e-12;
+pub(super) const UPRIGHT: f64 = 1.0 - 1e-12;

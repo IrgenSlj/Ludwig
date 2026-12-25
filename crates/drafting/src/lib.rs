@@ -61,6 +61,7 @@ mod shapes;
 mod sheet;
 mod solids;
 mod split;
+mod stair;
 mod steps;
 mod straight_shapes;
 mod stretch;
@@ -99,7 +100,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 76] = [
+const COMMANDS: [Command; 77] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -176,6 +177,7 @@ const COMMANDS: [Command; 76] = [
     grid::COMMAND,
     describe::COMMAND,
     restore::COMMAND,
+    stair::COMMAND,
 ];
 
 /// Drafting catalogue entries for precise drawing and transforms.

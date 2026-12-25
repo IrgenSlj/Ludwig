@@ -94,6 +94,7 @@ mod shortcuts;
 mod sizes;
 mod smooth_curve;
 mod split;
+mod stair;
 mod step_back;
 mod steps;
 mod straight_shapes;

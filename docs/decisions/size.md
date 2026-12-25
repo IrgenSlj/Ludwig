@@ -84,3 +84,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   The grid's call grew most, by 1.2 KB before compression; no large piece of a library came in.
 - **Raised (G10, 2026-12-25):** Restore, for a grid and a copy of a block: from 846,075 to 853,497 B gzip, from 832 to 840 KiB. Two numbers written
   with `{:.0}` had brought 9 KB more, the library's writing of decimals: whole numbers do without.
+- **Raised (OC15b and OC15c, 2026-12-25):** arrays with a rise and stairs, which gain and lose steps when a level moves, take the drafting module
+  from 857,587 to 865,676 B gzip, and its guard goes from 840 to 856 KiB. It loads after the first paint; the pad grew by 73 B.

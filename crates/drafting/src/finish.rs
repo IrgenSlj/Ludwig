@@ -21,10 +21,7 @@ pub(crate) const SHELL_COMMAND: Command = Command::new(
     Entry::tool(&ludwig::SHELL, shell_tool, Call::new(shell_call, r#"{"part":"part","thick":20,"open":["front"]}"#)),
     &[
         fields::PART,
-        (
-            "thick",
-            r#"{"type":"number","minimum":0,"description":"How thick the wall is that stays, in mm, inside the faces as drawn; zero makes the part solid again."}"#,
-        ),
+        fields::THICK,
         (
             "open",
             r#"{"type":"array","items":{"enum":["front","back"]},"description":"The ends with no wall. The back lies on the figure's plane, the front is towards the viewer: the top of what a plan draws. Closed all round when left out."}"#,

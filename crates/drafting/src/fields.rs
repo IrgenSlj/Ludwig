@@ -57,6 +57,10 @@ pub(crate) const LEVEL: Field = (
     "level",
     r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level":"How high over the model's zero it lies."}}"#,
 );
+pub(crate) const STOREY: Field = (
+    "storey",
+    r#"{"type":"number","exclusiveMinimum":0,"maximum":10000000,"description":"In mm.","for":{"level":"How high the floor of that level is up to the next level over it; the levels over that go along.","stair":"How high it climbs, where no levels say so."}}"#,
+);
 pub(crate) const ROLE: Field = (
     "role",
     r#"{"enum":["wall","slab","roof","column","beam","stair","railing","door","window","opening","covering","furniture",null],"for":{"describe":"What the part is in the building; null for none of these.","part_list":"Which parts are in the list; null or left out, all of them."}}"#,
@@ -75,7 +79,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar stair split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -121,11 +125,11 @@ pub(crate) const OFF: Field = (
 );
 pub(crate) const FROM: Field = (
     "from",
-    r##"{"$ref":"#/$defs/ref","for":{"construction_line":"The point it goes through.","section":"Where the line starts that the parts are cut along, upright on this figure. They are seen from its right as it runs: it shows what lies to its left.","elevation":"Where the line starts that the parts are seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"stair":"The middle of its foot; with degrees, the point it goes round.","construction_line":"The point it goes through.","section":"Where the line starts that the parts are cut along, upright on this figure. They are seen from its right as it runs: it shows what lies to its left.","elevation":"Where the line starts that the parts are seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}}"##,
 );
 pub(crate) const TO: Field = (
     "to",
-    r##"{"$ref":"#/$defs/ref","for":{"break":"What lies between at and here goes, of a closed path the shorter way round; left out, nothing goes.","construction_line":"It only sets the direction: the line has no end.","section elevation":"It only sets the direction: the drawing is as wide as the model."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"break":"What lies between at and here goes, of a closed path the shorter way round; left out, nothing goes.","stair":"Which way it goes; with degrees, where the front of its first step reaches.","construction_line":"It only sets the direction: the line has no end.","section elevation":"It only sets the direction: the drawing is as wide as the model."}}"##,
 );
 pub(crate) const AT: Field = (
     "at",
@@ -154,13 +158,17 @@ pub(crate) const MATERIAL: Field = (
 );
 pub(crate) const BASE: Field = ("base", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const TARGET: Field = ("target", r##"{"$ref":"#/$defs/ref"}"##);
+pub(crate) const THICK: Field = (
+    "thick",
+    r#"{"type":"number","minimum":0,"description":"In mm.","for":{"shell":"How thick the wall is that stays, inside the faces as drawn; zero makes the part solid again.","stair":"How thick each tread is: 40 when left out."}}"#,
+);
 pub(crate) const DEGREES: Field = (
     "degrees",
-    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","revolve":"Right-handed about axis as it runs, from -360 to 360; all the way when left out."}}"#,
+    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","stair":"Goes round `from`, from its first step to the floor it leads to; below zero clockwise. Omit for a straight one.","revolve":"Right-handed about axis as it runs, from -360 to 360; all the way when left out."}}"#,
 );
 pub(crate) const RISE: Field = (
     "rise",
-    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair."}}"#,
+    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
 );
 pub(crate) const COUNT: Field = (
     "count",

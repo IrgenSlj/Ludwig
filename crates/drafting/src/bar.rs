@@ -22,7 +22,7 @@ use ludwig_plane::curve::Circle;
 use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::talk::{Number, Talk, Unit, Where};
+use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
@@ -347,7 +347,6 @@ impl Steps for Bar {
             None => "Pick where it starts, then where it ends",
             Some(_) => "Pick where it ends, or the same place for one that stands · Esc cancels",
         };
-        let high = |now| Number { now, least: None, unit: Unit::Length, pointer: false };
         let talk = Talk::new(wants).way(&["outline"], "Profile", usize::from(self.drawn), &["Round", "Outline"]);
         let talk = if self.drawn {
             talk
@@ -355,7 +354,7 @@ impl Steps for Bar {
             let [radius, wall] = self.round.map(Number::length);
             talk.number(&["radius"], "Radius", radius).number(&["wall"], "Wall", wall)
         };
-        let [low, top] = self.heights.map(high);
+        let [low, top] = self.heights.map(Number::offset);
         talk.number(&[], "Start height", low).number(&[], "End height", top)
     }
 }

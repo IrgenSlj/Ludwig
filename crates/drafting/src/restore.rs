@@ -12,7 +12,7 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::{Cx, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Builds a grid or a copy of a block again from the plain items it was taken apart into, as they lie now; the answer names what no longer fits.",
+    "Builds a grid or a block's copy again from the items it was taken apart into.",
     Entry::tool(&ludwig::RESTORE, tool, Call::new(call, r#"{"grid":"Old"}"#)),
     &[fields::ITEMS, fields::GRID],
 );

@@ -191,6 +191,7 @@ static SOLIDS: &[&C] = &[
     &l::EXTRUDE,
     &l::REVOLVE,
     &l::BAR,
+    &l::STAIR,
     &l::LOFT,
     &l::SWEEP,
     &l::UNION,
