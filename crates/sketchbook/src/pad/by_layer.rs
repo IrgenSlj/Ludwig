@@ -468,14 +468,8 @@ impl Pad {
             count += 1;
             let mut def = part.def.clone();
             let one = place.map(PlaceId).filter(|_| def.places.len() > 1);
-            // On no layer a place goes by its outline again.
-            for id in part.def.places.iter().map(|p| p.id).filter(|id| one.is_none_or(|one| one == *id)) {
-                if let Some(about) = def.places.about(id) {
-                    about.layer = one.and(layer.cloned());
-                }
-            }
+            def.lay(one, layer);
             if one.is_none() {
-                def.about.layer = None;
                 let lines = std::iter::once(&part.def.outline).chain(&part.def.holes);
                 edits.extend(lines.map(|id| lay(&part.def.of, id.clone())));
             }

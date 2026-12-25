@@ -9,6 +9,7 @@ use crate::json::{Error, Fields, FromJson, Key, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
+use crate::part::Definition;
 use ludwig_material::catalogue::Material;
 
 /// One thing that can be known of a part.
@@ -112,6 +113,22 @@ impl Part {
     /// Whether that layer hides it there.
     pub fn hidden(&self, book: &Book, place: &PartPlace) -> bool {
         self.on_layer(book, place).is_some_and(|l| l.def.hidden)
+    }
+}
+
+impl Definition {
+    /// Lays one of its places on `layer`. Without `one` the whole part goes by its outline again, wherever it stands.
+    pub fn lay(&mut self, one: Option<PlaceId>, layer: Option<&LayerId>) {
+        let ids: Vec<PlaceId> =
+            self.places.iter().map(|p| p.id).filter(|id| one.is_none_or(|one| one == *id)).collect();
+        for id in ids {
+            if let Some(about) = self.places.about(id) {
+                about.layer = one.and(layer.cloned());
+            }
+        }
+        if one.is_none() {
+            self.about.layer = None;
+        }
     }
 }
 
