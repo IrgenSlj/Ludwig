@@ -112,6 +112,9 @@ pub(crate) trait Steps {
         None
     }
 
+    /// Whether Shift is down for the step or the drag that comes now.
+    fn shifted(&mut self, _down: bool) {}
+
     /// Whether a press picks as it goes down, so a drag picks at both its ends.
     fn pressed(&self) -> bool {
         false
@@ -229,6 +232,9 @@ impl Tool for Hand {
         if let Some(field) = self.steps.field().filter(|f| f.busy()) {
             // A press elsewhere keeps what is typed; its release picks.
             return if let Event::Begin { .. } = ev { field.finish(cx) } else { Outcome::default() };
+        }
+        if let Event::Begin { p, .. } | Event::Move { p } | Event::Hover { p } | Event::End { p, .. } = ev {
+            self.steps.shifted(p.mods.shift);
         }
         if let Event::Begin { .. } = ev {
             self.press = Some(self.steps.pressed());

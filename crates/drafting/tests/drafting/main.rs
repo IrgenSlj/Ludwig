@@ -26,6 +26,7 @@ mod ellipse;
 mod extrude;
 mod faces;
 mod family;
+mod fence;
 mod figure;
 mod finish;
 mod floor_plan;

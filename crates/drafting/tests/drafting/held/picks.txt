@@ -18,8 +18,10 @@ rectangle 0: 4c511 7dc53 0a4dc f3c85 e2c8c 7cd4b 6c7aa 41602 6c7aa 41602 2ffcd 0
 rectangle 1: e21ac ff469 c789c 84487 6c956 f5894 ff469 ff469 ff469 ff469 3f87d 2163b
 polygon 0: 5ccf7 dfc17 a6d45 8381a ebed0 dfc17 b2836 1f90d ebed0 dfc17 ed50a 9fe37
 polygon 1: 32a97 7b0b9 3dc60 35ece 3ef94 7b0b9 9235f 4b295 3ef94 7b0b9 f7f21 91fee
-trim 0: 1cb55 f510b a0fc8 3245d fd489 b7050 b7050 9704f 3e0b9 aad31 3e0b9 3e0b9
-extend 0: b0632 0f1fc 0f1fc 36209 36209 d2918 d2918 8160d 402aa f82bf 402aa 402aa
+trim 0: 32c90 bd3a4 fc50e eaf9d 9767d 27e92 27e92 25ae1 3e0b9 aad31 3e0b9 3e0b9
+trim 1: 9c73a f5b46 6688e 0cabd 6bb06 93617 93617 9b26f 3e0b9 aad31 3e0b9 3e0b9
+extend 0: 4f33d d4c2d d4c2d 07125 07125 f6c87 f6c87 7f12c 402aa f82bf 402aa 402aa
+extend 1: be681 0c172 0c172 d5482 d5482 9e16c 9e16c bf944 402aa f82bf 402aa 402aa
 break 0: 9e7e5 1048a 55ddb 87292 36fde 3de07 3de07 711f0 b4a9d d67bc b4a9d b4a9d
 break 1: cac11 0722e 4fccf 4adc0 1fa71 19b1e 19b1e becf8 92b91 83edd 92b91 92b91
 equal_parts 0: ce753 657ba 1e141 14010 89e6f 4779a 4779a 5bc9e 402aa f82bf 402aa 402aa

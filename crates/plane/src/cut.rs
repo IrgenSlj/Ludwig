@@ -1,6 +1,6 @@
 //! Trim finite spans at their nearest boundary hits and extend their open ends to finite boundaries.
 
-use crate::curve::{Arc, Curve, Free, Refusal, Seg, Way, in_space};
+use crate::curve::{Arc, Circle, Curve, Free, Refusal, Seg, Way, in_space};
 use crate::hit::{Hit, circle_hits, crossings, hits, line_hits, on};
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::num::atan2;
@@ -116,6 +116,19 @@ pub fn picked_end(curve: &Curve, near: Point2, tol: Tol) -> Result<End, Fault> {
         return Err(Fault::InvalidPick);
     }
     Ok(if t < 0.5 { End::Start } else { End::Finish })
+}
+
+/// A boundary drawn on past its ends, for a cut where it would pass: an arc to its whole circle, a segment both ways by a
+/// kilometre, or as it is where that leaves model space. A curve that lies along the picked one stays as it is too.
+pub fn drawn_on(boundary: &Curve, picked: &Curve, tol: Tol) -> Curve {
+    const ON: f64 = 1e6;
+    let long = match boundary {
+        Curve::Seg(s) => Seg::new(s.a() - s.tangent(0.0) * ON, s.b() + s.tangent(1.0) * ON, tol).map(Curve::from),
+        Curve::Arc(a) => Circle::new(a.center(), a.radius(), tol).map(Curve::from),
+        Curve::Circle(_) | Curve::Free(_) => return *boundary,
+    };
+    let along = |c: &Curve| hits(picked, c, tol).iter().any(|h| matches!(h, Hit::Overlap { .. }));
+    long.ok().filter(|c| !along(c)).unwrap_or(*boundary)
 }
 
 /// Continue on the span's carrier and move the specified end to the first forward hit.

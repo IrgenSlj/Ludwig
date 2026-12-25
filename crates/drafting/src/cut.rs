@@ -2,23 +2,25 @@
 
 use crate::Command;
 use crate::refs::{CurveRef, Curves, TOL};
-use crate::steps::{Found, Steps, Takes, hand, unused};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, unused};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Item, ItemId};
 use ludwig_book::paint;
+use ludwig_math::sorted;
 use ludwig_ops::table::ludwig;
-use ludwig_plane::curve::{Curve, Refusal};
+use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::cut::{self, End, Fault};
+use ludwig_plane::hit::{Hit, hits};
 use ludwig_plane::parts;
 use ludwig_plane::path::{Path, Span};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Outcome, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 
 const PICK: Field = ("pick", r##"{"$ref":"#/$defs/pick"}"##);
 const BOUNDARIES: Field = (
@@ -29,7 +31,7 @@ const BOUNDARIES: Field = (
 pub(crate) const TRIM_COMMAND: Command = Command::new(
     "Takes off the picked part of a line, up to what crosses it.",
     Entry::tool(&ludwig::TRIM, trim_tool, Call::new(trim_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]}}"#)),
-    &[PICK, BOUNDARIES],
+    &[PICK, BOUNDARIES, DRAWN_ON],
 );
 
 pub(crate) const EXTEND_COMMAND: Command = Command::new(
@@ -39,7 +41,12 @@ pub(crate) const EXTEND_COMMAND: Command = Command::new(
         extend_tool,
         Call::new(extend_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]},"boundaries":[{"item":"stop"}]}"#),
     ),
-    &[PICK, BOUNDARIES],
+    &[PICK, BOUNDARIES, DRAWN_ON],
+);
+
+const DRAWN_ON: Field = (
+    "drawn_on",
+    r##"{"type":"boolean","description":"True to reckon with the curves as if they were drawn on past their ends."}"##,
 );
 
 #[derive(Clone, Copy)]
@@ -49,11 +56,11 @@ enum Operation {
 }
 
 pub(crate) fn trim_tool() -> Box<dyn Tool> {
-    hand(Operation::Trim)
+    hand(Hands::of(Operation::Trim))
 }
 
 pub(crate) fn extend_tool() -> Box<dyn Tool> {
-    hand(Operation::Extend)
+    hand(Hands::of(Operation::Extend))
 }
 
 pub(crate) fn trim_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -165,21 +172,24 @@ impl Change {
     }
 
     pub(crate) fn preview(self) -> Outcome {
-        let parts = self
-            .paths
-            .into_iter()
-            .map(|piece| paint::path(&model::Path::new(piece.path, self.scale), self.ink.pen, model::Place::IDENTITY))
-            .collect();
-        Outcome::draft(Draft { parts, hidden: vec![self.id] })
+        let hidden = vec![self.id.clone()];
+        Outcome::draft(Draft { parts: self.parts().collect(), hidden })
+    }
+
+    /// What is left, as it is drawn.
+    fn parts(self) -> impl Iterator<Item = paint::Part> {
+        let (scale, pen) = (self.scale, self.ink.pen);
+        let drawn = move |piece: Piece| paint::path(&model::Path::new(piece.path, scale), pen, model::Place::IDENTITY);
+        self.paths.into_iter().map(drawn)
     }
 }
 
 impl Operation {
     fn call(self, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if let Value::Obj(keys) = args
-            && keys.iter().any(|(key, _)| !matches!(&**key, "pick" | "boundaries"))
+            && keys.iter().any(|(key, _)| !matches!(&**key, "pick" | "boundaries" | "drawn_on"))
         {
-            return Err("expected pick and optional boundaries".into());
+            return Err("expected pick, and optional boundaries and drawn_on".into());
         }
         let fields = Fields::of(args).map_err(|e| e.to_string())?;
         let pick = fields.need("pick").and_then(Fields::of).map_err(|e| e.to_string())?;
@@ -187,42 +197,73 @@ impl Operation {
         let near = pick.req("near").map_err(|e| e.to_string())?;
         let explicit: Option<Vec<CurveRef>> = fields.opt("boundaries").map_err(|e| e.to_string())?;
         let curves = crate::call::curves(cx);
-        let change = self.change(cx, &curves, &key, near, explicit.as_deref())?;
+        let on = fields.opt("drawn_on").map_err(|e| e.to_string())?.unwrap_or(false);
+        let change = self.change(cx, &curves, &[(key, near)], explicit.as_deref(), on)?;
         Ok(change.edits(cx))
     }
 
+    /// The path that all these picks are on, cut at each: every one against the curves as they are before the first. A pick
+    /// that can cut nothing is passed over as long as another does.
     fn change(
         self,
         cx: &Cx,
         curves: &Curves,
-        key: &CurveRef,
-        near: Point2,
+        picks: &[(CurveRef, Point2)],
         explicit: Option<&[CurveRef]>,
+        drawn_on: bool,
     ) -> Result<Change, &'static str> {
         let sheet =
             cx.active().filter(|s| !s.head.locked && !s.head.hidden).ok_or("choose a visible, unlocked sheet")?;
-        let item = sheet.item(&key.item).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
+        let id = &picks.first().ok_or("pick a line")?.0.item;
+        let item = sheet.item(id).filter(|i| !i.meta.deleted).ok_or("picked item is missing")?;
         let Body::Path(body) = &item.body else { return Err("pick an exact line") };
-        let placed;
-        let path = if item.place.is_identity() {
-            &body.path
-        } else {
-            placed = placed_path(item, &body.path)?;
-            &placed
-        };
-        // A whole ellipse is two spans, and neither bounds the other.
-        let own = |k: &CurveRef| if path.ellipse().is_some() { k.item == key.item } else { k == key };
-        let boundaries = boundaries(curves, &own, explicit)?;
-        let span = body.index(key.span).ok_or("picked span is missing")?;
-        let paths = match self {
-            Self::Trim => trim_path(path, span, near, boundaries)?,
-            Self::Extend => vec![Piece {
-                path: extend_path(path, span, near, boundaries)?,
-                sources: (0..body.count()).map(Source::Span).collect(),
-            }],
-        };
-        Ok(Change { id: key.item.clone(), ink: cx.book.ink(item), scale: body.scale, paths })
+        let path = if item.place.is_identity() { body.path.clone() } else { placed_path(item, &body.path)? };
+        let round = path.ellipse().is_some();
+        let mut paths = vec![Piece { path, sources: (0..body.count()).map(Source::Span).collect() }];
+        let mut cut = Err("pick a line");
+        for (n, (key, near)) in picks.iter().enumerate() {
+            // A whole ellipse is two spans, and neither bounds the other.
+            let own = |k: &CurveRef| if round { k.item == key.item } else { k == key };
+            let mut edges = boundaries(curves, &own, explicit)?;
+            let named = body.index(key.span).ok_or("picked span is missing")?;
+            // After a cut the picked place is on one of the pieces, or gone with what was cut off.
+            let Some((at, span)) = (if n == 0 { Some((0, named)) } else { on_piece(&paths, *near) }) else { continue };
+            if drawn_on && let Some(picked) = curves.curve(key) {
+                edges = edges.iter().map(|c| cut::drawn_on(c, &picked, TOL)).collect();
+            }
+            match self.cut(&paths[at], span, *near, edges) {
+                Ok(pieces) => {
+                    paths.splice(at..=at, pieces);
+                    cut = Ok(());
+                }
+                Err(why) => cut = cut.or(Err(why)),
+            }
+        }
+        cut.map(|()| Change { id: id.clone(), ink: cx.book.ink(item), scale: body.scale, paths })
     }
+
+    /// What is left of a piece, each span by what it was of the path that was there first.
+    fn cut(self, of: &Piece, span: usize, near: Point2, edges: Vec<Curve>) -> Result<Vec<Piece>, &'static str> {
+        let mut pieces = match self {
+            Self::Trim => trim_path(&of.path, span, near, edges)?,
+            Self::Extend => {
+                let path = extend_path(&of.path, span, near, edges)?;
+                vec![Piece { path, sources: (0..of.sources.len()).map(Source::Span).collect() }]
+            }
+        };
+        for source in pieces.iter_mut().flat_map(|p| &mut p.sources) {
+            *source = source.kept().map_or(Source::New, |i| of.sources[i]);
+        }
+        Ok(pieces)
+    }
+}
+
+/// The piece and its span that a point lies on.
+fn on_piece(pieces: &[Piece], at: Point2) -> Option<(usize, usize)> {
+    let spans =
+        pieces.iter().enumerate().flat_map(|(n, p)| p.path.curves().iter().enumerate().map(move |(i, c)| (n, i, c)));
+    let near = |c: &Curve| c.nearest(at).is_some_and(|(_, p)| p.distance(at) <= TOL.mm());
+    spans.filter(|(.., c)| near(c)).map(|(n, i, _)| (n, i)).next()
 }
 
 pub(crate) fn placed_path(item: &Item, path: &Path) -> Result<Path, &'static str> {
@@ -313,7 +354,7 @@ fn reason(fault: Fault) -> &'static str {
     match fault {
         Fault::InvalidPick => "pick nearer the intended end or interval",
         Fault::PickAtCut => "pick to one side of the boundary",
-        Fault::NoBoundary => "no usable boundary in the picked direction or interval",
+        Fault::NoBoundary => "no usable boundary in the picked direction or interval: Tab takes lines as if drawn on",
         Fault::Overlap => "the picked span and a boundary overlap",
         Fault::NoEnd => "a smooth curve ends where it ends; only a line, an arc or an ellipse goes on",
         Fault::Refused(r) => refusal(r),
@@ -342,13 +383,51 @@ pub(crate) fn nearest(curves: &Curves, near: Point2, aperture: f64) -> Result<&C
     Ok(key)
 }
 
-impl Steps for Operation {
+/// Trim or Extend in hand; Shift is the other one for as long as it is down.
+struct Hands {
+    of: Operation,
+    shift: bool,
+    drawn_on: bool,
+}
+
+impl Hands {
+    fn of(of: Operation) -> Self {
+        Self { of, shift: false, drawn_on: false }
+    }
+
+    fn now(&self) -> Operation {
+        match (self.of, self.shift) {
+            (Operation::Trim, false) | (Operation::Extend, true) => Operation::Trim,
+            _ => Operation::Extend,
+        }
+    }
+}
+
+/// What a line from one place to another crosses, in that order.
+fn crossed(from: Point2, to: Point2, curves: &Curves) -> Vec<(CurveRef, Point2)> {
+    let Ok(line) = Seg::new(from, to, TOL).map(Curve::from) else { return Vec::new() };
+    let mut all: Vec<(f64, usize, Point2)> = Vec::new();
+    for (i, c) in curves.iter() {
+        all.extend(hits(&line, c, TOL).into_iter().filter_map(|h| match h {
+            Hit::Cross { at, t1, .. } => Some((t1, i, at)),
+            _ => None,
+        }));
+    }
+    sorted::sort_by(&mut all, |a, b| a.0.total_cmp(&b.0));
+    all.into_iter().filter_map(|(_, i, at)| Some((curves.key(i)?.clone(), at))).collect()
+}
+
+impl Steps for Hands {
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Curve
     }
 
+    fn shifted(&mut self, down: bool) {
+        self.shift = down;
+    }
+
     fn step(&mut self, Found { at, curve, curves, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        match curve.and_then(|key| self.change(cx, &curves, &key, at, None)) {
+        match curve.and_then(|key| self.now().change(cx, &curves, &[(key, at)], None, self.drawn_on)) {
             Ok(change) if take => Outcome::commit(change.edits(cx)),
             Ok(change) => change.preview(),
             Err(message) if take => Outcome::refusal(message),
@@ -356,14 +435,64 @@ impl Steps for Operation {
         }
     }
 
+    /// A drag cuts all that it crosses, each where it is crossed. One that crosses nothing picks at its end.
+    fn drag(&mut self, from: Point2, to: Point2, take: bool, cx: &mut Cx) -> Option<Outcome> {
+        let curves = crate::call::curves(cx);
+        let crossed = crossed(from, to, &curves);
+        let mut ids: Vec<ItemId> = Vec::new();
+        for (key, _) in &crossed {
+            if !ids.contains(&key.item) {
+                ids.push(key.item.clone());
+            }
+        }
+        if ids.is_empty() {
+            return None;
+        }
+        let said = cx.free(&mut ids);
+        let (mut changes, mut why) = (Vec::new(), None);
+        for id in ids {
+            let picks: Vec<_> = crossed.iter().filter(|(key, _)| key.item == id).cloned().collect();
+            match self.now().change(cx, &curves, &picks, None, self.drawn_on) {
+                Ok(change) => changes.push(change),
+                Err(fault) => why = why.or(Some(fault)),
+            }
+        }
+        if take {
+            return Some(match why.filter(|_| changes.is_empty()) {
+                Some(why) => Outcome::refusal(why),
+                None => Outcome { said, ..Outcome::commit(changes.into_iter().flat_map(|c| c.edits(cx)).collect()) },
+            });
+        }
+        let mut shown = Draft { parts: Vec::new(), hidden: Vec::new() };
+        for change in changes {
+            shown.hidden.push(change.id.clone());
+            shown.parts.extend(change.parts());
+        }
+        shown.parts.extend(Path::new(from, &[Span::Line { to }], TOL).ok().map(|line| drawn(cx, line)));
+        Some(Outcome::draft(shown))
+    }
+
+    fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
+        if *act != Act::Cycle {
+            return Heard::Not;
+        }
+        self.drawn_on = !self.drawn_on;
+        Heard::Again
+    }
+
+    fn status(&self) -> Status {
+        Status { choice: Some([usize::from(self.drawn_on), 2]), ..Status::default() }
+    }
+
     fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {
         unused(&items, "every line here is an edge to cut at or to reach, selected or not")
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        Talk::new(match self {
-            Operation::Trim => "Pick the portion to remove",
-            Operation::Extend => "Pick near the end to extend",
-        })
+        let talk = Talk::new(match self.of {
+            Operation::Trim => "Pick the part to remove, or drag across several · Shift extends",
+            Operation::Extend => "Pick near the end to extend, or drag across several · Shift trims",
+        });
+        talk.is(&["drawn_on"], "To lines drawn on", self.drawn_on)
     }
 }

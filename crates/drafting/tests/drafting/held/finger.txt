@@ -18,8 +18,10 @@ rectangle 0: c816f f3c85 8fe2e 39fc9 af956 73550 47896
 rectangle 1: c55b9 b2484 6c3da a45c5 eec27 a7b54 4b1f1
 polygon 0: b9bf6 0a4f9 201c8 7b0f9 08ee1 edae3 f959c
 polygon 1: a8531 6107b 5f3f8 a93b3 7f1b7 76d35 f959c
-trim 0: f510b b7050 9704f 2afd8 498c3 716b6 b4a9d
-extend 0: 0f1fc 36209 d2918 8160d d5bd8 d5bd8 1701f
+trim 0: bd3a4 27e92 25ae1 7cde4 8988d 0f1cc 6c84e
+trim 1: b25e1 93617 9b26f 130a2 e2bb2 553f1 3e0b9
+extend 0: d4c2d 07125 f6c87 e0d26 b0638 01b35 39cfb
+extend 1: 0c172 d5482 9e16c 6d70d c3d3e 8461a 39cfb
 break 0: 1048a 90561 84e23 03371 8dc10 03371 b4a9d
 break 1: 0722e 50853 bac8e ee3fa bb455 4cc38 f4545
 equal_parts 0: 657ba 470c5 4779a 16ba8 60975 f2286 98a17
