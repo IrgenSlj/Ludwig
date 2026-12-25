@@ -42,13 +42,13 @@ const call = (id, args) => {
   pad.commit(pad.call({ id, args }));
   send({ do: 'cancel' });
 };
+const middle = async (name) => {
+  for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+  const r = [...document.querySelectorAll('#layers .layer')].find((x) => x.ariaLabel === name).querySelector('.name').getBoundingClientRect();
+  return [r.left + 12, r.top + r.height / 2];
+};
 /** Drags the row of one onto the row of another with the mouse. */
 const drag = async (tab, from, to) => {
-  const middle = async (name) => {
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
-    const r = [...document.querySelectorAll('#layers .layer')].find((x) => x.ariaLabel === name).querySelector('.name').getBoundingClientRect();
-    return [r.left + 12, r.top + r.height / 2];
-  };
   const [a, b] = [await on(tab, middle, from), await on(tab, middle, to)];
   await tab.drag(a, b);
 };
@@ -122,9 +122,18 @@ try {
   await until(tab, states, (s) => s.join() === 'shown,shown,shown', 'layers: Show all');
   await drag(tab, 'Walls', 'Facade');
   await until(tab, list, (l) => l.list.every((x) => x.system === 'Facade'), 'layers: a third is put in');
+  // A busy computer runs a timer late: here every one that is due at once waits 300 ms.
+  await on(tab, () => {
+    const soon = window.setTimeout;
+    window.setTimeout = (run, ms, ...rest) => soon(run, ms || 300, ...rest);
+    window.timely = () => (window.setTimeout = soon);
+  });
   await drag(tab, 'Walls', 'No layer');
   await until(tab, list, (l) => l.list.map((x) => x.system ?? '').join() === ',Facade,Facade', 'layers: and taken out again');
-  await on(tab, row, 'Walls');
+  // The mouse's own press, as it comes right after a drag: the window lets the release of the drag pass, and only that.
+  await tab.click(...(await on(tab, middle, 'Walls')));
+  await until(tab, shown, (s) => s.some((t) => t.startsWith('*Walls')), 'layers: a press right after a drag counts');
+  await on(tab, () => window.timely());
   await on(tab, press, 'Hide all other');
   await until(tab, states, (s) => s.join() === 'shown,hidden,hidden', 'layers: only this');
   await on(tab, press, 'Hide all other');

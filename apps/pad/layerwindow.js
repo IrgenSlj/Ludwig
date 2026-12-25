@@ -305,7 +305,8 @@ export class LayerWindow {
     rows.addEventListener('touchmove', (e) => this.drag?.ready && e.preventDefault(), { passive: false });
     addEventListener('pointerup', () => this.drag && this.drop(this.drag.moves));
     addEventListener('pointercancel', () => this.drag && this.drop(false));
-    // The press that ends a drag is none on the name under it.
+    // The press that ends a drag is none on the name under it; the next one is a press of its own, however soon it comes.
+    addEventListener('pointerdown', () => (this.landed = false), true);
     addEventListener('click', (e) => this.landed && ((this.landed = false), e.stopPropagation(), e.preventDefault()), true);
     addEventListener('keydown', (e) => e.key === 'Escape' && this.drag?.moves && (e.stopPropagation(), this.drop(false)), true);
   }
