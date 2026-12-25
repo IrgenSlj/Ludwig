@@ -1,7 +1,7 @@
 // The building's grid (V228): laid once, it is on every plan and once in 3D, and its one layer hides it in both.
 
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { on, post, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -9,12 +9,30 @@ const call = (id, args) => {
   const { pad } = window.pad;
   pad.commit(pad.call({ id, args }));
 };
+const hint = () => document.querySelector('#hint span').textContent;
 /** How many pieces of loose lines 3D draws. */
 const lines = () => {
   const { solids } = window.pad;
   return solids.figures(false)?.length / 16;
 };
-/** How many px in the middle of the picture, where no button lies, are dark as lines are. */
+/** The point of the screen, a few px beside the one that sees this place of the ground. */
+const ground = ([x, y]) => {
+  const { x: module, eye, json } = window.pad.solids;
+  const { left, top, width, height } = eye.el.getBoundingClientRect();
+  module.solid_look(eye.n);
+  let best = [Infinity];
+  for (let v = 100; v < height - 100; v += 3) {
+    for (let u = 100; u < width - 100; u += 3) {
+      const { through, eye: to } = json.call(window.pad.solids, module.solid_sight(u, v, 6)) ?? {};
+      if (!to || to[2] <= 0) continue;
+      const far = through[2] / to[2];
+      const off = Math.hypot(through[0] - to[0] * far - x, through[1] - to[1] * far - y);
+      if (off < best[0]) best = [off, left + u + 3, top + v];
+    }
+  }
+  return best.slice(1);
+};
+/** How many px in the middle of the picture, where no button lies, are not paper: thin lines are drawn paler on one computer than on another. */
 const inked = async (tab, name) => {
   await wait(300);
   const shot = await tab.shot();
@@ -25,7 +43,7 @@ const inked = async (tab, name) => {
     flat.drawImage(image, 0, 0);
     const { data } = flat.getImageData(image.width / 3, image.height / 4, image.width / 2, image.height / 2);
     let n = 0;
-    for (let i = 0; i < data.length; i += 4) if (data[i] < 160) n += 1;
+    for (let i = 0; i < data.length; i += 4) if (data[i] < 215) n += 1;
     return n;
   }, shot);
 };
@@ -47,6 +65,22 @@ try {
   // The lines run on behind all else there is.
   const space = await inked(tab, 'space');
   check(space > 1000, `grid: and as far as they run: ${space} px`);
+  // A post held by one crossing and put down by the next, each clicked a few px beside, goes one step to the bit.
+  await on(tab, call, 'rectangle', { corners: [[1000, 1000], [1400, 1400]] });
+  await on(tab, () => {
+    const { pad, send } = window.pad;
+    const outline = JSON.parse(pad.book()).sheets.find((s) => s.items.length).items[0].meta.id;
+    send({ do: 'row', id: 'extrude', sheet: pad.chrome().sheet, args: { outline, depth: 3000, name: 'Post' } });
+  });
+  await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'grid: a post stands beside it');
+  await on(tab, send, { do: 'run', id: 'move' });
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+  await tab.click(...(await until(tab, post, Boolean, 'grid: the post is in sight', 0)));
+  await until(tab, hint, (t) => t.startsWith('1 picked'), 'grid: the post is picked');
+  await tab.key('Enter');
+  for (const at of [[0, 5000], [6000, 5000]]) await tab.click(...(await on(tab, ground, at)));
+  const stands = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.items.length).items[0].body.start.join();
+  await until(tab, stands, (at) => at === '7000,1000', 'grid: a click in 3D lands on a crossing');
   await on(tab, call, 'layer', { layer: 'Grid', hidden: true });
   await until(tab, lines, (n) => n === 0, 'grid: its layer hides it in 3D');
   await on(tab, send, { do: 'mode', mode: 'design' });

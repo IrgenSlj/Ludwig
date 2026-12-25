@@ -223,7 +223,8 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
 - **what a part is:** describe (its name, number, kind, material, layer, level and properties, of all its places or of one) and level (a named height;
   a part stands on the one under its foot until another is said). By hand they are the panel beside a picked part.
 - **site and building:** site, setback, envelope, floors, and the grid (V228): one for the building, 1 2 3 across and A B C up, laid by its steps
-  (`steps_across`: `3x6000 4500`); a line changed, added, held or removed by its name. By call so far; it is not drawn yet.
+  (`steps_across`: `3x6000 4500`); a line changed, added, held or removed by its name. By hand (`GR`): click the
+  corner, then point right or up and type each step, or click where a line goes; Times makes several at once. Clicks of every tool land on its lines and crossings.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
 - **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
 

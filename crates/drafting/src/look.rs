@@ -4,6 +4,7 @@
 
 use crate::refs::{CurveRef, Curves, Ref, TOL};
 use crate::tool::{picked, snapped};
+use ludwig_book::grid::shown;
 use ludwig_book::model::{Body, Dimension, ItemId, Number, Sheet, SheetId};
 use ludwig_book::placed::{self, Onto};
 use ludwig_plane::snap::{Kind, Snap};
@@ -132,7 +133,11 @@ impl Look {
             return None;
         }
         let last = last.map(|p| self.there(p));
-        snapped(&self.curves, self.there(at), self.aperture(cx), last, &[])
+        let (at, reach) = (self.there(at), self.aperture(cx));
+        let view = self.seen.as_ref().and_then(|s| cx.active()?.item(&s.id));
+        let view = view.and_then(|i| if let Body::View(view) = &i.body { Some(view) } else { None });
+        let lines = self.sheet(cx).map_or_else(Vec::new, |s| shown::near(cx.book, s, view, at, reach));
+        snapped(&self.curves, at, reach, last, &lines)
     }
 
     fn saw(&self, at: Point2, hit: Option<&Snap<usize>>, cx: &Cx, last: Option<Point2>) {

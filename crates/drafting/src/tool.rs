@@ -16,6 +16,7 @@ use crate::refs::{self, Curves, Ref, TOL};
 use crate::touch::{Touch, then};
 use crate::{CONTROLS, call, fields};
 use ludwig_book::edit::Edit;
+use ludwig_book::grid::shown;
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, ItemId};
 use ludwig_book::paint;
@@ -100,11 +101,13 @@ struct Live {
     tangent_ends: Vec<u32>,
 }
 
-/// Snap against the current sheet, the optional construction origin and a tool's temporary curves. A typed place is
+/// Snap against the current sheet, the optional construction origin, the building's grid and a tool's temporary curves. A typed place is
 /// where it was typed.
 pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
     let curves = crate::call::curves(cx);
-    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, own) };
+    let lines = cx.active().map_or_else(Vec::new, |s| shown::near(cx.book, s, None, at, cx.aperture()));
+    let own = [own, &lines].concat();
+    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, &own) };
     cx.aim.saw(last, cx.hold(last, picked(at, &curves, hit.as_ref()).0));
     (curves, hit)
 }

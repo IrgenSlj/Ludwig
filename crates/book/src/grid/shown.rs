@@ -7,7 +7,7 @@ use super::{GridDef, GridLine, Row};
 use crate::beside::Made;
 use crate::frame::{AXIS_TOL, Frame};
 use crate::layer::{Layered, Own};
-use crate::model::{Anchor, Body, Book, Item, Meta, Note, Path, Sheet, SheetKind};
+use crate::model::{Anchor, Body, Book, Item, Meta, Note, Path, Sheet, SheetKind, View};
 use crate::nib;
 use crate::pen::{Dash, Size};
 use crate::placed::{self, PAPER};
@@ -15,7 +15,7 @@ use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::angle;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Dir2;
-use ludwig_plane::curve::Circle;
+use ludwig_plane::curve::{Circle, Curve, Seg};
 use ludwig_plane::{letter, path};
 
 /// The layer the grid has its look from, and is hidden with.
@@ -30,30 +30,77 @@ const HEIGHT: f64 = 3.5;
 const ALONE: f64 = 10_000.0;
 
 /// What the figure draws of the grid, its circles sized for 1:`n`, or for the scale the figure is drawn for. A line across has
-/// its name over it, one up to its left. A plan draws all lines; what stands draws those it sees end on, as high as what is
-/// drawn there.
+/// its name over it, one up to its left.
 pub(crate) fn items(book: &Book, figure: &Sheet, n: Option<f64>) -> Vec<Item> {
+    let runs = runs(book, figure);
+    if runs.is_empty() {
+        return Vec::new();
+    }
+    let n = n.unwrap_or_else(|| nib::nib(book, figure, PAPER * crate::scale::USUAL) / PAPER);
+    drawn(book, &runs, n)
+}
+
+/// The lines of the grid within `reach` of a point of the figure, for a click to land on: as curves that end far from there, so
+/// that only where they cross something is a place of its own. None that is hidden, or left out of the `view` it is seen through.
+pub fn near(book: &Book, figure: &Sheet, view: Option<&View>, at: Point2, reach: f64) -> Vec<Curve> {
+    if let Some(layer) = book.layer_named(LAYER, None)
+        && (layer.def.hidden || view.is_some_and(|v| v.without.contains(&layer.id())))
+    {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for Run { from, to, .. } in runs(book, figure) {
+        let Some(way) = Dir2::new(to - from) else { continue };
+        let along = (at - from).dot(way.vec());
+        if (from + way.vec() * along).distance(at) > reach || along < -reach || along > from.distance(to) + reach {
+            continue;
+        }
+        if let Ok(line) = Seg::new(from - way.vec() * FAR, to + way.vec() * (2.0 * FAR), Tol::RESOLUTION) {
+            out.push(line.into());
+        }
+    }
+    out
+}
+
+/// How much longer than drawn a line is for a click, in mm in the model.
+const FAR: f64 = 1e6;
+
+/// A line of the grid where a figure shows it, from the last line it crosses at its plain end to that at the one with its name.
+struct Run<'a> {
+    line: &'a GridLine,
+    from: Point2,
+    to: Point2,
+}
+
+/// A plan has all lines; what stands has those it sees end on, as high as what is drawn there.
+fn runs<'a>(book: &'a Book, figure: &Sheet) -> Vec<Run<'a>> {
     let Some(grid) = book.live_grid() else { return Vec::new() };
     let Anchor::View { frame: frame @ Frame::Plane { u, v, .. }, .. } = &figure.head.anchor else { return Vec::new() };
     if placed::is_block(figure) || figure.head.kind == SheetKind::Trace {
         return Vec::new();
     }
-    let n = n.unwrap_or_else(|| nib::nib(book, figure, PAPER * crate::scale::USUAL) / PAPER);
-    let out = u.cross(*v);
-    if out.x.abs() <= AXIS_TOL && out.y.abs() <= AXIS_TOL {
-        return plan(book, &grid.def, frame, n);
+    if frame.is_plan() {
+        return plan(&grid.def, frame);
     }
     let Some(drawn) = placed::content(book, figure) else { return Vec::new() };
-    let mut lines = Lines::new(book, n);
+    let (out, mut runs) = (u.cross(*v), Vec::new());
     for row in [Row::Across, Row::Up] {
         if grid.def.way(row).cross(out).length() > AXIS_TOL {
             continue;
         }
         for line in grid.def.row(row) {
             if let Some(at) = frame.from_world(grid.def.at(row, line.place, 0.0)) {
-                lines.add(line, Point2::new(at.x, drawn.min.y), Point2::new(at.x, drawn.max.y));
+                runs.push(Run { line, from: Point2::new(at.x, drawn.min.y), to: Point2::new(at.x, drawn.max.y) });
             }
         }
+    }
+    runs
+}
+
+fn drawn(book: &Book, runs: &[Run], n: f64) -> Vec<Item> {
+    let mut lines = Lines::new(book, n);
+    for run in runs {
+        lines.add(run.line, run.from, run.to);
     }
     lines.made.out
 }
@@ -61,7 +108,7 @@ pub(crate) fn items(book: &Book, figure: &Sheet, n: Option<f64>) -> Vec<Item> {
 /// All of the grid on the ground, for the usual scale.
 pub(crate) fn ground(book: &Book) -> Vec<Item> {
     let Some(grid) = book.live_grid() else { return Vec::new() };
-    plan(book, &grid.def, &Frame::plan(Point3::default()), crate::scale::USUAL)
+    drawn(book, &plan(&grid.def, &Frame::plan(Point3::default())), crate::scale::USUAL)
 }
 
 /// What a mark that shows the grid is as new as: the grid and its layer.
@@ -70,8 +117,8 @@ pub(crate) fn metas(book: &Book) -> [Option<&Meta>; 2] {
     [grid.map(|g| &g.meta), grid.and_then(|_| book.layer_named(LAYER, None)).map(|l| &l.meta)]
 }
 
-fn plan(book: &Book, def: &GridDef, frame: &Frame, n: f64) -> Vec<Item> {
-    let mut lines = Lines::new(book, n);
+fn plan<'a>(def: &'a GridDef, frame: &Frame) -> Vec<Run<'a>> {
+    let mut runs = Vec::new();
     for (row, other) in [(Row::Across, Row::Up), (Row::Up, Row::Across)] {
         let (mut from, mut to) = match def.row(other) {
             [] => (0.0, ALONE),
@@ -84,11 +131,11 @@ fn plan(book: &Book, def: &GridDef, frame: &Frame, n: f64) -> Vec<Item> {
         for line in def.row(row) {
             let ends = [from, to].map(|along| frame.from_world(def.at(row, line.place, along)));
             if let [Some(from), Some(to)] = ends {
-                lines.add(line, from, to);
+                runs.push(Run { line, from, to });
             }
         }
     }
-    lines.made.out
+    runs
 }
 
 impl GridDef {
@@ -101,6 +148,17 @@ impl GridDef {
             Row::Across => Vec3::new(-sin, cos, 0.0),
             Row::Up => Vec3::new(cos, sin, 0.0),
         }
+    }
+
+    /// How far across and how far up from the corner a point lies.
+    pub fn places(&self, p: Point3) -> [f64; 2] {
+        let off = p - Point3::new(self.corner.x, self.corner.y, p.z);
+        [off.dot(self.way(Row::Up)), off.dot(self.way(Row::Across))]
+    }
+
+    /// Its lines on a plan, for what is not kept yet.
+    pub fn on(&self, frame: &Frame) -> Vec<[Point2; 2]> {
+        plan(self, frame).into_iter().map(|run| [run.from, run.to]).collect()
     }
 
     /// The point on the ground so far `along` the line that stands at `place` in the row.

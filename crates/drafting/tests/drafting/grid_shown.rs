@@ -1,7 +1,7 @@
 //! The building's grid where it is drawn (A3, V228): on every plan, on what stands square to its lines, in 3D and in the file.
 
-use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::{Rig, path};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
@@ -9,7 +9,7 @@ use ludwig_book::grid::shown::LAYER;
 use ludwig_book::hit::{Bounds, Shape};
 use ludwig_book::model::{Anchor, Body, Item, ItemId, Place, SheetKind, View};
 use ludwig_book::placed;
-use ludwig_book::{Point3, beside, dxf, figures, json};
+use ludwig_book::{Point2, Point3, beside, dxf, figures, json};
 use ludwig_sketchbook::pad::Request;
 
 fn call(r: &mut Rig, row: &str, args: &str) {
@@ -172,4 +172,62 @@ fn a_name_is_in_the_middle_of_its_circle_and_a_long_one_fits() {
         assert!(off.length() < 0.35 * 50.0, "{n}: {off:?}");
         assert!(text.min.x > round.min.x && text.max.x < round.max.x, "{n}: {text:?} in {round:?}");
     }
+}
+
+/// Draws a line on the empty plan by two clicks, each some px off its place, and says where it runs.
+fn line(r: &mut Rig, ends: [[f64; 2]; 2]) -> [[f64; 2]; 2] {
+    r.cmd(r#"{"do":"select","sheet":"sill"}"#);
+    r.cmd(r#"{"do":"run","id":"line"}"#);
+    for [x, y] in ends {
+        r.pick(Point2::new(x, y));
+    }
+    r.cmd(r#"{"do":"finish"}"#);
+    let sheet = r.pad.book().sheet(&sid("sill")).unwrap();
+    let curve = path(sheet.live().last().unwrap()).curves()[0];
+    [curve.at(0.0), curve.at(1.0)].map(|p| [p.x, p.y])
+}
+
+#[test]
+fn a_click_lands_on_a_crossing_and_on_a_line_of_the_grid() {
+    let mut r = rig();
+    call(&mut r, "grid", r#"{"steps_across":"400","steps_up":"300"}"#);
+    assert_eq!(line(&mut r, [[0.0, 0.0], [400.0, 300.0]]), [[0.0, 0.0], [400.0, 300.0]]);
+    // On a line: its own x to the bit, the other as clicked.
+    let [_, on] = line(&mut r, [[0.0, 0.0], [400.0, 130.0]]);
+    assert!(on[0] == 400.0 && (on[1] - 130.0).abs() < 60.0, "{on:?}");
+    // Past the ends of what is drawn there is nothing.
+    let [_, past] = line(&mut r, [[0.0, 0.0], [400.0, 3000.0]]);
+    assert!(past[0] != 400.0, "{past:?}");
+    let mut r = rig();
+    call(&mut r, "grid", r#"{"steps_across":"400","steps_up":"300"}"#);
+    call(&mut r, "layer", r#"{"layer":"Grid","hidden":true}"#);
+    let [_, hidden] = line(&mut r, [[10.0, 200.0], [400.0, 130.0]]);
+    assert!(hidden[0] != 400.0, "what is hidden takes no click: {hidden:?}");
+}
+
+#[test]
+fn a_dimension_on_a_page_reads_from_one_line_of_the_grid_to_the_next() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Sheet 1"}"#);
+    let page = r.pad.active_sheet().clone();
+    let view = View::whole(sid("sill"), 100.0);
+    let place = Place::translate(ludwig_book::Vec2::new(100.0, 100.0));
+    let pen = r.pad.style().pen;
+    let id = ItemId("view".into());
+    commit(
+        &mut r,
+        vec![
+            Edit::Add { sheet: page.clone(), id: id.clone(), pen, layer: None, body: Body::View(view) },
+            Edit::Place { sheet: page.clone(), id, place },
+        ],
+    );
+    r.cmd(r#"{"do":"run","id":"dimension"}"#);
+    // Lines 1 and 2 where A crosses them, 60 mm apart on paper, then where the dimension stands.
+    for [x, y] in [[100.0, 100.0], [160.0, 100.0], [130.0, 80.0]] {
+        r.pick(Point2::new(x, y));
+    }
+    let sheet = r.pad.book().sheet(&page).unwrap();
+    let said = sheet.live().find_map(|i| if let Body::Dimension(d) = &i.body { Some(d.text.clone()) } else { None });
+    assert_eq!(said.as_deref(), Some("6000"));
 }

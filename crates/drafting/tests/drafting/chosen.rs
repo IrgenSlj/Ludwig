@@ -85,7 +85,7 @@ const TOWER: [Point2; 2] = [Point2::new(2300.0, 700.0), Point2::new(3200.0, -200
 /// What draws something new, or only shows or moves the page: it has no use for what is selected, and nothing to say of it.
 const DRAWS: &str = "line construction_line circle arc ellipse smooth_curve rectangle polygon polyline cut_paper scissors \
     screen_print laser neon leds typewriter dimension leader level_mark text place_view part_list place_block section \
-    elevation floor_plan bar free pan pencil pen ink brush marker eraser circle_eraser window_eraser compass sticky edit_paper";
+    elevation floor_plan grid bar free pan pencil pen ink brush marker eraser circle_eraser window_eraser compass sticky edit_paper";
 
 #[test]
 fn every_command_works_on_what_was_selected_or_says_why_not() {

@@ -159,6 +159,12 @@ impl GridDef {
         ludwig_math::sorted::sort_by(lines, |a, b| a.place.total_cmp(&b.place));
     }
 
+    /// The same, by the first name that is free.
+    pub fn add_next(&mut self, row: Row, place: f64) {
+        let name = self.free(row, self.row(row).len(), &[]);
+        self.add(row, &name, place);
+    }
+
     pub fn remove(&mut self, key: u32) {
         self.across.retain(|l| l.key != key);
         self.up.retain(|l| l.key != key);

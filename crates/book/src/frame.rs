@@ -39,6 +39,14 @@ impl Frame {
         Frame::Plane { origin, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 1.0, 0.0) }
     }
 
+    /// Whether it looks straight down or up: a plan.
+    pub fn is_plan(&self) -> bool {
+        matches!(self, Frame::Plane { u, v, .. } if {
+            let out = u.cross(*v);
+            out.x.abs() <= AXIS_TOL && out.y.abs() <= AXIS_TOL
+        })
+    }
+
     /// Whether the axes are unit and square and every number is finite.
     pub fn check(&self) -> Result<(), &'static str> {
         let unit = |a: Vec3| a.is_finite() && (a.length() - 1.0).abs() <= AXIS_TOL;

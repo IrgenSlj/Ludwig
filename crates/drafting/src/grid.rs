@@ -1,4 +1,6 @@
-//! The building's grid by call (A3, V228): laid by its steps, then changed line by line.
+//! The building's grid (A3, V228): laid by its steps, then changed line by line, by call or by hand.
+
+mod hand;
 
 use crate::Command;
 use crate::fields;
@@ -48,7 +50,7 @@ const HELD: Field = (
 
 pub(crate) const COMMAND: Command = Command::new(
     "Lays the building's grid of named lines, or changes it.",
-    Entry::program(&ludwig::GRID, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#)),
+    Entry::tool(&ludwig::GRID, hand::tool, Call::new(call, r#"{"steps_across":"3x6000 4500","steps_up":"2x5000"}"#)),
     &[ACROSS, UP, CORNER, TURNED, LINE, ROW, STANDS, HELD, fields::RENAME, fields::REMOVE],
 );
 
@@ -125,8 +127,13 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     Ok(match grid {
         Some(grid) => set(grid, def),
-        None => layer(cx).into_iter().chain([Edit::AddGrid { id: cx.ids.grid(cx.book), def }]).collect(),
+        None => first(cx, def),
     })
+}
+
+/// The building's first grid.
+fn first(cx: &mut Cx, def: GridDef) -> Vec<Edit> {
+    layer(cx).into_iter().chain([Edit::AddGrid { id: cx.ids.grid(cx.book), def }]).collect()
 }
 
 /// The one layer the grid is hidden with; none when it is there.

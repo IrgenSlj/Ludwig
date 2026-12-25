@@ -54,3 +54,18 @@ export const until = async (tab, f, is, what, ...args) => {
   check(is(got), `${what}: ${JSON.stringify(got)}`);
   return got;
 };
+
+/** A point of the screen where the post of this place is under the pointer. */
+export const post = (place) => {
+  const { solids } = window.pad;
+  if (!solids.x || !solids.eye) return null;
+  const { left, top, width, height } = solids.eye.el.getBoundingClientRect();
+  solids.x.solid_look(solids.eye.n);
+  for (let y = 10; y < height; y += 6) {
+    for (let x = 10; x < width; x += 6) {
+      const under = solids.json(solids.x.solid_pick(x, y));
+      if (under?.name === 'Post' && under.place === place) return [left + x, top + y];
+    }
+  }
+  return null;
+};
