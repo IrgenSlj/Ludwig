@@ -162,6 +162,27 @@ fn a_point_of_the_screen_gives_its_line_of_sight_and_the_corner_near_it() {
     assert!(there["away"].as_f64().unwrap() > 1000.0, "{there}");
 }
 
+/// The page keeps how a view stands before it moves it on, and goes back by the same way (V238).
+#[test]
+fn a_view_goes_back_to_how_it_stood() {
+    let (mut host, _) = opened();
+    let (keep, back) = (Move::of(9, 0.0, 0.0, 0.0).unwrap(), Move::of(10, 0.0, 0.0, 0.0).unwrap());
+    let mut stood = Vec::new();
+    for turn in [30.0, 60.0] {
+        stood.push(host.stand());
+        host.turn(keep);
+        host.turn(keep);
+        host.turn(Move::of(7, turn, 0.0, 0.0).unwrap());
+    }
+    while let Some(was) = stood.pop() {
+        host.turn(back);
+        assert_eq!(host.stand(), was);
+    }
+    let first = host.stand();
+    host.turn(back);
+    assert_eq!(host.stand(), first, "there is none before the first");
+}
+
 #[test]
 fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let (mut host, _) = opened();
@@ -225,7 +246,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_ne!(host.looks(), was, "turned by degrees, as typed");
     host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
     assert_eq!(host.looks(), was, "and back");
-    assert_eq!(Move::of(9, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(11, 0.0, 0.0, 0.0), None);
 }
 
 /// Four views of a split window: each is moved on its own, over one set of solids.

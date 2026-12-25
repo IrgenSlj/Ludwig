@@ -382,7 +382,7 @@ fn l_is_the_locks_only_while_a_place_is_asked_for_and_the_hint_names_it() {
     assert_ne!(l(&r), Some("lock_axis"), "things are asked for");
     take(&mut r, 1);
     assert_eq!(l(&r), Some("lock_axis"));
-    assert!(wants(&r).ends_with("L holds it upright"), "{}", wants(&r));
+    assert!(wants(&r).ends_with("H level · V upright"), "{}", wants(&r));
     typed(&mut r, "l");
     assert!(wants(&r).contains("upright only"), "{}", wants(&r));
     corner(&mut r, [4000.0, 0.0, 0.0]);

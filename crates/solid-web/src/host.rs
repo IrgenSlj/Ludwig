@@ -4,6 +4,7 @@
 use ludwig_book::Point2;
 use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
+use ludwig_book::eye::Stand;
 use ludwig_book::facts::Fact;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Out, ToJson};
@@ -33,6 +34,8 @@ pub struct Host {
 #[derive(Clone)]
 struct Sight {
     view: View,
+    /// How it stood before, the last at the end.
+    before: Vec<Stand>,
     dress: Dress,
     /// The colours of elements, and what each place of each part is painted with: found once for a book and a dress.
     key: Vec<(Said, Colour)>,
@@ -41,7 +44,13 @@ struct Sight {
 
 impl Sight {
     fn new() -> Self {
-        Self { view: View::new(1.0, 1.0), dress: Dress::default(), key: Vec::new(), tones: Vec::new() }
+        Self {
+            view: View::new(1.0, 1.0),
+            before: Vec::new(),
+            dress: Dress::default(),
+            key: Vec::new(),
+            tones: Vec::new(),
+        }
     }
 
     fn paint(&mut self, book: &Book, solids: &Solids) {
@@ -100,6 +109,10 @@ pub enum Move {
         right: f64,
         up: f64,
     },
+    /// Keeps how the view stands, for the next.
+    Keep,
+    /// Back to how it stood when it was last kept.
+    Back,
 }
 
 impl Move {
@@ -117,6 +130,8 @@ impl Move {
             6 => Move::Kept(nth(a)?),
             7 => Move::Turn { right: a, up: b },
             8 => Move::Part(nth(a)?),
+            9 => Move::Keep,
+            10 => Move::Back,
             _ => return None,
         })
     }
@@ -215,7 +230,7 @@ impl Host {
     }
 
     pub fn turn(&mut self, by: Move) {
-        let (Sight { view, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
+        let (Sight { view, before, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy, parts),
             Move::Turn { right, up } => view.turned(right, up, parts),
@@ -225,6 +240,19 @@ impl Host {
             Move::Fit => view.fit(parts),
             Move::Part(i) => view.fit(parts.get(i..=i).unwrap_or(parts)),
             Move::Stand(at) => view.stand(at, parts),
+            Move::Keep => {
+                let now = view.kept();
+                if before.last() != Some(&now) {
+                    before.push(now);
+                }
+                // So many are kept.
+                before.drain(..before.len().saturating_sub(30));
+            }
+            Move::Back => {
+                if let Some(was) = before.pop() {
+                    view.look_from(&was);
+                }
+            }
             Move::Kept(i) => {
                 let kept = self.book.live_eyes().nth(i).map(|eye| eye.def.clone());
                 if let Some(eye) = kept {

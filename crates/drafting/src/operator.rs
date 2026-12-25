@@ -432,7 +432,7 @@ impl Steps for Transform {
                 }
                 None => Heard::Not,
             },
-            Act::Close if self.closes() => {
+            Act::Close if self.spins() => {
                 self.other = !self.other;
                 Heard::Again
             }
@@ -494,11 +494,11 @@ impl Steps for Transform {
     }
 
     fn closes(&self) -> bool {
-        self.spins()
+        self.spins() || self.op == Operation::Copy
     }
 
     fn stays(&self) -> bool {
-        self.op == Operation::Copy && self.base.is_some()
+        self.spins() || self.op == Operation::Copy && self.base.is_some()
     }
 
     fn refers(&self) -> bool {
@@ -540,7 +540,7 @@ impl Steps for Transform {
         }
         if self.op == Operation::Copy {
             let count = self.count.unwrap_or(1);
-            talk = talk.number(&["copies"], "Copies", Number::count(Some(f64::from(count)), 1).or_pointer());
+            talk = talk.number(&["copies"], "Copies", Number::count(Some(f64::from(count)), 1));
         }
         if self.solid() && (!self.parts.is_empty() || !solids::of(at.book, at.sheet, &self.items).is_empty()) {
             return talk.way(
@@ -564,7 +564,9 @@ impl Transform {
         match self.op {
             Operation::Move | Operation::Copy => {
                 let to = match self.op {
-                    Operation::Copy => "Pick where that point of a copy goes, then of the next · Enter is done",
+                    Operation::Copy => {
+                        "Pick where that point of a copy goes, or type how far, then the next · C copies in a row · Enter is done"
+                    }
                     _ => "Pick where that point goes · Esc cancels",
                 };
                 says(true, "Pick a point to hold it by, or drag it from there", to, to)

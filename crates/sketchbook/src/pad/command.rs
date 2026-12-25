@@ -404,7 +404,9 @@ impl Pad {
     /// Carries out one command.
     pub fn command(&mut self, cmd: Command) -> Result<Effects, PadError> {
         let hand = cmd.is_hand();
+        let whole = matches!(cmd, Command::Run { .. } | Command::Typed { .. });
         self.exec(cmd)?;
+        self.note_view(whole);
         if hand {
             self.hand_on();
         }
@@ -494,6 +496,7 @@ impl Pad {
                 if let Some(b) = Fitted::again(self.fitted, &self.view) {
                     self.fit(b);
                 }
+                self.stands_anew();
             }
             Command::Zoom { k } => {
                 if !(k.is_finite() && k > 0.0) {

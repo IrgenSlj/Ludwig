@@ -39,6 +39,7 @@ const zooms = (ludwig) => [
     ['select', 'Selection (Z S)', 'zoom_selection'],
     ['rectangle', 'Window (Z W)', 'zoom_window'],
     ['home', 'Home (Z H)', 'zoom_home'],
+    ['undo', 'Previous (Z P)', 'zoom_previous'],
   ] : [
     ['fit', 'Show selection or all', 'zoom_selection'],
     ['home', 'Home framing', null],

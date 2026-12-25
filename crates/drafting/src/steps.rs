@@ -334,7 +334,7 @@ impl Tool for Hand {
     }
 
     fn stays(&self) -> bool {
-        self.steps.closes() || self.steps.stays()
+        self.steps.stays()
     }
 
     fn abort(&mut self) -> Outcome {

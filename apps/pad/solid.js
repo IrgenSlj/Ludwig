@@ -165,6 +165,7 @@ export class Solids {
         at < 0 ? fit() : this.move(MOVE.PART, at);
       },
       zoom_home: () => (this.names.includes(HOME) ? this.go(this.eye, HOME) : fit()),
+      zoom_previous: () => this.move(MOVE.BACK),
       orbit: (right = CORNER, up = 0) => this.move(MOVE.TURN, right, up),
     };
     this.x = null; // the module's exports, once it was needed
@@ -425,6 +426,7 @@ export class Solids {
 
   /** Looks from somewhere else in this view: a place's number, or the name of a kept view. */
   go(v, at) {
+    if (v.by === this.x && this.x) this.view(v, MOVE.KEEP);
     delete v.kept;
     delete v.place;
     v[typeof at === 'string' ? 'kept' : 'place'] = at;
@@ -452,6 +454,11 @@ export class Solids {
   move(...by) {
     const v = this.eye;
     if (!this.x || !v) return;
+    // One that stood a moment, or that a command leaves, is a view to come back to (`pad/been.rs`).
+    const now = performance.now();
+    const whole = [MOVE.FIT, MOVE.PART, MOVE.TURN].includes(by[0]);
+    if (by[0] !== MOVE.BACK && (whole || now - (this.moved ?? 0) > 500)) this.view(v, MOVE.KEEP);
+    this.moved = now;
     this.view(v, ...by);
     // Turned, a front is a front no more; and a kept view that was moved is not the kept one.
     const turned = (by[0] === MOVE.ORBIT || by[0] === MOVE.TURN) && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;

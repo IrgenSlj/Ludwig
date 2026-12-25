@@ -1,6 +1,6 @@
-//! Zoom as a command (V190): Z waits for a letter, A for all of the sheet, S for what is selected, H for home, or for a window
-//! drawn by hand, from corner to corner or by two clicks. Only the view moves: the tool in hand rests meanwhile, and a line in
-//! progress goes on after it.
+//! Zoom as a command (V190): Z waits for a letter, A for all of the sheet, S for what is selected, H for home, P for the view
+//! before (V238), or for a window drawn by hand, from corner to corner or by two clicks. Only the view moves: the tool in
+//! hand rests meanwhile, and a line in progress goes on after it.
 
 use super::Pad;
 use super::life::Instant;
@@ -18,13 +18,14 @@ pub(super) static WAYS: &[(&str, Instant)] = if LUDWIG {
         ("selection", (&s::ZOOM_SELECTION, Some(|p, _| p.show_all()))),
         ("window", (&s::ZOOM_WINDOW, Some(|p, _| p.zoom_waits()))),
         ("home", (&s::ZOOM_HOME, Some(|p, _| p.open_view()))),
+        ("previous", (&s::ZOOM_PREVIOUS, Some(|p, _| p.view_before()))),
     ]
 } else {
     &[]
 };
 
 /// What it says while it waits.
-pub(super) const WANTS: &str = "Draw a window, or A all · S selection · H home";
+pub(super) const WANTS: &str = "Draw a window, or A all · S selection · H home · P previous";
 
 /// It waits: the first corner of the window, on the sheet, once there is one.
 #[derive(Clone, Copy, Debug, Default)]

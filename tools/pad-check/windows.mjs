@@ -146,6 +146,10 @@ try {
   await until(tab, () => [window.pad.solids.waits, document.querySelectorAll('.eye .frame').length].join(), (s) => s === 'false,0', 'windows: and is gone then');
   await z('h');
   await until(tab, looks, ([a, b]) => a === fitted && a !== near && b === other, 'windows: Z H goes home');
+  await z('p');
+  await until(tab, looks, ([a, b]) => a === near && b === other, 'windows: Z P goes back to the view before');
+  await z('h');
+  await until(tab, looks, ([a]) => a === fitted, 'windows: and home again');
   await z();
   await tab.key('Escape');
   await until(tab, held, (s) => !s, 'windows: Escape lets a 3D view go');

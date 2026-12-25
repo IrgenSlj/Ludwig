@@ -37,6 +37,7 @@ macro_rules! cx {
 
 mod agent;
 mod answer;
+mod been;
 mod by_layer;
 mod call;
 mod choose;
@@ -226,6 +227,8 @@ pub struct Pad {
     fitted: Option<zoom::Fitted>,
     /// Zoom waits for what to show.
     zooming: Option<zooming::Zooming>,
+    /// The views before this one.
+    been: been::Been,
     /// A layer command waits for what tells its layer.
     asking: Option<by_layer::Asking>,
     /// Whether the properties window is open.
@@ -316,6 +319,7 @@ impl Pad {
             room: Vec2::ZERO,
             fitted: None,
             zooming: None,
+            been: Default::default(),
             asking: None,
             properties: false,
             choosing: Default::default(),
@@ -433,6 +437,7 @@ impl Pad {
     }
 
     fn finish_call(&mut self) -> Effects {
+        self.note_view(false);
         self.sync_desk();
         self.show_proposal();
         self.show_faint();
@@ -616,10 +621,17 @@ impl Pad {
         out
     }
 
-    /// C: the line in progress runs back to its first point and ends.
+    /// C: the line in progress runs back to its first point and ends. Of Copy it asks how many.
     fn close(&mut self) {
         if !self.tool.closes() {
             return self.refuse("no line is being drawn to close".into());
+        }
+        if catalogue::LUDWIG
+            && let Some(count) = self.talk().settings.iter().find(|s| s.name == "Copies")
+        {
+            self.line.asks = Some(count.name);
+            self.changed.chrome = true;
+            return;
         }
         self.act(&Act::Close);
     }

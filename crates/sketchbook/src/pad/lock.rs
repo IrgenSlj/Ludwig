@@ -1,7 +1,7 @@
 //! L holds the next place to one line from the place before it (V219): upright first, for a thing in a model mostly goes up, then
-//! along the figure's x and its y, and free again. What is near still says how far along that line it is, and a number typed
-//! goes along it, from no place at all where the command holds its things already. With it, whose a letter is while a command
-//! asks: P, L and R are the command's own then, whatever they start at rest.
+//! along the figure's x and its y, and free again. H and V say which at once (V243): level, or upright. What is near still says how
+//! far along that line it is, and a number typed goes along it, from no place at all where the command holds its things already. With it, whose a letter is while a command
+//! asks: P, L, H, V, R and C are the command's own then, whatever they start at rest.
 
 use super::Pad;
 use super::life::Instant;
@@ -12,9 +12,17 @@ use crate::{Point2, Vec2};
 use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{CommandSpec, REST};
 
-/// L and R, beside the pad's own instants.
-pub(super) static LOCK: &[Instant] =
-    if LUDWIG { &[(&l::LOCK_AXIS, Some(|p, _| p.lock_next())), (&l::REFERENCE, Some(|p, _| p.refer()))] } else { &[] };
+/// L, H, V and R, beside the pad's own instants.
+pub(super) static LOCK: &[Instant] = if LUDWIG {
+    &[
+        (&l::LOCK_AXIS, Some(|p, _| p.lock(Axis::after))),
+        (&l::HORIZONTAL, Some(|p, _| p.lock(Axis::level))),
+        (&l::VERTICAL, Some(|p, _| p.lock(Axis::upright))),
+        (&l::REFERENCE, Some(|p, _| p.refer())),
+    ]
+} else {
+    &[]
+};
 
 /// What the next place is held to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,6 +53,20 @@ impl Axis {
         }
     }
 
+    /// What H holds it to after `now`.
+    fn level(now: Option<Self>, in_3d: bool) -> Option<Self> {
+        match now {
+            Some(Axis::X) if in_3d => Some(Axis::Y),
+            Some(Axis::X | Axis::Y) => None,
+            _ => Some(Axis::X),
+        }
+    }
+
+    /// What V holds it to after `now`.
+    fn upright(now: Option<Self>, _in_3d: bool) -> Option<Self> {
+        (now != Some(Axis::Up)).then_some(Axis::Up)
+    }
+
     fn said(self) -> &'static str {
         match self {
             Axis::Up => "upright only",
@@ -60,11 +82,11 @@ impl Pad {
         LUDWIG && !self.gathering && self.works() && self.life.current() != REST && self.tool.locks()
     }
 
-    fn lock_next(&mut self) {
+    fn lock(&mut self, next: fn(Option<Axis>, bool) -> Option<Axis>) {
         if !self.locks() {
-            return self.refuse("L holds the next place of Move, Copy or Bar to one line".into());
+            return self.refuse("L, H and V hold the next place of Move, Copy or Bar to one line".into());
         }
-        self.places.axis = Axis::after(self.places.axis, !self.profile().on_drawing());
+        self.places.axis = next(self.places.axis, !self.profile().on_drawing());
         self.changed.chrome = true;
     }
 
@@ -85,7 +107,7 @@ impl Pad {
     pub(super) fn owns(&self, row: &CommandSpec) -> bool {
         match row {
             row if *row == l::PREVIOUS => self.gathering,
-            row if *row == l::LOCK_AXIS => self.locks(),
+            row if [&l::LOCK_AXIS, &l::HORIZONTAL, &l::VERTICAL].contains(&row) => self.locks(),
             row if *row == l::REFERENCE => self.refers(),
             _ => self.tool.closes(),
         }
@@ -94,15 +116,15 @@ impl Pad {
     /// The row that the command in hand has for what was typed, before any command of that name.
     pub(super) fn own_word(&self, text: &str) -> Option<&'static CommandSpec> {
         let word = plain(text);
-        let mut rows = [&l::PREVIOUS, &l::LOCK_AXIS, &l::REFERENCE].into_iter();
+        let mut rows = [&l::PREVIOUS, &l::LOCK_AXIS, &l::REFERENCE, &l::HORIZONTAL, &l::VERTICAL].into_iter();
         rows.find(|row| LUDWIG && !word.is_empty() && self.owns(row) && plain(row.name).starts_with(&word))
     }
 
-    /// The words of a command that asks for a place name L, and what the place is held to.
+    /// The words of a command that asks for a place name H and V, and what the place is held to.
     pub(super) fn offers_lock(&self, mut talk: Talk) -> Talk {
         if self.locks() {
             talk.wants = match self.places.axis {
-                None => format!("{} · L holds it upright", talk.wants),
+                None => format!("{} · H level · V upright", talk.wants),
                 Some(axis) => format!("{} · {} · L the next way", talk.wants, axis.said()),
             }
             .into();

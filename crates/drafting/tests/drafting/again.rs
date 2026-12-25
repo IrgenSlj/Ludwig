@@ -8,6 +8,7 @@ use ludwig_book::json;
 use ludwig_math::sorted::sort_by;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Request;
 
 fn p(x: f64, y: f64) -> Point2 {
@@ -25,6 +26,13 @@ fn rig(command: &str) -> Rig {
     r.cmd(&format!(r#"{{"do":"run","id":"{command}"}}"#));
     r.tap(p(5000.0, 5000.0));
     r
+}
+
+/// The pointer goes there, with nothing pressed.
+fn points(r: &mut Rig, to: Point2) {
+    r.t += 700.0;
+    let at = r.pad.viewport().to_screen(to);
+    r.ev(Phase::Move, at);
 }
 
 /// The middles of the lines round there, in tenths of a metre.
@@ -64,6 +72,41 @@ fn copies_typed_make_a_row_and_the_next_pick_makes_one_again() {
     r.cmd(r#"{"do":"undo"}"#);
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(lines(&r), [(55, 50)], "a row is one step");
+}
+
+/// The first number after the point is how far (V243): to where the pointer is, or along what H and V hold it to. C asks how many.
+#[test]
+fn a_number_is_how_far_a_copy_goes_and_letters_are_the_rest() {
+    let mut r = rig("copy");
+    points(&mut r, p(5000.0, 9000.0));
+    typed(&mut r, "3000");
+    assert_eq!(lines(&r), [(55, 50), (55, 80)]);
+    said(&mut r, "h");
+    points(&mut r, p(9000.0, 9000.0));
+    typed(&mut r, "2000");
+    assert_eq!(lines(&r), [(55, 50), (55, 80), (75, 50)], "level, whatever the pointer says of up");
+    said(&mut r, "v");
+    assert!(talk(&r).wants.contains("upright only"), "{}", talk(&r).wants);
+    assert_eq!(said(&mut r, "c"), "", "it asks how many");
+    assert_eq!(said(&mut r, "2"), "Copies 2");
+    typed(&mut r, "1000");
+    assert_eq!(lines(&r), [(55, 50), (55, 60), (55, 70), (55, 80), (75, 50)]);
+}
+
+/// The same with the command line closed: the keys are the letters.
+#[test]
+fn the_letters_of_copy_are_keys_while_it_asks_for_a_place() {
+    let mut r = rig("copy");
+    r.cmd(r#"{"do":"line","open":false}"#);
+    let of = |r: &Rig, letter: &str| r.pad.chrome().keys.iter().find(|k| k.chord == letter).map(|k| k.id);
+    assert_eq!(["h", "v", "c"].map(|l| of(&r, l)), [Some("horizontal"), Some("vertical"), Some("close")]);
+    r.cmd(r#"{"do":"run","id":"close","key":"c"}"#);
+    typed(&mut r, "3");
+    r.cmd(r#"{"do":"run","id":"vertical","key":"v"}"#);
+    typed(&mut r, "1000");
+    assert_eq!(lines(&r).len(), 4);
+    r.cmd(r#"{"do":"run","id":"select"}"#);
+    assert_eq!([of(&r, "v"), of(&r, "c")], [Some("select"), Some("copy")], "at rest they are what they were");
 }
 
 #[test]

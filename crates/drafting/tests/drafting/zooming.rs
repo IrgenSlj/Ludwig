@@ -5,7 +5,7 @@ use crate::rig::framed::framed;
 use crate::rig::line::{answer, typed};
 use ludwig_book::view::Viewport;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::gesture::Phase;
+use ludwig_sketchbook::gesture::{Mods, Phase};
 use ludwig_sketchbook::pad::Pane;
 
 const ROOM: (f64, f64) = (800.0, 600.0);
@@ -171,6 +171,38 @@ fn the_same_is_typed_whole_or_in_two_words() {
     typed(&mut r, "line");
     assert_eq!(r.pad.chrome().current, "line");
     assert!(!r.pad.chrome().talk.wants.contains("window"));
+}
+
+/// P goes back to the view before, and again to the one before that (V238). A turn of the wheel is one view.
+#[test]
+fn p_goes_back_through_the_views_that_stood() {
+    let mut r = drawn(&[HOUSE, ANNEX]);
+    run(&mut r, "zoom_all");
+    let all = view(&r);
+    r.pick(Point2::new(14000.0, 3000.0));
+    run(&mut r, "zoom_selection");
+    let annex = view(&r);
+    r.t += 2000.0;
+    for _ in 0..5 {
+        r.t += 16.0;
+        r.pad.wheel(Point2::new(300.0, 200.0), Point2::new(0.0, -40.0), Mods::default(), r.t);
+    }
+    assert_ne!(view(&r), annex);
+    key(&mut r, "z");
+    key(&mut r, "p");
+    assert_eq!(view(&r), annex, "all of the wheel's turn at once");
+    typed(&mut r, "zp");
+    assert_eq!(view(&r), all);
+    // Another size of the window is no view of its own.
+    r.cmd(r#"{"do":"resize","width":700,"height":600}"#);
+    run(&mut r, "zoom_window");
+    typed(&mut r, "p");
+    let back = view(&r);
+    assert_eq!(back.at, Point2::new(350.0, 300.0));
+    for _ in 0..40 {
+        run(&mut r, "zoom_previous");
+    }
+    assert!(r.pad.chrome().notice.is_some_and(|n| n.text.contains("no view before")), "and says when there is none");
 }
 
 /// Two plans far apart open on one of them, the one with more in it; all is a letter away.

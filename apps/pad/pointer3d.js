@@ -5,7 +5,7 @@
 import { Frame } from './frame.js';
 
 /** The moves of the view, by the number the module takes (`Move::of`). */
-export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, PART: 8 };
+export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, PART: 8, KEEP: 9, BACK: 10 };
 /** Px a press may wander and still be a tap. */
 const TAP = 4;
 
