@@ -364,6 +364,10 @@ impl Pad {
                 self.line.say(false, kept);
                 return Ok(());
             }
+            if self.moves_lines() {
+                self.line.say(false, self.current().name);
+                return Ok(());
+            }
             let rested = self.life.current() == REST;
             if (rested || !self.works())
                 && let Some(last) = self.line.at_once

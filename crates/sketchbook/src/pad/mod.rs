@@ -566,6 +566,11 @@ impl Pad {
                 if !kept_off && self.blocked().is_none() {
                     let out = self.run(Some(&ev), Aim::default());
                     self.apply(out);
+                    if catalogue::LUDWIG
+                        && let (Some(from), Event::Move { p }) = (self.tool.drags(), ev)
+                    {
+                        self.drags_line(from, p);
+                    }
                 }
                 if matches!(ev, Event::End { .. } | Event::Cancel) {
                     self.let_go();
@@ -702,7 +707,8 @@ impl Pad {
         if anew {
             self.held = self.tool.held().cloned();
         }
-        if anew || status != self.status || words != self.words || takes != self.line.takes {
+        let slides = catalogue::LUDWIG && self.tool.grid_now().is_some();
+        if anew || slides || status != self.status || words != self.words || takes != self.line.takes {
             (self.status, self.words, self.line.takes) = (status, words, takes);
             self.changed.chrome = true;
         }

@@ -1,6 +1,7 @@
 //! Two-point motions on the active selection.
 
 use crate::Command;
+use crate::grid::slide;
 use crate::refs::{Fault, TOL};
 use crate::solids::{Carry, Taken};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
@@ -435,6 +436,7 @@ impl Steps for Transform {
                 }
                 None => Heard::Not,
             },
+            Act::Grid(grid, keys) if self.op == Operation::Move && !keys.is_empty() => slide::lines(grid, keys, cx),
             Act::Close if self.spins() => {
                 self.other = !self.other;
                 Heard::Again

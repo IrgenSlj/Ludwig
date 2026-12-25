@@ -52,6 +52,9 @@ pub fn sticky(s: Sticky) -> Colour {
 pub const SELECT: Rgba = Rgba(0x3266_c4ff);
 /// What lies under a line that is chosen, wider than the line, to set it off from the sheet.
 pub const CASING: Rgba = Rgba(0xfdfc_f8eb);
+/// What goes along with a line that is moved, and its edge.
+pub const PICKED_LIT: Rgba = Rgba(0xa9c2_f0ff);
+pub const PICKED_LINE: Rgba = Rgba(0x1d3f_86ff);
 
 /// How much of its ink a mark on a faded layer keeps, of 255: 30 %, on the drawing and on paper.
 const FAINT: u32 = 77;

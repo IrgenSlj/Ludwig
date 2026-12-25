@@ -5,6 +5,7 @@ pub(crate) mod explode;
 mod hand;
 mod leads;
 pub(crate) mod restore;
+pub(crate) mod slide;
 
 use crate::Command;
 use crate::fields;

@@ -32,6 +32,9 @@ pub static REST: Cmd = &shared::SELECT;
 pub enum Input {
     /// A command was picked: by key, rail, palette or the agent.
     Start(Cmd),
+    /// The operator goes on with what the hand began at rest, so there is nothing to keep first; nobody asked for it by name, and
+    /// Enter at rest still starts the one before it.
+    Lend(Cmd),
     /// The key of a command was tapped again. For the tool in hand it puts the tool down, for the aid that is out it
     /// takes it away; for anything else it is [`Input::Start`].
     Again(Cmd),
@@ -166,6 +169,10 @@ impl Lifecycle {
     pub fn step(&mut self, input: Input) -> Steps {
         match input {
             Input::Start(c) => self.start(c),
+            Input::Lend(c) => {
+                self.current = c;
+                Steps::one(Step::Begin(c))
+            }
             Input::Again(c) if c.life == Life::Tool && c == self.tool && c == self.current && c != REST => {
                 self.rest(Step::Keep)
             }

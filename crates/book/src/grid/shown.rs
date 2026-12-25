@@ -31,12 +31,12 @@ const ALONE: f64 = 10_000.0;
 /// What the figure draws of the grid, its circles sized for 1:`n`, or for the scale the figure is drawn for. A line across has
 /// its name over it, one up to its left.
 pub(crate) fn items(book: &Book, figure: &Sheet, n: Option<f64>) -> Vec<Item> {
-    sized(book, figure, runs(book, figure), n, true)
+    sized(book, figure, runs(book, figure, None), n, true)
 }
 
 /// The same without the names, for a screen.
 pub(crate) fn nameless(book: &Book, figure: &Sheet) -> Vec<Item> {
-    sized(book, figure, runs(book, figure), None, false)
+    sized(book, figure, runs(book, figure, None), None, false)
 }
 
 /// A line of the grid as a figure shows it, up to the end where its name stands: a screen draws the name there.
@@ -59,11 +59,16 @@ impl ToJson for End {
 
 /// The lines that the figure shows, as long as they are drawn; none while they are hidden.
 pub fn ends(book: &Book, figure: &Sheet) -> Vec<End> {
+    ends_with(book, figure, None)
+}
+
+/// The same with one grid as it is `now`, while a hand moves its lines.
+pub fn ends_with(book: &Book, figure: &Sheet, now: Option<&Grid>) -> Vec<End> {
     let mut out = Vec::new();
     if book.layer_named(LAYER, None).is_some_and(|l| l.def.hidden) {
         return out;
     }
-    let runs = runs(book, figure);
+    let runs = runs(book, figure, now);
     if runs.is_empty() {
         return out;
     }
@@ -84,7 +89,7 @@ fn past(from: Point2, to: Point2, far: f64) -> Option<(Point2, Point2)> {
 
 /// What the figure draws of one grid, for the scale it is drawn for.
 pub fn of(book: &Book, figure: &Sheet, grid: &GridId) -> Vec<Item> {
-    let mut runs = runs(book, figure);
+    let mut runs = runs(book, figure, None);
     runs.retain(|run| run.of.meta.id == grid.0);
     sized(book, figure, runs, None, true)
 }
@@ -147,7 +152,7 @@ struct Run<'a> {
 }
 
 /// A plan has all lines; what stands has those it sees end on, as high as what is drawn there.
-fn runs<'a>(book: &'a Book, figure: &Sheet) -> Vec<Run<'a>> {
+fn runs<'a>(book: &'a Book, figure: &Sheet, now: Option<&'a Grid>) -> Vec<Run<'a>> {
     if book.live_grid().is_none() {
         return Vec::new();
     }
@@ -156,11 +161,11 @@ fn runs<'a>(book: &'a Book, figure: &Sheet) -> Vec<Run<'a>> {
         return Vec::new();
     }
     if frame.is_plan() {
-        return plans(book, frame);
+        return plans(book, frame, now);
     }
     let Some(drawn) = placed::content(book, figure) else { return Vec::new() };
     let (out, mut runs) = (u.cross(*v), Vec::new());
-    for (of, row) in book.live_grids().flat_map(|g| [(g, Row::Across), (g, Row::Up)]) {
+    for (of, row) in grids(book, now).flat_map(|g| [(g, Row::Across), (g, Row::Up)]) {
         if of.def.way(row).cross(out).length() > AXIS_TOL {
             continue;
         }
@@ -188,7 +193,7 @@ fn drawn(book: &Book, runs: &[Run], n: f64, named: bool) -> Vec<Item> {
 
 /// All of the grids on the ground, for the usual scale.
 pub(crate) fn ground(book: &Book) -> Vec<Item> {
-    drawn(book, &plans(book, &Frame::plan(Point3::default())), crate::scale::USUAL, true)
+    drawn(book, &plans(book, &Frame::plan(Point3::default()), None), crate::scale::USUAL, true)
 }
 
 /// What a mark that shows the grids is as new as: each of them, and their layer.
@@ -197,9 +202,14 @@ pub(crate) fn metas(book: &Book) -> impl Iterator<Item = &Meta> {
     book.live_grids().map(|g| &g.meta).chain(layer.map(|l| &l.meta))
 }
 
-fn plans<'a>(book: &'a Book, frame: &Frame) -> Vec<Run<'a>> {
+/// The grids of the book, one of them as it is `now`.
+fn grids<'a>(book: &'a Book, now: Option<&'a Grid>) -> impl Iterator<Item = &'a Grid> {
+    book.live_grids().map(move |grid| now.filter(|now| now.meta.id == grid.meta.id).unwrap_or(grid))
+}
+
+fn plans<'a>(book: &'a Book, frame: &Frame, now: Option<&'a Grid>) -> Vec<Run<'a>> {
     let mut runs = Vec::new();
-    for of in book.live_grids() {
+    for of in grids(book, now) {
         runs.extend(plan(&of.def, frame).into_iter().map(|(line, from, to)| Run { of, line, from, to }));
     }
     runs

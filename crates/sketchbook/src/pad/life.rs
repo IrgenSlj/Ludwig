@@ -10,8 +10,11 @@ use super::group::{back, front};
 use super::lock::LOCK;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
+use crate::gesture::Point;
 use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
-use crate::tool::{Act, Outcome, Tool};
+use crate::tool::{Act, Aim, Event, Outcome, Tool};
+use ludwig_book::Point2;
+use ludwig_book::grid::GridId;
 use ludwig_book::model::{ItemId, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
@@ -258,6 +261,7 @@ impl Pad {
         if self.layer_goes()
             || self.go_on()
             || !self.works()
+            || self.moves_lines()
             || self.life.current() == REST && !self.tool.busy() && self.again()
         {
             return;
@@ -343,7 +347,7 @@ impl Pad {
     pub(super) fn carry(&mut self, steps: Steps, entry: Option<&'static Entry>, key: &str) -> Result<(), PadError> {
         // Taken before the tool in hand is put down: putting it down may let its selection go.
         let mut handed = self.tool.selection();
-        let mut grid = if LUDWIG { self.status.grid.clone() } else { None };
+        let mut grid = self.of_grid();
         for step in steps {
             match step {
                 Step::Keep => self.put_down(),
@@ -356,9 +360,7 @@ impl Pad {
                         self.beneath = None;
                         self.swap(e, tool, std::mem::take(&mut handed));
                         self.recall();
-                        if let Some(grid) = grid.take() {
-                            self.act(&Act::Grid(grid));
-                        }
+                        self.gives_grid(grid.take());
                     }
                 }
                 Step::Lay(cmd) | Step::Show(cmd) => {
@@ -382,12 +384,13 @@ impl Pad {
                         .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
                     if let Some((e, op)) = e.and_then(|e| Some((e, e.make()?))) {
                         let was = self.entry;
-                        let under = self.begin(e, op, std::mem::take(&mut handed));
+                        let line =
+                            LUDWIG && grid.as_ref().is_some_and(|(_, lines)| !lines.is_empty()) && cmd == &l::MOVE;
+                        let handed = std::mem::take(&mut handed);
+                        let under = if line { self.swap(e, op, handed) } else { self.begin(e, op, handed) };
                         self.recall();
                         self.beneath.get_or_insert((was, under));
-                        if let Some(grid) = grid.take() {
-                            self.act(&Act::Grid(grid));
-                        }
+                        self.gives_grid(grid.take());
                     }
                 }
             }
@@ -425,7 +428,44 @@ impl Pad {
         if let Some((entry, tool)) = self.beneath.take() {
             // The outlines of solids were never selected.
             let items = if self.holds_solids() { Vec::new() } else { self.tool.selection() };
+            let grid = self.of_grid();
             self.swap(entry, tool, items);
+            self.gives_grid(grid);
+        }
+    }
+
+    /// What is chosen of a grid, and the keys of its lines.
+    fn of_grid(&self) -> Option<(GridId, Vec<u32>)> {
+        let grid = if LUDWIG { self.status.grid.clone()? } else { return None };
+        Some((grid, self.status.grid_lines.clone()))
+    }
+
+    /// The tool in hand gets it. It may be what the tool works on, so nothing is asked of its selection first.
+    fn gives_grid(&mut self, of: Option<(GridId, Vec<u32>)>) {
+        if LUDWIG && let Some((grid, lines)) = of {
+            let out = self.tell(&Act::Grid(grid, lines));
+            self.apply(out);
+        }
+    }
+
+    /// Enter with lines of the grid chosen begins to move them; whether there were any.
+    pub(super) fn moves_lines(&mut self) -> bool {
+        let lines = LUDWIG && self.life.current() == REST && !self.status.grid_lines.is_empty();
+        if lines {
+            let steps = self.life.step(Input::Lend(&l::MOVE));
+            let _ = self.carry(steps, None, "");
+        }
+        lines
+    }
+
+    /// The line of the grid that is chosen follows the pointer, which pressed it at `from` and is at `to` now.
+    pub(super) fn drags_line(&mut self, from: Point2, to: Point) {
+        if !self.moves_lines() || self.life.current() == REST {
+            return; // it is locked
+        }
+        for ev in [Event::Begin { p: Point { at: from, ..to }, count: 1, latched: false }, Event::Move { p: to }] {
+            let out = self.run(Some(&ev), Aim::default());
+            self.apply(out);
         }
     }
 

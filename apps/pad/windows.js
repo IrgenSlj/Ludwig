@@ -46,8 +46,12 @@ export class Windows {
     // Before the press goes to the pad: a finger comes without having moved there.
     painter.canvas.addEventListener('pointerdown', (e) => {
       const r = painter.canvas.getBoundingClientRect();
-      this.onName([e.clientX - r.left, e.clientY - r.top]);
+      const at = [e.clientX - r.left, e.clientY - r.top];
+      if (e.button) return void this.onName(at);
+      this.over(at);
+      this.press(this.painter.names?.over ?? []);
     }, true);
+    for (const end of ['pointerup', 'pointercancel']) painter.canvas.addEventListener(end, (e) => (this.press([]), e.pointerType === 'touch' && this.lit([])));
     painter.canvas.addEventListener('pointerleave', () => this.lit([]));
     this.s = null; // the pad's last chrome
     this.now = null; // the set-up in sight, once the book is there
@@ -146,6 +150,15 @@ export class Windows {
     return name;
   }
 
+  /** The names of these lines are pressed, until they are let go. */
+  press(lines) {
+    const { names } = this.painter;
+    if (!names || lines.length + names.pressed.length === 0) return;
+    names.pressed = lines;
+    this.painter.again();
+    this.painter.frame();
+  }
+
   /** Has these lines of the grid stand out on the drawing. */
   lit(lines) {
     const { names } = this.painter;
@@ -163,8 +176,8 @@ export class Windows {
 
   /** The names on the lines of the grid that a part shows: of the drawing worked on, with -1, or of a pane. */
   named(painter, at, part) {
-    const names = (painter.names ??= new GridNames());
-    names.ends = part ? this.pad.gridEnds(at) : [];
+    const names = (painter.names ??= Object.assign(new GridNames(), { next: () => requestAnimationFrame(() => (painter.again(), painter.frame())) }));
+    Object.assign(names, part ? this.pad.gridEnds(at) : { ends: [], shift: null });
     painter.again();
     if (!names.ends.length) return;
     const { grid, grid_lines: lines = [] } = this.s.status;

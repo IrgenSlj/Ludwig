@@ -1,6 +1,6 @@
 // The names on the lines of the building's grid (DS6): one size at any zoom, always in sight, never on a key or on each other.
 
-import { laid } from '../../apps/pad/gridnames.js';
+import { laid, shifted } from '../../apps/pad/gridnames.js';
 import { check } from './common.mjs';
 import { on, ready, served, until, wait } from './page.mjs';
 
@@ -19,11 +19,27 @@ const four = [0, 5, 10, 15].map((x) => line(`${x}`, [500 + x, 700], [500 + x, 10
 is('three rows are all there are', laid(four, still, room).length, 3);
 is('a name steps on past a key', spots([up], still, room, [[480, 60, 520, 110]]), '1 500,155');
 
+is('the words on a line that is moved', shifted({ by: 1000, along: [2, 1, 0] }), '+1\u202f000 · 2 posts, 1 wall go along');
+is('the short ones', shifted({ by: 1000, along: [2, 1, 0] }, true), '+1\u202f000 · 2 posts, 1 wall');
+is('of one post', shifted({ by: -12_500, along: [1, 0, 0] }), '\u221212\u202f500 · 1 post goes along');
+is('of nothing', shifted({ by: 800, along: [0, 0, 0] }), '+800');
+is('of what is neither', shifted({ by: 0, along: [0, 0, 3] }), '0 · 3 things go along');
+
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
 /** Runs a call as the app does: a commit alone does not tell the page. */
 const call = (id, args) => window.pad.send({ do: 'row', id, sheet: window.pad.pad.chrome().sheet, args });
 const shown = () => window.pad.painter.names?.shown.map(({ name, at, held }) => ({ name, at, held })) ?? [];
+/** The names once they have stood still for 15 frames: one steps to another row as the keys around it come and go. */
+const rested = async () => {
+  const { names } = window.pad.painter;
+  for (let [still, was] = [0, '']; still < 15; still++) {
+    await new Promise(requestAnimationFrame);
+    const now = JSON.stringify(names.shown);
+    if (now !== was) [still, was] = [0, now];
+  }
+  return names.shown.map(({ name, at }) => ({ name, at }));
+};
 /** The names that lie on a key or leave the view. */
 const amiss = () => {
   const keys = [...document.querySelectorAll('button')].filter((b) => !b.closest('.panel') && b.getBoundingClientRect().width);
@@ -53,11 +69,12 @@ try {
   await looked(tab, 'on a wide screen', '1,2,3,A,B');
   // A line and its name answer the pointer, with their row in the window; a press on the name takes the line.
   await on(tab, send, { do: 'home' });
-  const two = (await until(tab, shown, (all) => all.length === 5, 'grid-names: all are back')).find((n) => n.name === '2').at;
+  await until(tab, shown, (all) => all.length === 5, 'grid-names: all are back');
   await tab.click(...(await on(tab, () => {
     const { left, top, width, height } = document.getElementById('grid-key').getBoundingClientRect();
     return [left + width / 2, top + height / 2];
   })));
+  const two = (await on(tab, rested)).find((n) => n.name === '2').at;
   const lit = () => [window.pad.painter.names.over, [...document.querySelectorAll('#grid .lit')]].map((all) => all.map((n) => n.name ?? n.dataset.lines.replace('\n', '+')).join()).join(' ');
   for (const [where, spot] of [['its name', two], ['the line', [two[0] + 4, 500]]]) {
     await tab.mouse('mouseMoved', ...spot);
@@ -79,6 +96,20 @@ try {
   await wait(600);
   await tab.click(...two);
   await until(tab, picked, (n) => n === 0, 'grid-names: and the next one the whole grid');
+  await on(tab, send, { do: 'cancel' });
+  // A drag from the line moves it, and its name with it; the drawing keeps the line where it was until it is let go.
+  const place = () => JSON.parse(window.pad.pad.book()).grids[0].across.map((l) => l.place).join();
+  const moving = () => [window.pad.painter.names.shift?.by ?? 0, window.pad.painter.names.shown.find((n) => n.name === '2').at[0]].map(Math.round);
+  const held = { button: 'left', buttons: 1, clickCount: 1 };
+  await tab.mouse('mouseMoved', two[0], 500);
+  await tab.mouse('mousePressed', two[0], 500, held);
+  for (const x of [30, 90]) await tab.mouse('mouseMoved', two[0] + x, 520, held);
+  const [by] = await until(tab, moving, ([far, x]) => far > 0 && Math.abs(x - two[0] - 90) < 3, 'grid-names: the name goes with the line that is dragged');
+  check((await on(tab, place)) === '0,7200,14400', 'grid-names: and nothing is kept before it is let go');
+  await tab.mouse('mouseReleased', two[0] + 90, 520, held);
+  await until(tab, place, (now) => now === `0,${7200 + by},14400`, 'grid-names: let go, the line stands there');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, place, (now) => now === '0,7200,14400', 'grid-names: and one undo has it back');
   await on(tab, send, { do: 'cancel' });
   await tab.handheld(390, 760);
   await until(tab, () => innerWidth, (w) => w === 390, 'grid-names: the page is as wide as a phone');

@@ -532,15 +532,17 @@ impl Bridge {
         self.put(text.as_bytes())
     }
 
-    /// Writes the lines of the grid as the drawing in hand shows them, or pane `i` ([`ludwig_book::grid::shown::ends`]); returns the length.
+    /// Writes the lines of the grid as the drawing in hand shows them, those on their way to another place where they are now, and how far that is ([`Shift`]), or pane `i` ([`ludwig_book::grid::shown::ends`]); returns the length.
     #[cfg(feature = "ludwig")]
     pub fn grid_ends(&mut self, i: Option<u32>) -> u32 {
         let pane = i.map(|i| self.pane(i));
         let sheet = pane.map_or_else(|| self.pad.active_sheet(), |i| self.panes[i].sheet());
         let book = self.pad.book();
-        let ends: Vec<_> = book.shown(sheet).flat_map(|s| ludwig_book::grid::shown::ends(book, s)).collect();
-        let text = json::to_string(&ends);
-        self.put(text.as_bytes())
+        let (now, shift) = self.pad.grid_now().unzip();
+        let ends: Vec<_> = book.shown(sheet).flat_map(|s| ludwig_book::grid::shown::ends_with(book, s, now)).collect();
+        let mut out = json::Out::default();
+        out.obj().field("ends", &ends).field("shift", &shift);
+        self.put(out.into_string().as_bytes())
     }
 
     /// Writes how much lies on each layer ([`Pad::held_by_layers`]); returns the length.

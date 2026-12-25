@@ -65,29 +65,42 @@ pub(super) fn moved(cx: &mut Cx, grid: &Grid, now: GridDef, alone: bool) -> Resu
     Ok(edits)
 }
 
-/// The outlines of what would go along, where it would stand on the plan in hand.
-pub(super) fn seen(cx: &Cx, was: &GridDef, now: &GridDef, plan: &Frame) -> Vec<[Point2; 2]> {
+/// A solid that goes along, from the place it has to where that would be.
+pub(super) struct Went<'a> {
+    pub part: &'a Part,
+    pub place: &'a PartPlace,
+    pub to: Frame,
+}
+
+/// What would go along.
+pub(super) fn went<'a>(cx: &Cx<'a>, was: &GridDef, now: &GridDef) -> Vec<Went<'a>> {
     let to = |part: &Part, place: &PartPlace| goes(cx.book, was, now, part, place);
     let mut all = Vec::new();
     for part in going(cx, &to, &|_| None).parts {
         let bound = part.def.places.iter().filter(|p| cx.book.bound(part, p));
-        for (place, to) in bound.filter_map(|p| Some((p, to(part, p)?))) {
-            all.extend(outline(cx, part, place, &to, plan));
-        }
+        let there = bound.filter_map(|place| Some(Went { part, place, to: to(part, place)? }));
+        all.extend(there.filter(|w| w.to != w.place.frame));
     }
     all
 }
 
+/// The outlines of what would go along, where it would stand on the plan in hand.
+pub(super) fn seen(cx: &Cx, was: &GridDef, now: &GridDef, plan: &Frame) -> Vec<[Point2; 2]> {
+    went(cx, was, now).iter().flat_map(|w| outline(cx, w.part, w.place, &w.to, plan)).collect()
+}
+
 /// The outline of a solid at one of its places as the plan in hand shows it, but standing at `to`, which is not turned.
 pub(super) fn outline(cx: &Cx, part: &Part, at: &PartPlace, to: &Frame, plan: &Frame) -> Vec<[Point2; 2]> {
+    let rings = rings(cx, part, at, to, plan);
+    rings.iter().flat_map(|ring| ring.windows(2).map(|side| [side[0], side[1]])).collect()
+}
+
+/// The same as closed rings.
+pub(super) fn rings(cx: &Cx, part: &Part, at: &PartPlace, to: &Frame, plan: &Frame) -> Vec<Vec<Point2>> {
     let on = |frame: &Frame| plan.from_world(frame.to_world(Point2::ORIGIN)?);
     let (Some(from), Some(to)) = (on(&at.frame), on(to)) else { return Vec::new() };
-    let mut sides = Vec::new();
-    for path in outlines(cx, (part, Some(at.id))) {
-        let ring = points(&path);
-        sides.extend(ring.windows(2).map(|side| [side[0] + (to - from), side[1] + (to - from)]));
-    }
-    sides
+    let paths = outlines(cx, (part, Some(at.id)));
+    paths.iter().map(|path| points(path).into_iter().map(|p| p + (to - from)).collect()).collect()
 }
 
 /// Where a solid's place goes when the grid that was becomes the one that is `now`; `None` where it stands on no line.

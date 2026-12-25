@@ -8,7 +8,7 @@ use crate::mark;
 use crate::refs::{CurveRef, Curves, Ref};
 use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
-use ludwig_book::grid::GridId;
+use ludwig_book::grid::{Grid, GridId};
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model;
 use ludwig_book::model::{Book, ItemId, PartId};
@@ -18,7 +18,7 @@ use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Shift, Status, Tool};
 
 /// What a step takes from under the pointer.
 pub(crate) enum Takes {
@@ -76,6 +76,8 @@ pub(crate) enum Heard {
     Again,
     /// It did what a pick does.
     Done(Outcome),
+    /// What it was given to work on is for these steps: they go on in its place.
+    Instead(Box<dyn Steps>, Outcome),
 }
 
 /// A tool as its steps. What every tool does alike is not here but in [`Hand`].
@@ -148,6 +150,11 @@ pub(crate) trait Steps {
 
     /// The solids in hand ([`Tool::solids`]).
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        None
+    }
+
+    /// The grid as it would be now ([`Tool::grid_now`]).
+    fn grid_now(&self) -> Option<(&Grid, &Shift)> {
         None
     }
 
@@ -304,6 +311,10 @@ impl Tool for Hand {
             Heard::Not => Outcome::default(),
             Heard::Again => self.again(cx),
             Heard::Done(out) => self.taken(out),
+            Heard::Instead(steps, out) => {
+                (self.steps, self.over) = (steps, None);
+                self.taken(out)
+            }
         }
     }
 
@@ -366,6 +377,10 @@ impl Tool for Hand {
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         self.steps.solids()
+    }
+
+    fn grid_now(&self) -> Option<(&Grid, &Shift)> {
+        self.steps.grid_now()
     }
 
     fn locks(&self) -> bool {

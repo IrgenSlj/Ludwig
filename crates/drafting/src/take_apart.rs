@@ -108,7 +108,7 @@ impl Steps for Apart {
     }
 
     fn heard(&mut self, act: &Act, _cx: &mut Cx) -> Heard {
-        let Act::Grid(id) = act else { return Heard::Not };
+        let Act::Grid(id, _) = act else { return Heard::Not };
         self.0 = Some(id.clone());
         Heard::Again
     }

@@ -270,7 +270,7 @@ export class Pad {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_grid(which))));
   }
 
-  /** The drafting module only: the lines of the grid that the drawing in hand shows, or that of the `pane`th from 0: each with where it ends. */
+  /** The drafting module only: the lines of the grid that the drawing in hand shows, or that of the `pane`th from 0: each with where it ends; `shift` is how far one that is being moved has gone, and what goes along. */
   gridEnds(pane = -1) {
     return JSON.parse(dec.decode(this.bytes(this.x.pad_grid_ends(pane + 1))));
   }

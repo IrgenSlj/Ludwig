@@ -9,7 +9,7 @@
 //! the tool: undo drops what no longer exists.
 //!
 //! A tap on a line of the building's grid takes that line, after the things that lie there, and the next tap there all of the
-//! grid (DS6). Shift adds a line or takes it away again.
+//! grid (DS6). Shift adds a line or takes it away again. A drag from a line moves it: the command Move takes over there.
 //!
 //! A command that works on things, started with none selected, first has them picked by this same tool ([`Select::for_command`]):
 //! each tap and each window adds, nothing moves, and Enter goes on.
@@ -17,7 +17,7 @@
 use super::catalogue::LUDWIG;
 use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, region, under, within};
-use crate::taps::NEAR_PX;
+use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
@@ -47,6 +47,8 @@ enum Grip {
     Window(Window),
     /// Drawing a freehand loop (Shift).
     Lasso(Vec<Point2>),
+    /// On a line of the grid, not yet moved: from there on the command that moves lines has it.
+    Line { from: Point2, of: OfGrid },
 }
 
 /// What there is to pick under one spot, topmost first, an item's group before it, and which the last tap there picked.
@@ -72,6 +74,8 @@ pub struct Select {
     /// The line whose name the pointer is on: what lies under the name is not picked.
     name: Option<OfGrid>,
     grip: Option<Grip>,
+    /// Where the drag of the chosen line began.
+    drags: Option<Point2>,
     stack: Option<Stack>,
     /// It picks for a command: what is picked adds up, and is not moved, changed or deleted.
     gathers: bool,
@@ -118,6 +122,11 @@ impl OfGrid {
         (all || !self.lines.is_empty()).then_some(self)
     }
 
+    /// Whether its lines are all among those of `all`.
+    fn in_all(&self, all: &Self) -> bool {
+        self.grid == all.grid && (all.lines.is_empty() || self.lines.iter().all(|key| all.lines.contains(key)))
+    }
+
     /// With the one line of `other` too, or without it where it was there. All of the lines are the grid.
     fn with(mut self, other: Self, book: &Book) -> Option<Self> {
         let grid = book.grid(&self.grid).filter(|_| self.grid == other.grid);
@@ -135,6 +144,14 @@ impl OfGrid {
             self.lines.clear();
         }
         Some(self)
+    }
+
+    /// The line after the last of them alone: the numbers, then the letters, then the numbers again.
+    fn next(&mut self, book: &Book) {
+        let Some(grid) = book.grid(&self.grid) else { return };
+        let all: Vec<u32> = grid.def.across.iter().chain(&grid.def.up).map(|l| l.key).collect();
+        let last = all.iter().rposition(|key| self.lines.contains(key));
+        self.lines = all.get(last.map_or(0, |i| (i + 1) % all.len())).copied().into_iter().collect();
     }
 
     /// Takes its lines away; what stands on them stays. All of a grid goes in its window: too much hangs on it for one key (V241).
@@ -189,6 +206,27 @@ impl Select {
         }
         let Some(sheet) = cx.active() else { return self.selected.clear() };
         self.selected.retain(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted));
+    }
+
+    /// What a drag from here moves of the grid, where nothing else lies there: the line, and with it the picked ones of its row where
+    /// it is one of them. A finger takes only a picked line: with it one also draws a window.
+    fn grasped(&self, p: Point2, cx: &Cx) -> Option<OfGrid> {
+        let sheet = cx.active().filter(|_| cx.layered)?;
+        let picked = |of: &OfGrid| self.grid.as_ref().is_some_and(|all| of.in_all(all));
+        let line = match &self.name {
+            Some(line) => Some(line.clone()),
+            None => shown::lines_at(cx.book, sheet, p, cx.reach()).into_iter().find_map(|end| {
+                let near = shown::lines_at(cx.book, sheet, p, NEAR_PX * cx.units_per_px).contains(&end);
+                Some(OfGrid { grid: end.grid, lines: vec![end.line.key] }).filter(|of| near || picked(of))
+            }),
+        }?;
+        let Some(all) = self.grid.as_ref().filter(|_| picked(&line)) else {
+            return Some(line).filter(|_| cx.pointer != Pointer::Touch);
+        };
+        let def = &cx.book.grid(&line.grid)?.def;
+        let row = if def.across.iter().any(|l| line.lines.contains(&l.key)) { &def.across } else { &def.up };
+        let with = |key: &u32| all.lines.contains(key) || line.lines.contains(key);
+        Some(OfGrid { lines: row.iter().map(|l| l.key).filter(with).collect(), ..line })
     }
 
     /// The selection outlined, and moved by `d` while it is dragged.
@@ -287,6 +325,11 @@ impl Select {
         }
     }
 
+    /// Whether the last tap was on things too, and not on the grid alone.
+    fn things_there(&self) -> bool {
+        self.stack.as_ref().is_some_and(|s| s.choices.iter().any(|ids| !ids.is_empty()))
+    }
+
     fn add(&mut self, ids: Vec<ItemId>) {
         for id in ids {
             if !self.selected.contains(&id) {
@@ -365,7 +408,11 @@ impl Tool for Select {
                 self.show(cx)
             }
             Event::Begin { p, .. } => {
-                self.grid = self.grid.take().filter(|_| LUDWIG && p.mods.shift);
+                let line = if LUDWIG && !p.mods.shift { self.grasped(p.at, cx) } else { None };
+                if LUDWIG {
+                    let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
+                    self.grid = self.grid.take().filter(stays);
+                }
                 // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
                 // still draws a window between lines; a tap picks from as far as it reaches.
                 let named = LUDWIG && self.name.is_some();
@@ -399,6 +446,7 @@ impl Tool for Select {
                             })
                         }
                         None if p.mods.shift => Some(Grip::Lasso(vec![p.at])),
+                        None if let Some(of) = line => Some(Grip::Line { from: p.at, of }),
                         None => Some(Grip::Window(Window { from: p.at, to: p.at })),
                     },
                 };
@@ -416,6 +464,11 @@ impl Tool for Select {
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),
                     Some(Grip::Window(w)) => w.to = p.at,
+                    Some(Grip::Line { from, .. }) if !LUDWIG || p.at.distance(*from) <= slop => {}
+                    Some(Grip::Line { from, of }) => {
+                        (self.drags, self.grid) = (Some(*from), Some(of.clone()));
+                        (self.selected, self.stack, self.grip) = (Vec::new(), None, None);
+                    }
                     None => return Outcome::default(),
                 }
                 self.show(cx)
@@ -435,6 +488,7 @@ impl Tool for Select {
                         self.selected.retain(|s| !added.contains(s));
                         self.tap(p.at, shift, cx);
                     }
+                    Some(Grip::Line { .. }) if LUDWIG => self.tap(p.at, shift, cx),
                     Some(Grip::Lasso(path)) => {
                         let ink = path.windows(2).map(|w| w[1].distance(w[0])).sum::<f64>();
                         if ink <= cx.pointer.slop_px() * cx.units_per_px {
@@ -451,7 +505,7 @@ impl Tool for Select {
                             self.pick(w.items(cx.book, sheet), shift, cx);
                         }
                     }
-                    None => {}
+                    Some(Grip::Line { .. }) | None => {}
                 }
                 self.before.extend(was.filter(|was| *was != self.selected));
                 self.show(cx)
@@ -485,6 +539,10 @@ impl Tool for Select {
         self.gathers() && !self.before.is_empty()
     }
 
+    fn drags(&self) -> Option<Point2> {
+        self.drags
+    }
+
     fn follow(&mut self, cx: &mut Cx) -> Option<Draft> {
         self.grip.is_none().then(|| self.draft(cx))
     }
@@ -497,8 +555,23 @@ impl Tool for Select {
                 self.name = on.clone().map(line).filter(|_| !self.gathers());
                 Outcome::default()
             }
-            Act::Part(..) | Act::Parts(_) | Act::Grid(_) | Act::Name(_) | Act::Dress(_) => Outcome::default(),
+            // Back from the command that moved them.
+            Act::Grid(grid, lines) if LUDWIG && !self.gathers() => {
+                self.grid = Some(OfGrid { grid: grid.clone(), lines: lines.clone() });
+                self.prune(cx);
+                self.show(cx)
+            }
+            Act::Part(..) | Act::Parts(_) | Act::Grid(..) | Act::Name(_) | Act::Dress(_) => Outcome::default(),
             Act::Delete if self.gathers() => Outcome::default(),
+            Act::Cycle
+                if LUDWIG
+                    && !self.things_there()
+                    && let Some(of) = &mut self.grid =>
+            {
+                of.next(cx.book);
+                self.stack = None;
+                self.show(cx)
+            }
             Act::Cycle => {
                 let Some(s) = &self.stack else { return Outcome::default() };
                 let at = s.at;
@@ -578,8 +651,7 @@ impl Tool for Select {
 
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
         self.selected = items;
-        self.grid = None;
-        self.stack = None;
+        (self.grid, self.stack, self.drags) = (None, None, None);
         self.prune(cx);
         Outcome::draft(self.draft(cx))
     }

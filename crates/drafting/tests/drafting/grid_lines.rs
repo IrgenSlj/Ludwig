@@ -151,3 +151,20 @@ fn the_pointer_is_told_which_line_a_click_would_take() {
     r.cmd(r#"{"do":"run","id":"line"}"#);
     assert_eq!(at(&mut r, 700.0, 250.0), Takes::Nothing, "a command that draws takes none");
 }
+
+#[test]
+fn tab_goes_from_line_to_line() {
+    let mut r = rig();
+    click(&mut r, 400.0, 250.0);
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        r.cmd(r#"{"do":"cycle"}"#);
+        seen.push(picked(&r));
+    }
+    assert_eq!(seen, ["3", "A", "B", "1", "2"], "the numbers, then the letters");
+    click(&mut r, 400.0, 250.0);
+    click(&mut r, 400.0, 250.0);
+    assert_eq!(picked(&r), "all");
+    r.cmd(r#"{"do":"cycle"}"#);
+    assert_eq!(picked(&r), "1", "from all of it to the first");
+}

@@ -247,7 +247,8 @@ impl Pad {
     /// Takes a number typed alone, for what it is to the tool in hand now.
     pub(super) fn lone(&mut self, n: f64) -> String {
         let no_place = self.no_place();
-        if no_place.is_none() {
+        // A line of the grid that a drag holds is where it was seen last, and the number is how far that goes.
+        if no_place.is_none() && self.tool.grid_now().is_none() {
             self.look();
         }
         let talk = self.talk();

@@ -7,9 +7,9 @@ use super::life::Instant;
 use crate::taps::Pointer;
 use crate::tool::catalogue::{Entry, Kind, LUDWIG};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Select, Tool, under};
+use crate::tool::{Act, Select, Shift, Tool, under};
 use ludwig_book::Point2;
-use ludwig_book::grid::shown;
+use ludwig_book::grid::{Grid, shown};
 use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{ItemId, PartId};
@@ -294,6 +294,11 @@ impl Pad {
         let line = shown::lines_at(cx.book, sheet, at, cx.reach()).into_iter().next();
         let place = |line| shown::ends(cx.book, sheet).iter().position(|end| *end == line);
         line.and_then(place).map_or(Takes::Nothing, Takes::Line)
+    }
+
+    /// The grid as the tool in hand would have it now ([`Tool::grid_now`]).
+    pub fn grid_now(&self) -> Option<(&Grid, &Shift)> {
+        self.tool.grid_now()
     }
 
     /// Whether the tool in hand works on solids now, and not on lines.

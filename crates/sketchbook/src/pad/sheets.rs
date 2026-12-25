@@ -189,7 +189,7 @@ impl Pad {
         if !needs.writable {
             return None;
         }
-        if needs.selection && !self.gathering && self.tool.selection().is_empty() {
+        if needs.selection && !self.gathering && self.status.grid_lines.is_empty() && self.tool.selection().is_empty() {
             return Some("nothing is selected".into());
         }
         if head.hidden {

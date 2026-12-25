@@ -50,7 +50,7 @@ use ludwig_book::collage::Craft;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::EyeId;
 pub use ludwig_book::figures::Piece3;
-use ludwig_book::grid::GridId;
+use ludwig_book::grid::{Grid, GridId};
 use ludwig_book::group;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -126,8 +126,8 @@ pub enum Act {
     Part(PartId, Option<PlaceId>),
     /// The parts that were picked before the command, for one that does not ask for its things itself.
     Parts(Vec<(PartId, Option<PlaceId>)>),
-    /// The grid that was chosen before the command.
-    Grid(GridId),
+    /// The grid that was chosen before the command, and the keys of its lines where only some of them were.
+    Grid(GridId, Vec<u32>),
     /// The pointer is on the name of this line of a grid, which the page draws; on none.
     Name(Option<(GridId, u32)>),
 }
@@ -164,6 +164,24 @@ pub struct Status {
     pub grid: Option<GridId>,
     /// The keys of those lines (DS6); none where all of it is chosen.
     pub grid_lines: Vec<u32>,
+}
+
+/// How far lines of a grid are from where they were, for the words beside them.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shift {
+    /// To the right or up, or less than none, in mm.
+    pub by: f64,
+    /// The line before and the one after, by their keys, and how far they are then.
+    pub beside: [Option<(u32, f64)>; 2],
+    /// How many posts, walls and other things go along.
+    pub along: [u32; 3],
+}
+
+impl ToJson for Shift {
+    fn write(&self, out: &mut Out) {
+        let beside: Vec<_> = self.beside.iter().map(|b| b.map(|(key, far)| [f64::from(key), far])).collect();
+        out.obj().field("by", &self.by).field("beside", &beside).field("along", &self.along);
+    }
 }
 
 /// What new marks are made with: the pen, the pattern a hatch lays, the material a section hatch lays, the paper a
@@ -508,6 +526,16 @@ pub trait Tool {
 
     /// The solids in hand, each whole or one of its places; none where it takes no solids.
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        None
+    }
+
+    /// Whether a line of the grid, the one that is chosen, is dragged, and from where: the command that moves lines takes over.
+    fn drags(&self) -> Option<Point2> {
+        None
+    }
+
+    /// The grid as it would be now, while its lines are on their way to another place, and how far they are.
+    fn grid_now(&self) -> Option<(&Grid, &Shift)> {
         None
     }
 
