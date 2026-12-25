@@ -308,6 +308,12 @@ impl Steps for Bar {
         Heard::Again
     }
 
+    fn back(&mut self) {
+        if self.from.take().is_none() {
+            self.of = None;
+        }
+    }
+
     fn forget(&mut self) {
         (self.of, self.from) = (None, None);
     }

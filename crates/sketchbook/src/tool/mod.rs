@@ -104,6 +104,8 @@ pub enum Act {
     Cycle,
     /// C: the line in progress runs back to its first point.
     Close,
+    /// Undo with something in progress ([`Tool::backs`]): the last point goes, and what is left shows.
+    Back,
     /// Delete or Backspace: remove what is selected.
     Delete,
     /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
@@ -432,6 +434,12 @@ pub trait Tool {
 
     /// Whether a line is in progress that [`Act::Close`] can run back to its first point.
     fn closes(&self) -> bool {
+        false
+    }
+
+    /// Whether undo is the tool's now: [`Act::Back`] lets the last point of what is in progress go. Else the book is undone, and
+    /// a line whose pieces are in the book already looks there for its end ([`Tool::follow`]).
+    fn backs(&self) -> bool {
         false
     }
 

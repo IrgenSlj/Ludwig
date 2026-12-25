@@ -17,7 +17,7 @@ use crate::touch::{Touch, then};
 use crate::{CONTROLS, call, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::layer::Ink;
-use ludwig_book::model::{self, Body};
+use ludwig_book::model::{self, Body, ItemId};
 use ludwig_book::paint;
 use ludwig_book::pen::Pen;
 use ludwig_ops::table::{ludwig, shared};
@@ -95,6 +95,8 @@ struct Live {
     refs: Vec<Ref>,
     points: Vec<Point2>,
     curves: Vec<Curve>,
+    /// Line: the pieces kept so far, one for each point but the first.
+    made: Vec<ItemId>,
     tangent_ends: Vec<u32>,
 }
 
@@ -190,6 +192,7 @@ impl Drafter {
                 refs: vec![r],
                 points: vec![p],
                 curves: Vec::new(),
+                made: Vec::new(),
                 tangent_ends: Vec::new(),
             });
             return self.hover(at, cx);
@@ -220,7 +223,11 @@ impl Drafter {
             Shape::Polyline | Shape::Smooth => Vec::new(),
             Shape::Line => {
                 let Ok(path) = Path::new(last, &[Span::of(&curve)], TOL) else { return Outcome::clear() };
-                vec![add(cx, live.pen, live.scale, path)]
+                let piece = add(cx, live.pen, live.scale, path);
+                if let Edit::Add { id, .. } = &piece {
+                    live.made.push(id.clone());
+                }
+                vec![piece]
             }
         };
         if closing {
@@ -246,6 +253,19 @@ impl Drafter {
             Ok(path) => Outcome::commit(vec![add(cx, live.pen, live.scale, path)]),
             Err(_) => Outcome::clear(),
         }
+    }
+
+    /// The last point goes, and the first with all of it.
+    fn back(&mut self, cx: &mut Cx) -> Outcome {
+        let Some(live) = self.live.as_mut().filter(|live| live.points.len() > 1) else { return self.abort() };
+        live.back();
+        if self.shape == Shape::Polyline {
+            live.curves.pop();
+        } else {
+            live.curves = through(live, live.last, false).map(|path| path.curves().to_vec()).unwrap_or_default();
+        }
+        let last = live.last;
+        self.hover(last, cx)
     }
 
     /// C: a last segment back to the chain's start, which ends it.
@@ -291,6 +311,17 @@ impl Drafter {
             parts.push(mark::mark(s, cx.units_per_px));
         }
         Outcome::draft(Draft { parts, hidden: Vec::new() })
+    }
+}
+
+impl Live {
+    /// Lets the last point go, with the piece that led to it.
+    fn back(&mut self) {
+        self.refs.pop();
+        self.points.pop();
+        self.made.pop();
+        self.last = self.points.last().copied().unwrap_or(self.start);
+        self.tangent_ends.retain(|&end| (end as usize) < self.refs.len());
     }
 }
 
@@ -347,6 +378,25 @@ impl Tool for Drafter {
         self.end(false, cx)
     }
 
+    fn backs(&self) -> bool {
+        self.live.as_ref().is_some_and(|live| live.points.len() == 1 || self.shape != Shape::Line)
+    }
+
+    /// A line goes on from the last piece that is still there.
+    fn follow(&mut self, cx: &mut Cx) -> Option<Draft> {
+        let live = self.live.as_mut()?;
+        let sheet = cx.active()?;
+        let there = |id: &ItemId| sheet.item(id).is_some_and(|i| !i.meta.deleted);
+        if live.made.last().is_none_or(there) {
+            return None;
+        }
+        while live.made.last().is_some_and(|id| !there(id)) {
+            live.back();
+        }
+        let last = live.last;
+        self.hover(last, cx).draft
+    }
+
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         if *act == Act::Cycle
             && let Some(last) = self.bends().map(|l| l.last)
@@ -354,7 +404,11 @@ impl Tool for Drafter {
             self.tangent = !self.tangent;
             return self.hover(last, cx);
         }
-        if *act == Act::Close { self.close(cx) } else { Outcome::default() }
+        match act {
+            Act::Close => self.close(cx),
+            Act::Back => self.back(cx),
+            _ => Outcome::default(),
+        }
     }
 
     fn closes(&self) -> bool {

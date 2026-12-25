@@ -97,6 +97,11 @@ pub(crate) trait Steps {
     /// Lets go what was picked. A tool that takes one thing at a time holds nothing.
     fn forget(&mut self) {}
 
+    /// Undo with something picked: lets the last pick go.
+    fn back(&mut self) {
+        self.forget();
+    }
+
     /// Whether anything is picked.
     fn begun(&self) -> bool {
         false
@@ -167,19 +172,29 @@ pub(crate) struct Hand {
     from: Option<Point2>,
     /// Whether the contact there is now picks as it goes down: what it began as holds until it ends.
     press: Option<bool>,
+    /// Whether the last pick made something: undo takes that back, and not a pick before it that stays in hand.
+    made: bool,
     touch: Touch,
 }
 
 /// A tool of these steps, for the catalogue.
 pub(crate) fn hand<T: Steps + 'static>(steps: T) -> Box<dyn Tool> {
-    Box::new(Hand { steps: Box::new(steps), over: None, from: None, press: None, touch: Touch::default() })
+    Box::new(Hand { steps: Box::new(steps), over: None, from: None, press: None, made: false, touch: Touch::default() })
 }
 
 impl Hand {
     fn go(&mut self, at: Point2, take: bool, cx: &mut Cx) -> Outcome {
         self.over = Some(at);
         let found = Found::by(at, &self.steps.takes(cx), cx);
-        self.steps.step(found, take, cx)
+        let out = self.steps.step(found, take, cx);
+        if take { self.taken(out) } else { out }
+    }
+
+    fn taken(&mut self, out: Outcome) -> Outcome {
+        if out.refusal.is_none() {
+            self.made = !out.edits.is_empty();
+        }
+        out
     }
 
     /// Shows the step as it is now, where the pointer was last.
@@ -232,7 +247,10 @@ impl Tool for Hand {
             }
             Event::End { p, tap } => {
                 let dragged = from.filter(|_| tap.is_none()).and_then(|from| self.steps.drag(from, p.at, true, cx));
-                dragged.unwrap_or_else(|| self.go(p.at, true, cx))
+                match dragged {
+                    Some(out) => self.taken(out),
+                    None => self.go(p.at, true, cx),
+                }
             }
             Event::Move { p } | Event::Hover { p } => {
                 self.over = Some(p.at);
@@ -249,10 +267,14 @@ impl Tool for Hand {
         if let Some(field) = self.steps.field().filter(|f| f.busy()) {
             return field.act(act, cx);
         }
+        if *act == Act::Back {
+            self.steps.back();
+            return self.again(cx);
+        }
         match self.steps.heard(act, cx) {
             Heard::Not => Outcome::default(),
             Heard::Again => self.again(cx),
-            Heard::Done(out) => out,
+            Heard::Done(out) => self.taken(out),
         }
     }
 
@@ -275,6 +297,10 @@ impl Tool for Hand {
             return made;
         }
         self.steps.field().map_or_else(Outcome::clear, |field| field.finish(cx))
+    }
+
+    fn backs(&self) -> bool {
+        self.steps.begun() && !self.made && !self.steps.written().is_some_and(Tool::busy)
     }
 
     fn abort(&mut self) -> Outcome {

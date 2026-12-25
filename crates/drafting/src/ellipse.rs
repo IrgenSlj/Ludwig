@@ -138,6 +138,10 @@ impl Steps for EllipseTool {
         }
     }
 
+    fn back(&mut self) {
+        self.refs.pop();
+    }
+
     fn forget(&mut self) {
         self.refs.clear();
     }

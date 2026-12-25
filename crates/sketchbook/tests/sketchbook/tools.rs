@@ -52,6 +52,35 @@ fn a_polyline_takes_a_vertex_per_tap_and_a_double_tap_ends_it() {
 }
 
 #[test]
+fn undo_takes_back_the_last_vertex_and_the_line_goes_on() {
+    let mut r = Rig::new();
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    for (x, y) in [(100.0, 100.0), (300.0, 100.0), (300.0, 250.0)] {
+        vertex(&mut r, x, y);
+    }
+    assert!(r.pad.chrome().can_undo, "on an empty sheet too");
+    r.cmd(r#"{"do":"undo"}"#);
+    vertex(&mut r, 450.0, 300.0);
+    r.cmd(r#"{"do":"finish"}"#);
+    let line = |r: &Rig| {
+        let items = live(r);
+        let [item] = items.as_slice() else { panic!("one line, got {}", items.len()) };
+        let Body::Line(l) = &item.body else { panic!("a line") };
+        l.vertices
+            .iter()
+            .map(|v| r.pad.viewport().to_screen(*v))
+            .map(|v| (v.x.round(), v.y.round()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(line(&r), [(100.0, 100.0), (300.0, 100.0), (450.0, 300.0)]);
+    vertex(&mut r, 100.0, 400.0);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(line(&r).len(), 3, "the first vertex goes, and the line before stays");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(live(&r).is_empty());
+}
+
+#[test]
 fn a_triple_tap_closes_and_a_drag_adds_an_end_vertex() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"line"}"#);

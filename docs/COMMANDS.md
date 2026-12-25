@@ -26,6 +26,8 @@ and Enter, or a right click, goes on (SC1, V155). Delete, Group and the like sti
 - **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it starts the last command again, with the colour and width it had (V149). Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
+- **Undo with something in progress** takes back its last point, and the command goes on from the point before; when none is left, undo
+  takes back what was done before. A line's pieces are kept one by one, so each goes with its point.
 - **C closes a line in progress (B25):** the last point joins the first, and the tool stays in hand.
 - **Values follow the command:** a value key shows only while a command that reads it runs. Select reads none; a selection brings the colour, and a pick recolours the selection as one undo step.
 - **Keys:** only the current command's key shows pressed. An aid on the desk has a quiet mark of its own, not a pressed key.

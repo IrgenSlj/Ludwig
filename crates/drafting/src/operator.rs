@@ -417,6 +417,12 @@ impl Steps for Transform {
         Some(&mut self.items)
     }
 
+    fn back(&mut self) {
+        if self.more.pop().is_none() && self.from.take().is_none() && !std::mem::take(&mut self.refer) {
+            (self.base, self.low) = (None, None);
+        }
+    }
+
     fn forget(&mut self) {
         (self.base, self.low, self.from, self.refer) = (None, None, None, false);
         self.more.clear();

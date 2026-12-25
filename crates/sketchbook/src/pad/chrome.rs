@@ -657,7 +657,9 @@ impl Pad {
                 .map(|e| e.id)
                 .collect(),
             keys,
-            can_undo: self.history.can_undo(),
+            can_undo: self.history.can_undo()
+                || self.tool.closes()
+                || crate::tool::catalogue::LUDWIG && self.tool.busy() && self.tool.selection().is_empty(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,

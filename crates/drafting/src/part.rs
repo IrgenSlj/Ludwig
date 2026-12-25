@@ -202,6 +202,12 @@ impl Steps for Break {
         Heard::Again
     }
 
+    fn back(&mut self) {
+        if self.from.take().is_none() {
+            self.item = None;
+        }
+    }
+
     fn forget(&mut self) {
         (self.item, self.from) = (None, None);
     }

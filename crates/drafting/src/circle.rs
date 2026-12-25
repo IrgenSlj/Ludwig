@@ -200,6 +200,12 @@ impl Steps for CircleTool {
         }
     }
 
+    fn back(&mut self) {
+        if self.refs.pop().is_none() {
+            self.tangent.back();
+        }
+    }
+
     fn forget(&mut self) {
         self.refs.clear();
         self.tangent.clear();

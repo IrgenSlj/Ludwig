@@ -218,6 +218,10 @@ impl Steps for Cutter {
         }
     }
 
+    fn back(&mut self) {
+        self.0.pop();
+    }
+
     fn forget(&mut self) {
         self.0.clear();
     }

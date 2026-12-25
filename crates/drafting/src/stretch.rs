@@ -133,6 +133,10 @@ impl Steps for Stretch {
         true
     }
 
+    fn back(&mut self) {
+        self.0.pop();
+    }
+
     fn forget(&mut self) {
         self.0.clear();
     }

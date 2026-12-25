@@ -133,7 +133,13 @@ impl Tool for Polyline {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        match &self.live {
+        match &mut self.live {
+            Some(live) if *act == Act::Back => {
+                live.vertices.pop();
+                let out = live.draft(None, cx);
+                self.live.take_if(|live| live.vertices.is_empty());
+                out
+            }
             Some(live) if *act == Act::Close && live.vertices.len() < 3 => {
                 Outcome { refusal: Some(FEW_TO_CLOSE), ..live.draft(None, cx) }
             }
@@ -143,6 +149,10 @@ impl Tool for Polyline {
     }
 
     fn closes(&self) -> bool {
+        self.live.is_some()
+    }
+
+    fn backs(&self) -> bool {
         self.live.is_some()
     }
 

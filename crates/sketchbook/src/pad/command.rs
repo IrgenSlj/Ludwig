@@ -588,10 +588,19 @@ impl Pad {
         Ok(())
     }
 
-    /// Undo, or redo: keeps what the tool has in progress first. Not inlined: the command table runs it too.
+    /// Undo, or redo. Undo takes the last point of what is in progress back; with none, and for redo, what the tool has in
+    /// progress is kept first. Not inlined: the command table runs it too.
     #[inline(never)]
     pub(super) fn undo(&mut self, back: bool) {
-        self.put_down();
+        self.release();
+        if back && self.tool.backs() {
+            let out = self.tell(&Act::Back);
+            self.changed.chrome = true;
+            return self.apply(out);
+        }
+        if !(crate::tool::catalogue::LUDWIG && back && self.tool.closes()) {
+            self.put_down();
+        }
         let stamp = self.stamp();
         let done = if back {
             edit::undo(&mut self.book, &mut self.history, stamp)

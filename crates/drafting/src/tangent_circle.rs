@@ -159,6 +159,10 @@ impl Pointer {
         !self.picks.is_empty()
     }
 
+    pub(crate) fn back(&mut self) {
+        self.picks.pop();
+    }
+
     pub(crate) fn clear(&mut self) {
         self.picks.clear();
     }

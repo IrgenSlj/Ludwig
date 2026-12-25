@@ -72,6 +72,7 @@ fn a_line_between_its_two_picks_goes_on() {
     let (drawn, expected) = (r.drawn(), alone.drawn());
     assert_eq!((drawn.len(), expected.len()), (2, 1));
     assert_eq!(bits(path(&drawn[1])), bits(path(&expected[0])), "the hand's line is the one it would have been");
+    r.cmd(r#"{"do":"finish"}"#);
     back_and_forth(&mut r, &start);
 }
 

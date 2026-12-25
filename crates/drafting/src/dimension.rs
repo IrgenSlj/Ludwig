@@ -383,6 +383,11 @@ impl Steps for Dimensioning {
         Some(&self.typing)
     }
 
+    fn back(&mut self) {
+        self.round = None;
+        self.picks.pop();
+    }
+
     fn forget(&mut self) {
         self.picks.clear();
         self.round = None;

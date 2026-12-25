@@ -256,6 +256,10 @@ impl Steps for Pointing {
         Some(&self.typing)
     }
 
+    fn back(&mut self) {
+        self.picks.pop();
+    }
+
     fn forget(&mut self) {
         self.picks.clear();
         self.view = None;
