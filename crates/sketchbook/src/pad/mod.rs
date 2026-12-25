@@ -186,6 +186,8 @@ pub struct Pad {
     beneath: Option<(&'static Entry, Box<dyn Tool>)>,
     /// The operator in hand waits for what it works on: the select tool picks it.
     gathering: bool,
+    /// How many tools have been in hand, and how many when the last press began: a contact is the tool's that had its press.
+    hands: [u32; 2],
     /// What the last command worked on, for P.
     things: gather::Things,
     catalogue: Catalogue,
@@ -322,6 +324,7 @@ impl Pad {
             entry,
             beneath: None,
             gathering: false,
+            hands: [0; 2],
             things: gather::Things::default(),
             catalogue: config.catalogue,
             life: ludwig_ops::Lifecycle::new(entry.cmd),
@@ -587,6 +590,14 @@ impl Pad {
         if self.gathering && self.tool.aims() && matches!(ev, Some(Event::Begin { .. })) {
             self.gathering = false;
             self.changed.chrome = true;
+        }
+        match ev {
+            Some(Event::Begin { .. }) => self.hands[1] = self.hands[0],
+            // A command that ended with the press gave the hand back: the release is no pick of the tool that is there now.
+            Some(Event::End { .. } | Event::Settled { .. }) if self.hands[0] != self.hands[1] => {
+                return Outcome::default();
+            }
+            _ => {}
         }
         let guide = self.guide();
         let edge_ink = self.edge_ink();

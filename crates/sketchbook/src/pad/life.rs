@@ -378,6 +378,7 @@ impl Pad {
         self.gathering = false;
         self.asking = None;
         self.entry = entry;
+        self.hands[0] = self.hands[0].wrapping_add(1);
         let old = std::mem::replace(&mut self.tool, tool);
         let mut cx = cx!(self, self.entry);
         let out = self.tool.hand(items, &mut cx);
