@@ -40,6 +40,10 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
   word, whichever key is on: most refusals steer, few come from fear. The key and the allowed folders are kept on this computer,
   never in the file, so that no file from a stranger brings "Never ask" with it. The program's option for an agent that
   may only propose is `--approve propose`, no longer `never`. The person's key goes over what the program was started with.
+- **What matters** (V256, 2026-12-25, `book/src/wide.rs`): a deletion, a new figure, a sheet the person did not open, more than one
+  storey, more than 20 things. A thing is a place of a solid, or a mark that no counted solid is drawn with; only what is not as
+  it was counts. A step whose own checks fail is not asked about: it has no Yes, and the agent mends it first. Rules that hold for
+  the project will ask, once there are any.
 - **Files:** an agent reads them only in folders the person allowed once, in a window.
 - **The talk is kept whole, in the project's own file.** Share and Export leave it out unless it is ticked. A request is kept in the
   person's words, a step with one line from whoever draws it, for a line that Ludwig writes alone tells what was done and never why;

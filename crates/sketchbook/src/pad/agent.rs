@@ -80,7 +80,7 @@ names!(Tab { None: "none", Local: "local", Mcp: "mcp" });
 pub enum Ask {
     #[default]
     Each,
-    /// What deletes, makes a figure or changes a sheet the person did not open (V146, V157).
+    /// What deletes, makes a figure, changes a sheet the person did not open (V146, V157) or is wide (V256).
     Matters,
     /// None but a deletion, until undo survives closing the file (N3.8a).
     Never,

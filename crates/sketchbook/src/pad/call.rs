@@ -30,6 +30,7 @@ use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
 use ludwig_book::section::Bulk;
 use ludwig_book::solids;
+use ludwig_book::wide::Wide;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
 const RECEIPTS: usize = 64;
@@ -113,8 +114,8 @@ pub struct Proposal {
     pub notes: Vec<String>,
     /// It takes something out of the project, judged row by row.
     deletes: bool,
-    /// It changes a sheet other than the one it is made on, or makes a figure of its own.
-    away: bool,
+    /// It changes a sheet other than the one it is made on, makes a figure of its own, or is wide ([`Wide::matters`]).
+    matters: bool,
     /// It has no edits: it takes back the last step.
     pub back: bool,
 }
@@ -387,10 +388,11 @@ impl Pad {
             let new = |s: &Bulk| edits.iter().any(|e| matches!(e, Edit::AddPart { id, .. } if *id == s.part));
             solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));
         }
-        let away = edits.iter().any(|e| match e {
+        let figure = edits.iter().any(|e| match e {
             Edit::AddSheet { id, .. } => copy.sheet(id).is_none_or(|s| !is_block(s)),
             _ => false,
         });
+        let matters = figure || LUDWIG && Wide::between(&self.book, &copy, &reach).matters();
         Ok(self.proposal.insert(Proposal {
             id,
             base: self.revision,
@@ -403,7 +405,7 @@ impl Pad {
             layer,
             notes,
             deletes,
-            away,
+            matters,
             back: false,
         }))
     }
@@ -443,7 +445,7 @@ impl Pad {
         }
         let reach = Reach::between(&self.book, &copy, &self.sheet);
         let other = |s: &&Sheet| s.id() != self.sheet && !is_block(s);
-        let away = !self.book.sheets.iter().filter(other).eq(copy.sheets.iter().filter(other));
+        let matters = !self.book.sheets.iter().filter(other).eq(copy.sheets.iter().filter(other));
         let id = self.next_proposal()?;
         Ok(self.proposal.insert(Proposal {
             id,
@@ -457,18 +459,18 @@ impl Pad {
             layer: None,
             notes: Vec::new(),
             deletes: false,
-            away,
+            matters,
             back: true,
         }))
     }
 
     /// [`Pad::propose_steps`] on `sheet`, which need not be the one that is open, and whether the person says yes to it
-    /// first: for a deletion, and for a change on a sheet that they did not open themselves (V146, V157).
+    /// first: for a deletion, a wide change, and a change on a sheet that they did not open themselves (V146, V157, V256).
     pub(super) fn propose_on(&mut self, steps: &Steps, sheet: &str) -> Result<(&Proposal, bool), PadError> {
         let on = self.live_sheet(sheet)?.id();
         let elsewhere = on != *self.theirs();
         let open = std::mem::replace(&mut self.sheet, on);
-        let done = self.propose_steps(steps).map(|p| elsewhere || p.away || p.deletes);
+        let done = self.propose_steps(steps).map(|p| elsewhere || p.matters || p.deletes);
         self.sheet = open;
         let asks = done?;
         Ok((self.proposal.as_ref().expect("the call just answered"), asks))

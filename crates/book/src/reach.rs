@@ -136,7 +136,7 @@ impl<'a> Relaid<'a> {
 
 /// The items on both, each as it was and as it is. An edit keeps most of them in order, so each is looked for from
 /// where the last one was found.
-fn pairs<'a>(was: &'a Sheet, now: &'a Sheet) -> impl Iterator<Item = (&'a Item, &'a Item)> {
+pub(crate) fn pairs<'a>(was: &'a Sheet, now: &'a Sheet) -> impl Iterator<Item = (&'a Item, &'a Item)> {
     let mut next = 0;
     was.live().filter_map(move |a| {
         let i = (next..now.items.len()).chain(0..next).find(|&i| now.items[i].meta.id == a.meta.id)?;

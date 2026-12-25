@@ -93,6 +93,7 @@ pub mod title;
 pub mod typed;
 pub mod view;
 pub mod view_title;
+pub mod wide;
 pub mod within;
 
 /// The base maths' values: sheet points and vectors are mm (or image-plane units) in the sheet's frame.

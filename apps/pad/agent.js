@@ -17,7 +17,7 @@ const TABS = [['none', 'No AI'], ['local', 'Local model'], ['mcp', 'MCP']];
 /** The keys under a tab that has an agent, and what each means: the pad decides by it which steps wait (N3.8b). */
 const ASK = [
   ['each', 'Ask each time', 'Every step waits for your yes.'],
-  ['matters', 'Ask when it matters', 'A step is drawn at once. One that deletes, makes a figure or changes a sheet you did not open waits for your yes.'],
+  ['matters', 'Ask when it matters', 'A step is drawn at once. One waits for your yes if it deletes, makes a figure, changes a sheet you did not open, or touches more than one storey or 20 things.'],
   ['never', 'Never ask', 'Every step is drawn at once, and Undo takes it back. Only a deletion still waits for your yes.'],
 ];
 

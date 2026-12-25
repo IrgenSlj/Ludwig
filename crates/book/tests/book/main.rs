@@ -57,3 +57,4 @@ mod unread;
 mod view_part;
 mod view_title;
 mod views;
+mod wide;

@@ -89,7 +89,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     undo; the call waits up to 40 s for that, then says `not_answered`, and is made again to wait on. A no is `declined` with the
     person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
   - *Three keys* (N3.8b, V204), under MCP and Local model alike, say which steps wait: **Ask each time**, **Ask when it
-    matters** (what deletes, makes a figure or changes a sheet the person did not open) and **Never ask** (only a deletion, until undo
+    matters** (what deletes, makes a figure, changes a sheet the person did not open, or touches more than one storey or more
+    than 20 things) and **Never ask** (only a deletion, until undo
     survives closing the file, N3.8a). The person's key goes over `--approve`, and is kept on this computer, never in the file.
     With none pressed yet the host decides: `window` shows as the first key, `checked` as the second.
   - *The window's views* (`apps/pad/windows.js`). Beside a window the table has a sixth tool, `views`: a shape of one to four

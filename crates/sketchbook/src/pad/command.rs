@@ -554,7 +554,7 @@ impl Pad {
             radius,
         } = cmd
         else {
-            unreachable!("`exec` sends each command to its own")
+            unreachable!("`exec` sends it elsewhere")
         };
         self.style.pen.medium = medium.unwrap_or(self.style.pen.medium);
         let mut style = self.style();
@@ -597,7 +597,7 @@ impl Pad {
             Command::Sight(sight) if LUDWIG => self.sighted(&sight),
             // The pad alone has no 3D and chooses nothing by what it is.
             _ if !LUDWIG => {}
-            _ => unreachable!("`exec` sends each command to its own"),
+            _ => unreachable!("`exec` sends it elsewhere"),
         }
         Ok(())
     }
@@ -631,7 +631,7 @@ impl Pad {
                 }
                 self.move_view(crate::gesture::ViewMove::Pan(delta));
             }
-            _ => unreachable!("`exec` sends each command to its own"),
+            _ => unreachable!("`exec` sends it elsewhere"),
         }
         Ok(())
     }
@@ -664,7 +664,7 @@ impl Pad {
                 }
                 self.display = display;
             }
-            _ => unreachable!("`exec` sends each command to its own"),
+            _ => unreachable!("`exec` sends it elsewhere"),
         }
         self.changed.chrome = true;
         Ok(())

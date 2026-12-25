@@ -197,7 +197,7 @@ impl<'a> Writer<'a> {
                                     [to, a, b].into_iter().for_each(|p| self.origin(relative(p)));
                                 }
                             }
-                            Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
+                            Curve::Circle(_) => unreachable!("a path has a circle as two arcs"),
                         }
                     }
                     let b = ludwig_book::hit::Bounds::of(part.points()).expect("a path has points").grow(width * 0.5);

@@ -207,7 +207,7 @@ impl Shape {
                     Curve::Seg(s) => segment_segment(s.a(), s.b(), a, b) <= aperture,
                     Curve::Arc(arc) => arc_near_segment(arc, a, b, aperture, Tol::RESOLUTION),
                     Curve::Free(free) => free_near_segment(free, a, b, aperture, Tol::RESOLUTION),
-                    Curve::Circle(_) => unreachable!("a path stores circles as two semicircles"),
+                    Curve::Circle(_) => unreachable!("a path has a circle as two arcs"),
                 })
             }
             Shape::Seen(all) => {

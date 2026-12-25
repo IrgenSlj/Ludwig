@@ -1,6 +1,8 @@
 //! The AI window as the session keeps it (PLAN T5): open or closed, its tab, and what a program's proposal does to it.
 
+use crate::grid_leads::call;
 use crate::rig::Rig;
+use crate::rig::framed::framed;
 use ludwig_book::json;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
@@ -248,4 +250,30 @@ fn never_ask_is_kept_and_nothing_opens_or_waits() {
     assert_eq!(step(&mut next, &on, &gone, true), WAITS);
     assert_eq!(window(&next), (true, Some(Tab::Mcp), true), "a deletion does");
     assert!(json::from_str::<Prefs>(r#"{"ai":{"ask":"often"}}"#).is_err());
+}
+
+/// With "Ask when it matters", what is wide waits for a yes on the person's own sheet too (V256): more than one storey, or
+/// more than twenty things.
+#[test]
+fn a_change_of_two_storeys_or_of_many_things_waits_for_a_yes() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    let on = r.pad.active_sheet().0.clone();
+    call(&mut r, "level", r#"{"name":"Ground","level":0}"#);
+    call(&mut r, "level", r#"{"name":"First","level":2800}"#);
+    let columns = |origins: &str| {
+        format!(
+            r#"{{"id":"extrude","args":{{"outline":"outline","depth":90,"holes":[],"name":"Column","origins":[{origins}]}}}}"#
+        )
+    };
+    let row = |n: usize| (0..n).map(|i| format!("[{},0,0]", 3000 * i)).collect::<Vec<_>>().join(",");
+    let mut waits = |ask: &str, origins: &str| {
+        r.cmd(&format!(r#"{{"do":"ai","ask":"{ask}"}}"#));
+        step(&mut r, &on, &columns(origins), false) == WAITS
+    };
+    assert!(!waits("matters", "[0,0,0],[3000,0,0]"), "one storey");
+    assert!(waits("matters", "[0,0,0],[0,0,2800]"), "two");
+    assert!(!waits("never", "[0,0,0],[0,0,2800]"));
+    assert!(!waits("matters", &row(20)));
+    assert!(waits("matters", &row(21)), "many");
 }
