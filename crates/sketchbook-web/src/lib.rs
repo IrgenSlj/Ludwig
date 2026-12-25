@@ -191,8 +191,8 @@ pub extern "C" fn pad_takes_at(x: f64, y: f64) -> u32 {
 #[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn pad_figures() -> u32 {
-    with(|b| b.figures())
+pub extern "C" fn pad_figures(all: u32) -> u32 {
+    with(|b| b.figures(all != 0))
 }
 
 /// Writes the card of a part (`Bridge::card`), asked for in the first `len` bytes of the buffer.

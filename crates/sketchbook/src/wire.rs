@@ -62,6 +62,7 @@ use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::card::Card;
 use ludwig_book::edit;
+use ludwig_book::figures;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::model::{PartId, PlaceId};
 use ludwig_book::paint::{Geom, Part};
@@ -491,15 +492,17 @@ impl Bridge {
         self.put(json.as_bytes())
     }
 
-    /// Writes the lines drawn on the views of the building, in the model ([`ludwig_book::figures::bytes`]); returns the length.
-    pub fn figures(&mut self) -> u32 {
-        let lines = ludwig_book::figures::bytes(self.pad.book());
+    /// Writes what is drawn on the views of the building, in the model ([`ludwig_book::figures::bytes`]), or of it only the lines
+    /// that make no solid; returns the length.
+    pub fn figures(&mut self, all: bool) -> u32 {
+        let book = self.pad.book();
+        let lines = if all { figures::bytes(book) } else { figures::packed(&figures::loose(book)) };
         self.put(&lines)
     }
 
     /// Writes what the tool in hand shows in the model, as the figures' lines are written; returns the length.
     pub fn space(&mut self) -> u32 {
-        let lines = ludwig_book::figures::packed(self.pad.space());
+        let lines = figures::packed(self.pad.space());
         self.put(&lines)
     }
 

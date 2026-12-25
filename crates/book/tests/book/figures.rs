@@ -1,12 +1,14 @@
 //! What is drawn on the views of the building, in its place in the model (V153, VC2).
 
 use crate::copies::figure;
+use crate::parts::{frame, pid};
 use crate::views::{iid, p, sid, st};
 use ludwig_book::edit::{Edit, History, commit};
-use ludwig_book::figures::{bytes, pieces};
+use ludwig_book::figures::{bytes, loose, pieces};
 use ludwig_book::frame::Frame;
 use ludwig_book::layer::{LayerDef, LayerId};
-use ludwig_book::model::{Anchor, Body, Book, Path, SheetKind, View};
+use ludwig_book::model::{Anchor, Body, Book, Definition, Path, SheetKind, View};
+use ludwig_book::part::How;
 use ludwig_book::pen::{Colour, Dash, Pen};
 use ludwig_book::{Point3, Vec3};
 use ludwig_math::tol::Tol;
@@ -83,4 +85,29 @@ fn a_block_stands_where_it_is_copied() {
     ]);
     let ends: Vec<_> = pieces(&book).iter().map(|q| q.ends).collect();
     assert_eq!(ends, [[Point3::new(100.0, 0.0, 55.0), Point3::new(100.0, 50.0, 55.0)]]);
+}
+
+/// The lines that make no solid are in the model without the switch: 3D and the drawing show one model (V227).
+#[test]
+fn a_line_that_makes_no_solid_is_loose_and_an_outline_is_not() {
+    let square = |x: f64| {
+        let to = [(x + 10.0, 0.0), (x + 10.0, 10.0), (x, 10.0), (x, 0.0)].map(|(x, y)| Span::Line { to: p(x, y) });
+        Body::Path(Path::new(path::Path::new(p(x, 0.0), &to, Tol::RESOLUTION).unwrap(), 1.0))
+    };
+    let def = Definition { of: sid("side"), outline: iid("post"), holes: Vec::new(), how: How::Depth(50.0), ..frame() };
+    let part = Edit::AddPart { id: pid("p"), def };
+    let mut edits = vec![
+        on("side", "post", Pen::default(), square(0.0)),
+        on("side", "line", Pen::default(), straight((40.0, 0.0), (90.0, 0.0))),
+        part,
+    ];
+    let book = with(edits.clone());
+    assert_eq!((pieces(&book).len(), loose(&book).len()), (5, 1));
+    assert_eq!(loose(&book)[0].ends, [Point3::new(100.0, 40.0, 50.0), Point3::new(100.0, 90.0, 50.0)]);
+    // Off with the solid, its outline is a line as any other.
+    edits.push(Edit::DeletePart { id: pid("p") });
+    assert_eq!(loose(&with(edits.clone())).len(), 5);
+    // A sheet that is hidden shows none.
+    edits.push(Edit::SheetState { sheet: sid("side"), hidden: true, locked: false, opacity: 1.0 });
+    assert_eq!(loose(&with(edits)).len(), 0);
 }

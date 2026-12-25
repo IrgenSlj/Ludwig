@@ -64,6 +64,7 @@ mod restyle;
 mod revolve;
 mod rig;
 mod said;
+mod same_model;
 mod section;
 mod section_line;
 mod seen_whole;

@@ -13,10 +13,13 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rust says what each place is painted with** and how the edges are (`book/src/dress.rs`); the page knows no look, only a colour, how
   much there is of it, and whether it hides the edges behind.
 - **What is of glass is seen through in every look,** and has no colour of an element (see `data.md`). A project that says no material looks as before.
-- **The drawn figures are one switch beside the looks** (`figures` in `dress`), off as a project opens. Every line of a plan, section or elevation
+- **The drawing and 3D show one model (owner, V224, V227, 2026-12-25).** A solid that is moved or turned in 3D takes its lines along, so the drawing has
+  it where it stands, as the same solid (`solids/places.rs`, `settled`). A place without lines of its own, such as a copy, is drawn there from the
+  solid (`length.rs`). Lines that make no solid are in 3D as it opens (`figures::loose`). What differs is only how a view is set.
+- **All that is drawn is one switch beside the looks** (`figures` in `dress`), off as a project opens: areas, dimensions, texts and the cut views too. Every line of a plan, section or elevation
   then stands where it lies in the model, in its colour and with its dashes, and hidden by what is before it. A dot, a picture and hand
   lettering have no line, so they are not there. The 2D module gives the points, as it has the whole book; the 3D module knows only the parts.
-- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`. Four views of the glass house
+- **Evidence:** `crates/book/tests/book/dress.rs`, `crates/book/tests/book/figures.rs`, `crates/drafting/tests/drafting/same_model.rs`, `crates/solid-web/tests/host.rs`, `tools/pad-check/looks.mjs`. Four views of the glass house
   in four looks paint in 9 to 15 ms, one in about 5.5 ms, the same with its figures.
 - **Rejected:** looks made of loose switches for faces, lines and shade (sixty mixes, most of them ugly); a tint for smoke that is sorted by depth
   (one tint looks the same in any order).

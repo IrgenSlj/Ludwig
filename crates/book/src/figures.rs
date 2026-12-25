@@ -3,12 +3,15 @@
 //!
 //! A mark is as it is on the 2D view, on its layer and in its colour, with its dashes. What has no line is not there: a dot, a
 //! picture, and a text in the hand's font. An area shows its rim, or the lines it is hatched with.
+//!
+//! The lines that make no solid are of the model as the solids are, so 3D shows them as it opens ([`loose`], V227); the rest of
+//! what is drawn is a switch of the view.
 
 use crate::cache::Derived;
 use crate::dash::{self, Piece};
 use crate::frame::Frame;
 use crate::hit::Shape;
-use crate::model::{Anchor, Book, Sheet};
+use crate::model::{Anchor, Body, Book, Item, Sheet};
 use crate::outline::{self, Node};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::Dash;
@@ -26,7 +29,23 @@ pub struct Piece3 {
 pub fn pieces(book: &Book) -> Vec<Piece3> {
     let mut out = Vec::new();
     let shown = placed::figures(book).filter(|s| placed::seen_as(s).is_some());
-    shown.for_each(|sheet| of(book, sheet, &mut out));
+    shown.for_each(|sheet| of(book, sheet, sheet.live(), &mut out));
+    out
+}
+
+/// The pieces of the lines that no solid is made from, and of the blocks that lie among them. None is of a hidden sheet, nor of
+/// one that is filled from the solids: it says nothing that they don't.
+pub fn loose(book: &Book) -> Vec<Piece3> {
+    let mut out = Vec::new();
+    let drawn = |s: &&Sheet| placed::seen_as(s).is_some() && s.head.shows.is_none() && !s.head.hidden;
+    for sheet in placed::figures(book).filter(drawn) {
+        let mut made = Vec::new();
+        for part in book.parts.iter().filter(|p| !p.meta.deleted && p.def.of.0 == sheet.head.meta.id) {
+            made.extend(part.def.drawn().map(|line| &line.0));
+        }
+        let line = |i: &&Item| matches!(i.body, Body::Stroke(_) | Body::Line(_) | Body::Path(_) | Body::View(_));
+        of(book, sheet, sheet.live().filter(line).filter(|i| !made.contains(&&i.meta.id)), &mut out);
+    }
     out
 }
 
@@ -47,14 +66,14 @@ pub fn packed(pieces: &[Piece3]) -> Vec<u8> {
     out
 }
 
-fn of(book: &Book, sheet: &Sheet, out: &mut Vec<Piece3>) {
+fn of<'a>(book: &Book, sheet: &Sheet, items: impl Iterator<Item = &'a Item>, out: &mut Vec<Piece3>) {
     let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { return };
     let mut put = |ends: [Point2; 2], colour| {
         if let [Some(a), Some(b)] = ends.map(|p| frame.to_world(p)) {
             out.push(Piece3 { ends: [a, b], colour });
         }
     };
-    for item in sheet.live() {
+    for item in items {
         let derived = Derived::of(book, item);
         // A line of the hand by its middle, not round its ink.
         if let Shape::Line(nodes) = &derived.shape {

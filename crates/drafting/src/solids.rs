@@ -1,6 +1,7 @@
 //! Solids moved, turned and copied (PLAN OC10a): what Move, Rotate and Copy do with solids in place of items. The motion is one in
-//! the plane of the figure in hand, and it takes a solid of any figure along that plane, as high over it as it stood. Only the
-//! places of a solid change, never a line, and of a solid that stands in several places one can go alone (OC18). What a solid is
+//! the plane of the figure in hand, and it takes a solid of any figure along that plane, as high over it as it stood. The
+//! places of a solid change, and its lines go along where it leaves them (V224); of a solid that stands in several places one
+//! can go alone (OC18). What a solid is
 //! made with goes along, so it stays the same solid. A line that is copied has its solid copied too, made from the copied line
 //! (OC11d). Where solids stand is in [`places`].
 
@@ -17,7 +18,7 @@ use ludwig_book::places::{PartPlace, PlaceId};
 use ludwig_book::solids::said;
 use ludwig_sketchbook::tool::Cx;
 pub(crate) use places::{Carry, Taken, carried, edges, line, no_place, one_of, outlines, placed};
-use places::{along_with, middle};
+use places::{along_with, middle, settled};
 
 /// Why solids are not carried.
 pub(crate) enum Fault {
@@ -143,16 +144,18 @@ pub(crate) fn carry(cx: &mut Cx, taken: &[Taken], by: &Carry, op: Operation) -> 
     };
     let called = copy.then(|| copied(cx, &all));
     let mut ids: Vec<(PartId, PartId)> = Vec::new();
+    let mut moved = Vec::new();
     for part in all {
         let mut def = part.def.clone();
         let to = |at: &PartPlace| if goes(part, at) { by.of(&at.frame, &figure) } else { Some(at.frame) };
         def.places = def.places.carried(to).ok_or(Fault::Outside)?;
         let Some(called) = &called else {
-            edits.push(Edit::SetPart { id: part.id(), def });
+            moved.push((part.id(), def));
             continue;
         };
         edits.push(own(cx, part.id(), def, called, &mut ids));
     }
+    edits.extend(settled(cx, moved));
     let does = match op {
         Operation::Copy => "copies",
         Operation::Rotate => "turns",
@@ -199,7 +202,7 @@ pub(crate) fn take(cx: &mut Cx, part: &Part, places: &[PlaceId]) -> Result<Vec<E
         }
     }
     cx.notes.push(format!("removes {}", told(&gone)));
-    edits.push(Edit::SetPart { id: part.id(), def });
+    edits.extend(settled(cx, vec![(part.id(), def)]));
     Ok(edits)
 }
 

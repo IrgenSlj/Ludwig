@@ -1,13 +1,14 @@
-//! Solids moved, turned and copied (PLAN OC10a): one, several or all of a name, by hand and by one call. No line of a figure
-//! changes, what a solid is made with goes along, and a copy is a solid of its own under a name of its own.
+//! Solids moved, turned and copied (PLAN OC10a): one, several or all of a name, by hand and by one call. The
+//! lines of one go along (V224), what a solid is made with goes along, and a copy is a solid of its own under a name of its own.
 
 use crate::rig::Rig;
 use crate::rig::framed::{framed, sid};
 use ludwig_book::frame::Frame;
+use ludwig_book::hit::Shape;
 use ludwig_book::json;
-use ludwig_book::model::Part;
+use ludwig_book::model::{Body, ItemId, Part};
 use ludwig_book::part::How;
-use ludwig_book::{Point2, Point3, Vec3};
+use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_sketchbook::pad::{Request, Steps};
 
 fn propose(r: &mut Rig, row: &str, args: &str) -> Result<(), String> {
@@ -36,10 +37,35 @@ fn names(r: &Rig) -> Vec<&str> {
     live(r).iter().map(|p| &*p.def.name).collect()
 }
 
-/// Where the figure's origin and a point 100 along it stand, in the first place of the `n`-th solid.
+/// Two points of an outline, by which a motion of it is told.
+fn ends(r: &Rig, outline: &ItemId) -> Option<[Point2; 2]> {
+    let item = r.pad.book().sheet(&sid("frame")).unwrap().item(outline)?;
+    let Body::Path(p) = &item.body else { panic!("a path") };
+    let first = &p.path.curves()[0];
+    Some([0.0, 0.5].map(|t| item.place.apply(first.at(t))))
+}
+
+/// Where what was drawn at the figure's origin and 100 along it stands, in one place of the `n`-th solid of a [`rig`].
+fn stands_at(r: &Rig, n: usize, place: usize) -> [Point3; 2] {
+    let def = &live(r)[n].def;
+    let [now, end] = ends(r, &def.outline).unwrap();
+    let [was, to] = ends(&rig(), &def.outline).unwrap_or([now, end]);
+    let (d, e) = (to - was, end - now);
+    let turn = Vec2::new(d.dot(e), d.cross(e)) * (1.0 / d.dot(d));
+    let carried = |p: Point2| now + (p - was) * turn.x + (p - was).perp() * turn.y;
+    [0.0, 100.0].map(|x| def.places[place].frame.to_world(carried(Point2::new(x, 0.0))).unwrap())
+}
+
 fn stands(r: &Rig, n: usize) -> [Point3; 2] {
-    let frame = &live(r)[n].def.places[0].frame;
-    [Point2::new(0.0, 0.0), Point2::new(100.0, 0.0)].map(|p| frame.to_world(p).unwrap())
+    stands_at(r, n, 0)
+}
+
+/// Where the middle of the `n`-th solid, a round one, stands: a turn of it shows by that alone.
+fn middle(r: &Rig, n: usize) -> Point3 {
+    let def = &live(r)[n].def;
+    let round = r.pad.book().sheet(&sid("frame")).unwrap().item(&def.outline).unwrap();
+    let b = Shape::of(r.pad.book(), round).bounds().unwrap();
+    def.places[0].frame.to_world(b.min + (b.max - b.min) * 0.5).unwrap()
 }
 
 fn at(x: f64, y: f64) -> [Point3; 2] {
@@ -72,7 +98,7 @@ fn rig() -> Rig {
 }
 
 #[test]
-fn a_call_moves_solids_by_name_with_what_they_are_made_with_and_no_line() {
+fn a_call_moves_solids_by_name_with_what_they_are_made_with_and_their_lines() {
     let mut r = rig();
     let before = lines(&r);
     let said = call(&mut r, "move", r#"{"parts":["Leaf","Post"],"base":[0,0],"target":[500,-20]}"#);
@@ -82,8 +108,9 @@ fn a_call_moves_solids_by_name_with_what_they_are_made_with_and_no_line() {
     for n in 0..4 {
         near(stands(&r, n), at(500.0, -20.0));
     }
-    assert_eq!(lines(&r), before);
+    assert_eq!(ends(&r, &ItemId("outline".into())).unwrap()[0], Point2::new(500.0, -20.0));
     r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), before);
     near(stands(&r, 0), at(0.0, 0.0));
 }
 
@@ -215,10 +242,10 @@ fn solids_turn_about_a_point_or_about_their_own_middle() {
     r.cmd(r#"{"do":"undo"}"#);
     // The posts reach from 1950 to 3050 and from -50 to 50.
     call(&mut r, "rotate", r#"{"parts":["Post"],"degrees":90}"#);
-    near(stands(&r, 2), [Point3::new(2500.0, -2500.0, 0.0), Point3::new(2500.0, -2400.0, 0.0)]);
+    assert!(middle(&r, 2).distance(Point3::new(2500.0, -500.0, 0.0)) < 1e-9);
     r.cmd(r#"{"do":"undo"}"#);
     call(&mut r, "rotate", r#"{"parts":["Post"],"base":[0,0],"degrees":90}"#);
-    near(stands(&r, 3), [Point3::new(0.0, 0.0, 0.0), Point3::new(0.0, 100.0, 0.0)]);
+    assert!(middle(&r, 3).distance(Point3::new(0.0, 3000.0, 0.0)) < 1e-9);
     assert!(propose(&mut r, "rotate", r#"{"items":["outline"],"degrees":90}"#).unwrap_err().contains("base"));
 }
 
@@ -231,8 +258,9 @@ fn a_solid_keeps_every_place_and_its_height() {
     let had = ids(&r);
     call(&mut r, "move", &format!(r#"{{"parts":["{post}"],"base":[0,0],"target":[7,0]}}"#));
     assert_eq!(ids(&r), had);
-    let origins = live(&r)[2].def.places.iter().map(|p| p.frame.to_world(Point2::new(0.0, 0.0)).unwrap());
-    assert_eq!(origins.map(|p| p.x).collect::<Vec<_>>(), [7.0, 1007.0, 2007.0]);
+    for (place, x) in [7.0, 1007.0, 2007.0].into_iter().enumerate() {
+        near(stands_at(&r, 2, place), at(x, 0.0));
+    }
     near(stands(&r, 3), at(0.0, 0.0));
     assert!(matches!(live(&r)[2].def.places[0].frame, Frame::Plane { .. }));
 }
@@ -286,9 +314,8 @@ fn turned_copied_and_the_copy_without_its_posts_is_one_call() {
 }
 
 #[test]
-fn by_hand_the_solids_of_what_is_selected_go_and_the_lines_stay() {
+fn by_hand_the_solids_of_what_is_selected_go_as_a_call_moves_them() {
     let (mut r, mut typed) = (rig(), rig());
-    let before = lines(&r);
     call(&mut typed, "move", r#"{"parts":["Leaf"],"base":[0,0],"target":[300,400]}"#);
     r.pick(Point2::new(1200.0, 700.0));
     r.cmd(r#"{"do":"pick","tool":"move"}"#);
@@ -296,7 +323,7 @@ fn by_hand_the_solids_of_what_is_selected_go_and_the_lines_stay() {
     r.pick(Point2::new(5000.0, 5000.0));
     r.pick(Point2::new(5300.0, 5400.0));
     assert_eq!((stands(&r, 0), stands(&r, 1)), (stands(&typed, 0), stands(&typed, 1)));
-    assert_eq!(lines(&r), before);
+    assert_eq!(lines(&r), lines(&typed));
 }
 
 #[test]
@@ -320,9 +347,10 @@ fn by_hand_a_solid_picked_in_3d_is_copied_and_turned() {
     r.pick(Point2::new(5000.0, 5000.0));
     r.cmd(r#"{"do":"typed","text":"180"}"#);
     // The place picked is the pixel's, a few mm off in this view.
-    let [foot, along] = stands(&r, 2);
-    assert!(foot.distance(Point3::new(10000.0, 10000.0, 0.0)) < 30.0, "{foot:?}");
-    assert!((along - foot - Vec3::new(-100.0, 0.0, 0.0)).length() < 1e-9, "half a turn: {along:?}");
+    let foot = middle(&r, 2);
+    assert!(foot.distance(Point3::new(8000.0, 10000.0, 0.0)) < 30.0, "half a turn: {foot:?}");
     near(stands(&r, 3), at(0.0, 0.0));
-    assert_eq!(lines(&r), before);
+    assert_ne!(lines(&r), before, "its line went along");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(lines(&r), before, "and a copy moves none");
 }

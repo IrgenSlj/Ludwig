@@ -2,7 +2,8 @@
 //! and by call. Without a place, all of them go.
 
 use crate::rig::Rig;
-use crate::rig::framed::framed;
+use crate::rig::framed::{framed, sid};
+use ludwig_book::hit::Shape;
 use ludwig_book::json;
 use ludwig_book::model::Part;
 use ludwig_book::{Point2, Point3};
@@ -26,14 +27,14 @@ fn part<'a>(r: &'a Rig, name: &str) -> &'a Part {
     r.pad.book().parts.iter().find(|p| !p.meta.deleted && p.def.name == name).unwrap()
 }
 
-/// Each place by its number, with the x and y of where the figure's zero stands there.
+/// Each place by its number, with the x and y of how far the middle there is from where it was drawn, at 3000, 0.
 fn stands(r: &Rig, name: &str) -> Vec<(u32, i64, i64)> {
-    let at = |p: Point3| (p.x.round() as i64, p.y.round() as i64);
+    let at = |p: Point3| (p.x.round() as i64 - 3000, p.y.round() as i64);
+    let round = r.pad.book().sheet(&sid("frame")).unwrap().item(&part(r, name).def.outline).unwrap();
+    let round = Shape::of(r.pad.book(), round).bounds().unwrap();
+    let middle = round.min + (round.max - round.min) * 0.5;
     let places = part(r, name).def.places.iter();
-    places
-        .map(|p| (p.id.0, at(p.frame.to_world(Point2::new(0.0, 0.0)).unwrap())))
-        .map(|(n, (x, y))| (n, x, y))
-        .collect()
+    places.map(|p| (p.id.0, at(p.frame.to_world(middle).unwrap()))).map(|(n, (x, y))| (n, x, y)).collect()
 }
 
 /// Four posts 1000 apart that are one solid, each with a notch, which is taken out where the first one stands.
@@ -146,13 +147,13 @@ fn a_call_names_the_place() {
     assert!(said.contains("moves 1 of the 4 places of Post"), "{said}");
     call(&mut r, "copy", r#"{"parts":["Post"],"place":3,"base":[0,0],"target":[0,900]}"#);
     assert_eq!(stands(&r, "Post"), [(0, 0, 0), (1, 1000, 0), (2, 2000, 500), (3, 3000, 0), (4, 3000, 900)]);
-    // Turned without a base, it turns about its own middle: the outline's middle is 3000 from the figure's zero.
+    // Turned without a base, it turns about its own middle, which stays.
     call(&mut r, "rotate", r#"{"parts":["Post"],"place":1,"degrees":180}"#);
-    assert_eq!(stands(&r, "Post")[1], (1, 7000, 0));
+    assert_eq!(stands(&r, "Post")[1], (1, 1000, 0));
     let (said, deletes) = call(&mut r, "delete_solid", r#"{"parts":["Post"],"place":4}"#);
     assert!(said.contains("removes 1 of the 5 places of Post") && deletes, "{said}");
     call(&mut r, "move", r#"{"parts":["Post"],"base":[0,0],"target":[0,1]}"#);
-    assert_eq!(stands(&r, "Post"), [(0, 0, 1), (1, 7000, 1), (2, 2000, 501), (3, 3000, 1)], "without a place all go");
+    assert_eq!(stands(&r, "Post"), [(0, 0, 1), (1, 1000, 1), (2, 2000, 501), (3, 3000, 1)], "without a place all go");
     for (args, why) in [
         (r#"{"parts":["Post"],"place":4,"base":[0,0],"target":[1,0]}"#, "its places: 0, 1, 2, 3"),
         (r#"{"parts":["Post","Notch"],"place":1,"base":[0,0],"target":[1,0]}"#, "one solid"),

@@ -324,7 +324,7 @@ fn a_program_alone_draws_a_figure_makes_it_solid_and_widens_its_opening() {
     let saved = Book::from_json(&std::fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!((saved.project.as_str(), saved.parts.len()), ("Frames", 1));
 
-    // Its sheet as DXF, on A3: the outline and the widened opening at true size, behind a window at 1:50.
+    // Its sheet as DXF, on A3: the outline and the widened opening at true size, where each of the two stands, behind a window at 1:50.
     let mut on_a3: Value = serde_json::from_str(&saved.to_json()).unwrap();
     let page = on_a3["sheets"].as_array_mut().unwrap().iter_mut().find(|s| s["head"]["meta"]["id"] == "page").unwrap();
     page["head"]["rect"] = json!([0, 0, 420, 297]);
@@ -345,7 +345,8 @@ fn a_program_alone_draws_a_figure_makes_it_solid_and_widens_its_opening() {
         x.iter().copied().fold(f64::MIN, f64::max) - x.iter().copied().fold(f64::MAX, f64::min)
     };
     let drawn = record("LWPOLYLINE");
-    assert_eq!(drawn.iter().map(|r| wide(r)).collect::<Vec<_>>(), [1200.0, 1000.0], "980 and 10 a side");
+    let both = [1200.0, 1000.0, 1200.0, 1000.0];
+    assert_eq!(drawn.iter().map(|r| wide(r)).collect::<Vec<_>>(), both, "980 and 10 a side, at each of its places");
     let window = record("VIEWPORT").pop().unwrap();
     let of = |code| window.iter().find(|g| g.0 == code).unwrap().1;
     assert!((of("45") / of("41") - 50.0).abs() < 1e-9);

@@ -215,8 +215,8 @@ export class Pad {
   }
 
   /** The drafting module only: the lines drawn on the views of the building, in the model (`figures::bytes`). */
-  figures() {
-    return this.bytes(this.x.pad_figures()).slice();
+  figures(all) {
+    return this.bytes(this.x.pad_figures(all ? 1 : 0)).slice();
   }
 
   /** The drafting module only: what the tool in hand shows in the model, written as the figures' lines are. */

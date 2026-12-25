@@ -124,7 +124,7 @@ const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
  */
 export class Solids {
   /**
-   * `parts()` gives the book's parts as the module takes them, `figures()` the lines drawn on its views; `say(text)` tells the person something; `came()` is called
+   * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not; `about` is the panel of the part that is picked;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
@@ -334,7 +334,7 @@ export class Solids {
 
   follow() {
     this.stale = false;
-    this.drawn.ends = null;
+    this.drawn.ends = this.loose.ends = null;
     const book = this.parts();
     const at = this.x.io_reserve(book.length);
     new Uint8Array(this.x.memory.buffer, at, book.length).set(book);
@@ -538,7 +538,7 @@ export class Solids {
       gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
       return pen;
     };
-    [this.drawn, this.draft] = [pen(), pen()];
+    [this.drawn, this.loose, this.draft] = [pen(), pen(), pen()];
     gl.bindVertexArray(null);
     // Faces lie a hair behind their edges, so an edge is never half hidden by its own face.
     gl.polygonOffset(1, 1);
@@ -702,7 +702,8 @@ export class Solids {
       gl.depthFunc(gl.LESS);
     }
     const clip = looks.subarray(-MODEL - REST, -REST);
-    if (dress?.figures) this.lines(this.drawn, this.figures, clip);
+    const all = Boolean(dress?.figures);
+    this.lines(all ? this.drawn : this.loose, () => this.figures(all), clip);
     gl.disable(gl.BLEND);
     this.edges(placed, line * dpr, INK[0], lies);
     // What the tool shows is seen through the solids.

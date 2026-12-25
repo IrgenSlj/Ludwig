@@ -1,16 +1,20 @@
 //! Where solids stand: the place picked of one that stands in several, its outline as the figure in hand sees it, and a place
 //! carried by a motion in that figure's plane.
 
+use crate::combine::live;
 use crate::extrude;
 use crate::refs::TOL;
+use crate::transform::carry;
+use ludwig_book::edit::Edit;
 use ludwig_book::extent;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::Fields;
-use ludwig_book::model::Part;
+use ludwig_book::model::{Anchor, ItemId, Part, PartId};
 use ludwig_book::outline;
 use ludwig_book::paint::SELECT;
-use ludwig_book::part::How;
+use ludwig_book::part::{Definition, How};
 use ludwig_book::places::{PartPlace, PlaceId};
+use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::{Cx, GUIDE, Piece3};
@@ -135,6 +139,87 @@ pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Pie
 pub(crate) fn line(cx: &Cx, ends: [(Point2, f64); 2]) -> Option<Piece3> {
     let (_, Frame::Plane { origin, u, v }) = extrude::figure(cx).ok()? else { return None };
     Some(Piece3 { ends: ends.map(|(p, high)| origin + u * p.x + v * p.y + u.cross(v) * high), colour: GUIDE })
+}
+
+/// The edits that give solids these definitions. Where one then stands no more where it is drawn, its lines go to the first of
+/// its places that is level with them, for the drawing and 3D show one solid (V224). Solids made from the same lines are
+/// settled as one: while any of them stands where they are drawn, the lines stay, as they do when one of them is locked.
+pub(super) fn settled(cx: &Cx, mut defs: Vec<(PartId, Definition)>) -> Vec<Edit> {
+    let given = defs.len();
+    let mut at = 0;
+    while at < defs.len() {
+        for part in live(cx) {
+            if shares(&part.def, &defs[at].1) && defs.iter().all(|(id, _)| id.0 != part.meta.id) {
+                defs.push((part.id(), part.def.clone()));
+            }
+        }
+        at += 1;
+    }
+    let mut edits = Vec::new();
+    let mut set: Vec<usize> = (0..given).collect();
+    let mut seen = Vec::new();
+    for first in 0..given {
+        if seen.contains(&first) {
+            continue;
+        }
+        let from = seen.len();
+        seen.push(first);
+        let mut at = from;
+        while at < seen.len() {
+            for other in 0..defs.len() {
+                if !seen.contains(&other) && shares(&defs[other].1, &defs[seen[at]].1) {
+                    seen.push(other);
+                }
+            }
+            at += 1;
+        }
+        if let Some(lines) = drawn_along(cx, &mut defs, &seen[from..]) {
+            edits.extend(lines);
+            set.extend(seen[from..].iter().filter(|i| **i >= given));
+        }
+    }
+    edits.extend(set.into_iter().map(|i| Edit::SetPart { id: defs[i].0.clone(), def: defs[i].1.clone() }));
+    edits
+}
+
+/// Whether two solids are made from a line that is one.
+fn shares(a: &Definition, b: &Definition) -> bool {
+    a.of == b.of && a.drawn().any(|line| b.drawn().any(|other| other == line))
+}
+
+/// The edits that move the lines of `these`, whose places then lie to them as they lay to the old ones: no solid moves by it.
+fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> Option<Vec<Edit>> {
+    let sheet = cx.book.sheet(&defs[*these.first()?].1.of)?;
+    let Anchor::View { frame: figure @ Frame::Plane { origin, u, v }, .. } = sheet.head.anchor else { return None };
+    let (mut to, mut lines) = (None, Vec::<ItemId>::new());
+    for &i in these {
+        for place in defs[i].1.places.iter() {
+            let Some(by) = level(&place.frame, &figure) else { continue };
+            let (a, _, step) = by.as_similar()?;
+            if a >= 1.0 - LEVEL && step.length() <= RESOLUTION {
+                return None;
+            }
+            to = to.or(Some((place.frame, by)));
+        }
+        for line in defs[i].1.drawn() {
+            if cx.book.layer_of(sheet.item(line)?).is_some_and(|l| l.def.locked) {
+                return None;
+            }
+            lines.push(line.clone());
+        }
+    }
+    let (Frame::Plane { origin: at, u: right, v: up }, by) = to? else { return None };
+    let edits = carry(cx.book, sheet, &lines, &by, false, || ItemId(String::new()), TOL).ok()?;
+    let rise = u.cross(v) * (at - origin).dot(u.cross(v));
+    let was = Frame::Plane { origin: at - rise, u: right, v: up };
+    let mut now = Vec::with_capacity(these.len());
+    for &i in these {
+        now.push(defs[i].1.places.carried(|p| along_with(&figure, &was, &p.frame))?);
+    }
+    for (&i, places) in these.iter().zip(now) {
+        defs[i].1.places = places;
+    }
+    Some(edits)
 }
 
 /// `at` as it lies to `was`, but to `now`.
