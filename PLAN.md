@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: LC8; DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
+- **Next step: OC15b (B2); DS4 once the owner has seen DS1 to DS3.** The owner tried the grid, zoom, the properties, Choose by, Trim, Polyline and Copy in the browser on 2026-12-25; the comments
   (V238 to V247) are sorted by place into T1 to T10 below and go first, faults before the rest; then the design system's parts in its own order, DS1 to DS11 (V253). Then the order A, B, C
   since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
@@ -120,9 +120,9 @@ for their turn here, faults do not.
 | LC5 | **Built 12-25** (`held_hands.rs`, `touch.mjs`; a real phone waits for the owner). No key is lost for a finger: the words never go blank, Shift gets a button, and the buttons stay while the command line is open | A test over every tool; tried on a phone |
 | LC6 | **Built 12-25** (`limits.rs`). A refusal names the limit that would work (a radius, a wall, a depth), and an unknown command the nearest one | Each limit is tried and holds; the words stay short (OC11) |
 | LC7 | **Built 12-25** (`refusals.rs`). The command line tells a refusal as data with its code and step, ends with 1 refused, 2 wrong use, 3 file, and shows the help of one command | One table of examples, tested |
-| LC8 | The meanings of a command's fields say only what holds for it, and answers leave out what is as always (OC11) | A sixth fewer characters over the bench's tasks, as many right |
-| LC9 | A module that stops says so: the page keeps the drawing saved and offers to open it again, instead of standing still | A stop put in from the check's side: the bar is there, the drawing whole after it |
-| LC10 | Areas of a very large drawing are found in one walk, not once for each line around (`plane/src/graph/faces.rs`) | The same answers to the bit; the steps counted grow with the drawing, not with its square |
+| LC8 | **Built 12-25** (`plain.rs`). The meanings of a command's fields say only what holds for it, and answers leave out what is as always (OC11) | A sixth fewer characters over the bench's tasks, as many right |
+| LC9 | **Built 12-25** (`stopped.mjs`). A module that stops says so: the page keeps the drawing saved and offers to open it again, instead of standing still | A stop put in from the check's side: the bar is there, the drawing whole after it |
+| LC10 | **Built 12-25** (`graph/around.rs`). Areas of a very large drawing are found in one walk, not once for each line around: 57,604 lines in 0.17 s, before 0.90 s | The same answers to the bit; the steps counted grow with the drawing, not with its square |
 
 Not taken, with the reasons in the lab's note: a history of features to roll back, a solver, a language of formulas, a `set` command for all, joints
 between bodies, a script tool, a typed command line for agents, a part kept without its bad step. Round faces that cross at an angle are B5; a rail

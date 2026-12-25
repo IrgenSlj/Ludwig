@@ -212,8 +212,8 @@ One entry per finished milestone, newest first; the longer entries (sizes, commi
 - **M8, the arrangement (2026-12-15).** `math::area::loop_winding` and `plane::graph`: the four fixture cases against
   the closed forms and the oracle within `1e-6 mm²`, 48 shuffled and reversed inputs per case equal to the bit, a
   golden of each graph equal on WASI. Holes are found by winding, as the leftmost vertex is wrong for a bulging arc.
-  Open: holes are found by testing each outer boundary against every face, quadratic in the pieces, so a box
-  prefilter comes when a drawing needs it; `Faces` is a guard no test reaches. `SameCarrier` was
+  Each outer boundary is tested against the faces whose boxes hold its first vertex, the smallest first, and those are looked
+  up by size and place (`graph/around.rs`, LC10, 2026-12-25); `Faces` is a guard no test reaches. `SameCarrier` was
   thought to be one until 9.3: raw offsets of nearly tangent joints reached it.
 - **M3–M7 (2026-12-15, caught up).** Each command on both surfaces, native and WASI, with an OCCT 7.9.3 capture
   where a closed form needs one. M4 grew to six steps, and three commits of 1,000–1,300 lines set the 400-line rule.

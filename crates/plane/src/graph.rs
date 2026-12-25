@@ -10,6 +10,7 @@
 //!
 //! Faces are traced from the half-edges in order around each vertex ([`faces`]).
 
+mod around;
 mod faces;
 mod wind;
 

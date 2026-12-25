@@ -11,6 +11,7 @@
 //! belongs to the smallest face of another piece holding one of its vertices, or else lies outside. An edge walked
 //! in both directions along one face is a wire. Skip it when extracting that face's closed rims.
 
+use super::around::Around;
 use super::{Edge, Face, Refusal, origin};
 use crate::curve::Curve;
 use ludwig_math::area::{Span, loop_area, loop_winding};
@@ -153,25 +154,18 @@ pub(super) fn trace(
         face_of[k] = faces.len();
         faces.push(face);
     }
-    let cycle_bounds: Vec<_> = cycles.iter().map(|cycle| bounds(vertices, edges, cycle)).collect();
+    let inner = cycles.iter().enumerate().filter(|(k, _)| !is_outer[*k]);
+    let around = Around::new(inner.map(|(k, cycle)| (k, bounds(vertices, edges, cycle))), tol);
     let mut outside = Vec::new();
     for (p, &o) in outer.iter().enumerate() {
         let probe = vertices[origin(edges, cycles[o][0])];
-        let mut best: Option<usize> = None;
-        for (k, c) in cycles.iter().enumerate() {
-            if is_outer[k]
-                || home[k] == p
-                || best.is_some_and(|b| areas[b] <= areas[k])
-                || !cycle_bounds[k].contains(probe, tol)
-            {
-                continue;
-            }
-            let (points, spans) = outline(vertices, edges, c);
-            if loop_winding(&points, &spans, probe) != 0 {
-                best = Some(k);
-            }
-        }
-        match best {
+        let mut holding: Vec<usize> = around.holding(probe).filter(|&k| home[k] != p).collect();
+        sort_by(&mut holding, |&a, &b| areas[a].total_cmp(&areas[b]).then(a.cmp(&b)));
+        let smallest = holding.into_iter().find(|&k| {
+            let (points, spans) = outline(vertices, edges, &cycles[k]);
+            loop_winding(&points, &spans, probe) != 0
+        });
+        match smallest {
             Some(k) => {
                 let face = &mut faces[face_of[k]];
                 for (rim, area) in rims(&cycles[o], areas[o])? {
