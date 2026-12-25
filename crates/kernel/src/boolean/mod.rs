@@ -14,7 +14,7 @@ use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Turned, 
 use crate::fault::{Fault, Part};
 use crate::near::point_segment;
 use crate::oval::Turn;
-use crate::parts::Parts;
+use crate::parts::{On, Parts};
 use crate::surface::{Chart, Flat};
 use contact::contacts;
 use ludwig_math::area::{Span, loop_crossings};
@@ -132,16 +132,21 @@ const HAIR: f64 = 10.0 * RESOLUTION;
 ///
 /// Parts farther apart than their tolerances do not touch. Where they are so by a hair, what lies between is too narrow to have
 /// a side or to stand in a body: then they are looked at once more, and touch. The body made is as loose there as that hair.
+/// Two flat faces that cross at a hair's angle have a strip where each lies within the other: there they count as one.
 pub fn join(first: &Body, second: &Body, how: Join) -> Result<Joined, Refusal> {
     let sides = [Parts::new(first), Parts::new(second)];
-    joined_at(&sides, how, 0.0).or_else(|refusal| match refusal {
-        Refusal::Lost { .. } => joined_at(&sides, how, HAIR),
-        Refusal::Unsound { fault: Fault::Meet { .. }, .. } => joined_at(&sides, how, HAIR).map_err(|_| refusal),
+    joined_at(&sides, how, 0.0, false).or_else(|refusal| match refusal {
+        Refusal::Lost { .. } => joined_at(&sides, how, HAIR, false).or_else(|again| match again {
+            Refusal::Lost { .. } => joined_at(&sides, how, 0.0, true).map_err(|_| again),
+            _ => Err(again),
+        }),
+        Refusal::Unsound { fault: Fault::Meet { .. }, .. } => joined_at(&sides, how, HAIR, false).map_err(|_| refusal),
         _ => Err(refusal),
     })
 }
 
-fn joined_at(sides: &[Parts; 2], how: Join, hair: f64) -> Result<Joined, Refusal> {
+/// `strips`: a piece too near a flat face to have a side lies in it.
+fn joined_at(sides: &[Parts; 2], how: Join, hair: f64, strips: bool) -> Result<Joined, Refusal> {
     let contacts = contacts(sides, hair)?;
     let mut split = split(sides, &contacts)?;
     let mut kept = vec![];
@@ -150,7 +155,7 @@ fn joined_at(sides: &[Parts; 2], how: Join, hair: f64) -> Result<Joined, Refusal
             let mut stay = vec![];
             for piece in split.pieces(s, f)? {
                 let lost = Refusal::Lost { operand: OPERANDS[s], face: f };
-                if how.keeps(s, place(&split, s, f, &piece).ok_or(lost)?) {
+                if how.keeps(s, place(&split, s, f, &piece, strips).ok_or(lost)?) {
                     stay.push(piece);
                 }
             }
@@ -203,7 +208,7 @@ fn reversed(l: &[Half]) -> Vec<Half> {
 }
 
 /// Where a piece lies: in a face of the other body's, or by a point inside it. `None` when that cannot be told.
-fn place(split: &Split, s: usize, f: usize, piece: &Loops) -> Option<Place> {
+fn place(split: &Split, s: usize, f: usize, piece: &Loops, strips: bool) -> Option<Place> {
     let (own, other) = (&split.sides[s], &split.sides[1 - s]);
     let chart = own.chart(f);
     let flat: Vec<Flat> = piece.iter().map(|l| split.flat(&chart, l)).collect();
@@ -212,10 +217,26 @@ fn place(split: &Split, s: usize, f: usize, piece: &Loops) -> Option<Place> {
         if let Some((_, same)) = split.level[s][f].iter().find(|(g, _)| other.covers(*g, p)) {
             return Some(if *same { Place::Same } else { Place::Opposite });
         }
-        Some(if other.body.contains(p)? { Place::Inside } else { Place::Outside })
+        match other.body.contains(p) {
+            Some(inside) => Some(if inside { Place::Inside } else { Place::Outside }),
+            None if strips => strip(own, f, other, p),
+            None => None,
+        }
     };
     // A round face may touch this one at the very point asked for, so there are two more.
     [0.5, 0.37, 0.71].into_iter().find_map(at)
+}
+
+/// Where a point of a flat face lies that is too near the other body to have a side: in the flat face there, when one covers it.
+fn strip(own: &Parts, f: usize, other: &Parts, p: Point3) -> Option<Place> {
+    let normal = own.body.faces[f].surface.plane()?.normal();
+    (0..other.body.faces.len()).find_map(|g| {
+        let surface = &other.body.faces[g].surface;
+        let along = normal.dot(surface.plane()?.normal());
+        let limit = own.tol(On::Face(f)) + other.tol(On::Face(g));
+        let level = along.abs() > 1.0 - 1e-6 && surface.off(p) <= limit && other.covers(g, p);
+        level.then_some(if along > 0.0 { Place::Same } else { Place::Opposite })
+    })
 }
 
 /// A point well inside a flat region: on a line square to its longest edge, that share of the way along the widest stretch

@@ -328,3 +328,49 @@ fn a_corner_between_two_great_circles_stays() {
     let shared = join(&all, &ball, Join::Common).unwrap_err();
     assert!(patch(&shared), "{shared}");
 }
+
+/// X21: a ball and a ring that bite a thousandth of a mm into each other meet in two circles, at two degrees. One of them lies a hair
+/// from the ball's equator, and its mirror image below that is near both surfaces, but no place where they meet again.
+#[test]
+fn a_ball_and_a_ring_join_at_a_small_angle() {
+    let by = Transform::IDENTITY;
+    let (z, r, wide, thick) = (4.157053808531669, 3.3972753145311896, 5.541946300739048, 2.146416022591156);
+    let ball = Shape::Ball { z, r }.body(&by);
+    let ring = Shape::Ring { z: 4.243607070019589, wide, r: thick }.body(&by);
+    let [both, shared] = [Join::Union, Join::Common].map(|how| join(&ball, &ring, how).unwrap().body.measures().volume);
+    let whole = 4.0 / 3.0 * PI * r.powi(3) + 2.0 * PI * PI * wide * thick * thick;
+    assert!((both + shared - whole).abs() < 1e-9 && shared > 0.0, "{both} and {shared} for {whole}");
+    let side = Shape::Side { degrees: 2.0 }.body(&by);
+    let one = join(&side, &ball, Join::Union).unwrap().body;
+    // Half of each stands out of the half space.
+    near(&join(&one, &ring, Join::Union).unwrap().body, FAR * 4.0 * FAR * FAR + 0.5 * both);
+}
+
+/// X22: two half spaces that look away from each other, a hundredth of a degree off one plane and less. Their outer faces cross at
+/// that angle too, and in a strip at the edge each lies within the other.
+#[test]
+fn half_spaces_almost_in_one_plane_join() {
+    let by = Transform::IDENTITY;
+    let whole = 4.0 * FAR.powi(3);
+    let first = 197.22686936427863;
+    for second in [17.218511292663983, first - 180.01, first - 180.001, first - 179.99] {
+        let sides = [first, second].map(|degrees| Shape::Side { degrees }.body(&by));
+        // They share a wedge along the axis, and leave out its like across it.
+        let wedge = (first - second - 180.0).abs().to_radians() * FAR.powi(3);
+        for (how, want) in [(Join::Union, 2.0 * whole - wedge), (Join::Cut, whole - wedge), (Join::Common, wedge)] {
+            let made = volume(join(&sides[0], &sides[1], how)).unwrap();
+            assert!((made - want).abs() < 1e-8 * whole, "{second}, {how:?}: {made} for {want}");
+        }
+    }
+}
+
+/// Two circles that two rings meet in end above each other at a cut through the axis: neither runs from one end to the other.
+#[test]
+fn a_lens_of_two_rings_joins_a_half_space() {
+    let by = Transform::IDENTITY;
+    let first = Shape::Ring { z: 6.5, wide: 4.8, r: 1.1 }.body(&by);
+    let lens = join(&first, &Shape::Ring { z: 3.3, wide: 5.4, r: 2.7 }.body(&by), Join::Common).unwrap().body;
+    let side = Shape::Side { degrees: 342.0 }.body(&by);
+    let all = join(&lens, &side, Join::Union).unwrap().body;
+    near(&all, side.measures().volume + 0.5 * lens.measures().volume);
+}

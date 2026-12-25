@@ -352,7 +352,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   the equator and a meridian have one centre and are two circles, so a corner between them was lost and the arc left its ends.
 - Now the arc made must pass the corner and the middle of the other piece, as an ellipse's already had to. The case found is refused still, for
   a face with more than four sides on a ball, which is a known limit (`a_corner_between_two_great_circles_stays`).
-- **Would reverse:** nothing known. The hunt after it found two older refusals, X21 and X22 in PLAN.
+- **Would reverse:** nothing known. The hunt after it found two older refusals, X21 and X22, below.
 
 ## Parts a hair apart touch, where a join else has no answer (X19, 2026-12-24)
 
@@ -364,3 +364,15 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a narrow piece that takes the side of its neighbours (the plan's first idea, tried): the side was found, but the sliver itself
   is thinner than a body can hold, so the join was refused one step later. A looser tolerance for every join: it would close real gaps.
 - **Would reverse:** a model at true size with parts meant to stand less than 0.00001 mm apart.
+
+## Faces that cross at a small angle (X21 and X22, 2026-12-25)
+
+- **Round one axis (X21).** A ball and a ring that bite 0.001 mm into each other were refused as touching twice. The check looked for a second
+  meeting at a guessed place, half way between two corners or right across from them. One guess fell 0.00004 mm beside the common
+  edge, where surfaces that cross at two degrees are both within tolerance. Two such surfaces meet in whole circles that are known,
+  so now only places on those are asked, and only on a circle that both corners stand on: 40,000 random joins found the case where they stand on two.
+- **Two flat faces (X22).** Where they cross at a hundredth of a degree near an edge of each, a strip of one lies within the other's tolerance and
+  has no side. When a join finds no side for it, not even with a hair more, the strip counts as lying in the other face,
+  the same way round or the opposite. The body's own check still judges what is made.
+- **Known limit.** Nearer than 0.0001 degrees two half spaces join, or are refused by name, by how the corners fall.
+- **Would reverse:** a join that comes out with a wrong volume: the random tests ask for the sum of union and common in each.

@@ -23,7 +23,7 @@ use crate::fault::{Fault, Part};
 use crate::near::{again, nears};
 use crate::parts::{On, Parts};
 use crate::surface::rolled;
-use crate::turned::{ends, half};
+use crate::turned::{ends, half, lifted};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Point3};
@@ -183,7 +183,7 @@ impl Meetings<'_> {
         let common = if shared.len() > 1 { self.common(f, g) } else { vec![] };
         for (i, &v) in shared.iter().enumerate() {
             for &w in &shared[i + 1..] {
-                let between = middles(&one, &two, self.at(v), self.at(w)).into_iter();
+                let between = middles(&one, &two, self.at(v), self.at(w), limit).into_iter();
                 let met = between.filter(|p| one.off(*p) <= limit && two.off(*p) <= limit);
                 // Not on an edge they have in common, between these two vertices or others, nor at a third vertex: the
                 // stretches on either side of that are looked at too.
@@ -230,7 +230,10 @@ fn part(j: Joint) -> Part {
 
 /// The points half way between two points on both surfaces, on the lines the surfaces may meet in: the straight one, and
 /// on a cylinder either way round.
-fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3) -> Vec<Point3> {
+fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Vec<Point3> {
+    if let Some(all) = round_one_axis(one, two, a, b, limit) {
+        return all;
+    }
     let mut all = vec![a.lerp(b, 0.5)];
     if let (Surface::Plane(p), Surface::Cylinder(c)) | (Surface::Cylinder(c), Surface::Plane(p)) = (one, two) {
         let slope = p.normal().dot(c.axis.z());
@@ -261,4 +264,18 @@ fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3) -> Vec<Point3> {
         }
     }
     all
+}
+
+/// The same for two surfaces round one axis, one of them no cylinder: they meet in whole circles, and which is known. Where they
+/// cross at a small angle, a point only near such a circle is near both surfaces too, and would tell of a second meeting.
+fn round_one_axis(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Option<Vec<Point3>> {
+    let ((Surface::Turned(t), other) | (other, Surface::Turned(t))) = (one, two) else { return None };
+    let other = other.round().filter(|o| t.beside(&o.axis, limit))?;
+    let rings = t.rings(&other, Tol::new(limit.min(1.0))?)?;
+    let [(a, from), (b, to)] = [a, b].map(|p| half(&t.axis, p));
+    let angle = 0.5 * (from + to);
+    // Only a circle that both points stand on runs from one to the other.
+    let on = |p: Point2, q: Point2| rings.iter().all(|r| p.distance(q) <= p.distance(*r));
+    let round = rings.iter().copied().filter(|q| q.x > limit && on(a, *q) && on(b, *q));
+    Some(round.flat_map(|q| [angle, angle + PI].map(|angle| lifted(&t.axis, q, angle))).collect())
 }

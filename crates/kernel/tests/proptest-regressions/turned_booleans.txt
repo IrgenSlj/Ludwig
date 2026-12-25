@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 5287c1dfd207e3262ae03a846762aff05620a01abaabbbe2392321822341fd95 # shrinks to first = Ring { z: 6.489526919951252, wide: 4.813443864026198, r: 1.0886391548567058 }, steps = [(Ring { z: 3.2784146682483977, wide: 5.444748908558488, r: 2.698447782533288 }, Common), (Side { degrees: 342.3656807856148 }, Union)], place = Transform { r: [Vec3 { x: -0.7993977865253241, y: 0.4669468746688165, z: 0.3780526354033744 }, Vec3 { x: 0.12018951511375103, y: 0.7408163335906898, z: -0.6608673394426214 }, Vec3 { x: -0.5886575059872536, y: -0.4828579254007044, z: -0.6483290557445303 }], t: Vec3 { x: -354601.69288283464, y: 354606.5977959364, z: -177298.50954748024 } }
