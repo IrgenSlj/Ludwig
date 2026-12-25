@@ -3,7 +3,7 @@
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -59,11 +59,39 @@ try {
   const [key, ai] = [await on(tab, box, 'props-key'), await on(tab, box, 'ai-key')];
   check(key.bottom < ai.top && Math.abs(key.left - ai.left) < 1, `props: its key stands over the AI window's: ${JSON.stringify([key, ai])}`);
   await tab.click((key.left + key.right) / 2, (key.top + key.bottom) / 2);
-  await until(tab, rows, (t) => /^Line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ mm \| Length: 3000 mm$/.test(t), 'props: one line, told');
+  await until(tab, rows, (t) => /^Line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000 mm$/.test(t), 'props: one line, told');
   await shot(tab, 'SHOT');
 
-  await on(tab, choose, 'Thickness', '70');
-  await until(tab, rows, (t) => t.includes('Thickness: 0.70 mm'), 'props: it is thicker');
+  // The thickness is typed, or taken from the list that typing shortens.
+  const enter = () => document.querySelector('#properties input[aria-label=Thickness]').focus();
+  const offered = () => [...document.querySelectorAll('#properties .list li')].map((li) => li.textContent).join();
+  await on(tab, enter);
+  await until(tab, offered, (t) => t.startsWith('0.09,0.13,0.18,0.25,0.30') && t.endsWith('2.00'), 'props: what there is to choose from');
+  await shot(tab, 'SHOT_LIST');
+  await tab.type('0.7');
+  await until(tab, offered, (t) => t === '0.70', 'props: typing shortens the list');
+  await tab.key('ArrowDown');
+  await tab.key('Enter');
+  await until(tab, rows, (t) => t.includes('Thickness: 0.70'), 'props: the arrows and Enter take one');
+  check((await on(tab, offered)) === '', 'props: and the list is gone');
+  await on(tab, enter);
+  await tab.type('0,42');
+  await tab.key('Enter');
+  await until(tab, rows, (t) => t.includes('Thickness: 0.42'), 'props: any other is typed');
+  await on(tab, enter);
+  await tab.type('9');
+  await tab.key('Enter');
+  const why = () => document.querySelector('#properties .wrong + [role=alert]')?.textContent;
+  await until(tab, why, (t) => t?.includes('0.07 mm to 2.11 mm'), 'props: one that no pen draws is refused, with why');
+  await on(tab, enter);
+  await until(tab, offered, (t) => t.includes('0.35'), 'props: the list is there again');
+  await wait(300); // it slides open
+  await shot(tab, 'SHOT_AGAIN');
+  await tab.click(...(await on(tab, () => {
+    const r = [...document.querySelectorAll('#properties .list li')].find((li) => li.textContent === '0.35').getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  })));
+  await until(tab, rows, (t) => t.includes('Thickness: 0.35'), 'props: a press takes one');
   // Both, by a window over them from the right.
   await on(tab, send, { do: 'cancel' });
   const both = () => tab.drag([at[1][0] + 50, at[1][1] - 40], [at[0][0] - 50, at[0][1] + 40]);

@@ -74,6 +74,7 @@ body.has-line #ai-key{--n:1}
 .f-head span{flex:1;min-width:0;font-size:12px;color:var(--win-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .f-head .ib{margin-left:auto}
 .f-rows{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;padding:0 12px 6px}
+.f-rows>*{flex:none}
 .framed.sized .f-rows{flex:1}
 .f-sign{flex:none;padding:0 6px!important;font-weight:700}
 :is([data-ground=blueprint],[data-ground=blackboard]) .f-sign svg{filter:invert(1) hue-rotate(180deg)}
@@ -159,6 +160,13 @@ body.has-line #ai-key{--n:1}
 .popup .field input::placeholder{color:var(--win-quiet);opacity:1}
 .popup .field.several :is(input,select){box-shadow:none;border-bottom:1px dashed}
 .popup .field :is(input,select):focus{box-shadow:0 2px 0 var(--pad-focus);background:none;border-bottom:0}
+.popup .field.listed small{font-size:12px}
+.popup .list{flex:none;max-height:166px;margin:0 0 4px;padding:0;overflow:auto;scrollbar-width:thin;list-style:none;position:relative;animation:lists var(--slide)}
+.popup .list li{height:26px;margin-bottom:2px;padding:0 8px;border-radius:3px;font-size:13px;line-height:26px;cursor:pointer}
+.popup .list li:is(:hover,.at){background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
+.popup .list li.at{outline:1px solid var(--pad-focus);outline-offset:-1px}
+.popup .list li[aria-selected=true]{background:var(--win-ink);color:var(--win-word);font-weight:700}
+@keyframes lists{from{max-height:0}}
 .popup .field.wrong input:not(:focus){box-shadow:0 2px 0 var(--clay)}
 .popup .why .note{margin:2px 0 4px 80px}
 .popup .asks{display:flex;flex-direction:column;gap:5px;max-height:30vh;overflow:auto}

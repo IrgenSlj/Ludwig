@@ -379,7 +379,7 @@ impl ToJson for LayersView {
             .field_if(self.titled.is_some(), "titled", &self.titled.as_ref().map(|(_, on)| on))
             .field_if(self.titled.is_some(), "placed", &self.titled.as_ref().map(|(id, _)| &id.0))
             .field("kinds", &Kind::ALL)
-            .field("weights", &LayerDef::WEIGHTS.as_slice());
+            .field("weights", &LayerDef::OFFERED.as_slice());
     }
 }
 

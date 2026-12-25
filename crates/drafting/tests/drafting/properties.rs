@@ -102,3 +102,26 @@ fn a_list_of_calls_is_one_step_and_one_refused_makes_none() {
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(weights(&r), was, "one undo takes both back");
 }
+
+/// The owner's wish (V240): the thickness is typed too, and any within the range is kept as it was typed.
+#[test]
+fn a_thickness_between_those_offered_is_kept_as_it_is_typed() {
+    let mut r = rig();
+    r.pick(p(0.0, 250.0));
+    let row_ = row(&r, "weight");
+    let to = &row_.get("to").and_then(Value::as_array).unwrap()[0];
+    let id = to.get("items").and_then(Value::as_array).unwrap()[0].as_str().unwrap().to_owned();
+    let set = |r: &mut Rig, w: u32| {
+        let set = format!(r#"{{"do":"row","id":"restyle","sheet":"sill","args":[{{"items":["{id}"],"weight":{w}}}]}}"#);
+        r.pad.command(json::from_str(&set).unwrap()).map_err(|e| e.to_string())
+    };
+    let said = |r: &Rig| row(r, "weight").get("said").and_then(Value::as_str).unwrap().to_owned();
+    for w in 7..=211 {
+        set(&mut r, w).unwrap();
+        assert_eq!(said(&r), w.to_string());
+    }
+    for beyond in [0, 1, 6, 212] {
+        assert!(set(&mut r, beyond).unwrap_err().contains("0.07 mm to 2.11 mm"), "{beyond}");
+        assert_eq!(said(&r), "211", "beyond the range it stays as it was");
+    }
+}

@@ -153,3 +153,14 @@ fn solids_tell_what_is_known_of_them_all() {
     assert_eq!(read(&told(&book, &sheet, &[], &places, false))[0], "Name: Post (describe 1)");
     assert_eq!(read(&told(&book, &sheet, &[], &places, true))[0], "Number:  (describe 2)");
 }
+
+#[test]
+fn a_thickness_is_offered_from_the_finest_to_the_widest_line_an_exchange_file_knows() {
+    // The weights a DXF file can say, in hundredths of a mm.
+    const FILE: [u32; 24] =
+        [0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158, 200, 211];
+    let all = LayerDef::OFFERED;
+    assert!(all.is_sorted() && all.len() > LayerDef::WEIGHTS.len());
+    assert!(LayerDef::WEIGHTS.iter().all(|w| all.contains(w)), "those of drawing practice are among them");
+    assert!(all.iter().all(|w| (1..=LayerDef::HEAVIEST).contains(w) && FILE.contains(w)));
+}

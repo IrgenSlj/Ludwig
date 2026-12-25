@@ -18,7 +18,7 @@ export class Popup {
     this.el.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      this.close();
+      if (!e.defaultPrevented) this.close(); // a field puts back what it was first
     });
     // A press on a key ends with its release: rows built anew in between, as a field is left, would lose it.
     this.held = false;
@@ -26,6 +26,7 @@ export class Popup {
     for (const end of ['pointerup', 'pointercancel']) {
       window.addEventListener(end, () => this.held && setTimeout(() => ((this.held = false), this.fill())));
     }
+    this.el.addEventListener('lists', () => this.at && this.place());
     document.body.append(this.el);
     this.at = null;
     this.unlisten = null;
@@ -58,6 +59,11 @@ export class Popup {
     if (!rows) return void this.close();
     this.name.textContent = this.title();
     this.body.replaceChildren(...rows.filter(Boolean));
+    this.place();
+  }
+
+  /** Beside its key, and inside the window. */
+  place() {
     const p = this.el.getBoundingClientRect();
     const left = this.at.left + p.width + 8 <= innerWidth ? this.at.left : Math.max(8, this.at.right - p.width);
     this.el.style.left = `${left}px`;

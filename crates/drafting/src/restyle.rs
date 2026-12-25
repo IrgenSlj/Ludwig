@@ -4,7 +4,7 @@
 use crate::{Command, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
-use ludwig_book::layer::{LayerDef, Own};
+use ludwig_book::layer::{self, LayerDef, Own};
 use ludwig_book::model::{Body, ItemId};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
@@ -40,6 +40,10 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         let was = cx.book.pen(item);
         let pen = item.body.keeps(look.onto(was, line, kept));
+        if !kept.weight && layer::weight(pen) != look.weight {
+            let (from, to) = (layer::mm(layer::lightest(was)), layer::mm(LayerDef::HEAVIEST));
+            return Err(format!("this line's thickness is from {from} to {to}"));
+        }
         if pen != was {
             edits.push(Edit::Restyle { sheet: cx.sheet.clone(), id, pen });
         }

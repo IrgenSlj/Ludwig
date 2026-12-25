@@ -33,7 +33,9 @@ try {
   await on(tab, press, 'New layer');
   await until(tab, shown, (s) => s.rows.join() === 'No layer,Layer 1' && s.on === 'Layer 1', 'a new layer is picked');
   await on(tab, title, 'Layer 1', 'Kind and look');
-  await on(tab, pick, 'Weight', '50');
+  await on(tab, () => document.querySelector('#layer-settings input[aria-label=Weight]').focus());
+  await tab.type('0.5');
+  await tab.key('Enter');
   await until(tab, list, (l) => l.list[0].weight === 50, 'its weight');
   await on(tab, pick, 'Kind', 'wall');
   await until(tab, list, (l) => l.list[0].kind === 'wall', 'its kind');

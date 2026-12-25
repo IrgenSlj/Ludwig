@@ -43,6 +43,7 @@ export class PanelFrame {
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.defaultPrevented && !this.busy?.()) this.fold();
     });
+    el.addEventListener('lists', (e) => this.hold(e.detail)); // a field shows what there is to choose from
     new ResizeObserver(() => this.on && side.lay()).observe(this.body);
     side.add(this);
   }

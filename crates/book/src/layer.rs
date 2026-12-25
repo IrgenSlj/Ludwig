@@ -98,6 +98,9 @@ impl LayerDef {
     /// The line weights of drawing practice, in hundredths of a mm.
     pub const WEIGHTS: [u32; 8] = [13, 18, 25, 35, 50, 70, 100, 140];
 
+    /// The weights there are to choose from: those, and more of what an exchanged drawing can say. Any other is typed.
+    pub const OFFERED: [u32; 15] = [9, 13, 18, 25, 30, 35, 40, 50, 60, 70, 80, 100, 120, 140, 200];
+
     /// The weight of a line that states none.
     pub const USUAL: u32 = 25;
 
@@ -164,6 +167,11 @@ impl LayerDef {
 pub fn weight(pen: Pen) -> u32 {
     let mm = pen.size.factor() * media::of(pen.medium).nib_px() * PAPER;
     ((mm * 100.0).round() as u32).clamp(1, LayerDef::HEAVIEST)
+}
+
+/// The lightest line this pen draws, in hundredths of a mm.
+pub fn lightest(pen: Pen) -> u32 {
+    weight(Pen { size: Size::LADDER[0], ..pen })
 }
 
 /// A line weight as it is read: `0.35 mm`.

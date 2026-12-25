@@ -167,9 +167,9 @@ fn dashes() -> Vec<(String, String)> {
     Dash::ALL.iter().map(|d| (d.name().to_owned(), card::capital(&d.name().replace('_', " ")))).collect()
 }
 
-/// The usual thicknesses, and the `one` there is where that is another.
+/// The thicknesses on offer, and the `one` there is where that is another.
 fn weights(one: Option<u32>) -> Vec<(String, String)> {
-    let mut all = LayerDef::WEIGHTS.to_vec();
+    let mut all = LayerDef::OFFERED.to_vec();
     if let Some(one) = one
         && let Err(at) = all.binary_search(&one)
     {

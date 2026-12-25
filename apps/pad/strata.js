@@ -4,13 +4,13 @@
 
 import { h, esc, rename } from './dom.js';
 import { icon, keyIcon } from './icons.js';
+import { hundredths, listed, thickness } from './listed.js';
 import { Popup, keys, choose, actions, note } from './popup.js';
 import { CHOICES } from './values.js';
 
 /** A line of the layer's weight on screen, CSS px, thick enough to see and to tell apart. */
 const px = (weight) => Math.max(1, (weight / 100) * 5);
 const DASH = { solid: '', dashed: '7 4', dotted: '1.5 3.5', dash_dot: '8 3 1.5 3' };
-const mm = (weight) => `${(weight / 100).toFixed(2)} mm`;
 const word = (kind) => kind.charAt(0).toUpperCase() + kind.slice(1);
 
 export class Strata {
@@ -106,9 +106,7 @@ export class Strata {
     const set = (change) => this.send({ do: 'set_layer', layer: l.id, ...change });
     const kind = keys('Kind', [], () => {});
     kind.append(choose('Kind', [['none', 'None'], ...kinds.map((k) => [k, word(k)])], l.kind ?? 'none', (k) => set({ kind: k })));
-    const all = weights.includes(l.weight) ? weights : [...weights, l.weight].sort((a, b) => a - b);
-    const weight = keys('Weight', [], () => {});
-    weight.append(choose('Weight', all.map((w) => [String(w), mm(w)]), String(l.weight), (w) => set({ weight: Number(w) })));
+    const weight = listed('Weight', { value: thickness(l.weight), unit: 'mm', texts: weights.map(thickness) }, (w) => hundredths(w) !== l.weight && set({ weight: hundredths(w) }));
     const dash = keys('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: l.dash === value, cls: 'line' })), (d) => set({ dash: d }));
     dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
     const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: (l.colour ?? 'medium') === value, cls: `stock ${cls}`, style: `--c:${tone}` });

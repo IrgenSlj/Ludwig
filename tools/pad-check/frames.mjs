@@ -79,6 +79,7 @@ try {
   await are(false, false, false, 'both are away');
   await tab.size(390, 844);
   await press('#ai-key');
+  await until(tab, seen, (s) => s.agent, 'frames: one comes on a phone'); // two in one frame come in the page's order
   await press('#line-key');
   await until(tab, seen, (s) => s.line && !s.agent && s.line.at[0] === 10 && s.line.at[2] === 317, 'frames: a phone shows the one used last, over its whole width');
   await press('#ai-key');

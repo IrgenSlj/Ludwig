@@ -6,12 +6,13 @@ import { h, esc } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
+import { hundredths, listed, thickness } from './listed.js';
 import { actions, choose, field, keys, note, typed } from './popup.js';
 import { CHOICES } from './values.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
-const NUMBERS = ['weight', 'height', 'name_height', 'turned', 'stands', 'after'];
+const NUMBERS = ['height', 'name_height', 'turned', 'stands', 'after'];
 
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
@@ -119,21 +120,31 @@ export class Properties {
       return dash;
     }
     // Several are left as they are until something is typed.
+    const wrong = this.wrong?.label === r.label ? this.wrong.value : null;
+    if (r.field === 'weight') {
+      const value = wrong ?? (r.several ? '' : thickness(r.said));
+      const texts = r.choices.map(([v]) => thickness(v));
+      return this.typed(r, listed(r.label, { value, hint: r.several ? SEVERAL : '', unit: 'mm', texts }, (v) => String(hundredths(v)) !== said && set(v)));
+    }
     if (!r.choices) {
-      const wrong = this.wrong?.label === r.label ? this.wrong : null;
-      const box = field(r.label, { value: wrong?.value ?? r.said, hint: r.several ? SEVERAL : r.usual || (r.said && 'empty takes it away') }, (v) => (v || said) && set(v));
-      box.classList.toggle('several', Boolean(r.several && !wrong));
-      if (!wrong) return box;
-      box.classList.add('wrong');
-      box.querySelector('input').setAttribute('aria-invalid', 'true');
-      const both = h('div', { class: 'why' });
-      both.append(box, h('p', { class: 'note', role: 'alert' }, esc(wrong.why)));
-      return both;
+      return this.typed(r, field(r.label, { value: wrong ?? r.said, hint: r.several ? SEVERAL : r.usual || (r.said && 'empty takes it away') }, (v) => (v || said) && set(v)));
     }
     const row = h('label', { class: r.several ? 'field several' : 'field' }, `<span>${esc(r.label)}</span>`);
     const options = r.choices.map(([v, t]) => [v, t]);
     row.append(choose(r.label, r.several ? [[SEVERAL, SEVERAL, true], ...options] : options, said ?? SEVERAL, set));
     return row;
+  }
+
+  /** The field of a row, as it stands: of several that differ, or with why what was typed into it was refused. */
+  typed(r, box) {
+    const wrong = this.wrong?.label === r.label ? this.wrong : null;
+    box.classList.toggle('several', Boolean(r.several && !wrong));
+    if (!wrong) return box;
+    box.classList.add('wrong');
+    box.querySelector('input').setAttribute('aria-invalid', 'true');
+    const both = h('div', { class: 'why' });
+    both.append(box, h('p', { class: 'note', role: 'alert' }, esc(wrong.why)));
+    return both;
   }
 
   /** A line of the grid: its name, how far it stands, whether it is held, and a key that takes it out. */
@@ -165,7 +176,7 @@ export class Properties {
     this.wrong = null;
     const took = this.send({ do: 'row', id, sheet: this.state.sheet, args });
     // A value that was refused stays in its field, with the reason under it.
-    if (!took && label) this.wrong = { label, value, why: this.why() };
+    if (!took && label) this.wrong = { label, value, why: this.why().replace(/^the call makes nothing: /, '') };
     this.fill();
   }
 }
@@ -173,6 +184,7 @@ export class Properties {
 /** The part of a call that says `value`: none for an empty one, a number where the field holds one. */
 function given({ field, label }, value) {
   if (field === 'about') return { about: [{ name: label, to: value || null }] };
+  if (field === 'weight') return { weight: hundredths(value) };
   if (field === 'corner') return { corner: value.split(/[\s,;]+/).map(Number) };
   const number = NUMBERS.includes(field) && value !== '' && Number.isFinite(Number(value));
   return { [field]: number ? Number(value) : value || null };
