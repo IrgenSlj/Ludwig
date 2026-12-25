@@ -82,7 +82,7 @@ for their turn here, faults do not.
 
 | Step | Work | Done when |
 |---|---|---|
-| LC1 | What stands is changed by calling its maker again (OC10): `extrude` with a part and a new depth, outline or holes, `revolve` with new degrees, `dimension` and `hatch` with an item and new words or material. By hand, Extrude on an outline that has a part asks its new depth | The same part with its places, joints and look; `inspect` tells the words, the material and the depth |
+| LC1 | What stands is changed by calling its maker again (OC10): `extrude` with a part and a new depth, outline or holes, `revolve` with new degrees, `dimension` and `hatch` with an item and new words or material. By hand, Extrude on an outline that has a part asks its new depth. **Built 12-25**; open: by hand, a press on a dimension's number to change it in Design | The same part with its places, joints and look; `inspect` tells the words, the material and the depth |
 | LC2 | An answer tells each part it made or changed by volume, box and number of solids | An agent sees a wrong depth, a lost step and a part in two pieces without a second call |
 | LC3 | A level that moves takes along what stands at it: feet, tops, slabs and the roof over it. The same rule as the grid's lines (A3), so one piece of code | A small house grows by 300 mm in one call and one undo, its volume right to the mm³; what was at that height and stayed is listed |
 | LC4 | Checks with a drawing: this point is filled, that one is empty, this volume, this box; one that fails draws nothing | A door a metre aside and a roof the wrong way round are refused, which volume and box alone let pass |

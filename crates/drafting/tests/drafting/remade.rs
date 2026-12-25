@@ -1,9 +1,11 @@
-//! What stands is changed by calling its maker again (LC1): the same solid, with its places and all that is said of it.
+//! What stands is changed by calling its maker again (LC1): the same solid, with its places and all that is said of it; the same
+//! dimension with another text, the same hatch in another material.
 
 use crate::rig::Rig;
 use crate::rig::framed::{framed, sid};
+use ludwig_book::inspect::{self, Laid};
 use ludwig_book::json;
-use ludwig_book::model::{How, ItemId, Part, WHOLE_TURN};
+use ludwig_book::model::{Body, How, Item, ItemId, Number, Part, WHOLE_TURN};
 use ludwig_sketchbook::Point2;
 
 /// The flat frame's figure, worked on, the empty one that lies over it hidden.
@@ -118,4 +120,60 @@ fn the_hand_gives_an_outline_that_has_a_solid_its_new_depth() {
     let said = r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
     assert!(said.contains("Frame"), "{said}");
     assert_eq!(r.pad.book().sheet(&sid("frame")).unwrap().live().count(), 2);
+}
+
+/// The last thing drawn on the frame's figure.
+fn last(r: &Rig) -> Item {
+    r.pad.book().sheet(&sid("frame")).unwrap().live().last().unwrap().clone()
+}
+
+/// What an agent reads of it.
+fn told(r: &Rig, id: &str) -> String {
+    let book = r.pad.book();
+    json::to_string(&Laid::of(book, inspect::item(book, "frame", id).unwrap().item.0))
+}
+
+#[test]
+fn a_dimension_says_something_else_and_stays_where_it_is() {
+    let mut r = rig();
+    call(&mut r, "dimension", r#"{"a":[0,0],"b":[1200,0],"line":[0,-300]}"#).unwrap();
+    let was = last(&r);
+    assert!(told(&r, &was.meta.id).contains(r#""text":"1200""#), "{}", told(&r, &was.meta.id));
+    call(&mut r, "dimension", &format!(r#"{{"item":"{}","text":"about 1.2 m"}}"#, was.meta.id)).unwrap();
+    let now = last(&r);
+    let (Body::Dimension(before), Body::Dimension(after)) = (was.body, now.body) else { panic!("dimensions") };
+    assert_eq!((now.meta.id, after.text), (was.meta.id, "about 1.2 m".to_owned()));
+    assert_eq!((after.a, after.b, after.at, after.number), (before.a, before.b, before.at, Number::Typed));
+}
+
+#[test]
+fn a_hatch_takes_another_material_as_if_it_were_laid_in_that() {
+    let mut r = rig();
+    call(&mut r, "hatch", r#"{"at":[50,700],"material":"LW-CONCRETE"}"#).unwrap();
+    let was = last(&r);
+    assert!(told(&r, &was.meta.id).contains(r#""material":"LW-CONCRETE""#), "{}", told(&r, &was.meta.id));
+    call(&mut r, "hatch", &format!(r#"{{"item":"{}","material":"LW-TIMBER"}}"#, was.meta.id)).unwrap();
+    let now = last(&r);
+    let mut fresh = rig();
+    call(&mut fresh, "hatch", r#"{"at":[50,700],"material":"LW-TIMBER"}"#).unwrap();
+    assert_eq!(now.meta.id, was.meta.id);
+    assert_eq!(now.body, last(&fresh).body);
+}
+
+#[test]
+fn an_item_that_its_row_does_not_make_is_refused() {
+    let mut r = rig();
+    call(&mut r, "dimension", r#"{"a":[0,0],"b":[1200,0],"line":[0,-300]}"#).unwrap();
+    let id = last(&r).meta.id;
+    for (row, args, why) in [
+        ("dimension", r#"{"item":"outline","text":"1 m"}"#.to_owned(), "no dimension"),
+        ("dimension", format!(r#"{{"item":"{id}"}}"#), "text"),
+        ("dimension", format!(r#"{{"item":"{id}","text":"1 m","a":[0,0]}}"#), "item"),
+        ("hatch", format!(r#"{{"item":"{id}","material":"LW-CONCRETE"}}"#), "no hatch"),
+        ("hatch", r#"{"item":"outline","material":"LW-CONCRETE","at":[1,1]}"#.to_owned(), "item"),
+        ("hatch", r#"{"material":"LW-CONCRETE"}"#.to_owned(), "at"),
+    ] {
+        let said = call(&mut r, row, &args).unwrap_err();
+        assert!(said.contains(why), "{args}: {said}");
+    }
 }

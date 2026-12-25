@@ -9,7 +9,7 @@ use crate::grid::{GridDef, GridLine};
 use crate::json::{self, Obj, Out, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
-use crate::model::{Anchor, Body, Book, Item, Meta, Part, Place, PlaceId, Sheet, View};
+use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, PlaceId, Sheet, View};
 use crate::prints::Print;
 use crate::solids;
 use ludwig_math::interval::Box2;
@@ -274,6 +274,12 @@ impl Shape<'_> {
             Body::Note(note) => {
                 let text: String = note.text.chars().take(WORDS).collect();
                 o.field_if(!text.is_empty(), "text", &text);
+            }
+            Body::Dimension(d) => {
+                o.field("text", &d.text);
+            }
+            Body::Hatch(Hatch { fill: Fill::Section(s), .. }) => {
+                o.field("material", &s.material);
             }
             _ => {}
         }

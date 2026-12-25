@@ -101,7 +101,7 @@ pub(crate) const CORNERS: Field = (
 );
 pub(crate) const ITEM: Field = (
     "item",
-    r#"{"type":"string","minLength":1,"description":"The id of the path to offset, break or part, of the label that says something else, of the copy to take apart, or of the paper to cut where another lies over it."}"#,
+    r#"{"type":"string","minLength":1,"description":"The id of the one item it works on: a path to offset, break or part, a label or dimension whose text changes, a hatch whose material changes, a copy to take apart, a paper to cut where another lies over it."}"#,
 );
 pub(crate) const ITEMS: Field = (
     "items",

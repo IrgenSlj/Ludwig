@@ -26,6 +26,7 @@ use crate::fields;
 use crate::look::{self, Look};
 use crate::refs::{CurveRef, Curves, Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand};
+use crate::there;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer;
@@ -64,6 +65,7 @@ pub(crate) const COMMAND: Command = Command::new("A dimension: length, radius, d
             r#"{"type":"integer","description":"Measure along this direction, in whole degrees counter-clockwise from +x: a linear dimension. Left out, it is aligned with its points."}"#,
         ),
         fields::TEXT,
+        fields::ITEM,
     ]);
 
 /// What a call reads and the hand's picks build.
@@ -83,7 +85,11 @@ struct Args {
 
 const APART: &str = "its points are not apart along it";
 
-/// Dimension: `{"view": id, "measures": kind, "a": ref, "b": ref, "c": ref, "line": ref, "along": deg, "text": "..."}`.
+/// What only a new dimension is given.
+const NEW: [&str; 7] = ["view", "measures", "a", "b", "c", "line", "along"];
+
+/// `{"item": id, "text": "..."}`: that dimension says something else. A new
+/// dimension: `{"view": id, "measures": kind, "a": ref, "b": ref, "c": ref, "line": ref, "along": deg, "text": "..."}`.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |f: Fields| {
         let text = f.opt::<String>("text")?.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
@@ -101,7 +107,16 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let view = f.opt::<String>("view")?.map(ItemId);
         Ok::<_, Error>((view, Args { measures, a, b, c, at, along: f.opt("along")?, text }))
     };
-    let (view, args) = Fields::of(args).and_then(read).map_err(|e| e.to_string())?;
+    let fields = Fields::of(args).map_err(|e| e.to_string())?;
+    if let Some(item) = there::item(&fields, &NEW, cx)? {
+        let text: Option<String> = fields.opt("text").map_err(|e| e.to_string())?;
+        let text = text.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty()).ok_or("say its new `text`")?;
+        let (Body::Dimension(_), id) = (&item.body, ItemId(item.meta.id.clone())) else {
+            return Err(format!("`{}` is no dimension", item.meta.id));
+        };
+        return Ok(vec![Edit::Retext { sheet: cx.sheet.clone(), id, text, extent: Vec2::ZERO }]);
+    }
+    let (view, args) = read(fields).map_err(|e| e.to_string())?;
     let look = Look::at(cx, view.as_ref())?;
     let d = dimension(&args, &look, cx)?;
     if d.text.is_empty() {

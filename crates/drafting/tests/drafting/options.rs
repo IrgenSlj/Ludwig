@@ -110,6 +110,8 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("bar", &["up"], "the outline is drawn turned"),
     ("extrude", &["part"], "the one solid that the picked outline has"),
     ("revolve", &["part"], "the one solid that the picked outline has"),
+    ("dimension", &["item"], "by hand a dimension is deleted and drawn anew; a press on its number is planned (LC1)"),
+    ("hatch", &["item"], "Match look gives a hatch the material of another"),
     ("extrude", &["origins"], "Array lets a solid stand again"),
     ("revolve", &["origins"], "Array lets a solid stand again"),
     ("array", &["part"], "two more ways of it, where the outline of a solid is selected"),

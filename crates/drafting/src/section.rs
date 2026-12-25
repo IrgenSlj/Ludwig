@@ -13,6 +13,7 @@ use crate::extrude::NONE_CLOSED;
 use crate::fields;
 use crate::region::{faces, over, region_at};
 use crate::steps::{Found, Steps, Takes, hand, shown, unused};
+use crate::there;
 use ludwig_book::edit::Edit;
 use ludwig_book::hatch::{self, PX_PER_MM};
 use ludwig_book::json::{Fields, Value};
@@ -32,7 +33,7 @@ pub(crate) const COMMAND: Command = Command::new(
     Entry::tool(&shared::HATCH, hatch_tool, Call::new(hatch_call, r#"{"at":[50,50],"material":"LW-CONCRETE"}"#))
         .controls(HATCH_CONTROLS)
         .makes(layer::Kind::Hatch),
-    &[fields::AT, fields::GAP, fields::MATERIAL],
+    &[fields::AT, fields::GAP, fields::MATERIAL, fields::ITEM],
 );
 
 /// The material a call names, or why it names none.
@@ -68,11 +69,19 @@ fn keep(f: Hatch, cx: &mut Cx) -> Result<Edit, &'static str> {
     Ok(Edit::Add { sheet: cx.sheet.clone(), id, pen: cx.style.pen, layer: cx.layer.clone(), body: Body::Hatch(f) })
 }
 
-/// Hatch the face under a point in a material: `{"at": ref, "material": name}`.
+/// Hatch the face under a point in a material: `{"at": ref, "material": name}`; with `"item": id` for the place, that hatch
+/// takes another, as if it were laid in that now.
 pub(crate) fn hatch_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let name: String = fields.req("material").map_err(|e| e.to_string())?;
     let m = material(&name)?;
+    if let Some(item) = there::item(&fields, &["at", "gap"], cx)? {
+        let (Body::Hatch(h), id) = (&item.body, ItemId(item.meta.id.clone())) else {
+            return Err(format!("`{}` is no hatch", item.meta.id));
+        };
+        let fill = laid(&[], hatch::area(h) * item.place.scale().powi(2), m, cx).fill;
+        return Ok(vec![Edit::Refill { sheet: cx.sheet.clone(), id, fill }]);
+    }
     let r = region_at(args, cx)?;
     let f = lay(&r, m, cx);
     Ok(vec![keep(f, cx)?])
