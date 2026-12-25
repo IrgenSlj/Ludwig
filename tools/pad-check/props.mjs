@@ -131,8 +131,9 @@ try {
   // With the AI window open too, one stands over the other, and on a narrow screen as well.
   await on(tab, send, { do: 'ai', open: true });
   const apart = async (what) => {
-    const [top, low] = [await on(tab, box, 'properties'), await on(tab, box, 'agent')];
-    check(top.bottom <= low.top && low.bottom <= (await on(tab, () => innerHeight)), `props: ${what}: ${JSON.stringify([top, low])}`);
+    // The window is drawn a frame after it is asked for, and slides to its place.
+    const two = () => [...['properties', 'agent'].map((id) => document.getElementById(id).getBoundingClientRect().toJSON()), innerHeight];
+    await until(tab, two, ([top, low, page]) => low.height > 0 && top.bottom <= low.top && low.bottom <= page, `props: ${what}`);
   };
   await apart('it stands over the AI window');
   await shot(tab, 'SHOT_AI');
