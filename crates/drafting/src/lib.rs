@@ -8,6 +8,7 @@
 mod arc;
 mod arguments;
 mod array;
+mod at_once;
 mod bar;
 mod block;
 pub mod call;
@@ -63,6 +64,7 @@ mod split;
 mod steps;
 mod straight_shapes;
 mod stretch;
+mod take_apart;
 mod tangent_circle;
 mod there;
 mod title_block;
@@ -153,7 +155,7 @@ const COMMANDS: [Command; 76] = [
     part_list::COMMAND,
     block::MAKE_BLOCK_COMMAND,
     block::PLACE_BLOCK_COMMAND,
-    block::TAKE_APART_COMMAND,
+    take_apart::COMMAND,
     family::NAMED_VALUE_COMMAND,
     family::BLOCK_TYPE_COMMAND,
     family::COPY_TYPE_COMMAND,

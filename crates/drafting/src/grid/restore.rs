@@ -3,7 +3,6 @@
 
 use crate::cut::placed_path;
 use crate::refs::TOL;
-use crate::restore::Whole;
 use ludwig_book::edit::Edit;
 use ludwig_book::grid::{Grid, GridDef, GridLine, Row};
 use ludwig_book::model::{Anchor, Body, Book, Item, ItemId, Sheet};
@@ -19,7 +18,7 @@ enum Told {
     Gone,
 }
 
-pub(crate) fn again(cx: &mut Cx, sheet: &Sheet, items: &[ItemId]) -> Option<Whole> {
+pub(crate) fn again(cx: &mut Cx, sheet: &Sheet, items: &[ItemId]) -> Option<(Vec<Edit>, String)> {
     let of = |i: &Item| items.iter().any(|id| id.0 == i.meta.id);
     let gone = || cx.book.grids.iter().filter(|g| g.meta.deleted);
     let tied = |g: &&Grid| sheet.live().any(|i| of(i) && is_of(i, g));
@@ -37,7 +36,7 @@ pub(crate) fn again(cx: &mut Cx, sheet: &Sheet, items: &[ItemId]) -> Option<Whol
 }
 
 /// The one of that name that went last.
-pub(crate) fn named(cx: &mut Cx, name: &str) -> Result<Whole, String> {
+pub(crate) fn named(cx: &mut Cx, name: &str) -> Result<(Vec<Edit>, String), String> {
     let of = |g: &&Grid| g.meta.deleted && g.def.name.eq_ignore_ascii_case(name.trim());
     let was = cx.book.grids.iter().rfind(of).ok_or_else(|| format!("no grid called {name} was deleted"))?;
     Ok(whole(cx, was))
@@ -101,7 +100,7 @@ fn stands(def: &GridDef, row: Row, line: &GridLine, sheet: &Sheet, piece: &Item)
     matches!(told(def, row, sheet, piece), Told::At(at) if (at - line.place).abs() <= TOL.mm())
 }
 
-fn whole(cx: &mut Cx, was: &Grid) -> Whole {
+fn whole(cx: &mut Cx, was: &Grid) -> (Vec<Edit>, String) {
     let (book, lines) = (cx.book, lines(&was.def));
     // The sheet in hand is asked first; another tells only of what lies there as it did on this one.
     let sheets = || book.sheets.iter().filter(|s| !s.head.meta.deleted);

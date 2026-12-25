@@ -148,20 +148,7 @@ impl FromJson for Command {
             Verb::Program => Command::Program { program: f.req("program")? },
             Verb::Undo => Command::Undo,
             Verb::Redo => Command::Redo,
-            Verb::Style => Command::Style {
-                medium: f.opt("medium")?,
-                size: f.opt("size")?,
-                dash: f.opt("dash")?,
-                colour: f.opt("colour")?,
-                opacity: f.opt("opacity")?,
-                outline: f.opt("outline")?,
-                pattern: f.opt("pattern")?,
-                material: f.opt("material")?,
-                sticky: f.opt("sticky")?,
-                craft: f.opt("craft")?,
-                glow: f.opt("glow")?,
-                radius: f.opt("radius")?,
-            },
+            Verb::Style => style(&f)?,
             Verb::Turn => Command::Turn { to: f.req("to")?, fine: f.or("fine", false)? },
             Verb::Cycle => Command::Cycle,
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
@@ -211,17 +198,7 @@ impl FromJson for Command {
                 let (hidden, locked, opacity) = (f.opt("hidden")?, f.opt("locked")?, f.opt("opacity")?);
                 Command::SheetState { sheet: f.req("sheet")?, hidden, locked, opacity }
             }
-            Verb::Look => Command::Look {
-                sheet: f.req("sheet")?,
-                restyle: Restyle {
-                    kind: f.opt("kind")?,
-                    paper: f.opt("paper")?,
-                    veil: f.opt("veil")?,
-                    edge: f.opt("edge")?,
-                    format: f.opt("format")?,
-                    landscape: f.opt("landscape")?,
-                },
-            },
+            Verb::Look => Command::Look { sheet: f.req("sheet")?, restyle: restyle(&f)? },
             Verb::Title => Command::Title { sheet: f.req("sheet")?, title: f.opt("title")? },
             Verb::Scale => Command::Scale { sheet: f.req("sheet")?, n: f.opt("n")? },
             Verb::Step => Command::Step { by: f.req("by")? },
@@ -254,6 +231,34 @@ impl FromJson for Command {
             Verb::TouchPrint => Command::TouchPrint { x: f.req("x")?, y: f.req("y")? },
         })
     }
+}
+
+fn style(f: &Fields) -> Result<Command, Error> {
+    Ok(Command::Style {
+        medium: f.opt("medium")?,
+        size: f.opt("size")?,
+        dash: f.opt("dash")?,
+        colour: f.opt("colour")?,
+        opacity: f.opt("opacity")?,
+        outline: f.opt("outline")?,
+        pattern: f.opt("pattern")?,
+        material: f.opt("material")?,
+        sticky: f.opt("sticky")?,
+        craft: f.opt("craft")?,
+        glow: f.opt("glow")?,
+        radius: f.opt("radius")?,
+    })
+}
+
+fn restyle(f: &Fields) -> Result<Restyle, Error> {
+    Ok(Restyle {
+        kind: f.opt("kind")?,
+        paper: f.opt("paper")?,
+        veil: f.opt("veil")?,
+        edge: f.opt("edge")?,
+        format: f.opt("format")?,
+        landscape: f.opt("landscape")?,
+    })
 }
 
 impl FromJson for Tint {

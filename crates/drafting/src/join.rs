@@ -1,8 +1,8 @@
 //! Join, on a selection and by call (PLAN F2): lines and arcs whose ends meet become one path, the first one's. Two straight
 //! pieces of one line, and two arcs of one circle, become one, so a broken wall joined again is the wall it was.
 
-use crate::Command;
-use crate::fields;
+use crate::at_once::{self, Made};
+use crate::{Command, fields};
 use ludwig_book::edit::{Edit, Went};
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{Body, ItemId};
@@ -11,7 +11,7 @@ use ludwig_plane::curve::{Arc, Curve, Free, Seg, Way};
 use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Cx, Tool};
 
 use crate::cut::{placed_path, refusal};
 use crate::refs::{CurveRef, TOL};
@@ -191,42 +191,5 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 pub(crate) fn tool() -> Box<dyn Tool> {
-    Box::new(Join(Vec::new()))
-}
-
-/// Joins what is selected as soon as it is in hand.
-struct Join(Vec<ItemId>);
-
-impl Tool for Join {
-    fn on(&mut self, _ev: &Event, _cx: &mut Cx) -> Outcome {
-        Outcome::default()
-    }
-
-    fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
-        let made = join(cx, &items);
-        self.0 = items;
-        match made {
-            Ok(edits) => {
-                self.0.truncate(1);
-                Outcome::done(edits)
-            }
-            Err(why) => Outcome { done: true, ..Outcome::refusal(why) },
-        }
-    }
-
-    fn selection(&self) -> Vec<ItemId> {
-        self.0.clone()
-    }
-
-    fn status(&self) -> Status {
-        Status { selected: self.0.len(), ..Status::default() }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
-    }
+    at_once::tool(|cx, items| Ok(Made { edits: join(cx, items)?, said: None, stay: 1 }))
 }

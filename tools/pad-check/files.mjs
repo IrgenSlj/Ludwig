@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { Files, Pad, instantiate } from '../../apps/pad/wasm.js';
 import { check } from './common.mjs';
 import { bytes } from './pad.mjs';
-import { analysis, drafting } from './drafting.mjs';
+import { analysis, drafting } from './drafting-pad.mjs';
 
 export const fBytes = readFileSync(new URL('../../apps/pad/files.wasm', import.meta.url));
 const files = new Files(fBytes);

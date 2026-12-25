@@ -10,7 +10,7 @@ use super::paper::{cut_of, size_name};
 use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
-use crate::tool::catalogue::{Control, LUDWIG};
+use crate::tool::catalogue::{Control, Entry, LUDWIG};
 use ludwig_book::collage::Craft;
 use ludwig_book::dash;
 use ludwig_book::facts::Question;
@@ -601,49 +601,50 @@ impl Pad {
         item.map_or(style, |item| Style { pen: self.book.pen(item), ..style })
     }
 
+    /// The keys of the rail, each with its tools and the last one used.
+    fn groups_view(&self, current: &Entry, keys: &[KeyView]) -> Vec<GroupView> {
+        let of = self.group_of(self.current());
+        let view = |e: &'static Entry| {
+            let (by, alone) = if e.id == e.cmd.id { self.reach(e.cmd, keys) } else { Default::default() };
+            EntryView { id: e.id, name: e.name, by, alone }
+        };
+        let group = |g| {
+            let last = self.last_in(g)?;
+            let on = of.is_some_and(|c| std::ptr::eq(c, g)) && (current.cmd != REST || std::ptr::eq(last, current));
+            let used = self.last.contains_key(g.id);
+            Some(GroupView {
+                id: g.id,
+                name: g.name,
+                last: last.id,
+                on,
+                used,
+                entries: self.entries_of(g).map(view).collect(),
+            })
+        };
+        self.rail().filter_map(group).collect()
+    }
+
+    /// The colour of the pen, and the one it shows in on the sheet in hand, which may be dark.
+    fn inks(&self, style: &Style) -> (Rgba, Rgba) {
+        let ink = paint::colour(style.pen);
+        if !self.book.sheet(&self.sheet).is_some_and(|s| s.head.stock().look().dark) {
+            return (ink, ink);
+        }
+        let mark = Part { geom: paint::Geom::Ink(Vec::new()), colour: Rgba(ink.0 | 0xff) };
+        (ink, ground::on_dark(&[mark])[0].colour)
+    }
+
     pub fn chrome(&self) -> Chrome {
         let current = self.current();
-        let current_group = self.group_of(current);
         let keys = self.keys();
-        let groups = self
-            .rail()
-            .filter_map(|g| {
-                let last = self.last_in(g)?;
-                let held = current_group.is_some_and(|c| std::ptr::eq(c, g));
-                let on = held && (current.cmd != REST || std::ptr::eq(last, current));
-                let entries = self
-                    .entries_of(g)
-                    .map(|e| {
-                        let (by, alone) = if e.id == e.cmd.id { self.reach(e.cmd, &keys) } else { Default::default() };
-                        EntryView { id: e.id, name: e.name, by, alone }
-                    })
-                    .collect();
-                let used = self.last.contains_key(g.id);
-                Some(GroupView { id: g.id, name: g.name, last: last.id, on, used, entries })
-            })
-            .collect();
         let sheets =
             self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&self.book, s)).collect();
         let style = self.shown();
-        let ink = paint::colour(style.pen);
-        let dark = self.book.sheet(&self.sheet).is_some_and(|s| s.head.stock().look().dark);
-        let shown = if dark {
-            let mark = Part { geom: paint::Geom::Ink(Vec::new()), colour: Rgba(ink.0 | 0xff) };
-            ground::on_dark(&[mark])[0].colour
-        } else {
-            ink
-        };
-        let stocks = Stock::ALL
-            .iter()
-            .map(|&id| {
-                let l = id.look();
-                StockView { id, name: l.name, tone: l.tone.to_string(), trace: l.trace, dark: l.dark }
-            })
-            .collect();
+        let (ink, ink_shown) = self.inks(&style);
         Chrome {
             tool: self.entry.id,
             group: self.group_of(self.entry).map(|g| g.id),
-            groups,
+            groups: self.groups_view(current, &keys),
             modes: self.modes(),
             own_modes: self.own_views(),
             offer: self.offer(),
@@ -656,7 +657,7 @@ impl Pad {
             style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),
-            ink_shown: Colour(shown.0 >> 8).to_string(),
+            ink_shown: Colour(ink_shown.0 >> 8).to_string(),
             own: media::of(style.pen.medium).ink.to_string(),
             palette: PALETTE.iter().map(|&(name, c)| Swatch { name, colour: c.to_string() }).collect(),
             papers: Sticky::ALL.iter().map(|&id| Paper { id, colour: paint::sticky(id).to_string() }).collect(),
@@ -701,7 +702,7 @@ impl Pad {
             px_per_mm: self.px_per_mm,
             wheel: self.wheel_view(),
             values_at: self.values_at.map(|p| [p.x, p.y]),
-            stocks,
+            stocks: stocks(),
             formats: FORMATS.iter().map(|f| f.name).collect(),
             stops: &STOPS,
             prefs: self.prefs(),
@@ -714,6 +715,15 @@ impl Pad {
             fits: self.fits_view(),
         }
     }
+}
+
+/// Every paper a sheet can lie on.
+fn stocks() -> Vec<StockView> {
+    let view = |&id: &Stock| {
+        let l = id.look();
+        StockView { id, name: l.name, tone: l.tone.to_string(), trace: l.trace, dark: l.dark }
+    };
+    Stock::ALL.iter().map(view).collect()
 }
 
 #[cfg(test)]

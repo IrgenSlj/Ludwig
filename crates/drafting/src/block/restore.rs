@@ -3,7 +3,6 @@
 
 use super::{again as dimensions, carried, lay};
 use crate::refs::CurveRef;
-use crate::restore::Whole;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Body, Item, ItemId, Sheet};
 use ludwig_book::{group, placed};
@@ -13,7 +12,7 @@ use ludwig_sketchbook::tool::Cx;
 /// A line of the sheet with the item of the block that it was.
 type Left<'a> = Vec<(&'a Item, ItemId)>;
 
-pub(crate) fn again(cx: &mut Cx, sheet: &Sheet, items: &[ItemId]) -> Option<Whole> {
+pub(crate) fn again(cx: &mut Cx, sheet: &Sheet, items: &[ItemId]) -> Option<(Vec<Edit>, String)> {
     // The copy that most of is left, what is left of it, and how many lines it had.
     let mut best: Option<(&Item, Left, usize)> = None;
     for was in sheet.items.iter().filter(|i| i.meta.deleted && matches!(&i.body, Body::View(v) if v.copy)) {

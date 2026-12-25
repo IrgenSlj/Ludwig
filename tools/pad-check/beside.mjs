@@ -4,7 +4,7 @@ import { Beside, token } from '../../apps/pad/beside.js';
 import { FileBook } from '../../apps/pad/filebook.js';
 import { FX } from '../../apps/pad/wasm.js';
 import { check } from './common.mjs';
-import { analysis, drafting } from './drafting.mjs';
+import { analysis, drafting } from './drafting-pad.mjs';
 
 const pad = await drafting(41, analysis);
 const ask = (q) => {

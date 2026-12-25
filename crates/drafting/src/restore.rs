@@ -2,13 +2,14 @@
 //! in the project, as nothing deleted leaves it, so no memory of its own is needed. Each kind of thing says in its own module
 //! how its pieces are known and read ([`Again`], listed in [`crate::RESTORES`]); this one only asks them.
 
+use crate::at_once::{self, Made};
 use crate::{Command, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{ItemId, Sheet};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::{Cx, Event, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Cx, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Builds a grid or a copy of a block again from the plain items it was taken apart into, as they lie now; the answer names what no longer fits.",
@@ -19,7 +20,7 @@ pub(crate) const COMMAND: Command = Command::new(
 const NOTHING: &str = "nothing here was taken apart from a grid or a block, or too little of it is left";
 
 /// The edits that make one thing whole, and what is said: what came back changed and what no longer fits.
-pub(crate) type Whole = (Vec<Edit>, String);
+type Whole = (Vec<Edit>, String);
 /// A kind of thing builds again what some of `items` are pieces of; `None` where they are none of its.
 pub(crate) type Again = fn(&mut Cx, &Sheet, &[ItemId]) -> Option<Whole>;
 
@@ -43,42 +44,5 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 }
 
 fn tool() -> Box<dyn Tool> {
-    Box::new(Restore(Vec::new()))
-}
-
-/// Restores what the selection is of as soon as it is in hand.
-struct Restore(Vec<ItemId>);
-
-impl Tool for Restore {
-    fn on(&mut self, _ev: &Event, _cx: &mut Cx) -> Outcome {
-        Outcome::default()
-    }
-
-    fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
-        let made = again(cx, &items);
-        self.0 = items;
-        match made {
-            Ok((edits, said)) => {
-                self.0.clear();
-                Outcome { said: Some(said), ..Outcome::done(edits) }
-            }
-            Err(why) => Outcome { done: true, ..Outcome::refusal(why) },
-        }
-    }
-
-    fn selection(&self) -> Vec<ItemId> {
-        self.0.clone()
-    }
-
-    fn status(&self) -> Status {
-        Status { selected: self.0.len(), ..Status::default() }
-    }
-
-    fn latching(&self) -> bool {
-        false
-    }
-
-    fn aided(&self) -> bool {
-        false
-    }
+    at_once::tool(|cx, items| again(cx, items).map(|(edits, said)| Made { edits, said: Some(said), stay: 0 }))
 }

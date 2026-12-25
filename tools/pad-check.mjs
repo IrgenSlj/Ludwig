@@ -18,6 +18,7 @@ const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
 // side, and three times in two days the pen's slowest input was timed beside starting browsers: 2 to 3 ms, alone 0.3 (2026-12-25).
 const { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } = await page('pad');
 const { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } = await page('drafting');
+await page('drafting-calls');
 const { fBytes } = await page('files');
 const { regionBench } = await page('regions');
 await page('autosave');

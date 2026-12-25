@@ -434,67 +434,18 @@ impl Pad {
             Command::Program { program } => self.set_program(&program)?,
             Command::Undo => self.undo(true),
             Command::Redo => self.undo(false),
-            Command::Style {
-                medium,
-                size,
-                dash,
-                colour,
-                opacity,
-                outline,
-                pattern,
-                material,
-                sticky,
-                craft,
-                glow,
-                radius,
-            } => {
-                self.style.pen.medium = medium.unwrap_or(self.style.pen.medium);
-                let mut style = self.style();
-                style.pen.size = size.unwrap_or(style.pen.size);
-                style.pen.dash = dash.unwrap_or(style.pen.dash);
-                self.wear(style);
-                let colour = colour.map(|t| Change::Colour(t.colour()));
-                for change in [colour, opacity.map(Change::Opacity), outline.map(Change::Outline)].into_iter().flatten()
-                {
-                    self.change(change);
-                }
-                self.style.pattern = pattern.unwrap_or(self.style.pattern);
-                self.style.material = material.unwrap_or(self.style.material);
-                self.style.sticky = sticky.unwrap_or(self.style.sticky);
-                self.style.craft = craft.unwrap_or(self.style.craft);
-                self.style.glow = glow.unwrap_or(self.style.glow);
-                self.style.radius = radius.unwrap_or(self.style.radius);
-                self.changed.chrome = true;
-            }
+            style @ Command::Style { .. } => self.exec_style(style),
             Command::Turn { to, fine } => {
                 let style = self.wheeled(self.style(), to, fine);
                 self.wear(style);
             }
             Command::Cycle => self.act(&Act::Cycle),
-            Command::Part { part, place, by } => {
-                self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
-            }
-            Command::Parts { parts, by } => self.pick_solids(parts, by),
-            Command::Again => {
-                if LUDWIG {
-                    self.last_again();
-                }
-            }
-            Command::Aside { at, on } => {
-                if LUDWIG {
-                    self.aside_at(at, on)?;
-                }
-            }
-            Command::Sift { sheet, steps } => {
-                if LUDWIG {
-                    self.sift(sheet, steps)?;
-                }
-            }
-            Command::Sight(sight) => {
-                if LUDWIG {
-                    self.sighted(&sight);
-                }
-            }
+            chosen @ (Command::Part { .. }
+            | Command::Parts { .. }
+            | Command::Again
+            | Command::Aside { .. }
+            | Command::Sift { .. }
+            | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
             Command::Finish => self.enter(),
@@ -502,64 +453,14 @@ impl Pad {
             Command::Typing { text } => self.typing(&text),
             Command::Line { open, everywhere } => self.set_line(open, everywhere),
             Command::Cancel => self.esc(),
-            Command::Resize { width, height, from } => {
-                let from = from.unwrap_or_default();
-                if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 && from.is_finite()) {
-                    return Err(PadError::Invalid("a canvas needs a positive size"));
-                }
-                self.room = Vec2::new(width, height);
-                self.view.at = from + self.room * 0.5;
-                self.changed.view = true;
-                if let Some(b) = Fitted::again(self.fitted, &self.view) {
-                    self.fit(b);
-                }
-                self.stands_anew();
-            }
-            Command::Zoom { k } => {
-                if !(k.is_finite() && k > 0.0) {
-                    return Err(PadError::Invalid("a zoom needs a positive factor"));
-                }
-                self.move_view(crate::gesture::ViewMove::Zoom { about: self.view.at, k });
-            }
-            Command::PanView { dx, dy } => {
-                let delta = crate::Vec2::new(dx, dy);
-                if !delta.is_finite() || !self.view.pan(delta).centre.is_finite() {
-                    return Err(PadError::Invalid("a pan needs a finite screen offset"));
-                }
-                self.move_view(crate::gesture::ViewMove::Pan(delta));
-            }
+            view @ (Command::Resize { .. } | Command::Zoom { .. } | Command::PanView { .. }) => self.exec_view(view)?,
             Command::Home => self.go_home(),
-            Command::Lift { on } => {
-                self.lift = on;
-                self.recognizer.set_lift(on);
-                self.changed.chrome = true;
-            }
-            Command::TapGap { ms } => {
-                if !(TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&ms) {
-                    return Err(PadError::Invalid("a tap gap is 250 to 1200 ms"));
-                }
-                self.recognizer.gap_ms = ms;
-                self.changed.chrome = true;
-            }
-            Command::InstrumentEdge { alignment } => {
-                self.instruments.alignment = alignment;
-                self.changed.chrome = true;
-            }
-            Command::Stabilization { percent } => {
-                if percent.is_some_and(|n| n > 100) {
-                    return Err(PadError::Invalid("stabilization is 0 to 100 percent"));
-                }
-                self.stabilization = percent;
-                self.changed.chrome = true;
-            }
+            setting @ (Command::Lift { .. }
+            | Command::TapGap { .. }
+            | Command::InstrumentEdge { .. }
+            | Command::Stabilization { .. }
+            | Command::Display { .. }) => self.exec_setting(setting)?,
             Command::InstrumentSize { kind, percent } => self.instrument_size(kind, percent)?,
-            Command::Display { display } => {
-                if display.valid() != display {
-                    return Err(PadError::Invalid("a display setting is out of its range"));
-                }
-                self.display = display;
-                self.changed.chrome = true;
-            }
             Command::Load { book } => self.load(&book)?,
             Command::Open { book } => self.open(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
@@ -601,6 +502,129 @@ impl Pad {
                 self.exec_drawing(drawing)?
             }
         }
+        Ok(())
+    }
+
+    /// What the pen and the materials are from now on; a colour, a density and an outline what is picked takes too.
+    fn exec_style(&mut self, cmd: Command) {
+        let Command::Style {
+            medium,
+            size,
+            dash,
+            colour,
+            opacity,
+            outline,
+            pattern,
+            material,
+            sticky,
+            craft,
+            glow,
+            radius,
+        } = cmd
+        else {
+            unreachable!("`exec` sends each command to its own")
+        };
+        self.style.pen.medium = medium.unwrap_or(self.style.pen.medium);
+        let mut style = self.style();
+        style.pen.size = size.unwrap_or(style.pen.size);
+        style.pen.dash = dash.unwrap_or(style.pen.dash);
+        self.wear(style);
+        let colour = colour.map(|t| Change::Colour(t.colour()));
+        for change in [colour, opacity.map(Change::Opacity), outline.map(Change::Outline)].into_iter().flatten() {
+            self.change(change);
+        }
+        self.style.pattern = pattern.unwrap_or(self.style.pattern);
+        self.style.material = material.unwrap_or(self.style.material);
+        self.style.sticky = sticky.unwrap_or(self.style.sticky);
+        self.style.craft = craft.unwrap_or(self.style.craft);
+        self.style.glow = glow.unwrap_or(self.style.glow);
+        self.style.radius = radius.unwrap_or(self.style.radius);
+        self.changed.chrome = true;
+    }
+
+    /// What is chosen, in 3D and by what it is; the pad alone has none of it but the solid's name.
+    fn exec_chosen(&mut self, cmd: Command) -> Result<(), PadError> {
+        match cmd {
+            Command::Part { part, place, by } => {
+                self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
+            }
+            Command::Parts { parts, by } => self.pick_solids(parts, by),
+            Command::Again if LUDWIG => self.last_again(),
+            Command::Aside { at, on } if LUDWIG => self.aside_at(at, on)?,
+            Command::Sift { sheet, steps } if LUDWIG => self.sift(sheet, steps)?,
+            Command::Sight(sight) if LUDWIG => self.sighted(&sight),
+            // The pad alone has no 3D and chooses nothing by what it is.
+            _ if !LUDWIG => {}
+            _ => unreachable!("`exec` sends each command to its own"),
+        }
+        Ok(())
+    }
+
+    /// Where the view looks and how large it is.
+    fn exec_view(&mut self, cmd: Command) -> Result<(), PadError> {
+        match cmd {
+            Command::Resize { width, height, from } => {
+                let from = from.unwrap_or_default();
+                if !(width.is_finite() && height.is_finite() && width > 0.0 && height > 0.0 && from.is_finite()) {
+                    return Err(PadError::Invalid("a canvas needs a positive size"));
+                }
+                self.room = Vec2::new(width, height);
+                self.view.at = from + self.room * 0.5;
+                self.changed.view = true;
+                if let Some(b) = Fitted::again(self.fitted, &self.view) {
+                    self.fit(b);
+                }
+                self.stands_anew();
+            }
+            Command::Zoom { k } => {
+                if !(k.is_finite() && k > 0.0) {
+                    return Err(PadError::Invalid("a zoom needs a positive factor"));
+                }
+                self.move_view(crate::gesture::ViewMove::Zoom { about: self.view.at, k });
+            }
+            Command::PanView { dx, dy } => {
+                let delta = crate::Vec2::new(dx, dy);
+                if !delta.is_finite() || !self.view.pan(delta).centre.is_finite() {
+                    return Err(PadError::Invalid("a pan needs a finite screen offset"));
+                }
+                self.move_view(crate::gesture::ViewMove::Pan(delta));
+            }
+            _ => unreachable!("`exec` sends each command to its own"),
+        }
+        Ok(())
+    }
+
+    /// How the program answers the hand, and what is shown.
+    fn exec_setting(&mut self, cmd: Command) -> Result<(), PadError> {
+        match cmd {
+            Command::Lift { on } => {
+                self.lift = on;
+                self.recognizer.set_lift(on);
+            }
+            Command::TapGap { ms } => {
+                if !(TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&ms) {
+                    return Err(PadError::Invalid("a tap gap is 250 to 1200 ms"));
+                }
+                self.recognizer.gap_ms = ms;
+            }
+            Command::InstrumentEdge { alignment } => {
+                self.instruments.alignment = alignment;
+            }
+            Command::Stabilization { percent } => {
+                if percent.is_some_and(|n| n > 100) {
+                    return Err(PadError::Invalid("stabilization is 0 to 100 percent"));
+                }
+                self.stabilization = percent;
+            }
+            Command::Display { display } => {
+                if display.valid() != display {
+                    return Err(PadError::Invalid("a display setting is out of its range"));
+                }
+                self.display = display;
+            }
+            _ => unreachable!("`exec` sends each command to its own"),
+        }
+        self.changed.chrome = true;
         Ok(())
     }
 
