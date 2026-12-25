@@ -23,6 +23,13 @@ try {
   await tab.size(1200, 800);
   await tab.open(url('ludwig'));
   await ready(tab);
+  // A line of the token file left open takes the next token with it, and what is painted by either shows nothing (2026-12-25).
+  const unset = await on(tab, async () => {
+    const written = (await (await fetch('tokens.css')).text()).matchAll(/[ ;{](--[\w-]+):/g);
+    const root = getComputedStyle(document.documentElement);
+    return [...new Set([...written].map((m) => m[1]))].filter((name) => !root.getPropertyValue(name));
+  });
+  same(unset, [], 'every token of the page is set');
   const press = (q) => on(tab, (q) => document.querySelector(q).click(), q);
   const seen = () => Object.fromEntries(['line', 'agent', 'properties'].map((id) => {
     const el = document.getElementById(id);
