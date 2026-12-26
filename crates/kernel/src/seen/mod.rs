@@ -159,7 +159,7 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
     for (piece, hidden) in pieces.iter().zip(covered) {
         let (s, lines) = (all[wanted[piece.of]], &mut lines[piece.of]);
         let instead = |o: &usize| all[*o].stands_for(*o, wanted[piece.of], piece);
-        if piece.depth > NEAR || beside[piece.of].iter().any(instead) {
+        if piece.depth > NEAR || !hidden && s.buried || beside[piece.of].iter().any(instead) {
             open = None;
             continue;
         }
@@ -187,6 +187,9 @@ struct Strand {
     depth: Depth,
     /// Where the plane of the view cuts a body: drawn by the section, and it hides what lies on it farther off.
     cut: bool,
+    /// Its own body lies right before it. It shows only where the plane cuts that away and leaves less behind it than two
+    /// lines are apart: there it parts nothing.
+    buried: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -223,7 +226,7 @@ enum Depth {
 impl Strand {
     fn line(faces: [usize; 2], [a, b]: [Point3; 2]) -> Strand {
         let depth = Depth::Straight([a.z, b.z]);
-        Strand { faces, ends: [flat(a), flat(b)], bend: None, depth, cut: false }
+        Strand { faces, ends: [flat(a), flat(b)], bend: None, depth, cut: false, buried: false }
     }
 
     fn at(&self, t: f64) -> Point2 {
@@ -521,7 +524,10 @@ impl Placed {
                 continue;
             }
             match course {
-                Course::Straight(ends) => all.push(Strand::line(j.faces, ends.map(|p| to.apply_point(p)))),
+                Course::Straight(ends) => {
+                    let buried = [f, g].iter().all(|n| n.dot(eye) < -EDGE_ON);
+                    all.push(Strand { buried, ..Strand::line(j.faces, ends.map(|p| to.apply_point(p))) });
+                }
                 Course::Round(arc) => {
                     all.extend(round(j.faces, arc, &to, eye));
                 }
@@ -567,7 +573,7 @@ impl Placed {
                     }
                 });
                 let depth = Depth::Straight([0.0; 2]);
-                let strand = Strand { faces: [l.faces[i]; 2], ends, bend, depth, cut: true };
+                let strand = Strand { faces: [l.faces[i]; 2], ends, bend, depth, cut: true, buried: false };
                 spans.push(strand.span());
                 all.push(strand);
             }
@@ -666,7 +672,7 @@ fn round(faces: [usize; 2], arc: &Arc3, to: &Transform, eye: Vec3) -> Vec<Strand
         let [a, b] = [place(0.0), place(arc.sweep)];
         let ends = [flat(a), flat(b)];
         let depth = Depth::Straight([a.z, b.z]);
-        return vec![Strand { faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false }];
+        return vec![Strand { faces, ends, bend: Some(bend(arc, to, ends)), depth, cut: false, buried: false }];
     }
     oval::strands(faces, &oval::laid(arc, across), to)
 }

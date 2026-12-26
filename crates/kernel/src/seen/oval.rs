@@ -46,7 +46,7 @@ pub(super) fn strands(faces: [usize; 2], arc: &OvalArc, to: &Transform) -> Vec<S
             let rise = if sin(from + 0.5 * (w[0] + w[1])) > 0.0 { rise } else { -rise };
             let depth = Depth::Round { centre: center.z, wide, lean, rise, along };
             let ends = [w[0], w[1]].map(|a| place(arc.from + a));
-            Strand { faces, ends, bend: None, depth, cut: false }
+            Strand { faces, ends, bend: None, depth, cut: false, buried: false }
         };
         return stops.windows(2).map(strand).collect();
     }
@@ -65,7 +65,7 @@ pub(super) fn strands(faces: [usize; 2], arc: &OvalArc, to: &Transform) -> Vec<S
         (Bend::Oval(Free::stored(ends[0], ellipse, ends[1], from, sweep)), [lean, rise])
     };
     let depth = Depth::Swing { centre: center.z, rise: turned };
-    vec![Strand { faces, ends, bend: Some(bend), depth, cut: false }]
+    vec![Strand { faces, ends, bend: Some(bend), depth, cut: false, buried: false }]
 }
 
 /// The angles at which `centre + lean · cos + rise · sin` is zero.

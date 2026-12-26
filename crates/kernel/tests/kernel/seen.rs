@@ -170,6 +170,28 @@ fn what_lies_before_the_plane_is_cut_away() {
 }
 
 #[test]
+fn a_corner_the_plane_just_touches_from_behind_is_no_line() {
+    let b = block([0.0, 10.0], [0.0, 10.0], [0.0, 30.0]);
+    let wall = block([-50.0, 50.0], [40.0, 45.0], [-10.0, 60.0]);
+    let way = Dir3::new(Vec3::new(1.0, 1.0, 0.0)).unwrap();
+    let side = Dir3::new(Vec3::new(1.0, -1.0, 0.0)).unwrap();
+    // The upright lines of the box over its far corner, where the plane leaves this much of it.
+    let corner = |rest: f64| {
+        let at = Frame::new(Point3::new(10.0, 10.0, 0.0) - way * rest, -way, Some(side));
+        let over = |l: &&Seen| l.body == 0 && l.ends.iter().all(|p| p.x.abs() < 1e-3);
+        look(&[&b, &wall], &at).iter().filter(over).map(|l| l.hidden).collect::<Vec<_>>()
+    };
+    // Up to twice the width at which two lines are one, there is nothing to part.
+    for rest in [-1e-3, -5e-6, 0.0, 5e-6, 2e-5, 9e-5] {
+        assert_eq!(corner(rest), [], "{rest}");
+    }
+    // Where more of it is left, the cut hides the corner; of a whole box the near corner lies on the same line.
+    for (rest, hidden) in [(2e-4, true), (1.0, true), (100.0, false)] {
+        assert_eq!(corner(rest), [hidden], "{rest}");
+    }
+}
+
+#[test]
 fn a_leaning_round_part_is_seen_with_ellipses_for_its_ends() {
     let lean = Transform::rotation(Point3::ORIGIN, Dir3::X, 20.0);
     let pin = body(&round_prism(&circle(0.0, 0.0, 5.0), &[], 0.0, 30.0));
