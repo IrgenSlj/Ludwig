@@ -85,13 +85,16 @@ means the call as a whole.
 [Hosts](#hosts)). A client's server entry runs that command; the book must exist, and `-` is refused, since
 standard input carries the protocol.
 
-`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|propose] [--steps one|two] [--page FOLDER] [--models URL] [--until stdin-closes]` opens the
+`ludwig draft open BOOK [--port PORT] [--new-token] [--approve window|checked|ask|propose] [--steps one|two] [--page FOLDER] [--models URL] [--show] [--idle SECONDS] [--until stdin-closes]` opens the
 book in a window of this computer's browser, with an agent beside the hand. It prints the window's address, and the
 address and header an agent uses (MCP over HTTP POST). The page's files come from `apps/pad`, built by `tools/pad.sh`,
 or from `--page`. The AI window's chat talks to the model server at `--models`, on this computer only
 (`http://localhost:11434/v1` unless said). A drawing keeps its address and token from one run to the next (V105), so an agent is set up
 once; `--port` gives it another port, `--new-token` another token. A port that is taken is said. A program that starts it
 adds `--until stdin-closes` and holds its input open: when that program ends, however it ends, this one does too.
+`--show` opens the browser itself, at the window that is there when the drawing is open already; `--idle` ends the program
+once no window has had the drawing for so long. On a Mac `tools/mac-app.sh` makes Ludwig.app, which does both when a
+`.mies` file is double-clicked.
 
 The `edit_paper` row takes `{"format":"A4","scale":null}` to prepare a sheet for issue. The format is a paper
 name or `endless`; `scale` is null on a page of placed views, or N in 1:N on a page drawn on itself; `landscape` is optional. The proposal's `paper` field

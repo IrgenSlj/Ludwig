@@ -523,6 +523,66 @@ fn a_drawing_keeps_its_address_and_only_the_person_can_read_it() {
     let _ = (child.kill(), child.wait());
 }
 
+/// As a double click opens it (N3.8i): the browser is told the address, the same drawing again shows the window that is
+/// there, another program on its port is never taken for it, and with no window the program ends.
+#[cfg(unix)]
+#[test]
+fn a_drawing_shows_itself_once_and_ends_with_its_window() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = Program::folder("show", BOOK);
+    // Stands in for the browser: it writes down what it is told to open.
+    let (bin, told) = (folder.join("bin"), folder.join("told.txt"));
+    std::fs::create_dir_all(&bin).unwrap();
+    for name in ["open", "xdg-open"] {
+        std::fs::write(bin.join(name), format!("#!/bin/sh\necho \"$1\" >> '{}'\n", told.display())).unwrap();
+        std::fs::set_permissions(bin.join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let open = |idle: &str| {
+        let mut command = Program::command(&folder, &["--show", "--idle", idle]);
+        command.env("PATH", &path).stdin(Stdio::null()).stderr(Stdio::null()).spawn().unwrap()
+    };
+    let links = |count: usize| {
+        let read = || std::fs::read_to_string(&told).unwrap_or_default();
+        (0..200).find(|_| {
+            std::thread::sleep(Duration::from_millis(25));
+            read().lines().count() >= count
+        });
+        read().lines().map(str::to_owned).collect::<Vec<_>>()
+    };
+    let ended = |child: &mut Child, seconds: u32| {
+        (0..seconds * 20).find_map(|_| {
+            std::thread::sleep(Duration::from_millis(50));
+            child.try_wait().unwrap()
+        })
+    };
+    let mut first = open("2");
+    let link = links(1).remove(0);
+    assert!(link.starts_with("http://127.0.0.1:") && link.contains("/?program=ludwig#"), "the address with its token");
+    let mut again = open("2");
+    assert!(ended(&mut again, 5).expect("the second ends at once").success());
+    let both = links(2);
+    assert!(both.len() == 2 && both[0] == both[1], "the same window twice");
+    assert!(ended(&mut first, 10).expect("with no window it ends").success());
+
+    // Something else has its port now: it gets a new one, and no token.
+    let port = link.trim_start_matches("http://127.0.0.1:").split('/').next().unwrap().to_owned();
+    let other = std::net::TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+    let mut third = open("2");
+    let elsewhere = links(3).pop().unwrap();
+    assert!(elsewhere.contains("/?program=ludwig#") && !elsewhere.contains(&format!(":{port}/")), "another port");
+    drop(other);
+    assert!(ended(&mut third, 10).is_some());
+
+    // So does another drawing of ours: its window is not shown for this one.
+    let port = elsewhere.trim_start_matches("http://127.0.0.1:").split('/').next().unwrap().to_owned();
+    let mut another = Program::start(Program::folder("show-another", BOOK), &["--port", &port]);
+    let mut fourth = open("2");
+    let last = links(4).pop().unwrap();
+    assert!(!last.contains(&format!(":{port}/")) && !last.contains(&another.token), "its own window");
+    assert!(ended(&mut fourth, 10).is_some() && another.child.try_wait().unwrap().is_none());
+}
+
 #[cfg(unix)]
 #[test]
 fn a_log_gets_no_token() {

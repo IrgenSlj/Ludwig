@@ -10,6 +10,7 @@ mod import;
 mod mcp;
 mod open;
 mod relay;
+mod show;
 
 use fail::{Done, Fail};
 use ludwig_book::dxf::{Dxf, dxf};

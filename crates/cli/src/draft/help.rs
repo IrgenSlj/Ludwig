@@ -34,7 +34,7 @@ const COMMANDS: [(&str, &str, &str); 19] = [
     ("serve", "BOOK [--port PORT]", "Serves the book to read, on this computer."),
     (
         "open",
-        "BOOK [--port PORT] [--new-token] [--approve window|checked|ask|propose] [--steps one|two] [--page FOLDER] [--models URL] [--until stdin-closes]",
+        "BOOK [--port PORT] [--new-token] [--approve window|checked|ask|propose] [--steps one|two] [--page FOLDER] [--models URL] [--show] [--idle SECONDS] [--until stdin-closes]",
         "Opens the drawing in a browser, and to agents.",
     ),
     (

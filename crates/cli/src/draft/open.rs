@@ -6,6 +6,7 @@ use super::agent::chat::Chat;
 use super::disk;
 use super::fail::{Done, Fail};
 use super::relay::{PATIENCE, Relay, taken};
+use super::show;
 use ludwig_agent::page::PageDocument;
 use ludwig_book::file;
 use ludwig_local::kept::{Address, Kept, settings};
@@ -37,6 +38,10 @@ struct Options<'a> {
     models: &'a str,
     /// End when standard input closes, which it does when the program that started this one is gone, killed or not.
     with_caller: bool,
+    /// Show the window in the person's browser: the one that has the drawing already, if one does.
+    show: bool,
+    /// End once no window has had the drawing for so long.
+    idle: Option<Duration>,
 }
 
 fn options(args: &[String]) -> Done<Options<'_>> {
@@ -52,10 +57,17 @@ fn options(args: &[String]) -> Done<Options<'_>> {
         page: "apps/pad",
         models: MODELS,
         with_caller: false,
+        show: false,
+        idle: None,
     };
     loop {
         if rest.first().is_some_and(|flag| flag == "--new-token") {
             options.new_token = true;
+            rest = &rest[1..];
+            continue;
+        }
+        if rest.first().is_some_and(|flag| flag == "--show") {
+            options.show = true;
             rest = &rest[1..];
             continue;
         }
@@ -69,6 +81,12 @@ fn options(args: &[String]) -> Done<Options<'_>> {
             "--steps" => options.one = super::mcp::one(value)?,
             "--page" => options.page = value,
             "--models" => options.models = value,
+            "--idle" => {
+                let seconds = value.parse::<u32>().ok().filter(|n| *n > 0);
+                let seconds =
+                    seconds.ok_or_else(|| Fail::wrong(format!("--idle needs whole seconds, got {value:?}")))?;
+                options.idle = Some(Duration::from_secs(seconds.into()));
+            }
             "--until" if value == "stdin-closes" => options.with_caller = true,
             _ => return Err(usage()),
         }
@@ -91,7 +109,13 @@ pub fn run(args: &[String]) -> Done {
         })
     });
     let token = kept.as_ref().filter(|_| !options.new_token).map_or_else(new_token, |k| k.token.clone());
-    let wanted = options.port.or(kept.as_ref().map(|k| k.port)).unwrap_or(0);
+    let before = kept.as_ref().filter(|_| options.show && options.port.is_none() && !options.new_token);
+    if let Some(open) = before.filter(|k| show::has(k.port, &k.token)) {
+        return show::browser(&link(open.port, &open.token)).map_err(Fail::file);
+    }
+    // Its old port may have gone to another program: a window that is shown needs no address the person knows.
+    let lost = before.is_some_and(|k| !show::free(k.port));
+    let wanted = options.port.or(kept.as_ref().map(|k| k.port).filter(|_| !lost)).unwrap_or(0);
     let rules = Rules { token: &token, open: |path| !path.starts_with("/page/") && path != "/mcp", body: MAX_BOOK };
     // A kept token is told to the person at a terminal or to the program that asked for it, never to a log.
     let told = options.with_caller || std::io::stderr().is_terminal();
@@ -110,9 +134,14 @@ pub fn run(args: &[String]) -> Done {
                 );
             }
             None => {
-                eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig#{token}");
+                eprintln!("drawing: {}", link(port, &token));
                 eprintln!("agents: http://127.0.0.1:{port}/mcp with the header Authorization: Bearer {token}");
             }
+        }
+        if options.show
+            && let Err(why) = show::browser(&link(port, &token))
+        {
+            eprintln!("{why}");
         }
     };
     if options.with_caller {
@@ -125,7 +154,18 @@ pub fn run(args: &[String]) -> Done {
     let relay = Relay::new(PATIENCE);
     let (calls, asked) = channel();
     let (texts, written) = channel();
-    let mut host = Host { path, file, files, relay: &relay, calls, chat: &chat, texts, line: None, coming: None };
+    let mut host = Host {
+        path,
+        file,
+        files,
+        relay: &relay,
+        calls,
+        chat: &chat,
+        texts,
+        line: None,
+        coming: None,
+        seen: Instant::now(),
+    };
     std::thread::scope(|s| {
         s.spawn(|| agent(&relay, options.approval, options.one, asked));
         s.spawn(|| chat.serve(&relay, written));
@@ -134,6 +174,10 @@ pub fn run(args: &[String]) -> Done {
             None => {
                 relay.tidy();
                 host.tidy();
+                if options.idle.is_some_and(|idle| host.alone() >= idle) {
+                    // Every save is made on this thread, so none is cut short.
+                    std::process::exit(0);
+                }
             }
         });
         drop(host);
@@ -144,6 +188,11 @@ pub fn run(args: &[String]) -> Done {
             _ => format!("draft open: {e}"),
         }))
     })
+}
+
+/// Where the window is, with the token that opens it.
+fn link(port: u16, token: &str) -> String {
+    format!("http://127.0.0.1:{port}/?program=ludwig#{token}")
 }
 
 fn opened(path: &Path) -> Result<OpenedFile, String> {
@@ -208,11 +257,14 @@ struct Host<'a> {
     line: Option<Watch>,
     /// A window that waits for the drawing while the one that has it saves.
     coming: Option<(Call, Instant)>,
+    /// When something was last asked, or a window last seen to be there.
+    seen: Instant,
 }
 
 impl Host<'_> {
     fn take(&mut self, mut call: Call) {
         self.tidy();
+        self.seen = Instant::now();
         let request = &mut call.request;
         let reply = match (request.method.as_str(), request.path.as_str()) {
             ("POST", "/page/next") => {
@@ -255,12 +307,24 @@ impl Host<'_> {
     /// A window asks for the drawing. The page writes the file a moment after a change, so the window that has it saves first.
     fn come(&mut self, call: Call) {
         self.let_in();
-        let there = self.line.as_ref().is_some_and(|line| !line.gone());
-        let first = there && window(&call.request.query).is_some_and(|page| self.relay.save_first(page));
+        let first = self.there() && window(&call.request.query).is_some_and(|page| self.relay.save_first(page));
         self.coming = Some((call, Instant::now()));
         if !first {
             self.let_in();
         }
+    }
+
+    /// Whether the window that has the drawing is heard.
+    fn there(&self) -> bool {
+        self.line.as_ref().is_some_and(|line| !line.gone())
+    }
+
+    /// For how long no window has been there and nothing was asked.
+    fn alone(&mut self) -> Duration {
+        if self.there() {
+            self.seen = Instant::now();
+        }
+        self.seen.elapsed()
     }
 
     /// Gives the drawing to the window that waits for it: the other one has saved, or is not heard.

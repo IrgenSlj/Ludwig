@@ -164,6 +164,9 @@ fn own(host: &str, port: u16) -> bool {
     host.strip_prefix("127.0.0.1:").or(host.strip_prefix("localhost:")).is_some_and(|p| p == port.to_string())
 }
 
+/// What a request without the token hears: so a program of ours is known without telling it one.
+pub const NO_TOKEN: &str = "missing or wrong session token, host or origin";
+
 fn forbidden() -> Reply {
-    Reply::error(403, "forbidden", "missing or wrong session token, host or origin")
+    Reply::error(403, "forbidden", NO_TOKEN)
 }
