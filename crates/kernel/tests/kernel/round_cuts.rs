@@ -102,6 +102,7 @@ pub fn cut(b: &Body, plane: &Plane) -> Result<Section, Unclear> {
             let off = match b.face_surface(l.faces[i]).unwrap() {
                 Surface::Plane(f) => f.signed_distance(middle),
                 Surface::Cylinder(c) => c.axis.to_uv(middle).to_vec().length() - c.radius,
+                Surface::Rising(_) => unreachable!("its body is refused"),
                 Surface::Turned(t) => {
                     let l = t.axis.to_local(middle);
                     let q = Point2::new(l.x.hypot(l.y), l.z);

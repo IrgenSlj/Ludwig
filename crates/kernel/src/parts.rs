@@ -128,7 +128,7 @@ impl<'a> Parts<'a> {
             .map(|v| (On::Vertex(v), Box3::around([self.body.vertices[v].at]).expect("a point")));
         let edges = (0..self.joints.len()).map(|e| (On::Edge(e), self.course(e).bounds()));
         let faces = self.body.faces.iter().enumerate().map(|(i, f)| {
-            if let Surface::Turned(_) = f.surface {
+            if f.surface.patch().is_some() {
                 return (On::Face(i), self.body.face_box(f, &self.flat[i]));
             }
             let edges = f.loops.iter().cloned().flatten().map(|c| self.body.course(c).bounds());

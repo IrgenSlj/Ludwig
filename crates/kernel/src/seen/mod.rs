@@ -53,6 +53,8 @@ pub struct Seen {
 pub enum Unseen {
     /// This face of a ring is looked at neither along its axis nor square to it.
     Slanting { body: usize, face: usize },
+    /// This face rises as it turns, and no such body is drawn from a side yet.
+    Rising { body: usize, face: usize },
     /// The plane of the view goes through this body and does not cut it.
     Uncut { body: usize, why: Unclear },
 }
@@ -61,6 +63,7 @@ impl fmt::Display for Unseen {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unseen::Slanting { face, .. } => write!(f, "its round face {face} is seen at a slant"),
+            Unseen::Rising { face, .. } => write!(f, "its face {face} rises as it turns, and cannot be drawn yet"),
             Unseen::Uncut { why, .. } => why.fmt(f),
         }
     }
@@ -480,6 +483,9 @@ struct Placed {
 impl Placed {
     /// It with all the body's lines. `number` says which body it is where it cannot be drawn.
     fn new(number: usize, body: &Body, to: Transform, clear: bool) -> Result<(Self, Vec<Strand>), Unseen> {
+        if let Some(face) = body.rising() {
+            return Err(Unseen::Rising { body: number, face });
+        }
         let mut all = vec![];
         let own = to.inverse();
         let eye = own.apply_vec(Vec3::new(0.0, 0.0, 1.0));
@@ -532,6 +538,7 @@ impl Placed {
                     all.extend(round(j.faces, arc, &to, eye));
                 }
                 Course::Oval(arc) => all.extend(oval::strands(j.faces, arc, &to)),
+                Course::Helix(_) => unreachable!("its body is refused"),
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
@@ -593,6 +600,7 @@ impl Placed {
                 let (high, beside) = (plane.signed_distance(p), plane.signed_distance(q));
                 rate.abs() > EDGE_ON && high.abs() > NEAR && -high / rate > 0.0 && there(-beside / rate)
             }
+            Surface::Rising(_) => unreachable!("its body is refused"),
             Surface::Turned(t) => t.sights(p, q, self.eye).into_iter().any(|t| t > 0.0 && there(t)),
             Surface::Cylinder(c) => {
                 let Some((middle, half)) = c.sight(p, self.eye, NEAR) else { return false };
@@ -637,6 +645,7 @@ fn outward(s: &Surface, p: Point3) -> Vec3 {
             (c.axis.x() * q.x + c.axis.y() * q.y) * (c.way() / c.out(p))
         }
         Surface::Turned(t) => t.front(p),
+        Surface::Rising(r) => r.front(p),
     }
 }
 
@@ -648,6 +657,7 @@ fn bounds(course: &Course, to: &Transform) -> Box3 {
         Course::Straight(ends) => return Box3::around(ends.map(|p| to.apply_point(p))).expect("two points"),
         Course::Round(arc) => (arc.circle.frame.origin, ways.map(|n| arc.reach(n))),
         Course::Oval(arc) => (arc.center, ways.map(|n| arc.reach(n))),
+        Course::Helix(h) => (h.axis.origin, ways.map(|n| h.reach(n))),
     };
     let c = to.apply_point(center);
     Box3 { min: c + Vec3::new(x.0, y.0, z.0), max: c + Vec3::new(x.1, y.1, z.1) }

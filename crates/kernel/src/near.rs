@@ -3,13 +3,15 @@
 use crate::body::Course;
 use crate::oval::crossings;
 use ludwig_math::curve::{Circle2, Line2};
+use ludwig_math::helix::Helix;
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::interval::Box3;
-use ludwig_math::num::atan2;
+use ludwig_math::num::{atan2, bracketed_root};
 use ludwig_math::oval::{Form, OvalArc};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
-use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
+use std::f64::consts::PI;
 
 /// Every pair of a box of the first list and one of the second that meet, by their places, in the order of the lists.
 pub(crate) fn close(first: &[Box3], second: &[Box3]) -> Vec<(usize, usize)> {
@@ -83,6 +85,7 @@ impl Course {
             Course::Straight(s) => point_segment(p, *s),
             Course::Round(a) => a.distance(p),
             Course::Oval(a) => a.distance(p),
+            Course::Helix(h) => h.distance(p),
         }
     }
 
@@ -101,6 +104,10 @@ impl Course {
                 let (at, (low, high)) = (arc.center.to_vec().dot(n), arc.reach(n));
                 (at + low, at + high)
             }
+            Course::Helix(h) => {
+                let (at, (low, high)) = (h.axis.origin.to_vec().dot(n), h.reach(n));
+                (at + low, at + high)
+            }
         }
     }
 
@@ -110,6 +117,7 @@ impl Course {
             Course::Straight([a, b]) => a.lerp(*b, t),
             Course::Round(arc) => arc.at(arc.sweep * t),
             Course::Oval(arc) => arc.at(arc.from + arc.sweep * t),
+            Course::Helix(h) => h.at(h.from + h.sweep * t),
         }
     }
 
@@ -118,6 +126,7 @@ impl Course {
             Course::Straight([a, b]) => a.lerp(*b, 0.5),
             Course::Round(a) => a.middle(),
             Course::Oval(a) => a.middle(),
+            Course::Helix(h) => h.middle(),
         }
     }
 
@@ -126,6 +135,7 @@ impl Course {
             Course::Straight(s) => Box3::around(*s).expect("two points"),
             Course::Round(a) => a.bounds(),
             Course::Oval(a) => a.bounds(),
+            Course::Helix(h) => h.bounds(),
         }
     }
 
@@ -135,6 +145,7 @@ impl Course {
             Course::Straight(_) => [0.0; 2],
             Course::Round(a) => [0.0, a.sweep],
             Course::Oval(a) => [a.from, a.from + a.sweep],
+            Course::Helix(h) => [h.from, h.from + h.sweep],
         }
     }
 
@@ -144,6 +155,7 @@ impl Course {
             Course::Straight(s) => (*s, 0.0),
             Course::Round(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
             Course::Oval(a) => ([a.at(from), a.at(to)], a.bow(to - from)),
+            Course::Helix(h) => ([h.at(from), h.at(to)], h.bow(to - from)),
         }
     }
 }
@@ -179,6 +191,10 @@ pub(crate) fn again(one: &Course, other: &Course, from: Point3, to: Option<Point
         return true;
     }
     let (arc, other) = match (one, other) {
+        (Course::Helix(h), other) | (other, Course::Helix(h)) => {
+            let ends = [Some(from), to].map(|p| p.map(|p| h.nearest(p)));
+            return parted(h, other, ends, limit).is_none_or(|rest| nears(&Course::Helix(rest), other, limit));
+        }
         (Course::Oval(oval), other) | (other, Course::Oval(oval)) => {
             let own = Course::Oval(*oval);
             let fresh = |p: Point3, end: Point3| own.parted(end, p, |q| other.distance(q) > limit);
@@ -211,7 +227,7 @@ pub(crate) fn again(one: &Course, other: &Course, from: Point3, to: Option<Point
             }
             _ => vec![],
         },
-        Course::Oval(_) => vec![],
+        Course::Oval(_) | Course::Helix(_) => vec![],
     };
     places.into_iter().any(|p| {
         let on = arc.distance(p) <= limit && other.distance(p) <= limit;
@@ -219,11 +235,27 @@ pub(crate) fn again(one: &Course, other: &Course, from: Point3, to: Option<Point
     })
 }
 
+/// What is left of a helix once it has parted from another edge at those of its ends where the two join; `None` when it
+/// hardly does.
+fn parted(h: &Helix, other: &Course, ends: [Option<f64>; 2], limit: f64) -> Option<Helix> {
+    let middle = h.from + 0.5 * h.sweep;
+    let first = 4.0 * limit / Vec2::new(h.radius, h.climb).length();
+    let clear = |end: f64, way: f64| {
+        let steps = std::iter::successors(Some(first), |s| Some(2.0 * s)).take_while(|s| *s < 0.5 * h.sweep);
+        steps.map(|s| end + way * s).find(|t| other.distance(h.at(*t)) > 2.0 * limit)
+    };
+    let at = |low: bool| ends.iter().flatten().any(|t| (*t < middle) == low);
+    let from = if at(true) { clear(h.from, 1.0)? } else { h.from };
+    let to = if at(false) { clear(h.from + h.sweep, -1.0)? } else { h.from + h.sweep };
+    // As high where it now starts as it was there.
+    Some(Helix { from, sweep: to - from, foot: h.foot + h.climb * (from - h.from), ..*h })
+}
+
 impl Course {
     /// A curved one as a part of an ellipse; a circle has two half axes of one length.
     pub fn oval(&self) -> Option<OvalArc> {
         match self {
-            Course::Straight(_) => None,
+            Course::Straight(_) | Course::Helix(_) => None,
             Course::Round(arc) => {
                 let (f, r) = (&arc.circle.frame, arc.circle.radius);
                 Some(OvalArc { center: f.origin, long: f.x() * r, short: f.y() * r, from: 0.0, sweep: arc.sweep })
@@ -241,6 +273,7 @@ impl Course {
                 arc.within(atan2(l.y, l.x))
             }
             Course::Oval(arc) => arc.nearest(p),
+            Course::Helix(h) => h.nearest(p),
         }
     }
 
@@ -269,6 +302,14 @@ impl Course {
                 let there = stops.into_iter().map(|t| arc.at(t)).find(|p| p.distance(o) >= far * (1.0 - 1e-9));
                 (o, there.unwrap_or(arc.at(if forward { arc.from + arc.sweep } else { arc.from })))
             }
+            Course::Helix(h) => {
+                let (start, end) = if forward { (h.from, h.from + h.sweep) } else { (h.from + h.sweep, h.from) };
+                let o = h.at(start);
+                // Within half a turn it only goes away.
+                let part = (end - start).clamp(-PI, PI);
+                let off = |t: f64| h.at(start + part * t).distance(o) - far;
+                (o, bracketed_root(off, 0.0, 1.0, 1e-12).map_or(h.at(end), |t| h.at(start + part * t)))
+            }
         };
         there - start
     }
@@ -284,6 +325,7 @@ impl Course {
                 off(arc.at(0.5 * (arc.within(angle(a)) + arc.within(angle(b)))))
             }
             Course::Oval(arc) => off(arc.at(0.5 * (arc.nearest(a) + arc.nearest(b)))),
+            Course::Helix(h) => off(h.at(0.5 * (h.nearest(a) + h.nearest(b)))),
         }
     }
 }

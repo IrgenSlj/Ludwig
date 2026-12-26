@@ -3,6 +3,7 @@
 use crate::body::Course;
 use crate::draft::{Cylinder, Surface, Turned};
 use crate::oval;
+use crate::rising::helix_meets;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::intersect::{Hits2, PlaneCircle, circle_circle_2d, line_circle_2d, plane_circle};
 use ludwig_math::tol::Tol;
@@ -31,11 +32,17 @@ fn hits(h: Hits2) -> Option<[Option<Point2>; 2]> {
 pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
     // Twice the finest tolerance at the least, one at the most: always one.
     let tol = Tol::new(limit.min(1.0)).unwrap_or(Tol::RESOLUTION);
-    if let Course::Oval(arc) = edge {
-        return match oval::meets(arc, surface, limit) {
+    let known = match (edge, surface) {
+        (_, Surface::Rising(r)) => Some(r.meets(edge, limit, tol)),
+        (Course::Helix(h), _) => Some(helix_meets(h, surface, limit)),
+        (Course::Oval(arc), _) => Some(oval::meets(arc, surface, limit)),
+        _ => None,
+    };
+    if let Some(found) = known {
+        return match found {
             None => Way::Unjudged,
             Some(None) => Way::On,
-            Some(Some(all)) => Way::At(all),
+            Some(Some(all)) => Way::At(all.into_iter().filter(|p| edge.distance(*p) <= limit).collect()),
         };
     }
     let all = match (edge, surface) {
@@ -68,7 +75,7 @@ pub(crate) fn meets(edge: &Course, surface: &Surface, limit: f64) -> Way {
             flat.map(|q| q.map(|q| c.axis.to_world(Point3::new(q.x, q.y, center.z))))
         }
         (_, Surface::Turned(t)) => return about(t, edge, limit, tol),
-        (Course::Oval(_), _) => unreachable!("asked above"),
+        (Course::Oval(_) | Course::Helix(_), _) | (_, Surface::Rising(_)) => unreachable!("asked above"),
     };
     let all = all.into_iter().flatten();
     Way::At(all.filter(|p| edge.distance(*p) <= limit).collect())

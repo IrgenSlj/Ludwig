@@ -3,7 +3,7 @@
 //! both pieces end in the plane that halves it.
 
 use crate::body::Body;
-use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
+use crate::draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
 use crate::fault::Fault;
 use crate::oval::Turn;
 use crate::sweep::{Source, Sweep};
@@ -323,14 +323,14 @@ impl Carrying<'_> {
         // Seen from behind the region's x goes to the right.
         let way = self.space(j.on);
         let axis = if ccw { -way } else { way };
-        let round = DraftArc { center: self.at(joint, center), axis, ends, oval: None };
+        let round = DraftArc { center: self.at(joint, center), axis, ends, bend: Bend::Circle };
         if j.smooth {
             return self.arc(round);
         }
         let piece = self.pieces.iter().find(|p| p.from == joint).expect("a corner lies between two pieces");
         let made = self.cylinder(piece, center, center.distance(of.points[span]), false);
         let cut = Turn::cut(&made, &Plane::new(self.frame.at_uv(j.at), axis));
-        self.arc(cut.map_or(round, |t| DraftArc { center: t.center, axis: t.axis, ends, oval: t.oval }))
+        self.arc(cut.map_or(round, |t| DraftArc { center: t.center, axis: t.axis, ends, bend: t.bend }))
     }
 
     /// The edge of a point along a piece of the path: round the middle of an arc.
@@ -340,7 +340,7 @@ impl Carrying<'_> {
         let up = self.frame.z();
         let ends = [p.from, p.to].map(|joint| of.vertex(joint, point));
         let center = self.frame.at_uv(center) + up * of.points[point].y;
-        self.arc(DraftArc { center, axis: if ccw { up } else { -up }, ends, oval: None })
+        self.arc(DraftArc { center, axis: if ccw { up } else { -up }, ends, bend: Bend::Circle })
     }
 
     /// The one face of a level side from `a` to `b`, the solid on its left, all along the path.

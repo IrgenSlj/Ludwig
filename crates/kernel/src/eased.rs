@@ -6,7 +6,7 @@
 //! What is not one of these shapes is refused by name, and the body's own checks judge the rest.
 
 use crate::body::{Body, Course};
-use crate::draft::{Cylinder, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
+use crate::draft::{Bend, Cylinder, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
 use crate::fault::{Fault, Part};
 use crate::oval::Turn;
 use ludwig_math::curve::{Circle2, Line2, Plane};
@@ -48,6 +48,10 @@ pub enum Uneased {
     /// The size is not a length, or no edge has this number.
     Size,
     Edge(usize),
+    /// This face rises as it turns, and no such body has its edges eased yet.
+    Rising {
+        face: usize,
+    },
     /// These faces go on into each other: there is nothing to round.
     Smooth {
         faces: [usize; 2],
@@ -78,6 +82,7 @@ impl fmt::Display for Uneased {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Uneased::Size => write!(f, "the size is not a length"),
+            Uneased::Rising { face } => write!(f, "face {face} rises as it turns, and its body cannot be eased yet"),
             Uneased::Edge(edge) => write!(f, "there is no edge {edge}"),
             Uneased::Smooth { faces: [a, b] } => write!(f, "faces {a} and {b} go on into each other without an edge"),
             Uneased::Bent { faces: [a, b] } => write!(f, "face {a} or {b} bends across the edge"),
@@ -138,6 +143,9 @@ impl Body {
         if !(size.is_finite() && size > RESOLUTION) {
             return Err(Uneased::Size);
         }
+        if let Some(face) = self.rising() {
+            return Err(Uneased::Rising { face });
+        }
         // The coedge that stands for each joint, in the same order.
         let firsts: Vec<usize> = (0..self.coedges.len())
             .filter(|c| self.coedges[*c].from < self.coedges[self.coedges[*c].twin].from)
@@ -192,6 +200,7 @@ impl Body {
             Surface::Plane(_) => true,
             Surface::Cylinder(_) => !straight,
             Surface::Turned(t) => !straight && matches!(t.meridian, Meridian::Line(_)),
+            Surface::Rising(_) => false,
         };
         if !faces.iter().all(|f| flat(*f)) {
             return Err(Uneased::Bent { faces });
@@ -412,7 +421,7 @@ impl Making<'_> {
             return Some(*arc);
         }
         let axis = Dir3::new((self.vertices[a].at - centre).cross(self.vertices[b].at - centre))?;
-        self.arcs.push(DraftArc { center: centre, axis, ends: [a, b], oval: None });
+        self.arcs.push(DraftArc { center: centre, axis, ends: [a, b], bend: Bend::Circle });
         self.across.insert(key, self.arcs.len() - 1);
         Some(self.arcs.len() - 1)
     }
@@ -473,7 +482,7 @@ impl Making<'_> {
                     return Err(Uneased::Gone(part));
                 }
             }
-            self.arcs.push(DraftArc { center, axis: turn.axis, ends, oval: turn.oval });
+            self.arcs.push(DraftArc { center, axis: turn.axis, ends, bend: turn.bend });
             arcs.insert(key, self.arcs.len() - 1);
         }
         let bow = |c: usize| {

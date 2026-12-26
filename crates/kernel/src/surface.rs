@@ -4,7 +4,7 @@
 //! meridian, where a circle round the axis is level and a meridian upright.
 
 use crate::body::{Body, Course, Face};
-use crate::draft::{Cylinder, Surface, Turned};
+use crate::draft::{Cylinder, Rising, Surface};
 use crate::oval::Wave;
 use crate::turned::{RADIAN, half, spoke};
 use ludwig_math::area::{Span, loop_area, loop_winding};
@@ -29,7 +29,7 @@ pub(crate) struct Flat {
     pub spans: Vec<Span>,
     /// Whether it comes back to where it started, and not a turn farther round.
     pub closed: bool,
-    /// On a cylinder, the edges that are parts of an ellipse, in order.
+    /// On a cylinder, the edges that are parts of an ellipse or a helix, in order.
     pub waves: Vec<(usize, Wave)>,
 }
 
@@ -116,6 +116,7 @@ impl Surface {
             Surface::Plane(plane) => plane.signed_distance(p).abs(),
             Surface::Cylinder(c) => (c.out(p) - c.radius).abs(),
             Surface::Turned(t) => t.off(p),
+            Surface::Rising(r) => r.within(p).abs(),
         }
     }
 }
@@ -130,7 +131,8 @@ impl Body {
                 let flat = match &face.surface {
                     Surface::Plane(plane) => self.on_plane(l.clone(), |p| plane.to_uv(p), plane.normal().vec()),
                     Surface::Cylinder(c) => self.on_cylinder(l.clone(), c, middle.unwrap_or(0.0)),
-                    Surface::Turned(t) => self.on_turned(l.clone(), t),
+                    Surface::Turned(t) => self.on_turned(l.clone(), &(*t).into()),
+                    Surface::Rising(r) => self.on_turned(l.clone(), r),
                 };
                 // The holes go in the same turn as the outline.
                 middle.get_or_insert_with(|| across(&flat).map_or(0.0, |(a, b)| 0.5 * (a + b)));
@@ -159,6 +161,10 @@ impl Body {
             let (normal, sweep) = match self.course(i) {
                 Course::Straight(_) => continue,
                 Course::Round(arc) => (arc.circle.frame.z().vec(), arc.sweep),
+                Course::Helix(h) => {
+                    waves.push((points.len() - 1, Wave::climbing(c, &h, points[points.len() - 1])));
+                    (h.axis.z().vec(), h.sweep)
+                }
                 Course::Oval(arc) => {
                     let normal = arc.long.cross(arc.short);
                     waves.push((points.len() - 1, Wave::new(c, arc.center, normal)));
@@ -174,14 +180,14 @@ impl Body {
 
     /// Where a turned face reaches its axis it has no angle of its own. In these coordinates it is as wide there as elsewhere,
     /// so the loop has two points for it, one either side.
-    fn on_turned(&self, l: std::ops::Range<usize>, t: &Turned) -> Flat {
-        let round = TAU * RADIAN;
+    fn on_turned(&self, l: std::ops::Range<usize>, r: &Rising) -> Flat {
+        let (t, round) = (&r.of, TAU * RADIAN);
         let pole = |v: usize| half(&t.axis, self.vertices[v].at).0.x <= self.vertices[v].tol.mm();
         let mut points: Vec<Point2> = vec![];
         let mut last: Option<(Point2, bool)> = None;
         for i in l.clone() {
             let from = self.coedges[i].from;
-            let (q, angle) = half(&t.axis, self.vertices[from].at);
+            let (q, angle) = r.unwound(self.vertices[from].at);
             let own = RADIAN * if pole(from) { half(&t.axis, self.course(i).middle()).1 } else { angle };
             let start = match last {
                 None => Point2::new(own, t.meridian.place(q, 0.0)),
@@ -192,7 +198,7 @@ impl Body {
                 }
                 Some((p, _)) => Point2::new(own + ((p.x - own) / round).round() * round, t.meridian.place(q, p.y)),
             };
-            let step = self.step(i, t);
+            let step = self.step(i, r);
             points.push(start);
             if pole(self.coedges[self.coedges[i].next].from) {
                 points.push(start + step);
@@ -206,12 +212,12 @@ impl Body {
     }
 
     /// How far an edge of a turned face goes in the face's coordinates: round the axis, or along the meridian.
-    pub(crate) fn step(&self, coedge: usize, t: &Turned) -> Vec2 {
-        let z = t.axis.z();
+    pub(crate) fn step(&self, coedge: usize, r: &Rising) -> Vec2 {
+        let (t, z) = (&r.of, r.of.axis.z());
         match self.course(coedge) {
             Course::Straight([a, b]) => {
-                let from = t.meridian.place(half(&t.axis, a).0, 0.0);
-                Vec2::new(0.0, t.meridian.place(half(&t.axis, b).0, from) - from)
+                let from = t.meridian.place(r.unwound(a).0, 0.0);
+                Vec2::new(0.0, t.meridian.place(r.unwound(b).0, from) - from)
             }
             Course::Round(arc) => {
                 let n = arc.circle.frame.z();
@@ -223,7 +229,11 @@ impl Body {
                 let ccw = n.vec().dot(out.cross(z.vec())) > 0.0;
                 Vec2::new(0.0, ways(ccw == t.meridian.ccw()) * arc.circle.radius)
             }
-            // None is an edge of a turned face.
+            Course::Helix(h) => {
+                let on = (h.axis.z().dot(z) > 0.0) == self.along(coedge);
+                Vec2::new(if on { h.sweep } else { -h.sweep } * RADIAN, 0.0)
+            }
+            // None is an edge of such a face.
             Course::Oval(_) => Vec2::ZERO,
         }
     }
@@ -241,6 +251,10 @@ impl Body {
         let mut all: Vec<(f64, f64)> = face.loops.iter().cloned().flatten().map(|c| self.course(c).reach(n)).collect();
         if let Surface::Turned(t) = &face.surface {
             let tops = t.tops(n).into_iter().filter(|p| covers(&face.surface, flat, *p));
+            all.extend(tops.map(|p| (p.to_vec().dot(n), p.to_vec().dot(n))));
+        }
+        if let Surface::Rising(r) = &face.surface {
+            let tops = r.tops(n).into_iter().filter(|p| covers(&face.surface, flat, *p));
             all.extend(tops.map(|p| (p.to_vec().dot(n), p.to_vec().dot(n))));
         }
         all.into_iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (x, y)| (a.min(x), b.max(y)))
@@ -266,6 +280,7 @@ fn on_plane(edge: &Course, along: bool, normal: Vec3, uv: impl Fn(Point3) -> Poi
             let way = arc.way(uv(arc.center), |v| uv(arc.center + v) - uv(arc.center));
             Span::Free { way: if along { way } else { way.reversed() } }
         }
+        Course::Helix(_) => unreachable!("no flat face has one, and no drawing asks for it yet"),
     }
 }
 
@@ -298,11 +313,12 @@ impl<'a> Chart<'a> {
         match self.surface {
             Surface::Plane(plane) => plane.to_uv(p),
             Surface::Cylinder(c) => c.unrolled(p, self.middle.x),
-            Surface::Turned(t) => {
-                let ((q, angle), round) = (half(&t.axis, p), TAU * RADIAN);
+            Surface::Turned(_) | Surface::Rising(_) => {
+                let r = self.surface.patch().expect("one of the two");
+                let ((q, angle), round) = (r.unwound(p), TAU * RADIAN);
                 let own = angle * RADIAN;
                 let turns = ((self.middle.x - own) / round).round();
-                Point2::new(own + turns * round, t.meridian.place(q, self.middle.y))
+                Point2::new(own + turns * round, r.of.meridian.place(q, self.middle.y))
             }
         }
     }
@@ -318,6 +334,7 @@ impl<'a> Chart<'a> {
             Surface::Plane(plane) => plane.at_uv(q),
             Surface::Cylinder(c) => rolled(c, q),
             Surface::Turned(t) => t.at(q.x / RADIAN, q.y),
+            Surface::Rising(r) => r.at(q.x / RADIAN, q.y),
         }
     }
 
@@ -325,14 +342,15 @@ impl<'a> Chart<'a> {
     pub fn span(&self, edge: &Course, along: bool) -> Span {
         match self.surface {
             Surface::Plane(plane) => on_plane(edge, along, plane.normal().vec(), |p| plane.to_uv(p)),
-            Surface::Cylinder(_) | Surface::Turned(_) => Span::Line,
+            Surface::Cylinder(_) | Surface::Turned(_) | Surface::Rising(_) => Span::Line,
         }
     }
 
-    /// A part of an ellipse on an unrolled cylinder.
+    /// A part of an ellipse or a helix on an unrolled cylinder.
     pub fn wave(&self, edge: &Course) -> Option<Wave> {
         match (self.surface, edge) {
             (Surface::Cylinder(c), Course::Oval(arc)) => Some(Wave::new(c, arc.center, arc.long.cross(arc.short))),
+            (Surface::Cylinder(c), Course::Helix(h)) => Some(Wave::climbing(c, h, self.flat(h.middle()))),
             _ => None,
         }
     }

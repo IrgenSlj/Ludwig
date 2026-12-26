@@ -1,6 +1,6 @@
 //! Drafts to test with: prisms on any outline with holes, and the ways to list, turn and find their parts.
 
-use ludwig_kernel::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
+use ludwig_kernel::{Bend, Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
 use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::Plane;
 use ludwig_math::tol::Tol;
@@ -86,12 +86,12 @@ pub fn round_prism(outline: &Round, holes: &[Round], z0: f64, height: f64) -> Dr
                     arcs.push(Some(d.arcs.len()));
                     let axis = if ccw { Dir3::Z } else { -Dir3::Z };
                     let center = |z| Point3::new(c.x, c.y, z);
-                    d.arcs.push(DraftArc { center: center(z0), axis, ends: [o + i, o + j], oval: None });
+                    d.arcs.push(DraftArc { center: center(z0), axis, ends: [o + i, o + j], bend: Bend::Circle });
                     d.arcs.push(DraftArc {
                         center: center(z0 + height),
                         axis,
                         ends: [o + n + i, o + n + j],
-                        oval: None,
+                        bend: Bend::Circle,
                     });
                     let axis = Frame::new(center(z0), Dir3::Z, None);
                     Surface::Cylinder(Cylinder { axis, radius: c.distance(points(&vec![ring[i].0])[0]), hollow: !ccw })
@@ -120,6 +120,7 @@ pub fn origin(f: &mut DraftFace) -> &mut Point3 {
         Surface::Plane(p) => &mut p.frame.origin,
         Surface::Cylinder(c) => &mut c.axis.origin,
         Surface::Turned(t) => &mut t.axis.origin,
+        Surface::Rising(r) => &mut r.of.axis.origin,
     }
 }
 
@@ -161,7 +162,7 @@ pub fn inside_out(mut d: Draft) -> Draft {
         match &mut f.surface {
             Surface::Plane(p) => *p = p.reversed(),
             Surface::Cylinder(c) => c.hollow = !c.hollow,
-            Surface::Turned(_) => unreachable!("no draft here is turned"),
+            Surface::Turned(_) | Surface::Rising(_) => unreachable!("no draft here is turned"),
         }
         for l in &mut f.loops {
             let n = l.len();
@@ -184,6 +185,8 @@ pub fn moved(mut d: Draft, by: &Transform) -> Draft {
             Surface::Plane(p) => p.frame = at(p.frame),
             Surface::Cylinder(c) => c.axis = at(c.axis),
             Surface::Turned(t) => t.axis = at(t.axis),
+            // Its frame says where it starts, so it would have to turn along.
+            Surface::Rising(_) => unreachable!("no draft here rises"),
         }
     }
     d

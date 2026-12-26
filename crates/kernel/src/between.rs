@@ -38,7 +38,8 @@ fn ways(parts: &Parts, f: usize) -> Vec<Vec3> {
 fn bulges(parts: &Parts, f: usize, n: Vec3, level: f64, limit: f64) -> bool {
     let surface = &parts.body.faces[f].surface;
     let Some(t) = surface.round() else {
-        return surface.plane().is_some_and(|p| n.cross(p.normal().vec()).length() <= SLANT);
+        // One that rises may anywhere.
+        return surface.plane().is_none_or(|p| n.cross(p.normal().vec()).length() <= SLANT);
     };
     let (low, high) = corners(&parts.flat[f][0]);
     let (chart, middle) = (Chart::new(surface, &parts.flat[f][0]), low.midpoint(high));
@@ -110,6 +111,11 @@ pub(crate) fn edge(edge: &Course, parts: &Parts, f: usize, limit: f64) -> bool {
             let along = |t: f64| arc.short * cos(t) - arc.long * sin(t);
             let all = [n, along(arc.from), along(arc.from + arc.sweep)];
             all.into_iter().filter_map(Dir3::new).map(Dir3::vec).collect()
+        }
+        Course::Helix(h) => {
+            let z = h.axis.z().vec();
+            let along = ends.map(|p| z.cross(p - h.axis.origin) + z * h.climb);
+            [z, along[0], along[1]].into_iter().filter_map(Dir3::new).map(Dir3::vec).collect()
         }
     };
     tried(ways(parts, f), own, |n| {

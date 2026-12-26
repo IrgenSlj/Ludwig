@@ -1,7 +1,7 @@
 //! A flat region swept straight up: the body, and what each of its faces was made from.
 
 use crate::body::Body;
-use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
+use crate::draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Vertex};
 use crate::fault::Fault;
 use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::Plane;
@@ -66,12 +66,12 @@ pub fn sweep(rings: &[Vec<(Point2, Span)>], frame: &Frame, depth: f64, tol: Tol)
                     arcs.push(Some(draft.arcs.len()));
                     let axis = if ccw { frame.z() } else { -frame.z() };
                     let foot = frame.at_uv(center);
-                    draft.arcs.push(DraftArc { center: foot, axis, ends: [o + span, o + next], oval: None });
+                    draft.arcs.push(DraftArc { center: foot, axis, ends: [o + span, o + next], bend: Bend::Circle });
                     draft.arcs.push(DraftArc {
                         center: foot + rise,
                         axis,
                         ends: [o + n + span, o + n + next],
-                        oval: None,
+                        bend: Bend::Circle,
                     });
                     let axis = Frame::new(foot, frame.z(), Some(frame.x()));
                     Surface::Cylinder(Cylinder { axis, radius: center.distance(points[span]), hollow: ccw != forward })

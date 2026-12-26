@@ -49,6 +49,10 @@ struct Product {
 
 /// The parts as the text of a file. `when` is the time as `2026-12-23T12:00:00`.
 pub fn step(title: &str, when: &str, parts: &[Exported]) -> Result<String, Vec<Fault>> {
+    let rising: Vec<Fault> = parts.iter().filter_map(|p| p.body.rising()).map(|face| Fault::Rising { face }).collect();
+    if !rising.is_empty() {
+        return Err(rising);
+    }
     let mut f = File { text: String::new(), last: 0 };
     let head = format!(
         "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME({},{},(''),(''),'Ludwig','Ludwig','');\n\
@@ -253,6 +257,7 @@ impl File {
                     let [long, short] = [arc.long, arc.short].map(|v| real(v.length()));
                     self.put(&format!("ELLIPSE('',#{at},{long},{short})"))
                 }
+                Course::Helix(_) => unreachable!("its body is refused"),
             };
             let [a, b] = ends.map(|v| corners[v].1);
             let edge = self.put(&format!("EDGE_CURVE('',#{a},#{b},#{curve},.T.)"));
@@ -307,6 +312,7 @@ impl File {
                 return (self.put(&format!("CYLINDRICAL_SURFACE('',#{at},{})", real(c.radius))), !c.hollow);
             }
             Surface::Turned(t) => t,
+            Surface::Rising(_) => unreachable!("its body is refused"),
         };
         let Turned { axis, meridian } = t;
         let above = |y: f64| axis.origin + axis.z() * y;

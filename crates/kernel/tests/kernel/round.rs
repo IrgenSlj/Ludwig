@@ -148,7 +148,12 @@ fn curved_wall([inner, outer]: [f64; 2], [from, to]: [f64; 2], h: f64, window: [
     for [a, b] in [[0, 2], [6, 4], [8, 10], [14, 12]] {
         for side in 0..2 {
             let center = Point3::new(0.0, 0.0, d.vertices[a].at.z);
-            d.arcs.push(DraftArc { center, axis: Dir3::Z, ends: [a + side, b + side], oval: None });
+            d.arcs.push(DraftArc {
+                center,
+                axis: Dir3::Z,
+                ends: [a + side, b + side],
+                bend: ludwig_kernel::Bend::Circle,
+            });
         }
     }
     let (at, arc) = (|from| Step { from, arc: None }, |from, arc| Step { from, arc: Some(arc) });
@@ -322,7 +327,12 @@ fn edges_off_their_cylinder_are_named_and_so_is_a_face_right_round_one() {
     let mut d = Draft::default();
     d.vertices.extend(ribbon.map(|(a, z)| crate::rig::vertex(5.0 * f64::cos(a), 5.0 * f64::sin(a), z)));
     for (i, axis) in [(0, Dir3::Z), (2, Dir3::Z), (4, -Dir3::Z), (6, -Dir3::Z)] {
-        d.arcs.push(DraftArc { center: Point3::new(0.0, 0.0, ribbon[i].1), axis, ends: [i, i + 1], oval: None });
+        d.arcs.push(DraftArc {
+            center: Point3::new(0.0, 0.0, ribbon[i].1),
+            axis,
+            ends: [i, i + 1],
+            bend: ludwig_kernel::Bend::Circle,
+        });
     }
     let front = (0..8).map(|i| Step { from: i, arc: (i % 2 == 0).then_some(i / 2) }).collect();
     let surface = Surface::Cylinder(Cylinder { axis: Frame::WORLD, radius: 5.0, hollow: false });

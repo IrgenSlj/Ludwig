@@ -5,7 +5,7 @@
 //! much wider than a part of an arc, so all lie as close to the face as its arcs do. A turned face is drawn in rows.
 
 use crate::body::{Body, Course, Face, Joint};
-use crate::draft::{Cylinder, Surface, Turned};
+use crate::draft::{Cylinder, Rising, Surface};
 use crate::surface::{Flat, corners};
 use crate::turned::RADIAN;
 use ludwig_math::curve::Plane;
@@ -46,6 +46,9 @@ pub struct Drawing {
 /// The most parts an arc is drawn in.
 const PARTS: f64 = 4096.0;
 
+/// The most rows that the twist of a rising face asks for. A steep one close to its axis would ask for thousands.
+const TWISTS: f64 = 32.0;
+
 /// About the most triangles for all faces that bend both ways: a ball of 10 m to 0.05 mm. There are four times as many for
 /// twice the parts, so of a ball of 1 km there would be a hundred million.
 const MOST: usize = 1_000_000;
@@ -56,15 +59,29 @@ impl Fineness {
             Course::Straight(_) => 1,
             Course::Round(arc) => self.count(arc.circle.radius, arc.sweep),
             Course::Oval(arc) => self.count(arc.long.length(), arc.sweep),
+            Course::Helix(h) => self.count(h.radius, h.sweep),
         }
     }
 
     /// The number of parts of an arc. Two of one radius and sweep get the same number, whatever their last digits.
     fn count(&self, radius: f64, sweep: f64) -> usize {
+        (sweep / self.widest(radius) - 1e-6).ceil().clamp(1.0, PARTS) as usize
+    }
+
+    /// The widest part of an arc, radians.
+    fn widest(&self, radius: f64) -> f64 {
         // A part `a` wide bows out by 2r sin²(a/4).
         let s = (0.5 * self.bow / radius).clamp(0.0, 1.0);
-        let widest = (4.0 * asin(s.sqrt())).min(self.turn);
-        (sweep / widest - 1e-6).ceil().clamp(1.0, PARTS) as usize
+        (4.0 * asin(s.sqrt())).min(self.turn)
+    }
+
+    /// The number of rows between two helices on one face: `near` and `far` from the axis, both rising by `climb` a
+    /// radian.
+    fn rows(&self, climb: f64, near: f64, far: f64) -> usize {
+        // Two parts `a` wide at `r` and at `r + d` go up by the same, but the line across them is not at the same angle
+        // all along: it lies off by climb · a/2 · d / (2r + d).
+        let steep = 0.5 * climb.abs() * self.widest(near) / self.bow;
+        (0.5 * (steep - 1.0) * (far - near) / near - 1e-6).ceil().clamp(1.0, TWISTS) as usize
     }
 }
 
@@ -73,16 +90,15 @@ impl Body {
     pub fn eased(&self, mut fine: Fineness) -> Fineness {
         // Of each such face how wide it is, how far round it goes, and its edges from row to row.
         let turned = |f: &Face| {
-            let Surface::Turned(t) = f.surface else { return None };
+            let r = f.surface.patch()?;
             let (from, to) = corners(&self.flat(f)[0]);
-            let wide = |k: u8| t.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0).x;
-            let rows: Vec<Course> =
-                f.loops[0].clone().filter(|c| self.step(*c, &t).y != 0.0).map(|c| self.course(c)).collect();
+            let wide = |k: u8| r.of.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0).x;
+            let rows: Vec<usize> = f.loops[0].clone().filter(|c| self.step(*c, &r).y != 0.0).collect();
             Some(((0..=4).map(wide).fold(0.0, f64::max), (to.x - from.x) / RADIAN, rows))
         };
         let faces: Vec<_> = self.faces.iter().filter_map(turned).collect();
         let count = |fine: &Fineness| -> usize {
-            let rows = |all: &[Course]| all.iter().map(|c| fine.parts(c)).max().unwrap_or(1);
+            let rows = |all: &[usize]| all.iter().map(|c| self.parts(*c, fine)).max().unwrap_or(1);
             faces.iter().map(|(wide, turn, edges)| 2 * rows(edges) * fine.count(*wide, *turn)).sum()
         };
         while fine.bow.is_finite() && count(&fine) > MOST {
@@ -108,17 +124,19 @@ impl Body {
         match &f.surface {
             Surface::Plane(p) => flat(p, &loops, points),
             Surface::Cylinder(c) => self.bent(f, c, fine, points),
-            Surface::Turned(t) => self.patch(f, t, fine),
+            Surface::Turned(t) => self.patch(f, &(*t).into(), fine),
+            Surface::Rising(r) => self.patch(f, r, fine),
         }
     }
 
-    /// A turned face in rows, one a circle round the axis, each in as many parts as its own radius asks for. The first and the
-    /// last row and the ends of all are its edges' own points.
-    fn patch(&self, f: &Face, t: &Turned, fine: &Fineness) -> Option<Facets> {
+    /// A turned face in rows, one a circle round the axis, or a helix where it rises, each in as many parts as its own
+    /// radius asks for. The first and the last row and the ends of all are its edges' own points.
+    fn patch(&self, f: &Face, r: &Rising, fine: &Fineness) -> Option<Facets> {
+        let t = &r.of;
         // From the bottom left round to the left: a side that lies on the axis is missing.
         let mut sides: [Option<Vec<Point3>>; 4] = [None, None, None, None];
         for c in f.loops[0].clone() {
-            let way = self.step(c, t);
+            let way = self.step(c, r);
             let mut all = self.along_edge(c, fine);
             all.push(self.vertices[self.coedges[self.coedges[c].next].from].at);
             sides[if way.y == 0.0 {
@@ -144,7 +162,7 @@ impl Body {
         let row = |k: usize| -> Vec<Point3> {
             let s = from.y + (to.y - from.y) * k as f64 / last as f64;
             let n = fine.count(t.meridian.at(s).x, turn);
-            let within = (1..n).map(|i| t.at(angles[0] + turn * i as f64 / n as f64, s));
+            let within = (1..n).map(|i| r.at(angles[0] + turn * i as f64 / n as f64, s));
             std::iter::once(left[k]).chain(within).chain([right[k]]).collect()
         };
         let mut drawn = Facets::default();
@@ -170,7 +188,7 @@ impl Body {
                 for (i, p) in row.iter().enumerate() {
                     // A point on the axis looks as the middle of its triangle does.
                     let at = if own.is_none() { other[i].lerp(other[i + 1], 0.5) } else { *p };
-                    let looks = Dir3::new(if own.is_none() { t.tip(*p, at) } else { t.front(at) });
+                    let looks = Dir3::new(if own.is_none() { t.tip(*p, at) } else { r.front(at) });
                     drawn.normals.push(looks.unwrap_or(t.axis.z()));
                 }
             }
@@ -186,20 +204,38 @@ impl Body {
         (!drawn.triangles.iter().any(turned_over)).then_some(drawn)
     }
 
-    /// How many parts a coedge is drawn in.
+    /// How many parts a coedge is drawn in. A straight one has as many as the face on either side that rises asks for.
     fn parts(&self, coedge: usize, fine: &Fineness) -> usize {
-        fine.parts(&self.course(coedge))
+        let c = &self.coedges[coedge];
+        if c.arc.is_some() {
+            return fine.parts(&self.course(coedge));
+        }
+        let rows = |face: usize| {
+            let Surface::Rising(r) = &self.faces[face].surface else { return 1 };
+            let [a, b] = [c.from, self.coedges[c.next].from].map(|v| r.unwound(self.vertices[v].at).0.x);
+            fine.rows(r.climb, a.min(b), a.max(b))
+        };
+        rows(c.face).max(rows(self.coedges[c.twin].face))
     }
 
     /// The points of a coedge, without the one where the next begins.
     fn along_edge(&self, coedge: usize, fine: &Fineness) -> Vec<Point3> {
         let c = &self.coedges[coedge];
-        let mut all = vec![self.vertices[c.from].at];
+        let from = self.vertices[c.from].at;
+        let (mut all, n) = (vec![from], self.parts(coedge, fine));
         if let Some(a) = c.arc {
             let arc = &self.arcs[a].curve;
-            let n = fine.parts(arc);
             let at = |k: usize| arc.at(k as f64 / n as f64);
             if self.along(coedge) { all.extend((1..n).map(at)) } else { all.extend((1..n).rev().map(at)) }
+        } else if n > 1 {
+            // From the same end for both faces, so that they have the same points.
+            let to = self.vertices[self.coedges[c.next].from].at;
+            let at = |k: usize| k as f64 / n as f64;
+            if coedge < c.twin {
+                all.extend((1..n).map(|k| from.lerp(to, at(k))));
+            } else {
+                all.extend((1..n).rev().map(|k| to.lerp(from, at(k))));
+            }
         }
         all
     }

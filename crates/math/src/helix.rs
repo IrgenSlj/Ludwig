@@ -75,18 +75,34 @@ impl Helix {
 
     /// The least and the greatest of `n · (p − the frame's origin)` over it.
     pub fn reach(&self, n: Vec3) -> (f64, f64) {
+        let along = self.still(n).into_iter().map(|t| (self.at(t) - self.axis.origin).dot(n));
+        along.fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), x| (low.min(x), high.max(x)))
+    }
+
+    /// The angles within it, ascending, where `n · (p − the frame's origin) + level` is zero or stands still, and both
+    /// ends.
+    pub fn stops(&self, n: Vec3, level: f64) -> Vec<f64> {
+        let still = self.still(n);
+        let off = |t: f64| (self.at(t) - self.axis.origin).dot(n) + level;
+        let zero = still.windows(2).filter_map(|w| bracketed_root(off, w[0], w[1], 1e-14));
+        let mut all: Vec<f64> = zero.chain(still.iter().copied()).collect();
+        sort_by(&mut all, f64::total_cmp);
+        all.dedup();
+        all
+    }
+
+    /// The angles within it, ascending, where it goes neither along `n` nor against it, and both ends.
+    fn still(&self, n: Vec3) -> Vec<f64> {
         let axis = &self.axis;
         let [a, b, up] = [axis.x() * self.radius, axis.y() * self.radius, axis.z().vec()].map(|d| n.dot(d));
         let (most, top) = (Vec2::new(a, b).length(), atan2(b, a));
-        let along = |t: f64| most * cos(t - top) + up * self.height(t);
         // It stands still that way where the way round takes back what the climb gives.
         let steep = up * self.climb;
         let turns = (steep.abs() < most).then(|| asin(steep / most));
         let still = turns.into_iter().flat_map(|t| self.each(top + t).chain(self.each(top + PI - t)));
-        let ends = [self.from, self.from + self.sweep].into_iter();
-        ends.chain(still)
-            .map(along)
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), x| (low.min(x), high.max(x)))
+        let mut all: Vec<f64> = still.chain([self.from, self.from + self.sweep]).collect();
+        sort_by(&mut all, f64::total_cmp);
+        all
     }
 
     /// The smallest box along the axes that holds it.

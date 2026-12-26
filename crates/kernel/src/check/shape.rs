@@ -4,6 +4,7 @@ use crate::body::{Body, Course, Face};
 use crate::draft::{Cylinder, Surface};
 use crate::fault::{Fault, Part};
 use crate::oval;
+use crate::rising::helix_strays;
 use crate::surface::{across, corners, holds};
 use crate::turned::RADIAN;
 use ludwig_math::curve::Arc3;
@@ -38,10 +39,13 @@ pub(super) fn surfaces(body: &Body) -> Vec<Fault> {
                 }
             }
         }
-        if let Surface::Turned(_) = &f.surface {
+        if let Surface::Turned(_) | Surface::Rising(_) = &f.surface {
             let flat = body.flat(f);
             let (low, high) = corners(&flat[0]);
-            let round = high.x - low.x >= std::f64::consts::TAU * RADIAN;
+            // One that rises goes no farther round than its surface, half a turn to either side.
+            let far = low.x.min(-high.x) < -std::f64::consts::PI * RADIAN;
+            let round =
+                high.x - low.x >= std::f64::consts::TAU * RADIAN || matches!(f.surface, Surface::Rising(_)) && far;
             if flat.len() > 1 || flat[0].points.len() != 4 || !flat[0].closed || round {
                 faults.push(Fault::Patch { face });
             }
@@ -62,6 +66,8 @@ fn strays(surface: &Surface, edge: &Course) -> f64 {
         (Surface::Cylinder(_), Course::Straight([a, b])) => surface.off(a.lerp(*b, 0.5)),
         (Surface::Cylinder(c), Course::Round(a)) => level(c, a),
         (_, Course::Oval(a)) => oval::strays(a, surface),
+        (_, Course::Helix(h)) => helix_strays(h, surface),
+        (Surface::Rising(r), _) => r.strays(edge),
         (Surface::Turned(t), _) => t.strays(edge),
     }
 }

@@ -48,7 +48,7 @@ impl Cut<'_> {
         // For each height, where the face lies on the left of its outline: the cut on its left side and on its right.
         let mut found = [[None; 2]; 2];
         for (c, h) in hits {
-            let up = self.body.step(*c, t).y;
+            let up = self.body.step(*c, &(*t).into()).y;
             if up == 0.0 {
                 return Err(unclear);
             }
@@ -100,7 +100,7 @@ impl Cut<'_> {
         let mut at_tip = [[None; 2]; 2];
         let mut on_circle = [[None; 2]; 2];
         for c in body.faces[face].loops[0].clone() {
-            let step = body.step(c, t);
+            let step = body.step(c, &(*t).into());
             let here = || hits.iter().filter(|(i, _)| *i == c).map(|(_, h)| *h);
             let ends = [body.coedges[c].from, body.coedges[body.coedges[c].next].from];
             if step.y == 0.0 {

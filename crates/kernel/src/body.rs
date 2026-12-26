@@ -4,6 +4,7 @@ use crate::check;
 use crate::draft::{Draft, Surface, Vertex};
 use crate::fault::Fault;
 use ludwig_math::curve::Arc3;
+use ludwig_math::helix::Helix;
 use ludwig_math::oval::OvalArc;
 use ludwig_math::vec::Point3;
 use std::ops::Range;
@@ -36,6 +37,7 @@ pub(crate) enum Course {
     Straight([Point3; 2]),
     Round(Arc3),
     Oval(OvalArc),
+    Helix(Helix),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,7 +48,8 @@ pub(crate) struct Face {
     pub shell: usize,
 }
 
-/// A solid: closed shells of flat, cylindrical and turned faces that has passed every check. It never changes; an operation makes another.
+/// A solid: closed shells of flat, cylindrical, turned and rising faces that has passed every check. It never changes;
+/// an operation makes another.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Body {
     pub(crate) vertices: Vec<Vertex>,
@@ -98,6 +101,12 @@ impl Body {
     pub fn genus(&self) -> usize {
         let c = self.counts();
         (2 * c.shells + c.edges + c.holes - c.vertices - c.faces) / 2
+    }
+
+    /// The first face that rises as it turns. What cannot take one yet asks this first; without one there is no helix
+    /// either.
+    pub(crate) fn rising(&self) -> Option<usize> {
+        self.faces.iter().position(|f| matches!(f.surface, Surface::Rising(_)))
     }
 
     /// A vertex, by its number.

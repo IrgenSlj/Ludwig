@@ -4,11 +4,12 @@
 
 use crate::between;
 use crate::body::Course;
-use crate::draft::{Meridian, Surface, Turned};
+use crate::draft::{Meridian, Rising, Surface, Turned};
 use crate::parts::Parts;
 use crate::surface::{SLANT, corners, parallel};
 use crate::turned::half;
-use ludwig_math::vec::Point3;
+use ludwig_math::curve::Plane;
+use ludwig_math::vec::{Point3, Vec2};
 use std::f64::consts::PI;
 
 /// The heights a round face lies between, and its distances from the axis.
@@ -29,12 +30,13 @@ fn common(a: (f64, f64), b: (f64, f64)) -> f64 {
 
 impl Band {
     fn new(parts: &Parts, f: usize) -> Option<Band> {
-        let of = parts.body.faces[f].surface.round()?;
+        let surface = &parts.body.faces[f].surface;
+        let of = surface.round().or(surface.patch().map(|r| r.of))?;
         let none = (f64::INFINITY, f64::NEG_INFINITY);
         let from = of.axis.origin.to_vec().dot(of.axis.z().vec());
         let (low, high) = parts.body.reach(&parts.body.faces[f], &parts.flat[f], of.axis.z().vec());
         let out = match (&parts.body.faces[f].surface, &of.meridian) {
-            (Surface::Turned(t), m) => {
+            (Surface::Turned(t) | Surface::Rising(Rising { of: t, .. }), m) => {
                 let (from, to) = corners(&parts.flat[f][0]);
                 let mut out = [from.y, to.y].into_iter().map(|s| t.meridian.at(s).x).fold(none, grown);
                 if let Meridian::Arc { circle, .. } = m {
@@ -61,6 +63,10 @@ impl Band {
             Course::Straight(ends) => ends.iter().fold(0.0, |far: f64, p| far.max(self.out(*p))),
             Course::Round(a) => self.out(a.circle.frame.origin) + a.circle.radius,
             Course::Oval(a) => self.out(a.center) + a.long.length(),
+            Course::Helix(h) => {
+                let foot = h.axis.origin + h.axis.z() * h.foot;
+                self.out(foot).max(self.out(foot + h.axis.z() * (h.climb * h.sweep))) + h.radius
+            }
         }
     }
 
@@ -68,6 +74,15 @@ impl Band {
         let from = self.of.axis.origin.to_vec().dot(self.of.axis.z().vec());
         let (low, high) = edge.reach(self.of.axis.z().vec());
         (low - from, high - from)
+    }
+
+    /// How far from the axis an upright flat face lies, seen along the axis: there it is a straight stretch.
+    fn plan(&self, p: &Plane, other: &Parts, g: usize) -> f64 {
+        let along = p.normal().vec().cross(self.of.axis.z().vec());
+        let own = self.of.axis.origin.to_vec().dot(along);
+        let (low, high) = other.body.reach(&other.body.faces[g], &other.flat[g], along);
+        let aside = (low - own).max(own - high).max(0.0);
+        Vec2::new(p.signed_distance(self.of.axis.origin), aside).length()
     }
 
     /// Whether another face keeps away, or touches it at a height that its own edges lie at, where they are asked.
@@ -79,10 +94,10 @@ impl Band {
         let (at_edges, near) = match &face.surface {
             Surface::Plane(p) => {
                 let upright = p.normal().dot(z).abs() <= SLANT;
-                (true, if upright { p.signed_distance(self.of.axis.origin).abs() } else { 0.0 })
+                (true, if upright { self.plan(p, other, g) } else { 0.0 })
             }
             Surface::Cylinder(c) => (parallel(c.axis.z(), z), 0.0),
-            Surface::Turned(_) => (false, 0.0),
+            Surface::Turned(_) | Surface::Rising(_) => (false, 0.0),
         };
         let (low, high) = other.body.reach(face, &other.flat[g], z.vec());
         let from = self.of.axis.origin.to_vec().dot(z.vec());

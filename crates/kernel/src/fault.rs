@@ -54,6 +54,9 @@ pub enum Fault {
     Folded { faces: [usize; 2] },
     /// The shell this face belongs to has its solid on the wrong side: an outer one encloses it, a cavity excludes it.
     InsideOut { face: usize },
+    /// The face rises as it turns, which a STEP file does not hold yet. A body may have such a face; only the file is
+    /// refused.
+    Rising { face: usize },
 }
 
 impl Fault {
@@ -80,6 +83,7 @@ impl Fault {
             Fault::Folded { faces } => (16, Face(faces[0]), Face(faces[1])),
             Fault::InsideOut { face } => (17, Face(face), Face(face)),
             Fault::Patch { face } => (18, Face(face), Face(face)),
+            Fault::Rising { face } => (19, Face(face), Face(face)),
         }
     }
 }
@@ -120,6 +124,7 @@ impl fmt::Display for Fault {
             Fault::Unjudged { a, b } => write!(f, "{a} and {b} are too near to tell whether they meet"),
             Fault::Folded { faces: [a, b] } => write!(f, "faces {a} and {b} lie on each other"),
             Fault::InsideOut { face } => write!(f, "the shell of face {face} is inside out"),
+            Fault::Rising { face } => write!(f, "face {face} rises as it turns, which a STEP file cannot hold yet"),
         }
     }
 }

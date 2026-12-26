@@ -132,6 +132,7 @@ fn struck(surface: &Surface, p: Point3, along: Vec3, far: f64) -> Option<Vec<Poi
             }
         }
         Surface::Turned(t) => t.struck(p, along, far)?,
+        Surface::Rising(r) => r.struck(p, along, far)?,
     };
     Some(ways.into_iter().filter(|t| *t > 0.0).map(|t| p + along * t).collect())
 }

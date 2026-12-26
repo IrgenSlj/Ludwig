@@ -1,7 +1,9 @@
 //! Outlines turned about a line: what they measure, how far they reach, what made each face, and what is refused.
 
 use crate::rig::{Round, arc, circle, prism, rect, straight};
-use ludwig_kernel::{Body, Counts, Fault, Fineness, Join, Refusal, Source, Sweep, Unturned, join, sweep, turn};
+use ludwig_kernel::{
+    Body, Counts, Drawing, Fault, Fineness, Join, Refusal, Source, Sweep, Unturned, join, sweep, turn,
+};
 use ludwig_math::area::{Moments, Span, loop_moments};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
@@ -200,6 +202,28 @@ pub fn moments(r: &Round) -> Moments {
     loop_moments(&p, &s, T).unwrap()
 }
 
+/// The volume its triangles go round: every side of one has another on it, and all look the way their face does.
+pub fn closed(drawn: &Drawing) -> f64 {
+    let mut volume = 0.0;
+    let mut open = std::collections::BTreeMap::new();
+    let key = |p: Point3| [p.x, p.y, p.z].map(|x| (x * 1e5).round() as i64);
+    for f in &drawn.faces {
+        for t in &f.triangles {
+            let [a, b, c] = t.map(|i| f.points[i]);
+            volume += a.to_vec().dot(b.to_vec().cross(c.to_vec())) / 6.0;
+            let front = (b - a).cross(c - a);
+            // One between points on a straight side has no size, and may look anywhere.
+            let looks = t.iter().all(|i| front.dot(f.normals[*i].vec()) > 0.0) || front.length() < 1e-6;
+            assert!(looks, "a triangle looks the way its face does");
+            for (a, b) in [(a, b), (b, c), (c, a)].map(|(a, b)| (key(a), key(b))) {
+                *open.entry((a.min(b), a.max(b))).or_insert(0) += if a < b { 1 } else { -1 };
+            }
+        }
+    }
+    assert!(open.values().all(|n| *n == 0), "every side has another triangle on it");
+    volume
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
@@ -279,26 +303,7 @@ proptest! {
     fn a_turned_body_is_drawn_closed_and_near(r in outline(), angle in 0.1..6.2f64, whole in any::<bool>(), bow in 0.02..5.0f64) {
         let body = about_y(&[r], (!whole).then_some(angle)).unwrap().body;
         let drawn = body.draw(Fineness { bow, turn: 0.5 }).unwrap();
-        let mut volume = 0.0;
-        let mut sides = vec![];
-        let key = |p: Point3| [p.x, p.y, p.z].map(|x| (x * 1e5).round() as i64);
-        for f in &drawn.faces {
-            for t in &f.triangles {
-                let [a, b, c] = t.map(|i| f.points[i]);
-                volume += a.to_vec().dot(b.to_vec().cross(c.to_vec())) / 6.0;
-                let front = (b - a).cross(c - a);
-                for i in t {
-                    prop_assert!(front.dot(f.normals[*i].vec()) > 0.0, "a triangle looks the way its face does");
-                }
-                sides.extend([(key(a), key(b), 1), (key(b), key(c), 1), (key(c), key(a), 1)]);
-            }
-        }
-        let mut open = std::collections::BTreeMap::new();
-        for (a, b, n) in sides {
-            let (k, n) = if a < b { ((a, b), n) } else { ((b, a), -n) };
-            *open.entry(k).or_insert(0) += n;
-        }
-        prop_assert!(open.values().all(|n| *n == 0), "every side has another triangle on it");
+        let volume = closed(&drawn);
         let m = body.measures();
         prop_assert!((volume - m.volume).abs() <= 2.0 * bow * m.area, "{volume} for {}", m.volume);
     }

@@ -1,8 +1,8 @@
 //! What a body measures: exact formulas for flat and round faces, summed with their rounding kept apart.
 
 use crate::body::{Body, Face};
-use crate::draft::{Meridian, Surface, Turned};
-use crate::surface::{Flat, across};
+use crate::draft::{Meridian, Rising, Surface, Turned};
+use crate::surface::{Flat, across, corners};
 use crate::turned::{RADIAN, spoke};
 use ludwig_math::area::loop_moments;
 use ludwig_math::curve::Plane;
@@ -49,7 +49,7 @@ impl Body {
     pub fn bounds(&self) -> Box3 {
         let edges = (0..self.coedges.len()).map(|c| self.course(c).bounds());
         let edges = edges.reduce(Box3::union).expect("a checked body has edges");
-        let turned = self.faces.iter().filter(|f| matches!(f.surface, Surface::Turned(_)));
+        let turned = self.faces.iter().filter(|f| f.surface.patch().is_some());
         turned.fold(edges, |all, f| all.union(self.face_box(f, &self.flat(f))))
     }
 
@@ -87,6 +87,7 @@ fn cone(body: &Body, f: &Face, tip: Point3) -> Cone {
         Surface::Plane(p) => of_plane(p, &flat, tip),
         Surface::Cylinder(c) => of_round(&c.turned(), &flat, [c.way() / c.radius, c.way()], tip),
         Surface::Turned(t) => of_round(t, &flat, [1.0 / RADIAN, 1.0], tip),
+        Surface::Rising(r) => of_rising(r, &flat[0], tip),
     }
 }
 
@@ -138,7 +139,7 @@ fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> C
         for (i, p) in l.points.iter().enumerate() {
             let q = l.points[(i + 1) % l.points.len()];
             if let Some(wave) = l.wave(i) {
-                // It rises as it goes round, by sines of up to three times the angle.
+                // It rises as it goes round, evenly or by sines of up to three times the angle.
                 let turn = (q.x - p.x) * wide;
                 gauss(&TWELVE, p.x, q.x, (turn.abs() / FRAC_PI_2 - 1e-9).ceil().max(1.0), |x, step| {
                     let r = t.meridian.at(wave.at(x) * high);
@@ -152,6 +153,47 @@ fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> C
     }
     let [area, away, up, outward, onward] = sums.map(Sum::value);
     Cone { area, volume: away / 3.0, moment: (to * away + z * up + out * outward + on * onward) * 0.25 }
+}
+
+/// A patch that rises, summed over its angles and along its meridian. For a step of both, the face goes round by `r`
+/// and up by `climb`, and along the meridian; the two crossed are the way it looks, as long as the piece of it is
+/// large.
+fn of_rising(r: &Rising, flat: &Flat, tip: Point3) -> Cone {
+    let (t, (low, high)) = (&r.of, corners(flat));
+    let turn = (high.x - low.x) / RADIAN;
+    let mut sums = [Sum::default(); 5];
+    let mut strip = |q: Point2, n: Vec2, step: f64| {
+        let leans = r.climb * n.y;
+        let size = Vec2::new(q.x, leans).length() * step;
+        gauss(&TWELVE, low.x / RADIAN, high.x / RADIAN, (turn / FRAC_PI_2 - 1e-9).ceil().max(1.0), |angle, wide| {
+            let out = spoke(&t.axis, angle);
+            let round = t.axis.z().vec().cross(out);
+            let p = t.axis.origin + out * q.x + t.axis.z() * (q.y + r.climb * angle) - tip;
+            let looks = (out * n.x + t.axis.z() * n.y) * q.x - round * leans;
+            let away = p.dot(looks) * step * wide;
+            let all = [size * wide, away, p.x * away, p.y * away, p.z * away];
+            sums.iter_mut().zip(all).for_each(|(sum, x)| sum.add(x));
+        });
+    };
+    // The size is a root, which bends the more the smaller it is: a part is no wider than half of it, and no part of an
+    // arc than a quarter of a circle.
+    let (bow, bend) = match &t.meridian {
+        Meridian::Line(_) => (f64::INFINITY, 1.0),
+        Meridian::Arc { circle, .. } => (FRAC_PI_2 * circle.radius, Vec2::new(1.0, r.climb / circle.radius).length()),
+    };
+    let mut from = low.y;
+    while from < high.y {
+        let q = t.meridian.at(from);
+        let size = Vec2::new(q.x, r.climb * t.meridian.front(q).y).length();
+        let to = (from + (0.5 * size / bend).min(bow)).min(high.y);
+        gauss(&TWELVE, from, to, 1.0, |s, step| {
+            let q = t.meridian.at(s);
+            strip(q, t.meridian.front(q), step);
+        });
+        from = to;
+    }
+    let [area, away, x, y, z] = sums.map(Sum::value);
+    Cone { area, volume: away / 3.0, moment: Vec3::new(x, y, z) * 0.25 }
 }
 
 /// Places on the stretch from −1 to 1, either side of its middle, and their weights (Gauss and Legendre). Two add up a

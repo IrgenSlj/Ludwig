@@ -82,7 +82,7 @@ impl Meridian {
     }
 
     /// Where it meets another; `None` when they are one curve.
-    fn meets(&self, other: &Meridian, tol: Tol) -> Option<Vec<Point2>> {
+    pub(crate) fn meets(&self, other: &Meridian, tol: Tol) -> Option<Vec<Point2>> {
         let hits = |h: Hits2| match h {
             Hits2::Coincident => None,
             Hits2::None => Some(vec![]),
@@ -136,10 +136,10 @@ impl Cylinder {
 }
 
 impl Surface {
-    /// The curve a round surface is made of, and the axis it goes round.
+    /// The curve a round surface is made of, and the axis it goes round; one that rises as it turns has no such curve.
     pub(crate) fn round(&self) -> Option<Turned> {
         match self {
-            Surface::Plane(_) => None,
+            Surface::Plane(_) | Surface::Rising(_) => None,
             Surface::Cylinder(c) => Some(c.turned()),
             Surface::Turned(t) => Some(*t),
         }
@@ -220,7 +220,7 @@ impl Turned {
                     + (arc.circle.radius - circle.radius).abs();
                 level.min(upright.max(high - low))
             }
-            (Course::Oval(_), _) => f64::INFINITY,
+            (Course::Oval(_) | Course::Helix(_), _) => f64::INFINITY,
         }
     }
 
@@ -247,8 +247,8 @@ impl Turned {
                 let (low, high) = arc.reach(z);
                 (low, high, arc.circle.frame.origin + z * low)
             }
-            // `oval.rs` asks for those.
-            Course::Oval(_) => return None,
+            // `oval.rs` and `rising.rs` ask for those.
+            Course::Oval(_) | Course::Helix(_) => return None,
         };
         if high - low <= limit {
             let height = axis.to_local(some).z;
@@ -263,7 +263,7 @@ impl Turned {
                         let own = Circle2 { center: axis.to_uv(arc.circle.frame.origin), radius: arc.circle.radius };
                         circle_circle_2d(&circle, &own, tol)
                     }
-                    Course::Oval(_) => return None,
+                    Course::Oval(_) | Course::Helix(_) => return None,
                 };
                 match hits {
                     Hits2::Coincident => return Some(None),
@@ -280,12 +280,12 @@ impl Turned {
     }
 
     /// An edge that lies in a half plane of the axis, there, and the angle of that.
-    fn upright(&self, edge: &Course, limit: f64) -> Option<(Meridian, f64)> {
+    pub(crate) fn upright(&self, edge: &Course, limit: f64) -> Option<(Meridian, f64)> {
         let axis = &self.axis;
         let far = match edge {
             Course::Straight([a, b]) => [*a, *b],
             Course::Round(arc) => [arc.middle(), arc.at(0.0)],
-            Course::Oval(_) => return None,
+            Course::Oval(_) | Course::Helix(_) => return None,
         };
         let far = far.map(|p| half(axis, p));
         let angle = if far[0].0.x >= far[1].0.x { far[0].1 } else { far[1].1 };
@@ -304,7 +304,7 @@ impl Turned {
                 let circle = Circle2 { center: flat(center), radius: arc.circle.radius };
                 within.then_some((Meridian::Arc { circle, ccw: true }, angle))
             }
-            Course::Oval(_) => None,
+            Course::Oval(_) | Course::Helix(_) => None,
         }
     }
 
@@ -380,6 +380,7 @@ fn between(value: impl Fn(f64) -> f64, turns: Vec<f64>, far: f64) -> Vec<f64> {
 /// Whether two surfaces meet only in lines that no face holds a whole round of: the check finds those by their ends.
 pub(crate) fn ends(one: &Surface, two: &Surface, limit: f64) -> bool {
     match (one, two) {
+        (Surface::Rising(r), other) | (other, Surface::Rising(r)) => r.ends(other, limit),
         (Surface::Turned(t), Surface::Plane(p)) | (Surface::Plane(p), Surface::Turned(t)) => {
             let (slope, off) = (p.normal().dot(t.axis.z()).abs(), p.signed_distance(t.axis.origin).abs());
             parallel(p.normal(), t.axis.z()) || slope <= SLANT && off <= limit

@@ -1,0 +1,9 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d7ebc03f0c1b548480a1ce62187fae6b007e5ac5a9f7a2bfaad8a966b3efb7df # shrinks to r = [((50.0, 0.0), Line), ((346.2738016839556, 1.5), Line), ((168.50952067358224, 5.0), Line)], angle = 13.095496967369789, more = 1.582842541711989, down = false
+cc 6f8c11176cb5a7f70c1abe64082d78a87647d77614ed7bb61f4af9a6a4c8151f # shrinks to r = [((50.0, 0.0), Line), ((55.0, 88.54416211887666), Line), ((52.0, 295.1472070629222), Line)], angle = 0.2, more = 1.05, down = false
+cc b89b0ce34235149b0b3fb1c2380e838c14ce417dc2c2869157f5a6db1debd879 # shrinks to r = [((1920.4293090487326, 0.0), Line), ((1925.4293090487326, 1.5), Line), ((1922.4293090487326, 5.0), Line)], angle = 3.113523181529738, more = 1.05, down = false

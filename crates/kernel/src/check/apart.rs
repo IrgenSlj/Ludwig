@@ -7,10 +7,10 @@
 //! are the same face twice.
 //!
 //! A plane and a cylinder's face meet in such lines too: straight ones, or a curve that would have to go right round to
-//! close, and no face does. So do two cylinders whose axes are parallel, two surfaces turned about one axis, and one with a
-//! plane square to its axis or through it. Any two others with a round face may meet in a loop inside both faces that no
-//! edge finds, so those are refused by name unless they keep apart in height, in distance from an axis, or on either side of
-//! a plane ([`apart`]).
+//! close, and no face does. So do two cylinders whose axes are parallel, two surfaces turned about one axis, one with a
+//! plane square to its axis or through it, and two that rise together about one axis. Any two others with a round face
+//! may meet in a loop inside both faces that no edge finds, so those are refused by name unless they keep apart in
+//! height, in distance from an axis, or on either side of a plane ([`apart`]).
 //!
 //! Where two vertices meet, their edges and faces do too. Only the meetings of the smallest parts are reported.
 
@@ -204,7 +204,7 @@ impl Meetings<'_> {
         let clear = |f: usize, g: usize| {
             let (body, middle) = (self.parts.body, self.parts.body.middle(f));
             let off = body.faces[g].surface.off(middle) > self.parts.tol(On::Face(g));
-            matches!(body.faces[f].surface, Surface::Turned(_)) && (off || !self.parts.covers(g, middle))
+            body.faces[f].surface.patch().is_some() && (off || !self.parts.covers(g, middle))
         };
         clear(f, g) || clear(g, f)
     }
@@ -244,6 +244,9 @@ fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Ve
                 all.push(level + c.axis.z() * (-p.signed_distance(level) / slope));
             }
         }
+    }
+    for r in [one, two].into_iter().filter_map(|s| if let Surface::Rising(r) = s { Some(r) } else { None }) {
+        all.extend(r.middles(a, b));
     }
     for t in [one, two].into_iter().filter_map(|s| if let Surface::Turned(t) = s { Some(t) } else { None }) {
         // Round the axis either way, or along the meridian.

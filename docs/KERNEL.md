@@ -383,9 +383,14 @@ and all else out of what is there.
   pieces end in the plane that halves it. The faces are planes, cylinders and turned ones, one name for each side of the profile.
   Refused by name: a corner at an arc, a profile that reaches an arc's middle, a line too short for its mitres, a path that turns
   back or crosses itself. Twenty pairs of profile and path agree with the comparison kernel (`crates/cli/tests/cli/carried_occt.rs`).
-- **Turn with a rise.** `turn` gets a rise: the meridian, a line or an arc, goes up evenly while it is carried round. An upright line
-  still gives a cylinder; any other gives the new surface, and each corner the new edge, a helix. Rise 0 is today's surface
-  to the bit. With a rise it may go round more than once, as long as one turn clears the next. The rise moves each upright slice as a whole, so the volume is that of the turn without it: a test in closed form.
+- **Turn with a rise** (built 2026-12-26, `crates/kernel/src/wind.rs`: the body, its checks, measures and triangles). The meridian, a
+  line or an arc, goes up evenly while it is carried round. An upright line still gives a cylinder; any other gives the new surface
+  (`rising.rs`), and each corner the new edge, a helix. A face goes half round at the most. Rise 0 is `turn`, to the bit. It may go
+  round more than once, as long as one turn clears the next, and the outline keeps off the axis.
+  Carried back round the axis and down by its climb, a point of the surface lies on the meridian: so the checks ask in that half
+  plane, as for a turned face. The rise moves each upright slice as a whole, so the volume is that of the turn without it, to 1e-11.
+  Two triangles across a twisted face lie off by its twist, not by the bow of its edges alone: it is drawn in rows, 32 at the most,
+  so a steep one close to its axis lies farther off than asked. Cuts, views, joins, moved faces, eased edges and STEP refuse it by name.
 - **Cuts and views of it.** A level cut of a flat ramp is a straight line. Upright cuts, and the helix seen from the side, are no line, arc or
   ellipse: they are drawn as cubics within 0.01 mm, and the answer says so. A join that crosses the new surface is refused by
   name at first, as with the turned one; beside it, or touching at a flat end, parts may stand.

@@ -10,7 +10,7 @@ mod meet;
 mod split;
 
 use crate::body::{Body, Course};
-use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Step, Surface, Turned, Vertex};
+use crate::draft::{Cylinder, Draft, DraftArc, DraftFace, Rising, Step, Surface, Turned, Vertex};
 use crate::fault::{Fault, Part};
 use crate::near::point_segment;
 use crate::oval::Turn;
@@ -59,6 +59,8 @@ pub enum Refusal {
     Unclear { parts: [(Operand, Part); 2] },
     /// A round face and another that slant to each other meet in a curve wilder than an ellipse, or in too long a one.
     Slanting { parts: [(Operand, Part); 2] },
+    /// This face rises as it turns, and nothing is joined to such a body yet.
+    Rising { operand: Operand, face: usize },
     /// The lines the other body cuts in this face do not close.
     Open { operand: Operand, face: usize },
     /// Whether this face is inside the other body is more than the check can tell.
@@ -83,6 +85,9 @@ impl fmt::Display for Refusal {
                     name(a),
                     name(b)
                 )
+            }
+            Refusal::Rising { operand, face } => {
+                write!(f, "face {face} of {} rises as it turns, and cannot be joined or cut yet", name(operand))
             }
             Refusal::Open { operand, face } => write!(f, "the cuts in face {face} of {} do not close", name(operand)),
             Refusal::Lost { operand, face } => {
@@ -134,6 +139,11 @@ const HAIR: f64 = 10.0 * RESOLUTION;
 /// a side or to stand in a body: then they are looked at once more, and touch. The body made is as loose there as that hair.
 /// Two flat faces that cross at a hair's angle have a strip where each lies within the other: there they count as one.
 pub fn join(first: &Body, second: &Body, how: Join) -> Result<Joined, Refusal> {
+    for (operand, body) in OPERANDS.into_iter().zip([first, second]) {
+        if let Some(face) = body.rising() {
+            return Err(Refusal::Rising { operand, face });
+        }
+    }
     let sides = [Parts::new(first), Parts::new(second)];
     joined_at(&sides, how, 0.0, false).or_else(|refusal| match refusal {
         Refusal::Lost { .. } => joined_at(&sides, how, HAIR, false).or_else(|again| match again {
@@ -200,6 +210,7 @@ fn back(surface: Surface) -> Surface {
         Surface::Plane(p) => Surface::Plane(p.reversed()),
         Surface::Cylinder(c) => Surface::Cylinder(Cylinder { hollow: !c.hollow, ..c }),
         Surface::Turned(t) => Surface::Turned(Turned { meridian: t.meridian.back(), ..t }),
+        Surface::Rising(r) => Surface::Rising(Rising { of: Turned { meridian: r.of.meridian.back(), ..r.of }, ..r }),
     }
 }
 

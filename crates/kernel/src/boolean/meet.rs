@@ -2,7 +2,7 @@
 
 use super::contact::Node;
 use super::{OPERANDS, Refusal};
-use crate::draft::{Meridian, Surface, Turned};
+use crate::draft::{Bend, Meridian, Surface, Turned};
 use crate::fault::Part;
 use crate::oval::Turn;
 use crate::parts::Parts;
@@ -66,6 +66,7 @@ pub(super) fn common(
         Err(Refusal::Slanting { parts: [part(0), part(1)] })
     };
     match (one, two) {
+        (Surface::Rising(_), _) | (_, Surface::Rising(_)) => unreachable!("its body is refused"),
         (Surface::Turned(t), other) | (other, Surface::Turned(t)) => {
             let s = usize::from(!matches!(one, Surface::Turned(_)));
             let chart = sides[s].chart(faces[s]);
@@ -95,7 +96,7 @@ pub(super) fn common(
                 sort_by(&mut order, |a, b| chart.flat(at(a.1)).x.total_cmp(&chart.flat(at(b.1)).x));
                 let center = c.axis.origin + z * (-p.signed_distance(c.axis.origin) / slope);
                 let axis = if c.hollow { -z } else { z };
-                return Ok(Common { order, turns: vec![Some(Turn { center, axis, oval: None })] });
+                return Ok(Common { order, turns: vec![Some(Turn { center, axis, bend: Bend::Circle })] });
             }
             if slope.abs() <= SLANT {
                 let off = p.signed_distance(c.axis.origin).abs();
@@ -143,7 +144,8 @@ fn circles(t: &Turned, both: Vec<usize>, at: impl Fn(usize) -> Point3, chart: &C
     let mut order: Vec<(usize, usize)> = both.into_iter().filter_map(|n| Some((near(n)?, n))).collect();
     let angle = |n: usize| chart.flat(at(n)).x;
     sort_by(&mut order, |a, b| a.0.cmp(&b.0).then(angle(a.1).total_cmp(&angle(b.1))));
-    let turn = |q: &Point2| Some(Turn { center: t.axis.origin + t.axis.z() * q.y, axis: t.axis.z(), oval: None });
+    let turn =
+        |q: &Point2| Some(Turn { center: t.axis.origin + t.axis.z() * q.y, axis: t.axis.z(), bend: Bend::Circle });
     Common { order, turns: rings.iter().map(turn).collect() }
 }
 
@@ -172,7 +174,7 @@ fn meridians(
             Some(Turn {
                 center: o + out * c.center.x + z * c.center.y,
                 axis: if *ccw { axis } else { -axis },
-                oval: None,
+                bend: Bend::Circle,
             })
         }
     };

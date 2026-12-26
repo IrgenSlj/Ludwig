@@ -12,15 +12,30 @@ pub struct Vertex {
     pub tol: Tol,
 }
 
-/// A curved edge: the part of a circle or an ellipse from one vertex to another, counter-clockwise seen against `axis`. A whole circle
-/// takes two or more, so an edge always has two ends. An ellipse bounds flat faces and cylinders alone.
+/// What a curved edge is a part of.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Bend {
+    Circle,
+    /// The long half axis of an ellipse and the length of the short one. It bounds flat faces and cylinders alone.
+    Oval {
+        long: Vec3,
+        short: f64,
+    },
+    /// A circle that rises as it goes round: so much along the axis for each radian. It bounds cylinders and rising
+    /// faces alone.
+    Helix {
+        climb: f64,
+    },
+}
+
+/// A curved edge: from one vertex to another, counter-clockwise seen against `axis`. A whole circle takes two or more,
+/// so an edge always has two ends. A helix may have its centre anywhere on its axis, and goes less than once round.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DraftArc {
     pub center: Point3,
     pub axis: Dir3,
     pub ends: [usize; 2],
-    /// Of a part of an ellipse, the long half axis and the length of the short one; a circle has none.
-    pub oval: Option<(Vec3, f64)>,
+    pub bend: Bend,
 }
 
 /// The round side of a cylinder: all points `radius` from the frame's z axis.
@@ -51,6 +66,15 @@ pub struct Turned {
     pub meridian: Meridian,
 }
 
+/// What a meridian sweeps when it rises as it is carried round, `climb` higher for each radian: the top of a ramp, the
+/// side of a spring. It is one turn alone, half a one to either side of the frame's x, where the meridian stands at its
+/// own height.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rising {
+    pub of: Turned,
+    pub climb: f64,
+}
+
 /// What a face lies on. Its front looks out of the solid.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Surface {
@@ -58,6 +82,8 @@ pub enum Surface {
     Cylinder(Cylinder),
     /// A face on it is one patch, between two circles round the axis and two meridians.
     Turned(Turned),
+    /// One patch too, between two helices round the axis and two meridians.
+    Rising(Rising),
 }
 
 impl Surface {

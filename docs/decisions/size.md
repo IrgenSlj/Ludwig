@@ -104,3 +104,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   raw for it, 274 B less than before.
 - **Raised (OC15c2, 2026-12-26):** a stair in two flights with a landing or winders, by hand, by call and when a level moves: the drafting module from
   905,888 to 913,505 B gzip, from 888 to 896 KiB. It loads after the first paint.
+- **Raised (OC15e a, 2026-12-26):** a face that rises as it turns, its edges, checks, measures and triangles: the 3D module from 425,276 to 437,317 B
+  gzip, from 420 to 432 KiB. It loads when 3D is first opened. The command that makes such a shape is not in it yet.

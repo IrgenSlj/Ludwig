@@ -291,7 +291,7 @@ proptest! {
         let named = |e: &Unclear| match e {
             Unclear::Corners { .. } => s.abs() < 1e-6,
             Unclear::Steep { .. } => c.abs() < 1e-4,
-            Unclear::Slanting { .. } => false,
+            Unclear::Slanting { .. } | Unclear::Rising { .. } => false,
         };
         let whole = match cut(&whole) {
             Ok(s) => s,

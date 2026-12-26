@@ -4,7 +4,7 @@
 
 use crate::body::{Body, Course};
 use crate::boolean::{Join, Joined, Refusal, join};
-use crate::draft::{Cylinder, Meridian, Surface, Turned};
+use crate::draft::{Bend, Cylinder, Meridian, Surface, Turned};
 use crate::fault::{Fault, Part};
 use crate::oval::Turn;
 use crate::turned::half;
@@ -19,6 +19,8 @@ use std::fmt;
 pub enum Unmoved {
     /// There is no distance for every face, or one is no number.
     Distances,
+    /// This face rises as it turns, and no such body has its faces moved yet.
+    Rising { face: usize },
     /// The part shrinks to nothing on the way.
     Gone(Part),
     /// The faces round this vertex no longer meet in one point.
@@ -33,6 +35,7 @@ impl fmt::Display for Unmoved {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unmoved::Distances => write!(f, "every face needs a distance"),
+            Unmoved::Rising { face } => write!(f, "face {face} rises as it turns, and cannot be moved yet"),
             Unmoved::Gone(part) => write!(f, "{part} is used up at this distance"),
             Unmoved::Apart { vertex } => write!(f, "the faces round vertex {vertex} no longer meet in a point"),
             Unmoved::Unsound(fault) => write!(f, "the moved faces make no solid: {fault}"),
@@ -59,6 +62,8 @@ impl Surface {
                 };
                 Surface::Turned(Turned { meridian, ..*t })
             }
+            // Moved out it is no longer as steep everywhere: another kind of surface.
+            Surface::Rising(_) => return None,
         })
     }
 
@@ -71,6 +76,7 @@ impl Surface {
                 (-t.meridian.within(half(&t.axis, p).0), t.front(p))
             }
             Surface::Turned(t) => (-t.meridian.within(half(&t.axis, p).0), t.front(p)),
+            Surface::Rising(r) => (-r.within(p), r.front(p)),
         }
     }
 }
@@ -114,6 +120,9 @@ impl Body {
         if by.len() != self.faces.len() || !by.iter().all(|d| d.is_finite()) {
             return Err(Unmoved::Distances);
         }
+        if let Some(face) = self.rising() {
+            return Err(Unmoved::Rising { face });
+        }
         let mut draft = self.draft();
         for (i, (f, d)) in draft.faces.iter_mut().zip(by).enumerate() {
             f.surface = f.surface.moved(*d).ok_or(Unmoved::Gone(Part::Face(i)))?;
@@ -134,7 +143,7 @@ impl Body {
         for (i, a) in draft.arcs.iter_mut().enumerate() {
             // An arc keeps its axis, and goes along it with its ends.
             let old = &self.arcs[i];
-            if a.oval.is_some() {
+            if matches!(a.bend, Bend::Oval { .. }) {
                 // It lies where its two faces now meet, and runs the way it did.
                 let turn = self.oval_faces(i).and_then(|[f, g]| {
                     let (Surface::Plane(p), Surface::Cylinder(c)) = (faces[f], faces[g]) else { return None };
@@ -142,7 +151,7 @@ impl Body {
                 });
                 let turn = turn.ok_or(Unmoved::Gone(Part::Arc(i)))?;
                 let axis = if turn.axis.dot(a.axis) > 0.0 { turn.axis } else { -turn.axis };
-                (a.center, a.axis, a.oval) = (turn.center, axis, turn.oval);
+                (a.center, a.axis, a.bend) = (turn.center, axis, turn.bend);
                 let [p, q] = a.ends.map(|v| draft.vertices[v].at);
                 let sweep = |c: &Course| if let Course::Oval(arc) = c { arc.sweep } else { 0.0 };
                 // One that has shrunk past nothing goes nearly all the way round instead.

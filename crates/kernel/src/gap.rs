@@ -162,6 +162,7 @@ impl Course {
             }
             Course::Round(arc) => on_arc(arc, p),
             Course::Oval(arc) => arc.at(arc.nearest(p)),
+            Course::Helix(h) => h.at(h.nearest(p)),
         }
     }
 }
@@ -213,7 +214,7 @@ const NEAR: [f64; 2] = [1e-3, 0.05];
 
 /// The triangles of a body, and how far they may lie from its faces.
 fn tree(body: &Body) -> Option<(Tree, f64)> {
-    let twice = body.faces.iter().any(|f| matches!(f.surface, Surface::Turned(_)));
+    let twice = body.faces.iter().any(|f| f.surface.patch().is_some());
     let fine = body.eased(Fineness { bow: NEAR[usize::from(twice)], turn: 0.5 });
     let drawing = body.draw(fine)?;
     let mut all = vec![];
@@ -230,8 +231,12 @@ fn tree(body: &Body) -> Option<(Tree, f64)> {
     Some((tree, if flat { RESOLUTION } else { fine.bow + most }))
 }
 
-/// The nearest two points of two bodies that do not overlap. `None` when a body cannot be drawn.
+/// The nearest two points of two bodies that do not overlap. `None` when a body cannot be drawn, or has a face that
+/// rises as it turns: the nearest point of such a face is not worked out yet.
 pub fn gap(first: &Body, second: &Body) -> Option<Gap> {
+    if first.rising().or(second.rising()).is_some() {
+        return None;
+    }
     let ((a, near), (b, far)) = (tree(first)?, tree(second)?);
     let slack = 2.0 * (near + far);
     // The nearest tiles so far of each pair of faces.

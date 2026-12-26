@@ -1,11 +1,12 @@
-//! Ludwig's solid kernel (`docs/KERNEL.md`), closed bodies of flat, cylindrical and turned faces, with
-//! edges that are straight or parts of a circle or an ellipse.
+//! Ludwig's solid kernel (`docs/KERNEL.md`), closed bodies of flat, cylindrical, turned and
+//! rising faces, with edges that are straight or parts of a circle, an ellipse or a helix.
 //!
 //! - [`Draft`]: a body as its maker describes it: vertices, arcs, and faces as loops of them. Anything may stand in it.
 //! - [`Body`]: the same after every check, and the only thing an operation or a measure takes.
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
+//! - [`wind()`]: the same while it rises, as many times round as its turns clear each other.
 //! - [`along()`]: a flat region with holes carried along a flat path of lines and arcs, its corners mitred.
 //! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
@@ -36,6 +37,7 @@ mod near;
 mod oval;
 mod parts;
 mod placed;
+mod rising;
 mod section;
 mod seen;
 mod step;
@@ -44,12 +46,13 @@ mod sweep;
 mod triangles;
 mod turn;
 mod turned;
+mod wind;
 
 pub use adapter::SolidKernel;
 pub use along::{Uncarried, along};
 pub use body::{Body, Counts, Joint};
 pub use boolean::{Join, Joined, Operand, Refusal, join};
-pub use draft::{Cylinder, Draft, DraftArc, DraftFace, Meridian, Step, Surface, Turned, Vertex};
+pub use draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Meridian, Rising, Step, Surface, Turned, Vertex};
 pub use eased::{Ease, Eased, From as EasedFrom, Uneased};
 pub use fault::{Fault, Part};
 pub use gap::{Gap, Stand, gap, stand};
@@ -61,3 +64,4 @@ pub use step::{Exported, step};
 pub use sweep::{Source, Sweep, sweep};
 pub use triangles::{Drawing, Facets, Fineness};
 pub use turn::{Unturned, turn};
+pub use wind::wind;

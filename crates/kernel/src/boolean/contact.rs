@@ -237,6 +237,7 @@ fn crossings(arc: &Arc3, other: &Course, limit: f64) -> Vec<Point3> {
             }
         },
         Course::Oval(_) => unreachable!("asked in `oval.rs`"),
+        Course::Helix(_) => unreachable!("its body is refused"),
     }
 }
 

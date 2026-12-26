@@ -3,23 +3,27 @@
 //! a plane, a cylinder, a cone or a ball is one equation of the second degree in the cosine and sine of that angle.
 
 use crate::body::Course;
-use crate::draft::{Cylinder, DraftArc, Meridian, Surface};
+use crate::draft::{Bend, Cylinder, DraftArc, Meridian, Surface};
 use ludwig_math::curve::{Arc3, Plane};
-use ludwig_math::num::{cos, normalize_angle, sin};
+use ludwig_math::helix::Helix;
+use ludwig_math::num::{atan2, cos, normalize_angle, sin};
 use ludwig_math::oval::{Form, OvalArc};
-use ludwig_math::vec::{Dir3, Point3, Vec3};
+use ludwig_math::transform::Frame;
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
 use std::f64::consts::TAU;
 
 /// An ellipse this much longer than wide is no longer told from two straight lines by corners that lie a resolution off.
 pub(crate) const STEEP: f64 = 1e4;
 
-/// An edge on an unrolled cylinder: as high as `level + cos · cos(x · per) + sin · sin(x · per)`.
+/// An edge on an unrolled cylinder: as high as `level + cos · cos(x · per) + sin · sin(x · per) + tilt · x`. An ellipse
+/// has no tilt, and a helix nothing but one.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Wave {
     pub level: f64,
     pub cos: f64,
     pub sin: f64,
     pub per: f64,
+    pub tilt: f64,
 }
 
 impl Wave {
@@ -27,52 +31,61 @@ impl Wave {
     pub fn new(c: &Cylinder, center: Point3, normal: Vec3) -> Wave {
         let [x, y, z] = [c.axis.x(), c.axis.y(), c.axis.z()].map(|a| normal.dot(a.vec()));
         let off = normal.dot(c.axis.origin - center);
-        Wave { level: -off / z, cos: -c.radius * x / z, sin: -c.radius * y / z, per: c.way() / c.radius }
+        Wave { level: -off / z, cos: -c.radius * x / z, sin: -c.radius * y / z, per: c.way() / c.radius, tilt: 0.0 }
+    }
+
+    /// The straight slant a helix about its axis is, unrolled, through a point of it there.
+    pub fn climbing(c: &Cylinder, helix: &Helix, through: Point2) -> Wave {
+        let per = c.way() / c.radius;
+        let tilt = helix.climb * per;
+        Wave { level: through.y - tilt * through.x, cos: 0.0, sin: 0.0, per, tilt }
     }
 
     pub fn at(&self, x: f64) -> f64 {
-        self.level + self.cos * cos(x * self.per) + self.sin * sin(x * self.per)
+        self.level + self.cos * cos(x * self.per) + self.sin * sin(x * self.per) + self.tilt * x
     }
 
     /// How much it rises for a step of `x`.
     pub fn slope(&self, x: f64) -> f64 {
-        (self.sin * cos(x * self.per) - self.cos * sin(x * self.per)) * self.per
+        (self.sin * cos(x * self.per) - self.cos * sin(x * self.per)) * self.per + self.tilt
     }
 
     /// The area under it from one x to another.
     pub fn under(&self, from: f64, to: f64) -> f64 {
         let [(c, s), (d, t)] = [from, to].map(|x| (cos(x * self.per), sin(x * self.per)));
-        self.level * (to - from) + (self.cos * (t - s) - self.sin * (d - c)) / self.per
+        let bowed = (self.cos * (t - s) - self.sin * (d - c)) / self.per;
+        (self.level + 0.5 * self.tilt * (from + to)) * (to - from) + bowed
     }
 }
 
-/// The way a curved edge goes round: counter-clockwise about an axis, on a circle or on the ellipse with this long half axis and
-/// a short one of this length.
+/// The way a curved edge goes round: counter-clockwise about an axis.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Turn {
     pub center: Point3,
     pub axis: Dir3,
-    pub oval: Option<(Vec3, f64)>,
+    pub bend: Bend,
 }
 
 impl From<&DraftArc> for Turn {
     fn from(a: &DraftArc) -> Turn {
-        Turn { center: a.center, axis: a.axis, oval: a.oval }
+        Turn { center: a.center, axis: a.axis, bend: a.bend }
     }
 }
 
 impl Turn {
     /// The way a curved edge goes, or the way back.
     pub fn of(curve: &Course, forward: bool) -> Turn {
-        let (center, axis, oval) = match curve {
+        let (center, axis, bend) = match curve {
             Course::Straight(_) => unreachable!("no curved edge is straight"),
-            Course::Round(arc) => (arc.circle.frame.origin, arc.circle.frame.z(), None),
+            Course::Round(arc) => (arc.circle.frame.origin, arc.circle.frame.z(), Bend::Circle),
             Course::Oval(arc) => {
                 let axis = Dir3::new(arc.long.cross(arc.short)).expect("an ellipse has two axes");
-                (arc.center, axis, Some((arc.long, arc.short.length())))
+                (arc.center, axis, Bend::Oval { long: arc.long, short: arc.short.length() })
             }
+            // Followed back and seen from its other end it rises as much.
+            Course::Helix(h) => (h.axis.origin, h.axis.z(), Bend::Helix { climb: h.climb }),
         };
-        Turn { center, axis: if forward { axis } else { -axis }, oval }
+        Turn { center, axis: if forward { axis } else { -axis }, bend }
     }
 
     /// The ellipse in which a plane cuts a cylinder. `None` when the plane is level or too steep.
@@ -84,13 +97,15 @@ impl Turn {
         let long = (out * (1.0 / lean) - z * (lean / rate)) * c.radius;
         let center = c.axis.origin - z * (plane.signed_distance(c.axis.origin) / rate);
         let fits = lean > 0.0 && rate != 0.0 && long.length() <= STEEP * c.radius;
-        fits.then(|| Turn { center, axis: plane.normal(), oval: Some((long, c.radius)) })
+        fits.then(|| Turn { center, axis: plane.normal(), bend: Bend::Oval { long, short: c.radius } })
     }
 
     /// The edge that goes this way from one point to another; both may lie a little off it.
     pub fn between(&self, from: Point3, to: Point3) -> Option<Course> {
-        let Some((long, short)) = self.oval else {
-            return Arc3::between(self.center, self.axis, from, to).map(Course::Round);
+        let (long, short) = match self.bend {
+            Bend::Circle => return Arc3::between(self.center, self.axis, from, to).map(Course::Round),
+            Bend::Helix { climb } => return self.climbing(climb, from, to).map(Course::Helix),
+            Bend::Oval { long, short } => (long, short),
         };
         let wide = long.length();
         let square = long.dot(self.axis.vec()).abs() <= 1e-9 * wide;
@@ -104,6 +119,24 @@ impl Turn {
         let sweep = normalize_angle(to - from);
         (sweep > 0.0).then_some(Course::Oval(OvalArc { from, sweep, ..whole }))
     }
+
+    /// Its first end tells how wide it is and where it starts; whether it ends at the other is for the check to ask.
+    fn climbing(&self, climb: f64, from: Point3, to: Point3) -> Option<Helix> {
+        let z = self.axis.vec();
+        let foot = (from - self.center).dot(z);
+        let out = from - self.center - z * foot;
+        let axis = Frame::new(self.center, self.axis, Some(Dir3::new(out)?));
+        let l = axis.to_uv(to);
+        let sweep = normalize_angle(atan2(l.y, l.x));
+        (sweep > 0.0 && climb.is_finite()).then_some(Helix {
+            axis,
+            radius: out.length(),
+            foot,
+            climb,
+            from: 0.0,
+            sweep,
+        })
+    }
 }
 
 impl Surface {
@@ -114,6 +147,7 @@ impl Surface {
             Surface::Plane(p) => return Some(flat(p.origin(), p.normal().vec())),
             Surface::Cylinder(c) => c.turned(),
             Surface::Turned(t) => *t,
+            Surface::Rising(_) => return None,
         };
         let [x, y, z] = [t.axis.x(), t.axis.y(), t.axis.z()].map(|a| a.vec());
         let squares = vec![(1.0, x), (1.0, y)];
@@ -209,6 +243,7 @@ pub(crate) fn crossings(arc: &OvalArc, other: &Course, limit: f64) -> Vec<Point3
                 flat(b.center, n * (1.0 / n.length()))
             }
         }
+        Course::Helix(_) => unreachable!("asked of the helix"),
     };
     let near = |p: Point3| other.distance(p) <= limit;
     places(arc, &arc.stops(&form), near).unwrap_or_else(|| vec![arc.middle()])

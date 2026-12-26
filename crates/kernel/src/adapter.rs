@@ -147,7 +147,7 @@ impl SolidKernel {
     fn joined(&self, of: &Shape, by: &Shape, how: Join, op: &str) -> Result<Joined, KernelError> {
         join(&of.body, &by.body, how).map_err(|e| {
             let code = match e {
-                Refusal::Slanting { .. } => Code::Unsupported,
+                Refusal::Slanting { .. } | Refusal::Rising { .. } => Code::Unsupported,
                 Refusal::Nothing => Code::InvalidInput,
                 _ => Code::InvalidResult,
             };
@@ -352,7 +352,7 @@ impl KernelAdapter for SolidKernel {
         let normal = normal.ok_or_else(|| refused(format!("no plane: {plane:?}")))?;
         let cut = body.section(&Plane::new(Point3::new(x, y, z), normal)).map_err(|e| match e {
             Unclear::Corners { .. } => refused(e.to_string()),
-            Unclear::Slanting { .. } | Unclear::Steep { .. } => {
+            Unclear::Slanting { .. } | Unclear::Steep { .. } | Unclear::Rising { .. } => {
                 KernelError::new(Code::Unsupported, "section", e.to_string())
             }
         })?;
@@ -416,7 +416,9 @@ impl KernelAdapter for SolidKernel {
             Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
         let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
         let lines = scene.look_through(&bodies, |shown| shown.clear).map_err(|e| match e {
-            Unseen::Slanting { body, .. } | Unseen::Uncut { body, why: Unclear::Slanting { .. } } => {
+            Unseen::Slanting { body, .. }
+            | Unseen::Rising { body, .. }
+            | Unseen::Uncut { body, why: Unclear::Slanting { .. } } => {
                 refused(Some(body), Code::Unsupported, e.to_string())
             }
             Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
@@ -469,6 +471,7 @@ impl KernelAdapter for SolidKernel {
                     Surface::Cylinder { origin: xyz(c.axis.origin), axis: [n.x, n.y, n.z], radius: c.radius }
                 }
                 crate::draft::Surface::Turned(t) => Surface::Other(t.meridian.name().into()),
+                crate::draft::Surface::Rising(_) => Surface::Other("rising".into()),
             };
             FaceInfo { surface, area_mm2: s.body.face_area(i).unwrap_or_default(), source: *source }
         };

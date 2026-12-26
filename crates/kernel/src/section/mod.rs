@@ -63,6 +63,8 @@ pub enum Unclear {
     Slanting { face: usize },
     /// The plane goes so nearly along the axis of this cylinder that it cuts it in an ellipse too long to keep.
     Steep { face: usize },
+    /// This face rises as it turns, and no such body is cut yet.
+    Rising { face: usize },
 }
 
 impl fmt::Display for Unclear {
@@ -77,6 +79,7 @@ impl fmt::Display for Unclear {
             Unclear::Slanting { face } => {
                 write!(f, "the plane cuts the ring's face {face} at a slant, or beside its axis")
             }
+            Unclear::Rising { face } => write!(f, "face {face} rises as it turns, and cannot be cut yet"),
             Unclear::Steep { face } => {
                 write!(f, "the plane goes almost, but not quite, along the axis of the round face {face}")
             }
@@ -131,6 +134,9 @@ struct Cut<'a> {
 
 impl Body {
     pub fn section(&self, cut: &Plane) -> Result<Section, Unclear> {
+        if let Some(face) = self.rising() {
+            return Err(Unclear::Rising { face });
+        }
         let height = self.vertices.iter().map(|v| cut.signed_distance(v.at)).collect();
         let c = Cut { body: self, plane: cut, height };
         // Each cut edge starts the piece in one of its faces and ends the piece in the other.
@@ -175,7 +181,7 @@ impl Body {
                     let (hits, whole) = c.slanting(r, face, hits)?;
                     (vec![hits], Some(Around::Slanting(whole)))
                 }
-                Surface::Turned(_) => unreachable!("cut above"),
+                Surface::Turned(_) | Surface::Rising(_) => unreachable!("cut above, or refused"),
             };
             // In and out take turns: a checked body keeps its edges far enough apart for rounding never to swap two.
             for pair in lines.iter().flat_map(|l| l.chunks_exact(2)) {
