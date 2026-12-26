@@ -12,33 +12,27 @@ gets its line here, in full, when it arises: session notes do not survive a comp
 ## Waiting on the owner
 
 What a look finds is in its ledger row; all of these are on the test site unless it says otherwise, and until the owner
-says so, they stay as they are. Five looks at a time, the newest first.
+says so, they stay as they are. The newest first; what newer work replaced is merged into it.
 
-**Newest**
-- **Round corners** (T1, V245): Fillet with 10, then the same two sides with 20: the arc changes. The same between two separate lines.
-- **Choose by** (G7b, V234), **properties** (G6b, V235), **the grid and its window** (G6, G7), **layers** (V222): tried in part on 12-25; still open are
-  posts on every crossing, a line that leads its posts, a move in 3D with L, and the layers by `LI`.
-- **The pointer** (OC19, V217): an arrow selects, and is blue over what a click takes. Take Move: the arrow has its sign while it waits for its things,
-  then a thin cross with the sign asks for a place. A hand holds the view. The same in the drawing and in 3D.
-- **Commands in 3D** (OC18b, V216, V218): in 3D take Move, Copy or Bar. For Move and Copy click the posts, Enter, then a corner to hold them by, then where that goes: it can go up too. A drag still turns the view.
-- **The order of a command** (OC18c, V219): in 3D click beside the posts, then across them: to the left takes what the window touches, to the right what lies in it. Then
-  Move goes straight to its points. L holds it upright, then along x, then y; P brings the last things back; in Rotate and Scale R asks for a reference. On a tablet each has a key.
-- **Names, and the whole bar** (OC18d): hold a tool's key: each sign has its name, and a press on the name takes it. Draw a bar
-  from 0 to 2500 high: the plan shows all of it. In 3D turn to Front and move a post: it stays in the plane you look at.
-- **Three commands mended** (V225): draw a polyline and press Undo: only the last point goes. Fillet or Chamfer two lines that do not touch: they run on
-  to their corner. Dimension: one click on a line, one beside it: the whole line is measured.
+**Newest**, each with what it replaced
+- **Windows** (DS1 to DS5, G6, G7, V222, V234, V235): Properties, Choose by, the grid and the layers. Still untried: posts on every crossing, a line that leads
+  its posts, the layers by `LI`, a line of the grid dragged on the drawing and in 3D, Match from inside Properties.
+- **Move and Copy in 3D** (DS11, OC18, OC19, V215 to V219): click the posts, Enter, a corner to hold them by, then where that goes. The marks say what is
+  caught, how far and along which axis; L locks the next way, P brings the last things back; one post of several goes alone. By finger one slides, two
+  move the view, and Confirm stands for Enter: to be tried on a phone.
+- **AI window** (DS8, V150, V204, V256): the talks as tabs, the question of a proposal in its own box, "Holds for this project", "Back to before this", and the three keys:
+  does the middle one ask for the right things? The chat needs `ludwig draft open` and a model here.
+- **File window** (DS9, DS9b, V176 to V181, V257): Save, Save as, Share, Export; the projects as pictures. A press on a name renames it, the small x removes it after a question.
+- **Command line** (DS4, OC14, V191): an empty Enter does the last command again; the arrows bring back what was typed.
+- **Round corners and three mended commands** (T1, V225, V245): Fillet with 10, then the same two sides with 20: the arc changes. Two lines that do not touch
+  run on to their corner. Dimension: one click on a line, one beside it.
+- **Names and Zoom** (OC18d, T10, V190): hold a tool's key: each sign has its name. Z, then A, S, W, H or P; Home asks where none is kept.
 - **Live view** (OC16a, V208): a view's name at the top right, Live, Tab or window. The words, the keys on the picture (Another, Full screen, Stop).
-- **Command line** (OC14, V191): an empty Enter does the last command again; the arrows bring back what was typed; what it shows scrolls back.
-- **Zoom keys** (OC5, V190): Z, then A all, S selection, W window, H home, in the view last touched.
-- **One post of several** (OC18a, V215): Move, Copy, Rotate or Delete solid, then the post picked in 3D: it goes alone.
-- **The three keys** (N3.8b, V204): Ask each time, Ask when it matters, Never ask. The words under them; does the middle one ask for the right things?
 
 **Agent and files**
 - **Outline and solid together** (OC11d, V211): copy, mirror or repeat a post's outline, delete one. Should a copied outline always bring its solid?
 - **Another file beside a drawing** (OC1): with `ludwig draft open`, Open file or Steel house. The words of the question; its own window.
-- **AI window** (V150): the key with the old computer. The chat needs `ludwig draft open` and a model here. Hosted services wait for "this works".
 - **The house built before your eyes** (FH6, V151): file panel, steel house, See it built. The pace, the words, Pause and Draw on.
-- **File window** (DS9, V176 to V181): Save asks for the place once, Save as keeps a copy; the projects of this browser; Share; the format Text for the clipboard. How should one leave the list or get another name?
 - **Ludwig's own file** (O11, V147): Save gives a `.mies` file; a dropped book asks first; a double click opens one once the site is installed.
 
 **3D and solids**

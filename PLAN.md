@@ -13,8 +13,8 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC15c2 (B2), then OC15e. The design's missing parts are built (DS4 to DS6, DS8, DS9b, DS11).** Then the order A, B, C
-  since V220. After every third step the owner looks at five changes.
+- **Next step: OC15c2 (B2), then OC15e. The design's missing parts are built (DS4 to DS6, DS8, DS9b, DS11).** Shapes go row by row (V261). Then the order A, B, C
+  since V220. The owner looks when they like (V261).
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`; T1 to T10, DS1 to DS4, DS6, DS8, G6b to G10, LC2 to LC10 and OC15b to d at `b5af8c59`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -32,8 +32,9 @@ commit; where the moved one is worse or slower, the old one stays. A step that w
 that reaches a client says what to try on the test site, checked on the published build. A finished step leaves this file; its
 receipt is the commit.
 
-**Checks.** Format and clippy first, as they take seconds. The full checks then run on the commit, in a copy of their own, while the next part
-is written; the push waits for green.
+**Checks.** Format and clippy first, as they take seconds. A change of the page runs all of `tools/pad-check.mjs` before its commit, 88 s, and not only the
+parts beside it: a style's name reached two other windows on 2026-12-26. The full checks then run on the commit, in a copy of their own, while
+the next part is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
 ### The order since 2026-12-25 (V220): commands whole, kernel whole, then alone
@@ -43,7 +44,6 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | A2 | Each command that runs now does its whole job (X14), by the owner's comments below: by hand in 2D, in 3D where it means something, by finger, and by call, with its options. First a list, tried and not guessed: each command and option of the classic programs against ours (V221), with one word for each: have, mend, build, agent or no. The faults go before anything new | Each line of the list is mended or has its step; the check walks every command that runs |
 | A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): the grid with its locks. Who works on what grows step by step and never as a wall of locks (V233): nothing is refused at first, it is only shown | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
 | T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
-| DS5 | Rest of the grid's window (V249): the look "Crosses". Properties, Choose by and the other rows of the grid are built | The owner says what is drawn between the crossings |
 | DS7 | Layers and systems (V237, V250). After the talk about G11 | As the pictures; one press shows one layer alone |
 | DS12 | Later, when the owner says so (V260). Settings as the cockpit (V259), an almost full-screen window opened from the file key's window: one table of settings, as there is one of commands; the window, its search, the command line and agents read it. a: the table. b: the window made from it, with Reset and what was changed. c: all commands with their short names, sets for hands used to older programs (the common 2D program's first), one's own. d: what goes on now: saving, 3D, checks, agents. e: profiles. An agent may change all of it but its own limits, keys and models | a: a test finds no kept value without a row or its reason. b: no row by hand. c: a taken name is refused with what has it. d: each fault shows with its way out |
 | G11 | Systems (V237), one level above the layers: structure, facade, circulation, electrical, mechanical, landscape, interior, there from the start, and one's own. A layer belongs to one system; they are the tabs of the layers window. A tab shows, hides, fades, locks or picks all of its system at once, and is a chip in G7b. What a thing is suggests its system (a column: structure), and a person can say otherwise. The first dependency is G8b's: what goes along with floors and grid lines is set for a system. Others wait until a real case asks for them. The owner's idea of 12-25 may be what lies under it (V250): a smart layer, which has all that a layer has and attributes of its own, as the traces, the structure, the facade and the grid's. **Talk with the owner before building: that idea, the list, and which dependencies** | An old file opens with its layers under no system and looks the same; a post drawn goes to structure by itself; hiding facade leaves the rest |
@@ -58,7 +58,7 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 ### The owner's comments (V175 to V219), in this order
 
 A new comment gets its row at once. One is built at a time, pushed and shown before the next. Shown means: a line with the
-link and one thing to try, and every third step the five oldest or weightiest looks of BACKLOG are walked through together. A step
+link and one thing to try. BACKLOG's list of looks is kept short: newer work takes the place of what it replaced (V261). A step
 starts with what the person will press, on the page, then what lies under it (V203).
 
 | Step | Work | Done when |
@@ -67,7 +67,6 @@ starts with what the person will press, on the page, then what lies under it (V2
 | OC11c | A look says in words how the solids stand to each other (V209): what rests on what, what stands behind, beside, over and between, the rows, each measured by Ludwig, beside the table of exact numbers, short and the same for every model. In a test on this computer a 12B and a 9B model placed 16 of 18 things right with words and table, 12 and 3 with the table alone | The five tasks (FH6) and the request of V207, before and after, on both models: more right, no more read |
 | OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else, the standing one the layer too; a key that can do nothing is not in sight |
 | OC17a | An agent points at things in the window of the person it works beside (V210); what they have selected and hold, it is told already | "Turn this round" with a solid picked is done by a 12B model with no question back (OC11g) |
-| OC8 | Pop-up windows move, size and close in one way (V184) | One code for all of them, by mouse, pen and finger |
 | OC11b | From the live test (V205): what an agent draws on a figure that is not open has the pen of the open page, far too thin; the pieces of one row of bars are one thing; a second "Post" goes on from the first one's numbers; "four views" finds the tool; the window says when a tab cuts an agent off | Each by a test that fails first |
 | OC11 | Any model works well with few words (V192): recipes by intention, each thing told once, short answers, one call to draw, help that grows with mistakes. A picture of any view as an answer. A file named by the agent is read from a folder the person allowed once (V168) | The five tasks (FH6), a small and a large model: as many right or more, half the calls and characters of 2026-12-24 |
 | OC12 | The AI window (V178) | N3.8a to h below |
@@ -99,7 +98,7 @@ leaning tower need, what K6 left for later, and what a modelling program is expe
 
 | Step | Work | Done when |
 |---|---|---|
-| OC15c2 | A stair that turns: two flights and a landing, or steps that turn round the corner | As OC15c, and the landing goes along |
+| OC15c2 | A stair that turns. a: two flights and a landing, a quarter or half a turn to either side, the steps before the landing half of all unless said; the landing is a part of its own, known by the step it stands for. b: steps that turn round the corner, each going measured on the line one walks | a: by hand, by finger and by call; every step is one rise higher than the last, the landing too, to the bit; a stair to the left is the mirror of one to the right; when a level moves the landing keeps its number and the upper flight takes what is more or less. b: the same, and a step too narrow to walk is told |
 | OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring | The volume is that of the same turn without the rise; what can't be cut yet is refused by name |
 | OC15f | Spiral, drawn in 2D as arcs that run on into each other: first and last radius, turns or the way between them, left or right | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
 | OC15g | Sweep along a path that rises, and between two paths, the inner and the outer edge | The leaning tower with smooth spirals; a ramp that widens as it climbs |
