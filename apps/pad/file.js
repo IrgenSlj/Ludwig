@@ -2,7 +2,7 @@
 // projects saved in this browser as pictures. A project is saved here or as a file; the drawing itself is kept after every
 // change apart from that (autosave.js). A drawing copied as text is pasted into the window.
 
-import { h, esc } from './dom.js';
+import { h, esc, rename } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
 import { icon } from './icons.js';
 import { TYPE } from './mies.js';
@@ -103,12 +103,17 @@ export class FileWindow extends Hanging {
     keep(this.slots.project, project);
   }
 
+  /** What stands beside the window's name. */
+  says() {
+    const { project, beside } = this;
+    if (beside) return 'saved to its file as you draw';
+    if (project) return `${project.name} · ${project.changed ? 'not saved since' : 'saved'} ${since(project.at)}`;
+    return this.drawn ? 'Not saved yet' : 'New drawing';
+  }
+
   parted() {
-    const { project, beside, asks } = this;
+    const { asks } = this;
     const drawn = this.drawn;
-    const sub = beside ? 'saved to its file as you draw'
-      : project ? `${project.name} · ${project.changed ? `not saved since ${since(project.at)}` : `saved ${since(project.at)}`}`
-      : drawn ? 'Not saved yet' : 'New drawing';
     const wait = drawn ? {} : { disabled: true };
     const five = actions([
       { text: 'Save', title: 'Save this project', run: () => this.save() },
@@ -121,7 +126,7 @@ export class FileWindow extends Hanging {
     const said = [this.message && note(this.message), this.recovery !== null && actions([{ text: 'Download browser copy', run: () => this.book(new Blob([this.recovery]), 'browser-sketch-recovery') }])];
     const middle = asks ? this.asking() : this.ways ? this.formats() : this.pictures();
     const build = document.documentElement.dataset.build;
-    return { sub, rows: [five, ...said, ...middle, build && note(`Test build ${build}`)], foot: this.last() };
+    return { sub: this.says(), rows: [five, ...said, ...middle, build && note(`Test build ${build}`)], foot: this.last() };
   }
 
   last() {
@@ -146,17 +151,65 @@ export class FileWindow extends Hanging {
       el.append(...of);
       return [h('p', { class: 'label' }, label), el];
     };
-    const latest = this.latest.map((p) => {
-      this.addresses ??= new Map();
-      const known = `${p.id} ${p.at}`;
-      if (p.picture && !this.addresses.has(known)) this.addresses.set(known, URL.createObjectURL(p.picture));
-      return pictured({ name: p.name, title: `Open ${p.name}`, says: when(p.at), look: this.addresses.get(known), run: () => this.leave(() => this.enter(p)) });
-    });
+    const latest = this.latest.map((p) => this.kept(p));
     const none = [h('p', { class: 'label' }, 'Latest'), note('No projects yet.'), note('What you save shows here as a picture.')];
     return [
       ...(!this.projects ? [note('Ludwig saves this drawing to its file as you draw.')] : latest.length ? row('Latest', ...latest) : none),
       ...(this.shown ? row('Included', ...this.house(this.shown)) : []),
     ];
+  }
+
+  /** A saved project: its picture opens it, its name is a key that renames it in place, and the last key removes it. */
+  kept(p) {
+    this.addresses ??= new Map();
+    const known = `${p.id} ${p.at}`;
+    if (p.picture && !this.addresses.has(known)) this.addresses.set(known, URL.createObjectURL(p.picture));
+    const look = pictured({ name: p.name, title: `Open ${p.name}`, look: this.addresses.get(known), run: () => this.leave(() => this.enter(p)) });
+    look.querySelector('.of').remove(); // it is a key of its own here
+    look.setAttribute('aria-label', look.title);
+    const name = h('button', { class: 'named', title: `${p.name}: press to rename`, onclick: () => rename(name, p.name, 'Name of the project', (to) => this.renamed(p, to), back) }, esc(p.name));
+    const gone = h('button', { class: 'ib', title: 'Remove it: asks first', 'aria-label': `Remove ${p.name}`, onclick: () => this.doubt(p) }, icon('close', 14));
+    const under = h('span', { class: 'says' }, esc(when(p.at)));
+    const card = h('div', { class: 'kept' });
+    card.append(look, name, under, gone);
+    // Only this card changes: a press on another key ended the field, and that key has to be there still when the press ends.
+    const back = () => {
+      const fresh = this.kept(p);
+      card.replaceWith(fresh);
+      this.sub.textContent = this.says();
+      if (document.activeElement === document.body) fresh.querySelector('.named').focus();
+    };
+    return card;
+  }
+
+  renamed(p, name) {
+    const was = p.name;
+    p.name = name;
+    if (this.project?.id === p.id) this.is({ ...this.project, name });
+    this.projects.rename(p.id, name).catch((e) => {
+      p.name = was;
+      if (this.project?.id === p.id) this.is({ ...this.project, name: was });
+      this.toast(`The project was not renamed: ${e.message}`);
+      this.fill();
+    });
+  }
+
+  /** Asks before a project goes; the key that keeps it has the focus. */
+  doubt(p) {
+    this.asks = { goes: p };
+    this.again();
+    this.body.querySelector('.actions:last-child button').focus();
+  }
+
+  async remove(p) {
+    this.asks = null;
+    try {
+      await this.projects.remove(p.id);
+      if (this.project?.id === p.id) this.is(null);
+    } catch (e) {
+      this.toast(`The project was not removed: ${e.message}`);
+    }
+    await this.gather();
   }
 
   /** The pictures of the project that comes with the page. */
@@ -197,6 +250,17 @@ export class FileWindow extends Hanging {
         { text: 'With them', run: () => share(true) },
         { text: 'Cancel', run: () => ((this.asks = null), this.again()) },
       ])];
+    }
+    if (asks.goes) {
+      const { name, id, at } = asks.goes;
+      const stays = this.project?.id === id ? ' What is open stays on the screen, not saved any more.' : '';
+      return [
+        h('p', { class: 'note', role: 'alert' }, esc(`Remove ${name}? The project, saved ${since(at)}, goes from this browser. Undo does not bring it back.${stays}`)),
+        actions([
+          { text: 'Keep it', run: () => ((this.asks = null), this.again()) },
+          { text: 'Yes, remove', cls: 'yes', run: () => this.remove(asks.goes) },
+        ]),
+      ];
     }
     const named = field('Name', { value: asks.name }, (name) => (asks.name = name || asks.name));
     const place = this.beside ? null : keys('Place', [

@@ -1,5 +1,5 @@
 // The file window (design system, `FileWindow`): what it says of the open drawing, projects saved in the browser as pictures and
-// opened again, a new drawing, the last way out again, and the device's own window for sharing.
+// opened again, renamed and removed, a new drawing, the last way out again, and the device's own window for sharing.
 
 import { check } from './common.mjs';
 import { handed, on, ready, served, until, wait } from './page.mjs';
@@ -9,7 +9,7 @@ const says = () => document.querySelector('#file.on .sub')?.textContent;
 const stands = () => document.querySelector('#file.on') !== null;
 const press = (text) => [...document.querySelectorAll('#file button')].find((b) => b.textContent === text).click();
 const waits = () => [...document.querySelectorAll('#file button:disabled')].map((b) => b.textContent).join(', ');
-const pictures = () => [...document.querySelectorAll('#file [aria-label=Latest] .pictured')].map((b) => `${b.querySelector('.of').textContent}${b.querySelector('img')?.naturalWidth ? '*' : ''}`).join(', ');
+const pictures = () => [...document.querySelectorAll('#file [aria-label=Latest] .kept')].map((b) => `${b.querySelector('.named').textContent}${b.querySelector('img')?.naturalWidth ? '*' : ''}`).join(', ');
 const items = () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items).length;
 const line = (y) => {
   const { pad } = window.pad;
@@ -102,6 +102,56 @@ try {
     return did.join();
   });
   check(written === 'Kiosk.mies,true,true', `file: a file in a chosen place: ${written}`);
+
+  // A project gets another name in place, the open one too: Enter keeps it, Escape and an empty name leave the old one.
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, () => window.pad.chrome.file.toggle());
+  await until(tab, pictures, (p) => p === 'Other*, Kiosk*', 'file: both are there before one is renamed');
+  const rename = (from, to, by) => {
+    [...document.querySelectorAll('#file .kept .named')].find((b) => b.textContent === from).click();
+    const input = document.activeElement;
+    input.value = to;
+    if (by) input.dispatchEvent(new KeyboardEvent('keydown', { key: by, bubbles: true, cancelable: true }));
+    else input.blur();
+    return [document.querySelector('#file.on') !== null, document.activeElement.textContent].join();
+  };
+  check((await on(tab, rename, 'Other', 'Barn', 'Enter')) === 'true,Barn', 'file: Enter keeps the name, and the keyboard stays on it');
+  check((await on(tab, rename, 'Kiosk', 'Hut', 'Escape')) === 'true,Kiosk', 'file: Escape leaves the old name and the window open');
+  await on(tab, rename, 'Kiosk', ' ', 'Enter');
+  check((await on(tab, pictures)) === 'Barn*, Kiosk*', `file: no project is without a name: ${await on(tab, pictures)}`);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, () => window.pad.chrome.file.toggle());
+  await until(tab, pictures, (p) => p === 'Barn*, Kiosk*', 'file: the name is there after a reload, and the order stays');
+  await on(tab, () => document.querySelector('#file .kept .pictured').click());
+  await until(tab, () => window.pad.chrome.file.project?.name, (n) => n === 'Barn', 'file: the renamed one opens');
+  await on(tab, () => window.pad.chrome.file.open || window.pad.chrome.file.toggle());
+  await on(tab, rename, 'Barn', 'Stable');
+  check((await on(tab, says)).startsWith('Stable · saved'), `file: the open one is called so at once: ${await on(tab, says)}`);
+
+  // Removal says what is lost and waits for a yes; what is open stays on the screen, and is saved no more.
+  const removes = (name) => document.querySelector(`#file [aria-label="Remove ${name}"]`).click();
+  const alert = () => document.querySelector('#file [role=alert]')?.textContent;
+  await on(tab, removes, 'Stable');
+  check(/^Remove Stable\? .*Undo does not bring it back\. What is open stays/.test(await on(tab, alert)), `file: what would be lost: ${await on(tab, alert)}`);
+  check((await on(tab, () => document.activeElement.textContent)) === 'Keep it', 'file: the keyboard is on the harmless key');
+  await on(tab, press, 'Keep it');
+  await until(tab, pictures, (p) => p === 'Stable*, Kiosk*', 'file: kept');
+  const before = await on(tab, items);
+  await on(tab, removes, 'Stable');
+  await on(tab, press, 'Yes, remove');
+  await until(tab, pictures, (p) => p === 'Kiosk*', 'file: removed');
+  check((await on(tab, says)) === 'Not saved yet' && (await on(tab, items)) === before, 'file: what was open stays, without a project');
+  await on(tab, removes, 'Kiosk');
+  check(!(await on(tab, alert)).includes('What is open'), 'file: another one says nothing of what is open');
+  await on(tab, press, 'Yes, remove');
+  await until(tab, () => document.getElementById('file').textContent.includes('No projects yet.'), (x) => x, 'file: the last one too');
+  await wait(600);
+  await tab.open(url('ludwig'));
+  await ready(tab);
+  await on(tab, () => window.pad.chrome.file.toggle());
+  await until(tab, () => document.getElementById('file').textContent.includes('No projects yet.'), (x) => x, 'file: they are gone after a reload');
 
   // Its place, and on a phone.
   const place = () => {

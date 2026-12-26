@@ -36,6 +36,19 @@ export class Projects {
   put(project) {
     return this.within('readwrite', (s) => s.put(project));
   }
+
+  /** Another name for one of them, as it is saved now: another tab may have saved it since it was listed. */
+  rename(id, name) {
+    return this.within('readwrite', (s) => {
+      const r = s.get(id);
+      r.onsuccess = () => r.result && s.put({ ...r.result, name });
+      return r;
+    });
+  }
+
+  remove(id) {
+    return this.within('readwrite', (s) => s.delete(id));
+  }
 }
 
 const DAY = 86400000;
