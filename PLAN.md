@@ -98,7 +98,7 @@ leaning tower need, what K6 left for later, and what a modelling program is expe
 
 | Step | Work | Done when |
 |---|---|---|
-| OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring | The volume is that of the same turn without the rise; what can't be cut yet is refused by name |
+| OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring. a: the kernel makes the body, checks and measures it, and gives its triangles: a surface and an edge of their own, so that rise 0 stays as it is. b: it is cut and drawn. c: the command, once a drawing of the whole house can hold one | a: the volume is that of the same turn without the rise, to rounding; one turn that does not clear the next is refused. b: a level cut of a flat ramp is a straight line; upright cuts and side views lie within 0.01 mm, by samples. c: by hand and by call; what can't be cut yet is refused by name |
 | OC15f | Spiral, drawn in 2D as arcs that run on into each other: first and last radius, turns or the way between them, left or right | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
 | OC15g | Sweep along a path that rises, and between two paths, the inner and the outer edge | The leaning tower with smooth spirals; a ramp that widens as it climbs |
 | OC15h | Loft: through two or more outlines, straight from one to the next, or to a point; taper is the short way to it. A roof with a slope for each side. Then rounding any one edge | Flat, cylinder and cone faces, exact; a twisted face is refused by name; the outlines' first corners are matched, and one key turns the match. With the first house of wood or brick |
