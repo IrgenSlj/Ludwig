@@ -68,6 +68,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("revolve", &["outline", "axis"]),
     ("bar", &["lines"]),
     ("sweep", &["outline", "item"]),
+    ("spiral", &["center", "from", "to", "radius"]),
     ("stair", &["from", "to"]),
     ("union", &["part", "with"]),
     ("subtract", &["part", "with"]),
@@ -276,7 +277,7 @@ fn tab_and_a_typed_word_end_in_the_same_place() {
 /// A number the setting is not at yet, and one it cannot be.
 fn numbers(s: &Setting) -> Option<(f64, Option<f64>)> {
     let Val::Number(n) = &s.value else { return None };
-    let other = if n.unit == Unit::Count { 5.0 } else { 37.5 };
+    let other = if n.unit == Unit::Count { n.least.map_or(5.0, |l| 5_f64.max(l + 2.0)) } else { 37.5 };
     Some((other, n.least.map(|l| l - 1.0)))
 }
 
@@ -308,8 +309,9 @@ fn a_number_is_set_by_its_field_by_its_name_and_by_its_letters() {
                 typed(&mut r, "");
                 assert_eq!((r.pad.chrome().line.unwrap().asks, now(&r)), (None, Some(other)), "{}", e.id);
                 typed(&mut r, s.name);
-                typed(&mut r, "8");
-                assert_eq!((r.pad.chrome().line.unwrap().asks, now(&r)), (None, Some(8.0)), "{}", e.id);
+                let third = if other > 8.0 && other.fract() == 0.0 { other + 2.0 } else { 8.0 };
+                typed(&mut r, &third.to_string());
+                assert_eq!((r.pad.chrome().line.unwrap().asks, now(&r)), (None, Some(third)), "{}", e.id);
             }
             r.cmd(r#"{"do":"cycle"}"#);
         }

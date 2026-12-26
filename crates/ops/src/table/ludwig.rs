@@ -83,6 +83,8 @@ pub static CIRCLE: C = draw("circle", "Circle", "CI")
     .keys(&[Key::canvas_shift("c")])
     .words("round disc column hole ring");
 pub static ELLIPSE: C = draw("ellipse", "Ellipse", "ELL").words("oval round");
+/// Its radius grows as much on every turn.
+pub static SPIRAL: C = draw("spiral", "Spiral", "SPI").words("helix coil snail volute ramp");
 /// A curve through every point picked, with one direction and one curvature at each.
 pub static SMOOTH_CURVE: C = draw("smooth_curve", "Smooth curve", "SPL")
     .keys(&[Key::canvas_shift("a")])
@@ -355,6 +357,7 @@ pub static ROWS: &[&C] = &[
     &ARC,
     &CIRCLE,
     &ELLIPSE,
+    &SPIRAL,
     &SMOOTH_CURVE,
     &OFFSET,
     &MOVE_EDGE,

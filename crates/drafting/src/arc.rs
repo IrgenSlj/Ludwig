@@ -26,7 +26,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::CENTER,
         fields::START,
         ("end", r##"{"$ref":"#/$defs/ref"}"##),
-        ("ccw", r#"{"type":"boolean","description":"Counter-clockwise from start to end."}"#),
+        fields::CCW,
         fields::RADIUS,
         fields::SIDE,
     ],

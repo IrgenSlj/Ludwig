@@ -151,6 +151,7 @@ fn a_shape_takes_its_last_point_back() {
         ("circle", &[A, B][..]),
         ("arc", &[A, C, D]),
         ("ellipse", &[A, B, C]),
+        ("spiral", &[A, B, C]),
         ("rectangle", &[A, C]),
         ("polygon", &[A, B]),
         ("construction_line", &[A, B]),

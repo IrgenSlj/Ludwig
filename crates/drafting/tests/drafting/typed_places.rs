@@ -62,7 +62,7 @@ const FREE: [(f64, f64); 4] = [(300.0, 420.0), (696.7, 724.4), (524.5, 1140.1), 
 const EDGES: [(f64, f64); 4] = [(0.0, 500.0), (400.0, 0.0), FREE[0], FREE[1]];
 
 /// They draw a tap to what is near it, so a typed place on an edge is another one than a tap there.
-const SNAPS: [&str; 31] = [
+const SNAPS: [&str; 32] = [
     "move",
     "copy",
     "rotate",
@@ -77,6 +77,7 @@ const SNAPS: [&str; 31] = [
     "circle",
     "arc",
     "ellipse",
+    "spiral",
     "rectangle",
     "polygon",
     "break",
@@ -189,7 +190,7 @@ fn guided(from: &str, deg: i32, d: f64) -> String {
 fn a_drawing_typed_is_the_one_a_call_makes() {
     let far = guided("500,200", 45, 3000.0);
     let up = guided("0,0", 90, 1000.0);
-    let rows: [(&str, usize, &[&str], String); 28] = [
+    let rows: [(&str, usize, &[&str], String); 29] = [
         ("line", 0, &["500,200", "@3000,0", ""], r#"{"refs":[[500,200],[3500,200]]}"#.into()),
         ("line", 0, &["500,200", "3000<45", ""], format!(r#"{{"refs":[[500,200],{far}]}}"#)),
         ("line", 0, &["500,200", "@3000<45", ""], format!(r#"{{"refs":[[500,200],{far}]}}"#)),
@@ -218,6 +219,7 @@ fn a_drawing_typed_is_the_one_a_call_makes() {
         ("arc", 3, &["0,0", "1000,0", "@0,200"], r#"{"start":[0,0],"end":[1000,0],"radius":725,"side":"left"}"#.into()),
         ("ellipse", 0, &["0,0", "800,0", "500"], r#"{"center":[0,0],"axis_ends":[[800,0]],"half_width":500}"#.into()),
         ("ellipse", 1, &["-800,0", "800,0", "500"], r#"{"axis_ends":[[-800,0],[800,0]],"half_width":500}"#.into()),
+        ("spiral", 0, &["0,0", "500,0", "2000"], r#"{"center":[0,0],"from":[500,0],"radius":2000,"turns":3}"#.into()),
         ("construction_line", 0, &["0,3000", "30"], r#"{"from":[0,3000],"degrees":30}"#.into()),
         ("rectangle", 0, &["10,20", "@400,300"], r#"{"corners":[[10,20],[410,320]]}"#.into()),
         ("polygon", 0, &["0,0", "@500,0"], r#"{"sides":6,"vertex":[[0,0],[500,0]]}"#.into()),

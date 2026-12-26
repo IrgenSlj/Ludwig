@@ -60,6 +60,7 @@ mod section_line;
 mod shapes;
 mod sheet;
 mod solids;
+mod spiral;
 mod split;
 mod stair;
 mod steps;
@@ -101,13 +102,14 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 78] = [
+const COMMANDS: [Command; 79] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
     circle::COMMAND,
     arc::COMMAND,
     ellipse::COMMAND,
+    spiral::COMMAND,
     tool::SMOOTH_CURVE_COMMAND,
     straight_shapes::RECTANGLE_COMMAND,
     straight_shapes::POLYGON_COMMAND,

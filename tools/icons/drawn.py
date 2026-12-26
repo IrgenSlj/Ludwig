@@ -279,6 +279,12 @@ DRAWN = {
     "circle": ('<circle cx="12" cy="12" r="8.5"/>' f'<path d="M12 12l6-6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
     # An ellipse with its two axes in the accent; a curve through its points.
     "ellipse": ('<ellipse cx="12" cy="12" rx="10" ry="6"/>' f'<path d="M12 12h10M12 12V6"{ACT}/><circle cx="12" cy="12" r="1.25"{ACT} fill="currentColor"/>', OCHRE),
+    # A spiral, where it begins and where it ends in the accent.
+    "spiral": (
+        '<path d="M11.2 12a1.6 1.6 0 0 1 3.2 0a3.6 3.6 0 0 1-7.2 0a5.6 5.6 0 0 1 11.2 0a7.6 7.6 0 0 1-15.2 0"/>'
+        f'<circle cx="11.2" cy="12" r="1.25"{ACT} fill="currentColor"/><circle cx="3.2" cy="12" r="1.25"{ACT} fill="currentColor"/>',
+        OCHRE,
+    ),
     "grid": ('<path d="M7.1 8.7L6.9 21.3M16.2 8.6L16.4 21.2M3 13.1L21.2 12.9M3.1 18.2L21 18.4"/>' f'<circle cx="7" cy="5.7" r="2.8"{ACT}/><circle cx="16.2" cy="5.6" r="2.8"{ACT}/>', INK),
     "smooth_curve": (
         '<path d="M3 17C5 8 8.5 5.5 11 10.5C13.5 15.5 16.5 20 21 8"/>'
@@ -450,5 +456,5 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "bar", "stair", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]

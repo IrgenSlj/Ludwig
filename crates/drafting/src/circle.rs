@@ -16,7 +16,7 @@ use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "A circle by its middle and radius, by points on it, or touching curves.",
+    "A circle by its radius, points on it or curves it touches.",
     Entry::tool(&ludwig::CIRCLE, tool, Call::new(call, r#"{"center":[0,0],"radius":500}"#)).controls(CONTROLS),
     &[
         fields::CENTER,

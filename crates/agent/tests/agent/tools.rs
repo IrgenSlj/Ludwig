@@ -76,7 +76,7 @@ fn rows_lists_every_row_by_what_it_does() {
     let answer = call(&mut table(), &mut doc, "rows", Value::Null);
     let does: Value = ARGUMENTS.rows.iter().map(|r| (r.id.to_owned(), json!(r.does))).collect::<Map<_, _>>().into();
     assert_eq!(answer, json!({ "does": does }));
-    assert_eq!(does["circle"], "A circle by its middle and radius, by points on it, or touching curves.");
+    assert_eq!(does["circle"], "A circle by its radius, points on it or curves it touches.");
 }
 
 #[test]

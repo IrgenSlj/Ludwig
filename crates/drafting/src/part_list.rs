@@ -21,7 +21,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "A table of the building's parts on a page, with sizes and counts.",
+    "A table of the building's parts, with sizes and counts.",
     Entry::tool(&ludwig::PART_LIST, tool, Call::new(call, r#"{"role":"door","at":[20,280]}"#)),
     &[
         fields::ROLE,

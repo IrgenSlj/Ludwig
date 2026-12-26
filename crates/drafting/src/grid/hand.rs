@@ -5,12 +5,11 @@
 use super::leads::{moved, seen};
 use super::{drawn, first, next};
 use crate::refs::TOL;
-use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
+use crate::steps::{Found, Heard, Steps, Takes, hand, numbers, shown};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::grid::look::{self, HEIGHT};
 use ludwig_book::grid::{self, Grid, GridDef, GridId, GridLine, Row};
-use ludwig_book::json;
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model::{Anchor, Book};
 use ludwig_book::paint::{Geom, Part};
@@ -217,8 +216,7 @@ impl Steps for Layer {
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
-                let numbers =
-                    json::from_str::<Vec<Option<f64>>>(text).unwrap_or_else(|_| vec![json::from_str(text).ok()]);
+                let numbers = numbers(text);
                 self.times = numbers[0].filter(|n| (1.0..=MOST).contains(n));
                 let more = |n: usize, was: f64| numbers.get(n).copied().flatten().unwrap_or(was);
                 (self.turned, self.names) = (more(1, self.turned), more(2, self.names));

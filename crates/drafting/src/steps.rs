@@ -9,6 +9,7 @@ use crate::refs::{CurveRef, Curves, Ref};
 use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
 use ludwig_book::grid::{Grid, GridId};
+use ludwig_book::json;
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model;
 use ludwig_book::model::{Book, ItemId, PartId};
@@ -234,6 +235,11 @@ impl Hand {
 /// A path as it would be drawn, in the pen in hand.
 pub(crate) fn drawn(cx: &Cx, path: Path) -> Part {
     paint::path(&model::Path::new(path, cx.nib()), cx.style.pen, model::Place::IDENTITY)
+}
+
+/// What the numbers of a tool are typed as: one alone, or all in their order; none where a text is no number.
+pub(crate) fn numbers(text: &str) -> Vec<Option<f64>> {
+    json::from_str(text).unwrap_or_else(|_| vec![json::from_str(text).ok()])
 }
 
 /// The path drawn.

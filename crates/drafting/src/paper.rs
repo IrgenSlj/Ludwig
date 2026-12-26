@@ -44,7 +44,7 @@ pub(crate) const CUT_PAPER_COMMAND: Command = Command::new(
 );
 
 pub(crate) const SCISSORS_COMMAND: Command = Command::new(
-    "Cuts the paper pieces along a line, or a window out of them.",
+    "Cuts paper along a line, or a window out of it.",
     Entry::tool(&ludwig::SCISSORS, scissors_tool, Call::new(scissors_call, r#"{"refs":[[2000,-100],[2000,3100]]}"#))
         .makes(layer::Kind::Hatch),
     &[fields::REFS, fields::CLOSED, TORN, fields::ITEM],

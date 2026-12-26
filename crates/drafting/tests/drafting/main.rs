@@ -97,6 +97,7 @@ mod sheet;
 mod shortcuts;
 mod sizes;
 mod smooth_curve;
+mod spiral;
 mod split;
 mod stair;
 mod step_back;

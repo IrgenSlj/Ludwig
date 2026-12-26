@@ -141,6 +141,9 @@ Steps (proposed at the 2026-12-21 sharpen; the owner confirmed them the same day
   plain items: nothing ties them to the original afterwards.
 - [x] **10.4 Places that rise** (OC15b, 2026-12-25): `array::climb` and `array::spiral` give the places of a solid's array where each
   stands higher than the one before. They may lie over each other, and whole turns, one or more, are shared evenly.
+- [x] **10.5 A spiral of arcs** (OC15f, 2026-12-26): `spiral`. The radius grows by as much on every turn. Each even step of the angle is
+  two arcs along the true curve at both ends, so the line is smooth and ends where it should. It tells how far the arcs stray: a
+  spiral 7 m wide of three turns 0.46 mm with 16 arcs a turn, 0.013 mm with 48; twice the arcs, an eighth of it.
 
 The R7.5 shared modules come in with the first command that needs them: the key bindings with 2.4, lettering with
 M13, plot with M14.

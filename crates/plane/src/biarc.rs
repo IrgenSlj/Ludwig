@@ -45,8 +45,18 @@ impl Biarc {
 
     /// Whether the piece, given by its points from share 0 to 1, lies as close to the arcs as they must.
     pub fn fits(&self, point: impl Fn(f64) -> Point2) -> bool {
+        self.strays(point).all(|off| off <= WITHIN)
+    }
+
+    /// The farthest that the piece, given like that, lies from the arcs.
+    pub fn off(&self, point: impl Fn(f64) -> Point2) -> f64 {
+        self.strays(point).fold(0.0, f64::max)
+    }
+
+    /// How far some of the piece's points lie from the arcs, and a tenth more for those between them.
+    fn strays(&self, point: impl Fn(f64) -> Point2) -> impl Iterator<Item = f64> {
         let join = self.spans[0].to();
-        (1..SAMPLES).all(|n| {
+        (1..SAMPLES).map(move |n| {
             let p = point(f64::from(n) / f64::from(SAMPLES));
             let first = (p - join).dot(self.along) < 0.0;
             let (start, span) = if first { (self.from, self.spans[0]) } else { (join, self.spans[1]) };
@@ -54,7 +64,7 @@ impl Biarc {
                 Span::Arc { center, to, .. } => (p.distance(center) - to.distance(center)).abs(),
                 span => off_line(p, start, span.to()),
             };
-            off <= WITHIN * 0.9
+            off / 0.9
         })
     }
 }

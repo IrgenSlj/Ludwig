@@ -220,6 +220,7 @@ pub static DESIGN: Profile = Profile {
                 &l::CIRCLE,
                 &l::ARC,
                 &l::ELLIPSE,
+                &l::SPIRAL,
                 &l::SMOOTH_CURVE,
                 &l::CONSTRUCTION_LINE,
             ],

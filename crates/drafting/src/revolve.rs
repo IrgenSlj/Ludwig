@@ -6,9 +6,9 @@ use crate::Command;
 use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, NOT_CLOSED, closed, figure, holes, on_figure};
 use crate::fields;
 use crate::refs::{TOL, segment};
-use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
 use ludwig_book::edit::Edit;
-use ludwig_book::json::{self, Value};
+use ludwig_book::json::Value;
 use ludwig_book::model::{How, Item, ItemId, Sheet, Turn, WHOLE_TURN};
 use ludwig_book::part::axis;
 use ludwig_book::refs::CurveRef;
@@ -139,8 +139,7 @@ impl Revolve {
     /// One number is how far it goes round; more are that, the rise, and how much of it a turn takes. Of the first and the last
     /// the one that is new counts.
     fn typed(&mut self, text: &str) {
-        let one = || vec![json::from_str(text).ok()];
-        let typed: Vec<Option<f64>> = json::from_str(text).unwrap_or_else(|_| one());
+        let typed = numbers(text);
         let [degrees, rise, pitch] = [0, 1, 2].map(|k| typed.get(k).copied().flatten());
         if degrees != Some(self.degrees) {
             self.pitch = None;

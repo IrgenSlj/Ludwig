@@ -95,6 +95,10 @@ pub(crate) const CLOSED: Field =
     ("closed", r#"{"type":"boolean","description":"Close the path back to its first point."}"#);
 pub(crate) const CENTER: Field = ("center", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const RADIUS: Field = ("radius", r#"{"type":"number","exclusiveMinimum":0}"#);
+pub(crate) const CCW: Field = (
+    "ccw",
+    r#"{"type":"boolean","description":"Counter-clockwise from start to end.","for":{"spiral":"True when left out."}}"#,
+);
 pub(crate) const THROUGH: Field = (
     "through",
     r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":3,"maxItems":3,"description":"Three points on it, in order."}"##,
@@ -129,11 +133,11 @@ pub(crate) const OFF: Field = (
 );
 pub(crate) const FROM: Field = (
     "from",
-    r##"{"$ref":"#/$defs/ref","for":{"stair":"The middle of its foot; with degrees, the point it goes round.","construction_line":"The point it goes through.","section":"Where the line starts that the parts are cut along, upright on this figure. They are seen from its right as it runs: it shows what lies to its left.","elevation":"Where the line starts that the parts are seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"spiral":"Where it begins.","stair":"The middle of its foot; with degrees, the point it goes round.","construction_line":"The point it goes through.","section":"Where the line starts that the parts are cut along, upright on this figure. They are seen from its right as it runs: it shows what lies to its left.","elevation":"Where the line starts that the parts are seen from, upright on this figure. They are seen from its right as it runs: it shows what lies to its left."}}"##,
 );
 pub(crate) const TO: Field = (
     "to",
-    r##"{"$ref":"#/$defs/ref","for":{"break":"What lies between at and here goes, of a closed path the shorter way round; left out, nothing goes.","stair":"Which way it goes; with degrees, where the front of its first step reaches.","construction_line":"It only sets the direction: the line has no end.","section elevation":"It only sets the direction: the drawing is as wide as the model."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"spiral":"Where it ends; or give radius, how far from center that is.","break":"What lies between at and here goes, of a closed path the shorter way round; left out, nothing goes.","stair":"Which way it goes; with degrees, where the front of its first step reaches.","construction_line":"It only sets the direction: the line has no end.","section elevation":"It only sets the direction: the drawing is as wide as the model."}}"##,
 );
 pub(crate) const AT: Field = (
     "at",
@@ -172,7 +176,7 @@ pub(crate) const DEGREES: Field = (
 );
 pub(crate) const PITCH: Field = (
     "pitch",
-    r#"{"type":"number","exclusiveMinimum":0,"description":"With a rise, in place of degrees: how much of it one whole turn takes, in mm."}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"for":{"revolve":"With a rise, in place of degrees: how much of it one whole turn takes, in mm.","spiral":"With radius, in place of turns: how far each turn lies from the one before."}}"#,
 );
 pub(crate) const RISE: Field = (
     "rise",

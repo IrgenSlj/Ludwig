@@ -108,3 +108,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   gzip, from 420 to 432 KiB. It loads when 3D is first opened. The command that makes such a shape is not in it yet.
 - **Raised (OC15e b, 2026-12-26):** the cut of such a face, and of a ring, by any plane: the 3D module from 437,317 to 444,717 B gzip, from 432 to
   448 KiB. The guard leaves room for the views of such a face, which come next.
+- **Raised (OC15f, 2026-12-26):** Spiral, by hand and by call: the drafting module from 914,697 to 918,592 B gzip, from 896 to 900 KiB. It loads after
+  the first paint.

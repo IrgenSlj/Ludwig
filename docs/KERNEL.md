@@ -406,8 +406,8 @@ and all else out of what is there.
   of the view, agree with rays through their triangles. A ramp of 1.25 turns is seen in 3 ms, a spring of five in 25 ms (release build).
 - **Joins of it.** One that crosses the new surface is refused by name at first, as with the turned one; beside it, or touching at a
   flat end, parts may stand.
-- **Spiral in 2D.** Arcs that run on into each other, each with a centre of its own, so no new curve comes into the plane. The
-  true curve lies within a distance that is told, and more arcs a turn make it smaller.
+- **Spiral in 2D** (built 2026-12-26, `crates/plane/src/spiral.rs`). Arcs that run on into each other, each with a centre of its own, so no
+  new curve comes into the plane. The true curve lies within a distance that is told, and more arcs a turn make it smaller.
 - **Along a path that rises.** Lines go up as slanted pieces, arcs as turns with a rise. The profile stands upright, as a ramp's does;
   a round one on a slope would need a cylinder that is not round, and waits.
 - **Between two paths.** The profile's two ends run on an inner and an outer path of as many pieces, so a ramp may widen. Arcs in pairs

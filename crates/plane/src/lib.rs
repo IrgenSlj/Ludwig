@@ -21,6 +21,7 @@
 //! - [`place`]: moves, turns, uniform scales and mirrors of points, curves and paths; exact at quarter turns and on
 //!   the axes.
 //! - [`array`]: copies in rows and columns or round a centre, each from the original.
+//! - [`spiral`]: a spiral of arcs, and how far it lies from the true curve.
 //! - [`graph`]: the arrangement: curves cut at every meeting into vertices, exact edges and faces with their holes.
 //! - [`nest`]: what lies inside a closed outline.
 //! - [`gap`]: how far two curves are apart.
@@ -56,4 +57,5 @@ pub mod shapes;
 pub mod smooth;
 pub mod snap;
 pub mod snip;
+pub mod spiral;
 pub mod tangent;

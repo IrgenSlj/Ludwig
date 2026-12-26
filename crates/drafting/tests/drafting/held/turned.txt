@@ -13,6 +13,8 @@ arc 2: 10931 8a182 c31cf 8a182 92b4a c0518 92b4a 92b4a 42d84 8920a
 arc 3: 6f132 92b4a 456b2 92b4a fb064 0afc9 fb064 fb064 5e713 d51a7
 ellipse 0: ae0ef 5b6bb a489f 5b6bb 8c371 837ad 8c371 8c371 a6c8a a051d
 ellipse 1: 04ddf 8c371 eaa62 8c371 5b6bb 87da0 5b6bb 5b6bb 45e7f 83bd7
+spiral 0: fd874 ac820 8234b 1a10f 2226c 7b35a b81e2 a6710 a842f a5bfa
+spiral 1: 2071f 6e4a4 c1cbb c21dd 2246b 82ec8 71d00 f675e d9370 0033c
 smooth_curve 0: d939e 3f851 019dc 0c5f0 3f851 b95ae 22ad1 0c5f0 a777e c4f4b
 rectangle 0: 38502 ff469 06846 84487 fe7bb abf7a bef87 13b46 cd15a d022a
 rectangle 1: 7d853 7dc53 fe7bb edc36 6dfa9 cd11e ff469 ff469 a62d4 2163b

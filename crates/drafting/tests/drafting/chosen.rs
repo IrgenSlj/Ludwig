@@ -83,7 +83,7 @@ const ALL: [Point2; 2] = [Point2::new(-700.0, 1600.0), Point2::new(3200.0, -200.
 const TOWER: [Point2; 2] = [Point2::new(2300.0, 700.0), Point2::new(3200.0, -200.0)];
 
 /// What draws something new, or only shows or moves the page: it has no use for what is selected, and nothing to say of it.
-const DRAWS: &str = "line construction_line circle arc ellipse smooth_curve rectangle polygon polyline cut_paper scissors \
+const DRAWS: &str = "line construction_line circle arc ellipse spiral smooth_curve rectangle polygon polyline cut_paper scissors \
     screen_print laser neon leds typewriter dimension leader level_mark text place_view part_list place_block section \
     elevation floor_plan grid bar stair free pan pencil pen ink brush marker eraser circle_eraser window_eraser compass sticky edit_paper";
 

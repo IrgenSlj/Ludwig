@@ -83,7 +83,7 @@ pub(crate) const SCALE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const ALIGN_COMMAND: Command = Command::new(
-    "Moves and turns items so that their points lie on others.",
+    "Moves and turns items to lay their points on others.",
     Entry::tool(
         &ludwig::ALIGN,
         align_tool,
