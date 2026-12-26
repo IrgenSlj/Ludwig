@@ -18,7 +18,7 @@ const WIDE = 483;
 export const LEAST = 120;
 export const ABOVE = 64;
 /** What stays free under one that hangs from its key, px. */
-export const UNDER = 12;
+const UNDER = 12;
 
 /** How high a window may be whose foot is so far from the bottom: half the program's window, on a phone up to what stays free. */
 export function most(below, across, height) {

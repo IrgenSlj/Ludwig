@@ -1,7 +1,7 @@
 // Reads the pad's scene records (format in crates/sketchbook/src/wire.rs) into plain objects.
 // No DOM here, so tools/pad-check.mjs runs it in Node.
 
-export const TAG = {
+const TAG = {
   UPSERT: 1, REMOVE: 2, ORDER: 3, DRAFT: 4, LAYERS: 5, RESET: 6, INSTRUMENT: 7, DESK: 8, OVER: 9, ASIDE: 10,
 };
 export const KIND = { INK: 1, RINGS: 2, LINES: 3, DOTS: 4, FRAME: 5, TEXT: 6, LENS: 7, PATH: 8, IMAGE: 9, STRETCHES: 10, CLIP: 11, ENDLESS: 12, PRESS: 13 };
