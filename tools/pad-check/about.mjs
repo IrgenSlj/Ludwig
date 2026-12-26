@@ -14,9 +14,10 @@ const part = () => {
   const { name, role, props } = JSON.parse(window.pad.pad.book()).parts[0];
   return JSON.stringify({ name, role, props });
 };
+/** What its rows say, without those that nobody has said anything in. */
 const panel = () => {
   const el = document.getElementById('properties');
-  return el?.checkVisibility() ? [...el.querySelectorAll('input,select')].map((f) => f.value).filter(Boolean).join('|') : null;
+  return el?.checkVisibility() ? [...el.querySelectorAll('input')].map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*)$/.test(t)).join('|') : null;
 };
 /** Types in the field of that label, and leaves it by Enter. */
 const type = (label, text) => {
@@ -26,10 +27,10 @@ const type = (label, text) => {
   input.value = text;
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 };
-const role = (value) => {
-  const pick = document.querySelector('#properties select');
-  pick.value = value;
-  pick.dispatchEvent(new Event('change', { bubbles: true }));
+/** Presses a value in the list of that row. */
+const pressed = (label, text) => {
+  document.querySelector(`#properties input[aria-label="${label}"]`).focus();
+  [...document.querySelectorAll('#properties .list li')].find((li) => li.textContent === text).click();
 };
 
 try {
@@ -57,12 +58,12 @@ try {
   await until(tab, panel, (t) => t === 'Wall', 'about: the picked part is there to describe');
   const told = () => JSON.parse(window.pad.pad.answer('{"ask":"read","known":null,"on":null}').text).hand.solid ?? null;
   check((await on(tab, told))?.place === 0, 'about: a program beside the person is told what they picked');
-  await on(tab, role, 'wall');
-  await until(tab, panel, (t) => t === 'Wall|wall', 'about: it is a wall');
+  await on(tab, pressed, 'Is a', 'Wall');
+  await until(tab, panel, (t) => t === 'Wall|Wall', 'about: it is a wall');
   await on(tab, type, 'Add', 'Fire rating: EI 30');
-  await until(tab, panel, (t) => t === 'Wall|wall|EI 30', 'about: a property is added');
+  await until(tab, panel, (t) => t === 'Wall|Wall|EI 30', 'about: a property is added');
   await on(tab, type, 'Add', 'U: 0.18 W/m2K');
-  await until(tab, panel, (t) => t === 'Wall|wall|EI 30|0.18 W/m²K', 'about: and a number that knows what it measures');
+  await until(tab, panel, (t) => t === 'Wall|Wall|EI 30|0.18 W/m²K', 'about: and a number that knows what it measures');
   await on(tab, type, 'Name', 'North wall');
   await until(tab, part, (t) => t === '{"name":"North wall","role":"wall","props":{"Fire rating":"EI 30","U":{"value":0.18,"unit":"W/m²K"}}}', 'about: the book has it all');
   await until(tab, () => document.getElementById('solid-facts').textContent.replace(/\s+/g, ' ').trim(), (t) => t.includes('North wall, wall, in one place') && t.includes('North wall, place 1'), 'about: the facts say it');
@@ -70,9 +71,9 @@ try {
   const labels = () => [...document.querySelectorAll('#properties label.field span')].map((s) => s.textContent).join();
   await on(tab, type, 'U', '');
   await until(tab, labels, (t) => t.endsWith('Fire rating,Add'), 'about: with its field');
-  await until(tab, panel, (t) => t === 'North wall|wall|EI 30', 'about: an emptied one is taken away');
+  await until(tab, panel, (t) => t === 'North wall|Wall|EI 30', 'about: an emptied one is taken away');
   await on(tab, send, { do: 'undo' });
-  await until(tab, panel, (t) => t === 'North wall|wall|EI 30|0.18 W/m²K', 'about: one undo brings it back');
+  await until(tab, panel, (t) => t === 'North wall|Wall|EI 30|0.18 W/m²K', 'about: one undo brings it back');
 
   // Two posts of one record: one of them gets a number and a material of its own, and stands on the level under its foot.
   const row = (id, args) => window.pad.send({ do: 'row', id, sheet: window.pad.pad.chrome().sheet, args });
@@ -87,7 +88,7 @@ try {
   await on(tab, () => [...document.querySelectorAll('#properties button')].find((b) => b.textContent === 'This one').click());
   await on(tab, type, 'Number', 'P-02');
   await until(tab, panel, (t) => t === 'P-02', 'about: one place has a number');
-  const usual = () => [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Level').querySelector('select').selectedOptions[0].textContent;
+  const usual = () => [...document.querySelectorAll('#properties label.field')].find((l) => l.firstChild.textContent === 'Level').querySelector('input').value;
   await until(tab, usual, (t) => t === 'By its foot: First', 'about: its foot tells its level');
   const kept = () => JSON.stringify(JSON.parse(window.pad.pad.book()).parts[1].places.map((p) => p.number ?? null));
   await until(tab, kept, (t) => t === '[null,"P-02"]', 'about: the book has it of that one alone');
