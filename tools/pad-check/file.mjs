@@ -120,6 +120,9 @@ try {
   check((await on(tab, rename, 'Kiosk', 'Hut', 'Escape')) === 'true,Kiosk', 'file: Escape leaves the old name and the window open');
   await on(tab, rename, 'Kiosk', ' ', 'Enter');
   check((await on(tab, pictures)) === 'Barn*, Kiosk*', `file: no project is without a name: ${await on(tab, pictures)}`);
+  // The browser writes the name down a moment later; a page that goes before that takes it along.
+  const kept = async () => (await window.pad.chrome.file.projects.list()).map((p) => p.name).join();
+  await until(tab, kept, (names) => names === 'Barn,Kiosk', 'file: the new name is written down');
   await tab.open(url('ludwig'));
   await ready(tab);
   await on(tab, () => window.pad.chrome.file.toggle());
