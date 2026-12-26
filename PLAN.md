@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: the owner picks (2026-12-26):** N3.8i f, the published page to a local model, or OC15g a, a sweep that climbs (B2). Shapes
+- **Next step: X24, a Union that never answers.** Then the owner picks: N3.8i f, the published page to a local model, or OC15g a, a sweep that climbs (B2). Shapes
   go row by row (V261), then the order A, B, C since V220.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -122,7 +122,9 @@ given, so each says how far off it is.
 `crates/cli/tests/cli/odd_input.rs` feeds the whole program random calls, damaged books and damaged DXF, some in every run and
 400,000 in the nightly one. What it or a random kernel test finds comes here first.
 
-None is open.
+| Step | Fault | Done when |
+|---|---|---|
+| X24 | A Union of two solids gives no answer in 30 s (random calls of 2026-12-26, call 13092). Not yet looked at. To see it: `ODD_SEED=259 ODD_CALLS=400000 cargo test --release --locked -p ludwig-cli --test cli odd_input_is_answered_or_refused_4` | The case is a fixed test that fails first; it is answered or refused by name in well under a second, and the 400,000 calls of that seed pass |
 
 ### 2. Joints: the engines, the agent, the command line and the window
 
