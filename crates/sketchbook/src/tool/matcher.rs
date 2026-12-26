@@ -60,6 +60,15 @@ impl Matcher {
     }
 }
 
+/// The edits that give `items` the look of the topmost thing at `p`; `None` where nothing lies there.
+pub(super) fn from(p: Point2, items: &[ItemId], cx: &mut Cx) -> Option<Vec<Edit>> {
+    let top = under(cx, p).into_iter().next()?;
+    let sheet = cx.book.sheet(cx.sheet)?;
+    let taken = take(sheet.item(&top)?, cx.book);
+    let others = items.iter().filter(|id| **id != top).filter_map(|id| sheet.item(id));
+    Some(others.flat_map(|item| give(&taken, item, cx)).collect())
+}
+
 /// `{"like": id, "items": [ids]}`: a tap on the one, then on each of the others.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let from: ItemId = Fields::of(args).and_then(|f| f.req("like")).map(ItemId).map_err(|e| e.to_string())?;

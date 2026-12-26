@@ -103,6 +103,12 @@ body.has-line #ai-key{--n:1}
 /* The AI window (agent.js): a dot on its key says that a proposal waits. It is in the ochre of the proposal on the drawing. */
 #ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--ochre-pencil);box-shadow:0 0 0 2px var(--pad-paper)}
 #properties .kinds{flex-wrap:wrap;gap:2px;margin-left:-6px;margin-right:-6px}
+#properties .kinds small{margin-left:4px;font-size:inherit;color:var(--win-quiet)}
+#properties .kinds [aria-pressed=true] small{color:inherit}
+#properties .used{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#properties.open .used{display:none}
+#properties .f-last .actions{gap:4px;margin:0}
+#properties .f-rows>.note+.note{margin-top:6px}
 #properties .lengths{gap:6px}
 #properties .lengths input[type=text]{flex:1 1 0;min-width:0}
 #properties .tie{display:flex;align-items:center;gap:4px;font-size:12px}
@@ -191,7 +197,7 @@ body.has-line #ai-key{--n:1}
 #agent .asks-first{display:block;padding:6px 8px}
 #agent .asks-first p{margin:0 0 6px}
 #agent .talks-key{padding:0 4px}
-body:not([data-ground=blueprint],[data-ground=blackboard]) #agent .talks-key[aria-pressed=true] svg{filter:brightness(0) invert(1)}
+body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key,.actions button)[aria-pressed=true] svg{filter:brightness(0) invert(1)}
 @media (max-width:640px){
   #agent :is(.say,.talks-key){padding:0 8px}
   #agent :is(.tab,.tab[aria-selected=true],.plus){height:44px;flex-shrink:0;max-width:60%}

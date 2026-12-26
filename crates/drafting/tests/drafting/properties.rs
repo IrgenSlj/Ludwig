@@ -143,7 +143,7 @@ fn one_kind_of_what_is_chosen_is_shown_and_changed_alone() {
     };
     r.take_draft();
     r.drag(p(450.0, 600.0), p(-50.0, 100.0));
-    assert_eq!((title(&r), framed_now(&mut r)), ("3 lines, 1 circle".into(), 4));
+    assert_eq!((title(&r), framed_now(&mut r)), ("4 things".into(), 4));
 
     r.cmd(r#"{"do":"kind","kind":"circle"}"#);
     assert_eq!((title(&r), framed_now(&mut r)), ("1 of 4".into(), 1));
@@ -157,12 +157,60 @@ fn one_kind_of_what_is_chosen_is_shown_and_changed_alone() {
     assert_eq!((weights(&r), title(&r)), (was, "1 of 4".into()), "and it goes on with that kind");
 
     r.cmd(r#"{"do":"kind"}"#);
-    assert_eq!((title(&r), framed_now(&mut r)), ("3 lines, 1 circle".into(), 4));
+    assert_eq!((title(&r), framed_now(&mut r)), ("4 things".into(), 4));
 
     // Something else chosen is told whole.
     r.cmd(r#"{"do":"kind","kind":"line"}"#);
     assert_eq!(title(&r), "3 of 4");
     r.cmd(r#"{"do":"cancel"}"#);
     r.drag(p(250.0, 600.0), p(-50.0, 100.0));
-    assert_eq!((title(&r), framed_now(&mut r)), ("2 lines, 1 circle".into(), 3));
+    assert_eq!((title(&r), framed_now(&mut r)), ("3 things".into(), 3));
+}
+
+/// DS5: Match in the window copies the other way round: the thing clicked gives its look to all that is chosen, as one step.
+#[test]
+fn match_in_the_window_takes_the_look_of_the_next_thing_clicked() {
+    let mut r = rig();
+    let give = |r: &mut Rig, id: &str, w: u32| {
+        let args = format!(r#"{{"items":["{id}"],"weight":{w}}}"#);
+        r.cmd(&format!(r#"{{"do":"row","id":"restyle","sheet":"sill","args":[{args}]}}"#));
+    };
+    give(&mut r, "a", 100);
+    give(&mut r, "b", 13);
+    let was = weights(&r);
+    // The two at the right, then the look of the first.
+    r.drag(p(450.0, 600.0), p(150.0, 300.0));
+    assert_eq!(r.pad.chrome().status.selected, 2);
+    r.cmd(r#"{"do":"like","on":true}"#);
+    assert!(r.pad.chrome().status.likens);
+    r.pick(p(-600.0, 250.0));
+    assert_eq!((weights(&r), r.pad.chrome().status.likens), (was.clone(), true), "beside things it waits on");
+    assert!(r.pad.chrome().notice.unwrap().text.contains("nothing lies there"));
+    r.pick(p(0.0, 250.0));
+    assert_eq!(weights(&r), [100, 100, 100]);
+    assert_eq!((r.pad.chrome().status.selected, r.pad.chrome().status.likens), (2, false), "the two stay chosen");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(weights(&r), was, "one undo takes both back");
+
+    // Esc lets go of it, and not of what is chosen.
+    r.drag(p(450.0, 600.0), p(150.0, 300.0));
+    r.cmd(r#"{"do":"like","on":true}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((r.pad.chrome().status.selected, r.pad.chrome().status.likens), (2, false));
+
+    // Of several kinds only the one that is shown takes it.
+    r.cmd(r#"{"do":"row","id":"circle","sheet":"sill","args":{"center":[300,250],"radius":40}}"#);
+    let circle = |r: &Rig| {
+        let all = r.drawn();
+        let round =
+            all.iter().find(|i| !["a", "b", "c"].contains(&&*i.meta.id) && ludwig_book::chosen::kind(i) == "circle");
+        layer::weight(r.pad.book().pen(round.unwrap()))
+    };
+    let round = circle(&r);
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.drag(p(450.0, 600.0), p(150.0, 300.0));
+    r.cmd(r#"{"do":"kind","kind":"line"}"#);
+    r.cmd(r#"{"do":"like","on":true}"#);
+    r.pick(p(0.0, 250.0));
+    assert_eq!((weights(&r), circle(&r)), (vec![100, 100, 100], round));
 }

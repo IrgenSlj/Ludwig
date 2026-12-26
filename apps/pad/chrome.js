@@ -253,7 +253,6 @@ export class Chrome {
   folded() {
     if (!this.state) return;
     this.hint(this.state, words(this.state));
-    this.properties.folded();
   }
 
   /** The view moved. */

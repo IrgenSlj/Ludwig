@@ -81,6 +81,7 @@ enum Verb {
     Answer,
     TouchPrint,
     Kind,
+    Like,
 }
 
 names!(Verb {
@@ -150,6 +151,7 @@ names!(Verb {
     Answer: "answer",
     TouchPrint: "touch_print",
     Kind: "kind",
+    Like: "like",
 });
 
 impl FromJson for Command {
@@ -177,6 +179,11 @@ impl FromJson for Command {
             | Verb::LightOn
             | Verb::OnName
             | Verb::Arrow
+            | Verb::Ai
+            | Verb::Answer
+            | Verb::TouchPrint
+            | Verb::Kind
+            | Verb::Like
                 if !LUDWIG =>
             {
                 return Err(Error::new("only in Ludwig"));
@@ -260,6 +267,7 @@ impl FromJson for Command {
                 words: f.or("words", String::new())?,
             },
             Verb::TouchPrint => Command::TouchPrint { x: f.req("x")?, y: f.req("y")? },
+            Verb::Like => Command::Like { on: f.req("on")? },
             Verb::Kind => Command::Kind { kind: f.opt("kind")? },
         })
     }

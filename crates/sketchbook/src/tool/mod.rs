@@ -134,6 +134,8 @@ pub enum Act {
     Arrow([f64; 2]),
     /// Of what is chosen only these stay lit, until something else is chosen.
     Light(Vec<ItemId>),
+    /// The next thing clicked gives its look to what is chosen; or that is let go.
+    Like(bool),
 }
 
 /// A note open for typing, for the client's text field.
@@ -168,6 +170,8 @@ pub struct Status {
     pub grid: Option<GridId>,
     /// The keys of those lines (DS6); none where all of it is chosen.
     pub grid_lines: Vec<u32>,
+    /// The next thing clicked gives its look to those selected.
+    pub likens: bool,
 }
 
 /// How far lines of a grid are from where they were, for the words beside them.
@@ -719,5 +723,6 @@ impl ToJson for Status {
         {
             fields.field("grid", &grid.0).field("grid_lines", &self.grid_lines);
         }
+        fields.field_if(catalogue::LUDWIG && self.likens, "likens", &true);
     }
 }

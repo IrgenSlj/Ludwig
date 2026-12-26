@@ -83,7 +83,7 @@ fn read(chosen: &Value) -> Vec<String> {
 fn one_line_tells_its_layer_its_look_and_its_length() {
     let (book, sheet) = book();
     let one = told(&book, &sheet, &["b"], &[], false);
-    assert_eq!(text(&one, "title"), "Line");
+    assert_eq!(text(&one, "title"), "1 line");
     let rows = read(&one);
     assert_eq!(
         rows[..4],
@@ -105,7 +105,7 @@ fn a_mix_tells_what_is_shared_and_says_several_where_it_differs() {
 
     // A change of the thickness reaches the lines alone, one of the material the hatch alone.
     let all = told(&book, &sheet, &["a", "b", "fill", "words"], &[], false);
-    assert_eq!(text(&all, "title"), "2 lines, 1 hatch, 1 text");
+    assert_eq!(text(&all, "title"), "4 things");
     let rows = read(&all);
     assert_eq!(rows[0], "Layer: … (layer 4)");
     assert!(rows.contains(&"Thickness: 50 (restyle 2)".to_owned()), "{rows:?}");
@@ -124,7 +124,17 @@ fn of_several_kinds_one_can_be_told_alone() {
     let all = of(&ids, None);
     let kinds = |v: &Value| -> Vec<String> {
         let kinds = v.get("kinds").and_then(Value::as_array).unwrap_or_default();
-        kinds.iter().map(|k| format!("{} = {}", text(k, "name"), text(k, "called"))).collect()
+        kinds
+            .iter()
+            .map(|k| {
+                format!(
+                    "{} = {} {}",
+                    text(k, "name"),
+                    text(k, "called"),
+                    k.get("count").and_then(Value::as_f64).unwrap()
+                )
+            })
+            .collect()
     };
     assert_eq!(kinds(&all), ["line = Lines 2", "hatch = Hatch 1", "text = Text 1"]);
 
@@ -135,7 +145,7 @@ fn of_several_kinds_one_can_be_told_alone() {
     assert!(!read(&lines).iter().any(|r| r.starts_with("Fill")));
 
     // One that is not among them, or the only one there is, is all of them.
-    assert_eq!(text(&of(&ids, Some("circle")), "title"), "2 lines, 1 hatch, 1 text");
+    assert_eq!(text(&of(&ids, Some("circle")), "title"), "4 things");
     let two = of(&ids[..2], Some("line"));
     assert_eq!((text(&two, "title"), kinds(&two).len()), ("2 lines", 0));
 }
@@ -147,7 +157,7 @@ fn what_is_locked_stays_and_that_is_said() {
     let def = LayerDef { weight: 50, locked: true, ..LayerDef::new("Walls".into()) };
     commit(&mut book, &mut h, vec![Edit::SetLayer { id: LayerId("w".into()), def }], st(4)).unwrap();
     let all = told(&book, &sheet, &["a", "b", "words"], &[], false);
-    assert_eq!(text(&all, "title"), "2 lines, 1 text");
+    assert_eq!(text(&all, "title"), "3 things");
     assert_eq!(text(&all, "stays"), "2 stay as they are: Walls is locked");
     assert_eq!(read(&all)[0], "Layer:  (layer 1)");
 }
@@ -165,12 +175,12 @@ fn solids_tell_what_is_known_of_them_all() {
     commit(&mut book, &mut h, edits, st(2)).unwrap();
 
     let one = told(&book, &sheet, &[], &[(pid("post"), Some(PlaceId(0)))], false);
-    assert_eq!(text(&one, "title"), "Post");
+    assert_eq!(text(&one, "title"), "1 column");
     assert_eq!(read(&one)[0], "Name: Post (describe 1)");
 
     let both = [(pid("post"), Some(PlaceId(0))), (pid("prop"), Some(PlaceId(0)))];
     let two = told(&book, &sheet, &[], &both, false);
-    assert_eq!(text(&two, "title"), "2 solids");
+    assert_eq!(text(&two, "title"), "2 columns");
     let rows = read(&two);
     assert_eq!(rows[1..3], ["Is a: column (describe 2)", "Material: … (describe 2)"]);
     assert!(Chosen::of(&book, &sheet, &[], &[(pid("gone"), None)], false).is_none());

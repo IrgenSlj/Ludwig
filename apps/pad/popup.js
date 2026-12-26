@@ -104,7 +104,8 @@ export function keys(label, options, pick) {
       style: o.style,
       onclick: () => pick(o.value),
     };
-    row.append(h('button', attrs, o.text ? word(o.text) : ''));
+    const count = o.count ? `<small>${word(o.count)}</small>` : '';
+    row.append(h('button', attrs, o.text ? word(o.text) + count : ''));
   }
   return row;
 }
@@ -152,7 +153,7 @@ export function slider(label, { min, max, step, value }, set) {
 export function actions(list) {
   const row = h('div', { class: 'row actions' });
   for (const a of list) {
-    const attrs = { class: a.cls ?? (a.danger ? 'danger' : null), title: a.title, disabled: a.disabled ? '' : null, onclick: a.run };
+    const attrs = { class: a.cls ?? (a.danger ? 'danger' : null), title: a.title, disabled: a.disabled ? '' : null, 'aria-pressed': a.pressed ? 'true' : null, onclick: a.run };
     row.append(h('button', attrs, `${a.icon ? icon(a.icon, 16) : ''}${esc(a.text)}`));
   }
   return row;

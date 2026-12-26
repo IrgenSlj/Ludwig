@@ -4,8 +4,8 @@
 
 mod grid;
 
-use crate::card::joined;
 use crate::card::{self, Card};
+use crate::facts;
 use crate::group;
 use crate::inspect::{Shape, Short};
 use crate::json::{self, Named, Out, ToJson};
@@ -39,7 +39,7 @@ pub struct Row {
 
 /// What is chosen, told as one thing.
 pub struct Chosen {
-    /// `Line`, or `3 lines, 2 hatches`; one solid by its name.
+    /// `1 line`, `10 things`.
     title: String,
     /// Whether one of the solids stands in more than one place, so that what is said may be of all or of the chosen alone.
     places: bool,
@@ -57,6 +57,12 @@ pub struct Chosen {
 struct Kind {
     name: &'static str,
     count: usize,
+}
+
+impl Kind {
+    fn called(&self) -> String {
+        if self.count == 1 { self.name.into() } else { many(self.name) }
+    }
 }
 
 /// What some of them say: nothing, one thing or several.
@@ -114,8 +120,8 @@ pub(crate) fn inked(item: &Item) -> bool {
 /// What a person calls a solid: by what it is in the building, where that is said.
 pub fn solid_kind(book: &Book, part: &PartId, place: Option<PlaceId>) -> Option<&'static str> {
     let part = book.part(part).filter(|p| !p.meta.deleted)?;
-    let own = place.and_then(|p| part.def.places.find(p)?.about.role);
-    Some(own.or(part.def.about.role).map_or("solid", |r| r.name()))
+    let at = place.and_then(|p| part.def.places.find(p));
+    Some(facts::role(part, at).map_or("solid", |r| r.name()))
 }
 
 fn kinds(names: impl Iterator<Item = &'static str>) -> Vec<Kind> {
@@ -129,16 +135,14 @@ fn kinds(names: impl Iterator<Item = &'static str>) -> Vec<Kind> {
     kinds
 }
 
-/// `Line`, or `3 lines, 1 hatch`.
-fn counted(kinds: &[Kind]) -> String {
-    if let [Kind { name, count: 1 }] = kinds {
-        return card::capital(name);
+/// `1 line` or `3 lines`; of several kinds `10 things`, and `3 of 10` where one of them is told alone.
+fn title(kinds: &[Kind], only: Option<&str>) -> String {
+    let all: usize = kinds.iter().map(|k| k.count).sum();
+    match (kinds.iter().find(|k| Some(k.name) == only), kinds) {
+        (Some(one), _) => format!("{} of {all}", one.count),
+        (None, [one]) => format!("{} {}", one.count, one.called()),
+        _ => format!("{all} things"),
     }
-    let said: Vec<String> = kinds
-        .iter()
-        .map(|Kind { name, count }| format!("{count} {}", if *count == 1 { (*name).into() } else { many(name) }))
-        .collect();
-    joined(&said, ", ")
 }
 
 fn row(field: &'static str, label: &str, said: Shared, choices: Vec<(String, String)>) -> Option<Row> {
@@ -361,18 +365,7 @@ impl Chosen {
             return None;
         }
 
-        let named = match &names[..] {
-            [] => None,
-            [name] => Some(name.clone()),
-            more => Some(format!("{} solids", more.len())),
-        };
-        let title = if only.is_some() {
-            let count = |kinds: &mut dyn Iterator<Item = &Kind>| kinds.map(|k| k.count).sum::<usize>();
-            format!("{} of {}", count(&mut kinds.iter().filter(|k| Some(k.name) == only)), count(&mut kinds.iter()))
-        } else {
-            let drawn = (!all.is_empty()).then(|| counted(&self::kinds(all.iter().map(|i| kind(i)))));
-            joined(&drawn.into_iter().chain(named).collect::<Vec<_>>(), ", ")
-        };
+        let title = title(&kinds, only);
         let in_mm = on.is_some_and(|s| is_figure(s) || is_block(s) || s.head.anchor.paper_per_unit().is_some());
         let solids = cards.iter().map(|(to, _)| to.again()).collect();
         let mut rows = items(book, in_mm, &free);
@@ -412,9 +405,7 @@ impl ToJson for Row {
 
 impl ToJson for Kind {
     fn write(&self, out: &mut Out) {
-        let named = if self.count == 1 { self.name.into() } else { many(self.name) };
-        let called = format!("{} {}", card::capital(&named), self.count);
-        out.obj().field("name", &self.name).field("called", &called).field("count", &self.count);
+        out.obj().field("name", &self.name).field("called", &card::capital(&self.called())).field("count", &self.count);
     }
 }
 

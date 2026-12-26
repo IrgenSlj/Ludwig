@@ -16,7 +16,7 @@
 
 use super::catalogue::LUDWIG;
 use super::talk::{Talk, Where};
-use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, region, under, within};
+use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, matcher, region, under, within};
 use crate::taps::{NEAR_PX, Pointer};
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::card::joined;
@@ -84,6 +84,8 @@ pub struct Select {
     before: Vec<Vec<ItemId>>,
     /// While just these are chosen, only those stay lit ([`Act::Light`]).
     light: Option<(Vec<ItemId>, Vec<ItemId>)>,
+    /// The next thing clicked gives its look to those that are lit ([`Act::Like`]).
+    likens: bool,
 }
 
 /// What a tap at `p` can pick.
@@ -226,6 +228,25 @@ impl Select {
         self.selected.retain(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted));
     }
 
+    /// Those of the selected that a change is for: all of them, or those that alone stay lit.
+    fn lit(&self) -> &[ItemId] {
+        let light = self.light.as_ref().filter(|(of, _)| LUDWIG && *of == self.selected);
+        light.map_or(&self.selected, |(_, lit)| lit)
+    }
+
+    /// While the look is asked for: the thing clicked gives it to those that are lit, as one step, and all stay selected.
+    fn liken(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
+        let Event::End { p, tap: Some(_) } = ev else { return Outcome::default() };
+        let mut lit = self.lit().to_vec();
+        let said = cx.free(&mut lit);
+        let Some(edits) = matcher::from(p.at, &lit, cx) else {
+            return Outcome { refusal: Some("nothing lies there: click the thing to copy from"), ..self.show(cx) };
+        };
+        self.likens = false;
+        let refusal = edits.is_empty().then_some("they look like that already");
+        Outcome { edits, said, refusal, ..self.show(cx) }
+    }
+
     /// What a drag from here moves of the grid, where nothing else lies there: the line, and with it the picked ones of its row where
     /// it is one of them. A finger takes only a picked line: with it one also draws a window.
     fn grasped(&self, p: Point2, cx: &Cx) -> Option<OfGrid> {
@@ -256,8 +277,7 @@ impl Select {
             _ => (Vec2::ZERO, false, &[][..]),
         };
         let moving = d != Vec2::ZERO;
-        let light = self.light.as_ref().filter(|(of, _)| LUDWIG && !moving && *of == self.selected);
-        let lit = light.map_or(&self.selected, |(_, lit)| lit);
+        let lit = if moving { &self.selected } else { self.lit() };
         for item in sheet.live().filter(|i| lit.iter().chain(along).any(|s| s.0 == i.meta.id)) {
             let derived = cx.cache.get(cx.book, cx.sheet, item);
             if moving {
@@ -422,6 +442,9 @@ impl Select {
 impl Tool for Select {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         self.prune(cx);
+        if LUDWIG && self.likens {
+            return self.liken(ev, cx);
+        }
         match *ev {
             Event::Begin { p, .. } if self.gathers() => {
                 self.grip = Some(Grip::Window(Window { from: p.at, to: p.at }));
@@ -543,6 +566,9 @@ impl Tool for Select {
     }
 
     fn abort(&mut self) -> Outcome {
+        if LUDWIG && std::mem::take(&mut self.likens) {
+            return Outcome::default(); // what is selected stays
+        }
         self.selected.clear();
         self.grid = None;
         self.before.clear();
@@ -574,6 +600,10 @@ impl Tool for Select {
                 self.light = Some((self.selected.clone(), lit.clone()));
                 self.show(cx)
             }
+            Act::Like(on) if LUDWIG && !self.gathers() => {
+                self.likens = *on && !self.selected.is_empty();
+                Outcome::default()
+            }
             Act::Name(on) if LUDWIG => {
                 let line = |(grid, key): (GridId, u32)| OfGrid { grid, lines: vec![key] };
                 self.name = on.clone().map(line).filter(|_| !self.gathers());
@@ -591,7 +621,8 @@ impl Tool for Select {
             | Act::Name(_)
             | Act::Arrow(_)
             | Act::Dress(_)
-            | Act::Light(_) => Outcome::default(),
+            | Act::Light(_)
+            | Act::Like(_) => Outcome::default(),
             Act::Delete if self.gathers() => Outcome::default(),
             Act::Cycle
                 if LUDWIG
@@ -649,6 +680,7 @@ impl Tool for Select {
         if LUDWIG && let Some(of) = &self.grid {
             (status.grid, status.grid_lines) = (Some(of.grid.clone()), of.lines.clone());
         }
+        status.likens = LUDWIG && self.likens;
         status
     }
 
@@ -658,6 +690,7 @@ impl Tool for Select {
             n if self.gathers() => Talk::picked(n),
             0 if LUDWIG && let Some(of) = &self.grid => of.talk(at.book),
             0 => Talk::default(),
+            _ if LUDWIG && self.likens => Talk::new("Click the thing to copy from · Esc lets it go"),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };
         talk.of_several(self.status().choice)
@@ -681,7 +714,7 @@ impl Tool for Select {
 
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
         self.selected = items;
-        (self.grid, self.stack, self.drags) = (None, None, None);
+        (self.grid, self.stack, self.drags, self.likens) = (None, None, None, false);
         self.prune(cx);
         Outcome::draft(self.draft(cx))
     }

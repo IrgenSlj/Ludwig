@@ -30,7 +30,9 @@ group with one of them stays whole. A call by a program that names a locked thin
 **Properties** (`PR`, V235) opens and shuts a window over the AI window's place, at its key bottom right, which is there while
 something is chosen, on the sheet or in 3D. It tells what the chosen things have in common, "Several" where they differ, and a change
 goes to all of them that have it, as one undo step: layer, colour, line, thickness, fill, the size of a text, and all that `describe`
-says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match properties has its key in it.
+says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match stands at its foot: press it and
+click a thing, and all that is chosen takes that thing's layer, colour, line and thickness as one step; Esc or Cancel lets go of it. The command
+`match` goes the other way round, from the one thing chosen to each thing clicked.
 Where things of several kinds are chosen, keys on top say how many there are of each ("All 10", "Lines 4"): one of them shows and changes that kind
 alone, and only its things stay lit; all stay chosen (DS5).
 

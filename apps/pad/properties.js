@@ -12,14 +12,18 @@ import { CHOICES } from './values.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
+const OWN = 'The instrument’s own colour';
 const NUMBERS = ['level', 'height', 'run_past'];
 
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */
   constructor(side, send, chosen, seen, why) {
-    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', used: null, lastly: null, wrong: null, tied: true });
+    Object.assign(this, { send, chosen, seen, why, state: null, alone: false, shown: '', used: null, wrong: null, tied: true });
     this.el = h('div', { id: 'properties', class: 'popup', role: 'group', 'aria-label': 'Properties of what is chosen' });
-    this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
+    this.el.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // a key typed in a field is not a tool's
+      if (e.key === 'Escape' && this.state.status.likens) this.send({ do: 'like', on: false });
+    });
     holds(this);
     // A field that is left sends what it says, and the rows are built anew before the next one has the focus: it gets it there.
     this.el.addEventListener('blur', (e) => (this.next = this.stops().indexOf(e.relatedTarget)), true);
@@ -47,14 +51,6 @@ export class Properties {
     if (!this.frame.bring()) this.send({ do: 'run', id: 'properties' });
   }
 
-  /** Once it is folded, its line holds the row used last. */
-  folded() {
-    if (this.frame.open || this.lastly === this.used) return;
-    this.lastly = this.used;
-    this.shown = '';
-    this.fill();
-  }
-
   /** The key is there while something is chosen; the window, once opened, comes with each choice until its key is pressed again. */
   render(s) {
     if (s.properties === undefined) return; // the pad alone has none
@@ -75,7 +71,8 @@ export class Properties {
     if (!this.on || this.held) return;
     const all = this.chosen(this.seen(), this.alone);
     if (!all) return void this.frame.show(false);
-    const now = JSON.stringify(all);
+    const { likens, selected } = this.state.status;
+    const now = JSON.stringify([all, likens, selected]);
     if (now === this.shown) return;
     // What is typed is not taken away under the person's hand, unless they chose something else.
     const who = JSON.stringify([all.title, all.rows.map((r) => r.to)]);
@@ -87,8 +84,8 @@ export class Properties {
     // Of several kinds one is shown and changed alone, and only those stay lit.
     const count = all.kinds?.reduce((sum, k) => sum + k.count, 0);
     const kinds = all.kinds && keys('', [
-      { text: `All ${count}`, pressed: !all.only },
-      ...all.kinds.map((k) => ({ text: k.called, value: k.name, pressed: k.name === all.only })),
+      { text: 'All', count, pressed: !all.only },
+      ...all.kinds.map((k) => ({ text: k.called, count: k.count, value: k.name, pressed: k.name === all.only })),
     ], (kind) => this.send({ do: 'kind', kind }));
     if (kinds) {
       kinds.classList.add('kinds');
@@ -103,17 +100,29 @@ export class Properties {
       const [, name, said] = /^([^:]+):(.+)$/.exec(text) ?? [];
       if (name) this.run('describe', all.solids.map((to) => ({ ...to, about: [{ name: name.trim(), to: said.trim() }] })));
     });
-    const like = s.status.selected && !this.solids && actions([{
-      text: 'Match', icon: 'match', disabled: s.status.selected > 1,
-      title: s.status.selected > 1 ? 'Choose one thing to take the look from' : 'Take this look, then click each thing to give it to',
-      run: () => this.send({ do: 'run', id: 'match' }),
-    }]);
-    // The line at the foot holds the row used last, at first the first one that acts.
-    const rows = [[null, kinds], ['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
-    const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
-    this.frame.last.replaceChildren(...(line ? [line] : []));
-    this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));
+    // Match stands in the line at the foot, with the value set last while the window is folded: the look comes from the next thing clicked.
+    const like = selected > 0 && !this.solids && actions([
+      { text: 'Match', icon: 'match', title: 'Match properties: take the look of the next thing clicked', pressed: likens, run: () => this.send({ do: 'like', on: !likens }) },
+      ...(likens ? [{ text: 'Cancel', run: () => this.send({ do: 'like', on: false }) }] : []),
+    ]);
+    const last = all.rows.find((r) => r.label === this.used) ?? all.rows.find((r) => r.run);
+    this.frame.last.replaceChildren(...[like, last && !likens && h('span', { class: 'used' }, `${esc(last.label)} <b>${esc(this.reads(last))}</b>`)].filter(Boolean));
+    if (likens) {
+      const to = all.kinds?.find((k) => k.name === all.only)?.count ?? selected;
+      const look = all.rows.some((r) => r.field === 'layer') ? 'Layer, colour, line and thickness go' : 'Colour, line and thickness go';
+      return void this.frame.rows.replaceChildren(note('Pick the thing to copy from.'), note(`${look} to ${to === 1 ? 'it' : `all ${to}`}.`));
+    }
+    const rows = [kinds, of, ...all.rows.flatMap((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)]), add, all.stays && note(all.stays)];
+    this.frame.rows.replaceChildren(...rows.filter(Boolean));
     if (this.next >= 0) this.stops()[this.next]?.focus();
+  }
+
+  /** What a row says, as a person reads it. */
+  reads(r) {
+    if (r.several) return SEVERAL;
+    if (r.field === 'weight') return `${thickness(r.said)} mm`;
+    if (r.field === 'colour') return this.state.palette.find((p) => p.colour === r.said)?.name ?? (r.said === 'medium' ? OWN : r.said);
+    return r.choices?.find(([value]) => value === r.said)?.[1] || r.said || 'none';
   }
 
   row(r) {
@@ -180,7 +189,7 @@ export class Properties {
   colours(r, said, set) {
     const { palette, own } = this.state;
     const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: value === said, cls: `stock ${cls}`, style: `--c:${tone}` });
-    const all = [swatch('medium', 'The instrument’s own colour', own, 'own'), ...palette.map((p) => swatch(p.colour, p.name, p.colour))];
+    const all = [swatch('medium', OWN, own, 'own'), ...palette.map((p) => swatch(p.colour, p.name, p.colour))];
     if (said && said !== 'medium' && !palette.some((p) => p.colour === said)) all.push(swatch(said, said, said));
     return keys(r.label, all, set);
   }

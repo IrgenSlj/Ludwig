@@ -60,7 +60,7 @@ fn a_line_of_it_that_is_chosen_tells_of_its_grid() {
 fn what_lies_on_a_line_of_it_comes_first_then_that_line_then_the_grid() {
     let mut r = rig();
     click(&mut r, 400.0, 250.0);
-    assert!(told(&r).unwrap().starts_with("Line |") && r.pad.chrome().status.grid.is_none());
+    assert!(told(&r).unwrap().starts_with("1 line |") && r.pad.chrome().status.grid.is_none());
     click(&mut r, 400.0, 250.0);
     assert!(told(&r).unwrap().starts_with("Grid |"));
     let status = r.pad.chrome().status;
@@ -68,7 +68,7 @@ fn what_lies_on_a_line_of_it_comes_first_then_that_line_then_the_grid() {
     click(&mut r, 400.0, 250.0);
     assert!(r.pad.chrome().status.grid_lines.is_empty() && told(&r).unwrap().starts_with("Grid |"));
     click(&mut r, 400.0, 250.0);
-    assert!(told(&r).unwrap().starts_with("Line |"));
+    assert!(told(&r).unwrap().starts_with("1 line |"));
 }
 
 #[test]

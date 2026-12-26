@@ -36,7 +36,11 @@ const choose = (label, value) => {
   pick.value = value;
   pick.dispatchEvent(new Event('change', { bubbles: true }));
 };
-const shot = async (tab, name) => process.env[name] && writeFileSync(process.env[name], Buffer.from(await tab.shot(), 'base64'));
+const shot = async (tab, name) => {
+  if (!process.env[name]) return;
+  await until(tab, () => document.getElementById('properties').getAnimations({ subtree: true }).length, (n) => n === 0, 'props: it comes to rest for its picture');
+  writeFileSync(process.env[name], Buffer.from(await tab.shot(), 'base64'));
+};
 
 try {
   const tab = await browser.tab();
@@ -61,7 +65,7 @@ try {
   const [key, ai] = [await on(tab, box, 'props-key'), await on(tab, box, 'ai-key')];
   check(key.bottom < ai.top && Math.abs(key.left - ai.left) < 1, `props: its key stands over the AI window's: ${JSON.stringify([key, ai])}`);
   await tab.click((key.left + key.right) / 2, (key.top + key.bottom) / 2);
-  await until(tab, rows, (t) => /^Line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000 mm$/.test(t), 'props: one line, told');
+  await until(tab, rows, (t) => /^1 line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000 mm$/.test(t), 'props: one line, told');
   await shot(tab, 'SHOT');
 
   // The thickness is typed, or taken from the list that typing shortens.
@@ -153,19 +157,22 @@ try {
   await on(tab, send, { do: 'cancel' });
   await until(tab, rows, (t) => t === null, 'props: with nothing chosen it goes');
   await tab.click(...at[0]);
-  await until(tab, rows, (t) => t?.startsWith('Line'), 'props: and comes back with the next choice');
+  await until(tab, rows, (t) => t?.startsWith('1 line'), 'props: and comes back with the next choice');
   const two = await on(tab, looks);
   check(two[0] !== two[1], `props: before Match the two look different: ${two[0]}`);
+  const cross = () => document.documentElement.style.getPropertyValue('--drawing').includes('crosshair');
+  check(!(await on(tab, cross)), 'props: an arrow selects');
   await on(tab, () => [...document.querySelectorAll('#properties .actions button')].find((b) => b.textContent === 'Match').click());
   await tab.click(...at[1]);
-  await until(tab, looks, ([a, b]) => a === b, 'props: Match gives the look to the next thing clicked');
+  await until(tab, looks, ([a, b]) => a === b && b === two[1], 'props: Match takes the look of the next thing clicked');
+  await until(tab, rows, (t) => t.startsWith('1 line'), 'props: and what was chosen stays chosen');
 
   // Of several kinds one is shown and changed alone, and the window goes on with it (DS5).
   await on(tab, send, { do: 'cancel' });
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, call, 'circle', { center: [1500, 500], radius: 200 });
   await both();
-  const kinds = () => [...document.querySelectorAll('#properties .kinds button')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+  const kinds = () => [...document.querySelectorAll('#properties .kinds button')].map((b) => b.innerText.replace(/\s+/, ' ') + (b.ariaPressed === 'true' ? '*' : '')).join();
   await until(tab, kinds, (t) => t === 'All 3*,Lines 2,Circle 1', 'props: the kinds stand on top with how many there are');
   await shot(tab, 'SHOT_KINDS');
   await on(tab, () => [...document.querySelectorAll('#properties .kinds button')].at(-1).click());
@@ -179,7 +186,16 @@ try {
   check(changed.join() === 'false,false,true', `props: and to nothing else: ${changed}`);
   check((await on(tab, kinds)) === 'All 3,Lines 2,Circle 1*', 'props: the same kind stays pressed');
   await on(tab, () => document.querySelector('#properties .kinds button').click());
-  await until(tab, rows, (t) => t.startsWith('2 lines, 1 circle'), 'props: All goes back');
+  await until(tab, rows, (t) => t.startsWith('3 things'), 'props: All goes back');
+  const waits = () => document.getElementById('properties').innerText.replace(/\s+/g, ' ').trim();
+  const press = (text) => [...document.querySelectorAll('#properties .actions button')].find((b) => b.textContent === text).click();
+  await on(tab, press, 'Match');
+  await until(tab, waits, (t) => t.includes('Pick the thing to copy from. Layer, colour, line and thickness go to all 3.') && t.includes('Match Cancel'), 'props: Match in hand says what comes next');
+  check(await on(tab, cross), 'props: and the pointer is the cross with its sign');
+  await shot(tab, 'SHOT_MATCH');
+  await on(tab, press, 'Cancel');
+  await until(tab, waits, (t) => !t.includes('Pick'), 'props: Cancel lets go of it');
+  await until(tab, rows, (t) => t.startsWith('3 things'), 'props: and not of what is chosen');
 } finally {
   await close();
 }

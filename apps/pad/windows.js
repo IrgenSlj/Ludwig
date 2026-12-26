@@ -112,7 +112,8 @@ export class Windows {
   /** The pad said how it stands. */
   render(s) {
     this.s = s;
-    this.cursor.show(s);
+    // Match in the Properties window takes a look: a place is clicked, with that sign.
+    this.cursor.show(s.status.likens ? { ...s, current: 'match', picks: false } : s);
     // The 2D mode in hand, one of one's own or not, is the one a drawing comes back in.
     this.flat = [...s.modes, ...(s.own_modes ?? [])].find((m) => m.on && m.id !== '3d')?.id ?? this.flat;
     if (!this.now) return;

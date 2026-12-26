@@ -97,3 +97,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (DS6, 2026-12-25):** the grid on the drawing, its lines chosen, dragged, typed and moved by an arrow key in 2D and 3D: the drafting module
   from 881,528 to 902,709 B gzip with the command line's step before it, from 864 to 884 KiB. The pad keeps its guard with 5 B to spare
   (1,122,299 of 1,122,304 raw), so whatever comes next there makes room first.
+- **Commands that the plain pad does not read** (DS5, 2026-12-26): five commands of Ludwig's windows are refused by their name before their words are
+  read: the pad from 1,122,514 to 1,121,446 B raw, where it was 210 B over its guard. The guard stays.

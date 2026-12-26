@@ -311,6 +311,10 @@ pub enum Command {
     Kind {
         kind: Option<String>,
     },
+    /// The next thing clicked gives its look to what is chosen, or to the kind that is shown; or that is let go.
+    Like {
+        on: bool,
+    },
     /// Ask how what lies at a point of the screen prints, and why.
     TouchPrint {
         x: f64,
@@ -339,6 +343,7 @@ impl Command {
                 | Self::Answer { .. }
                 | Self::TouchPrint { .. }
                 | Self::Kind { .. }
+                | Self::Like { .. }
         )
     }
 }
@@ -477,6 +482,8 @@ impl Pad {
             | Command::LightOn { .. }
             | Command::OnName(_)
             | Command::Arrow(_)
+            | Command::Kind { .. }
+            | Command::Like { .. }
             | Command::Sight(_)) => self.exec_chosen(chosen)?,
             Command::Delete => self.act(&Act::Delete),
             Command::Text { text, width } => self.act(&Act::Text { text, width }),
@@ -532,8 +539,7 @@ impl Pad {
             | Command::Row { .. }
             | Command::Ai { .. }
             | Command::Answer { .. }
-            | Command::TouchPrint { .. }
-            | Command::Kind { .. }) => {
+            | Command::TouchPrint { .. }) => {
                 if !LUDWIG {
                     return Err(PadError::Invalid("the pad alone has no figures, layers or rows"));
                 }
@@ -595,6 +601,8 @@ impl Pad {
             Command::OnName(line) if LUDWIG => {
                 self.tell(&Act::Name(line));
             }
+            Command::Kind { kind } if LUDWIG => self.show_kind(kind),
+            Command::Like { on } if LUDWIG => self.act(&Act::Like(on)),
             Command::Arrow(way) if LUDWIG => {
                 if self.moves_lines() && self.life.current() != ludwig_ops::REST {
                     self.act(&Act::Arrow(way));
@@ -694,7 +702,6 @@ impl Pad {
             Command::Ai { open, tab, model, ask, follow } => self.set_ai(open, tab, model, ask, follow)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
-            Command::Kind { kind } => self.show_kind(kind),
             _ => unreachable!("`exec` carries out every other command"),
         }
         Ok(())
