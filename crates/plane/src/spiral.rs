@@ -83,8 +83,7 @@ impl Spiral {
         // From a start this near the centre there is no way to go out by.
         let out = if flat(first) { Vec2::new(1.0, 0.0) } else { (self.from - self.center) * (1.0 / first) };
         let first = if flat(first) { 0.0 } else { first };
-        let on =
-            Curve { center: self.center, out, first, grows: (self.radius - first) / turns, way: self.turns.signum() };
+        let on = Curve { of: self, out, first, grows: (self.radius - first) / turns, way: self.turns.signum() };
         let steps = (turns * f64::from(self.arcs) / 2.0 - 1e-9).ceil().max(1.0) as u32;
         let share = |n: u32| turns * (f64::from(n) / f64::from(steps));
         let (mut spans, mut stray) = (Vec::with_capacity(2 * steps as usize), 0.0_f64);
@@ -108,8 +107,8 @@ impl Spiral {
 }
 
 /// The true curve, by how often it has gone round.
-struct Curve {
-    center: Point2,
+struct Curve<'a> {
+    of: &'a Spiral,
     /// The way from the centre to its start.
     out: Vec2,
     first: f64,
@@ -119,7 +118,7 @@ struct Curve {
     way: f64,
 }
 
-impl Curve {
+impl Curve<'_> {
     fn turned(&self, turns: f64) -> Vec2 {
         // A whole number of turns is where it was, to the bit.
         let angle = TAU * self.way * turns.fract();
@@ -127,7 +126,7 @@ impl Curve {
     }
 
     fn at(&self, turns: f64) -> Point2 {
-        self.center + self.turned(turns) * (self.first + self.grows * turns)
+        self.of.center + self.turned(turns) * (self.first + self.grows * turns)
     }
 
     /// The unit way it goes.

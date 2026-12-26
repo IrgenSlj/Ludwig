@@ -6,7 +6,7 @@ use super::facts::texts;
 use std::collections::BTreeSet;
 
 /// The types about a centre, each with what it is for. The kernel's own, behind the seam, are not asked.
-const KNOWN: [(&str, &str); 14] = [
+const KNOWN: [(&str, &str); 15] = [
     ("book/model.rs Guide", "no curve: which instrument a line was drawn along"),
     ("book/view.rs Home", "no curve: where a view stands"),
     ("book/view.rs Viewport", "no curve: where a view stands"),
@@ -21,6 +21,7 @@ const KNOWN: [(&str, &str); 14] = [
     ("plane/edge.rs Carrier", "the whole line or circle an edge moves along"),
     ("plane/offset.rs Way", "an offset as it grows, before its pieces are checked"),
     ("plane/path.rs Span", "a loop's way with the end it comes to: what a path is made and saved from"),
+    ("plane/spiral.rs Spiral", "no curve that is kept: what is asked for, drawn as arcs of `Span`"),
 ];
 
 /// The names of the types in a file that hold a centre.
