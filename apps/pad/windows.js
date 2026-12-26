@@ -197,7 +197,15 @@ export class Windows {
 
   /** The names on the lines of the grid that a part shows: of the drawing worked on, with -1, or of a pane. */
   named(painter, at, part) {
-    const names = (painter.names ??= Object.assign(new GridNames(), { next: () => requestAnimationFrame(() => (painter.again(), painter.frame())) }));
+    const names = (painter.names ??= new GridNames());
+    names.next = () => {
+      painter.again();
+      this.soon ??= requestAnimationFrame(() => {
+        this.soon = null;
+        this.painter.frame();
+        for (const pane of this.panes) if (pane.part) pane.painter.frame();
+      });
+    };
     Object.assign(names, part ? this.pad.gridEnds(at) : { ends: [], shift: null });
     painter.again();
     if (!names.ends.length) return;

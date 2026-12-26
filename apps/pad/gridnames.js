@@ -57,6 +57,17 @@ export const over = ([x, y], r, [left, top, right, bottom]) => x + r > left && x
 export const sameLine = (a, b) => a?.key === b?.key && a?.grid === b?.grid;
 export const stands = (lines, end) => lines.some((line) => sameLine(line, end));
 
+/** Each line that the drawing shows, with its ends in px: one that lies at the same place on several plans is one. */
+function once(ends, m) {
+  const all = [];
+  const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1;
+  for (const end of ends) {
+    const [from, to] = [on(m, end.from), on(m, end.to)];
+    if (!all.some(([o, a, b]) => sameLine(o, end) && near(a, from) && near(b, to))) all.push([end, from, to]);
+  }
+  return all;
+}
+
 /**
  * Where the names stand: of `ends`, as the book tells them, each with its middle `at` on the screen. `m` turns places of the sheet
  * into px; `room` is the box `[left, top, right, bottom]` the drawing has, `taken` those of what lies over it, both in px.
@@ -65,8 +76,7 @@ export function laid(ends, m, room, taken = [], finger = false) {
   const s = finger ? FINGER : MOUSE;
   const box = [room[0] + s.left, room[1] + s.top, room[2] - s.radius, room[3] - s.radius];
   const out = [];
-  for (const end of ends) {
-    const [from, to] = [on(m, end.from), on(m, end.to)];
+  for (const [end, from, to] of once(ends, m)) {
     const long = Math.hypot(to[0] - from[0], to[1] - from[1]);
     if (!long) continue;
     const way = [(to[0] - from[0]) / long, (to[1] - from[1]) / long];
@@ -111,7 +121,8 @@ export class GridNames {
     this.steps = new Map();
     let goes = false;
     for (const end of this.shown) {
-      const id = `${end.grid} ${end.key}`;
+      let id = `${end.grid} ${end.key}`;
+      while (this.steps.has(id)) id += ' again'; // on a plan that lies elsewhere
       let { steps = end.steps, off = 0, from = 0 } = was.get(id) ?? {};
       const left = off * (1 - EASE((now - from) / STEP));
       if (steps !== end.steps) [off, from] = [STILL.matches ? 0 : left + (end.steps - steps) * (this.finger ? FINGER : MOUSE).step, now];
@@ -128,7 +139,8 @@ export class GridNames {
   draw(g, m, dpr) {
     this.shown = laid(this.ends, m, this.room, this.taken, this.finger);
     this.step();
-    for (const end of this.ends) if (stands(this.over, end) && !this.picked(end)) heavier(g, on(m, end.from), on(m, end.to), dpr, this.look);
+    const heavy = this.ends.filter((end) => stands(this.over, end) && !this.picked(end));
+    for (const [, from, to] of once(heavy, m)) heavier(g, from, to, dpr, this.look);
     if (this.shift) moving(g, this, m, dpr);
     if (!this.shown.length) return;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);

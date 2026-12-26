@@ -17,6 +17,7 @@ is('and is gone when its line is', spots([up], [1, 0, 0, 1, 600, 0], room), '');
 is('a second one that is too near stands in the row behind', spots([up, line('2', [520, 700], [520, 100])], still, room), '1 500,87 2 520,121');
 const four = [0, 5, 10, 15].map((x) => line(`${x}`, [500 + x, 700], [500 + x, 100]));
 is('three rows are all there are', laid(four, still, room).length, 3);
+is('a line that several plans show at one place is named once', spots([up, line('1', [500, 700], [500, 100])], still, room), '1 500,87');
 is('a name steps on past a key', spots([up], still, room, [[480, 60, 520, 110]]), '1 500,155');
 
 is('the words on a line that is moved', shifted({ by: 1000, along: [2, 1, 0] }), '+1\u202f000 · 2 posts, 1 wall go along');
@@ -118,6 +119,17 @@ try {
   await tab.key('ArrowLeft');
   await until(tab, place, (now) => now === '0,7200,14400', 'grid-names: and the other one back');
   await on(tab, send, { do: 'cancel' });
+  // More plans show the same lines: each is named once, and a page where nothing happens comes to rest.
+  for (const name of ['Ground floor', 'First floor']) await on(tab, send, { do: 'new_figure', name });
+  await looked(tab, 'with three plans', '1,2,3,A,B');
+  await on(tab, send, { do: 'home' });
+  const asks = () => new Promise((done) => {
+    const { requestAnimationFrame: ask } = window;
+    let n = 0;
+    window.requestAnimationFrame = (f) => (n++, ask.call(window, f));
+    setTimeout(() => (window.requestAnimationFrame = ask, done(n)), 300);
+  });
+  await until(tab, asks, (n) => n === 0, 'grid-names: nothing is drawn again while all stands still');
   await tab.handheld(390, 760);
   await until(tab, () => innerWidth, (w) => w === 390, 'grid-names: the page is as wide as a phone');
   await looked(tab, 'on a phone', '2,A,B');
