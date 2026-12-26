@@ -5,32 +5,34 @@
 
 import { icon } from './icons.js';
 
-const [INK, PAPER, BLUE] = ['#1C1B19', '#FBFCFE', '#3E63C4'];
-/** The side of the picture, px. */
-const SIDE = 42;
-const ARROW = 'M8 6V22.5L12.3 18.4H18.6Z';
-const CROSS = 'M4 16H12M20 16H28M16 4V12M16 20V28';
-const HAND = 'M11 17V10.5a1.6 1.6 0 0 1 3.2 0V8.6a1.6 1.6 0 0 1 3.2 0v1a1.6 1.6 0 0 1 3.2 0v1.8a1.5 1.5 0 0 1 3 0V18c0 4-2.6 6.6-6.4 6.6-3 0-4.7-1.3-6-3.6l-2.7-4.6a1.5 1.5 0 0 1 2.5-1.6Z';
+// The colours are the tokens `mark-axis`, `mark-casing` and `mark-line`: a picture of a pointer cannot read them.
+const [INK, CASING, BLUE] = ['#1E2026', '#FDFCF8', '#3266C4'];
+/** The drawings of the design system (`Pointer`), px from the point that points. */
+const ARROW = 'M0 0V17.2L4.7 12.9L12.2 12.4Z';
+const CROSS = 'M0 -9V-18M9 0H18M0 9V18M-9 0H-18';
+const FINGERS = 'M-4.1 1L-4.6 -5.6M-.9 0L-1 -7.2M2.3 0L2.7 -6.4M5.3 1.6L6.1 -3.8M-4.6 6.6L-8.6 1.5';
+const PALM = 'M-5.4 0C-5.4 5 -5.6 6.2 -4 8.4C-2.4 10.7 3 10.9 4.8 8.6C6.5 6.4 6.7 3.6 6.7 0Z';
 
-/** A line in ink with paper round it, so it shows on lines and in the dark. */
-const drawn = (d, fill, ink = INK) =>
-  [[PAPER, 3.9], [ink, 1.5]].map(([c, w]) => `<path d="${d}" fill="${fill}" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+const line = (d, ink, wide, more = '') => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${wide}"${more}/>`;
+const shape = (d, ink, wide) => `<path d="${d}" fill="${ink}" stroke="${ink}" stroke-width="${wide}" stroke-linejoin="round"/>`;
+const ROUND = ' stroke-linecap="round"';
 
-/** The key's sign, small, at the lower right, without the room that it has round it on the key; nothing where it has none. */
+/** The key's sign, small, at the lower right, with a light band round it; nothing where it has none. */
 function sign(id) {
   const [, body] = icon(id, 24).match(/>(.*)<\/svg>/s) ?? [];
   if (!body) return '';
-  return `<rect x="22" y="22" width="20" height="20" rx="4" fill="${PAPER}" fill-opacity=".85"/><svg x="23" y="23" width="18" height="18" viewBox="-1 -1 26 26">${body}</svg>`;
+  return `<svg x="12" y="12" width="18" height="18" viewBox="-8 -8 40 40"><g stroke="${CASING}" stroke-width="7.5" stroke-linejoin="round">${body}</g>${body}</svg>`;
 }
 
-/** As the browser takes it, with the point that points; `or` where it takes no picture. */
-const cursor = (body, [x, y], or) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIDE}" height="${SIDE}" viewBox="0 0 ${SIDE} ${SIDE}">${body}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${x} ${y}, ${or}`;
+/** As the browser takes it, `before` px to the left of the point that points and above it; `or` where it takes no picture. */
+const cursor = (body, before, or) => {
+  const side = before + 31;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${side}" height="${side}" viewBox="${-before} ${-before} ${side} ${side}">${body}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${before} ${before}, ${or}`;
 };
-const arrow = (ink, of) => cursor(drawn(ARROW, ink, ink) + of, [8, 6], 'default');
-const cross = (of) => cursor(drawn(CROSS, 'none') + of, [16, 16], 'crosshair');
-const HOLD = cursor(drawn(HAND, PAPER), [16, 16], 'grabbing');
+const arrow = (ink, of) => cursor(shape(ARROW, CASING, 4) + shape(ARROW, ink, 1.1) + of, 3, 'default');
+const cross = (of) => cursor(line(CROSS, CASING, 5.75, ROUND) + line(CROSS, INK, 1.75) + of, 21, 'crosshair');
+const HOLD = cursor([[CASING, 7.4, 5.3], [INK, 4.9, 2.8], [CASING, 2.1, 0]].map(([ink, fingers, palm]) => line(FINGERS, ink, fingers, ROUND) + shape(PALM, ink, palm)).join(''), 21, 'grabbing');
 
 /** What the pointer looks like for a state of the pad: over nothing and over a thing, on the drawing and in 3D. */
 export function looks({ current, picks, aims, zooming }) {
