@@ -22,7 +22,7 @@ use crate::draft::Surface;
 use crate::fault::{Fault, Part};
 use crate::near::{again, nears};
 use crate::parts::{On, Parts};
-use crate::surface::rolled;
+use crate::surface::{parallel, rolled};
 use crate::turned::{ends, half, lifted};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
@@ -266,12 +266,18 @@ fn middles(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Ve
     all
 }
 
-/// The same for two surfaces round one axis, one of them no cylinder: they meet in whole circles, and which is known. Where they
+/// The same for two surfaces round one axis, one of them no cylinder, or one and a flat one square to its axis: they meet in
+/// whole circles, and which is known. Where they
 /// cross at a small angle, a point only near such a circle is near both surfaces too, and would tell of a second meeting.
 fn round_one_axis(one: &Surface, two: &Surface, a: Point3, b: Point3, limit: f64) -> Option<Vec<Point3>> {
     let ((Surface::Turned(t), other) | (other, Surface::Turned(t))) = (one, two) else { return None };
-    let other = other.round().filter(|o| t.beside(&o.axis, limit))?;
-    let rings = t.rings(&other, Tol::new(limit.min(1.0))?)?;
+    let tol = Tol::new(limit.min(1.0))?;
+    let rings = if let Surface::Plane(flat) = other {
+        let square = parallel(t.axis.z(), flat.normal());
+        square.then(|| t.levels(t.axis.to_local(flat.frame.origin).z, tol))?
+    } else {
+        t.rings(&other.round().filter(|o| t.beside(&o.axis, limit))?, tol)?
+    };
     let [(a, from), (b, to)] = [a, b].map(|p| half(&t.axis, p));
     let angle = 0.5 * (from + to);
     // Only a circle that both points stand on runs from one to the other.

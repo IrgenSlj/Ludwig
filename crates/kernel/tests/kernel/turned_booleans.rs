@@ -374,3 +374,24 @@ fn a_lens_of_two_rings_joins_a_half_space() {
     let all = join(&lens, &side, Join::Union).unwrap().body;
     near(&all, side.measures().volume + 0.5 * lens.measures().volume);
 }
+
+/// X23: a cap a few thousandths of a millimetre high, cut in two. Its flat side and its round one cross at so small an angle
+/// that a point half way between two corners on the rim lies near both; it is still their one edge.
+#[test]
+fn a_cap_as_thin_as_paper_is_cut_in_two() {
+    let by = Transform::IDENTITY;
+    for r in [2.9, 10.0] {
+        for high in [3e-5, 3e-4, 3e-3, 3e-2] {
+            let ball = Shape::Ball { z: 0.0, r }.body(&by);
+            let cap = join(&ball, &Shape::Slab { z: (r - high, r + 3.0) }.body(&by), Join::Common).unwrap().body;
+            for degrees in [10.0, 45.0, 92.466_921_190_862_01, 200.0] {
+                let side = Shape::Side { degrees }.body(&by);
+                for how in [Join::Common, Join::Cut] {
+                    let half = join(&cap, &side, how).unwrap_or_else(|e| panic!("{e}: {r} {high} {degrees}")).body;
+                    let (v, want) = (half.measures().volume, PI * high * high * (3.0 * r - high) / 6.0);
+                    assert!((v - want).abs() < 1e-9 + 1e-3 * want, "{v} for {want}: {r} {high} {degrees}");
+                }
+            }
+        }
+    }
+}
