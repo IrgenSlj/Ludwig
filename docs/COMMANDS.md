@@ -285,9 +285,10 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
   Stair (`STA`, OC15c) lays them by itself, from the figure's level to the next one or between two `levels`: pick the middle of its foot, then which way it
   goes; or, Round, the middle and where its first step reaches. The height is shared by as many steps as come nearest to 175 mm (Rise), each as deep as walks
   well with it, and the last step is the floor it leads to. What walks badly is told. When a level moves, the steps are told anew.
-  With `landing` (90 or 180, below zero to the right) it goes in two flights: a landing as long as the stair is wide stands for the middle step or the one
-  `landing_step` names, a part of its own, and `gap` lies between two flights side by side. By hand, Landing: a third pick says where it goes on, to a side
-  or back. When a level moves, the landing stays the step it is, and the upper flight gains or loses steps.
+  With `turn` (90 or 180, below zero to the right) it goes in two flights. Between them lies a landing, as long as the stair is wide, in the place of the
+  middle step or of `turn_step`; or so many `winders`, steps that turn round the inner corner, even in the middle, where one walks. Each is a part of its own,
+  and `gap` lies between two flights side by side. By hand, Landing and Winders: a third pick says where it goes on, to a side or back, and as many winders
+  as walk well go round. When a level moves, the corner keeps its steps, and the upper flight gains or loses some.
   Sweep (`SW`, OC15d) carries a closed path along another one of lines and arcs: a handrail, a gutter, a frame. Pick the outline, then the path. It stands upright on
   that by the middle of its foot, as much over it as Rise says; its right lies right of the path, and outside round a closed one, and Tab turns it over. It follows both drawings.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.

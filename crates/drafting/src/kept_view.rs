@@ -14,7 +14,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Keeps a view of the solids; sets what a section, elevation or floor plan shows.",
+    "Keeps a view of the solids, or sets what a drawn one shows.",
     Entry::program(
         &ludwig::VIEW,
         Call::new(

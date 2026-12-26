@@ -142,7 +142,7 @@ fn a_stair_goes_on_from_a_landing_to_either_side_or_back() {
     let foot = Point2::new(5000.0, 0.0);
     let stand = |landing: i32| {
         let mut r = house();
-        let args = format!(r#"{{"from":[5000,0],"to":[6000,0],"landing":{landing}}}"#);
+        let args = format!(r#"{{"from":[5000,0],"to":[6000,0],"turn":{landing}}}"#);
         let said = call(&mut r, "stair", &args);
         assert!(said.contains("16 steps of 175 mm, each 280 mm deep, step 8 a landing"), "{said}");
         let [treads, landing] = both(&r);
@@ -195,7 +195,7 @@ fn by_hand_the_third_pick_says_where_a_stair_goes_on() {
         let Point2 { x, y } = path.path.curves()[0].at(0.0) + Vec2::new(0.0, 500.0);
         assert!(foot.distance(Point2::new(x, y)) < 50.0);
         let ends = format!(r#""from":[{x:?},{y:?}],"to":[{:?},{y:?}]"#, x + 1000.0);
-        call(&mut typed, "stair", &format!(r#"{{{ends},"landing":{landing}}}"#));
+        call(&mut typed, "stair", &format!(r#"{{{ends},"turn":{landing}}}"#));
         assert_eq!(turned(&hand, foot), turned(&typed, foot), "{landing}");
         hand.cmd(r#"{"do":"undo"}"#);
         assert!(hand.pad.book().parts.iter().all(|p| p.meta.deleted), "one undo takes both");
@@ -206,9 +206,9 @@ fn by_hand_the_third_pick_says_where_a_stair_goes_on() {
 fn a_landing_goes_along_when_a_level_moves() {
     let mut r = house();
     let foot = Point2::new(5000.0, 0.0);
-    call(&mut r, "stair", r#"{"from":[5000,0],"to":[6000,0],"landing":180}"#);
+    call(&mut r, "stair", r#"{"from":[5000,0],"to":[6000,0],"turn":180}"#);
     // Beside it another one, whose landing is as high.
-    call(&mut r, "stair", r#"{"from":[5000,9000],"to":[6000,9000],"landing":90,"landing_step":8}"#);
+    call(&mut r, "stair", r#"{"from":[5000,9000],"to":[6000,9000],"turn":90,"turn_step":8}"#);
     let (was, square) = turned(&r, Point2::new(5000.0, 9000.0));
     let said = call(&mut r, "level", r#"{"name":"First","level":3150}"#);
     assert!(said.contains("Stair has 18 steps of 175 mm, 16 before"), "{said}");
@@ -231,6 +231,121 @@ fn a_landing_goes_along_when_a_level_moves() {
     assert!((treads[9].y - treads[8].y - 280.0).abs() < 1e-9 && (treads[9].x - treads[8].x).abs() < 1e-9, "{treads:?}");
 }
 
+/// The corners of each winder of the last stair at its top, from what they turn round.
+fn winders(r: &Rig) -> Vec<Vec<Point3>> {
+    let live: Vec<&Part> = r.pad.book().parts.iter().filter(|p| !p.meta.deleted).collect();
+    let from = live.iter().rposition(|p| p.def.name == "Stair").unwrap() + 1;
+    let ring = |(k, part): (usize, &&Part)| {
+        assert_eq!(
+            (part.def.name.clone(), part.def.about.role),
+            (format!("Stair winder {}", k + 1), Some(Role::Stair))
+        );
+        let (Body::Path(path), How::Depth(thick)) = (&outline(r, part).body, &part.def.how) else { panic!() };
+        let frame = part.def.places.first().unwrap().frame;
+        let top = |p: Point2| frame.to_world(p).unwrap() + Vec3::new(0.0, 0.0, *thick);
+        path.path
+            .curves()
+            .iter()
+            .map(|c| top(c.at(0.0)))
+            .map(|p| Point3::new(round(p.x), round(p.y), round(p.z)))
+            .collect()
+    };
+    live[from..].iter().enumerate().map(ring).collect()
+}
+
+/// The area of a ring as it lies in the plan.
+fn area(ring: &[Point3]) -> f64 {
+    let next = ring.iter().cycle().skip(1);
+    ring.iter().zip(next).map(|(a, b)| a.x * b.y - a.y * b.x).sum::<f64>().abs() / 2.0
+}
+
+#[test]
+fn winders_turn_round_the_corner_in_even_steps() {
+    let stand = |more: &str| {
+        let mut r = house();
+        let said = call(&mut r, "stair", &format!(r#"{{"from":[5000,0],"to":[6000,0],{more}}}"#));
+        (winders(&r), fronts_of(&r), said)
+    };
+    // Three round a quarter: from the side of the lower flight to that of the upper one, thirty degrees each.
+    let (all, treads, said) = stand(r#""turn":90,"winders":3"#);
+    assert!(said.contains("each 280 mm deep, steps 7 to 9 round the corner; the last one"), "{said}");
+    assert!(!said.contains("round the corner is"), "they walk well: {said}");
+    let at = |x: f64, y: f64, step: f64| Point3::new(round(6680.0 + x), round(y), 175.0 * step);
+    let third = 1000.0 / 3.0_f64.sqrt();
+    assert_eq!(all[0], [at(0.0, 500.0, 7.0), at(0.0, -500.0, 7.0), at(third, -500.0, 7.0)]);
+    let middle = [at(0.0, 500.0, 8.0), at(third, -500.0, 8.0), at(1000.0, -500.0, 8.0), at(1000.0, 500.0 - third, 8.0)];
+    assert_eq!(all[1], middle);
+    assert_eq!(all[2], [at(0.0, 500.0, 9.0), at(1000.0, 500.0 - third, 9.0), at(1000.0, 500.0, 9.0)]);
+    // On from the side of the corner, one rise higher.
+    assert_eq!((treads.len(), treads[5].z, treads[6]), (12, 1050.0, at(500.0, 500.0, 10.0)));
+    // Six round a half: what they fill is the whole of a landing's place, and they turn round the middle between the flights.
+    let (six, treads, said) = stand(r#""turn":180,"winders":6"#);
+    assert!(said.contains("steps 5 to 10 round the corner"), "{said}");
+    assert!((six.iter().map(|w| area(w)).sum::<f64>() - 2100.0 * 1000.0).abs() < 1e-3);
+    assert!(six.iter().all(|w| (w[0].x, w[0].y) == (6120.0, 550.0)), "{six:?}");
+    assert_eq!(treads[4], Point3::new(6120.0, 1100.0, 11.0 * 175.0));
+    // To the right it is the mirror of that.
+    for (left, right) in [
+        (r#""turn":90,"winders":2"#, r#""turn":-90,"winders":2"#),
+        (r#""turn":180,"winders":5"#, r#""turn":-180,"winders":5"#),
+    ] {
+        let ((a, b, _), (c, d, _)) = (stand(left), stand(right));
+        let mirror = |p: &Point3| Point3::new(p.x, 0.0 - p.y, p.z);
+        assert_eq!(a.iter().map(|w| w.iter().map(mirror).collect()).collect::<Vec<Vec<_>>>(), c);
+        assert_eq!(b.iter().map(mirror).collect::<Vec<_>>(), d);
+    }
+    // Too narrow to walk, or deeper than a step is taken.
+    let (.., said) = stand(r#""turn":90,"winders":5"#);
+    assert!(said.contains("a step round the corner is narrow, 157 mm where one walks: about 280 walks well"), "{said}");
+    let (.., said) = stand(r#""turn":180,"winders":4"#);
+    assert!(said.contains("a step round the corner is deep, 432 mm where one walks"), "{said}");
+}
+
+/// Where the middle of each tread's front stands, at its top.
+fn fronts_of(r: &Rig) -> Vec<Point3> {
+    let part = r.pad.book().parts.iter().rfind(|p| !p.meta.deleted && p.def.name == "Stair").unwrap();
+    let top = |f: &Frame| f.to_world(Point2::new(5000.0, 0.0)).unwrap() + Vec3::new(0.0, 0.0, 40.0);
+    let even = |p: Point3| Point3::new(round(p.x), round(p.y), round(p.z));
+    part.def.places.iter().map(|p| even(top(&p.frame))).collect()
+}
+
+#[test]
+fn by_hand_as_many_winders_as_walk_well_go_round() {
+    for (at, name, count) in
+        [([7400.0, 3000.0], "steps 7 to 9 round", 3), ([5000.0, -1500.0], "steps 5 to 10 round", 6)]
+    {
+        let mut r = house();
+        r.cmd(r#"{"do":"pick","tool":"stair"}"#);
+        (0..3).for_each(|_| r.cmd(r#"{"do":"cycle"}"#));
+        r.pick(Point2::new(5000.0, 0.0));
+        r.pick(Point2::new(6000.0, 0.0));
+        r.pick(Point2::new(at[0], at[1]));
+        assert_eq!(winders(&r).len(), count, "{name}");
+        r.cmd(r#"{"do":"undo"}"#);
+        assert!(r.pad.book().parts.iter().all(|p| p.meta.deleted), "one undo takes all");
+    }
+}
+
+#[test]
+fn winders_go_along_when_a_level_moves() {
+    let mut r = house();
+    call(&mut r, "stair", r#"{"from":[5000,0],"to":[6000,0],"turn":-180,"winders":6}"#);
+    let (was, below) = (winders(&r), fronts_of(&r));
+    let said = call(&mut r, "level", r#"{"name":"First","level":3150}"#);
+    assert!(said.contains("Stair has 18 steps of 175 mm, 16 before"), "{said}");
+    assert_eq!(winders(&r), was, "they stay the steps they are");
+    let now = fronts_of(&r);
+    assert_eq!((now.len(), &now[..9]), (11, &below[..9]));
+    assert_eq!(now[10], Point3::new(now[8].x - 2.0 * 280.0, now[8].y, 17.0 * 175.0));
+    // The foot goes up: every step is lower, the winders too, each as high over the last.
+    call(&mut r, "level", r#"{"name":"Ground","level":90}"#);
+    let mut tops: Vec<f64> = fronts_of(&r).iter().map(|p| p.z).chain(winders(&r).iter().map(|w| w[0].z)).collect();
+    ludwig_math::sorted::sort_by(&mut tops, f64::total_cmp);
+    assert_eq!(tops.len(), 16);
+    let rise = 3060.0 / 17.0;
+    assert!(tops.iter().zip(1..).all(|(z, k)| (z - 90.0 - rise * f64::from(k)).abs() < 1e-5), "{tops:?}");
+}
+
 #[test]
 fn what_walks_badly_is_told_and_what_makes_no_stair_is_refused() {
     let mut r = house();
@@ -250,11 +365,14 @@ fn what_walks_badly_is_told_and_what_makes_no_stair_is_refused() {
         (r#"{"from":[0,0],"to":[900,0],"degrees":0}"#, "less than half a turn"),
         (r#"{"from":[0,0],"to":[900,0],"rise":0.1}"#, "1,000 steps"),
         (r#"{"from":[0,0],"to":[900,0],"going":900000}"#, "leaves model space"),
-        (r#"{"from":[0,0],"to":[900,0],"landing":45}"#, "90 or 180 degrees"),
-        (r#"{"from":[0,0],"to":[900,0],"landing":90,"degrees":90}"#, "one of the two"),
-        (r#"{"from":[0,0],"to":[900,0],"landing":90,"landing_step":1}"#, "one step at least under it"),
-        (r#"{"from":[0,0],"to":[900,0],"landing":90,"landing_step":15}"#, "one step at least under it"),
-        (r#"{"from":[0,0],"to":[900,0],"landing_step":8}"#, "give `landing`"),
+        (r#"{"from":[0,0],"to":[900,0],"turn":45}"#, "90 or 180 degrees"),
+        (r#"{"from":[0,0],"to":[900,0],"turn":90,"degrees":90}"#, "one of the two"),
+        (r#"{"from":[0,0],"to":[900,0],"turn":90,"turn_step":1}"#, "one step at least lies under"),
+        (r#"{"from":[0,0],"to":[900,0],"turn":90,"turn_step":15}"#, "one step at least lies under"),
+        (r#"{"from":[0,0],"to":[900,0],"turn_step":8}"#, "give `turn`"),
+        (r#"{"from":[0,0],"to":[900,0],"winders":3}"#, "give `turn`"),
+        (r#"{"from":[0,0],"to":[900,0],"turn":90,"winders":1}"#, "two winders at least"),
+        (r#"{"from":[0,0],"to":[900,0],"turn":90,"winders":14}"#, "one step at least lies under"),
     ] {
         let said = r.pad.call("stair", &json::parse(args).unwrap(), vec![]).unwrap_err().to_string();
         assert!(said.contains(why), "{args}: {said}");

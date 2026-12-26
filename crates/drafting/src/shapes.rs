@@ -26,7 +26,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Makes one closed path of several: their sum, difference or overlap.",
+    "The sum, difference or overlap of closed paths.",
     Entry::tool(&ludwig::COMBINE, tool, Call::new(call, r#"{"items":["room","bay"],"how":"union"}"#)),
     &[
         fields::ITEMS,

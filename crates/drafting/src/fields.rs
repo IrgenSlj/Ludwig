@@ -141,7 +141,7 @@ pub(crate) const AT: Field = (
 );
 pub(crate) const GAP: Field = (
     "gap",
-    r#"{"type":"number","minimum":0,"description":"The widest gap in the region's edge that is closed by a straight piece, in the sheet's units. Left out, a region with a gap is refused, and the refusal says where.","for":{"stair":"How far apart its two flights lie where it comes back from a landing: 100 mm when left out."}}"#,
+    r#"{"type":"number","minimum":0,"description":"The widest gap in the region's edge that is closed by a straight piece, in the sheet's units. Left out, a region with a gap is refused, and the refusal says where.","for":{"stair":"How far apart its two flights lie where it comes back: 100 mm when left out."}}"#,
 );
 pub(crate) const ALONE: Field = (
     "alone",

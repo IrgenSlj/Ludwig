@@ -1,7 +1,9 @@
-//! Stair by picks and by call (OC15c): from one level up to another, straight, round a point, or in two flights with a landing.
-//! The height tells how many steps there are; the last one is the floor it leads to. Its treads are one part in many places, so
-//! a list counts them; a landing takes the place of one of them and is a part of its own. `levels/stairs.rs` lays them anew
+//! Stair by picks and by call (OC15c): from one level up to another, straight, round a point, or in two flights with a landing
+//! or winders between them (`corner.rs`). The height tells how many steps there are; the last one is the floor it leads to. Its treads are one part in many places, so
+//! a list counts them; a landing or a winder takes the place of one of them and is a part of its own. `levels/stairs.rs` lays them anew
 //! when a level moves.
+
+mod corner;
 
 use crate::Command;
 use crate::extrude::{IN_3D, NO_FIGURE, edit, figure, on_figure, part};
@@ -27,8 +29,10 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Status, Tool};
 
+use corner::{Corner, Laid, On, Steps as Between, Turn};
+
 pub(crate) const COMMAND: Command = Command::new(
-    "A stair: straight, round a point, or in two flights with a landing.",
+    "A stair: straight, round a point, or turning a corner.",
     Entry::tool(&ludwig::STAIR, tool, Call::new(call, r#"{"from":[0,0],"to":[1000,0],"storey":2800}"#)),
     &[
         fields::FROM,
@@ -49,12 +53,16 @@ pub(crate) const COMMAND: Command = Command::new(
         ),
         fields::DEGREES,
         (
-            "landing",
+            "turn",
             r#"{"type":"integer","enum":[90,-90,180,-180],"description":"Two flights with a landing between them: the upper one goes on turned so far, above zero to the left."}"#,
         ),
         (
-            "landing_step",
-            r#"{"type":"integer","minimum":2,"description":"Which step the landing is: the middle one when left out."}"#,
+            "winders",
+            r#"{"type":"integer","minimum":2,"description":"With turn: so many steps go round the corner in place of a landing. About 3 walk well round a quarter, 6 round a half, where it is 1000 wide."}"#,
+        ),
+        (
+            "turn_step",
+            r#"{"type":"integer","minimum":2,"description":"Which step the landing or the first winder is: the middle when left out."}"#,
         ),
         fields::GAP,
         fields::THICK,
@@ -78,8 +86,6 @@ const NOT_FLAT: &str = "a stair stands on a figure that lies flat, seen from abo
 const NUMBERS: &str = "a stair's numbers lie above zero, and it has 1,000 steps at most";
 const OUTSIDE: &str = "a stair leaves model space";
 const TURN: &str = "each step turns by less than half a turn, and by more than nothing";
-const NO_LANDING: &str =
-    "a landing takes the place of a step, with one step at least under it and one over it before the floor";
 
 /// How many steps of about `rise` climb so high; two at least, so that there is a tread.
 pub(crate) fn steps(high: f64, rise: f64) -> f64 {
@@ -92,42 +98,7 @@ enum Way {
     Straight,
     /// Round the first point, by so many degrees from its first step to the floor it leads to, where they are said.
     Round(Option<f64>),
-    Landed(Landed),
-}
-
-/// Two flights with a landing between them.
-#[derive(Clone, Copy)]
-struct Landed {
-    on: On,
-    /// Which step the landing is; the middle one where it is not said.
-    step: Option<f64>,
-    /// How far the two flights lie apart where the stair comes back, in mm.
-    gap: f64,
-}
-
-/// How the upper flight goes on.
-#[derive(Clone, Copy)]
-enum On {
-    Turned(Turn),
-    /// To the side this place lies on: back where it is beside the lower flight, a quarter turn where it lies farther on.
-    Towards(Point2),
-}
-
-/// A quarter or half a turn.
-#[derive(Clone, Copy)]
-struct Turn {
-    left: bool,
-    back: bool,
-}
-
-impl Turn {
-    fn degrees(self) -> f64 {
-        (if self.back { 180.0 } else { 90.0 }) * self.side()
-    }
-
-    fn side(self) -> f64 {
-        if self.left { 1.0 } else { -1.0 }
-    }
+    Turned(Corner),
 }
 
 /// What a stair is asked to be.
@@ -144,12 +115,19 @@ struct Wants {
 struct Treads {
     first: Path,
     lie: Vec<Carry>,
-    /// Which step is a landing, its outline and how it lies.
-    landing: Option<(u32, Path, Carry)>,
+    corner: Option<Turning>,
     rise: f64,
     going: f64,
     /// How far each turns from the one before, in degrees.
     turn: f64,
+}
+
+/// The steps between two flights: which one is the first, the outline of each and how it lies, and how deep winders are where
+/// one walks.
+struct Turning {
+    first: u32,
+    steps: Vec<(Path, Carry)>,
+    going: Option<f64>,
 }
 
 /// The treads from `foot`, over the figure's plane, up by `high`.
@@ -169,7 +147,7 @@ fn treads([base, target]: [Point2; 2], foot: f64, high: f64, wants: &Wants) -> R
     }
     let middle = (radius - wide / 2.0).max(radius / 2.0);
     let turn = match course {
-        Way::Straight | Way::Landed(_) => 0.0,
+        Way::Straight | Way::Turned(_) => 0.0,
         Way::Round(Some(all)) => all / last,
         Way::Round(None) => (going / middle).to_degrees(),
     };
@@ -180,93 +158,41 @@ fn treads([base, target]: [Point2; 2], foot: f64, high: f64, wants: &Wants) -> R
         let next = angle::rotate(way, angle::direction(turn).ok_or(TURN)?);
         (wedge(base, [way, next], [(radius - wide).max(0.0), radius], turn > 0.0), middle * turn.abs().to_radians())
     } else {
-        (block([base, base + way * going], way.perp(), [-wide / 2.0, wide / 2.0]), going)
+        let across = way.perp() * (wide / 2.0);
+        let far = base + way * going;
+        (corners([base - across, far - across, far + across, base + across]), going)
     };
-    let flights = match course {
-        Way::Landed(landed) => Some(landed.flights((base, way), wide, going, count)?),
+    let corner = match course {
+        Way::Turned(corner) => Some(corner.laid((base, way), wide, going, count)?),
         _ => None,
     };
     let at = |step: u32, motion: Motion| Carry { motion, rise: foot + rise * f64::from(step) - thick };
     let lie = |step: u32| {
         let on = f64::from(step - 1);
-        let motion = match (course, &flights) {
+        let motion = match (course, &corner) {
             (Way::Round(_), _) => Motion::turned(base, angle::direction(turn * on)?),
-            (_, Some(two)) if step > two.step => two.upper(f64::from(step - two.step - 1) * going)?,
+            (_, Some(corner)) if step >= corner.over() => corner.upper(f64::from(step - corner.over()) * going)?,
             _ => Motion::moved(way * (going * on)),
         };
         Some(at(step, motion))
     };
-    let landing = flights.as_ref().map(|two| two.step);
-    let steps = (1..count as u32).filter(|step| Some(*step) != landing);
-    let lie = steps.map(lie).collect::<Option<_>>().ok_or(TURN)?;
+    let turns = |step: &u32| corner.as_ref().is_some_and(|c| (c.first..c.over()).contains(step));
+    let lie = (1..count as u32).filter(|step| !turns(step)).map(lie).collect::<Option<_>>().ok_or(TURN)?;
     let path = |(from, spans): Ring| Path::new(from, &spans, TOL).map_err(|_| OUTSIDE);
-    let landing = match flights {
-        Some(two) => Some((two.step, path(two.outline)?, at(two.step, Motion::moved(Vec2::ZERO)))),
-        None => None,
+    let turning = |Laid { first, steps, going, .. }: Laid| {
+        let own = (first..).zip(steps).map(|(step, ring)| Ok((path(ring)?, at(step, Motion::moved(Vec2::ZERO)))));
+        Ok(Turning { first, going, steps: own.collect::<Result<_, &'static str>>()? })
     };
-    Ok(Treads { first: path(first)?, lie, landing, rise, going, turn })
-}
-
-/// Where the landing lies, and how the first tread of the lower flight comes to be the first of the upper one.
-struct Flights {
-    step: u32,
-    outline: Ring,
-    onto: (f64, f64, Vec2),
-    way: Vec2,
-}
-
-impl Landed {
-    /// `count` steps of `going`, from `base` along `way`.
-    fn flights(self, (base, way): (Point2, Vec2), wide: f64, going: f64, count: f64) -> Result<Flights, &'static str> {
-        let step = self.step.unwrap_or_else(|| (count / 2.0).floor());
-        if !(step >= 2.0 && step <= count - 2.0 && step.fract() == 0.0) {
-            return Err(NO_LANDING);
-        }
-        if !(self.gap.is_finite() && self.gap >= 0.0) {
-            return Err(NUMBERS);
-        }
-        // It is as long as the stair is wide.
-        let front = base + way * (going * (step - 1.0));
-        let turn = match self.on {
-            On::Turned(turn) => turn,
-            On::Towards(p) => Turn { left: way.cross(p - base) >= 0.0, back: way.dot(p - front) < 0.0 },
-        };
-        let (left, side, half) = (way.perp(), turn.side(), wide / 2.0);
-        let far = if turn.back { half + self.gap + wide } else { half };
-        let across = if turn.left { [-half, far] } else { [-far, half] };
-        let foot = if turn.back {
-            front + left * (side * (self.gap + wide))
-        } else {
-            front + way * half + left * (side * half)
-        };
-        let by = angle::direction(turn.degrees()).ok_or(TURN)?;
-        let (a, b, stays) = Motion::turned(base, by).as_similar().ok_or(TURN)?;
-        Ok(Flights {
-            step: step as u32,
-            outline: block([front, front + way * wide], left, across),
-            onto: (a, b, stays + (foot - base)),
-            way: angle::rotate(way, by),
-        })
-    }
-}
-
-impl Flights {
-    /// How the first tread lies `on` so far along the upper flight.
-    fn upper(&self, on: f64) -> Option<Motion> {
-        let (a, b, by) = self.onto;
-        Motion::similar(a, b, by + self.way * on).ok()
-    }
-}
-
-/// A rectangle from the one point to the other, reaching so far to their left at either side.
-fn block([near, far]: [Point2; 2], left: Vec2, [low, high]: [f64; 2]) -> Ring {
-    corners([near + left * low, far + left * low, far + left * high, near + left * high])
+    let corner = corner.map(turning).transpose()?;
+    Ok(Treads { first: path(first)?, lie, corner, rise, going, turn })
 }
 
 type Ring = (Point2, Vec<Span>);
 
-fn corners([a, b, c, d]: [Point2; 4]) -> Ring {
-    (a, [b, c, d, a].map(|to| Span::Line { to }).into())
+fn corners(all: impl IntoIterator<Item = Point2>) -> Ring {
+    let mut all = all.into_iter();
+    let from = all.next().unwrap_or(Point2::ORIGIN);
+    (from, all.chain([from]).map(|to| Span::Line { to }).collect())
 }
 
 /// The piece of a round stair between two directions, from its eye outwards; without an eye it comes to a point.
@@ -289,10 +215,14 @@ impl Treads {
         let whole = |n: f64| n.round() as i64;
         let (rise, going) = (whole(self.rise), whole(self.going));
         let floor = to.map_or("the floor".into(), |l| l.def.name.clone());
-        let landing = self.landing.as_ref().map_or(String::new(), |(step, ..)| format!(", step {step} a landing"));
-        let count = self.lie.len() + 1 + usize::from(self.landing.is_some());
+        let own = self.corner.as_ref().map_or(0, |c| c.steps.len());
+        let corner = self.corner.as_ref().map_or(String::new(), |c| match c.going {
+            None => format!(", step {} a landing", c.first),
+            Some(_) => format!(", steps {} to {} round the corner", c.first, c.first as usize + own - 1),
+        });
+        let count = self.lie.len() + 1 + own;
         let mut all =
-            vec![format!("{count} steps of {rise} mm, each {going} mm deep{landing}; the last one is {floor}")];
+            vec![format!("{count} steps of {rise} mm, each {going} mm deep{corner}; the last one is {floor}")];
         if !(EASY[0]..=EASY[1]).contains(&rise) {
             let how = if rise > EASY[1] { "high" } else { "low" };
             all.push(format!("a step of {rise} mm is {how}: {} to {} walk well", EASY[0], EASY[1]));
@@ -300,6 +230,17 @@ impl Treads {
         let walk = whole(2.0 * self.rise + self.going);
         if !(EVEN[0]..=EVEN[1]).contains(&walk) {
             all.push(format!("two steps up and one along are {walk} mm: about {WALK} walks well"));
+        }
+        if let Some(deep) = self.corner.as_ref().and_then(|c| c.going) {
+            let walk = whole(2.0 * self.rise + deep);
+            if !(EVEN[0]..=EVEN[1]).contains(&walk) {
+                let how = if walk < EVEN[0] { "narrow" } else { "deep" };
+                let well = WALK - whole(2.0 * self.rise);
+                all.push(format!(
+                    "a step round the corner is {how}, {} mm where one walks: about {well} walks well",
+                    whole(deep)
+                ));
+            }
         }
         let round = 360.0 / self.turn.abs();
         let over = whole(self.rise * round - thick);
@@ -356,15 +297,19 @@ fn made(
         Ok(edits)
     };
     let name = name.unwrap_or_else(|| "Stair".into());
-    let landing = laid.landing.map(|(_, outline, lie)| (outline, lie, format!("{name} landing")));
+    let corner = laid.corner.map_or(Vec::new(), |c| {
+        let called =
+            |k: usize| if c.going.is_none() { format!("{name} landing") } else { format!("{name} winder {k}") };
+        (1..).zip(c.steps).map(|(k, (outline, lie))| (outline, lie, called(k))).collect()
+    });
     let mut edits = stands(laid.first, &laid.lie, name)?;
-    if let Some((outline, lie, name)) = landing {
+    for (outline, lie, name) in corner {
         edits.extend(stands(outline, &[lie], name)?);
     }
     Ok((edits, told))
 }
 
-/// `{"from": ref, "to": ref}`: straight from the middle of its foot towards the other point, with `"landing"` turned half way up,
+/// `{"from": ref, "to": ref}`: straight from the middle of its foot towards the other point, with `"turn"` in two flights,
 /// or with `"degrees"` round the first point, its foot reaching out to the other. `"levels": [name, name]` or `"storey": mm` say how high
 /// it climbs.
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
@@ -378,19 +323,21 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if degrees.is_some() && going.is_some() {
             return Err(Error::new("round a point `degrees` tell how deep the steps are: leave out `going`"));
         }
-        let (landing, step, gap) = (f.opt::<f64>("landing")?, f.opt::<f64>("landing_step")?, f.opt::<f64>("gap")?);
-        let way = match (degrees, landing) {
-            (Some(_), Some(_)) => return Err(Error::new("give `degrees` or `landing`, one of the two")),
-            (_, None) if step.is_some() || gap.is_some() => {
-                return Err(Error::new("give `landing`: which way the stair goes on from it"));
+        let (turn, winders) = (f.opt::<f64>("turn")?, f.opt::<f64>("winders")?);
+        let (first, gap) = (f.opt::<f64>("turn_step")?, f.opt::<f64>("gap")?);
+        let way = match (degrees, turn) {
+            (Some(_), Some(_)) => return Err(Error::new("give `degrees` or `turn`, one of the two")),
+            (_, None) if [winders, first, gap].iter().any(Option::is_some) => {
+                return Err(Error::new("give `turn`: which way the stair goes on from its corner"));
             }
             (None, None) => Way::Straight,
             (Some(all), None) => Way::Round(Some(all)),
             (None, Some(turn)) if turn.abs() == 90.0 || turn.abs() == 180.0 => {
-                let turn = Turn { left: turn > 0.0, back: turn.abs() == 180.0 };
-                Way::Landed(Landed { on: On::Turned(turn), step, gap: gap.unwrap_or(GAP) })
+                let on = On::Turned(Turn { left: turn > 0.0, back: turn.abs() == 180.0 });
+                let steps = winders.map_or(Between::Landing, |n| Between::Winders(Some(n)));
+                Way::Turned(Corner { on, steps, first, gap: gap.unwrap_or(GAP) })
             }
-            _ => return Err(Error::new("a landing turns a stair by 90 or 180 degrees, to the right below zero")),
+            _ => return Err(Error::new("a stair turns by 90 or 180 degrees, to the right below zero")),
         };
         let wants =
             Wants { way, wide: f.or("wide", WIDE)?, rise: f.or("rise", RISE)?, going, thick: f.or("thick", THICK)? };
@@ -424,15 +371,16 @@ const GAP: f64 = 100.0;
 
 pub(crate) fn tool() -> Box<dyn Tool> {
     let numbers = [Some(WIDE), Some(RISE), None, Some(THICK)];
-    hand(Stair { from: None, to: None, way: 0, numbers, landing: [None, Some(GAP)], storey: Some(2800.0) })
+    hand(Stair { from: None, to: None, way: 0, numbers, corner: [None, Some(GAP), None], storey: Some(2800.0) })
 }
 
 /// The ways of the hand tool, by their number.
-const WAYS: [&str; 3] = ["Straight", "Round", "Landing"];
+const WAYS: [&str; 4] = ["Straight", "Round", "Landing", "Winders"];
 const ROUND: usize = 1;
 const LANDING: usize = 2;
+const WINDERS: usize = 3;
 
-/// Where it starts, then which way it goes, and with a landing where it goes on; or the middle it goes round, then where its first
+/// Where it starts, then which way it goes, and with a corner where it goes on; or the middle it goes round, then where its first
 /// step reaches.
 struct Stair {
     from: Option<Point2>,
@@ -441,21 +389,22 @@ struct Stair {
     way: usize,
     /// How wide, how high about a step is, how deep one is or how far round it all goes, and how thick.
     numbers: [Option<f64>; 4],
-    /// Which step is the landing, and how far apart two flights lie.
-    landing: [Option<f64>; 2],
+    /// Which step its corner starts with, how far apart two flights lie, and how many winders there are.
+    corner: [Option<f64>; 3],
     /// How high it climbs where no level lies over it.
     storey: Option<f64>,
 }
 
 impl Stair {
-    /// `on` is where it goes on from its landing.
+    /// `on` is where it goes on from its corner.
     fn wants(&self, on: Point2) -> Option<Wants> {
         let [wide, rise, third, thick] = self.numbers;
         let (way, going) = match self.way {
             ROUND => (Way::Round(third), None),
-            LANDING => {
-                let [step, gap] = self.landing;
-                (Way::Landed(Landed { on: On::Towards(on), step, gap: gap? }), third)
+            LANDING | WINDERS => {
+                let [first, gap, winders] = self.corner;
+                let steps = if self.way == LANDING { Between::Landing } else { Between::Winders(winders) };
+                (Way::Turned(Corner { on: On::Towards(on), steps, first, gap: gap? }), third)
             }
             _ => (Way::Straight, third),
         };
@@ -476,12 +425,12 @@ impl Stair {
         let laid = treads(ends, 0.0, high, &self.wants(on).ok_or(NUMBERS)?)?;
         let sides = |path: &Path| path.curves().iter().map(|c| [c.at(0.0), c.at(1.0)]).collect::<Vec<_>>();
         let tread = sides(&laid.first);
-        let landing = laid.landing.iter().flat_map(|(_, outline, _)| sides(outline));
+        let corner = laid.corner.iter().flat_map(|c| &c.steps).flat_map(|(outline, _)| sides(outline));
         Ok(laid
             .lie
             .iter()
             .flat_map(|by| tread.iter().map(|side| side.map(|p| by.motion.point(p))))
-            .chain(landing)
+            .chain(corner)
             .collect())
     }
 }
@@ -501,7 +450,7 @@ impl Steps for Stair {
             let segs = self.drawn([from, to], at, cx).unwrap_or_else(|_| vec![[from, at]]);
             return shown(mark, [Drawn { geom: Geom::Lines { segs, width: cx.units_per_px }, colour: GUIDE }]);
         }
-        if self.way == LANDING && self.to.is_none() {
+        if self.way >= LANDING && self.to.is_none() {
             if from.distance(to) <= TOL.mm() {
                 return Outcome::refusal(NO_WAY);
             }
@@ -527,12 +476,14 @@ impl Steps for Stair {
                 let typed: Vec<Option<f64>> = json::from_str(text).unwrap_or_default();
                 let at = |k: usize| typed.get(k).copied().flatten();
                 self.numbers = [0, 1, 2, 3].map(at);
-                let more = if self.way == LANDING {
-                    self.landing = [at(4), at(5)];
-                    6
-                } else {
-                    4
+                let more = match self.way {
+                    LANDING => 6,
+                    WINDERS => 7,
+                    _ => 4,
                 };
+                if more > 4 {
+                    self.corner = [at(4), at(5), if more > 6 { at(6) } else { self.corner[2] }];
+                }
                 self.storey = at(more).or(self.storey);
             }
             Act::Cycle => {
@@ -570,7 +521,7 @@ impl Steps for Stair {
     fn talk(&self, at: &Where) -> Talk {
         let wants = match (on_figure(at), self.from.is_some(), self.way) {
             (false, ..) => NO_FIGURE,
-            _ if self.to.is_some() => "Pick where it goes on from its landing: to a side, or back · Esc cancels",
+            _ if self.to.is_some() => "Pick where it goes on from its corner: to a side, or back · Esc cancels",
             (_, false, ROUND) => "Pick the middle it goes round, then where its first step reaches",
             (_, true, ROUND) => "Pick where its first step reaches · Esc cancels",
             (_, false, _) => "Pick the middle of its foot, then which way it goes",
@@ -588,19 +539,20 @@ impl Steps for Stair {
             talk.number(&["going"], "Going", Number::length(third))
         };
         let talk = talk.number(&["thick"], "Thickness", Number::length(thick));
-        let talk = if self.way == LANDING {
-            let [step, gap] = self.landing;
-            talk.number(&["landing_step"], "At step", Number::count(step, 2)).number(
-                &["gap"],
-                "Gap",
-                Number::length(gap),
-            )
+        let [first, gap, winders] = self.corner;
+        let talk = if self.way >= LANDING {
+            talk.number(&["turn_step"], "At step", Number::count(first, 2)).number(&["gap"], "Gap", Number::length(gap))
+        } else {
+            talk
+        };
+        let talk = if self.way == WINDERS {
+            talk.number(&["winders"], "Steps round", Number::count(winders, 2))
         } else {
             talk
         };
         let frame = at.book.sheet(at.sheet).map(|s| &s.head.anchor);
         let over = matches!(frame, Some(Anchor::View { frame, .. }) if plane(frame).is_ok_and(|z| next(at.book, z)[1].is_some()));
         let talk = if over { talk } else { talk.number(&["storey"], "Height", Number::length(self.storey)) };
-        talk.way(&["landing"], "Way", self.way, &WAYS)
+        talk.way(&["turn"], "Way", self.way, &WAYS)
     }
 }

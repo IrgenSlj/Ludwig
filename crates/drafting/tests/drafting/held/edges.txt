@@ -102,9 +102,10 @@ delete_solid 0: 49a0a 49a0a f37c6 f37c6 37efd ea375 323b0 ce3ff 97653 d0c65 d0c6
 grid 0: 9efb1 1f597 f905e ae8f1 3fff6 b2f09 4d602 3b2f7 384ec 78d6e aeb95
 grid 1: d1498 e8ba3 ff5c2 c5fbe 9b7cb 45279 cc749 c0ab9 7b937 bf30b aeb95
 restore 0: 3c73e 0e6ee d378b 2df85 d378b d378b e71db f242b f242b 6e188 d48b7
-stair 0: 000dc c61f4 6c08e a09be c6260 6184c 9c776 621dd 126a0 c438d c438d
-stair 1: 4f267 0a74d ce46a 416bb 4f2b7 cd970 8d26b af5e5 5e28a eaaac eaaac
-stair 2: 8a09a 963aa 452ba b5a96 2ccea c41d6 078df 1a335 e5e1a 1235f 1235f
+stair 0: ab0c7 23dc4 2d1a3 81328 68590 e9877 d8a00 36a07 17410 c438d c438d
+stair 1: 7f7eb 9e858 15027 bf1fa 9dccd 23ef6 5fbe5 9586f cfcfb eaaac eaaac
+stair 2: 8b2ab 3dc9c dd274 36c04 de414 8825f 3c9b7 dc8cb 1feb8 1235f 1235f
+stair 3: e6d89 a4f6a 00d9e 5062f 72bbb 9370d 4999e a013c 8d3a3 6a87d 6a87d
 sweep 0: ebabb ebabb c3dcf c3dcf 088b8 fd3b4 055ac 8fde6 60c08 09bff 09bff
 sweep 1: 9aa48 9aa48 ed686 ed686 2d279 c523d 3ca8b 286b8 d6f9e 09bff 09bff
 free 0: e343d 8329a ba00e 8329a f4ff2 1d93e b928c 0a8e8 b5e9e b928c b928c

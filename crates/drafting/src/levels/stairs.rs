@@ -1,6 +1,6 @@
 //! A stair goes along with the two levels it joins (OC15c): the new height tells its steps again. It is known by what it is, a
-//! part of that role whose treads climb evenly from its level to another one, so nothing about it is kept besides. Where one
-//! step is missing, a landing stands for it: another part of that role, as high as that step and beside the treads next to it.
+//! part of that role whose treads climb evenly from its level to another one, so nothing about it is kept besides. Where steps
+//! are missing, a landing or winders stand for them: other parts of that role, each as high as its step and beside the one before.
 
 use super::leads::{Rise, lies};
 use crate::combine::live;
@@ -21,8 +21,9 @@ pub(super) struct Climb<'a> {
     foot: f64,
     rise: f64,
     by: [f64; 2],
-    /// Which step is a landing, and the part that is it.
-    landing: Option<(usize, &'a Part)>,
+    /// The steps of its corner, a part each, in order; the number of the first.
+    corner: Vec<&'a Part>,
+    first: usize,
 }
 
 /// A part of a stair: where it stands on a level and how thick it is.
@@ -35,15 +36,14 @@ fn whole<'a>(cx: &Cx<'a>, part: &Part) -> Option<(&'a Level, f64)> {
     Some((cx.book.level_of(part, part.def.places.first())?, thick))
 }
 
-/// The part that stands on `level` for a step whose top is at `top`, between the treads before it and after it.
-fn landing<'a>(cx: &Cx<'a>, level: &Level, top: f64, (part, between): (&Part, [&PartPlace; 2])) -> Option<&'a Part> {
+/// The part that stands on `level` for a step whose top is at `top`, beside all of `near`.
+fn own<'a>(cx: &Cx<'a>, level: &Level, top: f64, near: &[(&Part, &PartPlace)]) -> Option<&'a Part> {
     live(cx).find(|other| {
-        let Some((own, thick)) = whole(cx, other) else { return false };
+        let Some((on, thick)) = whole(cx, other) else { return false };
         let mut places = other.def.places.iter();
         let (Some(place), None) = (places.next(), places.next()) else { return false };
         let high = height(&place.frame).is_some_and(|h| (h + thick - top).abs() <= TOL.mm());
-        high && own.id() == level.id()
-            && between.iter().all(|p| touch(cx.book, (other, place), (part, p)) == Some(true))
+        high && on.id() == level.id() && near.iter().all(|step| touch(cx.book, (other, place), *step) == Some(true))
     })
 }
 
@@ -64,75 +64,81 @@ impl<'a> Climb<'a> {
         if step <= TOL.mm() {
             return None;
         }
-        let (mut number, mut stands) = (1, None);
+        let (mut number, mut corner, mut first) = (1, Vec::new(), 0);
         for place in places {
             let top = height(&place.frame)? + thick;
-            let at = |n: usize| (foot + step * n as f64 - top).abs() <= TOL.mm();
-            number += 1;
-            if stands.is_none() && at(number + 1) {
-                stands = Some((number, landing(cx, from, top - step, (part, [before, place]))?));
-                number += 1;
-            }
-            if !at(number) {
+            let at = |n: usize| foot + step * n as f64;
+            let next = ((top - foot) / step).round() as usize;
+            let bare = next > number + 1;
+            if next <= number || (at(next) - top).abs() > TOL.mm() || (bare && !corner.is_empty()) {
                 return None;
             }
-            before = place;
+            if bare {
+                first = number + 1;
+                let mut last = (part, before);
+                for k in first..next {
+                    let near = [last, (part, place)];
+                    let near = if k + 1 == next { &near[..] } else { &near[..1] };
+                    let found = own(cx, from, at(k), near)?;
+                    last = (found, found.def.places.first()?);
+                    corner.push(found);
+                }
+            }
+            (number, before) = (next, place);
         }
         let over = foot + step * (number + 1) as f64;
         let to = cx.book.live_levels().find(|l| (l.def.height - over).abs() <= TOL.mm())?;
-        Some(Self { foot, rise: step, by: [rise.by(from), rise.by(to)], landing: stands })
+        Some(Self { foot, rise: step, by: [rise.by(from), rise.by(to)], corner, first })
     }
 
-    /// The landing of it, a part of its own.
-    pub(super) fn landing(&self) -> Option<&'a Part> {
-        self.landing.map(|(_, part)| part)
+    /// Its landing or its winders, parts of their own.
+    pub(super) fn corner(&self) -> &[&'a Part] {
+        &self.corner
     }
 
     pub(super) fn goes(&self) -> bool {
         self.by != [0.0; 2]
     }
 
-    /// Its treads between the levels where they go, and its landing: as many steps as climb like those it has. New ones go on at the
-    /// top as the last ones do, and what is too many goes from there; the landing stays the step it is, with a tread over it.
-    pub(super) fn laid(&self, part: &Part, notes: &mut Vec<String>) -> Result<(Places, Option<Places>), Fault> {
+    /// Its treads between the levels where they go, and the steps of its corner: as many as climb like those it has. New ones go on
+    /// at the top as the last ones do, and what is too many goes from there; the corner stays the steps it is, with a tread over it.
+    pub(super) fn laid(&self, part: &Part, notes: &mut Vec<String>) -> Result<(Places, Vec<Places>), Fault> {
         let mut places = part.def.places.clone();
-        let stands = self.landing.map(|(number, _)| number);
-        let own = usize::from(stands.is_some()) + 1;
-        let was = places.len() + own;
+        let corner = self.first..self.first + self.corner.len();
+        let more = corner.len() + 1;
+        let was = places.len() + more;
         let foot = self.foot + self.by[0];
         let high = self.rise * was as f64 + self.by[1] - self.by[0];
-        let pair = pair(&part.def.places, stands);
+        let pair = pair(&part.def.places, self.first.saturating_sub(1));
         // One tread alone does not say where a second would lie.
-        let count = pair.map_or(was, |_| (steps(high, self.rise) as usize).max(stands.map_or(0, |n| n + 2)));
+        let count = pair.map_or(was, |_| (steps(high, self.rise) as usize).max(corner.end + 1));
         let rise = high / count as f64;
-        while places.len() + own > count {
+        while places.len() + more > count {
             let last = places.iter().last().map(|p| p.id).ok_or(Fault::Outside)?;
             places.take(last);
         }
-        while places.len() + own < count {
+        while places.len() + more < count {
             let (last, [before, after]) = places.iter().last().zip(pair).ok_or(Fault::Outside)?;
             let (id, frame) = (last.id, along(after, before, &last.frame).ok_or(Fault::Outside)?);
             places.again(id, frame).ok_or(Fault::Outside)?;
         }
-        let treads = (1..count).filter(|n| Some(*n) != stands);
-        let numbers: Vec<_> = places.iter().map(|p| p.id).zip(treads).collect();
         let up = |number: usize| foot + rise * number as f64;
-        let number = |id| numbers.iter().find(|(i, _)| *i == id).map(|(_, number)| *number);
-        let landing = match self.landing {
-            Some((step, landing)) => Some(raised(landing, &landing.def.places, |_| Some(up(step)))?),
-            None => None,
-        };
+        let tops: Vec<_> =
+            places.iter().map(|p| p.id).zip((1..count).filter(|n| !corner.contains(n)).map(up)).collect();
+        let top = |id| tops.iter().find(|(i, _)| *i == id).map(|(_, top)| *top);
+        let turned =
+            self.corner.iter().zip(corner.clone()).map(|(own, k)| raised(own, &own.def.places, |_| Some(up(k))));
+        let turned = turned.collect::<Result<_, _>>()?;
         let mm = |n: f64| n.round() as i64;
         let before = if count == was { String::new() } else { format!(", {was} before") };
         notes.push(format!("{} has {count} steps of {} mm{before}", part.def.name, mm(rise)));
-        Ok((raised(part, &places, |id| number(id).map(up))?, landing))
+        Ok((raised(part, &places, top)?, turned))
     }
 }
 
-/// Two treads of one flight, the one after the other: the last two, or where the upper flight has but one, two of the lower.
-fn pair(places: &Places, landing: Option<usize>) -> Option<[&Frame; 2]> {
+/// Two treads of one flight, the one after the other: the last two, or where only one lies over the `lower` ones, two of those.
+fn pair(places: &Places, lower: usize) -> Option<[&Frame; 2]> {
     let all: Vec<&Frame> = places.iter().map(|p| &p.frame).collect();
-    let lower = landing.map_or(0, |number| number - 1);
     let flight = if all.len() >= lower + 2 { &all[lower..] } else { &all[..lower] };
     flight.last_chunk().copied()
 }

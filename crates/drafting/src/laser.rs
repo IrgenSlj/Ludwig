@@ -24,7 +24,7 @@ use crate::paper::shape;
 use crate::refs::{self, Ref, TOL};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Says how a laser works a line, label or area: cut, score or engrave.",
+    "Says how a laser cuts, scores or engraves a line, label or area.",
     Entry::tool(&ludwig::LASER, tool, Call::new(call, r#"{"refs":[[0,0],[1000,600],[2500,0]],"job":"score"}"#))
         .controls(&[Control::Size]),
     &[
