@@ -29,7 +29,7 @@ const ASK = [
 
 /** What the window says for itself. */
 const NONE = '<b>No model is chosen.</b>Choose what may answer. Nothing leaves this computer with a local model.';
-const ALONE = 'This page cannot reach a model on this computer. The program can: open the drawing with ludwig draft open.';
+const ALONE = 'A model on this computer answers when Ludwig.app opens the drawing: save it as a file, then double-click that.';
 const UNREAD = 'This Ludwig cannot read the talks in this file. They stay in it; what is said now is not kept.';
 /** How the program that opened this page stands. */
 const LINK = {
