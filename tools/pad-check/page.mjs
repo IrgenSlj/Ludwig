@@ -38,10 +38,19 @@ export async function served(host = () => false) {
 
 /** Runs `f` in the page, with the values it is given. */
 export const on = (tab, f, ...args) => tab.run(`(${f})(...${JSON.stringify(args)})`);
-/** The page has started: until then `window.pad` is the canvas of that name. */
+/** The page has started: until then `window.pad` is the canvas of that name. One that never does says how far it came, before the
+ * browser's own patience of a minute ends (it hung twice without a word, 2026-12-26). */
 export const ready = (tab) =>
   on(tab, async () => {
-    while (!window.pad?.send) await new Promise((r) => setTimeout(r, 20));
+    const start = performance.now();
+    while (!window.pad?.send) {
+      if (performance.now() - start > 50_000) {
+        const files = performance.getEntriesByType('resource').map((e) => `${e.name.split('/').pop()} ${Math.round(e.responseEnd)}`);
+        const bases = (await Promise.race([indexedDB.databases(), new Promise((r) => setTimeout(r, 2000))]))?.length;
+        throw new Error(`the page did not start: ${document.readyState}, ${document.visibilityState}, databases ${bases}, files ${files}`);
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
     window.pad.chrome.file.close(); // it stands open where nothing is drawn yet
   });
 /** Exports what is open as `format`, by the keys of the file window, and closes it; `beam` is typed first. */
