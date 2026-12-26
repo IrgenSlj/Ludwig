@@ -88,6 +88,10 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     window. The AI window says it in words, with Yes, No and a field for a word back. A yes saves it at once as one
     undo; the call waits up to 40 s for that, then says `not_answered`, and is made again to wait on. A no is `declined` with the
     person's words. A change of the drawing takes the proposal away (`stale`). One whose checks failed has no Yes.
+  - *Back to before this* (N3.8e, `sketchbook/src/pad/back.rs`). A step of the program that is drawn has a key at its line in the talk.
+    It asks, whichever of the three keys below is pressed: what would go is faded, and the question says how many steps go and how
+    many of them are the person's. "Go back" takes them back as one step more, so one undo brings all of them again. It lasts as
+    long as undo does: until the file is closed (N3.8a). A program cannot say yes to it.
   - *Three keys* (N3.8b, V204), under MCP and Local model alike, say which steps wait: **Ask each time**, **Ask when it
     matters** (what deletes, makes a figure, changes a sheet the person did not open, or touches more than one storey or more
     than 20 things) and **Never ask** (only a deletion, until undo

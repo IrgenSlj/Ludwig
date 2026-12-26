@@ -13,11 +13,11 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: DS8, then DS5, DS11, DS9b (owner, 2026-12-25: the design's missing parts first); then OC15c2 (B2) and OC15e.** Then the order A, B, C
+- **Next step: DS5, then DS11, DS9b (DS8 is built; owner, 2026-12-25: the design's missing parts first); then OC15c2 (B2) and OC15e.** Then the order A, B, C
   since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
-Finished steps and their receipts are in git (this file at `e2af387`; T1 to T10, DS1 to DS4, DS6, G6b to G10, LC2 to LC10 and OC15b to d at `b5af8c59`), the ledger and [PLANE](docs/PLANE.md#reviews).
+Finished steps and their receipts are in git (this file at `e2af387`; T1 to T10, DS1 to DS4, DS6, DS8, G6b to G10, LC2 to LC10 and OC15b to d at `b5af8c59`), the ledger and [PLANE](docs/PLANE.md#reviews).
 
 ## Now and next
 
@@ -45,7 +45,6 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
 | DS5 | Properties, the grid's window and Choose by (V249): rows and lists, equal steps of the grid in one row, `7x7200`, the kept steps as a stair. T8's and T9's keys go in here | The eight points of each page hold; what a page leaves open is asked first |
 | DS7 | Layers and systems (V237, V250). After the talk about G11 | As the pictures; one press shows one layer alone |
-| DS8 | The AI window: the chat, and what is asked before something is done | As the pictures; Yes and No within reach of a thumb |
 | DS11 | Marks and pointers in 3D while something is moved, and one order of a command's steps (V219) | As the pictures, by mouse and by finger |
 | DS9b | In the file window a project gets another name in place, and is removed after a window says what would be lost (V257) | By mouse, keyboard and finger; the open one too; a removed one is gone after a reload |
 | DS12 | Later, when the owner says so (V260). Settings as the cockpit (V259), an almost full-screen window opened from the file key's window: one table of settings, as there is one of commands; the window, its search, the command line and agents read it. a: the table. b: the window made from it, with Reset and what was changed. c: all commands with their short names, sets for hands used to older programs (the common 2D program's first), one's own. d: what goes on now: saving, 3D, checks, agents. e: profiles. An agent may change all of it but its own limits, keys and models | a: a test finds no kept value without a row or its reason. b: no row by hand. c: a taken name is refused with what has it. d: each fault shows with its way out |
@@ -153,7 +152,7 @@ None is open.
 | N3.8b | With Never ask a deletion runs too, once N3.8a is there (V204; V146 changes for this key alone). The three keys are built | A deletion under Never ask is taken back after the file was closed; every step keeps Undo and a field for a word |
 | N3.8c | The record: each request in the person's words, each step with one line from whoever draws it, and Ludwig's own: when, where, what changed | An agent over MCP gives its line with `propose`; a hundred requests take under 8,000 tokens to read whole |
 | N3.8d | The chat: tabs for open talks, one list with search for all, follows only at its end: built, kept in the project's file as `talks.json`. Next: what is typed there reaches an outside agent with the answer to its next call | A talk of a day scrolls without a stop, and is there after closing; Share and Export leave it out unless ticked |
-| N3.8e | "Back to before this" shows first what would go; "Undo only this" where nothing of it was changed since | Both by hand and by call; the talk is never cut |
+| N3.8e | "Back to before this" shows first what would go: built, by hand. Next: the same by call, and "Undo only this" where nothing of it was changed since | Both by hand and by call; the talk is never cut |
 | N3.8f | Finding: one ranked search over pieces of three letters, for the person and for a model | Ten questions about a hundred requests: nine right, each under 1,500 tokens |
 | N3.8g | What holds for this project: up to 20 lines, given to every agent at the start: built, the person writes them. Next: an agent proposes one | An agent adds a line only with the person's yes |
 | N3.8h | The Local model page helps a person set up (V206): where no model server answers it says step by step what to install and start, and proposes models by this computer's memory out of those we tested. Where one answers, as at the owner's, it is there to talk to at once | Tried on a computer without one; each model it names has a saved result on Ludwig's own tasks, and fits the memory |

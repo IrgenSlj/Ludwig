@@ -79,7 +79,7 @@ export class Agent {
     this.permits = h('div', { class: 'ask' });
     this.who = h('div', { class: 'who' });
     this.note = h('p', { class: 'note', role: 'status' });
-    this.view = new TalkView(this.talks, () => this.turned());
+    this.view = new TalkView(this.talks, () => this.turned(), (proposal) => this.send({ do: 'answer', proposal, yes: false, words: '' }));
     const { view } = this;
     this.works = h('p', { class: 'waits', hidden: '' }, 'Working …');
     this.box = h('div', { class: 'proposal', role: 'group', 'aria-label': 'Proposal', hidden: '' });
@@ -245,13 +245,16 @@ export class Agent {
     this.note.hidden = !this.note.textContent;
   }
 
-  /** Each step that ended is a line of the talk it came from. */
+  /** Each step that ended is a line of the talk it came from; of the person's own ways back only those that were gone. */
   steps(all) {
-    for (const { proposal, stand, words, summary } of all) {
+    for (const { proposal, stand, words, summary, yours } of all) {
       if (stand === 'open' || this.ended.has(proposal)) continue;
       this.ended.add(proposal);
-      this.view.add(this.chat?.talk ?? this.talks.on, { who: 'step', stand, ...(words && { words }), text: plain(summary) });
+      if (yours && stand !== 'saved') continue;
+      this.view.add(this.chat?.talk ?? this.talks.on, { who: 'step', stand, ...(words && { words }), text: plain(summary) }, proposal);
     }
+    // One question at a time.
+    this.view.backs(all.at(-1)?.stand === 'open' ? [] : all.filter((s) => s.back).map((s) => s.proposal));
   }
 
   /** The proposal that waits, in the talk and as a short question in the folded line. */
@@ -260,12 +263,12 @@ export class Agent {
     this.question.replaceChildren();
     if (!open) return this.box.replaceChildren();
     const [what, more] = parted(plain(open.summary));
-    const said = h('p', { class: 'asks', role: 'status' }, `<b>${ai.waits ? 'Proposal' : 'Working …'}: ${esc(what)}</b>${esc(more)}`);
+    const said = h('p', { class: 'asks', role: 'status' }, `<b>${open.yours ? '' : ai.waits ? 'Proposal: ' : 'Working …: '}${esc(what)}</b>${esc(more)}`);
     // It waits for nobody: its program saves it next.
     if (!ai.waits) return this.box.replaceChildren(said);
     const row = h('div', { class: 'row' });
     const change = h('button', { type: 'button', class: 'change does', onclick: () => this.change(!this.changing) }, word('Change it'));
-    row.append(...this.answers(open), change);
+    row.append(...this.answers(open), ...(open.yours ? [] : [change]));
     // It may be on a sheet that is not open: the person can go there to look, which is no yes.
     if (open.on !== sheet) {
       const go = () => (open.on === ai.away ? this.along() : this.send({ do: 'select', sheet: open.on }));
@@ -275,9 +278,9 @@ export class Agent {
     this.question.append(h('span', { class: 'f-about', title: open.summary }, `${esc(what.split(' on ')[0])}?`), ...this.answers(open));
   }
 
-  /** Yes and No. One whose checks failed cannot be saved. */
-  answers({ proposal, ok }) {
-    const key = (yes) => h('button', { type: 'button', class: yes ? 'yes' : 'no does', onclick: () => this.send({ do: 'answer', proposal, yes, words: '' }) }, word(yes ? 'Yes' : 'No'));
+  /** Yes and No, of a way back in its own words. One whose checks failed cannot be saved. */
+  answers({ proposal, ok, yours }) {
+    const key = (yes) => h('button', { type: 'button', class: yes ? 'yes' : 'no does', onclick: () => this.send({ do: 'answer', proposal, yes, words: '' }) }, word(yours ? (yes ? 'Go back' : 'Leave it') : yes ? 'Yes' : 'No'));
     return ok ? [key(true), key(false)] : [key(false)];
   }
 
@@ -293,8 +296,11 @@ export class Agent {
     const { waits, tab, chat, field } = this;
     const talks = tab === 'local' && chat?.models?.length > 0;
     const text = field.value.trim();
-    field.disabled = !waits && !talks;
+    // To go back or not is a yes or a no: there is nobody to tell more.
+    const back = waits && this.open?.yours;
+    field.disabled = back || (!waits && !talks);
     field.placeholder = this.changing ? 'What should change?'
+      : back ? 'Go back, or leave it?'
       : waits || talks ? 'Ask or tell'
       : tab === 'none' ? 'Choose a model first' : tab === 'mcp' ? 'Ask in the program itself' : 'No model yet';
     for (const yes of this.frame.el.querySelectorAll('.yes')) yes.disabled = this.changing;

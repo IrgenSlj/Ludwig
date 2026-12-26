@@ -37,6 +37,7 @@ macro_rules! cx {
 
 mod agent;
 mod answer;
+mod back;
 mod been;
 mod by_layer;
 mod call;
@@ -298,6 +299,8 @@ pub struct Pad {
     committed: Vec<(String, u64)>,
     /// How many of the last steps, one after another, were a program's: those it may take back.
     own_steps: usize,
+    /// Which of the steps are a program's, and which took others back.
+    marks: Vec<back::Mark>,
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
     along: agent::Along,
@@ -393,6 +396,7 @@ impl Pad {
             proposal_sequence: 0,
             committed: Vec::new(),
             own_steps: 0,
+            marks: Vec::new(),
             said: Vec::new(),
             along: agent::Along::default(),
             ai: AiKept::default(),
@@ -795,6 +799,7 @@ impl Pad {
         let stamp = self.stamp();
         if catalogue::LUDWIG {
             edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
+            self.marks_end();
         }
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {

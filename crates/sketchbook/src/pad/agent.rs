@@ -4,6 +4,7 @@
 
 use super::{Pad, PadError, ProposalRefusal};
 use crate::scene::Suggested;
+use crate::tool::catalogue::LUDWIG;
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, History, Stamp};
 use ludwig_book::ground;
@@ -48,12 +49,19 @@ pub struct Said {
     pub words: String,
     /// The sheet it is on.
     pub on: SheetId,
+    /// The person asked for it themselves ([`Pad::ask_back`]).
+    pub yours: bool,
+    /// All can go back to before it.
+    pub back: bool,
 }
 
 impl ToJson for Said {
     fn write(&self, out: &mut Out) {
-        out.obj()
-            .field("proposal", &self.proposal)
+        let mut o = out.obj();
+        if LUDWIG {
+            o.field_if(self.yours, "yours", &true).field_if(self.back, "back", &true);
+        }
+        o.field("proposal", &self.proposal)
             .field("summary", &self.summary)
             .field("ok", &self.ok)
             .field("stand", &self.stand)
@@ -172,7 +180,7 @@ impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
         let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
         let ask = self.asks_for();
-        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes);
+        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes || LUDWIG && s.yours);
         let along = self.along.from.is_some();
         AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views: self.along.views }
     }
@@ -292,16 +300,22 @@ impl Pad {
             stand: Stand::Open,
             words: String::new(),
             on,
+            yours: false,
+            back: false,
         };
-        if self.said.len() == LISTED {
-            self.said.remove(0);
-        }
-        self.said.push(said);
+        self.list(said);
         // It comes to the person once; shut by them, the window stays so and its key says that something waits.
         self.ai.open |= !self.ai_shut && (self.asks_for() != Ask::Never || deletes);
         if self.ai.tab != Some(Tab::Local) {
             self.ai.tab = Some(Tab::Mcp);
         }
+    }
+
+    pub(super) fn list(&mut self, said: Said) {
+        if self.said.len() == LISTED {
+            self.said.remove(0);
+        }
+        self.said.push(said);
         self.changed.chrome = true;
     }
 
@@ -318,12 +332,20 @@ impl Pad {
             Stand::Open if open != Some(&s.proposal) => Stand::Gone,
             stand => stand,
         };
-        self.said.iter().map(|s| Said { stand: stands(s), ..s.clone() }).collect()
+        let mut said = self.said.clone();
+        for s in &mut said {
+            (s.stand, s.back) = (stands(s), self.step_of(&s.proposal).is_some());
+        }
+        said
     }
 
-    /// The person's yes or no to the proposal `id`. A yes commits it here, so the program finds it done.
+    /// The person's yes or no to the proposal `id`. A yes commits it here, so the program finds it done. A no to one that is
+    /// drawn already asks them whether all goes back to before it.
     pub(super) fn answer_proposal(&mut self, id: &str, yes: bool, words: &str) -> Result<(), PadError> {
         if self.waiting().is_none_or(|s| s.proposal != id) {
+            if let Some(to) = self.step_of(id).filter(|_| !yes && self.waiting().is_none()) {
+                return self.ask_back(id, to);
+            }
             return Err(PadError::Proposal(ProposalRefusal::Gone));
         }
         if yes {
@@ -357,6 +379,7 @@ impl Pad {
         self.said.iter().any(|s| {
             s.proposal == id
                 && match self.asks_for() {
+                    _ if LUDWIG && s.yours => true,
                     Ask::Each => true,
                     Ask::Matters => s.asks || s.on != *self.theirs(),
                     Ask::Never => s.deletes,
@@ -385,10 +408,13 @@ impl Pad {
     fn suggestion(&self, said: &Said) -> Suggested {
         let (proposal, sheet) = (said.proposal.clone(), said.on.clone());
         let mut shown = Suggested { proposal, sheet, parts: vec![], faded: Keyed::default() };
+        let Some(p) = self.proposal() else { return shown };
         let (mut after, mut history) = (self.book.clone(), History::default());
-        let edits = self.proposal().map(|p| p.edits.clone()).unwrap_or_default();
         // It went through once, when it was proposed.
-        let done = edit::commit(&mut after, &mut history, edits, Stamp { nonce: 0, at_ms: 0 });
+        let done = edit::commit(&mut after, &mut history, p.edits.clone(), Stamp { nonce: 0, at_ms: 0 });
+        if LUDWIG && let Some(to) = p.to.or(p.back.then(|| self.history.depth().saturating_sub(1))) {
+            after = self.before(to);
+        }
         let (Ok(()), Some(old), Some(new)) = (done, self.book.sheet(&said.on), after.sheet(&said.on)) else {
             return shown;
         };

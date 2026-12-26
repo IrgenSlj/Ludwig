@@ -452,6 +452,10 @@ impl History {
     pub fn can_undo(&self) -> bool {
         !self.undo.is_empty()
     }
+    /// How many steps can be undone.
+    pub fn depth(&self) -> usize {
+        self.undo.len()
+    }
     pub fn can_redo(&self) -> bool {
         !self.redo.is_empty()
     }
@@ -689,6 +693,16 @@ pub fn redo(book: &mut Book, history: &mut History, stamp: Stamp) -> bool {
     let back = rewind(book, step, stamp);
     history.undo.push(back);
     true
+}
+
+/// Takes back every step from the one at `depth` on, as one step more: undone, they are all there again.
+pub fn back(book: &mut Book, history: &mut History, depth: usize, stamp: Stamp) {
+    let steps = history.undo.get(depth..).unwrap_or_default().to_vec();
+    let back: Vec<Change> = steps.into_iter().rev().flat_map(|step| rewind(book, step, stamp)).collect();
+    if !back.is_empty() {
+        history.undo.push(back);
+        history.redo.clear();
+    }
 }
 
 /// Which of two states of the same thing a merge keeps: by [`Meta::wins_over`], then (equal version and nonce,

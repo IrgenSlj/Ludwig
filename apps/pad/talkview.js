@@ -17,14 +17,15 @@ const ENDED = {
 
 /** One line of a talk. */
 function lineOf(line) {
-  if (line.who === 'step') return h('p', { class: 'step' }, `<b>${esc(ENDED[line.stand]?.(line) ?? '')}</b> ${esc(line.text)}`);
+  if (line.who === 'step') return h('div', { class: 'step' }, `<p><b>${esc(ENDED[line.stand]?.(line) ?? '')}</b> ${esc(line.text)}</p>`);
   return h('p', { class: line.who === 'person' ? 'typed' : 'said' }, esc(line.text));
 }
 
 export class TalkView {
-  /** `changed()` hears that another talk is open, or that the list came or went. */
-  constructor(talks, changed) {
-    Object.assign(this, { talks, changed, listing: false, asks: null });
+  /** `changed()` hears that another talk is open, or that the list came or went; `back(proposal)` asks to go back to before a step. */
+  constructor(talks, changed, back) {
+    // `made` has the proposal behind each step of this visit: the file does not keep it, for undo ends with the visit.
+    Object.assign(this, { talks, changed, back, listing: false, asks: null, made: new WeakMap(), can: [] });
     this.tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Talks', onkeydown: (e) => this.arrow(e) });
     this.earlier = h('details', { hidden: '', ontoggle: () => this.unfolds() });
     this.sum = h('summary');
@@ -45,7 +46,7 @@ export class TalkView {
   show() {
     const { lines } = this.talks.on;
     this.from = Math.max(0, lines.length - FRESH);
-    this.log.replaceChildren(...lines.slice(this.from).map(lineOf));
+    this.log.replaceChildren(...lines.slice(this.from).map((l) => this.line(l)));
     this.earlier.open = false;
     this.old.replaceChildren();
     this.folds();
@@ -53,12 +54,31 @@ export class TalkView {
     this.changed();
   }
 
+  /** A line as it shows; a step of the program has its way back, where there is one. */
+  line(line) {
+    const el = lineOf(line);
+    const proposal = this.made.get(line);
+    if (!proposal) return el;
+    const key = h('button', { type: 'button', class: 'back', title: 'Back to before this', 'aria-label': `Back to before this: ${line.text}`, onclick: () => this.back(proposal) }, icon('undo', 16));
+    key.dataset.step = proposal;
+    key.hidden = !this.can.includes(proposal);
+    el.append(key);
+    return el;
+  }
+
+  /** The steps one can go back to before, by their proposals. */
+  backs(can) {
+    this.can = can;
+    for (const log of [this.old, this.log]) for (const key of log.querySelectorAll('.back')) key.hidden = !can.includes(key.dataset.step);
+  }
+
   /** One line came to `talk`: the oldest that stands open goes to those before, so that a reader hears the new one alone. */
-  add(talk, line) {
+  add(talk, line, proposal) {
     const one = this.talks.add(talk, line);
+    if (proposal) this.made.set(one, proposal);
     this.head();
     if (talk !== this.talks.on) return;
-    this.log.append(lineOf(one));
+    this.log.append(this.line(one));
     if (this.log.childElementCount > FRESH) {
       const oldest = this.log.firstElementChild;
       if (this.earlier.open) this.old.append(oldest);
@@ -77,7 +97,7 @@ export class TalkView {
 
   /** The lines before are made when they are first asked for: a long talk has many. */
   unfolds() {
-    if (this.earlier.open && !this.old.childElementCount) this.old.append(...this.talks.on.lines.slice(0, this.from).map(lineOf));
+    if (this.earlier.open && !this.old.childElementCount) this.old.append(...this.talks.on.lines.slice(0, this.from).map((l) => this.line(l)));
   }
 
   /** The tabs, a new talk among them until it has its first line, and the key for one more. */

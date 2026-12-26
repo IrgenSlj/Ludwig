@@ -118,6 +118,8 @@ pub struct Proposal {
     matters: bool,
     /// It has no edits: it takes back the last step.
     pub back: bool,
+    /// It has no edits: it takes back every step from this one on ([`Pad::ask_back`]).
+    pub(super) to: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,6 +145,26 @@ pub struct ProposedChange {
 }
 
 impl Proposal {
+    /// One without edits: `back` or `to` says what it takes back.
+    pub(super) fn back(id: String, base: u64) -> Self {
+        Self {
+            base,
+            id,
+            edits: Vec::new(),
+            changed: Vec::new(),
+            paper: None,
+            verdicts: Vec::new(),
+            reach: Reach::default(),
+            solids: Vec::new(),
+            layer: None,
+            notes: Vec::new(),
+            deletes: false,
+            matters: false,
+            back: false,
+            to: None,
+        }
+    }
+
     /// The items it makes on the sheets there are, in order, with their bodies. Those on a figure of its own are only
     /// counted ([`Proposal::items_on`]): a file read in may hold any number.
     pub fn made(&self) -> impl Iterator<Item = (&ItemId, &Body)> {
@@ -407,6 +429,7 @@ impl Pad {
             deletes,
             matters,
             back: false,
+            to: None,
         }))
     }
 
@@ -447,21 +470,9 @@ impl Pad {
         let other = |s: &&Sheet| s.id() != self.sheet && !is_block(s);
         let matters = !self.book.sheets.iter().filter(other).eq(copy.sheets.iter().filter(other));
         let id = self.next_proposal()?;
-        Ok(self.proposal.insert(Proposal {
-            id,
-            base: self.revision,
-            edits: Vec::new(),
-            changed: Vec::new(),
-            paper: None,
-            verdicts: Vec::new(),
-            reach,
-            solids: Vec::new(),
-            layer: None,
-            notes: Vec::new(),
-            deletes: false,
-            matters,
-            back: true,
-        }))
+        let mut back = Proposal::back(id, self.revision);
+        (back.reach, back.matters, back.back) = (reach, matters, true);
+        Ok(self.proposal.insert(back))
     }
 
     /// [`Pad::propose_steps`] on `sheet`, which need not be the one that is open, and whether the person says yes to it
@@ -476,7 +487,7 @@ impl Pad {
         Ok((self.proposal.as_ref().expect("the call just answered"), asks))
     }
 
-    fn next_proposal(&mut self) -> Result<String, PadError> {
+    pub(super) fn next_proposal(&mut self) -> Result<String, PadError> {
         self.proposal_sequence =
             self.proposal_sequence.checked_add(1).ok_or(PadError::Proposal(ProposalRefusal::Exhausted))?;
         Ok(format!("{}-{}", self.session(), self.proposal_sequence))
@@ -568,12 +579,18 @@ impl Pad {
             return Err(PadError::Proposal(ProposalRefusal::CheckFailed));
         }
         let p = self.proposal.take().expect("checked above");
-        let own = self.own_steps;
+        let (own, steps) = (self.own_steps, self.history.depth());
         if p.back {
             self.undo(true);
             self.own_steps = own.saturating_sub(1);
+        } else if let Some(to) = p.to.filter(|_| LUDWIG) {
+            self.go_back(to);
+            self.mark(&p.id, steps, Some(to));
         } else if self.commit(p.edits) {
             self.own_steps = own + 1;
+            if LUDWIG {
+                self.mark(&p.id, steps, None);
+            }
         } else {
             return Err(PadError::Proposal(ProposalRefusal::BookRefused));
         }

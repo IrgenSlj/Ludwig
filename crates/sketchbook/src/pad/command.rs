@@ -745,6 +745,9 @@ impl Pad {
         self.book_changed();
         self.opened += 1;
         self.history = Default::default();
+        if LUDWIG {
+            self.marks.clear();
+        }
         let stamp = self.stamp();
         self.cut_again(stamp);
         self.cache = Default::default();

@@ -154,7 +154,7 @@ try {
     const p = document.querySelector('#agent');
     return {
       models: [...p.querySelectorAll('option')].map((o) => o.value).join(), model: p.querySelector('select')?.value, key: p.querySelector('.say').title,
-      works: !p.querySelector('.waits').hidden, said: [...p.querySelectorAll('.log p')].map((l) => `${l.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
+      works: !p.querySelector('.waits').hidden, said: [...p.querySelectorAll('.log p')].map((l) => `${l.className || l.parentElement.className}: ${l.textContent}`), caret: document.activeElement?.tagName, yes: !!p.querySelector('.proposal .yes'),
     };
   };
   await choose(other, 'Local model');
