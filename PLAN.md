@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: DS5, then DS11, DS9b (DS8 is built; owner, 2026-12-25: the design's missing parts first); then OC15c2 (B2) and OC15e.** Then the order A, B, C
+- **Next step: DS11, then DS9b (DS8 and DS5 are built; owner, 2026-12-25: the design's missing parts first); then OC15c2 (B2) and OC15e.** Then the order A, B, C
   since V220. After every third step the owner looks at five changes.
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -43,7 +43,7 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 | A2 | Each command that runs now does its whole job (X14), by the owner's comments below: by hand in 2D, in 3D where it means something, by finger, and by call, with its options. First a list, tried and not guessed: each command and option of the classic programs against ours (V221), with one word for each: have, mend, build, agent or no. The faults go before anything new | Each line of the list is mended or has its step; the check walks every command that runs |
 | A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): the grid with its locks. Who works on what grows step by step and never as a wall of locks (V233): nothing is refused at first, it is only shown | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
 | T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
-| DS5 | Properties, the grid's window and Choose by (V249): rows and lists, equal steps of the grid in one row, `7x7200`, the kept steps as a stair. T8's and T9's keys go in here | The eight points of each page hold; what a page leaves open is asked first |
+| DS5 | Rest of the grid's window (V249): the look "Crosses". Properties, Choose by and the other rows of the grid are built | The owner says what is drawn between the crossings |
 | DS7 | Layers and systems (V237, V250). After the talk about G11 | As the pictures; one press shows one layer alone |
 | DS11 | Marks and pointers in 3D while something is moved, and one order of a command's steps (V219) | As the pictures, by mouse and by finger |
 | DS9b | In the file window a project gets another name in place, and is removed after a window says what would be lost (V257) | By mouse, keyboard and finger; the open one too; a removed one is gone after a reload |
