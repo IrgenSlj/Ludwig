@@ -410,8 +410,12 @@ and all else out of what is there.
   new curve comes into the plane. The true curve lies within a distance that is told, and more arcs a turn make it smaller.
 - **Along a path that rises.** Lines go up as slanted pieces, arcs as turns with a rise. The profile stands upright, as a ramp's does;
   a round one on a slope would need a cylinder that is not round, and waits.
-- **Between two paths.** The profile's two ends run on an inner and an outer path of as many pieces, so a ramp may widen. Arcs in pairs
-  round one centre keep to the surfaces above; other pairs wait for free surfaces.
+  Arcs that run on into each other fit, whatever their centres: both pieces end in one upright plane, at one height. A corner does not:
+  beside the path the outer way round is longer, so at `d` from it the two pieces miss each other by `2 d m tan(a/2)`, with `m` the climb
+  a mm and `a` the corner's angle. It is refused, unless both pieces lie level there.
+- **Between two paths.** The profile's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs
+  round one centre keep to the surfaces above, and their width stays. One that widens on a turn has the same top, but its edge is a line on
+  it that we lack: with B5.
 - **Through outlines.** Straight from one outline to the next, corner to corner, or to a point. With sides parallel in pairs every face is flat, and
   two arcs round one axis give a cylinder or a cone; a twisted face is refused by name. The first corners are matched by the shortest way. A roof is the same from one outline: each side leans by its
   own slope, and the planes meet in hips and valleys.
