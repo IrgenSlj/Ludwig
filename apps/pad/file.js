@@ -77,7 +77,11 @@ export class FileWindow extends Hanging {
   async gather() {
     if (!this.projects) return;
     try {
-      this.latest = await this.projects.list();
+      let names;
+      do {
+        names = this.names; // a list from before a new name is read again
+        this.latest = await this.projects.list();
+      } while (names !== this.names);
     } catch {
       this.latest = []; // storage is blocked: the window says that there are none
     }
@@ -170,7 +174,7 @@ export class FileWindow extends Hanging {
     const name = h('button', { class: 'named', title: `${p.name}: press to rename`, onclick: () => rename(name, p.name, 'Name of the project', (to) => this.renamed(p, to), back) }, esc(p.name));
     const gone = h('button', { class: 'ib', title: 'Remove it: asks first', 'aria-label': `Remove ${p.name}`, onclick: () => this.doubt(p) }, icon('close', 14));
     const under = h('span', { class: 'says' }, esc(when(p.at)));
-    const card = h('div', { class: 'kept' });
+    const card = h('div', { class: 'project' });
     card.append(look, name, under, gone);
     // Only this card changes: a press on another key ended the field, and that key has to be there still when the press ends.
     const back = () => {
@@ -185,6 +189,7 @@ export class FileWindow extends Hanging {
   renamed(p, name) {
     const was = p.name;
     p.name = name;
+    this.names = {};
     if (this.project?.id === p.id) this.is({ ...this.project, name });
     this.projects.rename(p.id, name).catch((e) => {
       p.name = was;

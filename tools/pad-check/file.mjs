@@ -9,7 +9,7 @@ const says = () => document.querySelector('#file.on .sub')?.textContent;
 const stands = () => document.querySelector('#file.on') !== null;
 const press = (text) => [...document.querySelectorAll('#file button')].find((b) => b.textContent === text).click();
 const waits = () => [...document.querySelectorAll('#file button:disabled')].map((b) => b.textContent).join(', ');
-const pictures = () => [...document.querySelectorAll('#file [aria-label=Latest] .kept')].map((b) => `${b.querySelector('.named').textContent}${b.querySelector('img')?.naturalWidth ? '*' : ''}`).join(', ');
+const pictures = () => [...document.querySelectorAll('#file [aria-label=Latest] .project')].map((b) => `${b.querySelector('.named').textContent}${b.querySelector('img')?.naturalWidth ? '*' : ''}`).join(', ');
 const items = () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items).length;
 const line = (y) => {
   const { pad } = window.pad;
@@ -109,7 +109,7 @@ try {
   await on(tab, () => window.pad.chrome.file.toggle());
   await until(tab, pictures, (p) => p === 'Other*, Kiosk*', 'file: both are there before one is renamed');
   const rename = (from, to, by) => {
-    [...document.querySelectorAll('#file .kept .named')].find((b) => b.textContent === from).click();
+    [...document.querySelectorAll('#file .project .named')].find((b) => b.textContent === from).click();
     const input = document.activeElement;
     input.value = to;
     if (by) input.dispatchEvent(new KeyboardEvent('keydown', { key: by, bubbles: true, cancelable: true }));
@@ -124,11 +124,22 @@ try {
   await ready(tab);
   await on(tab, () => window.pad.chrome.file.toggle());
   await until(tab, pictures, (p) => p === 'Barn*, Kiosk*', 'file: the name is there after a reload, and the order stays');
-  await on(tab, () => document.querySelector('#file .kept .pictured').click());
+  await on(tab, () => document.querySelector('#file .project .pictured').click());
   await until(tab, () => window.pad.chrome.file.project?.name, (n) => n === 'Barn', 'file: the renamed one opens');
   await on(tab, () => window.pad.chrome.file.open || window.pad.chrome.file.toggle());
   await on(tab, rename, 'Barn', 'Stable');
   check((await on(tab, says)).startsWith('Stable · saved'), `file: the open one is called so at once: ${await on(tab, says)}`);
+
+  // A list that was asked for before a new name does not bring the old one back.
+  const raced = await on(tab, async () => {
+    const { file } = window.pad.chrome;
+    const listed = file.gather();
+    file.renamed(file.latest[0], 'Mews');
+    await listed;
+    return file.latest[0].name;
+  });
+  check(raced === 'Mews', `file: the new name stays: ${raced}`);
+  await on(tab, rename, 'Mews', 'Stable', 'Enter');
 
   // Removal says what is lost and waits for a yes; what is open stays on the screen, and is saved no more.
   const removes = (name) => document.querySelector(`#file [aria-label="Remove ${name}"]`).click();
