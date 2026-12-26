@@ -234,7 +234,8 @@ impl Pad {
         let turning = self.line.turning && !self.profile().on_drawing();
         self.has_line().then(|| LineView {
             open: self.line.kept.open,
-            command: (self.life.current() != REST).then(|| self.current().name),
+            // The drawing's tool waits behind 3D.
+            command: (self.life.current() != REST && self.has_turn()).then(|| self.current().name),
             asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
             takes: if turning { DEGREES.into() } else { self.takes(&self.talk()) },
             offers: self.offers(),
@@ -260,8 +261,11 @@ impl Pad {
         if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
             return Vec::new();
         }
-        let here = self.typeable(self.mode);
-        let taken = self.taken(&self.line.typing, &here);
+        let mut here = self.typeable(self.mode);
+        let mut taken = self.taken(&self.line.typing, &here);
+        if let Some(drawn) = self.drawn(&self.line.typing) {
+            (here, taken) = (self.typeable(Mode::Design), Some(drawn));
+        }
         let begun = here.iter().filter(|n| n.begins(&word)).copied();
         let mut offers: Vec<Offer> = Vec::new();
         for n in taken.into_iter().chain(begun).chain(Self::meant(&self.line.typing, &here, OFFERS)) {
@@ -388,6 +392,18 @@ impl Pad {
         self.line.say(true, text);
         self.line.asks = None;
         let word = plain(text);
+        if let Some(drawn) = self.drawn(text) {
+            // What draws has no drawing to work on in 3D: the way back to it is taken along (V263).
+            self.set_mode(Mode::Design.id())?;
+            self.run_named(drawn)?;
+            if !drawn.is(&word) {
+                self.line.teach(&drawn);
+            }
+            if let Some(last) = self.line.said.last_mut() {
+                last.text = format!("In {} now: {}", self.program.word(Mode::Design), last.text);
+            }
+            return Ok(());
+        }
         let here = self.typeable(self.mode);
         if let Some(found) = self.taken(text, &here) {
             if !found.is(&word) {
@@ -408,6 +424,18 @@ impl Pad {
         text.clone_into(&mut self.line.wrong);
         self.line.say(false, answer);
         Ok(())
+    }
+
+    /// The drawing's command that a word means in 3D: one known by the whole word comes before one of 3D's that only begins so.
+    fn drawn(&self, text: &str) -> Option<Named> {
+        if !LUDWIG || self.profile().on_drawing() || !self.program.modes.contains(&Mode::Design) {
+            return None;
+        }
+        let word = plain(text);
+        let whole = |n: &Named| n.is(&word) || n.known_as(&word);
+        let there = self.taken(text, &self.typeable(Mode::Design))?;
+        let here = self.taken(text, &self.typeable(self.mode));
+        here.is_none_or(|here| whole(&there) && !whole(&here)).then_some(there)
     }
 
     /// Runs a command by its name, and says what it did.

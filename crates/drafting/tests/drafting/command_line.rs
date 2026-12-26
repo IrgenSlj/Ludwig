@@ -267,10 +267,40 @@ fn the_word_layer_says_what_can_be_done_with_layers() {
 }
 
 #[test]
-fn a_command_of_another_mode_is_named_with_its_mode() {
+fn a_drawing_command_typed_in_3d_starts_in_2d() {
+    for (word, says, tool) in [
+        ("circle", "In 2D now: Circle", "circle"),
+        ("L", "In 2D now: Line", "line"),
+        ("rect", "In 2D now: Rectangle (REC)", "rectangle"),
+    ] {
+        let mut r = ludwig("3d");
+        typed(&mut r, word);
+        let now = r.pad.chrome();
+        assert_eq!((answer(&r).as_str(), now.prefs.mode.as_deref(), now.current), (says, Some("design"), tool));
+    }
     let mut r = ludwig("3d");
-    typed(&mut r, "circle");
-    assert_eq!(answer(&r), "Circle works in 2D.");
+    let before = r.drawn().len();
+    ["line", "0,0", "3000,0", ""].iter().for_each(|text| typed(&mut r, text));
+    assert_eq!(r.drawn().len(), before + 1, "and is drawn by what is typed next");
+    let mut r = ludwig("3d");
+    typed(&mut r, "circel");
+    assert_eq!(
+        (r.pad.chrome().prefs.mode.as_deref(), answer(&r).starts_with("No command")),
+        (Some("3d"), true),
+        "a slip goes nowhere"
+    );
+}
+
+/// A drawing's tool waits behind 3D: the line does not say that it is in hand there.
+#[test]
+fn in_3d_the_line_names_no_tool_of_the_drawing() {
+    let mut r = ludwig("design");
+    typed(&mut r, "line");
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let now = r.pad.chrome();
+    assert_eq!((now.line.unwrap().command, now.talk.wants.as_ref()), (None, ""));
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(r.pad.chrome().line.unwrap().command, Some("Line"));
 }
 
 /// The hand and the line take turns inside one command.

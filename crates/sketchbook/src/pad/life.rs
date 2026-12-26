@@ -303,6 +303,11 @@ impl Pad {
         self.profile().on_drawing() || self.group_of(self.entry).is_some()
     }
 
+    /// Whether the tool in hand is this mode's, or takes the solids chosen in it.
+    pub(super) fn has_turn(&self) -> bool {
+        !crate::tool::catalogue::LUDWIG || self.works() || self.gathers_solids().is_some()
+    }
+
     /// Escape. A line half drawn ends there and stays (V244). With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
     /// put down and the pad rests in select.
     pub(super) fn esc(&mut self) {

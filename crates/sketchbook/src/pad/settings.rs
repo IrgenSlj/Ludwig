@@ -76,6 +76,9 @@ impl Pad {
         }
         let solids = !self.profile().on_drawing();
         let own = || self.tool.talk(&Where { book: &self.book, sheet: &self.sheet, solids, nib: self.nib() });
+        if !self.has_turn() {
+            return Talk::new("");
+        }
         let talk = self.offers_lock(self.offers_previous(self.gathers_solids().unwrap_or_else(own)));
         if touch { talk.by_finger(self.shift) } else { talk }
     }
