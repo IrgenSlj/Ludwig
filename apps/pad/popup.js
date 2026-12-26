@@ -160,7 +160,7 @@ export function actions(list) {
 }
 
 /** Why a value was refused, without what only the one who wrote the program reads: the call's own name of it. */
-export const reason = (why) => why.replace(/^the call makes nothing: /, '').replace(/^\w+: expected a number, found a string$/, 'Not a number. Try 10 or 2.5.');
+export const reason = (why) => why.replace(/^the call makes nothing: /, '').replace(/^\w+: expected a number, found a string$/, 'Not a number. Try 10 or 2.5.').replace(/^colour: a colour is .*$/, 'Not a colour. Try a name of the list, or #A84A2C.');
 
 /** A line of quiet text. */
 export function note(text) {

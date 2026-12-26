@@ -44,6 +44,31 @@ export class Sift {
     return { ...Object.fromEntries(this.steps.filter((_, at) => at !== i).map((s) => [s.by, s.is])), ...more };
   }
 
+  /** Where each step, the values under them and the bars stand now: what `moves` starts from. */
+  places() {
+    const all = new Map();
+    for (const el of this.frame.rows.querySelectorAll('.step, .values')) all.set(el.dataset.is, el.getBoundingClientRect().top);
+    for (const el of this.frame.rows.querySelectorAll('.value')) all.set(el.dataset.is, el.style.getPropertyValue('--much'));
+    return all;
+  }
+
+  /** A new step comes in from the value that was pressed, the rows under it make room, and the bars change their length. */
+  moves(was) {
+    const slide = getComputedStyle(document.documentElement).getPropertyValue('--slide').trim();
+    const [, time, easing] = /^([\d.]+)s\s+(.+)$/.exec(slide) ?? [];
+    if (!Number(time)) return; // reduced motion
+    const timing = { duration: time * 1000, easing };
+    for (const el of this.frame.rows.querySelectorAll('.step, .values')) {
+      const from = was.get(el.dataset.is) ?? (el.matches('.step') ? this.pressed : undefined);
+      const by = from - el.getBoundingClientRect().top;
+      if (by) el.animate({ transform: [`translateY(${by}px)`, 'none'] }, timing);
+    }
+    for (const el of this.frame.rows.querySelectorAll('.value')) {
+      const much = was.get(el.dataset.is);
+      if (much) el.animate({ width: [much, el.style.getPropertyValue('--much')] }, { ...timing, pseudoElement: '::before' });
+    }
+  }
+
   /** Makes the steps; `first` puts the hand on the first value of what is left. */
   go(steps, first = false) {
     this.first = first;
@@ -75,9 +100,12 @@ export class Sift {
     this.frame.sub.textContent = steps.length ? `${steps.at(-1).left} of ${c.whole}` : count(c.whole, 'thing');
     const { rows } = this.frame;
     const { scrollTop } = rows;
+    const was = this.places();
     if (!c.whole && !c.locked) rows.replaceChildren(note('There is nothing here yet.'), note('Draw something, then choose from it.'));
     else rows.replaceChildren(this.stair(c), this.values(c, offers));
     rows.scrollTop = scrollTop;
+    this.moves(was);
+    this.pressed = undefined;
     if (this.first) (rows.querySelector('.value') ?? rows.querySelector('.away'))?.focus();
     this.first = false;
   }
@@ -92,7 +120,8 @@ export class Sift {
   stair({ whole, steps, locked }) {
     const all = h('div', { class: 'stair' });
     const row = (i, name, n, ...more) => {
-      const el = h('div', { class: `step${i === steps.length ? ' last' : ''}`, style: `--in:${Math.min(i, DEEP)}` }, `<span>${name}</span><b>${n}</b>`);
+      const is = i ? `step ${steps[i - 1].by}` : 'all';
+      const el = h('div', { class: `step${i === steps.length ? ' last' : ''}`, 'data-is': is, style: `--in:${Math.min(i, DEEP)}` }, `<span>${name}</span><b>${n}</b>`);
       el.append(...more);
       return el;
     };
@@ -122,7 +151,7 @@ export class Sift {
   }
 
   values({ whole, steps }, offers) {
-    const box = h('div', { class: 'values' });
+    const box = h('div', { class: 'values', 'data-is': 'values' });
     const left = steps.length ? steps.at(-1).left : whole;
     const list = offers.find((o) => o.by === this.by) ?? offers[0];
     if (!list) {
@@ -137,7 +166,7 @@ export class Sift {
     const most = Math.max(...list.choices.map((o) => o.of));
     box.append(note('Keep only'), tabs, ...list.choices.map((o) => {
       const steps = this.but(-1, { [list.by]: o.is });
-      const el = h('button', { class: 'value', style: `--much:${Math.max(3, (80 * o.of) / most)}%`, onclick: () => this.go(steps, true) }, `<span>${this.named(list.by, o)}</span><b>${o.of}</b>`);
+      const el = h('button', { class: 'value', style: `--much:${Math.max(3, (80 * o.of) / most)}%`, 'data-is': `${list.by} ${o.is}`, onclick: () => ((this.pressed = el.getBoundingClientRect().top), this.go(steps, true)) }, `<span>${this.named(list.by, o)}</span><b>${o.of}</b>`);
       this.watch(el, (is) => this.look(is ? steps : null));
       return el;
     }));

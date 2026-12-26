@@ -32,7 +32,8 @@ something is chosen, on the sheet or in 3D. It tells what the chosen things have
 goes to all of them that have it, as one undo step: layer, colour, line, thickness, fill, the size of a text, and all that `describe`
 says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match stands at its foot: press it and
 click a thing, and all that is chosen takes that thing's layer, colour, line and thickness as one step; Esc or Cancel lets go of it. The command
-`match` goes the other way round, from the one thing chosen to each thing clicked.
+`match` goes the other way round, from the one thing chosen to each thing clicked. A layer, a colour, a line and a material are typed by name into a
+list that shortens, or pressed there; a colour may also be typed as `#A84A2C`. What follows from the rest, such as a length, has a lock.
 Where things of several kinds are chosen, keys on top say how many there are of each ("All 10", "Lines 4"): one of them shows and changes that kind
 alone, and only its things stay lit; all stay chosen (DS5).
 

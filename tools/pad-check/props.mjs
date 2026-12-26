@@ -30,11 +30,10 @@ const box = (id) => {
   const { left, top, right, bottom } = document.getElementById(id).getBoundingClientRect();
   return { left, top, right, bottom };
 };
-const pressed = (label, title) => document.querySelector(`#properties [aria-label="${label}"] [title="${title}"]`).click();
-const choose = (label, value) => {
-  const pick = document.querySelector(`#properties select[aria-label="${label}"]`);
-  pick.value = value;
-  pick.dispatchEvent(new Event('change', { bubbles: true }));
+/** Takes a value from the list of a row, as a press on it does. */
+const pressed = (label, text) => {
+  document.querySelector(`#properties input[aria-label="${label}"]`).focus();
+  [...document.querySelectorAll('#properties .list li')].find((li) => li.textContent === text).click();
 };
 const shot = async (tab, name) => {
   if (!process.env[name]) return;
@@ -65,7 +64,7 @@ try {
   const [key, ai] = [await on(tab, box, 'props-key'), await on(tab, box, 'ai-key')];
   check(key.bottom < ai.top && Math.abs(key.left - ai.left) < 1, `props: its key stands over the AI window's: ${JSON.stringify([key, ai])}`);
   await tab.click((key.left + key.right) / 2, (key.top + key.bottom) / 2);
-  await until(tab, rows, (t) => /^1 line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000 mm$/.test(t), 'props: one line, told');
+  await until(tab, rows, (t) => /^1 line \| Layer: No layer \| Colour: [^|…]+ \| Line: Solid \| Thickness: 0\.\d+ \| Length: 3000$/.test(t), 'props: one line, told');
   await shot(tab, 'SHOT');
 
   // The thickness is typed, or taken from the list that typing shortens.
@@ -98,6 +97,28 @@ try {
     return [r.x + r.width / 2, r.y + r.height / 2];
   })));
   await until(tab, rows, (t) => t.includes('Thickness: 0.35'), 'props: a press takes one');
+  // Names shorten their list too, whatever their case, and Enter takes the only one left (DS5).
+  const into = async (label, text) => {
+    await on(tab, (label) => document.querySelector(`#properties input[aria-label="${label}"]`).focus(), label);
+    await tab.type(text);
+  };
+  await into('Colour', 'tea');
+  await until(tab, offered, (t) => t === 'Teal', 'props: a colour is found by its name');
+  await tab.key('Enter');
+  await until(tab, rows, (t) => t.includes('Colour: Teal'), 'props: Enter takes the only one left');
+  await into('Colour', '#A84A2C');
+  await tab.key('Enter');
+  await until(tab, rows, (t) => /Colour: #a84a2c/i.test(t), 'props: another colour is typed');
+  await into('Colour', 'mud');
+  await tab.key('Enter');
+  await until(tab, why, (t) => t?.startsWith('Not a colour.'), 'props: one that is none is refused, with why');
+  await into('Colour', 'e');
+  await wait(300);
+  await shot(tab, 'SHOT_COLOURS');
+  await tab.key('Escape');
+  await on(tab, pressed, 'Colour', 'Instrument’s own');
+  await until(tab, rows, (t) => t.includes('Colour: Instrument’s own'), 'props: and its own again');
+  check(await on(tab, () => Boolean([...document.querySelectorAll('#properties .field')].find((f) => f.textContent.startsWith('Length'))?.querySelector('svg'))), 'props: what follows from the rest has a lock');
   // A broken line's own lengths, in mm: tied, one takes the other along (V240).
   await on(tab, pressed, 'Line', 'Dashed');
   const lengths = () => [...document.querySelectorAll('#properties .lengths input[type=text]')].map((i) => i.value).join();
@@ -125,7 +146,7 @@ try {
   await on(tab, send, { do: 'cancel' });
   const both = () => tab.drag([at[1][0] + 50, at[1][1] - 40], [at[0][0] - 50, at[0][1] + 40]);
   await both();
-  await until(tab, rows, (t) => t?.startsWith('2 lines') && t.includes('Thickness: Several') && t.includes('Length, all: 6000 mm'), 'props: both, and what differs says so');
+  await until(tab, rows, (t) => t?.startsWith('2 lines') && t.includes('Thickness: Several') && t.includes('Length, all: 6000'), 'props: both, and what differs says so');
   const were = await on(tab, looks);
   await on(tab, pressed, 'Line', 'Dashed');
   await until(tab, rows, (t) => t.includes('Line: Dashed'), 'props: both are dashed');
@@ -196,6 +217,19 @@ try {
   await on(tab, press, 'Cancel');
   await until(tab, waits, (t) => !t.includes('Pick'), 'props: Cancel lets go of it');
   await until(tab, rows, (t) => t.startsWith('3 things'), 'props: and not of what is chosen');
+
+  // Wide, its rows stand in two columns; put somewhere by hand, it stays with nothing chosen and says so.
+  const corner = await on(tab, box, 'properties');
+  await tab.drag([corner.left + 2, corner.top + 60], [corner.left - 260, corner.top + 60]);
+  const halves = () => [...document.querySelectorAll('#properties .half')].map((half) => half.getBoundingClientRect().left);
+  await until(tab, halves, ([a, b]) => b > a + 100, 'props: wide, it has two columns');
+  await shot(tab, 'SHOT_WIDE');
+  const head = await on(tab, box, 'properties');
+  await tab.drag([head.left + 200, head.top + 16], [head.left + 60, head.top - 60]);
+  await on(tab, send, { do: 'cancel' });
+  await until(tab, waits, (t) => t.includes('Nothing is selected. Pick a part to see it here.'), 'props: empty, it says so');
+  check(await on(tab, () => document.getElementById('props-key').hidden), 'props: its key goes');
+  await shot(tab, 'SHOT_EMPTY');
 } finally {
   await close();
 }

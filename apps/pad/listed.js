@@ -6,14 +6,18 @@ import { typed } from './popup.js';
 
 let made = 0;
 
-/** `texts` are on offer; `unit` stands after the field. `set` gets the text each time the field is left, unless it is empty. */
-export function listed(label, { value, hint, unit, texts }, set) {
+/**
+ * `texts` are on offer; `unit` stands after the field. `set` gets the text each time the field is left, unless it is empty.
+ * `names`: they are words, so that Enter takes the only one that is left; `sign(text)` is what stands before one, such as its colour.
+ */
+export function listed(label, { value, hint, unit, texts, names, sign }, set) {
   const id = `list-${(made += 1)}`;
   const input = typed({ value, hint, label }, (text) => text && set(text));
   for (const [name, says] of Object.entries({ role: 'combobox', 'aria-expanded': 'false', 'aria-controls': id, 'aria-autocomplete': 'list' })) {
     input.setAttribute(name, says);
   }
   const box = h('label', { class: 'field listed' }, `<span>${esc(label)}</span>`);
+  if (sign && value) box.append(h('i', { class: 'before' }, sign(value)));
   box.append(input);
   if (unit) box.append(h('small', {}, esc(unit)));
   const list = h('ul', { id, class: 'list', role: 'listbox', 'aria-label': label });
@@ -31,8 +35,9 @@ export function listed(label, { value, hint, unit, texts }, set) {
     input.blur();
   };
   const fill = (part) => {
-    list.replaceChildren(...texts.filter((t) => t.includes(part)).map((text, i) =>
-      h('li', { id: `${id}-${i}`, role: 'option', 'aria-selected': String(text === value), onclick: () => take(text) }, esc(text))));
+    const [asked, held] = [part.toLowerCase(), (text) => text.toLowerCase()];
+    list.replaceChildren(...texts.filter((t) => held(t).includes(asked)).map((text, i) =>
+      h('li', { id: `${id}-${i}`, role: 'option', 'aria-selected': String(text === value), onclick: () => take(text) }, `${sign ? sign(text) : ''}${esc(text)}`)));
     point(-1);
   };
   const show = (on) => {
@@ -61,6 +66,7 @@ export function listed(label, { value, hint, unit, texts }, set) {
       e.preventDefault();
       point(at < 0 && step < 0 ? count - 1 : (at + step + count) % count);
     }
+    if (names && at < 0 && count === 1 && input.value.trim()) at = 0;
     if (e.key === 'Enter' && at >= 0) input.value = list.children[at].textContent;
     if (e.key === 'Escape') {
       e.preventDefault();

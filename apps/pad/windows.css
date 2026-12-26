@@ -109,6 +109,9 @@ body.has-line #ai-key{--n:1}
 #properties.open .used{display:none}
 #properties .f-last .actions{gap:4px;margin:0}
 #properties .f-rows>.note+.note{margin-top:6px}
+#properties .half{min-width:0}
+#properties.two .f-rows:has(.half){display:grid;grid-template-columns:1fr 1fr;column-gap:24px;align-content:start}
+#properties.two .f-rows>:not(.half){grid-column:1/-1}
 #properties .lengths{gap:6px}
 #properties .lengths input[type=text]{flex:1 1 0;min-width:0}
 #properties .tie{display:flex;align-items:center;gap:4px;font-size:12px}
@@ -239,7 +242,13 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 .popup .field input::placeholder{color:var(--win-quiet);opacity:1}
 .popup .field.several :is(input,select){box-shadow:none;border-bottom:1px dashed}
 .popup .field :is(input,select):focus{box-shadow:0 2px 0 var(--pad-focus);background:none;border-bottom:0}
-.popup .field.listed small{font-size:12px}
+.popup .field small{font-size:12px}
+.popup .field>svg{flex:none;margin-left:6px}
+.popup .field .before{position:absolute;left:80px;display:flex;pointer-events:none}
+.popup .field.listed{position:relative}
+.popup .field .before:not(:empty)+input{padding-left:20px}
+.tone{display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(30,32,38,.22)}
+.list .tone{margin-right:6px;vertical-align:-2px}
 .popup .list{flex:none;max-height:166px;margin:0 0 4px;padding:0;overflow:auto;scrollbar-width:thin;list-style:none;position:relative;animation:lists var(--slide)}
 .popup .list li{height:26px;margin-bottom:2px;padding:0 8px;border-radius:3px;font-size:13px;line-height:26px;cursor:pointer}
 .popup .list li:is(:hover,.at){background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
@@ -300,7 +309,7 @@ body:has(#column.on) #bar{visibility:hidden}
 #sift .values{border-top:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent);margin-top:5px;padding-top:4px}
 #sift .values .row{margin:0 -6px}
 #sift .value{display:flex;width:100%;height:26px;margin-bottom:2px;text-align:left}
-#sift .value::before{content:"";position:absolute;inset:2px auto 2px 0;width:var(--much);z-index:-1;border-radius:3px;background:color-mix(in srgb,var(--win-ink) 13%,transparent);transition:width var(--slide)}
+#sift .value::before{content:"";position:absolute;inset:2px auto 2px 0;width:var(--much);z-index:-1;border-radius:3px;background:color-mix(in srgb,var(--win-ink) 13%,transparent)}
 #sift.two .f-rows{flex-direction:row;gap:24px}
 #sift.two .f-rows>:not(.note){flex:1 1 0;min-width:0}
 #sift.two .values{border:0;margin:0;padding:0}
@@ -334,7 +343,9 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #grid .why .note{margin-left:60px}
 #grid:not(.two) .side:not(.at),#grid:not(.two) .broad,#grid.two .slim{display:none}
 #grid.two .sides{display:grid;grid-template-columns:1fr 1fr;gap:24px}
-#grid.two .side+.side{box-shadow:-12px 0 0 -11px color-mix(in srgb,var(--win-ink) 38%,transparent)}
+/* The line between two columns, in the middle of the 24 px between them. */
+.framed.two :is(.side+.side,.half+.half,.stair+.values){position:relative}
+.framed.two :is(.side+.side,.half+.half,.stair+.values)::before{content:"";position:absolute;inset:0 auto 0 -12px;width:1px;background:color-mix(in srgb,var(--win-ink) 38%,transparent)}
 @media (max-width:640px){
   #grid :is(.field,.inside){min-height:44px}
   #grid .named,#grid .grid-line input[aria-label^="Name"]{flex-basis:74px}

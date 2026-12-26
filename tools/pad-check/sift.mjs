@@ -78,6 +78,17 @@ try {
   await until(tab, chosen, (n) => n === 2 || n === 1, 'sift: of them one colour');
   await on(tab, press, '.does', 'Clear');
   await until(tab, reads, (t) => t.startsWith('Everything 4 |'), 'sift: Clear takes all steps away');
+  const comes = await on(tab, async () => {
+    const value = document.querySelector('#sift .value');
+    const from = value.getBoundingClientRect().top;
+    value.click();
+    for (let i = 0; i < 60 && document.querySelectorAll('#sift .step').length < 2; i++) await new Promise(requestAnimationFrame);
+    const step = document.querySelector('#sift .step.last');
+    return [from, step.getBoundingClientRect().top, step.getAnimations().length];
+  });
+  check(comes[2] === 1 && Math.abs(comes[0] - comes[1]) < 40, `sift: a step comes in from the value that was pressed: ${comes}`);
+  await on(tab, press, '.does', 'Clear');
+  await until(tab, reads, (t) => t.startsWith('Everything 4 |'), 'sift: and Clear again');
 
   // Three steps, and the one in the middle taken away.
   await on(tab, send, { do: 'sift', steps: { kind: 'line', colour: '#A84A2C', dash: 'dashed' } });

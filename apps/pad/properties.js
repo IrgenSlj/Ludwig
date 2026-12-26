@@ -4,15 +4,14 @@
 
 import { h, esc } from './dom.js';
 import { PanelFrame } from './panelframe.js';
-import { keyIcon } from './icons.js';
+import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { hundredths, listed, thickness } from './listed.js';
-import { actions, choose, field, holds, keys, note, reason, typed } from './popup.js';
-import { CHOICES } from './values.js';
+import { actions, field, holds, keys, note, reason, typed } from './popup.js';
 
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
-const OWN = 'The instrument’s own colour';
+const OWN = 'Instrument’s own';
 const NUMBERS = ['level', 'height', 'run_past'];
 
 export class Properties {
@@ -57,14 +56,25 @@ export class Properties {
     this.state = s;
     const some = Boolean(s.status.selected || s.status.grid || this.solids);
     if (!some) this.alone = false;
-    const open = some && s.properties;
+    // One that was put somewhere by hand stays there, and says that it is empty.
+    const open = s.properties && (some || Boolean(this.frame.moved && !this.frame.side.phone));
     this.key.hidden = !some;
+    if (open && !some) return this.empty();
     this.key.style.setProperty('--under', String(this.frame.at()));
     if (!open) this.shown = this.who = '';
     const was = this.who;
     this.on = open;
     this.fill();
     this.frame.show(open, was !== this.who); // something else is chosen: one alone opens for it
+  }
+
+  empty() {
+    this.on = false;
+    this.shown = this.who = '';
+    this.frame.sub.textContent = '';
+    this.frame.last.replaceChildren(actions([{ text: 'Match', icon: 'match', disabled: true }]));
+    this.frame.rows.replaceChildren(note('Nothing is selected.'), note('Pick a part to see it here.'));
+    this.frame.show(true);
   }
 
   fill() {
@@ -79,7 +89,6 @@ export class Properties {
     if (who === this.who && this.el.contains(document.activeElement) && document.activeElement.matches('input')) return;
     if (who !== this.who) this.wrong = null;
     Object.assign(this, { shown: now, who });
-    const s = this.state;
     this.frame.sub.textContent = all.title;
     // Of several kinds one is shown and changed alone, and only those stay lit.
     const count = all.kinds?.reduce((sum, k) => sum + k.count, 0);
@@ -112,8 +121,14 @@ export class Properties {
       const look = all.rows.some((r) => r.field === 'layer') ? 'Layer, colour, line and thickness go' : 'Colour, line and thickness go';
       return void this.frame.rows.replaceChildren(note('Pick the thing to copy from.'), note(`${look} to ${to === 1 ? 'it' : `all ${to}`}.`));
     }
-    const rows = [kinds, of, ...all.rows.flatMap((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)]), add, all.stays && note(all.stays)];
-    this.frame.rows.replaceChildren(...rows.filter(Boolean));
+    // In two halves, which stand beside each other where the window is wide.
+    const rows = [...all.rows.map((r) => [this.row(r), r.lengths && this.lengths(r, all.rows)].filter(Boolean)), add ? [add] : []];
+    const halves = [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((some) => {
+      const half = h('div', { class: 'half' });
+      half.append(...some.flat());
+      return half;
+    });
+    this.frame.rows.replaceChildren(...[kinds, of, ...halves, all.stays && note(all.stays)].filter(Boolean));
     if (this.next >= 0) this.stops()[this.next]?.focus();
   }
 
@@ -127,16 +142,15 @@ export class Properties {
 
   row(r) {
     const said = r.several ? null : r.said;
-    if (!r.run) return h('div', { class: 'field' }, `<span>${esc(r.label)}</span><output>${esc(said ?? SEVERAL)}</output>`);
-    const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })), r.label, value);
-    if (r.field === 'colour') return this.colours(r, said, set);
-    if (r.field === 'dash') {
-      const dash = keys(r.label, CHOICES.dash.map(([value, title]) => ({ value, title, pressed: value === said, cls: 'line' })), set);
-      dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
-      return dash;
+    if (!r.run) {
+      // What follows from the rest is told, to be read and copied.
+      const [, value, unit] = /^(.*?)(?: (mm|m²))?$/.exec(said ?? SEVERAL);
+      return h('div', { class: 'field', title: 'It follows from the rest, so it is not set here' }, `<span>${esc(r.label)}</span><output>${esc(value)}</output>${unit ? `<small>${unit}</small>` : ''}${icon('lock', 14)}`);
     }
+    const set = (value) => value !== said && this.run(r.run, r.to.map((to) => ({ ...to, ...given(r, value) })), r.label, value);
     // Several are left as they are until something is typed.
     const wrong = this.wrong?.label === r.label ? this.wrong.value : null;
+    if (r.field === 'colour') return this.colours(r, wrong, set);
     if (r.field === 'weight') {
       const value = wrong ?? (r.several ? '' : thickness(r.said));
       const texts = r.choices.map(([v]) => thickness(v));
@@ -145,10 +159,17 @@ export class Properties {
     if (!r.choices) {
       return this.typed(r, field(r.label, { value: wrong ?? r.said, hint: r.several ? SEVERAL : r.usual || (r.said && 'empty takes it away') }, (v) => (v || said) && set(v)));
     }
-    const row = h('label', { class: r.several ? 'field several' : 'field' }, `<span>${esc(r.label)}</span>`);
-    const options = r.choices.map(([v, t]) => [v, t]);
-    row.append(choose(r.label, r.several ? [[SEVERAL, SEVERAL, true], ...options] : options, said ?? SEVERAL, set));
-    return row;
+    return this.named(r, r.choices.map(([v, text]) => [v, text]), wrong, set);
+  }
+
+  /** A row whose values have names: one is taken from the list, or typed. What is no name goes to the book as it was typed. */
+  named(r, choices, wrong, set, sign) {
+    const called = ([v, text]) => text || v;
+    const said = r.several ? '' : called(choices.find(([v]) => v === r.said) ?? [r.said]);
+    return this.typed(r, listed(r.label, { value: wrong ?? said, hint: r.several ? SEVERAL : '', texts: choices.map(called), names: true, sign }, (text) => {
+      const one = choices.find((c) => called(c).toLowerCase() === text.toLowerCase());
+      if (text !== said) set(one ? one[0] : text);
+    }));
   }
 
   /** How long the lines and gaps of a broken line are (V240), in mm where all are as thick, else in line widths; tied, one takes the other along. */
@@ -186,12 +207,12 @@ export class Properties {
     return both;
   }
 
-  colours(r, said, set) {
+  /** Each colour with its name; another one is typed, such as #A84A2C. */
+  colours(r, wrong, set) {
     const { palette, own } = this.state;
-    const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: value === said, cls: `stock ${cls}`, style: `--c:${tone}` });
-    const all = [swatch('medium', OWN, own, 'own'), ...palette.map((p) => swatch(p.colour, p.name, p.colour))];
-    if (said && said !== 'medium' && !palette.some((p) => p.colour === said)) all.push(swatch(said, said, said));
-    return keys(r.label, all, set);
+    const tone = (text) => (text === OWN ? own : palette.find((p) => p.name === text)?.colour ?? text);
+    const sign = (text) => (/^#[\da-f]{6}$/i.test(tone(text)) ? `<b class="tone" style="--c:${tone(text)}"></b>` : '');
+    return this.named(r, [['medium', OWN], ...palette.map((p) => [p.colour, p.name])], wrong, set, sign);
   }
 
   /** One step, however many calls. A field holds what was typed, so it is painted again whatever the book then says. */
