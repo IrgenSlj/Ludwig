@@ -1,6 +1,6 @@
 //! Where two cubics meet, each given by its ends and the two control points between them.
 
-use crate::vec::Point2;
+use crate::vec::{Point2, Vec2};
 
 /// A part of a curve this near to its chord, mm, is taken for it.
 const FLAT: f64 = 1e-6;
@@ -34,14 +34,18 @@ pub fn cubics_meet(one: &Cubic, other: &Cubic) -> Vec<Point2> {
     vec![]
 }
 
-/// Whether the boxes round their control points overlap.
+/// Whether no line parts their control points: one along x or y, or along the chord of either. The chords' own tell two that
+/// run side by side apart early, where boxes overlap all the way.
 fn close(c: &Cubic, d: &Cubic) -> bool {
-    let apart = |of: fn(Point2) -> f64| {
-        let reach = |c: &Cubic| c.iter().fold([f64::MAX, f64::MIN], |[l, h], p| [l.min(of(*p)), h.max(of(*p))]);
-        let ([a, b], [e, f]) = (reach(c), reach(d));
-        a > f + FLAT || e > b + FLAT
+    let apart = |across: Vec2| {
+        let reach = |c: &Cubic| {
+            c.iter().map(|p| p.to_vec().dot(across)).fold([f64::MAX, f64::MIN], |[l, h], v| [l.min(v), h.max(v)])
+        };
+        let ([a, b], [e, f], hair) = (reach(c), reach(d), FLAT * across.length());
+        a > f + hair || e > b + hair
     };
-    !apart(|p| p.x) && !apart(|p| p.y)
+    let across = |[p, _, _, q]: &Cubic| (*q - *p).perp();
+    ![Vec2::new(1.0, 0.0), Vec2::new(0.0, 1.0), across(c), across(d)].into_iter().any(apart)
 }
 
 /// How far it bends away from an even walk along its chord, at the most.

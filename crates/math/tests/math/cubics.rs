@@ -49,6 +49,27 @@ fn two_that_wave_meet_seven_times_and_one_along_itself_never() {
     assert!(cubics_meet(&one, &[d, c, b, a]).is_empty());
 }
 
+/// Found by the random test below, 2026-12-26: they run side by side for long, and all four crossings were given up.
+#[test]
+fn two_that_pass_at_a_narrow_angle_keep_every_crossing() {
+    let one = [
+        p(-533.3573187727757, 931.4655290700023),
+        p(-886.2038188114083, -514.7875435734461),
+        p(-123.30472146954783, -568.7335321199488),
+        p(779.2379023244847, 564.025215182951),
+    ];
+    let other = [
+        p(-938.7428930848205, 85.56873914322321),
+        p(819.8858116962004, 976.8766957160378),
+        p(937.6891253021738, 47.19501425590336),
+        p(-546.2811247351082, -294.0978086478085),
+    ];
+    let all = cubics_meet(&one, &other);
+    for near in [p(-292.751, -225.666), p(308.337, 66.506), p(374.330, 124.568), p(-619.368, 235.762)] {
+        assert!(all.iter().any(|q| q.distance(near) < 0.01), "none at {near:?}: {all:?}");
+    }
+}
+
 fn cubic() -> impl Strategy<Value = [Point2; 4]> {
     prop::array::uniform4((-1000.0..1000.0_f64, -1000.0..1000.0_f64)).prop_map(|c| c.map(|(x, y)| p(x, y)))
 }
