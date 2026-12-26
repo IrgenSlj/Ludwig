@@ -1,6 +1,6 @@
 //! Cones and balls cut by any plane: in parts of ellipses and of circles.
 
-use crate::rig::{Round, arc, circle, straight};
+use crate::rig::{Round, arc, straight};
 use crate::round_cuts::cut as checked;
 use crate::turned_cuts::{close, length};
 use crate::turns::{about_y, half};
@@ -132,13 +132,6 @@ fn a_plane_through_the_tip_cuts_two_straight_lines() {
         close(s.area, 10.0, 1e-9);
         assert!(s.loops.len() == 1 && s.loops[0].arcs.iter().all(Option::is_none));
     }
-}
-
-#[test]
-fn a_ring_cut_beside_its_axis_is_refused_by_name() {
-    let torus = about_y(&[circle(10.0, 1.0, 3.0)], None).unwrap().body;
-    let e = torus.section(&plane(Point3::new(9.0, 0.0, 0.0), (1.0, 0.2, 0.0))).unwrap_err();
-    assert!(matches!(e, Unclear::Slanting { .. }) && e.to_string().contains("ring"), "{e}");
 }
 
 /// An arc that goes almost all the way round and only just dips under the plane at both ends is cut at both, not twice at
@@ -291,7 +284,6 @@ proptest! {
         let named = |e: &Unclear| match e {
             Unclear::Corners { .. } => s.abs() < 1e-6,
             Unclear::Steep { .. } => c.abs() < 1e-4,
-            Unclear::Slanting { .. } | Unclear::Rising { .. } => false,
         };
         let whole = match cut(&whole) {
             Ok(s) => s,

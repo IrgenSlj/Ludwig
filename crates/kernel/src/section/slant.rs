@@ -78,7 +78,7 @@ impl Cut<'_> {
             Meridian::Arc { circle, ccw } if circle.center.x == 0.0 => {
                 self.ball(face, (t.axis.origin + t.axis.z() * circle.center.y, circle.radius, *ccw), hits, fresh)
             }
-            Meridian::Arc { .. } => Err(Unclear::Slanting { face }),
+            Meridian::Arc { .. } => unreachable!("a ring is for `rising.rs`"),
         }
     }
 
@@ -96,11 +96,8 @@ impl Cut<'_> {
         let radius = ((wide - off) * (wide + off)).max(0.0).sqrt();
         let axis = if inside { n } else { -n };
         let round = Frame::new(middle - n * off, axis, None);
-        let mut made = |angle: f64| {
-            *fresh += 1;
-            let at = round.to_world(Point3::new(radius * cos(angle), radius * sin(angle), 0.0));
-            Hit { place: *fresh - 1, at, up: Vec3::ZERO, bend: None, leaves: false, tol: 0.0 }
-        };
+        let mut made =
+            |angle: f64| Hit::within(round.to_world(Point3::new(radius * cos(angle), radius * sin(angle), 0.0)), fresh);
         let arc = |a: &Hit, b: &Hit| Arc3::between(round.origin, axis, a.at, b.at).map(CutArc::Round);
         if hits.is_empty() {
             let f = &self.body.faces[face];
@@ -163,6 +160,12 @@ pub(super) fn between(whole: &OvalArc, from: &Hit, to: &Hit) -> CutArc {
 }
 
 impl Hit {
+    /// A place of the cut within a face, on none of its edges.
+    pub(super) fn within(at: Point3, fresh: &mut usize) -> Hit {
+        *fresh += 1;
+        Hit { place: *fresh - 1, at, up: Vec3::ZERO, bend: None, leaves: true, tol: 0.0 }
+    }
+
     /// How far the edge has gone `along` when it is a resolution above the plane. Slopes alone cannot tell two arcs that both
     /// start out along the cut.
     pub(super) fn gone(&self, n: Vec3, along: Vec3) -> f64 {

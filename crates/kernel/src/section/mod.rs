@@ -4,11 +4,13 @@
 //! plane counts as below, and so does the lowest or highest point of an arc. So a plane through a floor, a sill or a
 //! head has one meaning, and the loops always close.
 //!
-//! A plane level with a cylinder cuts its face in arcs, one upright to it in straight lines, and one that slants in parts
-//! of an ellipse (`slant.rs`). A turned face is cut level, in circles, or through its axis, in its meridian. Any other plane
-//! cuts a ball in a circle and a cone in an ellipse or an open curve (`cone.rs`); a ring's is refused.
+//! A plane level with a cylinder cuts its face in arcs, one upright to it in straight lines, and one that slants in
+//! parts of an ellipse (`slant.rs`). A turned face is cut level, in circles, or through its axis, in its meridian. Any
+//! other plane cuts a ball in a circle and a cone in an ellipse or an open curve (`cone.rs`). A ring's, and a face's
+//! that rises as it turns, is followed round and drawn in cubics (`rising.rs`).
 
 mod cone;
+mod rising;
 mod slant;
 mod turned;
 
@@ -18,7 +20,8 @@ use crate::surface::{Chart, SLANT, parallel};
 use ludwig_math::area::{Span, loop_area};
 use ludwig_math::curve::{Arc3, Plane};
 use ludwig_math::free::Way;
-use ludwig_math::num::{acos, atan2, cos, normalize_angle, sin};
+use ludwig_math::helix::Helix;
+use ludwig_math::num::{acos, atan2, bracketed_root, cos, normalize_angle, sin};
 use ludwig_math::oval::OvalArc;
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{MAX_TOL, RESOLUTION, Tol};
@@ -59,12 +62,8 @@ pub enum Unclear {
     /// The plane passes two joined corners of this face within their tolerances, and these say it goes between them
     /// where their places say it does not. Only corners of unlike tolerance can.
     Corners { face: usize },
-    /// The plane cuts this turned face in a curve no piece can follow yet: a ring, in any but its own circles.
-    Slanting { face: usize },
     /// The plane goes so nearly along the axis of this cylinder that it cuts it in an ellipse too long to keep.
     Steep { face: usize },
-    /// This face rises as it turns, and no such body is cut yet.
-    Rising { face: usize },
 }
 
 impl fmt::Display for Unclear {
@@ -76,10 +75,6 @@ impl fmt::Display for Unclear {
                     "the plane passes corners of face {face} too closely for their tolerances to tell where it cuts"
                 )
             }
-            Unclear::Slanting { face } => {
-                write!(f, "the plane cuts the ring's face {face} at a slant, or beside its axis")
-            }
-            Unclear::Rising { face } => write!(f, "face {face} rises as it turns, and cannot be cut yet"),
             Unclear::Steep { face } => {
                 write!(f, "the plane goes almost, but not quite, along the axis of the round face {face}")
             }
@@ -89,11 +84,14 @@ impl fmt::Display for Unclear {
 
 impl std::error::Error for Unclear {}
 
+/// A plane cuts an arc twice at the most, and a helix that goes less than once round three times.
+const CUTS: usize = 3;
+
 /// Where the plane cuts an edge.
 #[derive(Clone, Copy)]
 struct Hit {
-    /// Twice the lower of the edge's two coedges, so both its faces name it alike, and one more for the second place
-    /// where the plane cuts an arc.
+    /// [`CUTS`] times the lower of the edge's two coedges, so both its faces name it alike, and one or two more for the
+    /// next places where the plane cuts a curved one.
     place: usize,
     at: Point3,
     /// The way the edge goes there, to the side above the plane.
@@ -134,13 +132,10 @@ struct Cut<'a> {
 
 impl Body {
     pub fn section(&self, cut: &Plane) -> Result<Section, Unclear> {
-        if let Some(face) = self.rising() {
-            return Err(Unclear::Rising { face });
-        }
         let height = self.vertices.iter().map(|v| cut.signed_distance(v.at)).collect();
         let c = Cut { body: self, plane: cut, height };
         // Each cut edge starts the piece in one of its faces and ends the piece in the other.
-        let mut fresh = 2 * self.coedges.len();
+        let mut fresh = CUTS * self.coedges.len();
         let mut pieces: Vec<Option<Piece>> = vec![None; fresh];
         let mut arcs = vec![];
         for (face, f) in self.faces.iter().enumerate() {
@@ -149,9 +144,13 @@ impl Body {
                 let found = c.hits(i).ok_or(Unclear::Corners { face })?;
                 hits.extend(found.into_iter().flatten().map(|h| (i, h)));
             }
-            if let Surface::Turned(t) = &f.surface {
-                // Even without a cut edge: the plane may cut a round piece out of the middle.
-                let found = c.turned(t, face, hits, &mut fresh)?;
+            // Even without a cut edge: the plane may cut a round piece out of the middle.
+            let found = match &f.surface {
+                Surface::Turned(t) => Some(c.turned(t, face, std::mem::take(&mut hits), &mut fresh)?),
+                Surface::Rising(r) => Some(c.risen(r, face, std::mem::take(&mut hits), &mut fresh)?),
+                _ => None,
+            };
+            if let Some(found) = found {
                 pieces.resize(fresh, None);
                 for ([from, to], arc) in found {
                     arcs.extend(arc);
@@ -168,9 +167,9 @@ impl Body {
                 // On a wide one a plane that is level but for rounding may still go through a rim.
                 Surface::Cylinder(r)
                     if parallel(r.axis.z(), cut.normal())
-                        && hits
-                            .iter()
-                            .all(|(i, h)| h.bend.is_none() || matches!(c.body.course(*i), Course::Oval(_))) =>
+                        && hits.iter().all(|(i, h)| {
+                            h.bend.is_none() || matches!(c.body.course(*i), Course::Oval(_) | Course::Helix(_))
+                        }) =>
                 {
                     (vec![c.level(r, face, hits)], Some(Around::Level(r)))
                 }
@@ -181,7 +180,7 @@ impl Body {
                     let (hits, whole) = c.slanting(r, face, hits)?;
                     (vec![hits], Some(Around::Slanting(whole)))
                 }
-                Surface::Turned(_) | Surface::Rising(_) => unreachable!("cut above, or refused"),
+                Surface::Turned(_) | Surface::Rising(_) => unreachable!("cut above"),
             };
             // In and out take turns: a checked body keeps its edges far enough apart for rounding never to swap two.
             for pair in lines.iter().flat_map(|l| l.chunks_exact(2)) {
@@ -216,20 +215,25 @@ impl Cut<'_> {
         self.height[v] > self.body.vertices[v].tol.mm()
     }
 
-    /// Where the plane cuts an edge: once when its ends lie on two sides, and an arc twice or not at all when they lie on
-    /// one. Worked out from the edge as it is stored, so both its faces get the same bits. `None` when the tolerances of
-    /// its ends tell another story than their places.
-    fn hits(&self, coedge: usize) -> Option<[Option<Hit>; 2]> {
+    /// Where the plane cuts an edge: once when its ends lie on two sides, and an arc twice or not at all when they lie
+    /// on one. Worked out from the edge as it is stored, so both its faces get the same bits. `None` when the
+    /// tolerances of its ends tell another story than their places.
+    fn hits(&self, coedge: usize) -> Option<[Option<Hit>; CUTS]> {
         let c = &self.body.coedges[coedge];
         let ends = [c.from, self.body.coedges[c.next].from];
-        let place = 2 * coedge.min(c.twin);
+        let place = CUTS * coedge.min(c.twin);
         let tol = ends.iter().fold(0.0, |t, v| self.body.vertices[*v].tol.mm().max(t));
         if let Some(a) = c.arc {
-            return self.on_arc(a, place, tol, self.body.along(coedge));
+            let along = self.body.along(coedge);
+            if let Course::Helix(h) = &self.body.arcs[a].curve {
+                return Some(self.on_helix(h, self.body.arcs[a].ends, place, tol, along));
+            }
+            let [one, two] = self.on_arc(a, place, tol, along)?;
+            return Some([one, two, None]);
         }
         let [from, to] = ends.map(|v| self.above(v));
         if from == to {
-            return Some([None, None]);
+            return Some([None; CUTS]);
         }
         let [low, high] = if to { ends } else { [ends[1], ends[0]] };
         let (l, h) = (&self.body.vertices[low], &self.body.vertices[high]);
@@ -237,12 +241,12 @@ impl Cut<'_> {
         // Ends of unlike tolerance may count as below and above while they lie the other way round.
         (rise > 0.0).then(|| {
             let at = self.at_corner(low, l.at.lerp(h.at, (-self.height[low] / rise).max(0.0)));
-            [Some(Hit { place, at, up: h.at - l.at, bend: None, leaves: to, tol }), None]
+            [Some(Hit { place, at, up: h.at - l.at, bend: None, leaves: to, tol }), None, None]
         })
     }
 
-    /// The cut of an edge that goes up from a corner: the corner itself when it is no further from it than its tolerance.
-    /// All edges of a corner go by this one rule, so they are cut in the order they leave it.
+    /// The cut of an edge that goes up from a corner: the corner itself when it is no further from it than its
+    /// tolerance. All edges of a corner go by this one rule, so they are cut in the order they leave it.
     fn at_corner(&self, v: usize, cut: Point3) -> Point3 {
         let v = &self.body.vertices[v];
         if cut.distance(v.at) <= v.tol.mm() { v.at } else { cut }
@@ -268,8 +272,8 @@ impl Cut<'_> {
         // How far from its top it goes through the plane; at its lowest point when that lies a tolerance above.
         let c = (-h / reach).clamp(-1.0, 1.0);
         let half = acos(c);
-        // Two cuts nearer than the resolution are one point, to the last bit: rounding must not swap them. An arc with both
-        // ends below goes the long way between them, so its cuts are never near.
+        // Two cuts nearer than the resolution are one point, to the last bit: rounding must not swap them. An arc with
+        // both ends below goes the long way between them, so its cuts are never near.
         let touches = sides != [false; 2] && (PI - half) * arc.long.length() < RESOLUTION;
         let hit = |k: usize, up: bool| {
             // The end below. One that lies a little above the plane still counts as below, and is then the nearest cut.
@@ -291,6 +295,44 @@ impl Cut<'_> {
             Hit { place: place + k, at, up: way * -turn, bend: Some(bend), leaves: up == along, tol }
         };
         Some([0, 1].map(|k| ways[k].map(|up| hit(k, up))))
+    }
+
+    /// A helix goes up or down from one place where it stands still to the next: it is cut on every stretch between two
+    /// that lie on two sides. As with an arc, a lowest place that lies a tolerance above the plane still counts as
+    /// below, and is then the cut.
+    fn on_helix(&self, h: &Helix, ends: [usize; 2], place: usize, tol: f64, along: bool) -> [Option<Hit>; CUTS] {
+        let n = self.plane.normal().vec();
+        let high = |t: f64| self.plane.signed_distance(h.at(t));
+        let stops = h.still(n);
+        let last = stops.len() - 1;
+        let above = |i: usize| match i {
+            0 => self.above(ends[0]),
+            i if i == last => self.above(ends[1]),
+            i => high(stops[i]) > tol,
+        };
+        let mut cuts = (1..=last).filter(|i| above(i - 1) != above(*i)).map(|i| {
+            let up = above(i);
+            let low = if up { i - 1 } else { i };
+            let t = bracketed_root(high, stops[i - 1], stops[i], 1e-15).unwrap_or(stops[low]);
+            // Two cuts nearer than the resolution are one point, to the last bit.
+            let t = if low != 0 && low != last && h.at(t).distance(h.at(stops[low])) < 0.5 * RESOLUTION {
+                stops[low]
+            } else {
+                t
+            };
+            let at = match low {
+                0 => self.at_corner(ends[0], h.at(t)),
+                i if i == last => self.at_corner(ends[1], h.at(t)),
+                _ => h.at(t),
+            };
+            let [on, back] = h.bends(t);
+            Hit { place, at, up: if up { on } else { -on }, bend: Some(back), leaves: up == along, tol }
+        });
+        let mut all = [None; CUTS];
+        for (k, slot) in all.iter_mut().enumerate() {
+            *slot = cuts.next().map(|hit| Hit { place: place + k, ..hit });
+        }
+        all
     }
 
     /// The cuts of a flat face along the line where it meets the plane.
@@ -322,8 +364,8 @@ impl Cut<'_> {
         sorted(hits.into_iter().map(key).collect())
     }
 
-    /// The cuts by a plane along the axis, on its arcs: on one upright line where the plane goes into the cylinder and on
-    /// another where it comes out, each in order of height.
+    /// The cuts by a plane along the axis, on its arcs: on one upright line where the plane goes into the cylinder and
+    /// on another where it comes out, each in order of height.
     fn upright(&self, c: &Cylinder, face: usize, hits: Vec<(usize, Hit)>) -> Result<[Vec<Hit>; 2], Unclear> {
         let z = c.axis.z();
         let mut lines = [vec![], vec![]];

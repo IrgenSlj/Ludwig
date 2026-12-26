@@ -92,7 +92,7 @@ impl Helix {
     }
 
     /// The angles within it, ascending, where it goes neither along `n` nor against it, and both ends.
-    fn still(&self, n: Vec3) -> Vec<f64> {
+    pub fn still(&self, n: Vec3) -> Vec<f64> {
         let axis = &self.axis;
         let [a, b, up] = [axis.x() * self.radius, axis.y() * self.radius, axis.z().vec()].map(|d| n.dot(d));
         let (most, top) = (Vec2::new(a, b).length(), atan2(b, a));
@@ -103,6 +103,14 @@ impl Helix {
         let mut all: Vec<f64> = still.chain([self.from, self.from + self.sweep]).collect();
         sort_by(&mut all, f64::total_cmp);
         all
+    }
+
+    /// Which way it goes at an angle, of length one, and how it bends there: to its axis, by one over the radius of its bend.
+    pub fn bends(&self, angle: f64) -> [Vec3; 2] {
+        let (x, y) = (self.axis.x(), self.axis.y());
+        let long = Vec2::new(self.radius, self.climb).length();
+        let on = (y * cos(angle) - x * sin(angle)) * self.radius + self.axis.z() * self.climb;
+        [on * (1.0 / long), -(x * cos(angle) + y * sin(angle)) * (self.radius / (long * long))]
     }
 
     /// The smallest box along the axes that holds it.

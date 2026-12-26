@@ -352,9 +352,7 @@ impl KernelAdapter for SolidKernel {
         let normal = normal.ok_or_else(|| refused(format!("no plane: {plane:?}")))?;
         let cut = body.section(&Plane::new(Point3::new(x, y, z), normal)).map_err(|e| match e {
             Unclear::Corners { .. } => refused(e.to_string()),
-            Unclear::Slanting { .. } | Unclear::Steep { .. } | Unclear::Rising { .. } => {
-                KernelError::new(Code::Unsupported, "section", e.to_string())
-            }
+            Unclear::Steep { .. } => KernelError::new(Code::Unsupported, "section", e.to_string()),
         })?;
         let closed = |l: &CutLoop| {
             let to = l.points.iter().cycle().skip(1);
@@ -416,9 +414,7 @@ impl KernelAdapter for SolidKernel {
             Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
         let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
         let lines = scene.look_through(&bodies, |shown| shown.clear).map_err(|e| match e {
-            Unseen::Slanting { body, .. }
-            | Unseen::Rising { body, .. }
-            | Unseen::Uncut { body, why: Unclear::Slanting { .. } } => {
+            Unseen::Slanting { body, .. } | Unseen::Rising { body, .. } => {
                 refused(Some(body), Code::Unsupported, e.to_string())
             }
             Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),

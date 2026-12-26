@@ -106,3 +106,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   905,888 to 913,505 B gzip, from 888 to 896 KiB. It loads after the first paint.
 - **Raised (OC15e a, 2026-12-26):** a face that rises as it turns, its edges, checks, measures and triangles: the 3D module from 425,276 to 437,317 B
   gzip, from 420 to 432 KiB. It loads when 3D is first opened. The command that makes such a shape is not in it yet.
+- **Raised (OC15e b, 2026-12-26):** the cut of such a face, and of a ring, by any plane: the 3D module from 437,317 to 444,717 B gzip, from 432 to
+  448 KiB. The guard leaves room for the views of such a face, which come next.

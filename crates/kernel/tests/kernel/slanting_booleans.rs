@@ -285,7 +285,6 @@ proptest! {
         let area = |b: &Body| match b.section(&plane) {
             Ok(s) => Ok(s.area),
             Err(Unclear::Corners { .. } | Unclear::Steep { .. }) => Err(TestCaseError::reject("too near a corner")),
-            Err(e) => Err(TestCaseError::fail(e.to_string())),
         };
         let (whole, parts) = (area(&a)?, area(&cut.body)? + area(&common.body)?);
         prop_assert!((whole - parts).abs() < 1e-5 * (1.0 + whole), "{parts} for {whole}: {first:?} {other:?} {plane:?}");

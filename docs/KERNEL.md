@@ -225,7 +225,9 @@ it has to.
 
 **Any other plane cuts a cone and a ball too** (F3b, 2026-12-23): a ball in a circle, a cone in an ellipse, a parabola or a
 hyperbola, or in two lines through its tip. The open ones are kept as cubics, exact for a parabola and within a millionth of a mm
-for a hyperbola (`section/cone.rs`). A ring's cut is a curve of the fourth degree and is still refused by name.
+for a hyperbola (`section/cone.rs`). A ring's cut, and that of a
+face that rises as it turns, has no closed form as a whole, but at each angle round the axis it has one: it is followed by that
+angle and kept as cubics within 0.002 mm (`section/rising.rs`).
 
 Evidence: 60,000 random shapes and planes give the area of an independent integral within a millionth of it, a part and the part
 missing from it make up the whole, and every piece lies on its face and in the plane. 60 planes through a cone with a ball on it
@@ -390,9 +392,13 @@ and all else out of what is there.
   Carried back round the axis and down by its climb, a point of the surface lies on the meridian: so the checks ask in that half
   plane, as for a turned face. The rise moves each upright slice as a whole, so the volume is that of the turn without it, to 1e-11.
   Two triangles across a twisted face lie off by its twist, not by the bow of its edges alone: it is drawn in rows, 32 at the most,
-  so a steep one close to its axis lies farther off than asked. Cuts, views, joins, moved faces, eased edges and STEP refuse it by name.
-- **Cuts and views of it.** A level cut of a flat ramp is a straight line. Upright cuts, and the helix seen from the side, are no line, arc or
-  ellipse: they are drawn as cubics within 0.01 mm, and the answer says so. A join that crosses the new surface is refused by
+  so a steep one close to its axis lies farther off than asked. Views, joins, moved faces, eased edges and STEP refuse it by name.
+- **Cuts of it** (built 2026-12-26, `crates/kernel/src/section/rising.rs`). A level cut of a flat ramp is a straight line, and a plane through
+  the axis cuts the meridian itself. Any other cut is no line, arc or ellipse and is kept as cubics. 4,000 random ramps, rails and
+  springs, and as many rings and parts of rings, were cut level, upright, at a slant, through the axis and through a corner, also far
+  from the origin: none is refused, every piece lies within 0.002 mm of its face, and 24 points of each plane are in the cut when they
+  are in the body.
+- **Views of it.** The helix seen from the side is no line, arc or ellipse either: it is to be drawn as cubics within 0.01 mm, and the answer says so. A join that crosses the new surface is refused by
   name at first, as with the turned one; beside it, or touching at a flat end, parts may stand.
 - **Spiral in 2D.** Arcs that run on into each other, each with a centre of its own, so no new curve comes into the plane. The
   true curve lies within a distance that is told, and more arcs a turn make it smaller.

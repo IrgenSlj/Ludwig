@@ -5,7 +5,7 @@ use crate::rig::{Round, arc, circle, prism, rect, straight, vertex, with};
 use crate::turns::{about_y, closed, ring};
 use ludwig_kernel::{
     Bend, Body, Cylinder, Draft, DraftArc, DraftFace, Ease, Fault, Fineness, Join, Meridian, Part, Refusal, Rising,
-    Source, Step, Surface, Sweep, Turned, Unclear, Uneased, Unmoved, Unseen, Unturned, join, seen, step, wind,
+    Source, Step, Surface, Sweep, Turned, Uneased, Unmoved, Unseen, Unturned, join, seen, step, wind,
 };
 use ludwig_math::curve::{Line2, Plane};
 use ludwig_math::tol::Tol;
@@ -17,17 +17,17 @@ use std::f64::consts::{PI, TAU};
 const T: Tol = Tol::RESOLUTION;
 
 /// The rings wound about the upright through the origin: their x is the way out of it and their y the height.
-fn about_z(rings: &[Round], angle: f64, climb: f64) -> Result<Sweep, Unturned> {
+pub fn about_z(rings: &[Round], angle: f64, climb: f64) -> Result<Sweep, Unturned> {
     let rings: Vec<_> = rings.iter().map(ring).collect();
     let frame = Frame::new(Point3::ORIGIN, -Dir3::Y, Some(Dir3::X));
     wind(&rings, &frame, [Point2::ORIGIN, Point2::new(0.0, 1.0)], angle, climb, T)
 }
 
-fn close(a: f64, b: f64, within: f64) {
+pub fn close(a: f64, b: f64, within: f64) {
     assert!((a - b).abs() <= within * b.abs().max(1.0), "{a} for {b}");
 }
 
-fn ramp() -> Round {
+pub fn ramp() -> Round {
     straight(&rect(1000.0, 0.0, 2200.0, 200.0))
 }
 
@@ -230,15 +230,12 @@ fn what_cannot_take_a_ramp_yet_says_so_by_its_face() {
     let rising = |f: usize| matches!(made.face_surface(f), Some(Surface::Rising(_)));
     let Err(Refusal::Rising { face, .. }) = join(&post, &made, Join::Cut) else { panic!("cut") };
     assert!(rising(face));
-    let level = Plane::new(Point3::new(0.0, 0.0, 700.0), Dir3::Z);
-    assert_eq!(made.section(&level), Err(Unclear::Rising { face }));
     let view = seen(&[(&post, Transform::IDENTITY), (&made, Transform::IDENTITY)], &Frame::WORLD);
     assert_eq!(view, Err(Unseen::Rising { body: 1, face }));
     assert_eq!(made.with_faces_moved(&vec![1.0; made.counts().faces]), Err(Unmoved::Rising { face }));
     assert_eq!(made.with_edges_eased(&[0], Ease::Round(5.0)), Err(Uneased::Rising { face }));
     let part = ludwig_kernel::Exported { name: "ramp", body: &made, faces: &[], places: &[Transform::IDENTITY] };
     assert_eq!(step("house", "2026-12-26T12:00:00", &[part]), Err(vec![Fault::Rising { face }]));
-    assert_eq!(Unclear::Rising { face: 3 }.to_string(), "face 3 rises as it turns, and cannot be cut yet");
 }
 
 #[test]
@@ -256,7 +253,7 @@ fn a_ramp_stands_anywhere_and_in_a_mirror_turns_the_other_way() {
     }
 }
 
-fn profile() -> impl Strategy<Value = Round> {
+pub fn profile() -> impl Strategy<Value = Round> {
     let box_ = (50.0..3000.0_f64, -500.0..500.0_f64, 5.0..800.0_f64, 5.0..400.0_f64);
     (box_, 0u8..4).prop_map(|((x, y, w, h), kind)| match kind {
         0 => straight(&rect(x, y, x + w, y + h)),
@@ -268,7 +265,7 @@ fn profile() -> impl Strategy<Value = Round> {
 }
 
 /// How high an outline is.
-fn tall(r: &Round) -> f64 {
+pub fn tall(r: &Round) -> f64 {
     let y = |r: &Round, f: fn(f64, f64) -> f64, o: f64| r.iter().map(|p| p.0.1).fold(o, f);
     let wide = r.iter().map(|p| p.0.0).fold(f64::NEG_INFINITY, f64::max)
         - r.iter().map(|p| p.0.0).fold(f64::INFINITY, f64::min);

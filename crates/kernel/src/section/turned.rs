@@ -1,14 +1,28 @@
 //! A turned face cut level or through its axis: in circles round the axis, or in its meridian on one side of it or both.
-//! Any other plane is for `slant.rs`.
+//! Any other plane is for `slant.rs`, or `rising.rs` where it cuts a ring; so is any that cuts a face that rises as it
+//! turns.
 
 use super::{Cut, CutArc, Hit, Unclear};
-use crate::draft::{Meridian, Turned};
-use crate::surface::parallel;
+use crate::draft::{Meridian, Rising, Turned};
+use crate::surface::{corners, parallel};
+use crate::turned::{RADIAN, spoke};
 use ludwig_math::curve::Arc3;
+use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir3, Point3, Vec3};
 
 /// Pieces of one face from a cut to a cut, with the arc each follows.
 pub(super) type Pieces = Vec<([Hit; 2], Option<CutArc>)>;
+
+/// Adds the pieces of a cut that goes from one place to another by way of others within the face: what each follows,
+/// and its end.
+pub(super) fn strung([from, to]: [Hit; 2], ends: Vec<(Option<CutArc>, Point3)>, fresh: &mut usize, out: &mut Pieces) {
+    let (mut last, count) = (from, ends.len());
+    for (k, (arc, at)) in ends.into_iter().enumerate() {
+        let next = if k + 1 == count { to } else { Hit::within(at, fresh) };
+        out.push(([last, next], arc));
+        last = next;
+    }
+}
 
 impl Cut<'_> {
     /// The pieces the plane cuts from a turned face. `fresh` is the first place no edge has; places from there on are
@@ -33,13 +47,44 @@ impl Cut<'_> {
         if let Some(n) = Dir3::new(sideways).filter(|_| through) {
             return self.meridians(t, face, &hits, n, fresh);
         }
-        // Any other plane passes by it, touches it between its edges, or cuts it.
-        let (low, high) = self.body.reach(f, &self.body.flat(f), n.vec());
-        let level = self.plane.origin().to_vec().dot(n.vec());
-        if !hits.is_empty() || low < level - tol && level + tol < high {
-            return self.slanted(t, face, hits, fresh);
+        if hits.is_empty() && !self.reached(face, tol) {
+            return Ok(vec![]);
         }
-        Ok(vec![])
+        match &t.meridian {
+            Meridian::Arc { circle, .. } if circle.center.x != 0.0 => {
+                // The surface is told from half a turn before its x to half a turn after: so the face is put in the
+                // middle.
+                let (from, to) = corners(&self.body.flat(f)[0]);
+                let half = 0.5 * (to.x - from.x) / RADIAN;
+                let x = Dir3::new(spoke(&t.axis, from.x / RADIAN + half));
+                let of = Turned { axis: Frame::new(t.axis.origin, t.axis.z(), x), ..*t };
+                self.rising(&of.into(), [-half, half], face, hits, fresh)
+            }
+            _ => self.slanted(t, face, hits, fresh),
+        }
+    }
+
+    /// The pieces the plane cuts from a face that rises as it turns.
+    pub(super) fn risen(
+        &self,
+        r: &Rising,
+        face: usize,
+        hits: Vec<(usize, Hit)>,
+        fresh: &mut usize,
+    ) -> Result<Pieces, Unclear> {
+        if hits.is_empty() && !self.reached(face, 0.0) {
+            return Ok(vec![]);
+        }
+        let (from, to) = corners(&self.body.flat(&self.body.faces[face])[0]);
+        self.rising(r, [from.x / RADIAN, to.x / RADIAN], face, hits, fresh)
+    }
+
+    /// Whether a face lies on both sides of the plane; one that does not is passed by, or touched between its edges.
+    fn reached(&self, face: usize, tol: f64) -> bool {
+        let (f, n) = (&self.body.faces[face], self.plane.normal().vec());
+        let (low, high) = self.body.reach(f, &self.body.flat(f), n);
+        let level = self.plane.origin().to_vec().dot(n);
+        low < level - tol && level + tol < high
     }
 
     /// A level cut: both meridians of the face are cut at one height, once or twice.
@@ -81,8 +126,8 @@ impl Cut<'_> {
         Ok(all)
     }
 
-    /// A cut through the axis runs along the meridian, up on the side that `z × n` points to and down on the other. At a tip
-    /// the two sides join.
+    /// A cut through the axis runs along the meridian, up on the side that `z × n` points to and down on the other. At
+    /// a tip the two sides join.
     fn meridians(
         &self,
         t: &Turned,

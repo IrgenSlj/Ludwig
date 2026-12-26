@@ -13,7 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: OC15e b (B2; a is built), then c and OC15f. The design's missing parts are built (DS4 to DS6, DS8, DS9b, DS11).** Shapes go row by row (V261). Then the order A, B, C
+- **Next step: OC15e b's views (B2; the body and its cuts are built), then c and OC15f. The design's missing parts are built (DS4 to DS6, DS8, DS9b, DS11).** Shapes go row by row (V261). Then the order A, B, C
   since V220. The owner looks when they like (V261).
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
@@ -98,7 +98,7 @@ leaning tower need, what K6 left for later, and what a modelling program is expe
 
 | Step | Work | Done when |
 |---|---|---|
-| OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring. a: **done** 2026-12-26, the kernel makes the body, checks and measures it, and gives its triangles. b: it is cut and drawn. c: the command, once a drawing of the whole house can hold one | a: the volume is that of the same turn without the rise, to rounding; one turn that does not clear the next is refused. b: a level cut of a flat ramp is a straight line; upright cuts and side views lie within 0.01 mm, by samples. c: by hand and by call; what can't be cut yet is refused by name |
+| OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring. a: **done** 2026-12-26, the kernel makes the body, checks and measures it, and gives its triangles. b: it is cut (**done** 2026-12-26: by any plane, and a ring too, within 0.002 mm) and drawn. c: the command, once a drawing of the whole house can hold one | a: the volume is that of the same turn without the rise, to rounding; one turn that does not clear the next is refused. b: a level cut of a flat ramp is a straight line; upright cuts and side views lie within 0.01 mm, by samples. c: by hand and by call; what can't be cut yet is refused by name |
 | OC15f | Spiral, drawn in 2D as arcs that run on into each other: first and last radius, turns or the way between them, left or right | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
 | OC15g | Sweep along a path that rises, and between two paths, the inner and the outer edge | The leaning tower with smooth spirals; a ramp that widens as it climbs |
 | OC15h | Loft: through two or more outlines, straight from one to the next, or to a point; taper is the short way to it. A roof with a slope for each side. Then rounding any one edge | Flat, cylinder and cone faces, exact; a twisted face is refused by name; the outlines' first corners are matched, and one key turns the match. With the first house of wood or brick |

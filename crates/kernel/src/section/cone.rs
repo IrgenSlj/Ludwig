@@ -4,7 +4,7 @@
 //! as cubics: exact for a parabola and within the resolution for a hyperbola.
 
 use super::slant::{between, pairs};
-use super::turned::Pieces;
+use super::turned::{Pieces, strung};
 use super::{Cut, CutArc, Hit, Unclear};
 use crate::body::Course;
 use crate::draft::Turned;
@@ -15,7 +15,7 @@ use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_math::transform::Frame;
-use ludwig_math::vec::{Point3, Vec2, Vec3};
+use ludwig_math::vec::{Point3, Vec2};
 
 /// Two places whose angles differ by less, radians, are told apart by how far along the cut they lie.
 const ALIKE: f64 = 1e-7;
@@ -170,17 +170,7 @@ impl Cut<'_> {
                 conic.bent((from.at, a), (to.at, b), 24, &mut all);
                 ends.extend(all.into_iter().map(|(by, end)| (Some(CutArc::Bent(by)), end)));
             }
-            let (mut last, count) = (from, ends.len());
-            for (k, (arc, at)) in ends.into_iter().enumerate() {
-                let next = if k + 1 == count {
-                    to
-                } else {
-                    *fresh += 1;
-                    Hit { place: *fresh - 1, at, up: Vec3::ZERO, bend: None, leaves: true, tol: 0.0 }
-                };
-                out.push(([last, next], arc));
-                last = next;
-            }
+            strung([from, to], ends, fresh, &mut out);
         }
         Ok(out)
     }
