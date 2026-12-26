@@ -50,8 +50,13 @@ pub(super) fn moved(cx: &mut Cx, to: &[(LevelId, f64)]) -> Result<Vec<Edit>, Fau
             said(short.iter().copied(), true)
         ));
     }
-    let stairs: Vec<(&Part, Climb)> = live(cx).filter_map(|p| Some((p, Climb::of(cx, &rise, p)?))).collect();
-    let other = |part: &Part| !stairs.iter().any(|(stair, _)| stair.meta.id == part.meta.id);
+    let mut stairs: Vec<(&Part, Climb)> = live(cx).filter_map(|p| Some((p, Climb::of(cx, &rise, p)?))).collect();
+    // A landing half way up would else be a stair of two steps by itself.
+    let landings: Vec<&str> = stairs.iter().filter_map(|(_, climb)| Some(climb.landing()?.meta.id.as_str())).collect();
+    stairs.retain(|(part, _)| !landings.contains(&part.meta.id.as_str()));
+    let other = |part: &Part| {
+        !landings.contains(&part.meta.id.as_str()) && !stairs.iter().any(|(s, _)| s.meta.id == part.meta.id)
+    };
     let deep = |part: &Part| rise.deep(part).filter(|_| other(part)).map(|(_, deep)| deep);
     if live(cx).filter(|part| rise.any_bound(part)).filter_map(deep).any(|deep| deep.abs() <= TOL.mm()) {
         return Err(Fault::Figure("a solid between two levels would have no height left"));
@@ -59,7 +64,9 @@ pub(super) fn moved(cx: &mut Cx, to: &[(LevelId, f64)]) -> Result<Vec<Edit>, Fau
     let mut edits = shifted(cx, &|part, place| rise.goes(part, place).filter(|_| other(part)), &deep)?;
     let mut anew = Vec::new();
     for (part, climb) in stairs.iter().filter(|(_, climb)| climb.goes()) {
-        anew.push((*part, climb.laid(part, &mut cx.notes)?, None));
+        let (treads, landing) = climb.laid(part, &mut cx.notes)?;
+        anew.push((*part, treads, None));
+        anew.extend(climb.landing().zip(landing).map(|(part, places)| (part, places, None)));
     }
     edits.extend(given(cx, anew)?);
     Ok(edits)
@@ -152,7 +159,7 @@ impl<'a> Rise<'a> {
 }
 
 /// How far a solid reaches along the model's two axes.
-fn lies(book: &Book, part: &Part, place: &PartPlace) -> Option<[[f64; 2]; 2]> {
+pub(super) fn lies(book: &Book, part: &Part, place: &PartPlace) -> Option<[[f64; 2]; 2]> {
     let along = |x, y| extent::along(book, part, &place.frame, Vec3::new(x, y, 0.0));
     Some([along(1.0, 0.0)?, along(0.0, 1.0)?])
 }

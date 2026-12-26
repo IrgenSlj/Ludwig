@@ -98,7 +98,7 @@ leaning tower need, what K6 left for later, and what a modelling program is expe
 
 | Step | Work | Done when |
 |---|---|---|
-| OC15c2 | A stair that turns. a: two flights and a landing, a quarter or half a turn to either side, the steps before the landing half of all unless said; the landing is a part of its own, known by the step it stands for. b: steps that turn round the corner, each going measured on the line one walks | a: by hand, by finger and by call; every step is one rise higher than the last, the landing too, to the bit; a stair to the left is the mirror of one to the right; when a level moves the landing keeps its number and the upper flight takes what is more or less. b: the same, and a step too narrow to walk is told |
+| OC15c2 | A stair that turns, b: steps that turn round the corner, each going measured on the line one walks (a, two flights and a landing, is built) | By hand, by finger and by call; every step is one rise higher than the last; a stair to the left is the mirror of one to the right; when a level moves it gains or loses steps after the corner; a step too narrow to walk is told |
 | OC15e | Revolve with a rise, by height a turn or by turns: a ramp, a round stair's rail, a spring | The volume is that of the same turn without the rise; what can't be cut yet is refused by name |
 | OC15f | Spiral, drawn in 2D as arcs that run on into each other: first and last radius, turns or the way between them, left or right | Trim, offset, dimension and DXF work on it with no code of their own; how far it lies from the true curve is told |
 | OC15g | Sweep along a path that rises, and between two paths, the inner and the outer edge | The leaning tower with smooth spirals; a ramp that widens as it climbs |

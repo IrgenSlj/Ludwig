@@ -102,3 +102,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (DS11, 2026-12-26):** a command names what it shows in 3D (what goes where, from where, how far, along which axis) and the page draws it, and
   a move says how far it went: the drafting module from 904,434 to 905,638 B gzip, from 884 to 888 KiB. Kept behind one pointer, the pad needs 1,121,172 B
   raw for it, 274 B less than before.
+- **Raised (OC15c2 a, 2026-12-26):** a stair in two flights with a landing, by hand, by call and when a level moves: the drafting module from 905,888 to
+  909,571 B gzip, from 888 to 896 KiB. It loads after the first paint.

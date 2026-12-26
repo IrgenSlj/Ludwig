@@ -102,8 +102,9 @@ delete_solid 0: 49a0a 49a0a 9ec98 1defc 1defc 1defc 1defc 9c72b 15fd0 15fd0 3c39
 grid 0: 85dcb 2ad72 7fb67 9d872 ffcda 02228 015ad 7c59f e224e 8ecc3 8ecc3
 grid 1: 04b34 47b89 85082 59aff 4df6c c2a4a d3a1e 2331f 8d3d2 0caf9 0caf9
 restore 0: a5865 bc902 d4ac2 ebfed d4ac2 d4ac2 d4ac2 8184e 9bf9a 9bf9a 5914c
-stair 0: cb8f6 4c7c7 d3bd7 44aba cad75 56f4f ef6ba 251a5 7b4a9 7b4a9 02510
-stair 1: 9301d a0d02 6615a da8f3 b9ed6 b0873 48341 3e1f9 94ace 94ace b9b95
+stair 0: 41e3c 8db92 c8abb ada14 5c44a 4c1f0 ca40a a8d51 e6a38 e6a38 02510
+stair 1: ebe24 e6b1f 87d19 7ded3 7e7cb 98a65 ca0b0 4d872 e7125 e7125 b9b95
+stair 2: 9c8c9 45c07 458c0 8e065 44bb0 44bb0 2af2e 51914 8a549 8a549 7499f
 sweep 0: ceaad ceaad a08d3 ef6be 833a9 833a9 93d5d d8375 0cf10 0cf10 d99c2
 sweep 1: 5a79f 5a79f 6ce31 634ba 89dbb 89dbb 2256f 70aba 0f334 0f334 d99c2
 free 0: e1e83 8329a b928c cd39f b928c b928c b928c b928c b3ae6 b3ae6 b3ae6
