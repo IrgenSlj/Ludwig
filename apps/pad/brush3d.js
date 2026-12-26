@@ -264,7 +264,7 @@ export class Brush {
   }
 
   /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. */
-  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, aims, figures, sight, grid }) {
+  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, works, figures, sight, grid }) {
     const { gl, at } = this;
     const dpr = this.canvas.width / this.canvas.clientWidth;
     const { width, height } = this.canvas;
@@ -327,7 +327,7 @@ export class Brush {
       const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
       const lit = went || [...chosen, ...looked].some((s) => s.part === row.id && (s.place ?? place) === place);
       // What a command has in hand is lit all over; else the face that is picked.
-      const { from, to } = !(lit && (went || aims)) && picked?.part === row.id && picked.place === place ? picked : { from: 0, to: lit ? mesh.indices : 0 };
+      const { from, to } = !(lit && (went || works)) && picked?.part === row.id && picked.place === place ? picked : { from: 0, to: lit ? mesh.indices : 0 };
       const [r, g, b, much] = look.subarray(TONE);
       ink([thin([r, g, b], much), thin([r * AWAY[0], g * AWAY[1], b * AWAY[2]], much)]);
       if (from) triangles(0, from);

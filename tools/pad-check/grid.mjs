@@ -336,7 +336,7 @@ try {
   await on(tab, send, { do: 'run', id: 'move' });
   await on(tab, () => window.pad.solids.keys.zoom_all());
   await tab.click(...(await until(tab, post, Boolean, 'grid: the post is in sight', 0)));
-  await until(tab, hint, (t) => t.startsWith('1 picked'), 'grid: the post is picked');
+  await until(tab, hint, (t) => t.startsWith('1 part'), 'grid: the post is picked');
   await tab.key('Enter');
   for (const at of [[0, 5000], [6000, 5000]]) await tab.click(...(await on(tab, ground, at)));
   const stands = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.items.length).items[0].body.start.join();

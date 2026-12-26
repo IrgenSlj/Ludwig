@@ -608,12 +608,10 @@ impl Transform {
         match self.op {
             Operation::Move | Operation::Copy => {
                 let to = match self.op {
-                    Operation::Copy => {
-                        "Pick where that point of a copy goes, or type how far, then the next · C copies in a row · Enter is done"
-                    }
-                    _ => "Pick where that point goes · Esc cancels",
+                    Operation::Copy => "Pick the destination · or type a length · C copies in a row · Enter is done",
+                    _ => "Pick the destination · or type a length",
                 };
-                says(true, "Pick a point to hold it by, or drag it from there", to, to)
+                says(true, "Pick the origin", to, to)
             }
             Operation::Rotate => {
                 let (wants, step) = match (self.base, self.refer, self.from) {

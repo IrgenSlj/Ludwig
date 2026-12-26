@@ -80,7 +80,7 @@ body.solid #values{display:none}
 #solid-facts.card .tone{display:inline-flex;align-items:center;gap:4px;margin-right:10px}
 #solid-facts .tone i{width:10px;height:10px;border-radius:50%}
 @media (max-width:640px){#solid-facts{--view:0px;left:14px;max-width:calc(100vw - 80px)}
-  body:has(.framed.open) #solid-facts{display:none}
+  body:is(.at-work,:has(.framed.open)) #solid-facts{display:none}
   /* The keys at the foot stand over it for as long as it is there (facts.js). */
   :is(#foot,#close,#launch){translate:0 calc(-1*var(--told,0px));transition:translate .18s ease-out}}
 @media (prefers-reduced-motion:reduce){.free-edge,#solid-facts,#solid-facts.gone{transition:none}}

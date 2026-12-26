@@ -44,6 +44,12 @@ export class Marks {
     return this.space?.went.map((w) => (this.space.copies ? { ...w, copy: true } : w)) ?? [];
   }
 
+  /** How far it goes, with the axis it is locked on; nothing where no length is meant. */
+  get far() {
+    const { far, by } = this.space ?? {};
+    return far ? `${by ? `${by} · ` : ''}${read(far)}` : '';
+  }
+
   tokens() {
     const css = getComputedStyle(document.documentElement);
     const token = (name) => css.getPropertyValue(name).trim();
@@ -99,19 +105,18 @@ export class Marks {
       }
       if (b && space.way && !this.caught) inked(() => square(g, b), look.line, 1.75, 1.5);
       const seen = crossed(m, from, to, [0, 0, ...size], size);
-      if (seen && space.far) this.far(g, seen.map((s) => s.at), size);
+      if (seen && this.far) this.length(g, seen.map((s) => s.at), size);
     }
     this.catching(g, { run, inked, point }, size);
     g.restore();
   }
 
   /** How far it goes, in a pill under the middle of the line, with the axis it is locked on. */
-  far(g, [[ax, ay], [bx, by]], [w, h]) {
-    const { look, space } = this;
-    const words = space.by ? `${space.by} · ${read(space.far)}` : read(space.far);
+  length(g, [[ax, ay], [bx, by]], [w, h]) {
+    const { look, space, far } = this;
     g.font = `700 12.5px ${look.family}`;
     const lock = space.by ? 16 : 0;
-    const wide = g.measureText(words).width + lock + 18;
+    const wide = g.measureText(far).width + lock + 18;
     const long = Math.hypot(bx - ax, by - ay) || 1;
     // Square to the line, on the side that is lower on the screen.
     const [nx, ny] = [(by - ay) / long, (ax - bx) / long].map((n, _, [, down]) => (down < 0 ? -n : n));
@@ -120,7 +125,7 @@ export class Marks {
     const y = Math.max(19, Math.min(h - 19, (ay + by) / 2 + ny * off));
     label(g, '', [x, y], look, [wide, 22]);
     g.fillStyle = look.ink;
-    g.fillText(words, x + lock / 2, y + 0.5);
+    g.fillText(far, x + lock / 2, y + 0.5);
     if (lock && this.sign().complete) g.drawImage(this.lock, x - wide / 2 + 8, y - 7, 14, 14);
   }
 
@@ -146,6 +151,7 @@ export class Marks {
         inked(() => run(mark.edge), look.line, 2.5, 1);
         inked(() => (g.moveTo(x - 4.6, y + 4.6), g.lineTo(x + 4.6, y - 4.6)), look.line, 2, 1.5);
       } else inked(() => square(g, at), look.line, 1.75, 1.5);
+      if (mark !== this.caught && this.caught) continue; // two names would lie over each other
       const name = NAMES[mark.caught];
       g.font = `700 12.5px ${look.family}`;
       const wide = g.measureText(name).width + 18;

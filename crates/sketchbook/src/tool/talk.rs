@@ -38,7 +38,9 @@ pub struct Tap {
 
 /// How words name what only a keyboard or a mouse has, and what a finger taps instead. Tab changes the tool's mode, which
 /// has a key beside the words already, and so has the number of copies; what Alt copies the command Copy does.
-const KEYS: [(&str, Option<Tap>); 25] = [
+const KEYS: [(&str, Option<Tap>); 27] = [
+    (MORE, Some(Tap { name: CONFIRM, sends: "finish" })),
+    ("or type a length", Some(Tap { name: "Cancel", sends: "cancel" })),
     ("A all", Some(Tap { name: "All", sends: "zoom_all" })),
     ("S selection", Some(Tap { name: "Selection", sends: "zoom_selection" })),
     ("H home", Some(Tap { name: "Home", sends: "zoom_home" })),
@@ -64,6 +66,18 @@ const KEYS: [(&str, Option<Tap>); 25] = [
     ("Tab for the next", Some(Tap { name: "Next", sends: "cycle" })),
     ("Tab ", None),
     ("Alt ", None),
+];
+
+/// What a command says while more things can be picked for it, and the key a finger has for Enter then, which the page shows at
+/// its lower right (`confirm.js`).
+const MORE: &str = "pick more, or Enter";
+const CONFIRM: &str = "Confirm";
+
+/// What a finger does where a mouse picks.
+const TOUCHES: [(&str, &str); 3] = [
+    (MORE, "touch more, or confirm"),
+    ("Pick the origin", "Touch the origin"),
+    ("Pick the destination", "Slide to the destination"),
 ];
 
 /// What the key for Shift sends, and what it sends while Shift is held for the finger.
@@ -181,8 +195,24 @@ pub type Word = (usize, Option<usize>);
 
 impl Talk {
     /// So many things are picked for the command in hand, which asks for more until Enter.
-    pub(crate) fn picked(n: usize) -> Self {
-        Self::new(format!("{n} picked · pick more · Enter goes on"))
+    pub(crate) fn picked(n: usize, solids: bool) -> Self {
+        let what = match n {
+            _ if !solids => "picked",
+            1 => "part",
+            _ => "parts",
+        };
+        Self::new(format!("{n} {what}{STOP}{MORE}"))
+    }
+
+    /// The same words, the first of them by `first`.
+    pub(crate) fn begins_with(self, first: impl FnOnce(&str) -> String) -> Self {
+        let (head, rest) = self.wants.split_once('·').map_or((&*self.wants, None), |(head, rest)| (head, Some(rest)));
+        let mut wants = first(head.trim());
+        if let Some(rest) = rest {
+            wants.push_str(STOP);
+            wants.push_str(rest.trim());
+        }
+        Self { wants: wants.into(), ..self }
     }
 
     pub fn new(wants: impl Into<Cow<'static, str>>) -> Self {
@@ -209,10 +239,13 @@ impl Talk {
         let mut said = String::new();
         // Split at the dot alone: to look for the three signs would bring the search of whole texts into the page's module.
         for part in self.wants.split('·').map(str::trim) {
-            match KEYS.iter().find_map(|(key, tap)| Some((part.strip_prefix(key)?, tap))) {
-                Some((rest, tap)) => {
-                    self.taps
-                        .extend(tap.map(|t| if shift && t.sends == SHIFT { Tap { sends: UNSHIFT, ..t } } else { t }));
+            let key = KEYS.iter().find_map(|(key, tap)| Some((part.strip_prefix(key)?, tap)));
+            if let Some((_, Some(t))) = key {
+                self.taps.push(if shift && t.sends == SHIFT { Tap { sends: UNSHIFT, ..*t } } else { *t });
+            }
+            let touches = TOUCHES.iter().find(|(by_mouse, _)| *by_mouse == part).map(|(_, by_finger)| *by_finger);
+            match (touches, key) {
+                (None, Some((rest, _))) => {
                     let mut rest = rest.chars();
                     if said.is_empty()
                         && let Some(first) = rest.next()
@@ -221,9 +254,9 @@ impl Talk {
                         said.push_str(rest.as_str());
                     }
                 }
-                None => {
+                _ => {
                     said.push_str(if said.is_empty() { "" } else { STOP });
-                    said.push_str(part);
+                    said.push_str(touches.unwrap_or(part));
                 }
             }
         }
@@ -427,6 +460,9 @@ mod tests {
         assert_eq!(said("Pick the path to break · Tab takes a piece out"), ("Pick the path to break".into(), vec![]));
         assert_eq!(said("Enter makes one · Tab for the way"), ("Makes one".into(), vec!["finish"]));
         assert_eq!(said("Pick where · the number turns it"), ("Pick where · the number turns it".into(), vec![]));
+        let touches = |sends| ("Slide to the destination".into(), vec![sends]);
+        assert_eq!(said("Pick the destination · or type a length"), touches("cancel"));
+        assert_eq!(said("Pick the destination · Enter is done"), touches("finish"));
         let of = Talk::new("").of_several(Some([0, 2])).by_finger(false);
         assert_eq!((of.wants.as_ref(), of.taps[0].sends), ("1 of 2", "cycle"));
     }

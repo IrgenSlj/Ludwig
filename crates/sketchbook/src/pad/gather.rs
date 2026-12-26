@@ -321,7 +321,7 @@ impl Pad {
     /// What a command says while its own tool holds the solids that are picked for it.
     pub(super) fn gathers_solids(&self) -> Option<Talk> {
         let held = self.tool.solids().filter(|_| LUDWIG && self.gathering && self.tool.aims())?;
-        Some(Talk::picked(held.len()))
+        Some(Talk::picked(held.len(), true))
     }
 
     /// The words of a command that asks for its things name P, once there was a command before.

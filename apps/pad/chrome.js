@@ -22,6 +22,7 @@ import { Values } from './values.js';
 import { Import } from './import.js';
 import { Drawings } from './drawings.js';
 import { LayerWindow } from './layerwindow.js';
+import { Confirm } from './confirm.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
 import { FileWindow } from './file.js';
@@ -78,6 +79,7 @@ export class Chrome {
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.taps = $('#taps');
+    this.confirm = new Confirm();
     this.copyFields = new CopyFields($('#copy-fields'), send);
     // The numbers the tool takes, each by its name; several go together, in the tool's order.
     this.numbers = [$('#corner-length'), $('#second-number')];
@@ -311,7 +313,9 @@ export class Chrome {
       else this.toolMode.setAttribute('aria-pressed', String(way.is));
     }
     // Under a finger: what a keyboard would press, each a key.
-    const taps = here ? s.talk.taps ?? [] : [];
+    const taps = here ? (s.talk.taps ?? []).filter((t) => t.name !== 'Confirm') : [];
+    const things = s.talk.taps?.find((t) => t.name === 'Confirm');
+    this.confirm.has({ things: things ? { words: s.talk.wants.split(' · ')[0], does: () => this.send(things.sends) } : null });
     const names = taps.map((t) => t.name + (t.is ?? '')).join();
     if (this.taps.dataset.shows !== names) {
       this.taps.dataset.shows = names;

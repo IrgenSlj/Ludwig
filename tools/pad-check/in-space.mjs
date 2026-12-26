@@ -60,9 +60,9 @@ try {
     await on(tab, send, { do: 'run', id: tool });
     const px = await until(tab, post, Boolean, `in space: post ${place} is in sight`, place);
     await tab.click(...px);
-    await until(tab, hint, (t) => t.startsWith('1 picked'), `in space: a click on a post is what ${tool} waits for`);
+    await until(tab, hint, (t) => t.startsWith('1 part'), `in space: a click on a post is what ${tool} waits for`);
     await tab.key('Enter');
-    await until(tab, hint, (t) => t.includes('hold it by'), `in space: Enter goes on to where ${tool} holds it`);
+    await until(tab, hint, (t) => t.startsWith('Pick the origin'), `in space: Enter goes on to where ${tool} holds it`);
   };
 
   await take('move', 1);
@@ -98,7 +98,7 @@ try {
   await take('move', 1);
   await at([2000, 0, 0]);
   await on(tab, send, { do: 'run', id: 'lock_axis' });
-  await until(tab, hint, (t) => t.includes('upright only'), 'in space: the hint says that it is held upright');
+  await until(tab, hint, (t) => t.startsWith('Locked on Vertical'), 'in space: the hint says that it is held upright');
   const aside = await on(tab, corner, [6000, 0, 3000]);
   await tab.mouse('mouseMoved', ...aside);
   await until(tab, shows, (t) => JSON.parse(t).by === 'Vertical' && JSON.parse(t).far === 3000, 'in space: the line it is held to shows, by its name');
@@ -113,18 +113,18 @@ try {
   await until(tab, corner, Boolean, 'in space: the post is down again', [2000, 0, 0]);
   await on(tab, send, { do: 'run', id: 'move' });
   for (const place of [1, 2]) await tab.click(...(await on(tab, post, place)));
-  await until(tab, hint, (t) => t.startsWith('2 picked'), 'in space: two posts are picked for one Move');
+  await until(tab, hint, (t) => t.startsWith('2 parts'), 'in space: two posts are picked for one Move');
   await tab.key('Enter');
   await tab.key('Escape');
   await on(tab, () => window.pad.solids.unpick());
   await on(tab, send, { do: 'run', id: 'copy' });
   await until(tab, hint, (t) => t.startsWith('Pick what'), 'in space: with none picked Copy asks for them');
   await tab.key('p');
-  await until(tab, hint, (t) => t.startsWith('2 picked'), 'in space: P brings both back');
+  await until(tab, hint, (t) => t.startsWith('2 parts'), 'in space: P brings both back');
   await tab.key('Escape');
   await tab.click(...(await on(tab, post, 2)));
   await on(tab, send, { do: 'run', id: 'move' });
-  await until(tab, hint, (t) => t.includes('hold it by'), 'in space: a post picked before is what Move takes');
+  await until(tab, hint, (t) => t.startsWith('Pick the origin'), 'in space: a post picked before is what Move takes');
   await tab.key('Escape');
   await tab.key('Escape');
 
@@ -155,7 +155,7 @@ try {
   check((await on(tab, framed)) === null, 'in space: and is gone');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-lit.png`, Buffer.from(await tab.shot(), 'base64'));
   await on(tab, send, { do: 'run', id: 'move' });
-  await until(tab, hint, (t) => t.includes('hold it by'), 'in space: Move takes what the window took');
+  await until(tab, hint, (t) => t.startsWith('Pick the origin'), 'in space: Move takes what the window took');
   await tab.key('Escape');
   await tab.key('Escape');
   await until(tab, lit, (t) => t === '', 'in space: Escape ends it, and once more lets them go');
@@ -176,31 +176,61 @@ try {
   await tab.touch('touchEnd');
   await until(tab, lit, (t) => t === '0,1,2,3', 'in space: and it takes every post');
   // The words come a frame later and move the key beside them.
-  await until(tab, hint, (t) => t.startsWith('4 picked'), 'in space: and says how many');
-  // Where it is once it lies still: at the same place two frames on.
-  const done = async () => {
-    const at = () => {
-      const key = [...document.querySelectorAll('#hint button')].find((b) => b.textContent === 'Done');
-      const r = key?.getBoundingClientRect();
-      return r && [r.x + r.width / 2, r.y + r.height / 2];
-    };
-    const was = at();
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const is = at();
-    return was && is && was[0] === is[0] && was[1] === is[1] ? is : null;
+  await until(tab, hint, (t) => t === '4 parts · touch more, or confirm', 'in space: and says how many');
+  /** The key that takes the place of Enter: what it confirms and where it is, or null while it is hidden. */
+  const confirm = () => {
+    const el = document.getElementById('confirm');
+    if (getComputedStyle(el).visibility !== 'visible' || getComputedStyle(el).opacity !== '1') return null;
+    const [r, line] = [el.querySelector('button'), document.getElementById('line-key')].map((k) => k.getBoundingClientRect());
+    return { words: el.querySelector('span').textContent, at: [r.x + r.width / 2, r.y + r.height / 2], beside: Math.round(line.left - r.right) };
   };
-  const goes = await until(tab, done, Boolean, 'in space: a key on the screen goes on');
   // By mouse: GitHub's Linux browser makes no click of a finger's tap here, for a cause not found. A finger on Done is in touch.mjs.
-  await tab.fingers(false);
-  if (goes) await tab.click(...goes);
-  await until(tab, hint, (t) => t.includes('hold it by'), 'in space: to where Move holds them');
+  const confirms = async (words, why) => {
+    const key = await until(tab, confirm, (k) => k?.words === words, why);
+    await tab.fingers(false);
+    if (key) await tab.click(...key.at);
+    return key;
+  };
+  const four = await confirms('4 parts', 'in space: a key takes the place of Enter and says what it confirms');
+  check(four?.beside === 9, `in space: it stands left of the command key: ${four?.beside}`);
+  await until(tab, hint, (t) => t.startsWith('Touch the origin'), 'in space: to where Move holds them');
   await tab.key('Escape');
   await tab.key('Escape');
+
+  // A finger slides to the origin and lets go; then to the destination, which waits for the key. The view stays as it is.
+  await on(tab, send, { do: 'run', id: 'move' });
+  await tab.click(...(await on(tab, post, 1)));
+  await tab.key('Enter');
+  const [origin, goal] = [await on(tab, corner, [2000, 0, 0]), await on(tab, corner, [4000, 0, 0])];
+  const slide = async (at) => {
+    await tab.fingers(true);
+    await tab.touch('touchStart', [at[0] - 30, at[1] - 30]);
+    await tab.touch('touchMove', [at[0] - 10, at[1] - 10]);
+    await tab.touch('touchMove', at);
+    await until(tab, shows, (t) => JSON.parse(t).caught === 'corner', 'in space: the corner under the finger is marked');
+    await tab.touch('touchEnd');
+  };
+  await slide(origin);
+  await until(tab, hint, (t) => t.startsWith('Slide to the destination'), 'in space: letting go takes the origin');
+  check((await on(tab, confirm)) === null, 'in space: where there is nothing to confirm');
+  await slide(goal);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-finger.png`, Buffer.from(await tab.shot(), 'base64'));
+  await until(tab, stands, (t) => t === '0,0,0 2000,0,0 4000,0,0 6000,0,0', 'in space: a slide alone moves nothing');
+  // Two fingers move the view: the place stays the one that the first slide found.
+  await tab.touch('touchStart', [400, 300], [500, 300]);
+  await tab.touch('touchMove', [430, 330], [530, 330]);
+  await tab.touch('touchEnd');
+  check(String(await on(tab, corner, [4000, 0, 0])) !== String(goal), 'in space: two fingers move the view meanwhile');
+  await confirms('2\u202f000', 'in space: the key says how far');
+  await until(tab, stands, (t) => t === '0,0,0 4000,0,0 4000,0,0 6000,0,0', 'in space: and the post goes there');
+  await until(tab, confirm, (k) => k === null, 'in space: then the key is gone');
+  await on(tab, send, { do: 'undo' });
+  await on(tab, () => window.pad.solids.keys.zoom_all());
 
   // R, after the origin of a turn: from the way back along x to the way along y.
   await on(tab, send, { do: 'run', id: 'rotate' });
   await tab.click(...(await on(tab, post, 1)));
-  await until(tab, hint, (t) => t.startsWith('1 picked'), 'in space: a click on a post is what Rotate waits for');
+  await until(tab, hint, (t) => t.startsWith('1 part'), 'in space: a click on a post is what Rotate waits for');
   await tab.key('Enter');
   await at([2000, 0, 0]);
   await until(tab, hint, (t) => t.includes('R takes a reference'), 'in space: the hint offers a reference');

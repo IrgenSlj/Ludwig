@@ -86,7 +86,7 @@ fn a_number_is_how_far_a_copy_goes_and_letters_are_the_rest() {
     typed(&mut r, "2000");
     assert_eq!(lines(&r), [(55, 50), (55, 80), (75, 50)], "level, whatever the pointer says of up");
     said(&mut r, "v");
-    assert!(talk(&r).wants.contains("upright only"), "{}", talk(&r).wants);
+    assert!(talk(&r).wants.starts_with("Locked on Y"), "{}", talk(&r).wants);
     assert_eq!(said(&mut r, "c"), "", "it asks how many");
     assert_eq!(said(&mut r, "2"), "Copies 2");
     typed(&mut r, "1000");

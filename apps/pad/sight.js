@@ -12,6 +12,8 @@ export class Sight {
   constructor(solids, { send, space }) {
     Object.assign(this, { solids, send, space });
     this.marks = new Marks(() => solids.again());
+    this.rests = null; // where a finger let go on its way to the destination: the confirm key takes it
+    this.confirms = () => {}; // told what there is to confirm, `{ words, does }`, or null
     this.over = 0; // the frame in which the pointer's place is asked for
   }
 
@@ -36,14 +38,41 @@ export class Sight {
     this.tell(v, at, touch, false, press);
   }
 
+  /** A finger let go there: the origin is taken at once, the destination waits for the confirm key. */
+  lift(v, at) {
+    cancelAnimationFrame(this.over);
+    this.over = 0;
+    const seen = this.tell(v, at, true, false);
+    this.rests = seen;
+    if (seen && !this.marks.space?.run) return this.confirm();
+    this.show();
+  }
+
+  /** The place where the finger let go. */
+  confirm() {
+    const { rests } = this;
+    this.rests = null;
+    this.send({ do: 'sight', ...rests, touch: true, take: true });
+    this.show(null);
+  }
+
+  /** A second finger came, to move the view: the slide of the first one counts for nothing. */
+  leave() {
+    cancelAnimationFrame(this.over);
+    this.over = 0;
+    if (this.rests) this.send({ do: 'sight', ...this.rests, touch: true, take: false });
+    this.show(this.rests?.caught ? this.rests : null);
+  }
+
   tell(v, at, touch, take, grid) {
     const { x } = this.solids;
     if (!x) return;
     x.solid_look(v.n);
     const seen = this.solids.json(x.solid_sight(...at, touch ? NEAR.touch : NEAR.other));
-    if (!seen) return;
+    if (!seen) return null;
     this.send({ do: 'sight', ...seen, touch, take, ...(grid && { grid }) });
     this.show(this.solids.aims && seen.caught && !take ? seen : null);
+    return seen;
   }
 
   /** What the tool shows in the model may have changed. */
@@ -53,5 +82,7 @@ export class Sight {
     marks.space = this.space();
     marks.catches(caught);
     if (any || marks.any) this.solids.again();
+    if (!this.solids.aims || !marks.space?.run) this.rests = null;
+    this.confirms(this.rests && { words: marks.far, does: () => this.confirm() });
   }
 }

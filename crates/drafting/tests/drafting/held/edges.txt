@@ -51,8 +51,8 @@ move_edge 1: e9035 64a0f d89e9 d89e9 c4322 1d0fb 2d570 376d6 547d4 302e7 302e7
 stretch 0: 16b61 f8eb7 c23f0 ab8b0 8496d 198e3 156f5 60a21 477f4 856c7 856c7
 boundary 0: c17c1 c17c1 1c988 1c988 49198 8a248 7c1a8 d0802 29419 b490c b490c
 area 0: 0ee74 0ee74 5d0f0 5d0f0 68f0d a8138 e7db2 bf9e6 d694f b490c b490c
-move 0: f8bb7 2925d 4323d 8efeb 4adc6 4adc6 7c522 89f9a 89f9a 184f2 7c522
-copy 0: cb8eb 93f2c d6a20 2cfd3 7d84d 21344 33836 9fab6 da74e a6d9c 98ba0
+move 0: 7ffcb 3bd9b 4323d 8efeb 4adc6 4adc6 7c522 89f9a 89f9a 184f2 7c522
+copy 0: 19d1d e2123 ce4b9 679c4 03842 87509 b12a5 96431 daf21 a6d9c 98ba0
 rotate 0: 838cd b2c2d e9468 8efeb 8efeb dd2bb 7aacf 89f9a 89f9a 184f2 7c522
 mirror 0: 7ae83 b1a43 8d422 8efeb 4adc6 2d42e 7aacf 89f9a 89f9a 184f2 7c522
 mirror 1: 54e3d 4bb38 5e848 8efeb 4adc6 280f1 7aacf 6f904 89f9a 184f2 7c522
@@ -84,7 +84,7 @@ elevation 0: 17fba 74668 5bb2a 75ddc 10775 b82ef e5c12 04c47 04c47 491a3 7c4a2
 floor_plan 0: 29811 29811 dee1a 64f77 8e33a 66871 8f577 de477 de477 5f294 e2f52
 extrude 0: 19059 19059 da8bf da8bf daa42 f6e8d 265c1 4d98a bf5d8 8173b 8173b
 revolve 0: b35a8 b35a8 4ed28 4ed28 5c9d4 0209d 2b911 60835 2d3b5 2bd0e 2bd0e
-bar 0: fe616 526ba e1d03 4e177 2061f 99be7 d9f5c 8d077 75865 d0b00 d0b00
+bar 0: a3d4d f66c7 e1d03 4e177 d2cc9 dce20 44561 8d077 788cd d0b00 d0b00
 bar 1: 74454 74454 8377b 8377b 3c7b1 eee1b ccca6 93119 6a1ad ec3af ec3af
 union 0: 850da 850da 46a7c 46a7c 97653 44c88 dc6e2 791ea 5773a d0c65 d0c65
 subtract 0: 850da 850da 46a7c 46a7c 97653 44c88 dc6e2 791ea 5773a d0c65 d0c65
@@ -101,9 +101,9 @@ rim 3: 53879 53879 70368 70368 e0273 e5354 91446 a18cf 4d745 fdfb9 fdfb9
 delete_solid 0: 49a0a 49a0a f37c6 f37c6 37efd ea375 323b0 ce3ff 97653 d0c65 d0c65
 grid 0: 9efb1 1f597 f905e ae8f1 3fff6 b2f09 4d602 3b2f7 384ec 78d6e aeb95
 grid 1: d1498 e8ba3 ff5c2 c5fbe 9b7cb 45279 cc749 c0ab9 7b937 bf30b aeb95
-restore 0: 4d7e4 fb516 7a1bd 88f4e 7a1bd 7a1bd 67302 59c71 59c71 6e188 d48b7
-stair 0: 5a0c1 a3bf6 dfc41 4f79a 229d0 3f7ec 23e54 43d03 ee8c7 c438d c438d
-stair 1: 4d11f 1ee8a b8d27 3f238 9ce89 bbbc3 1095a 3d178 80617 eaaac eaaac
+restore 0: 3c73e 0e6ee d378b 2df85 d378b d378b e71db f242b f242b 6e188 d48b7
+stair 0: ee695 d168e dfc41 4f79a 62e5e 3f7ec 23e54 d3b7a ee8c7 c438d c438d
+stair 1: 1e47e a49ce b8d27 3f238 b3987 bbbc3 1095a 17e82 80617 eaaac eaaac
 sweep 0: ebabb ebabb c3dcf c3dcf 088b8 fd3b4 055ac 8fde6 60c08 09bff 09bff
 sweep 1: 9aa48 9aa48 ed686 ed686 2d279 c523d 3ca8b 286b8 d6f9e 09bff 09bff
 free 0: e343d 8329a ba00e 8329a f4ff2 1d93e b928c 0a8e8 b5e9e b928c b928c

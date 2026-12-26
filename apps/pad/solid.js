@@ -57,6 +57,7 @@ export class Solids {
       else if (target.closest?.('canvas')) this.touched = false;
     }, true);
     this.aims = false; // a tap is a place for the tool in hand, and picks no solid
+    this.works = false; // a command is in hand: what it takes is lit all over, not by its face
     this.sight = new Sight(this, { send, space });
     this.waits = false; // Zoom waits for a window to be drawn, or a letter
     this.framing = false; // a tap beside the solids begins a window that picks
@@ -519,9 +520,12 @@ export class Solids {
     return Boolean(this.json(this.x.solid_pick(...at)));
   }
 
-  /** A tap is a place for the tool in hand, or no longer. */
-  aim(on) {
+  /** A tap is a place for the tool in hand, or no longer; `picks` while it asks for its things. */
+  aim(on, picks) {
     this.aims = on;
+    this.works = on || picks;
+    document.body.classList.toggle('at-work', this.works);
+    this.facts.room();
   }
 
   // ---- what is said

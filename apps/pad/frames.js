@@ -148,11 +148,11 @@ export class Frames {
       this.size(w, hanging(top, Math.max(0, ...under.map((l) => parseFloat(l.el.style.bottom) + parseFloat(l.el.style.height))), innerHeight));
       this.put(w, { top, tall: w.open ? w.tall : m.row }, { left: `${from}px`, right: '' });
     }
-    // What they would cover at the foot, the scale and the line about the parts, stands over them.
+    // What they would cover at the foot, the scale, the line about the parts and the key of a finger's Enter, stands over them.
     const low = phone ? shown : right;
     const top = Math.max(0, ...low.map((w) => parseFloat(w.el.style.bottom) + parseFloat(w.el.style.height)));
     const from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w) => parseFloat(w.el.style.width)));
-    for (const el of document.querySelectorAll('#bar, #solid-facts')) el.style.setProperty('--lift', top && el.getBoundingClientRect().right > from ? `${top + 12}px` : '0px');
+    for (const el of document.querySelectorAll('#bar, #solid-facts, #confirm')) el.style.setProperty('--lift', top && el.getBoundingClientRect().right > from ? `${top + 12}px` : '0px');
     document.body.classList.toggle('has-window', shown.length > 0);
   }
 

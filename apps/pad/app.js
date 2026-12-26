@@ -334,6 +334,7 @@ async function main() {
   });
   if (LUDWIG) {
     const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
+    solids.sight.confirms = (place) => chrome.confirm.has({ place });
     windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART, lines: (lines) => chrome.grid.lit(lines) });
     chrome.grid.points = (...at) => windows.litBy(...at);
   }
@@ -397,7 +398,7 @@ async function main() {
       const s = pad.chrome();
       keys = s.keys;
       solids.wait(Boolean(s.zooming));
-      solids.aim(Boolean(s.aims));
+      solids.aim(Boolean(s.aims), s.picks && s.current !== 'select');
       solids.lets(s.solids ?? [], Boolean(s.windows), s.looked);
       windows?.render(s); // before the keys are placed: 3D shows fewer
       chrome.render(s);

@@ -67,11 +67,12 @@ impl Axis {
         (now != Some(Axis::Up)).then_some(Axis::Up)
     }
 
-    fn said(self) -> &'static str {
+    /// Its name, as the mark in the model has it ([`super::sight`]).
+    fn said(self, in_3d: bool) -> &'static str {
         match self {
-            Axis::Up => "upright only",
-            Axis::X => "along x only",
-            Axis::Y => "along y only",
+            Axis::Up if in_3d => "Vertical",
+            Axis::X => "X",
+            Axis::Up | Axis::Y => "Y",
         }
     }
 }
@@ -121,15 +122,16 @@ impl Pad {
     }
 
     /// The words of a command that asks for a place name H and V, and what the place is held to.
-    pub(super) fn offers_lock(&self, mut talk: Talk) -> Talk {
-        if self.locks() {
-            talk.wants = match self.places.axis {
-                None => format!("{} · H level · V upright", talk.wants),
-                Some(axis) => format!("{} · {} · L the next way", talk.wants, axis.said()),
-            }
-            .into();
+    pub(super) fn offers_lock(&self, talk: Talk) -> Talk {
+        if !self.locks() {
+            return talk;
         }
-        talk
+        let axis = self.places.axis.map(|axis| axis.said(!self.profile().on_drawing()));
+        talk.begins_with(|wants| match axis {
+            None => format!("{wants} · H level · V upright"),
+            Some(axis) if self.base().is_some() => format!("Locked on {axis} · L the next way"),
+            Some(axis) => format!("{wants} · locked on {axis} · L the next way"),
+        })
     }
 
     /// The place `n` along the lock from `base`, to the side where the pointer is.

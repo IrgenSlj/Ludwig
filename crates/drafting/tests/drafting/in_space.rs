@@ -106,7 +106,7 @@ fn with_only_lines_picked_on_the_drawing_a_click_in_3d_says_which_solid() {
     run(&mut r, "move");
     assert!(!r.pad.chrome().aims);
     pick(&mut r, 1);
-    assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
+    assert!(wants(&r).starts_with("1 part ·"), "{}", wants(&r));
     enter(&mut r);
     assert!(r.pad.chrome().aims);
 }
@@ -159,7 +159,7 @@ fn copies_go_on_in_3d_and_a_row_goes_up_as_far_again_each_time() {
     assert_eq!(new(&r), [[3000, 0, 500]], "the same point is still held");
     run(&mut r, "move");
     pick(&mut r, 1);
-    assert!(wants(&r).starts_with("1 picked"), "what Copy worked on is not picked for Move: {}", wants(&r));
+    assert!(wants(&r).starts_with("1 part ·"), "what Copy worked on is not picked for Move: {}", wants(&r));
 }
 
 #[test]
@@ -308,9 +308,9 @@ fn solids_are_picked_until_enter_and_only_then_a_click_is_a_place() {
         pick(&mut r, place);
         assert!(!r.pad.chrome().aims, "a click picks one more");
     }
-    assert!(wants(&r).starts_with("2 picked"), "picked again it is let go: {}", wants(&r));
+    assert!(wants(&r).starts_with("2 parts ·"), "picked again it is let go: {}", wants(&r));
     enter(&mut r);
-    assert!(r.pad.chrome().aims && wants(&r).contains("hold it by"), "{}", wants(&r));
+    assert!(r.pad.chrome().aims && wants(&r).starts_with("Pick the origin"), "{}", wants(&r));
     corner(&mut r, [4000.0, 0.0, 0.0]);
     corner(&mut r, [4000.0, 0.0, 500.0]);
     assert_eq!(stands(&r), [[0, 0, 0], [1000, 0, 500], [2000, 0, 500], [3000, 0, 0]]);
@@ -331,7 +331,7 @@ fn a_solid_picked_before_the_command_goes_straight_to_the_places() {
     run(&mut r, "move");
     assert!(!r.pad.chrome().aims && wants(&r).starts_with("Pick"), "{}", wants(&r));
     pick(&mut r, 3);
-    assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
+    assert!(wants(&r).starts_with("1 part ·"), "{}", wants(&r));
 }
 
 #[test]
@@ -351,7 +351,7 @@ fn p_brings_back_the_solids_of_the_command_before() {
     assert!(wants(&r).ends_with("P the last ones"), "{}", wants(&r));
     pick(&mut r, 1);
     r.cmd(r#"{"do":"typed","text":"p"}"#);
-    assert!(wants(&r).starts_with("2 picked"), "the one that is picked already stays: {}", wants(&r));
+    assert!(wants(&r).starts_with("2 parts ·"), "the one that is picked already stays: {}", wants(&r));
     enter(&mut r);
     corner(&mut r, [4000.0, 0.0, 0.0]);
     corner(&mut r, [4000.0, 0.0, 500.0]);
@@ -373,7 +373,7 @@ fn p_brings_back_the_lines_of_the_command_before() {
     assert_eq!(r.pad.chrome().status.selected, 0);
     run(&mut r, "rotate");
     run(&mut r, "previous");
-    assert!(wants(&r).starts_with("1 picked"), "{}", wants(&r));
+    assert!(wants(&r).starts_with("1 picked ·"), "{}", wants(&r));
 }
 
 fn typed(r: &mut Rig, text: &str) {
@@ -435,13 +435,14 @@ fn l_is_the_locks_only_while_a_place_is_asked_for_and_the_hint_names_it() {
     assert_ne!(l(&r), Some("lock_axis"), "things are asked for");
     take(&mut r, 1);
     assert_eq!(l(&r), Some("lock_axis"));
-    assert!(wants(&r).ends_with("H level · V upright"), "{}", wants(&r));
+    assert_eq!(wants(&r), "Pick the origin · H level · V upright");
     typed(&mut r, "l");
-    assert!(wants(&r).contains("upright only"), "{}", wants(&r));
+    assert_eq!(wants(&r), "Pick the origin · locked on Vertical · L the next way");
     corner(&mut r, [4000.0, 0.0, 0.0]);
+    assert_eq!(wants(&r), "Locked on Vertical · L the next way · or type a length");
     corner(&mut r, [4000.0, 0.0, 500.0]);
     run(&mut r, "bar");
-    assert!(!wants(&r).contains("upright only"), "each command starts free: {}", wants(&r));
+    assert!(!wants(&r).contains("Vertical"), "each command starts free: {}", wants(&r));
     corner(&mut r, [3000.0, 0.0, 500.0]);
     run(&mut r, "lock_axis");
     tap(&mut r, [3700.0, 0.0, 1500.0]);
@@ -539,7 +540,7 @@ fn a_window_adds_to_what_a_command_asks_for_and_lets_none_go() {
     assert!(r.pad.chrome().windows);
     pick(&mut r, 1);
     window(&mut r, &[1, 2], false);
-    assert!(wants(&r).starts_with("2 picked"), "{}", wants(&r));
+    assert!(wants(&r).starts_with("2 parts ·"), "{}", wants(&r));
     assert_eq!(lit(&r), [Some(1), Some(2)]);
     window(&mut r, &[], false);
     assert_eq!(lit(&r), [Some(1), Some(2)], "an empty one changes nothing");
@@ -582,7 +583,7 @@ fn a_finger_that_picks_solids_has_a_key_for_enter() {
     run(&mut r, "move");
     r.cmd(&format!(r#"{{"do":"parts","parts":[{{"part":"{post}","place":1}}],"touch":true}}"#));
     let taps: Vec<_> = r.pad.chrome().talk.taps.iter().map(|t| t.name.to_string()).collect();
-    assert!(taps.contains(&"Done".to_owned()), "{taps:?}");
+    assert_eq!((wants(&r).as_str(), &taps[..]), ("1 part · touch more, or confirm", &["Confirm".to_owned()][..]));
     r.cmd(&format!(r#"{{"do":"part","part":"{post}","place":2,"touch":false}}"#));
     assert!(r.pad.chrome().talk.taps.is_empty(), "a mouse has the keyboard beside it");
 }
