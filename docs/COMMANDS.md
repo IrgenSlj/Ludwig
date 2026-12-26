@@ -31,6 +31,8 @@ group with one of them stays whole. A call by a program that names a locked thin
 something is chosen, on the sheet or in 3D. It tells what the chosen things have in common, "Several" where they differ, and a change
 goes to all of them that have it, as one undo step: layer, colour, line, thickness, fill, the size of a text, and all that `describe`
 says of a solid. The book says the rows and the call behind each (`book/src/chosen.rs`); the page runs those calls. Match properties has its key in it.
+Where things of several kinds are chosen, keys on top say how many there are of each ("All 10", "Lines 4"): one of them shows and changes that kind
+alone, and only its things stay lit; all stay chosen (DS5).
 
 **Choose by** (`QS`, V234, V249), a key beside Select's, chooses by what things are: kind, layer, colour, line type, thickness and
 fill on a sheet; role, material, level and layer in 3D. The window is a stair: each step keeps some of what the one before it left and

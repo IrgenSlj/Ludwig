@@ -113,6 +113,33 @@ fn a_mix_tells_what_is_shared_and_says_several_where_it_differs() {
     assert!(rows.iter().any(|r| r.starts_with("Text size: ") && r.ends_with("(text 1)")), "{rows:?}");
 }
 
+/// DS5: ten mixed things are changed kind by kind.
+#[test]
+fn of_several_kinds_one_can_be_told_alone() {
+    let (book, sheet) = book();
+    let ids: Vec<ItemId> = ["a", "b", "fill", "words"].map(iid).to_vec();
+    let of = |ids: &[ItemId], only| {
+        json::parse(&json::to_string(&Chosen::of_kind(&book, &sheet, ids, &[], false, only).unwrap())).unwrap()
+    };
+    let all = of(&ids, None);
+    let kinds = |v: &Value| -> Vec<String> {
+        let kinds = v.get("kinds").and_then(Value::as_array).unwrap_or_default();
+        kinds.iter().map(|k| format!("{} = {}", text(k, "name"), text(k, "called"))).collect()
+    };
+    assert_eq!(kinds(&all), ["line = Lines 2", "hatch = Hatch 1", "text = Text 1"]);
+
+    let lines = of(&ids, Some("line"));
+    assert_eq!((text(&lines, "title"), text(&lines, "only")), ("2 of 4", "line"));
+    assert_eq!(kinds(&lines), kinds(&all), "the others are still on offer");
+    assert_eq!(read(&lines)[0], "Layer: Walls (layer 2)", "and only the lines are told and changed");
+    assert!(!read(&lines).iter().any(|r| r.starts_with("Fill")));
+
+    // One that is not among them, or the only one there is, is all of them.
+    assert_eq!(text(&of(&ids, Some("circle")), "title"), "2 lines, 1 hatch, 1 text");
+    let two = of(&ids[..2], Some("line"));
+    assert_eq!((text(&two, "title"), kinds(&two).len()), ("2 lines", 0));
+}
+
 #[test]
 fn what_is_locked_stays_and_that_is_said() {
     let (mut book, sheet) = book();

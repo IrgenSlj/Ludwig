@@ -102,6 +102,7 @@ body.has-line #ai-key{--n:1}
 #line input::placeholder{color:var(--win-quiet);opacity:1}
 /* The AI window (agent.js): a dot on its key says that a proposal waits. It is in the ochre of the proposal on the drawing. */
 #ai-key.waits::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--ochre-pencil);box-shadow:0 0 0 2px var(--pad-paper)}
+#properties .kinds{flex-wrap:wrap;gap:2px;margin-left:-6px;margin-right:-6px}
 #properties .lengths{gap:6px}
 #properties .lengths input[type=text]{flex:1 1 0;min-width:0}
 #properties .tie{display:flex;align-items:center;gap:4px;font-size:12px}

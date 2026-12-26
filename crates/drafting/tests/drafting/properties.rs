@@ -125,3 +125,44 @@ fn a_thickness_between_those_offered_is_kept_as_it_is_typed() {
         assert_eq!(said(&r), "211", "beyond the range it stays as it was");
     }
 }
+
+/// How many of the chosen things are framed on the drawing.
+fn framed_now(r: &mut Rig) -> usize {
+    let parts = r.take_draft().expect("what is chosen is shown");
+    parts.iter().filter(|p| matches!(p.geom, ludwig_book::paint::Geom::Frame(_))).count()
+}
+
+/// DS5: of several kinds one is shown and changed alone; all stay chosen, and only those stay lit.
+#[test]
+fn one_kind_of_what_is_chosen_is_shown_and_changed_alone() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"row","id":"circle","sheet":"sill","args":{"center":[100,250],"radius":40}}"#);
+    let title = |r: &Rig| {
+        let told = json::parse(&json::to_string(&r.pad.chosen(true, false).unwrap())).unwrap();
+        told.get("title").and_then(Value::as_str).unwrap().to_owned()
+    };
+    r.take_draft();
+    r.drag(p(450.0, 600.0), p(-50.0, 100.0));
+    assert_eq!((title(&r), framed_now(&mut r)), ("3 lines, 1 circle".into(), 4));
+
+    r.cmd(r#"{"do":"kind","kind":"circle"}"#);
+    assert_eq!((title(&r), framed_now(&mut r)), ("1 of 4".into(), 1));
+    assert_eq!(r.pad.chrome().status.selected, 4, "all stay chosen");
+    let row = row(&r, "weight");
+    let to = &row.get("to").and_then(Value::as_array).unwrap()[0];
+    assert_eq!(to.get("items").and_then(Value::as_array).unwrap().len(), 1, "a change goes to the circle alone");
+    let id = to.get("items").and_then(Value::as_array).unwrap()[0].as_str().unwrap().to_owned();
+    let was = weights(&r);
+    r.cmd(&format!(r#"{{"do":"row","id":"restyle","sheet":"sill","args":[{{"items":["{id}"],"weight":100}}]}}"#));
+    assert_eq!((weights(&r), title(&r)), (was, "1 of 4".into()), "and it goes on with that kind");
+
+    r.cmd(r#"{"do":"kind"}"#);
+    assert_eq!((title(&r), framed_now(&mut r)), ("3 lines, 1 circle".into(), 4));
+
+    // Something else chosen is told whole.
+    r.cmd(r#"{"do":"kind","kind":"line"}"#);
+    assert_eq!(title(&r), "3 of 4");
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.drag(p(250.0, 600.0), p(-50.0, 100.0));
+    assert_eq!((title(&r), framed_now(&mut r)), ("2 lines, 1 circle".into(), 3));
+}

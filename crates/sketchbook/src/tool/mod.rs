@@ -132,6 +132,8 @@ pub enum Act {
     Name(Option<(GridId, u32)>),
     /// An arrow key: what is chosen of a grid goes one round step right or up, or with less than none left or down.
     Arrow([f64; 2]),
+    /// Of what is chosen only these stay lit, until something else is chosen.
+    Light(Vec<ItemId>),
 }
 
 /// A note open for typing, for the client's text field.

@@ -11,7 +11,9 @@ const call = (id, args) => {
   const { pad } = window.pad;
   return pad.commit(pad.call({ id, args }));
 };
-const items = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items;
+/** The look of each thing drawn: all that Match gives and the window sets. */
+const looks = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Ground floor').items
+  .filter((i) => !i.meta.deleted).map(({ medium, size, dash, colour, layer, own }) => JSON.stringify({ medium, size, dash, colour, layer, own }));
 /** Each row as it reads: its label and what it says, a pressed key by its title. */
 const rows = () => {
   const el = document.getElementById('properties');
@@ -120,12 +122,12 @@ try {
   const both = () => tab.drag([at[1][0] + 50, at[1][1] - 40], [at[0][0] - 50, at[0][1] + 40]);
   await both();
   await until(tab, rows, (t) => t?.startsWith('2 lines') && t.includes('Thickness: Several') && t.includes('Length, all: 6000 mm'), 'props: both, and what differs says so');
-  const steps = JSON.stringify((await on(tab, items)).map((i) => i.pen ?? i.on));
+  const were = await on(tab, looks);
   await on(tab, pressed, 'Line', 'Dashed');
   await until(tab, rows, (t) => t.includes('Line: Dashed'), 'props: both are dashed');
   await shot(tab, 'SHOT_TWO');
   await on(tab, send, { do: 'undo' });
-  await until(tab, items, (all) => JSON.stringify(all.map((i) => i.pen ?? i.on)) === steps, 'props: one undo takes both back');
+  await until(tab, looks, (now) => now.join() === were.join(), 'props: one undo takes both back');
 
   await both(); // undo lets the choice go
   // With the AI window open too, one stands over the other, and on a narrow screen as well.
@@ -152,9 +154,32 @@ try {
   await until(tab, rows, (t) => t === null, 'props: with nothing chosen it goes');
   await tab.click(...at[0]);
   await until(tab, rows, (t) => t?.startsWith('Line'), 'props: and comes back with the next choice');
+  const two = await on(tab, looks);
+  check(two[0] !== two[1], `props: before Match the two look different: ${two[0]}`);
   await on(tab, () => [...document.querySelectorAll('#properties .actions button')].find((b) => b.textContent === 'Match').click());
   await tab.click(...at[1]);
-  await until(tab, items, ([a, b]) => JSON.stringify(a.pen) === JSON.stringify(b.pen) && JSON.stringify(a.on) === JSON.stringify(b.on), 'props: Match gives the look to the next thing clicked');
+  await until(tab, looks, ([a, b]) => a === b, 'props: Match gives the look to the next thing clicked');
+
+  // Of several kinds one is shown and changed alone, and the window goes on with it (DS5).
+  await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+  await on(tab, call, 'circle', { center: [1500, 500], radius: 200 });
+  await both();
+  const kinds = () => [...document.querySelectorAll('#properties .kinds button')].map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join();
+  await until(tab, kinds, (t) => t === 'All 3*,Lines 2,Circle 1', 'props: the kinds stand on top with how many there are');
+  await shot(tab, 'SHOT_KINDS');
+  await on(tab, () => [...document.querySelectorAll('#properties .kinds button')].at(-1).click());
+  await until(tab, kinds, (t) => t === 'All 3,Lines 2,Circle 1*', 'props: one is pressed');
+  await until(tab, rows, (t) => t.startsWith('1 of 3'), 'props: and told alone');
+  await shot(tab, 'SHOT_KIND');
+  const before = await on(tab, looks);
+  await on(tab, pressed, 'Line', 'Dotted');
+  await until(tab, looks, (now) => now.join() !== before.join(), 'props: a change goes to it');
+  const changed = (await on(tab, looks)).map((look, i) => look !== before[i]);
+  check(changed.join() === 'false,false,true', `props: and to nothing else: ${changed}`);
+  check((await on(tab, kinds)) === 'All 3,Lines 2,Circle 1*', 'props: the same kind stays pressed');
+  await on(tab, () => document.querySelector('#properties .kinds button').click());
+  await until(tab, rows, (t) => t.startsWith('2 lines, 1 circle'), 'props: All goes back');
 } finally {
   await close();
 }

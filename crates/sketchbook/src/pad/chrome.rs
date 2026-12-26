@@ -676,7 +676,7 @@ impl Pad {
             zooming: self.zoom_waiting(),
             aims: LUDWIG && self.aims(),
             picks: self.picks(),
-            solids: self.lit(),
+            solids: self.lit_now(),
             windows: self.windows(),
             current: current.id,
             desk: self

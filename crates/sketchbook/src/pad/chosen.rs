@@ -2,18 +2,58 @@
 //! open or not, and shows while something is chosen; what it sets is a row's call ([`super::Command::Row`]).
 
 use super::Pad;
+use super::Solid;
 use super::life::Instant;
+use crate::tool::Act;
 use crate::tool::catalogue::LUDWIG;
-use ludwig_book::chosen::Chosen;
+use ludwig_book::chosen::{self, Chosen};
 use ludwig_book::grid::GridId;
 use ludwig_book::grid::table::Table;
-use ludwig_book::model::PlaceId;
+use ludwig_book::model::{ItemId, PlaceId};
 use ludwig_ops::table::ludwig as l;
 
 pub(super) static PROPERTIES: &[Instant] =
     if LUDWIG { &[(&l::PROPERTIES, Some(|p, _| p.show_properties()))] } else { &[] };
 
+/// The one kind of what is chosen that the window shows and changes; it holds for as long as the same things are chosen.
+#[derive(Clone, Debug)]
+pub(super) struct Only {
+    kind: String,
+    things: Vec<ItemId>,
+    solids: Vec<Solid>,
+}
+
 impl Pad {
+    /// The kind that alone is shown and changed.
+    fn only(&self) -> Option<&str> {
+        let only = self.only.as_ref().filter(|_| LUDWIG)?;
+        (only.things == self.laid() && only.solids == self.lit()).then_some(&*only.kind)
+    }
+
+    /// Shows and changes the chosen things of this kind alone, or all of them again. All stay chosen; only those stay lit.
+    pub(super) fn show_kind(&mut self, kind: Option<String>) {
+        let (things, solids) = (self.laid(), self.lit());
+        let sheet = self.book.sheet(&self.sheet);
+        let of_kind = |id: &ItemId| {
+            let item = sheet.and_then(|s| s.item(id));
+            kind.is_none() || item.map(chosen::kind) == kind.as_deref()
+        };
+        let lit = things.iter().filter(|id| of_kind(id)).cloned().collect();
+        self.only = kind.map(|kind| Only { kind, things, solids });
+        let shown = self.tell(&Act::Light(lit));
+        self.apply(shown);
+        self.changed.chrome = true;
+    }
+
+    /// The solids that are lit in 3D: those chosen, or of one kind of them.
+    pub(super) fn lit_now(&self) -> Vec<Solid> {
+        let mut lit = self.lit();
+        if let Some(only) = self.only() {
+            lit.retain(|s| chosen::solid_kind(&self.book, &s.part, s.place.map(PlaceId)) == Some(only));
+        }
+        lit
+    }
+
     /// The grid of the building that the hand is at: chosen, or the one that its own command goes on with.
     pub(super) fn on_grid(&self) -> Option<GridId> {
         if !LUDWIG {
@@ -38,7 +78,7 @@ impl Pad {
         }
         let lit = self.lit().into_iter().filter(|_| seen);
         let solids: Vec<_> = lit.map(|s| (s.part, s.place.map(PlaceId))).collect();
-        Chosen::of(&self.book, &self.sheet, &self.laid(), &solids, alone)
+        Chosen::of_kind(&self.book, &self.sheet, &self.laid(), &solids, alone, self.only())
     }
 
     /// Opens or shuts the window; with nothing chosen it says what it waits for.

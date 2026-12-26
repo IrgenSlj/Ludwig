@@ -84,6 +84,16 @@ export class Properties {
     Object.assign(this, { shown: now, who });
     const s = this.state;
     this.frame.sub.textContent = all.title;
+    // Of several kinds one is shown and changed alone, and only those stay lit.
+    const count = all.kinds?.reduce((sum, k) => sum + k.count, 0);
+    const kinds = all.kinds && keys('', [
+      { text: `All ${count}`, pressed: !all.only },
+      ...all.kinds.map((k) => ({ text: k.called, value: k.name, pressed: k.name === all.only })),
+    ], (kind) => this.send({ do: 'kind', kind }));
+    if (kinds) {
+      kinds.classList.add('kinds');
+      kinds.setAttribute('aria-label', 'Kinds');
+    }
     const of = all.places && keys('', [
       { text: 'All places', value: false, pressed: !this.alone, title: 'What is said is of all its places' },
       { text: 'This one', value: true, pressed: this.alone, title: 'What is said is of the picked place alone' },
@@ -99,7 +109,7 @@ export class Properties {
       run: () => this.send({ do: 'run', id: 'match' }),
     }]);
     // The line at the foot holds the row used last, at first the first one that acts.
-    const rows = [['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
+    const rows = [[null, kinds], ['Match', like], ['Places', of], ...all.rows.flatMap((r) => [[r.run ? r.label : null, this.row(r)], [null, r.lengths && this.lengths(r, all.rows)]]), ['Add', add]].filter(([, row]) => row);
     const [, line] = rows.find(([label]) => label && label === this.lastly) ?? rows.find(([label]) => label) ?? [];
     this.frame.last.replaceChildren(...(line ? [line] : []));
     this.frame.rows.replaceChildren(...rows.map(([, row]) => row).filter((row) => row !== line), ...(all.stays ? [note(all.stays)] : []));

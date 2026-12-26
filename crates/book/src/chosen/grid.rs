@@ -31,7 +31,15 @@ impl Chosen {
         let binds = [(Binds::Roles, "What has a role"), (Binds::All, "All on it"), (Binds::None, "Nothing")];
         let binds = binds.map(|(b, read)| (b.name().to_owned(), read.to_owned())).to_vec();
         rows.extend(said("binds", "Goes along", def.binds.name().to_owned()).map(|r| r.offers(binds)));
-        Some(Self { title: def.name.clone(), places: false, rows, solids: Vec::new(), stays: None })
+        Some(Self {
+            title: def.name.clone(),
+            places: false,
+            rows,
+            solids: Vec::new(),
+            stays: None,
+            kinds: Vec::new(),
+            only: None,
+        })
     }
 }
 

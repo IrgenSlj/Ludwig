@@ -48,6 +48,15 @@ pub struct Chosen {
     solids: Vec<To>,
     /// What stays as it is, and why.
     stays: Option<String>,
+    kinds: Vec<Kind>,
+    /// The kind that alone is told and changed.
+    only: Option<&'static str>,
+}
+
+/// Things of one kind among those that are chosen.
+struct Kind {
+    name: &'static str,
+    count: usize,
 }
 
 /// What some of them say: nothing, one thing or several.
@@ -68,7 +77,7 @@ fn shared(all: &mut dyn Iterator<Item = String>) -> Shared {
 }
 
 /// What a person calls a thing.
-pub(crate) fn kind(item: &Item) -> &'static str {
+pub fn kind(item: &Item) -> &'static str {
     match &item.body {
         Body::Stroke(_) => "stroke",
         Body::Line(_) => "line",
@@ -92,6 +101,7 @@ pub(crate) fn many(kind: &str) -> String {
     match kind {
         "hatch" => "hatches".into(),
         "block copy" => "block copies".into(),
+        "furniture" => kind.into(),
         _ => format!("{kind}s"),
     }
 }
@@ -101,21 +111,32 @@ pub(crate) fn inked(item: &Item) -> bool {
     !matches!(item.body, Body::View(_) | Body::Image(_))
 }
 
-/// `Line`, or `3 lines, 1 hatch`.
-fn counted(names: impl Iterator<Item = &'static str>) -> String {
-    let mut kinds: Vec<(&str, usize)> = Vec::new();
+/// What a person calls a solid: by what it is in the building, where that is said.
+pub fn solid_kind(book: &Book, part: &PartId, place: Option<PlaceId>) -> Option<&'static str> {
+    let part = book.part(part).filter(|p| !p.meta.deleted)?;
+    let own = place.and_then(|p| part.def.places.find(p)?.about.role);
+    Some(own.or(part.def.about.role).map_or("solid", |r| r.name()))
+}
+
+fn kinds(names: impl Iterator<Item = &'static str>) -> Vec<Kind> {
+    let mut kinds: Vec<Kind> = Vec::new();
     for name in names {
-        match kinds.iter_mut().find(|(n, _)| *n == name) {
-            Some((_, n)) => *n += 1,
-            None => kinds.push((name, 1)),
+        match kinds.iter_mut().find(|k| k.name == name) {
+            Some(kind) => kind.count += 1,
+            None => kinds.push(Kind { name, count: 1 }),
         }
     }
-    if let [(name, 1)] = kinds[..] {
+    kinds
+}
+
+/// `Line`, or `3 lines, 1 hatch`.
+fn counted(kinds: &[Kind]) -> String {
+    if let [Kind { name, count: 1 }] = kinds {
         return card::capital(name);
     }
     let said: Vec<String> = kinds
         .iter()
-        .map(|(name, n)| if *n == 1 { format!("1 {name}") } else { format!("{n} {}", many(name)) })
+        .map(|Kind { name, count }| format!("{count} {}", if *count == 1 { (*name).into() } else { many(name) }))
         .collect();
     joined(&said, ", ")
 }
@@ -289,17 +310,36 @@ impl Chosen {
         solids: &[(PartId, Option<PlaceId>)],
         alone: bool,
     ) -> Option<Self> {
+        Self::of_kind(book, sheet, ids, solids, alone, None)
+    }
+
+    /// The same of those of one kind alone, `only`, where there are other kinds beside it.
+    pub fn of_kind(
+        book: &Book,
+        sheet: &SheetId,
+        ids: &[ItemId],
+        solids: &[(PartId, Option<PlaceId>)],
+        alone: bool,
+        only: Option<&str>,
+    ) -> Option<Self> {
         let on = book.sheet(sheet);
-        let mut free = ids.to_vec();
+        let live = ids.iter().filter_map(|id| on?.item(id)).filter(|i| !i.meta.deleted).map(|i| kind(i));
+        let kinds = kinds(live.chain(solids.iter().filter_map(|(part, place)| solid_kind(book, part, *place))));
+        let only = kinds.iter().find(|k| kinds.len() > 1 && Some(k.name) == only).map(|k| k.name);
+        let shown = |kind: Option<&str>| only.is_none() || kind == only;
+        let ids: Vec<ItemId> =
+            ids.iter().filter(|id| shown(on.and_then(|s| s.item(id)).map(|i| kind(i)))).cloned().collect();
+        let solids = solids.iter().filter(|(part, place)| shown(solid_kind(book, part, *place)));
+        let mut free = ids.clone();
         let stays = on.and_then(|s| group::free(book, s, &mut free));
         if free.is_empty() {
-            free = ids.to_vec(); // the rows still tell; the book refuses a change, and says why
+            free = ids.clone(); // the rows still tell; the book refuses a change, and says why
         }
         let there = |ids: &[ItemId]| -> Vec<&Item> {
             let live = ids.iter().filter_map(|id| on?.item(id));
             live.filter(|i| !i.meta.deleted).collect()
         };
-        let (all, free) = (there(ids), there(&free));
+        let (all, free) = (there(&ids), there(&free));
 
         let mut parts: Vec<(&PartId, Option<PlaceId>)> = Vec::new();
         for (part, place) in solids {
@@ -326,8 +366,13 @@ impl Chosen {
             [name] => Some(name.clone()),
             more => Some(format!("{} solids", more.len())),
         };
-        let drawn = (!all.is_empty()).then(|| counted(all.iter().map(|i| kind(i))));
-        let title = joined(&drawn.into_iter().chain(named).collect::<Vec<_>>(), ", ");
+        let title = if only.is_some() {
+            let count = |kinds: &mut dyn Iterator<Item = &Kind>| kinds.map(|k| k.count).sum::<usize>();
+            format!("{} of {}", count(&mut kinds.iter().filter(|k| Some(k.name) == only)), count(&mut kinds.iter()))
+        } else {
+            let drawn = (!all.is_empty()).then(|| counted(&self::kinds(all.iter().map(|i| kind(i)))));
+            joined(&drawn.into_iter().chain(named).collect::<Vec<_>>(), ", ")
+        };
         let in_mm = on.is_some_and(|s| is_figure(s) || is_block(s) || s.head.anchor.paper_per_unit().is_some());
         let solids = cards.iter().map(|(to, _)| to.again()).collect();
         let mut rows = items(book, in_mm, &free);
@@ -336,7 +381,7 @@ impl Chosen {
             rows.extend(name.map(|r| r.set_by("describe", vec![to.again()])));
         }
         rows.extend(merged(cards));
-        Some(Self { title, places, rows, solids, stays })
+        Some(Self { title, places, rows, solids, stays, kinds, only })
     }
 }
 
@@ -365,6 +410,14 @@ impl ToJson for Row {
     }
 }
 
+impl ToJson for Kind {
+    fn write(&self, out: &mut Out) {
+        let named = if self.count == 1 { self.name.into() } else { many(self.name) };
+        let called = format!("{} {}", card::capital(&named), self.count);
+        out.obj().field("name", &self.name).field("called", &called).field("count", &self.count);
+    }
+}
+
 impl ToJson for Chosen {
     fn write(&self, out: &mut Out) {
         out.obj()
@@ -372,6 +425,8 @@ impl ToJson for Chosen {
             .field_if(self.places, "places", &true)
             .field("rows", &self.rows)
             .field_if(!self.solids.is_empty(), "solids", &self.solids)
-            .field_if(self.stays.is_some(), "stays", &self.stays);
+            .field_if(self.stays.is_some(), "stays", &self.stays)
+            .field_if(self.kinds.len() > 1, "kinds", &self.kinds)
+            .field_if(self.only.is_some(), "only", &self.only);
     }
 }

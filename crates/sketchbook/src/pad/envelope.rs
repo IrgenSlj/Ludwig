@@ -80,6 +80,7 @@ enum Verb {
     Ai,
     Answer,
     TouchPrint,
+    Kind,
 }
 
 names!(Verb {
@@ -148,6 +149,7 @@ names!(Verb {
     Ai: "ai",
     Answer: "answer",
     TouchPrint: "touch_print",
+    Kind: "kind",
 });
 
 impl FromJson for Command {
@@ -258,6 +260,7 @@ impl FromJson for Command {
                 words: f.or("words", String::new())?,
             },
             Verb::TouchPrint => Command::TouchPrint { x: f.req("x")?, y: f.req("y")? },
+            Verb::Kind => Command::Kind { kind: f.opt("kind")? },
         })
     }
 }

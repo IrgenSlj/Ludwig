@@ -82,6 +82,8 @@ pub struct Select {
     gathers: bool,
     /// What was picked before each pick for that command, for undo.
     before: Vec<Vec<ItemId>>,
+    /// While just these are chosen, only those stay lit ([`Act::Light`]).
+    light: Option<(Vec<ItemId>, Vec<ItemId>)>,
 }
 
 /// What a tap at `p` can pick.
@@ -254,7 +256,9 @@ impl Select {
             _ => (Vec2::ZERO, false, &[][..]),
         };
         let moving = d != Vec2::ZERO;
-        for item in sheet.live().filter(|i| self.selected.iter().chain(along).any(|s| s.0 == i.meta.id)) {
+        let light = self.light.as_ref().filter(|(of, _)| LUDWIG && !moving && *of == self.selected);
+        let lit = light.map_or(&self.selected, |(_, lit)| lit);
+        for item in sheet.live().filter(|i| lit.iter().chain(along).any(|s| s.0 == i.meta.id)) {
             let derived = cx.cache.get(cx.book, cx.sheet, item);
             if moving {
                 draft.parts.extend(derived.parts.iter().map(|p| p.moved(d)));
@@ -566,6 +570,10 @@ impl Tool for Select {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {
+            Act::Light(lit) if LUDWIG => {
+                self.light = Some((self.selected.clone(), lit.clone()));
+                self.show(cx)
+            }
             Act::Name(on) if LUDWIG => {
                 let line = |(grid, key): (GridId, u32)| OfGrid { grid, lines: vec![key] };
                 self.name = on.clone().map(line).filter(|_| !self.gathers());
@@ -577,9 +585,13 @@ impl Tool for Select {
                 self.prune(cx);
                 self.show(cx)
             }
-            Act::Part(..) | Act::Parts(_) | Act::Grid(..) | Act::Name(_) | Act::Arrow(_) | Act::Dress(_) => {
-                Outcome::default()
-            }
+            Act::Part(..)
+            | Act::Parts(_)
+            | Act::Grid(..)
+            | Act::Name(_)
+            | Act::Arrow(_)
+            | Act::Dress(_)
+            | Act::Light(_) => Outcome::default(),
             Act::Delete if self.gathers() => Outcome::default(),
             Act::Cycle
                 if LUDWIG

@@ -307,6 +307,10 @@ pub enum Command {
         yes: bool,
         words: String,
     },
+    /// Of what is chosen, Properties shows and changes this kind alone; none for all.
+    Kind {
+        kind: Option<String>,
+    },
     /// Ask how what lies at a point of the screen prints, and why.
     TouchPrint {
         x: f64,
@@ -334,6 +338,7 @@ impl Command {
                 | Self::Ai { .. }
                 | Self::Answer { .. }
                 | Self::TouchPrint { .. }
+                | Self::Kind { .. }
         )
     }
 }
@@ -527,7 +532,8 @@ impl Pad {
             | Command::Row { .. }
             | Command::Ai { .. }
             | Command::Answer { .. }
-            | Command::TouchPrint { .. }) => {
+            | Command::TouchPrint { .. }
+            | Command::Kind { .. }) => {
                 if !LUDWIG {
                     return Err(PadError::Invalid("the pad alone has no figures, layers or rows"));
                 }
@@ -688,6 +694,7 @@ impl Pad {
             Command::Ai { open, tab, model, ask, follow } => self.set_ai(open, tab, model, ask, follow)?,
             Command::Answer { proposal, yes, words } => self.answer_proposal(&proposal, yes, &words)?,
             Command::TouchPrint { x, y } => self.touch_print(Point2::new(x, y)),
+            Command::Kind { kind } => self.show_kind(kind),
             _ => unreachable!("`exec` carries out every other command"),
         }
         Ok(())

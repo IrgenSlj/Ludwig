@@ -301,6 +301,8 @@ pub struct Pad {
     own_steps: usize,
     /// Which of the steps are a program's, and which took others back.
     marks: Vec<back::Mark>,
+    /// The kind of what is chosen that Properties is about.
+    only: Option<chosen::Only>,
     /// What a program beside the hand proposed last, and how the person answered.
     said: Vec<Said>,
     along: agent::Along,
@@ -397,6 +399,7 @@ impl Pad {
             committed: Vec::new(),
             own_steps: 0,
             marks: Vec::new(),
+            only: None,
             said: Vec::new(),
             along: agent::Along::default(),
             ai: AiKept::default(),
