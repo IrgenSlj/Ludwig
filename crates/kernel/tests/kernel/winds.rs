@@ -5,7 +5,7 @@ use crate::rig::{Round, arc, circle, prism, rect, straight, vertex, with};
 use crate::turns::{about_y, closed, ring};
 use ludwig_kernel::{
     Bend, Body, Cylinder, Draft, DraftArc, DraftFace, Ease, Fault, Fineness, Join, Meridian, Part, Refusal, Rising,
-    Source, Step, Surface, Sweep, Turned, Uneased, Unmoved, Unseen, Unturned, join, seen, step, wind,
+    Source, Step, Surface, Sweep, Turned, Uneased, Unmoved, Unturned, join, step, wind,
 };
 use ludwig_math::curve::{Line2, Plane};
 use ludwig_math::tol::Tol;
@@ -230,8 +230,6 @@ fn what_cannot_take_a_ramp_yet_says_so_by_its_face() {
     let rising = |f: usize| matches!(made.face_surface(f), Some(Surface::Rising(_)));
     let Err(Refusal::Rising { face, .. }) = join(&post, &made, Join::Cut) else { panic!("cut") };
     assert!(rising(face));
-    let view = seen(&[(&post, Transform::IDENTITY), (&made, Transform::IDENTITY)], &Frame::WORLD);
-    assert_eq!(view, Err(Unseen::Rising { body: 1, face }));
     assert_eq!(made.with_faces_moved(&vec![1.0; made.counts().faces]), Err(Unmoved::Rising { face }));
     assert_eq!(made.with_edges_eased(&[0], Ease::Round(5.0)), Err(Uneased::Rising { face }));
     let part = ludwig_kernel::Exported { name: "ramp", body: &made, faces: &[], places: &[Transform::IDENTITY] };

@@ -59,6 +59,18 @@ impl Meridian {
         }
     }
 
+    /// At a place of it: the point, which way it goes on, and how it bends there.
+    pub(crate) fn course(&self, s: f64) -> (Point2, Vec2, Vec2) {
+        let q = self.at(s);
+        match self {
+            Meridian::Line(l) => (q, l.dir.vec(), Vec2::new(0.0, 0.0)),
+            Meridian::Arc { circle, ccw } => {
+                let out = (q - circle.center) * (1.0 / circle.radius);
+                (q, out.perp() * way(*ccw), out * (-1.0 / circle.radius))
+            }
+        }
+    }
+
     /// Out of the solid, at a point of it.
     pub fn front(&self, q: Point2) -> Vec2 {
         match self {

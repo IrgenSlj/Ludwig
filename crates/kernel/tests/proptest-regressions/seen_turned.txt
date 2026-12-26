@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 82a6c51cd863b525af4c6b1e3eb4bf4245d1685ed9925680b4e089c008ab53b6 # shrinks to r = [((1.0, -1.0), Line), ((1.0, -5.0), Line), ((3.0, 0.0), Arc { center: Point2 { x: 2.4, y: -1.3 }, ccw: true })], way = 0.0, up = 0.32134574380571007, place = Transform { r: [Vec3 { x: 1.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 1.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 1.0 }], t: Vec3 { x: 0.0, y: 0.0, z: 0.0 } }, from = 30.0
+cc 29a6fda123b4938d0632a650e2320c991f8e2f4f583e2683232d9fcea8f921fd # shrinks to r = [((6.0, -1.0), Arc { center: Point2 { x: 6.5, y: 2.7 }, ccw: false }), ((3.0, 4.0), Arc { center: Point2 { x: 3.3, y: 5.4 }, ccw: false }), ((2.0, 6.0), Arc { center: Point2 { x: 1.1999999999999997, y: 0.8999999999999999 }, ccw: false })], way = Some(3.050070534546653), place = Transform { r: [Vec3 { x: 1.0, y: 0.0, z: 0.0 }, Vec3 { x: 0.0, y: 1.0, z: 0.0 }, Vec3 { x: 0.0, y: 0.0, z: 1.0 }], t: Vec3 { x: 0.0, y: 0.0, z: 0.0 } }, from = 0.0

@@ -102,14 +102,15 @@ impl Bend {
 }
 
 impl Strand {
+    /// The ends of a cubic and the two control points between them.
+    pub(super) fn points(&self) -> Option<[Point2; 4]> {
+        let Some(Bend::Oval(free)) = &self.bend else { return None };
+        let Way::Cubic { a, b } = free.way() else { return None };
+        Some([free.start(), a, b, free.end()])
+    }
+
     /// Where a cubic may meet another.
     pub(super) fn cubic(&self, other: &Other) -> Vec<Point2> {
-        match &self.bend {
-            Some(Bend::Oval(free)) => match free.way() {
-                Way::Cubic { a, b } => cubic_meets(&[free.start(), a, b, free.end()], other),
-                Way::Ellipse { .. } => vec![],
-            },
-            _ => vec![],
-        }
+        self.points().map_or(vec![], |points| cubic_meets(&points, other))
     }
 }

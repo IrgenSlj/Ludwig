@@ -4,7 +4,7 @@ use crate::rig::{Round, arc, circle, straight};
 use crate::round_booleans::place;
 use crate::seen_round::sees;
 use crate::turns::{about_y, half};
-use ludwig_kernel::{Body, Fineness, Seen, Unseen, seen};
+use ludwig_kernel::{Body, Fineness, Seen, seen};
 use ludwig_math::area::Span;
 use ludwig_math::free::Free;
 use ludwig_math::transform::{Frame, Transform};
@@ -62,8 +62,41 @@ fn a_ball_a_cone_and_a_ring_are_seen_as_their_outlines() {
     close(long(&look(&ball, None), false), 10.0 * PI);
     close(long(&look(&cone, None), false), 6.0 * PI);
     close(long(&look(&torus, None), false), 20.0 * PI);
-    let slant = Frame::new(Point3::new(0.0, 50.0, 50.0), Dir3::new(Vec3::new(0.0, 1.0, 1.0)).unwrap(), None);
-    assert!(matches!(seen(&[(&torus, Transform::IDENTITY)], &slant), Err(Unseen::Slanting { body: 0, .. })));
+}
+
+/// A ring's outline lies everywhere as far as its tube is thick from the ellipse its middle is seen as.
+#[test]
+fn a_ring_at_a_slant_is_seen_in_a_line_beside_an_ellipse() {
+    let torus = about_y(&[circle(5.0, 1.0, 1.0)], None).unwrap().body;
+    for up in [0.001, 0.1, 0.3, PI / 4.0, 1.2, 1.5, -0.6] {
+        let z = Dir3::new(Vec3::new(up.cos() * 0.8, up.sin(), up.cos() * 0.6)).unwrap();
+        let eye = Frame::new(Point3::new(0.0, 1.0, 0.0) + z * 50.0, z, None);
+        let lines = seen(&[(&torus, Transform::IDENTITY)], &eye).unwrap();
+        let middle = |k: i32| {
+            let a = f64::from(k) * PI / 5000.0;
+            eye.to_uv(Point3::new(5.0 * a.cos(), 1.0, 5.0 * a.sin()))
+        };
+        for l in &lines {
+            let Span::Free { way } = l.span else { panic!("{l:?}") };
+            let f = Free::through(l.ends[0], way, l.ends[1]);
+            for k in 0..=8 {
+                let q = f.at(f64::from(k) / 8.0);
+                // So far off, square to it. The nearest place of the ellipse may be on its other side.
+                let aside = |k: i32| {
+                    let on = middle(k + 1) - middle(k);
+                    (q - middle(k)).dot(on) / on.length()
+                };
+                let square = |k: i32| aside(k).abs() < 2e-3 || (aside(k) > 0.0) != (aside(k + 1) > 0.0);
+                let beside = |k: &i32| (middle(*k).distance(q) - 1.0).abs() < 2e-3 && square(*k);
+                assert!((0..10_000).any(|k| beside(&k)), "at {up}: {l:?}");
+            }
+        }
+        // Its outside is as much longer than the ellipse as a turn of the tube.
+        let round = (0..10_000).map(|k| middle(k).distance(middle(k + 1))).sum::<f64>();
+        let shown = long(&lines, false);
+        assert!(shown > round + 2.0 * PI - 1e-3, "{shown} for {round} at {up}");
+        assert!(lines.len() < 200, "{} lines at {up}", lines.len());
+    }
 }
 
 #[test]
@@ -140,16 +173,12 @@ fn ball() -> impl Strategy<Value = Round> {
 proptest! {
     #![proptest_config(ProptestConfig { max_global_rejects: 20_000, ..ProptestConfig::with_cases(20) })]
 
-    /// Shapes of straight sides, and parts of a ball, seen from any height, some cut by the plane of the view.
+    /// Shapes of straight sides and of parts of balls and rings, seen from any height, some cut by the plane of the view.
     #[test]
-    fn cones_and_balls_seen(
+    fn cones_balls_and_rings_seen(
         r in prop_oneof![outline(), ball()], way in 0.0..6.2f64, up in -1.5..1.5f64, place in place(),
         from in prop_oneof![Just(30.0), -3.0..3.0f64],
     ) {
-        let flat = |(_, s): &((f64, f64), Span)| matches!(s, Span::Line) || matches!(s, Span::Arc { center, .. } if center.x == 0.0);
-        if !r.iter().all(flat) {
-            return Err(TestCaseError::reject("a ring"));
-        }
         let Ok(made) = about_y(std::slice::from_ref(&r), None) else { return Err(TestCaseError::reject("no solid")) };
         let z = Dir3::new(Vec3::new(up.cos() * way.cos(), up.sin(), -up.cos() * way.sin())).unwrap();
         let own = Frame::new(Point3::new(0.0, 0.5, 0.0) + z * from, z, Dir3::new(Vec3::new(0.0, 1.0, 0.0).cross(z.vec())));

@@ -16,8 +16,8 @@ kernels is no reason. A no says what serves instead. Before a yes is built it ge
 | Faces | Plane, cylinder, cone, ball, ring |
 | Solids from an outline | Drawn up, turned, cut out of each other, holes and all |
 | Union, cut, common | Flat faces with all, a cylinder at any slant; round ones about one axis or along each other |
-| Sections | Any plane through any solid, but a ring at a slant |
-| Seen from a side | Exact lines, hidden ones too, but a ring at a slant |
+| Sections | Any plane through any solid; a ring, or what rises as it turns, within 0.002 mm |
+| Seen from a side | Exact lines, hidden ones too; a ring at a slant, or what rises as it turns, within 0.002 mm |
 | Layers and hollow solids | Each face by a distance of its own |
 | Rounded and cut edges | Uprights and rims, one radius |
 | Volume, area, middle, gap, clash | Exact, and between two real points |
@@ -31,13 +31,12 @@ kernels is no reason. A no says what serves instead. Before a yes is built it ge
 | What | The part of a building | Now | Step |
 |---|---|---|---|
 | Along a path, flat and rising | Handrail, gutter, moulding, ramp | Flat paths of lines and arcs (Sweep) | B2: OC15g |
-| Turned with a rise | Spiral stair, its rail, a round ramp | Refused | B2: OC15e |
+| Turned with a rise | Spiral stair, its rail, a round ramp | The kernel has it, cuts and views too; no command yet | B2: OC15e c |
 | Through outlines, to a point, a slope for each side | Roof, tapered column, hopper | Refused | B2: OC15h |
 | Any one edge rounded or cut | Worktop, step's nose, bevelled beam | Uprights and rims | B2: OC15h |
 | A flat body from corners in space | Glass roof, folded sheet, bracing plate | Refused | B2: OC15i |
 | A flat face cuts a cone, a ball or a ring anywhere | A dome on a square room, a tapered column in a wall | Level or through the axis; a round face keeps four sides | B4 |
 | Two round bodies that cross at an angle | Pipes, tube frames, crossing vaults, a round dormer | Refused by name; the parts can stand in each other uncut | B5 |
-| A ring cut and seen at a slant | A round table's edge or a bent pipe in an oblique view | Refused by name | B5, by the same curve |
 | An outline with an ellipse or a smooth curve | A curved wall or slab drawn by hand | The 2D has it; a solid refuses it | B6 |
 | STEP read | A consultant's part, a maker's window | Only written | B3 |
 | Free surfaces | A twisted panel, a shell roof, ground over points | Refused | B3, last, with a use |

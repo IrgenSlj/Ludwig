@@ -414,9 +414,6 @@ impl KernelAdapter for SolidKernel {
             Frame::new(stands.apply_point(Point3::ORIGIN), stands.apply_dir(Dir3::Z), Some(stands.apply_dir(Dir3::X)));
         let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
         let lines = scene.look_through(&bodies, |shown| shown.clear).map_err(|e| match e {
-            Unseen::Slanting { body, .. } | Unseen::Rising { body, .. } => {
-                refused(Some(body), Code::Unsupported, e.to_string())
-            }
             Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
         })?;
         if self.views.len() == VIEWS {

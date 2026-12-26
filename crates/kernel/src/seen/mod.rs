@@ -10,6 +10,7 @@
 
 mod changed;
 mod oval;
+mod rising;
 mod scene;
 mod tilted;
 mod turned;
@@ -20,6 +21,7 @@ use crate::near::each_close;
 use crate::section::{CutArc, Unclear};
 use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
+use ludwig_math::cubics::cubics_meet;
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
 use ludwig_math::free::{Free, Way};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
@@ -51,10 +53,6 @@ pub struct Seen {
 /// Why bodies cannot be drawn from a side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unseen {
-    /// This face of a ring is looked at neither along its axis nor square to it.
-    Slanting { body: usize, face: usize },
-    /// This face rises as it turns, and no such body is drawn from a side yet.
-    Rising { body: usize, face: usize },
     /// The plane of the view goes through this body and does not cut it.
     Uncut { body: usize, why: Unclear },
 }
@@ -62,8 +60,6 @@ pub enum Unseen {
 impl fmt::Display for Unseen {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Unseen::Slanting { face, .. } => write!(f, "its round face {face} is seen at a slant"),
-            Unseen::Rising { face, .. } => write!(f, "its face {face} rises as it turns, and cannot be drawn yet"),
             Unseen::Uncut { why, .. } => why.fmt(f),
         }
     }
@@ -176,7 +172,13 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
             _ => piece.from,
         };
         open = Some((piece.of, from, piece.to));
-        lines.push(Seen { body: 0, faces: s.faces, ends: [s.at(from), s.at(piece.to)], span: s.span(), hidden });
+        lines.push(Seen {
+            body: 0,
+            faces: s.faces,
+            ends: [s.at(from), s.at(piece.to)],
+            span: s.span([from, piece.to]),
+            hidden,
+        });
     }
     lines
 }
@@ -219,6 +221,8 @@ enum Depth {
         rise: f64,
         along: [f64; 2],
     },
+    /// A cubic: its depth at its ends and at the two control points between them.
+    Cubic([f64; 4]),
     /// One seen at a slant: its centre's depth, and how much nearer it is by the cosine and by the sine of the angle it is seen at.
     Swing {
         centre: f64,
@@ -242,10 +246,11 @@ impl Strand {
         }
     }
 
-    fn span(&self) -> Span {
+    /// What it follows between two of its places.
+    fn span(&self, [from, to]: [f64; 2]) -> Span {
         match self.bend {
             Some(Bend::Round { circle, sweep, .. }) => Span::Arc { center: circle.center, ccw: sweep > 0.0 },
-            Some(Bend::Oval(oval)) => Span::Free { way: oval.way() },
+            Some(Bend::Oval(oval)) => Span::Free { way: oval.piece([from, to], self.at(from), self.at(to)).way() },
             None => Span::Line,
         }
     }
@@ -259,6 +264,7 @@ impl Strand {
                 centre + rise[0] * cos(angle) + rise[1] * sin(angle)
             }
             Depth::Straight(ends) => mix(ends),
+            Depth::Cubic(all) => rising::depth(all, t),
             Depth::Round { centre, wide, lean, rise, along } => {
                 let w = mix(along) / wide;
                 centre + lean * w + rise * ((1.0 - w) * (1.0 + w)).max(0.0).sqrt()
@@ -271,6 +277,9 @@ impl Strand {
         let round = |centre: f64, a: f64, b: f64| [centre - a.abs() - b.abs(), centre + a.abs() + b.abs()];
         match self.depth {
             Depth::Straight([a, b]) => [a.min(b), a.max(b)],
+            Depth::Cubic(all) => {
+                [all.iter().fold(f64::INFINITY, |l, z| l.min(*z)), all.iter().fold(f64::NEG_INFINITY, |h, z| h.max(*z))]
+            }
             Depth::Round { centre, lean, rise, .. } => round(centre, lean, rise),
             Depth::Swing { centre, rise } => round(centre, rise[0], rise[1]),
         }
@@ -296,8 +305,7 @@ impl Strand {
 
     /// Where on it a point lies, when it does.
     fn on(&self, p: Point2) -> Option<f64> {
-        let long = self.length();
-        let t = match self.bend {
+        let (t, long) = match self.bend {
             Some(Bend::Round { circle, from, sweep }) => {
                 let r = p - circle.center;
                 if (r.length() - circle.radius).abs() > NEAR {
@@ -306,18 +314,18 @@ impl Strand {
                 let turn = normalize_angle((atan2(r.y, r.x) - from) * sweep.signum());
                 // Just before its start is not nearly a whole turn on.
                 let turn = if turn > 0.5 * (TAU + sweep.abs()) { turn - TAU } else { turn };
-                turn / sweep.abs()
+                (turn / sweep.abs(), self.length())
             }
             Some(Bend::Oval(oval)) => {
                 let (t, at) = oval.nearest(p);
                 return (at.distance(p) <= NEAR).then_some(t);
             }
             None => {
-                let d = self.ends[1] - self.ends[0];
+                let (d, long) = (self.ends[1] - self.ends[0], self.length());
                 if d.cross(p - self.ends[0]).abs() > NEAR * long {
                     return None;
                 }
-                d.dot(p - self.ends[0]) / (long * long)
+                (d.dot(p - self.ends[0]) / (long * long), long)
             }
         };
         (t * long >= -NEAR && (t - 1.0) * long <= NEAR).then(|| t.clamp(0.0, 1.0))
@@ -336,7 +344,8 @@ impl Strand {
                 let share = |k: f64| normalize_angle((k - from) * sweep.signum()) / sweep.abs();
                 oval::level(centre, rise).into_iter().map(share).collect()
             }
-            _ => vec![],
+            Depth::Cubic(all) => rising::levels(all),
+            Depth::Straight(_) => vec![],
         }
     }
 
@@ -450,9 +459,13 @@ fn crossings(a: &Strand, b: &Strand) -> Vec<Point2> {
             };
             return match (whole(a), whole(b)) {
                 (Some(Other::Oval(oval)), Some(other)) | (Some(other), Some(Other::Oval(oval))) => oval.meets(&other),
-                // Only a cut has a cubic, and two cuts split no line.
                 (None, Some(other)) => a.cubic(&other),
                 (Some(other), None) => b.cubic(&other),
+                // Two cuts split no line.
+                (None, None) if !(a.cut && b.cut) => match (a.points(), b.points()) {
+                    (Some(a), Some(b)) => cubics_meet(&a, &b),
+                    _ => vec![],
+                },
                 _ => vec![],
             };
         }
@@ -483,9 +496,6 @@ struct Placed {
 impl Placed {
     /// It with all the body's lines. `number` says which body it is where it cannot be drawn.
     fn new(number: usize, body: &Body, to: Transform, clear: bool) -> Result<(Self, Vec<Strand>), Unseen> {
-        if let Some(face) = body.rising() {
-            return Err(Unseen::Rising { body: number, face });
-        }
         let mut all = vec![];
         let own = to.inverse();
         let eye = own.apply_vec(Vec3::new(0.0, 0.0, 1.0));
@@ -504,7 +514,7 @@ impl Placed {
         let flats = body.faces.iter().map(|f| body.flat(f)).collect();
         let mut placed = Placed { own, eye, surfaces, flats, boxes, cut: vec![], clear };
         for (face, f) in body.faces.iter().enumerate() {
-            if let Surface::Turned(_) = &f.surface {
+            if f.surface.patch().is_some() {
                 // It may bulge past its edges.
                 let origin = own.apply_point(Point3::ORIGIN).to_vec();
                 let [x, y, z] = [Dir3::X, Dir3::Y, Dir3::Z].map(|n| {
@@ -538,13 +548,16 @@ impl Placed {
                     all.extend(round(j.faces, arc, &to, eye));
                 }
                 Course::Oval(arc) => all.extend(oval::strands(j.faces, arc, &to)),
-                Course::Helix(_) => unreachable!("its body is refused"),
+                Course::Helix(h) => all.extend(rising::helix(j.faces, h, &to)),
             }
         }
         for (face, f) in body.faces.iter().enumerate() {
-            if let Surface::Turned(_) = &f.surface {
-                let lines = turned::outline(face, &f.surface, &placed.flats[face], &to, eye);
-                all.extend(lines.ok_or(Unseen::Slanting { body: number, face })?);
+            if let Some(of) = f.surface.patch() {
+                let lines = match &f.surface {
+                    Surface::Turned(t) => turned::outline(face, t, &placed.flats[face], &to, eye),
+                    _ => None,
+                };
+                all.extend(lines.unwrap_or_else(|| rising::outline(face, &of, &placed.flats[face], &to, eye)));
             }
             if let Surface::Cylinder(c) = &f.surface {
                 let lines = outline(c, &placed.flats[face], eye);
@@ -581,7 +594,7 @@ impl Placed {
                 });
                 let depth = Depth::Straight([0.0; 2]);
                 let strand = Strand { faces: [l.faces[i]; 2], ends, bend, depth, cut: true, buried: false };
-                spans.push(strand.span());
+                spans.push(strand.span([0.0, 1.0]));
                 all.push(strand);
             }
             self.cut.push(Flat { points, spans, closed: true, waves: vec![] });
@@ -600,8 +613,15 @@ impl Placed {
                 let (high, beside) = (plane.signed_distance(p), plane.signed_distance(q));
                 rate.abs() > EDGE_ON && high.abs() > NEAR && -high / rate > 0.0 && there(-beside / rate)
             }
-            Surface::Rising(_) => unreachable!("its body is refused"),
-            Surface::Turned(t) => t.sights(p, q, self.eye).into_iter().any(|t| t > 0.0 && there(t)),
+            Surface::Turned(t) if !t.follows(self.eye) => {
+                t.sights(p, q, self.eye).into_iter().any(|t| t > 0.0 && there(t))
+            }
+            Surface::Turned(_) | Surface::Rising(_) => {
+                let of = surface.patch().expect("one of the two");
+                let b = &self.boxes[face];
+                let (far, size) = (b.max.z.min(NEAR) - depth + NEAR, b.max.distance(b.min));
+                far > 0.0 && of.sights([p, q], self.eye, far, size).into_iter().any(there)
+            }
             Surface::Cylinder(c) => {
                 let Some((middle, half)) = c.sight(p, self.eye, NEAR) else { return false };
                 let on = (c.out(p) - c.radius).abs() <= NEAR;

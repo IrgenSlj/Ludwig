@@ -236,7 +236,8 @@ give the loops and lengths of the independent kernel. 2,500 views with the plane
 `seen` draws a turned body from any side. It shows its meridian on either side, the highest and
 lowest circles of an arc from the side and the widest and narrowest from above. At a slant (F3) a cone shows two
 straight sides, or none when the eye is within the cone that goes on over its tip, and a ball a great circle (`seen/tilted.rs`). A
-ring's outline is of the fourth degree there and is refused by name.
+ring's outline has no closed form there: it is followed as a cut is and kept as cubics within 0.002 mm (`seen/rising.rs`). Every
+point of it lies as far from the ellipse the ring's middle is seen as, square to it, as the ring is thick.
 
 Evidence of the joins: 12,000 random chains each, about one axis in no special place, in whole numbers where circles and tips
 fall together, and with blocks beside and across. Every point asked is in or out as the formula says, what is in both is counted
@@ -392,14 +393,19 @@ and all else out of what is there.
   Carried back round the axis and down by its climb, a point of the surface lies on the meridian: so the checks ask in that half
   plane, as for a turned face. The rise moves each upright slice as a whole, so the volume is that of the turn without it, to 1e-11.
   Two triangles across a twisted face lie off by its twist, not by the bow of its edges alone: it is drawn in rows, 32 at the most,
-  so a steep one close to its axis lies farther off than asked. Views, joins, moved faces, eased edges and STEP refuse it by name.
+  so a steep one close to its axis lies farther off than asked. Joins, moved faces, eased edges and STEP refuse it by name.
 - **Cuts of it** (built 2026-12-26, `crates/kernel/src/section/rising.rs`). A level cut of a flat ramp is a straight line, and a plane through
   the axis cuts the meridian itself. Any other cut is no line, arc or ellipse and is kept as cubics. 4,000 random ramps, rails and
   springs, and as many rings and parts of rings, were cut level, upright, at a slant, through the axis and through a corner, also far
   from the origin: none is refused, every piece lies within 0.002 mm of its face, and 24 points of each plane are in the cut when they
   are in the body.
-- **Views of it.** The helix seen from the side is no line, arc or ellipse either: it is to be drawn as cubics within 0.01 mm, and the answer says so. A join that crosses the new surface is refused by
-  name at first, as with the turned one; beside it, or touching at a flat end, parts may stand.
+- **Views of it** (built 2026-12-26, `crates/kernel/src/seen/rising.rs`). A helix seen from above is an arc; from anywhere else it is drawn
+  in cubics, about 40 a turn at 2 m from the axis, that stray by a hundred-thousandth of a mm. The line along which the surface turns
+  away is followed along the meridian: at each place of it the angles have a closed form. What hides what is asked of the surface
+  itself, not of triangles. 1,500 random ramps, rails and springs, from the side, from above and from anywhere, some cut by the plane
+  of the view, agree with rays through their triangles. A ramp of 1.25 turns is seen in 3 ms, a spring of five in 25 ms (release build).
+- **Joins of it.** One that crosses the new surface is refused by name at first, as with the turned one; beside it, or touching at a
+  flat end, parts may stand.
 - **Spiral in 2D.** Arcs that run on into each other, each with a centre of its own, so no new curve comes into the plane. The
   true curve lies within a distance that is told, and more arcs a turn make it smaller.
 - **Along a path that rises.** Lines go up as slanted pieces, arcs as turns with a rise. The profile stands upright, as a ramp's does;

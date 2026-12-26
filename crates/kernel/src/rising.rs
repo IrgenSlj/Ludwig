@@ -9,6 +9,7 @@ use crate::turned::{half, lifted, spoke};
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::helix::Helix;
 use ludwig_math::num::{atan2, bracketed_root, cos, sin};
+use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
@@ -193,6 +194,38 @@ impl Rising {
     /// Where a ray strikes it, no farther than `far`, as distances along the unit vector `along`; `None` when it grazes
     /// it. There is no closed form: the ray is halved, and a part is left out once it cannot reach the surface.
     pub(crate) fn struck(&self, p: Point3, along: Vec3, far: f64) -> Option<Vec<f64>> {
+        let mut all = vec![];
+        for [a, b] in self.closing(p, along, far)? {
+            let found = self.passed(p, along, [a, b]).map(|(t, _)| t);
+            let at = p + along * found.unwrap_or(0.5 * (a + b));
+            // By the axis itself there is no telling, nor where it only grazes the surface.
+            if self.unwound(at).0.x <= 0.5 * SHORT || self.front(at).dot(along).abs() < 1e-3 {
+                return None;
+            }
+            all.extend(found);
+        }
+        Some(all)
+    }
+
+    /// The same for a line of sight, nearest first, each with whether the ray comes out of the solid there. One that it only touches does
+    /// not count.
+    pub(crate) fn pierced(&self, p: Point3, along: Vec3, far: f64) -> Vec<(f64, bool)> {
+        let parts = self.closing(p, along, far).unwrap_or_default();
+        let mut all: Vec<_> = parts.into_iter().filter_map(|part| self.passed(p, along, part)).collect();
+        sort_by(&mut all, |a, b| a.0.total_cmp(&b.0));
+        all
+    }
+
+    /// Where a ray goes through the surface between two places of it, and whether out of the solid.
+    fn passed(&self, p: Point3, along: Vec3, [a, b]: [f64; 2]) -> Option<(f64, bool)> {
+        let within = |t: f64| self.of.meridian.within(self.unwound(p + along * t).0);
+        let [from, to] = [a, b].map(|t| within(t) < 0.0);
+        (from != to).then(|| bracketed_root(within, a, b, 1e-9)).flatten().map(|t| (t, to))
+    }
+
+    /// The parts of a ray in each of which it may go through the surface, once but where a part is short; `None` when there are so many
+    /// that it runs along it.
+    fn closing(&self, p: Point3, along: Vec3, far: f64) -> Option<Vec<[f64; 2]>> {
         let axis = &self.of.axis;
         let [x, y] = [axis.x(), axis.y()].map(|a| a.vec());
         // The ray goes round the axis by this over the square of its distance from it.
@@ -209,23 +242,35 @@ impl Rising {
             let near = (out - reach).max(0.0);
             let turn = if near > 0.0 { swing / (near * near) } else { f64::INFINITY };
             // Behind the axis the surface ends, and another turn of it would begin.
-            let whole = angle.abs() + turn * reach < PI;
-            if whole && by.abs() > (1.0 + self.climb.abs() * turn) * reach {
+            let whole = self.climb == 0.0 || angle.abs() + turn * reach < PI;
+            let speed = 1.0 + self.climb.abs() * turn;
+            if whole && by.abs() > speed * reach {
                 continue;
+            }
+            // How fast it comes nearer, and how much that may change: the ray bends in the half plane, and an arc bends too.
+            let round = match &self.of.meridian {
+                Meridian::Line(_) => 0.0,
+                Meridian::Arc { circle, .. } => 1.0 / (circle.radius - by.abs() - speed * reach).max(0.0),
+            };
+            let bends = speed * speed * round + (1.0 + 2.0 * self.climb.abs() * turn) / near;
+            if whole && bends.is_finite() {
+                let at = p + along * middle;
+                let rate = self.front(at).dot(along).abs() * Vec2::new(1.0, self.lean(self.unwound(at).0)).length();
+                if by.abs() > (rate + 0.5 * bends * reach) * reach {
+                    continue;
+                }
+                if rate > bends * reach {
+                    all.push([a, b]);
+                    continue;
+                }
             }
             if b - a > SHORT {
                 open.extend([(a, middle), (middle, b)]);
                 continue;
             }
-            if !whole {
-                // No face goes so far round. By the axis itself there is no telling.
-                if near > 0.0 { continue } else { return None }
-            }
-            if self.front(p + along * middle).dot(along).abs() < 1e-3 {
-                return None;
-            }
-            if (off(a).0 < 0.0) != (off(b).0 < 0.0) {
-                all.push(bracketed_root(|t| off(t).0, a, b, 1e-9)?);
+            // No face goes so far round.
+            if whole || near == 0.0 {
+                all.push([a, b]);
             }
         }
         None

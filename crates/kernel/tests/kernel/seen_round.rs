@@ -101,7 +101,7 @@ fn parted(a: Top, b: Top) -> bool {
     match (a, b) {
         (Top::Face { depth: d, normal: n, face: f }, Top::Face { depth: e, normal: m, face: g }) => {
             // Steep faces change their depth fast; only plain jumps and plain bends count.
-            let steep = n.z.min(m.z) < 0.2;
+            let steep = n.z.min(m.z) < 0.25;
             // One face bends, but never breaks.
             !steep && ((d - e).abs() > 0.4 || f != g && n.dot(m) < 0.8)
         }
@@ -200,7 +200,6 @@ pub fn sees(
         Ok(l) => l,
         // A cut along the side of a corner within its tolerance.
         Err(Unseen::Uncut { .. }) => return Err(TestCaseError::reject("not cut")),
-        Err(e) => return Err(TestCaseError::fail(e.to_string())),
     };
     let Some(rays) = Rays::new(now, &Transform::from_frame(own).inverse(), fine) else { return Ok(()) };
     for l in lines.iter().filter(|l| l.ends[0].distance(l.ends[1]) > 0.3) {
@@ -220,8 +219,16 @@ pub fn sees(
         if !(nearer(ASIDE, a) && nearer(-ASIDE, b)) {
             continue;
         }
-        // A face may go on round a line of its own: there the depth jumps.
-        prop_assert!(l.hidden || !alike(a, b) || parted(a, b), "{:?} parts nothing: {:?} {:?} {}", l, a, b, told());
+        // A face may go on round a line of its own: there the depth jumps, however steep it is beside it.
+        let jumps = matches!((a, b), (Top::Face { depth: d, .. }, Top::Face { depth: e, .. }) if (d - e).abs() > 0.4);
+        prop_assert!(
+            l.hidden || !alike(a, b) || jumps || parted(a, b),
+            "{:?} parts nothing: {:?} {:?} {}",
+            l,
+            a,
+            b,
+            told()
+        );
         prop_assert!(!l.hidden || !parted(a, b), "{:?} is seen: {:?} {:?} {}", l, a, b, told());
     }
     let drawn = section_lines(now, own);

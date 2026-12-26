@@ -4,7 +4,7 @@
 
 use super::{NEAR, Strand, round};
 use crate::draft::{Meridian, Surface, Turned};
-use crate::surface::{Flat, corners, covers};
+use crate::surface::{Flat, SLANT, corners, covers};
 use crate::turned::{RADIAN, spoke};
 use ludwig_math::curve::{Arc3, Line2};
 use ludwig_math::num::{acos, atan2, cos, normalize_angle, sin};
@@ -78,6 +78,13 @@ impl Turned {
         (out.length() * self.meridian.front(l.origin).x.signum() + up).abs() <= out.length()
     }
 
+    /// Whether its outline from this eye has to be followed: a ring's at a slant to its axis.
+    pub(super) fn follows(&self, eye: Vec3) -> bool {
+        let z = self.axis.z().vec();
+        let ring = matches!(self.meridian, Meridian::Arc { .. }) && self.ball().is_none();
+        ring && z.cross(eye).length() > SLANT && z.dot(eye).abs() > SLANT
+    }
+
     /// As [`Turned::sights`], at a slant to the axis.
     pub(super) fn tilted_sights(&self, p: Point3, q: Point3, eye: Vec3) -> Vec<f64> {
         let on = self.off(p) <= NEAR;
@@ -91,14 +98,7 @@ impl Turned {
 }
 
 /// The lines along which a face turns away from an eye that looks at a slant to its axis. `None` for a ring.
-pub(super) fn outline(
-    face: usize,
-    surface: &Surface,
-    flats: &[Flat],
-    to: &Transform,
-    eye: Vec3,
-) -> Option<Vec<Strand>> {
-    let Surface::Turned(t) = surface else { return Some(vec![]) };
+pub(super) fn outline(face: usize, t: &Turned, flats: &[Flat], to: &Transform, eye: Vec3) -> Option<Vec<Strand>> {
     let (low, high) = corners(&flats[0]);
     let z = t.axis.z().vec();
     if let Meridian::Line(l) = &t.meridian {
@@ -138,7 +138,9 @@ pub(super) fn outline(
     sort_by(&mut cuts, f64::total_cmp);
     cuts.push(TAU + cuts[0]);
     let mut parts: Vec<[f64; 2]> = vec![];
-    for w in cuts.windows(2).filter(|w| w[1] - w[0] > 1e-12 && covers(surface, flats, at(0.5 * (w[0] + w[1])))) {
+    for w in
+        cuts.windows(2).filter(|w| w[1] - w[0] > 1e-12 && covers(&Surface::Turned(*t), flats, at(0.5 * (w[0] + w[1]))))
+    {
         match parts.last_mut() {
             Some(last) if w[0] - last[1] <= 1e-12 => last[1] = w[1],
             _ => parts.push([w[0], w[1]]),
