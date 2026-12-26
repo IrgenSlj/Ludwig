@@ -6,6 +6,7 @@ use super::agent::{Said, Stand};
 use super::call::Proposal;
 use super::{Pad, PadError};
 use crate::tool::catalogue::LUDWIG;
+use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Stamp};
 use ludwig_book::model::Book;
 
@@ -60,7 +61,10 @@ impl Pad {
     pub(super) fn ask_back(&mut self, proposal: &str, to: usize) -> Result<(), PadError> {
         let id = self.next_proposal()?;
         let Some(step) = self.said.iter().find(|s| s.proposal == proposal) else { return Ok(()) };
-        let (on, name) = (step.on.clone(), step.summary.split(": ").next().unwrap_or_default().to_owned());
+        // Cut by bytes a text brings the table of what can be printed into the module.
+        let words: Vec<&str> = step.summary.split_whitespace().collect();
+        let end = words.iter().position(|w| w.ends_with(':')).map_or(words.len(), |at| at + 1);
+        let (on, name) = (step.on.clone(), joined(words.get(..end).unwrap_or_default(), " "));
         // One that took others back is nobody's drawing.
         let took = |at: usize| self.marks.iter().any(|m| m.at == at && m.to.is_some());
         let steps: Vec<_> = (to..self.history.depth()).filter(|at| self.stands_at(*at) && !took(*at)).collect();
@@ -102,5 +106,5 @@ fn told(name: &str, steps: usize, yours: usize) -> String {
         1 => ", 1 of them yours".into(),
         n => format!(", {n} of them yours"),
     };
-    format!("Back to before {name}: takes back {steps} step{}{yours}.", if steps == 1 { "" } else { "s" })
+    format!("Back to before {name} takes back {steps} step{}{yours}.", if steps == 1 { "" } else { "s" })
 }
