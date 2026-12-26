@@ -5,6 +5,8 @@
 import { MEDIA } from './pictures.js';
 
 export const TYPE = 'application/x-mies';
+/** The type of a part that is a text of ours, as the talks. */
+export const JSON_PART = 'application/json';
 
 export class Mies {
   /**

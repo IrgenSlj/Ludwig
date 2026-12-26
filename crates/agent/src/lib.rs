@@ -8,6 +8,7 @@
 //! - [`pad`]: the port over a 2D pad session, whatever rows its catalogue was made with.
 //! - [`page`]: the port over a drawing open in a page, which holds the session and answers this side's questions.
 //! - [`tools`]: the tools every host serves over the port, with their schemas.
+//! - [`rules`]: what the person wrote down for every agent, as the project's file keeps it.
 //! - [`run`]: the direct loop over model replies, tool calls and approval effects.
 //! - [`check`]: JSON values checked against the schema subset the tools are written in.
 
@@ -18,6 +19,7 @@ pub mod pad;
 pub mod page;
 mod person;
 pub mod port;
+pub mod rules;
 pub mod run;
 mod since;
 pub mod tools;

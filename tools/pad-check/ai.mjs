@@ -259,6 +259,29 @@ try {
   check(talks.at(-1).before.length === 2 && talks.at(-1).before.every((b) => b.read), `what the file told is marked: ${JSON.stringify(talks.at(-1).before)}`);
   json(talks.at(-1).a, { outcome: 'answered', text: 'A door.' });
 
+  // What holds for the project: written in the window, told to an agent that looks, kept in the file.
+  const holds = () => ({ sum: document.querySelector('#agent .holds summary').textContent, rules: [...document.querySelectorAll('#agent .rule span')].map((el) => el.textContent), caret: document.activeElement.getAttribute('aria-label') });
+  const read = () => JSON.parse(window.pad.answer(JSON.stringify({ ask: 'read' }))).rules;
+  check((await on(again, read)) === undefined, 'without a rule an agent is told of none');
+  await on(again, () => {
+    document.querySelector('#agent .holds').open = true;
+    [...document.querySelectorAll('#agent .holds button')].find((b) => b.textContent === 'Add a rule').click();
+  });
+  for (const rule of ['Posts stand on the grid', 'Steel is white']) {
+    await until(again, holds, (r) => r.caret === 'A rule for this project', 'the caret is in a new line');
+    await again.type(rule);
+    await on(again, enter);
+  }
+  await on(again, escape);
+  let r = await until(again, holds, (r) => r.rules.length === 2 && r.caret === null, 'two rules, and Escape ends it');
+  check(r.sum === 'Holds for this project · 2', `it counts them: ${r.sum}`);
+  check((await on(again, read))?.join() === 'Posts stand on the grid,Steel is white', 'an agent that looks is told them');
+  await shoot(again, 'rules');
+  await on(again, () => document.querySelector('#agent [aria-label="Forget “Posts stand on the grid”"]').click());
+  await until(again, holds, (r) => r.rules.join() === 'Steel is white', 'the cross forgets one');
+  for (let i = 0; i < 200 && !(file().includes('Steel is white') && !file().includes('Posts stand')); i++) await wait(20);
+  check(file().includes('rules.json') && !file().includes('Posts stand'), 'the file has what is left');
+
   // Share asks whether they go along: what one says to an agent is one's own.
   const shared = async (which) => {
     await on(again, () => {

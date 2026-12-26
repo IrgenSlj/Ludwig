@@ -4,9 +4,10 @@
 //! ([`Pad::answer`](ludwig_sketchbook::pad::Pad::answer) has the questions) and keeps a copy of the book, only to read
 //! from. Nothing here ever edits that copy, so the two cannot drift: a copy of another revision is replaced whole.
 
-use crate::pad::{inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
+use crate::pad::{RULES, inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
 use crate::person;
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use crate::rules::{self, Rules};
 use crate::since::Told;
 use ludwig_book::{inspect, json as own};
 use ludwig_sketchbook::pad::{Command, Pad, PadError, ProposalRefusal};
@@ -60,6 +61,7 @@ pub struct PageDocument<P> {
     session: u64,
     proposed: Option<(Scope, String)>,
     told: Told,
+    rules: Rules,
     /// The person says yes to each commit in the page.
     person: bool,
     /// The sheet the agent opened to work on (V157); else it is where the person is.
@@ -75,7 +77,17 @@ impl<P: Page> PageDocument<P> {
     /// `copy` is a pad with the rows the page has; its book is replaced at the first read.
     pub fn new(page: P, copy: Pad) -> Self {
         let session = next_session();
-        Self { page, copy, known: None, session, proposed: None, told: Told::default(), person: false, on: None }
+        Self {
+            page,
+            copy,
+            known: None,
+            session,
+            proposed: None,
+            told: Told::default(),
+            rules: Rules::default(),
+            person: false,
+            on: None,
+        }
     }
 
     /// A commit waits until the person says yes in the page.
@@ -87,6 +99,7 @@ impl<P: Page> PageDocument<P> {
     /// Another agent begins: it has read nothing and proposed nothing yet.
     pub fn begin(&mut self) {
         (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
+        self.rules.forget();
     }
 
     pub fn page_mut(&mut self) -> &mut P {
@@ -117,7 +130,9 @@ impl<P: Page> PageDocument<P> {
         if self.known.as_ref().is_some_and(|k| k.session != session) {
             // Another page, this one loaded again, or another book opened in it: nothing read or proposed before holds.
             (self.session, self.proposed, self.told, self.on) = (next_session(), None, Told::default(), None);
+            self.rules.forget();
         }
+        self.rules.hold(rules::lines(&now["rules"]));
         if !book.is_null() {
             self.known = None;
             self.copy.command(Command::Load { book: book.to_string() }).map_err(|e| garbled(&e.to_string()))?;
@@ -178,6 +193,9 @@ impl<P: Page> Document for PageDocument<P> {
         let person = person::told(self.copy.book(), &open, &hand)?;
         if !person.is_null() {
             record["person"] = person;
+        }
+        if let Some(rules) = self.rules.news() {
+            record[RULES] = rules;
         }
         if open != scope.sheet {
             record["person_on"] = open.into();

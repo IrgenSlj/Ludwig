@@ -1,6 +1,7 @@
 //! The native document port for a live Pad with Ludwig's drafting rows.
 
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use crate::rules::Rules;
 use crate::since::Told;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
@@ -22,6 +23,8 @@ pub(crate) fn next_session() -> u64 {
         .expect("document connection IDs exhausted")
 }
 
+/// What an inspection calls the project's rules. The name says it all: no guide has to.
+pub(crate) const RULES: &str = "holds_for_this_project";
 const MAX_RECORD_BYTES: usize = 16 * 1024;
 
 /// Hold one adapter for the lifetime of the host's document connection. A host may route human input through
@@ -31,11 +34,17 @@ pub struct PadDocument<'a> {
     session: u64,
     proposed: Option<(Scope, String)>,
     told: Told,
+    rules: Rules,
 }
 
 impl<'a> PadDocument<'a> {
     pub fn new(pad: &'a mut Pad) -> Self {
-        Self { pad, session: next_session(), proposed: None, told: Told::default() }
+        Self { pad, session: next_session(), proposed: None, told: Told::default(), rules: Rules::default() }
+    }
+
+    /// What holds for the project, beside its book ([`crate::rules::read`]).
+    pub fn hold(&mut self, rules: Vec<String>) {
+        self.rules.hold(rules);
     }
 
     pub fn pad(&self) -> &Pad {
@@ -76,7 +85,10 @@ impl Document for PadDocument<'_> {
 
     fn inspect(&mut self, query: Query<'_>) -> Result<Inspection, Refusal> {
         let scope = self.scope();
-        let record = inspected(self.pad, query, &scope, &mut self.told)?;
+        let mut record = inspected(self.pad, query, &scope, &mut self.told)?;
+        if let Some(rules) = self.rules.news() {
+            record[RULES] = rules;
+        }
         Ok(Inspection { scope, record })
     }
 

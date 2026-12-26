@@ -4,6 +4,7 @@
 //! kept over MCP to its exact perimeter.
 
 use crate::draft::run;
+use ludwig_book::file::{File, Part};
 use ludwig_book::model::{Body, Book};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
@@ -237,6 +238,23 @@ fn a_solid_drawn_over_mcp_leaves_as_step() {
     assert!(text.starts_with("ISO-10303-21;\n") && text.ends_with("END-ISO-10303-21;\n"));
     let count = |what: &str| text.matches(what).count();
     assert_eq!((count("=PRODUCT('Frame',"), count("=NEXT_ASSEMBLY_USAGE_OCCURRENCE(")), (1, 2));
+}
+
+/// N3.8g: what the person wrote down for the project stands in its file, and an agent on that file is told it with its first look.
+#[test]
+fn what_holds_for_the_project_is_told_over_mcp() {
+    let rules = br#"{"kind":"ludwig.rules","version":1,"lines":["Steel is white"]}"#;
+    let part = Part { name: "rules.json".into(), kind: "application/json".into(), bytes: rules[..].into() };
+    let bytes = File { book: EMPTY.into(), parts: vec![part] }.write().unwrap();
+    let path = book("rules", "");
+    std::fs::write(&path, bytes).unwrap();
+    let mut client = Client::start(&path, &[]);
+    let look = |client: &mut Client| client.call("inspect", json!({"what": "sheets"})).unwrap();
+    let first = look(&mut client);
+    assert_eq!(first["record"]["holds_for_this_project"], json!(["Steel is white"]), "{first}");
+    assert_eq!(look(&mut client)["record"].get("holds_for_this_project"), None, "once is enough");
+    client.close();
+    std::fs::remove_file(path).unwrap();
 }
 
 #[test]

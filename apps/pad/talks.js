@@ -2,9 +2,8 @@
 // They are a part of the project's own file, beside the book, and nothing here touches the page: a test can ask it all
 // (tools/pad-check/talks.mjs).
 
-/** The part of the file, and its type. */
+/** The part of the file. */
 export const PART = 'talks.json';
-export const TYPE = 'application/json';
 const KIND = 'ludwig.talks';
 const VERSION = 1;
 /** How many stand as tabs; the others are in the list alone. */

@@ -1,6 +1,7 @@
 //! A drawing's file as the command line reads and writes it: Ludwig's own (`.mies`, `ludwig_book::file`), or a text for a file of
 //! another name, as every book was before.
 
+use ludwig_agent::rules;
 use ludwig_book::file::{self, File, Part};
 use ludwig_book::format::SAVED_COMMITS;
 use ludwig_book::model::Book;
@@ -63,6 +64,11 @@ impl Beside {
         };
         receipts.drain(..receipts.len().saturating_sub(RECEIPT_LIMIT));
         Ok((book.into_owned(), Self { parts, receipts }))
+    }
+
+    /// What holds for the project, for an agent.
+    pub fn rules(&self) -> Vec<String> {
+        self.parts.iter().find(|p| p.name == rules::PART).map_or_else(Vec::new, |p| rules::read(&p.bytes))
     }
 
     pub fn add(&mut self, id: &str, revision: u64) {

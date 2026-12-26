@@ -76,7 +76,7 @@ body.has-line #ai-key{--n:1}
 .f-rows>*{flex:none}
 .framed.sized .f-rows{flex:1}
 .f-sign{flex:none;padding:0 6px!important;font-weight:700}
-:is([data-ground=blueprint],[data-ground=blackboard]) :is(.f-sign,.f-head .ib,.f-foot .ib,.say,.plus,.forgets,.search,.talks-key[aria-pressed=false]) svg{filter:invert(1) hue-rotate(180deg)}
+:is([data-ground=blueprint],[data-ground=blackboard]) :is(.f-sign,.f-head .ib,.f-foot .ib,.say,.plus,.forgets,.rule,.search,.talks-key[aria-pressed=false]) svg{filter:invert(1) hue-rotate(180deg)}
 .f-sign svg.fit{width:26px;height:26px;margin:0 -3px}
 .f-last{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;height:100%}
 .f-last>*{flex:none}
@@ -160,6 +160,15 @@ body.has-line #ai-key{--n:1}
 #agent .tab[aria-selected=true]{flex-shrink:.4;font-weight:700;box-shadow:inset 1px 1px 0 var(--win-ink),inset -1px 0 0 var(--win-ink),inset 0 -2.5px 0 var(--win-ink)}
 #agent .plus{flex:none;height:28px;min-height:0;padding:0 8px}
 #agent .tabs input{flex:1;min-width:72px;height:26px;font:inherit}
+/* What holds for the project (rules.js): a line of its own over the talk. */
+#agent .holds{flex:none;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 20%,transparent)}
+#agent .holds[open]{padding-bottom:6px}
+#agent .rules{max-height:150px;overflow:auto;scrollbar-width:thin}
+#agent .rule{display:flex;align-items:center;min-height:26px}
+#agent .rule span{flex:1;min-width:0;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#agent .rule button{flex:none;padding:0 6px}
+#agent .rules>:is(button,input){margin-top:4px}
+#agent .rules>input{width:100%;height:var(--button);font:inherit;outline-offset:-2px}
 /* All of them, in place of the talk, and what a search finds. */
 #agent .list:not([hidden]){display:flex;flex-direction:column;min-height:0;flex:0 1 auto}
 #agent .search{display:flex;align-items:center;gap:6px;flex:none}
@@ -181,6 +190,8 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) #agent .talks-key[ari
   #agent :is(.say,.talks-key){padding:0 8px}
   #agent :is(.tab,.tab[aria-selected=true],.plus){height:44px;flex-shrink:0;max-width:60%}
   #agent .goes{min-height:48px}
+  #agent .rule{min-height:44px}
+  #agent .rule button{min-width:44px;min-height:44px}
   #agent .goes span{font-size:14px}
   #agent .forgets{opacity:1;min-width:44px}
 }

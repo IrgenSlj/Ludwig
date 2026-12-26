@@ -10,6 +10,7 @@ import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { keys } from './popup.js';
+import { Rules } from './rules.js';
 import { Talks } from './talks.js';
 import { TalkView } from './talkview.js';
 
@@ -57,12 +58,13 @@ function parted(summary) {
 const talkEnds = (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 8;
 
 export class Agent {
-  /** `keep(text)` puts the talks into the project's file. */
-  constructor(el, side, send, keep) {
+  /** `keeps.talks(text)` puts the talks into the project's file, `keeps.rules(text)` what holds for it. */
+  constructor(el, side, send, keeps) {
     Object.assign(this, { send, link: null, tab: null, open: null, changing: false, choosing: false, kept: true });
     this.shown = '';
     this.ended = new Set(); // the proposals whose end is in a talk
-    this.talks = new Talks({ keep });
+    this.talks = new Talks({ keep: keeps.talks });
+    this.rules = new Rules(keeps.rules);
     this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
     // Under the view's name: where the agent is, or that it chose other views, while the person's hand keeps the window as it
     // is. It takes them there.
@@ -85,7 +87,7 @@ export class Agent {
     this.talk.append(view.earlier, view.log, this.works, this.box);
     this.ends = true; // the person is at its end
     this.talk.addEventListener('scroll', () => (this.ends = talkEnds(this.talk)));
-    this.frame.rows.append(this.permits, this.note, this.who, view.tabs, this.talk, view.list);
+    this.frame.rows.append(this.permits, this.note, this.who, view.tabs, this.rules.el, this.talk, view.list);
     this.question = h('div', { class: 'question' });
     this.frame.last.append(this.question, this.line());
     this.turned();
@@ -150,9 +152,10 @@ export class Agent {
     if (this.state) this.render(this.state);
   }
 
-  /** The talks of the open project, as its file has them. */
-  reads(text) {
-    this.kept = this.talks.read(text);
+  /** The talks of the open project and what holds for it, as its file has them. */
+  reads(talks, rules) {
+    this.kept = this.talks.read(talks);
+    this.rules.read(rules);
     this.view.show();
     if (this.state) this.choose(this.choosing);
   }
@@ -164,6 +167,7 @@ export class Agent {
     const { listing } = this.view;
     this.view.tabs.hidden = this.view.key.hidden = !answers;
     this.view.list.hidden = !(listing && answers);
+    this.rules.el.hidden = !answers || listing;
     // What waits stands over the list too.
     this.talk.hidden = !answers || (listing && !this.open);
     for (const el of [this.view.log, this.view.earlier]) el.classList.toggle('off', listing);

@@ -106,6 +106,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     The page keeps the talks (`apps/pad/talks.js`), as the part `talks.json` of the project's file, and sends with a text what was
     said `before`: up to eight `{text, answer, read}`. What it `read` from the file may be a stranger's: the model gets it as a
     quotation. Share asks whether the talks go along; a talk that is deleted is gone from the file.
+  - **What holds for the project** (N3.8g, `apps/pad/rules.js`, `agent::rules`): up to 20 lines of up to 200 characters that the person writes in the
+    window, as the part `rules.json` of the file. Both ports give them as `holds_for_this_project` in the first inspection and again when they changed;
+    a longer list, or a part of another version, is not told. An agent cannot write one yet.
   - *Who is let in.* Everything but the page's own files needs the drawing's token (`X-Ludwig-Session`, or
     `Authorization: Bearer`), a loopback `Host` and, from a browser, this server's own `Origin`; else 403, before the
     body is read. The server is our own, one request a connection (`crates/local/src/http.rs`).

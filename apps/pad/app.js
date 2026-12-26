@@ -537,7 +537,9 @@ async function main() {
     if (asked.ask === 'views') return JSON.stringify(windows?.asked(asked) ?? { refused: { code: 'no_view', message: 'the pad shows one sheet at a time' } });
     const { text, bits } = pad.answer(question);
     fx(bits);
-    return text;
+    // What holds for the project stands beside its book, which the pad does not read.
+    const { lines } = chrome.agent.rules;
+    return asked.ask === 'read' && lines.length && !text.startsWith('{"refused"') ? `${text.slice(0, -1)},"rules":${JSON.stringify(lines)}}` : text;
   };
   if (program && restored) {
     const say = (state) => (chrome.agent.stands(state), LINK[state] && chrome.toast(LINK[state]));

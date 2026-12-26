@@ -8,5 +8,6 @@ mod pad;
 mod page;
 mod person;
 mod refusals;
+mod rules;
 mod run;
 mod tools;

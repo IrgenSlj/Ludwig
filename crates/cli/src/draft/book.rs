@@ -23,8 +23,10 @@ pub(super) fn with_book<T>(path: &str, host: impl FnOnce(&mut dyn Document) -> D
     let (book, beside) = Beside::read(&known).map_err(odd)?;
     let mut pad = pad();
     load(&mut pad, book).map_err(odd)?;
+    let mut doc = PadDocument::new(&mut pad);
+    doc.hold(beside.rules());
     let mut book = FileBook {
-        doc: PadDocument::new(&mut pad),
+        doc,
         file,
         known,
         beside,
@@ -81,6 +83,7 @@ impl FileBook<'_> {
         let (book, beside) = Beside::read(&now).map_err(odd)?;
         reload(self.doc.pad_mut(), book).map_err(odd)?;
         self.known = now;
+        self.doc.hold(beside.rules());
         self.beside = beside;
         Ok(true)
     }

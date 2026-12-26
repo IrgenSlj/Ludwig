@@ -5,7 +5,8 @@
 // settings, and presenting hides them all. Every key sends a command; nothing here decides.
 
 import { Agent } from './agent.js';
-import { PART as TALKS, TYPE as TALKS_TYPE } from './talks.js';
+import { PART as TALKS } from './talks.js';
+import { PART as RULES } from './rules.js';
 import { Properties } from './properties.js';
 import { Fits } from './fits.js';
 import { GridWindow } from './gridwindow.js';
@@ -29,7 +30,7 @@ import { host, close } from './host.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
 import { Rest } from './rest.js';
-import { Mies } from './mies.js';
+import { JSON_PART, Mies } from './mies.js';
 import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
@@ -97,15 +98,16 @@ export class Chrome {
     this.writer = new Writer($('#note'), send);
     const side = new Frames(() => this.folded());
     const { mies } = this.file;
-    this.agent = new Agent($('#agent'), side, send, (text) => {
-      mies.put(TALKS, TALKS_TYPE, text).catch(() => toast('This browser does not keep the talk: save the project as a file'));
+    const keep = (name, text) => {
+      mies.put(name, JSON_PART, text).catch(() => toast('This browser does not keep it: save the project as a file'));
       on.beyond();
-    });
-    // The talks of a book come with it.
+    };
+    this.agent = new Agent($('#agent'), side, send, { talks: (text) => keep(TALKS, text), rules: (text) => keep(RULES, text) });
+    // The talks of a book come with it, and what holds for it.
     mies.came = async () => {
       const { beside } = mies;
-      const text = await mies.text(TALKS);
-      if (mies.beside === beside) this.agent.reads(text);
+      const both = await Promise.all([mies.text(TALKS), mies.text(RULES)]);
+      if (mies.beside === beside) this.agent.reads(...both);
     };
     mies.came();
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
