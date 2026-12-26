@@ -3,10 +3,10 @@
 use crate::linked::{Rig, add, frame, iid, p, pid, polyline, rectangle, sid, side};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
-use ludwig_book::model::{Body, By, Construction, Definition, How, Place, Turn, WHOLE_TURN, With};
+use ludwig_book::model::{Body, By, Construction, Definition, How, PartId, Place, Turn, WHOLE_TURN, With};
 use ludwig_book::placed::Seen;
 use ludwig_book::refs::CurveRef;
-use ludwig_book::section::{Shows, upright};
+use ludwig_book::section::{Line, Shows, upright};
 use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Shape};
 use ludwig_geometry::kernel::CurveKind;
@@ -18,7 +18,11 @@ use std::f64::consts::PI;
 use std::sync::Arc;
 
 fn how(item: &str, span: usize, degrees: f64) -> How {
-    How::Turn(Turn { about: CurveRef { item: iid(item), span }, degrees })
+    rising(item, span, degrees, 0.0)
+}
+
+fn rising(item: &str, span: usize, degrees: f64, rise: f64) -> How {
+    How::Turn(Turn { about: CurveRef { item: iid(item), span }, degrees, rise })
 }
 
 /// A foot 40 wide, a neck and half a ball, left of the line x = 2000: its spans are the foot, the axis, the ball, the neck.
@@ -51,6 +55,23 @@ fn rig(turn: How) -> Rig {
 
 fn shape(r: &Rig) -> Arc<Shape> {
     Arc::clone(&r.solids.part(&pid("knob")).unwrap().as_ref().unwrap_or_else(|e| panic!("{e}")).shape)
+}
+
+/// No curved line goes on in another between the same faces: each is one, from where it is first seen to where it is seen last.
+fn whole(lines: &[&Line]) {
+    let tips = |l: &Line| {
+        let (first, last) = (l.path.curves()[0], *l.path.curves().last().unwrap());
+        [(l.path.start(), -first.tangent(0.0)), (l.path.end(), last.tangent(1.0))]
+    };
+    let curved = |l: &&&Line| l.path.curves().iter().all(|c| matches!(c, Curve::Free(_)));
+    let lines: Vec<_> = lines.iter().filter(curved).collect();
+    for (i, a) in lines.iter().enumerate() {
+        for b in lines[..i].iter().filter(|b| (&b.faces, b.hidden, b.place) == (&a.faces, a.hidden, a.place)) {
+            for ((p, out), (q, on)) in tips(a).into_iter().flat_map(|a| tips(b).map(|b| (a, b))) {
+                assert!(p.distance(q) > 1e-6 || out.dot(on) > -0.999, "{:?} goes on at {p:?}", a.faces);
+            }
+        }
+    }
 }
 
 fn refused(r: &Rig) -> String {
@@ -91,6 +112,50 @@ fn a_part_of_a_turn_goes_the_way_its_sign_says() {
     assert_eq!(r.edit(vec![Edit::SetPart { id: pid("knob"), def }]), ["knob"]);
     let [low, high] = part(&r);
     assert!((low + 20.0).abs() < 1e-9 && high.abs() < 1e-9, "{low} {high}");
+}
+
+/// The line lies 10 mm off the knob, so the turn has a middle way of its own; it goes along the line as that runs, up y.
+#[test]
+fn a_part_rises_as_it_turns_and_goes_round_more_than_once() {
+    let mut r = rig(rising("line", 0, 900.0, 300.0));
+    r.edit(vec![Edit::Place { sheet: sid("plan"), id: iid("line"), place: Place::translate(Vec2::new(10.0, 0.0)) }]);
+    let s = shape(&r);
+    // The area times the way its middle goes round: the rise moves each slice as a whole.
+    let (neck, ball) = (20.0 * 30.0, 0.25 * PI * 400.0);
+    let round = neck * 20.0 + ball * (10.0 + 80.0 / (3.0 * PI));
+    let volume = 5.0 * PI * round;
+    assert!((s.measures.volume_mm3 - volume).abs() < 1e-6 * volume, "{} for {volume}", s.measures.volume_mm3);
+    let reach = |s: &Shape| [s.measures.min[1], s.measures.max[1]];
+    let near = |a: [f64; 2], b: [f64; 2]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-6);
+    assert!(near(reach(&s), [0.0, 350.0]), "{:?}", s.measures);
+    // A face for every half turn under the name of its side, and both ends.
+    assert_eq!([0, 2, 3].map(|span| s.named(&side("knob", span)).count()), [5, 5, 5]);
+    assert_eq!([Face::Start, Face::End].map(|f| s.named(&f).count()), [1, 1]);
+    // Its height is told by its outline alone, where the line stands upright.
+    let part = r.book.part(&pid("knob")).unwrap();
+    let standing = Frame::Plane { origin: Point3::default(), u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) };
+    assert!(near(ludwig_book::extent::heights(&r.book, part, &standing).unwrap(), [0.0, 350.0]));
+    // A view cuts it and draws what lies beyond.
+    let on = upright(&Frame::plan(Default::default()), p(1900.0, 160.0), p(2100.0, 170.0)).unwrap();
+    let shows = Shows { seen: Seen::Section, beyond: true, hidden: false };
+    r.edit(vec![Edit::AddView { id: sid("cut"), name: "Cut".into(), frame: on, shows }]);
+    let cut = r.solids.cuts(&r.book).into_iter().find(|c| c.sheet == sid("cut")).unwrap();
+    let own = |of: &PartId| *of == pid("knob");
+    assert!(cut.why.is_none() && cut.loops.iter().any(|l| own(&l.part)), "{:?}", cut.why);
+    let drawn: Vec<&Line> = cut.lines.iter().filter(|l| own(&l.part)).collect();
+    assert!(drawn.iter().any(|l| l.path.curves().len() > 1));
+    whole(&drawn);
+    // The same the other way round goes the same way along the line.
+    let turned = |how: How, r: &Rig| Definition { how, ..r.book.part(&pid("knob")).unwrap().def.clone() };
+    let def = turned(rising("line", 0, -900.0, 300.0), &r);
+    r.edit(vec![Edit::SetPart { id: pid("knob"), def }]);
+    let back = shape(&r);
+    assert!(near(reach(&back), [0.0, 350.0]), "{:?}", back.measures);
+    assert!((back.measures.volume_mm3 - volume).abs() < 1e-6 * volume);
+    // 40 mm a turn is not enough for a knob 50 high, and the refusal says so.
+    let def = turned(rising("line", 0, 900.0, 100.0), &r);
+    r.edit(vec![Edit::SetPart { id: pid("knob"), def }]);
+    assert!(refused(&r).contains("Knob: "), "{}", refused(&r));
 }
 
 #[test]
@@ -175,12 +240,12 @@ fn a_cone_with_a_ball_on_it_is_drawn_cut_beside_its_axis() {
     assert!(kinds[0] >= 2 && kinds[0].is_multiple_of(2) && kinds[1] >= 1 && kinds[2] >= 1, "{kinds:?}");
 }
 
-/// What lies beyond a cut may be a thing that is not drawn yet, a ring seen at a slant: the cut stays, and says so.
+/// What lies beyond a cut is drawn, a ring seen at a slant too. What the kernel cannot draw is left out, and the cut stays and says so.
 #[test]
 fn a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn() {
     let mut r = rig(how("knob", 1, WHOLE_TURN));
     let hoop = path::Path::from_circle(Circle::new(p(1900.0, 20.0), 10.0, Tol::RESOLUTION).unwrap(), Tol::RESOLUTION);
-    let axis = How::Turn(Turn { about: CurveRef { item: iid("line"), span: 0 }, degrees: WHOLE_TURN });
+    let axis = How::Turn(Turn { about: CurveRef { item: iid("line"), span: 0 }, degrees: WHOLE_TURN, rise: 0.0 });
     let def = Definition {
         name: "Hoop".into(),
         outline: iid("hoop"),
@@ -197,8 +262,15 @@ fn a_section_keeps_its_cut_when_what_lies_beyond_cannot_be_drawn() {
     assert!(!alone.loops.is_empty() && alone.why.is_none(), "{:?}", alone.why);
     r.edit(vec![Edit::SetShows { sheet: sid("cut"), beyond: true, hidden: false }]);
     let both = cut(&mut r);
-    assert_eq!((both.loops, both.lines.len()), (alone.loops, 0));
-    assert!(both.why.as_ref().is_some_and(|why| why.contains("Hoop") && why.contains("slant")), "{:?}", both.why);
+    assert_eq!((&both.loops, &both.why), (&alone.loops, &None));
+    let drawn: Vec<&Line> = both.lines.iter().filter(|l| l.part == pid("hoop")).collect();
+    assert!(drawn.iter().any(|l| l.path.curves().len() > 1), "{drawn:?}");
+    whole(&drawn);
+    r.blind.set(true);
+    r.edit(vec![Edit::Place { sheet: sid("plan"), id: iid("hoop"), place: Place::translate(Vec2::new(-1.0, 0.0)) }]);
+    let blind = cut(&mut r);
+    assert_eq!((&blind.loops, blind.lines.len()), (&alone.loops, 0));
+    assert!(blind.why.as_ref().is_some_and(|why| why.contains("it cannot be drawn")), "{:?}", blind.why);
 }
 
 /// A board drawn behind the knob's foot is joined to it, and half the room taken out of it leaves half a knob.

@@ -111,7 +111,7 @@ fn what_cannot_be_done_is_said_and_a_door_goes_through_after_it() {
     assert!(said.contains("the rim of its front: it cannot turn a sharp corner: round that corner first"), "{said}");
     // The disc turned all the way about a side of the box has no front.
     let about = CurveRef { item: iid("box"), span: 0 };
-    let ring = How::Turn(Turn { about, degrees: 360.0 });
+    let ring = How::Turn(Turn { about, degrees: 360.0, rise: 0.0 });
     r.edit(vec![Edit::Place {
         sheet: sid("plan"),
         id: iid("disc"),

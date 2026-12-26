@@ -123,3 +123,19 @@ fn how_long_a_view_takes() {
         }
     }
 }
+
+#[test]
+#[ignore = "a measurement"]
+fn how_long_many_turns_take() {
+    for turns in [1.0, 5.0, 10.0, 20.0, 50.0] {
+        let from = std::time::Instant::now();
+        let spring = about_z(&[circle(50.0, 0.0, 10.0)], turns * TAU, 30.0 / TAU).unwrap().body;
+        let made = from.elapsed();
+        let from = std::time::Instant::now();
+        spring.draw(Fineness { bow: 0.5, turn: 0.35 }).unwrap();
+        let drawn = from.elapsed();
+        let from = std::time::Instant::now();
+        let lines = look(&spring, &eye((1.0, 0.4, 0.3), 1e4)).len();
+        println!("{turns} turns: made {made:?}, drawn {drawn:?}, {lines} lines {:?}", from.elapsed());
+    }
+}

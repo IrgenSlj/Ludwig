@@ -83,7 +83,7 @@ section 0: e73e7 cbc05 98ecf 41cef e3d46 e3d46 e3d46 e3d46 be9a3 be9a3 74b9a
 elevation 0: e73e7 cbc05 98ecf 86236 7c4a2 7c4a2 7c4a2 7c4a2 be9a3 be9a3 ee31a
 floor_plan 0: 29811 29811 e2f52 de477 e2f52 e2f52 e2f52 e2f52 be9a3 be9a3 490f0
 extrude 0: d7a2c d7a2c eaac1 6a0f8 ba3a1 ba3a1 4f044 93b09 8c5b5 8c5b5 17333
-revolve 0: b35a8 b35a8 f2dc3 77a7f eed5d eed5d e3a2c d021f ed0b2 ed0b2 d329c
+revolve 0: bc3cf bc3cf 5ee48 cbda8 d2fdf d2fdf 89fc3 d85f5 aeda5 aeda5 d329c
 bar 0: 510c8 083f5 3fd7e 8a9a6 884e8 7e38a 7e74f a9cd2 6c5f0 6c5f0 b9b95
 bar 1: 83280 83280 448a6 b5968 7bdad 7bdad 3c09b b0b40 d0b2c d0b2c 0d1b7
 union 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 23eff 15963 15963 9d54b

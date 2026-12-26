@@ -83,7 +83,7 @@ section 0: 17fba 39625 53645 c8d14 8a9a6 db736 0d2b6
 elevation 0: 17fba c7aaf f2105 7c886 16cb6 930e1 e8b0b
 floor_plan 0: 29811 9d237 8e33a 76ce4 dc6df 0ca94 29811
 extrude 0: 19059 da8bf daa42 8fbf5 488f2 da65e be136
-revolve 0: b35a8 4ed28 5c9d4 a58cc bf7e9 0209d b5957
+revolve 0: bc3cf 71434 01588 659bf 4cbcf 246c1 b5957
 bar 0: ec277 07961 15dab 6c73d eed32 3cd2a 839bd
 bar 1: 74454 8377b 3c7b1 6cad6 ba40b eee1b f82bf
 union 0: 850da 46a7c 97653 0462e bbb84 44c88 b2e8a

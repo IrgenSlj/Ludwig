@@ -14,6 +14,7 @@ use crate::step::{Exported, step};
 use crate::sweep::{Source, Sweep, sweep};
 use crate::triangles::Fineness;
 use crate::turn::turn;
+use crate::wind::wind;
 use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
@@ -219,6 +220,20 @@ impl KernelAdapter for SolidKernel {
         let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
         let made = turn(&rings, &frame, axis.map(|p| Point2::new(p.x, p.y)), angle, tol);
         made.map(|made| self.swept(made)).map_err(|e| refused("revolve", e.to_string()))
+    }
+
+    fn wind(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        axis: [DVec2; 2],
+        angle: f64,
+        rise: f64,
+    ) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "wind")?;
+        let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
+        let made = wind(&rings, &frame, axis.map(|p| Point2::new(p.x, p.y)), angle, rise / angle, tol);
+        made.map(|made| self.swept(made)).map_err(|e| refused("wind", e.to_string()))
     }
 
     fn carry(

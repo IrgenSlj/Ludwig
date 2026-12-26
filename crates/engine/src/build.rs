@@ -43,6 +43,7 @@ pub(crate) fn solid(
     let shape = match &g.how {
         How::Depth(depth) => kernel.extrude(&g.outer, &g.openings, 0.0, *depth),
         How::Turn { axis, angle } => kernel.revolve(&g.outer, &g.openings, *axis, *angle),
+        How::Wind { axis, angle, rise } => kernel.wind(&g.outer, &g.openings, *axis, *angle, *rise),
         How::Along { way, closed } => kernel.carry(&g.outer, &g.openings, way, *closed),
     };
     let shape = shape.map_err(kernel_error)?;

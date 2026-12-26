@@ -111,6 +111,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("part_list", &["remove"], "the settings of its sheet"),
     ("extrude", &["name"], "the fields beside a part that is picked"),
     ("revolve", &["name"], "the fields beside a part that is picked"),
+    ("revolve", &["pitch"], "Each turn, a third number once it has a rise"),
     ("split", &["name"], "the fields beside a part that is picked"),
     ("bar", &["name"], "the fields beside a part that is picked"),
     ("bar", &["holes"], "each closed line in the outline is one"),

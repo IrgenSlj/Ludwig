@@ -328,19 +328,24 @@ fn a_part_split_by_lines_is_kept_and_read_back_and_a_line_that_is_none_is_refuse
 
 /// Turned about a side of a path of its figure, by its name.
 fn turned(item: &str, span: usize, degrees: f64) -> Definition {
-    let turn = Turn { about: CurveRef { item: iid(item), span }, degrees };
+    rising(item, span, degrees, 0.0)
+}
+
+fn rising(item: &str, span: usize, degrees: f64, rise: f64) -> Definition {
+    let turn = Turn { about: CurveRef { item: iid(item), span }, degrees, rise };
     Definition { how: How::Turn(turn), ..frame() }
 }
 
 #[test]
 fn a_turned_part_reads_back_and_takes_its_line_along() {
     let (mut book, mut h) = scene();
-    let all = [turned("open", 1, WHOLE_TURN), turned("open", 0, -90.0), frame()];
-    let edits = all.iter().zip(["a", "b", "c"]).map(|(def, id)| Edit::AddPart { id: pid(id), def: def.clone() });
+    let all = [turned("open", 1, WHOLE_TURN), turned("open", 0, -90.0), frame(), rising("open", 0, 900.0, -3000.0)];
+    let edits = all.iter().zip(["a", "b", "c", "d"]).map(|(def, id)| Edit::AddPart { id: pid(id), def: def.clone() });
     commit(&mut book, &mut h, edits.collect(), st(2)).unwrap();
     let text = book.to_json();
     assert!(text.contains(r#""turn":{"about":{"item":"open","span":1}}"#), "{text}");
     assert!(text.contains(r#""turn":{"about":{"item":"open"},"degrees":-90.0}"#), "{text}");
+    assert!(text.contains(r#""turn":{"about":{"item":"open"},"degrees":900.0,"rise":-3000.0}"#), "{text}");
     assert!(text.contains(r#""holes":["opening"],"depth":90.0,"places""#), "{text}");
     let back = Book::from_json(&text).unwrap();
     assert_eq!(back.parts.iter().map(|p| p.def.clone()).collect::<Vec<_>>(), all);
@@ -361,6 +366,9 @@ fn a_part_is_turned_about_a_straight_line_of_its_figure_alone() {
         (turned("open", 0, 0.0), "up to 360 degrees"),
         (turned("open", 0, 361.0), "up to 360 degrees"),
         (turned("open", 0, f64::NAN), "up to 360 degrees"),
+        (rising("open", 0, 0.0, 5.0), "up to 100 times"),
+        (rising("open", 0, -36_001.0, 5.0), "up to 100 times"),
+        (rising("open", 0, 90.0, f64::INFINITY), "up to 100 times"),
         (turned("open", 7, 90.0), "a straight line of its figure"),
         (turned("round", 0, 90.0), "a straight line of its figure"),
         (turned("none", 0, 90.0), "no item `none`"),

@@ -15,6 +15,7 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_book::Point2;
 
 use crate::region::Refusal;
+use crate::runs::runs;
 use crate::solids::{Face, Solids};
 
 impl Solids {
@@ -27,7 +28,8 @@ impl Solids {
         }
         let lines = view(frame).and_then(|view| {
             let seen = self.seen(&from.1, &view)?;
-            seen.iter().map(|(of, place, l)| self.line(&from.1[*of].0, *place, l)).collect()
+            let lines = seen.iter().map(|(of, place, l)| self.line(&from.1[*of].0, *place, l));
+            Ok(runs(lines.collect::<Result<_, _>>()?))
         });
         self.elevations.insert(sheet.clone(), (from, lines.clone()));
         lines

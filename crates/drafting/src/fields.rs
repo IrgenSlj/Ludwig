@@ -168,11 +168,15 @@ pub(crate) const THICK: Field = (
 );
 pub(crate) const DEGREES: Field = (
     "degrees",
-    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","stair":"Goes round `from`, from its first step to the floor it leads to; below zero clockwise. Omit for a straight one.","revolve":"Right-handed about axis as it runs, from -360 to 360; all the way when left out."}}"#,
+    r#"{"type":"number","description":"Counter-clockwise.","for":{"construction_line":"Without to, its direction from x.","array":"Round base, from the original to the last copy, at most 360 without a rise; whole turns are shared evenly, and one is meant when left out.","stair":"Goes round `from`, from its first step to the floor it leads to; below zero clockwise. Omit for a straight one.","revolve":"Right-handed about axis as it runs, from -360 to 360; with a rise up to 100 times round. All the way when left out."}}"#,
+);
+pub(crate) const PITCH: Field = (
+    "pitch",
+    r#"{"type":"number","exclusiveMinimum":0,"description":"With a rise, in place of degrees: how much of it one whole turn takes, in mm."}"#,
 );
 pub(crate) const RISE: Field = (
     "rise",
-    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
+    r#"{"type":"number","description":"In mm, up from a plan.","for":{"array":"With `part`: how much higher each place stands than the one before, in one row, one column or round base; the treads of a stair.","sweep":"How high the middle of the outline's foot goes over the path; 0 when left out.","revolve":"How far it goes along axis, as that runs, while it turns: a ramp, a round rail, a spring. The outline keeps clear of axis.","stair":"About how high a step is to be: 175 when left out. The height is shared evenly by as many steps as come nearest."}}"#,
 );
 pub(crate) const MIRRORED: Field = (
     "mirrored",

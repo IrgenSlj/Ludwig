@@ -270,7 +270,7 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion
             How::Depth(_) => {}
             How::Turn(turn) => {
                 now(&mut turn.about.item);
-                if mirrored && turn.degrees != WHOLE_TURN {
+                if mirrored && (turn.degrees != WHOLE_TURN || turn.rise != 0.0) {
                     turn.degrees = -turn.degrees;
                 }
             }

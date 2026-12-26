@@ -25,7 +25,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Moves straight edges sideways; the edges beside them follow.",
+    "Moves straight edges sideways; their neighbours follow.",
     Entry::tool(
         &ludwig::MOVE_EDGE,
         tool,

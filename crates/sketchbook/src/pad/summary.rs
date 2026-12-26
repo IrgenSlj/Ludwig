@@ -65,7 +65,13 @@ impl Proposal {
                 };
                 let how = match &part.how {
                     How::Depth(depth) => format!("{} mm deep", short(*depth)),
-                    How::Turn(turn) => format!("turned {} degrees about a line", short(turn.degrees)),
+                    How::Turn(turn) if turn.rise == 0.0 => {
+                        format!("turned {} degrees about a line", short(turn.degrees))
+                    }
+                    How::Turn(turn) => {
+                        let (degrees, rise) = (short(turn.degrees), short(turn.rise));
+                        format!("turned {degrees} degrees about a line and {rise} mm along it")
+                    }
                     How::Along(_) => "carried along a path".into(),
                 };
                 let places = count(part.places.len(), "place");

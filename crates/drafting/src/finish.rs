@@ -71,7 +71,7 @@ fn shell(cx: &mut Cx, of: &Part, thick: f64, open: Vec<End>) -> Result<Vec<Edit>
     let path = |id| cx.book.sheet(&of.def.of).and_then(|s| s.item(id)).and_then(crate::extrude::closed);
     match &of.def.how {
         _ if open.is_empty() => {}
-        How::Turn(t) if t.degrees.abs() >= 360.0 => return Err(NO_END),
+        How::Turn(t) if t.closes() => return Err(NO_END),
         How::Along(a) if path(&a.path).is_some() => return Err("a part on a closed path has no end to open"),
         _ => {}
     }

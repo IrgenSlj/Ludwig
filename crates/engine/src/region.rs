@@ -51,6 +51,12 @@ pub(crate) enum How {
         axis: [DVec2; 2],
         angle: Option<f64>,
     },
+    /// The same while it goes so many mm along the line, and so more than once round too.
+    Wind {
+        axis: [DVec2; 2],
+        angle: f64,
+        rise: f64,
+    },
     /// Along these lines and arcs, and back to the first where they are closed; the region's zero runs on them.
     Along {
         way: Vec<Segment>,

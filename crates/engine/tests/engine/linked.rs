@@ -9,8 +9,8 @@ use ludwig_book::{Point2, Point3, Vec2, Vec3};
 use ludwig_engine::solids::{Face, Placed, Shape, Solids, Stood};
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, Ease, Eased, EdgeInfo, FaceInfo, KernelAdapter,
-    KernelError, MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
-    StepRead, StepWrite, Validity,
+    KernelError, KernelErrorCode, MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing,
+    StepPart, StepRead, StepWrite, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
@@ -90,14 +90,18 @@ pub struct Rig {
     history: History,
     pub solids: Solids,
     pub held: Rc<Cell<i32>>,
+    /// Set, its kernel draws the first of what it is to see no more.
+    pub blind: Rc<Cell<bool>>,
     step: u32,
 }
 
 impl Rig {
     pub fn new() -> Self {
         let held = Rc::new(Cell::new(0));
-        let solids = Solids::new(Box::new(Counted { kernel: SolidKernel::default(), held: held.clone() }));
-        let mut rig = Rig { book: Book::new("Frame"), history: History::default(), solids, held, step: 0 };
+        let blind = Rc::new(Cell::new(false));
+        let kernel = Counted { kernel: SolidKernel::default(), held: held.clone(), blind: blind.clone() };
+        let solids = Solids::new(Box::new(kernel));
+        let mut rig = Rig { book: Book::new("Frame"), history: History::default(), solids, held, blind, step: 0 };
         let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
         rig.edit(vec![
             Edit::AddSheet { id: sid("plan"), name: "Plan".into(), kind: SheetKind::Paper, anchor },
@@ -406,6 +410,7 @@ fn a_part_without_a_shape_says_why_and_the_rest_stand() {
 struct Counted {
     kernel: SolidKernel,
     held: Rc<Cell<i32>>,
+    blind: Rc<Cell<bool>>,
 }
 
 impl KernelAdapter for Counted {
@@ -434,6 +439,18 @@ impl KernelAdapter for Counted {
         angle: Option<f64>,
     ) -> Result<ShapeKey, KernelError> {
         let made = self.kernel.revolve(o, h, axis, angle)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn wind(
+        &mut self,
+        o: &Profile,
+        h: &[Profile],
+        axis: [DVec2; 2],
+        angle: f64,
+        rise: f64,
+    ) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.wind(o, h, axis, angle, rise)?;
         self.held.set(self.held.get() + 1);
         Ok(made)
     }
@@ -494,6 +511,10 @@ impl KernelAdapter for Counted {
         self.kernel.step(title, when, parts)
     }
     fn seen(&mut self, shapes: &[Shown], view: &Placement) -> Result<Vec<SeenLine>, NotSeen> {
+        if self.blind.get() {
+            let why = KernelError::new(KernelErrorCode::Unsupported, "seen", "it cannot be drawn");
+            return Err(NotSeen { of: Some(0), why });
+        }
         self.kernel.seen(shapes, view)
     }
 

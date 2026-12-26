@@ -21,7 +21,7 @@ use ludwig_sketchbook::tool::{Cx, Draft, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Moves every corner inside a window; the lines to the others follow.",
+    "Moves every corner in a window; lines to the others follow.",
     Entry::tool(
         &ludwig::STRETCH,
         tool,

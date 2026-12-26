@@ -495,9 +495,13 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
             let gone = || refused("axis_gone", "the line it is turned about is no straight line of the figure".into());
             let [a, b] = from.axis.ok_or_else(gone)?.map(|p| DVec2::new(p.x, p.y));
             // The other way about the line is the same way about it from its other end.
-            let axis = if turn.degrees < 0.0 { [b, a] } else { [a, b] };
+            let (axis, rise) = if turn.degrees < 0.0 { ([b, a], -turn.rise) } else { ([a, b], turn.rise) };
             let part = turn.degrees.abs();
-            region::How::Turn { axis, angle: (part < WHOLE_TURN).then(|| part.to_radians()) }
+            if rise == 0.0 {
+                region::How::Turn { axis, angle: (part < WHOLE_TURN).then(|| part.to_radians()) }
+            } else {
+                region::How::Wind { axis, angle: part.to_radians(), rise }
+            }
         }
         How::Along(along) => way(&along.path, from.way.as_ref().unwrap_or(&Input::Gone), along.mirrored)?,
     };

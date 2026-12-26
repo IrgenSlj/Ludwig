@@ -256,7 +256,7 @@ pub static EXTRUDE: C = op("extrude", "Extrude", F::Solid, T::Make, "EX")
     .words("wall slab column height 3d volume raise pull solid roof");
 pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
     .keys(&[Key::canvas_shift("r")])
-    .words("lathe round turn dome 3d solid");
+    .words("lathe round turn dome ramp spring coil helix rail screw 3d solid");
 /// Straight bars between points in space.
 pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
     .words("strut beam column rod pipe tube rail truss lattice brace leaning slanted frame 3d solid");

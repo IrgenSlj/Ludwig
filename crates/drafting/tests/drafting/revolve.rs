@@ -56,7 +56,11 @@ fn step(r: &Rig) -> Option<usize> {
 }
 
 fn about(item: &str, span: usize, degrees: f64) -> How {
-    How::Turn(Turn { about: CurveRef { item: iid(item), span }, degrees })
+    rising(item, span, degrees, 0.0)
+}
+
+fn rising(item: &str, span: usize, degrees: f64, rise: f64) -> How {
+    How::Turn(Turn { about: CurveRef { item: iid(item), span }, degrees, rise })
 }
 
 fn take(r: &mut Rig, degrees: &str) {
@@ -105,6 +109,56 @@ fn a_side_of_the_outline_is_an_axis_and_the_angle_is_typed() {
     let args = r#"{"outline":"outline","axis":{"item":"outline","span":3},"degrees":-90,"holes":[],"name":"Leaf"}"#;
     call(&mut typed, args).unwrap();
     assert_eq!(parts(&typed)[0], Definition { name: "Leaf".into(), holes: vec![], ..parts(&r)[0].clone() });
+}
+
+/// Two turns and a half over 4,500 mm, said by the angle or by the 1,800 mm that each turn takes.
+#[test]
+fn a_part_rises_as_it_turns_by_hand_and_by_call() {
+    let wanted = rising("axis", 0, 900.0, 4500.0);
+    let by_hand = |said: &[&str]| {
+        let mut r = rig();
+        r.cmd(r#"{"do":"pick","tool":"revolve"}"#);
+        for text in said {
+            r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
+        }
+        r.pick(p(1200.0, 700.0));
+        r.pick(p(-100.0, 1400.0));
+        r
+    };
+    for said in
+        [&["turned 900", "rise 4500"][..], &["rise 4500", "each turn 1800"], &["rise 1", "each turn 1800", "rise 4500"]]
+    {
+        let r = by_hand(said);
+        assert_eq!(parts(&r).first().map(|d| &d.how), Some(&wanted), "{said:?}: {}", notice(&r));
+    }
+    // How far it goes round, typed last, counts; and the way round stays when a turn's share is typed.
+    let r = by_hand(&["rise 4500", "each turn 1800", "turned -90", "each turn 9000"]);
+    assert_eq!(parts(&r)[0].how, rising("axis", 0, -180.0, 4500.0), "{}", notice(&r));
+    for args in [r#""rise":4500,"degrees":900"#, r#""rise":4500,"pitch":1800"#] {
+        let mut r = rig();
+        let said = call(&mut r, &format!(r#"{{"outline":"outline","axis":{{"item":"axis"}},{args}}}"#)).unwrap();
+        assert!(said.contains("turned 900 degrees about a line and 4500 mm along it"), "{said}");
+        assert_eq!(parts(&r)[0].how, wanted);
+        // One of the two changes, and the other stays.
+        let id = r.pad.book().parts[0].meta.id.clone();
+        call(&mut r, &format!(r#"{{"part":"{id}","rise":-3000}}"#)).unwrap();
+        assert_eq!(parts(&r)[0].how, rising("axis", 0, 900.0, -3000.0));
+        call(&mut r, &format!(r#"{{"part":"{id}","rise":0,"degrees":90}}"#)).unwrap();
+        assert_eq!(parts(&r)[0].how, about("axis", 0, 90.0));
+    }
+    let mut r = rig();
+    for (args, why) in [
+        (r#""axis":{"item":"axis"},"rise":4500,"degrees":900,"pitch":1800"#, "one of the two"),
+        (r#""axis":{"item":"axis"},"pitch":1800"#, "give that too"),
+        (r#""axis":{"item":"axis"},"rise":4500,"pitch":0"#, "up to 100 times"),
+        (r#""axis":{"item":"axis"},"rise":4500,"degrees":36001"#, "up to 100 times"),
+        (r#""axis":{"item":"axis"},"degrees":900"#, "up to 360 degrees"),
+        (r#""axis":{"item":"outline","span":3},"rise":4500"#, "touches that line"),
+    ] {
+        let said = call(&mut r, &format!(r#"{{"outline":"outline",{args}}}"#)).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
+    assert_eq!(parts(&r), []);
 }
 
 #[test]

@@ -487,6 +487,22 @@ pub trait KernelAdapter {
         Err(KernelError::new(KernelErrorCode::Unsupported, "revolve", "this kernel does not turn profiles"))
     }
 
+    /// The same by any `angle`, more than once round too, and on the way it goes `rise` mm along the axis, or back below zero.
+    fn wind(
+        &mut self,
+        _outer: &Profile,
+        _holes: &[Profile],
+        _axis: [DVec2; 2],
+        _angle: f64,
+        _rise: f64,
+    ) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(
+            KernelErrorCode::Unsupported,
+            "wind",
+            "this kernel turns no profile that rises on the way",
+        ))
+    }
+
     /// Carries the region inside `outer` and outside every one of `holes` along `way`, lines and arcs in the XY plane that join, back to
     /// its start where it is `closed`. The region stands upright on it: its x goes to the right of the way as it runs, its y along +Z.
     fn carry(

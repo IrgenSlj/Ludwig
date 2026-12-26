@@ -86,25 +86,51 @@ pub enum How {
 
 /// All the way round.
 pub const WHOLE_TURN: f64 = 360.0;
+/// How far the longest spring goes round.
+pub const MOST_TURNED: f64 = 100.0 * WHOLE_TURN;
 
 /// A region carried round a straight line of its figure: one drawn for it, or a side of a path.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Turn {
     pub about: CurveRef,
-    /// How far, right-handed about the line as it runs, and the other way below zero.
+    /// How far, right-handed about the line as it runs, and the other way below zero. More than once round only while it rises.
     pub degrees: f64,
+    /// How far it goes along the line meanwhile, as that runs, in model mm.
+    pub rise: f64,
+}
+
+impl Turn {
+    /// Why nothing can be turned so.
+    pub fn fault(&self) -> Option<&'static str> {
+        let within = |most: f64| self.degrees != 0.0 && (-most..=most).contains(&self.degrees);
+        if self.rise == 0.0 {
+            (!within(WHOLE_TURN)).then_some("a part is turned by up to 360 degrees, either way")
+        } else {
+            let sound = within(MOST_TURNED) && self.rise.is_finite();
+            (!sound).then_some("a part that rises as it turns goes round up to 100 times, either way")
+        }
+    }
+
+    /// Whether it comes back to where it began.
+    pub fn closes(&self) -> bool {
+        self.rise == 0.0 && self.degrees.abs() >= WHOLE_TURN
+    }
 }
 
 impl ToJson for Turn {
     fn write(&self, out: &mut Out) {
-        out.obj().field("about", &self.about).field_if(self.degrees != WHOLE_TURN, "degrees", &self.degrees);
+        out.obj().field("about", &self.about).field_if(self.degrees != WHOLE_TURN, "degrees", &self.degrees).field_if(
+            self.rise != 0.0,
+            "rise",
+            &self.rise,
+        );
     }
 }
 
 impl FromJson for Turn {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { about: f.req("about")?, degrees: f.or("degrees", WHOLE_TURN)? })
+        Ok(Self { about: f.req("about")?, degrees: f.or("degrees", WHOLE_TURN)?, rise: f.or("rise", 0.0)? })
     }
 }
 
@@ -193,9 +219,7 @@ impl Definition {
         }
         match &self.how {
             How::Depth(depth) if !(depth.is_finite() && *depth > 0.0) => return bad("a part's depth must be positive"),
-            How::Turn(t) if t.degrees == 0.0 || !(-WHOLE_TURN..=WHOLE_TURN).contains(&t.degrees) => {
-                return bad("a part is turned by up to 360 degrees, either way");
-            }
+            How::Turn(t) if t.fault().is_some() => return bad(t.fault().unwrap_or_default()),
             How::Along(a) if !a.sound() => return bad("a part goes along its path by finite numbers"),
             _ => {}
         }

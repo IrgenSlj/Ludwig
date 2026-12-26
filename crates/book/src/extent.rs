@@ -88,7 +88,7 @@ pub fn along(book: &Book, part: &Part, frame: &Frame, way: Vec3) -> Option<[f64;
             if (along.dot(up).abs() - 1.0).abs() > AXIS_TOL {
                 return None;
             }
-            0.0
+            along.dot(up) * turn.rise
         }
         How::Along(path) => {
             // It stands on the figure's plane, so only the way square to that is told by its outline.

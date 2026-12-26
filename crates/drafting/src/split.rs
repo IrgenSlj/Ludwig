@@ -62,14 +62,20 @@ pub(crate) fn keeps(cx: &Cx, def: &Definition, at: Point2) -> bool {
 }
 
 /// Whether the outline reaches to both sides of the line.
-pub(crate) fn crosses(outline: &Laid, [from, to]: [Point2; 2]) -> bool {
+pub(crate) fn crosses(outline: &Laid, line: [Point2; 2]) -> bool {
+    let tol = crate::refs::TOL.mm();
+    beside(outline, line).is_some_and(|[right, left]| right < -tol && left > tol)
+}
+
+/// From where to where the outline lies to the left of the line, as that runs; below zero on its right.
+pub(crate) fn beside(outline: &Laid, [from, to]: [Point2; 2]) -> Option<[f64; 2]> {
     let along = (to - from) * (1.0 / from.distance(to));
     // Turned so the line lies along x, the boxes of its curves say how far it goes to each side.
-    let Ok(turn) = Motion::similar(along.x, -along.y, Vec2::new(0.0, 0.0)) else { return false };
-    let Ok(turned) = turn.path(outline, crate::refs::TOL) else { return false };
-    let (height, tol) = (along.cross(from - Point2::ORIGIN), crate::refs::TOL.mm());
-    let boxes = || turned.curves().iter().map(|c| c.bbox());
-    boxes().any(|b| b.min.y < height - tol) && boxes().any(|b| b.max.y > height + tol)
+    let turned = Motion::similar(along.x, -along.y, Vec2::new(0.0, 0.0)).ok()?.path(outline, crate::refs::TOL).ok()?;
+    let height = along.cross(from - Point2::ORIGIN);
+    let least = turned.curves().iter().map(|c| c.bbox().min.y).fold(f64::INFINITY, f64::min);
+    let most = turned.curves().iter().map(|c| c.bbox().max.y).fold(f64::NEG_INFINITY, f64::max);
+    Some([least - height, most - height])
 }
 
 /// The name and a number, the first that no part has.
