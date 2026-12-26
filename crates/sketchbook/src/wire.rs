@@ -500,10 +500,10 @@ impl Bridge {
         self.put(&lines)
     }
 
-    /// Writes what the tool in hand shows in the model, as the figures' lines are written; returns the length.
+    /// Writes what the tool in hand shows in the model as JSON ([`crate::tool::InSpace`]); returns the length, 0 where it shows nothing.
     pub fn space(&mut self) -> u32 {
-        let lines = figures::packed(self.pad.space());
-        self.put(&lines)
+        let json = self.pad.space().map_or_else(String::new, json::to_string);
+        self.put(json.as_bytes())
     }
 
     /// What a click at this point of the screen would select there (`Pad::takes_at`): 0 for nothing, 1 for things, and from 2 on

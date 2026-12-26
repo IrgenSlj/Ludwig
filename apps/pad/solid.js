@@ -524,12 +524,6 @@ export class Solids {
     this.aims = on;
   }
 
-  /** The tool in hand shows other lines in the model. */
-  drafted() {
-    this.brush.drafted();
-    this.again();
-  }
-
   // ---- what is said
 
   /** One part with its size and volume, how they were measured, and apart from that whether the solid was checked. */

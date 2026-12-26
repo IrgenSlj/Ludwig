@@ -68,11 +68,18 @@ try {
   await take('move', 1);
   await at([2000, 0, 3000]);
   await tab.mouse('mouseMoved', ...(await on(tab, corner, [4000, 0, 3000])));
-  // The edges of the post at both its ends, four each and four between, the way there and the mark under the pointer.
-  await until(tab, () => window.pad.pad.space().length / 32, (n) => n === 16, 'in space: the pointer carries the post along');
+  const shows = () => {
+    const { marks } = window.pad.solids.sight;
+    const { went, was, run, far, by } = marks.space ?? {};
+    return JSON.stringify({ went: went?.map((w) => w.by), was: was?.length, run, far, by, caught: marks.caught?.caught });
+  };
+  const moved = { went: [[2000, 0, 0]], was: 12, run: [[2000, 0, 3000], [4000, 0, 3000]], far: 2000, caught: 'corner' };
+  await until(tab, shows, (t) => t === JSON.stringify(moved), 'in space: the pointer carries the post along, with dashes where it stands and how far it goes');
   check(await on(tab, () => getComputedStyle(document.getElementById('hint')).visibility === 'visible'), 'in space: what the tool waits for is read in 3D');
   await at([4000, 0, 3000]);
   await until(tab, stands, (t) => t === '0,0,0 4000,0,0 4000,0,0 6000,0,0', 'in space: one post moves from corner to corner');
+  check(await on(tab, () => window.pad.solids.sight.marks.space === null), 'in space: then the marks are gone');
+  await until(tab, () => document.body.innerText.includes('Moved 2\u2009000 mm along X'), Boolean, 'in space: it says how far the post went');
   await on(tab, send, { do: 'undo' });
 
   await take('move', 0);
@@ -94,7 +101,7 @@ try {
   await until(tab, hint, (t) => t.includes('upright only'), 'in space: the hint says that it is held upright');
   const aside = await on(tab, corner, [6000, 0, 3000]);
   await tab.mouse('mouseMoved', ...aside);
-  await until(tab, () => window.pad.pad.space().length / 32, (n) => n === 17, 'in space: the line it is held to shows');
+  await until(tab, shows, (t) => JSON.parse(t).by === 'Vertical' && JSON.parse(t).far === 3000, 'in space: the line it is held to shows, by its name');
   if (process.env.SHOT) {
     (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
   }

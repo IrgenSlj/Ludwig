@@ -23,7 +23,7 @@ use ludwig_plane::path::Path as Laid;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, GUIDE, InSpace, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Bars between points in space: round, a tube or an outline.",
@@ -289,7 +289,7 @@ impl Steps for Bar {
                 let way = Geom::Lines { segs: vec![[from, at]], width: 1.5 * cx.units_per_px };
                 let ends = cx.high.and_then(|_| self.high([from, at], cx)).map(|[low, high]| [(from, low), (at, high)]);
                 let space = ends.and_then(|ends| line(cx, ends));
-                shown(mark, [Drawn { geom: way, colour: GUIDE }]).in_space(space.into_iter().collect())
+                shown(mark, [Drawn { geom: way, colour: GUIDE }]).in_space(InSpace::along(space))
             }
         }
     }

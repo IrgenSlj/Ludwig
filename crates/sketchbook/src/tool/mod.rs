@@ -20,6 +20,7 @@ mod matcher;
 mod polyline;
 mod region;
 pub(crate) mod select;
+mod space;
 mod sweeper;
 pub mod talk;
 pub(crate) mod writer;
@@ -38,6 +39,7 @@ pub use matcher::Matcher;
 pub use polyline::Polyline;
 pub use region::{Region, sliver};
 pub use select::Select;
+pub use space::{Edge, InSpace};
 pub use sweeper::{Sweep, Sweeper};
 pub use writer::{Writer, Writes};
 
@@ -49,7 +51,6 @@ use ludwig_book::cache::Cache;
 use ludwig_book::collage::Craft;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::EyeId;
-pub use ludwig_book::figures::Piece3;
 use ludwig_book::grid::{Grid, GridId};
 use ludwig_book::group;
 use ludwig_book::hatch::Pattern;
@@ -428,7 +429,7 @@ pub struct Outcome {
     /// The new draft; `None` leaves the shown draft as it is.
     pub draft: Option<Draft>,
     /// What the draft shows in the model, for the 3D views.
-    pub space: Vec<Piece3>,
+    pub space: Option<Box<InSpace>>,
     /// The draft's parts on sheets other than the active one.
     pub aside: Vec<(SheetId, Vec<Part>)>,
     /// Move the view so the sheet shifts by this, in sheet units.
@@ -475,8 +476,8 @@ impl Outcome {
     }
 
     /// The same, with what the draft shows in the model.
-    pub fn in_space(self, space: Vec<Piece3>) -> Self {
-        Self { space, ..self }
+    pub fn in_space(self, space: InSpace) -> Self {
+        Self { space: Some(Box::new(space)), ..self }
     }
 
     /// Clear the draft.

@@ -322,7 +322,7 @@ impl Host {
     /// What a command in hand is told of a point of the screen, as JSON: the line of sight there, and the place on a solid no more
     /// than `px` from it.
     pub fn sight(&self, x: f64, y: f64, px: f64) -> String {
-        let caught = self.view().caught(self.solids.parts(), [x, y], px);
+        let caught = self.view().caught_along(self.solids.parts(), [x, y], px);
         json::to_string(&Aimed { sight: self.view().sight([x, y]), caught })
     }
 
@@ -462,7 +462,7 @@ impl ToJson for Row<'_> {
 
 struct Aimed {
     sight: ludwig_engine::view::Sight,
-    caught: Option<Caught>,
+    caught: Option<(Caught, Vec<[f64; 3]>)>,
 }
 
 impl ToJson for Aimed {
@@ -470,7 +470,7 @@ impl ToJson for Aimed {
         let mut o = out.obj();
         o.field("through", &self.sight.through.to_array()).field("eye", &self.sight.eye.to_array());
         o.field("away", &self.sight.away).field("mm_per_px", &self.sight.mm_per_px);
-        if let Some(Caught { what, at }) = self.caught {
+        if let Some((Caught { what, at }, edge)) = &self.caught {
             let what = match what {
                 Catch::Corner => "corner",
                 Catch::Middle => "middle",
@@ -478,6 +478,7 @@ impl ToJson for Aimed {
                 Catch::Edge => "edge",
             };
             o.field("caught", &what).field("at", &at.to_array());
+            o.field_if(!edge.is_empty(), "edge", edge);
         }
     }
 }

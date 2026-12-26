@@ -248,9 +248,10 @@ export class Pad {
     return this.bytes(this.x.pad_figures(all ? 1 : 0)).slice();
   }
 
-  /** The drafting module only: what the tool in hand shows in the model, written as the figures' lines are. */
+  /** The drafting module only: what the tool in hand shows in the model (`tool/space.rs`), or null. */
   space() {
-    return this.x.pad_space ? this.bytes(this.x.pad_space()).slice() : new Uint8Array();
+    const long = this.x.pad_space?.();
+    return long ? JSON.parse(dec.decode(this.bytes(long))) : null;
   }
 
   /** The drafting module only: what a click at this point of the drawing's canvas selects there: 0 for nothing, 1 for things, and

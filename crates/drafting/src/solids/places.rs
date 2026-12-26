@@ -11,13 +11,12 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json::Fields;
 use ludwig_book::model::{Anchor, ItemId, Part, PartId};
 use ludwig_book::outline;
-use ludwig_book::paint::SELECT;
 use ludwig_book::part::{Definition, How};
 use ludwig_book::places::{PartPlace, PlaceId};
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::tool::{Cx, GUIDE, Piece3};
+use ludwig_sketchbook::tool::{Cx, Edge};
 use ludwig_sketchbook::{Point2, Vec2, Vec3};
 
 /// A solid that a command takes, at one of its places or, without one, at all of them.
@@ -44,7 +43,7 @@ pub(crate) fn no_place(part: &Part, place: PlaceId) -> String {
 }
 
 /// The places that are taken.
-pub(super) fn places<'a>((part, only): Taken<'a>) -> impl Iterator<Item = &'a PartPlace> {
+pub(crate) fn places<'a>((part, only): Taken<'a>) -> impl Iterator<Item = &'a PartPlace> {
     part.def.places.iter().filter(move |p| only.is_none_or(|id| id == p.id))
 }
 
@@ -110,7 +109,7 @@ impl Carry {
 
 /// The edges of a solid in the model, where it stands or, with `by`, where that takes it: its outline at both ends, and up from
 /// each corner of it. One that is turned about an axis shows its outline.
-pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Piece3> {
+pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Edge> {
     let shown = || {
         let (_, figure) = extrude::figure(cx).ok()?;
         let path = extrude::closed(cx.book.sheet(&part.def.of)?.item(&part.def.outline)?)?;
@@ -122,12 +121,11 @@ pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Pie
                 return None;
             };
             let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + u.cross(v) * high;
-            let edge = |ends| Piece3 { ends, colour: SELECT };
             for &end in &ends {
-                all.extend(ring.windows(2).map(|side| edge([at(side[0], end), at(side[1], end)])));
+                all.extend(ring.windows(2).map(|side| [at(side[0], end), at(side[1], end)]));
             }
             if let [low, high] = ends[..] {
-                all.extend(path.spans().map(|side| edge([at(side.to(), low), at(side.to(), high)])));
+                all.extend(path.spans().map(|side| [at(side.to(), low), at(side.to(), high)]));
             }
         }
         Some(all)
@@ -136,9 +134,16 @@ pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Pie
 }
 
 /// A line in the model between two places of the figure in hand, each so high over it.
-pub(crate) fn line(cx: &Cx, ends: [(Point2, f64); 2]) -> Option<Piece3> {
+pub(crate) fn line(cx: &Cx, ends: [(Point2, f64); 2]) -> Option<Edge> {
     let (_, Frame::Plane { origin, u, v }) = extrude::figure(cx).ok()? else { return None };
-    Some(Piece3 { ends: ends.map(|(p, high)| origin + u * p.x + v * p.y + u.cross(v) * high), colour: GUIDE })
+    Some(ends.map(|(p, high)| origin + u * p.x + v * p.y + u.cross(v) * high))
+}
+
+/// How far a motion that turns nothing takes what stands in the model, from the figure in hand.
+pub(crate) fn gone(cx: &Cx, by: &Carry) -> Option<Vec3> {
+    let (_, Frame::Plane { u, v, .. }) = extrude::figure(cx).ok()? else { return None };
+    let step = by.motion.point(Point2::ORIGIN) - Point2::ORIGIN;
+    Some(u * step.x + v * step.y + u.cross(v) * by.rise)
 }
 
 /// The edits that give solids these definitions. Where one then stands no more where it is drawn, its lines go to the first of

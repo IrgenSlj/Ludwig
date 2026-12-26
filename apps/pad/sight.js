@@ -2,13 +2,16 @@
 // sight, and the corner or edge of a solid near it. The session makes it a place of the figure (`pad/sight.rs`) and says what
 // the tool shows in the model; this file passes on the one and has the other painted.
 
+import { Marks } from './marks3d.js';
+
 /** How near the pointer a corner or an edge catches it, px: more under a finger, as on a drawing (`taps.rs`). */
-const NEAR = { touch: 20, other: 6 };
+const NEAR = { touch: 24, other: 10 };
 
 export class Sight {
-  /** `send` runs a command of the pad's, `space()` reads the lines that the tool shows in the model. */
+  /** `send` runs a command of the pad's, `space()` reads what the tool shows in the model. */
   constructor(solids, { send, space }) {
     Object.assign(this, { solids, send, space });
+    this.marks = new Marks(() => solids.again());
     this.over = 0; // the frame in which the pointer's place is asked for
   }
 
@@ -40,14 +43,15 @@ export class Sight {
     const seen = this.solids.json(x.solid_sight(...at, touch ? NEAR.touch : NEAR.other));
     if (!seen) return;
     this.send({ do: 'sight', ...seen, touch, take, ...(grid && { grid }) });
-    this.show();
+    this.show(this.solids.aims && seen.caught && !take ? seen : null);
   }
 
   /** What the tool shows in the model may have changed. */
-  show() {
-    const lines = this.space();
-    if (!lines.length && !this.lines?.length) return;
-    this.lines = lines;
-    this.solids.drafted();
+  show(caught = this.solids.aims ? this.marks.caught : null) {
+    const { marks } = this;
+    const any = marks.any;
+    marks.space = this.space();
+    marks.catches(caught);
+    if (any || marks.any) this.solids.again();
   }
 }

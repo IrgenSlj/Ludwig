@@ -4,13 +4,12 @@
 
 use super::Pad;
 use crate::taps::Pointer;
-use crate::tool::{Aim, Event, GUIDE, Piece3};
+use crate::tool::{Aim, Event, InSpace};
 use crate::{Point2, Vec3};
 use ludwig_book::Point3;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::model::Anchor;
-use ludwig_book::paint::SELECT;
 use ludwig_math::tol::in_plane;
 use ludwig_ops::REST;
 
@@ -160,30 +159,18 @@ impl Sighted {
     }
 }
 
-/// The px of each arm of the mark at the place under the pointer.
-const ARM: f64 = 7.0;
-
-/// The place under the pointer, for the eye: three short lines through it, in the colour of what is picked where it is a corner
-/// or an edge.
-fn mark(frame: &Frame, deep: &Deep, caught: bool) -> Vec<Piece3> {
-    let Frame::Plane { origin, u, v } = *frame else { return Vec::new() };
-    let up = u.cross(v);
-    let c = origin + u * deep.at.x + v * deep.at.y + up * deep.high;
-    let (arm, colour) = (ARM * deep.scale, if caught { SELECT } else { GUIDE });
-    [u, v, up].map(|way| Piece3 { ends: [c - way * arm, c + way * arm], colour }).into()
-}
-
-/// The line that the place is held to, as far as a view shows of it.
-fn rail(frame: &Frame, deep: &Deep, [x, y, z]: [f64; 3]) -> Option<Piece3> {
+/// What the place is held to, as the page names it: the line through it.
+fn rail(frame: &Frame, deep: &Deep, [x, y, z]: [f64; 3]) -> Option<(&'static str, Point3, Vec3)> {
     let Frame::Plane { origin, u, v } = *frame else { return None };
     let up = u.cross(v);
-    let c = origin + u * deep.at.x + v * deep.at.y + up * deep.high;
-    let far = (u * x + v * y + up * z) * (RAIL * deep.scale);
-    Some(Piece3 { ends: [c - far, c + far], colour: GUIDE })
+    let name = match (x == 1.0, y == 1.0) {
+        (true, _) => "X",
+        (_, true) => "Y",
+        _ if frame.is_plan() => "Vertical",
+        _ => "Out",
+    };
+    Some((name, origin + u * deep.at.x + v * deep.at.y + up * deep.high, u * x + v * y + up * z))
 }
-
-/// How far it goes each way, px.
-const RAIL: f64 = 2000.0;
 
 impl Pad {
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
@@ -225,10 +212,10 @@ impl Pad {
         if !by.take {
             let out = self.run(Some(&Event::Hover { p }), aim());
             self.apply(out);
-            if let Some((_, way)) = held {
-                self.space.extend(rail(&frame, &deep, way));
+            if let Some(space) = &mut self.space {
+                space.held = held.and_then(|(_, way)| rail(&frame, &deep, way));
             }
-            return self.space.extend(mark(&frame, &deep, by.at.is_some()));
+            return;
         }
         if let Some(why) = self.barred_at(deep.at) {
             return self.refuse(why);
@@ -241,8 +228,8 @@ impl Pad {
     }
 
     /// What the tool in hand shows in the model.
-    pub fn space(&self) -> &[Piece3] {
-        &self.space
+    pub fn space(&self) -> Option<&InSpace> {
+        self.space.as_deref()
     }
 
     /// The place under the pointer on the ground, where the grid lies, as a point of the plan in hand; none where no plan is.

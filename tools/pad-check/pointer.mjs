@@ -15,7 +15,7 @@ const call = (id, args) => {
 const look = ([x, y]) => {
   const css = decodeURIComponent(getComputedStyle(document.elementFromPoint(x, y)).cursor);
   const shape = { default: 'arrow', crosshair: 'cross', grabbing: 'hand' }[css.split(', ').at(-1)] ?? css;
-  return [shape, css.includes('#3E63C4') && 'blue', css.includes('<rect') && 'sign'].filter(Boolean).join(' ');
+  return [shape, css.includes('#3266C4') && 'blue', css.includes('<svg x=') && 'sign'].filter(Boolean).join(' ');
 };
 /** The places on the screen of a point of the sheet. */
 const place = (at) => {

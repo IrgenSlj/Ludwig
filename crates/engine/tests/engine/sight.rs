@@ -124,6 +124,27 @@ fn with_no_corner_in_reach_the_nearest_place_on_the_edge_is_taken() {
 }
 
 #[test]
+fn a_place_on_an_edge_tells_how_the_edge_runs() {
+    let r = posts();
+    let view = from(&r, From::Axonometric);
+    let along = |view: &View, place: DVec3| view.caught_along(r.solids.parts(), view.screen(place), 6.0).unwrap();
+    let (caught, edge) = along(&view, DVec3::new(0.0, 0.0, 600.0));
+    assert_eq!(caught.what, Catch::Edge);
+    let ends: Vec<_> = edge.iter().map(|p| p.map(|n| n.round() as i64)).collect();
+    assert!(ends.len() == 2 && ends.contains(&[0; 3]) && ends.contains(&[0, 0, 3000]), "{ends:?}");
+    let (caught, edge) = along(&view, DVec3::new(0.0, 0.0, 3000.0));
+    assert_eq!((caught.what, edge.len()), (Catch::Corner, 0));
+    let mut view = from(&r, From::Axonometric);
+    let rim = DVec3::new(850.0, 100.0, 3000.0);
+    view.zoom(view.screen(rim), 6.0);
+    let (_, edge) = along(&view, rim);
+    assert!(edge.len() > 20, "a round one in short pieces");
+    for p in edge {
+        assert!((DVec3::from_array(p).distance(DVec3::new(1000.0, 100.0, 3000.0)) - 150.0).abs() < 1e-6);
+    }
+}
+
+#[test]
 fn every_point_of_a_line_of_sight_shows_where_it_was_asked() {
     let r = posts();
     for at in From::ALL {

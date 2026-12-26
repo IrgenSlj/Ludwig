@@ -11,12 +11,13 @@ use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Book, ItemId, Part, PartId};
 use ludwig_book::places::PlaceId;
+use ludwig_book::scale::{length, whole_mm};
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Piece3, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, InSpace, Outcome, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -41,6 +42,10 @@ pub(crate) const COPY_COMMAND: Command = Command::new(
 
 /// The most copies of a row.
 pub(crate) const MOST: u32 = 1000;
+/// Of a longer row so many show on their way: they say enough.
+const SHOWN: u32 = 100;
+/// With more solids than this in hand no dashes show where they stood: they would hide the building.
+const DASHED: usize = 60;
 const COPIES: Field = (
     "copies",
     r#"{"type":"integer","minimum":1,"maximum":1000,"description":"So many in a row, each as far on from the one before."}"#,
@@ -307,12 +312,30 @@ impl Transform {
         if !self.parts.is_empty() {
             let parts = self.picked(cx.book);
             let made = solids::carry(cx, &parts, &solids::row(*motion, rise, count), self.op, self.copies());
-            return made.map_or_else(|fault| Outcome::refusal(fault.short()), |edits| self.made(edits));
+            let said = self.told(&Carry { motion: *motion, rise }, cx);
+            let made = made.map(|edits| Outcome { said, ..self.made(edits) });
+            return made.unwrap_or_else(|fault| Outcome::refusal(fault.short()));
         }
         match carry_row(cx, &self.items, motion, self.copies(), count) {
             Ok(edits) => self.made(edits),
             Err(_) => Outcome::clear(),
         }
+    }
+
+    /// How far the solids went, for who moves them in a 3D view, and along which axis where it is one.
+    fn told(&self, by: &Carry, cx: &Cx) -> Option<String> {
+        let did = match self.op {
+            Operation::Move => "Moved",
+            Operation::Copy => "Copied",
+            _ => return None,
+        };
+        let by = cx.high.and_then(|_| solids::gone(cx, by))?;
+        let along = |n: f64| (n.abs() - by.length()).abs() < TOL.mm();
+        let ways = [(by.x, " along X"), (by.y, " along Y"), (by.z, if by.z > 0.0 { " up" } else { " down" })];
+        let way = ways.into_iter().find(|(n, _)| along(*n)).map_or("", |(_, way)| way);
+        let far = by.length();
+        let far = if far < 10_000.0 { length(far) } else { format!("{} mm", whole_mm(far)) };
+        Some(format!("{did} {far}{way}"))
     }
 
     /// Copy goes on from the same point until Enter; the others are done.
@@ -321,9 +344,25 @@ impl Transform {
         if self.op == Operation::Copy { Outcome::commit(edits) } else { Outcome::done(edits) }
     }
 
-    /// The outlines of the solids in the model: where they go, or where they stand while nothing says where to.
-    fn space(&self, by: Option<Carry>, cx: &Cx) -> Vec<Piece3> {
-        self.picked(cx.book).into_iter().flat_map(|p| solids::edges(cx, p, by.as_ref())).collect()
+    /// What it shows in the model: the solids where they go, or the edges of those that turn or change, and where they stand.
+    fn space(&self, by: Option<Carry>, cx: &Cx) -> InSpace {
+        let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
+        let (Some(by), parts) = (by, self.picked(cx.book)) else { return space };
+        let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
+        if matches!(self.op, Operation::Move | Operation::Copy) {
+            for by in solids::row(by.motion, by.rise, self.count.unwrap_or(1).min(SHOWN)) {
+                let Some(by) = solids::gone(cx, &by) else { continue };
+                let stand = parts.iter().flat_map(|p| solids::places(*p).map(|place| (p.0.id(), place.id)));
+                space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
+            }
+        } else {
+            space.edges = edges(Some(&by));
+        }
+        let solids = parts.iter().map(|p| solids::places(*p).count()).sum::<usize>();
+        if !space.copies && solids <= DASHED {
+            space.was = edges(None);
+        }
+        space
     }
 
     fn copies(&self) -> bool {
@@ -332,8 +371,7 @@ impl Transform {
 
     fn draft(&self, motion: Option<Motion>, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
-        // Of a long row the first ones say enough.
-        let count = self.count.unwrap_or(1).min(100);
+        let count = self.count.unwrap_or(1).min(SHOWN);
         let motions: Vec<Motion> =
             motion.into_iter().flat_map(|m| solids::row(m, 0.0, count)).map(|by| by.motion).collect();
         if !self.parts.is_empty() {
@@ -415,7 +453,8 @@ impl Steps for Transform {
         let mut space = self.space(motion.map(|motion| Carry { motion, rise }), cx);
         // From where it is held to where that goes.
         let ends = self.base.zip(self.low).zip(cx.high).map(|((base, low), high)| [(base, low), (at, high)]);
-        space.extend(ends.and_then(|ends| solids::line(cx, ends)));
+        space.run = ends.and_then(|ends| solids::line(cx, ends));
+        space.measured = matches!(self.op, Operation::Move | Operation::Copy);
         Outcome::draft(draft).in_space(space)
     }
 

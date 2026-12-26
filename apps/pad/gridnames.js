@@ -39,7 +39,7 @@ function within(p, w, box) {
 }
 
 /** A length as it is read: `8 200`, in mm, with a sign where it says which way. */
-const read = (mm, sign = '') => sign + String(Math.round(Math.abs(mm))).replace(/\B(?=(\d{3})+$)/g, '\u202f');
+export const read = (mm, sign = '') => sign + String(Math.round(Math.abs(mm))).replace(/\B(?=(\d{3})+$)/g, '\u202f');
 
 /** The words on a line that is moved: how far, and what goes along; the short ones where there is little room. */
 export function shifted({ by, along }, short = false) {

@@ -202,19 +202,72 @@ fn a_bar_with_both_ends_in_one_place_stands() {
 fn what_goes_shows_in_the_model_before_it_is_kept() {
     let mut r = posts();
     run(&mut r, "move");
-    assert!(r.pad.space().is_empty());
+    assert_eq!(r.pad.space(), None);
     take(&mut r, 2);
-    corner(&mut r, [5000.0, 0.0, 0.0]);
+    corner(&mut r, [2000.0, 0.0, 0.0]);
     sight(&mut r, [5000.0, 0.0, 500.0], true, false);
-    let high = |r: &Rig| {
-        let all = r.pad.space().iter().flat_map(|p| p.ends);
-        all.fold((f64::MAX, f64::MIN), |(low, high), p| (low.min(p.z), high.max(p.z)))
-    };
-    // The post from 500 to 1000 up, and the way there from the plan.
-    assert_eq!(high(&r), (0.0, 1000.0));
+    let space = r.pad.space().unwrap();
+    let went: Vec<_> = space.went.iter().map(|(_, place, by)| (place.0, by.map(|n| n.round() as i64))).collect();
+    assert_eq!(went, [(2, [3000, 0, 500])], "the post itself goes along");
+    assert!(space.edges.is_empty() && !space.copies);
+    let high = space.was.iter().flatten().fold((f64::MAX, f64::MIN), |(low, high), p| (low.min(p.z), high.max(p.z)));
+    assert_eq!(high, (0.0, 500.0), "its edges stay where it stands");
+    assert_eq!(space.run, Some([Point3::new(2000.0, 0.0, 0.0), Point3::new(5000.0, 0.0, 500.0)]));
+    let json = json::to_string(space);
+    assert!(json.contains(r#""run":[[2000.0,0.0,0.0],[5000.0,0.0,500.0]],"far":3041.38"#), "{json}");
     assert_eq!(stands(&r)[2], [2000, 0, 0], "nothing is kept yet");
     r.cmd(r#"{"do":"cancel"}"#);
-    assert!(r.pad.space().is_empty() || high(&r) == (0.0, 500.0), "{:?}", high(&r));
+    assert!(r.pad.space().is_none_or(|s| s.run.is_none()));
+}
+
+#[test]
+fn what_turns_shows_its_edges_and_a_copy_leaves_no_dashes() {
+    let mut r = posts();
+    run(&mut r, "rotate");
+    take(&mut r, 2);
+    corner(&mut r, [2000.0, 0.0, 0.0]);
+    sight(&mut r, [2000.0, 3000.0, 0.0], true, false);
+    let space = r.pad.space().unwrap();
+    assert!(space.went.is_empty() && !space.edges.is_empty());
+    assert_eq!(space.edges.len(), space.was.len());
+    assert!(!space.measured, "how far the pointer is says nothing of the turn");
+    let mut r = posts();
+    run(&mut r, "copy");
+    take(&mut r, 2);
+    corner(&mut r, [2000.0, 0.0, 0.0]);
+    sight(&mut r, [2000.0, 3000.0, 0.0], true, false);
+    let space = r.pad.space().unwrap();
+    assert_eq!((space.went.len(), space.was.len(), space.copies), (1, 0, true));
+}
+
+#[test]
+fn many_solids_go_without_dashes_where_they_stand() {
+    let mut r = posts();
+    let post = part(&r, "Post").id().0;
+    call(&mut r, "array", &format!(r#"{{"part":"{post}","columns":1,"rows":20,"spacing":[0,9000]}}"#));
+    assert_eq!(stands(&r).len(), 80);
+    r.cmd(&format!(r#"{{"do":"parts","parts":[{{"part":"{post}"}}],"more":false}}"#));
+    run(&mut r, "move");
+    corner(&mut r, [2000.0, 0.0, 0.0]);
+    sight(&mut r, [5000.0, 0.0, 0.0], true, false);
+    let space = r.pad.space().unwrap();
+    assert_eq!((space.went.len(), space.was.len()), (80, 0));
+}
+
+#[test]
+fn a_move_in_the_model_says_how_far_it_went_and_along_what() {
+    for (to, says) in [
+        ([3200.0, 0.0, 0.0], "Moved 1\u{2009}200 mm along X"),
+        ([2000.0, 0.0, 600.0], "Moved 600 mm up"),
+        ([2300.0, 400.0, 0.0], "Moved 500 mm"),
+    ] {
+        let mut r = posts();
+        run(&mut r, "move");
+        take(&mut r, 2);
+        corner(&mut r, [2000.0, 0.0, 0.0]);
+        corner(&mut r, to);
+        assert_eq!(notice(&mut r), says);
+    }
 }
 
 #[test]

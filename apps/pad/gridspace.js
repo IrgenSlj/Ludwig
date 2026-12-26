@@ -13,14 +13,12 @@ const NEAR = 1e-3;
 const CHOSEN = { ink: [0.176, 0.4, 0.8, 1], px: 2 };
 const POINTED = { ink: [0.118, 0.125, 0.149, 1], px: 1.75 };
 
-/** A point of the ground in clip space, by the 16 numbers `m` in columns. */
-const clip = (m, [x, y]) => [0, 1, 2, 3].map((i) => m[i] * x + m[i + 4] * y + m[i + 12]);
+/** A point of the model in clip space, by the 16 numbers `m` in columns; one of the ground has no height. */
+const clip = (m, [x, y, z = 0]) => [0, 1, 2, 3].map((i) => m[i] * x + m[i + 4] * y + m[i + 8] * z + m[i + 12]);
 
-/**
- * The part of a line of the ground that is seen in the box `[left, top, right, bottom]` of a view `w` by `h` px: its two ends on the
- * screen, the nearer first; null where none is.
- */
-export function seen(m, { from, to }, [left, top, right, bottom], [w, h]) {
+/** The part of the line `from` `to` that is seen in the box `[left, top, right, bottom]` of a view `w` by `h` px: its two ends, each
+ * `at` on the screen and how `deep`; null where none is. */
+export function crossed(m, from, to, [left, top, right, bottom], [w, h]) {
   const [a, b] = [clip(m, from), clip(m, to)];
   const [x0, x1, y0, y1] = [(2 * left) / w - 1, (2 * right) / w - 1, 1 - (2 * bottom) / h, 1 - (2 * top) / h];
   // Each side of the box, and the eye, as a sum that is less than none beyond it.
@@ -37,7 +35,13 @@ export function seen(m, { from, to }, [left, top, right, bottom], [w, h]) {
     const [x, y, z, k] = a.map((n, i) => n + (b[i] - n) * t);
     return { at: [((x / k + 1) * w) / 2, ((1 - y / k) * h) / 2], deep: z / k };
   };
-  const [one, two] = [at(low), at(high)];
+  return [at(low), at(high)];
+}
+
+/** The same of a line of the ground: its two ends on the screen, the nearer first. */
+export function seen(m, { from, to }, box, size) {
+  const [one, two] = crossed(m, from, to, box, size) ?? [];
+  if (!one) return null;
   // Seen from right above neither is nearer: the name is where the plan has it.
   return one.deep < two.deep - 1e-6 ? [one.at, two.at] : [two.at, one.at];
 }
@@ -150,29 +154,33 @@ export class GridSpace {
     return this.now.shift?.went ?? [];
   }
 
-  /** Draws the names of every view, after its solids. */
+  /** Draws the names of every view, after its solids, and the marks of the command in hand. */
   draw(views) {
     const { canvas, g, now } = this;
     const from = this.solids.canvas;
-    if (!now.ends.length && !this.names.size) return;
+    const { marks } = this.solids.sight;
+    if (!now.ends.length && !this.names.size && !marks.any && !this.marked) return;
+    this.marked = marks.any;
     if (canvas.width !== from.width || canvas.height !== from.height) [canvas.width, canvas.height] = [from.width, from.height];
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, canvas.width, canvas.height);
-    if (!now.ends.length) return this.names.clear();
+    if (!now.ends.length) this.names.clear();
+    if (!now.ends.length && !marks.any) return;
     const dpr = from.width / from.clientWidth;
     for (const v of views) {
       const m = v.looks && this.solids.brush.seen(v);
       if (!m) continue;
       const [x, y, w, h] = v.box;
-      if (!this.names.has(v.n)) this.names.set(v.n, Object.assign(new Standing(), { next: () => this.solids.again() }));
+      if (now.ends.length && !this.names.has(v.n)) this.names.set(v.n, Object.assign(new Standing(), { next: () => this.solids.again() }));
       const names = this.names.get(v.n);
-      Object.assign(names, now, { over: this.over, taken: now.taken.map((b) => [b[0] - x, b[1] - y, b[2] - x, b[3] - y]) });
+      if (names) Object.assign(names, now, { over: this.over, taken: now.taken.map((b) => [b[0] - x, b[1] - y, b[2] - x, b[3] - y]) });
       g.save();
       g.beginPath();
       g.rect(x * dpr, y * dpr, w * dpr, h * dpr);
       g.clip();
       g.setTransform(dpr, 0, 0, dpr, x * dpr, y * dpr);
-      names.stand(g, m, [w, h]);
+      names?.stand(g, m, [w, h]);
+      if (marks.any) marks.draw(g, m, [w, h]);
       g.restore();
     }
   }

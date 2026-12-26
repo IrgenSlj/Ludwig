@@ -105,7 +105,7 @@ use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{self, Catalogue, Entry};
 use crate::tool::talk::Talk;
-use crate::tool::{Act, Aim, Cx, Event, Ids, Outcome, Piece3, Status, Style, Tool};
+use crate::tool::{Act, Aim, Cx, Event, Ids, InSpace, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, Edit, Follower, History, Stamp};
@@ -256,7 +256,7 @@ pub struct Pad {
     /// Where the tool in hand takes its places from (`places.rs`).
     places: places::Places,
     /// What it shows in the model (`sight.rs`).
-    space: Vec<Piece3>,
+    space: Option<Box<InSpace>>,
     /// What the tools were last set to (`settings.rs`).
     settings: Vec<Kept>,
     /// Full screen, with the keys as they are; not kept for the next session.
@@ -383,7 +383,7 @@ impl Pad {
             waking: Vec::new(),
             gestures: Vec::new(),
             away: Vec::new(),
-            space: Vec::new(),
+            space: None,
             notice: None,
             barred: None,
             values_at: None,

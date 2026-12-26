@@ -161,7 +161,7 @@ export class Brush {
       gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 12);
       return pen;
     };
-    [this.drawn, this.loose, this.draft] = [pen(), pen(), pen()];
+    [this.drawn, this.loose] = [pen(), pen()];
     gl.bindVertexArray(null);
     // Faces lie a hair behind their edges, so an edge is never half hidden by its own face.
     gl.polygonOffset(1, 1);
@@ -263,13 +263,8 @@ export class Brush {
     if (this.drawn) this.drawn.ends = this.loose.ends = null;
   }
 
-  /** The tool in hand shows other lines in the model. */
-  drafted() {
-    if (this.draft) this.draft.ends = null;
-  }
-
   /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. */
-  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, figures, sight, grid }) {
+  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, aims, figures, sight, grid }) {
     const { gl, at } = this;
     const dpr = this.canvas.width / this.canvas.clientWidth;
     const { width, height } = this.canvas;
@@ -278,13 +273,17 @@ export class Brush {
     const lies = [left, height - bottom, right - left, bottom - top]; // from the bottom, as the graphics count
     const ink = ([lit, dark]) => (gl.uniform4fv(at.lit, lit), gl.uniform4fv(at.dark, dark));
     const placed = [...this.placed(rows, looks)];
-    const went = grid?.went() ?? [];
+    const went = [...(grid?.went() ?? []), ...sight.marks.went()];
     let clip = this.seen({ looks });
     if (went.length) {
-      for (const p of placed) {
-        p.went = went.find((s) => s.part === p.row.id && s.place === p.place);
-        p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0]));
+      const goes = Map.groupBy(went, (s) => `${s.part} ${s.place}`);
+      for (const p of [...placed]) {
+        for (const s of goes.get(`${p.row.id} ${p.place}`) ?? []) {
+          if (s.copy) placed.push({ ...p, went: s });
+          else p.went = s;
+        }
       }
+      for (const p of placed) p.look = roomy(moved(p.look, clip, p.went?.by ?? [0, 0, 0]));
       clip = roomy(clip);
     }
     gl.disable(gl.DEPTH_TEST);
@@ -327,7 +326,8 @@ export class Brush {
       gl.bindVertexArray(mesh.faces);
       const triangles = (from, to) => gl.drawElements(gl.TRIANGLES, to - from, gl.UNSIGNED_INT, from * 4);
       const lit = went || [...chosen, ...looked].some((s) => s.part === row.id && (s.place ?? place) === place);
-      const { from, to } = picked?.part === row.id && picked.place === place ? picked : { from: 0, to: lit ? mesh.indices : 0 };
+      // What a command has in hand is lit all over; else the face that is picked.
+      const { from, to } = !(lit && (went || aims)) && picked?.part === row.id && picked.place === place ? picked : { from: 0, to: lit ? mesh.indices : 0 };
       const [r, g, b, much] = look.subarray(TONE);
       ink([thin([r, g, b], much), thin([r * AWAY[0], g * AWAY[1], b * AWAY[2]], much)]);
       if (from) triangles(0, from);
@@ -359,10 +359,6 @@ export class Brush {
     this.laying(grid?.lines() ?? [], clip, dpr, lies);
     gl.disable(gl.BLEND);
     this.edges(placed, line * dpr, INK[0], lies);
-    // What the tool shows is seen through the solids.
-    gl.disable(gl.DEPTH_TEST);
-    this.lines(this.draft, () => sight.lines, clip);
-    gl.enable(gl.DEPTH_TEST);
     gl.useProgram(at.program);
     if (looks.length >= CROSS + MODEL + REST) {
       ink(INK);
@@ -374,7 +370,7 @@ export class Brush {
     }
   }
 
-  /** Lines in the model (`figures::bytes`): what is drawn on the views of the building, or what the tool shows. `read` gives them
+  /** Lines in the model (`figures::bytes`): what is drawn on the views of the building, or those that make no solid. `read` gives them
    * where they changed. */
   lines(drawn, read, clip) {
     const { gl } = this;
