@@ -57,6 +57,37 @@ fn a_part_is_named_given_a_role_and_properties_and_one_undo_takes_them_back() {
     assert_eq!(leaf(&r).1, before);
 }
 
+/// A model of thirty layers of ground took thirty rows to be given one colour.
+#[test]
+fn many_solids_are_described_in_one_row_by_id_or_by_the_name_they_share() {
+    let mut r = rig();
+    for _ in 0..2 {
+        call(&mut r, "extrude", r#"{"outline":"outline","depth":90,"holes":[],"name":"Leaf"}"#);
+    }
+    call(&mut r, "extrude", r#"{"outline":"outline","depth":90,"holes":[],"name":"Frame"}"#);
+    let said = call(&mut r, "describe", r##"{"parts":["Leaf"],"role":"door","layer":"Doors","colour":"#aa5522"}"##);
+    for part in ["each of the 3 is a door", "each of the 3 lies on Doors", "each of the 3 is #aa5522"] {
+        assert!(said.contains(part), "{said}");
+    }
+    let book = r.pad.book();
+    let doors = book.layer_named("Doors", None).expect("made once").id();
+    let all: Vec<_> = book.parts.iter().map(|p| (&*p.def.name, p.def.about.role, p.def.about.layer.clone())).collect();
+    let leaf = ("Leaf", Some(Role::Door), Some(doors));
+    assert_eq!(all, [leaf.clone(), leaf.clone(), leaf, ("Frame", None, None)]);
+    let ids: Vec<String> = book.parts.iter().skip(2).map(|p| p.meta.id.clone()).collect();
+
+    let one = propose(&mut r, "describe", r#"{"parts":["Leaf"],"place":0,"number":"1"}"#).unwrap_err();
+    assert!(one.contains("place"), "{one}");
+
+    // Those that are so already stay as they are; one of them alone is told by its name.
+    let said = call(&mut r, "describe", &format!(r#"{{"parts":["{}","{}"],"role":"door"}}"#, ids[0], ids[1]));
+    assert!(said.contains("each of the 2 is a door"), "{said}");
+    let again = format!(r#"{{"parts":["{}"],"role":"door"}}"#, ids[1]);
+    assert_eq!(propose(&mut r, "describe", &again), Err("the call makes nothing".into()));
+    let said = call(&mut r, "describe", r#"{"parts":["Frame"],"name":"Lining"}"#);
+    assert!(said.contains("calls Frame Lining"), "{said}");
+}
+
 #[test]
 fn what_says_nothing_is_refused() {
     let mut r = rig();
@@ -68,6 +99,14 @@ fn what_says_nothing_is_refused() {
         (r#""role":"chimney""#, "chimney"),
     ] {
         let said = propose(&mut r, "describe", &format!(r#"{{"part":"{id}",{more}}}"#)).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    }
+    for (args, why) in [
+        (r#"{"role":"door"}"#.to_owned(), "`part`"),
+        (format!(r#"{{"part":"{id}","parts":["{id}"],"role":"door"}}"#), "`part` or `parts`"),
+        (r#"{"parts":["Lid"],"role":"door"}"#.to_owned(), "no solid Lid"),
+    ] {
+        let said = propose(&mut r, "describe", &args).unwrap_err();
         assert!(said.contains(why), "{said}");
     }
 }

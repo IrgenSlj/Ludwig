@@ -30,6 +30,7 @@ pub(crate) const COMMAND: Command = Command::new(
     ),
     &[
         fields::PART,
+        fields::PARTS,
         fields::PLACE,
         fields::NAME,
         fields::NUMBER,
@@ -102,7 +103,8 @@ impl Asked {
             Ok((f.opt::<String>("name")?, own(f, "number")?, role, material, f.or("about", Vec::<Change>::new())?))
         };
         let (name, number, role, material, about) = read().map_err(|e: Error| e.to_string())?;
-        let read = || Ok((own(f, "layer")?, own(f, "on_level")?, given::<bool>(f, "loose")?, f.opt::<String>("colour")?));
+        let read =
+            || Ok((own(f, "layer")?, own(f, "on_level")?, given::<bool>(f, "loose")?, f.opt::<String>("colour")?));
         let (layer, level, loose, colour) = read().map_err(|e: Error| e.to_string())?;
         let colour = match colour {
             Some(text) if text == "medium" => Some(None),
@@ -123,18 +125,27 @@ impl Asked {
         Ok(Self { name, number, role, material, layer, level, loose, colour, about })
     }
 
-    /// Says it of `def`, which is `of`'s, or of one of its places alone; and what was said, for the person.
-    fn say(&self, def: &mut Definition, of: &Part, place: Option<PlaceId>) -> Result<Vec<String>, String> {
+    /// Says it of `def`, which is `of`'s, or of one of its places alone; and what was said, for the person. It is one of `among` that
+    /// the call names.
+    fn say(
+        &self,
+        def: &mut Definition,
+        of: &Part,
+        place: Option<PlaceId>,
+        among: usize,
+    ) -> Result<Vec<String>, String> {
         let mut said = Vec::new();
         if let Some(name) = &self.name {
             if place.is_some() {
                 return Err("a place is called as its part is: its own is a number".into());
             }
             def.name = name.trim().to_owned();
-            said.push(format!("calls {} {}", of.def.name, def.name));
+            let was = if among > 1 { each(among) } else { of.def.name.clone() };
+            said.push(format!("calls {was} {}", def.name));
         }
         let who = match place {
             Some(place) => format!("{}, place {},", def.name, place.0 + 1),
+            None if among > 1 => each(among),
             None => def.name.clone(),
         };
         let about = match place {
@@ -183,22 +194,38 @@ impl Asked {
     }
 }
 
+fn each(among: usize) -> String {
+    format!("each of the {among}")
+}
+
 /// `{"part": id}` with `"name"`, `"number"`, `"role"`, `"material"`, `"layer"`, `"on_level"`, `"loose"` and `"about": [{"name", "to"},
 /// ...]`, and `"colour"`, each left as it is when it is not given and taken away by null. With `"place"`, the number of one of its places,
-/// it is said of that one alone, and null has it as its part again.
+/// it is said of that one alone, and null has it as its part again. In place of `"part"`, `"parts"`: ids, or a name for all called so.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
-    let read = || Ok((f.req::<String>("part")?, f.opt::<u32>("place")?.map(PlaceId)));
-    let (id, place) = read().map_err(|e: Error| e.to_string())?;
-    let of = part(cx, &id)?;
+    let read = || Ok((f.opt::<String>("part")?, f.opt::<Vec<String>>("parts")?));
+    let of = match read().map_err(|e: Error| e.to_string())? {
+        (Some(_), Some(_)) => return Err("`part` or `parts`, not both".into()),
+        (Some(id), None) => vec![part(cx, &id)?],
+        (None, Some(names)) => crate::solids::named(cx, &names)?,
+        (None, None) => return Err("`part`: the id of the solid, or `parts` for several".into()),
+    };
+    let place = crate::solids::placed(&f, &of)?;
     let mut edits = Vec::new();
     let asked = Asked::read(&f, cx, &mut edits)?;
-    let mut def = of.def.clone();
-    let said = asked.say(&mut def, of, place)?;
-    if def == of.def {
+    let (made, among) = (edits.len(), of.len());
+    let mut said = Vec::new();
+    for of in of {
+        let mut def = of.def.clone();
+        let of_it = asked.say(&mut def, of, place, among)?;
+        if def != of.def {
+            said = of_it;
+            edits.push(Edit::SetPart { id: of.id(), def });
+        }
+    }
+    if edits.len() == made {
         return Ok(Vec::new());
     }
     cx.notes.extend(said);
-    edits.push(Edit::SetPart { id: of.id(), def });
     Ok(edits)
 }
