@@ -160,6 +160,7 @@ fn curves(item: &Item) -> Curves {
     let mut out = Curves::default();
     if !item.meta.deleted {
         out.item(item, &Vec::new(), Tol::RESOLUTION);
+        out.sort();
     }
     out
 }

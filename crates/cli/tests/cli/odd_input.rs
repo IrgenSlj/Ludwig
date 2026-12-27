@@ -25,8 +25,9 @@ use std::time::{Duration, Instant};
 /// Longer than any answer takes on a busy machine; a call without an end takes minutes. At 30 s a stair whose views took 26
 /// passed on a fast one (X24).
 const LIMIT: Duration = Duration::from_secs(15);
-/// Seeds that once found a fault, with the share and how many of its calls it takes to come to it: X24.
-const FOUND: [(u64, u64, usize); 1] = [(259, 4, 13_200)];
+/// Seeds that once found a fault, with the share and how many of its calls it takes to come to it: the views of a stair (X24), and a
+/// stretch of a path in thousands of pieces.
+const FOUND: [(u64, u64, usize); 2] = [(259, 4, 13_200), (259, 2, 56_100)];
 /// Calls on one book, before the next starts empty.
 const STEPS: usize = 160;
 /// The rows a book starts with, so that the others have something to work on.

@@ -46,7 +46,7 @@ fn name(key: &CurveRef) -> (&str, usize) {
 pub struct Curves {
     keys: Vec<CurveRef>,
     curves: Vec<Curve>,
-    /// The keys' indices in the order of their names, where many names are asked for ([`Curves::named`]).
+    /// The keys' indices in the order of their names, where many names are asked for ([`Curves::sort`]).
     sorted: Vec<usize>,
 }
 
@@ -112,10 +112,15 @@ impl Curves {
         let shift = from.shift();
         let asked = |item: &&Item| names.binary_search(&item.meta.id.as_str()).is_ok();
         from.sheet.live().filter(asked).for_each(|item| out.item(item, &shift, tol));
-        out.sorted = (0..out.keys.len()).collect();
-        let keys = &out.keys;
-        sort_by(&mut out.sorted, |&a, &b| name(&keys[a]).cmp(&name(&keys[b])));
+        out.sort();
         out
+    }
+
+    /// Has them by their names from now on, for finding many: one by one that is a walk through all of them for each.
+    pub(crate) fn sort(&mut self) {
+        self.sorted = (0..self.keys.len()).collect();
+        let keys = &self.keys;
+        sort_by(&mut self.sorted, |&a, &b| name(&keys[a]).cmp(&name(&keys[b])));
     }
 
     /// Where the curve a name names is kept.
