@@ -122,10 +122,14 @@ export function launch() {
       const mouse = (type, x, y, more) => send('Input.dispatchMouseEvent', { type, x, y, ...more }, sessionId);
       // A window that still comes down has no keys yet where they will be, so its end is waited for, as a person does.
       const down = "Promise.all([...document.querySelectorAll('.hang')].flatMap((e) => e.getAnimations()).map((a) => a.finished.catch(() => 0))).then(() => 0)";
+      // Keys at rest wake as the mouse comes near, so a press in the same instant can go to the paper under one (2026-12-27). No hand is so quick:
+      // the move is drawn first. A tab in the background draws nothing: 50 ms then.
+      const seen = 'new Promise((r) => (requestAnimationFrame(() => requestAnimationFrame(() => r(0))), setTimeout(r, 50, 0)))';
       const click = async (x, y, held = 0) => {
         const left = { button: 'left', clickCount: 1 };
         await run(down);
         await mouse('mouseMoved', x, y);
+        await run(seen);
         await mouse('mousePressed', x, y, { ...left, buttons: 1 });
         if (held) await new Promise((r) => setTimeout(r, held));
         await mouse('mouseReleased', x, y, left);

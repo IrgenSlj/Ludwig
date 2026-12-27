@@ -74,6 +74,11 @@ export class Rest {
       this.stay('file');
       OTHERS.forEach((g, i) => setTimeout(() => this.stay(g), OPEN_MS + i * NEXT_MS));
       setTimeout(() => document.body.classList.remove('opening'), OPEN_MS + OTHERS.length * NEXT_MS);
+      // The mouse may stand by a key already, from before the settings came: that one is there once all are laid out.
+      requestAnimationFrame(() => {
+        this.boxes = null;
+        if (this.at) for (const g of OTHERS) if (this.near(g, this.at)) this.stay(g);
+      });
     } else if (!was) {
       this.pause(); // every group counts from now
     }

@@ -105,6 +105,19 @@ try {
     await right();
     await until(tab, look, (s) => s === had, `${tool}: the next click sends them home`);
   }
+
+  // A mouse that rests by a key before the page knows its settings wakes it at once: until it moved again, a press there went to the paper.
+  const woken = await on(tab, async () => {
+    const { Rest } = await import('./rest.js');
+    const r = document.getElementById('line-key').getBoundingClientRect();
+    const rest = new Rest();
+    document.body.classList.add('rest-line', 'rest-modes');
+    dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 9, clientY: r.top + 9, pointerType: 'mouse' }));
+    rest.render(window.pad.pad.chrome().display);
+    await new Promise((ok) => setTimeout(ok, 200));
+    return [...document.body.classList].filter((c) => c.startsWith('rest-')).join();
+  });
+  check(woken === 'rest-modes', `the key by the mouse is there at once, and it alone: ${woken}`);
 } finally {
   await close();
 }
