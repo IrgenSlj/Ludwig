@@ -230,10 +230,12 @@ fn square(w: f64, h: f64, kind: Kind) -> Form {
 }
 
 /// A drafting machine's head: a 200 mm rule along +x and a 150 mm rule along +y, their true edges meeting at the
-/// zero, the bodies outside the square they make, and the protractor disc at the corner, which turns it.
+/// zero, the bodies outside the square they make, and the protractor disc at the corner, which turns it and leaves the
+/// zero free.
 fn head(long: f64, short: f64) -> Form {
     let hub = v(-WIDTH / 2.0, -WIDTH / 2.0);
-    let mut f = bare(Kind::Head, Sizing::Glass, (hub, 30.0), Point2::default());
+    let disc = 22.0; // the zero is 22.6 mm from the hub
+    let mut f = bare(Kind::Head, Sizing::Glass, (hub, disc), Point2::default());
     f.knob = Some((v(24.0, hub.y), KNOB));
     f.pieces.push(vec![rect(0.0, -WIDTH, long, 0.0)]);
     f.pieces.push(vec![rect(-WIDTH, 0.0, 0.0, short)]);
@@ -246,13 +248,13 @@ fn head(long: f64, short: f64) -> Form {
         line(v(0.0, short), v(-WIDTH, short)),
         line(v(-WIDTH, short), v(-WIDTH, 0.0)),
         line(v(-WIDTH, 0.0), v(0.0, 0.0)),
-        Edge::Arc { c: hub, r: 30.0, sector: None, inset: false },
+        Edge::Arc { c: hub, r: disc, sector: None, inset: false },
     ];
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(long - 24.0, 0.0), inward: -Dir2::Y, up: Dir2::Y });
     f.scales.push(Scale { a: v(0.0, 0.0), b: v(0.0, short - 24.0), inward: -Dir2::X, up: -Dir2::X });
-    f.metal.push(Metal { rings: vec![ring(hub, 30.0), ring(hub, 7.0)], colour: STEEL });
+    f.metal.push(Metal { rings: vec![ring(hub, disc), ring(hub, 7.0)], colour: STEEL });
     f.metal.push(Metal { rings: vec![ring(hub, 6.0)], colour: BRASS });
-    f.dials.push(Dial { c: hub, r: 28.0, from: 0, to: 345, step: 15 });
+    f.dials.push(Dial { c: hub, r: disc - 2.0, from: 0, to: 345, step: 15 });
     f
 }
 
