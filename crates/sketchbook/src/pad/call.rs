@@ -25,11 +25,14 @@ use ludwig_book::gone;
 use ludwig_book::inspect::Shape;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::Own;
-use ludwig_book::model::{Anchor, Body, Book, Definition, GroupId, Item, ItemId, PartId, Place, Rect, Sheet, SheetId};
+use ludwig_book::model::{
+    Anchor, Body, Book, Definition, GroupId, Item, ItemId, PartId, Place, Rect, Sheet, SheetId, SheetKind,
+};
 use ludwig_book::placed::is_block;
 use ludwig_book::reach::Reach;
 use ludwig_book::section::Bulk;
 use ludwig_book::solids;
+use ludwig_book::view::Viewport;
 use ludwig_book::wide::Wide;
 use ludwig_ops::modes::Mode;
 
@@ -58,6 +61,13 @@ pub enum ProposalRefusal {
     BookRefused,
     /// The person answered one that no longer waits for them.
     Gone,
+}
+
+/// The sheet in the window, how it is seen and in which mode: what a call on another sheet leaves and comes back to.
+pub(super) struct InSight {
+    pub(super) sheet: SheetId,
+    pub(super) view: Viewport,
+    pub(super) mode: Mode,
 }
 
 impl ProposalRefusal {
@@ -488,11 +498,30 @@ impl Pad {
     pub(super) fn propose_on(&mut self, steps: &Steps, sheet: &str) -> Result<(&Proposal, bool), PadError> {
         let on = self.live_sheet(sheet)?.id();
         let elsewhere = on != *self.theirs();
-        let open = std::mem::replace(&mut self.sheet, on);
+        let seen = self.standing_on();
+        self.stand_on(on, &seen);
         let done = self.propose_steps(steps).map(|p| elsewhere || p.matters || p.deletes);
-        self.sheet = open;
+        (self.sheet, self.view, self.mode) = (seen.sheet, seen.view, seen.mode);
         let asks = done?;
         Ok((self.proposal.as_ref().expect("the call just answered"), asks))
+    }
+
+    pub(super) fn standing_on(&self) -> InSight {
+        InSight { sheet: self.sheet.clone(), view: self.view, mode: self.mode }
+    }
+
+    /// Turns to `sheet` for a call. One that is not in sight is taken as it would open: its lines have the width of its own
+    /// scale, and only a drawing has layers.
+    pub(super) fn stand_on(&mut self, sheet: SheetId, seen: &InSight) {
+        (self.view, self.mode) = (seen.view, seen.mode);
+        if sheet != seen.sheet {
+            self.view = self.home_of(&sheet, seen.view.at);
+            let sketch = self.book.sheet(&sheet).is_some_and(|s| s.head.kind == SheetKind::Trace);
+            if sketch != (self.mode == Mode::Sketch) {
+                self.mode = if sketch { Mode::Sketch } else { Mode::Design };
+            }
+        }
+        self.sheet = sheet;
     }
 
     pub(super) fn next_proposal(&mut self) -> Result<String, PadError> {

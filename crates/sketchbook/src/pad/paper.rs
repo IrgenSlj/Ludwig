@@ -147,6 +147,27 @@ pub fn new_page(
     Ok(edits)
 }
 
+/// A new sketch by a call: tracing paper over the sheet of the call, in its units, as the hand lays one, but without an end: a
+/// program sees no window to fit it in.
+pub fn new_sketch(name: String, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let anchor = cx.active().ok_or("no sheet is open")?.head.anchor.clone();
+    let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
+    let cut = cut(id.clone(), &anchor, &Blank::for_kind(SheetKind::Trace), Cut::AtNought);
+    let above = over(cx.book, cx.sheet, &anchor);
+    let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind: SheetKind::Trace, anchor }, cut];
+    if above.is_some() {
+        edits.push(Edit::MoveSheet { sheet: id, above });
+    }
+    Ok(edits)
+}
+
+/// The sheet that a sketch over `on` lies directly on: it lies on what shows, so over a view of the model or a page of a set it
+/// goes under the next one above.
+fn over(book: &Book, on: &SheetId, anchor: &Anchor) -> Option<SheetId> {
+    let own = matches!(anchor, Anchor::View { .. }) || book.page_of(on).is_some();
+    book.shown(on).last().map(Sheet::id).filter(|_| own)
+}
+
 /// The plan of the modelling space, seen from above, 0,0,0 its origin.
 fn plan() -> Anchor {
     Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) }
@@ -274,10 +295,7 @@ impl Pad {
         {
             *rect = Some(self.sketch_size(holds));
         }
-        // A trace lies on what shows, so on a view of the model or a page of a set it goes under the next one above.
-        let last = self.book.shown(&self.sheet).last().map(Sheet::id);
-        let own = matches!(anchor, Anchor::View { .. }) || self.book.page_of(&self.sheet).is_some();
-        let over = last.filter(|_| kind == SheetKind::Trace && own);
+        let over = if kind == SheetKind::Trace { over(&self.book, &self.sheet, &anchor) } else { None };
         let mut edits = vec![Edit::AddSheet { id: id.clone(), name, kind, anchor }, cut];
         if over.is_some() {
             edits.push(Edit::MoveSheet { sheet: id.clone(), above: over });

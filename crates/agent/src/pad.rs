@@ -6,9 +6,10 @@ use crate::since::Told;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
-use ludwig_book::model::{Book, PartId, Sheet};
+use ludwig_book::model::{Book, PartId, Sheet, SheetKind};
 use ludwig_book::sift::Kept;
 use ludwig_book::solids;
+use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::pad::{Command, InShort, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
 use serde_json::{Value, json};
@@ -79,6 +80,10 @@ impl Document for PadDocument<'_> {
     fn open(&mut self, sheet: &str) -> Result<(), Refusal> {
         if self.pad.active_sheet().0 != sheet {
             self.pad.command(Command::Select { sheet: sheet.to_owned() }).map_err(|_| no_sheet(sheet))?;
+            // No person turns the mode here, and only a drawing has layers.
+            let kind = self.pad.book().sheet(self.pad.active_sheet()).map(|s| s.head.kind);
+            let mode = if kind == Some(SheetKind::Trace) { Mode::Sketch } else { Mode::Design };
+            self.pad.command(Command::Mode { mode: mode.id().to_owned() }).map_err(refusal)?;
         }
         Ok(())
     }

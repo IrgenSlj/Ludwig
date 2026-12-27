@@ -151,7 +151,7 @@ pub static NEW_FIGURE: C = C::new("new_figure", "New figure", F::Sheet, T::Make,
 pub static NEW_SHEET: C = C::new("new_sheet", "New sheet", F::Sheet, T::Make, L::Instant)
     .alias("NS")
     .needs(Needs::WRITE)
-    .words("page paper layout new start");
+    .words("page paper layout new start sketch trace tracing overlay");
 /// Makes a figure of a DXF file's model, at true size. By hand the file is opened as a book is, or dropped on the page.
 pub static IMPORT_DXF: C = C::new("import_dxf", "Import DXF", F::Sheet, T::Make, L::Instant)
     .alias("DXFIN")

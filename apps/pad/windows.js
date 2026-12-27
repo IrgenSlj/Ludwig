@@ -364,13 +364,13 @@ export class Windows {
     return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
   }
 
-  /** A clean picture of a view of 3D by its name, `w` by `h` px, as PNG in base64: as the person has it where it is in sight, else all of
-   * the solids from there; or of a drawing, all of it or its part `within`. Nothing of the window changes. */
+  /** A clean picture of a view of 3D by its name, `w` by `h` px, in base64: as the person has it where it is in sight, else all of the
+   * solids from there; or of a drawing, all of it or its part `within`. Nothing of the window changes. */
   async picture(name, [w, h], within) {
     const { sheets } = this.s;
     const to = named(name, sheets, () => this.keptNames()) ?? sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
     const sheet = to?.sheet ?? to?.id;
-    if (sheet) return (this.sitting = (this.sitting ?? Promise.resolve()).then(() => this.pictured(sheet, w, h, within)));
+    if (sheet) return (this.sitting = (this.sitting ?? Promise.resolve()).catch(() => {}).then(() => this.pictured(sheet, w, h, within)));
     if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a sheet, by its id or name, or of a view of 3D: ${[...PLACES, ...this.keptNames()].join(', ')}` } };
     if (within) return { refused: { code: 'bad_arguments', message: '`within` is a part of a sheet, and this picture is of a view of 3D' } };
     try {
@@ -403,7 +403,8 @@ export class Windows {
       sitter.again();
       sitter.frame();
     }
-    return { picture: sitter.canvas.toDataURL('image/png').split(',')[1] };
+    // The grain of the paper makes a PNG of it ten times as heavy.
+    return { picture: sitter.canvas.toDataURL('image/jpeg', 0.9).split(',')[1] };
   }
 
   /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */

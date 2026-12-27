@@ -94,7 +94,7 @@ pub use look::Look;
 pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
-pub use paper::{CUSTOM, ENDLESS, Restyle, new_page};
+pub use paper::{CUSTOM, ENDLESS, Restyle, new_page, new_sketch};
 pub use play::{Play, Played};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};

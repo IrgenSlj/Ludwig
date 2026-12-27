@@ -329,8 +329,10 @@ impl Server {
                 let picture = ludwig_agent::port::picture(&mut answer);
                 let read_by_programs = self.table.tools().iter().any(|t| t.name == name && t.output.is_some());
                 let mut out = if read_by_programs { answered(answer, version) } else { told(&answer) };
-                if let (Some(png), Some(content)) = (picture, out["content"].as_array_mut()) {
-                    content.push(json!({"type": "image", "data": png, "mimeType": "image/png"}));
+                if let (Some(picture), Some(content)) = (picture, out["content"].as_array_mut()) {
+                    // A view of 3D comes as PNG, a sheet with the grain of its paper as JPEG: the first bytes tell.
+                    let kind = if picture.starts_with("/9j/") { "image/jpeg" } else { "image/png" };
+                    content.push(json!({"type": "image", "data": picture, "mimeType": kind}));
                 }
                 Called::Answer(out)
             }

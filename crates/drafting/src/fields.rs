@@ -200,5 +200,9 @@ pub(crate) const TEXT: Field = (
 );
 pub(crate) const FORMAT: Field =
     ("format", r#"{"type":"string","description":"A paper size by name, such as A3, or endless."}"#);
+pub(crate) const SKETCH: Field = (
+    "sketch",
+    r#"{"type":"boolean","description":"Tracing paper over the sheet of the call instead of a page, to sketch on."}"#,
+);
 pub(crate) const LANDSCAPE: Field =
     ("landscape", r#"{"type":"boolean","description":"Lying or standing. Left out, as it is; a new sheet lies."}"#);

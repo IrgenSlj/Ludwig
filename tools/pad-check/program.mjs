@@ -121,6 +121,9 @@ try {
   const answer3d = await message('tools/call', { name: 'views', arguments: { picture: 'Top', size: [400, 300] } });
   const image = answer3d.content.find((c) => c.type === 'image');
   check(image?.mimeType === 'image/png' && atob(image.data).startsWith('\x89PNG') && !JSON.stringify(answer3d.structuredContent).includes('picture'), `program: the agent gets a picture of a view as a picture: ${JSON.stringify(answer3d).slice(0, 200)}`);
+  const flat = await message('tools/call', { name: 'views', arguments: { picture: survey, size: [400, 300], within: [0, 0, 3000, 2000] } });
+  const seen2d = flat.content.find((c) => c.type === 'image');
+  check(seen2d?.mimeType === 'image/jpeg' && atob(seen2d.data).startsWith('\xff\xd8'), `program: and of a drawing, part of it: ${JSON.stringify(flat).slice(0, 200)}`);
   check((await call('views', { show: ['Left'] })).refused?.code === 'no_view', 'program: a view there is none of is refused by name');
   await call('views', { show: [plan] });
   await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and one drawing again');

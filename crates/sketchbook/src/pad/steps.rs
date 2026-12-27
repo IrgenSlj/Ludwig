@@ -2,7 +2,7 @@
 //! yes and one undo, or none is. A later row names what an earlier one made: `"step:0"` is the first thing the first row made,
 //! `"step:0.2"` its third; `"sheet": "step:0"` draws on a figure made there.
 
-use super::call::{Ran, Request};
+use super::call::{InSight, Ran, Request};
 use super::{Look, Pad, PadError};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
@@ -133,10 +133,10 @@ impl Pad {
             return Ok(ran);
         }
         // Each row reads the book as the ones before left it: a copy, with what is derived from it.
-        let (book, sheet, cache) = (self.book.clone(), self.sheet.clone(), std::mem::take(&mut self.cache));
-        let ran = self.run_each(steps, &sheet);
+        let (book, seen, cache) = (self.book.clone(), self.standing_on(), std::mem::take(&mut self.cache));
+        let ran = self.run_each(steps, &seen);
         let left = std::mem::replace(&mut self.book, book);
-        (self.sheet, self.cache) = (sheet, cache);
+        (self.sheet, self.view, self.mode, self.cache) = (seen.sheet, seen.view, seen.mode, cache);
         let ran = ran?;
         let mut whole = self.book.clone();
         edit::commit(&mut whole, &mut History::default(), ran.edits.clone(), Stamp { nonce: 0, at_ms: 0 })
@@ -150,7 +150,8 @@ impl Pad {
         Ok(ran)
     }
 
-    fn run_each(&mut self, steps: &Steps, active: &SheetId) -> Result<Ran, PadError> {
+    fn run_each(&mut self, steps: &Steps, seen: &InSight) -> Result<Ran, PadError> {
+        let active = &seen.sheet;
         let mut all = Ran::default();
         let mut things: Vec<Vec<String>> = Vec::new();
         let first = &steps.first;
@@ -159,7 +160,7 @@ impl Pad {
         for (n, (id, args, layer, look, on)) in std::iter::once(first).chain(then).enumerate() {
             let fault = |why: String| PadError::Step(n, format!("step {n}, {id}: {why}"));
             let args = filled(args, &things).map_err(fault)?;
-            self.sheet = match on.as_deref() {
+            let sheet = match on.as_deref() {
                 None => active.clone(),
                 Some(on) => match named(on, &things).map_err(fault)? {
                     Some(made) => SheetId(made),
@@ -167,9 +168,10 @@ impl Pad {
                     None => return Err(fault("`sheet` names a figure of an earlier step, as step:0".into())),
                 },
             };
-            if self.book.sheet(&self.sheet).is_none() {
+            if self.book.sheet(&sheet).is_none() {
                 return Err(fault("`sheet` names no sheet".into()));
             }
+            self.stand_on(sheet, seen);
             let ran = self.run_step(layer.as_deref(), look.as_ref(), id, &args).map_err(|e| match e {
                 PadError::Call(why) => fault(why),
                 e => fault(e.to_string()),

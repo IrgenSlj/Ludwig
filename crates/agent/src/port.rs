@@ -146,7 +146,7 @@ pub trait Document {
     }
 
     /// Has the window that shows the drawing look as `asked`. Answers what is in sight, `{"shape", "show"}`, a `"note"` where
-    /// that is not what was asked, and a `"picture"` as PNG in base64 ([`picture`]).
+    /// that is not what was asked, and a `"picture"` as PNG or JPEG in base64 ([`picture`]).
     fn views(&mut self, _asked: &Views) -> Result<Value, Refusal> {
         Err(Refusal { code: "no_window", message: "no window shows this drawing".into(), step: None })
     }

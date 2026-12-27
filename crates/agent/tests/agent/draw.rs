@@ -5,6 +5,8 @@ use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::{CallError, Table};
 use ludwig_book::json::{self, Named};
 use ludwig_book::media;
+use ludwig_book::model::{Body, Book, SheetKind};
+use ludwig_book::nib::made_for;
 use ludwig_book::pen::Pen;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_sketchbook::pad::{Config, Pad};
@@ -219,6 +221,67 @@ fn a_step_dresses_its_new_marks_at_once() {
         r##"pencil 0.60 #16406b 1 "solid""##,
     ];
     assert_eq!(told, wanted, "the third has its layer's width and a colour of its own");
+}
+
+/// What a program draws on a drawing that is not open has the pen of that drawing's own scale, as if it had been opened first,
+/// not that of the page in sight (OC11b).
+#[test]
+fn a_drawing_that_is_not_open_has_its_own_pen() {
+    let (mut pad, mut t) = (pad(), table());
+    let mut doc = PadDocument::new(&mut pad);
+    call(&mut t, &mut doc, "inspect", &json!({"what": "items"}));
+    let wall = || json!({"refs": [[0, 0], [9000, 0]]});
+    let mut new = step(0, "new_figure", json!({"name": "House"}));
+    new["then"] = json!([{"row": "line", "args": wall(), "sheet": "step:0"}]);
+    let made = call(&mut t, &mut doc, "draw", &new);
+    let empty = call(&mut t, &mut doc, "draw", &step(1, "new_figure", json!({"name": "Shed"})));
+    let mut later = step(2, "line", wall());
+    later["sheet"] = empty["figures"][0]["id"].clone();
+    call(&mut t, &mut doc, "draw", &later);
+
+    let made_at = |book: &Book, sheet: &Value| -> Vec<f64> {
+        let sheet = book.sheets.iter().find(|s| *sheet == s.id().0).unwrap();
+        let lines =
+            sheet.live().filter_map(|i| if let Body::Path(p) = &i.body { Some(made_for(p.scale)) } else { None });
+        lines.collect()
+    };
+    assert_eq!(made_at(pad.book(), &made["figures"][0]["id"]), [50.0], "drawn in the call that makes the drawing");
+    assert_eq!(made_at(pad.book(), &empty["figures"][0]["id"]), [50.0], "and on an empty one, while the page is open");
+}
+
+/// A program lays a sketch over a drawing and draws on it in the same call (V312): its marks have a look and no layer, and
+/// those on a drawing have one, whichever of the two is in sight.
+#[test]
+fn a_program_lays_a_sketch() {
+    let (mut pad, mut t) = (pad(), table());
+    let mut doc = PadDocument::new(&mut pad);
+    call(&mut t, &mut doc, "inspect", &json!({"what": "items"}));
+    let across = || json!({"refs": [[0, 0], [50, 0]]});
+    let mut lay = step(0, "new_sheet", json!({"name": "Site study", "sketch": true}));
+    lay["then"] = json!([{"row": "line", "args": across(), "sheet": "step:0", "look": {"colour": "#b5651d"}}]);
+    let laid = call(&mut t, &mut doc, "draw", &lay);
+    let id = laid["figures"][0]["id"].clone();
+    let sketch = |book: &Book| book.sheets.iter().find(|s| id == s.id().0).unwrap().clone();
+    assert_eq!((sketch(doc.pad().book()).head.kind, sketch(doc.pad().book()).live().count()), (SheetKind::Trace, 1));
+
+    let mut on = step(1, "line", across());
+    on["sheet"] = id.clone();
+    on["layer"] = json!("Sea");
+    let (_, why) = refused(&mut t, &mut doc, "draw", &on);
+    assert!(why.contains("a sketch has no layers"), "{why}");
+    let sized = step(1, "new_sheet", json!({"name": "B", "sketch": true, "format": "A3"}));
+    let (_, why) = refused(&mut t, &mut doc, "draw", &sized);
+    assert!(why.contains("a sketch has no paper size"), "{why}");
+
+    // The person turns to the sketch, and a layer is still for the drawing.
+    pad.command(json::from_str(&format!(r#"{{"do":"select","sheet":{id}}}"#)).unwrap()).unwrap();
+    pad.command(json::from_str(r#"{"do":"mode","mode":"sketch"}"#).unwrap()).unwrap();
+    let mut doc = PadDocument::new(&mut pad);
+    call(&mut t, &mut doc, "inspect", &json!({"what": "sheets"}));
+    let mut drawn = step(1, "layer", json!({"layer": "Walls"}));
+    drawn["then"] = json!([{"row": "line", "args": across(), "layer": "Walls"}]);
+    call(&mut t, &mut doc, "draw", &drawn);
+    assert!(pad.book().sheets[0].live().all(|i| i.on.is_some()));
 }
 
 /// In a sketch, which has no layers, a look is how a program chooses its pens; it asks for a layer in vain.
