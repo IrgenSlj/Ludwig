@@ -152,5 +152,6 @@ export function read(setup) {
   const below = piece('below');
   const right = below === undefined ? piece('right') : undefined;
   const worked = parts[setup.worked] && flat(parts[setup.worked]) ? setup.worked : parts.findIndex(flat);
-  return { shape: setup.shape, x: share('x'), y: share('y'), below, right, parts: parts.map((p) => ({ ...p })), worked, own: setup.own };
+  const over = Number.isInteger(setup.over?.at) ? setup.over : undefined;
+  return { shape: setup.shape, x: share('x'), y: share('y'), below, right, parts: parts.map((p) => ({ ...p })), worked, own: setup.own, over };
 }

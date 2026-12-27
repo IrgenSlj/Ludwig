@@ -120,6 +120,31 @@ try {
   await on(tab, press);
   await until(tab, stands, (s) => /Sketch 3\* sketch$/.test(s), 'over3d: its key lays another one over the model');
 
+  // Of two views side by side a sketch takes the whole window, and both are back when it is left, by either key and after a reload.
+  const parts = () => {
+    const { windows } = window.pad;
+    return windows.parts.map((p) => windows.name(p) + (p === windows.worked ? '*' : '')).join(' | ');
+  };
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await until(tab, stands, (s) => s.includes('Room*'), 'over3d: the drawing is in hand again');
+  await on(tab, () => window.pad.windows.shape('beside'));
+  await until(tab, parts, (p) => p === 'Room* | Perspective', 'over3d: the drawing and 3D side by side');
+  for (const [mode, back, again] of [['3d', 'Room | Perspective'], ['design', 'Room* | Perspective'], ['design', 'Room* | Perspective', true]]) {
+    await on(tab, send, { do: 'mode', mode: '3d' });
+    await until(tab, parts, (p) => p === 'Room | Perspective', 'over3d: 3D is in hand beside the drawing');
+    await until(tab, steady, Boolean, 'over3d: and its solids stand');
+    await on(tab, send, { do: 'mode', mode: 'sketch' });
+    await until(tab, parts, (p) => /^Sketch \d\*$/.test(p), 'over3d: a sketch over it takes the whole window');
+    if (again) {
+      await wait(400);
+      await tab.open(url());
+      await ready(tab);
+      await until(tab, parts, (p) => /^Sketch \d\*$/.test(p), 'over3d: and has it after a reload');
+    }
+    await on(tab, send, { do: 'mode', mode });
+    await until(tab, parts, (p) => p === back, `over3d: both views are back in ${mode}${again ? ', after a reload too' : ''}`);
+  }
+
   // On a phone the name of the sheet lies clear of the switch.
   await tab.size(390, 844);
   const clear = () => {

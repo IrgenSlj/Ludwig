@@ -133,6 +133,7 @@ export class Windows {
     if (this.wanted && this.wanted.by !== s.ai.tab) this.wanted = null; // whoever asked is gone
     if (this.wanted && !s.ai.views) return this.take(); // the person goes along again
     const { worked, solid } = this;
+    if (this.now.over && !s.modes.some((m) => m.on && m.id === 'sketch') && this.uncovers()) return;
     if (solid === Boolean(worked)) {
       if (!solid && s.modes.some((m) => m.on && m.id === 'sketch') && this.sketch()) return;
       // The switch was pressed. Where a view of that mode is in sight it is the one in hand now, and the others stay.
@@ -165,10 +166,26 @@ export class Windows {
     if (!eye || !solids.x || !solids.gl || !solids.rows.some((r) => r.places?.length)) return false;
     if (!anew && on.sheets.find((sh) => sh.id === on.sheet)?.under) return false;
     solids.trips.stop(eye);
+    const { parts, over = parts.length > 1 ? { at: parts.findIndex(flat), sheet: parts.find(flat)?.sheet } : undefined } = this.now;
     if (!this.send({ do: 'sketch_view', ...solids.from(eye), anew })) return false;
     this.turned = true;
     this.s = this.pad.chrome();
-    this.whole(Object.assign(this.drawn ?? {}, { sheet: this.s.sheet }));
+    this.whole(Object.assign(this.drawn ?? {}, { sheet: this.s.sheet }), over);
+    return true;
+  }
+
+  /** The sketch is left that took the place of several views: they are back, the drawing among them with the sheet it had, and it
+   * is worked on unless 3D is. Whether they are: a drawing was not among them, and one is to be worked on. */
+  uncovers() {
+    const { last, solid } = this;
+    const { at, sheet } = this.now.over;
+    delete this.now.over;
+    const drawing = last?.parts[at];
+    if (!last || (!drawing && !solid)) return false;
+    if (drawing) drawing.sheet = solid ? sheet : this.s.sheet;
+    last.worked = solid ? -1 : at;
+    this.tidy();
+    this.set(last);
     return true;
   }
 
@@ -268,10 +285,10 @@ export class Windows {
   }
 
   /** Gives a part the whole window; the live one takes the whole screen, for something is always worked in. */
-  whole(part) {
+  whole(part, over) {
     if (part.live) return this.live.full();
     if (this.now.parts.length > 1) this.last = this.now;
-    this.set({ shape: 'one', parts: [part], worked: flat(part) ? 0 : -1 });
+    this.set({ shape: 'one', parts: [part], worked: flat(part) ? 0 : -1, over });
   }
 
   /** A double tap on a part's key: the whole window, or again the set-up before; without one, two side by side. */
@@ -426,6 +443,7 @@ export class Windows {
   show(part, to) {
     const i = this.now.parts.indexOf(part);
     delete this.now.own; // it is that set-up no more
+    delete this.now.over; // nor do the views before a sketch come back by themselves
     if (part.live) this.live.stop();
     if (inSpace(part) && to.sheet === undefined && !to.live) {
       this.solids.go(part, to.kept ?? to.place);

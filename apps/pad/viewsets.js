@@ -56,7 +56,7 @@ export class ViewSets {
     const { windows } = this;
     let n = 1;
     while (windows.own.some((o) => o.name === `Set-up ${n}`)) n++;
-    this.made = { name: `Set-up ${n}`, setup: { ...plain(windows.now), own: undefined } };
+    this.made = { name: `Set-up ${n}`, setup: { ...plain(windows.now), own: undefined, over: undefined } };
     windows.own.push(this.made);
     windows.use(this.made);
     this.popup.fill();
