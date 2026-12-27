@@ -65,8 +65,9 @@ body.solid #values{display:none}
 .free-edge.on{transform:none}
 /* The line about the parts and the words about the one that is picked (facts.js), at the foot of the 3D view: on the pill's own
    ground, under the windows, and over the line of one that would cover them. */
-#solid-facts{--view:max(var(--left,0px),var(--free-edge));position:fixed;left:calc(var(--view) + 16px);bottom:max(calc(var(--below,0px) + 26px),var(--lift,0px));max-width:calc(100vw - var(--view) - var(--right,0px) - 32px);
+#solid-facts{--view:max(var(--left,0px),var(--free-edge));position:fixed;--from:calc(var(--view) + 16px);left:var(--from);bottom:max(calc(var(--below,0px) + 26px),var(--lift,0px));max-width:calc(100vw - var(--from) - var(--right,0px) - 16px);
   font-size:13px;line-height:18px;color:var(--pad-ink);background:var(--pill-ground);border:1px solid var(--pill-line);pointer-events:none;transition:opacity .18s ease-out,visibility .18s}
+#solid-facts.card{--from:max(calc(var(--view) + 16px),var(--beside,0px))}
 #solid-facts.gone{opacity:0;visibility:hidden;transition:opacity .7s ease-in,visibility .7s}
 #solid-facts.line{border-radius:var(--radius-pill);pointer-events:auto}
 #solid-facts.line :is(span,button){display:block;min-height:var(--pill-row);padding:4px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

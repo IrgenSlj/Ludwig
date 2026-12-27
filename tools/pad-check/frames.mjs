@@ -172,6 +172,13 @@ try {
   const id = await on(tab, () => window.pad.solids.rows[0].id);
   await on(tab, (part) => window.pad.send({ do: 'part', part, place: 0 }), id);
   await until(tab, facts, (t) => t.startsWith('card: Wall'), 'frames: the words about a part that is picked come in its place');
+  const covered = () => {
+    const [words, list] = ['solid-facts', 'layers'].map((id) => document.getElementById(id).getBoundingClientRect());
+    return `${list.width > 0}: ${words.left < list.right && words.right > list.left && words.top < list.bottom && words.bottom > list.top}`;
+  };
+  if (!(await on(tab, () => document.getElementById('layers').classList.contains('on')))) await press('#layers-key');
+  await until(tab, covered, (c) => c === 'true: false', 'frames: beside the list, not under it');
+  await press('#layers-key');
   await press('#props-key');
   await are(false, false, 'open', 'the properties stand open alone');
 

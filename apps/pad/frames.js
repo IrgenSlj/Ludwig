@@ -158,6 +158,9 @@ export class Frames {
     const top = Math.max(0, ...low.map((w) => parseFloat(w.el.style.bottom) + parseFloat(w.el.style.height)));
     const from = phone ? 0 : innerWidth - edge - Math.max(0, ...right.map((w) => parseFloat(w.el.style.width)));
     for (const el of document.querySelectorAll('#bar, #solid-facts, #confirm')) el.style.setProperty('--lift', top && el.getBoundingClientRect().right > from ? `${top + 12}px` : '0px');
+    // The words about a solid are higher than the room under the windows at the left, so they stand beside those.
+    const till = phone ? 0 : Math.max(0, ...left.map((w) => parseFloat(w.el.style.left) + parseFloat(w.el.style.width) + m.gap));
+    document.getElementById('solid-facts')?.style.setProperty('--beside', `${till}px`);
     document.body.classList.toggle('has-window', shown.length > 0);
   }
 
