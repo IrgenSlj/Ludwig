@@ -15,6 +15,8 @@ What a look finds is in its ledger row; all of these are on the test site unless
 says so, they stay as they are. The newest first; what newer work replaced is merged into it.
 
 **Newest**, each with what it replaced
+- **Showing** (CAM1, CAM5 a, LOOK1): the view glides to a direction, and Go round, in the view key's menu: the pace. Export, Image of a 3D view: size and
+  ground. Colour in Properties for a solid: does White show it too, and should a page paint faces?
 - **Windows** (DS1 to DS5, G6, G7, V222, V234, V235): Properties, Choose by, the grid and the layers. Still untried: posts on every crossing, a line that leads
   its posts, the layers by `LI`, a line of the grid dragged on the drawing and in 3D, Match from inside Properties.
 - **Move and Copy in 3D** (DS11, OC18, OC19, V215 to V219): click the posts, Enter, a corner to hold them by, then where that goes. The marks say what is
