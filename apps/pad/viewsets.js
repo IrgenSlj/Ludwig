@@ -3,7 +3,7 @@
 
 import { h, esc } from './dom.js';
 import { Popup, actions, choose, field, keys, note } from './popup.js';
-import { PLACES, SHAPES, boxes, drawings, flat, plain, shaped } from './setup.js';
+import { PLACES, SHAPES, boxes, drawings, flat, plain, shaped, titled } from './setup.js';
 
 /** The picture of the set-up being made, px. */
 const [WIDE, HIGH] = [268, 178];
@@ -102,7 +102,7 @@ export class ViewSets {
   pick(part, i, set) {
     const { sheets, sheet } = this.windows.s;
     const listed = drawings(sheets);
-    const drawn = sheets.filter((sh) => listed.includes(sh) || sh.id === part.sheet || sh.id === sheet).map((sh) => [{ sheet: sh.id }, sh.name]);
+    const drawn = sheets.filter((sh) => listed.includes(sh) || sh.id === part.sheet || sh.id === sheet).map((sh) => [{ sheet: sh.id }, titled(sh)]);
     const solid = PLACES.map((name, place) => [{ place }, `3D: ${name}`]);
     const kept = this.kept.map((name) => [{ kept: name }, `3D: ${name}`]);
     // One part at most is live, and never the only one.

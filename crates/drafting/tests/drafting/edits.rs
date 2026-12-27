@@ -38,6 +38,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("RenameSheet", Drawings("do: 'rename_sheet'"), "title_block"),
     ("SetHome", Run("set_home"), "none: it is how a person's screen stands, and a program has no screen"),
     ("DeleteSheet", Sheet("do: 'delete_sheet'"), "sheet"),
+    ("KeepOutlines", Sheet("do: 'delete_sheet'"), "sheet"),
     ("SheetState", Drawings("do: 'sheet_state'"), "sheet"),
     ("MoveSheet", Drawings("do: 'move_sheet'"), "sheet"),
     ("TurnSheet", Sheet("do: 'look'"), "none: paper and trace are the pad's, which no program draws in"),

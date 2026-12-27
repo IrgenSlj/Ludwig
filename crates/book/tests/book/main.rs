@@ -47,6 +47,7 @@ mod paths;
 mod pointed;
 mod prints;
 mod properties;
+mod put_away;
 mod reach;
 mod screen;
 mod section;

@@ -93,6 +93,14 @@ impl Writer<'_> {
         Ok(self.head(self.live_head(sheet)?, |h| h.meta.deleted = true))
     }
 
+    pub fn keep_outlines(&self, sheet: &SheetId) -> Changed {
+        let was = live_sheet(self.book, sheet)?;
+        let anchor = placed::outlines_anchor(was);
+        let anchor = anchor.ok_or(EditError::Invalid("only a sheet on a plane holds the outlines of solids"))?;
+        let blank = self.blank(sheet, was.head.name.clone(), anchor);
+        Ok(self.head(&was.head, |h| *h = SheetHead { meta: h.meta.clone(), ..blank }))
+    }
+
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {
         if !(MIN_OPACITY..=1.0).contains(&opacity) {
             return Err(EditError::Invalid("a sheet's opacity must lie within 0..=1"));

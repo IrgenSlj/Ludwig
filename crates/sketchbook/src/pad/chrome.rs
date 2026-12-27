@@ -24,7 +24,7 @@ use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sti
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
-use ludwig_book::placed::{Seen, is_block, is_figure, seen_as};
+use ludwig_book::placed::{Seen, is_block, is_figure, is_outlines, listed, seen_as};
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::section::Shows;
 use ludwig_book::title::{self, Title};
@@ -89,6 +89,8 @@ pub struct SheetView {
     pub shows: Option<Shows>,
     /// Whether that drawing is a block, made to be placed as copies.
     pub block: bool,
+    /// Whether it is no drawing, but holds the outlines of solids.
+    pub outlines: bool,
     pub hidden: bool,
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
@@ -152,6 +154,7 @@ impl SheetView {
             seen: seen_as(sheet),
             shows: h.shows,
             block: is_block(sheet),
+            outlines: is_outlines(sheet),
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
@@ -374,6 +377,7 @@ impl ToJson for SheetView {
             .field_if(self.seen.is_some(), "seen", &self.seen)
             .field_if(self.shows.is_some(), "shows", &self.shows.map(Switches))
             .field_if(self.block, "block", &self.block)
+            .field_if(self.outlines, "outlines", &self.outlines)
             .field_if(self.family.is_some(), "family", &self.family);
     }
 }
@@ -636,8 +640,9 @@ impl Pad {
     pub fn chrome(&self) -> Chrome {
         let current = self.current();
         let keys = self.keys();
-        let sheets =
-            self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| SheetView::of(&self.book, s)).collect();
+        // A sheet of outlines is none of the drawings; one that is open is told, so that it is known what is worked on.
+        let told = |s: &&Sheet| listed(s) || !s.head.meta.deleted && s.id() == self.sheet;
+        let sheets = self.book.sheets.iter().filter(told).map(|s| SheetView::of(&self.book, s)).collect();
         let style = self.shown();
         let (ink, ink_shown) = self.inks(&style);
         Chrome {

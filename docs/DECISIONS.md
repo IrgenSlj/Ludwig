@@ -70,6 +70,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Views of the building: [decisions/views.md](decisions/views.md)
 
+- A drawing shows the model, and a solid's outline is the model's own (V271, ON1, 2026-12-27)
 - A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 - Views lay themselves out on a page (V161, G1, 2026-12-24)
 - A placed view says its name and its scale (V160, G1, 2026-12-24)
@@ -79,6 +80,8 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A floor plan is cut from the solids (X12, V145, 2026-12-24)
 - An elevation is seen from a line of the plan (K4, V137, 2026-12-23)
 - A section is a figure the engine fills (S1b, 2026-12-22)
+- A view on its way is worked out in the engine (CAM1, 2026-12-27)
+- A picture of a view is painted aside, by the painter of the window (CAM5 a, 2026-12-27)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 

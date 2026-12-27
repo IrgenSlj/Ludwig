@@ -108,6 +108,29 @@ try {
   await until(tab, names, (n) => n.length > 1 && !n.includes('Drawn on it'), 'house: as it came');
   check((await on(tab, parts)) >= 88, 'house: with its parts');
 
+  // Its lists hold the drawings one looks at. Two presses on a solid open the outline it is made from, which is no drawing
+  // and says so; the next drawing that is opened takes it out of the lists again (ON1).
+  const told = () => {
+    const s = window.pad.pad.chrome();
+    const at = s.sheets.find((sh) => sh.id === s.sheet);
+    return { mode: s.prefs.mode, sheets: s.sheets.length, outlines: Boolean(at?.outlines), chosen: s.status.selected, key: document.querySelector('.view-key').textContent, name: at?.name };
+  };
+  await until(tab, facts, (f) => /^88 parts · all passed/.test(f), 'house: as it came it is checked too');
+  const first = await on(tab, told);
+  check(first.mode === '3d' && first.sheets === 7 && !first.outlines, `house: six drawings and their page: ${JSON.stringify(first)}`);
+  for (const clickCount of [1, 2]) {
+    await tab.mouse('mousePressed', 600, 420, { button: 'left', buttons: 1, clickCount });
+    await tab.mouse('mouseReleased', 600, 420, { button: 'left', clickCount });
+  }
+  const opened = await until(tab, told, (t) => t.mode === 'design' && t.outlines && t.chosen === 1, 'house: two presses on a solid open its outline');
+  check(opened?.key === `Outlines · ${opened?.name}` && opened.sheets === 8, `house: which says what it is: ${JSON.stringify(opened)}`);
+  if (process.env.OUTLINE) (await import('node:fs')).writeFileSync(process.env.OUTLINE, Buffer.from(await tab.shot(), 'base64'));
+  await on(tab, () => {
+    const s = window.pad.pad.chrome();
+    window.pad.send({ do: 'select', sheet: s.sheets.find((sh) => sh.name === 'Floor plan').id });
+  });
+  await until(tab, told, (t) => t.sheets === 7 && t.key === 'Floor plan', 'house: and it leaves the lists with the next drawing');
+
   await own.open(url());
   await ready(own);
   await until(own, names, (n) => n.includes('Mine'), 'house: the own drawing is as it was');

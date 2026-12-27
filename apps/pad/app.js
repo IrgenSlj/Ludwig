@@ -248,7 +248,7 @@ async function main() {
 
   solids = new Solids(document, {
     send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
-    pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), framed: () => send({ do: 'cancel' }),
+    pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), open: (part) => windows.open(part), framed: () => send({ do: 'cancel' }),
   });
   const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
   solids.sight.confirms = (place) => chrome.confirm.has({ place });

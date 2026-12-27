@@ -8,6 +8,7 @@ use super::{Command, Effects, Pad, PadError, Request, Steps};
 use ludwig_book::edit::{self, Edit, History};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Anchor, Book, SheetId, SheetKind};
+use ludwig_book::placed::listed;
 
 /// `{"project": "Steel house", "chapters": [{"title": "The steel", "steps": [{"id": "circle", "args": {...}, "sheet": "Column"}]}]}`. A step names
 /// what an earlier one made as in a call of several rows, `"step:12.1"`, counted from the first step of all; `"sheet"` is
@@ -116,7 +117,7 @@ impl Pad {
         let of = play.steps();
         let Some((chapter, Chapter { title, .. }, step)) = play.now() else { return Ok(None) };
         if let Some(name) = &step.sheet {
-            let sheet = self.book.sheets.iter().find(|s| !s.head.meta.deleted && s.head.name == *name);
+            let sheet = self.book.sheets.iter().find(|s| listed(s) && s.head.name == *name);
             let sheet = sheet.ok_or_else(|| PadError::NoSheet(name.clone()))?.id();
             if sheet != self.sheet {
                 self.command(Command::Select { sheet: sheet.0 })?;

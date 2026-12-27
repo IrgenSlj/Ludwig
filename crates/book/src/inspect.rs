@@ -10,6 +10,7 @@ use crate::json::{self, Obj, Out, ToJson};
 use crate::layer::Layer;
 use crate::level::{Level, LevelDef};
 use crate::model::{Anchor, Body, Book, Fill, Hatch, Item, Meta, Part, Place, PlaceId, Sheet, View};
+use crate::placed;
 use crate::prints::Print;
 use crate::sift::{self, Kept, Sifted, Thing};
 use crate::solids;
@@ -208,6 +209,7 @@ impl ToJson for SheetRow<'_> {
             .field("id", &s.meta.id)
             .field("name", &s.name)
             .field("anchor", &s.anchor)
+            .field_if(placed::is_outlines(self.0), "outlines", &true)
             .field_if(paper.is_some(), "paper", &paper)
             .field("hidden", &s.hidden)
             .field("locked", &s.locked)

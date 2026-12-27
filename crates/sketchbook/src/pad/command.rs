@@ -259,6 +259,10 @@ pub enum Command {
     DeleteLayer {
         layers: Vec<String>,
     },
+    /// Open a solid: the outline it is made from is chosen, on the plane it lies on.
+    Outline {
+        part: String,
+    },
     /// Choose all that lies on these layers, in what is worked on.
     ChooseOn {
         layers: Vec<String>,
@@ -533,6 +537,7 @@ impl Pad {
             | Command::NewLayer { .. }
             | Command::SetLayer { .. }
             | Command::DeleteLayer { .. }
+            | Command::Outline { .. }
             | Command::ChooseOn { .. }
             | Command::LeaveOut { .. }
             | Command::LayerAlone { .. }
@@ -695,6 +700,7 @@ impl Pad {
             Command::NewLayer { name } => self.new_layer(name)?,
             Command::SetLayer { layers, change } => self.set_layers(&layers, &change)?,
             Command::DeleteLayer { layers } => self.delete_layers(&layers)?,
+            Command::Outline { part } => self.open_outline(part)?,
             Command::ChooseOn { layers } => self.choose_on(&layers)?,
             Command::LeaveOut { layers, out } => self.leave_out(&layers, out)?,
             Command::LayerAlone { layer } => self.layer_alone(&layer)?,
@@ -724,7 +730,7 @@ impl Pad {
         if !(crate::tool::catalogue::LUDWIG && back && self.tool.stays()) {
             self.put_down();
         }
-        let stamp = self.stamp();
+        let (stamp, drawing) = (self.stamp(), self.on_a_drawing());
         let done = if back {
             edit::undo(&mut self.book, &mut self.history, stamp)
         } else {
@@ -734,7 +740,7 @@ impl Pad {
             self.cut_again(stamp);
             self.book_changed();
             self.scene.sync(&self.book, &self.sheet, &mut self.cache);
-            self.work_on(self.sheet.clone());
+            self.stay(drawing);
         }
         self.changed.chrome = true;
     }

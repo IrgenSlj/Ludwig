@@ -9,10 +9,11 @@ use super::gather::Solid;
 use super::life::Instant;
 use crate::tool::catalogue::LUDWIG;
 use ludwig_book::json::{Out, ToJson};
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{Item, ItemId, PartId};
 use ludwig_book::paint::{Geom, Part, SELECT};
 use ludwig_book::sift::{self, Kept, Sifted, Thing};
 use ludwig_ops::REST;
+use ludwig_ops::modes::Mode;
 use ludwig_ops::table::ludwig as l;
 
 pub(super) static CHOOSE: &[Instant] = if LUDWIG { &[(&l::CHOOSE, Some(|p, _| p.show_choose()))] } else { &[] };
@@ -189,6 +190,31 @@ impl Pad {
             self.refuse("Nothing that can be chosen lies there on this drawing".into());
         }
         self.gets(gives)
+    }
+
+    /// Opens a solid (ON1): from 3D it goes to 2D, to the sheet its outline lies on, with that outline chosen. A sheet that holds
+    /// only outlines comes with all of it in sight.
+    pub(super) fn open_outline(&mut self, part: String) -> Result<(), PadError> {
+        let id = PartId(part);
+        let part = self.book.part(&id).filter(|p| !p.meta.deleted);
+        let def = &part.ok_or(PadError::Invalid("no solid of the project has this id"))?.def;
+        let (of, outline) = (def.of.clone(), def.outline.clone());
+        self.live_sheet(&of.0)?;
+        self.put_down();
+        if !self.profile().on_drawing() {
+            self.set_mode(Mode::Design.id())?;
+        }
+        self.turn_to(of);
+        if !self.on_a_drawing() {
+            self.open_view();
+            self.changed.view = true;
+        }
+        let locked = |i: &Item| self.book.layer_of(i).is_some_and(|l| l.def.locked);
+        if self.book.sheet(&self.sheet).and_then(|s| s.item(&outline)).is_none_or(locked) {
+            self.refuse("Its outline lies on a locked layer".into());
+            return Ok(());
+        }
+        self.gets(Held { items: vec![outline], solids: Vec::new() })
     }
 
     /// What a hand can take of these layers, in what is worked on.

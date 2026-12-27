@@ -14,7 +14,7 @@ import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
-import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened } from './setup.js';
+import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
 const STORE = 'ludwig.window/1';
@@ -100,7 +100,7 @@ export class Windows {
 
   /** What a part shows, by its name. */
   name(part) {
-    if (flat(part)) return this.s.sheets.find((sh) => sh.id === part.sheet)?.name ?? '';
+    if (flat(part)) return titled(this.s.sheets.find((sh) => sh.id === part.sheet));
     return part.live ? 'Live' : part.kept ?? `${PLACES[part.place]}${part.turned ? ', turned' : ''}`;
   }
 
@@ -429,6 +429,13 @@ export class Windows {
       this.s = { ...this.s, sheet: part.sheet };
     }
     this.set(this.now);
+  }
+
+  /** A solid is opened where its outline lies: in a part that shows a drawing, or else in all of the window. */
+  open(part) {
+    const at = this.now.parts.findIndex(flat);
+    if (at >= 0 && !this.worked) this.work(at);
+    this.send({ do: 'outline', part });
   }
 
   /** The mode a drawing comes back in from 3D: the last 2D one, while it is there. */

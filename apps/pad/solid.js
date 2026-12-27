@@ -41,14 +41,15 @@ export class Solids {
    * `parts()` gives the book's parts as the module takes them, `figures(all)` the lines that make no solid, or all that is drawn on its views; `say(text)` tells the person something; `came()` is called
    * when the module has come and a section waits to be cut; `named()` when the kept views or a view's name have changed;
    * `pick(picked, { more, touch })` when a part is picked, `{ part, place }`, or null where nothing lies, with `more` beside the others, and by a finger or not;
+   * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, say, came, named, pick, framed, send, space }) {
+  constructor(doc, { parts, figures, say, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, figures, say, came, named, pick, framed });
+    Object.assign(this, { parts, figures, say, came, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight

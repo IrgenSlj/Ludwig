@@ -4,7 +4,7 @@
 use crate::build::{House, near};
 use crate::survey::Rect;
 use ludwig_book::hit::Bounds;
-use ludwig_book::model::Body;
+use ludwig_book::model::{Body, Sheet};
 use ludwig_book::page::{Page, svg::svg};
 use ludwig_book::placed;
 use ludwig_math::sorted::sort_by;
@@ -46,6 +46,13 @@ pub fn build(h: &mut House) {
         h.open("Column");
         h.call("elevation", &json!({ "from": from, "to": to, "name": name }));
     }
+    // What only solids are made from is the model's: the project keeps the drawings that one looks at.
+    let made = |s: &&Sheet| placed::is_figure(s) && s.head.shows.is_none();
+    let outlines: Vec<String> = h.book().sheets.iter().filter(made).map(|s| s.head.name.clone()).collect();
+    for name in outlines {
+        h.open(&name);
+        h.call("sheet", &json!({ "remove": true }));
+    }
     h.open(PAGE);
     h.call("edit_paper", &json!({ "format": "A1", "landscape": true, "scale": null }));
     let title = json!({ "project": "Steel house", "title": SHEET, "number": "1" });
@@ -69,12 +76,16 @@ fn views(h: &House) -> Vec<(String, f64, Bounds, Bounds)> {
 #[test]
 fn the_house_is_drawn_and_issued_on_one_sheet() {
     let h = crate::whole();
-    let rows = ["edit_paper", "elevation", "floor_plan", "lay_out", "section", "title_block"];
+    let rows = ["edit_paper", "elevation", "floor_plan", "lay_out", "section", "sheet", "title_block"];
     assert!(rows.iter().all(|r| h.rows().contains(r)), "the commands this chapter proves");
     let all = views(&h);
     let names: Vec<&str> = all.iter().map(|v| v.0.as_str()).collect();
     let four = ["South elevation", "North elevation", "West elevation", "East elevation"];
     assert_eq!(names, [&["Floor plan", "Section through the stairs"][..], &four].concat());
+
+    let listed: Vec<&str> =
+        h.book().sheets.iter().filter(|s| placed::listed(s)).map(|s| s.head.name.as_str()).collect();
+    assert_eq!(listed.len(), 7, "the six and their page: {listed:?}");
 
     // The drawings have the survey's sizes, and the sheet has them at one scale.
     let Rect(w, s, e, n) = round(&h);

@@ -229,6 +229,23 @@ impl House {
         &self.solids.part(&id).expect("followed").as_ref().unwrap_or_else(|e| panic!("{name}: {e}")).shape
     }
 
+    /// Every solid of the project, or of one read from a file, built anew by an engine of its own: its name, then its places,
+    /// measures, edges and mesh, each number to its last bit.
+    pub fn solids_to_the_bit(&self, of: Option<&Book>) -> Vec<(String, String)> {
+        let book = of.unwrap_or(self.pad.book());
+        let mut solids = Solids::new(Box::new(SolidKernel::default()));
+        solids.follow(book);
+        // One that another was made with is part of that one.
+        let built = |p: &Part| {
+            let made = solids.part(&p.id())?.as_ref();
+            let shape = &made.unwrap_or_else(|e| panic!("{}: {e}", p.def.name)).shape;
+            // Rust writes a number so that it reads back as the same one.
+            let all = (&p.def.places, &shape.measures, &shape.edges, &shape.mesh, &shape.faces, shape.pieces);
+            Some((p.def.name.clone(), format!("{all:?}")))
+        };
+        book.parts.iter().filter(|p| !p.meta.deleted).filter_map(built).collect()
+    }
+
     /// Where a part stands once more: the origin of its figure there.
     pub fn origin(&self, name: &str, nth: usize) -> [f64; 3] {
         let Frame::Plane { origin, .. } = self.part(name).def.places[nth].frame else {

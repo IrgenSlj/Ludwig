@@ -86,6 +86,10 @@ pub enum Edit {
     DeleteSheet {
         sheet: SheetId,
     },
+    /// The sheet is a drawing no more: it holds what solids are made from, on its plane ([`crate::gone::drawing`]).
+    KeepOutlines {
+        sheet: SheetId,
+    },
     /// Show or hide a sheet; lock or unlock its items; how opaque it shows.
     SheetState {
         sheet: SheetId,

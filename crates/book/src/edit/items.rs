@@ -5,12 +5,14 @@ use super::writer::{Writer, bottom, free, live_layer, live_sheet, made, open_lay
 use super::{Change, EditError, State, fresh};
 use crate::Vec2;
 use crate::family::Fit;
+use crate::gone;
 use crate::layer::{LayerId, Layered, Own};
 use crate::model::{
     Body, Dimension, Fill, GroupId, Hatch, Item, ItemId, Note, Number, Path, Place, Rect, Sheet, SheetId, View,
 };
 use crate::order::OrderKey;
 use crate::pen::Pen;
+use crate::placed;
 use crate::spans;
 
 type Changed = Result<Change, EditError>;
@@ -72,7 +74,12 @@ impl Writer<'_> {
     }
 
     pub fn delete(&mut self, sheet: &SheetId, id: &ItemId) -> Changed {
-        let item = self.live_item(sheet, id)?;
+        // A drawing goes whole, with what lies on a locked layer, but for the outlines.
+        let goes = live_sheet(self.book, sheet)?;
+        let used = || gone::made_on(self.book, sheet).any(|p| p.def.drawn().any(|d| d == id));
+        let free = placed::is_outlines(goes) && !used();
+        let item = goes.item(id).filter(|i| free && !i.meta.deleted).cloned();
+        let item = item.map_or_else(|| self.live_item(sheet, id), Ok)?;
         Ok(self.item(sheet, item, |i| i.meta.deleted = true))
     }
 

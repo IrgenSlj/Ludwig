@@ -5,9 +5,12 @@
 use super::Pad;
 use super::command::PadError;
 use crate::Point2;
+use crate::tool::catalogue::LUDWIG;
 use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
+use ludwig_book::gone;
 use ludwig_book::model::{Anchor, Sheet, SheetHead, SheetId};
+use ludwig_book::placed::listed;
 use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
 use ludwig_plane::letter;
@@ -92,8 +95,8 @@ impl Pad {
     pub(super) fn move_sheet(&mut self, sheet: &str, by: i32) -> Result<(), PadError> {
         let id = self.live_sheet(sheet)?.id();
         let others: Vec<SheetId> =
-            self.book.sheets.iter().filter(|s| !s.head.meta.deleted && s.id() != id).map(Sheet::id).collect();
-        let now = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).position(|s| s.id() == id).unwrap_or(0);
+            self.book.sheets.iter().filter(|s| listed(s) && s.id() != id).map(Sheet::id).collect();
+        let now = self.book.sheets.iter().filter(|s| listed(s)).position(|s| s.id() == id).unwrap_or(0);
         let to = (now as i64 + i64::from(by)).clamp(0, others.len() as i64) as usize;
         if to == now {
             return Ok(());
@@ -102,15 +105,18 @@ impl Pad {
         self.sheet_edit(Edit::MoveSheet { sheet: id, above })
     }
 
-    /// Deletes a sheet; the last one stays. The active sheet passes to the one below, or the new bottom.
+    /// Deletes a sheet, and no solid with it; the last one stays. The active sheet passes to the one below, or the new bottom.
     pub(super) fn delete_sheet(&mut self, sheet: &str) -> Result<(), PadError> {
         let id = self.live_sheet(sheet)?.id();
-        let live: Vec<SheetId> = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(Sheet::id).collect();
-        if live.len() < 2 {
+        let live: Vec<SheetId> = self.book.sheets.iter().filter(|s| listed(s)).map(Sheet::id).collect();
+        if live.iter().all(|s| *s == id) {
             return Err(PadError::Invalid("a book keeps at least one sheet"));
         }
+        // The pad has no solids, so its module goes without what is kept of them.
+        let edits =
+            if LUDWIG { gone::drawing(&self.book, &id) } else { Ok(vec![Edit::DeleteSheet { sheet: id.clone() }]) };
         self.put_down();
-        self.sheet_edit(Edit::DeleteSheet { sheet: id.clone() })?;
+        self.commit_or_refuse(edits.map_err(PadError::Invalid)?)?;
         if self.sheet == id {
             let i = live.iter().position(|s| *s == id).unwrap_or(0);
             self.turn_to(live[if i > 0 { i - 1 } else { 1 }].clone());
@@ -125,6 +131,22 @@ impl Pad {
         if let Some(id) = id.filter(|id| *id != self.sheet) {
             self.turn_to(id);
         }
+    }
+
+    /// Whether the sheet in hand is one of the project's, and no sheet of outlines that a solid was opened on.
+    pub(super) fn on_a_drawing(&self) -> bool {
+        self.book.sheet(&self.sheet).is_some_and(listed)
+    }
+
+    /// Goes on with the sheet in hand after a step, or with another when that took it away: from the book, or from the drawings.
+    pub(super) fn stay(&mut self, drawing: bool) {
+        if drawing && !self.on_a_drawing() {
+            if let Some(id) = self.top() {
+                self.turn_to(id);
+            }
+            return;
+        }
+        self.work_on(self.sheet.clone());
     }
 
     /// The stack the active sheet lies in.
@@ -156,9 +178,9 @@ impl Pad {
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);
     }
 
-    /// The topmost live sheet that shows, or the topmost live one if none shows.
+    /// The topmost sheet that shows, or the topmost one if none shows.
     pub(super) fn top(&self) -> Option<SheetId> {
-        let live = || self.book.sheets.iter().rev().filter(|s| !s.head.meta.deleted);
+        let live = || self.book.sheets.iter().rev().filter(|s| listed(s));
         live().find(|s| !s.head.hidden).or_else(|| live().next()).map(|s| s.id())
     }
 

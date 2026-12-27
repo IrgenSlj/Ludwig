@@ -27,6 +27,9 @@ export const flat = (part) => part.sheet !== undefined;
 /** A part that looks at the solids. */
 export const inSpace = (part) => !flat(part) && !part.live;
 
+/** What a key and a list call a sheet: one that holds nothing but what solids are made from is no drawing, and says so. */
+export const titled = (sh) => (sh?.outlines ? `Outlines · ${sh.name}` : sh?.name ?? '');
+
 /** What the lists of views offer of the project's sheets: the views of the building and the pages, no trace and no block. */
 export const drawings = (sheets) => sheets.filter((sh) => sh.seen || (sh.page && sh.kind === 'paper'));
 

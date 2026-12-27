@@ -17,6 +17,8 @@ mod views;
 
 use build::House;
 use ludwig_book::file::File;
+use ludwig_book::model::Book;
+use ludwig_book::placed::listed;
 use ludwig_sketchbook::pad::{Command, Play};
 
 /// A chapter's title, and what builds it.
@@ -51,6 +53,28 @@ fn built(mut h: House, chapters: &[Chapter]) -> House {
 fn nothing_in_the_house_runs_into_another() {
     let mut h = whole();
     assert_eq!(h.clashes(), Vec::<String>::new());
+}
+
+/// ON1: a drawing is the model looked at. Every one of them goes, and all solids stand, the same to the bit, in the file too.
+#[test]
+fn every_drawing_goes_and_the_house_stands() {
+    let mut h = whole();
+    let was = h.solids_to_the_bit(None);
+    assert!(was.len() > 80, "{} solids", was.len());
+    h.figure("Another");
+    let all: Vec<_> =
+        h.book().sheets.iter().filter(|s| listed(s) && s.head.name != "Another").map(|s| s.id()).collect();
+    assert_eq!(all.len(), 7);
+    for sheet in all {
+        h.pad.command(Command::DeleteSheet { sheet: sheet.0 }).expect("it goes");
+    }
+    assert_eq!(h.book().sheets.iter().filter(|s| listed(s)).map(|s| &*s.head.name).collect::<Vec<_>>(), ["Another"]);
+    let read = Book::from_json(&h.file()).expect("it reads");
+    for (book, how) in [(None, "in the session"), (Some(&read), "read from its file")] {
+        let now = h.solids_to_the_bit(book);
+        let other = was.iter().zip(&now).find(|(a, b)| a != b).map(|(a, _)| a.0.clone());
+        assert!(now.len() == was.len() && other.is_none(), "{how}: {other:?}, {} of {}", now.len(), was.len());
+    }
 }
 
 /// A file of the page that the chapters write: `BLESS=1 cargo test -p ludwig-cli --test house` writes it again.

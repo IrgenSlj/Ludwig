@@ -258,6 +258,7 @@ fn deletes(edits: &[Edit]) -> bool {
         Edit::Delete { sheet, .. } => !gives_way(sheet),
         Edit::DeletePart { .. }
         | Edit::DeleteSheet { .. }
+        | Edit::KeepOutlines { .. }
         | Edit::DeleteLayer { .. }
         | Edit::DeletePrint { .. }
         | Edit::DeleteEye { .. }
@@ -579,7 +580,7 @@ impl Pad {
             return Err(PadError::Proposal(ProposalRefusal::CheckFailed));
         }
         let p = self.proposal.take().expect("checked above");
-        let (own, steps) = (self.own_steps, self.history.depth());
+        let (own, steps, drawing) = (self.own_steps, self.history.depth(), self.on_a_drawing());
         if p.back {
             self.undo(true);
             self.own_steps = own.saturating_sub(1);
@@ -598,7 +599,7 @@ impl Pad {
             self.committed.remove(0);
         }
         // A proposal may have deleted the sheet it was made on.
-        self.work_on(self.sheet.clone());
+        self.stay(drawing);
         self.stands(&p.id, Stand::Saved);
         self.committed.push((p.id, self.revision));
         Ok(())
@@ -637,6 +638,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::Delete { sheet, .. }
         | Edit::MoveSheet { sheet, .. }
         | Edit::DeleteSheet { sheet }
+        | Edit::KeepOutlines { sheet }
         | Edit::SheetState { sheet, .. }
         | Edit::Reshape { sheet, .. }
         | Edit::RebuildPath { sheet, .. }

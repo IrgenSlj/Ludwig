@@ -109,7 +109,7 @@ export class SheetSettings {
           ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
           : { text: 'Make trace', icon: 'trace', title: 'Turn this sheet into a trace: what lies below shows through', run: () => look({ kind: 'trace' }) },
         { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the sheet', disabled: hand !== null, run: () => this.edit(sh) },
-        { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
+        { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
       ]),
     ];
   }

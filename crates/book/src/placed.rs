@@ -52,9 +52,28 @@ pub fn block_anchor(id: &SheetId, frame: Frame) -> Anchor {
     Anchor::View { view: format!("{BLOCK}{}", id.0), frame }
 }
 
+/// What the view of a sheet is called that holds only the outlines of solids, before the sheet's id.
+const OUTLINES: &str = "outlines:";
+
+/// The anchor of a drawing that is gone but for what solids are made from: on the plane it had, in a space of its own.
+pub(crate) fn outlines_anchor(sheet: &Sheet) -> Option<Anchor> {
+    let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { return None };
+    Some(Anchor::View { view: format!("{OUTLINES}{}", sheet.head.meta.id), frame: *frame })
+}
+
+/// Whether a sheet is no drawing: it holds the outlines of solids, which are the model's.
+pub fn is_outlines(sheet: &Sheet) -> bool {
+    matches!(&sheet.head.anchor, Anchor::View { view, .. } if view.starts_with(OUTLINES))
+}
+
+/// Whether it is one of the project's drawings, pages and sketches: there, and no sheet of outlines.
+pub fn listed(sheet: &Sheet) -> bool {
+    !sheet.head.meta.deleted && !is_outlines(sheet)
+}
+
 /// Whether two views on one plane are one space to draw in.
 pub(crate) fn one_space(a: &str, b: &str) -> bool {
-    let own = |view: &str| view.starts_with(BLOCK) || section::own(view);
+    let own = |view: &str| view.starts_with(BLOCK) || view.starts_with(OUTLINES) || section::own(view);
     a == b || !own(a) && !own(b)
 }
 
@@ -154,10 +173,11 @@ pub enum Seen {
     Elevation,
 }
 
-/// What a sheet is a view of the building as. `None` for a page, a block, and a trace, which stands with what it lies over.
+/// What a sheet is a view of the building as. `None` for a page, a block, the outlines of solids, and a trace, which stands
+/// with what it lies over.
 pub fn seen_as(sheet: &Sheet) -> Option<Seen> {
     let Anchor::View { frame: Frame::Plane { u, v, .. }, .. } = &sheet.head.anchor else { return None };
-    if is_block(sheet) || sheet.head.kind == SheetKind::Trace {
+    if is_block(sheet) || is_outlines(sheet) || sheet.head.kind == SheetKind::Trace {
         return None;
     }
     if let Some(shows) = sheet.head.shows {
@@ -175,7 +195,7 @@ pub fn holds_views(anchor: &Anchor) -> bool {
 
 /// The live figures a view can show, in the order of the stack.
 pub fn figures(book: &Book) -> impl Iterator<Item = &Sheet> {
-    book.sheets.iter().filter(|s| !s.head.meta.deleted && is_figure(s))
+    book.sheets.iter().filter(|s| listed(s) && is_figure(s))
 }
 
 /// The middle of what a view of `figure` shows, in model mm: of the part it is given, else of the lines' and areas' own
@@ -382,7 +402,7 @@ pub fn centred(book: &Book, figure: &Sheet, view: &View, at: Point2) -> Place {
 
 /// The figure a view shows; `None` when it is deleted or not on a plane.
 fn shown_by<'a>(book: &'a Book, view: &View) -> Option<&'a Sheet> {
-    book.sheet(&view.of).filter(|s| !s.head.meta.deleted && is_figure(s))
+    book.sheet(&view.of).filter(|s| listed(s) && is_figure(s))
 }
 
 /// The figure a view item shows; `None` when it is gone, and for any other item.

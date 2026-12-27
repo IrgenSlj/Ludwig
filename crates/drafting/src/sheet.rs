@@ -3,8 +3,10 @@
 
 use crate::{Command, fields};
 use ludwig_book::edit::Edit;
+use ludwig_book::gone;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::SheetId;
+use ludwig_book::placed;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
@@ -33,7 +35,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let head = cx.active().ok_or("no sheet is open")?.head.clone();
     let sheet = cx.sheet.clone();
     let others: Vec<SheetId> =
-        cx.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.id()).filter(|id| *id != sheet).collect();
+        cx.book.sheets.iter().filter(|s| placed::listed(s)).map(|s| s.id()).filter(|id| *id != sheet).collect();
     if remove {
         if hidden.is_some() || locked.is_some() || over.is_some() {
             return Err("`remove` is given alone".into());
@@ -41,8 +43,10 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if others.is_empty() {
             return Err("a book keeps at least one sheet".into());
         }
-        cx.notes.push(format!("deletes the sheet {} and all that is on it", head.name));
-        return Ok(vec![Edit::DeleteSheet { sheet }]);
+        let edits = gone::drawing(cx.book, &sheet)?;
+        let kept = gone::made_on(cx.book, &sheet).next().map_or("", |_| "; the solids drawn on it stay");
+        cx.notes.push(format!("deletes the sheet {} and all that is on it{kept}", head.name));
+        return Ok(edits);
     }
     let mut edits = Vec::new();
     let now = (hidden.unwrap_or(head.hidden), locked.unwrap_or(head.locked));

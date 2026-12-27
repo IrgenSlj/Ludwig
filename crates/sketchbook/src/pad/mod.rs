@@ -805,6 +805,7 @@ impl Pad {
         let stamp = self.stamp();
         if catalogue::LUDWIG {
             edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
+            edits.extend(gone::emptied(&self.book, &edits, &self.sheet));
             self.marks_end();
         }
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {

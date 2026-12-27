@@ -9,6 +9,7 @@ import { h, esc, rename } from './dom.js';
 import { icon } from './icons.js';
 import { Panel } from './panel.js';
 import { SheetSettings } from './sheet.js';
+import { titled } from './setup.js';
 
 export class Drawings extends Panel {
   /** `send(cmd)` runs a pad command and says whether the pad took it. */
@@ -95,8 +96,14 @@ export class Drawings extends Panel {
         'aria-current': on ? 'true' : null,
         onclick: () => (on ? this.rename(sh, name) : this.send({ do: 'select', sheet: sh.id })),
       },
-      `${icon(sh.kind === 'trace' ? 'trace' : sh.figure ? 'figure' : 'paper', 18)}<span>${esc(sh.name)}</span>`,
+      `${icon(sh.kind === 'trace' ? 'trace' : sh.figure ? 'figure' : 'paper', 18)}<span>${esc(titled(sh))}</span>`,
     );
+    if (sh.outlines) {
+      // Open from a solid: it is no drawing to set up, and leaves the list with the next one that is opened.
+      Object.assign(name, { title: 'What solids are made from', onclick: null });
+      row.append(name);
+      return row;
+    }
     const ib = (id, title, attrs, cmd) =>
       h('button', { class: 'ib', title, 'aria-label': title, onclick: () => this.send(cmd), ...attrs }, icon(id, 18));
     const id = sh.id;

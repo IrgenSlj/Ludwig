@@ -3,6 +3,23 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A drawing shows the model, and a solid's outline is the model's own (V271, ON1, 2026-12-27)
+
+- **Decision.** A drawing that goes takes no solid with it. Its lines, dimensions and cut views go; the outlines its solids are made from
+  stay, on the same sheet with the same ids, so no solid changes. That sheet is no drawing any more: no list names it, no view shows it, and it
+  goes with the last solid made from it.
+- **It is a sheet put away, not a new kind of record** (`Edit::KeepOutlines`): it stands in a view of its own, `outlines:<sheet>`, as a block does in
+  its own, on the plane it had. So the file format stays as it is, and an older program reads the project.
+- **Two presses on a solid in 3D open its outline** in 2D, chosen, wherever it lies; on an empty place they still show the whole model. While such
+  a sheet is open the list calls it "Outlines · …"; an agent reads `"outlines": true`.
+- **Nothing is put away by itself.** In an older project the figures its solids are made on stay in the list until someone removes them, which is
+  safe now. The steel house of the site has put its own twelve away: seven drawings are left of nineteen.
+- **Evidence:** `crates/book/tests/book/put_away.rs`; `every_drawing_goes_and_the_house_stands` in `crates/cli/tests/house/main.rs` removes every
+  drawing of the steel house, and its solids are the same to the bit, in the session and read again from the file; `crates/drafting/tests/drafting/sheet.rs`; `tools/pad-check/house.mjs`.
+- **Rejected:** outlines copied into the part (a second truth, and every solid of every old file rewritten); refusing to remove a drawing that has
+  solids (it is what made people afraid to tidy up).
+- **Would reverse:** solids that are mostly made without an outline.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By

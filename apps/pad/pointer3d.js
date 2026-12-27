@@ -132,7 +132,12 @@ export function listen(solids, el) {
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   el.addEventListener('pointerleave', (e) => e.buttons || solids.grid?.told(null));
-  el.addEventListener('dblclick', () => touch() && !press?.line && !press?.slides && solids.move(MOVE.FIT));
+  // Two presses open the solid that lies there; beside the solids they bring all in sight.
+  el.addEventListener('dblclick', () => {
+    if (!touch() || press?.line || press?.slides) return;
+    if (solids.picked && !solids.aims && !solids.waits) return solids.open(solids.picked.part);
+    solids.move(MOVE.FIT);
+  });
   el.addEventListener('contextmenu', (e) => e.preventDefault());
   el.addEventListener('wheel', (e) => {
     if (!touch()) return;
