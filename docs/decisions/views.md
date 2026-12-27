@@ -165,3 +165,17 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** the page mixing the matrices of two pictures (the model shears on its way), and a turn by many small steps (it ends beside
   where it began).
 - **Would reverse:** a way that depends on what lies in it, such as a walk that does not go through walls.
+
+## A picture of a view is painted aside, by the painter of the window (CAM5 a, 2026-12-27)
+
+- **Status:** built 2026-12-27: `Image` in the export window, as wide as asked, and `picture` in an agent's `views`.
+- **Decision.** The same painter paints it, bare: no grid, no mark of the origin, nothing picked. It is painted at its own size on the
+  canvas the views share and copied off within one frame, so the window shows nothing of it. An agent names any view of 3D; one that
+  is not in sight is seen as when it is opened, and the person's window stays.
+- **As wide lines at any size.** The px of an edge go by the view, not by the picture: a print of 4,000 px is the screen, only finer.
+- **Limits.** 24 million px and 8,192 px a side by hand; 2,048 px a side for an agent, as models take in no more.
+- **How it travels.** The answer to an agent holds it as an image beside the text, never as text; a model that reads text alone is told that it
+  was left out.
+- **Rejected:** a picture of the window as it is (keys and picks lie in it, and it is as small as the window), and a second painter on the
+  server (another picture than the person's).
+- **Would reverse:** pictures for a book that no window shows.

@@ -325,9 +325,14 @@ impl Server {
             return Ok(Called::Answer(refused(&ask::refuse("approval_pending", pending))));
         }
         Ok(match self.table.call(doc, name, args) {
-            Ok(answer) => {
+            Ok(mut answer) => {
+                let picture = ludwig_agent::port::picture(&mut answer);
                 let read_by_programs = self.table.tools().iter().any(|t| t.name == name && t.output.is_some());
-                Called::Answer(if read_by_programs { answered(answer, version) } else { told(&answer) })
+                let mut out = if read_by_programs { answered(answer, version) } else { told(&answer) };
+                if let (Some(png), Some(content)) = (picture, out["content"].as_array_mut()) {
+                    content.push(json!({"type": "image", "data": png, "mimeType": "image/png"}));
+                }
+                Called::Answer(out)
             }
             Err(CallError::Refused(refusal)) => Called::Answer(refused(&refusal)),
             Err(CallError::UnknownTool) => return Err(Fault::new(id, INVALID_PARAMS, format!("Unknown tool: {name}"))),

@@ -11,6 +11,7 @@ import { esc } from './dom.js';
 import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
 import { ROUND, Trips } from './trip.js';
+import { SPARE } from './picture3d.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -24,9 +25,8 @@ const CORNER = 45;
 export const [AXONOMETRIC, PERSPECTIVE] = [3, 4];
 /** The kept view that Home goes to, where a book has one of this name. */
 const HOME = 'Home';
-/** A small picture of the solids, device px, four times as fine as it is shown so that the edges are thin; and the module's number for the view it is seen by. */
+/** A small picture of the solids, device px, four times as fine as it is shown so that the edges are thin. */
 const PORTRAIT = [276, 188];
-const SPARE = 15;
 /** How much closer one press of a zoom key comes. */
 const CLOSER = 1.25;
 const REFUSED = 0x80000000;
@@ -136,16 +136,33 @@ export class Solids {
     this.facts.say('Opening 3D…');
     this.opening ??= this.load()
       .then(() => {
-        this.brush.start(); // where the browser cannot, 3D stays closed and says why
+        this.paints();
         this.size();
         this.again();
       })
       .catch((e) => {
-        this.brush.gl = null;
         this.facts.say('3D did not open.');
         this.say(`3D did not open: ${e.message}`);
       })
       .finally(() => (this.opening = null)); // the next opening tries again
+  }
+
+  /** Has the painter's programs, made once; throws where the browser cannot. */
+  paints() {
+    if (this.gl) return;
+    try {
+      this.brush.start();
+    } catch (e) {
+      this.brush.gl = null;
+      throw e;
+    }
+  }
+
+  /** The solids as the book is now, and what paints them, for a picture while no view may be in sight. */
+  async ready() {
+    await this.load();
+    this.paints();
+    if (this.stale) this.follow();
   }
 
   /** Loads the module, once; after a failure the next call tries again. */
@@ -284,8 +301,8 @@ export class Solids {
     for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.brush.free(id);
     // Its triangles are the same while its solid is.
     if (!this.rows.some((r) => r.id === (this.picked ?? this.lit.at(-1))?.part && !r.anew)) this.unpick();
-    const home = this.anew && views.find((n) => n.toLowerCase() === 'home');
-    this.anew = false;
+    const home = this.anew && this.eye && views.find((n) => n.toLowerCase() === 'home');
+    if (this.eye) this.anew = false;
     if (home) this.go(this.eye, home);
     for (const v of this.views) this.stand(v);
     this.tell(true);

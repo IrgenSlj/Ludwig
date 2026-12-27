@@ -249,6 +249,9 @@ impl<P: Page> Document for PageDocument<P> {
                 question[key] = v;
             }
         }
+        if let Some((name, size)) = asked.picture {
+            (question["picture"], question["size"]) = (json!(name), json!(size));
+        }
         let seen = self.ask(&question)?;
         if seen["shape"].is_string() && seen["show"].is_array() { Ok(seen) } else { Err(garbled("views")) }
     }

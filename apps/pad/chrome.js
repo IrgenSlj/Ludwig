@@ -93,7 +93,7 @@ export class Chrome {
     const toast = (t) => this.toast(t);
     const mark = () => this.el.rail.querySelector('.mark');
     this.file = new FileWindow({
-      pad, files: on.files, step: on.step, send, toast, view: on.view, empty: pad.book(), slot: on.slot, table: on.ludwig ? 'ludwig.projects' : 'ludwig.projects/pad', settings: (at) => this.settings.toggle(at),
+      pad, files: on.files, step: on.step, send, toast, view: on.view, sized: on.sized, empty: pad.book(), slot: on.slot, table: on.ludwig ? 'ludwig.projects' : 'ludwig.projects/pad', settings: (at) => this.settings.toggle(at),
       drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => pad.chrome().pictures, name: on.book }), shown: on.shown, beside: on.beside, key: mark,
     });
     this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });

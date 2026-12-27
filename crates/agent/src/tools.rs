@@ -506,8 +506,11 @@ fn texts(list: &Value) -> Option<Vec<&str>> {
     list.as_array()?.iter().map(Value::as_str).collect()
 }
 
+/// The longest side of a picture for an agent, px: models take in no more of it.
+const LONGEST: u64 = 2048;
+
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-    let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds"])?;
+    let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds", "picture", "size"])?;
     let shape = a.text("shape")?;
     let room = shape.map_or(Ok(4), |shape| {
         let known = SHAPES.iter().find(|(s, _)| *s == shape).map(|(_, room)| *room);
@@ -532,7 +535,18 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     if about.is_some() && orbit.is_none() {
         return Err(bad("`about`: the part that `orbit` goes round, and there is no `orbit`"));
     }
-    doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds })
+    let size = a.0.get("size").map(|v| {
+        let side = |v: &Value| v.as_u64().filter(|n| (16..=LONGEST).contains(n));
+        let read = v.as_array().and_then(|v| v.iter().map(side).collect::<Option<Vec<_>>>());
+        let two = read.and_then(|v| <[u64; 2]>::try_from(v).ok());
+        two.ok_or_else(|| bad(format!("`size`: width and height, each 16 to {LONGEST} px")))
+    });
+    let (picture, size) = (a.text("picture")?, size.transpose()?);
+    if size.is_some() && picture.is_none() {
+        return Err(bad("`size`: of a `picture`, and there is none"));
+    }
+    let picture = picture.map(|name| (name, size.unwrap_or([1200, 800])));
+    doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds, picture })
 }
 
 /// The forms a check has: the fields that make it one, and no others.

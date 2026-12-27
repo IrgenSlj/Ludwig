@@ -263,10 +263,10 @@ export class Brush {
     if (this.drawn) this.drawn.ends = this.loose.ends = null;
   }
 
-  /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. */
-  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, works, figures, sight, grid }) {
+  /** Paints one view of `Solids` into its part of the canvas: its `rows`, with those marked that are picked. `dpr` is how many px of the
+   * canvas one px of the box has; `bare`, for a picture, leaves the origin's mark out. */
+  view({ box: [x, y, w, h], looks, dress }, { rows, lit: chosen, looked, picked, works, figures, sight, grid, bare }, dpr = this.canvas.width / this.canvas.clientWidth) {
     const { gl, at } = this;
-    const dpr = this.canvas.width / this.canvas.clientWidth;
     const { width, height } = this.canvas;
     const [left, right] = [x, x + w].map((n) => Math.round(n * dpr));
     const [top, bottom] = [y, y + h].map((n) => Math.round(n * dpr));
@@ -313,7 +313,7 @@ export class Brush {
     if (ground) {
       gl.viewport(0, 0, width, height); // the feet lie in their texture where the part lies in the window
       gl.useProgram(this.shade.program);
-      gl.uniform1f(this.shade.px, devicePixelRatio || 1);
+      gl.uniform1f(this.shade.px, dpr);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.viewport(...lies);
@@ -358,9 +358,9 @@ export class Brush {
     this.lines(all ? this.drawn : this.loose, () => figures(all), clip);
     this.laying(grid?.lines() ?? [], clip, dpr, lies);
     gl.disable(gl.BLEND);
-    this.edges(placed, line * dpr, INK[0], lies);
+    this.edges(placed, line * dpr || (bare && dpr > 1 ? dpr / 2 : 0), INK[0], lies); // in a large picture the thinnest is as thin as on a fine screen
     gl.useProgram(at.program);
-    if (looks.length >= CROSS + MODEL + REST) {
+    if (looks.length >= CROSS + MODEL + REST && !bare) {
       ink(INK);
       gl.uniformMatrix4fv(at.clip, false, WHOLE);
       gl.bindVertexArray(this.cross.lines);

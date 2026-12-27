@@ -118,6 +118,9 @@ try {
   await until(tab, window_, (w) => w.at === 'The agent chose other views', 'program: and the window says so');
   await press('#agent-at');
   await until(tab, views, (v) => v === 'Top', 'program: one press brings them');
+  const answer3d = await message('tools/call', { name: 'views', arguments: { picture: 'Top', size: [400, 300] } });
+  const image = answer3d.content.find((c) => c.type === 'image');
+  check(image?.mimeType === 'image/png' && atob(image.data).startsWith('\x89PNG') && !JSON.stringify(answer3d.structuredContent).includes('picture'), `program: the agent gets a picture of a view as a picture: ${JSON.stringify(answer3d).slice(0, 200)}`);
   check((await call('views', { show: ['Left'] })).refused?.code === 'no_view', 'program: a view there is none of is refused by name');
   await call('views', { show: [plan] });
   await until(tab, window_, (w) => w.on === 'Plan' && !w.at, 'program: and one drawing again');

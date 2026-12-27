@@ -326,8 +326,11 @@ impl Run {
 
     fn result(&mut self, call: Call, result: Result<Value, Refusal>) {
         let is_error = result.is_err();
-        let value =
+        let mut value =
             result.unwrap_or_else(|refusal| json!({"refused": {"code": refusal.code, "message": refusal.message}}));
+        if crate::port::picture(&mut value).is_some() {
+            value["note"] = json!("the picture is left out: this conversation is text alone");
+        }
         self.request.messages.push(MessageInput::ToolResult {
             call_id: call.id,
             name: call.name,

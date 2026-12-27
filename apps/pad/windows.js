@@ -4,6 +4,7 @@
 // on another drawing works on that one. This file holds what lies where, and the view key (viewkey.js) at the top right of
 // each part; what each view shows is the module's.
 
+import { picture } from './picture3d.js';
 import { listen } from './pointer3d.js';
 import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
@@ -308,6 +309,21 @@ export class Windows {
     const alone = this.parts.length < this.now.parts.length && 'the window is narrow and shows one view at a time';
     const note = said.waiting ? 'the person is drawing, so the window stays: your views come when they go along with you' : alone || undefined;
     return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
+  }
+
+  /** A clean picture of a view of 3D by its name, `w` by `h` px, as PNG in base64: as the person has it where it is in sight, else all of
+   * the solids from there. Nothing of the window changes. */
+  async picture(name, [w, h]) {
+    const to = named(name, [], () => this.keptNames());
+    if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a view of 3D, one of ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+    try {
+      await this.solids.ready();
+      const view = this.now.parts.find((p) => same(p, to) && this.solids.views.includes(p) && p.by === this.solids.x);
+      const dress = this.now.parts.find(inSpace)?.dress;
+      return { picture: picture(this.solids, view ? { view } : { place: to.kept ?? to.place, dress }, w, h).toDataURL('image/png').split(',')[1] };
+    } catch (e) {
+      return { refused: { code: 'no_picture', message: e.message } };
+    }
   }
 
   /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */

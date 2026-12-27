@@ -7,6 +7,7 @@ import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
 import { ScreenLayer, DISPLAY, view as shot } from './screen.js';
+import { picture } from './picture3d.js';
 import { Pictures } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
@@ -307,25 +308,26 @@ async function main() {
   const steer = (cmd) => (solids.near ? solids.steer(cmd) : send(cmd));
 
   const files = new Files(FILES_WASM);
-  /** What is worked on, as it is seen, without the keys: the view of 3D last touched, or the drawing. */
-  const view = () => {
+  /** What is worked on, as it is seen, without the keys: the view of 3D last touched, `wide` px or as the screen has it, or the drawing. */
+  const view = (wide) => {
     const box = solids?.near ? solids.eye.box : windows?.worked?.box ?? [0, 0, canvas.clientWidth, canvas.clientHeight];
+    if (solids?.near && solids.x && solids.gl) {
+      const width = wide ?? Math.round(box[2] * (solids.canvas.width / canvas.clientWidth));
+      return picture(solids, { view: solids.eye }, width, Math.round((width * box[3]) / box[2]));
+    }
     const seen = document.createElement('canvas');
-    if (solids?.near) solids.draw(); // what a canvas of 3D holds is gone after its frame
-    else painter.plot(seen, false, video);
-    const from = solids?.near ? solids.canvas : seen;
-    const k = from.width / canvas.clientWidth;
+    painter.plot(seen, false, video);
+    const k = seen.width / canvas.clientWidth;
     const [x, y, w, tall] = box.map((n) => Math.round(n * k));
     const part = Object.assign(document.createElement('canvas'), { width: w, height: tall });
     const g = part.getContext('2d');
     g.fillStyle = '#FBFCFE';
     g.fillRect(0, 0, w, tall);
-    g.drawImage(from, x, y, w, tall, 0, 0, w, tall);
-    if (solids?.near) g.drawImage(solids.grid.canvas, x, y, w, tall, 0, 0, w, tall);
+    g.drawImage(seen, x, y, w, tall, 0, 0, w, tall);
     return part;
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, beyond: () => changed(), step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, view, slot: STORE,
+    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, beyond: () => changed(), step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, view, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {
@@ -546,8 +548,12 @@ async function main() {
     const say = (state) => (chrome.agent.stands(state), LINK[state] && chrome.toast(LINK[state]));
     // Each step of a program is tried as solids before it is kept, from the first one on.
     const tried = async (question) => {
-      if (JSON.parse(question).ask === 'propose') await solids?.load().catch(() => {});
-      return answer(question);
+      const asked = JSON.parse(question);
+      if (asked.ask === 'propose') await solids?.load().catch(() => {});
+      const text = answer(question);
+      if (asked.ask !== 'views' || !asked.picture || !windows) return text;
+      const said = JSON.parse(text);
+      return said.refused ? text : JSON.stringify({ ...said, ...(await windows.picture(asked.picture, asked.size)) });
     };
     link = new Beside({ token: program, page, answer: tried, save: store, say });
     // The person ran the program that opened this page, so its tab is on until they choose another.

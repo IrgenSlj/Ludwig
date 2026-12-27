@@ -40,24 +40,24 @@ const keep = (slot, value) => {
 export class FileWindow extends Hanging {
   /**
    * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any; `send(cmd)` runs a pad command; `toast(text)` tells the user;
-   * `view()` is a canvas with what is worked on; `settings(anchor)` opens the settings beside the file key; `mies` puts a
+   * `view(wide)` is a canvas with what is worked on, `sized()` whether it can be made as many px `wide` as asked; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
    * comes with the page; where that is the one open, it is the project itself, to be opened again as it came. `beside(name, bytes)`,
    * where a program keeps the drawing in its file, opens another book in a window of its own. `key()` is
    * the key that opens this window; `empty` is a book with nothing in it, and `slot` what the browser keeps the open one's name under.
    */
-  constructor({ pad, files, step, send, toast, view, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
+  constructor({ pad, files, step, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
     super('file', 'File');
-    Object.assign(this, { pad, files, step, send, toast, view, settings, mies, drawing, shown, beside, key, empty });
+    Object.assign(this, { pad, files, step, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty });
     this.instead = new Popup('instead', 'Open a drawing');
     this.projects = beside ? null : new Projects(table); // a program has its own files
     this.latest = [];
     this.slots = { project: `${slot}:project`, format: `${slot}:format` };
     // The open one: `{ id, name, at, changed }`; one saved as a file has no `id`, one never saved is null.
     this.project = kept(this.slots.project);
-    const { kind, beam = 0.2 } = kept(this.slots.format) ?? {};
-    Object.assign(this, { kind, beam, ways: false, asks: null, message: '', recovery: null });
+    const { kind, beam = 0.2, wide = 2400 } = kept(this.slots.format) ?? {};
+    Object.assign(this, { kind, beam, wide, ways: false, asks: null, message: '', recovery: null });
     this.el.addEventListener('paste', (e) => {
       if (e.target.matches('input')) return;
       e.preventDefault();
@@ -380,7 +380,7 @@ export class FileWindow extends Hanging {
   formats() {
     const chosen = this.kind ?? 'pdf';
     const list = h('div', { class: 'formats', role: 'group', 'aria-label': 'Formats' });
-    const pick = (kind) => ((this.kind = kind), keep(this.slots.format, { kind, beam: this.beam }), this.again());
+    const pick = (kind) => ((this.kind = kind), keep(this.slots.format, { kind, beam: this.beam, wide: this.wide }), this.again());
     list.append(...Object.entries(FORMATS).filter(([kind]) => this.step || kind !== 'step').map(([kind, [name, what]]) =>
       h('button', { 'aria-pressed': String(kind === chosen), onclick: () => pick(kind) }, `<b>${name}</b><span>${what}</span>`)));
     const beam = chosen === 'laser' && field('Beam', { value: String(this.beam) }, (text) => {
@@ -389,7 +389,13 @@ export class FileWindow extends Hanging {
       pick('laser');
     });
     beam && beam.append('mm');
-    return [list, beam, actions([
+    const wide = chosen === 'image' && this.sized?.() && field('Width', { value: String(this.wide) }, (text) => {
+      const n = Math.round(Number(text));
+      if (n >= 16 && n <= 8192) this.wide = n;
+      pick('image');
+    });
+    wide && wide.append('px');
+    return [list, beam, wide, actions([
       { text: this.does(chosen), cls: 'yes', run: () => ((this.kind = chosen), this.export()) },
       { text: 'Plot this view', title: 'To the printer, as it is on the screen', run: () => window.print() },
     ])];
@@ -449,9 +455,15 @@ export class FileWindow extends Hanging {
     if (missing) this.toast(`${missing} kept picture${missing > 1 ? 's are' : ' is'} not in this browser: saved without`);
   }
 
-  /** The view worked on, at the screen's own resolution, without the keys. */
+  /** The view worked on, without the keys: one of 3D as wide as asked, a drawing at the screen's own resolution. */
   image() {
-    this.view().toBlob((blob) => (blob ? this.hand(blob, `${this.called}.png`) : this.toast('The image could not be made')));
+    let view;
+    try {
+      view = this.view(this.sized?.() ? this.wide : undefined);
+    } catch (e) {
+      return this.toast(`No image: ${e.message}`);
+    }
+    view.toBlob((blob) => (blob ? this.hand(blob, `${this.called}.png`) : this.toast('The image could not be made')));
   }
 
   /** The open sheet at true size as 'svg', 'pdf' or 'dxf', or its 'laser' jobs as DXF, written by the files module; the page hands

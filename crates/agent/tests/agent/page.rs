@@ -436,14 +436,25 @@ fn an_agent_sets_the_views_of_the_window() {
     let question = json!({"ask": "views", "shape": null, "show": ["Eye level"], "orbit": 360.0, "about": "house", "seconds": 20.0});
     assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
 
+    call(&mut doc, json!({"picture": "Top"})).unwrap();
+    let question = json!({"ask": "views", "shape": null, "show": null, "picture": "Top", "size": [1200, 800]});
+    assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
+
     let code = |r: Result<Value, CallError>| match r {
         Err(CallError::Refused(refusal)) => refusal.code,
         other => panic!("{other:?}"),
     };
     let sent = doc.page_mut().asked.len();
     let many = json!({"shape": "beside", "show": ["sheet-1", "Top", "Front"]});
-    let odd =
-        [json!({"orbit": "round"}), json!({"orbit": 1e9}), json!({"orbit": 90, "seconds": -1}), json!({"about": "a"})];
+    let odd = [
+        json!({"orbit": "round"}),
+        json!({"orbit": 1e9}),
+        json!({"orbit": 90, "seconds": -1}),
+        json!({"about": "a"}),
+        json!({"size": [800, 600]}),
+        json!({"picture": "Top", "size": [800]}),
+        json!({"picture": "Top", "size": [1, 9000]}),
+    ];
     let shown = [json!({"shape": "five"}), json!({"show": "sheet-1"}), json!({"show": []}), json!({"show": [1]}), many];
     for args in odd.into_iter().chain(shown) {
         assert_eq!(code(call(&mut doc, args.clone())), "bad_arguments", "{args}");

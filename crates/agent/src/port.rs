@@ -24,6 +24,16 @@ pub struct Views<'a> {
     pub about: Option<&'a str>,
     /// How long the way there takes, or the way round.
     pub seconds: Option<f64>,
+    /// A clean picture of the view of 3D of this name, in sight or not, so many px wide and high.
+    pub picture: Option<(&'a str, [u64; 2])>,
+}
+
+/// Takes the picture out of an answer: a host hands it on as a picture, and where a model reads text alone it is left out.
+pub fn picture(answer: &mut Value) -> Option<String> {
+    match answer.as_object_mut()?.remove("picture")? {
+        Value::String(png) => Some(png),
+        _ => None,
+    }
 }
 
 /// Where a read took place. The session identifier is local to the running host.
@@ -133,8 +143,8 @@ pub trait Document {
         false
     }
 
-    /// Has the window that shows the drawing look as `asked`. Answers what is in sight, `{"shape", "show"}`, and a `"note"` where
-    /// that is not what was asked.
+    /// Has the window that shows the drawing look as `asked`. Answers what is in sight, `{"shape", "show"}`, a `"note"` where
+    /// that is not what was asked, and a `"picture"` as PNG in base64 ([`picture`]).
     fn views(&mut self, _asked: &Views) -> Result<Value, Refusal> {
         Err(Refusal { code: "no_window", message: "no window shows this drawing".into(), step: None })
     }

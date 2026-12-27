@@ -105,6 +105,8 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     nothing in the drawing and are never taken for the person's hand. `orbit` has the first view of 3D go round so many degrees
     (PLAN CAM1), `about` a part or all of them, in so many `seconds`; a view of 3D in sight goes to another place softly. What
     only moves in such a view waits for nobody, and a touch or Escape stops it.
+    `picture` names a view of 3D, in sight or not, and the answer holds a clean picture of it beside its text (CAM5 a): the solids on
+    paper with no key, grid or pick, `size` px wide and high. The window stays as it is; a run on a model of text alone leaves it out.
   - *The chat* (T6, `draft/agent/chat.rs`, `apps/pad/chat.js`). `GET /page/models` names the models of the server at `--models`, a
     loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text, before}` is answered when the run ends:
     `{outcome, text}`, as `draft agent` ends. Its calls reach the page over the same relay, as `local`, and each commit waits
