@@ -131,7 +131,7 @@ body.presenting #rail>.key.mark{pointer-events:auto}
 @media (prefers-reduced-motion:reduce){#column{transition:none}}
 /* A menu of the tools or the zooms says each name beside its sign, and a press on the name is one on the key. A preview is too small to read. */
 #column.named:not(.peek) .key .name{opacity:1;pointer-events:auto}
-#column.grid.on{display:grid;grid-template-columns:repeat(2,var(--key-small))}
+#column.grid.on{display:grid;grid-template-columns:repeat(auto-fill,var(--key-small));width:min(calc(var(--across)*(var(--key-small) + var(--key-gap)) - var(--key-gap) + 1px),100vw - var(--key-mark) - 40px)}
 /* The materials (N5a): one row a group, the group's name after it; a key's name shows over it, at its row's end. */
 #column.rows.on{display:grid;grid-template-columns:repeat(4,var(--key-small)) auto;align-items:center}
 #column .group{grid-column:5;padding-left:6px;font-size:12px;color:var(--pad-muted);white-space:nowrap;pointer-events:none}

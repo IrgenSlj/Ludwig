@@ -5,6 +5,7 @@
 // A hatch has two colour keys, its fill and its outline, and a small key under them that trades the two (X).
 // The section hatch's material key opens its materials one row a group, each row's name after it.
 
+import { all, more, nameOf, step } from './colours.js';
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key, bind } from './keys.js';
@@ -98,7 +99,7 @@ function named(c, v, s) {
   if (isWheel(c, s)) return `${mm(s)} mm`;
   if (CHOICES[c]) return CHOICES[c].find(([id]) => id === v)?.[1] ?? v;
   if (v === 'none') return NONE;
-  if (c === 'colour' || c === 'outline') return v === 'medium' ? OWN : s.palette.find((p) => p.colour === v)?.name ?? v;
+  if (c === 'colour' || c === 'outline') return v === 'medium' ? OWN : nameOf(v, s.palette);
   return (v.charAt(0).toUpperCase() + v.slice(1)).replace('_', ' ');
 }
 
@@ -246,12 +247,19 @@ export class Values {
         opt(p.id, named(c, p.id, s), label(named(c, p.id, s)), { class: 'key s swatch', style: `--c:${p.colour}` }),
       );
     } else items = this.colours(c, s, opt);
-    const grid = c === 'colour' || c === 'outline';
+    const grid = (c === 'colour' || c === 'outline') && Math.round(Math.sqrt(items.length));
     this.column.show(this.keys.get(c), items, { grid, rows: c === 'material', focus, label: TITLE[c] });
   }
 
-  /** The pen's own colour, the palette, and any colour from the system picker; for an outline, none first. */
+  /** The pen's own colour, the palette, any colour from the system picker, and the key for more; for an outline, none first. */
   colours(c, s, opt) {
+    const says = all() ? 'The first colours again' : 'More colours';
+    const next = key(false, { class: 'key s any', title: says, 'aria-label': says, 'data-value': 'more' }, `<b>${all() ? '‹' : '›'}</b>`);
+    next.addEventListener('click', () => {
+      step();
+      this.open(c);
+      this.column.el.lastElementChild.focus({ focusVisible: false });
+    });
     const swatch = (colour) => ({ class: 'key s swatch', style: `--c:${colour}` });
     const any = h('label', { class: 'key s any', title: 'Any colour', 'data-value': 'any' }, '<b>+</b>');
     any.append(
@@ -265,8 +273,9 @@ export class Values {
     return [
       ...(c === 'outline' ? [opt('none', NONE, '', { class: 'key s outline none', style: `--c:${s.own}` })] : []),
       opt('medium', OWN, '', { class: 'key s swatch own', style: `--c:${s.own}` }),
-      ...s.palette.map((p) => opt(p.colour, p.name, '', swatch(p.colour))),
+      ...[...s.palette, ...more()].map((p) => opt(p.colour, p.name, '', swatch(p.colour))),
       any,
+      next,
     ];
   }
 

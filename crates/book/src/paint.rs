@@ -25,8 +25,8 @@ use ludwig_plane::letter;
 pub struct Rgba(pub u32);
 
 /// The colours a pen offers besides its medium's own, by name: ink and graphite, then bright hues held a little
-/// short of full colour so they sit on paper.
-pub const PALETTE: [(&str, Colour); 9] = [
+/// short of full colour so they sit on paper, then white, light grey, beige, and yellow and red at their fullest.
+pub const PALETTE: [(&str, Colour); 14] = [
     ("Ink", Colour(0x1e_2026)),
     ("Graphite", Colour(0x5b_6068)),
     ("Cobalt", Colour(0x32_66c4)),
@@ -36,6 +36,11 @@ pub const PALETTE: [(&str, Colour); 9] = [
     ("Vermilion", Colour(0xd9_542e)),
     ("Rose", Colour(0xc9_497a)),
     ("Violet", Colour(0x6f_52be)),
+    ("White", Colour(0xff_ffff)),
+    ("Light grey", Colour(0xc9_ccd1)),
+    ("Beige", Colour(0xe6_d8bd)),
+    ("Yellow", Colour(0xff_dd00)),
+    ("Red", Colour(0xff_0000)),
 ];
 
 /// The paper of a sticky note.
