@@ -327,12 +327,14 @@ pub enum Command {
 }
 
 impl Command {
-    /// Whether the person's hand is on the drawing with it. The others are the page's own, its settings and its AI window.
+    /// Whether the person's hand is on the drawing with it. The others are the page's own, its settings and its AI window; and a
+    /// mode, 3D too, is a way to look: a view turned by hand keeps no agent's views waiting.
     fn is_hand(&self) -> bool {
         !matches!(
             self,
             Self::Resize { .. }
                 | Self::Program { .. }
+                | Self::Mode { .. }
                 | Self::Prefs { .. }
                 | Self::OwnModes { .. }
                 | Self::Display { .. }

@@ -246,7 +246,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_ne!(host.looks(), was, "turned by degrees, as typed");
     host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
     assert_eq!(host.looks(), was, "and back");
-    assert_eq!(Move::of(11, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(14, 0.0, 0.0, 0.0), None);
 }
 
 /// Four views of a split window: each is moved on its own, over one set of solids.
@@ -498,4 +498,38 @@ fn each_view_dresses_the_solids_its_own_way() {
     assert!(now[0][3] == 1.0 && now[0] != paper && now[1][3] < 0.5 && now[1][4] == 0.0, "{now:?}");
     host.look(0);
     assert_eq!((tones(&host)[0], hides(&host)), (paper, vec![1.0, 0.0]), "the other view keeps its own");
+}
+
+/// The page has a view go somewhere as before, and gives only how much of the time has gone.
+#[test]
+fn a_view_goes_softly_where_the_next_move_leads_and_round_the_solids() {
+    let (mut host, _) = opened();
+    let go = |host: &mut Host, kind, a, b| host.turn(Move::of(kind, a, b, 0.0).unwrap());
+    let turn = |host: &Host| ludwig_book::json::from_str::<ludwig_book::eye::Stand>(&host.stand()).unwrap();
+    go(&mut host, 5, 1.0, 0.0);
+    let front = turn(&host);
+    go(&mut host, 11, 0.0, 0.0);
+    go(&mut host, 5, 2.0, 0.0);
+    let side = turn(&host);
+    go(&mut host, 13, 0.0, 0.0);
+    assert_eq!(turn(&host).turn, front.turn);
+    go(&mut host, 13, 0.5, 0.0);
+    assert_eq!(turn(&host).turn, 315.0, "half way from the front to the side");
+    go(&mut host, 13, 1.0, 0.0);
+    assert_eq!(turn(&host).turn, side.turn);
+    // Round all of them (no part is at place -1), a quarter.
+    go(&mut host, 12, -1.0, 90.0);
+    go(&mut host, 13, 1.0, 0.0);
+    assert_eq!(turn(&host).turn, 270.0);
+    // Two quick turns of 45: the second begins where the view is, and ends 90 on.
+    go(&mut host, 11, 0.0, 0.0);
+    go(&mut host, 7, 45.0, 0.0);
+    go(&mut host, 13, 0.5, 0.0);
+    let half = turn(&host).turn;
+    go(&mut host, 11, 1.0, 0.0);
+    go(&mut host, 7, 45.0, 0.0);
+    go(&mut host, 13, 0.0, 0.0);
+    assert_eq!((half, turn(&host).turn), (247.5, 247.5));
+    go(&mut host, 13, 1.0, 0.0);
+    assert_eq!(turn(&host).turn, 180.0);
 }

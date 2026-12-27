@@ -102,7 +102,9 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     and a view that is there already stays as the person turned it. Without arguments it reads. The page answers this one
     itself, for it alone knows what lies where; the pad says whether the window may change (`look`). While the person's hand is
     on the drawing the views wait: the answer says so in a `note`, and they come when the person goes along again. They change
-    nothing in the drawing and are never taken for the person's hand.
+    nothing in the drawing and are never taken for the person's hand. `orbit` has the first view of 3D go round so many degrees
+    (PLAN CAM1), `about` a part or all of them, in so many `seconds`; a view of 3D in sight goes to another place softly. What
+    only moves in such a view waits for nobody, and a touch or Escape stops it.
   - *The chat* (T6, `draft/agent/chat.rs`, `apps/pad/chat.js`). `GET /page/models` names the models of the server at `--models`, a
     loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text, before}` is answered when the run ends:
     `{outcome, text}`, as `draft agent` ends. Its calls reach the page over the same relay, as `local`, and each commit waits

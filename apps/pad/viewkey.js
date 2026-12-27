@@ -50,20 +50,23 @@ export class ViewKeys {
   key(i) {
     const key = h('button', { class: 'view-key', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
     const part = () => this.windows.parts[i];
-    key.addEventListener('click', (e) => {
-      const [was, when] = this.tapped;
-      this.tapped = [part(), e.timeStamp];
-      if (was === part() && e.timeStamp - when < TWICE) {
-        this.tapped = [null, 0];
-        this.close();
-        return this.windows.toggle(part());
-      }
-      const again = this.at === part();
-      this.close();
-      if (!again) this.open(part());
-    });
+    key.addEventListener('click', (e) => this.tap(part(), e));
     this.doc.body.append(key);
     return key;
+  }
+
+  /** One tap opens the part's menu or closes it; two give the part the whole window. */
+  tap(part, e) {
+    const [was, when] = this.tapped;
+    this.tapped = [part, e.timeStamp];
+    if (was === part && e.timeStamp - when < TWICE) {
+      this.tapped = [null, 0];
+      this.close();
+      return this.windows.toggle(part);
+    }
+    const again = this.at === part;
+    this.close();
+    if (!again) this.open(part);
   }
 
   /** Writes the keys again, and the menu where it is open. */
@@ -189,8 +192,19 @@ export class ViewKeys {
 
   places() {
     const { at, windows } = this;
-    return row('From', PLACES.map((name, place) =>
+    const from = row('From', PLACES.map((name, place) =>
       this.look(place, this.dress, { name, title: TITLES[place], on: at.place === place && !at.turned, run: () => windows.show(at, { place }) })), true);
+    from.append(this.round());
+    return from;
+  }
+
+  /** Goes round slowly, until the view is touched or the key is pressed again. */
+  round() {
+    const { solids } = this.windows;
+    const on = solids.trips.rounds(this.at);
+    return key('Go round', this.away((at) => (on ? solids.trips.stop(at) : solids.round(at, { forever: true }))), {
+      class: 'round', 'aria-pressed': String(on), title: 'Once round in 24 seconds, about what is picked or the whole model, on and on; a touch or Escape stops it',
+    });
   }
 
   /** The project's drawings: their kinds with how many there are, and under them the names of the kind chosen. */

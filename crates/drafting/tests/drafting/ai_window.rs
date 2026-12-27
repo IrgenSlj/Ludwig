@@ -155,6 +155,9 @@ fn the_program_sets_the_views_until_the_hand_takes_over() {
     assert_eq!(look(&mut r, &first, "3d"), r#"{"set":true}"#);
     assert_eq!(stands(&r), (first.clone(), "3d", false));
     assert_eq!(look(&mut r, &plan, "design"), r#"{"set":true}"#, "setting them was no hand");
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(look(&mut r, &plan, "design"), r#"{"set":true}"#, "nor is looking at it in 3D by the switch");
     assert!(look(&mut r, "sheet-none", "design").contains("no_sheet"));
     assert!(look(&mut r, &first, "none").contains("invalid"));
     assert_eq!(stands(&r), (plan.clone(), "design", false), "a refused one changes nothing");

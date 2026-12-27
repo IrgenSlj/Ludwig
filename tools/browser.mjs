@@ -115,6 +115,8 @@ export function launch() {
           await new Promise((r) => setTimeout(r, 50));
         }
       };
+      /** A system set to less motion, from the next page on. */
+      const still = () => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }, sessionId);
       const size = (width, height) =>
         send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
       const mouse = (type, x, y, more) => send('Input.dispatchMouseEvent', { type, x, y, ...more }, sessionId);
@@ -167,7 +169,7 @@ export function launch() {
       };
       const tabKey = () => key('Tab');
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, handheld, fingers, touch, tap, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, still, handheld, fingers, touch, tap, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {

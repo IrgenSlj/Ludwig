@@ -22,7 +22,7 @@ pub use ludwig_sketchbook::tool::catalogue::Arguments;
 pub use schema::{COMMIT, DRAW, INSPECT, MEASURE, PROPOSE, ROWS, Tool, VIEWS};
 
 use crate::check;
-use crate::port::{Document, Query, Refusal, Scope};
+use crate::port::{Document, Query, Refusal, Scope, Views};
 use ludwig_ops::table;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -507,7 +507,7 @@ fn texts(list: &Value) -> Option<Vec<&str>> {
 }
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-    let a = Args::of(args, &["shape", "show"])?;
+    let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds"])?;
     let shape = a.text("shape")?;
     let room = shape.map_or(Ok(4), |shape| {
         let known = SHAPES.iter().find(|(s, _)| *s == shape).map(|(_, room)| *room);
@@ -522,7 +522,17 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
             ))
         })
     });
-    doc.views(shape, show.transpose()?.as_deref())
+    let number = |key: &str, least: f64, most: f64| {
+        let read = |v: &Value| v.as_f64().filter(|x| (least..=most).contains(x));
+        let read =
+            a.0.get(key).map(|v| read(v).ok_or_else(|| bad(format!("`{key}`: a number from {least} to {most}"))));
+        read.transpose()
+    };
+    let (orbit, seconds, about) = (number("orbit", -3600.0, 3600.0)?, number("seconds", 0.0, 600.0)?, a.text("about")?);
+    if about.is_some() && orbit.is_none() {
+        return Err(bad("`about`: the part that `orbit` goes round, and there is no `orbit`"));
+    }
+    doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds })
 }
 
 /// The forms a check has: the fields that make it one, and no others.

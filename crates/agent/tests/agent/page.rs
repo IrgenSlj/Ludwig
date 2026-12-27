@@ -430,6 +430,11 @@ fn an_agent_sets_the_views_of_the_window() {
     assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
     call(&mut doc, Value::Null).unwrap();
     assert_eq!(doc.page_mut().asked.last().unwrap().0, json!({"ask": "views", "shape": null, "show": null}));
+    // "Orbit the house at eye level" is one call.
+    let round = json!({"show": ["Eye level"], "orbit": 360, "about": "house", "seconds": 20});
+    call(&mut doc, round).unwrap();
+    let question = json!({"ask": "views", "shape": null, "show": ["Eye level"], "orbit": 360.0, "about": "house", "seconds": 20.0});
+    assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
 
     let code = |r: Result<Value, CallError>| match r {
         Err(CallError::Refused(refusal)) => refusal.code,
@@ -437,8 +442,10 @@ fn an_agent_sets_the_views_of_the_window() {
     };
     let sent = doc.page_mut().asked.len();
     let many = json!({"shape": "beside", "show": ["sheet-1", "Top", "Front"]});
-    for args in [json!({"shape": "five"}), json!({"show": "sheet-1"}), json!({"show": []}), json!({"show": [1]}), many]
-    {
+    let odd =
+        [json!({"orbit": "round"}), json!({"orbit": 1e9}), json!({"orbit": 90, "seconds": -1}), json!({"about": "a"})];
+    let shown = [json!({"shape": "five"}), json!({"show": "sheet-1"}), json!({"show": []}), json!({"show": [1]}), many];
+    for args in odd.into_iter().chain(shown) {
         assert_eq!(code(call(&mut doc, args.clone())), "bad_arguments", "{args}");
     }
     assert_eq!(doc.page_mut().asked.len(), sent, "none of them reaches the page");

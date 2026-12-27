@@ -263,26 +263,45 @@ export class Windows {
 
   /**
    * A program asks what is in sight, or for other views (docs/AGENT-HOSTS.md): `shape`, one of SHAPES, and `show`, what its
-   * parts show by name. Answers the same of what is in sight, with a `note` where that is not what it asked for.
+   * parts show by name; and to have the first view of 3D go round so many degrees (`orbit`), about the part named (`about`), and
+   * all of it in so many `seconds`. Answers the same of what is in sight, with a `note` where that is not what it asked for.
    */
-  asked({ shape, show }) {
+  asked({ shape, show, orbit, about, seconds }) {
     const { now, s } = this;
     const here = [...now.parts, ...(this.last?.parts ?? [])];
     const parts = [];
-    for (const name of show ?? []) {
-      const to = named(name, s.sheets, () => this.keptNames());
+    const goes = []; // the views of 3D in sight that look from somewhere else, each with where
+    const tos = (show ?? []).map((name) => named(name, s.sheets, () => this.keptNames()));
+    const spare = now.parts.filter((p) => inSpace(p) && !tos.some((to) => to && same(p, to)));
+    for (const [i, name] of (show ?? []).entries()) {
+      const to = tos[i];
       if (!to) return { refused: { code: 'no_view', message: `no view is called \`${name}\`: name a sheet by its id, or ${[...PLACES, ...this.keptNames()].join(', ')}` } };
-      parts.push(here.find((p) => same(p, to) && !parts.includes(p)) ?? to); // one that is there stays as the person turned it
+      const there = here.find((p) => same(p, to) && !parts.includes(p)); // it stays as the person turned it
+      const moved = !there && inSpace(to) && spare.shift(); // another view of 3D goes there, as by hand
+      if (moved) goes.push([moved, to]);
+      parts.push(there ?? (moved || to));
     }
     let said = {};
     // The live view is the person's: it stays beside what a program shows, where there is room.
     const live = show && this.live.stream && now.parts.find((p) => p.live);
     if (live && !parts.includes(live) && parts.length < 4) parts.push(live), (shape = undefined);
     if (show && parts.every((p) => p.live)) return { refused: { code: 'no_view', message: 'the live view is never alone: name a drawing or a view of 3D beside it' } };
-    if (shape || show) {
+    if (orbit !== undefined && !(show ? parts : now.parts).some(inSpace)) return { refused: { code: 'no_view', message: `there is no view of 3D to go round in: name one in \`show\`, one of ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+    if (about !== undefined && this.solids.x && !this.solids.rows.some((r) => r.id === about)) return { refused: { code: 'no_part', message: `no solid has the id \`${about}\`` } };
+    const move = () => {
+      const v = this.now.parts.find(inSpace);
+      const round = () => orbit !== undefined && v && this.solids.round(v, { degrees: orbit, seconds, part: about ?? '' });
+      for (const [part, to] of goes) this.solids.go(part, to.kept ?? to.place, orbit === undefined ? seconds : undefined, part === v ? round : undefined);
+      if (!goes.some(([part]) => part === v)) round();
+      this.keep();
+    };
+    // What only moves in a view of 3D that is in sight touches nothing the person draws in: it waits for nobody.
+    const stays = (!shape || shape === now.shape) && (!show || (parts.length === now.parts.length && parts.every((p, i) => p === now.parts[i])));
+    if (stays) move();
+    else if (shape || show) {
       const setup = show ? shaped(shape ?? SHAPE_FOR[parts.length], { parts, worked: -1 }, now, s.sheet, this.seen) : shaped(shape, now, this.last, s.sheet, this.seen);
       if (setup.shape === now.shape) Object.assign(setup, { x: now.x, y: now.y }); // as wide as the person made them
-      this.wanted = { setup, by: s.ai.tab };
+      this.wanted = { setup, by: s.ai.tab, move };
       said = this.take();
       if (said.refused) return said;
     }
@@ -293,7 +312,7 @@ export class Windows {
 
   /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */
   take() {
-    const { setup } = this.wanted;
+    const { setup, move } = this.wanted;
     const { parts } = setup;
     const at = [parts.indexOf(this.worked), parts.findIndex((p) => p.sheet === this.s.sheet), parts.findIndex(flat)].find((i) => i >= 0);
     setup.worked = at ?? -1;
@@ -308,6 +327,7 @@ export class Windows {
       this.set(setup); // before the pad's effects: `render` would take the new mode for a press of its switch
     }
     this.fx(bits);
+    if (said.set) move();
     return said;
   }
 

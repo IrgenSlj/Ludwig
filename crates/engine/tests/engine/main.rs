@@ -12,6 +12,7 @@ mod joined;
 mod linked;
 mod section;
 mod sight;
+mod trip;
 mod turned;
 mod view;
 mod window;

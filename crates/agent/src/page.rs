@@ -6,7 +6,7 @@
 
 use crate::pad::{RULES, inspected, measured, next_session, no_sheet, proposed, refusal, refuse, rows, turned_down};
 use crate::person;
-use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
+use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope, Views};
 use crate::rules::{self, Rules};
 use crate::since::Told;
 use ludwig_book::{inspect, json as own};
@@ -240,8 +240,16 @@ impl<P: Page> Document for PageDocument<P> {
         true
     }
 
-    fn views(&mut self, shape: Option<&str>, show: Option<&[&str]>) -> Result<Value, Refusal> {
-        let seen = self.ask(&json!({"ask": "views", "shape": shape, "show": show}))?;
+    fn views(&mut self, asked: &Views) -> Result<Value, Refusal> {
+        let mut question = json!({"ask": "views", "shape": asked.shape, "show": asked.show});
+        for (key, v) in
+            [("orbit", json!(asked.orbit)), ("about", json!(asked.about)), ("seconds", json!(asked.seconds))]
+        {
+            if !v.is_null() {
+                question[key] = v;
+            }
+        }
+        let seen = self.ask(&question)?;
         if seen["shape"].is_string() && seen["show"].is_array() { Ok(seen) } else { Err(garbled("views")) }
     }
 

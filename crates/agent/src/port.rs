@@ -13,6 +13,19 @@ pub struct Row {
     pub reads: bool,
 }
 
+/// What the window that shows the drawing is asked for; what is None stays as it is.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Views<'a> {
+    pub shape: Option<&'a str>,
+    /// Each a sheet's id or a view's name.
+    pub show: Option<Vec<&'a str>>,
+    /// The first view of 3D goes round so many degrees, about the part `about` or about all of them.
+    pub orbit: Option<f64>,
+    pub about: Option<&'a str>,
+    /// How long the way there takes, or the way round.
+    pub seconds: Option<f64>,
+}
+
 /// Where a read took place. The session identifier is local to the running host.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Scope {
@@ -120,9 +133,9 @@ pub trait Document {
         false
     }
 
-    /// Has the window that shows the drawing take this shape and show these, each a sheet's id or a view's name; with neither it
-    /// stays. Answers what is in sight, `{"shape", "show"}`, and a `"note"` where that is not what was asked.
-    fn views(&mut self, _shape: Option<&str>, _show: Option<&[&str]>) -> Result<Value, Refusal> {
+    /// Has the window that shows the drawing look as `asked`. Answers what is in sight, `{"shape", "show"}`, and a `"note"` where
+    /// that is not what was asked.
+    fn views(&mut self, _asked: &Views) -> Result<Value, Refusal> {
         Err(Refusal { code: "no_window", message: "no window shows this drawing".into(), step: None })
     }
 

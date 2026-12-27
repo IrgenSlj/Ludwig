@@ -149,3 +149,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** the cut made when a page is painted (the pad, the CLI and the files would each need the engine, and a dimension would have
   nothing to stand on); a view that holds the plane (two views of one section would be two sections).
 - **Would reverse:** a model whose cuts are too large to keep in the book.
+
+## A view on its way is worked out in the engine (CAM1, 2026-12-27)
+
+- **Status:** built 2026-12-27, by hand and by call. The first step of the camera system (V266).
+- **Decision.** The engine knows two ways: from one stand to another, and round a point (`ludwig_engine::trip`). The page gives the share
+  of the time that has gone and paints; it never works out where the eye is. A slow page shows fewer pictures of the same way, and the
+  end is the place itself, not the last step of a sum.
+- **Softly or evenly.** A way to a place takes 0.6 s; once round takes 24 s, about what is picked or all of the solids. The point is
+  fixed when it sets out. By the key it goes on until it is stopped, as fast at the seam as elsewhere.
+- **Who stops it.** A touch, the wheel or Escape: the view stays where it is, and is called by what it is then. A system set to less
+  motion has every view there at once.
+- **An agent's call.** `views` takes `orbit`, `about` and `seconds`. What only moves in a view of 3D that is in sight waits for nobody, and
+  looking in 3D is not the person's hand on the drawing.
+- **Rejected:** the page mixing the matrices of two pictures (the model shears on its way), and a turn by many small steps (it ends beside
+  where it began).
+- **Would reverse:** a way that depends on what lies in it, such as a walk that does not go through walls.

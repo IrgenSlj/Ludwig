@@ -25,10 +25,9 @@ export class Hanging extends Popup {
 
   /** Opens under `anchor`. `parts()` gives `{ sub, rows, foot }` at every `fill`, `where()` its left side and its top, px. */
   hang(anchor, parts, where) {
-    Object.assign(this, { parts, where });
+    Object.assign(this, { parts, where, anchor });
     this.show(anchor, () => '', () => []);
     anchor.setAttribute('aria-expanded', 'true');
-    this.anchor = anchor;
   }
 
   fill() {
@@ -56,10 +55,13 @@ export class Hanging extends Popup {
 
   place() {
     const { width } = this.el.getBoundingClientRect();
-    const [left, below] = this.where(width);
+    let [left, below] = this.where(width);
     // In a low view it begins higher, so that all of it is seen where the window has the room.
     const tall = this.el.offsetHeight - this.body.offsetHeight + this.body.scrollHeight;
     const top = Math.min(below, Math.max(LEAST, innerHeight - BELOW - tall));
+    // Then it lies beside its key where there is room, never over it: the second of two taps is the key's.
+    const key = this.anchor?.getBoundingClientRect();
+    if (key && top < key.bottom && left < key.right && left + width > key.left && key.left - width >= 16) left = key.left - width - 8;
     Object.assign(this.el.style, { left: `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`, top: `${top}px`, maxHeight: `${innerHeight - top - BELOW}px` });
   }
 

@@ -14,6 +14,7 @@ use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
 use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::solids::{Face, Placed, Solids};
+use ludwig_engine::trip::Trip;
 use ludwig_engine::view::{From, View};
 use ludwig_kernel::SolidKernel;
 
@@ -36,6 +37,9 @@ struct Sight {
     view: View,
     /// How it stood before, the last at the end.
     before: Vec<Stand>,
+    /// Where it set out from, and the way it is on.
+    left: Option<Stand>,
+    trip: Option<Trip>,
     dress: Dress,
     /// The colours of elements, and what each place of each part is painted with: found once for a book and a dress.
     key: Vec<(Said, Colour)>,
@@ -47,6 +51,8 @@ impl Sight {
         Self {
             view: View::new(1.0, 1.0),
             before: Vec::new(),
+            left: None,
+            trip: None,
             dress: Dress::default(),
             key: Vec::new(),
             tones: Vec::new(),
@@ -113,6 +119,21 @@ pub enum Move {
     Keep,
     /// Back to how it stood when it was last kept.
     Back,
+    /// It sets out from how it stands: the move that comes next says where to, and [`Move::Along`] how much of the way it went.
+    /// That move is made from the end of the way it is `still` on.
+    Leave {
+        still: bool,
+    },
+    /// It sets out round the solids, or round one of them by its place in the report's list, so many degrees.
+    Round {
+        part: Option<usize>,
+        right: f64,
+    },
+    /// So much of the way it is on, from 0 to 1, starting and ending softly or `even`.
+    Along {
+        gone: f64,
+        even: bool,
+    },
 }
 
 impl Move {
@@ -132,6 +153,9 @@ impl Move {
             8 => Move::Part(nth(a)?),
             9 => Move::Keep,
             10 => Move::Back,
+            11 => Move::Leave { still: a != 0.0 },
+            12 => Move::Round { part: nth(a), right: b },
+            13 => Move::Along { gone: a, even: b != 0.0 },
             _ => return None,
         })
     }
@@ -240,7 +264,7 @@ impl Host {
     }
 
     pub fn turn(&mut self, by: Move) {
-        let (Sight { view, before, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
+        let (Sight { view, before, left, trip, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy, parts),
             Move::Turn { right, up } => view.turned(right, up, parts),
@@ -261,6 +285,24 @@ impl Host {
             Move::Back => {
                 if let Some(was) = before.pop() {
                     view.look_from(&was);
+                }
+            }
+            Move::Leave { still } => {
+                *left = Some(view.kept());
+                if let Some(trip) = trip.take().filter(|_| still) {
+                    trip.at(view, 1.0, false);
+                }
+            }
+            Move::Round { part, right } => {
+                let all = part.and_then(|i| parts.get(i..=i)).unwrap_or(parts);
+                *trip = view.round(all, right);
+            }
+            Move::Along { gone, even } => {
+                if let Some(from) = left.take() {
+                    *trip = Some(Trip::To { from, to: view.kept() });
+                }
+                if let Some(trip) = trip {
+                    trip.at(view, gone, even);
                 }
             }
             Move::Kept(i) => {

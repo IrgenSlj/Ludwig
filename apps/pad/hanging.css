@@ -49,6 +49,10 @@
 #views .over .keys{flex-wrap:nowrap;gap:9px;padding:2px 6px 4px}
 #views .over .pictured{flex:0 0 var(--picture-look);min-width:0;width:var(--picture-look)}
 #views .sheet-of{height:47px;border-radius:4px}
+/* Beside the row's name, where it makes the menu no taller. */
+#views .over{position:relative}
+#views .round{position:absolute;top:-4px;right:6px;height:20px;padding:0 7px;font-size:12px}
+#views .round::after{content:"";position:absolute;inset:-7px 0}
 #views .of{margin:1px 0 0;padding:0 1px;font-size:12px;line-height:18px;overflow:visible}
 #views .pictured[aria-pressed=true]{color:var(--win-ink)}
 #views .pictured[aria-pressed=true]::before{display:none}

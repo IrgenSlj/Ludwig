@@ -19,6 +19,7 @@ mod runs;
 pub mod section;
 pub mod sight;
 pub mod solids;
+pub mod trip;
 pub mod view;
 mod window;
 

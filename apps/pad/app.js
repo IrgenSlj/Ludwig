@@ -515,7 +515,7 @@ async function main() {
     if (bound) (e.repeat && letter) || act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
     else if (LUDWIG && k === ' ' && onSheet) e.repeat || send({ do: 'again' });
-    else if (e.key === 'Escape') windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
+    else if (e.key === 'Escape') solids?.trips.stop() || windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
   });

@@ -10,6 +10,7 @@ import { Facts } from './facts.js';
 import { esc } from './dom.js';
 import { MOVE } from './pointer3d.js';
 import { Sight } from './sight.js';
+import { ROUND, Trips } from './trip.js';
 
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
@@ -59,6 +60,7 @@ export class Solids {
     this.aims = false; // a tap is a place for the tool in hand, and picks no solid
     this.works = false; // a command is in hand: what it takes is lit all over, not by its face
     this.sight = new Sight(this, { send, space });
+    this.trips = new Trips(this, (v, whole) => (whole || this.strayed(v, true), this.named()));
     this.waits = false; // Zoom waits for a window to be drawn, or a letter
     this.framing = false; // a tap beside the solids begins a window that picks
     this.frame = null; // the window of either, being drawn
@@ -237,6 +239,7 @@ export class Solids {
       if (!this.on || !this.x) return;
       if (this.stale) this.follow();
       this.draw();
+      if (this.later) this.round(...this.later);
     });
   }
 
@@ -348,16 +351,30 @@ export class Solids {
     this.again();
   }
 
-  /** Looks from somewhere else in this view: a place's number, or the name of a kept view. */
-  go(v, at) {
+  /** Looks from somewhere else in this view: a place's number, or the name of a kept view. It goes there softly, in `seconds` where
+   *  they are given, and `then()` is called there. */
+  go(v, at, seconds, then) {
     if (v.by === this.x && this.x) this.view(v, MOVE.KEEP);
     delete v.kept;
     delete v.place;
     delete v.turned;
     v[typeof at === 'string' ? 'kept' : 'place'] = at;
+    const seen = v.stood !== null && v.stood !== undefined && v.by === this.x; // else there is nothing to set out from
     v.stood = null;
     this.eye = v;
-    if (this.gl && this.views.includes(v)) this.stand(v);
+    if (this.gl && this.x && this.views.includes(v)) this.trips.go(v, () => this.stand(v), seen ? seconds : 0, then);
+    else then?.();
+    this.again();
+  }
+
+  /** Goes round what is picked, or the part named, or all of them; `forever` until it is stopped. */
+  round(v, { degrees = 360, seconds = (ROUND * Math.abs(degrees)) / 360, part, forever } = {}) {
+    this.later = null;
+    // A view that nothing was painted in yet goes round once it is there.
+    if (!this.x || this.stale || v.by !== this.x) return (this.later = [v, { degrees, seconds, part, forever }]), this.again();
+    const id = part ?? (this.picked ?? this.lit.at(-1))?.part;
+    this.view(v, MOVE.KEEP);
+    this.trips.round(v, this.rows.findIndex((r) => r.id === id), degrees, seconds, forever);
     this.again();
   }
 
@@ -370,8 +387,8 @@ export class Solids {
   }
 
   /** Where the view last touched stands, for the book to keep. */
-  stands() {
-    this.x?.solid_look(this.eye.n);
+  stands(v = this.eye) {
+    this.x?.solid_look(v.n);
     return this.json(this.x?.solid_stand() ?? 0);
   }
 
@@ -379,18 +396,23 @@ export class Solids {
   move(...by) {
     const v = this.eye;
     if (!this.x || !v) return;
+    const whole = [MOVE.FIT, MOVE.PART, MOVE.TURN].includes(by[0]);
+    const softly = whole || by[0] === MOVE.BACK;
+    if (!softly || this.trips.rounds(v)) this.trips.stop(v);
     // One that stood a moment, or that a command leaves, is a view to come back to (`pad/been.rs`).
     const now = performance.now();
-    const whole = [MOVE.FIT, MOVE.PART, MOVE.TURN].includes(by[0]);
     if (by[0] !== MOVE.BACK && (whole || now - (this.moved ?? 0) > 500)) this.view(v, MOVE.KEEP);
     this.moved = now;
-    this.view(v, ...by);
-    // Turned, a front is a front no more; and a kept view that was moved is not the kept one.
-    const turned = (by[0] === MOVE.ORBIT || by[0] === MOVE.TURN) && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
-    if (v.kept !== undefined || turned) this.call(v, this.stands().perspective ? PERSPECTIVE : AXONOMETRIC);
-    const by_hand = by[0] === MOVE.ORBIT || by[0] === MOVE.TURN;
-    if (by_hand && !v.turned) (v.turned = true), this.named();
+    softly ? this.trips.go(v, () => this.view(v, ...by)) : this.view(v, ...by);
+    this.strayed(v, by[0] === MOVE.ORBIT || by[0] === MOVE.TURN);
     this.again();
+  }
+
+  /** It is not where its name says any more: turned, a front is a front no more; and a kept view that was moved is not the kept one. */
+  strayed(v, turned) {
+    const from = turned && v.place !== AXONOMETRIC && v.place !== PERSPECTIVE;
+    if (v.kept !== undefined || from) this.call(v, this.stands(v).perspective ? PERSPECTIVE : AXONOMETRIC);
+    if (turned && !v.turned) (v.turned = true), this.named();
   }
 
   /** What a drag of the zoom key asks of a drawing, for a view of 3D. */

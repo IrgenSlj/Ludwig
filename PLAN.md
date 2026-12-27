@@ -45,8 +45,7 @@ Group 2 needs nobody. Group 3 is for a test with the owner. Group 4 waits for wh
 | Group | Step | Done when |
 |---|---|---|
 | 1 Faults (engine; no owner) | X24 c: a counted limit past which a view shows its cut alone and says why. The stair of 21 round treads needs none: its four views take 7.9 s in the page's own module, 8 treads 1.2 s (2026-12-27); past that the time grows with the square of the treads | A stair of 60 round treads answers or says why not, and no fixture meets the limit |
-| 2 Showing (agent, page; no owner) | CAM1. The view goes softly to a place, and orbits what is picked or the whole model, with seconds; by key and by call. A view turned by hand no longer holds an agent's `views` back. A system set to less motion jumps | "Orbit the house at eye level" is one call, about a fixed point; Esc or a touch stops it |
-| | CAM5 a. A clean picture of a 3D view, by key and by call: no keys, no legend, any size. It is also OC11's picture of a view | An agent gets it as its answer; the same view gives the same picture |
+| 2 Showing (agent, page; no owner) | CAM5 a. A clean picture of a 3D view, by key and by call: no keys, no legend, any size. It is also OC11's picture of a view | An agent gets it as its answer; the same view gives the same picture |
 | | LOOK1. A solid in its own colour, or its layer's (with VC3) | "Front door black" by hand and by call, in 3D, on a page and in the picture |
 | 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
 | 4 Cameras (book, engine, then page) | CAM2 to CAM6, below | |

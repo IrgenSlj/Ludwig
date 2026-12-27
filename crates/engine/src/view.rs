@@ -17,6 +17,7 @@ use ludwig_math::angle::direction;
 
 use crate::region::Refusal;
 use crate::solids::{Placed, Shape, Stood};
+use crate::trip::Trip;
 
 /// Px per mm, from a town to a hair.
 const SCALES: [f64; 2] = [1e-5, 1e4];
@@ -206,7 +207,12 @@ impl View {
         if !(right.is_finite() && up.is_finite()) {
             return;
         }
-        let (about, was) = (self.pivot(parts), self.axes());
+        self.turned_about(self.pivot(parts), right, up);
+    }
+
+    /// The same about a point, which stays where it is on the screen.
+    pub(crate) fn turned_about(&mut self, about: DVec3, right: f64, up: f64) {
+        let was = self.axes();
         self.turn = (self.turn - right).rem_euclid(360.0);
         self.tilt = (self.tilt + up).clamp(-90.0, 90.0);
         let (off, now) = (self.middle - about, self.axes());
@@ -228,6 +234,13 @@ impl View {
             return (low + high) / 2.0;
         }
         self.pick(parts, [width / 2.0, height / 2.0]).map_or(self.middle, |on| on.at)
+    }
+
+    /// The way round the solids, or round one of them: about the middle of its box, which stays where it is. None where there is
+    /// nothing to go round.
+    pub fn round(&self, parts: &Parts, right: f64) -> Option<Trip> {
+        let [low, high] = extent(parts, |p| p)?;
+        right.is_finite().then(|| Trip::Round { from: self.kept(), about: (low + high) / 2.0, right })
     }
 
     /// Moves the model with the pointer.

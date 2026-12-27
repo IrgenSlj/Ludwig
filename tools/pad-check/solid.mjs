@@ -77,6 +77,7 @@ const painted = () => {
 export let solidReport;
 try {
   const tab = await browser.tab();
+  await tab.still();
   await tab.size(1200, 800);
   await tab.open(url('ludwig'));
   await ready(tab);
@@ -251,6 +252,7 @@ try {
 
   // A program asks for a place in the solids before 3D was ever opened: the first answer says wait, and the module comes for it.
   const early = await browser.tab();
+  await early.still();
   await early.open(url('ludwig'));
   await ready(early);
   const asks = () => {
@@ -267,6 +269,7 @@ try {
 
   // A browser that cannot paint 3D says so, and the drawing goes on in 2D.
   const plain = await browser.tab();
+  await plain.still();
   await plain.open(url('ludwig'));
   await ready(plain);
   await on(plain, () => {
