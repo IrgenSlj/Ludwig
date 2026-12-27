@@ -1,10 +1,10 @@
-// The pad with Ludwig's 2D drafting tools, and the analysis module it asks for regions, for the checks that draw with them.
+// The page's module, the sketchbook with the drafting tools, and the analysis module it asks for regions, for the checks
+// that draw with them.
 
 import { readFileSync } from 'node:fs';
 import { instantiate, Analysis, Modules, Pad } from '../../apps/pad/wasm.js';
 
-// The second module: the pad with Ludwig's 2D drafting tools on top (docs/PLANE.md, 2.4d). Line and polyline driven
-// as the client does; their picks snap, so a pick near an end lands on it to the bit.
+// Line and polyline driven as the client does (docs/PLANE.md, 2.4d); their picks snap, so a pick near an end lands on it to the bit.
 const dBytes = readFileSync(new URL('../../apps/pad/drafting.wasm', import.meta.url));
 // Its region work, which it asks of the analysis module through two imports (docs/PLANE.md 11.4a).
 const aBytes = readFileSync(new URL('../../apps/pad/analysis.wasm', import.meta.url));

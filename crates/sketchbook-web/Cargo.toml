@@ -1,6 +1,6 @@
 [package]
 name = "ludwig-sketchbook-web"
-description = "The wasm modules behind Ludwig Pad in the browser, with Ludwig's drafting tools as a second module."
+description = "The wasm module behind Ludwig in the browser: the sketchbook with the drafting tools."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -17,11 +17,6 @@ workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# The pad alone; the drafting tools bring what Ludwig has besides.
-ludwig-sketchbook = { path = "../sketchbook", default-features = false }
+ludwig-sketchbook = { path = "../sketchbook" }
 # Without its region search: the page's analysis module answers through two imports.
-ludwig-drafting = { path = "../drafting", optional = true, default-features = false }
-
-[features]
-# The second module: the pad with Ludwig's 2D drafting tools on top (tools/pad.sh writes it as drafting.wasm).
-drafting = ["dep:ludwig-drafting"]
+ludwig-drafting = { path = "../drafting", default-features = false }

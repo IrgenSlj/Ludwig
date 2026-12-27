@@ -1,13 +1,12 @@
-// The pad's module: 1000 strokes against the input and load budgets, paper, scale and instruments.
+// The pen on the page's module: 1000 strokes against the input and load budgets, paper, scale and instruments.
 
-import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { instantiate, Pad, FX } from '../../apps/pad/wasm.js';
+import { FX } from '../../apps/pad/wasm.js';
 import { decode, KIND } from '../../apps/pad/scene.js';
 import { BUDGET, check } from './common.mjs';
+import { analysis, drafting } from './drafting-pad.mjs';
 
-export const bytes = readFileSync(new URL('../../apps/pad/pad.wasm', import.meta.url));
-export const pad = new Pad(await instantiate(bytes), 7, 0);
+const pad = await drafting(7, analysis);
 
 /** A client view of the scene, as the painter keeps it, without drawing. */
 const shown = { items: new Map(), orders: new Map(), layers: [], draft: null };
@@ -39,6 +38,7 @@ const input = (phase, x, y) => {
 };
 
 pad.command({ do: 'resize', width: 1200, height: 800 });
+pad.command({ do: 'pick', tool: 'pencil' });
 take();
 
 // 1000 pen strokes of 40 samples each: draw, then read the scene as the client does every frame.
@@ -70,7 +70,7 @@ check(shown.items.size === STROKES, 'redo restores it');
 
 // The saved book reloads to the same scene in a fresh pad.
 const book = pad.book();
-const fresh = new Pad(await instantiate(bytes), 8, 0);
+const fresh = await drafting(8, analysis);
 fresh.command({ do: 'resize', width: 1200, height: 800 });
 fresh.scene();
 let a = performance.now();
@@ -97,7 +97,7 @@ check(pad.chrome().scale === 50 && pad.chrome().bar, 'a page at 1:50 shows its s
 pad.command({ do: 'step', by: 1 });
 check(pad.chrome().scale === 25, 'a step closer goes to 1:25');
 // What was used last starts the next pad: its first sheet is cut the same way, at the same scale.
-const next = new Pad(await instantiate(bytes), 9, 0);
+const next = await drafting(9, analysis);
 next.command({ do: 'resize', width: 1200, height: 800 });
 next.command({ do: 'prefs', prefs: pad.chrome().prefs });
 const head = next.chrome().sheets[0];
@@ -113,10 +113,10 @@ const looked = pad.book();
 
 // A refused command reports why and changes nothing.
 try {
-  pad.command({ do: 'pick', tool: 'laser' });
+  pad.command({ do: 'pick', tool: 'no_such_tool' });
   check(false, 'unknown tool refused');
 } catch (e) {
-  check(/laser/.test(e.message), 'refusal names the tool');
+  check(/no_such_tool/.test(e.message), 'refusal names the tool');
 }
 check(pad.book() === looked, 'a refusal changes nothing');
 
@@ -162,7 +162,7 @@ check(desk.poses?.length === 0 && pad.chrome().current === 'compass', 'Escape pu
 check(pad.chrome().keys.some((k) => k.chord === 'primary+z' && k.id === 'undo'), 'the keys come from the table');
 check(pad.book() === looked, 'instruments leave the book as it was');
 
-const coverPad = new Pad(await instantiate(bytes), 14, 0);
+const coverPad = await drafting(14, analysis);
 let visibleSheets;
 const readSheets = () => decode(coverPad.scene(), {
   reset() {}, layers: list => { visibleSheets = list; }, remove() {}, upsert() {}, order() {}, draft() {},
@@ -178,8 +178,8 @@ coverPad.command({ do: 'new_sheet', kind: 'trace', name: 'Clear cover fixture' }
 readSheets();
 check(visibleSheets[1].trace && !visibleSheets[1].covers, 'trace never hides lower ink');
 
-// A line over two papers: while it is drawn the page hears of the draft on each, and the next draft replaces both.
-const crossPad = new Pad(await instantiate(bytes), 15, 0);
+// A stroke over two papers: while it is drawn the page hears of the draft on each, and the next draft replaces both.
+const crossPad = await drafting(15, analysis);
 crossPad.command({ do: 'resize', width: 800, height: 600 });
 const under = crossPad.chrome().sheet;
 crossPad.command({ do: 'new_sheet', kind: 'paper', name: 'Crossed fixture' });
@@ -187,7 +187,7 @@ crossPad.command({ do: 'look', sheet: crossPad.chrome().sheet, format: 'A4' });
 crossPad.command({ do: 'home' });
 crossPad.command({ do: 'zoom', k: 0.5 });
 crossPad.command({ do: 'select', sheet: under });
-crossPad.command({ do: 'pick', tool: 'line' });
+crossPad.command({ do: 'pick', tool: 'pencil' });
 let drafts = [];
 const readDraft = () => decode(crossPad.scene(), {
   reset() {}, layers() {}, remove() {}, upsert() {}, order() {},
@@ -196,19 +196,17 @@ const readDraft = () => decode(crossPad.scene(), {
 });
 const press = (phase, x, at) => crossPad.input(phase, 1, 1, 0, x, 300, 0.5, 0, at, 0);
 press(0, 5, 10);
-press(2, 5, 20);
-crossPad.tick(1000);
-press(1, 400, 1010);
+press(1, 400, 20);
 readDraft();
-check(drafts.length === 2 && drafts[0][0] !== drafts[1][0] && drafts.every(([, n]) => n > 0), `a line's draft lies on both papers: ${JSON.stringify(drafts)}`);
+check(drafts.length === 2 && drafts[0][0] !== drafts[1][0] && drafts.every(([, n]) => n > 0), `a stroke's draft lies on both papers: ${JSON.stringify(drafts)}`);
 crossPad.command({ do: 'cancel' });
 readDraft();
-check(drafts.length === 1 && drafts[0][1] === 0, 'dropping the line clears both papers');
+check(drafts.length === 1 && drafts[0][1] === 0, 'dropping the stroke clears both papers');
+press(2, 400, 30);
 
 // The pen across the same two papers, the upper one torn: a long scribble over its edges stays inside the input budget,
 // and each paper keeps its stretches.
 crossPad.command({ do: 'look', sheet: crossPad.chrome().sheets.at(-1).id, edge: 'torn' });
-crossPad.command({ do: 'pick', tool: 'pencil' });
 const crossMs = [];
 let crossT = 2000;
 const cross = (phase, x, y) => {

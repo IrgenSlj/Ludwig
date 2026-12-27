@@ -1,4 +1,4 @@
-// The second module, the pad with Ludwig's 2D drafting tools, and the analysis module it asks for regions.
+// The drafting tools on the page's module, and the analysis module it asks for regions.
 
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
@@ -6,7 +6,7 @@ import { Analysis, Files, Modules, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode } from '../../apps/pad/scene.js';
 import { calibration, mmPerPoint } from '../pdf-calibration.mjs';
 import { BUDGET, check } from './common.mjs';
-import { pad, book as strokes } from './pad.mjs';
+import { book as strokes } from './pad.mjs';
 import { aBytes, analysis, bits, dBytes, drafting, ignore, refusal } from './drafting-pad.mjs';
 
 const dPad = await drafting(7, analysis);
@@ -23,7 +23,6 @@ const dPick = (x, y) => (dAt(1, x, y), dAt(0, x, y), dAt(2, x, y), dPad.tick((dT
 const paths = () => JSON.parse(dPad.book()).sheets[0].items.map((i) => i.body).filter((b) => b.kind === 'path');
 dPad.command({ do: 'resize', width: 1200, height: 800 });
 dTake();
-check(pad.chrome().groups.every((g) => g.entries.every((e) => e.id !== 'polyline')), 'the pad has no exact polyline');
 check(dPad.chrome().groups.find((g) => g.id === 'lines').entries.some((e) => e.id === 'polyline'), 'polyline on the rail');
 dPad.command({ do: 'pick', tool: 'line' });
 dPick(300, 300);
@@ -109,10 +108,8 @@ const denseTimes = Array.from({ length: 150 }, (_, i) => {
 }).slice(20).sort((a, b) => a - b);
 const denseP95 = denseTimes[Math.floor(0.95 * (denseTimes.length - 1))];
 check(denseP95 <= BUDGET.inputP99Ms, `dense drafting hover p95 ${denseP95.toFixed(3)} ms`);
-for (const m of ['unicode/printable.rs', 'num/flt2dec', 'num/dec2flt']) check(!dBytes.includes(m), `drafting links ${m}`);
 // A program's call (docs/PLANE.md 3.2): a line from the origin line's start, dry, with a check on its length, then
 // committed on the proposal's base; a commit after the book has changed is refused.
-check(!pad.x.pad_call && !pad.x.pad_commit, "the pad's module exports no call");
 const origin = JSON.parse(dPad.book()).sheets[0].items.find((i) => i.body.kind === 'path');
 const [fx, fy] = origin.body.start;
 const ask = (to) => ({

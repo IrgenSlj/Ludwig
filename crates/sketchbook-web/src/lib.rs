@@ -1,15 +1,13 @@
-//! Ludwig Pad as a WebAssembly module: one [`Bridge`] behind plain exported functions.
+//! Ludwig as a WebAssembly module: one [`Bridge`] behind plain exported functions.
 //!
 //! This crate holds only the export attributes. Every rule lives in `ludwig-sketchbook`; the functions here
 //! forward numbers to the bridge and return its results. The client writes commands and books into the exchange
 //! buffer and reads every output from it; it asks for the buffer's address with [`io_ptr`] after each call, since
 //! the buffer may move when it grows.
 //!
-//! Build: `cargo build -p ludwig-sketchbook-web --target wasm32-unknown-unknown --profile wasm`. With the feature
-//! `drafting` the same exports run a session with Ludwig's 2D drafting tools on top of the pad's: the second module,
-//! which the pad's client loads on a page of its own. That module asks others through two imports, `modules.ask` and
-//! `modules.take`: the page passes a question about regions to `ludwig-analysis-web` (`docs/PLANE.md` 11.4a), and one for
-//! the sections of the book to `ludwig-solid-web`.
+//! Build: `tools/pad.sh`, which writes it as `apps/pad/drafting.wasm`. The module asks others through two imports,
+//! `modules.ask` and `modules.take`: the page passes a question about regions to `ludwig-analysis-web` (`docs/PLANE.md`
+//! 11.4a), and one for the sections of the book to `ludwig-solid-web`.
 
 use std::cell::RefCell;
 
@@ -21,12 +19,9 @@ thread_local! {
     static PAD: RefCell<Option<Bridge>> = const { RefCell::new(None) };
 }
 
-/// The session's tools: the pad's, with Ludwig's drafting tools on top in the `drafting` build.
+/// The session's tools: the sketchbook's, with the drafting tools on top.
 fn catalogue() -> Catalogue {
-    #[cfg(feature = "drafting")]
-    return Catalogue::with(&ludwig_drafting::ENTRIES);
-    #[cfg(not(feature = "drafting"))]
-    Catalogue::pad()
+    Catalogue::with(&ludwig_drafting::ENTRIES)
 }
 
 /// Runs `f` on the bridge, or returns 0 before [`pad_new`].
@@ -40,7 +35,7 @@ fn with(f: impl FnOnce(&mut Bridge) -> u32) -> u32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
     let bridge = Bridge::new(Config { project: "sketch".into(), seed, epoch_ms, catalogue: catalogue() });
-    #[cfg(all(feature = "drafting", target_arch = "wasm32"))]
+    #[cfg(target_arch = "wasm32")]
     let bridge = {
         ludwig_drafting::analysis(|question| modules::ask(modules::ANALYSIS, question));
         bridge.cut_by(|book| modules::ask(modules::SOLID, book))
@@ -50,7 +45,7 @@ pub extern "C" fn pad_new(seed: u32, epoch_ms: f64) -> u32 {
 }
 
 /// Questions to the page's other modules, sent as bytes.
-#[cfg(all(feature = "drafting", target_arch = "wasm32"))]
+#[cfg(target_arch = "wasm32")]
 #[allow(unsafe_code)]
 mod modules {
     /// Which module is asked, by the number the page knows it by (`apps/pad/wasm.js`, `Modules`).
@@ -156,7 +151,6 @@ pub extern "C" fn pad_view() -> u32 {
 }
 
 /// A row's batch, dry (`Bridge::call`): Ludwig's module only, as the pad's own rows take no call.
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_call(len: u32) -> u32 {
@@ -164,7 +158,6 @@ pub extern "C" fn pad_call(len: u32) -> u32 {
 }
 
 /// Writes the parts for the 3D module (`Bridge::parts`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_parts() -> u32 {
@@ -172,7 +165,6 @@ pub extern "C" fn pad_parts() -> u32 {
 }
 
 /// Writes what the tool in hand shows in the model, for the 3D view (`Bridge::space`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_space() -> u32 {
@@ -180,7 +172,6 @@ pub extern "C" fn pad_space() -> u32 {
 }
 
 /// What a click there would select or hold (`Bridge::takes_at`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_takes_at(x: f64, y: f64) -> i32 {
@@ -188,7 +179,6 @@ pub extern "C" fn pad_takes_at(x: f64, y: f64) -> i32 {
 }
 
 /// Writes the drawn figures' lines for the 3D view (`Bridge::figures`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_figures(all: u32) -> u32 {
@@ -196,7 +186,6 @@ pub extern "C" fn pad_figures(all: u32) -> u32 {
 }
 
 /// Writes what the chosen things have in common (`Bridge::chosen`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_chosen(seen: u32, alone: u32) -> u32 {
@@ -204,7 +193,6 @@ pub extern "C" fn pad_chosen(seen: u32, alone: u32) -> u32 {
 }
 
 /// Writes the building's grid as its window lists it (`Bridge::grid`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_grid(which: u32) -> u32 {
@@ -212,7 +200,6 @@ pub extern "C" fn pad_grid(which: u32) -> u32 {
 }
 
 /// Writes the lines of the grid that a drawing shows (`Bridge::grid_ends`): the one in hand, or that of the `pane`th pane from 1.
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_grid_ends(pane: u32) -> u32 {
@@ -220,7 +207,6 @@ pub extern "C" fn pad_grid_ends(pane: u32) -> u32 {
 }
 
 /// The same as they lie on the ground, for a view in 3D (`Bridge::ground_ends`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_ground_ends() -> u32 {
@@ -228,7 +214,6 @@ pub extern "C" fn pad_ground_ends() -> u32 {
 }
 
 /// How much lies on each layer (`Bridge::on_layers`), as JSON in the buffer.
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_on_layers() -> u32 {
@@ -236,7 +221,6 @@ pub extern "C" fn pad_on_layers() -> u32 {
 }
 
 /// Cuts the sections again (`Bridge::follow`): the 3D module has come.
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_follow() -> u32 {
@@ -244,7 +228,6 @@ pub extern "C" fn pad_follow() -> u32 {
 }
 
 /// Commits the proposal (`Bridge::commit`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_commit(len: u32) -> u32 {
@@ -252,7 +235,6 @@ pub extern "C" fn pad_commit(len: u32) -> u32 {
 }
 
 /// Takes a script to play (`Bridge::script`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_script(len: u32) -> u32 {
@@ -260,7 +242,6 @@ pub extern "C" fn pad_script(len: u32) -> u32 {
 }
 
 /// Plays its next step (`Bridge::play`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_play() -> u32 {
@@ -268,7 +249,6 @@ pub extern "C" fn pad_play() -> u32 {
 }
 
 /// Answers a program beside the hand (`Bridge::answer`).
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pad_answer(len: u32) -> u32 {
@@ -276,28 +256,24 @@ pub extern "C" fn pad_answer(len: u32) -> u32 {
 }
 
 /// Has another 2D view of the window show a sheet (`Bridge::pane_show`), its id in the first `len` bytes of the buffer.
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pane_show(i: u32, len: u32, width: f64, height: f64) -> u32 {
     with(|b| b.pane_show(i, len as usize, width, height))
 }
 
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pane_scene(i: u32) -> u32 {
     with(|b| b.pane_scene(i))
 }
 
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pane_view(i: u32) -> u32 {
     with(|b| b.pane_view(i))
 }
 
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pane_wheel(i: u32, x: f64, y: f64, dx: f64, dy: f64, mods: u32) {
@@ -308,7 +284,6 @@ pub extern "C" fn pane_wheel(i: u32, x: f64, y: f64, dx: f64, dy: f64, mods: u32
 }
 
 /// Works on what the view shows (`Bridge::pane_work`); returns effect bits.
-#[cfg(feature = "drafting")]
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
 pub extern "C" fn pane_work(i: u32) -> u32 {

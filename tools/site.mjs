@@ -45,8 +45,7 @@ function app(from, to, files) {
 }
 
 rmSync(out, { recursive: true, force: true });
-// `pad.wasm` is the sketchbook alone, which only the checks run.
-app('apps/pad', '.', (f) => f !== 'pad.wasm' && /\.(js|css|html|wasm|mies|webp)$|-steps\.json$/.test(f));
+app('apps/pad', '.', (f) => /\.(js|css|html|wasm|mies|webp)$|-steps\.json$/.test(f));
 
 // The page can be installed as a program, and then a `.mies` file opens in it with a double click (PLAN O11), in the window that is
 // open. Only the site says so: a page opened by `ludwig draft open` belongs to one file.

@@ -54,7 +54,6 @@ export class Properties {
 
   /** The key is grey while nothing is chosen; the window, once opened, comes with each choice until its key is pressed again. */
   render(s) {
-    if (s.properties === undefined) return; // the pad alone has none
     const before = this.state?.properties;
     this.state = s;
     const some = Boolean(s.status.selected || s.status.grid || this.solids);

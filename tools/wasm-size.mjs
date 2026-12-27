@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Where a wasm module's bytes go: its sections, then its code by crate, by module and by function.
 //
-//   node tools/wasm-size.mjs pad|drafting|analysis|files|solid [--top N] [--json FILE]
+//   node tools/wasm-size.mjs drafting|analysis|files|solid [--top N] [--json FILE]
 //   node tools/wasm-size.mjs some.wasm [--top N]
 //
 // A module named by its page builds as tools/pad.sh builds it, with the function names kept (the wasm profile
@@ -14,11 +14,10 @@ import { spawnSync } from 'node:child_process';
 import { gzipSize } from './gzip.mjs';
 
 const BUILDS = {
-  pad: ['ludwig-sketchbook-web', [], 'ludwig_sketchbook_web'],
-  drafting: ['ludwig-sketchbook-web', ['--features', 'drafting'], 'ludwig_sketchbook_web'],
-  analysis: ['ludwig-analysis-web', [], 'ludwig_analysis_web'],
-  files: ['ludwig-files-web', [], 'ludwig_files_web'],
-  solid: ['ludwig-solid-web', [], 'ludwig_solid_web'],
+  drafting: ['ludwig-sketchbook-web', 'ludwig_sketchbook_web'],
+  analysis: ['ludwig-analysis-web', 'ludwig_analysis_web'],
+  files: ['ludwig-files-web', 'ludwig_files_web'],
+  solid: ['ludwig-solid-web', 'ludwig_solid_web'],
 };
 
 const args = process.argv.slice(2);
@@ -30,14 +29,14 @@ const top = Number(flag('--top', 25));
 const json = flag('--json', null);
 const target = args[0];
 if (!target) {
-  console.error('usage: node tools/wasm-size.mjs pad|drafting|analysis|files|solid|FILE.wasm [--top N] [--json FILE]');
+  console.error('usage: node tools/wasm-size.mjs drafting|analysis|files|solid|FILE.wasm [--top N] [--json FILE]');
   process.exit(2);
 }
 
-function build([crate, features, file]) {
+function build([crate, file]) {
   const dir = 'target/size';
   const run = spawnSync('cargo', ['rustc', '--target', 'wasm32-unknown-unknown', '--profile', 'wasm', '--locked',
-    '-p', crate, ...features, '--', '-C', 'link-arg=--compress-relocations'], {
+    '-p', crate, '--', '-C', 'link-arg=--compress-relocations'], {
     stdio: ['ignore', 'ignore', 'inherit'],
     env: { ...process.env, CARGO_TARGET_DIR: dir, CARGO_PROFILE_WASM_STRIP: 'debuginfo' },
   });

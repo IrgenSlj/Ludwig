@@ -150,7 +150,7 @@ async function main() {
   let link = null; // to the program that opened the page, once it has the drawing
   const report = (message, recovery) => chrome.file.autosaveStatus(message, recovery);
   // The program on this computer that opened the page, if one did: it has the book's file, and asks the pad for an
-  // agent. Only Ludwig's module can answer it.
+  // agent.
   const program = token();
   const page = program && crypto.randomUUID();
   const autosave = program

@@ -1,9 +1,8 @@
 //! Match properties (H6): a tap on an item takes its style, and each tap on another item gives it that style, one
 //! edit each. The pen goes over whole, except that a size goes over only between notes or between marks (a note's
-//! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. In
-//! Ludwig the item goes on the layer the style came from; the pad has no layers and leaves it where it is (V119). A tap
-//! on empty paper or on the item it took from, or Escape, lets the style go, and the next tap takes again. The item
-//! it took from is outlined while it holds the style.
+//! size is its lettering), and only a hatch keeps an outline; a hatch given to a hatch takes its pattern too. The
+//! item goes on the layer the style came from (V119). A tap on empty paper or on the item it took from, or Escape, lets
+//! the style go, and the next tap takes again. The item it took from is outlined while it holds the style.
 
 use super::talk::{Talk, Where};
 use super::{Cx, Draft, Event, Outcome, Tool, under};

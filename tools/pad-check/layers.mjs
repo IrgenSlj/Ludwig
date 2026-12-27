@@ -1,6 +1,6 @@
 // The window of the project's layers, in a real browser (design system, `Layers`; R2b, V255): layers made, taken in hand, named,
 // given a look, faded, hidden and locked; put in systems by dragging; removed with what lies on them after a yes; left out of one
-// view. The sheets are in a window of their own, and the pad alone has no layers.
+// view. The sheets are in a window of their own.
 
 import { check } from './common.mjs';
 import { on, ready, served, until, wait } from './page.mjs';

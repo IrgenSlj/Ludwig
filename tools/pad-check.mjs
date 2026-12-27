@@ -1,7 +1,7 @@
-// Drives the built Ludwig Pad modules the way the browser client does, and checks their budgets.
+// Drives Ludwig's built modules the way the browser client does, and checks their budgets.
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
 // Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
-// The parts, in tools/pad-check/: the pad's module, then the drafting, analysis and files modules, then the
+// The parts, in tools/pad-check/: the pen, then the drafting tools with the analysis and files modules, then the
 // page beside a program and, in the system's browser, its proposal and the person's answer, the program itself with the page
 // and an agent, a typed label, a title block, a DXF file read in, the lists of
 // sheets and layers, where the page keeps its book, its 3D with its looks and the parts of
@@ -16,7 +16,7 @@ const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
 });
 // The timed parts, one after another and before all others. A part waits at its top level, so written as plain imports they ran side by
 // side, and three times in two days the pen's slowest input was timed beside starting browsers: 2 to 3 ms, alone 0.3 (2026-12-25).
-const { bytes, lat, p, STROKES, book, loadMs, crossP99, crossKeep } = await page('pad');
+const { lat, p, STROKES, book, loadMs, crossP99, crossKeep } = await page('pad');
 const { dBytes, aBytes, dP99, dimP99, denseP95, fP99, hP99 } = await page('drafting');
 await page('drafting-calls');
 const { fBytes } = await page('files');
@@ -46,9 +46,6 @@ const { sectionReport } = done.section;
 // Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const { houseReport } = await page('house');
 
-const { size: gzip, zlib } = gzipSize(bytes);
-check(bytes.length <= BUDGET.rawBytes, `wasm ${bytes.length} B`);
-check(gzip <= BUDGET.gzipBytes, `wasm gzip ${gzip} B`);
 const dGzip = gzipSize(dBytes).size;
 check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
 const aGzip = gzipSize(aBytes).size;
@@ -61,16 +58,15 @@ check(sGzip <= SOLID_GZIP, `solid gzip ${sGzip} B`);
 check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
 // Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
 // about 5 KB gzip. Their panic path is the marker.
-check(!bytes.includes('unicode/printable.rs'), 'the module links string escaping');
+check(!dBytes.includes('unicode/printable.rs'), 'the module links string escaping');
 // Debug formatting of a float (`f64::clamp`'s panic message, a `{:?}` of a number) links core's float printer:
 // about 9 KB gzip. Numbers are written by `zmij`; use `.max(lo).min(hi)` for a clamp.
-check(!bytes.includes('num/flt2dec'), 'the module links core float printing');
+check(!dBytes.includes('num/flt2dec'), 'the module links core float printing');
 // The standard float parser (`str::parse::<f64>`) carries a table of powers of ten: the module is about 11.5 KB gzip
 // larger with it than with the JSON reader's own (`json::decimal`).
-check(!bytes.includes('num/dec2flt'), 'the module links the standard float parser');
+check(!dBytes.includes('num/dec2flt'), 'the module links the standard float parser');
 
 const report = {
-  wasm: { raw: bytes.length, gzip, zlib },
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   across: { p99: +crossP99.toFixed(4), keep: +crossKeep.toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },

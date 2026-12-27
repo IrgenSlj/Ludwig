@@ -18,7 +18,7 @@ export class Sift {
   constructor(side, send) {
     this.send = send;
     this.by = null; // the list that is looked at
-    this.key = key(false, { id: 'choose-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'sift', onclick: () => this.toggle() }, keyIcon('choose'));
+    this.key = key(false, { id: 'choose-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'sift', onclick: () => this.toggle() }, keyIcon('choose'));
     const el = h('div', { id: 'sift', class: 'panel', role: 'dialog', 'aria-label': 'Choose by' });
     document.body.append(this.key, el);
     this.frame = new PanelFrame(side, el, {
@@ -82,7 +82,6 @@ export class Sift {
   render(s) {
     this.state = s;
     const c = s.choose;
-    this.key.hidden = s.properties === undefined; // the pad alone has neither
     this.frame.show(Boolean(c));
     const now = c && JSON.stringify([c, this.by, s.status.selected]);
     if (now && now !== this.shown) this.fill(c);

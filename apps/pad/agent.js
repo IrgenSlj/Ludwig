@@ -189,7 +189,6 @@ export class Agent {
   /** Shows the window as the pad has it. */
   render(s) {
     const { ai } = s;
-    if (!ai) return; // the pad alone has none
     this.state = s;
     const tab = ai.tab ?? 'none';
     if (tab !== this.tab) {

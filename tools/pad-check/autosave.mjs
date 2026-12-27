@@ -1,13 +1,12 @@
 // What the page saves in the browser, and when: the real Wasm book reader against a stand-in for the browser's database.
 // The database itself is checked in a browser (`store.mjs`).
 
-import { readFileSync } from 'node:fs';
 import { BookAutosave } from '../../apps/pad/autosave.js';
-import { instantiate, Pad, FX } from '../../apps/pad/wasm.js';
+import { FX } from '../../apps/pad/wasm.js';
 import { check } from './common.mjs';
+import { analysis, drafting } from './drafting-pad.mjs';
 
-const bytes = readFileSync(new URL('../../apps/pad/pad.wasm', import.meta.url));
-const savePad = new Pad(await instantiate(bytes), 8, 0);
+const savePad = await drafting(8, analysis);
 const originalBook = savePad.book();
 let slot = null; // the newest version kept: { n, book }
 let former = originalBook; // the copy an earlier build kept beside the settings
