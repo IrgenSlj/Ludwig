@@ -11,7 +11,7 @@ import { ours } from './own.js';
 /** Where what was typed is kept for the next visit, how much of it, and how many lines can be read back. */
 const [TYPED, MOST, LINES] = [ours('ludwig.line/1'), 200, 1000];
 
-const TITLE = 'Command line: type a command, then Enter or space';
+const TITLE = 'Command line: type a command, then Enter or space (Ctrl 9)';
 /** What the window says before anything was typed. */
 const FIRST = 'Type a command, such as line or move.';
 

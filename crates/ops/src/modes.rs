@@ -365,7 +365,7 @@ pub struct Offers {
 }
 
 pub static ON_DRAWN: Offers = Offers {
-    works: &[&l::JOIN, &s::GROUP, &s::UNGROUP, &l::TAKE_APART, &l::RESTORE, &s::TO_FRONT, &s::TO_BACK],
+    works: &[&l::JOIN, &s::GROUP, &s::UNGROUP, &l::MAKE_BLOCK, &l::TAKE_APART, &l::RESTORE, &s::TO_FRONT, &s::TO_BACK],
     delete: &s::DELETE,
 };
 pub static ON_SOLIDS: Offers = Offers { works: &[&l::UNION], delete: &l::DELETE_SOLID };

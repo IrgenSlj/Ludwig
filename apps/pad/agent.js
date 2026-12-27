@@ -14,7 +14,7 @@ import { Rules } from './rules.js';
 import { Talks } from './talks.js';
 import { TalkView } from './talkview.js';
 
-const TITLE = 'AI: none, a model on this computer, or a program that is connected';
+const TITLE = 'AI: none, a model on this computer, or a program that is connected (Ctrl 8)';
 /** What may answer, as the window calls it. */
 const WHO = [['local', 'Local model'], ['mcp', 'MCP'], ['none', 'No AI']];
 /** Its least width, px: a talk needs more than a slim window has. */

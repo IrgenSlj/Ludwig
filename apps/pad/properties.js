@@ -9,7 +9,7 @@ import { key } from './keys.js';
 import { hundredths, listed, thickness } from './listed.js';
 import { actions, field, holds, keys, note, reason, typed } from './popup.js';
 
-const TITLE = 'Properties of what is chosen (PR)';
+const TITLE = 'Properties of what is chosen (PR, Ctrl 1)';
 const SEVERAL = 'Several';
 const OWN = 'Instrument’s own';
 /** What a row says where no colour is given: a line has its instrument's, a solid its part's or the view's. */

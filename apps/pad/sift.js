@@ -9,7 +9,7 @@ import { key } from './keys.js';
 import { PanelFrame } from './panelframe.js';
 import { note, oneOf } from './popup.js';
 
-const TITLE = 'Choose by what things are (QS)';
+const TITLE = 'Choose by what things are (QS, Ctrl 2)';
 const DEEP = 5; // so many steps stand further in
 const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 

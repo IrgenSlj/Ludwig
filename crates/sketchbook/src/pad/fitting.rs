@@ -1,6 +1,7 @@
 //! The keys that fit what is chosen (V246): a quick click of the right button at rest, or two fingers tapped on glass, opens them
 //! where it happened, the last command on top. On a drawing each command is tried on what is chosen, as a program's call, and
-//! has a key only where it would change something. Nothing of the trial is kept.
+//! has a key only where it would change something. Nothing of the trial is kept. The windows that say what is chosen and narrow it
+//! have theirs while they are shut (V289).
 
 use super::chrome::EntryView;
 use super::gather::{By, Solid};
@@ -10,7 +11,8 @@ use crate::tool::Cx;
 use crate::tool::catalogue::{LUDWIG, Run};
 use crate::tool::select::choices;
 use ludwig_book::json::{Out, ToJson, Value};
-use ludwig_book::model::ItemId;
+use ludwig_book::model::{Body, ItemId};
+use ludwig_book::placed::is_figure;
 use ludwig_ops::modes::{self, Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{CommandSpec, REST};
@@ -113,7 +115,7 @@ impl Pad {
         if on_drawing {
             let (items, _) = self.free();
             may_go = !items.is_empty();
-            keys.extend(offers.works.iter().copied().filter(|row| self.changes(row, &items)));
+            keys.extend(offers.works.iter().copied().filter(|row| self.has_use(row, &items)));
         } else if held.len() > 1 {
             keys.extend(offers.works);
         }
@@ -125,10 +127,27 @@ impl Pad {
                 keys.extend([&l::HIDE_LAYER, &l::LAYER_ALONE]);
             }
         }
+        let shut = [(&l::PROPERTIES, !self.properties), (&l::CHOOSE, !self.choosing.open)];
+        keys.extend(shut.into_iter().filter(|(row, shut)| *shut && self.runs(row)).map(|(row, _)| row));
         if may_go {
             keys.push(offers.delete);
         }
         keys
+    }
+
+    /// Whether the command has something to do with these. Make block asks for a point first, which no trial gives.
+    fn has_use(&mut self, row: &CommandSpec, items: &[ItemId]) -> bool {
+        if *row != l::MAKE_BLOCK {
+            return self.changes(row, items);
+        }
+        let figure = self.book.sheet(&self.sheet).is_some_and(is_figure);
+        let copy = |id: &ItemId| {
+            self.book
+                .sheet(&self.sheet)
+                .and_then(|s| s.item(id))
+                .is_some_and(|i| matches!(&i.body, Body::View(v) if v.copy))
+        };
+        figure && self.runs(row) && !items.is_empty() && !(items.len() == 1 && copy(&items[0]))
     }
 
     /// Whether the command would change something of these.

@@ -44,7 +44,7 @@ fn held<'a>(things: impl Iterator<Item = Thing<'a>>) -> Held {
 
 #[derive(Debug, Default)]
 pub(super) struct Choosing {
-    open: bool,
+    pub open: bool,
     /// What the steps narrow; none is all there is.
     among: Option<Held>,
     steps: Kept,

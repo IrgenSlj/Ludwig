@@ -450,6 +450,9 @@ async function main() {
     // What the table has no row for: the project under another name, and an empty one.
     const own = { 'primary+shift+s': 'saveAs', 'primary+n': 'fresh' }[k];
     if (own) return e.preventDefault(), chrome.file[own]();
+    // The windows that are no command: Properties and Choose by are, with 1 and 2 (V289).
+    const beside = { 'primary+3': chrome.lists, 'primary+8': chrome.agent, 'primary+9': chrome.line }[k];
+    if (beside) return e.preventDefault(), beside.toggle();
     const bound = keys.find((b) => b.chord === k && (free || !b.canvas));
     // A letter held a little long starts its command once: C would close the line and then start a circle.
     if (bound) (e.repeat && letter) || act(bound.id, k);

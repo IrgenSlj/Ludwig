@@ -141,6 +141,18 @@ try {
   await press('v', 'select');
   await on(tab, () => document.activeElement.remove());
 
+  // Ctrl and a number opens a window, and puts it away again (V289).
+  await on(tab, () => window.pad.send({ do: 'row', id: 'line', args: { refs: [[0, 0], [500, 0]] } }));
+  await tab.key('a', CTRL);
+  const there = () => [...document.querySelectorAll('.framed')].filter((w) => w.checkVisibility()).map((w) => w.id).sort().join();
+  const before = await on(tab, there);
+  for (const [number, id] of [['2', 'sift'], ['3', 'layers'], ['8', 'agent'], ['9', 'line']]) {
+    await tab.key(number, CTRL);
+    await until(tab, there, (s) => s.split(',').includes(id) && s !== before, `shortcuts: Ctrl ${number} opens ${id}`);
+    await tab.key(number, CTRL);
+    await until(tab, there, (s) => s === before, `shortcuts: and puts ${id} away`);
+  }
+
   // 3D has its own letters, right after its key is pressed.
   await tab.click(...(await on(tab, () => {
     const r = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '3D').getBoundingClientRect();

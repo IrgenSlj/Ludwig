@@ -84,6 +84,14 @@ try {
   await tab.key('Escape');
   await tab.key('Escape');
   await tab.click(...over);
+  // Its windows are a key away, and by Ctrl 1 without it (V289).
+  const about = () => document.getElementById('properties').checkVisibility();
+  await right(over);
+  await until(tab, reads, (t) => t?.includes('Properties Ctrl 1, Choose by Ctrl 2, Delete'), 'fits: Properties and Choose by, with their shortcuts');
+  await tab.click(...(await on(tab, row, 'properties')));
+  await until(tab, about, Boolean, 'fits: Properties opens');
+  await tab.key('1', 2);
+  await until(tab, about, (s) => !s, 'fits: and Ctrl 1 puts it away');
   await right(over);
   await until(tab, reads, Boolean, 'fits: they come again');
   await tab.click(...(await on(tab, row, 'delete')));

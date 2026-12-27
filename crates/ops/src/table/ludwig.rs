@@ -194,10 +194,12 @@ pub static RESTYLE: C = C::new("restyle", "Restyle", F::Change, T::Change, L::In
 /// Shows what the chosen things have in common, and sets it for all of it at once: a window beside its key.
 pub static PROPERTIES: C = C::new("properties", "Properties", F::Change, T::Look, L::Instant)
     .alias("PR")
+    .keys(&[Key::primary("1")])
     .words("inspect settings layer colour thickness size about what is it");
 /// Chooses things by what they are, one step after the other: the lines, of those the red, of those the dashed.
 pub static CHOOSE: C = C::new("choose", "Choose by", F::Change, T::Look, L::Instant)
     .alias("QS")
+    .keys(&[Key::primary("2")])
     .words("quick select filter find similar all kind type colour color layer every");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C =

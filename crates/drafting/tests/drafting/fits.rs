@@ -73,19 +73,50 @@ fn count(r: &Rig) -> usize {
 #[test]
 fn only_what_changes_something_has_a_key() {
     let mut r = rig();
-    let common = ["to_front", "to_back", "put_on_layer"];
+    let (common, end) = (["make_block", "to_front", "to_back", "put_on_layer"], ["properties", "choose", "delete"]);
     choose(&mut r, &[A, B]);
     let two = click(&mut r, BESIDE).unwrap();
     assert_eq!(two.chosen, 2, "beside everything the choice stays");
-    assert_eq!(ids(&two), [&["join", "group"], &common[..], &["delete"]].concat());
+    assert_eq!(ids(&two), [&["join", "group"], &common[..], &end].concat());
     // The ends of these do not meet, and one of them lies on a layer.
     choose(&mut r, &[A, C]);
     let apart = click(&mut r, BESIDE).unwrap();
-    assert_eq!(ids(&apart), [&["group"], &common[..], &["hide_layer", "layer_alone", "delete"]].concat());
+    assert_eq!(ids(&apart), [&["group"], &common[..], &["hide_layer", "layer_alone"], &end].concat());
     r.cmd(r#"{"do":"run","id":"group"}"#);
     assert_eq!(r.pad.chrome().fits, None, "a command puts the keys away");
     let tied = click(&mut r, BESIDE).unwrap();
     assert_eq!(ids(&tied)[0], "ungroup", "one group is not tied again");
+}
+
+/// Properties and Choose by are a key away from what is chosen (V289), and say their shortcut; open already, they have no key
+/// there, which would shut them.
+#[test]
+fn what_is_chosen_goes_on_to_its_windows() {
+    let mut r = rig();
+    choose(&mut r, &[A, B]);
+    let fits = click(&mut r, BESIDE).unwrap();
+    let by = |id: &str| fits.keys.iter().find(|k| k.id == id).map(|k| k.by.clone());
+    assert_eq!((by("properties").as_deref(), by("choose").as_deref()), (Some("Ctrl 1"), Some("Ctrl 2")));
+    for id in ["choose", "properties"] {
+        r.cmd(&format!(r#"{{"do":"run","id":"{id}"}}"#));
+        assert!(!ids(&click(&mut r, BESIDE).unwrap()).contains(&id), "{id} is open");
+    }
+    let now = r.pad.chrome();
+    assert!(now.properties && now.choose.is_some());
+}
+
+/// A copy of a block is one already: it is taken apart, not made one again.
+#[test]
+fn a_block_is_made_of_things_and_a_copy_is_taken_apart() {
+    let mut r = rig();
+    choose(&mut r, &[A, B]);
+    r.cmd(r#"{"do":"run","id":"make_block"}"#);
+    r.pick(p(0.0, 0.0));
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    choose(&mut r, &[A]);
+    let copy = ids(&click(&mut r, BESIDE).unwrap());
+    assert!(copy.contains(&"take_apart") && !copy.contains(&"make_block"), "{copy:?}");
 }
 
 #[test]
