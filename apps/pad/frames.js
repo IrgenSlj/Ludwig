@@ -1,10 +1,11 @@
 // The windows beside the keys (design system, `Panel`). At the bottom right the command line is lowest, then the AI window,
-// then the properties; at the bottom left the grid's stands over the layers'; and one hangs from its key beside Select. One
-// alone on its side stands open; as soon as two are there both fold to a line. On a phone one is there at a time, whatever its
-// side, and the others are keys. Which one the person keeps open, how large it is and where they put it is kept by the browser.
+// then Choose by, then the properties; at the bottom left the grid's stands over the layers'. One alone on its side stands
+// open; as soon as two are there both fold to a line, but one that is open stays so where another comes along with a choice.
+// On a phone one is there at a time, whatever its side, and the others are keys. Which one the person keeps open, how large it
+// is and where they put it is kept by the browser.
 
 import { ours } from './own.js';
-import { ABOVE, LEAST, PHONE, SLIM, TWO, WIDE, asides, hanging, measures, most, stack, width } from './tiles.js';
+import { ABOVE, LEAST, PHONE, SLIM, TWO, WIDE, asides, measures, most, stack, width } from './tiles.js';
 
 const STORE = ours('ludwig.frames/1');
 
@@ -29,10 +30,13 @@ export class Frames {
     this.touched = 0;
     this.there = {}; // how many stand on each side
     this.lastly = null; // the one used last, which a phone shows
+    this.hand = null; // the same, until the sheet is pressed: the one at work
+    this.count = null; // how many the right ones are as wide as, while the one at work must stay as it is
     for (const it of ['resize', 'views']) addEventListener(it, () => this.lay());
     // A press on the sheet folds a window that is not kept open.
     document.addEventListener('pointerdown', (e) => {
       if (!(e.target instanceof Element) || !e.target.closest('canvas, .eye')) return;
+      this.hand = null;
       const open = this.all.filter((w) => w.open && !w.kept);
       for (const w of open) w.over = w.stands = false;
       if (open.length) this.changed();
@@ -53,20 +57,28 @@ export class Frames {
     this.all.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   }
 
-  /** A window comes or goes; `fresh` says that it has something new to show, which one alone opens for. */
-  show(frame, on, fresh = false) {
+  /** A window comes or goes; `fresh` says that it has something new to show, which one alone opens for, and `along` that its key
+   * was not pressed: the one at work then stays open, and as wide as it is. */
+  show(frame, on, fresh = false, along = false) {
     const comes = on && !frame.on;
+    const still = along && this.hand !== frame && Boolean(this.hand?.open);
     if (on === frame.on && !fresh) return this.lay();
+    if (on !== frame.on && frame.way === 'right') this.count = still ? (this.count ?? this.beside('right').length) : null;
     frame.on = on;
     if (!on) frame.over = frame.stands = frame.held = false;
-    if (comes) this.touch(frame);
-    const there = this.all.filter((w) => w.on && !w.moved && w.way === frame.way);
+    if (comes && !still) this.touch(frame);
+    const there = this.beside(frame.way);
     if (there.length === 1 && (there.length !== this.there[frame.way] || fresh)) there[0].stands = true;
-    if (there.length > 1 && comes) for (const w of there) w.stands = false;
+    if (there.length > 1 && comes && !still) for (const w of there) w.stands = false;
     // Away from the others it stands as one alone, and so does one that was asked for in a window.
     if (comes && (frame.moved || !frame.key)) frame.stands = true;
     this.there[frame.way] = there.length;
     this.changed();
+  }
+
+  /** Those that stand beside their keys on this side. */
+  beside(way) {
+    return this.all.filter((w) => w.on && !w.moved && w.way === way);
   }
 
   /** Brings back the line of a window that is there while a phone shows another: whether it did. */
@@ -78,6 +90,7 @@ export class Frames {
   }
 
   touch(frame) {
+    this.hand = frame;
     if (this.lastly === frame) return;
     this.lastly = frame;
     frame.used = ++this.touched;
@@ -100,14 +113,13 @@ export class Frames {
     return { wide: [SLIM, width(1, innerWidth, innerWidth, innerHeight)], high: [LEAST, innerHeight - ABOVE] };
   }
 
-  /** Where the line of a window belongs: its left edge, and how far it is from the bottom, or from the top where it hangs. */
+  /** Where the line of a window belongs: its left edge, and how far it is from the bottom. */
   home(frame) {
     const m = measures(innerWidth, innerHeight);
     if (this.phone) return [m.edge, m.edge];
     if (frame.way === 'right') return [innerWidth - m.edge - m.row - m.key - frame.el.offsetWidth, m.edge + frame.at() * (m.row + m.gap)];
     const r = (frame.key ?? frame.by).getBoundingClientRect();
-    const middle = (r.top + r.bottom) / 2;
-    return [(r.left + r.right + m.row) / 2 + m.key, (frame.hangs ? middle : innerHeight - middle) - m.row / 2];
+    return [(r.left + r.right + m.row) / 2 + m.key, innerHeight - (r.top + r.bottom + m.row) / 2];
   }
 
   lay() {
@@ -118,19 +130,19 @@ export class Frames {
     for (const w of this.all) {
       const there = shown.includes(w);
       w.el.classList.toggle('on', there);
-      w.el.classList.toggle('hangs', w.hangs);
       for (const it of ['aria-expanded', 'aria-pressed']) w.key?.setAttribute(it, String(there));
     }
     const on = (way) => shown.filter((w) => w.way === way && (phone || !w.moved));
     const right = on('right');
-    const left = phone ? shown.filter((w) => w.way !== 'right') : on('left');
+    const left = on('left');
+    if (!right.some((w) => w.open)) this.count = null;
     for (const w of shown) {
-      const wide = width(w.way === 'right' ? right.length : 1, w.wide, innerWidth, innerHeight, w.own);
+      const wide = width(w.way === 'right' ? (this.count ?? right.length) : 1, w.wide, innerWidth, innerHeight, w.own);
       w.el.style.width = `${wide}px`;
       w.el.classList.toggle('wide', wide > 300);
       w.el.classList.toggle('two', wide >= TWO && !phone); // two columns
       w.el.classList.toggle('sized', !phone && Boolean(w.high));
-      if (!w.hangs) this.size(w, most((!phone && w.moved?.[1]) || this.home(w)[1], innerWidth, innerHeight));
+      this.size(w, most((!phone && w.moved?.[1]) || this.home(w)[1], innerWidth, innerHeight));
     }
     const laid = stack(right.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, open: w.open, used: w.used })), innerWidth, innerHeight);
     const edge = m.edge + m.row + m.key;
@@ -144,16 +156,9 @@ export class Frames {
       if (w.aside || !i) next += parseFloat(w.el.style.width) + m.gap;
       this.put(w, { below, tall: w.open ? w.tall : m.row }, { left: `${from + over}px`, right: '' });
     });
-    for (const w of shown.filter((w) => w.moved && !phone && !w.hangs)) {
+    for (const w of shown.filter((w) => w.moved && !phone)) {
       const [x, y] = [Math.min(w.moved[0], innerWidth - w.el.offsetWidth), Math.min(w.moved[1], innerHeight - m.row)].map((n) => Math.max(0, n));
       this.put(w, { below: y, tall: w.open ? w.tall : m.row }, { left: `${x}px`, right: '' });
-    }
-    for (const w of shown.filter((w) => w.hangs)) {
-      const [from, top] = w.moved ?? this.home(w);
-      const till = from + parseFloat(w.el.style.width);
-      const under = left.filter((l) => parseFloat(l.el.style.left) < till);
-      this.size(w, hanging(top, Math.max(0, ...under.map((l) => parseFloat(l.el.style.bottom) + parseFloat(l.el.style.height))), innerHeight));
-      this.put(w, { top, tall: w.open ? w.tall : m.row }, { left: `${from}px`, right: '' });
     }
     // What they would cover at the foot, the scale, the line about the parts and the key of a finger's Enter, stands over them.
     const low = phone ? shown : right;
@@ -176,11 +181,10 @@ export class Frames {
     w.tall = row + w.body.offsetHeight;
   }
 
-  put(w, { below, top, tall }, sides) {
+  put(w, { below, tall }, sides) {
     const open = tall > measures(innerWidth, innerHeight).row;
     const over = this.all.filter((o) => o.moved && o.used < w.used).length;
-    const at = { top: top === undefined ? '' : `${top}px`, bottom: below === undefined ? '' : `${below}px` };
-    Object.assign(w.el.style, { zIndex: String(3 + (w.moved ? over : 0)), height: `${tall}px` }, at, sides);
+    Object.assign(w.el.style, { zIndex: String(3 + (w.moved ? over : 0)), height: `${tall}px`, bottom: `${below}px` }, sides);
     w.el.classList.toggle('open', open);
     w.el.classList.toggle('kept', w.kept && open);
     w.pin.setAttribute('aria-pressed', String(w.kept));
@@ -189,4 +193,4 @@ export class Frames {
   }
 }
 
-const ORDER = ['line', 'agent', 'properties', 'layers', 'grid', 'scale', 'choose'];
+const ORDER = ['line', 'agent', 'choose', 'properties', 'layers', 'grid', 'scale'];

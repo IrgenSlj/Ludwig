@@ -62,9 +62,10 @@ body.presenting #play{display:none}
 .key.mark{width:var(--key-mark);height:var(--key-mark)}
 .key.mark svg{width:80%;height:80%}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
-:is(#line-key,#ai-key,#props-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
+:is(#line-key,#ai-key,#choose-key,#props-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
 #ai-key{--n:1}
-#props-key{--n:2}
+#choose-key{--n:2}
+#props-key{--n:3}
 .panel.framed{gap:0;padding:0;overflow:hidden;max-width:none;max-height:none;transition:bottom var(--slide),width var(--slide),height var(--slide)}
 .framed.dragged{transition:none}
 .framed.kept{box-shadow:0 0 0 1px var(--key-line),inset 0 0 0 1px var(--key-line),inset 0 0 0 calc(1px + var(--key-rim)) #fff}
@@ -301,14 +302,6 @@ body:has(#column.on) #bar{visibility:hidden}
 .framed.wide .f-rows .row .label{flex:0 0 80px}
 .framed .f-rows .row{min-height:32px}
 /* Choosing by what things are (sift.js): a stair of what is kept, then the values with a bar for their count. */
-.hangs :is(.f-head,.f-body){border:0}
-.hangs .f-head,.framed:not(.hangs) .f-foot>.ib{display:none}
-.framed.hangs{transition:top var(--slide),width var(--slide),height var(--slide)}
-.hangs .f-foot{inset:0 0 auto}
-.framed.hangs.open .f-foot{border:0;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent)}
-.hangs .f-body{inset:var(--window-row) 0 auto}
-.hangs .f-rows{padding-top:6px}
-#choose-key{position:fixed;z-index:2}
 #sift b{font-weight:inherit;font-variant-numeric:tabular-nums}
 #sift .f-about b,#sift .last{font-weight:700}
 #sift .note{margin:4px 0}

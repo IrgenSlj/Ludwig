@@ -195,7 +195,7 @@ export class Chrome {
     this.line.render(s, say);
     this.properties.render(s); // over the keys of the line and the AI window
     this.grid.render(s);
-    this.sift.render(s, this.tools.keys.get('select'), this.selects());
+    this.sift.render(s);
     this.fits.render(s);
     this.ask.render(s);
     this.calibrate.render(s);
@@ -217,12 +217,6 @@ export class Chrome {
       this.noticeSeq = s.notice.seq;
       this.toast(s.notice.text);
     }
-  }
-
-  /** Whether Select is in hand. */
-  selects() {
-    const k = this.tools.active();
-    return Boolean(k) && k === this.tools.keys.get('select');
   }
 
   /** A window at the right opened or folded: what the tool wants stands in the command line only while that is open. */
@@ -323,10 +317,8 @@ export class Chrome {
       box.style.top = '12px';
       return;
     }
-    // Beside Select stands the key of Choose by.
-    const beside = !this.sift.key.hidden && this.selects() ? this.sift.key.getBoundingClientRect().right : k.right;
-    box.style.left = `${beside + 12}px`;
-    box.style.maxWidth = `${innerWidth - beside - 24}px`;
+    box.style.left = `${k.right + 12}px`;
+    box.style.maxWidth = `${innerWidth - k.right - 24}px`;
     box.style.top = `${k.top + k.height / 2 - box.offsetHeight / 2}px`;
   }
 

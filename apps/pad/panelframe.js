@@ -1,7 +1,6 @@
 // The frame of a window beside its key (design system, `Panel`): a key made longer. Folded it is one line, with its sign
-// and what was used last; open it grows upwards from that line, which stays where it is, or down where its key is at the top.
-// What is in it is its owner's: rows in `rows`, the line in `last`. Which windows are open, and where they stand, is their
-// side's (frames.js).
+// and what was used last; open it grows upwards from that line, which stays where it is. What is in it is its owner's:
+// rows in `rows`, the line in `last`. Which windows are open, and where they stand, is their side's (frames.js).
 
 import { h } from './dom.js';
 import { icon } from './icons.js';
@@ -22,7 +21,7 @@ const PRESSED = 'button, input, select, textarea, label, a, summary, canvas, [ro
 export class PanelFrame {
   /**
    * `el` becomes a window of `side`; `key` opens it, where it has one, and `toggle()` is what a press on it does; without one it stands at the key `by`. `way` is where it stands:
-   * `right`, where `at()` says how many keys stand under its own, `left`, or `under` its key. While `busy()` Esc is not its.
+   * `right`, where `at()` says how many keys stand under its own, or `left`. While `busy()` Esc is not its.
    * `own` is its least width, px, where slim is too narrow.
    */
   constructor(side, el, { id, name, sign, key, toggle, way = 'right', at, busy, own = 0 }) {
@@ -32,10 +31,10 @@ export class PanelFrame {
     this.title = h('b');
     this.sub = h('span');
     this.head = h('header', { class: 'f-head' });
-    const shut = () => h('button', { class: 'ib', title: `Close ${name}`, 'aria-label': `Close ${name}`, onclick: toggle }, icon('close', 14));
+    const shut = h('button', { class: 'ib', title: `Close ${name}`, 'aria-label': `Close ${name}`, onclick: toggle }, icon('close', 14));
     // Stays open, whatever is pressed beside it (V277).
     this.pin = h('button', { class: 'ib pin', title: 'Keep it open', 'aria-label': `Keep ${name} open`, onclick: () => this.keep(!this.kept) }, icon('pin', 14));
-    this.head.append(this.title, this.sub, ...(way === 'under' ? [] : [this.pin, shut()]));
+    this.head.append(this.title, this.sub, this.pin, shut);
     this.title.textContent = name;
     this.rows = h('div', { class: 'f-rows' });
     this.body = h('div', { class: 'f-body' });
@@ -44,7 +43,7 @@ export class PanelFrame {
     this.sign = h('button', { class: 'f-sign', title: says, 'aria-label': says, onclick: () => this.keep() }, sign);
     this.last = h('div', { class: 'f-last' });
     this.foot = h('footer', { class: 'f-foot' });
-    this.foot.append(this.sign, this.last, ...(way === 'under' ? [this.pin, shut()] : []));
+    this.foot.append(this.sign, this.last);
     // The line first: Tab enters there, and then goes through the rows from the top.
     el.append(this.foot, this.body);
     this.pointed();
@@ -61,11 +60,6 @@ export class PanelFrame {
 
   get open() {
     return this.on && (this.kept || this.over || this.stands || this.held);
-  }
-
-  /** Its line is above and it opens down; on a phone all are alike. */
-  get hangs() {
-    return this.way === 'under' && !this.side.phone;
   }
 
   /** Whether something is being typed in one of its rows. */
@@ -91,8 +85,8 @@ export class PanelFrame {
     return this.side.bring(this);
   }
 
-  show(on, fresh) {
-    this.side.show(this, on, fresh);
+  show(on, fresh, along) {
+    this.side.show(this, on, fresh, along);
   }
 
   /** Open for as long as something in it asks for it, such as what is being typed. */
@@ -125,7 +119,7 @@ export class PanelFrame {
     const start = (e) => {
       if (e.button || this.side.phone || e.target.closest('button, input, select, textarea, label')) return;
       const r = this.el.getBoundingClientRect();
-      from = { x: e.clientX, y: e.clientY, left: r.left, off: this.hangs ? r.top : innerHeight - r.bottom, moves: false };
+      from = { x: e.clientX, y: e.clientY, left: r.left, off: innerHeight - r.bottom, moves: false };
       e.currentTarget.setPointerCapture(e.pointerId);
     };
     const move = (e) => {
@@ -134,7 +128,7 @@ export class PanelFrame {
       from.moves ||= Math.hypot(x, y) > STILL;
       if (!from.moves) return;
       this.el.classList.add('dragged');
-      this.moved = [from.left + x, this.hangs ? Math.max(0, from.off + y) : from.off - y];
+      this.moved = [from.left + x, from.off - y];
       this.side.lay();
     };
     const end = () => {
@@ -192,13 +186,10 @@ export class PanelFrame {
       const within = ([least, most], n) => Math.min(Math.max(n, least), most);
       if (across) this.wide = within(wide, from.width + (across === 'left' ? -x : x));
       if (up) this.high = within(high, from.height + (up === 'top' ? -y : y));
-      const held = across === (this.way === 'right' ? 'right' : 'left') || up === (this.hangs ? 'top' : 'bottom');
+      const held = across === (this.way === 'right' ? 'right' : 'left') || up === 'bottom';
       if (this.moved || held) {
         const [w, tall] = [across ? this.wide : from.width, up ? this.high : from.height];
-        this.moved = [
-          across === 'left' ? from.right - w : from.left,
-          this.hangs ? (up === 'top' ? from.bottom - tall : from.top) : innerHeight - (up === 'bottom' ? from.top + tall : from.bottom),
-        ];
+        this.moved = [across === 'left' ? from.right - w : from.left, innerHeight - (up === 'bottom' ? from.top + tall : from.bottom)];
       }
       this.side.lay();
     });

@@ -1,15 +1,16 @@
-// The window that chooses by what things are (G7b, V234; design system, `ChooseBy`). Its key stands beside Select's while that
-// is in hand. Each step keeps some of what there is and stands one line lower, further in, like a stair; under it the values
-// that would still divide what is left, one list at a time. The pad says what there is (crates/sketchbook/src/pad/choose.rs);
-// this file paints it.
+// The window that chooses by what things are (G7b, V234; design system, `ChooseBy`). Its key stands at the bottom right, under
+// the one of Properties (V286). Each step keeps some of what there is and stands one line lower, further in, like a stair;
+// under it the values that would still divide what is left, one list at a time. The pad says what there is
+// (crates/sketchbook/src/pad/choose.rs); this file paints it.
 
-import { h, esc, railEdge } from './dom.js';
+import { h, esc } from './dom.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { PanelFrame } from './panelframe.js';
 import { note, oneOf } from './popup.js';
 
-const [ASIDE, DEEP] = [16, 5]; // px from the tools to its key; how many steps stand further in
+const TITLE = 'Choose by what things are (QS)';
+const DEEP = 5; // so many steps stand further in
 const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 
 export class Sift {
@@ -17,10 +18,13 @@ export class Sift {
   constructor(side, send) {
     this.send = send;
     this.by = null; // the list that is looked at
-    this.key = key(false, { id: 'choose-key', hidden: '', title: 'Choose by', 'aria-label': 'Choose by', onclick: () => this.toggle() }, keyIcon('choose'));
+    this.key = key(false, { id: 'choose-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'sift', onclick: () => this.toggle() }, keyIcon('choose'));
     const el = h('div', { id: 'sift', class: 'panel', role: 'dialog', 'aria-label': 'Choose by' });
     document.body.append(this.key, el);
-    this.frame = new PanelFrame(side, el, { id: 'choose', name: 'Choose by', sign: keyIcon('choose'), key: this.key, toggle: () => this.toggle(), way: 'under' });
+    this.frame = new PanelFrame(side, el, {
+      id: 'choose', name: 'Choose by', sign: keyIcon('choose'), key: this.key, toggle: () => this.toggle(),
+      at: () => 2, // over the AI window's
+    });
     this.clear = h('button', { class: 'does', onclick: () => this.go({}) }, 'Clear');
     this.chosen = h('span', { class: 'f-about', role: 'status' });
     this.frame.last.append(this.chosen, this.clear);
@@ -75,17 +79,10 @@ export class Sift {
     this.send({ do: 'sift', steps });
   }
 
-  /** `select` is the key of Select, where there is one; `on` says that it is in hand. */
-  render(s, select, on) {
+  render(s) {
     this.state = s;
     const c = s.choose;
-    this.key.hidden = !(select && on) && !c;
-    document.body.classList.toggle('chooses', !this.key.hidden);
-    if (!this.key.hidden) {
-      const at = (select ?? document.querySelector('#rail .mark')).getBoundingClientRect();
-      this.key.style.left = `${railEdge('#rail .key.mark, #tools .key') + ASIDE}px`;
-      this.key.style.top = `${(at.top + at.bottom - this.key.offsetHeight) / 2}px`;
-    }
+    this.key.hidden = s.properties === undefined; // the pad alone has neither
     this.frame.show(Boolean(c));
     const now = c && JSON.stringify([c, this.by, s.status.selected]);
     if (now && now !== this.shown) this.fill(c);
@@ -125,12 +122,11 @@ export class Sift {
       el.append(...more);
       return el;
     };
+    // The line keeps its room: the window stands at the bottom, and a line that came with the pointer pushed the steps up under it.
     const without = h('p', { class: 'note', role: 'status' });
-    without.hidden = !locked;
-    const tell = (text) => {
-      without.textContent = text || (locked ? `${locked} more ${locked === 1 ? 'lies on a locked layer' : 'lie on locked layers'}.` : '');
-      without.hidden = !without.textContent;
-    };
+    without.hidden = !locked && !steps.length;
+    const more = locked ? `${locked} more ${locked === 1 ? 'lies on a locked layer' : 'lie on locked layers'}.` : '\u00a0';
+    const tell = (text) => (without.textContent = text || more);
     tell('');
     all.append(row(0, 'Everything', whole));
     steps.forEach((s, i) => {

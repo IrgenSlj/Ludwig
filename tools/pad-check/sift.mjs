@@ -1,5 +1,5 @@
-// Choosing by what things are (PLAN G7b; design system, `ChooseBy`): the window beside Select's key narrows the choice by one
-// step after the other, like a stair, and a step that is taken away widens it.
+// Choosing by what things are (PLAN G7b; design system, `ChooseBy`): the window at the bottom right, whose key stands under the one of
+// Properties (V286), narrows the choice by one step after the other, like a stair, and a step that is taken away widens it.
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';
@@ -46,20 +46,17 @@ try {
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
 
-  // Its key stands beside Select's, and its window hangs from it, the line above. The page begins with Line in hand, and Line picked
-  // again would be put down: so Select comes first, and each answer is one that only a new frame gives.
-  const kept = () => document.getElementById('choose-key').hidden;
-  await until(tab, kept, (is) => !is, 'sift: its key comes with Select');
+  // Its key stands in the corner whatever is in hand, under the one of Properties and over the AI's, and its window comes beside them.
   await on(tab, send, { do: 'pick', tool: 'line' });
-  await until(tab, kept, (is) => is, 'sift: its key is there only with Select');
+  const [over, at, under] = [await on(tab, box, '#props-key'), await on(tab, box, '#choose-key'), await on(tab, box, '#ai-key')];
+  check(over.bottom < at.top && at.bottom < under.top && over.left === at.left && under.left === at.left, `sift: its key is under the one of Properties: ${JSON.stringify([over, at, under])}`);
   await on(tab, send, { do: 'pick', tool: 'select' });
-  await until(tab, kept, (is) => !is, 'sift: its key comes back with Select');
-  const at = await on(tab, box, '#choose-key');
+  await on(tab, send, { do: 'run', id: 'properties' }); // nothing is chosen: it waits
   await tab.click(...(await middle('#choose-key')));
   await until(tab, reads, (t) => t === 'Everything 4 | Kind: Lines 3, Circles 1', 'sift: it opens with what is there');
   await wait(400);
-  const [window_, foot] = [await on(tab, box, '#sift'), await on(tab, box, '#sift .f-foot')];
-  check(Math.abs((at.top + at.bottom) / 2 - (foot.top + foot.bottom) / 2) < 1 && foot.top - window_.top < 2 && window_.left > at.right, `sift: it hangs from its key: ${JSON.stringify([at, window_, foot])}`);
+  const window_ = await on(tab, box, '#sift');
+  check(window_.right < at.left && window_.bottom <= 800 && window_.height > 100, `sift: its window stands beside the corner's keys: ${JSON.stringify([at, window_])}`);
   check((await on(tab, chosen)) === 0, 'sift: opening it chooses nothing');
   check(await on(tab, () => document.querySelector('#sift .f-last button').disabled), 'sift: nothing to clear yet');
   await shot(tab, 'SHOT');
@@ -72,6 +69,12 @@ try {
 
   await tab.click(...(await middle('#sift .value')));
   await until(tab, reads, (t) => t.startsWith('Everything 4, Lines 3 | Colour:'), 'sift: the lines');
+  // Properties, which is on, comes along with what is chosen, as a line over it: the window at work stays open and as wide.
+  await until(tab, () => document.getElementById('properties').checkVisibility(), Boolean, 'sift: Properties comes with a choice');
+  await wait(400);
+  const [still, props] = [await on(tab, box, '#sift'), await on(tab, box, '#properties')];
+  check(still.left === window_.left && still.right === window_.right && still.height > 100, `sift: it stays as wide when Properties comes: ${JSON.stringify([window_, still])}`);
+  check(props.height < 50 && props.bottom <= still.top, `sift: Properties is a line over it: ${JSON.stringify(props)}`);
   const now = () => document.activeElement.className;
   check((await on(tab, now)) === 'value', `sift: the hand is on the next value: ${await on(tab, now)}`);
   await on(tab, press, '.value', 'Red').catch(() => on(tab, press, '.value', ''));
@@ -94,6 +97,7 @@ try {
   await on(tab, send, { do: 'sift', steps: { kind: 'line', colour: '#A84A2C', dash: 'dashed' } });
   await until(tab, reads, (t) => /^Everything 4, Lines 3, .+ 2, Dashed 1 \| : $/.test(t), 'sift: three steps, each lower');
   check((await on(tab, () => document.querySelector('#sift .values').textContent)) === 'This one is left.', 'sift: nothing more to keep');
+  await until(tab, () => document.getElementById('sift').getAnimations({ subtree: true }).length, (n) => n === 0, 'sift: the steps come to rest');
   await tab.mouse('mouseMoved', ...(await middle('#sift .step:nth-of-type(2) .away')));
   await until(tab, () => document.querySelector('#sift .stair .note').textContent, (t) => t === 'Without Lines: 1', 'sift: what there would be without a step');
   await shot(tab, 'SHOT_THREE');

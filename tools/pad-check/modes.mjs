@@ -60,9 +60,15 @@ try {
   // Each mode has the tool it was left with; at first it is one that draws.
   const tool = () => window.pad.pad.chrome().current;
   await until(tab, words, (w) => w === 'Sketch 2D* 3D', 'one switch for all');
+  // Each word has the room it needs (V290), and the thumb lies under the chosen one.
+  const rooms = () => [...document.querySelectorAll('#modes > button, #modes > .thumb')].map((b) => [b.offsetLeft, b.offsetWidth]);
+  await until(tab, rooms, ([thumb, , flat]) => thumb.join() === flat.join(), 'modes: the thumb lies under 2D');
+  const [, sketch, flat, deep] = await on(tab, rooms);
+  check(flat[1] < 0.75 * sketch[1] && flat[1] >= 40 && Math.abs(flat[1] - deep[1]) < 2, `modes: a short word takes less room: ${[sketch, flat, deep].map((b) => b[1])}`);
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'circle' }));
   await press(tab, '#modes > button', 'Sketch');
   await until(tab, words, (w) => w === 'Sketch* 2D 3D', 'to Sketch');
+  await until(tab, rooms, ([thumb, first]) => thumb.join() === first.join(), 'modes: the thumb goes along');
   await until(tab, tool, (t) => t === 'pencil', 'Sketch opens with the pencil');
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'brush' }));
   await press(tab, '#modes > button', '2D');

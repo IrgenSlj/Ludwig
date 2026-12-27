@@ -20,18 +20,11 @@ export const TWO = 400;
 /** The least a window opens to, and what stays free above the highest one, px. */
 export const LEAST = 120;
 export const ABOVE = 64;
-/** What stays free under one that hangs from its key, px. */
-const UNDER = 12;
 
 /** How high a window may be whose foot is so far from the bottom: half the program's window, on a phone up to what stays free. */
 export function most(below, across, height) {
   const free = height - ABOVE - below;
   return Math.max(LEAST, across <= PHONE ? free : Math.min(height / 2, free));
-}
-
-/** How high one may be that hangs from so far under the top, over windows that reach so far up from the bottom. */
-export function hanging(top, reach, height) {
-  return Math.max(LEAST, height - Math.max(UNDER, reach && reach + UNDER) - top);
 }
 
 /** Which of the windows at the left stand beside the first one, `{ open, aside, keyless }` from the lowest up: a line, or one that is

@@ -34,7 +34,7 @@ export class Properties {
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
       id: 'properties', name: 'Properties', sign: keyIcon('properties'), key: this.key, toggle: () => this.toggle(),
-      at: () => 2, // over the corner's other keys
+      at: () => 3, // over the corner's other keys
     });
   }
 
@@ -55,6 +55,7 @@ export class Properties {
   /** The key is grey while nothing is chosen; the window, once opened, comes with each choice until its key is pressed again. */
   render(s) {
     if (s.properties === undefined) return; // the pad alone has none
+    const before = this.state?.properties;
     this.state = s;
     const some = Boolean(s.status.selected || s.status.grid || this.solids);
     if (!some) this.alone = false;
@@ -66,7 +67,8 @@ export class Properties {
     const was = this.who;
     this.on = open;
     this.fill();
-    this.frame.show(open, was !== this.who); // something else is chosen: one alone opens for it
+    // Something else is chosen: one alone opens for it. Without its key it comes and goes along with the choice.
+    this.frame.show(open, was !== this.who, before === s.properties);
   }
 
   empty() {
