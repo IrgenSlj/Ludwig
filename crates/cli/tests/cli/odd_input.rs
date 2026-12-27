@@ -4,6 +4,7 @@
 //! `ODD_CALLS` and `ODD_SEED` ask for more, or for others. The same two always make the same calls, so a failure comes
 //! back by its seed. `ODD_ONLY` damages the same books and files but opens only the one of that number, writes it to the
 //! folder for temporary files, and says how long each step took: run it with the test of the share that failed.
+//! What a night finds joins [`FOUND`], which every night plays again, as its own seed never comes back by itself.
 
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::Table;
@@ -14,14 +15,18 @@ use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Map, Value, json};
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::io::Write as _;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::{Duration, Instant};
 
-/// Longer than any answer takes on a busy machine without optimisation; a call without an end takes minutes.
-const LIMIT: Duration = Duration::from_secs(30);
+/// Longer than any answer takes on a busy machine; a call without an end takes minutes. At 30 s a stair whose views took 26
+/// passed on a fast one (X24).
+const LIMIT: Duration = Duration::from_secs(15);
+/// Seeds that once found a fault, with the share and how many of its calls it takes to come to it: X24.
+const FOUND: [(u64, u64, usize); 1] = [(259, 4, 13_200)];
 /// Calls on one book, before the next starts empty.
 const STEPS: usize = 160;
 /// The rows a book starts with, so that the others have something to work on.
@@ -292,9 +297,26 @@ impl Schemas<'_> {
     }
 }
 
+thread_local! {
+    /// The slowest answers of this share, the slowest first.
+    static SLOW: RefCell<Vec<(Duration, String)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Keeps the five slowest: a fault of time shows here before it reaches the limit.
+fn slow(took: Duration, what: &str) {
+    SLOW.with_borrow_mut(|all| {
+        let at = all.partition_point(|(t, _)| *t >= took);
+        if at < 5 {
+            all.insert(at, (took, what.chars().take(300).collect()));
+            all.truncate(5);
+        }
+    });
+}
+
 /// Runs `f` within the limit; when it panics or doesn't end, says `what` it was. The same seed makes it again.
 fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
     let what = &what();
+    let began = Instant::now();
     let (done, wait) = channel::<()>();
     let out = std::thread::scope(|scope| {
         scope.spawn(move || {
@@ -308,6 +330,7 @@ fn answered<T>(what: &dyn Fn() -> String, f: impl FnOnce() -> T) -> T {
         drop(done);
         out
     });
+    slow(began.elapsed(), what);
     out.unwrap_or_else(|why| {
         eprintln!("ended the program: {what}");
         resume_unwind(why)
@@ -510,10 +533,14 @@ fn harm_line(r: &mut Random, lines: &mut Vec<String>) {
     }
 }
 
+fn seed(of: u64, share: u64) -> u64 {
+    of.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (share + 1)
+}
+
 /// Each takes its own share of the calls, side by side with the others.
 fn odd(share: u64) {
     let calls = asked("ODD_CALLS", 2400) as usize / 4;
-    let seed = asked("ODD_SEED", 2026).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (share + 1);
+    let seed = seed(asked("ODD_SEED", 2026), share);
     let books = books(calls, seed);
     let mut r = Random(seed);
     let trees: Vec<Value> = books.iter().map(|b| serde_json::from_str(b).unwrap()).collect();
@@ -561,6 +588,7 @@ fn odd(share: u64) {
             })
         });
     }
+    SLOW.with_borrow(|all| all.iter().for_each(|(took, what)| println!("{took:?}: {what}")));
 }
 
 #[test]
@@ -581,4 +609,14 @@ fn odd_input_is_answered_or_refused_3() {
 #[test]
 fn odd_input_is_answered_or_refused_4() {
     odd(4);
+}
+
+/// By hand and at night, with optimisation: it takes minutes without.
+#[test]
+#[ignore = "plays every seed of FOUND again"]
+fn what_was_found_stays_mended() {
+    for (of, share, calls) in FOUND {
+        books(calls, seed(of, share));
+    }
+    SLOW.with_borrow(|all| all.iter().for_each(|(took, what)| println!("{took:?}: {what}")));
 }
