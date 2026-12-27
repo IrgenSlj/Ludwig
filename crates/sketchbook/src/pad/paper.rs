@@ -291,7 +291,8 @@ impl Pad {
     }
 
     /// Keeps a picture where the screen shows it (N6c): an endless paper sheet at the bottom of the stack, where a
-    /// shared screen shows, holding the picture alone. The active sheet stays; one undo takes it all back.
+    /// shared screen shows, holding the picture alone. The active sheet stays; one undo takes it all back. In Ludwig it is a
+    /// sketch with the picture behind it, as no picture of a screen is a drawing (V284).
     pub(super) fn keep(&mut self, image: Image, at: Point2, across: f64, name: String) -> Result<(), PadError> {
         if !(at.is_finite() && across.is_finite() && across > 0.0) {
             return Err(PadError::Invalid("a kept picture lies at a finite point, some px across"));
@@ -299,23 +300,23 @@ impl Pad {
         self.put_down();
         let place = self.view.lay(at, across, image.w.max(1));
         let sheet = SheetId(format!("sheet-{}", self.ids.item(None).0));
-        let id = self.ids.item(None);
         let anchor = self.book.sheet(&self.sheet).map_or(Anchor::PAGE, |s| s.head.anchor.clone());
         // Directly under the sheet we draw on, so the latest picture is the one traced; older ones lie below it.
         let live: Vec<SheetId> = self.book.sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.id()).collect();
         let under = live.iter().position(|s| *s == self.sheet).and_then(|i| i.checked_sub(1)).map(|i| live[i].clone());
-        self.commit_or_refuse(vec![
-            Edit::AddSheet { id: sheet.clone(), name, kind: SheetKind::Paper, anchor },
+        let kind = if self.is_ludwig() { SheetKind::Trace } else { SheetKind::Paper };
+        let mut edits = vec![
+            Edit::AddSheet { id: sheet.clone(), name: name.clone(), kind, anchor },
             Edit::MoveSheet { sheet: sheet.clone(), above: under },
-            Edit::Add {
-                sheet: sheet.clone(),
-                id: id.clone(),
-                pen: Pen::default(),
-                layer: None,
-                body: Body::Image(image),
-            },
-            Edit::Place { sheet, id, place },
-        ])
+        ];
+        if kind == SheetKind::Trace {
+            edits.extend(self.lay_behind(sheet, &name, image, place));
+        } else {
+            let (id, pen, body) = (self.ids.item(None), Pen::default(), Body::Image(image));
+            edits.push(Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer: None, body });
+            edits.push(Edit::Place { sheet, id, place });
+        }
+        self.commit_or_refuse(edits)
     }
 }
 

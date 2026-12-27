@@ -3,11 +3,12 @@
 
 use crate::rig::Rig;
 use ludwig_book::json;
-use ludwig_book::model::{Body, Image, Item, Sheet, SheetKind};
+use ludwig_book::model::{Body, Image, Item, Sheet, SheetId, SheetKind};
 use ludwig_book::view::Viewport;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::pad::{Config, Pad};
+use ludwig_sketchbook::gesture::Phase;
+use ludwig_sketchbook::pad::{Command, Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// A new Ludwig, in Sketch.
@@ -53,14 +54,15 @@ fn the_first_mark_lays_a_sketch_and_the_next_goes_on_with_it() {
     assert_eq!(stack(&r), "Plan 0, Sketch 1 2*");
     assert_eq!(*r.pad.viewport(), view, "nothing moves");
 
-    // It is half see-through and nine tenths of the screen, about its middle.
+    // It is half see-through and the screen but for a margin, as wide all round, about its middle.
     let head = &live(&r)[1].head;
     assert_eq!((head.kind, head.veil), (SheetKind::Trace, 0.5));
     let rect = head.rect.expect("it has a size");
     let (a, b) = (view.to_screen(rect.min), view.to_screen(rect.max));
     let whole = Point2::new(800.0, 600.0);
     let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
-    assert!(near(b.x - a.x, whole.x * 0.9) && near(a.y - b.y, whole.y * 0.9), "{a:?} {b:?}");
+    let margin = 0.1 * whole.x.min(whole.y);
+    assert!(near(b.x - a.x, whole.x - margin) && near(a.y - b.y, whole.y - margin), "{a:?} {b:?}");
     assert!(near(a.x + b.x, whole.x) && near(a.y + b.y, whole.y), "{a:?} {b:?}");
 }
 
@@ -187,7 +189,7 @@ fn a_view_of_the_model_is_sketched_over() {
         assert!((r.pad.chrome().zoom - 1.0).abs() < 1e-9, "that is its hundred per cent: {}", r.pad.chrome().zoom);
         let head = &live(&r)[1].head;
         let rect = head.rect.unwrap();
-        assert!(near(view.to_screen(rect.min), Point2::new(40.0, 570.0)), "nine tenths of it: {rect:?}");
+        assert!(near(view.to_screen(rect.min), Point2::new(30.0, 570.0)), "a margin of 30 px all round: {rect:?}");
         assert_eq!((head.kind, head.veil), (SheetKind::Trace, 0.5));
         let shown = r.pad.chrome().sheets.iter().find(|s| s.name == "Sketch 1").unwrap().clone();
         assert!(shown.under.is_some() && !shown.figure && shown.scale.is_none(), "it is no drawing: {shown:?}");
@@ -253,46 +255,106 @@ fn a_project_keeps_a_drawing_beside_its_sketches_over_the_model() {
     assert_eq!(stack(&r), "Plan 0*");
 }
 
-/// The picture kept on the sheet in hand: how many there are, whether it lies under every mark, and its layer.
-fn behind(r: &Rig) -> (usize, bool, Vec<(String, bool)>) {
-    let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+/// The picture kept on a sheet: how many there are, whether it lies under every mark, and the layers, each with whether it is locked.
+fn behind(r: &Rig, sheet: &SheetId) -> (usize, bool, String) {
+    let sheet = r.pad.book().sheet(sheet).unwrap();
     let is = |i: &&Item| matches!(i.body, Body::Image(_));
     let all: Vec<&Item> = sheet.live().collect();
-    let layers =
-        r.pad.book().layers.iter().filter(|l| !l.meta.deleted).map(|l| (l.def.name.clone(), l.def.locked)).collect();
-    (all.iter().filter(|i| is(i)).count(), all.first().is_some_and(is), layers)
+    let layers = r.pad.book().layers.iter().filter(|l| !l.meta.deleted);
+    let layers = layers.map(|l| format!("{}/{} {}", l.def.system.as_deref().unwrap_or("-"), l.def.name, l.def.locked));
+    (all.iter().filter(|i| is(i)).count(), all.first().is_some_and(is), layers.collect::<Vec<_>>().join(","))
+}
+
+/// Keeps a picture named by `hash` on `sheet`, where the window shows it now: its corner at (40, 30), 720 px across.
+fn keep(r: &Rig, sheet: &SheetId, hash: char) -> Command {
+    let place = json::to_string(&r.pad.viewport().lay(Point2::new(40.0, 30.0), 720.0, 400));
+    let (sheet, hash) = (&sheet.0, hash.to_string().repeat(64));
+    json::from_str(&format!(
+        r#"{{"do":"keep_behind","sheet":"{sheet}","hash":"{hash}","w":400,"h":300,"place":{place}}}"#
+    ))
+    .unwrap()
 }
 
 #[test]
 fn what_is_behind_a_sketch_is_kept_on_it_under_the_marks() {
-    let keep = |hash: char| {
-        let hash = hash.to_string().repeat(64);
-        json::from_str(&format!(r#"{{"do":"keep_behind","hash":"{hash}","w":400,"h":300,"at":[40,30],"across":720}}"#))
-            .unwrap()
-    };
     for camera in [false, true] {
         let mut r = ludwig();
-        assert!(r.pad.command(keep('a')).is_err(), "a drawing keeps none");
+        let plan = r.pad.active_sheet().clone();
+        let on_a_drawing = keep(&r, &plan, 'a');
+        assert!(r.pad.command(on_a_drawing).is_err(), "a drawing keeps none");
         if camera {
             over(&mut r, CAMERA, 1.0, "");
         }
         stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
-        r.pad.command(keep('a')).unwrap();
-        assert_eq!(behind(&r), (1, true, vec![("Behind".into(), true)]));
+        let on = r.pad.active_sheet().clone();
+        let (a, b) = (keep(&r, &on, 'a'), keep(&r, &on, 'b'));
+        r.pad.command(a).unwrap();
+        assert_eq!(behind(&r, &on), (1, true, "Behind/Sketch 1 true".into()));
         // It lies where the screen showed it, whatever the sketch's scale.
-        let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+        let sheet = r.pad.book().sheet(&on).unwrap();
         let (image, place) = sheet.live().find_map(|i| Some((as_image(i)?, i.place))).unwrap();
         let shown: Vec<Point2> = image.corners().iter().map(|&p| r.pad.viewport().to_screen(place.apply(p))).collect();
         assert!(near(shown[0], 40.0, 30.0) && near(shown[2], 760.0, 570.0), "{shown:?}");
         // Taken again it takes the place of the one before; an undo brings that back, another one takes it off.
-        r.pad.command(keep('b')).unwrap();
-        assert_eq!(behind(&r).0, 1);
+        r.pad.command(b).unwrap();
+        assert_eq!(behind(&r, &on).0, 1);
         assert_eq!(r.pad.chrome().pictures, ["b".repeat(64)]);
         r.cmd(r#"{"do":"undo"}"#);
         assert_eq!(r.pad.chrome().pictures, ["a".repeat(64)]);
         r.cmd(r#"{"do":"undo"}"#);
-        assert_eq!(behind(&r), (0, false, vec![]));
+        assert_eq!(behind(&r, &on), (0, false, String::new()));
     }
+}
+
+/// V284: each sketch has its own, told with it, to be hidden and unlocked by itself.
+#[test]
+fn each_sketch_has_a_background_of_its_own() {
+    let mut r = ludwig();
+    over(&mut r, CAMERA, 1.0, "");
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    let first = r.pad.active_sheet().clone();
+    let late = keep(&r, &first, 'a');
+    // It comes while a line is drawn on the next one already, which goes on, and it is no step of its own.
+    over(&mut r, CAMERA, 1.0, r#","anew":true"#);
+    let second = r.pad.active_sheet().clone();
+    assert_ne!(first, second);
+    let line = [0.4, 0.45, 0.5, 0.55, 0.6].map(|x| Point2::new(800.0 * x, 360.0));
+    r.ev(Phase::Down, line[0]);
+    r.ev(Phase::Move, line[1]);
+    r.pad.command(late).unwrap();
+    for &p in &line[2..] {
+        r.ev(Phase::Move, p);
+    }
+    r.ev(Phase::Up, line[4]);
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 2, Sketch 2 1*");
+    let own = keep(&r, &second, 'b');
+    r.pad.command(own).unwrap();
+    assert_eq!(behind(&r, &first).2, "Behind/Sketch 1 true,Behind/Sketch 2 true");
+    let told = |r: &Rig| r.pad.chrome().sheets.into_iter().filter_map(|s| s.behind).collect::<Vec<_>>();
+    let [a, b] = &told(&r)[..] else { panic!("both are told: {:?}", told(&r)) };
+    assert!(a.layer != b.layer && !a.hidden && a.locked);
+    r.cmd(&format!(r#"{{"do":"set_layer","layer":"{}","hidden":true,"locked":false}}"#, a.layer.0));
+    assert_eq!(told(&r).iter().map(|b| (b.hidden, b.locked)).collect::<Vec<_>>(), [(true, false), (false, true)]);
+    // Undone: that, the second's picture, its line, and then the second sketch with the first one's picture.
+    for _ in 0..3 {
+        r.cmd(r#"{"do":"undo"}"#);
+    }
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 2, Sketch 2 0*");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!((stack(&r).as_str(), told(&r).len()), ("Plan 0*, Sketch 1 1", 0));
+}
+
+/// V284: a picture of a screen is no drawing.
+#[test]
+fn a_shared_screen_kept_without_a_sketch_in_hand_lies_among_the_sketches() {
+    let mut r = ludwig();
+    let hash = "c".repeat(64);
+    r.cmd(&format!(r#"{{"do":"keep","hash":"{hash}","w":8,"h":8,"at":[0,0],"across":80,"name":"Screen 1"}}"#));
+    assert_eq!(stack(&r), "Screen 1 1, Plan 0*");
+    let c = r.pad.chrome();
+    assert!(c.sheets[0].kind == SheetKind::Trace && c.sheets[0].behind.is_some());
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stack(&r), "Plan 0*");
 }
 
 fn near(p: Point2, x: f64, y: f64) -> bool {

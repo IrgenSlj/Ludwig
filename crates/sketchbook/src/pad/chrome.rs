@@ -8,7 +8,7 @@ use super::gather::Solid;
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
-use super::sketch::Under;
+use super::sketch::{Behind, Under};
 use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
@@ -95,6 +95,8 @@ pub struct SheetView {
     pub outlines: bool,
     /// The view of the model it lies over, for the page to paint under it.
     pub under: Option<Under>,
+    /// The layer of the picture kept behind it, if it is a sketch that has one.
+    pub behind: Option<Behind>,
     pub hidden: bool,
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
@@ -160,6 +162,7 @@ impl SheetView {
             block: is_block(sheet),
             outlines: is_outlines(sheet),
             under: Under::of(sheet),
+            behind: Behind::of(book, sheet),
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
@@ -388,6 +391,7 @@ impl ToJson for SheetView {
             .field_if(self.block, "block", &self.block)
             .field_if(self.outlines, "outlines", &self.outlines)
             .field_if(self.under.is_some(), "under", &self.under)
+            .field_if(self.behind.is_some(), "behind", &self.behind)
             .field_if(self.family.is_some(), "family", &self.family);
     }
 }

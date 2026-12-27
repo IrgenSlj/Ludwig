@@ -120,7 +120,7 @@ export class Painter {
   }
 
   /** What shows in `box` (CSS px) behind the sketch in hand, as one sees it through its paper: a picture of the part that the paper
-   * covers, `at` its corner and `across` wide on the screen. Nothing without a sketch in hand, or where none of it is in sight. */
+   * covers, and with `w` px in it its `place` on the sheet. Nothing without a sketch in hand, or where none of it is in sight. */
   behind([x, y, w, h], video) {
     const { layers, orders, m: [a, b, c, d, e, f] } = this;
     const own = layers.find((l) => l.inHand && l.trace);
@@ -139,7 +139,10 @@ export class Painter {
       layers: [...layers.slice(0, layers.indexOf(own)), { ...own, over: [] }], names: null,
       orders: new Map([...orders].filter(([sheet]) => sheet !== own.sheet)),
     });
-    return { canvas: cutOut(seen, [left, top, across, tall], this.dpr), at: [left, top], across };
+    // Back from the screen to the sheet: where its corner lies there, and one px of it to the right.
+    const back = (p, q) => [d * p - c * q, a * q - b * p].map((n) => n / (a * d - b * c));
+    const place = (w) => [...back(across / w, 0), ...back(left - e, top - f)];
+    return { canvas: cutOut(seen, [left, top, across, tall], this.dpr), place };
   }
 
   /** Plots the committed viewport with the same renderer into a separate canvas; `but` is what differs in it. */
@@ -248,7 +251,9 @@ export class Painter {
   }
 
   ground(layer, m) {
-    if (!layer.opacity) return;
+    // A live screen lies under the canvas: paper without an end is left out, as it would hide all of it.
+    const clear = (this.screenLive || this.plotVideo) && layer.covers && !layer.shape.length;
+    if (!layer.opacity || clear) return;
     const { g, og, canvas, dpr } = this;
     const faded = layer.opacity < 1;
     const lg = faded ? og : g;

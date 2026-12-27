@@ -9,16 +9,16 @@ use crate::tool::catalogue::LUDWIG;
 use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Out, ToJson};
-use ludwig_book::layer::LayerDef;
-use ludwig_book::model::{Anchor, Body, Image, Item, ItemId, Pen, Rect, Sheet, SheetId, SheetKind};
+use ludwig_book::layer::{Layer, LayerDef, LayerId};
+use ludwig_book::model::{Anchor, Body, Book, Image, Item, ItemId, Pen, Place, Rect, Sheet, SheetId, SheetKind};
 use ludwig_book::placed::{eye_anchor, eye_under, is_block, listed};
 use ludwig_book::view::Viewport;
 use ludwig_ops::modes::{self, Mode};
 
-/// How much of the window a new sketch covers, each way.
-const COVERS: f64 = 0.9;
+/// What a new sketch leaves of the window at each edge, of the shorter side.
+const MARGIN: f64 = 0.05;
 
-/// The layer of the pictures kept behind sketches.
+/// The system of the layers that hold what is kept behind sketches, one for each.
 const BEHIND: &str = "Behind";
 
 /// The view of the model under a sketch, for the page to paint: where it is looked from, and how far the picture goes from its
@@ -32,10 +32,11 @@ pub struct Under {
 impl Under {
     pub(super) fn of(sheet: &Sheet) -> Option<Self> {
         let frame = *eye_under(sheet)?;
-        // As it was when the sketch was laid: the whole window, of which the sketch covers so much.
+        // As it was when the sketch was laid: the whole window, of which the sketch leaves a margin.
         let Rect { min, max } = sheet.head.rect?;
-        let most = |a: f64, b: f64| a.abs().max(b.abs()) / COVERS;
-        Some(Self { frame, half: crate::Vec2::new(most(min.x, max.x), most(min.y, max.y)) })
+        let half = crate::Vec2::new(min.x.abs().max(max.x.abs()), min.y.abs().max(max.y.abs()));
+        let margin = half.x.min(half.y) * MARGIN / (0.5 - MARGIN);
+        Some(Self { frame, half: half + crate::Vec2::new(margin, margin) })
     }
 
     pub(super) fn half(self) -> crate::Vec2 {
@@ -47,6 +48,34 @@ impl ToJson for Under {
     fn write(&self, out: &mut Out) {
         out.obj().field("frame", &self.frame).field("half", &[self.half.x, self.half.y]);
     }
+}
+
+/// The background of a sketch: the layer that its kept picture lies on, as the list of sketches shows it under it (V284).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Behind {
+    pub layer: LayerId,
+    pub hidden: bool,
+    pub locked: bool,
+}
+
+impl Behind {
+    pub(super) fn of(book: &Book, sheet: &Sheet) -> Option<Self> {
+        let l = kept(book, sheet).find_map(|(_, l)| (l.def.system.as_deref() == Some(BEHIND)).then_some(l))?;
+        Some(Self { layer: l.id(), hidden: l.def.hidden, locked: l.def.locked })
+    }
+}
+
+impl ToJson for Behind {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("layer", &self.layer.0).field("hidden", &self.hidden).field("locked", &self.locked);
+    }
+}
+
+/// The pictures on `sheet` that were kept behind it, each with its layer; before 2026-12-27 all sketches had one between them.
+fn kept<'a>(book: &'a Book, sheet: &'a Sheet) -> impl Iterator<Item = (&'a Item, &'a Layer)> {
+    let on = |i: &'a Item| Some((i, book.layer_of(i).filter(|_| matches!(i.body, Body::Image(_)))?));
+    let behind = |(_, l): &(_, &Layer)| l.def.system.as_deref() == Some(BEHIND) || l.def.name == BEHIND;
+    sheet.live().filter_map(on).filter(behind)
 }
 
 /// A sketch that no one asked for by name: it was laid for the mark that began, or over a view of the model.
@@ -102,7 +131,7 @@ impl Pad {
         match self.book.sheets.iter().rev().find(there).filter(|_| !anew).map(Sheet::id) {
             Some(id) => self.turn_to(id),
             None => {
-                let half = self.room * (0.5 * COVERS / scale);
+                let half = self.covers() * (1.0 / scale);
                 let rect = Rect { min: Point2::ORIGIN - half, max: Point2::ORIGIN + half };
                 self.add_sketch(anchor, rect)?;
                 self.laid = Some(Laid { sheet: self.sheet.clone(), from, depth: self.history.depth() });
@@ -125,25 +154,44 @@ impl Pad {
         Ok(())
     }
 
-    /// Keeps the picture of what shows behind the sketch in hand on it, under its marks and in place of the one before. It lies on a
-    /// layer of its own, locked, so no eraser or pick takes it.
-    pub(super) fn keep_behind(&mut self, image: Image, at: Point2, across: f64) -> Result<(), PadError> {
-        if !(at.is_finite() && across.is_finite() && across > 0.0) {
-            return Err(PadError::Invalid("a kept picture lies at a finite point, some px across"));
-        }
-        self.put_down();
-        let Some(on) = self.book.sheet(&self.sheet).filter(|s| s.head.kind == SheetKind::Trace) else {
+    /// Keeps the picture of what showed behind a sketch on it, under its marks and in place of the one before. It lies on a layer of
+    /// its own, locked, so no eraser or pick takes it. It may come when another sheet is in hand already: then it is one with the step
+    /// before, and what is drawn meanwhile goes on.
+    pub(super) fn keep_behind(&mut self, sheet: &str, image: Image, place: Place) -> Result<(), PadError> {
+        let on = self.live_sheet(sheet)?;
+        if on.head.kind != SheetKind::Trace {
             return Err(PadError::Invalid("what is behind is kept on a sketch: take one in hand"));
-        };
-        let (sheet, place, id) = (on.id(), self.view.lay(at, across, image.w.max(1)), self.ids.item(None));
-        let had = self.book.layer_named(BEHIND, None).map(|l| (l.id(), l.def.clone()));
-        let kept = |i: &&Item| {
-            matches!(i.body, Body::Image(_))
-                && self.book.layer_of(i).is_some_and(|l| had.as_ref().is_some_and(|h| h.0 == l.id()))
-        };
-        let before: Vec<ItemId> = on.live().filter(kept).map(|i| ItemId(i.meta.id.clone())).collect();
+        }
+        let (sheet, left) = (on.id(), on.id() != self.sheet || on.head.hidden);
+        let name = on.head.name.clone();
+        if !left {
+            self.put_down();
+        }
+        let edits = self.lay_behind(sheet, &name, image, place);
+        self.commit_or_refuse(edits)?;
+        if left {
+            self.history.join();
+        }
+        Ok(())
+    }
+
+    /// The edits that lay a picture behind the marks of the sketch `name`, on the layer it has for that.
+    pub(super) fn lay_behind(&mut self, sheet: SheetId, name: &str, image: Image, place: Place) -> Vec<Edit> {
+        let on = self.book.sheet(&sheet);
+        let has = on.and_then(|on| Behind::of(&self.book, on)).and_then(|b| self.book.layer(&b.layer));
+        let had = has.map(|l| (l.id(), l.def.clone()));
+        let before: Vec<ItemId> =
+            on.into_iter().flat_map(|on| kept(&self.book, on)).map(|(i, _)| ItemId(i.meta.id.clone())).collect();
         let new = had.is_none();
-        let (layer, def) = had.unwrap_or_else(|| (self.ids.layer(&self.book), LayerDef::new(BEHIND.to_owned())));
+        let (layer, def) = had.unwrap_or_else(|| {
+            let (mut free, mut n) = (name.to_owned(), 1);
+            while self.book.layer_named(&free, None).is_some() {
+                n += 1;
+                free = format!("{name} {n}");
+            }
+            (self.ids.layer(&self.book), LayerDef { system: Some(BEHIND.to_owned()), ..LayerDef::new(free) })
+        });
+        let id = self.ids.item(None);
         let shut = LayerDef { hidden: false, locked: true, ..def };
         let (open, to) = (LayerDef { locked: false, ..shut.clone() }, layer.clone());
         let mut edits =
@@ -156,7 +204,7 @@ impl Pad {
             Edit::Lower { sheet, id },
             Edit::SetLayer { id: layer, def: shut },
         ]);
-        self.commit_or_refuse(edits)
+        edits
     }
 
     /// Whether the sheet in hand lies over a view of the model.
@@ -195,9 +243,15 @@ impl Pad {
         }
     }
 
-    /// The extent of a new sketch: nine tenths of the window, about its middle, and on to `holds` where a mark begins nearer the edge.
+    /// Half of what a new sketch covers, each way, screen px.
+    fn covers(&self) -> crate::Vec2 {
+        let margin = self.room.x.min(self.room.y) * MARGIN;
+        self.room * 0.5 - crate::Vec2::new(margin, margin)
+    }
+
+    /// The extent of a new sketch: the window but for a margin, about its middle, and on to `holds` where a mark begins nearer the edge.
     pub(super) fn sketch_size(&self, holds: Option<Point2>) -> Rect {
-        let half = self.room * (0.5 * COVERS / self.view.px_per_unit);
+        let half = self.covers() * (1.0 / self.view.px_per_unit);
         let (c, s) = (self.view.turn.x.abs(), self.view.turn.y.abs());
         let half = crate::Vec2::new(half.x * c + half.y * s, half.x * s + half.y * c);
         let middle = self.view.to_sheet(Point2::ORIGIN + self.room * 0.5);
@@ -234,7 +288,7 @@ impl Pad {
         }
     }
 
-    fn is_ludwig(&self) -> bool {
+    pub(super) fn is_ludwig(&self) -> bool {
         std::ptr::eq(self.program, &modes::LUDWIG)
     }
 }

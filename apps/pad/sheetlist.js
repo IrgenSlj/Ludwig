@@ -64,7 +64,7 @@ export class SheetList {
     const of = (is) => s.sheets.filter(is);
     const list = (name, held) => {
       const el = h('div', { class: 'list', role: 'list', 'aria-label': name });
-      el.append(...held.map((_, i) => this.row(held, i, sketches)).reverse());
+      el.append(...held.map((sh, i) => [this.row(held, i, sketches), ...(sh.behind ? [this.behind(sh)] : [])]).reverse().flat());
       return el;
     };
     const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
@@ -136,7 +136,7 @@ export class SheetList {
       Object.assign(name, { title: 'What solids are made from', onclick: null });
       return row;
     }
-    const ib = (sign, title, attrs, cmd) => h('button', { class: 'ib', title, 'aria-label': `${title} ${sh.name}`, onclick: () => this.send(cmd), ...attrs }, icon(sign, 18));
+    const ib = (...is) => this.ib(sh.name, ...is);
     const state = (more) => ({ do: 'sheet_state', sheet: id, ...more });
     const edit = h('button', { class: 'edit', title: 'Its paper, its scale and more', 'aria-haspopup': 'dialog' }, 'Edit');
     edit.addEventListener('click', () => this.settings.open(edit, id, [this.el]));
@@ -147,10 +147,7 @@ export class SheetList {
         onchange: (e) => this.send(state({ opacity: Number(e.target.value) })),
       }));
     }
-    row.append(
-      ib('eye', sh.hidden ? 'Show' : 'Hide', { class: sh.hidden ? 'ib off' : 'ib' }, state({ hidden: !sh.hidden })),
-      ib('lock', sh.locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(sh.locked) }, state({ locked: !sh.locked })),
-    );
+    row.append(...this.states(sh.name, sh, state));
     if (sketches) {
       const step = (to) => ({ do: 'move_sheet', sheet: id, by: s.sheets.indexOf(held[to] ?? sh) - s.sheets.indexOf(sh) });
       row.append(
@@ -160,6 +157,29 @@ export class SheetList {
     }
     row.append(edit);
     return row;
+  }
+
+  /** The picture kept behind a sketch, in a row under it: on a layer of its own, and hidden and locked with the sketch as well. */
+  behind(sh) {
+    const { layer, hidden } = sh.behind;
+    const row = h('div', { class: `sheet inside${hidden || sh.hidden ? ' hidden' : ''}`, role: 'listitem', 'data-behind': sh.id });
+    row.append(
+      h('span', { class: 'name', title: 'What showed behind the sketch, kept as a picture: unlocked, it is moved, sized or deleted as any other' }, '<span>Background</span>'),
+      ...this.states(`the background of ${sh.name}`, sh.behind, (more) => ({ do: 'set_layer', layer, ...more })),
+    );
+    return row;
+  }
+
+  ib(of, sign, title, attrs, cmd) {
+    return h('button', { class: 'ib', title, 'aria-label': `${title} ${of}`, onclick: () => this.send(cmd), ...attrs }, icon(sign, 18));
+  }
+
+  /** The eye and the lock of what is `hidden` and `locked`; `cmd` makes the command that changes one of them. */
+  states(of, { hidden, locked }, cmd) {
+    return [
+      this.ib(of, 'eye', hidden ? 'Show' : 'Hide', { class: hidden ? 'ib off' : 'ib' }, cmd({ hidden: !hidden })),
+      this.ib(of, 'lock', locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(locked) }, cmd({ locked: !locked })),
+    ];
   }
 
   rename(sh, button) {

@@ -21,7 +21,7 @@ use ludwig_book::grid::GridId;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
 use ludwig_book::light::Glow;
-use ludwig_book::model::{Book, Image, PartId, SheetId, SheetKind, Sticky};
+use ludwig_book::model::{Book, Image, PartId, Place, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Change, Colour, Dash, Medium, Opacity, Outline, Size};
 use ludwig_book::sift::Kept;
 use ludwig_book::title::Title;
@@ -204,14 +204,14 @@ pub enum Command {
         across: f64,
         name: String,
     },
-    /// Keep what shows behind the sketch in hand as a picture on it, under its marks and in place of the one before. The picture is
-    /// given as in [`Command::Keep`].
+    /// Keep what showed behind a sketch as a picture on it, under its marks and in place of the one before: `w` × `h` pixels named
+    /// by `hash`, at its place on the sheet.
     KeepBehind {
+        sheet: String,
         hash: String,
         w: u32,
         h: u32,
-        at: Point2,
-        across: f64,
+        place: Place,
     },
     /// Make a sheet active.
     Select {
@@ -530,7 +530,9 @@ impl Pad {
             Command::Open { book } => self.open(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
             Command::SketchView { frame, half, anew } => self.sketch_view(frame, half, anew)?,
-            Command::KeepBehind { hash, w, h, at, across } => self.keep_behind(Image { hash, w, h }, at, across)?,
+            Command::KeepBehind { sheet, hash, w, h, place } => {
+                self.keep_behind(&sheet, Image { hash, w, h }, place)?
+            }
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);

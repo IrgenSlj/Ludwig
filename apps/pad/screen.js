@@ -1,7 +1,7 @@
 // A live share beneath the drawing canvas, from one source at a time: the browser's screen picker (Share screen) or,
 // in the pad in front of Ludwig, Ludwig's own view (Share Ludwig, V42). Either plays in one video the browser
-// composites under the canvas. Stopping a share keeps its last frame (N6c, V43): `keep(frame, name)` gets the frame
-// on a canvas of its own, where its top left showed in client px and how wide.
+// composites under the canvas. Stopping a share that is in sight keeps its last frame (N6c, V43): `keep(frame, name)` gets
+// the frame on a canvas of its own, where its top left showed in client px and how wide, while it still shows.
 
 /** The browser's picker: a tab, a window or a display. */
 export const DISPLAY = {
@@ -128,7 +128,7 @@ export class ScreenLayer extends Share {
     const showing = live && this.visible;
     this.video.hidden = !showing;
     this.show(showing);
-    this.render(message || (showing ? 'Live · fade opaque paper to see through' : live ? 'Live · hidden' : 'Shared view paused'));
+    this.render(message || (showing ? 'Live, under what you draw' : live ? 'Live · hidden' : 'Shared view paused'));
   }
 
   /** The frame showing now, as the video fits the window without stretching it, or null before the first. */
@@ -144,11 +144,15 @@ export class ScreenLayer extends Share {
   }
 
   stop(message = '', keep = true) {
-    const frame = keep ? this.grab() : null;
-    const name = this.source?.name;
+    const frame = keep && this.visible ? this.grab() : null;
+    if (frame) {
+      // Paused too, it lies under the drawing as it is kept.
+      this.video.hidden = false;
+      this.show(true);
+      this.keep(frame, this.source?.name);
+    }
     this.release();
     this.show(false);
     this.render(message);
-    if (frame) this.keep(frame, name);
   }
 }

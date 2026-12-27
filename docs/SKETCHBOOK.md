@@ -254,8 +254,8 @@ piecewise cubic fits against exact fixtures and validate the space between sampl
 **Share screen** sits beside **New trace**. While sharing, Layers shows **Screen** below the sheets with a
 Hide/Show control. The Pad has a small floating **Stop sharing** button. Screen belongs to the host view and stays
 fixed to the viewport. Paper and trace keep their existing order, opacity and drawing coordinates. To trace a live
-view in the browser, choose **Share screen**, then add a trace sheet and hide or fade any opaque sheets that cover
-it. A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
+view in the browser, choose **Share screen** and draw on a trace sheet: endless paper lets the screen through while it is live;
+a sheet with edges is hidden or faded. A trace moves with the drawing when you pan or zoom. Use the same framing while tracing a screen reference.
 
 A normal web page can composite a live capture selected by the user. It cannot reveal other windows under its own
 window. The browser asks for a source on each share, and offers tabs, windows or displays according to the browser
@@ -274,9 +274,10 @@ most and never the only one; nothing of it goes into the book. It runs on unseen
 another view takes its place. After a reload it waits for a press, for a page can't begin a share by itself. A program can name it `live`
 among the views, but only a person starts it.
 
-Stopping a share keeps its last frame (N6c). The page stores the frame's bytes under their SHA-256 and sends
+Stopping a share that is in sight keeps its last frame (N6c). In Ludwig it is the background of the sketch in hand (V284, `docs/decisions/pad.md`),
+which a sketch also keeps when one turns from it while the share runs. Without a sketch in hand the page stores the frame's bytes under their SHA-256 and sends
 `keep` with the hash, the size in pixels and where the screen showed it (its top left and width in screen px).
-The pad lays it by the current view, where the live frame showed, on a new endless sheet directly under the sheet
+The pad lays it by the current view, where the live frame showed, on a new endless sheet (in Ludwig a sketch) directly under the sheet
 we draw on, so the latest frame is the one traced; the sheet we draw on stays active. The book holds the hash, the
 size and the place, never the pixels (`Body::Image`; the wire's part kind 9). One undo removes the sheet and the
 picture. The bytes live in the browser's database (`pictures.js`, `ludwig.pictures`), decoded once into bitmaps;

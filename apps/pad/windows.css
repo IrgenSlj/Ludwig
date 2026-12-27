@@ -378,6 +378,9 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #layers .sheet .edit{height:24px;padding:0 7px!important}
 #layers .sheet .fade{flex:0 1 64px;min-width:40px}
 #layers .sheet .ib:is([title^=Up],[title^=Down]){width:22px}
+/* The eye and the lock of a background stand under those of its sketch. */
+#layers .sheet[data-behind]{padding-right:91px}
+#layers .sheet[data-behind] .name{display:flex;flex:1;align-items:center;padding:0}
 /* The layers (layerlist.js): a row for a system or a layer, with how much lies there, its eye and its lock. */
 #layers{--layer-row:30px}
 #layers .f-rows{padding-right:6px}

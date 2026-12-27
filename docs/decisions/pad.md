@@ -8,7 +8,7 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
 - **Decision:**
   - One just draws. The first mark in Sketch lays a sketch over the drawing or page in hand, or takes up the topmost unlocked one that lies
     there; the next marks go on with it (`pad/sketch.rs`). Back in 2D the drawing under it is in hand.
-  - A new sketch covers nine tenths of the window and hides half of what is under it. The drawing itself stays as it is.
+  - A new sketch leaves a margin of 5 % of the window's shorter side all round (V284) and hides half of what is under it. The drawing itself stays as it is.
   - The first mark and its sketch are one step. A sketch that nothing came onto goes when it is left, and is no step either.
   - A hatch on a sketch finds the closed shapes of what shows under it too. What changes a mark that is there works where that lies.
 - **Why:** the owner's direction: nothing to set up before a line, and no drawing changed by a pencil.
@@ -380,9 +380,12 @@ drew like a primary one before; no requested gesture used it). On a short window
 - One only sketches there: leaving Sketch takes up the drawing from before. An empty one goes; a project keeps at least one drawing
   beside them.
 - **Why:** the owner's choice: follow the model. A picture kept would grow old in silence.
-- **Kept on demand** (ON5 c): a key in the list of sketches keeps what shows behind the sketch in hand, a drawing, the model or a shared
-  screen, as one sees it through the paper. The picture lies on the sketch itself, under its marks, on a locked layer "Behind"; taken
-  again, it takes the place of the one before. Not on a sheet of its own: it would lie over the drawing once the sketch is hidden.
+- **Its background** (ON5 c, V284): a key in the list of sketches keeps what shows behind the sketch in hand, a drawing, the model or a
+  shared screen, as one sees it through the paper. A shared screen is kept without asking, when one turns from the sketch or the sharing
+  ends, unless the sketch has a background already. The picture lies on the sketch itself, under its marks, on a locked layer of its own
+  (in the system "Behind"); taken again, it takes the place of the one before. The list shows it as a row under the sketch with its own eye
+  and lock; hidden or locked, the sketch takes it along. It is never one of the drawings: there it stayed when its sketch was hidden, which
+  the owner met in the first test.
 - **Rejected:** a picture laid into the sketch by itself; drawing on the canvas of 3D, where no pen,
   layer or file reaches.
 - **Would reverse:** sketches that should turn with the model, which are drawings on a plane in it.

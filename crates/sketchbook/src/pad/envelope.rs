@@ -239,11 +239,11 @@ impl FromJson for Command {
                 name: f.req("name")?,
             },
             Verb::KeepBehind => Command::KeepBehind {
+                sheet: f.req("sheet")?,
                 hash: f.req("hash")?,
                 w: f.req("w")?,
                 h: f.req("h")?,
-                at: f.req("at")?,
-                across: f.req("across")?,
+                place: f.req("place")?,
             },
             Verb::Select => Command::Select { sheet: f.req("sheet")? },
             Verb::RenameSheet => Command::RenameSheet { sheet: f.req("sheet")?, name: f.req("name")? },

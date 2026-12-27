@@ -74,30 +74,45 @@ async function main() {
     windows?.panes.forEach((p) => p.painter.again());
     fx(FX.VIEW);
   });
-  /** Stores a picture's bytes, then has the pad keep it where it showed. */
+  /** Stores a picture's bytes, then has the pad keep it where it showed, if `cmd` still has a place for it. */
   const keepPicture = async (what, frame, cmd) => {
     try {
       const blob = await new Promise((ok) => frame.toBlob(ok, 'image/png'));
       if (!blob) throw new Error('the picture could not be made');
       const { hash, w, h } = await painter.pictures.put(blob);
-      return send({ ...cmd(), hash, w, h });
+      const to = cmd(w);
+      return Boolean(to) && send({ ...to, hash, w, h });
     } catch (e) {
       chrome.toast(`${what} was not kept: ${e.message}`);
       return false;
     }
   };
-  // A share's last frame, kept on a sheet of its own where it showed (N6c).
-  const keepFrame = ({ canvas: frame, at, across }, source) => keepPicture('The last frame', frame, () => {
-    const r = canvas.getBoundingClientRect();
-    const n = (chrome.state?.sheets ?? []).filter((s) => s.name.startsWith(source)).length + 1;
-    return { do: 'keep', at: [at[0] - r.left, at[1] - r.top], across, name: `${source} ${n}` };
-  });
-  /** What one sees behind the sketch in hand stays with it (V274). */
-  const keepBehind = async () => {
+  /** What one saw behind the sketch in hand, as the window shows it still, stays with it as its background (V274, V284). */
+  const keepBehind = async (told) => {
+    const { sheet } = chrome.state;
     const seen = painter.behind(windows?.worked?.box ?? [0, 0, canvas.clientWidth, canvas.clientHeight], video);
-    if (!seen) return chrome.toast('Nothing of the sketch is in sight');
-    const { canvas: frame, ...where } = seen;
-    if (await keepPicture('What is behind', frame, () => ({ do: 'keep_behind', ...where }))) chrome.toast('Kept with the sketch: it stays as it is now');
+    if (!seen) return told && chrome.toast('Nothing of the sketch is in sight');
+    const there = () => pad.chrome().sheets.some((s) => s.id === sheet);
+    const kept = await keepPicture('What is behind', seen.canvas, (w) => there() && { do: 'keep_behind', sheet, place: seen.place(w) });
+    if (kept && told) chrome.toast('Kept with the sketch: it stays as it is now');
+  };
+  // A share's last frame is the background of the sketch in hand, if it has none, or of a sketch of its own where it showed (N6c).
+  const keepFrame = ({ canvas: frame, at, across }, source) => {
+    const { sheet, sheets } = chrome.state;
+    const on = sheets.find((s) => s.id === sheet);
+    if (on?.kind === 'trace') return on.behind || keepBehind();
+    return keepPicture('The last frame', frame, () => {
+      const r = canvas.getBoundingClientRect();
+      const n = sheets.filter((s) => s.name.startsWith(source)).length + 1;
+      return { do: 'keep', at: [at[0] - r.left, at[1] - r.top], across, name: `${source} ${n}` };
+    });
+  };
+  /** A sketch that one turns from while another window shows under it keeps what it was drawn over (V284). */
+  const parting = () => {
+    const was = chrome.state?.sheet;
+    const { sheet, sheets } = pad.chrome();
+    const on = sheets.find((s) => s.id === was);
+    if (on?.kind === 'trace' && !on.behind && (on.hidden || sheet !== was)) keepBehind();
   };
   const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, [DISPLAY]);
   const letters = {
@@ -307,6 +322,7 @@ async function main() {
     scheduled = false;
     if (pad.over) return;
     if (bits & FX.SCENE) {
+      if (screen.live && screen.visible) parting(); // while the painter has it as it was
       painter.apply(pad.scene());
       solids?.sight.show();
     }

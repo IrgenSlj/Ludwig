@@ -69,7 +69,17 @@ and a **type** is never asked for: what has none stands, prints and is listed li
 | ON8 | Models, the window's fourth key, as a list like the layers: the one in hand is live, a locked one is frozen, an eye shows another one faint beside it. To work in a frozen one, the live one is frozen first | Freeze, look, go on from an old one and come back, by hand and by call, each one undo |
 | ON9 | Phases as headings over the models, and the first use of `check`: an agent gives the types that are clear, and the report names what is unidentified, missing or extra | A model without types gets them by one request; what is left is shown in 3D |
 
-| ON10 | The pad of its own goes: the switch `LUDWIG` (204 times in 39 files), `pad.wasm`, and the page's old frame; the public page starts empty but for the Steel house. Room in the page's module, which has 1,813 bytes left of 929,792 (gzip) | No switch is left and nothing in Ludwig changed: its page check as before. The module has room for the cameras, by smaller code or a limit the owner agrees to |
+| ON10 | The pad of its own goes: the switch `LUDWIG` (204 times in 39 files), `pad.wasm`, and the page's old frame; the public page starts empty but for the Steel house. Room in the page's module, which has about 3,000 bytes left of 933,888 (gzip) | No switch is left and nothing in Ludwig changed: its page check as before. The module has room for the cameras, by smaller code or a limit the owner agrees to |
+
+| ON11 | A sketch is a small project of its own (V284). **Built**: its background, a layer that hides and locks with it. Open: layers of its own in its row, and files, pictures and links attached to it | A sketch is hidden, locked, copied and deleted with all that belongs to it, and shows it in one place |
+
+From the first test (V280 to V285), each a small step after ON10:
+
+- **On round an instrument.** A line drawn along an edge goes on along the next one past a corner. It turns once the pointer has gone about 10 px along the new edge (14 px for a
+  finger) and is nearer to it. A stroke then remembers each edge from its sample on (`crates/book/src/outline.rs`), as strokes ended at each corner would thin there. Never through a lens. Done when a line round a set square has three sharp corners and one undo.
+- **Own line types.** A **+** in the line type key opens a small window with a strip of a few lengths: a tap makes a piece line, gap or dot, a drag its length, a slider how strong it is. Lengths go with the line's width, as `Dash::Own` has them; how strong each piece is, is new in the file. Done when one made on a phone in ten taps shows the same in a DXF.
+- **No colour** for the ground of a hatch, so that what lies under it shows. A line without a colour is no line.
+- **The scale as a key** at the foot, as the grid's, with the unit, the steps and where it stands in Properties, and on a page as a placed bar.
 
 The owner tests after ON3, ON6 and ON8. The order since 2026-12-27 (sharpened, the owner agreed): ON10 first, as every later step would be written round the switch and has no room; the cameras
 before ON4 and ON7 to ON9, as they hang on none of these and showing live to a client comes first; a frozen model waits for the smaller file, and a phase for the models.
