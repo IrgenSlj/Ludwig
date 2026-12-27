@@ -50,6 +50,8 @@ pub struct Said {
     pub on: SheetId,
     /// The person asked for it themselves ([`Pad::ask_back`]).
     pub yours: bool,
+    /// The person said yes or no to it, though it may not have had to wait for them.
+    pub answered: bool,
     /// All can go back to before it.
     pub back: bool,
 }
@@ -299,6 +301,7 @@ impl Pad {
             words: String::new(),
             on,
             yours: false,
+            answered: false,
             back: false,
         };
         self.list(said);
@@ -351,7 +354,10 @@ impl Pad {
         } else {
             self.proposal = None;
             self.stands(id, Stand::Declined);
-            if let Some(s) = self.said.last_mut() {
+        }
+        if let Some(s) = self.said.iter_mut().rev().find(|s| s.proposal == id) {
+            s.answered = true;
+            if !yes {
                 s.words = words.trim().chars().take(WORDS).collect();
             }
         }
@@ -377,7 +383,7 @@ impl Pad {
         self.said.iter().any(|s| {
             s.proposal == id
                 && match self.asks_for() {
-                    _ if s.yours => true,
+                    _ if s.yours || s.answered => true,
                     Ask::Each => true,
                     Ask::Matters => s.asks || s.on != *self.theirs(),
                     Ask::Never => s.deletes,

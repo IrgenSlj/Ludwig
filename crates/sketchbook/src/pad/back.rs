@@ -78,6 +78,7 @@ impl Pad {
             words: String::new(),
             on,
             yours: true,
+            answered: false,
             back: false,
         });
         Ok(())

@@ -467,3 +467,26 @@ fn an_agent_sets_the_views_of_the_window() {
     let mut doc = PadDocument::new(&mut pad);
     assert_eq!(code(table.call(&mut doc, "views", &json!({"shape": "one"}))), "no_window");
 }
+
+/// A step that need not wait shows in the page for a moment all the same, and the person may answer it there. The program
+/// that commits it next hears their answer, not that the book has changed or that nothing was proposed.
+#[test]
+fn an_answer_given_before_the_program_commits_is_heard() {
+    let mut doc = open();
+    let answer = |doc: &mut PageDocument<Link>, proposal: &str, yes: bool| {
+        let words = if yes { "" } else { "too long" };
+        live(doc).command(Command::Answer { proposal: proposal.into(), yes, words: words.into() }).unwrap();
+    };
+    let base = read(&mut doc);
+    let made = doc.propose(&base, &line(50.0, 50.0)).unwrap();
+    answer(&mut doc, &made.id, true);
+    let now = live(&mut doc).revision();
+    assert_eq!(doc.commit(&base, &made.id), Ok(now));
+
+    let base = read(&mut doc);
+    let made = doc.propose(&base, &line(80.0, 50.0)).unwrap();
+    answer(&mut doc, &made.id, false);
+    let why = doc.commit(&base, &made.id).unwrap_err();
+    assert!(why.code == "declined" && why.message.ends_with("said: too long"), "{why:?}");
+    assert_eq!(live(&mut doc).revision(), now);
+}
