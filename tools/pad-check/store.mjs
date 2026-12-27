@@ -50,7 +50,7 @@ try {
   await ready(one);
 
   // An earlier build's copy opens, and stays until a book has read back from the database.
-  await on(one, (b) => localStorage.setItem('ludwig.sketch/1', b), book);
+  await on(one, (b) => localStorage.setItem('ludwig.sketch/1:drafting', b), book);
   await one.open(url);
   await ready(one);
   const count = await on(one, items);
@@ -61,14 +61,14 @@ try {
   check(await on(one, (b) => window.pad.send({ do: 'load', book: b }), big), 'store: the large book opens');
   const grown = await on(one, items);
   let keys = await saved(one, 1);
-  check(JSON.stringify(keys) === '[["ludwig.sketch/1",1]]', `store: the large book is kept: ${JSON.stringify(keys)}`);
-  check(await on(one, () => localStorage.getItem('ludwig.sketch/1') !== null), 'store: the earlier copy is still there');
+  check(JSON.stringify(keys) === '[["ludwig.sketch/1:drafting",1]]', `store: the large book is kept: ${JSON.stringify(keys)}`);
+  check(await on(one, () => localStorage.getItem('ludwig.sketch/1:drafting') !== null), 'store: the earlier copy is still there');
 
   await one.open(url);
   await ready(one);
   const back = await on(one, items);
   check(back === grown && grown > count, `store: the large book reopens (${back} of ${grown} items)`);
-  check(await on(one, () => localStorage.getItem('ludwig.sketch/1') === null), 'store: the earlier copy goes once it has');
+  check(await on(one, () => localStorage.getItem('ludwig.sketch/1:drafting') === null), 'store: the earlier copy goes once it has');
 
   // Two tabs on one book: the first to save has it, the other says so and leaves it alone.
   await two.open(url);

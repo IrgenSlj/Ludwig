@@ -59,7 +59,7 @@ try {
     return [[1500, 0], [1500, 1000]].map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
   });
   await tab.click(...at[0]);
-  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'props: the key comes with a choice');
+  await until(tab, () => document.getElementById('props-key').disabled, (off) => off === false, 'props: the key comes with a choice');
   check((await on(tab, rows)) === null, 'props: the window waits for its key');
   const [key, ai] = [await on(tab, box, 'props-key'), await on(tab, box, 'ai-key')];
   check(key.bottom < ai.top && Math.abs(key.left - ai.left) < 1, `props: its key stands over the AI window's: ${JSON.stringify([key, ai])}`);

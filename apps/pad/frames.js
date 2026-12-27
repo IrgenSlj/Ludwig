@@ -3,14 +3,17 @@
 // alone on its side stands open; as soon as two are there both fold to a line. On a phone one is there at a time, whatever its
 // side, and the others are keys. Which one the person keeps open, how large it is and where they put it is kept by the browser.
 
-import { ABOVE, LEAST, PHONE, asides, hanging, measures, most, stack, width } from './tiles.js';
+import { ABOVE, LEAST, PHONE, SLIM, TWO, WIDE, asides, hanging, measures, most, stack, width } from './tiles.js';
 
 const STORE = 'ludwig.frames/1';
 
 function stored() {
   try {
     const kept = JSON.parse(localStorage.getItem(STORE));
-    return kept && typeof kept === 'object' ? kept : {};
+    if (!kept || typeof kept !== 'object') return {};
+    // Before a window could be drawn to any width (2026-12-27) it was a wide one or not.
+    for (const w of Object.values(kept)) if (typeof w?.wide === 'boolean') w.wide = w.wide ? WIDE : SLIM;
+    return kept;
   } catch {
     return {}; // blocked, or not ours
   }
@@ -90,9 +93,9 @@ export class Frames {
     this.hears();
   }
 
-  /** Whether a window this wide is a wide one. */
-  wider(px) {
-    return px > (width(1, false, innerWidth, innerHeight) + width(1, true, innerWidth, innerHeight)) / 2;
+  /** How large a window may be drawn, px: the least and the most of its width, and of its height with its line. */
+  get room() {
+    return { wide: [SLIM, width(1, innerWidth, innerWidth, innerHeight)], high: [LEAST, innerHeight - ABOVE] };
   }
 
   /** Where the line of a window belongs: its left edge, and how far it is from the bottom, or from the top where it hangs. */
@@ -123,7 +126,7 @@ export class Frames {
       const wide = width(w.way === 'right' ? right.length : 1, w.wide, innerWidth, innerHeight, w.own);
       w.el.style.width = `${wide}px`;
       w.el.classList.toggle('wide', wide > 300);
-      w.el.classList.toggle('two', wide > 300 && !phone); // two columns
+      w.el.classList.toggle('two', wide >= TWO && !phone); // two columns
       w.el.classList.toggle('sized', !phone && Boolean(w.high));
       if (!w.hangs) this.size(w, most((!phone && w.moved?.[1]) || this.home(w)[1], innerWidth, innerHeight));
     }
@@ -173,6 +176,7 @@ export class Frames {
     Object.assign(w.el.style, { zIndex: String(3 + (w.moved ? over : 0)), height: `${tall}px` }, at, sides);
     w.el.classList.toggle('open', open);
     w.el.classList.toggle('kept', w.kept && open);
+    w.pin.setAttribute('aria-pressed', String(w.kept));
     w.body.inert = !open;
     w.sign.setAttribute('aria-expanded', String(open));
   }

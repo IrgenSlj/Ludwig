@@ -9,8 +9,8 @@ body[data-ground=blackboard]{--win:var(--window-glass-blackboard)}
 /* Panels: the file, the settings, the layers and the screen size. */
 .panel{position:fixed;display:none;flex-direction:column;gap:6px;padding:8px 12px;font-size:13px;line-height:18px;z-index:5;border-radius:var(--radius-window)}
 .panel.on{display:flex}
-/* Four kinds of button: red is the answer waited for, black is chosen, white with a line does something now, white without
-   one is a choice not taken. */
+/* Four kinds of button: red is the answer waited for, black is chosen, a thin black line is a choice not taken (V277), and
+   white with a grey line does something now. */
 .panel button{position:relative;isolation:isolate;min-height:var(--button);background:none;border:0;border-radius:var(--radius-window);padding:0 8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
 .panel button:hover{background:color-mix(in srgb,var(--win-ink) 9%,transparent)}
 .panel button:active{background:color-mix(in srgb,var(--win-ink) 20%,transparent)}
@@ -20,6 +20,7 @@ body[data-ground=blackboard]{--win:var(--window-glass-blackboard)}
 body:is([data-ground=blueprint],[data-ground=blackboard]) .panel button:is(.does,.actions *){background:none}
 .panel button:is(.does,.actions *):hover:enabled{background:color-mix(in srgb,var(--win-ink) 9%,#fff9)}
 .panel button:is(.does,.actions *):active:enabled{background:color-mix(in srgb,var(--win-ink) 20%,#fff9)}
+.panel button[aria-pressed=false]:not(.ib,.stock,.key,.pictured,.line,.shape,.talks-key),.f-head button.name{box-shadow:inset 0 0 0 1px var(--win-ink)}
 .panel button:is([aria-pressed=true],.yes,.taken):not(.ib,.stock,.key){background:none;box-shadow:none;color:var(--win-word);font-weight:700}
 .panel button.yes{color:#fff}
 .panel button:is([aria-pressed=true],.yes,.taken):not(.ib,.stock,.key)::before{content:"";position:absolute;inset:0;z-index:-1;border:0 solid;border-image:var(--win-inked) 7 fill/7px stretch}
@@ -63,7 +64,14 @@ body.presenting #play{display:none}
 .framed.open .f-body{visibility:visible;transition:none}
 .f-head{flex:none;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 12px;cursor:grab;touch-action:none}
 .f-head span{flex:1;min-width:0;font-size:12px;color:var(--win-quiet);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.f-head .ib{margin-left:auto}
+.f-head .ib:first-of-type{margin-left:auto}
+.f-head .ib+.ib{margin-left:-6px}
+.panel .pin[aria-pressed=true]{background:var(--win-ink);box-shadow:none}
+.panel .pin[aria-pressed=true] svg{filter:brightness(0) invert(1)}
+body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-pressed=true] svg{filter:brightness(0)}
+/* The AI window's name is a red mark, so that it is known at a glance (V277). */
+#agent .f-head b{position:relative;isolation:isolate;padding:2px 8px;margin-left:-4px;color:#fff}
+#agent .f-head b::before{content:"";position:absolute;inset:0;z-index:-1;border:0 solid;border-image:var(--inked-red) 7 fill/7px stretch}
 .f-rows{flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:auto;scrollbar-width:thin;padding:0 12px 6px}
 .f-rows>*{flex:none}
 .framed.sized .f-rows{flex:1}
@@ -77,8 +85,18 @@ body.presenting #play{display:none}
 .f-about{flex:1!important;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .f-edge{position:absolute;z-index:2;touch-action:none;display:none}
 .framed.open .f-edge{display:block}
-.f-edge.top{inset:0 0 auto;height:5px;cursor:ns-resize}
-.f-edge.left{inset:0 auto 0 0;width:5px;cursor:ew-resize}
+.f-edge{--edge:5px;--corner:10px}
+.f-edge.top{inset:0 0 auto;height:var(--edge);cursor:ns-resize}
+.f-edge.bottom{inset:auto 0 0;height:var(--edge);cursor:ns-resize}
+.f-edge.left{inset:0 auto 0 0;width:var(--edge);cursor:ew-resize}
+.f-edge.right{inset:0 0 0 auto;width:var(--edge);cursor:ew-resize}
+.f-edge:is(.top,.bottom):is(.left,.right){width:var(--corner);height:var(--corner);z-index:3;cursor:nesw-resize}
+.f-edge:is(.top.left,.bottom.right){cursor:nwse-resize}
+.f-edge.top.left{inset:0 auto auto 0}
+.f-edge.top.right{inset:0 0 auto auto}
+.f-edge.bottom.left{inset:auto auto 0 0}
+.f-edge.bottom.right{inset:auto 0 0 auto}
+@media (pointer:coarse){.f-edge{--edge:10px;--corner:16px}}
 /* The command line (line.js): what was typed, what the tool wants and what can be set of it stand over the line. */
 #line .log{flex:none;height:clamp(0px,var(--last,0px),90px);overflow:auto;scrollbar-width:none;color:var(--win-quiet);-webkit-user-select:text;user-select:text}
 #line.sized .log{flex:1;height:auto}
@@ -131,7 +149,7 @@ body.presenting #play{display:none}
   body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + 6*(var(--key-small) + var(--key-gap)))}
 }
 /* The AI window (agent.js): what answers in its head, when it asks, then the talk, which alone scrolls. */
-#agent .name{min-height:22px;max-width:100%;padding:0 6px;margin-left:-6px;font-size:12px;color:var(--win-quiet)}
+#agent .name{min-height:22px;max-width:100%;padding:0 6px;font-size:12px;color:var(--win-quiet)}
 #agent .f-rows{overflow:hidden;gap:6px;padding:0 0 6px}
 #agent .f-rows>*{margin:0;padding:0 12px}
 #agent .f-rows>.note:has(b){color:inherit;font-size:inherit}
@@ -283,8 +301,6 @@ body:has(#column.on) #bar{visibility:hidden}
 .framed.hangs.open .f-foot{border:0;border-bottom:1px solid color-mix(in srgb,var(--win-ink) 38%,transparent)}
 .hangs .f-body{inset:var(--window-row) 0 auto}
 .hangs .f-rows{padding-top:6px}
-.f-edge.bottom{inset:auto 0 0;height:5px;cursor:ns-resize}
-.f-edge.right{inset:0 0 0 auto;width:5px;cursor:ew-resize}
 #choose-key{position:fixed;z-index:2}
 #sift b{font-weight:inherit;font-variant-numeric:tabular-nums}
 #sift .f-about b,#sift .last{font-weight:700}

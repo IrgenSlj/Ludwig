@@ -12,8 +12,11 @@ export function measures(across, height) {
   return { row: Math.min(34, Math.max(42, Math.min(0.074 * height, 56)) * 0.85 * 0.76), gap: 11, edge: 13, key: 9 };
 }
 
-const SLIM = 236;
-const WIDE = 483;
+/** A window's two own widths, px: beside others, and where it has room; no one is made narrower than the first. */
+export const SLIM = 236;
+export const WIDE = 483;
+/** What is in a window stands in two columns from this width on, px. */
+export const TWO = 400;
 /** The least a window opens to, and what stays free above the highest one, px. */
 export const LEAST = 120;
 export const ABOVE = 64;
@@ -37,14 +40,14 @@ export function asides(all) {
   return all.map((w, i) => i > 0 && (all[0].open || Boolean(w.open && w.aside)));
 }
 
-/** How wide one of `count` windows is: two have a row each and are wide, one alone and more than two are slim. `own` is the
- * least width of one that needs more, until the person sizes it: folded too, so that its sign stays under the pointer that opens it. */
+/** How wide one of `count` windows is: as wide as the person made it, `wide` px; else two have a row each and are wide, one alone
+ * and more than two are slim. `own` is the least width of one that needs more, until the person sizes it: folded too, so that
+ * its sign stays under the pointer that opens it. */
 export function width(count, wide, across, height, own = 0) {
   const m = measures(across, height);
   if (across <= PHONE) return across - m.edge - 2 * m.key - m.row - 1;
   const most = across - 2 * m.edge - m.row - m.key - 80; // beside the keys at the left too
-  const least = wide === undefined || wide === null ? own : 0;
-  return Math.min(Math.max(least, wide ?? count === 2 ? WIDE : SLIM), most);
+  return Math.min(wide ? Math.max(wide, SLIM) : Math.max(own, count === 2 ? WIDE : SLIM), most);
 }
 
 /**

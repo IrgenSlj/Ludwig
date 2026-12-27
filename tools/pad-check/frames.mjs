@@ -13,6 +13,7 @@ const with_ = (...open) => folded.map((w) => ({ ...w, open: open.includes(w.at) 
 same(stack(with_(1), 1200, 800).map((w) => w.below), [13, 58, 269], 'one that opens pushes up what stands above it alone');
 same(stack(with_(0, 1, 2), 1200, 600).map((w) => w.tall > 100), [false, true, true], 'without room the one used longest ago folds');
 same([1, 2, 3].map((n) => width(n, null, 1200, 800)), [236, 483, 236], 'two have a wide row each, one or three are slim');
+same([width(1, 612, 1200, 800), width(2, 90, 1200, 800), width(1, 5000, 1200, 800), width(1, null, 1200, 800, 360)], [612, 236, 1051, 360], 'as wide as a person drew it, within the window');
 same([width(1, null, 390, 844), measures(390, 844).row], [317, 44], "a phone's reaches from its edge to the keys");
 same([most(13, 1200, 800), most(103, 1200, 800), most(13, 1200, 400), most(10, 390, 844)], [400, 400, 200, 770], 'half the window at most, on a phone up to the top');
 same([hanging(83, 0, 800), hanging(83, 300, 800), hanging(700, 0, 800)], [705, 405, 120], 'one that hangs stays off the bottom, and off a window there');
@@ -82,9 +83,58 @@ try {
   await until(tab, seen, (s) => s.line.at[2] === 236, 'frames: and the one that stays is alone beside the keys');
   await wait(400);
   const now = await middle('#agent .f-head b');
-  // Its home is where it stands with its own width.
-  await on(tab, () => document.querySelector('#agent .f-head').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
-  await until(tab, seen, (s) => s.agent.at[1] === 58, `frames: a double press takes it home, from ${away.agent.at} and ${now}`);
+  const twice = async (at) => (await tab.click(...at), await tab.click(...at));
+  await twice(now);
+  await until(tab, seen, (s) => s.agent.at[1] === 58, `frames: a double tap takes it home, from ${away.agent.at} and ${now}`);
+  await are('line', 'kept', false, 'and it is as open as before');
+
+  // Any edge or corner sizes it, and the others stay; one that lies beside its key or on its line takes it from there (V277).
+  const box = () => {
+    const r = document.getElementById('agent').getBoundingClientRect();
+    return [r.left, r.top, r.right, r.bottom].map(Math.round);
+  };
+  const pull = async (corner, by, what) => {
+    await wait(400);
+    const [l, t, r, b] = await on(tab, box);
+    const at = [corner.includes('left') ? l + 2 : corner.includes('right') ? r - 2 : (l + r) / 2, corner.includes('top') ? t + 2 : corner.includes('bottom') ? b - 2 : (t + b) / 2 + 20];
+    await tab.drag(at, [at[0] + by[0], at[1] + by[1]]);
+    const want = [l + (corner.includes('left') ? by[0] : 0), t + (corner.includes('top') ? by[1] : 0), r + (corner.includes('right') ? by[0] : 0), b + (corner.includes('bottom') ? by[1] : 0)];
+    await until(tab, box, (is) => is.every((n, i) => Math.abs(n - want[i]) <= 1), `frames: ${what}: ${want}`);
+  };
+  await wait(400); // it settles
+  const home = await on(tab, box);
+  await pull('top', [0, -60], 'its upper edge');
+  await pull('left', [-90, 0], 'its left edge, by any width');
+  await pull('top right', [-50, -30], 'a corner beside its key');
+  await pull('bottom', [0, -40], 'its foot');
+  await pull('bottom left', [30, -20], 'the corner across');
+  await pull('right', [40, 0], 'and its right edge');
+  await pull('right', [-20, 0], 'in again');
+  await wait(400);
+  const kept = await on(tab, box);
+  same(JSON.parse(await on(tab, () => localStorage.getItem('ludwig.frames/1'))).agent.wide, kept[2] - kept[0], 'the browser keeps its width');
+  await twice([(kept[0] + kept[2]) / 2 + 40, kept[1] + 16]);
+  await until(tab, box, (is) => is.join() === home.join(), `frames: a double tap gives it its own place and size: ${home}`);
+
+  // The pin keeps it open and lets it go; the mark is red, and what is not chosen has a thin black line.
+  const pin = () => document.querySelector('#agent .pin').getAttribute('aria-pressed');
+  same(await on(tab, pin), 'true', 'its pin is in');
+  await tab.click(...(await middle('#agent .pin')));
+  await until(tab, pin, (p) => p === 'false', 'frames: pressed, the pin is out');
+  await tab.mouse('mouseMoved', 500, 300);
+  await are('line', 'line', false, 'and it folds when the pointer leaves');
+  await tab.mouse('mouseMoved', ...(await middle('#agent .f-last')));
+  await are('line', 'open', false, 'the pointer opens it');
+  await wait(400);
+  await tab.click(...(await middle('#agent .pin')));
+  await are('line', 'kept', false, 'and the pin keeps it');
+  await tab.mouse('mouseMoved', 500, 300);
+  const looks = await on(tab, () => {
+    const line = (el) => getComputedStyle(el).boxShadow;
+    return [...document.querySelectorAll('#agent .ask button')].map((b) => `${b.getAttribute('aria-pressed')} ${line(b)}`);
+  });
+  check(looks.length === 3 && looks.every((l) => l.startsWith('true none') || /^false rgb\(\d+, \d+, \d+\) 0px 0px 0px 1px inset$/.test(l)), `frames: what is not chosen has a thin line: ${looks}`);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 
   // On a phone one is there at a time, and its key brings the other.
   await press('#line-key');

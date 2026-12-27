@@ -13,6 +13,11 @@ const FOLD = 380;
 /** A press that moves less than this is a press, and a window let go this near its place goes back to it, px. */
 const STILL = 4;
 const HOME = 24;
+/** Two taps so soon after each other, ms, and so near, px, are a double tap. */
+const TWICE = 400;
+const NEAR = 24;
+/** What takes a press itself; the rest of a window is empty. */
+const PRESSED = 'button, input, select, textarea, label, a, summary, canvas, [role=slider], [draggable=true], [contenteditable]';
 
 export class PanelFrame {
   /**
@@ -28,7 +33,9 @@ export class PanelFrame {
     this.sub = h('span');
     this.head = h('header', { class: 'f-head' });
     const shut = () => h('button', { class: 'ib', title: `Close ${name}`, 'aria-label': `Close ${name}`, onclick: toggle }, icon('close', 14));
-    this.head.append(this.title, this.sub, shut());
+    // Stays open, whatever is pressed beside it (V277).
+    this.pin = h('button', { class: 'ib pin', title: 'Keep it open', 'aria-label': `Keep ${name} open`, onclick: () => this.keep(!this.kept) }, icon('pin', 14));
+    this.head.append(this.title, this.sub, ...(way === 'under' ? [] : [this.pin, shut()]));
     this.title.textContent = name;
     this.rows = h('div', { class: 'f-rows' });
     this.body = h('div', { class: 'f-body' });
@@ -37,12 +44,13 @@ export class PanelFrame {
     this.sign = h('button', { class: 'f-sign', title: says, 'aria-label': says, onclick: () => this.keep() }, sign);
     this.last = h('div', { class: 'f-last' });
     this.foot = h('footer', { class: 'f-foot' });
-    this.foot.append(this.sign, this.last, ...(way === 'under' ? [shut()] : []));
+    this.foot.append(this.sign, this.last, ...(way === 'under' ? [this.pin, shut()] : []));
     // The line first: Tab enters there, and then goes through the rows from the top.
     el.append(this.foot, this.body);
     this.pointed();
     this.draggable();
-    for (const edge of [way === 'under' ? 'bottom' : 'top', way === 'right' ? 'left' : 'right']) this.edge(edge);
+    this.doubled();
+    for (const across of ['', 'left', 'right']) for (const up of ['', 'top', 'bottom']) if (across || up) this.edge(up, across);
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !e.defaultPrevented && !this.busy?.()) this.fold();
     });
@@ -133,7 +141,7 @@ export class PanelFrame {
       if (!from) return;
       const { moves } = from;
       from = null;
-      if (!moves) return this.head.matches(':hover') && this.keep();
+      if (!moves) return;
       this.el.classList.remove('dragged');
       const [left, off] = this.side.home(this);
       if (Math.hypot(this.moved[0] - left, this.moved[1] - off) < HOME) this.moved = null;
@@ -144,34 +152,62 @@ export class PanelFrame {
       part.addEventListener('pointermove', move);
       for (const it of ['pointerup', 'pointercancel']) part.addEventListener(it, end);
     }
-    this.head.addEventListener('dblclick', (e) => e.target.closest('button') || ((this.moved = null), this.side.changed(this)));
   }
 
-  /** The edge away from its line gives it more or fewer rows; the one away from its key has two stops, slim and wide. */
-  edge(way) {
-    const el = h('div', { class: `f-edge ${way}` });
-    const [rows, out] = [way === 'top' || way === 'bottom', way === 'top' || way === 'left' ? -1 : 1];
+  /** Two taps on an empty place of it: it stands where it belongs again, as large as it is by itself (V277). */
+  doubled() {
+    let [down, last] = [null, null];
+    const near = (a, b) => a && Math.hypot(a.x - b.x, a.y - b.y) < NEAR;
+    const at = (e) => ({ x: e.clientX, y: e.clientY, t: e.timeStamp });
+    this.el.addEventListener('pointerdown', (e) => (down = at(e)), true);
+    this.el.addEventListener('pointerup', (e) => {
+      const now = at(e);
+      // A word that can be marked is marked by two taps.
+      const empty = !e.target.closest(PRESSED) && getComputedStyle(e.target).userSelect !== 'text';
+      if (!empty || this.side.phone || !near(down, now)) return (last = null);
+      if (!near(last, now) || now.t - last.t > TWICE) return (last = now);
+      this.moved = this.wide = this.high = last = null;
+      this.side.changed(this);
+    }, true);
+  }
+
+  /** An edge or a corner is drawn, and the ones across from it stay. One that belongs to its place, beside the key or in the
+   * row of its line, takes the window away from there. */
+  edge(up, across) {
+    const el = h('div', { class: `f-edge ${up} ${across}` });
     let from = null;
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      const r = this.el.getBoundingClientRect();
-      from = { x: e.clientX, y: e.clientY, wide: r.width, high: r.height };
+      const { left, right, top, bottom, width, height } = this.el.getBoundingClientRect();
+      from = { x: e.clientX, y: e.clientY, left, right, top, bottom, width, height, moves: false };
       el.setPointerCapture(e.pointerId);
       this.el.classList.add('dragged');
     });
     el.addEventListener('pointermove', (e) => {
       if (!from) return;
-      if (rows) this.high = from.high + out * (e.clientY - from.y);
-      else this.wide = this.side.wider(from.wide + out * (e.clientX - from.x));
+      const [x, y] = [e.clientX - from.x, e.clientY - from.y];
+      from.moves ||= Math.hypot(x, y) > STILL;
+      if (!from.moves) return;
+      const { wide, high } = this.side.room;
+      const within = ([least, most], n) => Math.min(Math.max(n, least), most);
+      if (across) this.wide = within(wide, from.width + (across === 'left' ? -x : x));
+      if (up) this.high = within(high, from.height + (up === 'top' ? -y : y));
+      const held = across === (this.way === 'right' ? 'right' : 'left') || up === (this.hangs ? 'top' : 'bottom');
+      if (this.moved || held) {
+        const [w, tall] = [across ? this.wide : from.width, up ? this.high : from.height];
+        this.moved = [
+          across === 'left' ? from.right - w : from.left,
+          this.hangs ? (up === 'top' ? from.bottom - tall : from.top) : innerHeight - (up === 'bottom' ? from.top + tall : from.bottom),
+        ];
+      }
       this.side.lay();
     });
     for (const it of ['pointerup', 'pointercancel']) el.addEventListener(it, () => {
+      if (!from) return;
       from = null;
       this.el.classList.remove('dragged');
       this.side.changed(this);
     });
-    // As high as its rows ask for again.
-    el.addEventListener('dblclick', () => ((this[rows ? 'high' : 'wide'] = null), this.side.changed(this)));
     this.el.append(el);
   }
 }

@@ -222,6 +222,8 @@ DRAWN = {
         INK,
     ),
     "close": ('<path d="M6 6l12 12M18 6 6 18"/>', INK),
+    # A window that stays open (V277).
+    "pin": ('<path d="M8.5 3.5h7M10 3.5V10l-3.2 4h10.4L14 10V3.5M12 14v7"/>', INK),
     # The value keys' swap: fill and outline trade colours (H10).
     "swap": (
         '<path d="M7 17V11C7 8.8 8.8 7 11 7H16.4"/>'

@@ -232,7 +232,7 @@ const window_ = async (tab) => {
     return [a * 12000 + c * 2500 + e, b * 12000 + d * 2500 + f];
   });
   await tab.click(...at);
-  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'grid: a click on a line chooses it');
+  await until(tab, () => document.getElementById('props-key').disabled, (off) => off === false, 'grid: a click on a line chooses it');
   await on(tab, () => document.getElementById('props-key').click());
   await tab.click(...(await on(tab, () => {
     const r = document.getElementById('grid-key').getBoundingClientRect();
