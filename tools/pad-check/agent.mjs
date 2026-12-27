@@ -25,7 +25,7 @@ const line = { id: 'line', args: { refs: [[0, 0], [60, 40]] } };
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   check(!(await on(tab, panel)).shown, 'no panel before a program proposes');
 

@@ -72,8 +72,8 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
   pins inspections and proposals to a document connection, revision and sheet. No agent or model-stream crate is
   in the Pad or drafting Wasm dependency graph.
 - `sketchbook-web` depends on `sketchbook`, and on `drafting` only in the
-  second module's build; `analysis-web` on `plane` alone, `files-web` on `book` alone. The drafting module reaches the analysis module only
-  through the page, as bytes. `apps/pad/` loads the pad's module, or for Ludwig 2D (`?program=ludwig`) the drafting module and, after first paint, the analysis module. Both load the files module after first paint;
+  page's build; `analysis-web` on `plane` alone, `files-web` on `book` alone. The drafting module reaches the analysis module only
+  through the page, as bytes. `apps/pad/` loads the drafting module and, after first paint, the analysis module and the files module;
   it paints the sheets and owns the browser's live Screen source (see
   `docs/SKETCHBOOK.md`).
 - Imports point to the same or a lower layer. Both `engine` and the adapters import the contract in

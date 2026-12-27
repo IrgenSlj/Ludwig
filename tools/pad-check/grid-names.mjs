@@ -63,7 +63,7 @@ const looked = async (tab, size, names) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, call, 'grid', { steps_across: '7200 7200', steps_up: '8000' });
   await on(tab, send, { do: 'pick', tool: 'select' });

@@ -25,7 +25,7 @@ const { url, browser, close } = await served();
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   // A line of the token file left open takes the next token with it, and what is painted by either shows nothing (2026-12-25).
   const unset = await on(tab, async () => {

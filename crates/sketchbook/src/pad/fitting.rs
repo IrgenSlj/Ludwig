@@ -46,11 +46,14 @@ impl ToJson for FitsView {
 
 impl Pad {
     /// A quick secondary click at `at`, screen px, over the solid `on` in a 3D view. At rest it opens the keys that fit; with
-    /// something in progress it finishes that ([`Pad::aside`]), and in the pad it starts the last command at once.
+    /// something in progress it finishes that ([`Pad::aside`]); in Sketch, with nothing chosen, it goes on with the last command.
     pub(super) fn secondary(&mut self, at: Point2, on: Option<Solid>) {
         let resting = self.life.current() == REST || !self.works();
         let waits = self.zoom_waiting() || self.layer_waits() || self.gathering || self.values_at.is_some();
         if !LUDWIG || !std::ptr::eq(self.program, &modes::LUDWIG) || !resting || waits || self.presenting {
+            return self.aside();
+        }
+        if self.mode == Mode::Sketch && self.at_hand().len() == 0 {
             return self.aside();
         }
         self.choose_under(at, on);

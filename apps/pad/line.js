@@ -73,7 +73,7 @@ export class CommandLine {
       e.preventDefault();
       e.stopPropagation();
     });
-    this.key = key(false, { id: 'line-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('command_line'));
+    this.key = key(false, { id: 'line-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('command_line'));
     document.body.append(this.key);
     this.frame = new PanelFrame(side, el, { id: 'line', name: 'Command line', sign: '', key: this.key, toggle: () => this.toggle(), at: () => 0, busy: () => this.inHand });
     this.frame.sign.append(this.now);
@@ -215,12 +215,8 @@ export class CommandLine {
   /** `say`: what stands beside the key while the line is closed. */
   render(s, say) {
     const { line } = s;
-    const open = Boolean(line?.open);
-    this.typing = open && !s.presenting;
-    this.key.hidden = !line;
-    this.frame.show(open);
-    document.body.classList.toggle('has-line', Boolean(line));
-    if (!line) return;
+    this.typing = line.open && !s.presenting;
+    this.frame.show(line.open);
     this.offer(line.told || line.command ? say : FIRST, s.talk, line.offers);
     this.inHand = Boolean(line.command); // Esc is the command's first
     this.now.textContent = line.asks ?? line.command ?? 'Command';

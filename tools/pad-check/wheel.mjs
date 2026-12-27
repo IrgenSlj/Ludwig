@@ -26,8 +26,9 @@ const near = (a, b, by = 0.02) => Math.abs(a - b) <= by;
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
   await on(tab, () => {
     window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { idle_s: 0, group_s: 0, plain_s: 0 } } });
   });

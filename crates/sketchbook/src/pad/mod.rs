@@ -205,6 +205,8 @@ pub struct Pad {
     instruments: desk::Instruments,
     /// The entry last used from each group, by the group's id (`ludwig_ops::modes`).
     last: std::collections::BTreeMap<&'static str, &'static str>,
+    /// The tool each mode was left with, by the mode's place in [`Mode::ALL`].
+    left: [Option<&'static Entry>; Mode::ALL.len()],
     /// The mode the rail shows; the program says which modes there are.
     mode: Mode,
     /// The modes a person made, and which of them it is in; `mode` is then the one that started as.
@@ -353,6 +355,7 @@ impl Pad {
             life: ludwig_ops::Lifecycle::new(entry.cmd),
             instruments: desk::Instruments::default(),
             last: Default::default(),
+            left: Default::default(),
             mode,
             own_modes: Vec::new(),
             own_at: None,

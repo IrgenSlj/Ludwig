@@ -250,7 +250,7 @@ fn orbit_asks_for_its_degrees_in_3d() {
     r.cmd(r#"{"do":"line","open":true}"#);
     let mut typed = |text: &str| {
         r.cmd(&format!(r#"{{"do":"typed","text":"{text}"}}"#));
-        let line = r.pad.chrome().line.unwrap();
+        let line = r.pad.chrome().line;
         (line.asks.is_some(), line.ask, line.with)
     };
     assert_eq!(typed("orbit"), (true, None, vec![]), "it asks");

@@ -121,10 +121,7 @@ fn a_typed_place_is_a_tap_there_for_every_tool() {
                 let mut shown = hand.pad.chrome();
                 for (i, at) in places.iter().enumerate() {
                     // It has ended, or waits for words now; or numbers with commas are the grid's next steps (V240).
-                    if e.id == "grid" && i > 0
-                        || shown.line.is_some_and(|l| l.command.is_none())
-                        || shown.talk.wants.is_empty()
-                    {
+                    if e.id == "grid" && i > 0 || shown.line.command.is_none() || shown.talk.wants.is_empty() {
                         break;
                     }
                     let at = hand.tap(p(at.0, at.1));
@@ -379,7 +376,7 @@ fn what_cannot_be_placed_is_told_in_words() {
 
 #[test]
 fn the_empty_line_says_what_can_be_typed() {
-    let takes = |r: &Rig| r.pad.chrome().line.unwrap().takes;
+    let takes = |r: &Rig| r.pad.chrome().line.takes;
     let after = |tool: &str, way: usize, texts: &[&str]| {
         let mut r = ready(Mode::Design, tool, way);
         texts.iter().for_each(|text| typed(&mut r, text));

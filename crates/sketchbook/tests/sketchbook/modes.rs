@@ -55,22 +55,21 @@ fn try_cmd(r: &mut Rig, line: &str) -> bool {
 }
 
 #[test]
-fn the_pad_alone_sketches_and_design_waits_for_its_module() {
+fn a_pad_without_a_host_sketches_alone() {
     let mut r = Rig::new();
-    let load = ModeState::Load;
-    assert_eq!(modes(&r), [("sketch", true, ModeState::Ready), ("design", false, load), ("art", false, load)]);
-    assert_eq!(groups(&r), ["select", "draw", "instruments", "erase", "hatch", "notes", "dimension", "paper"]);
-    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"design"}"#), "Design needs the drafting module");
+    assert_eq!(modes(&r), [], "nothing here draws exactly, and one mode needs no switch");
+    assert_eq!(groups(&r), ["select", "rub", "draw", "shapes", "instruments", "notes", "craft"]);
+    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"design"}"#), "2D needs the tools that draw exactly");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "the pad offers no 3D");
-    assert!(r.pad.chrome().modes[0].on, "the pad stays in Sketch");
+    assert_eq!(r.pad.chrome().current, "pencil", "the pad stays in Sketch");
 }
 
 #[test]
 fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
     let mut r = Rig::with(Catalogue::with(&HOST));
     let ready = ModeState::Ready;
-    assert_eq!(modes(&r), [("sketch", false, ready), ("design", true, ready), ("art", false, ready)]);
-    assert_eq!(groups(&r), ["select", "lines", "annotate", "issue"], "a group shows when the host brings a row");
+    assert_eq!(modes(&r), [("sketch", false, ready), ("design", true, ready)]);
+    assert_eq!(groups(&r), ["select", "lines", "annotate", "more"], "a group shows when the host brings a row");
     let c = r.pad.chrome();
     assert_eq!((c.current, c.group), ("line", Some("lines")), "a hosted pad starts with Design's first line tool");
     let used = |r: &Rig, id: &str| r.pad.chrome().groups.iter().find(|g| g.id == id).unwrap().used;
@@ -85,41 +84,36 @@ fn a_hosted_pad_designs_and_the_mode_says_whose_hatch_a_tap_takes() {
     );
     assert!(used(&r, "annotate"));
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"hatch"}"#);
     let c = r.pad.chrome();
-    assert_eq!((c.current, c.group, c.controls.is_empty()), ("hatch", Some("hatch"), false), "Sketch hatches by hand");
+    assert_eq!((c.current, c.group, c.controls.is_empty()), ("hatch", Some("notes"), false), "Sketch hatches by hand");
     assert!(c.groups.iter().any(|g| g.id == "draw") && !c.groups.iter().any(|g| g.id == "lines"));
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     r.cmd(r#"{"do":"pick","tool":"marker"}"#);
     assert_eq!(r.pad.chrome().current, "marker", "a pick by name still finds a tool the rail doesn't show");
 }
 
-/// ART (A1): the media as Sketch has them beside the exact shapes, the tool in hand kept where both modes have it.
+/// Sketch draws by hand and exactly (V272): the media beside the exact shapes.
 #[test]
-fn art_draws_by_hand_and_exactly() {
+fn sketch_draws_by_hand_and_exactly() {
     let mut r = Rig::with(Catalogue::with(&HOST));
     let exact = r.pad.chrome().controls;
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
-    r.cmd(r#"{"do":"pick","tool":"marker"}"#);
-    r.cmd(r#"{"do":"mode","mode":"art"}"#);
     let c = r.pad.chrome();
-    assert_eq!((c.current, c.group), ("marker", Some("draw")), "the marker stays in hand");
-    assert_eq!(groups(&r), ["select", "draw", "shapes", "guides", "erase"]);
+    assert_eq!((c.current, c.group), ("pencil", Some("draw")), "a sketch begins with the pencil");
     r.cmd(r#"{"do":"pick","tool":"line"}"#);
     let c = r.pad.chrome();
     assert_eq!((c.current, c.group, c.controls), ("line", Some("shapes"), exact), "the exact line, not the hand's");
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!(r.pad.chrome().group, Some("lines"), "the same line under Design's key");
-    r.cmd(r#"{"do":"mode","mode":"art"}"#);
-    // Left in ART, it opens there again.
-    let prefs = json::to_string(&r.pad.chrome().prefs);
-    let mut next = Rig::with(Catalogue::with(&HOST));
-    next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
-    let c = next.pad.chrome();
-    assert_eq!((c.modes[2].on, c.current), (true, "select"), "with Select in hand: a click begins no line");
+    assert_eq!(r.pad.chrome().group, Some("lines"), "the same line under 2D's key");
+    // Left in Art, a mode that Sketch took in, it opens in Sketch with its pen in hand.
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r#"{"do":"pick","tool":"marker"}"#);
     let prefs = json::to_string(&r.pad.chrome().prefs);
-    next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
-    assert_eq!(next.pad.chrome().current, "marker", "a pen comes back");
+    let mut next = Rig::with(Catalogue::with(&HOST));
+    next.cmd(&format!(r#"{{"do":"prefs","prefs":{}}}"#, prefs.replacen(r#""mode":"sketch""#, r#""mode":"art""#, 1)));
+    let c = next.pad.chrome();
+    assert_eq!((c.modes[0].on, c.current), (true, "marker"));
 }
 
 /// A tool two of our modes list under different keys shows under one in a mode of one's own.
@@ -129,26 +123,30 @@ fn a_tool_has_one_key_in_a_mode_of_ones_own() {
     let own = r#"[{"name":"Mine","from":"sketch","rows":["pencil","line","polyline"]}]"#;
     r.cmd(&format!(r#"{{"do":"own_modes","modes":{own},"offer":true}}"#));
     r.cmd(r#"{"do":"mode","mode":"own:Mine"}"#);
-    assert_eq!(groups(&r), ["draw", "lines"]);
+    assert_eq!(groups(&r), ["draw", "shapes"], "under the key of the mode it started as");
     let offer = r.pad.chrome().offer;
     let times = |id: &str| offer.iter().flat_map(|o| &o.rows).filter(|e| e.id == id).count();
     assert_eq!((times("pencil"), times("line"), times("polyline")), (1, 1, 1));
 }
 
+/// Ludwig has all three (V267): Sketch on the same sheets, 2D and 3D.
 #[test]
-fn ludwig_launches_the_pad_and_switches_between_2d_and_3d() {
+fn ludwig_switches_between_sketch_2d_and_3d() {
     let mut r = Rig::with(Catalogue::with(&HOST));
     r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     let c = r.pad.chrome();
     let modes: Vec<_> = c.modes.iter().map(|m| (m.id, m.name, m.on)).collect();
-    assert_eq!((c.groups[1].id, modes), ("lines", vec![("design", "2D", true), ("3d", "3D", false)]));
-    assert_eq!(c.launch.map(|l| l.id), Some("pad"), "the launch key opens the pad; it is no mode");
-    assert!(Rig::new().pad.chrome().launch.is_none());
+    assert_eq!(modes, [("sketch", "Sketch", true), ("design", "2D", false), ("3d", "3D", false)]);
+    assert_eq!(c.current, "pencil");
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(r.pad.chrome().group, Some("lines"), "no pencil off the rail in 2D");
+    let had = r.pad.chrome().current;
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let three = r.pad.chrome();
-    assert_eq!((three.groups.len(), three.current), (0, c.current), "nothing here works without the drawing");
-    assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"sketch"}"#), "Ludwig sketches in the pad");
+    assert_eq!((three.groups.len(), three.current), (1, had), "Select alone works without the drawing here");
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    assert_eq!(r.pad.chrome().current, "pencil", "the pencil comes back to hand");
     assert!(!try_cmd(&mut r, r#"{"do":"program","program":"paint"}"#));
 }
 
@@ -166,10 +164,10 @@ fn the_drawing_waits_behind_3d_as_it_was_left() {
     assert!(chrome.keys.iter().any(|k| k.id == "delete"));
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let ids: Vec<_> = r.pad.chrome().keys.iter().map(|k| k.id).collect();
-    for id in ["undo", "redo", "save", "open", "full_screen", "present", "zoom_in", "zoom_out", "zoom_fit"] {
+    for id in ["undo", "redo", "save", "open", "full_screen", "present", "zoom_in", "zoom_out", "zoom_fit", "select"] {
         assert!(ids.contains(&id), "{id}");
     }
-    for id in ["delete", "group", "select", "cycle", "larger", "opacity"] {
+    for id in ["delete", "group", "cycle", "larger", "opacity"] {
         assert!(!ids.contains(&id), "{id} acts on what is not in sight");
     }
     r.cmd(r#"{"do":"cancel"}"#);
@@ -265,7 +263,7 @@ fn a_mode_of_ones_own_shows_its_tools_and_comes_back() {
     r.cmd(r#"{"do":"mode","mode":"own:Mine"}"#);
     assert_eq!(
         groups(&r),
-        ["select", "lines", "annotate", "issue"],
+        ["select", "lines", "annotate", "more"],
         "with no list it is a copy of the one it started as"
     );
 
@@ -293,10 +291,10 @@ fn a_mode_of_ones_own_shows_its_tools_and_comes_back() {
     next.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
     let c = next.pad.chrome();
     assert_eq!((c.own_modes[0].id.as_str(), c.own_modes[0].on, c.current), ("own:Detail", true, "pencil"));
-    // Without the module that has its tools it waits for it; taken away, it leaves the mode it started as.
+    // Without the tools it has it sleeps; taken away, it leaves the mode it started as.
     let mut bare = Rig::new();
     bare.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
-    assert_eq!(bare.pad.chrome().own_modes[0].state, ModeState::Load);
+    assert_eq!(bare.pad.chrome().own_modes[0].state, ModeState::Asleep);
     next.cmd(r#"{"do":"own_modes","modes":[]}"#);
     let on: Vec<_> = modes(&next).into_iter().filter(|m| m.1).map(|m| m.0).collect();
     assert_eq!(on, ["design"]);

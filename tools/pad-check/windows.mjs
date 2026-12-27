@@ -51,7 +51,7 @@ try {
   const tab = await browser.tab();
   await tab.still();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => {
     window.faults = [];
@@ -240,7 +240,7 @@ try {
   await on(tab, () => new Promise((r) => setTimeout(r, 600)));
   const faults = await on(tab, () => window.faults);
   check(!faults.length, `windows: nothing breaks: ${faults[0]}`);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await until(tab, parts, (p) => p === all, 'windows: the set-up is there after a reload');
   await press(tab, '.view-key', 'Front');

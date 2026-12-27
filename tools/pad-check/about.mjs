@@ -36,7 +36,7 @@ const pressed = (label, text) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Ground floor' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [4000, 200]] });
@@ -52,7 +52,7 @@ try {
     return null;
   });
   await tab.click(...at);
-  await until(tab, () => document.getElementById('props-key').hidden, (off) => off === false, 'about: the key comes with the choice');
+  await until(tab, () => document.getElementById('props-key').disabled, (off) => off === false, 'about: the key comes with the choice');
   check((await on(tab, panel)) === null, 'about: the window waits for its key');
   await on(tab, () => document.getElementById('props-key').click());
   await until(tab, panel, (t) => t === 'Wall', 'about: the picked part is there to describe');

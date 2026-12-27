@@ -28,7 +28,7 @@ const type = (text) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   const pick = async (...points) => {
     for (const [x, y] of points) await tab.click(...(await on(tab, place, x, y)));

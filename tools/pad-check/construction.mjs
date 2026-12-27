@@ -43,7 +43,7 @@ const shot = async (tab, name) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Ground' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [4000, 3000]] });

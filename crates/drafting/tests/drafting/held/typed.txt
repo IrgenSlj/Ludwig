@@ -42,7 +42,7 @@ laser 2: 4a66d ace37 a1c8c 6ef4a 27d66 f05ea 3e9f5 81ddc ffff8 ffff8 ffff8
 neon 0: 412ac 412ac 1199b 8e962 8e962 8e962 8e962 b6c67 8306d 8306d 8306d
 leds 0: b0576 b0576 b800d 6f5d2 6f5d2 6f5d2 6f5d2 f6ca3 d37ce d37ce d37ce
 leds 1: 51093 51093 0ff1a d0da5 d0da5 d0da5 d0da5 3428d 0fd6c 0fd6c 0fd6c
-typewriter 0: 09e2e 6ca82 c064c 15498 19a22 19a22 19a22 0c301 ade70 ade70 731da
+typewriter 0: 36aa6 bc5e7 bea19 15498 19a22 19a22 19a22 81e98 8fa7d 8fa7d 731da
 fillet 0: 45450 45450 97603 4380c 505cb 505cb e397a 17b13 8ceaa 8ceaa 215dc
 chamfer 0: e1b3a e1b3a f1bf0 5855b 19e21 19e21 3ec2d 8d884 0d0c5 0d0c5 b8c1b
 offset 0: 6e40e 6e40e 42e01 2bd07 cce54 cce54 ecba4 9e836 a864d a864d b14dd
@@ -125,3 +125,5 @@ window_eraser 0: 4adc6 8329a 0cdcc 33279 0cdcc 0cdcc 0cdcc 0cdcc 9a9ec 9a9ec 9a9
 compass 0: bb290 6750e ffd48 ffd48 ffd48 96e6d ffd48 ffd48 2b376 2b376 4a802
 sticky 0: 145db 62d6e bca0b 098b7 6832a 6832a 6832a 1d6f6 4eef5 4eef5 32c31
 edit_paper 0: 31f8a 31f8a 3770e 3770e 3770e 3770e 3770e 03a75 ff05c ff05c ff05c
+circle_hatch 0: d0ad7 b8470 4c3d1 4c3d1 4c3d1 90779 4c3d1 4c3d1 a96f5 a96f5 a96f5
+window_hatch 0: 4adc6 8329a 470e5 2a4ad 470e5 470e5 470e5 470e5 6dc29 6dc29 6dc29

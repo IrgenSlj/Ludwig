@@ -44,7 +44,7 @@ const shot = async (tab, name) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Ground floor' });
   await on(tab, send, { do: 'mode', mode: 'design' });
@@ -52,7 +52,7 @@ try {
   await on(tab, call, 'line', { refs: [[0, 1000], [3000, 1000]] });
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
-  check(await on(tab, () => document.getElementById('props-key').hidden), 'props: no key while nothing is chosen');
+  check(await on(tab, () => document.getElementById('props-key').disabled), 'props: its key is grey while nothing is chosen');
 
   const at = await on(tab, () => {
     const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());
@@ -228,7 +228,7 @@ try {
   await tab.drag([head.left + 200, head.top + 16], [head.left + 60, head.top - 60]);
   await on(tab, send, { do: 'cancel' });
   await until(tab, waits, (t) => t.includes('Nothing is selected. Pick a part to see it here.'), 'props: empty, it says so');
-  check(await on(tab, () => document.getElementById('props-key').hidden), 'props: its key goes');
+  check(!(await on(tab, () => document.getElementById('props-key').disabled)), 'props: its key can close it');
   await shot(tab, 'SHOT_EMPTY');
 } finally {
   await close();

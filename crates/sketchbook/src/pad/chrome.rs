@@ -212,8 +212,6 @@ pub struct Chrome {
     pub own_modes: Vec<OwnView>,
     /// The tools such a mode can have, while one is being made.
     pub offer: Vec<Offer>,
-    /// The program's launch key, bottom left: Ludwig's opens the pad in front of it.
-    pub launch: Option<EntryView>,
     pub style: Style,
     /// The style controls the active tool reads.
     pub controls: &'static [Control],
@@ -295,8 +293,8 @@ pub struct Chrome {
     pub prefs: Prefs,
     /// Why the last change was refused. Its number grows with each refusal, so a client shows each one once.
     pub notice: Option<Notice>,
-    /// The command line, in a mode that has it.
-    pub line: Option<LineView>,
+    /// The command line.
+    pub line: LineView,
     /// What a program beside the hand proposed, the oldest first; none without one.
     pub agent: Vec<Said>,
     /// The window for it.
@@ -421,7 +419,6 @@ impl ToJson for Chrome {
             .field("modes", &self.modes)
             .field_if(!self.own_modes.is_empty(), "own_modes", &self.own_modes)
             .field_if(!self.offer.is_empty(), "offer", &self.offer)
-            .field("launch", &self.launch)
             .field("style", &self.style)
             .field("controls", &self.controls)
             .field("ink", &self.ink)
@@ -467,7 +464,7 @@ impl ToJson for Chrome {
             .field("stops", &self.stops)
             .field("prefs", &self.prefs)
             .field("notice", &self.notice)
-            .field_if(self.line.is_some(), "line", &self.line)
+            .field("line", &self.line)
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
             .field_if(LUDWIG, "ai", &self.ai)
             .field_if(LUDWIG, "properties", &self.properties)
@@ -650,12 +647,6 @@ impl Pad {
             modes: self.modes(),
             own_modes: self.own_views(),
             offer: self.offer(),
-            launch: self.program.launches.map(|r| EntryView {
-                id: r.id,
-                name: r.name,
-                by: String::new(),
-                alone: false,
-            }),
             style,
             controls: self.controls(),
             ink: Colour(ink.0 >> 8).to_string(),

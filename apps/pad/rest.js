@@ -19,7 +19,7 @@ const GROUPS = {
   modes: () => document.querySelectorAll('#modes'), // the whole switch, its track too
   tools: () => document.querySelectorAll('#tools > *, #choose-key'),
   values: () => document.querySelectorAll('#values > *'),
-  foot: () => document.querySelectorAll('#foot > *, #close, #launch'),
+  foot: () => document.querySelectorAll('#foot > *'),
   line: () => document.querySelectorAll('#line-key, #ai-key:not(.waits), #props-key'), // a corner of its own
 };
 const OTHERS = ['modes', 'tools', 'values', 'foot', 'line'];
@@ -100,13 +100,6 @@ export class Rest {
   pause() {
     this.steps = 0;
     for (const g of Object.keys(GROUPS)) this.stay(g);
-  }
-
-  /** The page went behind the other program, or came back: no timer while it sleeps; back, every key shows. */
-  sleep(on) {
-    clearTimeout(this.timer);
-    this.timer = 0;
-    if (!on) this.pause();
   }
 
   /** Whether the keys rest at all. */

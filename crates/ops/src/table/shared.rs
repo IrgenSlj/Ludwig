@@ -5,9 +5,7 @@ use crate::spec::{CommandSpec as C, Family as F, Key, Life as L, Needs, Tone as 
 
 pub static SELECT: C =
     C::new("select", "Select", F::View, T::Look, L::Tool).alias("SEL").keys(&[Key::canvas("v")]).needs(Needs::WRITE);
-pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool)
-    .alias("PA")
-    .keys(&[Key::canvas("p").only(&[Mode::Sketch]), Key::canvas_shift("p").only(&[Mode::Design, Mode::Art])]);
+pub static PAN: C = C::new("pan", "Pan", F::View, T::Look, L::Tool).alias("PA").keys(&[Key::canvas_shift("p")]);
 pub static ZOOM_FIT: C =
     C::new("zoom_fit", "Zoom fit", F::View, T::Look, L::Instant).alias("ZF").keys(&[Key::primary("0")]);
 /// Waits for a letter, A, S, W or H, for the four below, or for a window drawn by hand; again, or with Enter, it is the

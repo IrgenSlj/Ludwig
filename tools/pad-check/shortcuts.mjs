@@ -25,7 +25,7 @@ try {
   }, q);
 
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await until(tab, () => !document.getElementById('line-key').hidden, (s) => s, 'shortcuts: 2D is there');
 
@@ -151,8 +151,7 @@ try {
   await tab.key('Escape');
 
   // Sketch: the media; a letter typed in a note is only text.
-  await tab.open(url('pad'));
-  await ready(tab);
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
   await press('b', 'brush');
   await press('N', 'pen', SHIFT);
   await press('t', 'text');

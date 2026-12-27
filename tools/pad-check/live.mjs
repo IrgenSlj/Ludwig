@@ -59,7 +59,7 @@ const items = () => JSON.parse(window.pad.pad.book()).sheets.reduce((n, s) => n 
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, screens);
   await on(tab, send, { do: 'new_figure', name: 'Frame' });
@@ -155,7 +155,7 @@ try {
 
   // After a reload its part is there, and waits for a press: a page can't begin by itself.
   const kept = await on(tab, parts);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await until(tab, parts, (p) => p === kept, 'live: its part is kept');
   await until(tab, live, (l) => l && !l.colour && /tab or window/i.test(l.says), 'live: and says how to begin');

@@ -36,7 +36,7 @@ const watched = (asked) =>
   });
 const room = async (tab) => {
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   for (const [name, corners] of [['Wall', [[0, 2000], [4000, 2300]]], ['Post', [[9000, 0], [9300, 300]]]]) {

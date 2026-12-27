@@ -39,11 +39,11 @@ fn a_command_starts_by_its_name_its_short_name_and_its_id_in_any_case() {
 /// Every command a hand can start in a mode of Ludwig's starts by what is typed, and no word means two.
 #[test]
 fn every_command_of_a_mode_has_its_words_and_no_word_means_two() {
-    for mode in [Mode::Design, Mode::Solid, Mode::Sketch, Mode::Art] {
+    for mode in Mode::ALL {
         let r = ludwig(mode.id());
         let mut words: BTreeMap<String, &str> = BTreeMap::new();
         let mut twice = Vec::new();
-        // The pad has no 3D to see a solid or a building in, and a digit alone says which opacity.
+        // Sketch has no solid and no building to see, and a digit alone says which opacity.
         let seen = |c: &CommandSpec| {
             !matches!(c.family, Family::Solid | Family::Building) || matches!(mode, Mode::Design | Mode::Solid)
         };
@@ -58,7 +58,6 @@ fn every_command_of_a_mode_has_its_words_and_no_word_means_two() {
         assert!(words.len() > 5, "{mode:?}");
         for word in words.keys() {
             let mut r = ludwig(mode.id());
-            r.cmd(r#"{"do":"line","everywhere":true}"#);
             typed(&mut r, word);
             assert!(!answer(&r).starts_with("No command"), "{mode:?} {word}: {}", answer(&r));
         }
@@ -101,7 +100,7 @@ fn enter_on_an_empty_line_does_again_what_was_done_at_once() {
     typed(&mut r, "");
     typed(&mut r, "save");
     typed(&mut r, "qqqqqq");
-    let asked = |r: &Rig| r.pad.chrome().line.unwrap().ask.unwrap();
+    let asked = |r: &Rig| r.pad.chrome().line.ask.unwrap();
     let first = asked(&r);
     typed(&mut r, "");
     assert_eq!(asked(&r), (first.0 + 1, s::SAVE.id));
@@ -115,7 +114,10 @@ fn enter_on_an_empty_line_does_again_what_was_done_at_once() {
 #[test]
 fn the_lines_said_are_counted() {
     let mut r = ludwig("design");
-    let told = |r: &Rig| r.pad.chrome().line.map(|l| (l.told, l.said.len())).unwrap();
+    let told = |r: &Rig| {
+        let l = r.pad.chrome().line;
+        (l.told, l.said.len())
+    };
     assert_eq!(told(&r), (0, 0));
     typed(&mut r, "qqqqqq");
     assert_eq!(told(&r), (2, 2));
@@ -142,7 +144,7 @@ fn enter_takes_the_first_that_the_letters_begin() {
     let mut r = ludwig("design");
     let taken = |r: &mut Rig, letters: &str| {
         offered(r, letters);
-        let offers = r.pad.chrome().line.unwrap().offers;
+        let offers = r.pad.chrome().line.offers;
         offers.iter().filter(|o| o.taken).map(|o| o.name).collect::<Vec<_>>()
     };
     assert_eq!(taken(&mut r, "rect"), ["Rectangle"]);
@@ -164,7 +166,7 @@ fn enter_takes_the_first_that_the_letters_begin() {
 #[test]
 fn what_was_not_understood_stays_and_enter_names_what_it_repeats() {
     let mut r = ludwig("design");
-    let line = |r: &Rig| r.pad.chrome().line.unwrap();
+    let line = |r: &Rig| r.pad.chrome().line;
     typed(&mut r, "line");
     for text in ["3o00", "qqqqqq"] {
         typed(&mut r, text);
@@ -181,7 +183,7 @@ fn what_was_not_understood_stays_and_enter_names_what_it_repeats() {
 
 fn offered(r: &mut Rig, letters: &str) -> Vec<&'static str> {
     r.cmd(&format!(r#"{{"do":"typing","text":"{letters}"}}"#));
-    r.pad.chrome().line.unwrap().offers.iter().map(|o| o.name).collect()
+    r.pad.chrome().line.offers.iter().map(|o| o.name).collect()
 }
 
 /// While a word is typed the commands it may become are offered: those whose name begins so, then those that everyday
@@ -201,7 +203,7 @@ fn words_are_offered_while_typing() {
     }
     offered(&mut r, "rec");
     typed(&mut r, "rectangle");
-    assert_eq!(r.pad.chrome().line.unwrap().offers.len(), 0, "a word that ran is offered no more");
+    assert_eq!(r.pad.chrome().line.offers.len(), 0, "a word that ran is offered no more");
     let solid = offered(&mut ludwig("3d"), "sub");
     assert_eq!(solid, ["Subtract"]);
 }
@@ -298,9 +300,9 @@ fn in_3d_the_line_names_no_tool_of_the_drawing() {
     typed(&mut r, "line");
     r.cmd(r#"{"do":"mode","mode":"3d"}"#);
     let now = r.pad.chrome();
-    assert_eq!((now.line.unwrap().command, now.talk.wants.as_ref()), (None, ""));
+    assert_eq!((now.line.command, now.talk.wants.as_ref()), (None, ""));
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert_eq!(r.pad.chrome().line.unwrap().command, Some("Line"));
+    assert_eq!(r.pad.chrome().line.command, Some("Line"));
 }
 
 /// The hand and the line take turns inside one command.
@@ -325,24 +327,28 @@ fn while_the_line_is_open_the_keys_that_type_rest_and_chords_work() {
     assert!(chords(&r).iter().any(|c| c.len() == 1));
 }
 
+/// Its key is there in every mode (V273). Sketch is drawn in by hand: there it is opened for itself.
 #[test]
-fn it_is_closed_at_first_and_out_of_sketch_and_art_until_it_is_asked_for() {
+fn it_is_closed_at_first_and_sketch_opens_its_own() {
     let mut r = framed();
-    r.cmd(r#"{"do":"program","program":"pad"}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
-    assert!(!r.pad.chrome().line.expect("2D has it").open);
+    assert!(!r.pad.chrome().line.open);
     r.cmd(r#"{"do":"line","open":true}"#);
-    r.cmd(r#"{"do":"mode","mode":"art"}"#);
-    assert!(r.pad.chrome().line.is_none());
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    assert!(!r.pad.chrome().line.open);
     assert!(r.pad.chrome().keys.iter().any(|k| k.chord.len() == 1), "so its keys work at once");
-    r.cmd(r#"{"do":"line","everywhere":true}"#);
-    assert!(r.pad.chrome().line.is_some_and(|l| l.open));
+    r.cmd(r#"{"do":"line","open":true}"#);
+    assert!(r.pad.chrome().line.open);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"line","open":false}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     // Kept for the next visit, and nothing is written for who never used it.
     let prefs = ludwig_book::json::to_string(&r.pad.chrome().prefs);
     let mut again = framed();
     assert!(!ludwig_book::json::to_string(&again.pad.chrome().prefs).contains("\"line\":{"));
     again.cmd(&format!(r#"{{"do":"prefs","prefs":{prefs}}}"#));
-    assert!(again.pad.chrome().line.is_some_and(|l| l.open));
+    assert!(again.pad.chrome().line.open, "in Sketch it is as it was left there");
 }
 
 /// What only the page can do, such as saving, it is asked for once.
@@ -350,11 +356,11 @@ fn it_is_closed_at_first_and_out_of_sketch_and_art_until_it_is_asked_for() {
 fn the_page_is_asked_for_what_only_it_can_do() {
     let mut r = ludwig("design");
     typed(&mut r, "save");
-    let first = r.pad.chrome().line.unwrap().ask.unwrap();
+    let first = r.pad.chrome().line.ask.unwrap();
     assert_eq!(first.1, s::SAVE.id);
     typed(&mut r, "save");
-    assert!(r.pad.chrome().line.unwrap().ask.unwrap().0 > first.0);
+    assert!(r.pad.chrome().line.ask.unwrap().0 > first.0);
     let mut r = ludwig("3d");
     typed(&mut r, "zoom in");
-    assert_eq!(r.pad.chrome().line.unwrap().ask.unwrap().1, s::ZOOM_IN.id, "3D's own zoom");
+    assert_eq!(r.pad.chrome().line.ask.unwrap().1, s::ZOOM_IN.id, "3D's own zoom");
 }

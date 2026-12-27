@@ -1,4 +1,4 @@
-// Builds the public test site into target/site: Ludwig, opening in 2D, with the pad in front of it from its launch key.
+// Builds the public test site into target/site: Ludwig, opening in 2D.
 // Run tools/pad.sh first.
 //   node tools/site.mjs [build]       build defaults to the short commit id
 // Every file a page loads carries ?v=<build>, so a device never mixes files of two builds from its cache.
@@ -15,10 +15,9 @@ const build =
 const v = `?v=${build}`;
 
 /**
- * Copies an app's page, scripts and module, each reference to a sibling file stamped with the build; `attrs` go on
- * the page's root element.
+ * Copies an app's page, scripts and module, each reference to a sibling file stamped with the build.
  */
-function app(from, to, files, attrs = '') {
+function app(from, to, files) {
   mkdirSync(`${out}/${to}`, { recursive: true });
   const named = new Set();
   for (const f of readdirSync(`${root}${from}`).filter(files)) {
@@ -33,7 +32,7 @@ function app(from, to, files, attrs = '') {
       return `${quote}${file}${v}${quote}`;
     });
     if (f.endsWith('.html')) {
-      text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace(/href="([\w-]+\.css)"/g, `href="$1${v}"`).replace('<html', `<html data-build="${build}"${attrs}`);
+      text = text.replace(/src="([\w-]+\.js)"/g, `src="$1${v}"`).replace(/href="([\w-]+\.css)"/g, `href="$1${v}"`).replace('<html', `<html data-build="${build}"`);
     }
     writeFileSync(`${out}/${to}/${f}`, text);
   }
@@ -42,9 +41,8 @@ function app(from, to, files, attrs = '') {
 }
 
 rmSync(out, { recursive: true, force: true });
-// One Ludwig (decision "Ludwig is one program"): the root is Ludwig 2D, and the same page gives the pad on
-// `?program=pad`.
-app('apps/pad', '.', (f) => /\.(js|css|html|wasm|mies|webp)$|-steps\.json$/.test(f), ' data-program="ludwig"');
+// `pad.wasm` is the sketchbook alone, which only the checks run.
+app('apps/pad', '.', (f) => f !== 'pad.wasm' && /\.(js|css|html|wasm|mies|webp)$|-steps\.json$/.test(f));
 
 // The page can be installed as a program, and then a `.mies` file opens in it with a double click (PLAN O11), in the window that is
 // open. Only the site says so: a page opened by `ludwig draft open` belongs to one file.
@@ -67,15 +65,13 @@ const program = {
 writeFileSync(`${out}/ludwig.webmanifest`, JSON.stringify(program));
 writeFileSync(`${out}/index.html`, page.replace(mark[0], `${mark[0]}\n<link rel="manifest" href="./ludwig.webmanifest${v}">`));
 
-// Earlier addresses lead to the same place: pad/ to the pad, pad/?tools=drafting and ludwig/ to the root.
-function moved(at, script) {
+// Earlier addresses lead to the same place.
+for (const at of ['pad', 'ludwig']) {
   mkdirSync(`${out}/${at}`, { recursive: true });
   writeFileSync(
     `${out}/${at}/index.html`,
-    `<!DOCTYPE html><meta charset="utf-8"><title>Ludwig</title><script>${script}</script>
+    `<!DOCTYPE html><meta charset="utf-8"><title>Ludwig</title><script>location.replace('../')</script>
 <noscript><meta http-equiv="refresh" content="0; url=../"></noscript>\n`,
   );
 }
-moved('pad', "location.replace(new URLSearchParams(location.search).get('tools') === 'drafting' ? '../' : '../?program=pad');");
-moved('ludwig', "location.replace('../');");
 console.log(`target/site: build ${build}`);

@@ -26,66 +26,64 @@ const sheet = (name) => window.pad.send({ do: 'new_sheet', kind: 'paper', name }
 const names = () => window.pad.pad.chrome().sheets.map((s) => s.name);
 const says = () => document.querySelector('#stopped p')?.textContent ?? null;
 const keys = () => [...document.querySelectorAll('#stopped button')].map((b) => b.textContent);
-/** The book of the newest version that the browser keeps for the program. */
-const kept = (program) =>
+/** The book of the newest version that the browser keeps. */
+const kept = () =>
   new Promise((ok) => {
     const r = indexedDB.open('ludwig.books');
     r.onsuccess = () => {
-      const name = `ludwig.sketch/1${program === 'ludwig' ? ':drafting' : ''}`;
+      const name = 'ludwig.sketch/1:drafting';
       const all = r.result.transaction('versions').objectStore('versions').getAll(IDBKeyRange.bound([name, 0], [name, Infinity]));
       all.onsuccess = () => (r.result.close(), ok(all.result.at(-1) ?? ''));
     };
   });
 
 try {
-  for (const [program, name] of [['ludwig', 'Ludwig'], ['pad', 'Ludwig Pad']]) {
-    const tab = await browser.tab();
-    await tab.size(1200, 800);
-    await tab.open(url(program));
+  const tab = await browser.tab();
+  await tab.size(1200, 800);
+  await tab.open(url());
+  await ready(tab);
+  const opens = async () => {
+    await on(tab, () => {
+      window.isBefore = true;
+      [...document.querySelectorAll('#stopped button')][0].click();
+    });
+    for (let i = 0; i < 200 && (await on(tab, () => window.isBefore ?? false).catch(() => true)); i++) await wait(50);
     await ready(tab);
-    const opens = async () => {
-      await on(tab, () => {
-        window.isBefore = true;
-        [...document.querySelectorAll('#stopped button')][0].click();
-      });
-      for (let i = 0; i < 200 && (await on(tab, () => window.isBefore ?? false).catch(() => true)); i++) await wait(50);
-      await ready(tab);
-    };
+  };
 
-    // All is saved: the words say so, and what a person does now reaches nothing.
-    await on(tab, sheet, 'Kept');
-    await until(tab, kept, (b) => b.includes('"Kept"'), `${program}: the drawing is saved`, program);
-    await wait(100);
-    const whole = await on(tab, () => window.pad.pad.book());
-    check(await on(tab, fault), `${program}: the module stopped`);
-    check((await on(tab, says)) === `${name} stopped. Your drawing is saved.`, `${program}: it is said: ${await on(tab, says)}`);
-    check((await on(tab, keys)).join() === 'Open it again,Save a copy', `${program}: and what can be done: ${await on(tab, keys)}`);
-    await tab.click(500, 500);
-    await tab.drag([300, 300], [600, 500]);
-    for (const k of ['l', 'z', 'Escape', 'Escape']) await tab.key(k);
-    await tab.size(390, 800);
-    await wait(300);
-    const box = await on(tab, () => document.getElementById('stopped').getBoundingClientRect().toJSON());
-    check(box.left >= 8 && box.right <= 382 && box.height > 40 && box.height < 200, `${program}: on a phone it stands inside: ${JSON.stringify(box)}`);
-    await tab.size(1200, 800);
-    if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-${program}.png`, Buffer.from(await tab.shot(), 'base64'));
-    check(await on(tab, () => document.getElementById('stopped').open), `${program}: no key closes it`);
-    await opens();
-    check((await on(tab, () => window.pad.pad.book())) === whole, `${program}: opened again, the drawing is whole`);
-    check((await on(tab, says)) === null, `${program}: and the window is gone`);
+  // All is saved: the words say so, and what a person does now reaches nothing.
+  await on(tab, sheet, 'Kept');
+  await until(tab, kept, (b) => b.includes('"Kept"'), 'stopped: the drawing is saved');
+  await wait(100);
+  const whole = await on(tab, () => window.pad.pad.book());
+  check(await on(tab, fault), `stopped: the module stopped`);
+  check((await on(tab, says)) === `Ludwig stopped. Your drawing is saved.`, `stopped: it is said: ${await on(tab, says)}`);
+  check((await on(tab, keys)).join() === 'Open it again,Save a copy', `stopped: and what can be done: ${await on(tab, keys)}`);
+  await tab.click(500, 500);
+  await tab.drag([300, 300], [600, 500]);
+  for (const k of ['l', 'z', 'Escape', 'Escape']) await tab.key(k);
+  await tab.size(390, 800);
+  await wait(300);
+  const box = await on(tab, () => document.getElementById('stopped').getBoundingClientRect().toJSON());
+  check(box.left >= 8 && box.right <= 382 && box.height > 40 && box.height < 200, `stopped: on a phone it stands inside: ${JSON.stringify(box)}`);
+  await tab.size(1200, 800);
+  if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}.png`, Buffer.from(await tab.shot(), 'base64'));
+  check(await on(tab, () => document.getElementById('stopped').open), `stopped: no key closes it`);
+  await opens();
+  check((await on(tab, () => window.pad.pad.book())) === whole, `stopped: opened again, the drawing is whole`);
+  check((await on(tab, says)) === null, `stopped: and the window is gone`);
 
-    // It stops before the last step is saved: the words say that too, and the drawing before it is there.
-    await on(tab, sheet, 'Before');
-    await until(tab, kept, (b) => b.includes('"Before"'), `${program}: the next step is saved`, program);
-    await wait(100);
-    const lost = `(${sheet})('Last') && (${fault})() && (${says})()`;
-    const said = await tab.run(lost);
-    check(said === `${name} stopped. Your drawing is saved, but not what you drew last.`, `${program}: a step is lost: ${said}`);
-    await opens();
-    const there = await on(tab, names);
-    check(there.includes('Before') && !there.includes('Last'), `${program}: the drawing before it: ${there}`);
-    await tab.close();
-  }
+  // It stops before the last step is saved: the words say that too, and the drawing before it is there.
+  await on(tab, sheet, 'Before');
+  await until(tab, kept, (b) => b.includes('"Before"'), 'stopped: the next step is saved');
+  await wait(100);
+  const lost = `(${sheet})('Last') && (${fault})() && (${says})()`;
+  const said = await tab.run(lost);
+  check(said === `Ludwig stopped. Your drawing is saved, but not what you drew last.`, `stopped: a step is lost: ${said}`);
+  await opens();
+  const there = await on(tab, names);
+  check(there.includes('Before') && !there.includes('Last'), `stopped: the drawing before it: ${there}`);
+  await tab.close();
 } finally {
   await close();
 }

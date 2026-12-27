@@ -12,9 +12,6 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
         let p = m.profile();
         assert_eq!(p.mode, m);
         assert_eq!(Mode::of(m.id()), Some(m));
-        // Select takes what lies on the drawing, so it comes first wherever the drawing is in sight.
-        assert_eq!(p.group_of(&shared::SELECT).is_some(), p.on_drawing(), "{}", m.id());
-        assert!(!p.on_drawing() || std::ptr::eq(p.groups[0], &modes::SELECT), "{}: select comes first", m.id());
         let mut rows = HashSet::new();
         for g in p.groups {
             assert!(!g.rows.is_empty() && !g.name.is_empty(), "{}", g.id);
@@ -28,15 +25,54 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
     }
 }
 
+/// The rail has one order in every mode (V273): a hand finds Select, Move and Change without looking, and what is seldom
+/// needed stands last.
+#[test]
+fn every_mode_begins_with_select_move_and_change() {
+    for m in Mode::ALL {
+        let p = m.profile();
+        let names: Vec<_> = p.groups.iter().map(|g| g.name).collect();
+        assert_eq!(names[..3], ["Select", "Move", "Change"], "{}", m.id());
+        let more = names.iter().position(|n| *n == "More");
+        assert!(more.is_none_or(|at| at + 1 == names.len()), "{}: {names:?}", m.id());
+        // The first tool of each is the same one everywhere; in Sketch what changes a mark most is the eraser.
+        assert_eq!(p.groups[0].rows[0], &shared::SELECT, "{}", m.id());
+        assert_eq!(p.groups[1].rows[..3], [&ludwig::MOVE, &ludwig::COPY, &ludwig::ROTATE], "{}", m.id());
+        // A mode opens with a tool of a group of its own in hand; a view of solids with none.
+        assert_eq!(p.draws.is_some(), p.on_drawing(), "{}", m.id());
+        assert!(p.draws.is_none_or(|d| p.groups.iter().any(|g| std::ptr::eq(*g, d))), "{}", m.id());
+    }
+}
+
+/// A command that Sketch and 2D share has one letter, so a hand learns it once (V273). D alone is another's in Sketch: the
+/// default colours, as wherever one paints.
+#[test]
+fn a_shared_command_keeps_its_letter() {
+    let letters = |r: &ludwig_ops::CommandSpec, m: Mode| -> Vec<_> {
+        r.keys.iter().filter(|k| k.acts_in(m)).map(|k| k.chord()).collect()
+    };
+    let shared = Mode::ALL.iter().flat_map(|m| m.profile().groups).flat_map(|g| g.rows);
+    let both = |r: &&&ludwig_ops::CommandSpec| modes::modes(r).filter(|m| *m != Mode::Solid).count() == 2;
+    let shared = shared.filter(both).filter(|r| r.id != shared::DIMENSION.id);
+    let mut told = 0;
+    for r in shared {
+        assert_eq!(letters(r, Mode::Sketch), letters(r, Mode::Design), "{}", r.id);
+        told += usize::from(!r.keys.is_empty());
+    }
+    assert!(told > 20, "{told} have a letter");
+}
+
 #[test]
 fn a_row_names_its_modes() {
     let of = |r| modes::modes(r).collect::<Vec<_>>();
-    assert_eq!(of(&shared::SELECT), [Mode::Sketch, Mode::Design, Mode::Art]);
+    assert_eq!(of(&shared::SELECT), Mode::ALL);
+    assert_eq!(of(&ludwig::MOVE), Mode::ALL);
     assert_eq!(of(&shared::HATCH), [Mode::Sketch, Mode::Design]);
     assert_eq!(of(&pad::HEAD), [Mode::Sketch]);
-    assert_eq!(of(&pad::PENCIL), [Mode::Sketch, Mode::Art]);
-    assert_eq!(of(&ludwig::CIRCLE), [Mode::Design, Mode::Art]);
-    assert_eq!(of(&ludwig::TRIM), [Mode::Design]);
+    assert_eq!(of(&pad::PENCIL), [Mode::Sketch]);
+    assert_eq!(of(&ludwig::CIRCLE), [Mode::Sketch, Mode::Design]);
+    assert_eq!(of(&ludwig::TRIM), [Mode::Sketch, Mode::Design]);
+    assert_eq!(of(&ludwig::FILLET), [Mode::Design]);
     // Picked on the drawing, which 3D does not show (W1).
     assert_eq!(of(&ludwig::EXTRUDE), [Mode::Design]);
     assert_eq!(of(&ludwig::MOVE_EDGE), [Mode::Design]);
@@ -44,22 +80,23 @@ fn a_row_names_its_modes() {
     assert_eq!(of(&shared::UNDO), [], "undo is in every mode, on no group key");
 }
 
-/// ART begins with what is there (A1, V134): the media and the eraser as Sketch has them, exact shapes, and what guides a line.
+/// Sketch has the hand and exact shapes on one sheet, and took what was Art's (V134, V272).
 #[test]
-fn art_has_the_media_the_shapes_and_the_guides() {
-    let art = Mode::Art.profile();
-    let ids: Vec<_> = art.groups.iter().map(|g| g.id).collect();
-    assert_eq!(ids, ["select", "draw", "shapes", "collage", "light", "type", "guides", "erase"]);
-    assert_eq!((Mode::Art.id(), Mode::Art.name()), ("art", "Art"));
-    let group = |r| art.group_of(r).map(|g| g.id);
+fn sketch_has_the_media_the_shapes_and_the_instruments() {
+    let sketch = Mode::Sketch.profile();
+    let group = |r| sketch.group_of(r).map(|g| g.id);
     for r in [&pad::PENCIL, &pad::PEN, &pad::MARKER, &pad::FREE] {
         assert_eq!(group(r), Some("draw"), "{}", r.id);
     }
     for r in [&shared::LINE, &ludwig::RECTANGLE, &ludwig::CIRCLE, &ludwig::SMOOTH_CURVE] {
         assert_eq!(group(r), Some("shapes"), "{}", r.id);
     }
-    assert_eq!(group(&ludwig::CONSTRUCTION_LINE), Some("guides"));
-    assert_eq!(group(&shared::DIMENSION), None, "measuring is the other modes'");
+    assert_eq!((group(&pad::RULE), group(&shared::DIMENSION)), (Some("instruments"), Some("notes")));
+    for r in [&ludwig::CUT_PAPER, &ludwig::NEON] {
+        assert_eq!(group(r), Some("craft"), "{}", r.id);
+    }
+    assert_eq!(Mode::of("art"), Some(Mode::Sketch), "what was left in Art opens in Sketch");
+    assert_eq!(Mode::of("paint"), None);
 }
 
 /// 3D has the whole window (W1): what acts on the drawing, or on the tool in hand there, does not run unseen.
@@ -72,7 +109,9 @@ fn three_d_runs_only_what_works_without_the_drawing() {
     for r in [&shared::ZOOM_IN, &shared::ZOOM_OUT, &shared::ZOOM_FIT] {
         assert!(three.runs(r) && two.runs(r), "{}", r.id);
     }
-    for r in [&shared::DELETE, &shared::GROUP, &shared::SELECT, &pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
+    // Select puts down what runs there; a press picks a part with any tool.
+    assert!(three.runs(&shared::SELECT));
+    for r in [&shared::DELETE, &shared::GROUP, &pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
         assert!(two.runs(r) && !three.runs(r), "{}", r.id);
     }
     assert!(!two.runs(&pad::ERASER), "a row of another mode");
@@ -80,15 +119,12 @@ fn three_d_runs_only_what_works_without_the_drawing() {
 
 #[test]
 fn programs_offer_their_modes() {
-    assert_eq!(Program::of("pad").unwrap().modes, [Mode::Sketch, Mode::Design, Mode::Art]);
+    assert_eq!(Program::of("pad").unwrap().modes, [Mode::Sketch, Mode::Design]);
     let ludwig = Program::of("ludwig").unwrap();
-    assert_eq!(ludwig.modes, [Mode::Design, Mode::Solid]);
-    assert_eq!(ludwig.launches.unwrap().id, "pad", "Ludwig's launch key opens the pad; it is no mode");
-    assert!(Program::of("pad").unwrap().launches.is_none());
+    assert_eq!(ludwig.modes, Mode::ALL, "Ludwig sketches too (V267)");
     assert_eq!((ludwig.word(Mode::Design), ludwig.word(Mode::Solid)), ("2D", "3D"), "Ludwig's Design reads 2D");
     assert_eq!(Program::of("pad").unwrap().word(Mode::Design), "Design");
-    assert!(Mode::Sketch.profile().awake && Mode::Design.profile().awake);
-    assert!(Mode::Solid.profile().awake, "3D is a mode of Ludwig's (L5)");
+    assert!(Mode::ALL.iter().all(|m| m.profile().awake));
 }
 
 /// Every tool of the pad's sits in a Sketch or Design group, so a mode loses none.

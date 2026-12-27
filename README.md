@@ -24,9 +24,9 @@ in the browser, so save a file of anything you want to keep.
   A part is taken out of another, hollowed out, or gets rounded rims.
   Look from the top, the front, the side, above or eye level, and keep a view by its name. A section through the solids,
   an elevation and a floor plan of them are drawn in 2D. The window splits into two, three or four views, 2D and 3D side by side.
-- **The pad**, by the key at the bottom left or at `/Ludwig/?program=pad`: pencil, pen, technical pen, brush and marker
+- **Sketch**, by the switch at the top: pencil, pen, technical pen, brush and marker
   on paper; hatches, text and sticky notes; a rule, set squares, a drafting head, a protractor, templates and a compass.
-  Its Art mode cuts and tears paper, lights lines as neon and LEDs, types, prints through a screen, and gives lines and areas a job
+  It cuts and tears paper, lights lines as neon and LEDs, types, prints through a screen, and gives lines and areas a job
   for a laser cutter.
 
 ![The window split in two: on the left the plan of a small house, on the right the same walls in 3D, with a door opening, a low wall under a window, and the measured size and volume of each part](docs/pictures/solid.webp)

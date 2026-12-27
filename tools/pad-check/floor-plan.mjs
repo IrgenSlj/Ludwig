@@ -34,7 +34,7 @@ try {
     for (const c of text) await tab.key(c);
   };
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Ground' });
   // A wall of 4 m with a door 0.9 m wide in it, and a bench behind it.
@@ -115,7 +115,7 @@ try {
   await shot(tab, 'page');
 
   await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   check((await on(tab, lines, 'Floor plan 1', 'cut')) === CUT, 'floor plan: a reload has it');
 } finally {

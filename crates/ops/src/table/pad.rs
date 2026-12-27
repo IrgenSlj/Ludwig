@@ -13,21 +13,21 @@ const fn instrument(id: &'static str, name: &'static str) -> C {
     C::new(id, name, F::Instrument, T::Look, L::Aid)
 }
 
-pub static FREE: C = hand("free", "Free line", F::Sketch).keys(&[Key::canvas("q")]);
+pub static FREE: C = hand("free", "Free line", F::Sketch).keys(&[Key::canvas_shift("l")]);
 pub static PENCIL: C = hand("pencil", "Pencil", F::Media).keys(&[Key::canvas("n")]);
 pub static PEN: C = hand("pen", "Pen", F::Media).keys(&[Key::canvas_shift("n")]);
 pub static INK: C = hand("ink", "Technical pen", F::Media).keys(&[Key::canvas("i")]);
 pub static BRUSH: C = hand("brush", "Brush", F::Media).keys(&[Key::canvas("b")]);
-pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas("m")]);
+pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas_shift("b")]);
 pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media).keys(&[Key::canvas("w")]);
 pub static ERASER: C =
     C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE);
 pub static COMPASS: C =
-    hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]).keys(&[Key::canvas("c").only(&[Mode::Sketch])]);
+    hand("compass", "Compass", F::Instrument).pair(&["circle", "arc"]).keys(&[Key::canvas_shift("o")]);
 
-pub static RULE: C = instrument("rule", "Scale rule").keys(&[Key::canvas("r").only(&[Mode::Sketch])]);
+pub static RULE: C = instrument("rule", "Scale rule").keys(&[Key::canvas_shift("r")]);
 pub static SQUARE45: C = instrument("square45", "45° set square").keys(&[Key::canvas("s")]);
-pub static SQUARE60: C = instrument("square60", "30/60° set square").keys(&[Key::canvas_shift("s")]);
+pub static SQUARE60: C = instrument("square60", "30/60° set square");
 pub static HEAD: C = instrument("head", "Drafting head");
 pub static PROTRACTOR: C = instrument("protractor", "Protractor");
 pub static TEMPLATE: C = instrument("template", "Shape template").pair(&["rectangle"]);
@@ -53,8 +53,7 @@ const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C 
 /// X: the fill and the stroke trade colours.
 pub static SWAP_COLOURS: C = value("swap_colours", "Swap fill and stroke", &[Key::canvas("x")]);
 /// D, where the hand draws: the medium's own colour for both.
-pub static DEFAULT_COLOURS: C =
-    value("default_colours", "Default colours", &[Key::canvas("d").only(&[Mode::Sketch, Mode::Art])]);
+pub static DEFAULT_COLOURS: C = value("default_colours", "Default colours", &[Key::canvas("d").only(&[Mode::Sketch])]);
 /// /: no stroke.
 pub static NO_STROKE: C = value("no_stroke", "No stroke", &[Key::canvas("/")]);
 /// [ and ]: the size a stop down or up.

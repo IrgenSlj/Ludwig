@@ -246,7 +246,7 @@ fn a_part_is_made_in_2d_and_the_hand_is_told_where_it_shows() {
     r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     let modes: Vec<_> = r.pad.chrome().modes.iter().map(|m| (m.id, m.name)).collect();
-    assert_eq!(modes, [("design", "2D"), ("3d", "3D")]);
+    assert_eq!(modes, [("sketch", "Sketch"), ("design", "2D"), ("3d", "3D")]);
     assert!(solids(&r));
     by_hand(&mut r, "90", p(1200.0, 700.0));
     assert_eq!(parts(&r).len(), 1);
@@ -256,7 +256,7 @@ fn a_part_is_made_in_2d_and_the_hand_is_told_where_it_shows() {
     let groups: Vec<_> = c.groups.iter().map(|g| (g.id, g.on)).collect();
     assert_eq!(
         (groups, c.tool),
-        (vec![("stand", false), ("shape", false)], "extrude"),
+        (vec![("pick", false), ("stand", false), ("shape", false), ("make", false)], "extrude"),
         "the tool stays in hand behind 3D, on no key"
     );
     r.cmd(r#"{"do":"mode","mode":"design"}"#);

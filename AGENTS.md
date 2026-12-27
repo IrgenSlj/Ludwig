@@ -1,10 +1,9 @@
 # AGENTS.md
 
 Ludwig is a 2D/3D precision modelling application. One Rust session owns each document. The Pad book stays
-independent. Linked figures, solids and sheets share one project revision. **Ludwig is one program: 2D, 3D and the pad.** The pad,
-its sketchbook, is Ludwig's sketch supermode: it opens in front of Ludwig, the one behind sleeps, and they share the
-2D section. One codebase, no code twice; a standalone pad is later exported from this repository, never forked
-(decision "Ludwig is one program; the pad is its sketch supermode"). Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
+independent. Linked figures, solids and sheets share one project revision. **Ludwig is one program with three modes: Sketch, 2D and 3D**, over one
+project (decision "Sketch, 2D and 3D are modes of one program"). One codebase, no code twice; a sketch pad of its own can later be made
+from `sketchbook` and `paint`, which never use `drafting`, `kernel` or `engine`. Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
 owner), then `docs/WORKSPACE.md` (each crate's ownership, allowed dependencies and the workspace rules).
 Read the active queue row, its linked contract and the relevant code and tests. The migration table describes
 future imports. Add a crate when its first fixture moves real code. Keep one next step in PLAN and link to it.

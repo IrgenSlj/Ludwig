@@ -2,11 +2,11 @@
 
 import { readFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
-import { instantiate, Analysis, Files, Modules, Pad, FX } from '../../apps/pad/wasm.js';
+import { Analysis, Files, Modules, Pad, FX } from '../../apps/pad/wasm.js';
 import { decode } from '../../apps/pad/scene.js';
 import { calibration, mmPerPoint } from '../pdf-calibration.mjs';
 import { BUDGET, check } from './common.mjs';
-import { pad, bytes, book as strokes } from './pad.mjs';
+import { pad, book as strokes } from './pad.mjs';
 import { aBytes, analysis, bits, dBytes, drafting, ignore, refusal } from './drafting-pad.mjs';
 
 const dPad = await drafting(7, analysis);
@@ -270,30 +270,16 @@ check(laid.section?.material === 'LW-METAL' && bits(laid) === bits(metal.made[0]
   "a pick after the material key lays the call's hatch in that material");
 
 
-// The page's first Design (N6): the pad alone refuses Design; moved into the drafting module as the page moves it, with
-// its book and settings, it opens in Design with the sheet's items, and Sketch is a tap away there.
-const keys = (p) => p.chrome().modes.map((m) => `${m.id}:${m.state}${m.on ? '*' : ''}`).join(' ');
+// One program (V267): Sketch, 2D and 3D on one switch, over the same sheets.
+const keys = (p) => p.chrome().modes.map((m) => `${m.id}${m.on ? '*' : ''}`).join(' ');
 const counts = (p) => JSON.parse(p.book()).sheets.map((s) => s.items.length).join();
-const lone = new Pad(await instantiate(bytes), 5, 0);
-lone.command({ do: 'resize', width: 1200, height: 800 });
-lone.command({ do: 'load', book: strokes });
-check(keys(lone) === 'sketch:ready* design:load art:load', `the pad alone: ${keys(lone)}`);
-check(/not ready/.test(refusal(() => lone.command({ do: 'mode', mode: 'design' }))), 'the pad alone refuses Design');
-const before = counts(lone);
-const carried = lone.book();
-const settings = { ...lone.chrome().prefs, mode: 'design' };
-lone.swap(await instantiate(dBytes, new Modules(analysis.serve)), 5, 0);
-lone.command({ do: 'resize', width: 1200, height: 800 });
-lone.command({ do: 'load', book: carried });
-lone.command({ do: 'prefs', prefs: settings });
-check(keys(lone) === 'sketch:ready design:ready* art:ready', `moved into the drafting module: ${keys(lone)}`);
-check(counts(lone) === before && before !== '0', `the sheet's items carry over: ${counts(lone)} of ${before}`);
-lone.command({ do: 'mode', mode: 'sketch' });
-check(lone.chrome().groups.some((g) => g.id === 'draw'), 'Sketch is a tap away in the drafting module');
 const ludwig = await drafting(6, analysis);
 ludwig.command({ do: 'program', program: 'ludwig' });
-check(keys(ludwig) === 'design:ready* 3d:ready' && ludwig.chrome().launch?.id === 'pad',
-  `Ludwig: a switch of 2D and 3D, the launch key opens the pad: ${keys(ludwig)}`);
+ludwig.command({ do: 'load', book: strokes });
+check(keys(ludwig) === 'sketch design* 3d', `Ludwig: a switch of three: ${keys(ludwig)}`);
+const before = counts(ludwig);
+ludwig.command({ do: 'mode', mode: 'sketch' });
+check(ludwig.chrome().current === 'pencil' && counts(ludwig) === before && before !== '0', `Sketch has the pencil in hand over the same marks: ${ludwig.chrome().current}, ${counts(ludwig)} of ${before}`);
 
 // N11. Use the sheet controls and pointer for the arched A4, then reopen its saved book before issue.
 const acceptance = await drafting(59, analysis);

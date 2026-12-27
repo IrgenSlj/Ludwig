@@ -50,7 +50,7 @@ const shoot = async (tab, name) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   let got = await until(tab, look, (g) => g.key, 'its key is there');
   check(!got.shown && got.key.bottom <= got.line.top && Math.abs(got.key.right - got.line.right) < 1, 'closed at first, its key over the line\'s');
@@ -122,7 +122,7 @@ try {
   const other = await browser.tab();
   await other.size(1200, 800);
   // Another name for this computer: a page of its own, where no tab was chosen yet.
-  await other.open(`${url('ludwig').replace('127.0.0.1', 'localhost')}#${TOKEN}`);
+  await other.open(`${url().replace('127.0.0.1', 'localhost')}#${TOKEN}`);
   await ready(other);
   const next = () => asked.filter((n) => n === 'page/next').length;
   const patient = async (n) => { for (let i = 0; i < 100 && next() < n; i++) await wait(20); };
@@ -245,7 +245,7 @@ try {
   book = saved;
   const again = await browser.tab();
   await again.size(1200, 800);
-  await again.open(`${url('ludwig').replace('127.0.0.1', 'localhost')}#${TOKEN}`);
+  await again.open(`${url().replace('127.0.0.1', 'localhost')}#${TOKEN}`);
   await ready(again);
   s = await until(again, shows, (s) => s.tabs.length === 2, 'opened again, it has its talks');
   check(s.tabs.sort().join() === 'The stairs, wider,Walls' && s.said > 0, `as they were: ${JSON.stringify(s)}`);

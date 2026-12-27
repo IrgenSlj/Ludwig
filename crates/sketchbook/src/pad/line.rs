@@ -26,20 +26,20 @@ const OFFERS: usize = 6;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LineKept {
     pub open: bool,
-    /// Whether Sketch and Art have it too: they are drawn in by hand, on small screens.
-    pub everywhere: bool,
+    /// Whether it is open in Sketch, which is drawn in by hand, often on a small screen: that is asked for there.
+    pub sketch: bool,
 }
 
 impl ToJson for LineKept {
     fn write(&self, out: &mut Out) {
-        out.obj().field("open", &self.open).field("everywhere", &self.everywhere);
+        out.obj().field("open", &self.open).field("sketch", &self.sketch);
     }
 }
 
 impl FromJson for LineKept {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Self { open: f.or("open", false)?, everywhere: f.or("everywhere", false)? })
+        Ok(Self { open: f.or("open", false)?, sketch: f.or("sketch", false)? })
     }
 }
 
@@ -220,20 +220,20 @@ impl Named {
 }
 
 impl Pad {
-    /// Whether the mode has the line at all.
-    fn has_line(&self) -> bool {
-        self.line.kept.everywhere || !matches!(self.mode, Mode::Sketch | Mode::Art)
+    /// Whether the mode has it open.
+    fn line_shown(&self) -> bool {
+        if self.mode == Mode::Sketch { self.line.kept.sketch } else { self.line.kept.open }
     }
 
     /// Whether letters go to it now.
     pub(super) fn line_open(&self) -> bool {
-        self.line.kept.open && self.has_line() && !self.presenting
+        self.line_shown() && !self.presenting
     }
 
-    pub(super) fn line_view(&self) -> Option<LineView> {
+    pub(super) fn line_view(&self) -> LineView {
         let turning = self.line.turning && !self.profile().on_drawing();
-        self.has_line().then(|| LineView {
-            open: self.line.kept.open,
+        LineView {
+            open: self.line_shown(),
             // The drawing's tool waits behind 3D.
             command: (self.life.current() != REST && self.has_turn()).then(|| self.current().name),
             asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
@@ -244,7 +244,7 @@ impl Pad {
             wrong: self.line.wrong.clone(),
             ask: self.line.ask,
             with: self.line.with.clone(),
-        })
+        }
     }
 
     /// The letters typed so far; Enter comes as [`Pad::typed`].
@@ -311,10 +311,9 @@ impl Pad {
         matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+', ..])
     }
 
-    pub(super) fn set_line(&mut self, open: Option<bool>, everywhere: Option<bool>) {
+    pub(super) fn set_line(&mut self, open: bool) {
         let kept = &mut self.line.kept;
-        kept.open = open.unwrap_or(kept.open);
-        kept.everywhere = everywhere.unwrap_or(kept.everywhere);
+        *(if self.mode == Mode::Sketch { &mut kept.sketch } else { &mut kept.open }) = open;
         self.changed.chrome = true;
     }
 

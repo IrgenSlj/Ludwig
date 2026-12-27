@@ -43,7 +43,7 @@ const file = (header) => [...Buffer.from(lines(`0 SECTION 2 HEADER ${header}0 EN
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   const [page] = await on(tab, sheets);
 
@@ -154,19 +154,16 @@ try {
   await until(tab, shown, Boolean);
   await on(tab, press, 'Import');
   await until(tab, sheets, (s) => s.length === 2);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   const kept = await until(tab, sheets, (s) => s.length === 2);
   check(kept[1]?.[0] === 'kept', `it is there after the page is loaded again: ${JSON.stringify(kept)}`);
 
-  // The pad opens without the module that can read one, and loads it for the file.
-  await tab.open(url('pad'));
-  await ready(tab);
-  const exact = () => Boolean(window.pad.pad.x.pad_call);
-  const before = await on(tab, exact);
+  // In Sketch too.
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
   await on(tab, drop, 'late.dxf', file('9 $INSUNITS 70 6 '));
   const late = await until(tab, shown, Boolean);
-  check(!before && late?.can && (await on(tab, exact)), `the pad reads one too: ${before} ${JSON.stringify(late)}`);
+  check(late?.can, `Sketch reads one too: ${JSON.stringify(late)}`);
 } finally {
   await close();
 }

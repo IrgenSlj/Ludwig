@@ -31,8 +31,9 @@ try {
   let wrapped = 0;
   for (const height of [900, 700, 620, 560]) {
     await tab.size(1200, height);
-    await tab.open(url('pad'));
+    await tab.open(url());
     await ready(tab);
+    await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
     await on(tab, () => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { idle_s: 0, group_s: 0, plain_s: 0 } } }));
     await on(tab, pick, 'select');
     // In its first frames the page has the mark's key alone, and no values either (one start in 25, 2026-12-24).

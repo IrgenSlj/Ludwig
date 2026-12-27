@@ -18,14 +18,14 @@ const spot = (label) => {
   return r && [r.x + r.width / 2, r.y + r.height / 2];
 };
 const mode = () => {
-  const r = [...document.querySelectorAll('#modes > button')].find((b) => b.textContent === 'Art' && b.checkVisibility())?.getBoundingClientRect();
+  const r = [...document.querySelectorAll('#modes > button')].find((b) => b.textContent === 'Sketch' && b.checkVisibility())?.getBoundingClientRect();
   return r && [r.x + r.width / 2, r.y + r.height / 2];
 };
 
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => {
     window.faults = [];
@@ -33,8 +33,8 @@ try {
   });
   const wake = () => on(tab, () => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { idle_s: 0, group_s: 0, plain_s: 0 } } }));
   await wake();
-  await tab.click(...await until(tab, mode, Boolean, 'Art is on the switch'));
-  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.id === 'collage'), Boolean, 'the papers are in Art');
+  await tab.click(...await until(tab, mode, Boolean, 'Sketch is on the switch'));
+  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.entries.some((e) => e.id === 'cut_paper')), Boolean, 'the papers are in Sketch');
   await on(tab, send, { do: 'pick', tool: 'circle' });
   await tab.click(420, 420);
   await tab.click(560, 420);

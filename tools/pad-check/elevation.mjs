@@ -36,7 +36,7 @@ const shot = async (tab, name) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Ground' });
   // A house of 4 by 3 m, 2.5 m high, and a wall before it, 1 m high.
@@ -110,7 +110,7 @@ try {
 
   const before = await on(tab, lines, 'seen');
   await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   check((await on(tab, lines, 'seen')) === before && before.length > 0, 'elevation: a reload has it');
 } finally {

@@ -3,8 +3,11 @@
 //! the program has not built holds its place and stays hidden, and a group with nothing built hides.
 //!
 //! A row in two modes is one command. Where both programs host it, the mode says whose gesture it takes, as a host
-//! does (`table`): Sketch the pad's hand mark, Design and Art Ludwig's exact one. A row's modes are read from the profiles
+//! does (`table`): Sketch the pad's hand mark, Design Ludwig's exact one. A row's modes are read from the profiles
 //! ([`modes`]), so each fact is written once.
+//!
+//! The rail has one order in every mode (V273): Select, Move and Change are its first three keys, so that a hand finds
+//! them without looking; then what the mode makes, the most used first; and last More, with what is seldom needed.
 //!
 //! A project stage, a studio role and a subscription are never drawing modes. Rank existing commands for
 //! frequent workflows here. The host checks access separately. See docs/COMMANDS.md.
@@ -15,26 +18,23 @@ use crate::table::{ludwig as l, pad as p, shared as s};
 /// A mode a program offers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Mode {
-    /// The pad's hand: the media, the instruments, hatch and notes by hand.
+    /// The hand: the media, exact shapes, the instruments, notes, and what paints, cuts and glows (V272).
     Sketch,
     /// Exact 2D: drawing, modifying and transforming lines, annotating, issuing sheets.
     Design,
-    /// Pictures: the media, exact shapes and guides; what paints, cuts and glows joins as it is built (PLAN, group 8).
-    Art,
     /// The parts as solids, with the whole window and no drawing in sight.
     Solid,
 }
 
 impl Mode {
     /// Every mode, in the order a program lists them.
-    pub const ALL: [Mode; 4] = [Mode::Sketch, Mode::Design, Mode::Art, Mode::Solid];
+    pub const ALL: [Mode; 3] = [Mode::Sketch, Mode::Design, Mode::Solid];
 
     /// The id commands and settings use.
     pub const fn id(self) -> &'static str {
         match self {
             Mode::Sketch => "sketch",
             Mode::Design => "design",
-            Mode::Art => "art",
             Mode::Solid => "3d",
         }
     }
@@ -44,14 +44,13 @@ impl Mode {
         match self {
             Mode::Sketch => "Sketch",
             Mode::Design => "Design",
-            Mode::Art => "Art",
             Mode::Solid => "3D",
         }
     }
 
-    /// The mode with this id.
+    /// The mode with this id. Art was a mode until Sketch took its tools: what was kept in it opens in Sketch.
     pub fn of(id: &str) -> Option<Mode> {
-        Mode::ALL.into_iter().find(|m| m.id() == id)
+        Mode::ALL.into_iter().find(|m| m.id() == id || (id == "art" && *m == Mode::Sketch))
     }
 
     /// Its groups.
@@ -59,7 +58,6 @@ impl Mode {
         match self {
             Mode::Sketch => &SKETCH,
             Mode::Design => &DESIGN,
-            Mode::Art => &ART,
             Mode::Solid => &SOLID,
         }
     }
@@ -79,6 +77,8 @@ pub struct Group {
 pub struct Profile {
     pub mode: Mode,
     pub groups: &'static [&'static Group],
+    /// The group that makes what the mode is for: the mode opens with its last used tool in hand, where it has one.
+    pub draws: Option<&'static Group>,
     /// False while a mode waits for its work: its key does not show.
     pub awake: bool,
     /// The rows of no group that run here, for a mode that shows no drawing: the others act on a drawing, or on the
@@ -107,15 +107,12 @@ impl Profile {
     }
 }
 
-/// A program: the modes it offers, the first opened on a first visit, the words its keys read where they differ from
-/// the mode's name, and the row its launch key runs, bottom left: Ludwig's opens the pad, its sketch supermode, in
-/// front of it (decision "Ludwig is one program"). The launch key is no mode.
+/// A program: the modes it offers, and the words its keys read where they differ from the mode's name.
 #[derive(Debug)]
 pub struct Program {
     pub id: &'static str,
     pub modes: &'static [Mode],
     pub words: &'static [(Mode, &'static str)],
-    pub launches: Option<&'static C>,
 }
 
 impl Program {
@@ -130,15 +127,10 @@ impl Program {
     }
 }
 
-pub static PAD: Program =
-    Program { id: "pad", modes: &[Mode::Sketch, Mode::Design, Mode::Art], words: &[], launches: None };
+pub static PAD: Program = Program { id: "pad", modes: &[Mode::Sketch, Mode::Design], words: &[] };
 /// Ludwig's Design reads 2D, beside its 3D.
-pub static LUDWIG: Program = Program {
-    id: "ludwig",
-    modes: &[Mode::Design, Mode::Solid],
-    words: &[(Mode::Design, "2D")],
-    launches: Some(&l::PAD),
-};
+pub static LUDWIG: Program =
+    Program { id: "ludwig", modes: &[Mode::Sketch, Mode::Design, Mode::Solid], words: &[(Mode::Design, "2D")] };
 pub static PROGRAMS: [&Program; 2] = [&PAD, &LUDWIG];
 
 /// First in every mode that shows a drawing: select, the hand, match properties, and the group of what is selected.
@@ -148,20 +140,45 @@ pub static SELECT: Group = Group {
     rows: &[&s::SELECT, &l::CHOOSE, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP, &s::TO_FRONT, &s::TO_BACK],
 };
 
-/// The media, in the hand's modes.
+/// Second in every mode that shows a drawing: what is chosen stands elsewhere, or once more.
+static TRANSFORM: Group = Group {
+    id: "transform",
+    name: "Move",
+    rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ALIGN, &l::ARRAY],
+};
+
 static MEDIA: Group = Group {
     id: "draw",
     name: "Draw",
-    rows: &[&p::FREE, &p::PENCIL, &p::PEN, &p::INK, &p::BRUSH, &p::MARKER, &p::WATERCOLOUR],
+    rows: &[&p::PENCIL, &p::FREE, &p::PEN, &p::INK, &p::BRUSH, &p::MARKER, &p::WATERCOLOUR],
 };
 
-static ERASE: Group = Group { id: "erase", name: "Erase", rows: &[&p::ERASER] };
+/// Exact on a sketch too: a host that draws exactly brings them, also the ones the hand has a way of its own for.
+pub static SHAPES: Group = Group {
+    id: "shapes",
+    name: "Shapes",
+    rows: &[
+        &s::LINE,
+        &l::POLYLINE,
+        &l::RECTANGLE,
+        &l::POLYGON,
+        &l::CIRCLE,
+        &l::ARC,
+        &l::ELLIPSE,
+        &l::SMOOTH_CURVE,
+        &l::CONSTRUCTION_LINE,
+    ],
+};
 
+/// Pencils and exact shapes on one sheet: a picture has both (V134, V272).
 pub static SKETCH: Profile = Profile {
     mode: Mode::Sketch,
     groups: &[
         &SELECT,
+        &TRANSFORM,
+        &Group { id: "rub", name: "Change", rows: &[&p::ERASER, &l::TRIM, &l::EXTEND, &l::OFFSET, &l::JOIN] },
         &MEDIA,
+        &SHAPES,
         &Group {
             id: "instruments",
             name: "Instruments",
@@ -177,12 +194,18 @@ pub static SKETCH: Profile = Profile {
                 &p::COCKTAIL,
             ],
         },
-        &ERASE,
-        &Group { id: "hatch", name: "Hatch", rows: &[&s::HATCH] },
-        &Group { id: "notes", name: "Notes", rows: &[&s::TEXT, &p::STICKY, &p::TAPE] },
-        &Group { id: "dimension", name: "Dimension", rows: &[&s::DIMENSION] },
-        &Group { id: "paper", name: "Paper", rows: &[&s::EDIT_PAPER] },
+        &Group {
+            id: "notes",
+            name: "Notes",
+            rows: &[&s::TEXT, &p::STICKY, &l::TYPEWRITER, &s::DIMENSION, &s::HATCH, &p::TAPE],
+        },
+        &Group {
+            id: "craft",
+            name: "More",
+            rows: &[&l::CUT_PAPER, &l::SCISSORS, &l::SCREEN_PRINT, &l::LASER, &l::NEON, &l::LEDS, &s::EDIT_PAPER],
+        },
     ],
+    draws: Some(&MEDIA),
     awake: true,
     alone: None,
 };
@@ -204,30 +227,31 @@ static SOLIDS: &[&C] = &[
     &l::GRID,
 ];
 
-/// Snap's toggles join as a group when they are rows; SVG and PDF join Issue at N9 and N10.
+static LINES: Group = Group {
+    id: "lines",
+    name: "Draw",
+    rows: &[
+        &s::LINE,
+        &l::POLYLINE,
+        &l::RECTANGLE,
+        &l::POLYGON,
+        &l::CIRCLE,
+        &l::ARC,
+        &l::ELLIPSE,
+        &l::SPIRAL,
+        &l::SMOOTH_CURVE,
+        &l::CONSTRUCTION_LINE,
+    ],
+};
+
 pub static DESIGN: Profile = Profile {
     mode: Mode::Design,
     groups: &[
         &SELECT,
-        &Group {
-            id: "lines",
-            name: "Draw",
-            rows: &[
-                &s::LINE,
-                &l::POLYLINE,
-                &l::RECTANGLE,
-                &l::POLYGON,
-                &l::CIRCLE,
-                &l::ARC,
-                &l::ELLIPSE,
-                &l::SPIRAL,
-                &l::SMOOTH_CURVE,
-                &l::CONSTRUCTION_LINE,
-            ],
-        },
+        &TRANSFORM,
         &Group {
             id: "modify",
-            name: "Modify",
+            name: "Change",
             rows: &[
                 &l::TRIM,
                 &l::EXTEND,
@@ -242,85 +266,57 @@ pub static DESIGN: Profile = Profile {
                 &l::STRETCH,
             ],
         },
-        &Group {
-            id: "transform",
-            name: "Transform",
-            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ALIGN, &l::ARRAY],
-        },
-        &Group {
-            id: "blocks",
-            name: "Blocks",
-            rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::NAMED_VALUE, &l::TAKE_APART, &l::RESTORE],
-        },
+        &LINES,
         &Group {
             id: "annotate",
             name: "Annotate",
-            rows: &[&s::DIMENSION, &l::LEVEL_MARK, &l::LEADER, &s::TEXT, &s::HATCH, &l::BOUNDARY],
+            rows: &[&s::DIMENSION, &l::LEVEL_MARK, &l::LEADER, &s::TEXT, &s::HATCH, &l::BOUNDARY, &l::AREA],
         },
-        &Group { id: "area", name: "Area", rows: &[&l::AREA] },
         // Made from an outline that is picked on the drawing; a program without 3D does not show it.
         &Group { id: "solids", name: "Solids", rows: SOLIDS },
         &Group {
-            id: "issue",
-            name: "Issue",
-            rows: &[&s::EDIT_PAPER, &l::PLACE_VIEW, &l::PART_LIST, &l::FLOOR_PLAN, &l::SECTION, &l::ELEVATION],
+            id: "more",
+            name: "More",
+            rows: &[
+                &l::PLACE_BLOCK,
+                &l::MAKE_BLOCK,
+                &l::NAMED_VALUE,
+                &l::TAKE_APART,
+                &l::RESTORE,
+                &s::EDIT_PAPER,
+                &l::PLACE_VIEW,
+                &l::PART_LIST,
+                &l::FLOOR_PLAN,
+                &l::SECTION,
+                &l::ELEVATION,
+            ],
         },
     ],
+    draws: Some(&LINES),
     awake: true,
     alone: None,
 };
 
-/// The media on one side, exact shapes on the other: a picture has both (V134). Its layers and prints are the drawing's.
-pub static ART: Profile = Profile {
-    mode: Mode::Art,
-    groups: &[
-        &SELECT,
-        &MEDIA,
-        &Group {
-            id: "shapes",
-            name: "Shapes",
-            rows: &[
-                &s::LINE,
-                &l::POLYLINE,
-                &l::RECTANGLE,
-                &l::POLYGON,
-                &l::CIRCLE,
-                &l::ARC,
-                &l::ELLIPSE,
-                &l::SMOOTH_CURVE,
-            ],
-        },
-        &Group {
-            id: "collage",
-            name: "Cut and print",
-            rows: &[&l::CUT_PAPER, &l::SCISSORS, &l::LASER, &l::SCREEN_PRINT],
-        },
-        &Group { id: "light", name: "Light", rows: &[&l::NEON, &l::LEDS] },
-        &Group { id: "type", name: "Type", rows: &[&l::TYPEWRITER] },
-        &Group {
-            id: "guides",
-            name: "Guides",
-            rows: &[&l::CONSTRUCTION_LINE, &p::RULE, &p::SQUARE45, &p::SQUARE60, &p::TEMPLATE, &p::COMPASS],
-        },
-        &ERASE,
-    ],
-    awake: true,
-    alone: None,
-};
+/// First in a mode without a drawing. A press picks a part there with any tool; the key puts down what runs, so that one does.
+/// What is selected on the drawing waits behind it.
+pub static PICK: Group = Group { id: "pick", name: "Select", rows: &[&s::SELECT, &l::CHOOSE] };
 
 /// The whole window is the solids' (decision "2D and 3D each have the whole window"), so its keys work without a drawing.
 pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
-        &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
+        &PICK,
         // Their places are taken in the view itself.
-        &Group { id: "stand", name: "Place", rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::BAR] },
+        &Group { id: "stand", name: "Move", rows: &[&l::MOVE, &l::COPY, &l::ROTATE] },
         &Group {
             id: "shape",
-            name: "Shape",
+            name: "Change",
             rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SHELL, &l::RIM, &l::DELETE_SOLID],
         },
+        &Group { id: "make", name: "Solids", rows: &[&l::BAR] },
+        &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
     ],
+    draws: None,
     awake: true,
     alone: Some(&[
         &s::UNDO,
@@ -350,7 +346,6 @@ pub static SOLID: Profile = Profile {
         &l::PUT_ON_LAYER,
         &l::SHOW_LAYERS,
         &l::PROPERTIES,
-        &l::CHOOSE,
     ]),
 };
 

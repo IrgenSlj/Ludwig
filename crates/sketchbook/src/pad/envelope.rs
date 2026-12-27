@@ -203,7 +203,7 @@ impl FromJson for Command {
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },
             Verb::Typed => Command::Typed { text: f.req("text")? },
             Verb::Typing => Command::Typing { text: f.req("text")? },
-            Verb::Line => Command::Line { open: f.opt("open")?, everywhere: f.opt("everywhere")? },
+            Verb::Line => Command::Line { open: f.req("open")? },
             Verb::Finish => Command::Finish,
             Verb::Cancel => Command::Cancel,
             Verb::Shift => Command::Shift { on: f.req("on")? },

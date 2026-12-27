@@ -21,7 +21,7 @@ const field = () => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => {
     window.faults = [];
@@ -29,16 +29,16 @@ try {
     window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { idle_s: 0, group_s: 0, plain_s: 0 } } });
   });
   await wait(60);
-  await tab.click(...await on(tab, spot, 'Art'));
-  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.id === 'type'), Boolean, 'the typewriter is in Art');
+  await tab.click(...await on(tab, spot, 'Sketch'));
+  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.entries.some((e) => e.id === 'typewriter')), Boolean, 'the typewriter is in Sketch');
   await on(tab, send, { do: 'pick', tool: 'typewriter' });
   await until(tab, () => document.querySelector('#hint span').textContent, (t) => t.startsWith('Click where the line starts'), 'what to do');
   await tab.click(200, 300);
   const open = await until(tab, field, (f) => f.on, 'the field is open');
   check(!await on(tab, () => document.getElementById('hint').checkVisibility()), 'the hint is off the words');
   check(open?.clear, 'the letters are the pad\'s, not the field\'s');
-  // Ten to the inch on paper, as wide on the screen as the sheet's own millimetres.
-  const inch = await on(tab, () => 25.4 * window.pad.pad.chrome().px_per_unit);
+  // Ten to the inch, on a model as on paper of the size it is seen at.
+  const inch = 96;
   check(Math.abs(open.cell - inch / 10) < 0.05, `the cursor steps a cell: ${open.cell} of ${inch / 10} px`);
   await tab.type('Dear all,');
   await until(tab, () => window.pad.pad.chrome().status.editing?.text, (t) => t === 'Dear all,', 'typed');

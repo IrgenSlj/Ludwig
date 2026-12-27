@@ -13,13 +13,11 @@ use ludwig_ops::{CommandSpec, Family};
 pub enum ModeState {
     /// Takes the mode at once.
     Ready,
-    /// The page loads the host's module first (Ludwig's 2D tools), then takes the mode.
-    Load,
-    /// Waits for its work: not shown.
+    /// Waits for its work, or for tools this build has none of: not shown.
     Asleep,
 }
 
-names!(ModeState { Ready: "ready", Load: "load", Asleep: "asleep" });
+names!(ModeState { Ready: "ready", Asleep: "asleep" });
 
 /// A mode on the switch: its id, its word, whether the pad is in it.
 #[derive(Clone, Debug, PartialEq)]
@@ -154,7 +152,7 @@ impl Pad {
             let mode = own.mode().filter(|m| self.program.modes.contains(m))?;
             let built = |id: &String| self.catalogue.entries().iter().any(|e| e.cmd.id == *id);
             let whole = self.catalogue.hosted() || own.rows.iter().all(built);
-            let state = if whole { self.state(mode) } else { ModeState::Load };
+            let state = if whole { self.state(mode) } else { ModeState::Asleep };
             let (id, name) = (format!("{OWN}{}", own.name), own.name.clone());
             Some(OwnView { id, name, from: mode.id(), on: self.own_at == Some(i), state })
         };
@@ -242,13 +240,8 @@ impl Pad {
     }
 
     pub(super) fn state(&self, mode: Mode) -> ModeState {
-        if !mode.profile().awake {
-            ModeState::Asleep
-        } else if mode != Mode::Sketch && !self.catalogue.hosted() {
-            ModeState::Load
-        } else {
-            ModeState::Ready
-        }
+        let tools = mode == Mode::Sketch || self.catalogue.hosted();
+        if mode.profile().awake && tools { ModeState::Ready } else { ModeState::Asleep }
     }
 
     /// The mode switch: the program's modes that do something, none while fewer than two do. A key that does
@@ -266,9 +259,9 @@ impl Pad {
         if modes.len() < 2 { Vec::new() } else { modes }
     }
 
-    /// Takes a mode the program offers, if it is ready. The tool in hand stays where the mode lists it, or its id;
-    /// else the mode's drawing key, the first it shows after Select, gives its last used tool. A mode without a drawing
-    /// leaves the tool and what it holds as they are, for the way back.
+    /// Takes a mode the program offers, if it is ready. It opens with the tool it was left with; at first the group that
+    /// draws gives its last used one, or in a mode of one's own that has none of it the first key that does. A mode without a
+    /// drawing leaves the tool and what it holds as they are, for the way back.
     pub(super) fn set_mode(&mut self, id: &str) -> Result<(), PadError> {
         let own = id.strip_prefix(OWN).and_then(|name| self.own_modes.iter().position(|o| o.name == name));
         let mode = own
@@ -282,14 +275,18 @@ impl Pad {
             return Ok(());
         }
         self.layer_ends();
+        if self.profile().on_drawing() {
+            self.left[self.mode as usize] = Some(self.entry);
+        }
         (self.mode, self.own_at) = (mode, own);
         self.changed.chrome = true;
         if !self.profile().on_drawing() {
             return Ok(());
         }
-        let held = self.entry.id;
-        let same = self.catalogue.of(mode).find(|&e| e.id == held && self.group_of(e).is_some());
-        let next = same.or_else(|| self.rail().find(|g| g.id != modes::SELECT.id).and_then(|g| self.last_in(g)));
+        let left = self.left[mode as usize].filter(|e| self.group_of(e).is_some());
+        let draws = || self.rail().find(|g| self.profile().draws.is_some_and(|d| d.id == g.id));
+        let any = || self.rail().find(|g| g.id != modes::SELECT.id);
+        let next = left.or_else(|| draws().or_else(any).and_then(|g| self.last_in(g)));
         if let Some(e) = next
             && !std::ptr::eq(e, self.entry)
         {

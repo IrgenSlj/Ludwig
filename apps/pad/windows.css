@@ -50,18 +50,10 @@ body.presenting #play{display:none}
 /* The file key: a size up from a group's, the mark filling most of it. */
 .key.mark{width:var(--key-mark);height:var(--key-mark)}
 .key.mark svg{width:80%;height:80%}
-/* The close key a host gives the pad, and Ludwig's launch key: the very bottom, under the foot; the foot and the rail
-   end above it. */
-:is(#close,#launch){position:fixed;left:calc(12px + (var(--key-mark) - var(--key-small))/2);bottom:12px;z-index:2}
-/* The pad in front of Ludwig: a frame over the whole window, kept, hidden, while Ludwig is in front. */
-#front{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:50;visibility:hidden}
-#front.on{visibility:visible}
-body.hosted #foot{bottom:calc(12px + var(--key-small) + var(--key-gap))}
-body.hosted #rail{bottom:calc(12px + (5 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)))}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
 :is(#line-key,#ai-key,#props-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
-body.has-line #ai-key{--n:1}
-#props-key{--n:var(--under)}
+#ai-key{--n:1}
+#props-key{--n:2}
 .panel.framed{gap:0;padding:0;overflow:hidden;max-width:none;max-height:none;transition:bottom var(--slide),width var(--slide),height var(--slide)}
 .framed.dragged{transition:none}
 .framed.kept{box-shadow:0 0 0 1px var(--key-line),inset 0 0 0 1px var(--key-line),inset 0 0 0 calc(1px + var(--key-rim)) #fff}
@@ -135,10 +127,8 @@ body.has-line #ai-key{--n:1}
   #sift .step+.step::before{height:23px}
   #sift .away{width:34px;height:34px}
   #sift .value{height:44px}
-  body.has-window :is(#close,#launch){bottom:calc(2*var(--window-edge) + var(--window-row))}
-  body.hosted.has-window #foot{bottom:calc(2*var(--window-edge) + var(--window-row) + var(--key-small) + var(--key-gap))!important}
   body.has-window #foot{bottom:calc(2*var(--window-edge) + var(--window-row))}
-  body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + (4 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)))}
+  body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + 6*(var(--key-small) + var(--key-gap)))}
 }
 /* The AI window (agent.js): what answers in its head, when it asks, then the talk, which alone scrolls. */
 #agent .name{min-height:22px;max-width:100%;padding:0 6px;margin-left:-6px;font-size:12px;color:var(--win-quiet)}

@@ -100,7 +100,7 @@ fn the_text_key_types_the_label_the_call_makes() {
 
     // The hand's text in Sketch stays in the hand's font.
     hand.cmd(r#"{"do":"mode","mode":"sketch"}"#);
-    assert_eq!(hand.pad.chrome().tool, "text");
+    hand.cmd(r#"{"do":"pick","tool":"text"}"#);
     hand.pick(p(-90.0, 90.0));
     hand.cmd(r#"{"do":"text","text":"oak?","width":2}"#);
     hand.cmd(r#"{"do":"finish"}"#);
@@ -220,10 +220,25 @@ fn what_cannot_be_lettered_is_refused_by_call_and_kept_and_said_by_hand() {
     assert_eq!(page.left_out, [kept[0].meta.id.clone()].map(ludwig_book::model::ItemId));
 }
 
+/// A model has no paper of its own: there the letters are as large as on paper of the size it is seen at.
+#[test]
+fn a_typewriter_strikes_ten_to_the_inch_over_a_model_too() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"typewriter"}"#);
+    let c = r.pad.chrome();
+    let (x, y) = (r.pad.view()[4], r.pad.view()[5]);
+    r.pick(p((300.0 - x) / r.pad.view()[0], (300.0 - y) / r.pad.view()[3]));
+    let editing = r.pad.chrome().status.editing.expect("open for typing");
+    let cell = editing.em * editing.cell.unwrap() * r.pad.view()[0];
+    assert!((cell - 9.6).abs() < 1e-6, "an inch is 96 px: {cell} at {:?}", c.scale);
+}
+
 #[test]
 fn a_typewriter_strikes_as_it_is_typed_and_its_letters_have_one_size_on_paper() {
     let mut r = rig();
-    r.cmd(r#"{"do":"mode","mode":"art"}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
     r.cmd(r#"{"do":"pick","tool":"typewriter"}"#);
     r.pick(p(40.0, -60.0));
     r.cmd(r#"{"do":"text","text":"Dear Sir","width":2}"#);

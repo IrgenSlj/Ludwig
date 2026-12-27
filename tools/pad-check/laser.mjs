@@ -16,7 +16,7 @@ const spot = (label) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => {
     window.faults = [];
@@ -24,8 +24,8 @@ try {
     window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { idle_s: 0, group_s: 0, plain_s: 0 } } });
   });
   await wait(60);
-  await tab.click(...await on(tab, spot, 'Art'));
-  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.entries.some((e) => e.id === 'laser')), Boolean, 'the laser is in Art');
+  await tab.click(...await on(tab, spot, 'Sketch'));
+  await until(tab, () => window.pad.pad.chrome().groups.some((g) => g.entries.some((e) => e.id === 'laser')), Boolean, 'the laser is in Sketch');
   if (process.env.DARK) await on(tab, () => window.pad.send({ do: 'look', sheet: window.pad.pad.chrome().sheets[0].id, paper: 'blueprint' }));
   await on(tab, send, { do: 'pick', tool: 'circle' });
   await tab.click(450, 300), await tab.click(580, 300);

@@ -297,11 +297,11 @@ fn groups_remember_the_last_used_entry() {
     assert_eq!(chrome.tool, "marker");
     let draw = chrome.groups.iter().find(|g| g.name == "Draw").unwrap();
     assert_eq!(draw.last, "marker");
-    assert_eq!(draw.entries.first().unwrap().id, "free", "positions never change with use");
-    // The eraser's ways are a group of their own.
+    assert_eq!(draw.entries.first().unwrap().id, "pencil", "positions never change with use");
+    // The eraser's ways are under Change.
     r.cmd(r#"{"do":"pick","tool":"window_eraser"}"#);
     r.cmd(r#"{"do":"pick","tool":"draw"}"#);
-    r.cmd(r#"{"do":"pick","tool":"erase"}"#);
+    r.cmd(r#"{"do":"pick","tool":"rub"}"#);
     assert_eq!(r.pad.chrome().tool, "window_eraser");
     assert!(r.pad.command(Command::Pick { tool: "laser".into() }).is_err());
 }

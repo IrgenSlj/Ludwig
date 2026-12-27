@@ -115,11 +115,9 @@ pub static COMBINE: C = op("combine", "Combine", F::Sketch, T::Draw, "CB")
     .keys(&[Key::canvas_shift("j")])
     .words("boolean merge union subtract intersect area shape");
 /// A piece out of a drawer of papers, cut or torn to a closed line.
-pub static CUT_PAPER: C =
-    draw("cut_paper", "Cut paper", "PAP").keys(&[Key::canvas_shift("k")]).words("collage card sheet tear");
+pub static CUT_PAPER: C = draw("cut_paper", "Cut paper", "PAP").words("collage card sheet tear");
 /// Parts the paper under a line, or cuts a window out of it.
-pub static SCISSORS: C =
-    op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").keys(&[Key::canvas("k")]).words("collage snip tear");
+pub static SCISSORS: C = op("scissors", "Scissors", F::Sketch, T::Draw, "SCI").words("collage snip tear");
 /// Ink through a screen: a closed shape is the stencil, and the squeegee is pulled across it.
 pub static SCREEN_PRINT: C = draw("screen_print", "Screen print", "SCP").words("silkscreen poster dots tone fill");
 /// A laser's three jobs on a line, a label or an area: cut, score, engrave.
@@ -131,7 +129,7 @@ pub static LEDS: C = draw("leds", "LEDs", "LED").words("light lamp strip glow");
 /// A label on a typewriter's type: a cell to each letter, struck unevenly.
 pub static TYPEWRITER: C = C {
     family: F::Note,
-    ..draw("typewriter", "Typewriter", "TYP").words("text note type write label").keys(&[Key::canvas("t")])
+    ..draw("typewriter", "Typewriter", "TYP").words("text note type write label").keys(&[Key::canvas_shift("w")])
 };
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG")
@@ -338,8 +336,6 @@ pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::S
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
 pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT");
-/// Opens Ludwig Pad over the current view, to trace on it (P3, P4).
-pub static PAD: C = C::new("pad", "Sketch pad", F::Document, T::File, L::Instant).alias("PAD");
 
 pub static ROWS: &[&C] = &[
     &PREVIOUS,
@@ -442,5 +438,4 @@ pub static ROWS: &[&C] = &[
     &CHECK,
     &COMPARE,
     &OPTION,
-    &PAD,
 ];

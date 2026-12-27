@@ -28,9 +28,29 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Review.** Compare an offline and hosted run against the same pinned revision. If a large job requires
   different scheduling or storage, change the host and repeat the parity and isolation tests.
 
+## Sketch, 2D and 3D are modes of one program (V267–V276, 2026-12-27)
+
+- **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`, merged or dropped after their test. It
+  takes the place of the decision below.
+- **Decision:**
+  - The pad is no program in front of Ludwig any more: Sketch is a mode, Art is in it, and all work on one project.
+  - Three modes, Sketch, 2D and 3D. A mode is a way of working: which keys are there and which list shows first. It never
+    decides what may be done to a drawing.
+  - Every mode begins with Select, Move and Change, then its own groups, then More. The corners are the same everywhere:
+    left zoom, layers, undo and redo, right the command line, AI and properties, counted from the edge up. A corner key with
+    nothing to do is grey; a key of the rail that does nothing in a mode still does not show.
+  - A shared command has one letter in all modes; only `D` differs (default colours in Sketch, dimension in 2D).
+  - Each mode remembers the tool it was left with.
+- **Why:** the owner's direction. Two programs meant two documents, two sets of keys and a copy of the drawing to trace on.
+  The sketch pad's marks and Ludwig's lines are kept in the same book already, so one document needs no new format.
+- **Rejected:** the pad in a frame (the decision below); a key order per mode (the same command moved); one tool in hand for
+  all modes (2D's line came along into Sketch).
+- **Would reverse it:** Sketch becoming slower to open or to draw in than the pad was.
+- **Tests:** `crates/ops/tests/ops/modes.rs`; `tools/pad-check/modes.mjs`.
+
 ## Ludwig is one program; the pad is its sketch supermode (V39–V46, 2026-12-16)
 
-- **Status:** accepted (owner, 2026-12-16: "Ludwig is one (includes 2D, 3D and the pad)"; "try to avoid double
+- **Status:** replaced on 2026-12-27 by the decision above. Was accepted (owner, 2026-12-16: "Ludwig is one (includes 2D, 3D and the pad)"; "try to avoid double
   code at all costs"). Building as N6b and N6c.
 - **Decision:**
   - Ludwig is one program: 2D, 3D and the pad. The pad is Ludwig's sketch supermode and Ludwig is its own; each has
@@ -49,7 +69,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   - A key that does nothing in a mode does not show; nothing is greyed out. A key shared by modes looks the same in
     each, because icons are keyed by command and entry, never by mode.
 - **Why:** the owner's direction. One page in a frame keeps one code, isolates the two documents without a
-  refactor, matches the host protocol the pad already speaks (`apps/pad/host.js`), and is the standalone pad as it
+  refactor, matches the host protocol the pad already speaks, and is the standalone pad as it
   is. Sharpen pass: `lab/research/plan-review-2026-12-16/sharpen-one-ludwig.md`.
 - **Rejected:** two instances in one document (every id, listener and storage key scoped: a large refactor that
   shows nothing); navigating between pages (not in front, no share); one session holding both documents (breaks the
@@ -311,8 +331,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## The file key heads the rail; a host gives the pad its close key (P5, P2, 2026-12-12)
 
 - **Status:** accepted (owner, 2026-12-12: the mark top left as the "master file button", settings inside it, an
-  X at the very bottom only when the pad is not standalone). Built in `apps/pad/file.js`, `settings.js` and
-  `host.js`.
+  X at the very bottom only when the pad is not standalone). Built in `apps/pad/file.js` and
+  `settings.js`; the close key went with the pad in front (2026-12-27).
 - **Decision:**
   - The rail's first key is the file key: the mark alone in red, form 2, the angles and the cladding (owner, R7:
     "for top logo use 2"), drawn at line 6 so it holds at key size, on a key a size up from a group key (`--m`,

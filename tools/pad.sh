@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds Ludwig Pad's module into apps/pad/pad.wasm, the second module, the pad with Ludwig's 2D drafting tools, into
-# apps/pad/drafting.wasm, and the drafting tools' region work into apps/pad/analysis.wasm, which that page loads after
-# first paint. What writes a sheet as SVG, PDF or DXF goes into apps/pad/files.wasm, loaded after first paint too, and
+# Builds the page's module, the sketchbook with Ludwig's 2D drafting tools, into apps/pad/drafting.wasm, and the drafting
+# tools' region work into apps/pad/analysis.wasm, which the page loads after first paint. apps/pad/pad.wasm is the sketchbook
+# alone: only the checks run it, so that a sketch pad of its own stays possible. What writes a sheet as SVG, PDF or DXF goes into apps/pad/files.wasm, loaded after first paint too, and
 # the solids of 3D into apps/pad/solid.wasm, loaded when 3D is first opened. None is committed. Serve
-# that folder over http to run them (Ludwig 2D: ?program=ludwig).
+# that folder over http to run them.
 set -eu
 cd "$(dirname "$0")/.."
 out=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/wasm

@@ -18,7 +18,7 @@ use ludwig_book::grid::GridId;
 use ludwig_book::model::{ItemId, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
-use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps};
+use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps, modes};
 
 /// What an instant command does on the pad, given the chord that ran it (empty when run by id); `None` where the
 /// client does it.
@@ -300,7 +300,7 @@ impl Pad {
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
     pub(super) fn works(&self) -> bool {
-        self.profile().on_drawing() || self.group_of(self.entry).is_some()
+        self.profile().on_drawing() || self.group_of(self.entry).is_some_and(|g| g.id != modes::PICK.id)
     }
 
     /// Whether the tool in hand is this mode's, or takes the solids chosen in it.

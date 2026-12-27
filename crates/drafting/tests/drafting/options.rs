@@ -150,7 +150,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
 ];
 
 /// Tools of the free hand: the key says it all.
-const PLAIN: [&str; 12] = [
+const PLAIN: [&str; 14] = [
     "free",
     "pan",
     "select",
@@ -163,6 +163,8 @@ const PLAIN: [&str; 12] = [
     "circle_eraser",
     "window_eraser",
     "compass",
+    "circle_hatch",
+    "window_hatch",
 ];
 
 #[test]
@@ -305,13 +307,13 @@ fn a_number_is_set_by_its_field_by_its_name_and_by_its_letters() {
                 }
                 // The name alone asks; an empty answer keeps what there is, a number sets it.
                 typed(&mut r, s.name);
-                assert_eq!(r.pad.chrome().line.unwrap().asks, Some(s.name), "{}", e.id);
+                assert_eq!(r.pad.chrome().line.asks, Some(s.name), "{}", e.id);
                 typed(&mut r, "");
-                assert_eq!((r.pad.chrome().line.unwrap().asks, now(&r)), (None, Some(other)), "{}", e.id);
+                assert_eq!((r.pad.chrome().line.asks, now(&r)), (None, Some(other)), "{}", e.id);
                 typed(&mut r, s.name);
                 let third = if other > 8.0 && other.fract() == 0.0 { other + 2.0 } else { 8.0 };
                 typed(&mut r, &third.to_string());
-                assert_eq!((r.pad.chrome().line.unwrap().asks, now(&r)), (None, Some(third)), "{}", e.id);
+                assert_eq!((r.pad.chrome().line.asks, now(&r)), (None, Some(third)), "{}", e.id);
             }
             r.cmd(r#"{"do":"cycle"}"#);
         }
@@ -442,7 +444,7 @@ fn a_number_goes_where_it_is_asked_for_and_a_scale_is_typed_as_it_is_written() {
 #[test]
 fn what_is_asked_is_let_go_by_escape_and_by_another_command() {
     let mut r = ludwig_with(Mode::Design, "fillet");
-    let asks = |r: &Rig| r.pad.chrome().line.unwrap().asks;
+    let asks = |r: &Rig| r.pad.chrome().line.asks;
     typed(&mut r, "radius");
     assert_eq!(asks(&r), Some("Radius"));
     r.cmd(r#"{"do":"cancel"}"#);

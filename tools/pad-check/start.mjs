@@ -7,7 +7,7 @@ const { url, browser, close } = await served();
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('pad'));
+  await tab.open(url());
   // Every state of the keys from the first on, as the page itself saw them.
   await on(tab, () => {
     window.seen = [];
@@ -55,8 +55,8 @@ try {
   check((await shown()) === ALL, `and stays: ${await shown()}`);
 
   // The right button by a real mouse in Ludwig's Design (B25): it finishes and leaves, and Space starts the command again (V246).
-  // In the pad's Sketch and Art (V149) a second click does; held, it brings the values.
-  await tab.open(url('ludwig'));
+  // In Sketch (V149) a second click does; held, it brings the values.
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => {
     window.pad.send({ do: 'mode', mode: 'design' });
@@ -87,33 +87,23 @@ try {
     const c = window.pad.pad.chrome();
     return `${c.tool} ${c.style.pen.colour} ${c.style.pen.size} ${c.values_at ? 'values' : 'none'}`;
   };
-  // The pad has these two, Ludwig has not; Art brings its module with it.
-  await tab.open(url('pad'));
-  await ready(tab);
-  for (const [mode, tool] of [['Sketch', 'line'], ['Art', 'polyline']]) {
-    // On a busy computer the switch is drawn a moment after the page is ready, and once more: it is found and pressed in one go.
-    const offered = (mode) => {
-      const keys = [...document.querySelectorAll('#modes button')];
-      keys.find((b) => b.textContent === mode)?.click();
-      return keys.map((b) => b.textContent);
-    };
-    await until(tab, offered, (all) => all.includes(mode), `the switch offers ${mode}`, mode);
-    await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).name, (s) => s === mode, `the pad is in ${mode}`);
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
+  for (const tool of ['pen', 'polyline']) {
     const took = await on(tab, (tool) => [
       window.pad.send({ do: 'pick', tool }),
       window.pad.send({ do: 'style', colour: '#2050c0', size: 'bold' }),
     ].join(), tool);
-    check(took === 'true,true', `${mode} takes the tool and its looks: ${took}`);
+    check(took === 'true,true', `Sketch takes the tool and its looks: ${took}`);
     const had = await on(tab, look);
-    check(had.startsWith(`${tool} `) && had.endsWith(' none'), `${mode} begins with its tool: ${had}`);
+    check(had.startsWith(`${tool} `) && had.endsWith(' none'), `Sketch begins with its tool: ${had}`);
     await right();
-    await until(tab, look, (s) => s.startsWith('select ') && s.endsWith(' none'), `${mode}: a right click puts the tool down`);
+    await until(tab, look, (s) => s.startsWith('select ') && s.endsWith(' none'), `${tool}: a right click puts the tool down`);
     await right();
-    await until(tab, look, (s) => s === had, `${mode}: the next starts it again with its colour and width`);
+    await until(tab, look, (s) => s === had, `${tool}: the next starts it again with its colour and width`);
     await right(700);
-    await until(tab, look, (s) => s === had.replace(/none$/, 'values'), `${mode}: held, it brings the values`);
+    await until(tab, look, (s) => s === had.replace(/none$/, 'values'), `${tool}: held, it brings the values`);
     await right();
-    await until(tab, look, (s) => s === had, `${mode}: the next click sends them home`);
+    await until(tab, look, (s) => s === had, `${tool}: the next click sends them home`);
   }
 } finally {
   await close();

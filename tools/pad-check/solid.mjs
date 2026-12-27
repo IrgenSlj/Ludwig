@@ -79,7 +79,7 @@ try {
   const tab = await browser.tab();
   await tab.still();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Frame' });
   await on(tab, rectangle, [[0, 0], [1200, 1450]]);
@@ -94,7 +94,7 @@ try {
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
-  const stray = shown.filter((n) => !/^(File|Undo|Redo|2D|3D|solid|launch|line-key|ai-key|grid-key|layers-key|Top|Front|Side|Perspective|Place: |Shape: )/.test(n));
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|Zoom|Sketch|2D|3D|solid|line-key|ai-key|props-key|grid-key|layers-key|Top|Front|Side|Perspective|Select: Select|Move: |Change: |Solids: )/.test(n));
   check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
   await go(tab, 'design');
   check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');
@@ -232,7 +232,7 @@ try {
 
   // What was made is kept, and the mode with it.
   await wait(600);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   const back = await says(tab, /0\.052524/);
   check(/0\.052524/.test(back), `3D: a reload opens 3D with its solid: ${back}`);
@@ -253,7 +253,7 @@ try {
   // A program asks for a place in the solids before 3D was ever opened: the first answer says wait, and the module comes for it.
   const early = await browser.tab();
   await early.still();
-  await early.open(url('ludwig'));
+  await early.open(url());
   await ready(early);
   const asks = () => {
     try {
@@ -270,7 +270,7 @@ try {
   // A browser that cannot paint 3D says so, and the drawing goes on in 2D.
   const plain = await browser.tab();
   await plain.still();
-  await plain.open(url('ludwig'));
+  await plain.open(url());
   await ready(plain);
   await on(plain, () => {
     window.faults = [];

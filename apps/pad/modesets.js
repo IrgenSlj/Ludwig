@@ -5,9 +5,9 @@ import { h, esc } from './dom.js';
 import { Popup, actions, field, note } from './popup.js';
 
 export class ModeSets {
-  /** `take(mode)` goes to a mode the pad sent; `exact()` brings the module with the exact tools, where it is not there yet. */
-  constructor(pad, send, take, exact) {
-    Object.assign(this, { pad, send, take, exact });
+  /** `take(mode)` goes to a mode the pad sent. */
+  constructor(pad, send, take) {
+    Object.assign(this, { pad, send, take });
     this.popup = new Popup('mode-sets', 'Modes');
     const close = this.popup.close.bind(this.popup);
     this.popup.close = () => close() && (send({ do: 'own_modes', offer: false }), true);
@@ -19,8 +19,7 @@ export class ModeSets {
   }
 
   /** Opens under the switch, which stays in sight as names change. */
-  async show(el) {
-    await this.exact();
+  show(el) {
     // The tools first, so that the panel opens at its full size.
     this.send({ do: 'own_modes', offer: true });
     this.popup.show(el, () => 'Modes', () => this.rows());

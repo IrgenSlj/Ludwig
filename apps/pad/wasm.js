@@ -188,14 +188,6 @@ export class Pad {
 
   /** `seed` keeps item ids distinct between devices; `epoch` is the wall clock in ms. */
   constructor(exports, seed, epoch) {
-    this.swap(exports, seed, epoch);
-  }
-
-  /**
-   * Moves the pad into another module, a fresh session there: the page's first Design loads the drafting module and
-   * hands it the book and the settings. Everything holding this pad goes on calling the new module.
-   */
-  swap(exports, seed, epoch) {
     this.x = watched(exports, (e) => {
       this.over = true;
       this.stopped?.(e);

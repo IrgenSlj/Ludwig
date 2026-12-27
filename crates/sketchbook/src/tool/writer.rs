@@ -112,8 +112,7 @@ impl Writer {
     /// Opens a new note whose first line starts at `p`.
     fn open_new(&mut self, p: Point2, cx: &Cx) {
         let sticky = (self.writes == Writes::Sticky).then_some(cx.style.sticky);
-        let paper = cx.active().and_then(|s| s.head.anchor.paper_per_unit());
-        let em = match (self.writes, paper) {
+        let em = match (self.writes, cx.paper()) {
             (Writes::Typed, Some(k)) => typed::em(cx.style.pen.size) / k,
             _ => cx.em(),
         };

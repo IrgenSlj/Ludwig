@@ -2,7 +2,7 @@
 /* The rail: the file key, the tools and what the tool draws with; on a short window they wrap into a second column.
    The foot under it is one block that never wraps: undo, redo, the layers and the zoom, and the close key under
    them when a host opened the pad. */
-#rail{position:fixed;left:12px;top:12px;bottom:calc(12px + (4 + var(--more-keys,0))*(var(--key-small) + var(--key-gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--key-gap) 12px;z-index:2;pointer-events:none}
+#rail{position:fixed;left:12px;top:12px;bottom:calc(12px + 6*(var(--key-small) + var(--key-gap)));display:flex;flex-flow:column wrap;align-content:flex-start;align-items:center;gap:var(--key-gap) 12px;z-index:2;pointer-events:none}
 #rail>*,#rail>*>*{pointer-events:auto}
 #tools{display:contents}
 /* The value keys are one block under the last tool key, always (B22); on a short window they move to the next column
@@ -16,7 +16,7 @@ body.chooses #rail>#values.under{margin-top:calc(var(--key-mark) + var(--key-sma
 #foot{position:fixed;left:12px;bottom:12px;width:var(--key-mark);display:flex;flex-direction:column;align-items:center;gap:var(--key-gap);z-index:2;pointer-events:none}
 #foot>*{pointer-events:auto}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
-body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools :is(#tools>*,#choose-key),body.rest-values #values>*,body.rest-foot :is(#foot>*,#close,#launch),body.rest-line :is(#line-key,#ai-key:not(.waits)){opacity:0;pointer-events:none;
+body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools :is(#tools>*,#choose-key),body.rest-values #values>*,body.rest-foot #foot>*,body.rest-line :is(#line-key,#ai-key:not(.waits)){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
 /* While the page opens on the mark alone, what stands beside the keys waits too. */
 .view-key,#agent-at,#hint,#bar{transition:opacity .18s ease-out}
@@ -105,7 +105,7 @@ kbd u{text-underline-offset:2px}
 .mode-tools button{min-height:24px;padding:0 8px;font-size:12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pad-rule)}
 .mode-tools button[aria-pressed=true]{background:var(--pad-ink);color:var(--pill)}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.presenting :is(#rail,#modes,#foot,#close,#launch,#line-key,#ai-key,#props-key,#choose-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.presenting :is(#rail,#modes,#foot,#line-key,#ai-key,#props-key,#choose-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.presenting #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width

@@ -1,9 +1,9 @@
 # Sketchbook architecture
 
-The sketchbook is one module: light, fast, and usable outside Ludwig. Its browser app is **Ludwig Pad**
-(`apps/pad/`). Ludwig is one program, and the pad is its sketch supermode: the same page serves Ludwig 2D and the
-pad, which opens in front of Ludwig in a frame of the same page, and a standalone pad is exported from this
-repository (decision "Ludwig is one program; the pad is its sketch supermode"). Every rule that must behave the same on every device lives once, in Rust, under test. The browser
+The sketchbook is one module: light, fast, and usable outside Ludwig. Its page is `apps/pad/`, which is Ludwig: Sketch, 2D
+and 3D are modes of one program (decision "Sketch, 2D and 3D are modes of one program"). Neither it nor `paint` may use
+`drafting`, `kernel` or `engine`, so that a sketch pad of its own can still be made from them.
+Every rule that must behave the same on every device lives once, in Rust, under test. The browser
 forwards input and paints. Prototype 4 kept tap timing, tools, undo and geometry in one script, so its double tap
 behaved differently from the tested recognizer. Prototype 5 is a rewrite on this plan, not an extension of P4. P4
 stays in the lab as reference only.
@@ -29,9 +29,8 @@ own"). `book` names no command, session or tool.
 Outside the two crates:
 
 - `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export attributes only. Built with its feature
-  `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the second module, which the
-  pad loads on its first Design, and Ludwig 2D (the site's root, or `?program=ludwig`, with a book of its own) from the start;
-  only it exports the call and its commit. It
+  `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the module the page
+  loads; only it exports the call and its commit. It
   finds no region itself: it asks the page through two imports (`modules.ask`, `modules.take`), and the page
   carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first
   paint; until then Boundary is refused as not loaded. Commands and chrome state cross as JSON. Scene changes
@@ -41,7 +40,7 @@ Outside the two crates:
   drawn above the desk (the compass, the quick rule, an edge's reading). A metal part whose first run has four
   points is a bar, shaded across; any other is lit as a round.
 - `apps/pad/` is the browser client: ES modules, no build step, no third-party code.
-  - `wasm.js` loads the module and wraps the exports; `Pad.swap` moves a pad into another module, a fresh session.
+  - `wasm.js` loads the module and wraps the exports.
   - `scene.js` decodes the scene records; it touches no DOM, so Node tests use it too.
   - `input.js` turns pointer events, coalesced samples and pressure into inputs.
   - `paint.js` draws the scene to a canvas: one `Path2D` per item version and one transform per frame. A paper
@@ -114,12 +113,6 @@ Outside the two crates:
       again when it fails, stopped when the file or the drawing is another's.
     - `stopped.js`: the window for when the module that holds the drawing has stopped (LC9): what is saved of it, and to open
       it again.
-    - `host.js`: the program that opened the pad (`?host=<name>`), and the close that hands back to it: a message
-      to the parent frame (`{ludwig: 'pad', event: 'close'}`), or back in history.
-    - `front.js`: the pad in front of Ludwig. Ludwig's launch key opens the pad's page in a same-origin frame over
-      the window and Ludwig sleeps; the pad's close hides the frame, which keeps the pad, asleep, for the next
-      launch. The host tells the pad `{ludwig: 'host', event: 'sleep' | 'wake'}`; the messages carry no data. A
-      program asleep draws no frames, runs no timers and leaves resizes until it wakes.
     - `writer.js`: the field a note is typed in, placed from the view; it measures lines and sends the text; the
       pad keeps the note.
     - `dom.js`: element helpers.

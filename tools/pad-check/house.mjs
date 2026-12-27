@@ -43,7 +43,7 @@ const fresh = async (address) => {
 };
 
 try {
-  const own = await fresh(url('ludwig'));
+  const own = await fresh(url());
   await on(own, add, 'Mine');
   const opens = (name) => {
     let to = null;
@@ -53,9 +53,9 @@ try {
     return to;
   };
   const built = await on(own, opens, 'See it built');
-  check(built === `${url('ludwig')}&book=steel-house&build=`, `house: the address where it is built: ${built}`);
+  check(built === `${url()}&book=steel-house&build=`, `house: the address where it is built: ${built}`);
   const address = await on(own, opens, 'Steel house');
-  check(address === `${url('ludwig')}&book=steel-house`, `house: its address: ${address}`);
+  check(address === `${url()}&book=steel-house`, `house: its address: ${address}`);
   await wait(600); // the drawing is saved
 
   const asked = Date.now();
@@ -92,7 +92,7 @@ try {
   // Looked at only, it is kept nowhere, so the next look is at the newest house; and the own drawing's window is its own.
   await wait(600);
   check((await on(tab, saved)) === 'ludwig.sketch/1:drafting', `house: looking at it saves nothing: ${await on(tab, saved)}`);
-  await own.open(url('ludwig'));
+  await own.open(url());
   await ready(own);
   await until(own, mode, (m) => m === 'design', 'house: the own drawing opens in 2D as before');
 
@@ -108,11 +108,10 @@ try {
   await until(tab, names, (n) => n.length > 1 && !n.includes('Drawn on it'), 'house: as it came');
   check((await on(tab, parts)) >= 88, 'house: with its parts');
 
-  await own.open(url('ludwig'));
+  await own.open(url());
   await ready(own);
   await until(own, names, (n) => n.includes('Mine'), 'house: the own drawing is as it was');
   check((await on(own, parts)) === 0, 'house: and has nothing of the house');
-  check((await on(await fresh(url('pad')), () => (window.pad.chrome.file.toggle(), /house/i.test(document.getElementById('file').textContent)))) === false, 'house: the pad, which has no 3D, does not offer it');
 } finally {
   await close();
 }

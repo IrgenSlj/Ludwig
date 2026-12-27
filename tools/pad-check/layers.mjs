@@ -56,7 +56,7 @@ const drag = async (tab, from, to) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, open);
   await until(tab, shown, (s) => s.join() === '*No layer –', 'layers: a new Ludwig draws on no layer');
@@ -185,12 +185,6 @@ try {
   await until(tab, titled, (t) => t === 'false', 'and a tap takes it off');
   await on(tab, row, 'Walls', '.eye');
   await until(tab, list, (l) => l.list.some((x) => x.name === 'Walls' && x.out && !x.hidden), 'left out of the view, shown in the model');
-
-  const pad = await browser.tab();
-  await pad.open(url('pad'));
-  await ready(pad);
-  await on(pad, () => document.querySelector('#drawings-key').click());
-  await until(pad, () => [document.querySelectorAll('#layers, #layers-key, #drawings .section').length, document.querySelectorAll('#drawings .sheet').length], (n) => n.join() === '0,1', 'the pad lists its paper alone');
 } finally {
   await close();
 }

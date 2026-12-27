@@ -287,10 +287,9 @@ pub enum Command {
     Typing {
         text: String,
     },
-    /// Opens or closes the command line, and gives it to Sketch and Art too; what is absent stays.
+    /// Opens or closes the command line: Sketch keeps its own, the other modes one for all of them.
     Line {
-        open: Option<bool>,
-        everywhere: Option<bool>,
+        open: bool,
     },
     /// Opens or shuts the AI window, or chooses its tab or model, or has the window go along with the program; what is
     /// absent stays.
@@ -492,7 +491,7 @@ impl Pad {
             Command::Finish => self.enter(),
             Command::Typed { text } => self.typed(&text)?,
             Command::Typing { text } => self.typing(&text),
-            Command::Line { open, everywhere } => self.set_line(open, everywhere),
+            Command::Line { open } => self.set_line(open),
             Command::Cancel => self.esc(),
             Command::Shift { on } => {
                 self.shift = on;

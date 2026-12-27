@@ -38,7 +38,7 @@ export let sectionReport;
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Frame' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [1200, 1450]] });
@@ -157,7 +157,7 @@ try {
 
   const before = await on(tab, cut);
   await new Promise((r) => setTimeout(r, 900)); // the book is kept 400 ms after a change
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   check((await on(tab, cut)) === before && before.length > 0, 'section: a reload has it');
   sectionReport = { change_ms: Number(ms.toFixed(2)) };

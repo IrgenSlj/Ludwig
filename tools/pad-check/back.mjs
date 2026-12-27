@@ -26,7 +26,7 @@ const press = (q, at = 0) => [...document.querySelectorAll(`#agent ${q}`)].at(at
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   for (const [i, y] of [0, 30].entries()) {
     await on(tab, program, y);

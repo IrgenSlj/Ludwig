@@ -26,7 +26,7 @@ const toast = () => document.querySelector('#toast').textContent;
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Pipes' });
   await on(tab, call, 'bar', { lines: [[[0, -500, 0], [0, 500, 0]]], radius: 100, name: 'Along' });

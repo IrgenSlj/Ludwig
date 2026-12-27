@@ -9,7 +9,7 @@ import { check } from './common.mjs';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.wasm': 'application/wasm' };
 const files = new URL('../../apps/pad/', import.meta.url);
 
-/** Serves the page's own files and starts a browser: `url(program)`, `browser`, `asked` (every file so far), `close()`.
+/** Serves the page's own files and starts a browser: `url()`, `browser`, `asked` (every file so far), `close()`.
  * `host(name, q, a)` answers first, as a program that opened the page does, and says whether it did. An error that the page
  * threw and nobody caught fails the check, whatever the part looked at. */
 export async function served(host = () => false) {
@@ -33,7 +33,7 @@ export async function served(host = () => false) {
     server.close();
     for (const error of browser.thrown) check(false, `the page threw: ${error}`);
   };
-  return { url: (program) => `http://127.0.0.1:${server.address().port}/?program=${program}`, browser, asked, close };
+  return { url: () => `http://127.0.0.1:${server.address().port}/?ludwig`, browser, asked, close };
 }
 
 /** Runs `f` in the page, with the values it is given. */

@@ -22,7 +22,7 @@ const until = async (tab, open) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'pick', tool: 'text' });
   await tab.click(500, 300);

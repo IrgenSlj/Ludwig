@@ -394,10 +394,15 @@ impl Cx<'_> {
     /// drawings are lettered in (V103).
     pub fn em(&self) -> f64 {
         let em = em_px(self.style.pen.size) * self.nib();
-        let sheet = self.active().filter(|s| self.layered && !matches!(s.head.anchor, Anchor::Table { .. }));
-        let of_figure = || 1.0 / (CSS_PX_PER_MM * self.nib());
-        let paper = sheet.map(|s| s.head.anchor.paper_per_unit().unwrap_or_else(of_figure));
+        let paper = self.paper().filter(|_| self.layered);
         paper.map_or(em, |k| paper::lettering(em * CAPITAL * k) / (CAPITAL * k))
+    }
+
+    /// Paper mm per unit of the sheet worked on: of a model as on paper of the size it is seen at; a table has none.
+    pub fn paper(&self) -> Option<f64> {
+        let anchor = &self.active()?.head.anchor;
+        let seen = || 1.0 / (CSS_PX_PER_MM * self.nib());
+        (!matches!(anchor, Anchor::Table { .. })).then(|| anchor.paper_per_unit().unwrap_or_else(seen))
     }
 
     /// What a new mark is drawn with, and the layer it goes on.

@@ -65,14 +65,14 @@ export class Agent {
     this.ended = new Set(); // the proposals whose end is in a talk
     this.talks = new Talks({ keep: keeps.talks });
     this.rules = new Rules(keeps.rules);
-    this.key = key(false, { id: 'ai-key', hidden: '', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
+    this.key = key(false, { id: 'ai-key', 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('ai'));
     // Under the view's name: where the agent is, or that it chose other views, while the person's hand keeps the window as it
     // is. It takes them there.
     this.away = h('button', { type: 'button', id: 'agent-at', class: 'flat', hidden: '', onclick: () => this.along() });
     document.body.append(this.key, this.away);
     this.frame = new PanelFrame(side, el, {
       id: 'agent', name: 'AI', sign: keyIcon('ai'), key: this.key, toggle: () => this.toggle(), own: LEAST,
-      at: () => (document.body.classList.contains('has-line') ? 1 : 0),
+      at: () => 1,
     });
     this.name = h('button', { type: 'button', class: 'name', title: 'Choose what may answer', onclick: () => this.choose(!this.choosing) });
     this.frame.sub.append(this.name);
@@ -196,8 +196,6 @@ export class Agent {
       this.tab = tab;
       this.chosen?.(tab);
     }
-    // In the corner with the line; where a mode has no line it comes only for a reason.
-    this.key.hidden = !(s.line || ai.open || ai.waits);
     this.key.classList.toggle('waits', ai.waits);
     this.key.title = ai.waits ? 'AI: a proposal waits for your yes or no' : TITLE;
     this.key.setAttribute('aria-label', this.key.title);

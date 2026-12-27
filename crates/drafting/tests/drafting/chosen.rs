@@ -90,7 +90,7 @@ const DRAWS: &str = "line construction_line circle arc ellipse spiral smooth_cur
 #[test]
 fn every_command_works_on_what_was_selected_or_says_why_not() {
     let mut silent = BTreeSet::new();
-    for (_, e) in tools().into_iter().filter(|(mode, _)| *mode != Mode::Art) {
+    for (_, e) in tools().into_iter().filter(|(mode, _)| *mode != Mode::Sketch) {
         let mut r = rig();
         r.drag(ALL[0], ALL[1]);
         let was = r.pad.chrome();

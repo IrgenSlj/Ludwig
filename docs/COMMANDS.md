@@ -67,7 +67,7 @@ what was changed since; `LF` has the others faded instead: thin, on paper too, a
 one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the window of the layers has Only this and Show all.
 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter and the space bar repeat the last command.
-- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. In the pad alone a click at rest starts the last command at once. Held, it brings the value keys to the pointer.
+- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. In Sketch, with nothing chosen, a click at rest starts the last command at once (V149). Held, it brings the value keys to the pointer.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
 - **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call). A number makes Extend run an end on by so much, whatever is there (`longer_by`); 0 is back to what it meets.
@@ -96,21 +96,23 @@ one thing each, and `LS` shows and unlocks all. Each is one step to undo. They h
 A mode is a profile in `ludwig_ops::modes`: named groups of rows, in rail order. Each group is one key with its last
 used command on top and the rest beside it (S2); a row a program has not built holds its place and stays hidden, and
 a group with nothing built hides (V15). A row's modes are read from the profiles. Where both programs host a row, the
-mode says whose gesture it takes, as a host does: Sketch the pad's hand mark, Design Ludwig's exact one (the hatch:
-by hand in Sketch, a section hatch in Design). Art takes the exact one.
+mode says whose gesture it takes, as a host does: 2D Ludwig's exact one, Sketch the hand mark for a hatch, a text and a
+dimension, and the exact one for the shapes.
 
-| Mode | Groups |
+Every mode begins with Select, Move and Change, then has its own groups, and More comes last (V273).
+
+| Mode | Its own groups |
 |---|---|
-| Sketch (pad) | Select: select, choose by, pan, match properties · Draw: free line and the media · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Erase · Hatch, by hand · Notes: text, sticky note, paper tape · Dimension, plain · Paper and sheets |
-| Design (pad, Ludwig 2D) | Select: select, group, ungroup, bring to front, send to back · Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, spiral, smooth curve, construction line · Modify: trim, extend, fillet, chamfer, offset, move edge · Transform: move, copy, rotate, mirror, scale, array · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area: area · Solids (Ludwig alone): extrude, revolve, bar, loft, sweep, union, subtract, intersect, split, shell, rim, delete solid, grid · Issue: sheets (SVG at N9, PDF at N10) |
-| Art (pad) | Select · Draw: free line and the media, as in Sketch · Shapes: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve · Guides: construction line, scale rule, set squares, shape template, compass · Erase. What paints, cuts and glows joins as it is built (PLAN, group 8) |
-| 3D (Ludwig) | View: orbit, work plane · Shape: union, subtract, intersect, shell, rim, delete solid. The solids have the whole window, so a row that works on the drawing has no key here and its shortcut does not run; undo, redo, save, open, full screen and zoom do. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right. A group with nothing built does not show |
+| Sketch | Draw: pencil, free line and the media · Shapes: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Notes: text, sticky note, paper tape, hatch by hand, plain dimension · Craft: what cuts, prints, types and glows |
+| 2D (`design`) | Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, spiral, smooth curve, construction line · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area · Solids · Issue |
+| 3D | Solids. The solids have the whole window, so a row that works on the drawing alone has no key here and its shortcut does not run. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right |
 
-Snap joins Design as a group when its kinds and tracking are rows to toggle. In every mode, on no group key: the
-mark and file (save, open, import, export, print), undo and redo, delete, zoom, underlays, the current pen, display
-settings, ask. The pad offers Sketch, Design and Art; Ludwig offers Design (its 2D) and 3D. A mode that does nothing yet
-does not show, and the switch shows only with two modes or more. Ludwig opens the pad, its sketch supermode, from
-the launch key at the bottom left: no mode (owner, 2026-12-16; decision "Ludwig is one program").
+Each mode remembers the tool it was left with, and opens with it; the first time it takes the one used last of the group that
+draws (`Profile.draws`), in Sketch the pencil. The corners are the same in every mode: left, from the edge up, zoom, layers,
+undo and redo; right the command line, AI and properties. A key there that has nothing to do is grey, so no key ever moves.
+
+On no group key: the mark and file (save, open, import, export, print), delete, underlays, the current pen, display
+settings, ask.
 
 ## Shortcuts
 
@@ -123,7 +125,7 @@ names the modes. A test refuses a key that starts two commands in one mode, and 
 - A letter that is also a short name means the same command, typed or pressed. A word of two letters, such as `CI`, is for the open line;
   with the line closed its first letter has started a command already, so Shift stands in for it, and the key on the screen says so.
 - `C` closes the line being drawn; with none it copies.
-- `V`, `E`, `F`, `X`, `C` and `P` are the owner's and stay (V239): `E` erases, in Sketch and Art with the eraser. It deletes what is selected,
+- `V`, `E`, `F`, `X`, `C` and `P` are the owner's and stay (V239): `E` erases, in Sketch with the eraser. It deletes what is selected,
   and with nothing selected it asks for it. The Delete key asks for nothing. `W` in Design is kept for walls.
 - A command that is listed here and not built yet, such as watercolour, keeps its letter.
 - `Z H` goes home. Where a drawing keeps no home yet it asks for one (V238): a window drawn over the sheet, `A` all, `S` what is selected,
@@ -136,11 +138,10 @@ names the modes. A test refuses a key that starts two commands in one mode, and 
 <!-- keys: written by the test -->
 | Mode | Keys |
 |---|---|
-| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `D` Default colours (Sketch, Art) · `E` `Delete` `Backspace` Delete (Design) · `F` Full screen · `Shift F` Present · `H` Horizontal lock · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `V` Vertical lock · `X` Swap fill and stroke · `Z` Zoom · `{` Fainter · `}` Stronger · `Tab` Next under the pointer |
-| Sketch | `B` Brush · `C` Compass · `E` Eraser · `H` Hatch · `I` Technical pen · `M` Marker · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `P` Pan · `Q` Free line · `R` Scale rule · `S` 45° set square · `Shift S` 30/60° set square · `T` Text · `Shift T` Sticky note · `V` Select · `W` Watercolour |
+| On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `D` Default colours (Sketch) · `E` `Delete` `Backspace` Delete (Design) · `F` Full screen · `Shift F` Present · `H` Horizontal lock · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `V` Vertical lock · `X` Swap fill and stroke · `Z` Zoom · `{` Fainter · `}` Stronger · `Tab` Next under the pointer |
+| Sketch | `A` Arc · `Shift A` Smooth curve · `B` Brush · `Shift B` Marker · `C` Copy · `Shift C` Circle · `E` Eraser · `H` Hatch · `I` Technical pen · `J` Join · `K` Trim · `Shift K` Extend · `L` Line · `Shift L` Free line · `M` Move · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `O` Offset · `Shift O` Compass · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Scale rule · `S` 45° set square · `Shift S` Scale · `T` Text · `Shift T` Sticky note · `V` Select · `W` Watercolour · `Shift W` Typewriter · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
 | Design | `A` Arc · `Shift A` Smooth curve · `B` Place block · `Shift B` Make block · `C` Copy · `Shift C` Circle · `D` Dimension · `Shift D` Level mark · `Shift E` Extrude · `G` Break · `Shift G` Equal parts · `H` Hatch · `I` Fillet · `Shift I` Chamfer · `J` Join · `Shift J` Combine · `K` Trim · `Shift K` Extend · `L` Line · `M` Move · `Shift M` Match properties · `N` Boundary · `Shift N` Area · `O` Offset · `Shift O` Move edge · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Revolve · `S` Stretch · `Shift S` Scale · `T` Text · `Shift T` Leader · `V` Select · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
-| Art | `A` Arc · `Shift A` Smooth curve · `B` Brush · `Shift C` Circle · `E` Eraser · `I` Technical pen · `K` Scissors · `Shift K` Cut paper · `L` Line · `M` Marker · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `P` Polyline · `Shift P` Pan · `Q` Free line · `R` Rectangle · `S` 45° set square · `Shift S` 30/60° set square · `T` Typewriter · `V` Select · `W` Watercolour · `Shift X` Construction line |
-| 3D | `C` Copy · `E` Delete solid · `H` Shell · `I` Intersect · `M` Move · `N` Union · `O` Orbit · `Q` Rotate · `R` Rim · `S` Subtract · `W` Work plane |
+| 3D | `C` Copy · `E` Delete solid · `H` Shell · `I` Intersect · `M` Move · `N` Union · `O` Orbit · `Q` Rotate · `R` Rim · `S` Subtract · `V` Select · `W` Work plane |
 <!-- keys: end -->
 
 ## The command line
@@ -179,7 +180,7 @@ commands in one mode.
   a number that the pointer gives while nothing is typed.
 - **While it is open** the keys that type a character rest, as letters go to the line from wherever the caret is. Keys with Ctrl or Cmd,
   Tab and Delete work on.
-- **Where:** in 2D and 3D; in Sketch and Art once the setting is on. Closed at first, then as it was left.
+- **Where:** in every mode, by its key at the bottom right. Closed at first, then as it was left; Sketch, which is drawn in by hand, keeps this for itself.
 
 What only the page can do, saving and 3D's own zoom, the pad asks it for (`LineView::ask`).
 
@@ -293,7 +294,7 @@ reason, are the list in `crates/drafting/tests/drafting/table.rs`, which fails w
   Sweep (`SW`, OC15d) carries a closed path along another one of lines and arcs: a handrail, a gutter, a frame. Pick the outline, then the path. It stands upright on
   that by the middle of its foot, as much over it as Rise says; its right lies right of the path, and outside round a closed one, and Tab turns it over. It follows both drawings.
 - **analysis:** area, measure (a reading that keeps nothing; the pad lays a dimension, G4), section, check, compare.
-- **project:** option, pad (PAD: opens Ludwig Pad over the current view to trace on it; its close key comes back).
+- **project:** option.
 
 **Pad only:**
 - free line (freehand);

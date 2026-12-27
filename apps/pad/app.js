@@ -6,10 +6,9 @@ import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
-import { ScreenLayer, DISPLAY, view as shot } from './screen.js';
+import { ScreenLayer, DISPLAY } from './screen.js';
 import { picture } from './picture3d.js';
 import { Pictures } from './pictures.js';
-import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
@@ -17,23 +16,15 @@ import * as shown from './shown.js';
 import { Player } from './play.js';
 import { stopped } from './stopped.js';
 
-// One page serves both programs (decision "Ludwig is one program"): Ludwig 2D, where the site's build sets it on the
-// page (`data-program`) or on `?program=ludwig`, and the pad on `?program=pad` or by default. Ludwig's 2D drafting
-// tools come in a second module: Ludwig 2D loads it from the start; the pad starts on its own module and loads that
-// one on the first Design (or at once, when it was left in Design).
-const PROGRAM = new URLSearchParams(location.search).get('program') ?? document.documentElement.dataset.program;
-const LUDWIG = PROGRAM === 'ludwig';
-const PAD_WASM = new URL('./pad.wasm', import.meta.url);
 const DRAFTING_WASM = new URL('./drafting.wasm', import.meta.url);
 const ANALYSIS_WASM = new URL('./analysis.wasm', import.meta.url);
 const FILES_WASM = new URL('./files.wasm', import.meta.url);
 /** The project that comes with the page, where the address names it: kept apart from the person's own drawing. */
-const SHOWN = LUDWIG && !token() ? shown.named() : null;
+const SHOWN = token() ? null : shown.named();
 const APART = SHOWN ? `:${SHOWN.id}` : '';
-// Each program keeps its own book and settings, so the pad never opens on Ludwig's drawing or in its mode.
-const STORE = (LUDWIG ? 'ludwig.sketch/1:drafting' : 'ludwig.sketch/1') + APART;
+const STORE = `ludwig.sketch/1:drafting${APART}`;
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
-const PREFS = (LUDWIG ? 'ludwig.prefs/1:drafting' : 'ludwig.prefs/1') + APART;
+const PREFS = `ludwig.prefs/1:drafting${APART}`;
 const LETTERS = 'ludwig.letters/1';
 const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
@@ -63,28 +54,17 @@ const slot = (name) => ({
   clear: () => stored(name) !== null && localStorage.removeItem(name),
 });
 
-/** Whether stored settings were left in one of our modes with the exact tools. */
-function leftExact(prefs) {
-  try {
-    return ['design', 'art'].includes(JSON.parse(prefs).mode);
-  } catch {
-    return false;
-  }
-}
-
 async function main() {
-  if (LUDWIG) document.title = 'Ludwig 2D';
   // The pad says what to keep for next time; it is written when it changes.
   let kept = stored(PREFS) || '';
-  let analysis = LUDWIG || leftExact(kept) ? new Analysis() : null;
+  const analysis = new Analysis();
   let solids = null;
-  let windows = null; // the parts of Ludwig's window; the pad has one
+  let windows = null; // the parts of the window
   /** What the drafting module may ask: regions, and the sections of the book. */
-  const modules = (regions) => new Modules(regions.serve, (book) => solids && solids.cut(book));
-  const exports = await instantiate(analysis ? DRAFTING_WASM : PAD_WASM, analysis && modules(analysis));
+  const exports = await instantiate(DRAFTING_WASM, new Modules(analysis.serve, (book) => solids && solids.cut(book)));
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   const pad = new Pad(exports, seed, Date.now());
-  if (LUDWIG) pad.command({ do: 'program', program: 'ludwig' });
+  pad.command({ do: 'program', program: 'ludwig' });
   const canvas = document.getElementById('pad');
   const painter = new Painter(canvas);
   const origin = document.getElementById('origin');
@@ -107,9 +87,7 @@ async function main() {
       chrome.toast(`The last frame was not kept: ${e.message}`);
     }
   };
-  const ludwig = host();
-  const sources = ludwig ? [DISPLAY, shot(ludwig, 'Ludwig')] : [DISPLAY];
-  const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, sources);
+  const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, [DISPLAY]);
   const letters = {
     get on() {
       return !document.body.classList.contains('no-letters');
@@ -142,13 +120,11 @@ async function main() {
   let ticking = false;
   let saveTimer = 0;
   let flowTimer = 0; // the next frame of a liquid's moving light
-  let asleep = false; // behind the other program: no frames, no timers, no resize work
-  let missed = false; // a resize came while asleep
   let link = null; // to the program that opened the page, once it has the drawing
   const report = (message, recovery) => chrome.file.autosaveStatus(message, recovery);
   // The program on this computer that opened the page, if one did: it has the book's file, and asks the pad for an
   // agent. Only Ludwig's module can answer it.
-  const program = LUDWIG ? token() : null;
+  const program = token();
   const page = program && crypto.randomUUID();
   const autosave = program
     ? new FileBook({
@@ -182,7 +158,7 @@ async function main() {
     link?.stop();
     const open = () => store().finally(() => location.reload());
     const copy = !program && (() => chrome.file.download(autosave.copy()));
-    stopped({ name: LUDWIG ? 'Ludwig' : 'Ludwig Pad', kept, open, copy });
+    stopped({ name: 'Ludwig', kept, open, copy });
   };
 
   let keys = []; // the table's keys, as the pad last sent them
@@ -200,7 +176,7 @@ async function main() {
     if (bits & FX.BOOK) solids.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
     pending |= bits & ~FX.WAKE; // a change of the book may be in another part of the window alone
-    if (!scheduled && pending && !asleep) {
+    if (!scheduled && pending) {
       scheduled = true;
       requestAnimationFrame(flush);
     }
@@ -236,66 +212,6 @@ async function main() {
   const later = (load) => requestAnimationFrame(() => setTimeout(() => load().catch(console.error)));
   const regions = () => later(() => analysis.load(ANALYSIS_WASM));
 
-  // The first Design: the drafting module takes over with the book and the settings. The undo history and the view
-  // start afresh there.
-  let loading = null;
-  const design = async (mode) => {
-    const link = new Analysis();
-    const x = await instantiate(DRAFTING_WASM, modules(link));
-    store();
-    const book = pad.book();
-    const prefs = { ...pad.chrome().prefs, mode };
-    analysis = link;
-    pad.swap(x, seed, Date.now());
-    let bits = pad.fx | pad.command({ do: 'resize', ...painter.fit() });
-    bits |= pad.command({ do: 'load', book }) | pad.command({ do: 'prefs', prefs });
-    fx((bits & ~FX.BOOK) | FX.SCENE | FX.VIEW | FX.CHROME);
-    regions();
-  };
-  // A mode, as the pad sent it: take it, or load its module first.
-  const mode = (m) => {
-    if (m.state === 'ready') send({ do: 'mode', mode: m.id });
-    else if (m.state === 'load' && !loading) {
-      loading = design(m.id)
-        .catch((e) => chrome.toast(`${m.name} did not load: ${e.message}`))
-        .finally(() => (loading = null));
-    }
-  };
-  /** Brings the exact tools into the mode it is in, for a mode of one's own to choose from. */
-  const exact = () => {
-    if (!pad.x.pad_call && !loading) {
-      loading = design(pad.chrome().prefs.mode)
-        .catch((e) => chrome.toast(`The exact tools did not load: ${e.message}`))
-        .finally(() => (loading = null));
-    }
-    return loading;
-  };
-  /** Loads the module that draws exactly, by going to Design; whether it is there. */
-  const drafting = async () => {
-    const m = !pad.x.pad_call && pad.chrome().modes.find((m) => m.id === 'design');
-    if (m) mode(m);
-    await loading;
-    return Boolean(pad.x.pad_call);
-  };
-  // The one behind sleeps (decision "Ludwig is one program"); back in front, it takes the size it missed and draws.
-  const sleep = (on) => {
-    if (on === asleep) return;
-    asleep = on;
-    chrome.rest.sleep(on);
-    if (on) {
-      store();
-      clearTimeout(flowTimer);
-      flowTimer = 0;
-      return;
-    }
-    if (missed) resize();
-    missed = false;
-    fx(FX.VIEW);
-  };
-  // Ludwig's launch key opens the pad in front of it; a pad in a frame sleeps and wakes as its host says.
-  const launch = LUDWIG ? front(sleep) : null;
-  behind(sleep);
-
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
   const local = { save: () => chrome.file.save(), open: () => chrome.file.pick() };
   const act = (id, key, numbers = []) => {
@@ -327,25 +243,23 @@ async function main() {
     return part;
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    ludwig: LUDWIG, solids: () => Boolean(solids?.on), mode, exact, launch, act, steer, files, fx, drafting, beyond: () => changed(), step: LUDWIG && (() => solids.step()), pictures: painter.pictures, book: program ? null : STORE, shown: LUDWIG && (SHOWN && !SHOWN.given ? SHOWN : shown.show), beside: program && shown.beside, view, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {
     send, space: () => pad.space(), parts: () => pad.parts(), figures: (all) => pad.figures(all), say: (text) => chrome.toast(text), came: () => fx(pad.follow()), named: () => windows.keep(),
     pick: (picked, by) => send({ do: 'part', part: picked?.part, place: picked?.place, ...by }), framed: () => send({ do: 'cancel' }),
   });
-  if (LUDWIG) {
-    const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
-    solids.sight.confirms = (place) => chrome.confirm.has({ place });
-    windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART, lines: (lines) => chrome.grid.lit(lines) });
-    chrome.grid.points = (...at) => windows.litBy(...at);
-  }
+  const row = (args) => send({ do: 'row', id: 'view', sheet: pad.chrome().sheet, args });
+  solids.sight.confirms = (place) => chrome.confirm.has({ place });
+  windows = new Windows(document, { pad, painter, solids, send, fx, row, apart: APART, lines: (lines) => chrome.grid.lit(lines) });
+  chrome.grid.points = (...at) => windows.litBy(...at);
 
   /** The project's steps, played on an empty drawing: 3D above the figure drawn on, or 3D alone in a narrow window. */
   async function build(left) {
     let steps;
     try {
-      [steps] = await Promise.all([shown.read(SHOWN), drafting()]);
+      steps = await shown.read(SHOWN);
     } catch (e) {
       return chrome.toast(e.message);
     }
@@ -413,13 +327,13 @@ async function main() {
     }
     windows?.frame();
     painter.frame();
-    if (!flowTimer && !asleep && painter.flowing()) flowTimer = setTimeout(flow, FLOW_MS);
+    if (!flowTimer && painter.flowing()) flowTimer = setTimeout(flow, FLOW_MS);
   }
 
   // A liquid's light moves while it lies on the desk: the view is drawn again about 15 times a second.
   function flow() {
     flowTimer = 0;
-    if (asleep || pad.over) return;
+    if (pad.over) return;
     painter.again();
     if (!scheduled) {
       scheduled = true;
@@ -445,8 +359,8 @@ async function main() {
   }
 
   const resize = () => {
-    if (asleep || pad.over) missed = true;
-    else if (windows) windows.layout(true);
+    if (pad.over) return;
+    if (windows) windows.layout(true);
     else send({ do: 'resize', ...painter.fit() });
   };
   new ResizeObserver(resize).observe(canvas);
@@ -465,11 +379,7 @@ async function main() {
   });
   if (kept) {
     try {
-      const prefs = JSON.parse(kept);
-      fx(pad.command({ do: 'prefs', prefs }) & ~FX.BOOK);
-      // Left in a mode of one's own that has exact tools: it waits for their module.
-      const own = pad.chrome().own_modes?.find((m) => m.id === prefs.mode && m.state === 'load');
-      if (own) mode(own);
+      fx(pad.command({ do: 'prefs', prefs: JSON.parse(kept) }) & ~FX.BOOK);
     } catch {
       kept = ''; // from an older pad: the defaults stand, and the next change writes them anew
     }
@@ -495,7 +405,7 @@ async function main() {
   // A press on the sheet or a view ends the focus of a key pressed before, or Enter and Space would go to that key.
   window.addEventListener('pointerdown', (e) => {
     const on = document.activeElement;
-    if (LUDWIG && e.target instanceof Element && e.target.closest('canvas, .eye') && on?.tagName === 'BUTTON') on.blur();
+    if (e.target instanceof Element && e.target.closest('canvas, .eye') && on?.tagName === 'BUTTON') on.blur();
   }, true);
   window.addEventListener('keydown', (e) => {
     const at = e.target instanceof Element ? e.target : document.body; // a key sent to the window has no element
@@ -504,7 +414,7 @@ async function main() {
     const onSheet = passed || !at.closest('button, label, select, input');
     const k = chord(e);
     const way = { arrowright: [1, 0], arrowleft: [-1, 0], arrowup: [0, 1], arrowdown: [0, -1] }[k];
-    if (LUDWIG && way && onSheet && !passed && !e.altKey && pad.chrome().status.grid_lines?.length) return e.preventDefault(), send({ do: 'arrow', way });
+    if (way && onSheet && !passed && !e.altKey && pad.chrome().status.grid_lines?.length) return e.preventDefault(), send({ do: 'arrow', way });
     if (!passed && !at.closest('select') && chrome.line.takes(e, onSheet)) return;
     const letter = /^(shift\+)?[a-z]$/.test(k);
     // A button just pressed keeps the focus, and needs only Enter and the space bar: a letter goes on to its command.
@@ -516,7 +426,7 @@ async function main() {
     // A letter held a little long starts its command once: C would close the line and then start a circle.
     if (bound) (e.repeat && letter) || act(bound.id, k);
     else if (e.key === 'Enter' && onSheet) send({ do: 'finish' });
-    else if (LUDWIG && k === ' ' && onSheet) e.repeat || send({ do: 'again' });
+    else if (k === ' ' && onSheet) e.repeat || send({ do: 'again' });
     else if (e.key === 'Escape') solids?.trips.stop() || windows?.keys.close() || chrome.dismiss() || send({ do: 'cancel' });
     else return;
     e.preventDefault();
@@ -532,7 +442,7 @@ async function main() {
   // One opened from the desktop, where the page is installed as a program (tools/site.mjs).
   window.launchQueue?.setConsumer(({ files: [one] }) => one?.getFile().then((file) => chrome.file.given(file)));
   fx(pad.fx | FX.SCENE | FX.VIEW | FX.CHROME);
-  if (analysis) regions();
+  regions();
   later(() => files.load());
   const answer = (question) => {
     const asked = JSON.parse(question);
@@ -563,7 +473,7 @@ async function main() {
     });
     chrome.agent.follow((tab) => (tab === 'none' ? link.stop() : link.run(tab)), call);
   }
-  if (LUDWIG && !program && !SHOWN && !chrome.file.drawn) chrome.file.toggle(); // nothing to look at yet but what there is to open
+  if (!program && !SHOWN && !chrome.file.drawn) chrome.file.toggle(); // nothing to look at yet but what there is to open
   window.pad = { pad, painter, chrome, send, solids, windows, answer }; // for the console and checks
 }
 
@@ -576,6 +486,6 @@ function chord(e) {
 }
 
 main().catch((e) => {
-  document.getElementById('toast').textContent = `Ludwig Pad did not start: ${e.message}`;
+  document.getElementById('toast').textContent = `Ludwig did not start: ${e.message}`;
   document.getElementById('toast').classList.add('on');
 });

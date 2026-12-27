@@ -26,7 +26,7 @@ use ludwig_book::paint::HATCH_PX;
 use ludwig_book::pen::Medium;
 use ludwig_book::pen::em_px;
 use ludwig_ops::CommandSpec;
-use ludwig_ops::modes::Mode;
+use ludwig_ops::modes::{Mode, SHAPES};
 use ludwig_ops::table::{pad as p, shared as s};
 
 /// A style control the client shows beside the tools.
@@ -518,11 +518,16 @@ impl Catalogue {
     }
 
     /// The entries a mode takes: Sketch the pad's own, another mode the host's, each with the other side's for the
-    /// rows its own side lacks. So the hatch is the hand's in Sketch and the section hatch in Design.
+    /// rows its own side lacks. So the hatch is the hand's in Sketch and the section hatch in Design. An exact shape is the
+    /// host's in both.
     pub fn of(&self, mode: Mode) -> impl Iterator<Item = &'static Entry> + '_ {
+        let hand = mode == Mode::Sketch;
         let (own, other): (&'static [Entry], &'static [Entry]) =
-            if mode == Mode::Sketch { (&ENTRIES, self.host) } else { (self.host, &ENTRIES) };
-        own.iter().chain(other.iter().filter(move |e| !own.iter().any(|o| o.cmd == e.cmd)))
+            if hand { (&ENTRIES, self.host) } else { (self.host, &ENTRIES) };
+        let has = |all: &[Entry], e: &Entry| all.iter().any(|o| o.cmd == e.cmd);
+        let gives = move |e: &Entry| hand && SHAPES.rows.contains(&e.cmd) && has(other, e);
+        let rest = other.iter().filter(move |e| gives(e) || !has(own, e));
+        own.iter().filter(move |e| !gives(e)).chain(rest)
     }
 
     /// The entries a mode takes for one row, its own first and then its variants.
@@ -550,11 +555,12 @@ impl Catalogue {
         self.find(p::PENCIL.id).unwrap_or(&ENTRIES[0])
     }
 
-    /// The entry a session starts with in a mode: the pencil in Sketch; elsewhere the first the mode lists in its
-    /// drawing group, the one after Select.
+    /// The entry a session starts with in a mode: the first of the group that draws.
     pub fn first_in(&self, mode: Mode) -> &'static Entry {
-        let draws = mode.profile().groups.get(1).filter(|_| mode != Mode::Sketch);
-        draws.and_then(|g| g.rows.iter().find_map(|&r| self.of_row(mode, r).next())).unwrap_or_else(|| self.first())
+        mode.profile()
+            .draws
+            .and_then(|g| g.rows.iter().find_map(|&r| self.of_row(mode, r).next()))
+            .unwrap_or_else(|| self.first())
     }
 
     /// Breaks of the catalogue's rules, for a host's tests: ids unique, a tool or an aid each, an entry under its

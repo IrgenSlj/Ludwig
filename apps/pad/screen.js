@@ -22,31 +22,6 @@ export const DISPLAY = {
   },
 };
 
-/** What a canvas of the program behind shows: a copy, streamed. That program sleeps while the pad is in front, so
- * its view holds still; the copy is drawn as the share starts and once more on the next frame. It takes the shape
- * the canvas shows at, at the canvas's resolution: a sleeping program may keep a backing size from before a resize. */
-export function view(canvas, name) {
-  return {
-    name,
-    label: `Share ${name}`,
-    hint: `${name}'s drawing as it shows`,
-    available: () => typeof HTMLCanvasElement.prototype.captureStream === 'function',
-    async open() {
-      const { width, height } = canvas.getBoundingClientRect();
-      const k = canvas.width / width || 1;
-      const copy = document.createElement('canvas');
-      copy.width = Math.max(1, Math.round(width * k));
-      copy.height = Math.max(1, Math.round(height * k));
-      const stream = copy.captureStream();
-      const g = copy.getContext('2d');
-      const draw = () => g.drawImage(canvas, 0, 0, copy.width, copy.height);
-      draw();
-      requestAnimationFrame(draw);
-      return stream;
-    },
-  };
-}
-
 /** One share at a time, played in `video`: asked for, shown, paused by its source and let go. The class that shows it has
  * `render(message)`, `present(live, message)` and `stop(message, keep)`. */
 export class Share {

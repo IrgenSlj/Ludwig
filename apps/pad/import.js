@@ -9,17 +9,15 @@ const UNITS = ['mm', 'cm', 'm', 'in', 'ft'];
 
 export class Import {
   /**
-   * `files` reads the file; `fx` takes a commit's effect bits; `anchor()` is the key the pop-up stands beside;
-   * `drafting()` loads the module that draws exactly, and answers whether it is there.
+   * `files` reads the file; `fx` takes a commit's effect bits; `anchor()` is the key the pop-up stands beside.
    */
-  constructor({ pad, files, fx, send, toast, anchor, drafting }) {
-    Object.assign(this, { pad, files, fx, send, toast, anchor, drafting });
+  constructor({ pad, files, fx, send, toast, anchor }) {
+    Object.assign(this, { pad, files, fx, send, toast, anchor });
     this.popup = new Popup('import', 'Import a drawing');
   }
 
   async open(file) {
     try {
-      if (!(await this.drafting())) return; // told already
       this.bytes = new Uint8Array(await file.arrayBuffer());
       this.args = { name: file.name.replace(/\.[^.]*$/, '') || file.name };
       this.weights = new Map(); // colour -> the weight chosen

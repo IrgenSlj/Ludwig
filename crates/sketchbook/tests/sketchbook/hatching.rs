@@ -106,7 +106,7 @@ fn the_circle_hatch_reads_the_radius_and_the_hatch_values() {
     let mut r = Rig::new();
     r.cmd(r#"{"do":"pick","tool":"circle_hatch"}"#);
     let c = r.pad.chrome();
-    assert_eq!(c.group, Some("hatch"));
+    assert_eq!(c.group, Some("notes"));
     assert!(c.controls.contains(&Control::Radius) && c.controls.contains(&Control::Pattern));
     assert_eq!(c.wheel.map(|w| w.control), Some(Control::Radius), "the wheel and [ ] size the circle");
     r.cmd(r#"{"do":"pick","tool":"window_hatch"}"#);

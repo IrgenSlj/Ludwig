@@ -248,7 +248,7 @@ fn the_same_is_typed_whole_or_in_two_words() {
         assert!(fills(&view(&r), BOTH), "{words:?}: {}", answer(&r));
     }
     typed(&mut r, "z");
-    let line = r.pad.chrome().line.unwrap();
+    let line = r.pad.chrome().line;
     assert!(line.takes.contains("window"), "{}", line.takes);
     // Another command goes before it.
     typed(&mut r, "line");

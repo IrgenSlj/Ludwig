@@ -148,6 +148,21 @@ fn the_space_bar_takes_the_last_command_on_what_is_chosen() {
     assert_eq!((now.tool, now.status.selected), ("move", 2));
 }
 
+/// Sketch is drawn in by hand: there a click with nothing chosen goes on with the last tool at once (V149).
+#[test]
+fn in_sketch_the_last_tool_comes_back_and_keys_open_only_for_what_is_chosen() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    assert!(click(&mut r, BESIDE).is_none());
+    assert_eq!(r.pad.chrome().tool, "select", "it puts the tool down");
+    assert!(click(&mut r, BESIDE).is_none());
+    assert_eq!(r.pad.chrome().tool, "pen");
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    choose(&mut r, &[A]);
+    assert!(ids(&click(&mut r, BESIDE).expect("keys for what is chosen")).contains(&"delete"));
+}
+
 #[test]
 fn two_fingers_open_them_too() {
     let mut r = rig();

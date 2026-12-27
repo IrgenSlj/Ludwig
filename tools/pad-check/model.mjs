@@ -30,7 +30,7 @@ const expect = async (tab, want, what) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   let got;
   await expect(tab, [['Model', ['Plan']], ['Sheets', []]], 'a new Ludwig opens in the modelling space');
@@ -61,13 +61,6 @@ try {
   await on(tab, send, { do: 'select', sheet: 'sheet-1' });
   await on(tab, press, 'New trace');
   await expect(tab, [['Model', ['Trace 1', 'Plan', 'Figure 2']], ['Sheets', ['Sheet 1', 'Sheet 2']]], 'a trace over the plan is in the model');
-
-  const pad = await browser.tab();
-  await pad.size(1200, 900);
-  await pad.open(url('pad'));
-  await ready(pad);
-  await expect(pad, [[null, ['Sheet 1']]], 'the pad has sheets and traces in one list');
-  check((await on(pad, mark))[0] === 0, 'and no mark, as it draws on paper');
 } finally {
   await close();
 }

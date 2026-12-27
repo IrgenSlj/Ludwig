@@ -40,10 +40,9 @@ pub fn ludwig(mode: Mode) -> Rig {
     let made = r.pad.call("make_block", &block, vec![]).unwrap();
     let (base, id) = (made.base, made.id.clone());
     r.pad.commit_proposal(base, &id).unwrap();
-    let program = if matches!(mode, Mode::Sketch | Mode::Art) { "pad" } else { "ludwig" };
-    r.cmd(&format!(r#"{{"do":"program","program":"{program}"}}"#));
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     r.cmd(&format!(r#"{{"do":"mode","mode":"{}"}}"#, mode.id()));
-    r.cmd(r#"{"do":"line","open":true,"everywhere":true}"#);
+    r.cmd(r#"{"do":"line","open":true}"#);
     r
 }
 
@@ -52,7 +51,7 @@ pub fn typed(r: &mut Rig, text: &str) {
 }
 
 pub fn answer(r: &Rig) -> String {
-    let said = r.pad.chrome().line.unwrap().said;
+    let said = r.pad.chrome().line.said;
     said.last().filter(|s| !s.typed).map(|s| s.text.clone()).unwrap_or_default()
 }
 
@@ -93,7 +92,7 @@ const AT_ONCE: &str = "join";
 pub fn tools() -> Vec<(Mode, &'static Entry)> {
     let mut seen = BTreeSet::new();
     let mut found = Vec::new();
-    for mode in [Mode::Design, Mode::Solid, Mode::Art] {
+    for mode in [Mode::Design, Mode::Solid, Mode::Sketch] {
         let r = ludwig(mode);
         found.extend(
             r.pad

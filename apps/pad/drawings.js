@@ -11,8 +11,8 @@ import { Panel } from './panel.js';
 import { SheetSettings } from './sheet.js';
 
 export class Drawings extends Panel {
-  /** `send(cmd)` runs a pad command and says whether the pad took it; `ludwig` lists the sheets in two sections. */
-  constructor(panel, send, screen, ludwig) {
+  /** `send(cmd)` runs a pad command and says whether the pad took it. */
+  constructor(panel, send, screen) {
     super(panel);
     this.send = send;
     this.state = null;
@@ -35,22 +35,18 @@ export class Drawings extends Panel {
       made.append(...held);
       return made;
     };
-    const paper = add('paper', ludwig ? 'New sheet' : 'New paper');
+    const paper = add('paper', 'New sheet');
     const trace = add('trace', 'New trace');
     const share = keys.map(([button]) => button);
-    if (ludwig) {
-      paper.title = 'A page to show the model on, at 1:N';
-      this.pages = h('div', { class: 'list', role: 'list', 'aria-label': 'Sheets' });
-      this.list.setAttribute('aria-label', 'Model');
-      const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
-      this.blocksHead = head('Blocks');
-      this.blocks = h('div', { class: 'list', role: 'list', 'aria-label': 'Blocks' });
-      panel.append(head('Model'), this.list, row(this.newFigure), this.blocksHead, this.blocks);
-      panel.append(head('Sheets'), this.pages, row(paper));
-      panel.append(h('hr', {}), screenRow, row(trace, ...share), status);
-    } else {
-      panel.append(this.list, screenRow, row(paper, trace, this.newFigure, ...share), status);
-    }
+    paper.title = 'A page to show the model on, at 1:N';
+    this.pages = h('div', { class: 'list', role: 'list', 'aria-label': 'Sheets' });
+    this.list.setAttribute('aria-label', 'Model');
+    const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
+    this.blocksHead = head('Blocks');
+    this.blocks = h('div', { class: 'list', role: 'list', 'aria-label': 'Blocks' });
+    panel.append(head('Model'), this.list, row(this.newFigure), this.blocksHead, this.blocks);
+    panel.append(head('Sheets'), this.pages, row(paper));
+    panel.append(h('hr', {}), screenRow, row(trace, ...share), status);
   }
 
   inside() {
@@ -75,13 +71,11 @@ export class Drawings extends Panel {
     if (!s) return;
     const all = s.sheets.map((sh, at) => ({ sh, at }));
     const show = (list, held) => list.replaceChildren(...held.map((_, i) => this.row(held, i)).reverse());
-    if (this.pages) show(this.pages, all.filter(({ sh }) => sh.page));
-    if (this.blocks) {
-      const blocks = all.filter(({ sh }) => sh.block);
-      show(this.blocks, blocks);
-      this.blocksHead.hidden = this.blocks.hidden = !blocks.length;
-    }
-    show(this.list, this.pages ? all.filter(({ sh }) => !sh.page && !sh.block) : all);
+    const blocks = all.filter(({ sh }) => sh.block);
+    show(this.pages, all.filter(({ sh }) => sh.page));
+    show(this.blocks, blocks);
+    this.blocksHead.hidden = this.blocks.hidden = !blocks.length;
+    show(this.list, all.filter(({ sh }) => !sh.page && !sh.block));
     this.place();
   }
 

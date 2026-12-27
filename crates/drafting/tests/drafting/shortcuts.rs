@@ -29,7 +29,7 @@ fn entries(r: &Rig) -> Vec<EntryView> {
 /// Every key the session sends names one command, starts it, and is what its key on the screen says.
 #[test]
 fn a_key_starts_its_command_at_once_in_every_mode() {
-    for (mode, least) in [(Mode::Sketch, 17), (Mode::Design, 39), (Mode::Art, 22), (Mode::Solid, 5)] {
+    for (mode, least) in [(Mode::Sketch, 33), (Mode::Design, 39), (Mode::Solid, 5)] {
         let r = closed(mode);
         let keys = r.pad.chrome().keys;
         let chords: BTreeSet<&str> = keys.iter().map(|k| k.chord.as_str()).collect();

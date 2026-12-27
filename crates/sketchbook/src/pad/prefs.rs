@@ -184,6 +184,7 @@ impl Pad {
         for kept in &p.last {
             self.take_last(kept);
         }
+        self.left = Default::default();
         // The tool comes back where the mode's rail shows it, as the pad sketched with it before its first Design. An exact
         // tool does not: the first click on a drawing just opened would begin a line, so there Select is in hand.
         let mut back = self.kept(self.mode, &p.tool);

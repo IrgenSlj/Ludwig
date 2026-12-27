@@ -38,7 +38,7 @@ const EMPTY = [['', ''], ['', ''], ['', '']];
 try {
   const tab = await browser.tab();
   await tab.size(1200, 900);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   const sheet = () => on(tab, () => window.pad.pad.chrome().sheet);
   const settings = () => on(tab, () => document.querySelector('.sheet.on .edit').click());

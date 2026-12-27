@@ -27,7 +27,6 @@ import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
 import { FileWindow } from './file.js';
 import { Settings } from './settings.js';
-import { host, close } from './host.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
 import { Rest } from './rest.js';
@@ -36,20 +35,15 @@ import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
 /** The zoom key's choices, each its icon, its name and its command: on a page to scale a step is the next standard scale, else
- * the next zoom. In Ludwig Z and a letter do the same (`pad/zooming.rs`). */
-const zooms = (ludwig) => [
+ * the next zoom. Z and a letter do the same (`pad/zooming.rs`). */
+const ZOOMS = [
   ['zoom_in', 'Closer (=)', 'zoom_in'],
   ['zoom_out', 'Farther (-)', 'zoom_out'],
-  ...(ludwig ? [
-    ['fit', 'All (Z A)', 'zoom_all'],
-    ['select', 'Selection (Z S)', 'zoom_selection'],
-    ['rectangle', 'Window (Z W)', 'zoom_window'],
-    ['home', 'Home (Z H)', 'zoom_home'],
-    ['undo', 'Previous (Z P)', 'zoom_previous'],
-  ] : [
-    ['fit', 'Show selection or all', 'zoom_selection'],
-    ['home', 'Home framing', null],
-  ]),
+  ['fit', 'All (Z A)', 'zoom_all'],
+  ['select', 'Selection (Z S)', 'zoom_selection'],
+  ['rectangle', 'Window (Z W)', 'zoom_window'],
+  ['home', 'Home (Z H)', 'zoom_home'],
+  ['undo', 'Previous (Z P)', 'zoom_previous'],
   ['calibrate', 'Screen size', null],
 ];
 
@@ -66,15 +60,16 @@ const words = ({ latched, lift, talk, status }) => [
 export class Chrome {
   /**
    * `send(cmd)` runs a pad command and says whether the pad took it; `pad.book()` gives the book's text;
-   * `canvas` is the drawn sheet; `on.mode(m)` acts on a mode the pad sent, `on.launch(key)` on the launch key;
+   * `canvas` is the drawn sheet;
    * `on.pictures` holds the kept pictures' bytes, which a saved file carries, and `on.book` is what the browser keeps the book under.
    */
   constructor(root, send, pad, canvas, screen, plot, on) {
     const $ = (sel) => root.querySelector(sel);
     this.send = send;
     this.on = on;
-    this.modeSets = new ModeSets(pad, send, on.mode, on.exact);
-    this.modes = new Modes($('#modes'), on.mode, (el) => this.modeSets.show(el));
+    const take = (m) => send({ do: 'mode', mode: m.id });
+    this.modeSets = new ModeSets(pad, send, take);
+    this.modes = new Modes($('#modes'), take, (el) => this.modeSets.show(el));
     this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
@@ -87,16 +82,16 @@ export class Chrome {
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
-    this.drawings = new Drawings($('#drawings'), send, screen, on.ludwig);
+    this.drawings = new Drawings($('#drawings'), send, screen);
     this.calibrate = new Calibrate($('#calibrate'), send);
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
     const mark = () => this.el.rail.querySelector('.mark');
     this.file = new FileWindow({
-      pad, files: on.files, step: on.step, send, toast, view: on.view, sized: on.sized, empty: pad.book(), slot: on.slot, table: on.ludwig ? 'ludwig.projects' : 'ludwig.projects/pad', settings: (at) => this.settings.toggle(at),
+      pad, files: on.files, step: on.step, send, toast, view: on.view, sized: on.sized, empty: pad.book(), slot: on.slot, table: 'ludwig.projects', settings: (at) => this.settings.toggle(at),
       drawing: (file) => this.import.open(file), mies: new Mies({ files: on.files, pictures: on.pictures, named: () => pad.chrome().pictures, name: on.book }), shown: on.shown, beside: on.beside, key: mark,
     });
-    this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, drafting: on.drafting, anchor: mark });
+    this.import = new Import({ pad, files: on.files, fx: on.fx, send, toast, anchor: mark });
     this.writer = new Writer($('#note'), send);
     const side = new Frames(() => this.folded());
     const { mies } = this.file;
@@ -113,12 +108,9 @@ export class Chrome {
     };
     mies.came();
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
-    if (on.ludwig) {
-      this.sift = new Sift(side, send);
-      document.body.style.setProperty('--more-keys', '2'); // the grid's and the layers', at the foot
-      this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
-      this.layers = new LayerWindow(side, send, () => pad.onLayers());
-    }
+    this.sift = new Sift(side, send);
+    this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
+    this.layers = new LayerWindow(side, send, () => pad.onLayers());
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
@@ -138,13 +130,12 @@ export class Chrome {
     this.el.rail.prepend(file, Object.assign(document.createElement('span'), { className: 'gap' }));
   }
 
-  /** The keys of the foot, under the rail. */
+  /** The keys of the foot, under the rail, the same in every mode (V273): from the edge up zoom, layers, undo, redo. */
   foot() {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    const title = this.layers ? 'Drawings: plans, sheets, blocks and traces' : 'Layers: paper, trace and Screen';
-    const drawings = plain(this.layers ? 'figure' : 'layers', title, () => this.drawings.toggle(drawings));
+    const drawings = plain('figure', 'Drawings: plans, sheets, blocks and traces', () => this.drawings.toggle(drawings));
     drawings.id = 'drawings-key';
     drawings.setAttribute('aria-haspopup', 'dialog');
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
@@ -159,35 +150,20 @@ export class Chrome {
         ? this.column.close()
         : this.column.show(
             this.zoom,
-            zooms(this.on.ludwig).map(([id, name, cmd]) =>
+            ZOOMS.map(([id, name, cmd]) =>
               key(false, { 'aria-label': name, onclick: act(id, cmd) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
             ),
             { named: true, focus, label: 'Zoom' },
           );
     bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), fit: () => this.on.act('zoom_fit'), send: this.on.steer,
       gap: () => this.state?.tap_gap_ms ?? 500 });
-    for (const k of [drawings, this.zoom]) k.classList.add('flat'); // they show the drawing's own state, which 3D has none of
-    this.el.foot.append(this.redo, this.undo, ...(this.layers ? [this.grid.key, this.layers.key] : []), drawings, this.zoom);
-    if (!host) return;
-    // The close key keeps the very bottom, under the rail, however the rail wraps.
-    const shut = plain('close', `Close: back to ${host}`, close);
-    shut.id = 'close';
-    document.body.classList.add('hosted');
-    document.body.append(shut);
-  }
-
-  /** The program's launch key, at the very bottom left as a host's close key: Ludwig's opens the pad. */
-  launcher(entry) {
-    const title = `${entry.name}: opens in front`;
-    this.launchKey = key(false, { title, 'aria-label': title, onclick: () => this.on.launch(entry) }, keyIcon('free'));
-    this.launchKey.id = 'launch';
-    document.body.classList.add('hosted');
-    document.body.append(this.launchKey);
+    drawings.classList.add('flat'); // of the sheet, which 3D does not show
+    this.el.foot.append(this.redo, this.undo, this.grid.key, drawings, this.layers.key, this.zoom);
   }
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.fits.close() || this.import.close() || this.column.close() || this.layers?.close() || this.drawings.settings.close() || this.drawings.close() || this.file.close() || this.settings.close() || this.calibrate.close();
+    return this.fits.close() || this.import.close() || this.column.close() || this.layers.close() || this.drawings.settings.close() || this.drawings.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   /** The switch of the modes stands beside the tools, and stays there as the value keys come and go: where a short window
@@ -202,9 +178,8 @@ export class Chrome {
 
   render(s) {
     this.state = s;
-    // Undo and redo show only when there is something to take back or bring back.
-    this.undo.hidden = !s.can_undo;
-    this.redo.hidden = !s.can_redo;
+    this.undo.disabled = !s.can_undo;
+    this.redo.disabled = !s.can_redo;
     this.tools.render(s);
     this.modes.render([...s.modes, ...(s.own_modes ?? [])]);
     this.modeSets.render();
@@ -212,25 +187,25 @@ export class Chrome {
     const paper = s.sheets.find((sh) => sh.id === s.sheet)?.paper;
     document.body.style.setProperty('--sheet', s.stocks.find((st) => st.id === paper)?.tone ?? '');
     document.body.dataset.ground = s.modes.some((m) => m.on && m.id === '3d') ? '' : paper ?? '';
-    if (s.launch && !this.launchKey) this.launcher(s.launch);
     this.values.render(s);
     this.besides();
     this.drawings.render(s);
-    this.layers?.render(s);
+    this.layers.render(s);
     this.settings.render(s);
     this.agent.render(s);
     const say = words(s);
     this.line.render(s, say);
     this.properties.render(s); // over the keys of the line and the AI window
-    this.grid?.render(s);
-    this.sift?.render(s, this.tools.keys.get('select'), this.selects());
+    this.grid.render(s);
+    this.sift.render(s, this.tools.keys.get('select'), this.selects());
     this.fits.render(s);
     this.calibrate.render(s);
-    const zoom = s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
+    // The scale is the drawing's: 3D has none.
+    const zoom = document.body.dataset.ground === '' ? '' : s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;
     if (this.zoom.dataset.shows !== zoom) {
       this.zoom.dataset.shows = zoom;
-      this.zoom.innerHTML = `<span class="read">${zoom}</span>`;
-      this.zoom.setAttribute('aria-label', s.scale ? `Scale ${zoom}` : `Zoom ${zoom}`);
+      this.zoom.innerHTML = zoom ? `<span class="read">${zoom}</span>` : keyIcon('zoom_in');
+      this.zoom.setAttribute('aria-label', `${s.scale && zoom ? 'Scale' : 'Zoom'} ${zoom}`.trim());
     }
     this.bar(s.bar);
     this.hint(s, say);
@@ -366,7 +341,7 @@ export class Chrome {
       return;
     }
     // Beside Select stands the key of Choose by.
-    const beside = this.sift && !this.sift.key.hidden && this.selects() ? this.sift.key.getBoundingClientRect().right : k.right;
+    const beside = !this.sift.key.hidden && this.selects() ? this.sift.key.getBoundingClientRect().right : k.right;
     box.style.left = `${beside + 12}px`;
     box.style.maxWidth = `${innerWidth - beside - 24}px`;
     box.style.top = `${k.top + k.height / 2 - box.offsetHeight / 2}px`;

@@ -40,7 +40,7 @@ const parts = async ({ parts }) => Object.fromEntries(await Promise.all(parts.ma
 
 try {
   const tab = await browser.tab();
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   const plain = JSON.parse(readFileSync(new URL('../../crates/book/tests/golden/page-a4-book.json', import.meta.url), 'utf8'));
   const [name, bare] = await on(tab, save);
@@ -62,7 +62,7 @@ try {
   // The browser keeps the book a moment after a change.
   for (let i = 0; i < 200 && !(await on(tab, kept, hash)); i++) await wait(50);
   check(await on(tab, kept, hash), 'the browser keeps the book with its picture');
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await again('after a reload');
 

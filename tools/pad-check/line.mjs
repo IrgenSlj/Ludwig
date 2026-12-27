@@ -22,7 +22,7 @@ try {
   const open = () => document.getElementById('line').classList.contains('on');
 
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await until(tab, () => !document.getElementById('line-key').hidden, (s) => s, 'line: 2D has its key');
   const k = await box('#line-key');
@@ -257,7 +257,7 @@ try {
   await on(tab, () => window.pad.send({ do: 'undo' }));
 
   // It is there at the next visit; closed, one key acts at once again.
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await until(tab, open, (s) => s, 'line: it is as it was left');
   await tab.click(600, 420);
@@ -271,21 +271,21 @@ try {
   await until(tab, open, (s) => !s, 'line: its key closes it');
   check((await on(tab, short)) > 0, 'line: and the keys are back');
 
-  // A phone: beside its key, under the other keys, inside the window. The pad's Sketch has it once it is asked for.
+  // A phone: beside its key, under the other keys, inside the window. Sketch has it folded until its key is pressed (V273).
   await tab.size(390, 844);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
-  check(await on(tab, () => document.getElementById('line-key').hidden), 'line: Sketch has none');
-  await on(tab, () => window.pad.send({ do: 'line', everywhere: true, open: true }));
-  await until(tab, open, (s) => s, 'line: Sketch has it when asked');
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
+  check(!(await on(tab, open)) && (await on(tab, () => document.getElementById('line-key').checkVisibility())), 'line: Sketch has its key, and it is closed');
+  await on(tab, () => window.pad.send({ do: 'line', open: true }));
+  await until(tab, open, (s) => s, 'line: Sketch opens it');
   await wait(1500);
   const [w, key, rail] = [await box('#line'), await box('#line-key'), await box('#foot')];
   check(w.right <= key.left && w.bottom === key.bottom && w.left === 10 && w.wide > 280 && (w.bottom - w.top > 44 || rail.bottom <= w.top), `line: it fits a phone: ${JSON.stringify([w, key, rail])}`);
   await shot('phone');
-  await tab.open(url('ludwig'));
-  await ready(tab);
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
   await on(tab, () => window.pad.send({ do: 'line', open: true }));
-  await until(tab, open, (s) => s, 'line: Ludwig opens it on a phone');
+  await until(tab, open, (s) => s, 'line: 2D opens it on a phone');
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'circle' }));
   await on(tab, () => window.pad.send({ do: 'typed', text: 'two tangents' }));
   await until(tab, chosen, (s) => s === 'Two tangents and radius', 'line: a phone has the options too');

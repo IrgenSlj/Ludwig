@@ -50,7 +50,7 @@ const kept = () => document.querySelector('.view-key')?.textContent;
 const fresh = async () => {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   return tab;
 };

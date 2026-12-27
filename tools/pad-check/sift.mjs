@@ -34,7 +34,7 @@ try {
     return [r.x + r.width / 2, r.y + r.height / 2];
   }, q);
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Second floor' });
   await on(tab, send, { do: 'mode', mode: 'design' });

@@ -16,8 +16,9 @@ const shot = async (tab, name) => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
   await on(tab, () => {
     window.faults = [];
     addEventListener('error', (e) => window.faults.push(e.message));
@@ -53,8 +54,8 @@ try {
   await tab.click(900, 650);
   await until(tab, () => window.pad.pad.chrome().status.editing ?? null, (e) => e === null, 'notes: a click beside it keeps it');
 
-  await on(tab, send, { do: 'pick', tool: 'pencil' });
-  await tab.key('r');
+  await on(tab, send, { do: 'pick', tool: 'pen' });
+  await tab.key('R', 8);
   await until(tab, laid, (s) => s === 'rule', 'notes: the ruler\'s key lays it');
   await on(tab, send, { do: 'pick', tool: 'template' });
   await until(tab, laid, (s) => s === 'template', 'notes: the template takes its place');
@@ -62,9 +63,9 @@ try {
   await shot(tab, 'template');
   await on(tab, send, { do: 'pick', tool: 'template' });
   await until(tab, laid, (s) => s === '', 'notes: and goes with its own key');
-  await tab.key('r');
+  await tab.key('R', 8);
   await until(tab, laid, (s) => s === 'rule', 'notes: the ruler again');
-  await tab.key('r');
+  await tab.key('R', 8);
   await until(tab, laid, (s) => s === '', 'notes: and away');
 
   // A quick turn of the compass: few points of the pointer, one round arc.

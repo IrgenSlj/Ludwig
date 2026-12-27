@@ -30,11 +30,11 @@ export class Properties {
     this.el.addEventListener('blur', (e) => (this.next = this.stops().indexOf(e.relatedTarget)), true);
     this.el.addEventListener('focusin', () => (this.next = -1));
     this.el.addEventListener('focusout', () => setTimeout(() => this.fill()));
-    this.key = key(false, { id: 'props-key', hidden: '', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'properties', onclick: () => this.toggle() }, keyIcon('properties'));
+    this.key = key(false, { id: 'props-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'properties', onclick: () => this.toggle() }, keyIcon('properties'));
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
       id: 'properties', name: 'Properties', sign: keyIcon('properties'), key: this.key, toggle: () => this.toggle(),
-      at: () => document.querySelectorAll('#line-key:not([hidden]), #ai-key:not([hidden])').length, // over the corner's other keys
+      at: () => 2, // over the corner's other keys
     });
   }
 
@@ -52,7 +52,7 @@ export class Properties {
     if (!this.frame.bring()) this.send({ do: 'run', id: 'properties' });
   }
 
-  /** The key is there while something is chosen; the window, once opened, comes with each choice until its key is pressed again. */
+  /** The key is grey while nothing is chosen; the window, once opened, comes with each choice until its key is pressed again. */
   render(s) {
     if (s.properties === undefined) return; // the pad alone has none
     this.state = s;
@@ -60,9 +60,8 @@ export class Properties {
     if (!some) this.alone = false;
     // One that was put somewhere by hand stays there, and says that it is empty.
     const open = s.properties && (some || Boolean(this.frame.moved && !this.frame.side.phone));
-    this.key.hidden = !some;
+    this.key.disabled = !some && !open;
     if (open && !some) return this.empty();
-    this.key.style.setProperty('--under', String(this.frame.at()));
     if (!open) this.shown = this.who = '';
     const was = this.who;
     this.on = open;

@@ -88,11 +88,12 @@ fn a_letter_means_the_same_typed_and_pressed() {
     }
 }
 
-/// The tools of a working day are one key away: every key of a mode's rail but the slow work of issuing has one.
+/// The tools of a working day are one letter away: every key of a mode's rail has one, but More, the last, and the solids of
+/// 3D, where one tool makes them so far.
 #[test]
 fn every_group_of_a_mode_has_a_key() {
     for mode in Mode::ALL {
-        for g in mode.profile().groups.iter().filter(|g| !["issue", "paper", "light", "dimension"].contains(&g.id)) {
+        for g in mode.profile().groups.iter().filter(|g| g.name != "More" && g.id != "make") {
             let has = |c: &CommandSpec| keys_in(mode).any(|(r, k)| r == c && !k.primary);
             assert!(g.rows.iter().any(|c| has(c)), "{}: no key starts a command of {}", mode.id(), g.name);
         }

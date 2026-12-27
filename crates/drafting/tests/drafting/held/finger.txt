@@ -42,7 +42,7 @@ laser 2: 591fe ef968 eb443 69f6b af86c e8174 69696
 neon 0: 3550b b5396 3550b 40bc8 0615f 3879f 8329a
 leds 0: 14166 d755e 14166 8ba63 b73b9 263f5 8329a
 leds 1: e143c 60c5f e143c c72e5 5a2ba 5f3cb 8329a
-typewriter 0: aa993 35042 124c6 90332 90332 35042 8329a
+typewriter 0: 81ed3 35042 13772 6d352 6d352 35042 8329a
 fillet 0: 6f281 ea822 03f9d 231e8 1bf27 eff97 d5267
 chamfer 0: 8c8b1 edeec 10c87 1b51e 747c3 bb30f d5267
 offset 0: eaddb 0a566 0f2c6 8e47a 30bf8 a8160 4adc6
@@ -125,3 +125,5 @@ window_eraser 0: 4adc6 4adc6 4adc6 d3a71 4adc6 08186 8329a
 compass 0: 2bd75 cecfd 633f7 01990 424c4 6ef2e 8329a
 sticky 0: 7a5b9 8cebb 335cf c5f19 c5f19 8cebb 8329a
 edit_paper 0: 62517 62517 62517 62517 62517 62517 8329a
+circle_hatch 0: 72fba 91781 4919b ef7e8 457cc 270e4 4adc6
+window_hatch 0: 4adc6 4adc6 4adc6 4adc6 4adc6 8329a 8329a

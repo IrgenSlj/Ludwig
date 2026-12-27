@@ -7,8 +7,9 @@ const { url, browser, close } = await served();
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('pad'));
+  await tab.open(url());
   await ready(tab);
+  await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
 
   // Every choice sets the three times, so that "never" is never for the plain keys too.
   const times = await on(tab, async () => {

@@ -28,7 +28,7 @@ const TIME = String.raw`\d\d:\d\d`;
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await until(tab, says, (s) => s === 'New drawing', 'file: it stands open where nothing is drawn');
   check((await on(tab, waits)) === 'Export, Export as, Share', `file: nothing to export: ${await on(tab, waits)}`);
   check((await on(tab, () => document.getElementById('file').textContent)).includes('No projects yet.'), 'file: no projects yet');
@@ -63,7 +63,7 @@ try {
   await until(tab, says, (s) => s?.startsWith('Kiosk · saved'), 'file: and is saved as it is');
   await until(tab, pictures, (p) => p === 'Other*, Kiosk*', 'file: the other one is the newest');
   await wait(600);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => window.pad.chrome.file.toggle());
   await until(tab, says, (s) => s?.startsWith('Kiosk · saved'), 'file: a reload knows which project it is');
@@ -104,7 +104,7 @@ try {
   check(written === 'Kiosk.mies,true,true', `file: a file in a chosen place: ${written}`);
 
   // A project gets another name in place, the open one too: Enter keeps it, Escape and an empty name leave the old one.
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => window.pad.chrome.file.toggle());
   await until(tab, pictures, (p) => p === 'Other*, Kiosk*', 'file: both are there before one is renamed');
@@ -123,7 +123,7 @@ try {
   // The browser writes the name down a moment later; a page that goes before that takes it along.
   const kept = async () => (await window.pad.chrome.file.projects.list()).map((p) => p.name).join();
   await until(tab, kept, (names) => names === 'Barn,Kiosk', 'file: the new name is written down');
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => window.pad.chrome.file.toggle());
   await until(tab, pictures, (p) => p === 'Barn*, Kiosk*', 'file: the name is there after a reload, and the order stays');
@@ -162,7 +162,7 @@ try {
   await on(tab, press, 'Yes, remove');
   await until(tab, () => document.getElementById('file').textContent.includes('No projects yet.'), (x) => x, 'file: the last one too');
   await wait(600);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, () => window.pad.chrome.file.toggle());
   await until(tab, () => document.getElementById('file').textContent.includes('No projects yet.'), (x) => x, 'file: they are gone after a reload');

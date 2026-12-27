@@ -25,7 +25,7 @@ const shot = async (tab, name) => process.env.SHOT && (await import('node:fs')).
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  const address = `${url('ludwig')}&book=steel-house&build`;
+  const address = `${url()}&book=steel-house&build`;
   await tab.open(address);
   await ready(tab);
   await until(tab, bar, (b) => b && /The steel/.test(b.title), 'play: it starts by itself');
@@ -113,7 +113,7 @@ try {
   // On a phone the house has the window to itself, and the bar stays inside it.
   const phone = await browser.tab();
   await phone.size(390, 780);
-  await phone.open(`${url('ludwig')}&book=steel-house&build`);
+  await phone.open(`${url()}&book=steel-house&build`);
   await ready(phone);
   await until(phone, bar, (b) => b?.keys[0] === 'Build it again', 'play: the house of the other visit, at rest');
   await on(phone, press, 'Build it again');

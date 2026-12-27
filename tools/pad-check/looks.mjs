@@ -42,7 +42,7 @@ const painted = () => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   for (const [name, material, corners] of [['Wall', 'LW-CONCRETE', [[0, 2000], [4000, 2300]]], ['Pane', 'LW-GLASS', [[0, 0], [4000, 20]]]]) {
@@ -117,7 +117,7 @@ try {
   await until(tab, () => document.querySelector('#views .foot [aria-label="Show drawn figures"]').ariaPressed, (on) => on === 'true', 'looks: the key of the figures is on');
   check((await on(tab, row, 'Look')).endsWith('Lines*,By element'), `looks: beside the look: ${await on(tab, row, 'Look')}`);
   await wait(600);
-  await tab.open(url('ludwig'));
+  await tab.open(url());
   await ready(tab);
   await until(tab, () => JSON.stringify(window.pad.solids.eye?.dress), (d) => d === '{"style":"lines","figures":true}', 'looks: a reload has the look of the window');
 } finally {

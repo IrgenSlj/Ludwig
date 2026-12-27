@@ -152,10 +152,9 @@ fn full(mode: Mode, tool: &str) -> Rig {
     let mut r = Rig::new(Catalogue::with(&ENTRIES));
     r.pad.command(Command::Load { book: sheet().into() }).unwrap();
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
-    let program = if matches!(mode, Mode::Sketch | Mode::Art) { "pad" } else { "ludwig" };
-    r.cmd(&format!(r#"{{"do":"program","program":"{program}"}}"#));
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
     r.cmd(&format!(r#"{{"do":"mode","mode":"{}"}}"#, mode.id()));
-    r.cmd(r#"{"do":"line","open":true,"everywhere":true}"#);
+    r.cmd(r#"{"do":"line","open":true}"#);
     start(&mut r, tool);
     r
 }
@@ -187,7 +186,7 @@ fn act(r: &mut Rig, step: Do) {
 fn seen(r: &mut Rig) -> String {
     let scene = r.pad.take_scene();
     let chrome = r.pad.chrome();
-    let said = chrome.line.and_then(|l| l.said.last().map(|s| s.text.clone()));
+    let said = chrome.line.said.last().map(|s| s.text.clone());
     let what = format!(
         "{:?}",
         (scene.draft, scene.over, scene.upserts, scene.removes, chrome.status, chrome.talk, chrome.notice, said)

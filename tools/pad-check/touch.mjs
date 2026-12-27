@@ -29,7 +29,7 @@ try {
   for (const [name, width, height] of [['phone', 390, 844], ['tablet', 820, 1180]]) {
     const tab = await browser.tab();
     await tab.handheld(width, height);
-    await tab.open(url('ludwig'));
+    await tab.open(url());
     await ready(tab);
     await on(tab, send, { do: 'new_figure', name: 'Ground' });
     const before = await on(tab, paths); // the browser keeps the phone's book for the tablet
