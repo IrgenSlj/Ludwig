@@ -130,7 +130,7 @@ impl Pad {
         self.propose_steps(&steps)?;
         let proposal = self.proposal.as_ref().expect("the call just answered");
         let (base, id) = (proposal.base, proposal.id.clone());
-        let (said, things) = (proposal.summary(&steps.rows(), &sheet), made(&proposal.edits, &self.book));
+        let (said, things) = (proposal.summary(&steps.rows(|id| id), &sheet), made(&proposal.edits, &self.book));
         let quiet = QUIET.contains(&&*step.id);
         let played = Played { chapter, title: title.clone(), step: play.made.len() + 1, of, said, quiet };
         let effects = self.commit_proposal(base, &id)?;

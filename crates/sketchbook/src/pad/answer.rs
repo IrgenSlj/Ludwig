@@ -139,10 +139,10 @@ impl Pad {
                 self.still(&at)?;
                 let request: Steps = f.req("request").map_err(bad)?;
                 self.works_on(Some(&at.sheet));
-                let row = request.rows();
+                let row = request.rows(|id| id);
                 let (p, asks) = self.propose_on(&request, &at.sheet)?;
                 let said = answer(&[("record", &InShort(p)), ("summary", &p.summary(&row, &at.sheet))]);
-                self.list_proposal(&row, &at.sheet, asks);
+                self.list_proposal(&request, &at.sheet, asks);
                 effects = self.finish_call();
                 said
             }

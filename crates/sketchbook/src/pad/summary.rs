@@ -9,7 +9,7 @@ use ludwig_book::json;
 use ludwig_book::list;
 use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId};
 
-/// How many lengths the line spells out.
+/// Up to how many lengths the line spells out: more are no reading.
 const LENGTHS: usize = 6;
 
 impl Proposal {
@@ -23,11 +23,10 @@ impl Proposal {
             .map(|(verb, n)| format!("{verb} {}", count(n, "item")))
             .collect();
         let lengths: Vec<_> = self.made().filter_map(|(_, body)| length(body)).collect();
-        if let (Some(makes), false) = (effects.first_mut().filter(|_| !made.is_empty()), lengths.is_empty()) {
-            let shown: Vec<_> = lengths.iter().take(LENGTHS).map(|&l| short(l)).collect();
-            let more = if lengths.len() > LENGTHS { ", …" } else { "" };
+        if let (Some(makes), 1..=LENGTHS) = (effects.first_mut().filter(|_| !made.is_empty()), lengths.len()) {
+            let shown: Vec<_> = lengths.iter().map(|&l| short(l)).collect();
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
-            makes.push_str(&format!(" ({noun} {}{more})", joined(&shown, ", ")));
+            makes.push_str(&format!(" ({noun} {})", joined(&shown, ", ")));
         }
         let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
         let page = |of: &SheetId| {

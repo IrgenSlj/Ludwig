@@ -106,7 +106,7 @@ impl Document for PadDocument<'_> {
         self.check(scope)?;
         let request: Steps = json::from_str(&request.to_string()).map_err(|e| refuse("bad_request", e.to_string()))?;
         self.proposed = None;
-        let row = request.rows();
+        let row = request.rows(|id| id);
         let p = self.pad.propose_steps(&request).map_err(refusal)?;
         let answer = proposed(scope, decode_record(&InShort(p))?, p.summary(&row, &scope.sheet))?;
         self.proposed = Some((scope.clone(), answer.id.clone()));

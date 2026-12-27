@@ -2,6 +2,7 @@
 //! is on the drawing in ochre, with what it would take away or change faded. The panel lists the last ones;
 //! a yes there commits the one that stands, and a no goes back to the program with the person's own words.
 
+use super::steps::Steps;
 use super::{Pad, PadError, ProposalRefusal};
 use crate::scene::Suggested;
 use ludwig_book::cache::Cache;
@@ -285,15 +286,15 @@ impl Pad {
     }
 
     /// The program proposed what now stands: it is listed, and shown from the next [`Pad::show_proposal`] on.
-    pub(super) fn list_proposal(&mut self, row: &str, on: &str, asks: bool) {
+    pub(super) fn list_proposal(&mut self, step: &Steps, on: &str, asks: bool) {
         let Some(p) = self.proposal() else { return };
-        let name = self.catalogue.find(row).map_or(row, |e| e.name);
+        let rows = step.rows(|id| self.catalogue.find(id).map_or(id, |e| e.name));
         let on = SheetId(on.to_owned());
         let sheet = self.book.sheet(&on).map_or("", |s| &s.head.name);
         let deletes = p.deletes();
         let said = Said {
             proposal: p.id.clone(),
-            summary: p.summary(name, sheet),
+            summary: p.summary(&rows, sheet),
             ok: p.ok(),
             asks,
             deletes,

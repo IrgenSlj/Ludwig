@@ -60,10 +60,18 @@ impl FromJson for Steps {
 }
 
 impl Steps {
-    /// Its rows, for the line that a person reads: `rectangle, extrude`.
-    pub fn rows(&self) -> String {
-        let all: Vec<&str> = std::iter::once(&*self.first.id).chain(self.then.iter().map(|s| &*s.id)).collect();
-        joined(&all, ", ")
+    /// Its rows in one line, each once and as `called` names it: `rectangle, extrude`, or `line ×8, text`.
+    pub fn rows<'a>(&'a self, called: impl Fn(&'a str) -> &'a str) -> String {
+        let mut all: Vec<(&str, usize)> = Vec::new();
+        for id in std::iter::once(&self.first.id).chain(self.then.iter().map(|s| &s.id)) {
+            let name = called(id);
+            match all.iter_mut().find(|(known, _)| *known == name) {
+                Some((_, times)) => *times += 1,
+                None => all.push((name, 1)),
+            }
+        }
+        let told = |(name, times)| if times == 1 { String::from(name) } else { format!("{name} ×{times}") };
+        joined(&all.into_iter().map(told).collect::<Vec<_>>(), ", ")
     }
 }
 
