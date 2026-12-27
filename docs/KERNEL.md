@@ -428,8 +428,8 @@ and all else out of what is there.
   two arcs round one axis give a cylinder or a cone; a twisted face is refused by name. The first corners are matched by the shortest way. A roof is the same from one outline: each side leans by its
   own slope, and the planes meet in hips and valleys.
 
-- **From lines.** Three or four corners, or a closed line in space, give an outline in a plane of its own, and a thickness makes the body. Corners off the
-  plane by more than 0.01 mm are refused, with the distance.
+- **From lines** (built 2026-12-27, `crates/kernel/src/panel.rs`). Three corners or more in space give an outline in a plane of its own, and a thickness
+  makes the body. Corners off the plane by more than 0.01 mm are refused, with the distance; nearer ones are laid on it.
 - **Left to free surfaces (K6).** A twisted panel, a smooth loft, a surface through a net of lines or laid over points. These are fitted: they need a
   tolerance that is told, and a body that carries it.
 

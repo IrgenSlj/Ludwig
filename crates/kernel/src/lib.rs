@@ -6,6 +6,7 @@
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
 //! - [`loft()`]: straight from it to another like it, or to a point; [`taper()`] leans each side by as much.
+//! - [`panel()`]: a flat pane from its corners in space, and a thickness.
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
 //! - [`wind()`]: the same while it rises, as many times round as its turns clear each other.
 //! - [`along()`]: a flat region with holes carried along a flat path of lines and arcs, its corners mitred.
@@ -38,6 +39,7 @@ mod measure;
 mod moved;
 mod near;
 mod oval;
+mod panel;
 mod parts;
 mod placed;
 mod rising;
@@ -62,6 +64,7 @@ pub use gap::{Gap, Stand, gap, stand};
 pub use loft::{Top, Unlofted, loft, taper};
 pub use measure::Measures;
 pub use moved::Unmoved;
+pub use panel::{Unpanelled, panel};
 pub use section::{CutArc, CutLoop, Section, Unclear};
 pub use seen::{Scene, Seen, Unseen, seen};
 pub use step::{Exported, step};
