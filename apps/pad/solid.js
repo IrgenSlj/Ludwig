@@ -16,7 +16,7 @@ import { SPARE } from './picture3d.js';
 const SOLID_WASM = new URL('./solid.wasm', import.meta.url);
 /** As many parts as have room for their notes under the model. */
 const FEW = 3;
-const mm = (n) => String(Number(n.toFixed(3)));
+const mm = (n) => String(Number(n.toFixed(1)));
 const size = (r) => `${r.size.map(mm).join(' × ')} mm · ${Number((r.volume / 1e9).toPrecision(6))} m³`;
 const faulty = (r) => !r.checked || r.apart?.length;
 /** So far the key turns the solids, degrees: to the next corner. */
@@ -646,7 +646,7 @@ export class Solids {
       const name = `${esc(b.name)}${this.rows.find((r) => r.id === b.part)?.places?.length > 1 ? `, place ${b.place + 1}` : ''}`;
       if (b.clash !== undefined) return `<p class="bad">Clashes with ${name}: ${Number((b.clash / 1e9).toPrecision(3))} m³ in both</p>`;
       if (b.unjudged !== undefined) return `<p class="bad">Meets ${name}; how much is in both is not known: ${esc(b.unjudged)}</p>`;
-      return `<p>${b.apart > 1e-6 ? `Nearest: ${name}, ${mm(b.apart)} mm away` : `Touches ${name}`}</p>`;
+      return `<p>${b.apart > 1e-6 ? `Nearest: ${name}, ${b.apart < 0.1 ? 'less than 0.1' : mm(b.apart)} mm away` : `Touches ${name}`}</p>`;
     };
     return i < 0 ? '' : (this.json(this.x.solid_beside(i, place)) ?? []).map(said).join('');
   }

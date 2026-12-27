@@ -70,6 +70,18 @@ try {
   });
   check(!/Wall|Column/.test(fault), `clash: and no part without one: ${fault}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
+  // A size is said in whole mm, and to a tenth where it is not whole.
+  await block('Slab', [[5000, 0], [5333.3333, 100]]);
+  await block('Shim', [[5333.36, 0], [5400, 100]]);
+  await seen();
+  await on(tab, (part) => window.pad.solids.sight.send({ do: 'parts', parts: [{ part }], more: false }), await on(tab, id, 'Slab'));
+  await until(tab, facts, (t) => t.includes('333.3 × 100 × 2700 mm'), 'clash: a size is told to a tenth of a mm');
+  const by = await on(tab, () => {
+    const { solids } = window.pad;
+    const at = solids.rows.findIndex((r) => r.name === 'Slab');
+    return solids.beside({ part: solids.rows[at].id, place: 0 });
+  });
+  check(/Nearest: Shim, less than 0\.1 mm away/.test(by), `clash: and what is nearer than that is not said to touch: ${by}`);
 } finally {
   await close();
 }
