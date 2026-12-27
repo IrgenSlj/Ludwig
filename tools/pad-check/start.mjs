@@ -108,18 +108,19 @@ try {
   }
 
   // A mouse that rests by a key before the page knows its settings wakes it at once: until it moved again, a press there went to the paper.
-  // The browser kept the short times from above, and with them the page itself brings more keys to rest on a slow computer.
-  await on(tab, (rest) => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest } }), usual);
-  const woken = await on(tab, async () => {
+  // The page's own keys never rest meanwhile: on a slow computer they had come to rest before, and were counted here.
+  await on(tab, () => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { ...window.pad.pad.chrome().display.rest, idle_s: 0, group_s: 0, plain_s: 0 } } }));
+  await until(tab, () => [...document.body.classList].filter((c) => c.startsWith('rest-')).join(), (s) => s === '', 'no key of the page itself rests');
+  const woken = await on(tab, async (usual) => {
     const { Rest } = await import('./rest.js');
     const r = document.getElementById('line-key').getBoundingClientRect();
     const rest = new Rest();
     document.body.classList.add('rest-line', 'rest-modes');
     dispatchEvent(new PointerEvent('pointermove', { clientX: r.left + 9, clientY: r.top + 9, pointerType: 'mouse' }));
-    rest.render(window.pad.pad.chrome().display);
+    rest.render({ ...window.pad.pad.chrome().display, rest: usual });
     await new Promise((ok) => setTimeout(ok, 200));
     return [...document.body.classList].filter((c) => c.startsWith('rest-')).join();
-  });
+  }, usual);
   check(woken === 'rest-modes', `the key by the mouse is there at once, and it alone: ${woken}`);
 } finally {
   await close();
