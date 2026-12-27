@@ -107,6 +107,7 @@ export const SHAPE_FOR = [undefined, 'one', 'beside', 'three', 'four'];
 
 /** The part a program names: a sheet by its id, a place of 3D, `live` or a kept view by its name, in capitals or not; `kept()` lists those. */
 export function named(name, sheets, kept) {
+  if (typeof name !== 'string') return null;
   if (sheets.some((sh) => sh.id === name)) return { sheet: name };
   const is = (one) => one.toLowerCase() === name.toLowerCase();
   const place = PLACES.findIndex(is);

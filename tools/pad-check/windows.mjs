@@ -273,6 +273,10 @@ try {
   await says({ show: [Plan, Frame] }, 'beside', [Plan, Frame], 'and two drawings again');
   await until(tab, parts, (p) => p === 'Plan 80,0,560,800 | Frame* 640,0,560,800', 'windows: the open one is worked on where it lies');
   check((await on(tab, views, { show: ['Left'] })).refused?.code === 'no_view', 'windows: a view there is none of is refused');
+  for (const show of [[null], [Plan, null], [4], ['']]) {
+    const { refused } = await on(tab, views, { show });
+    check(refused?.code === 'no_view' && refused.message.includes('Perspective'), `windows: and so is ${JSON.stringify(show)}, with the names there are: ${refused?.message}`);
+  }
   // Once the person's hand is on the drawing the window stays, until they go along again.
   await tab.click(900, 500);
   const waits = await on(tab, views, { show: ['Perspective'] });
