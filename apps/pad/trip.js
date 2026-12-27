@@ -7,12 +7,14 @@ import { MOVE } from './pointer3d.js';
 const STILL = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
 /** A way to a place that nobody timed, and once round by the key, seconds. */
 export const [SOON, ROUND] = [0.6, 24];
+/** The most of the way that one picture takes, ms: after a slow one the view goes on from where it was, and does not jump. */
+const STEP = 100;
 
 export class Trips {
   /** `solids` paints them; `ended(v, whole)` hears of each that is over, `whole` where it came to its end. */
   constructor(solids, ended) {
     Object.assign(this, { solids, ended });
-    this.on = new Map(); // a view -> `{ since, seconds, round, forever, then }`
+    this.on = new Map(); // a view -> `{ gone, last, seconds, round, forever, then }`
   }
 
   /** Has `act` put the view somewhere else, and takes it there in `seconds`; `then()` once it is there. */
@@ -36,7 +38,7 @@ export class Trips {
   }
 
   start(v, trip) {
-    trip.since = performance.now();
+    Object.assign(trip, { gone: 0, last: performance.now() });
     this.on.set(v, trip);
     this.solids.view(v, MOVE.ALONG, 0);
     this.next();
@@ -53,7 +55,9 @@ export class Trips {
   step(v, trip, now) {
     const { solids } = this;
     if (!solids.x || !solids.views.includes(v)) return void this.on.delete(v);
-    const gone = Math.max(0, now - trip.since) / 1000 / trip.seconds;
+    trip.gone += Math.min(Math.max(0, now - trip.last), STEP) / 1000 / trip.seconds;
+    trip.last = Math.max(now, trip.last);
+    const { gone } = trip;
     solids.view(v, MOVE.ALONG, trip.forever ? gone % 1 : Math.min(gone, 1), trip.forever ? 1 : 0);
     solids.draw();
     if (gone < 1 || trip.forever) return;

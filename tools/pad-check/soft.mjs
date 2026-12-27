@@ -54,6 +54,23 @@ try {
   // To a place: several pictures on the way, and exactly there.
   const went = await on(tab, watched, { show: ['Side'], seconds: 1.5 });
   check(went.length > 4, `soft: it goes there in several pictures: ${went.length}`);
+  // One slow picture, as the first of a large model may be, does not eat the way: what follows it is still soft.
+  const held = (asked) => {
+    const { solids } = window.pad;
+    window.pad.answer(JSON.stringify({ ask: 'views', ...asked }));
+    return new Promise((ok) => {
+      let n = 0;
+      const look = () => {
+        n += 1;
+        if (n === 1) for (const end = performance.now() + 700; performance.now() < end; );
+        solids.trips.on.size && n < 2000 ? requestAnimationFrame(look) : ok(n);
+      };
+      requestAnimationFrame(look);
+    });
+  };
+  const slow = await on(tab, held, { show: ['Top'], seconds: 0.5 });
+  check(slow > 4, `soft: after one slow picture it goes on softly: ${slow}`);
+  await on(tab, watched, { show: ['Side'], seconds: 0.1 });
   const side = await on(tab, stands);
   check(side.tilt === 0 && side.name === 'Side' && !side.perspective, `soft: and stands exactly there: ${JSON.stringify(side)}`);
 
