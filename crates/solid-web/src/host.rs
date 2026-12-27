@@ -16,7 +16,7 @@ use ludwig_engine::exchange::Exchange;
 use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::trip::Trip;
-use ludwig_engine::view::{From, View};
+use ludwig_engine::view::{Corners, From, View, corners, stands};
 use ludwig_kernel::SolidKernel;
 
 pub struct Host {
@@ -25,6 +25,8 @@ pub struct Host {
     anew: Vec<PartId>,
     /// The last question [`Host::cut`] was asked, and its answer.
     cut: (Vec<u8>, String),
+    /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
+    named: Vec<Corners>,
     /// The least of the book that was followed last.
     book: Book,
     /// A view for each 3D part of the window, by the number the page gives it, and the one that is moved and read now.
@@ -77,6 +79,7 @@ impl Default for Host {
             solids,
             anew: Vec::new(),
             cut: Default::default(),
+            named: Vec::new(),
             book: Book::new(""),
             views: vec![Sight::new()],
             at: 0,
@@ -135,6 +138,12 @@ pub enum Move {
         gone: f64,
         even: bool,
     },
+    /// What was named ([`Host::name`]), in the middle.
+    Near,
+    /// It sets out round what was named, so many degrees.
+    About {
+        right: f64,
+    },
 }
 
 impl Move {
@@ -157,8 +166,29 @@ impl Move {
             11 => Move::Leave { still: a != 0.0 },
             12 => Move::Round { part: nth(a), right: b },
             13 => Move::Along { gone: a, even: b != 0.0 },
+            14 => Move::Near,
+            15 => Move::About { right: a },
             _ => return None,
         })
+    }
+}
+
+/// What a program names in the model.
+pub enum Named {
+    /// Solids: one by its id, else all of the name, else all on the layer of the name.
+    Solids(String),
+    /// All that lies between its lowest corner and its highest.
+    Box([[f64; 3]; 2]),
+}
+
+/// A name, or `[x, y, z, x, y, z]`.
+impl FromJson for Named {
+    fn read(v: &Value) -> Result<Self, json::Error> {
+        if let Value::Str(name) = v {
+            return Ok(Self::Solids(name.clone()));
+        }
+        let [a, b, c, d, e, f] = <[f64; 6]>::read(v)?;
+        Ok(Self::Box([[a, b, c], [d, e, f]]))
     }
 }
 
@@ -336,6 +366,8 @@ impl Host {
                     trip.at(view, gone, even);
                 }
             }
+            Move::Near => view.come_near(&self.named),
+            Move::About { right } => *trip = view.about(&self.named, right),
             Move::Kept(i) => {
                 let kept = self.book.live_eyes().nth(i).map(|eye| eye.def.clone());
                 if let Some(eye) = kept {
@@ -344,6 +376,37 @@ impl Host {
                 }
             }
         }
+    }
+
+    /// Names what [`Move::Near`] and [`Move::About`] mean: how many solids in sight it is, each place counted. With 0 they move nothing.
+    pub fn name(&mut self, to: &Named) -> usize {
+        let name = match to {
+            Named::Box(ends) => {
+                self.named = vec![corners(*ends)];
+                return 1;
+            }
+            Named::Solids(name) => name,
+        };
+        let (book, parts) = (&self.book, self.solids.parts());
+        let layer = book.layer_named(name, None).map(|l| l.id());
+        let on = |part: &Part, at: PlaceId| {
+            let on = part.def.places.find(at).and_then(|at| part.on_layer(book, at));
+            on.is_some_and(|l| Some(l.id()) == layer)
+        };
+        let mut all = Vec::new();
+        for (id, made) in parts {
+            let (Some(part), Ok(made)) = (book.part(id), made) else { continue };
+            all.extend(made.seen().map(|s| (part, s.id, stands(made, s))));
+        }
+        let is = |way, part: &Part, at| match way {
+            0 => part.meta.id == *name,
+            1 => part.def.name == *name,
+            _ => on(part, at),
+        };
+        let mut ways =
+            (0..3).map(|way| all.iter().filter(move |(part, at, _)| is(way, part, *at)).map(|(.., c)| *c).collect());
+        self.named = ways.find(|found: &Vec<Corners>| !found.is_empty()).unwrap_or_default();
+        self.named.len()
     }
 
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,

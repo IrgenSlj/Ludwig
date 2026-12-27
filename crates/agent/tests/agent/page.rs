@@ -440,6 +440,17 @@ fn an_agent_sets_the_views_of_the_window() {
     let question = json!({"ask": "views", "shape": null, "show": null, "picture": "Top", "size": [1200, 800]});
     assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
 
+    // Near a part or a box, in the window or in a picture.
+    for near in [
+        json!({"about": "Court"}),
+        json!({"picture": "Top", "size": [800, 600], "within": [0.0, 0.0, 0.0, 9.0, 9.0, 3.0]}),
+    ] {
+        call(&mut doc, near.clone()).unwrap();
+        let mut question = json!({"ask": "views", "shape": null, "show": null});
+        question.as_object_mut().unwrap().extend(near.as_object().unwrap().clone());
+        assert_eq!(doc.page_mut().asked.last().unwrap().0, question);
+    }
+
     let code = |r: Result<Value, CallError>| match r {
         Err(CallError::Refused(refusal)) => refusal.code,
         other => panic!("{other:?}"),
@@ -450,7 +461,11 @@ fn an_agent_sets_the_views_of_the_window() {
         json!({"orbit": "round"}),
         json!({"orbit": 1e9}),
         json!({"orbit": 90, "seconds": -1}),
-        json!({"about": "a"}),
+        json!({"about": 1}),
+        json!({"about": "a", "within": [0, 0, 0, 1, 1, 1]}),
+        json!({"within": [0, 0, 1, 1]}),
+        json!({"within": [0, 0, 0, 1, 1]}),
+        json!({"within": [0, 0, 0, 1, 1, 0]}),
         json!({"size": [800, 600]}),
         json!({"picture": "Top", "size": [800]}),
         json!({"picture": "Top", "size": [1, 9000]}),

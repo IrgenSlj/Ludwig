@@ -257,7 +257,7 @@ export class Solids {
       if (!this.on || !this.x) return;
       if (this.stale) this.follow();
       this.draw();
-      if (this.later) this.round(...this.later);
+      this.later?.();
     });
   }
 
@@ -397,15 +397,38 @@ export class Solids {
     this.again();
   }
 
-  /** Goes round what is picked, or the part named, or all of them; `forever` until it is stopped. */
-  round(v, { degrees = 360, seconds = (ROUND * Math.abs(degrees)) / 360, part, forever } = {}) {
-    this.later = null;
-    // A view that nothing was painted in yet goes round once it is there.
-    if (!this.x || this.stale || v.by !== this.x) return (this.later = [v, { degrees, seconds, part, forever }]), this.again();
-    const id = part ?? (this.picked ?? this.lit.at(-1))?.part;
+  /** Goes round what is picked, or what `to` names ([`Solid.name`]), or all of them, as with null; `forever` until it is stopped. */
+  round(v, { degrees = 360, seconds = (ROUND * Math.abs(degrees)) / 360, to, forever } = {}) {
+    if (this.waiting(v, () => this.round(v, { degrees, seconds, to, forever }))) return;
+    const id = to === undefined ? (this.picked ?? this.lit.at(-1))?.part : null;
+    const about = to ? () => (this.name(to), this.view(v, MOVE.ABOUT, degrees)) : () => this.view(v, MOVE.ROUND, this.rows.findIndex((r) => r.id === id), degrees);
     this.view(v, MOVE.KEEP);
-    this.trips.round(v, this.rows.findIndex((r) => r.id === id), degrees, seconds, forever);
+    this.trips.round(v, about, degrees, seconds, forever);
     this.again();
+  }
+
+  /** Comes near what `to` names, in `seconds` where they are given. */
+  near(v, to, seconds) {
+    if (this.waiting(v, () => this.near(v, to, seconds))) return;
+    this.view(v, MOVE.KEEP);
+    this.trips.go(v, () => (this.name(to), this.view(v, MOVE.NEAR)), seconds);
+    this.strayed(v, false);
+    this.again();
+  }
+
+  /** Names what a program means: a solid's id, a name that solids or a layer have, or a box, `[x, y, z, x, y, z]` in mm from its
+   * lowest corner to its highest. How many solids in sight it is, or 1 for a box. */
+  name(to) {
+    if (this.stale) this.paints(), this.follow();
+    return Number(new TextDecoder().decode(served(this.x, 'solid_name', new TextEncoder().encode(JSON.stringify(to)))));
+  }
+
+  /** Whether a view that nothing was painted in yet has `act` wait until it is there. */
+  waiting(v, act) {
+    const there = this.x && !this.stale && v.by === this.x;
+    this.later = there ? null : act;
+    if (!there) this.again();
+    return !there;
   }
 
   /** Calls a view by the place at `n` without moving it. */

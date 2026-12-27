@@ -284,7 +284,12 @@ impl View {
     /// The way round the solids, or round one of them: about the middle of its box, which stays where it is. None where there is
     /// nothing to go round.
     pub fn round(&self, parts: &Parts, right: f64) -> Option<Trip> {
-        let [low, high] = extent(parts, |p| p)?;
+        self.about(&stand(parts).collect::<Vec<_>>(), right)
+    }
+
+    /// The same about the middle of these boxes.
+    pub fn about(&self, boxes: &[Corners], right: f64) -> Option<Trip> {
+        let [low, high] = spread(boxes.iter().copied(), |p| p)?;
         right.is_finite().then(|| Trip::Round { from: self.kept(), about: (low + high) / 2.0, right })
     }
 
@@ -310,8 +315,14 @@ impl View {
     /// Shows all of the solids, in the middle. With none, the view stays. An eye that looks level in perspective stands
     /// at a person's height, and as far back as it takes.
     pub fn fit(&mut self, parts: &Parts) {
-        let axes = self.axes();
-        let Some([low, high]) = extent(parts, |p| DVec3::new(axes.right.dot(p), axes.up.dot(p), axes.eye.dot(p)))
+        self.come_near(&stand(parts).collect::<Vec<_>>());
+    }
+
+    /// The same of these boxes alone.
+    pub fn come_near(&mut self, boxes: &[Corners]) {
+        let (axes, boxes) = (self.axes(), boxes.iter().copied());
+        let Some([low, high]) =
+            spread(boxes.clone(), |p| DVec3::new(axes.right.dot(p), axes.up.dot(p), axes.eye.dot(p)))
         else {
             return;
         };
@@ -322,7 +333,7 @@ impl View {
             }
             // How far back each corner alone would have the eye stand, to lie within the screen.
             let [wide, tall] = [self.size[0] / self.size[1], 1.0].map(|n| 2.0 * REACH / (n * FILL));
-            let back = extent(parts, |p| {
+            let back = spread(boxes, |p| {
                 let d = DVec3::new(axes.right.dot(p), axes.up.dot(p), axes.eye.dot(p)) - middle;
                 DVec3::splat(d.z + (d.x.abs() * wide).max(d.y.abs() * tall))
             });
@@ -362,7 +373,7 @@ impl View {
 
     /// Whether a solid that stands there may show within `px` of a point of the screen: by its box.
     pub(crate) fn near(&self, shape: &Shape, stands: &Placement, at: [f64; 2], px: f64) -> bool {
-        let corners = corners(shape).map(|c| stands.transform_point(c));
+        let corners = boxed(shape).map(|c| stands.transform_point(c));
         if !corners.iter().all(|c| self.in_front(*c)) {
             return true;
         }
@@ -502,17 +513,38 @@ impl Line {
     }
 }
 
-/// The corners of a solid's box, in its own coordinates.
-fn corners(shape: &Shape) -> [DVec3; 8] {
-    let (min, max) = (shape.measures.min, shape.measures.max);
+/// The corners of a box.
+pub type Corners = [DVec3; 8];
+
+/// Those of a box from its lowest to its highest.
+pub fn corners([min, max]: [[f64; 3]; 2]) -> Corners {
     std::array::from_fn(|i| DVec3::from_array(std::array::from_fn(|k| if i >> k & 1 == 0 { min[k] } else { max[k] })))
+}
+
+/// Those of a solid's box where it stands.
+pub fn stands(placed: &Placed, at: &Stood) -> Corners {
+    boxed(&placed.shape).map(|c| at.at.transform_point(c))
+}
+
+/// Those of a solid's box, in its own coordinates.
+fn boxed(shape: &Shape) -> Corners {
+    corners([shape.measures.min, shape.measures.max])
+}
+
+/// Those of every solid in sight.
+fn stand(parts: &Parts) -> impl Iterator<Item = Corners> {
+    let placed = parts.iter().filter_map(|(_, made)| made.as_ref().ok());
+    placed.flat_map(|p| p.seen().map(|s| stands(p, s)))
 }
 
 /// The least and greatest of each coordinate over the corners of every placed solid's box, as `of` gives them.
 fn extent(parts: &Parts, of: impl Fn(DVec3) -> DVec3) -> Option<[DVec3; 2]> {
-    let placed = parts.iter().filter_map(|(_, made)| made.as_ref().ok());
-    let corners = placed.flat_map(|p| p.seen().flat_map(|s| corners(&p.shape).map(|c| s.at.transform_point(c))));
-    corners.map(of).map(|p| [p, p]).reduce(|[a, b], [c, d]| [a.min(c), b.max(d)])
+    spread(stand(parts), of)
+}
+
+/// The same over these boxes.
+fn spread(boxes: impl Iterator<Item = Corners>, of: impl Fn(DVec3) -> DVec3) -> Option<[DVec3; 2]> {
+    boxes.flatten().map(of).map(|p| [p, p]).reduce(|[a, b], [c, d]| [a.min(c), b.max(d)])
 }
 
 fn by_columns(rows: [[f64; 4]; 4]) -> [f32; 16] {

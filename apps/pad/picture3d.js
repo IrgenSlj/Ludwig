@@ -18,8 +18,8 @@ export const fits = (w, h) => (w >= 16 && h >= 16 && w <= SIDE && h <= SIDE && w
 
 /** A canvas of `w` by `h` px with what `view` shows, all of its part of the window and more at the sides where the shape is another;
  * or, for a `place` (its number, or a kept view's name), all of the solids as seen from there; or what a sketch over the model lies on,
- * `through` its place, as a window of `size` px shows it. */
-export function picture(solids, { view, place, through, size: shown, dress }, w, h) {
+ * `through` its place, as a window of `size` px shows it. With `near`, what that names alone (`Solid.name`). */
+export function picture(solids, { view, place, through, near, size: shown, dress }, w, h) {
   const why = fits(w, h);
   if (why) throw new Error(why);
   const { brush, canvas, trips, x } = solids;
@@ -32,6 +32,7 @@ export function picture(solids, { view, place, through, size: shown, dress }, w,
   try {
     if (view) {
       if (trip && !trip.round) solids.view(v, MOVE.ALONG, 1);
+      if (near !== undefined) solids.view(v, MOVE.KEEP);
       solids.view(v, MOVE.RESIZE, ...size);
     } else if (through) {
       solids.view(v, MOVE.RESIZE, ...size);
@@ -44,6 +45,7 @@ export function picture(solids, { view, place, through, size: shown, dress }, w,
       solids.wear(v, !kept);
       solids.view(v, kept ? MOVE.PAN : MOVE.STAND, kept ? 0 : place);
     }
+    if (near !== undefined) solids.name(near), solids.view(v, MOVE.NEAR);
     Object.assign(canvas, { width: w, height: h });
     if (brush.gl.drawingBufferWidth !== w || brush.gl.drawingBufferHeight !== h) throw new Error('the graphics have no room for a picture of this size');
     brush.texture();
@@ -59,6 +61,7 @@ export function picture(solids, { view, place, through, size: shown, dress }, w,
   } finally {
     [canvas.width, canvas.height] = was;
     brush.texture();
+    if (view && near !== undefined) solids.view(v, MOVE.BACK);
     if (view) solids.view(v, MOVE.RESIZE, ...view.box.slice(2));
     if (trip) trips.step(view, trip, performance.now());
     if (solids.eye) x.solid_look(solids.eye.n);

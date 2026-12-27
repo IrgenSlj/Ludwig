@@ -88,6 +88,10 @@ try {
   check((await on(tab, views, { orbit: 10, about: 'none' })).refused?.code === 'no_part', 'soft: about a part there is none of is refused');
   await on(tab, watched, { orbit: 90, about: post, seconds: 0.2 });
   check((await on(tab, stands)).turn !== eye.turn, 'soft: and a quarter about one part');
+  const height = () => window.pad.solids.stands().height;
+  const far = await on(tab, height);
+  await on(tab, watched, { about: post, seconds: 0.2 });
+  check((await on(tab, height)) < far, `soft: it comes near one part: ${far} ${await on(tab, height)}`);
 
   // By the key it goes on, until the view is touched, or Escape is pressed.
   for (const stop of ['a touch', 'Escape']) {

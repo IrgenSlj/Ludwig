@@ -103,10 +103,15 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
     itself, for it alone knows what lies where; the pad says whether the window may change (`look`). While the person's hand is
     on the drawing the views wait: the answer says so in a `note`, and they come when the person goes along again. They change
     nothing in the drawing and are never taken for the person's hand. `orbit` has the first view of 3D go round so many degrees
-    (PLAN CAM1), `about` a part or all of them, in so many `seconds`; a view of 3D in sight goes to another place softly. What
+    (PLAN CAM1), in so many `seconds`; a view of 3D in sight goes to another place softly. What
     only moves in such a view waits for nobody, and a touch or Escape stops it.
+    `about` names what a view of 3D goes round, or comes near where there is no `orbit`: a solid by its id, or a name that solids or
+    a layer have; `within` names a box of the model in its place, the lowest x, y, z, then the highest. What nothing in sight is called
+    is refused (`no_part`).
     `picture` names a view of 3D, in sight or not, and the answer holds a clean picture of it beside its text (CAM5 a): the solids on
-    paper with no key, grid or pick, `size` px wide and high. The window stays as it is; a run on a model of text alone leaves it out.
+    paper with no key, grid or pick, `size` px wide and high; or a sheet, by its id or name. `about` and `within` are then the
+    picture's: that solid, layer or box alone, or of a sheet the part `within` four numbers. The window stays as it is; a run on a
+    model of text alone leaves it out.
   - *The chat* (T6, `draft/agent/chat.rs`, `apps/pad/chat.js`). `GET /page/models` names the models of the server at `--models`, a
     loopback address (else 502 `no_models`). `POST /page/chat` with `{page, model, text, before}` is answered when the run ends:
     `{outcome, text}`, as `draft agent` ends. Its calls reach the page over the same relay, as `local`, and each commit waits
@@ -133,6 +138,10 @@ then N3 (approved design, implementation after N11). Manual commands and scripts
   others near them by what they do. `draw` (OC11f, `tools/draw.rs`) is a `propose` and its `commit` in
   one call, with the same rules: it works on the sheet the call names, draws nothing when a check fails, waits for the person where a
   commit would, and answers with what was made, changed (`was`, and now) and removed and with the revision and sheet for the next call.
+  `look` is how its new marks look where that is not their layer's: in a sketch, which has no layers, all they have. `then` holds more
+  rows for the same step, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second thing the first row
+  makes. A row with nothing to change is passed over, and the answer's `notes` say so. `describe` takes many solids in one row, `parts`:
+  their ids, or a name they share.
   The same call sent again goes on waiting, or gives its first answer: it never draws twice. With `--steps two` a host is served
   `propose` and `commit` in its place; so is a script, and one that only proposes. `commit` names only the proposal: the host keeps its
   scope and the port refuses it once stale. `measure` (11.4) runs a reading row such as `area` on the scope

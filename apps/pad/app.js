@@ -494,7 +494,7 @@ async function main() {
       const text = answer(question);
       if (asked.ask !== 'views' || !asked.picture || !windows) return text;
       const said = JSON.parse(text);
-      return said.refused ? text : JSON.stringify({ ...said, ...(await windows.picture(asked.picture, asked.size, asked.within)) });
+      return said.refused ? text : JSON.stringify({ ...said, ...(await windows.picture(asked.picture, asked.size, asked.within, asked.about)) });
     };
     link = new Beside({ token: program, page, answer: tried, save: store, say });
     // The person ran the program that opened this page, so its tab is on until they choose another.

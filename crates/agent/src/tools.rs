@@ -568,9 +568,6 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
         read.transpose()
     };
     let (orbit, seconds, about) = (number("orbit", -3600.0, 3600.0)?, number("seconds", 0.0, 600.0)?, a.text("about")?);
-    if about.is_some() && orbit.is_none() {
-        return Err(bad("`about`: the part that `orbit` goes round, and there is no `orbit`"));
-    }
     let size = a.0.get("size").map(|v| {
         let side = |v: &Value| v.as_u64().filter(|n| (16..=LONGEST).contains(n));
         let read = v.as_array().and_then(|v| v.iter().map(side).collect::<Option<Vec<_>>>());
@@ -583,12 +580,19 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     }
     let within = a.0.get("within").map(|v| {
         let read = v.as_array().and_then(|v| v.iter().map(Value::as_f64).collect::<Option<Vec<_>>>());
-        let part = read.and_then(|v| <[f64; 4]>::try_from(v).ok()).filter(|[x0, y0, x1, y1]| x0 < x1 && y0 < y1);
-        part.ok_or_else(|| bad("`within`: a part of the sheet, the lowest x and y, then the highest"))
+        let ends = |all: &Vec<f64>| {
+            let (low, high) = all.split_at(all.len() / 2);
+            matches!(all.len(), 4 | 6) && low.iter().zip(high).all(|(low, high)| low < high)
+        };
+        let why = "`within`: the lowest x and y of a part of a sheet, then the highest; of the model, with z";
+        read.filter(ends).ok_or_else(|| bad(why))
     });
     let within = within.transpose()?;
-    if within.is_some() && picture.is_none() {
-        return Err(bad("`within`: a part of a sheet's `picture`, and there is none"));
+    if within.as_ref().is_some_and(|v| v.len() == 4) && picture.is_none() {
+        return Err(bad("`within`: four numbers are a part of a sheet's `picture`, and there is none"));
+    }
+    if within.is_some() && about.is_some() {
+        return Err(bad("`about` or `within`, not both"));
     }
     let picture = picture.map(|name| (name, size.unwrap_or([1200, 800])));
     doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds, picture, within })

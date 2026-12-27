@@ -27,8 +27,8 @@ const shown = async (png) => {
   }
   return { width, height, all: all / (width * height), blue, clear, sum };
 };
-const taken = async (tab, name, size, within) => {
-  const got = await on(tab, (name, size, within) => window.pad.windows.picture(name, size, within ?? undefined), name, size, within ?? null);
+const taken = async (tab, name, size, within, about) => {
+  const got = await on(tab, (name, size, within, about) => window.pad.windows.picture(name, size, within ?? undefined, about ?? undefined), name, size, within ?? null, about ?? null);
   return got.picture ? { ...(await on(tab, shown, got.picture)), bytes: got.picture.length } : got;
 };
 /** What the person sees of 3D. */
@@ -73,7 +73,13 @@ try {
   check(part.width === 900 && part.sum !== whole.sum, `picture: and a part of it: ${JSON.stringify(part)}`);
   check((await taken(tab, sheet, [900, 600])).sum === whole.sum, 'picture: then all of it again');
   check((await on(tab, mode)) === was, 'picture: the window stays where it was');
-  check((await taken(tab, 'Top', [900, 600], [0, 0, 1, 1])).refused?.code === 'bad_arguments', 'picture: a view of 3D has no part');
+  check((await taken(tab, 'Top', [900, 600], [0, 0, 1, 1])).refused?.code === 'bad_arguments', 'picture: a part of a view of 3D has z too');
+  check((await taken(tab, sheet, [900, 600], [0, 0, 0, 1, 1, 1])).refused?.code === 'bad_arguments', 'picture: and that of a sheet has none');
+  // One solid alone, by its name or by the box it fills.
+  const post = await taken(tab, 'Perspective', [900, 600], null, 'Post');
+  check(post.width === 900 && post.sum !== first.sum, `picture: near one solid: ${JSON.stringify(post)}`);
+  check((await taken(tab, 'Perspective', [900, 600], [0, 0, 0, 300, 2000, 2700])).sum === post.sum, 'picture: or near the box it fills');
+  check((await taken(tab, 'Perspective', [900, 600], null, 'Roof')).refused?.code === 'no_part', 'picture: of what is not there is none');
   check((await taken(tab, 'Left', [900, 600])).refused?.code === 'no_view', 'picture: nothing of that name');
   check((await taken(tab, 'Top', [9000, 9000])).refused?.code === 'no_picture', 'picture: one too large is refused');
 
@@ -89,6 +95,9 @@ try {
   const picked = await taken(tab, 'Perspective', [900, 600]);
   check(picked.sum === plain.sum, `picture: a pick is not in it: ${JSON.stringify([picked, plain])}`);
   check((await on(tab, screen)) === before, `picture: the screen is as before: ${before} ${await on(tab, screen)}`);
+  const near = await taken(tab, 'Perspective', [900, 600], null, 'Post');
+  check(near.sum !== plain.sum && near.sum !== post.sum, 'picture: near a solid as the person has it turned');
+  check((await on(tab, screen)) === before, `picture: and they still stand where they stood: ${before} ${await on(tab, screen)}`);
   const large = await taken(tab, 'Perspective', [3600, 2400]);
   check(large.width === 3600 && Math.abs(large.all / plain.all - 1) < 0.03, `picture: four times as large it shows the same: ${large.all} ${plain.all}`);
 

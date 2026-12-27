@@ -26,8 +26,8 @@ pub struct Views<'a> {
     pub seconds: Option<f64>,
     /// A clean picture of the sheet or the view of 3D of this name, in sight or not, so many px wide and high.
     pub picture: Option<(&'a str, [u64; 2])>,
-    /// Of a sheet's picture this part alone: the lowest x and y, then the highest.
-    pub within: Option<[f64; 4]>,
+    /// The lowest x and y and the highest of a part of a sheet, for its picture; or with z, a box of the model.
+    pub within: Option<Vec<f64>>,
 }
 
 /// Takes the picture out of an answer: a host hands it on as a picture, and where a model reads text alone it is left out.

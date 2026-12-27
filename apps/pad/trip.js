@@ -28,11 +28,11 @@ export class Trips {
     this.start(v, { seconds, then });
   }
 
-  /** Goes round by so many degrees in `seconds`, about the part at `at` of the list, or about all of them (-1); or on and on. */
-  round(v, at, degrees, seconds, forever = false) {
+  /** Goes round by so many degrees in `seconds`, as `act` has the view set out: about one part or all of them; or on and on. */
+  round(v, act, degrees, seconds, forever = false) {
     this.on.delete(v);
     if (forever && STILL?.matches) return;
-    this.solids.view(v, MOVE.ROUND, at, degrees);
+    act();
     if (STILL?.matches || !(seconds > 0)) return this.solids.view(v, MOVE.ALONG, 1), this.over(v, { round: true, degrees }, true);
     this.start(v, { seconds, round: true, degrees, forever });
   }

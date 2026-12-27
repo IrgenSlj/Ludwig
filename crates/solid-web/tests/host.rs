@@ -246,7 +246,7 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     assert_ne!(host.looks(), was, "turned by degrees, as typed");
     host.turn(Move::of(7, -30.0, -15.0, 0.0).unwrap());
     assert_eq!(host.looks(), was, "and back");
-    assert_eq!(Move::of(14, 0.0, 0.0, 0.0), None);
+    assert_eq!(Move::of(16, 0.0, 0.0, 0.0), None);
 }
 
 /// Four views of a split window: each is moved on its own, over one set of solids.
@@ -532,4 +532,35 @@ fn a_view_goes_softly_where_the_next_move_leads_and_round_the_solids() {
     assert_eq!((half, turn(&host).turn), (247.5, 247.5));
     go(&mut host, 13, 1.0, 0.0);
     assert_eq!(turn(&host).turn, 180.0);
+}
+
+/// An agent looks at a detail of what it drew, and shows it to the person: by a solid's id or name, by a layer, or by a box.
+#[test]
+fn a_view_comes_near_what_a_program_names() {
+    let (mut host, _) = opened();
+    let named = |host: &mut Host, to: &str| host.name(&ludwig_book::json::from_str(to).unwrap());
+    let middle = |host: &Host| {
+        let frame: Value = serde_json::from_str(&host.frame()).unwrap();
+        (frame["frame"]["origin"][0].as_f64().unwrap(), frame["half"].as_f64().unwrap())
+    };
+    host.turn(Move::Stand(ludwig_engine::view::From::ALL[0]));
+    let (all, wide) = middle(&host);
+
+    // The frame stands in two places; a corner of the second is less, and nearer.
+    assert_eq!(named(&mut host, r#""Frame""#), 2);
+    host.turn(Move::Near);
+    assert_eq!(middle(&host), (all, wide), "both of them are all there is");
+    assert_eq!(named(&mut host, "[1350,0,0,1800,900,90]"), 1);
+    host.turn(Move::Near);
+    let (at, near) = middle(&host);
+    assert!(at > all && near < wide, "{at} {near}");
+    assert!((at - 1575.0).abs() < 1.0, "{at}");
+
+    // What is not there moves nothing.
+    assert_eq!(named(&mut host, r#""Roof""#), 0);
+    host.turn(Move::Near);
+    assert_eq!(middle(&host), (at, near));
+    host.turn(Move::About { right: 90.0 });
+    host.turn(Move::Along { gone: 1.0, even: false });
+    assert_eq!(middle(&host), (at, near));
 }

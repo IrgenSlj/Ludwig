@@ -317,10 +317,13 @@ export class Windows {
 
   /**
    * A program asks what is in sight, or for other views (docs/AGENT-HOSTS.md): `shape`, one of SHAPES, and `show`, what its
-   * parts show by name; and to have the first view of 3D go round so many degrees (`orbit`), about the part named (`about`), and
-   * all of it in so many `seconds`. Answers the same of what is in sight, with a `note` where that is not what it asked for.
+   * parts show by name; and to have the first view of 3D go round so many degrees (`orbit`), about what is named (`about`, or the box
+   * `within`), or come near that, and all of it in so many `seconds`. With a `picture` alone those are of the picture, and the
+   * window stays. Answers the same of what is in sight, with a `note` where that is not what it asked for.
    */
-  asked({ shape, show, orbit, about, seconds }) {
+  asked({ shape, show, orbit, about, seconds, picture: only, within }) {
+    const stays3d = only !== undefined && !show && orbit === undefined;
+    const to = stays3d ? undefined : (about ?? within);
     const { now, s } = this;
     const here = [...now.parts, ...(this.last?.parts ?? [])];
     const parts = [];
@@ -340,13 +343,14 @@ export class Windows {
     const live = show && this.live.stream && now.parts.find((p) => p.live);
     if (live && !parts.includes(live) && parts.length < 4) parts.push(live), (shape = undefined);
     if (show && parts.every((p) => p.live)) return { refused: { code: 'no_view', message: 'the live view is never alone: name a drawing or a view of 3D beside it' } };
-    if (orbit !== undefined && !(show ? parts : now.parts).some(inSpace)) return { refused: { code: 'no_view', message: `there is no view of 3D to go round in: name one in \`show\`, one of ${[...PLACES, ...this.keptNames()].join(', ')}` } };
-    if (about !== undefined && this.solids.x && !this.solids.rows.some((r) => r.id === about)) return { refused: { code: 'no_part', message: `no solid has the id \`${about}\`` } };
+    if ((orbit !== undefined || to !== undefined) && !(show ? parts : now.parts).some(inSpace)) return { refused: { code: 'no_view', message: `there is no view of 3D to move in: name one in \`show\`, one of ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+    if (to !== undefined && this.solids.x && !this.solids.name(to)) return { refused: this.nobody(to) };
     const move = () => {
       const v = this.now.parts.find(inSpace);
-      const round = () => orbit !== undefined && v && this.solids.round(v, { degrees: orbit, seconds, part: about ?? '' });
-      for (const [part, to] of goes) this.solids.go(part, to.kept ?? to.place, orbit === undefined ? seconds : undefined, part === v ? round : undefined);
-      if (!goes.some(([part]) => part === v)) round();
+      const turns = orbit !== undefined;
+      const then = () => v && (turns ? this.solids.round(v, { degrees: orbit, seconds, to: to ?? null }) : to !== undefined && this.solids.near(v, to, seconds));
+      for (const [part, at] of goes) this.solids.go(part, at.kept ?? at.place, turns || to !== undefined ? undefined : seconds, part === v ? then : undefined);
+      if (!goes.some(([part]) => part === v)) then();
       this.keep();
     };
     // What only moves in a view of 3D that is in sight touches nothing the person draws in: it waits for nobody.
@@ -364,20 +368,29 @@ export class Windows {
     return { shape: this.now.shape, show: this.now.parts.map((p) => p.sheet ?? this.name(p)), note };
   }
 
+  /** What a program is told that names no solid. */
+  nobody(to) {
+    return { code: 'no_part', message: `no solid in sight has the id or the name \`${to}\`, and no layer of that name holds one` };
+  }
+
   /** A clean picture of a view of 3D by its name, `w` by `h` px, in base64: as the person has it where it is in sight, else all of the
-   * solids from there; or of a drawing, all of it or its part `within`. Nothing of the window changes. */
-  async picture(name, [w, h], within) {
+   * solids from there, or what is named (`about`, or the box `within`) alone; or of a drawing, all of it or its part `within`.
+   * Nothing of the window changes. */
+  async picture(name, [w, h], within, about) {
     const { sheets } = this.s;
     const to = named(name, sheets, () => this.keptNames()) ?? sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
     const sheet = to?.sheet ?? to?.id;
+    if (sheet && (about !== undefined || within?.length === 6)) return { refused: { code: 'bad_arguments', message: 'a sheet has a part `within` four numbers: the lowest x and y, then the highest' } };
     if (sheet) return (this.sitting = (this.sitting ?? Promise.resolve()).catch(() => {}).then(() => this.pictured(sheet, w, h, within)));
     if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a sheet, by its id or name, or of a view of 3D: ${[...PLACES, ...this.keptNames()].join(', ')}` } };
-    if (within) return { refused: { code: 'bad_arguments', message: '`within` is a part of a sheet, and this picture is of a view of 3D' } };
+    if (within?.length === 4) return { refused: { code: 'bad_arguments', message: 'a view of 3D has a part `within` six numbers: the lowest x, y and z, then the highest' } };
+    const near = about ?? within;
     try {
       await this.solids.ready();
+      if (near !== undefined && !this.solids.name(near)) return { refused: this.nobody(near) };
       const view = this.now.parts.find((p) => same(p, to) && this.solids.views.includes(p) && p.by === this.solids.x);
       const dress = this.now.parts.find(inSpace)?.dress;
-      return { picture: picture(this.solids, view ? { view } : { place: to.kept ?? to.place, dress }, w, h).toDataURL('image/png').split(',')[1] };
+      return { picture: picture(this.solids, { ...(view ? { view } : { place: to.kept ?? to.place, dress }), near }, w, h).toDataURL('image/png').split(',')[1] };
     } catch (e) {
       return { refused: { code: 'no_picture', message: e.message } };
     }

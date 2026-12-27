@@ -130,6 +130,19 @@ pub extern "C" fn solid_view(kind: u32, a: f64, b: f64, c: f64) -> u32 {
     }))
 }
 
+/// Names what the next move is about ([`Host::name`]), as the JSON in the buffer's first `n` bytes says, and leaves how many solids it
+/// is; its length, or [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_name(n: u32) -> u32 {
+    let mut said = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    said.truncate(n as usize);
+    match from_str(std::str::from_utf8(&said).unwrap_or("not text")).map_err(|e| e.to_string()) {
+        Ok(to) => put(HOST.with(|h| h.borrow_mut().name(&to)).to_string()),
+        Err(why) => REFUSED | put(why),
+    }
+}
+
 /// Where the view stands ([`Host::stand`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
