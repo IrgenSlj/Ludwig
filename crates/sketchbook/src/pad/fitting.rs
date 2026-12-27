@@ -12,7 +12,6 @@ use crate::tool::catalogue::{LUDWIG, Run};
 use crate::tool::select::choices;
 use ludwig_book::json::{Out, ToJson, Value};
 use ludwig_book::model::{Body, ItemId};
-use ludwig_book::placed::is_figure;
 use ludwig_ops::modes::{self, Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{CommandSpec, REST};
@@ -115,7 +114,7 @@ impl Pad {
         if on_drawing {
             let (items, _) = self.free();
             may_go = !items.is_empty();
-            keys.extend(offers.works.iter().copied().filter(|row| self.has_use(row, &items)));
+            keys.extend(offers.works.iter().copied().filter(|row| self.changes(row, &items)));
         } else if held.len() > 1 {
             keys.extend(offers.works);
         }
@@ -135,29 +134,26 @@ impl Pad {
         keys
     }
 
-    /// Whether the command has something to do with these. Make block asks for a point first, which no trial gives.
-    fn has_use(&mut self, row: &CommandSpec, items: &[ItemId]) -> bool {
-        if *row != l::MAKE_BLOCK {
-            return self.changes(row, items);
-        }
-        let figure = self.book.sheet(&self.sheet).is_some_and(is_figure);
-        let copy = |id: &ItemId| {
+    /// Whether the command would change something of these.
+    fn changes(&mut self, row: &CommandSpec, items: &[ItemId]) -> bool {
+        let Some(entry) = self.catalogue.find(row.id) else { return false };
+        let Some(Run::Make(run)) = entry.call().map(|c| c.run) else { return false };
+        let ids = || items.iter().map(|id| Value::Str(id.0.clone()));
+        let all = || ("items".into(), Value::Arr(ids().collect()));
+        // Of them all, or of one at a time: a command takes the one or the other, and refuses what it does not know.
+        let mut tries = vec![Value::Obj(vec![all()])];
+        tries.extend(ids().map(|id| Value::Obj(vec![("item".into(), id)])));
+        // One that makes a block of them asks for a place too, any here. A copy alone is of a block already.
+        let copy = |id| {
             self.book
                 .sheet(&self.sheet)
                 .and_then(|s| s.item(id))
                 .is_some_and(|i| matches!(&i.body, Body::View(v) if v.copy))
         };
-        figure && self.runs(row) && !items.is_empty() && !(items.len() == 1 && copy(&items[0]))
-    }
-
-    /// Whether the command would change something of these.
-    fn changes(&mut self, row: &CommandSpec, items: &[ItemId]) -> bool {
-        let Some(entry) = self.catalogue.find(row.id) else { return false };
-        let Some(Run::Make(run)) = entry.call().map(|c| c.run) else { return false };
-        let of = |field: &str, is| Value::Obj(vec![(field.into(), is)]);
-        let ids = || items.iter().map(|id| Value::Str(id.0.clone()));
-        // Of them all, or of one at a time: a command takes the one or the other, and refuses what it does not know.
-        let tries = std::iter::once(of("items", Value::Arr(ids().collect()))).chain(ids().map(|id| of("item", id)));
+        if !matches!(items, [one] if copy(one)) {
+            let place = Value::Arr(vec![Value::Uint(0), Value::Uint(0)]);
+            tries.push(Value::Obj(vec![all(), ("base".into(), place)]));
+        }
         let sheet = self.sheet.clone();
         let mut cx = Cx { sheet: &sheet, ..self.call_cx(entry) };
         tries.into_iter().any(|args| run(&args, &mut cx).is_ok_and(|edits| !edits.is_empty()))
