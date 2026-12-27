@@ -280,8 +280,8 @@ export class Agent {
 
   /** Yes and No, of a way back in its own words. One whose checks failed cannot be saved. */
   answers({ proposal, ok, yours }) {
-    const key = (yes) => h('button', { type: 'button', class: yes ? 'yes' : 'no does', onclick: () => this.send({ do: 'answer', proposal, yes, words: '' }) }, word(yours ? (yes ? 'Go back' : 'Leave it') : yes ? 'Yes' : 'No'));
-    return ok ? [key(true), key(false)] : [key(false)];
+    const answer = (yes) => h('button', { type: 'button', class: yes ? 'yes' : 'no does', onclick: () => this.send({ do: 'answer', proposal, yes, words: '' }) }, word(yours ? (yes ? 'Go back' : 'Leave it') : yes ? 'Yes' : 'No'));
+    return ok ? [answer(true), answer(false)] : [answer(false)];
   }
 
   /** The caret goes to the field, for what should change; until that is sent Yes waits. */

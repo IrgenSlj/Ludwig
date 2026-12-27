@@ -12,7 +12,8 @@ if [ -e "$app" ] && [ "$(plutil -extract CFBundleIdentifier raw "$app/$plist" 2>
   echo "$app is there already and is not ours: name another folder" >&2
   exit 1
 fi
-[ -f apps/pad/solid.wasm ] || tools/pad.sh > /dev/null
+# Always: with the modules built only where one was missing, an old page was packed (2026-12-27).
+tools/pad.sh > /dev/null
 cargo build -q --release --locked -p ludwig-cli
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

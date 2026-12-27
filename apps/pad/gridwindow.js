@@ -264,22 +264,22 @@ export class GridWindow {
   }
 
   foot(t, some, floors) {
-    const key = (text, run, more = {}) => h('button', { onclick: run, ...more }, text);
+    const press = (text, run, more = {}) => h('button', { onclick: run, ...more }, text);
     if (floors) {
       const free = () => {
         let n = t.floors.length;
         while (t.floors.some((f) => f.name === `Floor ${n}`)) n++;
         return `Floor ${n}`;
       };
-      return [key('Add floor', () => this.call('level', { name: free(), level: t.next }), { class: 'does' })];
+      return [press('Add floor', () => this.call('level', { name: free(), level: t.next }), { class: 'does' })];
     }
-    if (!some) return [key('Make a grid', () => this.send({ do: 'run', id: 'grid' }), { class: 'does' })];
+    if (!some) return [press('Make a grid', () => this.send({ do: 'run', id: 'grid' }), { class: 'does' })];
     const side = this.tab === 'up' ? 'up' : 'across';
     const far = t[side].runs.findLast((r) => !r.first)?.far;
     return [
-      key('Shown', () => this.call('layer', { layer: 'Grid', hidden: !t.hidden }), { 'aria-pressed': String(!t.hidden), title: 'Whether the drawing shows the grid; hidden, it stays' }),
-      key('Lock all', () => this.set({ held: !t.held }), { 'aria-pressed': String(t.held), title: 'No line can be moved' }),
-      key('Add line', () => this.set({ row: side, after: far ?? 6000 }), { class: 'does', disabled: t.held ? '' : null, title: 'One more after the last, as far as that one stands' }),
+      press('Shown', () => this.call('layer', { layer: 'Grid', hidden: !t.hidden }), { 'aria-pressed': String(!t.hidden), title: 'Whether the drawing shows the grid; hidden, it stays' }),
+      press('Lock all', () => this.set({ held: !t.held }), { 'aria-pressed': String(t.held), title: 'No line can be moved' }),
+      press('Add line', () => this.set({ row: side, after: far ?? 6000 }), { class: 'does', disabled: t.held ? '' : null, title: 'One more after the last, as far as that one stands' }),
     ];
   }
 

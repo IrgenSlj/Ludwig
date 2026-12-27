@@ -6,7 +6,7 @@ import { Painter } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
-import { ScreenLayer, DISPLAY, view } from './screen.js';
+import { ScreenLayer, DISPLAY, view as shot } from './screen.js';
 import { Pictures } from './pictures.js';
 import { front, behind, host } from './front.js';
 import { Beside, token } from './beside.js';
@@ -107,7 +107,7 @@ async function main() {
     }
   };
   const ludwig = host();
-  const sources = ludwig ? [DISPLAY, view(ludwig, 'Ludwig')] : [DISPLAY];
+  const sources = ludwig ? [DISPLAY, shot(ludwig, 'Ludwig')] : [DISPLAY];
   const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, sources);
   const letters = {
     get on() {
