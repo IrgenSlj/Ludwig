@@ -45,12 +45,13 @@ Groups 1 and 2 are built: the faults (X24), and showing (CAM1, CAM5 a, LOOK1). G
 | Group | Step | Done when |
 |---|---|---|
 | 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
-| 3b One Ludwig (book, then page) | ON1 to ON9, below | |
-| 4 Cameras (book, engine, then page) | CAM2 to CAM6, below | |
+| 3b One Ludwig, first half | After the test, if it is merged: ON10, then what is open of ON2, ON3, ON5 and ON6 | |
+| 4 Cameras (book, engine, then page) | CAM2, CAM3, CAM4 a; CAM4 b to CAM6 after 4b | |
+| 4b One Ludwig, second half | ON4, ON7, ON8, ON9, in this order | |
 | 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
 | 6 Local models (at night; no owner) | Three models ranked on the same jobs, five runs each, then OC11g a | Each has a saved result; a is measured against it |
 
-### One Ludwig (V267 to V279), on the branch `one-ludwig` until the owner has tried it, and before the cameras
+### One Ludwig (V267 to V279), on the branch `one-ludwig` until the owner has tried it
 
 The pad becomes a mode, and one window lists what the project holds. This takes the place of "Ludwig is one program; the pad is its sketch supermode". The words: a **drawing** is the model seen in 2D at a size, a scale and a look, with 2D things on top; a **sketch** holds anything in 2D and is never bound to
 the model; a **model** is one state of the building, the live one or a frozen one; a **phase** has models under it. A **view** looks, a **mode** only changes the keys,
@@ -68,9 +69,12 @@ and a **type** is never asked for: what has none stands, prints and is listed li
 | ON8 | Models, the window's fourth key, as a list like the layers: the one in hand is live, a locked one is frozen, an eye shows another one faint beside it. To work in a frozen one, the live one is frozen first | Freeze, look, go on from an old one and come back, by hand and by call, each one undo |
 | ON9 | Phases as headings over the models, and the first use of `check`: an agent gives the types that are clear, and the report names what is unidentified, missing or extra | A model without types gets them by one request; what is left is shown in 3D |
 
-The owner tests after ON3, ON6 and ON8.
+| ON10 | The pad of its own goes: the switch `LUDWIG` (204 times in 39 files), `pad.wasm`, and the page's old frame; the public page starts empty but for the Steel house. Room in the page's module, which has 1,813 bytes left of 929,792 (gzip) | No switch is left and nothing in Ludwig changed: its page check as before. The module has room for the cameras, by smaller code or a limit the owner agrees to |
 
-### Cameras, lenses and rails (V266), after One Ludwig
+The owner tests after ON3, ON6 and ON8. The order since 2026-12-27 (sharpened, the owner agreed): ON10 first, as every later step would be written round the switch and has no room; the cameras
+before ON4 and ON7 to ON9, as they hang on none of these and showing live to a client comes first; a frozen model waits for the smaller file, and a phase for the models.
+
+### Cameras, lenses and rails (V266), between the two halves of One Ludwig
 
 A kept view is a camera already: a name, a place to stand and a look. So nothing new is stored beside it. A view just shows, and its camera stays out of
 sight; the camera's window turns it on: its frame, its lens, the other cameras and the rails as thin marks in 3D. Closed, all of it is gone.
