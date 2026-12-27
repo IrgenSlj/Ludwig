@@ -26,6 +26,7 @@ import { Confirm } from './confirm.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
 import { FileWindow } from './file.js';
+import { ScaleBar } from './scalebar.js';
 import { Settings } from './settings.js';
 import { Calibrate } from './calibrate.js';
 import { Writer } from './writer.js';
@@ -70,7 +71,7 @@ export class Chrome {
     const take = (m) => send({ do: 'mode', mode: m.id });
     this.modeSets = new ModeSets(pad, send, take);
     this.modes = new Modes($('#modes'), take, (el) => this.modeSets.show(el));
-    this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast'), bar: $('#bar') };
+    this.el = { rail: $('#rail'), foot: $('#foot'), hint: $('#hint'), toastBox: $('#toast') };
     this.toolMode = $('#tool-mode');
     this.toolMode.addEventListener('click', () => send({ do: 'cycle' }));
     this.taps = $('#taps');
@@ -111,6 +112,7 @@ export class Chrome {
     this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
     this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen });
     this.grid.frame.by = this.lists.key;
+    this.scale = new ScaleBar($('#bar'), side, this.lists.key);
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.ask = new Ask(() => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
@@ -204,7 +206,7 @@ export class Chrome {
       this.zoom.innerHTML = zoom ? `<span class="read">${zoom}</span>` : keyIcon('zoom_in');
       this.zoom.setAttribute('aria-label', `${s.scale && zoom ? 'Scale' : 'Zoom'} ${zoom}`.trim());
     }
-    this.bar(s.bar);
+    this.scale.render(s.bar);
     this.hint(s, say);
     this.full.render(s);
     if (s.presenting) this.dismiss();
@@ -232,22 +234,6 @@ export class Chrome {
   /** The view moved. */
   view(m) {
     this.writer.view(m);
-  }
-
-  /** A scale bar at the foot beside the rail, where the sheet is to scale: equal parts of a round length. */
-  bar(b) {
-    const el = this.el.bar;
-    const sig = b ? `${b.px.toFixed(1)}|${b.parts}|${b.label}` : '';
-    if (el.dataset.shows === sig) return;
-    el.dataset.shows = sig;
-    el.classList.toggle('on', Boolean(b));
-    if (!b) return;
-    const part = b.px / b.parts;
-    let cells = '';
-    for (let i = 0; i < b.parts; i++) cells += `<rect x="${(0.5 + i * part).toFixed(2)}" y=".5" width="${part.toFixed(2)}" height="5"${i % 2 ? '' : ' class="dark"'}/>`;
-    el.innerHTML = `<svg width="${Math.ceil(b.px + 1)}" height="6" aria-hidden="true">${cells}</svg><span>${esc(b.label)}</span>`;
-    el.setAttribute('aria-label', `Scale bar ${b.label}`);
-    el.style.left = `max(${railEdge() + 14}px, calc(var(--part-left, 0px) + 14px))`;
   }
 
   /** A field for a number of the tool in hand. */

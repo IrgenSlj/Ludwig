@@ -136,10 +136,12 @@ export class Frames {
     const edge = m.edge + m.row + m.key;
     right.forEach((w, i) => this.put(w, laid[i], { right: `${edge}px`, left: '' }));
     const beside = asides(left.map((w) => ({ open: w.open, aside: w.aside, keyless: !w.key })));
+    let next = 0;
     left.forEach((w, i) => {
       w.aside = !phone && beside[i];
       const [from, below] = this.home(w);
-      const over = w.aside ? parseFloat(left[0].el.style.width) + m.gap : 0;
+      const over = w.aside ? next : 0;
+      if (w.aside || !i) next += parseFloat(w.el.style.width) + m.gap;
       this.put(w, { below, tall: w.open ? w.tall : m.row }, { left: `${from + over}px`, right: '' });
     });
     for (const w of shown.filter((w) => w.moved && !phone && !w.hangs)) {
@@ -187,4 +189,4 @@ export class Frames {
   }
 }
 
-const ORDER = ['line', 'agent', 'properties', 'layers', 'grid', 'choose'];
+const ORDER = ['line', 'agent', 'properties', 'layers', 'grid', 'scale', 'choose'];

@@ -396,7 +396,8 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Decision:** a page carries 1:N or "not to scale". Scale steps walk the standard stops (1:1 to 1:5000); zoom on
   a page that is not to scale walks fixed fractions of paper size. The shown scale is sheet mm per real screen mm,
   rounded to seven significant digits by `scale::tidy` (multiplication, no logarithm). The scale bar picks the
-  longest 1, 2 or 5 × 10ⁿ length that fits. Screen px per mm defaults to 96 per inch and is calibrated against an
+  longest 1, 2 or 5 × 10ⁿ length that fits; in Ludwig it is a key (V285), whose window says how it looks, blocks, a line or none, and how
+  long it is, half or twice that (`scalebar.js`); the browser keeps it, as it is no part of the drawing. Screen px per mm defaults to 96 per inch and is calibrated against an
   ID-1 card (85.60 × 53.98 mm). Measure reads in real mm and is refused where nothing is to scale.
 - **Why:** browsers report a nominal CSS mm, not the physical one, so the only honest scale on screen is one the
   user has measured.

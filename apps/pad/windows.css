@@ -285,14 +285,14 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 #calibrate .ruler{position:relative;width:calc(var(--mm)*50);height:12px;margin:2px 0 14px;border-bottom:1px solid var(--pad-ink);
   background:repeating-linear-gradient(90deg,var(--pad-ink) 0 1px,transparent 1px calc(var(--mm)*10)) 0 0/calc(var(--mm)*50 + 1px) 100% no-repeat}
 #calibrate .ruler span{position:absolute;left:0;top:14px;font-size:11px;color:var(--pad-muted)}
-/* The scale bar: equal parts of a round length, at the foot beside the rail. */
-#bar{position:fixed;bottom:max(calc(16px + var(--part-below,0px)),var(--lift,0px));display:none;align-items:center;gap:8px;padding:5px 10px;font-size:12px;color:var(--pad-ink);pointer-events:none;z-index:1;
-  background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px}
+/* The scale bar: a key as wide as its length, at the foot beside the rail. */
+#bar{position:fixed;bottom:max(calc(12px + var(--part-below,0px)),var(--lift,0px));display:none;width:auto;min-width:var(--key-small);padding:0 9px;align-items:center;justify-content:center;gap:8px;font-size:12px;z-index:1}
 #bar.on{display:flex}
 /* A column open beside the rail would cover the bar; the zoom key still shows the scale. */
 body:has(#column.on) #bar{visibility:hidden}
-#bar rect{fill:var(--pill);stroke:var(--pad-ink);stroke-width:1}
-#bar rect.dark{fill:var(--pad-ink)}
+:is(#bar,#scale-bar .f-sign) rect{fill:var(--pill);stroke:var(--pad-ink);stroke-width:1}
+:is(#bar,#scale-bar .f-sign) rect.dark{fill:var(--pad-ink)}
+#bar path{fill:none;stroke:var(--pad-ink);stroke-width:1.2}
 .sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
 .panel .row .line{width:44px;height:28px;padding:2px 5px}
 .panel .row .line svg{width:100%;height:100%}
