@@ -32,7 +32,7 @@ The live graph for a host depends on its selected features.
 | agent | 5 | [Drawing port and tools](AGENT-MODEL.md), session adapter, checks, proposals, approval and direct loop | book, llm, ops, sketchbook | drafting |
 | mcp | 6 | Protocol discovery, bounded framing, tool dispatch, approval modes and transcript replay | agent | drafting, sketchbook |
 | cli | 6 | Native entry point, saved books, direct agent, stdio and HTTP hosts, comparison runner and backend selection | agent, book, drafting, engine, geometry, geometry-occt, kernel, llm, local, mcp, qualify, sketchbook | math, plane |
-| sketchbook-web | 6 | Pad and drafting Wasm exports, drafting imports for deferred analysis | drafting*, sketchbook | — |
+| sketchbook-web | 6 | The page's Wasm exports, its imports for deferred analysis | drafting, sketchbook | — |
 | analysis-web | 6 | Wasm export for region queries after first paint | plane | math |
 | files-web | 6 | The files module of the page: a sheet as SVG, PDF, DXF or a laser's jobs from the book's text, and what was left out; a DXF file as a drawing to import; loaded after first paint | book | — |
 | solid-web | 6 | The 3D module of the page: the open book's parts as solids on the own kernel, and the view they are seen and picked in, loaded when 3D is first opened | book, engine, kernel | math, plane |
@@ -70,9 +70,8 @@ as data or a module in its owner. Extract only a tested dependency boundary. See
 - `ops` owns command IDs. Surfaces bind commands by ID. Keep execution and argument checks with the domain.
 - Saved-book and live 2D hosts share `book::inspect` for paging and measurement. The native agent adapter
   pins inspections and proposals to a document connection, revision and sheet. No agent or model-stream crate is
-  in the Pad or drafting Wasm dependency graph.
-- `sketchbook-web` depends on `sketchbook`, and on `drafting` only in the
-  page's build; `analysis-web` on `plane` alone, `files-web` on `book` alone. The drafting module reaches the analysis module only
+  in the page's Wasm dependency graph.
+- `sketchbook-web` depends on `sketchbook` and `drafting`; `analysis-web` on `plane` alone, `files-web` on `book` alone. The drafting module reaches the analysis module only
   through the page, as bytes. `apps/pad/` loads the drafting module and, after first paint, the analysis module and the files module;
   it paints the sheets and owns the browser's live Screen source (see
   `docs/SKETCHBOOK.md`).

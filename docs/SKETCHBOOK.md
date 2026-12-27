@@ -28,11 +28,10 @@ own"). `book` names no command, session or tool.
 
 Outside the two crates:
 
-- `crates/sketchbook-web` exports one `Pad` to wasm. It holds the export attributes only. Built with its feature
-  `drafting`, the same exports run Ludwig's 2D drafting tools on top of the pad's: the module the page
-  loads; only it exports the call and its commit. It
+- `crates/sketchbook-web` exports one `Pad` to wasm, with the drafting tools on top of the sketchbook's: the module the
+  page loads. It holds the export attributes only. It
   finds no region itself: it asks the page through two imports (`modules.ask`, `modules.take`), and the page
-  carries the question's bytes to a third module, `analysis.wasm` (`crates/analysis-web`), loaded after first
+  carries the question's bytes to another module, `analysis.wasm` (`crates/analysis-web`), loaded after first
   paint; until then Boundary is refused as not loaded. Commands and chrome state cross as JSON. Scene changes
   cross as little-endian records: each item carries an `f64` origin and its points as `f32` offsets from it, so
   far-from-zero frames keep sub-mm detail. Further records carry each sheet's ground (bottom first), an

@@ -112,3 +112,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   the first paint.
 - **Raised (X24, 2026-12-27):** the views of round parts ask no curve twice, and a proposal waits for no view: the 3D module from 458,412 to 459,440 B
   gzip, from 448 to 452 KiB, and the pad from 1,122,239 to 1,122,625 B raw, from 1,096 to 1,100 KiB.
+- **The pad's own module is gone (ON10, 2026-12-27),** and with it the feature `ludwig` (G4 above) and the pad's two guards: only the checks ran it.
+  The pen's times are now taken on `drafting.wasm`, which the page loads.

@@ -153,7 +153,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
      - non-destructive;
      - bytes stored by a content hash that the host computes;
      - the host decodes images;
-     - a PDF reader loads only when a PDF is imported, never inside `pad.wasm`.
+     - a PDF reader loads only when a PDF is imported, never inside the page's module.
   5. **Page core:** paper formats, the scale ladder and `Frame`, which pad sheets and produce sheets both use.
   6. **Chrome state** (keys shown, current command, rest and wake, last used per group) as a pure module, so
      Ludwig's shell paints the pad's key behaviour without a second implementation.
@@ -168,7 +168,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:**
   - two command lists kept in step by hand (they drift: the pad already has its own names for spec 12 concepts);
   - sharing screens (a web view inside the desktop shell): the shell is native, and the cores are what must match;
-  - a PDF reader inside `pad.wasm` (over budget);
+  - a PDF reader inside the page's module (over budget);
   - destructive image editing.
 - **Would reverse it:** the shared maths breaking the pad's wasm budget or bit tests, or the registry making a
   surface slower to change than a local list.
