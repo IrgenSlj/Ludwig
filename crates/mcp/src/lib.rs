@@ -325,7 +325,10 @@ impl Server {
             return Ok(Called::Answer(refused(&ask::refuse("approval_pending", pending))));
         }
         Ok(match self.table.call(doc, name, args) {
-            Ok(answer) => Called::Answer(answered(answer, version)),
+            Ok(answer) => {
+                let read_by_programs = self.table.tools().iter().any(|t| t.name == name && t.output.is_some());
+                Called::Answer(if read_by_programs { answered(answer, version) } else { told(&answer) })
+            }
             Err(CallError::Refused(refusal)) => Called::Answer(refused(&refusal)),
             Err(CallError::UnknownTool) => return Err(Fault::new(id, INVALID_PARAMS, format!("Unknown tool: {name}"))),
             Err(CallError::Approve(pending)) => Called::Approve(pending),
@@ -360,18 +363,24 @@ fn listed(tool: &Tool, input: Value, version: &str) -> Value {
     });
     if modern(version) {
         listed["title"] = json!(tool.title);
-        listed["outputSchema"] = schema(tool.output);
+        if let Some(output) = tool.output {
+            listed["outputSchema"] = schema(output);
+        }
     }
     listed
 }
 
 fn answered(answer: Value, version: &str) -> Value {
-    let text = json!([{"type": "text", "text": answer.to_string()}]);
+    let mut out = told(&answer);
     if modern(version) {
-        json!({"content": text, "structuredContent": answer, "isError": false})
-    } else {
-        json!({"content": text, "isError": false})
+        out["structuredContent"] = answer;
     }
+    out
+}
+
+/// An answer as text alone, for a tool with no schema for it ([`Tool::output`]).
+fn told(answer: &Value) -> Value {
+    json!({"content": [{"type": "text", "text": answer.to_string()}], "isError": false})
 }
 
 fn refused(refusal: &Refusal) -> Value {

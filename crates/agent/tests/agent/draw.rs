@@ -19,8 +19,10 @@ fn table() -> Table {
 fn call(table: &mut Table, doc: &mut PadDocument<'_>, name: &str, args: &Value) -> Value {
     let answer = table.call(doc, name, args).unwrap_or_else(|e| panic!("{name} {args}: {e:?}"));
     let tool = table.tools().iter().find(|t| t.name == name).unwrap();
-    let schema = serde_json::from_str(tool.output).unwrap();
-    ludwig_agent::check::check(&schema, &answer).unwrap_or_else(|e| panic!("{e}: {answer}"));
+    if let Some(output) = tool.output {
+        let schema = serde_json::from_str(output).unwrap();
+        ludwig_agent::check::check(&schema, &answer).unwrap_or_else(|e| panic!("{e}: {answer}"));
+    }
     answer
 }
 

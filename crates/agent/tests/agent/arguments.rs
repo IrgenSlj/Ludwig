@@ -38,7 +38,9 @@ fn every_tool_schema_is_closed_and_inside_the_subset() {
         let input = table.input(tool);
         audit(&input).unwrap_or_else(|e| panic!("{} input: {e}", tool.name));
         closed(&input, tool.name);
-        audit(&serde_json::from_str(tool.output).unwrap()).unwrap_or_else(|e| panic!("{} output: {e}", tool.name));
+        if let Some(output) = tool.output {
+            audit(&serde_json::from_str(output).unwrap()).unwrap_or_else(|e| panic!("{} output: {e}", tool.name));
+        }
     }
 }
 

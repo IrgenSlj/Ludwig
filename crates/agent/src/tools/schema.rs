@@ -9,8 +9,9 @@ pub struct Tool {
     pub description: &'static str,
     /// The arguments' JSON Schema, an object schema. `propose`'s `args` is the catalogue's: see `Table::input`.
     pub input: &'static str,
-    /// The answer's JSON Schema, an object schema.
-    pub output: &'static str,
+    /// The answer's JSON Schema, an object schema. None where only a model reads the answer: it goes out as text alone, for with a
+    /// schema it goes out as a record too, and some hosts hand their model both.
+    pub output: Option<&'static str>,
     /// It leaves the document as it is.
     pub read_only: bool,
     /// Calling it again with the same arguments changes nothing more.
@@ -25,7 +26,7 @@ pub const ROWS: Tool = Tool {
                   example, and how to write a point. With find: the two rows that everyday words mean most, whole, and what others near them do. \
                   Ask for a row before you first call it.",
     input: r#"{"type":"object","properties":{"ids":{"type":"array","items":{"type":"string"},"description":"Row ids."},"find":{"type":"string","description":"What to do, in everyday words."}},"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"does":{"type":"object"},"rows":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"name":{"type":"string"},"tool":{"enum":["measure","propose","draw"]},"example":{"type":"object"},"args":{"type":"object"}},"required":["id","name","tool","example","args"]}},"others":{"type":"object"},"references":{"type":"string"}}}"#,
+    output: None,
     read_only: true,
     idempotent: true,
 };
@@ -40,7 +41,9 @@ pub const INSPECT: Tool = Tool {
                   `since` in the record names what others drew, changed or removed since you last read. What is as usual is left \
                   out: that a thing is shown, free or `of` this sheet, or the page the last; an `origin` alone is a plane that lies level.",
     input: r#"{"type":"object","properties":{"what":{"enum":["sheets","items","item","parts","layers","levels"],"description":"sheets: the stack, each page with its paper's corners, [x0, y0, x1, y1]; items: those of the active sheet, sizes rounded, a view and a copy of a block with the sheet it shows; item: one of them; parts: the solids, by the paths they are made from; layers: each with its kind and look; levels: named heights, in mm, and `grid`, the building's named lines"},"like":{"type":"object","description":"With items: only those that say all of this, as `kind` line and `dash` dashed. `narrow` in the record is what they differ in, with counts; {} tells it of all.","properties":{"kind":{"type":"string"},"layer":{"type":"string","description":"Its name; empty for none."},"colour":{"type":"string","description":"As #A84A2C."},"dash":{"type":"string"},"weight":{"type":"string","description":"As `0.35 mm`."},"material":{"type":"string","description":"What fills a hatch."}},"additionalProperties":false},"offset":{"type":"integer","minimum":0,"description":"The first row of the page."},"id":{"type":"string","minLength":1,"description":"The item's id (item)."},"sheet":{"type":"string","minLength":1,"description":"The sheet to work on, by its id. A person's window goes along until they draw; changes on a sheet not open there wait for a yes."}},"required":["what"],"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["revision","sheet","record"]}"#,
+    ),
     read_only: true,
     idempotent: true,
 };
@@ -51,7 +54,9 @@ pub const MEASURE: Tool = Tool {
     description: "Run a reading row, such as area, on the revision and sheet you inspected. The answer gives each \
                   exact value with its units, and nothing changes.",
     input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last inspect."},"sheet":{"type":"string","description":"From your last inspect."},"row":{"type":"string","description":"A row id from rows whose tool is measure."},"args":{"type":"object","description":"What rows gives for it, and no other field."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"values":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"anyOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}]},"units":{"type":"string"},"method":{"enum":["exact"]}},"required":["name","value","units","method"]}}},"required":["revision","sheet","values"]}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"values":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"anyOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}]},"units":{"type":"string"},"method":{"enum":["exact"]}},"required":["name","value","units","method"]}}},"required":["revision","sheet","values"]}"#,
+    ),
     read_only: true,
     idempotent: true,
 };
@@ -65,7 +70,9 @@ pub const PROPOSE: Tool = Tool {
                   alone let one pass that stands aside or the wrong way round. A proposal with a failed check \
                   cannot be committed.",
     input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last answer that gives one."},"sheet":{"type":"string","description":"From the same answer."},"row":{"type":"string","description":"The id of a row that draws."},"args":{"type":"object","description":"What rows gives for it, and no other field."},"checks":{"type":"array","items":{"type":"object","properties":{"item":{"type":"integer","minimum":0,"description":"Which item of those this call makes, from 0; where it makes none, of those it changes. A rectangle or polyline is one item, not one per side, as long as all its sides together."},"length":{"type":"number","description":"Its intended length in the sheet's units."},"part":{"type":"string","description":"A part's id, or step:0 for the first thing this row makes; with volume or box."},"volume":{"type":"number","description":"Of one of its places, in mm³."},"box":{"type":"array","items":{"type":"number"},"minItems":6,"maxItems":6,"description":"Round all its places, in project mm: lowest x, y, z, then highest."},"filled":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"A point in project mm that must be inside a solid."},"empty":{"type":"array","items":{"type":"number"},"minItems":3,"maxItems":3,"description":"One that must be in none, as in a doorway."}},"additionalProperties":false},"description":"Each one of: item with length; part with volume; part with box; filled; empty."},"layer":{"type":"string","minLength":1,"description":"The layer for its new marks, by name; the row layer makes one. Left out: the one kept for what the row makes, or the person's."},"then":{"type":"array","items":{"type":"object","properties":{"row":{"type":"string"},"args":{"type":"object"},"layer":{"type":"string"},"sheet":{"type":"string","description":"A figure an earlier step makes: step:0."}},"required":["row","args"],"additionalProperties":false},"description":"More rows for the same step: all happen or none. In them step:0 is the id of the first thing this row makes, step:0.1 of its second, step:1 of what then's first row makes."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"ok":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["proposal","ok","revision","sheet","record"]}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"proposal":{"type":"string"},"ok":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"record":{"type":"object"}},"required":["proposal","ok","revision","sheet","record"]}"#,
+    ),
     read_only: true,
     idempotent: false,
 };
@@ -77,7 +84,9 @@ pub const COMMIT: Tool = Tool {
                   inspected (inspect and propose again), if a newer proposal replaced it, or if a check failed. \
                   The answer is the new revision.",
     input: r#"{"type":"object","properties":{"proposal":{"type":"string","minLength":1,"description":"The id from propose."}},"required":["proposal"],"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"proposal":{"type":"string"},"revision":{"type":"integer","minimum":0}},"required":["proposal","revision"]}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"proposal":{"type":"string"},"revision":{"type":"integer","minimum":0}},"required":["proposal","revision"]}"#,
+    ),
     read_only: false,
     idempotent: true,
 };
@@ -92,7 +101,9 @@ pub const DRAW: Tool = Tool {
                   its exact length and the box it was in before, and the revision and sheet for your next call, so \
                   you need no look in between.",
     input: PROPOSE.input,
-    output: r#"{"type":"object","properties":{"drawn":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"made":{"type":"array","items":{"type":"object"}},"changed":{"type":"array","items":{"type":"object"}},"removed":{"type":"array","items":{"type":"string"}},"again":{"type":"string"}},"required":["drawn","revision","sheet"]}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"drawn":{"type":"boolean"},"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"made":{"type":"array","items":{"type":"object"}},"changed":{"type":"array","items":{"type":"object"}},"removed":{"type":"array","items":{"type":"string"}},"again":{"type":"string"}},"required":["drawn","revision","sheet"]}"#,
+    ),
     read_only: false,
     idempotent: true,
 };
@@ -103,7 +114,9 @@ pub const VIEWS: Tool = Tool {
     description: "What the person's window shows: one to four views, 2D and 3D. Set them so that the person sees what \
                   you work on; without arguments, read what is in sight. The drawing does not change.",
     input: r#"{"type":"object","properties":{"shape":{"enum":["one","beside","above","three","four"],"description":"beside: two, side by side; above: two, stacked; three: a large one left, two right. Left out, it goes by how many show names."},"show":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4,"description":"What each view shows, from the left, then from the top: a sheet's id, a 3D view (Top, Front, Side, Axonometric, Perspective, Eye level) or a kept view's name. Views you do not name are filled from what is in sight."}},"additionalProperties":false}"#,
-    output: r#"{"type":"object","properties":{"shape":{"type":"string"},"show":{"type":"array","items":{"type":"string"}},"note":{"type":"string"}},"required":["shape","show"]}"#,
+    output: Some(
+        r#"{"type":"object","properties":{"shape":{"type":"string"},"show":{"type":"array","items":{"type":"string"}},"note":{"type":"string"}},"required":["shape","show"]}"#,
+    ),
     read_only: true,
     idempotent: true,
 };

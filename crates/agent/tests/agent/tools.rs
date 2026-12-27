@@ -20,11 +20,13 @@ fn table() -> Table {
     Table::new(&ludwig_drafting::ARGUMENTS)
 }
 
-/// The answer, checked against the tool's output schema.
+/// The answer, checked against the tool's output schema where it has one.
 fn call(table: &mut Table, doc: &mut PadDocument<'_>, name: &str, args: Value) -> Value {
     let answer = table.call(doc, name, &args).unwrap_or_else(|e| panic!("{name} {args}: {e:?}"));
     let tool = table.tools().iter().find(|t| t.name == name).unwrap();
-    conforms(&answer, &schema(tool.output));
+    if let Some(output) = tool.output {
+        conforms(&answer, &schema(output));
+    }
     answer
 }
 
@@ -58,7 +60,7 @@ fn the_table_is_five_tools_with_object_schemas_and_one_more_beside_a_window() {
     for tool in beside.tools() {
         let Tool { name, input, output, .. } = *tool;
         assert!(name.bytes().all(|b| b.is_ascii_lowercase()), "{name}");
-        for s in [schema(input), schema(output)] {
+        for s in [Some(input), output].into_iter().flatten().map(schema) {
             assert_eq!(s["type"], "object", "{name}");
             let properties = s["properties"].as_object().cloned().unwrap_or_default();
             for key in s["required"].as_array().into_iter().flatten() {
@@ -67,6 +69,9 @@ fn the_table_is_five_tools_with_object_schemas_and_one_more_beside_a_window() {
         }
     }
     assert!(beside.tools().iter().all(|t| t.read_only != (t.name == "commit")));
+    // What a model alone reads goes out once, as text: with a schema it would go out as a record too.
+    let told: Vec<_> = beside.tools().iter().filter(|t| t.output.is_none()).map(|t| t.name).collect();
+    assert_eq!(told, ["rows"]);
 }
 
 #[test]
@@ -158,19 +163,21 @@ fn rows_finds_by_everyday_words() {
     assert!(said.contains("smooth_curve"), "{said}");
 }
 
-/// What a model reads before its first line (PLAN X11): the tools, the list and one row; an MCP host sends an answer twice,
-/// as text and as a record.
+/// What a model reads before its first line (PLAN X11): the tools, the list and one row. The answers of `rows` go out once, as
+/// text; those of the tools with a schema go out as a record too, and some hosts hand their model both.
 #[test]
-fn an_agent_reads_less_than_25_kb_before_it_draws() {
+fn an_agent_reads_less_than_20_kb_before_it_draws() {
     let mut pad = pad();
     let mut doc = PadDocument::new(&mut pad);
     let mut t = table();
-    let tools: usize =
-        t.tools().iter().map(|tool| tool.description.len() + t.input(tool).to_string().len() + tool.output.len()).sum();
+    let words =
+        |tool: &Tool| tool.description.len() + t.input(tool).to_string().len() + tool.output.map_or(0, str::len);
+    let tools: usize = t.tools().iter().map(words).sum();
+    let twice = t.tools().iter().any(|tool| tool.name == "rows" && tool.output.is_some());
     let list = call(&mut t, &mut doc, "rows", Value::Null).to_string().len();
     let one = call(&mut t, &mut doc, "rows", json!({"ids": ["rectangle"]})).to_string().len();
-    let read = tools + 2 * (list + one);
-    assert!(read < 25_000, "tools {tools}, list {list}, a row {one}: {read} bytes");
+    let read = tools + (1 + usize::from(twice)) * (list + one);
+    assert!(read < 20_000, "tools {tools}, list {list}, a row {one}: {read} bytes");
 }
 
 #[test]

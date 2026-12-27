@@ -2,6 +2,15 @@
 
 How an agent reaches Ludwig, what it may do and where it runs. The index is [DECISIONS.md](../DECISIONS.md).
 
+## What only a model reads goes out once (OC11h, 2026-12-27)
+
+- **Decision:** the answers of `rows` go out as text alone, without a schema. A tool with a schema has to send a record too, and what a host
+  hands its model differs: the record alone, the text alone, or both. Text alone reaches the model in each. The other tools keep their
+  record, for programs read it.
+- **Measured:** what is read before the first line, counted at its most: 24,968 bytes before, 18,339 after, of which the tools are 12,085.
+  Not a word that a model reads is another one, so no job was played again. The guard goes down from 25,000 to 20,000.
+- **Would reverse:** a host that drops text alone.
+
 ## An answer leaves out what is as usual, and a field says what holds for its command (LC8, OC11, 2026-12-25)
 
 - **Decision:** what an agent reads leaves out what is as always: the format's name, a last page's empty `next_offset`, that a thing is
