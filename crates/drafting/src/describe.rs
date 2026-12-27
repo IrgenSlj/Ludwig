@@ -6,8 +6,9 @@ use crate::fields;
 use ludwig_book::about::{Props, Role, Said};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
-use ludwig_book::layer::LayerDef;
-use ludwig_book::model::PlaceId;
+use ludwig_book::layer::{LayerDef, LayerId};
+use ludwig_book::level::LevelId;
+use ludwig_book::model::{Definition, Part, PlaceId};
 use ludwig_book::pen::Colour;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::table::ludwig;
@@ -70,13 +71,116 @@ impl FromJson for Change {
     }
 }
 
-fn set(props: &mut Props, change: Change) -> String {
+fn set(props: &mut Props, change: &Change) -> String {
     let said = match &change.to {
         None => format!("takes {} away", change.name),
         Some(said) => format!("{}: {}", change.name, said.shown()),
     };
-    props.set(&change.name, change.to);
+    props.set(&change.name, change.to.clone());
     said
+}
+
+/// What a call says of a solid: each left as it is when it is not given, and taken away by null.
+struct Asked {
+    name: Option<String>,
+    number: Option<Option<String>>,
+    role: Option<Option<Role>>,
+    material: Option<Option<Material>>,
+    layer: Option<Option<(LayerId, String)>>,
+    level: Option<Option<(LevelId, String)>>,
+    loose: Option<Option<bool>>,
+    colour: Option<Option<Colour>>,
+    about: Vec<Change>,
+}
+
+impl Asked {
+    /// A layer that is not there yet is made by `edits`.
+    fn read(f: &Fields, cx: &mut Cx, edits: &mut Vec<Edit>) -> Result<Self, String> {
+        let own = given::<String>;
+        let read = || {
+            let (role, material) = (given::<Role>(f, "role")?, given::<Material>(f, "material")?);
+            Ok((f.opt::<String>("name")?, own(f, "number")?, role, material, f.or("about", Vec::<Change>::new())?))
+        };
+        let (name, number, role, material, about) = read().map_err(|e: Error| e.to_string())?;
+        let read = || Ok((own(f, "layer")?, own(f, "on_level")?, given::<bool>(f, "loose")?, f.opt::<String>("colour")?));
+        let (layer, level, loose, colour) = read().map_err(|e: Error| e.to_string())?;
+        let colour = match colour {
+            Some(text) if text == "medium" => Some(None),
+            Some(text) => Some(Some(Colour::parse(&text).ok_or("`colour` is written #rrggbb, or medium for none")?)),
+            None => None,
+        };
+        let known = |name: &String| named(cx.book, name).map(|level| (level.id(), level.def.name.clone()));
+        let level = level.map(|name| name.as_ref().map(known).transpose()).transpose()?;
+        let mut on = |name: String| {
+            let id = cx.book.layer_named(&name, None).map(|layer| layer.id()).unwrap_or_else(|| {
+                let id = cx.ids.layer(cx.book);
+                edits.push(Edit::AddLayer { id: id.clone(), def: LayerDef::new(name.trim().to_owned()) });
+                id
+            });
+            (id, name.trim().to_owned())
+        };
+        let layer = layer.map(|name| name.map(&mut on));
+        Ok(Self { name, number, role, material, layer, level, loose, colour, about })
+    }
+
+    /// Says it of `def`, which is `of`'s, or of one of its places alone; and what was said, for the person.
+    fn say(&self, def: &mut Definition, of: &Part, place: Option<PlaceId>) -> Result<Vec<String>, String> {
+        let mut said = Vec::new();
+        if let Some(name) = &self.name {
+            if place.is_some() {
+                return Err("a place is called as its part is: its own is a number".into());
+            }
+            def.name = name.trim().to_owned();
+            said.push(format!("calls {} {}", of.def.name, def.name));
+        }
+        let who = match place {
+            Some(place) => format!("{}, place {},", def.name, place.0 + 1),
+            None => def.name.clone(),
+        };
+        let about = match place {
+            None => &mut def.about,
+            Some(place) => def.places.about(place).ok_or_else(|| crate::solids::no_place(of, place))?,
+        };
+        if let Some(number) = &self.number {
+            said.push(number.as_ref().map_or(format!("{who} has no number"), |n| format!("{who} has the number {n}")));
+            about.number.clone_from(number);
+        }
+        if let Some(role) = self.role {
+            said.push(role.map_or(format!("{who} is no kind of part"), |r| format!("{who} is a {}", r.name())));
+            about.role = role;
+        }
+        if let Some(material) = self.material {
+            said.push(material.map_or(format!("{who} says no material"), |m| format!("{who} is of {}", m.name())));
+            about.material = material;
+        }
+        if let Some(layer) = &self.layer {
+            let on = |(_, name): &(LayerId, String)| format!("{who} lies on {name}");
+            said.push(layer.as_ref().map_or(format!("{who} lies on the layer of its outline"), on));
+            about.layer = layer.as_ref().map(|(id, _)| id.clone());
+        }
+        if let Some(level) = &self.level {
+            let on = |(_, name): &(LevelId, String)| format!("{who} stands on {name}");
+            said.push(level.as_ref().map_or(format!("{who} stands on the level under its foot"), on));
+            about.level = level.as_ref().map(|(id, _)| id.clone());
+        }
+        if let Some(loose) = self.loose {
+            let goes = if loose == Some(true) {
+                "stays where what it stands on moves"
+            } else {
+                "goes along with what it stands on"
+            };
+            said.push(format!("{who} {goes}"));
+            about.loose = loose.filter(|loose| *loose || place.is_some());
+        }
+        if let Some(colour) = self.colour {
+            said.push(colour.map_or(format!("{who} has the colour of its view"), |c| format!("{who} is {c}")));
+            about.colour = colour;
+        }
+        for change in &self.about {
+            said.push(format!("{who} {}", set(&mut about.props, change)));
+        }
+        Ok(said)
+    }
 }
 
 /// `{"part": id}` with `"name"`, `"number"`, `"role"`, `"material"`, `"layer"`, `"on_level"`, `"loose"` and `"about": [{"name", "to"},
@@ -84,94 +188,13 @@ fn set(props: &mut Props, change: Change) -> String {
 /// it is said of that one alone, and null has it as its part again.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
-    let own = given::<String>;
-    let read = || {
-        let about = f.or("about", Vec::<Change>::new())?;
-        Ok((f.req::<String>("part")?, f.opt::<u32>("place")?.map(PlaceId), f.opt::<String>("name")?, about))
-    };
-    let (id, place, name, changes) = read().map_err(|e: Error| e.to_string())?;
-    let read = || Ok((own(&f, "number")?, given::<Role>(&f, "role")?, given::<Material>(&f, "material")?));
-    let (number, role, material) = read().map_err(|e: Error| e.to_string())?;
-    let read = || Ok((own(&f, "layer")?, own(&f, "on_level")?));
-    let (layer, level) = read().map_err(|e: Error| e.to_string())?;
-    let loose = given::<bool>(&f, "loose").map_err(|e| e.to_string())?;
-    let colour = match f.opt::<String>("colour").map_err(|e| e.to_string())? {
-        Some(text) if text == "medium" => Some(None),
-        Some(text) => Some(Some(Colour::parse(&text).ok_or("`colour` is written #rrggbb, or medium for none")?)),
-        None => None,
-    };
-
+    let read = || Ok((f.req::<String>("part")?, f.opt::<u32>("place")?.map(PlaceId)));
+    let (id, place) = read().map_err(|e: Error| e.to_string())?;
     let of = part(cx, &id)?;
+    let mut edits = Vec::new();
+    let asked = Asked::read(&f, cx, &mut edits)?;
     let mut def = of.def.clone();
-    let (mut said, mut edits) = (Vec::new(), Vec::new());
-    if let Some(name) = name {
-        if place.is_some() {
-            return Err("a place is called as its part is: its own is a number".into());
-        }
-        def.name = name.trim().to_owned();
-        said.push(format!("calls {} {}", of.def.name, def.name));
-    }
-    let who = match place {
-        Some(place) => format!("{}, place {},", def.name, place.0 + 1),
-        None => def.name.clone(),
-    };
-    let about = match place {
-        None => &mut def.about,
-        Some(place) => def.places.about(place).ok_or_else(|| crate::solids::no_place(of, place))?,
-    };
-    if let Some(number) = number {
-        said.push(number.as_ref().map_or(format!("{who} has no number"), |n| format!("{who} has the number {n}")));
-        about.number = number;
-    }
-    if let Some(role) = role {
-        said.push(role.map_or(format!("{who} is no kind of part"), |r| format!("{who} is a {}", r.name())));
-        about.role = role;
-    }
-    if let Some(material) = material {
-        said.push(material.map_or(format!("{who} says no material"), |m| format!("{who} is of {}", m.name())));
-        about.material = material;
-    }
-    if let Some(layer) = layer {
-        let on = |name: &String| format!("{who} lies on {}", name.trim());
-        said.push(layer.as_ref().map_or(format!("{who} lies on the layer of its outline"), on));
-        about.layer = layer.map(|name| match cx.book.layer_named(&name, None) {
-            Some(layer) => layer.id(),
-            None => {
-                let id = cx.ids.layer(cx.book);
-                edits.push(Edit::AddLayer { id: id.clone(), def: LayerDef::new(name.trim().to_owned()) });
-                id
-            }
-        });
-    }
-    if let Some(level) = level {
-        about.level = match level {
-            None => {
-                said.push(format!("{who} stands on the level under its foot"));
-                None
-            }
-            Some(name) => {
-                let level = named(cx.book, &name)?;
-                said.push(format!("{who} stands on {}", level.def.name));
-                Some(level.id())
-            }
-        };
-    }
-    if let Some(loose) = loose {
-        let goes = if loose == Some(true) {
-            "stays where what it stands on moves"
-        } else {
-            "goes along with what it stands on"
-        };
-        said.push(format!("{who} {goes}"));
-        about.loose = loose.filter(|loose| *loose || place.is_some());
-    }
-    if let Some(colour) = colour {
-        said.push(colour.map_or(format!("{who} has the colour of its view"), |c| format!("{who} is {c}")));
-        about.colour = colour;
-    }
-    for change in changes {
-        said.push(format!("{who} {}", set(&mut about.props, change)));
-    }
+    let said = asked.say(&mut def, of, place)?;
     if def == of.def {
         return Ok(Vec::new());
     }
