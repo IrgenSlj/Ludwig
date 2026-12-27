@@ -49,6 +49,24 @@ try {
   await on(tab, press, 'Save');
   await until(tab, says, (s) => s.startsWith('Kiosk · saved'), 'file: Save again asks nothing');
 
+  // Opened by the mouse and closed by Escape, it leaves no ring on the mark; opened by the keys it does.
+  const ring = () => [document.querySelector('#file.on') !== null, document.activeElement.matches(':focus-visible')].join();
+  const mark = await on(tab, () => {
+    window.pad.chrome.file.close();
+    const r = window.pad.chrome.file.key().getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  });
+  await tab.click(...mark);
+  await until(tab, stands, Boolean, 'file: a press on the mark opens the window');
+  await tab.key('Escape');
+  await until(tab, ring, (s) => s === 'false,false', 'file: Escape closes it and leaves no ring on the mark');
+  await on(tab, () => window.pad.chrome.file.key().focus());
+  await tab.key('Enter');
+  await until(tab, stands, Boolean, 'file: Enter on the mark opens it too');
+  await tab.key('Escape');
+  await until(tab, ring, (s) => s === 'false,true', 'file: and there Escape goes back to the mark, with its ring');
+  await on(tab, () => (document.activeElement.blur(), window.pad.chrome.file.toggle()));
+
   // A new one; and the first again, which asks for this one's name.
   await on(tab, press, 'New');
   await until(tab, items, (n) => n === 0, 'file: a new drawing is empty');

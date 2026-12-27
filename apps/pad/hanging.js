@@ -26,6 +26,7 @@ export class Hanging extends Popup {
   /** Opens under `anchor`. `parts()` gives `{ sub, rows, foot }` at every `fill`, `where()` its left side and its top, px. */
   hang(anchor, parts, where) {
     Object.assign(this, { parts, where, anchor });
+    this.pressed = !anchor.matches(':focus-visible'); // by the mouse or a finger, and not by the keys
     this.show(anchor, () => '', () => []);
     anchor.setAttribute('aria-expanded', 'true');
   }
@@ -68,6 +69,8 @@ export class Hanging extends Popup {
   close() {
     if (!super.close()) return false;
     this.anchor.setAttribute('aria-expanded', 'false');
+    // Escape would draw a ring on the key that the mouse pressed, for as long as it had the focus.
+    if (this.pressed) this.anchor.blur();
     return true;
   }
 
