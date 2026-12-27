@@ -8,6 +8,7 @@ import { Agent } from './agent.js';
 import { PART as TALKS } from './talks.js';
 import { PART as RULES } from './rules.js';
 import { Properties } from './properties.js';
+import { Ask } from './ask.js';
 import { Fits } from './fits.js';
 import { GridWindow } from './gridwindow.js';
 import { Sift } from './sift.js';
@@ -111,6 +112,7 @@ export class Chrome {
     this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen });
     this.grid.frame.by = this.lists.key;
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
+    this.ask = new Ask(() => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
     this.state = null;
@@ -193,6 +195,7 @@ export class Chrome {
     this.grid.render(s);
     this.sift.render(s, this.tools.keys.get('select'), this.selects());
     this.fits.render(s);
+    this.ask.render(s);
     this.calibrate.render(s);
     // The scale is the drawing's: 3D has none.
     const zoom = document.body.dataset.ground === '' ? '' : s.scale ? `1:${fmt(s.scale)}` : `${Math.round(s.zoom * 100)}%`;

@@ -37,6 +37,7 @@ macro_rules! cx {
 
 mod agent;
 mod answer;
+mod ask;
 mod back;
 mod been;
 mod by_layer;
@@ -77,6 +78,7 @@ mod zoom;
 mod zooming;
 
 pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
+pub use ask::AskView;
 pub use call::{Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request};
 use checks::Tried;
 pub use checks::{Check, Verdict};
@@ -101,7 +103,7 @@ pub use settings::{Kept, To};
 pub use steps::{Step, Steps};
 
 use crate::aid::{AidCx, Aids};
-use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, ViewMove};
+use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, SETTLE_GRACE_MS, ViewMove};
 use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
 use crate::tool::catalogue::{self, Catalogue, Entry};
@@ -482,7 +484,7 @@ impl Pad {
         }
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
-        fx.tick = self.recognizer.pending();
+        fx.tick = self.recognizer.pending() || self.ask_waits();
         fx
     }
 
@@ -499,6 +501,12 @@ impl Pad {
         if self.wakes(input) || self.zoom_input(input) || self.desk_input(input) || self.tune_input(input) {
             return self.finish_call();
         }
+        self.contact(input);
+        self.finish_call()
+    }
+
+    /// An event for the tool in hand, through the recognizer.
+    fn contact(&mut self, input: &PointerInput) {
         // A press that sends the values home, and its series, never latches the pen.
         self.recognizer.latching = self.tool.latching() && self.values_at.is_none() && !self.homing;
         let was_latched = self.recognizer.latched();
@@ -509,7 +517,6 @@ impl Pad {
         if self.recognizer.latched() != was_latched {
             self.changed.chrome = true;
         }
-        self.finish_call()
     }
 
     /// A press that wakes resting keys draws nothing, nor does its pointer until it lifts: one on a key's own place,
@@ -543,6 +550,7 @@ impl Pad {
     /// Time passes with no input; settles tap series.
     pub fn tick(&mut self, t_ms: f64) -> Effects {
         self.now_ms = self.now_ms.max(t_ms);
+        self.ask_at(t_ms - SETTLE_GRACE_MS);
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.tick(t_ms, &mut gestures);
         self.dispatch(&mut gestures);
@@ -551,6 +559,7 @@ impl Pad {
     }
 
     fn move_view(&mut self, m: ViewMove) {
+        self.ask_ends();
         self.view = m.of(self.view);
         self.changed.view = true;
         self.changed.chrome = true; // the shown scale

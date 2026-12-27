@@ -2,6 +2,19 @@
 
 How the drafting instruments look, lie, turn and size. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A press held on the centre mark asks: draw, or move the centre (D21, 2026-12-27)
+
+The owner, testing with a finger: the mark is hard to move, as the press draws there. An edge wins over the mark (D17),
+so that a line can start on the zero. That stays; but a press on the mark now waits (`pad/ask.rs`). Moved or lifted
+within 0.35 s it draws from where it went down, and nothing of the line is lost. Held still, it brings two keys above the
+finger, "Draw" and "Move centre". Slid to or tapped, one stays lit until the next press, which does it: "Move centre"
+from anywhere, so the finger need not cover the mark. A finger that slides over it and on moves the mark at once.
+
+- **Rejected:** a mode for the mark (one more state to leave); a longer reach for the mark (a line could no longer
+  start on the zero).
+- In the same test: the drafting head's disc is 22 mm in radius, not 30, so it leaves the zero free, where its two
+  rules' edges meet; the origin's cross on the paper is in the mark's red with dots at its ends, no cursor.
+
 ## An instrument begins at nine tenths of the view, and two fingers size it (D20, 2026-12-27)
 
 The owner, testing on a tablet and a phone: two fingers should size an instrument as they turn it; one that is laid

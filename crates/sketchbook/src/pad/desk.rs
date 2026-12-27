@@ -9,6 +9,7 @@
 //! ([`Pad::sync_desk`]).
 
 use super::Pad;
+use super::ask::Asking;
 use crate::gesture::{Button, Phase, Point, PointerInput};
 use crate::instrument::{self, BAND_PX, Desk, Edge, Held, On, Place, Reading, Scope, look};
 use crate::taps::{Pointer, Taps};
@@ -29,12 +30,15 @@ pub(super) struct Instruments {
     /// The edge a hovering pointer is within reach of.
     hover: Option<Held>,
     /// Pointers the desk has: one moving or turning an instrument, or a finger ignored while one is held.
-    taken: Vec<u32>,
+    pub(super) taken: Vec<u32>,
     /// Presses on instruments, counted into taps, and the instrument and part the series is on.
-    taps: Taps,
-    tapped: Option<(instrument::Kind, On)>,
+    pub(super) taps: Taps,
+    pub(super) tapped: Option<(instrument::Kind, On)>,
     /// Where the stroke under way met a lens: it ends there, and its moves after are dropped.
     stop: Option<Stop>,
+    /// A press held on the centre mark, and whether the next one there draws at once ([`Pad::ask_mark`]).
+    pub(super) asking: Option<Asking>,
+    pub(super) draws: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -169,6 +173,9 @@ impl Pad {
 
     /// Input the desk takes before the recognizer sees it; returns whether it took it.
     pub(super) fn desk_input(&mut self, e: &PointerInput) -> bool {
+        if let Some(had) = self.asked(e) {
+            return had;
+        }
         let ins = &self.instruments;
         if ins.desk.is_empty() && ins.taken.is_empty() {
             return false;
@@ -192,6 +199,16 @@ impl Pad {
                     && self.instruments.desk.capture(at, BAND_PX[usize::from(touch)], &scope).is_some();
                 let ins = &mut self.instruments;
                 let on = ins.desk.hit(at, &scope);
+                let draws = std::mem::take(&mut ins.draws);
+                if matches!(on, Some((_, On::Centre)))
+                    && mark
+                    && !draws
+                    && e.button == Button::Primary
+                    && self.recognizer.idle()
+                {
+                    self.ask_mark(e);
+                    return true;
+                }
                 let take = e.button == Button::Primary
                     && self.recognizer.idle()
                     && !mark

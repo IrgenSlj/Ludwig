@@ -144,6 +144,7 @@ impl Pad {
     /// eraser's ways) runs as the variant last picked.
     pub(super) fn run_id(&mut self, id: &str, key: &str) -> Result<(), PadError> {
         self.fits_end();
+        self.ask_ends();
         // Z twice.
         let for_home = self.home_waits();
         let id = if self.zoom_ends() && id == s::ZOOM.id { s::ZOOM_SELECTION.id } else { id };
@@ -313,6 +314,7 @@ impl Pad {
     pub(super) fn esc(&mut self) {
         self.changed.chrome = true;
         if self.fits_end()
+            || self.ask_ends()
             || self.zoom_ends()
             || self.layer_ends()
             || self.line.asks.take().is_some()

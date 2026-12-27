@@ -310,6 +310,15 @@ impl Desk {
         true
     }
 
+    /// The pointer `id`, at a sheet point, takes the centre mark of the top instrument, however far from it.
+    pub fn press_centre(&mut self, id: u32, p: Point2, scope: &Scope) -> bool {
+        let Some(l) = self.laid.last().filter(|_| self.grab.is_none()) else { return false };
+        let kind = l.kind;
+        let delta = Self::place(l, scope).sheet(Self::centre(l)) - p;
+        self.grab = Some(Grab::Centre { id, kind, delta });
+        true
+    }
+
     /// A held pointer moves, `free` with Alt; returns whether the desk had it.
     pub fn drag(&mut self, id: u32, p: Point2, free: bool, scope: &Scope) -> bool {
         let Some(grab) = self.grab else { return false };

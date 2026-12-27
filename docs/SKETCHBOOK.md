@@ -216,7 +216,8 @@ the width the offset can accommodate.
 An instrument has no move key: a drag anywhere on its body moves it, outside the drawing strip inside its edges.
 The ring arrow at the grip turns it, and a double tap there levels it. Turning and sizing go about the centre mark,
 a small cross in a circle that starts on the pivot. With Select the mark drags anywhere, on or off the instrument;
-a double tap on it puts it back. A drawing tool draws over the mark. Two fingers turn, move and size.
+a double tap on it puts it back. A drawing tool draws over the mark;
+held still there it asks whether to draw or to move the mark (D21). Two fingers turn, move and size.
 
 What is sized on the glass, all but the shaper and the two glasses, is laid out filling 90 % of the view until the
 person sizes it (D20). The slanting arrow beside the ring sizes it, freely by whole mm, with Alt through the standard

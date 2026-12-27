@@ -439,3 +439,85 @@ fn a_stroke_stops_where_it_meets_a_lens_and_one_begun_on_a_lens_is_void() {
     let s = &strokes(&r)[2];
     assert!(s.samples.len() > 5 && s.samples.iter().all(|p| (p.at.distance(c[1]) - lens).abs() < 1e-9));
 }
+
+/// Where the rule's zero shows, its centre mark on it: 100 mm left of the middle and 16 mm below it.
+const ZERO: (f64, f64) = (400.0 - 100.0 * PX, 300.0 + 16.0 * PX);
+
+/// A finger that presses the mark with the pencil in hand and holds still until the two keys are out.
+fn asked() -> Rig {
+    let mut r = with_rule();
+    r.pointer = Pointer::Touch;
+    let fx = r.down(ZERO.0, ZERO.1);
+    assert!(fx.tick && r.pad.chrome().ask.is_none(), "it waits, and wants to be told the time");
+    r.mv(ZERO.0 + 2.0, ZERO.1 + 1.0);
+    r.wait(600.0);
+    let both = r.pad.chrome().ask.is_some_and(|a| a.draw.is_some() && a.centre.is_some());
+    assert_eq!((both, r.items()), (true, 0), "two keys and no ink");
+    r
+}
+
+/// Where a key of the two is, screen px.
+fn key(r: &Rig, id: &str) -> (f64, f64) {
+    let ask = r.pad.chrome().ask.expect("the keys are out");
+    let at = if id == "draw" { ask.draw } else { ask.centre }.expect("a key");
+    (at[0], at[1])
+}
+
+/// The owner, testing (2026-12-27): the mark is hard to move, as the press draws.
+#[test]
+fn a_press_held_on_the_centre_mark_asks_whether_to_draw_or_to_move_it() {
+    let centre = |r: &Rig| r.pad.chrome().prefs.desk[0].centre;
+    // Slid over the key and on: the mark goes along from where the finger left the key.
+    let mut r = asked();
+    let k = key(&r, "centre");
+    r.mv(k.0, k.1);
+    assert!(r.pad.chrome().ask.unwrap().lit == Some("centre") && centre(&r).is_none(), "lit, and nothing moves yet");
+    r.mv(k.0 + 60.0, k.1);
+    r.mv(k.0 + 60.0 + 10.0 * PX, k.1);
+    r.up(k.0 + 60.0 + 10.0 * PX, k.1);
+    let c = centre(&r).expect("moved");
+    assert!(c.distance(Point2::new(10.0, 0.0)) < 1e-9, "{c:?}");
+    assert_eq!((r.pad.chrome().ask, r.items()), (None, 0));
+
+    // Lifted, then tapped: the next press moves it, wherever that is.
+    let mut r = asked();
+    r.up(ZERO.0, ZERO.1);
+    let k = key(&r, "centre");
+    r.click(k.0, k.1);
+    assert_eq!(r.pad.chrome().ask.unwrap().draw, None, "the one chosen stays lit until it is used");
+    r.drag((600.0, 100.0), (600.0 + 20.0 * PX, 100.0));
+    assert!(centre(&r).expect("moved").distance(Point2::new(20.0, 0.0)) < 1e-9);
+    r.drag((600.0, 100.0), (700.0, 100.0));
+    assert_eq!((r.pad.chrome().ask, r.items()), (None, 1), "once: then the pencil draws again");
+}
+
+#[test]
+fn a_press_on_the_centre_mark_that_moves_or_lifts_draws_from_where_it_went_down() {
+    let mut r = with_rule();
+    r.pointer = Pointer::Touch;
+    r.drag(ZERO, (ZERO.0 + 80.0, ZERO.1));
+    let s = strokes(&r);
+    assert_eq!(s.len(), 1);
+    assert!(s[0].samples[0].at.distance(Point2::new(-100.0, -16.0)) < 1e-9, "from the zero: {:?}", s[0].samples[0]);
+
+    // "Draw", chosen on the key: the next press on the mark draws at once, however long it holds.
+    let mut r = asked();
+    let k = key(&r, "draw");
+    r.mv(k.0, k.1);
+    r.up(k.0, k.1);
+    r.down(ZERO.0, ZERO.1);
+    r.wait(600.0);
+    r.mv(ZERO.0 + 80.0, ZERO.1);
+    r.up(ZERO.0 + 80.0, ZERO.1);
+    assert_eq!((r.pad.chrome().ask, r.items()), (None, 1));
+
+    // Escape, and a press beside the keys, put them away; that press draws.
+    let mut r = asked();
+    r.up(ZERO.0, ZERO.1);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert_eq!((r.pad.chrome().ask, r.pad.chrome().desk.len()), (None, 1), "the keys, not the rule");
+    let mut r = asked();
+    r.up(ZERO.0, ZERO.1);
+    r.drag((600.0, 100.0), (700.0, 100.0));
+    assert_eq!((r.pad.chrome().ask, r.items()), (None, 1));
+}

@@ -1,6 +1,7 @@
 //! The chrome: what the client's buttons and bars show, as one view of the pad written as JSON.
 
 use super::agent::{AiView, Said};
+use super::ask::AskView;
 use super::choose::ChooseView;
 use super::fitting::FitsView;
 use super::gather::Solid;
@@ -316,6 +317,8 @@ pub struct Chrome {
     pub looked: Vec<Solid>,
     /// The keys that fit what is chosen, while they are out.
     pub fits: Option<FitsView>,
+    /// The two keys by a press held on the centre mark, while they are out.
+    pub ask: Option<AskView>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -482,7 +485,8 @@ impl ToJson for Chrome {
             .field_if(LUDWIG, "properties", &self.properties)
             .field_if(LUDWIG && self.choose.is_some(), "choose", &self.choose.as_ref().filter(|_| LUDWIG))
             .field_if(LUDWIG && !self.looked.is_empty(), "looked", &self.looked)
-            .field_if(LUDWIG && self.fits.is_some(), "fits", &self.fits.as_ref().filter(|_| LUDWIG));
+            .field_if(LUDWIG && self.fits.is_some(), "fits", &self.fits.as_ref().filter(|_| LUDWIG))
+            .field_if(self.ask.is_some(), "ask", &self.ask);
     }
 }
 
@@ -723,6 +727,7 @@ impl Pad {
             choose: self.choose_view(),
             looked: self.looked(),
             fits: self.fits_view(),
+            ask: self.ask_view(),
         }
     }
 }
