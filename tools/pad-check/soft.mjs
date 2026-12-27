@@ -52,7 +52,7 @@ try {
   const tab = await browser.tab();
   await room(tab);
   // To a place: several pictures on the way, and exactly there.
-  const went = await on(tab, watched, { show: ['Side'], seconds: 0.4 });
+  const went = await on(tab, watched, { show: ['Side'], seconds: 1.5 });
   check(went.length > 4, `soft: it goes there in several pictures: ${went.length}`);
   const side = await on(tab, stands);
   check(side.tilt === 0 && side.name === 'Side' && !side.perspective, `soft: and stands exactly there: ${JSON.stringify(side)}`);

@@ -48,6 +48,7 @@ const middle = (selector) => {
 
 try {
   const tab = await browser.tab();
+  await tab.still(); // a post is picked where it shows, which a view on its way soon belies
   await tab.size(1200, 800);
   await tab.open(url('ludwig'));
   await ready(tab);
