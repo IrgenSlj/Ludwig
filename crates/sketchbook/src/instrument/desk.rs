@@ -2,14 +2,15 @@
 //!
 //! A press anywhere on an instrument's body moves it without turning it (parallel motion); there is no move key. A
 //! press on its grip's ring turns it about its centre mark, settling on 15° steps within 2° and on level and plumb
-//! within 8°; a second finger while one holds it turns and moves it with both. A drag on the size knob of the
-//! protractor or the template steps it through its sizes about the centre mark, freely with Alt ([`super::size`]).
-//! The mark starts on the instrument's pivot and drags anywhere, on or off it; a double tap puts it back. The pressed
-//! instrument comes to the top. A stroke that starts on paper within the band of an edge is held to that edge
-//! ([`Desk::capture`]); a press inside a body never draws.
+//! within 8°; a second finger while one holds it turns, moves and sizes it with both. A drag on its size knob sizes
+//! it about the centre mark, through its steps with Alt ([`super::size`]). An instrument whose mm are of glass begins
+//! at nine tenths of the view, until the person gives it a size of their own (D20). The mark starts on the
+//! instrument's pivot and drags anywhere, on or off it; a double tap puts it back. The pressed instrument comes to
+//! the top. A stroke that starts on paper within the band of an edge is held to that edge ([`Desk::capture`]); a
+//! press inside a body never draws.
 
 use super::edge::{self, Edge, Held};
-use super::form::Form;
+use super::form::{Form, Sizing};
 use super::handles;
 use super::look::{self, Coat, Look, Posed, Shown};
 use super::{Kind, Place, Pose, Scope, size};
@@ -19,7 +20,10 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::Guide;
 use ludwig_math::angle;
 
-/// One instrument on the desk.
+/// The share of the view an instrument begins at, along the side it fills first.
+const FILL: f64 = 0.9;
+
+/// One instrument on the desk, or put away as it lay.
 #[derive(Clone, Debug)]
 struct Laid {
     kind: Kind,
@@ -27,6 +31,33 @@ struct Laid {
     form: Form,
     /// The centre mark in instrument mm, where the person put it; on the form's pivot until then.
     centre: Option<Point2>,
+    /// Its size is one the person chose: laid out again it keeps it, and does not fit the view.
+    own: bool,
+}
+
+impl Laid {
+    fn new(kind: Kind, pose: Pose, size: f64, centre: Option<Point2>, own: bool) -> Laid {
+        Laid { kind, pose, form: Form::sized(kind, size), centre, own }
+    }
+
+    /// Makes it in another size, its centre mark at the same place on it.
+    fn remake(&mut self, size: f64) {
+        let form = Form::sized(self.kind, size);
+        self.centre = self.centre.map(|c| form.at_share(self.form.share(c)));
+        self.form = form;
+    }
+
+    /// Makes it the largest that covers no more than nine tenths of the `room` either way, as it is turned. What it
+    /// covers grows with its size and a fixed part beside (a rule's width), so the share is taken again until it holds.
+    fn fit(&mut self, room: Vec2, scope: &Scope) {
+        let place = self.pose.place(scope.k(self.form.sizing));
+        let mut size = 1.0;
+        for _ in 0..24 {
+            let Box2(lo, hi) = extent(&Form::sized(self.kind, size), &place);
+            size = (size * FILL * (room.x / (hi.x - lo.x)).min(room.y / (hi.y - lo.y))).clamp(0.1, 10.0);
+        }
+        self.remake(size::snap(self.kind, size, true));
+    }
 }
 
 fn mark(parts: Vec<ludwig_book::paint::Part>) -> Coat {
@@ -64,9 +95,9 @@ pub enum Grab {
     /// The grip: turns it about its centre mark; `from` the pointer's direction from the mark at the press, `dir`
     /// the instrument's then.
     Turn { id: u32, kind: Kind, from: Dir2, dir: Dir2 },
-    /// Two fingers: `a` and `b` their ids and points, `pose` and `span` (b − a) at the second press, `mid` their
-    /// midpoint then in instrument mm.
-    Two { a: (u32, Point2), b: (u32, Point2), kind: Kind, pose: Pose, span: Vec2, mid: Point2 },
+    /// Two fingers: `a` and `b` their ids and points; the instrument's direction, `size` and their `span` (b − a) at
+    /// the second press, and their midpoint then, `mid`, as a share of the instrument ([`Form::share`]).
+    Two { a: (u32, Point2), b: (u32, Point2), kind: Kind, dir: Dir2, size: f64, span: Vec2, mid: Vec2 },
     /// The size knob: resizes it about its centre mark; `from` the pointer's distance from the mark at the press,
     /// `size` the instrument's then.
     Size { id: u32, kind: Kind, from: f64, size: f64 },
@@ -92,8 +123,10 @@ pub struct DeskRecord {
     pub dir: Vec2,
     /// On the desk, else on the shelf (put away where it lay).
     pub out: bool,
-    /// Its size ([`super::size`]), kept only when not 1.
+    /// Its size ([`super::size`]), kept only when not 1 or the person's own.
     pub size: f64,
+    /// The person chose the size; else it fits the view it is laid out in.
+    pub own: bool,
     /// The centre mark in instrument mm, when the person moved it.
     pub centre: Option<Point2>,
 }
@@ -101,8 +134,8 @@ pub struct DeskRecord {
 #[derive(Clone, Debug, Default)]
 pub struct Desk {
     laid: Vec<Laid>,
-    /// Put away: where each lay, and its size.
-    shelf: Table<Kind, (Pose, f64, Option<Point2>)>,
+    /// Put away, each as it lay.
+    shelf: Table<Kind, Laid>,
     grab: Option<Grab>,
 }
 
@@ -159,11 +192,17 @@ impl Desk {
         let Some(size) = size::read(kind, size) else { return false };
         let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return false };
         let at = Self::place(l, scope).sheet(Self::centre(l));
-        let ratio = size / l.form.size;
-        l.form = Form::sized(kind, size);
-        l.centre = l.centre.map(|c| Point2::ORIGIN + c.to_vec() * ratio);
+        l.remake(size);
+        l.own = true;
         Self::pin(l, at, scope);
         true
+    }
+
+    /// Forgets the size a person gave an instrument: laid out next, it fits the view.
+    pub fn unsize(&mut self, kind: Kind) {
+        if let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) {
+            l.own = false;
+        }
     }
 
     /// Turns an instrument back level, its own x along the sheet's, about its centre mark. Returns whether it is out.
@@ -177,23 +216,28 @@ impl Desk {
         l.pose.place(scope.k(l.form.sizing))
     }
 
-    /// Lays an instrument out on top; one already out comes to the top. It lies where it lay when that is in `seen`
-    /// (the sheet's visible rectangle, low and high corners), else at its last angle with its body centred on
-    /// `centre`; either way it is moved as little as brings it whole into view.
+    /// Lays an instrument out on top; one already out comes to the top. Unless the person sized it, it fits `seen`
+    /// (the sheet's visible rectangle, low and high corners). It lies where it lay when that is in `seen` and its size
+    /// is as it was, else at its last angle with its body centred on `centre`; either way it is moved as little as
+    /// brings it whole into view.
     pub fn lay(&mut self, kind: Kind, centre: Point2, seen: (Point2, Point2), scope: &Scope) {
         self.remove(kind);
-        let (last, size, mark) = self.shelf.get(kind).map_or((None, 1.0, None), |&(p, s, c)| (Some(p), s, c));
-        let form = Form::sized(kind, size);
+        let last = self.shelf.take(kind);
         let inside = |p: Point2| p.x >= seen.0.x && p.x <= seen.1.x && p.y >= seen.0.y && p.y <= seen.1.y;
-        let mut pose = last.filter(|p| inside(p.at)).unwrap_or_else(|| {
-            let dir = last.map_or(Dir2::X, |p| p.dir);
-            let (lo, hi) = form.bounds();
-            let place = Pose { at: Point2::ORIGIN, dir }.place(scope.k(form.sizing));
-            Pose { at: centre - place.vector(lo.lerp(hi, 0.5).to_vec()), dir }
-        });
-        let covers = extent(&form, &pose.place(scope.k(form.sizing)));
-        pose.at = pose.at + covers.shift_into(&Box2(seen.0, seen.1));
-        self.laid.push(Laid { kind, pose, form, centre: mark });
+        let mut there = last.as_ref().is_some_and(|l| inside(l.pose.at));
+        let mut l = last.unwrap_or_else(|| Laid::new(kind, Pose { at: centre, dir: Dir2::X }, 1.0, None, false));
+        if !l.own && l.form.sizing == Sizing::Glass {
+            let was = l.form.size;
+            l.fit(seen.1 - seen.0, scope);
+            there &= l.form.size == was;
+        }
+        if !there {
+            l.pose.at = Point2::ORIGIN;
+            let (lo, hi) = l.form.bounds();
+            l.pose.at = centre - Self::place(&l, scope).sheet(lo.lerp(hi, 0.5)).to_vec();
+        }
+        l.pose.at = l.pose.at + extent(&l.form, &Self::place(&l, scope)).shift_into(&Box2(seen.0, seen.1));
+        self.laid.push(l);
     }
 
     /// Whether an instrument is out and some of it in `seen`.
@@ -208,7 +252,7 @@ impl Desk {
     pub fn remove(&mut self, kind: Kind) -> bool {
         let Some(i) = self.laid.iter().position(|l| l.kind == kind) else { return false };
         let l = self.laid.remove(i);
-        self.shelf.insert(kind, (l.pose, l.form.size, l.centre));
+        self.shelf.insert(kind, l);
         self.grab = None;
         true
     }
@@ -243,8 +287,9 @@ impl Desk {
             && id != a
         {
             let Some(l) = self.find(kind) else { return false };
-            let mid = Self::place(l, scope).local(last.lerp(p, 0.5));
-            self.grab = Some(Grab::Two { a: (a, last), b: (id, p), kind, pose: l.pose, span: p - last, mid });
+            let mid = l.form.share(Self::place(l, scope).local(last.lerp(p, 0.5)));
+            let (dir, size) = (l.pose.dir, l.form.size);
+            self.grab = Some(Grab::Two { a: (a, last), b: (id, p), kind, dir, size, span: p - last, mid });
             return true;
         }
         if self.grab.is_some() {
@@ -268,7 +313,6 @@ impl Desk {
     /// A held pointer moves, `free` with Alt; returns whether the desk had it.
     pub fn drag(&mut self, id: u32, p: Point2, free: bool, scope: &Scope) -> bool {
         let Some(grab) = self.grab else { return false };
-        let k = |kind: Kind, desk: &Desk| desk.find(kind).map(|l| scope.k(l.form.sizing));
         match grab {
             Grab::Centre { id: g, kind, delta } if g == id => {
                 let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
@@ -294,15 +338,18 @@ impl Desk {
                     self.resize(kind, to, scope);
                 }
             }
-            Grab::Two { a, b, kind, pose, span, mid } if a.0 == id || b.0 == id => {
+            Grab::Two { a, b, kind, dir, size, span, mid } if a.0 == id || b.0 == id => {
                 let (a, b) = if a.0 == id { ((id, p), b) } else { (a, (id, p)) };
-                self.grab = Some(Grab::Two { a, b, kind, pose, span, mid });
-                let Some(k) = k(kind, self) else { return true };
+                self.grab = Some(Grab::Two { a, b, kind, dir, size, span, mid });
                 let (Some(u0), Some(u1)) = (Dir2::new(span), Dir2::new(b.1 - a.1)) else { return true };
-                let dir = angle::detent(angle::turn(pose.dir, angle::turn_between(u0, u1)));
-                let after = Pose { at: Point2::ORIGIN, dir }.place(k);
-                let l = self.laid.iter_mut().find(|l| l.kind == kind).expect("found above");
-                l.pose = Pose { at: a.1.lerp(b.1, 0.5) - after.vector(mid.to_vec()), dir };
+                let by = size::spread(b.1.distance(a.1) / span.length());
+                let to = if by == 1.0 { size } else { size::snap(kind, size * by, true) };
+                if self.find(kind).is_some_and(|l| l.form.size != to) {
+                    self.resize(kind, to, scope);
+                }
+                let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
+                l.pose = Pose { at: Point2::ORIGIN, dir: angle::detent(angle::turn(dir, angle::turn_between(u0, u1))) };
+                l.pose.at = a.1.lerp(b.1, 0.5) - Self::place(l, scope).sheet(l.form.at_share(mid)).to_vec();
             }
             _ => return false,
         }
@@ -441,7 +488,7 @@ impl Desk {
             let mut parts =
                 vec![handles::ring(l.form.grip.0, &place, px), handles::centre(Self::centre(l), &place, px)];
             if let Some((c, h)) = l.form.knob {
-                parts.push(look::knob(c, h, &place, scope));
+                parts.push(handles::size(c, h, &place, px));
             }
             out.push(Shown { code: l.kind.code(), at: l.pose.at, coats: vec![mark(parts)] });
         }
@@ -456,7 +503,7 @@ impl Desk {
             let parts = look::chip(place.sheet(l.form.grip.0), &look::degrees(l.pose.dir), scope.units_per_px);
             out.push(Shown { code: kind.code(), at: place.at, coats: vec![mark(parts)] });
         }
-        if let Some(Grab::Size { kind, .. }) = self.grab
+        if let Some(Grab::Size { kind, .. } | Grab::Two { kind, .. }) = self.grab
             && let Some(l) = self.find(kind)
             && let Some((c, _)) = l.form.knob
         {
@@ -469,11 +516,12 @@ impl Desk {
 
     /// The desk and shelf as preferences keep them, desk bottom to top first.
     pub fn records(&self) -> Vec<DeskRecord> {
-        let record =
-            |kind, p: &Pose, out, size, centre| DeskRecord { kind, at: p.at, dir: p.dir.vec(), out, size, centre };
-        let out = self.laid.iter().map(|l| record(l.kind, &l.pose, true, l.form.size, l.centre));
-        let shelf = self.shelf.iter().filter(|(k, _)| !self.has(*k));
-        out.chain(shelf.map(|(kind, (p, s, h))| record(kind, p, false, *s, *h))).collect()
+        let record = |l: &Laid, out| {
+            let (at, dir, size) = (l.pose.at, l.pose.dir.vec(), l.form.size);
+            DeskRecord { kind: l.kind, at, dir, out, size, own: l.own, centre: l.centre }
+        };
+        let shelf = self.shelf.iter().map(|(_, l)| record(l, false));
+        self.laid.iter().map(|l| record(l, true)).chain(shelf).collect()
     }
 
     /// A desk from preferences; records that are not valid are left out.
@@ -485,11 +533,11 @@ impl Desk {
                 continue;
             }
             let size = size::read(r.kind, r.size).unwrap_or(1.0);
-            let centre = r.centre.filter(|c| c.is_finite());
+            let l = Laid::new(r.kind, pose, size, r.centre.filter(|c| c.is_finite()), r.own);
             if r.out {
-                desk.laid.push(Laid { kind: r.kind, pose, form: Form::sized(r.kind, size), centre });
+                desk.laid.push(l);
             } else {
-                desk.shelf.insert(r.kind, (pose, size, centre));
+                desk.shelf.insert(r.kind, l);
             }
         }
         desk
@@ -526,7 +574,8 @@ impl ToJson for DeskRecord {
             .field("at", &self.at)
             .field("dir", &self.dir)
             .field("out", &self.out)
-            .field_if(self.size != 1.0, "size", &self.size)
+            .field_if(self.own || self.size != 1.0, "size", &self.size)
+            .field_if(!self.own && self.size != 1.0, "fit", &true)
             .field_if(self.centre.is_some(), "centre", &self.centre);
     }
 }
@@ -535,7 +584,10 @@ impl FromJson for DeskRecord {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (kind, at, dir, out) = (f.req("kind")?, f.req("at")?, f.req("dir")?, f.req("out")?);
-        Ok(Self { kind, at, dir, out, size: f.or("size", 1.0)?, centre: f.opt("centre")? })
+        // A record from before sizes fitted the view has a size only where the person chose one.
+        let size: Option<f64> = f.opt("size")?;
+        let own = size.is_some() && !f.or("fit", false)?;
+        Ok(Self { kind, at, dir, out, size: size.unwrap_or(1.0), own, centre: f.opt("centre")? })
     }
 }
 

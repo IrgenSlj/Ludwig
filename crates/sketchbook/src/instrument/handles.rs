@@ -1,5 +1,5 @@
-//! The controls drawn on an instrument at the size knob's weight, in its own mm: the turn ring at its grip, and the
-//! centre mark that a turn and a resize keep still, which the person drags where they need it (D16, D17).
+//! The controls drawn on an instrument in one thin line, in its own mm: the turn ring at its grip, the size sign
+//! beside it on those that come in sizes, and the centre mark that a turn and a resize keep still, which the person drags where they need it (D16, D17).
 use super::Place;
 use crate::{Point2, Vec2};
 use ludwig_book::paint::{Geom, Part, SELECT};
@@ -25,6 +25,17 @@ pub fn ring(c: Point2, place: &Place, px: f64) -> Part {
     let back = tip - d.perp() * 2.0;
     segs.push([place.sheet(tip), place.sheet(back + d * 1.3)]);
     segs.push([place.sheet(tip), place.sheet(back - d * 1.3)]);
+    lines(segs, px)
+}
+
+/// The size sign about `c`, `h` to each side: an arrow with a head at both ends, slanting up as a thing grows.
+pub fn size(c: Point2, h: f64, place: &Place, px: f64) -> Part {
+    let on = |x: f64, y: f64| place.sheet(c + Vec2::new(x, y) * h);
+    let mut segs = vec![[on(-0.8, -0.8), on(0.8, 0.8)]];
+    for s in [0.8, -0.8] {
+        segs.push([on(s, s), on(s, 0.0)]);
+        segs.push([on(s, s), on(0.0, s)]);
+    }
     lines(segs, px)
 }
 

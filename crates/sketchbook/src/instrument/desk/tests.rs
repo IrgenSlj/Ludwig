@@ -5,10 +5,10 @@ fn scope() -> Scope {
     Scope { units_per_px: 0.5, px_per_mm: 4.0, real_per_unit: None, paper_per_unit: 1.0, dark: false }
 }
 
+/// A 200 mm rule in the middle of 1000 × 1000 units, its size the person's own.
 fn rule_desk() -> Desk {
-    let mut d = Desk::default();
-    d.lay(Kind::Rule, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &scope());
-    d
+    let (at, dir) = (Point2::new(300.0, 468.0), Dir2::X.vec());
+    Desk::from_records(&[DeskRecord { kind: Kind::Rule, at, dir, out: true, size: 1.0, own: true, centre: None }])
 }
 
 #[test]
@@ -91,6 +91,85 @@ fn two_fingers_turn_and_move_it_together() {
     assert!(matches!(d.grab(), Some(Grab::Move { id: 2, .. })));
 }
 
+/// The rule's length and the share of it under a sheet point.
+fn length_and_share(d: &Desk, p: Point2) -> (f64, Vec2) {
+    let l = d.find(Kind::Rule).unwrap();
+    let (_, hi) = l.form.bounds();
+    let q = Desk::place(l, &scope()).local(p);
+    (hi.x, Vec2::new(q.x / hi.x, q.y / hi.y))
+}
+
+#[test]
+fn two_fingers_size_it_under_them() {
+    let s = scope();
+    let mut d = rule_desk();
+    let (a, b) = (Point2::new(400.0, 500.0), Point2::new(600.0, 500.0));
+    assert!(d.press(1, a, true, &s) && d.press(2, b, true, &s));
+    // A small change of the span is the hand's own: the size holds, so a turn alone keeps it.
+    d.drag(2, Point2::new(610.0, 500.0), false, &s);
+    assert_eq!(length_and_share(&d, a).0, 200.0);
+    // Twice as far apart: longer by as much, less the part that held, by whole mm; no wider.
+    d.drag(1, Point2::new(300.0, 500.0), false, &s);
+    d.drag(2, Point2::new(700.0, 500.0), false, &s);
+    let (long, under) = length_and_share(&d, Point2::new(500.0, 500.0));
+    assert!(long > 360.0 && long < 400.0 && long.fract() == 0.0, "{long}");
+    assert!((under - Vec2::new(0.5, 0.5)).length() < 1e-9, "the same place on it under the fingers: {under:?}");
+    assert_eq!(d.find(Kind::Rule).unwrap().form.bounds().1.y, 32.0);
+    // It stops at its longest, and keeps the size when put away.
+    d.drag(2, Point2::new(9000.0, 500.0), false, &s);
+    assert_eq!(length_and_share(&d, a).0, 800.0);
+    assert!(d.release(1) && d.release(2) && d.remove(Kind::Rule));
+    d.lay(Kind::Rule, Point2::ORIGIN, (Point2::default(), Point2::new(1000.0, 1000.0)), &s);
+    assert_eq!(length_and_share(&d, a).0, 800.0);
+    // Glasses have one size: two fingers turn and move them only.
+    let mut d = Desk::default();
+    d.lay(Kind::Glasses, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &s);
+    let c = d.laid[0].form.lenses[0].c;
+    let p = Desk::place(&d.laid[0], &s).sheet(c);
+    assert!(d.press(1, p, true, &s) && d.press(2, p + Vec2::new(20.0, 0.0), true, &s));
+    d.drag(2, p + Vec2::new(200.0, 0.0), false, &s);
+    assert_eq!(d.laid[0].form.size, 1.0);
+}
+
+/// An instrument no hand has sized fills nine tenths of the view each time it is laid out.
+#[test]
+fn it_begins_at_nine_tenths_of_the_view() {
+    let s = scope();
+    // A phone held upright, a phone on its side, a tablet and a large screen, in mm of glass.
+    for (w, h) in [(103.0, 180.0), (200.0, 95.0), (240.0, 160.0), (380.0, 210.0), (677.0, 381.0)] {
+        let seen = (Point2::ORIGIN, Point2::new(2.0 * w, 2.0 * h));
+        for kind in [Kind::Rule, Kind::Square45, Kind::Square60, Kind::Head, Kind::Protractor] {
+            let mut d = Desk::default();
+            d.lay(kind, seen.0.lerp(seen.1, 0.5), seen, &s);
+            let l = d.find(kind).unwrap();
+            let Box2(lo, hi) = extent(&l.form, &Desk::place(l, &s));
+            let fills = ((hi.x - lo.x) / (2.0 * w)).max((hi.y - lo.y) / (2.0 * h));
+            let most = size::read(kind, l.form.size + 0.02).is_none();
+            assert!((fills - 0.9).abs() < 0.012 || (most && fills < 0.9), "{kind:?} on {w} × {h}: {fills}");
+            assert!(lo.x >= 0.0 && lo.y >= 0.0 && hi.x <= 2.0 * w && hi.y <= 2.0 * h, "{kind:?} on {w} × {h}");
+        }
+        for kind in [Kind::Template, Kind::Glasses, Kind::Cocktail] {
+            let mut d = Desk::default();
+            d.lay(kind, seen.1, seen, &s);
+            assert_eq!(d.laid[0].form.size, 1.0, "{kind:?} is true to size");
+        }
+    }
+    // Put away and laid out in a smaller view, it fits that one; a size the person chose stays.
+    let mut d = Desk::default();
+    let seen = |x: f64| (Point2::ORIGIN, Point2::new(x, 600.0));
+    d.lay(Kind::Rule, Point2::ORIGIN, seen(800.0), &s);
+    assert_eq!(length_and_share(&d, Point2::ORIGIN).0, 360.0);
+    let mut d = Desk::from_records(&d.records());
+    let middle = Point2::new(200.0, 300.0);
+    d.lay(Kind::Rule, middle, seen(400.0), &s);
+    let (long, share) = length_and_share(&d, middle);
+    assert!(long == 180.0 && (share - Vec2::new(0.5, 0.5)).length() < 1e-9, "in the middle again: {long} {share:?}");
+    assert!(d.resize(Kind::Rule, 0.5, &s) && d.remove(Kind::Rule));
+    let mut d = Desk::from_records(&d.records());
+    d.lay(Kind::Rule, Point2::ORIGIN, seen(800.0), &s);
+    assert_eq!(length_and_share(&d, Point2::ORIGIN).0, 100.0);
+}
+
 #[test]
 fn records_round_trip_and_drop_bad_poses() {
     let d = rule_desk();
@@ -101,6 +180,7 @@ fn records_round_trip_and_drop_bad_poses() {
         dir: Vec2::new(2.0, 0.0),
         out: true,
         size: 1.0,
+        own: false,
         centre: None,
     });
     let back = Desk::from_records(&r);
@@ -111,9 +191,10 @@ fn records_round_trip_and_drop_bad_poses() {
     assert!(d.resize(Kind::Template, 1.5, &s) && d.remove(Kind::Template));
     let mut r = d.records();
     assert_eq!((r[1].kind, r[1].out, r[1].size), (Kind::Template, false, 1.5));
-    r[0].size = 3.0;
-    let back = Desk::from_records(&r);
-    assert_eq!((back.find(Kind::Rule).unwrap().form.size, back.shelf.get(Kind::Template).unwrap().1), (1.0, 1.5));
+    r[0].size = 9.0;
+    let mut back = Desk::from_records(&r);
+    let template = back.shelf.take(Kind::Template).unwrap();
+    assert_eq!((back.find(Kind::Rule).unwrap().form.size, template.form.size), (1.0, 1.5));
 }
 
 #[test]
@@ -127,6 +208,7 @@ fn the_rule_and_both_set_squares_capture_each_perimeter_and_window_side() {
             dir: Dir2::X.vec(),
             out: true,
             size: 1.0,
+            own: true,
             centre: None,
         }]);
         for (i, edge) in form.edges.iter().enumerate() {
@@ -175,6 +257,7 @@ fn the_knob_sizes_about_the_mark_which_keeps_its_place_on_the_dial() {
     let s = scope();
     let mut d = Desk::default();
     d.lay(Kind::Protractor, Point2::new(500.0, 500.0), (Point2::default(), Point2::new(1000.0, 1000.0)), &s);
+    assert!(d.resize(Kind::Protractor, 1.0, &s));
     d.laid[0].centre = Some(Point2::new(10.0, 20.0));
     let place = Desk::place(&d.laid[0], &s);
     let (at, knob) = (place.sheet(Point2::new(10.0, 20.0)), place.sheet(d.laid[0].form.knob.unwrap().0));
@@ -202,7 +285,7 @@ fn the_turn_ring_and_the_mark_are_drawn_at_the_knobs_weight() {
     let s = scope();
     let shown = rule_desk().marks(&s, None);
     let parts = &shown[0].coats[0].parts;
-    assert_eq!(parts.len(), 2, "the ring and the mark; no move key");
+    assert_eq!(parts.len(), 3, "the ring, the mark and the size sign; no move key");
     for p in parts {
         assert!(matches!(p.geom, Geom::Lines { width, .. } if width == 1.15 * s.units_per_px), "{p:?}");
     }

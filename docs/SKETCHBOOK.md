@@ -216,11 +216,12 @@ the width the offset can accommodate.
 An instrument has no move key: a drag anywhere on its body moves it, outside the drawing strip inside its edges.
 The ring arrow at the grip turns it, and a double tap there levels it. Turning and sizing go about the centre mark,
 a small cross in a circle that starts on the pivot. With Select the mark drags anywhere, on or off the instrument;
-a double tap on it puts it back. A drawing tool draws over the mark. Two fingers still turn and move.
+a double tap on it puts it back. A drawing tool draws over the mark. Two fingers turn, move and size.
 
-The size knob drags freely in the supported range, with Alt for the standard sizes. Settings shows a percentage
-field while the shaper or protractor is out. Their ranges are 75–200% and 66⅔–200%, respectively. The knob's
-double tap returns to 100%. Centre marks, instrument sizes and edge alignment are preferences. The book keeps
+What is sized on the glass, all but the shaper and the two glasses, is laid out filling 90 % of the view until the
+person sizes it (D20). The slanting arrow beside the ring sizes it, freely by whole mm, with Alt through the standard
+sizes; a double tap there makes it fit the view again. The round glasses and the cocktail glass have none. Settings
+shows a percentage field while the shaper (75–200 %) or the protractor (50–200 %) is out. Centre marks, instrument sizes and edge alignment are preferences. The book keeps
 each stroke's own alignment.
 
 The drawing target continues 6 CSS px inside the top instrument with mouse or pen and 12 px with touch. The clear

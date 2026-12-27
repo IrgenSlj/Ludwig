@@ -25,8 +25,14 @@ fn strokes(r: &Rig) -> Vec<Stroke> {
         .collect()
 }
 
+/// Settings with one instrument put away in the middle of the view at its standard size, chosen by hand.
+fn kept(kind: &str, at: &str) -> String {
+    format!(r#"{{"do":"prefs","prefs":{{"desk":[{{"kind":"{kind}","at":{at},"dir":[1,0],"out":false,"size":1}}]}}}}"#)
+}
+
 fn with_rule() -> Rig {
     let mut r = Rig::new();
+    r.cmd(&kept("rule", "[-100,-16]"));
     r.cmd(r#"{"do":"pick","tool":"rule"}"#);
     r
 }
@@ -261,6 +267,7 @@ fn settings_kept_by_an_earlier_pad_still_read() {
 #[test]
 fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
     let mut r = Rig::new();
+    r.cmd(&kept("protractor", "[0,-37.5]"));
     r.cmd(r#"{"do":"pick","tool":"protractor"}"#);
     r.pad.take_scene();
     // A 150 mm protractor laid in the middle: its centre (the pivot) at sheet (0, −37.5), its knob 20 mm right of
@@ -290,12 +297,14 @@ fn the_knob_steps_the_protractor_through_its_sizes_about_its_centre() {
     r.mods = Mods::default();
     assert_eq!(r.pad.chrome().prefs.desk[0].size, 220.0 / 150.0);
 
-    // A double tap on the knob brings back the standard size.
+    // A double tap on the knob brings back the size it begins in: nine tenths of the view, here 191 mm across.
     let knob = screen(centre + Vec2::new(20.0, 0.32 * 110.0));
     r.click(knob.0, knob.1);
     r.click(knob.0, knob.1);
-    assert_eq!(r.pad.chrome().prefs.desk[0].size, 1.0);
-    assert!(!json::to_string(&r.pad.chrome().prefs.desk[0]).contains("size"), "a standard size is not written");
+    let begins = r.pad.chrome().prefs.desk[0];
+    assert_eq!((begins.size, begins.own), (191.0 / 150.0, false));
+    let back: ludwig_sketchbook::instrument::DeskRecord = json::from_str(&json::to_string(&begins)).unwrap();
+    assert_eq!(back, begins, "kept as no choice of the person's");
     assert_eq!(r.items(), 0, "and nothing drawn");
 }
 

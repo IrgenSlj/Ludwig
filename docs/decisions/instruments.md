@@ -2,6 +2,22 @@
 
 How the drafting instruments look, lie, turn and size. The index is [DECISIONS.md](../DECISIONS.md).
 
+## An instrument begins at nine tenths of the view, and two fingers size it (D20, 2026-12-27)
+
+The owner, testing on a tablet and a phone: two fingers should size an instrument as they turn it; one that is laid
+out should begin scaled to 90 % of the screen, but those of a size of their own; beside the turn sign a size sign in
+the same thin line, about the same centre. So the rule, the set squares and the drafting head come in sizes too (a
+rule from 40 to 800 mm; the numbers are in `instrument/size.rs`), and what is sized on the glass is laid out filling
+90 % of the view along the side it fills first, each time, until the person sizes it; then it keeps that size (`size`
+without `fit` in the settings). A double tap on the size sign goes back to fitting.
+
+- Two fingers size by the ratio of their distances, by whole mm, once it has changed by 8 %: less is the hand's own
+  while it turns. The place on the instrument under them stays under them; a rule grows longer, never wider.
+- The glasses and the cocktail glass keep one size (D18). The shape template begins at its true size, as its holes
+  are sizes on paper; two fingers and its sign size it.
+- **Amends** D8 (the knob is a sign, its range starts at 75 mm for the protractor) and **reverses** D12's "scaling
+  the bodies with the screen": a rule 90 % of a phone is one that can be used there. Its ticks still read true.
+
 ## An instrument moves from its body and turns about a centre mark (D15, D16, D17, 2026-12-16)
 
 The owner: no move key, just press anywhere and drag; the rotate key had become small, with a plus; rotation and
@@ -111,7 +127,7 @@ protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs as the
 - The pen is captured only where a stroke starts: a press on paper within a band (12 px fine pointer, 20 px touch)
   of an edge holds the stroke to that edge until it lifts; the stroke records the guide it followed. A press on a
   body moves the instrument without turning it; its grip turns it with 15° detents (2° pull) and a level and plumb
-  hold (8° pull); two fingers turn and move it. A window or hole is paper. The desk takes a press only when no
+  hold (8° pull); two fingers turn, move and size it (D20). A window or hole is paper. The desk takes a press only when no
   contact is active, so it never steals the press that lifts a latched pen.
 - The compass is a tool that draws with the current medium (needle, open, set, swing; a tap lifts), shown as a bow
   compass up to 140 mm radius on the glass and a beam compass beyond. Shift (or straight mode) draws in 15° steps

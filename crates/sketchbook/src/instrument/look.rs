@@ -147,13 +147,6 @@ pub fn body(form: &Form, reading: &Reading) -> Vec<Coat> {
     coats
 }
 
-/// The size knob, painted over the instrument while it is interactive.
-pub fn knob(c: Point2, h: f64, place: &Place, scope: &Scope) -> Part {
-    let [a, b, d, e] = [(-h, -h), (h, -h), (h, h), (-h, h)].map(|(x, y)| place.sheet(c + Vec2::new(x, y)));
-    let segs = vec![[a, b], [b, d], [d, e], [e, a]];
-    Part { geom: Geom::Lines { segs, width: 1.15 * scope.units_per_px }, colour: SELECT }
-}
-
 /// What the figures on a scale are: the sheet's scale where it has one, and the unit.
 fn caption(scope: &Scope, unit: &str) -> String {
     match scope.real_per_unit {

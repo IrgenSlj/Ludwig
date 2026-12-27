@@ -18,8 +18,9 @@ impl<K: Named, V> Default for Table<K, V> {
 }
 
 impl<K: Named, V> Table<K, V> {
-    pub fn get(&self, k: K) -> Option<&V> {
-        self.slots[k.index()].as_ref()
+    /// Takes a key's value out.
+    pub fn take(&mut self, k: K) -> Option<V> {
+        self.slots[k.index()].take()
     }
 
     pub fn contains(&self, k: K) -> bool {
@@ -52,12 +53,12 @@ mod tests {
     #[test]
     fn a_table_keeps_one_value_per_key_in_the_listed_order() {
         let mut t = Table::<Hue, u32>::default();
-        assert_eq!(t.get(Hue::Red), None);
+        assert_eq!(t.take(Hue::Red), None);
         t.insert(Hue::Red, 1);
         t.insert(Hue::Blue, 2);
         t.insert(Hue::Red, 3);
-        assert_eq!(t.get(Hue::Red), Some(&3));
         assert!(t.contains(Hue::Blue) && !t.contains(Hue::Green));
         assert_eq!(t.iter().collect::<Vec<_>>(), [(Hue::Blue, &2), (Hue::Red, &3)]);
+        assert_eq!((t.take(Hue::Red), t.take(Hue::Red), t.iter().count()), (Some(3), None, 1));
     }
 }

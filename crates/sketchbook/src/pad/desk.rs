@@ -120,9 +120,7 @@ impl Pad {
     pub(super) fn instrument_size(&mut self, kind: instrument::Kind, percent: f64) -> Result<(), super::PadError> {
         let scope = self.scope();
         if !self.instruments.desk.resize(kind, percent / 100.0, &scope) {
-            return Err(super::PadError::Invalid(
-                "choose an open template or protractor and a percent within its range",
-            ));
+            return Err(super::PadError::Invalid("choose an instrument that is out and a percent within its range"));
         }
         self.changed.chrome = true;
         Ok(())
@@ -226,7 +224,8 @@ impl Pad {
                     }
                     (true, Some((kind, On::Knob))) => {
                         ins.taps = Taps::new();
-                        ins.desk.resize(kind, 1.0, &scope);
+                        ins.desk.unsize(kind);
+                        self.lay(kind);
                     }
                     (true, Some((kind, On::Centre))) => {
                         ins.taps = Taps::new();
