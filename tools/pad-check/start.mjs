@@ -33,6 +33,7 @@ try {
   check((await beside()) === 0 && !(await on(tab, () => document.body.classList.contains('opening'))), 'what stands beside the keys shows with them');
 
   // The shortest times there are.
+  const usual = await on(tab, () => window.pad.pad.chrome().display.rest);
   const rest = { idle_s: 3, group_s: 2, plain_s: 2 };
   await on(tab, (rest) => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest: { ...window.pad.pad.chrome().display.rest, ...rest } } }), rest);
   const press = (n) =>
@@ -107,6 +108,8 @@ try {
   }
 
   // A mouse that rests by a key before the page knows its settings wakes it at once: until it moved again, a press there went to the paper.
+  // The browser kept the short times from above, and with them the page itself brings more keys to rest on a slow computer.
+  await on(tab, (rest) => window.pad.send({ do: 'display', display: { ...window.pad.pad.chrome().display, rest } }), usual);
   const woken = await on(tab, async () => {
     const { Rest } = await import('./rest.js');
     const r = document.getElementById('line-key').getBoundingClientRect();
