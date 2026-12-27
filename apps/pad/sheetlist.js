@@ -93,6 +93,7 @@ export class SheetList {
     if (sketches) {
       does.append(
         h('button', { title: 'Tracing paper over what you see', onclick: () => this.lists.over() || this.send({ do: 'new_sheet', kind: 'trace' }) }, 'New sketch'),
+        h('button', { class: 'keep-behind', title: 'What shows behind the sketch in hand stays with it as a picture', disabled: sketch(on) && !this.solid ? null : '', onclick: () => this.lists.behind() }, 'Keep what is behind'),
         ...this.keys.map(([button]) => button),
       );
     } else {

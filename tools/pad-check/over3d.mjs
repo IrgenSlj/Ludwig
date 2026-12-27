@@ -73,6 +73,25 @@ try {
     await until(tab, () => JSON.parse(window.pad.pad.book()).sheets.at(-1).items.length, (n) => n === 1, 'over3d: one draws on it');
   }
 
+  // What is behind is kept with the sketch, by the list's key: the model may change, and the sketch shows what it showed.
+  await list(tab, 'sketches');
+  await on(tab, () => document.querySelector('#layers .keep-behind').click());
+  const image = () => JSON.parse(window.pad.pad.book()).sheets.at(-1).items.filter((i) => i.body.kind === 'image' && !i.meta.deleted).length;
+  await until(tab, image, (n) => n === 1, 'over3d: what is behind is kept on the sketch');
+  await until(tab, () => document.querySelector('.toast')?.textContent ?? '', (s) => !s, 'over3d: what the key said is gone');
+  const kept3d = await seen(tab);
+  await on(tab, call, 'delete_solid', { parts: ['Post'] });
+  await wait(400);
+  const still = like(kept3d, await seen(tab));
+  check(still > 0.995, `over3d: and stays when the model changes: ${still.toFixed(3)}`);
+  for (let i = 0; i < 2; i++) await on(tab, send, { do: 'undo' });
+  await until(tab, image, (n) => n === 0, 'over3d: undone, the picture is gone and the post is back');
+  await on(tab, () => document.getElementById('layers-key').click());
+  await until(tab, steady, (n) => n === 2, 'over3d: both solids stand again');
+  await wait(300);
+  await until(tab, under, (all) => all.length && all.every(Boolean), 'over3d: and are painted under the sketch');
+  await wait(60);
+
   // The model changes: another picture. A mark on the sketch changes nothing under it.
   const [made] = (await on(tab, under)).slice(-1);
   const picture = await seen(tab);

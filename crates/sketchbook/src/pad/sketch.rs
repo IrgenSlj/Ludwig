@@ -9,13 +9,17 @@ use crate::tool::catalogue::LUDWIG;
 use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Out, ToJson};
-use ludwig_book::model::{Anchor, Rect, Sheet, SheetId, SheetKind};
+use ludwig_book::layer::LayerDef;
+use ludwig_book::model::{Anchor, Body, Image, Item, ItemId, Pen, Rect, Sheet, SheetId, SheetKind};
 use ludwig_book::placed::{eye_anchor, eye_under, is_block, listed};
 use ludwig_book::view::Viewport;
 use ludwig_ops::modes::{self, Mode};
 
 /// How much of the window a new sketch covers, each way.
 const COVERS: f64 = 0.9;
+
+/// The layer of the pictures kept behind sketches.
+const BEHIND: &str = "Behind";
 
 /// The view of the model under a sketch, for the page to paint: where it is looked from, and how far the picture goes from its
 /// middle, across and up, in the sheet's units.
@@ -119,6 +123,40 @@ impl Pad {
         self.commit_or_refuse(vec![Edit::AddSheet { id: id.clone(), name, kind: SheetKind::Trace, anchor }, cut])?;
         self.turn_to(id);
         Ok(())
+    }
+
+    /// Keeps the picture of what shows behind the sketch in hand on it, under its marks and in place of the one before. It lies on a
+    /// layer of its own, locked, so no eraser or pick takes it.
+    pub(super) fn keep_behind(&mut self, image: Image, at: Point2, across: f64) -> Result<(), PadError> {
+        if !(at.is_finite() && across.is_finite() && across > 0.0) {
+            return Err(PadError::Invalid("a kept picture lies at a finite point, some px across"));
+        }
+        self.put_down();
+        let Some(on) = self.book.sheet(&self.sheet).filter(|s| s.head.kind == SheetKind::Trace) else {
+            return Err(PadError::Invalid("what is behind is kept on a sketch: take one in hand"));
+        };
+        let (sheet, place, id) = (on.id(), self.view.lay(at, across, image.w.max(1)), self.ids.item(None));
+        let had = self.book.layer_named(BEHIND, None).map(|l| (l.id(), l.def.clone()));
+        let kept = |i: &&Item| {
+            matches!(i.body, Body::Image(_))
+                && self.book.layer_of(i).is_some_and(|l| had.as_ref().is_some_and(|h| h.0 == l.id()))
+        };
+        let before: Vec<ItemId> = on.live().filter(kept).map(|i| ItemId(i.meta.id.clone())).collect();
+        let new = had.is_none();
+        let (layer, def) = had.unwrap_or_else(|| (self.ids.layer(&self.book), LayerDef::new(BEHIND.to_owned())));
+        let shut = LayerDef { hidden: false, locked: true, ..def };
+        let (open, to) = (LayerDef { locked: false, ..shut.clone() }, layer.clone());
+        let mut edits =
+            vec![if new { Edit::AddLayer { id: to, def: open } } else { Edit::SetLayer { id: to, def: open } }];
+        edits.extend(before.into_iter().map(|id| Edit::Delete { sheet: sheet.clone(), id }));
+        let (pen, body) = (Pen::default(), Body::Image(image));
+        edits.extend([
+            Edit::Add { sheet: sheet.clone(), id: id.clone(), pen, layer: Some(layer.clone()), body },
+            Edit::Place { sheet: sheet.clone(), id: id.clone(), place },
+            Edit::Lower { sheet, id },
+            Edit::SetLayer { id: layer, def: shut },
+        ]);
+        self.commit_or_refuse(edits)
     }
 
     /// Whether the sheet in hand lies over a view of the model.

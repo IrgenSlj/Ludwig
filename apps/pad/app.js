@@ -2,7 +2,7 @@
 
 import { instantiate, Analysis, Files, Modules, Pad, FX } from './wasm.js';
 import { attach } from './input.js';
-import { Painter } from './paint.js';
+import { Painter, cutOut } from './paint.js';
 import { Chrome } from './chrome.js';
 import { BookAutosave, BookStore } from './autosave.js';
 import { FileBook } from './filebook.js';
@@ -74,19 +74,30 @@ async function main() {
     windows?.panes.forEach((p) => p.painter.again());
     fx(FX.VIEW);
   });
-  // A share's last frame, kept on a sheet of its own where it showed (N6c): its bytes stored, then the pad told.
-  const keepFrame = async ({ canvas: frame, at, across }, source) => {
+  /** Stores a picture's bytes, then has the pad keep it where it showed. */
+  const keepPicture = async (what, frame, cmd) => {
     try {
       const blob = await new Promise((ok) => frame.toBlob(ok, 'image/png'));
-      if (!blob) throw new Error('the frame could not be made');
+      if (!blob) throw new Error('the picture could not be made');
       const { hash, w, h } = await painter.pictures.put(blob);
-      const r = canvas.getBoundingClientRect();
-      const n = (chrome.state?.sheets ?? []).filter((s) => s.name.startsWith(source)).length + 1;
-      const name = `${source} ${n}`;
-      send({ do: 'keep', hash, w, h, at: [at[0] - r.left, at[1] - r.top], across, name });
+      return send({ ...cmd(), hash, w, h });
     } catch (e) {
-      chrome.toast(`The last frame was not kept: ${e.message}`);
+      chrome.toast(`${what} was not kept: ${e.message}`);
+      return false;
     }
+  };
+  // A share's last frame, kept on a sheet of its own where it showed (N6c).
+  const keepFrame = ({ canvas: frame, at, across }, source) => keepPicture('The last frame', frame, () => {
+    const r = canvas.getBoundingClientRect();
+    const n = (chrome.state?.sheets ?? []).filter((s) => s.name.startsWith(source)).length + 1;
+    return { do: 'keep', at: [at[0] - r.left, at[1] - r.top], across, name: `${source} ${n}` };
+  });
+  /** What one sees behind the sketch in hand stays with it (V274). */
+  const keepBehind = async () => {
+    const seen = painter.behind(windows?.worked?.box ?? [0, 0, canvas.clientWidth, canvas.clientHeight], video);
+    if (!seen) return chrome.toast('Nothing of the sketch is in sight');
+    const { canvas: frame, ...where } = seen;
+    if (await keepPicture('What is behind', frame, () => ({ do: 'keep_behind', ...where }))) chrome.toast('Kept with the sketch: it stays as it is now');
   };
   const screen = new ScreenLayer(video, (live) => painter.screen(live), keepFrame, [DISPLAY]);
   const letters = {
@@ -235,17 +246,10 @@ async function main() {
     }
     const seen = document.createElement('canvas');
     painter.plot(seen, false, video);
-    const k = seen.width / canvas.clientWidth;
-    const [x, y, w, tall] = box.map((n) => Math.round(n * k));
-    const part = Object.assign(document.createElement('canvas'), { width: w, height: tall });
-    const g = part.getContext('2d');
-    g.fillStyle = '#FBFCFE';
-    g.fillRect(0, 0, w, tall);
-    g.drawImage(seen, x, y, w, tall, 0, 0, w, tall);
-    return part;
+    return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {

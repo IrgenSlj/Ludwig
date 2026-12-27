@@ -3,7 +3,7 @@
 
 use crate::rig::Rig;
 use ludwig_book::json;
-use ludwig_book::model::{Body, Sheet, SheetKind};
+use ludwig_book::model::{Body, Image, Item, Sheet, SheetKind};
 use ludwig_book::view::Viewport;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
@@ -251,6 +251,56 @@ fn a_project_keeps_a_drawing_beside_its_sketches_over_the_model() {
     assert!(r.pad.command(delete(&plan)).is_err());
     r.pad.command(delete(&sketch)).unwrap();
     assert_eq!(stack(&r), "Plan 0*");
+}
+
+/// The picture kept on the sheet in hand: how many there are, whether it lies under every mark, and its layer.
+fn behind(r: &Rig) -> (usize, bool, Vec<(String, bool)>) {
+    let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+    let is = |i: &&Item| matches!(i.body, Body::Image(_));
+    let all: Vec<&Item> = sheet.live().collect();
+    let layers =
+        r.pad.book().layers.iter().filter(|l| !l.meta.deleted).map(|l| (l.def.name.clone(), l.def.locked)).collect();
+    (all.iter().filter(|i| is(i)).count(), all.first().is_some_and(is), layers)
+}
+
+#[test]
+fn what_is_behind_a_sketch_is_kept_on_it_under_the_marks() {
+    let keep = |hash: char| {
+        let hash = hash.to_string().repeat(64);
+        json::from_str(&format!(r#"{{"do":"keep_behind","hash":"{hash}","w":400,"h":300,"at":[40,30],"across":720}}"#))
+            .unwrap()
+    };
+    for camera in [false, true] {
+        let mut r = ludwig();
+        assert!(r.pad.command(keep('a')).is_err(), "a drawing keeps none");
+        if camera {
+            over(&mut r, CAMERA, 1.0, "");
+        }
+        stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+        r.pad.command(keep('a')).unwrap();
+        assert_eq!(behind(&r), (1, true, vec![("Behind".into(), true)]));
+        // It lies where the screen showed it, whatever the sketch's scale.
+        let sheet = r.pad.book().sheet(r.pad.active_sheet()).unwrap();
+        let (image, place) = sheet.live().find_map(|i| Some((as_image(i)?, i.place))).unwrap();
+        let shown: Vec<Point2> = image.corners().iter().map(|&p| r.pad.viewport().to_screen(place.apply(p))).collect();
+        assert!(near(shown[0], 40.0, 30.0) && near(shown[2], 760.0, 570.0), "{shown:?}");
+        // Taken again it takes the place of the one before; an undo brings that back, another one takes it off.
+        r.pad.command(keep('b')).unwrap();
+        assert_eq!(behind(&r).0, 1);
+        assert_eq!(r.pad.chrome().pictures, ["b".repeat(64)]);
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(r.pad.chrome().pictures, ["a".repeat(64)]);
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(behind(&r), (0, false, vec![]));
+    }
+}
+
+fn near(p: Point2, x: f64, y: f64) -> bool {
+    (p - Point2::new(x, y)).length() < 1e-9
+}
+
+fn as_image(item: &Item) -> Option<&Image> {
+    if let Body::Image(image) = &item.body { Some(image) } else { None }
 }
 
 #[test]

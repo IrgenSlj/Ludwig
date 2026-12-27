@@ -45,6 +45,8 @@ pub struct Upsert {
 pub struct Layer {
     pub sheet: Handle,
     pub trace: bool,
+    /// The sheet one draws on.
+    pub in_hand: bool,
     /// Whether this paper conceals lower marks inside its outline.
     pub covers: bool,
     /// The sheet's paper and edge.
@@ -313,7 +315,7 @@ impl Scene {
                 self.pending.orders.retain(|(h, _)| *h != slot.handle);
                 self.pending.orders.push((slot.handle, order));
             }
-            layers.push(self.layer(sheet, slot.handle, ground));
+            layers.push(self.layer(sheet, active, slot.handle, ground));
             self.sheets.insert(sid.0, slot);
         }
         let mut gone = Vec::new();
@@ -347,7 +349,7 @@ impl Scene {
     }
 
     /// A shown sheet's layer, its paper as `ground` unless the sheet is being framed.
-    fn layer(&self, sheet: &Sheet, handle: Handle, ground: Ground) -> Layer {
+    fn layer(&self, sheet: &Sheet, active: &SheetId, handle: Handle, ground: Ground) -> Layer {
         let framed = self.framing.as_ref().filter(|f| f.sheet.0 == sheet.head.meta.id);
         let ground = match framed {
             Some(f) => ground::of(&SheetHead { rect: Some(f.rect), ..sheet.head.clone() }),
@@ -356,6 +358,7 @@ impl Scene {
         Layer {
             sheet: handle,
             trace: sheet.head.kind == SheetKind::Trace,
+            in_hand: sheet.head.meta.id == active.0,
             covers: sheet.head.covers(),
             ground,
             opacity: sheet.head.opacity.within(MIN_OPACITY, 1.0),
@@ -378,7 +381,7 @@ impl Scene {
         self.framing = framing;
         let layers = book
             .shown(active)
-            .filter_map(|s| Some(self.layer(s, self.sheets.get(&s.head.meta.id)?.handle, ground::of(&s.head))))
+            .filter_map(|s| Some(self.layer(s, active, self.sheets.get(&s.head.meta.id)?.handle, ground::of(&s.head))))
             .collect();
         self.queue_layers(layers);
     }

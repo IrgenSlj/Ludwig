@@ -8,6 +8,17 @@ import { DESK, Grounds } from './ground.js';
 import { build, draw } from './parts.js';
 import { Instruments } from './desk.js';
 
+/** The box of a canvas, given in CSS px of which each is `k` of its own, on the paper's white. */
+export function cutOut(canvas, box, k) {
+  const [x, y, width, height] = box.map((n) => Math.round(n * k));
+  const cut = Object.assign(document.createElement('canvas'), { width, height });
+  const g = cut.getContext('2d');
+  g.fillStyle = '#FBFCFE';
+  g.fillRect(0, 0, width, height);
+  g.drawImage(canvas, x, y, width, height, 0, 0, width, height);
+  return cut;
+}
+
 export class Painter {
   constructor(canvas) {
     this.canvas = canvas;
@@ -108,8 +119,31 @@ export class Painter {
     }
   }
 
-  /** Plots the committed viewport with the same renderer into a separate canvas. */
-  plot(canvas, withInstruments, video) {
+  /** What shows in `box` (CSS px) behind the sketch in hand, as one sees it through its paper: a picture of the part that the paper
+   * covers, `at` its corner and `across` wide on the screen. Nothing without a sketch in hand, or where none of it is in sight. */
+  behind([x, y, w, h], video) {
+    const { layers, orders, m: [a, b, c, d, e, f] } = this;
+    const own = layers.find((l) => l.inHand && l.trace);
+    if (!own) return null;
+    const [xs, ys] = [[], []];
+    for (let i = 0; i < own.shape.length; i += 2) {
+      const [u, v] = [own.ox + own.shape[i], own.oy + own.shape[i + 1]];
+      xs.push(a * u + c * v + e);
+      ys.push(b * u + d * v + f);
+    }
+    const [left, top] = [Math.max(x, Math.min(...xs)), Math.max(y, Math.min(...ys))].map((n) => (Number.isFinite(n) ? n : 0));
+    const across = Math.min(x + w, Math.max(...xs)) - left, tall = Math.min(y + h, Math.max(...ys)) - top;
+    if (!(across >= 1 && tall >= 1)) return null;
+    const seen = document.createElement('canvas');
+    this.plot(seen, false, video, {
+      layers: [...layers.slice(0, layers.indexOf(own)), { ...own, over: [] }], names: null,
+      orders: new Map([...orders].filter(([sheet]) => sheet !== own.sheet)),
+    });
+    return { canvas: cutOut(seen, [left, top, across, tall], this.dpr), at: [left, top], across };
+  }
+
+  /** Plots the committed viewport with the same renderer into a separate canvas; `but` is what differs in it. */
+  plot(canvas, withInstruments, video, but = {}) {
     canvas.width = this.canvas.width;
     canvas.height = this.canvas.height;
     if (!canvas.width || !canvas.height) return;
@@ -117,7 +151,7 @@ export class Painter {
     snapshot.off.width = canvas.width;
     snapshot.off.height = canvas.height;
     const { m, dpr, layers, items, orders, names, model } = this;
-    Object.assign(snapshot, { m, dpr, layers, items, orders, names, model, plotting: true });
+    Object.assign(snapshot, { m, dpr, layers, items, orders, names, model, plotting: true, ...but });
     if (this.screenLive && !video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
       snapshot.plotVideo = video;
     }

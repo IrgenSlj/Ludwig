@@ -378,6 +378,9 @@ drew like a primary one before; no requested gesture used it). On a short window
 - One only sketches there: leaving Sketch takes up the drawing from before. An empty one goes; a project keeps at least one drawing
   beside them.
 - **Why:** the owner's choice: follow the model. A picture kept would grow old in silence.
-- **Rejected:** a picture laid into the sketch by itself (a key will do that on demand); drawing on the canvas of 3D, where no pen,
+- **Kept on demand** (ON5 c): a key in the list of sketches keeps what shows behind the sketch in hand, a drawing, the model or a shared
+  screen, as one sees it through the paper. The picture lies on the sketch itself, under its marks, on a locked layer "Behind"; taken
+  again, it takes the place of the one before. Not on a sheet of its own: it would lie over the drawing once the sketch is hidden.
+- **Rejected:** a picture laid into the sketch by itself; drawing on the canvas of 3D, where no pen,
   layer or file reaches.
 - **Would reverse:** sketches that should turn with the model, which are drawings on a plane in it.

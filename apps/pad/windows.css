@@ -138,6 +138,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 #properties .tie input{flex:none;width:14px;height:14px;margin:0;accent-color:var(--win-ink)}
 /* Where the agent is while the window stays on another sheet: under the view's name. */
 #agent-at{position:fixed;right:14px;top:calc(12px + var(--key-mark)/2 + 22px);max-width:calc(100vw - 46px - var(--key-mark) - var(--key));min-height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--pad-ink);color:var(--pill);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+@media (max-width:480px){#agent-at{top:calc(12px + var(--key-mark)/2 + 72px)}} /* under the drawing's name, which there lies under the switch */
 #agent-at::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;border-radius:50%;background:var(--ochre-pencil)}
 /* A finger's window is narrow: rows and buttons are larger, and the keys at the left make way for the line at the foot. */
 @media (max-width:640px){

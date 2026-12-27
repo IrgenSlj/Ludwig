@@ -35,7 +35,7 @@ const opened = (tab) =>
 /** Goes to a mode by its key on the switch, and waits until 3D is there or gone. */
 const go = async (tab, mode) => {
   await opened(tab);
-  await tab.click(...(await on(tab, middle, `#modes button:${mode === '3d' ? 'last' : 'first'}-of-type`)));
+  await tab.click(...(await on(tab, middle, `#modes button:nth-of-type(${mode === '3d' ? 3 : 2})`)));
   await until(tab, () => !document.getElementById('solid').hidden, (shown) => shown === (mode === '3d'), `3D: the switch goes to ${mode}`);
 };
 /** The keys and fields in sight, by what they are called. */

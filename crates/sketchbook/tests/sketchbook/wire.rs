@@ -161,6 +161,7 @@ fn every_record_kind_round_trips() {
             Layer {
                 sheet: 1,
                 trace: false,
+                in_hand: false,
                 covers: true,
                 opacity: 1.0,
                 shift: Vec2::ZERO,
@@ -169,6 +170,7 @@ fn every_record_kind_round_trips() {
             Layer {
                 sheet: 4,
                 trace: true,
+                in_hand: true,
                 covers: false,
                 opacity: 0.5,
                 shift: Vec2::new(12.5, -3.0),
@@ -216,7 +218,7 @@ fn every_record_kind_round_trips() {
     assert_eq!(Vec2::new(r.f64(), r.f64()), Vec2::ZERO);
     let o = Point2::new(r.f64(), r.f64());
     assert_eq!((o, r.u32(), r.parts(o).len()), (Point2::default(), 0, 0), "an endless sheet has no outline");
-    assert_eq!((r.u32(), r.u32(), r.u32()), (4, 5, 0xf2f5_f873));
+    assert_eq!((r.u32(), r.u32(), r.u32()), (4, 21, 0xf2f5_f873));
     r.f32();
     r.f32();
     assert_eq!(r.f32(), 0.5, "the sheet's opacity");

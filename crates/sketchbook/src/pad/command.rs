@@ -204,6 +204,15 @@ pub enum Command {
         across: f64,
         name: String,
     },
+    /// Keep what shows behind the sketch in hand as a picture on it, under its marks and in place of the one before. The picture is
+    /// given as in [`Command::Keep`].
+    KeepBehind {
+        hash: String,
+        w: u32,
+        h: u32,
+        at: Point2,
+        across: f64,
+    },
     /// Make a sheet active.
     Select {
         sheet: String,
@@ -521,6 +530,7 @@ impl Pad {
             Command::Open { book } => self.open(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
             Command::SketchView { frame, half, anew } => self.sketch_view(frame, half, anew)?,
+            Command::KeepBehind { hash, w, h, at, across } => self.keep_behind(Image { hash, w, h }, at, across)?,
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);

@@ -38,7 +38,7 @@
 //! points bound the full stroke. Path points are pairs of f64 offsets from the record origin, and radius and
 //! sweep are f64.
 //!
-//! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow, 8 covers lower marks. `tone` is the paper as
+//! A layer's `flags` are 1 trace, 2 dark paper, 4 casts a shadow, 8 covers lower marks, 16 is drawn on. `tone` is the paper as
 //! `0xRRGGBBAA` (alpha: the stock's veil). `opacity` applies to paper and tape. `shift` moves the entire layer in
 //! sheet units. `shape` is one run, the sheet's outline (empty: it covers the view); `over` carries the tape parts.
 //!
@@ -259,7 +259,8 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         for l in layers {
             let g = &l.ground;
             w.u32(l.sheet);
-            w.u32(u32::from(l.trace) | u32::from(g.dark) << 1 | u32::from(g.shadow) << 2 | u32::from(l.covers) << 3);
+            let flags = [l.trace, g.dark, g.shadow, l.covers, l.in_hand];
+            w.u32(flags.into_iter().rev().fold(0, |all, on| all << 1 | u32::from(on)));
             w.u32(g.tone.0);
             w.f32(g.grain);
             w.f32(g.sheen);
