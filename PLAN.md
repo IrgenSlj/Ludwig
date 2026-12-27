@@ -2,7 +2,7 @@
 
 [Product map](docs/MASTERPLAN.md) · [Rust boundaries](docs/WORKSPACE.md#migration-boundaries) · [Contracts](docs/ARCHITECTURE.md#project-architecture) · [Requests](docs/BACKLOG.md)
 
-**Status (2026-12-26).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
+**Status (2026-12-27).** Ludwig is one program on one site: Ludwig 2D at the root, the pad in front of it by the key at the
 bottom left. The two engines work and follow each other. The faults the review of 2026-12-23 found are mended, and seven
 groups of features have one core each.
 
@@ -13,8 +13,7 @@ groups of features have one core each.
 - **The agent** draws in a saved book or beside the hand in an open window, over MCP or the command line. A proposal shows
   on the drawing and waits for a yes. A local 9B model got four of five tasks right with no wrong save.
 - **The pad** has Sketch, Design, Art (A1 to A7) and modes of one's own.
-- **Next step: X24, a Union that never answers.** Then the owner picks: N3.8i f, the published page to a local model, or OC15g a, a sweep that climbs (B2). Shapes
-  go row by row (V261), then the order A, B, C since V220.
+- **Next step:** the first open row of [the next steps](#the-next-steps-in-groups-owner-2026-12-27-v265).
 - **Waiting on the owner:** a look at the changes in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner). None of them holds the next step.
 
 Finished steps and their receipts are in git (this file at `e2af387`; T1 to T10, DS1 to DS4, DS6, DS8, G6b to G10, LC2 to LC10 and OC15b to d at `b5af8c59`; OC15e and f at `fd9e9ec3`), the ledger and [PLANE](docs/PLANE.md#reviews).
@@ -37,17 +36,45 @@ parts beside it: a style's name reached two other windows on 2026-12-26. The ful
 the next part is written; the push waits for green.
 About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-24, other programs running).
 
+### The next steps, in groups (owner, 2026-12-27, V265)
+
+Before anything else in this file. Showing comes before shapes: the one real use so far stopped on showing, ten minutes for one orbit, and no shape was
+missing. A group is what one kind of check covers, so a step runs that check and not all of them; the full check runs once a group, before its push.
+Group 2 needs nobody. Group 3 is for a test with the owner. Group 4 waits for what they say there.
+
+| Group | Step | Done when |
+|---|---|---|
+| 1 Faults (engine; no owner) | X24 c: the time of the same stair in the browser, and from it a counted limit past which a view shows its cut alone and says why | The stair's views answer in the page in under 10 s, or say why not |
+| 2 Room and showing (agent, page; no owner) | OC11h, room for agents (row below). First, as every later row costs an agent some of it | As its row says |
+| | CAM1. The view goes softly to a place, and orbits what is picked or the whole model, with seconds; by key and by call. A view turned by hand no longer holds an agent's `views` back. A system set to less motion jumps | "Orbit the house at eye level" is one call, about a fixed point; Esc or a touch stops it |
+| | CAM5 a. A clean picture of a 3D view, by key and by call: no keys, no legend, any size. It is also OC11's picture of a view | An agent gets it as its answer; the same view gives the same picture |
+| | LOOK1. A solid in its own colour, or its layer's (with VC3) | "Front door black" by hand and by call, in 3D, on a page and in the picture |
+| 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
+| 4 Cameras (book, engine, then page) | CAM2 to CAM6, below | |
+| 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
+| 6 Local models (at night; no owner) | Three models ranked on the same jobs, five runs each, then OC11g a | Each has a saved result; a is measured against it |
+
+### Cameras, lenses and rails (V266), planned and not built before the owner's answers
+
+A kept view is a camera already: a name, a place to stand and a look. So nothing new is stored beside it. A view just shows, and its camera stays out of
+sight; the camera's window turns it on: its frame, its lens, the other cameras and the rails as thin marks in 3D. Closed, all of it is gone.
+
+| Step | Work | Done when |
+|---|---|---|
+| CAM2 | A kept view has a lens in mm or degrees, a format, and upright lines that stay upright (a shift of the picture). The usual values are not written, so older files stay as they are. By call: one row, `camera` | A 24 mm view shows what the formula says; picking and snapping hold; a shifted wall is upright to rounding |
+| CAM3 | The camera's window: all cameras by name, in groups, one tap to look through; its numbers as in Properties. Open, moving the view moves the camera; closed, it does not | Made, set, renamed, sorted and deleted by hand and by call; each is one undo |
+| CAM4 | Rails. A shot says which camera, along which drawn line, at what height, what it looks at (ahead, a point, a part), and how many seconds. Without a line: go to, orbit, come nearer, rise. It is walked by length, so its speed is even, and soft at both ends. Ludwig says where it goes through a wall or loses what it looks at | A walk along a curve through the steel house, by hand and in one call; the line changed, the walk follows |
+| CAM5 | b: a shot as pictures or a film, by the browser's own recorder. a is in group 2 | The film has the length and the size asked for |
+| CAM6 | Aperture and focus: what is nearer and farther grows soft, in the picture only | f 0 is all sharp, as now |
+
 ### The order since 2026-12-25 (V220): commands whole, kernel whole, then alone
 
 | Step | Work | Done when |
 |---|---|---|
-| A2 | Each command that runs now does its whole job (X14), by the owner's comments below: by hand in 2D, in 3D where it means something, by finger, and by call, with its options. First a list, tried and not guessed: each command and option of the classic programs against ours (V221), with one word for each: have, mend, build, agent or no. The faults go before anything new | Each line of the list is mended or has its step; the check walks every command that runs |
-| A3 | The commands of the table with nothing behind them yet, and the list's "build", made on the same steps as those of A2: things, points, options, windows. First what the owner named (V222): the grid with its locks. Who works on what grows step by step and never as a wall of locks (V233): nothing is refused at first, it is only shown | No row waits as "not built": it is built, or out of the table until its step. A test holds the list |
 | T11 | Scale in 1D, 2D and 3D, on lines and solids, and Stretch on solids (V252). Not before the owner says so | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
 | DS7 | Layers and systems (V237, V250). After the talk about G11 | As the pictures; one press shows one layer alone |
 | DS12 | Later, when the owner says so (V260). Settings as the cockpit (V259), an almost full-screen window opened from the file key's window: one table of settings, as there is one of commands; the window, its search, the command line and agents read it. a: the table. b: the window made from it, with Reset and what was changed. c: all commands with their short names, sets for hands used to older programs (the common 2D program's first), one's own. d: what goes on now: saving, 3D, checks, agents. e: profiles. An agent may change all of it but its own limits, keys and models | a: a test finds no kept value without a row or its reason. b: no row by hand. c: a taken name is refused with what has it. d: each fault shows with its way out |
 | G11 | Systems (V237), one level above the layers: structure, facade, circulation, electrical, mechanical, landscape, interior, there from the start, and one's own. A layer belongs to one system; they are the tabs of the layers window. A tab shows, hides, fades, locks or picks all of its system at once, and is a chip in G7b. What a thing is suggests its system (a column: structure), and a person can say otherwise. The first dependency is G8b's: what goes along with floors and grid lines is set for a system. Others wait until a real case asks for them. The owner's idea of 12-25 may be what lies under it (V250): a smart layer, which has all that a layer has and attributes of its own, as the traces, the structure, the facade and the grid's. **Talk with the owner before building: that idea, the list, and which dependencies** | An old file opens with its layers under no system and looks the same; a post drawn goes to structure by itself; hiding facade leaves the rest |
-| B2 | OC15g to i below: sweeps that climb, lofts, roofs, panels | As their rows say; each by a closed form or a bound of our own, and by the comparison kernel while it is here |
 | B4 | A flat face cuts a cone, a ball or a ring anywhere, and a round face may be left with any number of sides ([needs](docs/KERNEL-NEEDS.md)) | A dome over a square room and a tapered column in a wall join; the random tests of turned shapes refuse nothing but what touches itself |
 | B5 | Two round bodies that cross at an angle: the edge is a curve of the fourth degree, kept with a bound that is told. | Pipes of one size and of two, and crossing vaults, against their integrals; no gap wider than the bound |
 | B6 | A solid's outline may hold an ellipse or a smooth curve | A curved wall drawn by hand stands, is cut by a plan and seen from a side; its volume is the outline's area times its height |
@@ -68,7 +95,6 @@ starts with what the person will press, on the page, then what lies under it (V2
 | OC4 | The keys beside a tool: match properties in three places and more colours (V188), and keys for what is selected (V189) | Each match key changes what it says and nothing else, the standing one the layer too; a key that can do nothing is not in sight |
 | OC17a | An agent points at things in the window of the person it works beside (V210); what they have selected and hold, it is told already | "Turn this round" with a solid picked is done by a 12B model with no question back (OC11g) |
 | OC11b | From the live test (V205): what an agent draws on a figure that is not open has the pen of the open page, far too thin; the pieces of one row of bars are one thing; a second "Post" goes on from the first one's numbers; "four views" finds the tool; the window says when a tab cuts an agent off | Each by a test that fails first |
-| OC11 | Any model works well with few words (V192): recipes by intention, each thing told once, short answers, one call to draw, help that grows with mistakes. A picture of any view as an answer. A file named by the agent is read from a folder the person allowed once (V168) | The five tasks (FH6), a small and a large model: as many right or more, half the calls and characters of 2026-12-24 |
 | OC10 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright, an empty plan or section is made to draw on (V169) | By hand and by call |
 | OC16 | The drawing shown to others, beside the live view (V208). b: a clean window with one view or all, to pick in a call. c: a link that a site offers for embedding plays in a view, with its sound. The picture never goes into the file; a film service that protects its picture is told as such, with no way round it | b: the clean window follows the drawing. c: a link plays with its sound |
 | OC17 | The modules and the features that are ready bound together, by hand and over MCP (V210). First a map: each module, what it knows, who hears it today, and what has to be asked twice. b: after each step everyone hears the same short record: what changed, what follows from it, and what 3D or the measures found wrong. c: a setting the page has and an agent can't read or change gets a row in the one table; from a thing it is one step to its settings, its command and the view that shows it best | b: no module keeps a list of changes of its own. c: the map has no empty place without a reason beside it |
@@ -124,7 +150,7 @@ given, so each says how far off it is.
 
 | Step | Fault | Done when |
 |---|---|---|
-| X24 | A Union of two solids gives no answer in 30 s (random calls of 2026-12-26, call 13092). Not yet looked at. To see it: `ODD_SEED=259 ODD_CALLS=400000 cargo test --release --locked -p ludwig-cli --test cli odd_input_is_answered_or_refused_4` | The case is a fixed test that fails first; it is answered or refused by name in well under a second, and the 400,000 calls of that seed pass |
+| X24 c | The views of a model with many round parts take long: 21 round treads 4.8 s for four views, 26.4 before (2026-12-27). What the random calls found was this and not a Union. The seed is played every night | In group 1 |
 
 ### 2. Joints: the engines, the agent, the command line and the window
 

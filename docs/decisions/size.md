@@ -110,3 +110,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   448 KiB. The guard leaves room for the views of such a face, which come next.
 - **Raised (OC15f, 2026-12-26):** Spiral, by hand and by call: the drafting module from 914,697 to 918,592 B gzip, from 896 to 900 KiB. It loads after
   the first paint.
+- **Raised (X24, 2026-12-27):** the views of round parts ask no curve twice, and a proposal waits for no view: the 3D module from 458,412 to 459,440 B
+  gzip, from 448 to 452 KiB, and the pad from 1,122,239 to 1,122,625 B raw, from 1,096 to 1,100 KiB.
