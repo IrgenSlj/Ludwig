@@ -11,9 +11,11 @@
 //!   pairs with it: a double click to stop is a stop, never a new latch or a dot.
 //! - A second touch turns the contact into a pinch. A contact that never left the slop is cancelled; one that
 //!   moved ends and is kept, so a drawn line is never lost.
-//! - The middle button pans. While a pen is down, touches are ignored (the palm).
+//! - The middle button pans, and in Ludwig a mouse's right button that is dragged (V287). While a pen is down, touches are
+//!   ignored (the palm).
 
 use crate::taps::{Latch, LiftOn, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
+use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::view::Viewport;
 use ludwig_book::within::Within;
@@ -121,12 +123,26 @@ pub enum ViewMove {
 impl ViewMove {
     /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
     pub(crate) fn wheel(at: Point2, delta: Point2, mods: Mods) -> Self {
-        if mods.ctrl {
-            let k = 1.0 + delta.y.abs() * 0.002;
-            Self::Zoom { about: at, k: if delta.y < 0.0 { k } else { 1.0 / k } }
+        if mods.ctrl { Self::closer(at, delta.y, 0.002) } else { Self::Pan(Vec2::new(-delta.x, -delta.y)) }
+    }
+
+    /// A mouse's wheel turned at a screen point (V287, V288): it zooms about the point, by as much as in 3D (`pointer3d.js`). With
+    /// Shift the sheet goes up and down and with Alt sideways, as far as the scroll says; a wheel pushed to a side moves it there.
+    pub(crate) fn notch(at: Point2, delta: Point2, mods: Mods) -> Self {
+        let turned = if delta.y == 0.0 { delta.x } else { delta.y }; // with Shift some systems call a turn a push
+        if mods.shift {
+            Self::Pan(Vec2::new(0.0, -turned))
+        } else if mods.alt || delta.y == 0.0 {
+            Self::Pan(Vec2::new(-turned, 0.0))
         } else {
-            Self::Pan(Vec2::new(-delta.x, -delta.y))
+            Self::closer(at, turned, 0.0015)
         }
+    }
+
+    /// Closer for a scroll up, `by` for each px, and as much farther for one down.
+    fn closer(about: Point2, scroll: f64, by: f64) -> Self {
+        let k = 1.0 + scroll.abs() * by;
+        Self::Zoom { about, k: if scroll < 0.0 { k } else { 1.0 / k } }
     }
 
     /// The view after the move.
@@ -189,7 +205,7 @@ pub const TWO_TAP_MS: f64 = 350.0;
 /// From here on a secondary press is held, no click, ms.
 pub const HOLD_MS: f64 = 450.0;
 
-/// A secondary press: its moves are ignored.
+/// A secondary press: its moves are ignored, but for a mouse's that goes past the slop, which drags the sheet.
 #[derive(Clone, Copy, Debug)]
 struct Aside {
     id: u32,
@@ -232,7 +248,7 @@ pub struct Recognizer {
     pinch: Option<Pinch>,
     /// Touches down that are not the contact.
     touches: Vec<(u32, Point2)>,
-    /// A middle-button drag: pointer id and last position.
+    /// A drag of the sheet by a button: pointer id and last position.
     pan: Option<(u32, Point2)>,
     aside: Option<Aside>,
     /// A press consumed by lifting the pen or ending a pinch; its moves and release are ignored.
@@ -253,6 +269,11 @@ impl Recognizer {
     /// Whether nothing is down: no contact (nor a latched pen), pinch, pan or stray touch.
     pub fn idle(&self) -> bool {
         self.contact.is_none() && self.pinch.is_none() && self.pan.is_none() && self.touches.is_empty()
+    }
+
+    /// Whether a button drags the sheet.
+    pub fn panning(&self) -> bool {
+        self.pan.is_some()
     }
 
     /// Whether a tap series is open, or a secondary press not yet held: the caller keeps sending ticks until it settles.
@@ -392,6 +413,12 @@ impl Recognizer {
             }
             out.push(Gesture::View(ViewMove::Pan(m1 - m0)));
             return;
+        }
+        if LUDWIG && e.pointer == Pointer::Mouse {
+            let slop = TapRules::of(e.pointer).slop_px;
+            if let Some(a) = self.aside.take_if(|a| a.id == e.id && a.at.distance(e.at) > slop) {
+                self.pan = Some((a.id, a.at));
+            }
         }
         if let Some((id, last)) = &mut self.pan
             && *id == e.id

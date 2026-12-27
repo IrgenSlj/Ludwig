@@ -4,6 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::instrument::On;
 use ludwig_sketchbook::pad::Takes;
 
 /// Whether a click right on this place of the sheet would select something.
@@ -54,4 +55,27 @@ fn with_a_command_that_draws_nothing_is_selected() {
     r.cmd(r#"{"do":"run","id":"line"}"#);
     assert!(!r.pad.chrome().picks);
     assert!(!takes(&mut r, on));
+}
+
+/// Over an instrument it says what a press there would do, and near an edge that draws along it, nothing.
+#[test]
+fn over_an_instrument_the_pointer_says_what_a_press_holds() {
+    let mut r = framed();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    r.cmd(r#"{"do":"pick","tool":"rule"}"#);
+    let mut said = Vec::new();
+    for x in 0..200 {
+        for y in 0..200 {
+            let what = r.pad.takes_at(Point2::new(f64::from(x) * 4.0, f64::from(y) * 3.0));
+            if !said.contains(&what) {
+                said.push(what);
+            }
+        }
+    }
+    for on in [On::Body, On::Grip, On::Knob, On::Centre] {
+        assert!(said.contains(&Takes::Held(on)), "{on:?}: {said:?}");
+    }
+    assert!(said.contains(&Takes::Nothing), "beside it and along its edge the pen draws");
 }

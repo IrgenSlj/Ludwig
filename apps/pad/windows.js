@@ -10,7 +10,7 @@ import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
 import { GridNames, sameLine } from './gridnames.js';
 import { GridSpace } from './gridspace.js';
-import { mods } from './input.js';
+import { scrolls } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
@@ -183,7 +183,8 @@ export class Windows {
     const { names } = this.painter;
     if (!names?.ends.length) return this.pad.takes(at);
     const name = this.onName(at);
-    const takes = name ? 1 : this.pad.takes(at);
+    const held = this.pad.takes(at);
+    const takes = name && held >= 0 ? 1 : held;
     this.lit([name ?? names.ends[takes - 2]].filter(Boolean));
     return takes;
   }
@@ -607,16 +608,18 @@ export class Windows {
     const painter = new Painter(canvas);
     painter.pictures = this.painter.pictures;
     const pane = { canvas, painter, part: null };
-    canvas.addEventListener('pointerdown', (e) => (e.preventDefault(), this.touched(pane.part)));
-    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('wheel', (e) => {
+    canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      const r = canvas.getBoundingClientRect();
-      const k = e.deltaMode === 1 ? 16 : 1;
-      this.pad.paneWheel(at, e.clientX - r.left, e.clientY - r.top, e.deltaX * k, e.deltaY * k, mods(e));
+      this.touched(pane.part);
+      // The right button goes on where it began, as in 3D: this drawing is the one in hand now.
+      if (e.button === 2) this.painter.canvas.dispatchEvent(new PointerEvent('pointerdown', e));
+    });
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    scrolls(canvas, (...scroll) => {
+      this.pad.paneWheel(at, ...scroll);
       painter.setView(this.pad.paneView(at));
       painter.frame();
-    }, { passive: false });
+    });
     return pane;
   }
 

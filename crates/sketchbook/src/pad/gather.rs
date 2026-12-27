@@ -4,6 +4,7 @@
 
 use super::Pad;
 use super::life::Instant;
+use crate::instrument::On;
 use crate::taps::Pointer;
 use crate::tool::catalogue::{Entry, Kind, LUDWIG};
 use crate::tool::talk::Talk;
@@ -20,13 +21,15 @@ use ludwig_ops::table::ludwig as l;
 /// P, beside the pad's own instants.
 pub(super) static PREVIOUS: &[Instant] = if LUDWIG { &[(&l::PREVIOUS, Some(|p, _| p.previous()))] } else { &[] };
 
-/// What a click on the drawing would select.
+/// What a click on the drawing would select, or hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Takes {
     Nothing,
     Things,
     /// A line of the building's grid, by its place among [`shown::ends`] of the drawing.
     Line(usize),
+    /// An instrument on the desk, by this part of it: a press holds it.
+    Held(On),
 }
 
 /// A solid picked in 3D, at one of its places.
@@ -294,6 +297,9 @@ impl Pad {
     /// What such a click at this point of the screen takes there: the page's pointer shows it.
     pub fn takes_at(&mut self, at: Point2) -> Takes {
         let at = self.view.to_sheet(at);
+        if LUDWIG && let Some(on) = self.holds_at(at) {
+            return Takes::Held(on);
+        }
         if !self.picks() {
             return Takes::Nothing;
         }

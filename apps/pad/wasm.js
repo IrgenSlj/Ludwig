@@ -247,7 +247,8 @@ export class Pad {
   }
 
   /** The drafting module only: what a click at this point of the drawing's canvas selects there: 0 for nothing, 1 for things, and
-   * from 2 on a line of the grid, by its place among `gridEnds()`. */
+   * from 2 on a line of the grid, by its place among `gridEnds()`; below 0 an instrument, which a press there moves (-1), turns (-2) or
+   * sizes (-3), or its centre mark (-4). */
   takes(at) {
     return this.x.pad_takes_at?.(...at) ?? 0;
   }

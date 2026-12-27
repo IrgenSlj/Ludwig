@@ -396,6 +396,9 @@ pub struct Bridge {
 /// Four views at most share a window, and one of them is the pad's own.
 const MOST_PANES: usize = 3;
 
+/// The bit beside those of [`Mods`] that says a mouse's wheel made the scroll, notch by notch (`apps/pad/scroll.js`).
+const NOTCHED: u32 = 8;
+
 /// Returned by [`Bridge::command`] for a refused command; the reason is in the buffer.
 pub const REFUSED: u32 = 1 << 31;
 
@@ -447,7 +450,9 @@ impl Bridge {
         if ![x, y, dx, dy, t_ms].iter().all(|v| v.is_finite()) {
             return 0;
         }
-        self.pad.wheel(Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods), t_ms).bits()
+        let (at, delta, keys) = (Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods));
+        let notch = LUDWIG && mods & NOTCHED != 0;
+        if notch { self.pad.notch(at, delta, keys, t_ms) } else { self.pad.wheel(at, delta, keys, t_ms) }.bits()
     }
 
     pub fn tick(&mut self, t_ms: f64) -> u32 {
@@ -508,15 +513,17 @@ impl Bridge {
     }
 
     /// What a click at this point of the screen would select there (`Pad::takes_at`): 0 for nothing, 1 for things, and from 2 on
-    /// a line of the grid, by its place among [`Self::grid_ends`].
-    pub fn takes_at(&mut self, x: f64, y: f64) -> u32 {
+    /// a line of the grid, by its place among [`Self::grid_ends`]. Below 0 it would hold an instrument: -1 all of it, -2 to turn
+    /// it, -3 to size it, -4 its centre mark.
+    pub fn takes_at(&mut self, x: f64, y: f64) -> i32 {
         if !(x.is_finite() && y.is_finite()) {
             return 0;
         }
         match self.pad.takes_at(Point2::new(x, y)) {
             Takes::Nothing => 0,
             Takes::Things => 1,
-            Takes::Line(i) => 2 + i as u32,
+            Takes::Line(i) => 2 + i as i32,
+            Takes::Held(on) => -1 - on as i32,
         }
     }
 
@@ -698,7 +705,12 @@ impl Bridge {
     pub fn pane_wheel(&mut self, i: u32, x: f64, y: f64, dx: f64, dy: f64, mods: u32) {
         if [x, y, dx, dy].iter().all(|v| v.is_finite()) {
             let i = self.pane(i);
-            self.panes[i].wheel(Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods));
+            let (at, delta, keys) = (Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods));
+            if LUDWIG && mods & NOTCHED != 0 {
+                self.panes[i].notch(at, delta, keys);
+            } else {
+                self.panes[i].wheel(at, delta, keys);
+            }
         }
     }
 

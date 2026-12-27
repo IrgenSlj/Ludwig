@@ -535,11 +535,20 @@ impl Pad {
         wake || held && e.phase != Phase::Down
     }
 
-    /// A wheel or trackpad scroll at a screen point: Ctrl zooms about the point, otherwise the sheet pans.
+    /// A scroll at a screen point, by a trackpad or by what cannot be told from one: Ctrl zooms about the point, otherwise the sheet pans.
     pub fn wheel(&mut self, at: Point2, delta: Point2, mods: Mods, t_ms: f64) -> Effects {
+        self.scroll(ViewMove::wheel(at, delta, mods), t_ms)
+    }
+
+    /// A mouse's wheel turned at a screen point: it zooms, and with Shift or Alt the sheet pans (V287).
+    pub fn notch(&mut self, at: Point2, delta: Point2, mods: Mods, t_ms: f64) -> Effects {
+        self.scroll(ViewMove::notch(at, delta, mods), t_ms)
+    }
+
+    fn scroll(&mut self, m: ViewMove, t_ms: f64) -> Effects {
         self.now_ms = self.now_ms.max(t_ms);
         self.hand_on();
-        self.move_view(ViewMove::wheel(at, delta, mods));
+        self.move_view(m);
         let mut gestures = std::mem::take(&mut self.gestures);
         self.recognizer.tick(t_ms, &mut gestures);
         self.dispatch(&mut gestures);
@@ -569,7 +578,12 @@ impl Pad {
         let mut events = Vec::new();
         for g in gestures.drain(..) {
             match g {
-                Gesture::View(m) => self.move_view(m),
+                Gesture::View(m) => {
+                    if catalogue::LUDWIG && self.recognizer.panning() {
+                        self.values_home();
+                    }
+                    self.move_view(m);
+                }
                 Gesture::Aside { at } => self.secondary(at, None),
                 Gesture::Values { at, fingers } => self.values_here(at, fingers),
                 _ => {}

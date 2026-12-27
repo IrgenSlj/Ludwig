@@ -60,6 +60,7 @@ mod lay_out;
 mod layers;
 mod level_leads;
 mod locked;
+mod mouse;
 mod move_edge;
 mod move_solid;
 mod new_page;

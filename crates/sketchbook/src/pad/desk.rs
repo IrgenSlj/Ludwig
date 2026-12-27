@@ -171,6 +171,18 @@ impl Pad {
         self.instruments.desk.in_view(kind, self.window(), &self.scope())
     }
 
+    /// Whether a press there draws along an edge, and so holds no instrument.
+    fn marks_at(&self, at: Point2, touch: bool, scope: &Scope) -> bool {
+        self.tool.guided() && self.instruments.desk.capture(at, BAND_PX[usize::from(touch)], scope).is_some()
+    }
+
+    /// The part of an instrument that a mouse pressed there would hold.
+    pub(super) fn holds_at(&self, at: Point2) -> Option<On> {
+        let (desk, scope) = (&self.instruments.desk, self.scope());
+        let (_, on) = desk.hit(at, &scope).filter(|_| !self.tool.before_desk())?;
+        (!self.marks_at(at, false, &scope)).then_some(on)
+    }
+
     /// Input the desk takes before the recognizer sees it; returns whether it took it.
     pub(super) fn desk_input(&mut self, e: &PointerInput) -> bool {
         if let Some(had) = self.asked(e) {
@@ -195,8 +207,7 @@ impl Pad {
                 true
             }
             Phase::Down => {
-                let mark = self.tool.guided()
-                    && self.instruments.desk.capture(at, BAND_PX[usize::from(touch)], &scope).is_some();
+                let mark = self.marks_at(at, touch, &scope);
                 let ins = &mut self.instruments;
                 let on = ins.desk.hit(at, &scope);
                 let draws = std::mem::take(&mut ins.draws);

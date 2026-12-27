@@ -3,6 +3,8 @@
 // A mouse press waits for its mouse event, which follows at once, to carry the system's click count with it (the
 // pad's second opinion on a double click); anything else that comes first sends the press without it.
 
+import { scrolled } from './scroll.js';
+
 const PHASE = { pointerdown: 0, pointermove: 1, pointerup: 2, pointercancel: 3 };
 const POINTER = { mouse: 0, pen: 1, touch: 2 };
 
@@ -15,6 +17,16 @@ function button(e) {
 
 export function mods(e) {
   return (e.shiftKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.ctrlKey || e.metaKey ? 4 : 0);
+}
+
+/** Passes `el`'s scrolls on: `to(x, y, dx, dy, mods, t)`, px from its corner, with 8 among the keys where a mouse's wheel made it. */
+export function scrolls(el, to) {
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    const { dx, dy, notched } = scrolled(e, el.clientHeight);
+    to(e.clientX - r.left, e.clientY - r.top, dx, dy, mods(e) | (notched ? 8 : 0), e.timeStamp);
+  }, { passive: false });
 }
 
 /** Degrees from vertical. */
@@ -83,15 +95,8 @@ export function attach(el, pad, fx, resting) {
   };
   for (const t of Object.keys(PHASE)) el.addEventListener(t, on);
   el.addEventListener('contextmenu', (e) => e.preventDefault());
-  el.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      flush();
-      const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
-      const r = el.getBoundingClientRect();
-      fx(pad.wheel(e.clientX - r.left, e.clientY - r.top, e.deltaX * k, e.deltaY * k, mods(e), e.timeStamp));
-    },
-    { passive: false },
-  );
+  scrolls(el, (...scroll) => {
+    flush();
+    fx(pad.wheel(...scroll));
+  });
 }

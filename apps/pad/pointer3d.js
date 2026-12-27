@@ -3,6 +3,7 @@
 // move the view. A tap beside the solids is the first corner of a window that picks, the next one closes it.
 
 import { Frame } from './frame.js';
+import { scrolled } from './scroll.js';
 
 /** The moves of the view, by the number the module takes (`Move::of`). */
 export const MOVE = { ORBIT: 0, PAN: 1, ZOOM: 2, RESIZE: 3, FIT: 4, STAND: 5, KEPT: 6, TURN: 7, PART: 8, KEEP: 9, BACK: 10, LEAVE: 11, ROUND: 12, ALONG: 13 };
@@ -142,7 +143,6 @@ export function listen(solids, el) {
   el.addEventListener('wheel', (e) => {
     if (!touch()) return;
     e.preventDefault();
-    const px = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-    solids.move(MOVE.ZOOM, ...here(e), Math.exp(-px * (e.ctrlKey ? 0.01 : 0.0015)));
+    solids.move(MOVE.ZOOM, ...here(e), Math.exp(-scrolled(e, el.clientHeight).dy * (e.ctrlKey ? 0.01 : 0.0015)));
   }, { passive: false });
 }

@@ -97,6 +97,11 @@ impl Pane {
     pub fn wheel(&mut self, at: Point2, delta: Point2, mods: Mods) {
         self.view = ViewMove::wheel(at, delta, mods).of(self.view);
     }
+
+    /// A mouse's wheel turned over it.
+    pub fn notch(&mut self, at: Point2, delta: Point2, mods: Mods) {
+        self.view = ViewMove::notch(at, delta, mods).of(self.view);
+    }
 }
 
 impl Pad {

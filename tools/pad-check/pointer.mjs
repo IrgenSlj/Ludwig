@@ -29,6 +29,20 @@ const aside = () => {
   return [left + width / 2, top + 30];
 };
 
+/** A place for each part of the instruments on the desk, by the number that the pad has for it. */
+const held = () => {
+  const all = {};
+  for (let y = 60; y < innerHeight - 60; y += 5) for (let x = 90; x < innerWidth - 90; x += 5) {
+    const what = window.pad.pad.takes([x, y]);
+    if (what < 0) all[what] ??= [x, y];
+  }
+  return all;
+};
+/** A place that is on none. */
+const clear = () => {
+  for (let x = innerWidth - 100; x > 100; x -= 20) if (window.pad.pad.takes([x, 120]) >= 0) return [x, 120];
+};
+
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
@@ -93,6 +107,22 @@ try {
   await until(tab, look, (t) => t === 'hand', 'pointer: a hand turns the view', beside);
   await tab.mouse('mouseReleased', beside[0] + 30, beside[1] + 10, { button: 'left', clickCount: 1 });
   await sees(beside, 'arrow', 'and lets it go');
+
+  // Over an instrument it says what a press there does: its signs by the drawing of the pointer, the rest by a hand.
+  await on(tab, send, { do: 'mode', mode: 'sketch' });
+  const sheet = () => window.pad.pad.chrome().sheets.find((s) => s.id === window.pad.pad.chrome().sheet).name;
+  await until(tab, sheet, (name) => name === 'Sketch 1', 'pointer: a sketch lies over the model');
+  await run('pen');
+  await on(tab, send, { do: 'pick', tool: 'square45' });
+  await until(tab, held, (all) => all['-1'] && all['-2'] && all['-3'], 'pointer: a set square has a place to move, turn and size it');
+  const parts = await on(tab, held);
+  const shapes = [''];
+  for (const [what, at] of Object.entries(parts)) {
+    await tab.mouse('mouseMoved', ...at);
+    shapes.push(await until(tab, () => document.getElementById('pad').style.cursor, (c) => !shapes.includes(c), `pointer: a sign of its own over part ${what}`));
+  }
+  await tab.mouse('mouseMoved', ...(await on(tab, clear)));
+  await until(tab, () => document.getElementById('pad').style.cursor, (c) => c === '', 'pointer: and beside it the pen is back');
 } finally {
   await close();
 }

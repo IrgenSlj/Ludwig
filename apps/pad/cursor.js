@@ -34,6 +34,12 @@ const arrow = (ink, of) => cursor(shape(ARROW, CASING, 4) + shape(ARROW, ink, 1.
 const cross = (of) => cursor(line(CROSS, CASING, 5.75, ROUND) + line(CROSS, INK, 1.75) + of, 21, 'crosshair');
 const HOLD = cursor([[CASING, 7.4, 5.3], [INK, 4.9, 2.8], [CASING, 2.1, 0]].map(([ink, fingers, palm]) => line(FINGERS, ink, fingers, ROUND) + shape(PALM, ink, palm)).join(''), 21, 'grabbing');
 
+/** Over an instrument, by what a press there does, as its own signs show it: move all of it or its mark, turn it, size it. */
+const ROUND_ARROW = 'M4.2 -5.2A6.7 6.7 0 1 0 6.7 0M4.6 -9.6L4.2 -5.2L-.2 -5.6';
+const BOTH_WAYS = 'M-7 7L7 -7M1 -7H7V-1M-1 7H-7V1';
+const [TURN, SIZE] = [ROUND_ARROW, BOTH_WAYS].map((d) => cursor(line(d, CASING, 5, ROUND) + line(d, BLUE, 1.9, ROUND), 21, 'pointer'));
+const GRIPS = { '-1': HOLD, '-2': TURN, '-3': SIZE, '-4': HOLD };
+
 /** What the pointer looks like for a state of the pad: over nothing and over a thing, on the drawing and in 3D. */
 export function looks({ current, picks, aims, zooming }) {
   const of = zooming ? sign('rectangle') : current === 'select' ? '' : sign(current);
@@ -60,18 +66,22 @@ export class Cursor {
     const ask = () => {
       frame ||= requestAnimationFrame(() => {
         frame = 0;
-        el.classList.toggle('over', Boolean(at && takes(at)));
+        const what = at ? takes(at) : 0;
+        el.classList.toggle('over', what > 0 || what === true);
+        el.style.cursor = GRIPS[what] ?? '';
       });
     };
+    const holds = () => (el.classList.add('held'), (el.style.cursor = ''));
     el.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse' && e.buttons === 2) holds();
       if (e.pointerType === 'touch' || e.buttons) return;
       const r = el.getBoundingClientRect();
       at = [e.clientX - r.left, e.clientY - r.top];
       ask();
     });
     el.addEventListener('pointerleave', () => (at = null));
-    // The middle button holds the drawing; 3D says itself when its view is held (`pointer3d.js`).
-    el.addEventListener('pointerdown', (e) => e.button === 1 && el.classList.add('held'));
+    // The middle button holds the drawing, and a mouse's right one that drags; 3D says itself when its view is held (`pointer3d.js`).
+    el.addEventListener('pointerdown', (e) => e.button === 1 && holds());
     for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => el.classList.remove('held'));
     this.over.set(el, ask);
   }

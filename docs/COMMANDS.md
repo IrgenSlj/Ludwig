@@ -37,7 +37,7 @@ list that shortens, or pressed there; a colour may also be typed as `#A84A2C`. W
 Where things of several kinds are chosen, keys on top say how many there are of each ("All 10", "Lines 4"): one of them shows and changes that kind
 alone, and only its things stay lit; all stay chosen (DS5).
 
-**Choose by** (`QS`, V234, V249), a key beside Select's, chooses by what things are: kind, layer, colour, line type, thickness and
+**Choose by** (`QS`, V234, V286), a key at the bottom right under Properties', chooses by what things are: kind, layer, colour, line type, thickness and
 fill on a sheet; role, material, level and layer in 3D. The window is a stair: each step keeps some of what the one before it left and
 says how many, and under it stand the values that still divide the rest. What the pointer is on lights up first and is not chosen yet.
 Any step may be taken away. Things on a locked layer are not counted; the window says how many. It starts from what is chosen, where that
@@ -67,7 +67,9 @@ what was changed since; `LF` has the others faded instead: thin, on paper too, a
 one thing each, and `LS` shows and unlocks all. Each is one step to undo. They have no key on the rail; the window of the layers has Only this and Show all.
 
 - **At rest:** a tool runs until Esc with nothing in progress, a tap on its pressed key, or another command; put down, the program rests in select (`ludwig_ops::REST`), and a key that shows another tool of select's group is not pressed. At rest Enter and the space bar repeat the last command.
-- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. In Sketch, with nothing chosen, a click at rest starts the last command at once (V149). Held, it brings the value keys to the pointer.
+- **The right button (B25):** in every mode a quick click finishes what is in progress and puts the tool down; at rest it opens the keys that fit what is chosen, where it was pressed: the last command on top, then only commands that would change something (V246). What lies under it is chosen first; beside everything the choice stays. Two fingers tapped on glass open the same at rest. In Sketch, with nothing chosen, a click at rest starts the last command at once (V149). Held, it brings the value keys to the pointer; dragged with a mouse, it moves the view, on a drawing as in 3D (V287).
+- **A mouse's wheel (V287, V288)** zooms to the pointer in every view; with Shift the drawing goes up and down, with Alt sideways. A trackpad slides the drawing and zooms with a pinch, as fingers do; the two are told apart by the scroll's own numbers (`apps/pad/scroll.js`).
+- **A number typed with the command line shut** goes to the command that waits: the line opens for it and goes with it. At rest and in Sketch a digit is the opacity's.
 - **The pointer says what a click does (OC19):** an arrow selects, blue over a thing that the click takes; an arrow with a command's sign picks
   what that command works on; a thin cross with the sign takes a place for it; a hand holds the view (`apps/pad/cursor.js`).
 - **Trim and Extend** take one line at a click, or all that a drag crosses, each where it is crossed, in one step. Shift turns one into the other while it is down. Tab reckons with every edge as if it were drawn on past its ends (`drawn_on` in a call). A number makes Extend run an end on by so much, whatever is there (`longer_by`); 0 is back to what it meets.
