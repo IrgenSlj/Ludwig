@@ -20,7 +20,7 @@ body[data-ground=blackboard]{--win:var(--window-glass-blackboard)}
 body:is([data-ground=blueprint],[data-ground=blackboard]) .panel button:is(.does,.actions *){background:none}
 .panel button:is(.does,.actions *):hover:enabled{background:color-mix(in srgb,var(--win-ink) 9%,#fff9)}
 .panel button:is(.does,.actions *):active:enabled{background:color-mix(in srgb,var(--win-ink) 20%,#fff9)}
-.panel button[aria-pressed=false]:not(.ib,.stock,.key,.pictured,.line,.shape,.talks-key),.f-head button.name{box-shadow:inset 0 0 0 1px var(--win-ink)}
+.panel button[aria-pressed=false]:not(.ib,.stock,.key,.pictured,.talks-key,.switch *),.f-head button.name{box-shadow:inset 0 0 0 1px var(--win-ink)}
 .panel button:is([aria-pressed=true],.yes,.taken):not(.ib,.stock,.key){background:none;box-shadow:none;color:var(--win-word);font-weight:700}
 .panel button.yes{color:#fff}
 .panel button:is([aria-pressed=true],.yes,.taken):not(.ib,.stock,.key)::before{content:"";position:absolute;inset:0;z-index:-1;border:0 solid;border-image:var(--win-inked) 7 fill/7px stretch}
@@ -28,6 +28,16 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel button:is(.does
 .panel button[aria-pressed=true]:hover::before{opacity:.86}
 .panel button.yes:hover::before{filter:brightness(.88)}
 .panel button:is([aria-pressed=true],.yes,.taken):active .w{transform:translateY(1px)}
+/* One of a few is one switch, as the modes are (V279): a thin line round all, the inked thumb under the word. Signs have the
+   rectangle of a key instead, and its outline round the one chosen. */
+.switch{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none;padding:2px;border-radius:calc(var(--button)/2);box-shadow:inset 0 0 0 1px var(--win-ink)}
+.panel .switch button{min-height:calc(var(--button) - 4px);justify-content:center;border-radius:calc(var(--button)/2 - 2px);padding:0 8px;box-shadow:none}
+.panel .switch button[aria-pressed=true]{cursor:default}
+.panel .switch button[aria-pressed=true]::before{border-image:var(--win-inked-round) 13 fill/calc(var(--button)/2 - 2px) stretch}
+.switch.signs{border-radius:var(--radius-window)}
+.panel .switch.signs button{border-radius:calc(var(--radius-window) - 2px);padding:0}
+.panel .switch.signs button[aria-pressed=true]{color:inherit;box-shadow:inset 0 0 0 calc(var(--key-rim) + 1.65px) var(--win-ink)}
+.panel .switch.signs button[aria-pressed=true]::before{display:none}
 /* A word is as wide as it is in bold, so nothing moves when it is chosen. */
 .w{display:inline-grid;white-space:nowrap}
 .w::after{content:attr(data-w);height:0;overflow:hidden;visibility:hidden;font-weight:700;pointer-events:none}
@@ -76,7 +86,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 .f-rows>*{flex:none}
 .framed.sized .f-rows{flex:1}
 .f-sign{flex:none;padding:0 6px!important;font-weight:700}
-:is([data-ground=blueprint],[data-ground=blackboard]) :is(.f-sign,.f-head .ib,.f-foot .ib,.say,.plus,.forgets,.back,.rule,.search,.talks-key[aria-pressed=false]) svg{filter:invert(1) hue-rotate(180deg)}
+:is([data-ground=blueprint],[data-ground=blackboard]) .panel svg:not(.key *,.shape *,#view-sets *,.proposal *,[aria-pressed=true]:not(.signs *) *){filter:invert(1) hue-rotate(180deg)}
 .f-sign svg.fit{width:26px;height:26px;margin:0 -3px}
 .f-last{flex:1;min-width:0;display:flex;align-items:center;gap:6px;overflow:hidden;height:100%}
 .f-last>*{flex:none}
@@ -135,6 +145,8 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
   .panel :is(.label,.note),.popup .field{font-size:14px}
   .panel .row{gap:4px}
   .panel button{padding:0 11px}
+  .panel .switch button{padding:0 7px}
+  #agent [aria-label^=When] .switch button{padding:0 4px;font-size:12px}
   #fits{max-height:50vh}
   #fits .fit{height:44px}
   .f-head{height:44px;padding-left:14px}
@@ -283,8 +295,6 @@ body:has(#column.on) #bar{visibility:hidden}
 .sheet{display:grid;grid-template-columns:minmax(0,1fr) 60px repeat(4,28px) auto;align-items:center;gap:1px;padding:2px 3px;border-radius:10px}
 .panel .row .line{width:44px;height:28px;padding:2px 5px}
 .panel .row .line svg{width:100%;height:100%}
-.panel .row .line[aria-pressed=true]::before{display:none}
-.panel .row .line[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pad-ink)}
 .popup .row .label{min-width:44px}
 .framed .f-rows .row .label{flex:0 0 100%;line-height:20px}
 .framed.wide .f-rows .row .label{flex:0 0 80px}
@@ -355,9 +365,9 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
   #grid .why .note{margin-left:76px}
 }
 /* The lists (lists.js): three large signs at the foot, the one whose list shows with an outline as a key has it; the grid stands beside. */
-#layers .signs{flex:none;display:flex;gap:6px;padding:2px 10px 6px}
-#layers .signs .key{--key:44px}
-#layers .signs .key:not(:hover,:focus-visible,:active,[aria-pressed=true]){background:transparent;box-shadow:none}
+#layers .signs{flex:none;margin:2px 10px 6px}
+#layers .signs button{width:52px;height:44px}
+#layers .signs svg{width:32px;height:32px}
 #layers .list{display:flex;flex-direction:column}
 #layers .section{margin-top:6px;font-size:12px;color:var(--win-quiet)}
 #layers .sort{flex:none;width:18px;height:18px;margin-right:2px}

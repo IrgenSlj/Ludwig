@@ -5,7 +5,7 @@
 import { h, esc, rename } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
-import { actions, choose, field, holds, keys, note, reason, typed } from './popup.js';
+import { actions, choose, field, holds, note, oneOf, reason, typed } from './popup.js';
 
 const LOOKS = [['dash_dot', 'Centre'], ['solid', 'Solid']];
 /** `7200` as `7 200`, with a space that does not break. */
@@ -97,7 +97,7 @@ export class GridWindow {
     const ends = (side, name) => (side?.ends ? [...new Set(side.ends)].join('–') : name);
     const lines = this.tab === 'across' || this.tab === 'up';
     const all = [['across', ends(t.across, 'Lines')], ['up', ends(t.up, 'Letters')], ['lines', 'Lines'], ['floors', 'Floors'], ['look', 'Look']];
-    const row = keys('', all.filter(([id]) => t.grids.length || id === 'floors' || id === 'across').map(([value, text]) => (
+    const row = oneOf('', all.filter(([id]) => t.grids.length || id === 'floors' || id === 'across').map(([value, text]) => (
       { value, text, pressed: value === this.tab || (value === 'lines' && lines), cls: { across: 'slim', up: 'slim', lines: 'broad' }[value] }
     )), (tab) => {
       Object.assign(this, { tab: tab === 'lines' ? 'across' : tab, wrong: null, asks: null });
@@ -230,7 +230,7 @@ export class GridWindow {
     };
     const number = (v) => (Number.isFinite(Number(plain(v))) ? Number(plain(v)) : v);
     return [
-      keys('Look', LOOKS.map(([value, text]) => ({ value, text, pressed: value === t.dash })), (dash) => this.set({ dash })),
+      oneOf('Look', LOOKS.map(([value, text]) => ({ value, text, pressed: value === t.dash })), (dash) => this.set({ dash })),
       of('Text', String(t.text), 'mm', (v) => ({ name_height: number(v) })),
       of('Corner', t.corner.join(', '), 'mm', (v) => ({ corner: v.split(/[\s,;]+/).map(Number) })),
       of('Turn', String(t.turned), '°', (v) => ({ turned: number(v) })),

@@ -61,6 +61,22 @@ try {
   await tab.size(1200, 900);
   await tab.open(url());
   await ready(tab);
+  const early = await on(tab, () => {
+    const { lists } = window.pad.chrome;
+    const { state } = lists;
+    lists.state = null; // as the page stands until its first picture
+    try {
+      lists.toggle();
+      lists.pick('layers');
+      return lists.on && lists.now;
+    } catch (e) {
+      return e.message;
+    } finally {
+      lists.state = state;
+      lists.toggle();
+    }
+  });
+  check(early === 'layers', `layers: a list picked before the first picture waits for it: ${early}`);
   await on(tab, open);
   await until(tab, shown, (s) => s.join() === '*No layer –', 'layers: a new Ludwig draws on no layer');
   check((await on(tab, () => document.querySelector('#layers .f-rows').textContent)).includes('Nothing is drawn yet.'), 'layers: and says that nothing is drawn');

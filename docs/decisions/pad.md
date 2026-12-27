@@ -356,3 +356,13 @@ drew like a primary one before; no requested gesture used it). On a short window
   is picked, coloured or deleted is the picked one alone.
 - **Rejected:** a group made of a fill and its outline (a colour would then change both); a square under a short note.
 - **Would reverse:** a person who wants two instruments out, such as a set square on the rule.
+
+## One of a few is one switch, in every window (V279, 2026-12-27)
+
+- A row of keys of which exactly one is always chosen is one switch, as the modes are: a thin line round all, the inked thumb under
+  the word chosen (`oneOf` in `popup.js`, `joined` in `dom.js`, `.switch` in `windows.css`). Signs without words have the rectangle
+  of a command key, and its outline round the one chosen.
+- Not for long lists (stocks, colours, names), for rows where several can be on, or for keys that do something.
+- On dark paper every sign in a window turns light by one rule, no longer by a list of places.
+- **Why:** the owner's wish; one look says "one of these", so a row need not be read to know what a press does.
+- **Would reverse:** a choice that grows past five words, which then becomes a drop-down.

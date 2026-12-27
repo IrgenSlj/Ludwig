@@ -17,6 +17,13 @@ export function tapped({ name, sends, is }, send) {
   return h('button', { type: 'button', 'aria-pressed': is, onclick: () => send(sends) }, word(name));
 }
 
+/** Buttons of which one is chosen, joined to one switch as the modes are (V279). Signs without words have the outline of a key. */
+export function joined(buttons, signs = false) {
+  const el = h('div', { class: `switch${signs ? ' signs' : ''}` });
+  el.append(...buttons);
+  return el;
+}
+
 /** A word of a button: as wide as it is in bold, so that nothing moves when it is chosen. */
 export function word(text) {
   return `<span class="w" data-w="${esc(text)}">${esc(text)}</span>`;

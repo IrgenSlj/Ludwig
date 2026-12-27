@@ -2,7 +2,7 @@
 // latched pen lifts, how slow a double tap may be, when the keys rest, the screen's size). Each row sends a
 // command; the pad keeps the settings between visits.
 
-import { h } from './dom.js';
+import { h, joined } from './dom.js';
 import { icon } from './icons.js';
 import { Panel } from './panel.js';
 
@@ -15,7 +15,7 @@ export class Settings extends Panel {
       double_tap: h('button', { onclick: () => send({ do: 'lift', on: 'double_tap' }) }, 'double tap'),
     };
     const latch = h('div', { class: 'row', role: 'group', 'aria-label': 'A latched pen lifts with' });
-    latch.append(this.lift.press, this.lift.double_tap);
+    latch.append(joined([this.lift.press, this.lift.double_tap]));
     // The longest pause between the two taps, ms; the pad holds it to 250..1200.
     this.gap = [
       [350, 'quick'],
@@ -24,7 +24,7 @@ export class Settings extends Panel {
       [1100, 'slower'],
     ].map(([ms, name]) => [ms, h('button', { onclick: () => send({ do: 'tap_gap', ms }) }, name)]);
     const gap = h('div', { class: 'row', role: 'group', 'aria-label': 'A double tap may be' });
-    gap.append(...this.gap.map(([, b]) => b));
+    gap.append(joined(this.gap.map(([, b]) => b)));
     // When the keys rest out of sight: the file key after `idle` s without input, the switch and the
     // tools `group` s and the plain keys `plain` s after the pointer was last near them; 0 never. The display record keeps everything else as it is.
     this.display = null;
@@ -41,11 +41,11 @@ export class Settings extends Panel {
       return [{ idle_s, group_s, plain_s }, h('button', { onclick: set }, name)];
     });
     const rest = h('div', { class: 'row', role: 'group', 'aria-label': 'Keys rest out of sight' });
-    rest.append(...this.rest.map(([, b]) => b));
+    rest.append(joined(this.rest.map(([, b]) => b)));
     const align = h('div', { class: 'row', role: 'group', 'aria-label': 'Ink against instrument edges' });
     this.alignment = [['outer', 'Outer'], ['centerline', 'Centerline'], ['inner', 'Inner']].map(([value, name]) =>
       [value, h('button', { onclick: () => send({ do: 'instrument_edge', alignment: value }) }, name)]);
-    align.append(...this.alignment.map(([, button]) => button));
+    align.append(joined(this.alignment.map(([, button]) => button)));
     this.stabilization = h('input', { type: 'range', min: '0', max: '100', 'aria-label': 'Stroke stabilization' });
     this.stabilizationRead = h('output');
     this.mediumResponse = h('button', { onclick: () => send({ do: 'stabilization', percent: null }) }, 'By medium');
@@ -53,7 +53,7 @@ export class Settings extends Panel {
     const smoothing = h('div', { class: 'row' });
     smoothing.append(this.stabilization, this.stabilizationRead);
     const response = h('div', { class: 'row' });
-    response.append(this.raw, this.mediumResponse);
+    response.append(joined([this.raw, this.mediumResponse]));
     this.stabilization.addEventListener('input', () => {
       this.stabilizationRead.value = `${this.stabilization.value}%`;
     });

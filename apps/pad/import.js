@@ -3,7 +3,7 @@
 // and commits on Import. The files module reads the file, again for each answer. No rule is here.
 
 import { h } from './dom.js';
-import { Popup, actions, choose, field, keys, note } from './popup.js';
+import { Popup, actions, choose, field, note, oneOf } from './popup.js';
 
 const UNITS = ['mm', 'cm', 'm', 'in', 'ft'];
 
@@ -94,7 +94,7 @@ export class Import {
     const units = [{ text: 'As the file says', pressed: !unit }, ...UNITS.map((u) => ({ value: u, text: u, pressed: unit === u }))];
     return [
       field('Name', { name: 'name', value: name }, (text) => text !== name && set({ name: text })),
-      keys('Unit', units, (value) => set({ unit: value })),
+      oneOf('Unit', units, (value) => set({ unit: value })),
       ...this.lines.map(note),
       this.asks(),
       actions([

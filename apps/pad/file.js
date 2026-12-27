@@ -7,7 +7,7 @@ import { Hanging, pictured } from './hanging.js';
 import { icon } from './icons.js';
 import { TYPE } from './mies.js';
 import { PART as TALKS } from './talks.js';
-import { Popup, actions, field, keys, note } from './popup.js';
+import { Popup, actions, field, note, oneOf } from './popup.js';
 import { Projects, since, when } from './projects.js';
 import { read } from './shown.js';
 
@@ -268,7 +268,7 @@ export class FileWindow extends Hanging {
       ];
     }
     const named = field('Name', { value: asks.name }, (name) => (asks.name = name || asks.name));
-    const place = this.beside ? null : keys('Place', [
+    const place = this.beside ? null : oneOf('Place', [
       { value: false, text: 'In this browser', pressed: !asks.file, title: 'Among your projects, as a picture' },
       { value: true, text: 'As a file', pressed: asks.file, title: 'A .mies file, among the downloads' },
     ], (file) => ((asks.file = file), this.again()));

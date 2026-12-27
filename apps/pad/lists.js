@@ -2,7 +2,7 @@
 // the drawings and the layers, and over them the list of the one that is outlined (sheetlist.js, layerlist.js). A mode has the one
 // it was left with: at first Sketch shows the sketches, 2D the drawings and 3D the layers.
 
-import { h } from './dom.js';
+import { h, joined } from './dom.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { LayerList } from './layerlist.js';
@@ -24,9 +24,10 @@ export class Lists {
     this.el = h('div', { id: 'layers', class: 'popup', role: 'group', 'aria-label': 'Lists' });
     document.body.append(this.el);
     this.frame = new PanelFrame(side, this.el, { id: 'layers', name: 'Layers', sign: keyIcon('layers'), key: this.key, toggle, way: 'left', busy: () => this.of.layers.drag?.moves });
-    this.signs = h('div', { class: 'signs', role: 'group', 'aria-label': 'Lists' });
-    this.signs.append(...Object.entries(LISTS).map(([id, [sign, name]]) =>
-      key(true, { 'data-list': id, title: name, 'aria-label': name, onclick: () => this.pick(id) }, keyIcon(sign, true))));
+    this.signs = joined(Object.entries(LISTS).map(([id, [sign, name]]) =>
+      h('button', { 'data-list': id, title: name, 'aria-label': name, onclick: () => this.pick(id) }, keyIcon(sign, true))), true);
+    this.signs.role = 'group';
+    this.signs.ariaLabel = 'Lists';
     this.frame.rows.after(this.signs); // at the foot, where they stay as the lists grow
     const sheets = new SheetList(this, send, screen);
     this.of = { sketches: sheets, drawings: sheets, layers: new LayerList(this, send, held, grid) };
@@ -50,7 +51,7 @@ export class Lists {
     this.last[this.mode] = id;
     this.on = true;
     this.close();
-    this.render(this.state);
+    if (this.state) this.render(this.state);
   }
 
   render(s) {

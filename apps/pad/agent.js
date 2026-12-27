@@ -9,7 +9,7 @@ import { esc, h, word } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
-import { keys } from './popup.js';
+import { oneOf } from './popup.js';
 import { Rules } from './rules.js';
 import { Talks } from './talks.js';
 import { TalkView } from './talkview.js';
@@ -23,7 +23,7 @@ const LEAST = 360;
 /** The three choices, and what each means: the pad decides by it which steps wait (N3.8b, V256). */
 const ASK = [
   ['each', 'Ask each time', 'Every step waits for your yes.'],
-  ['matters', 'Ask when it matters', 'A step is drawn at once. One waits for your yes if it deletes, makes a figure, changes a sheet you did not open, or touches more than one storey or 20 things.'],
+  ['matters', 'Ask when it matters', 'A step is drawn at once. One waits for your yes if it deletes, makes a drawing, changes one you did not open, or touches more than one storey or 20 things.'],
   ['never', 'Never ask', 'Every step is drawn at once, and Undo takes it back. Only a deletion still waits for your yes.'],
 ];
 
@@ -210,7 +210,7 @@ export class Agent {
     const now = JSON.stringify([tab, this.link, steps, s.sheet, ai.ask, ai.waits]);
     if (now === this.shown) return;
     this.shown = now;
-    const row = keys('', ASK.map(([value, text, title]) => ({ value, text, title, pressed: value === ai.ask })), (value) => this.send({ do: 'ai', ask: value }));
+    const row = oneOf('', ASK.map(([value, text, title]) => ({ value, text, title, pressed: value === ai.ask })), (value) => this.send({ do: 'ai', ask: value }));
     row.setAttribute('aria-label', 'When the agent asks you');
     this.permits.replaceChildren(row);
     this.choose(this.choosing);
@@ -234,7 +234,7 @@ export class Agent {
     this.who.hidden = !shows;
     if (!shows) this.who.replaceChildren();
     else {
-      const row = keys('', WHO.map(([value, text]) => ({ value, text, pressed: value === tab, cls: 'does' })), (value) => this.send({ do: 'ai', tab: value }));
+      const row = oneOf('', WHO.map(([value, text]) => ({ value, text, pressed: value === tab })), (value) => this.send({ do: 'ai', tab: value }));
       row.setAttribute('aria-label', 'What may answer');
       this.who.replaceChildren(row, ...(tab === 'local' && chat ? [chat.picker] : []));
     }

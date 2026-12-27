@@ -2,7 +2,7 @@
 // their shape, what each part shows and their name. A change shows in the window at once where that set-up is in use.
 
 import { h, esc } from './dom.js';
-import { Popup, actions, choose, field, keys, note } from './popup.js';
+import { Popup, actions, choose, field, note, oneOf } from './popup.js';
 import { PLACES, SHAPES, boxes, drawings, flat, plain, shaped, titled } from './setup.js';
 
 /** The picture of the set-up being made, px. */
@@ -69,7 +69,7 @@ export class ViewSets {
       windows.use(o);
       this.popup.fill();
     };
-    const shapes = keys('', Object.entries(SHAPES).map(([value, { name }]) => ({ value, title: name, pressed: o.setup.shape === value })), (shape) => {
+    const shapes = oneOf('', Object.entries(SHAPES).map(([value, { name }]) => ({ value, title: name, pressed: o.setup.shape === value })), (shape) => {
       o.setup = plain(shaped(shape, o.setup, null, windows.s.sheet, windows.seen));
       again();
     });

@@ -7,7 +7,7 @@ import { h, esc, railEdge } from './dom.js';
 import { icon, keyIcon } from './icons.js';
 import { key } from './keys.js';
 import { PanelFrame } from './panelframe.js';
-import { keys, note } from './popup.js';
+import { note, oneOf } from './popup.js';
 
 const [ASIDE, DEEP] = [16, 5]; // px from the tools to its key; how many steps stand further in
 const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
@@ -158,7 +158,7 @@ export class Sift {
       box.append(note(left === 1 ? 'This one is left.' : `These ${left} are alike.`));
       return box;
     }
-    const tabs = keys('', offers.map((o) => ({ value: o.by, text: o.label, pressed: o === list })), (by) => {
+    const tabs = oneOf('', offers.map((o) => ({ value: o.by, text: o.label, pressed: o === list })), (by) => {
       this.by = by;
       this.fill(this.state.choose);
     });

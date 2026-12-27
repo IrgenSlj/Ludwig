@@ -3,7 +3,7 @@
 // way of the panel that holds it, and closes on its close key, on Escape and on a press outside it and the
 // elements it belongs to. Its rows are built again from the state each time the pad answers, as panels are.
 
-import { h, esc, onPressOutside, word } from './dom.js';
+import { h, esc, joined, onPressOutside, word } from './dom.js';
 import { icon } from './icons.js';
 
 /** A press on a key ends with its release: rows built anew in between, as a field is left, would lose it. So `held` of a window
@@ -107,6 +107,13 @@ export function keys(label, options, pick) {
     const count = o.count ? `<small>${word(o.count)}</small>` : '';
     row.append(h('button', attrs, o.text ? word(o.text) + count : ''));
   }
+  return row;
+}
+
+/** Such a row as one switch, for a few of which one is always chosen: signs where none has a word. */
+export function oneOf(label, options, pick) {
+  const row = keys(label, options, pick);
+  row.append(joined(row.querySelectorAll('button'), options.every((o) => !o.text)));
   return row;
 }
 

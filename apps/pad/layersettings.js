@@ -4,7 +4,7 @@
 import { h, esc } from './dom.js';
 import { keyIcon } from './icons.js';
 import { hundredths, listed, thickness } from './listed.js';
-import { Popup, actions, choose, keys, note } from './popup.js';
+import { Popup, actions, choose, keys, note, oneOf } from './popup.js';
 import { CHOICES } from './values.js';
 
 /** What a dash is called, without lengths of its own. */
@@ -72,7 +72,7 @@ export class LayerSettings {
     const kind = keys('Kind', [], () => {});
     kind.append(choose('Kind', [['none', 'None'], ...layers.kinds.map((k) => [k, word(k)])], l.kind ?? 'none', (k) => set({ kind: k })));
     const weight = listed('Weight', { value: thickness(l.weight), unit: 'mm', texts: layers.weights.map(thickness) }, (w) => hundredths(w) !== l.weight && set({ weight: hundredths(w) }));
-    const dash = keys('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: dashOf(l.dash) === value, cls: 'line' })), (d) => set({ dash: d }));
+    const dash = oneOf('Line', CHOICES.dash.map(([value, title]) => ({ value, title, pressed: dashOf(l.dash) === value, cls: 'line' })), (d) => set({ dash: d }));
     dash.querySelectorAll('button').forEach((b, i) => (b.innerHTML = keyIcon(CHOICES.dash[i][0])));
     const swatch = (value, title, tone, cls = '') => ({ value, title, pressed: (l.colour ?? 'medium') === value, cls: `stock ${cls}`, style: `--c:${tone}` });
     const colours = [swatch('medium', 'The instrument’s own colour', own, 'own'), ...palette.map((p) => swatch(p.colour, p.name, p.colour))];

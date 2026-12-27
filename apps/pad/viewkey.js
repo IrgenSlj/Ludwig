@@ -3,7 +3,7 @@
 // small pictures of the person's own model, and the project's drawings by their kinds; at its foot the views a person kept. Two taps give
 // the part the whole window, and two more bring back the set-up before.
 
-import { h, esc, rename, word } from './dom.js';
+import { h, esc, joined, rename, word } from './dom.js';
 import { Hanging, pictured } from './hanging.js';
 import { DISPLAY } from './screen.js';
 import { PLACES, SHAPES, drawings, flat, inSpace } from './setup.js';
@@ -135,7 +135,7 @@ export class ViewKeys {
       this.close();
       this.sets.show(anchor);
     }, { title: 'Set-ups of your own, and which ones are offered here' });
-    return row('Window', [...shapes, ...own, more, ...(inSpace(this.at) ? [this.figures('small')] : [])]);
+    return row('Window', [joined(shapes, true), ...own, more, ...(inSpace(this.at) ? [this.figures('small')] : [])]);
   }
 
   /** What the view wears; while a look is only pointed at, what it wore before. */

@@ -5,7 +5,7 @@
 
 import { h } from './dom.js';
 import { familyRows } from './family.js';
-import { Popup, keys, choose, slider, field, actions, note } from './popup.js';
+import { Popup, keys, oneOf, choose, slider, field, actions, note } from './popup.js';
 
 const EDGES = [
   ['cut', 'Cut'],
@@ -81,7 +81,7 @@ export class SheetSettings {
     const sized = sh.format !== 'endless';
     const sizes = [['endless', 'Endless'], ...s.formats.map((f) => [f, f])];
     if (sh.format === 'custom') sizes.push(['custom', 'Own size', true]);
-    const lies = keys(
+    const lies = oneOf(
       '',
       [
         [false, 'Stand'],
@@ -96,7 +96,7 @@ export class SheetSettings {
     return [
       keys('', stocks, (paper) => look({ paper })),
       lies,
-      keys('Edge', edges, (edge) => look({ edge })),
+      oneOf('Edge', edges, (edge) => look({ edge })),
       trace
         ? slider('Paper', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil }))
         : slider('Opacity', { min: 0, max: 1, step: 0.05, value: sh.opacity }, (opacity) => this.send({ do: 'sheet_state', sheet: sh.id, opacity })),
@@ -108,8 +108,8 @@ export class SheetSettings {
       s.layers && sized && sh.page && !sh.scale && s.sheets.some((v) => v.figure) ? this.views(sh) : null,
       actions([
         trace
-          ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
-          : { text: 'Make trace', icon: 'trace', title: 'Turn this sheet into a trace: what lies below shows through', run: () => look({ kind: 'trace' }) },
+          ? { text: 'Make drawing', icon: 'paper', title: 'Turn this sketch into a drawing: it hides what lies below', run: () => look({ kind: 'paper' }) }
+          : { text: 'Make sketch', icon: 'trace', title: 'Turn this drawing into a sketch: what lies below shows through', run: () => look({ kind: 'trace' }) },
         ...(trace ? [] : this.steps(sh)),
         { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the sheet', disabled: hand !== null, run: () => this.edit(sh) },
         { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
@@ -182,13 +182,13 @@ export class SheetSettings {
     return [
       row,
       !starts.includes(own.name) ? field('Name', { name: 'look', value: own.name, hint: '' }, (name) => name && set({ name })) : null,
-      keys('The rest', rest, (value) => set({ rest: value })),
+      oneOf('The rest', rest, (value) => set({ rest: value })),
       ...lines,
       lines.length ? null : note('Nothing prints otherwise yet. Touch a thing to say how its layer prints.'),
       seen ? note(`${seen.said}.`) : null,
       add,
       alike && sh.id === this.state.sheet ? note(`${alike[0].toUpperCase()}${alike.slice(1)}.`) : null,
-      keys('Legend', [[false, 'None'], [true, 'Bottom right']].map(([value, text]) => ({ value, text, pressed: !!sh.legend === value })), (legend) => set({ legend })),
+      oneOf('Legend', [[false, 'None'], [true, 'Bottom right']].map(([value, text]) => ({ value, text, pressed: !!sh.legend === value })), (legend) => set({ legend })),
     ];
   }
 
@@ -247,7 +247,7 @@ export class SheetSettings {
     const send = (title) => this.send({ do: 'title', sheet: sh.id, title });
     const on = sh.title !== null;
     const shown = [{ value: false, text: 'None', pressed: !on }, { value: true, text: 'Bottom right', pressed: on }];
-    const rows = [keys('Title block', shown, (want) => want !== on && send(want ? {} : null))];
+    const rows = [oneOf('Title block', shown, (want) => want !== on && send(want ? {} : null))];
     if (!on) return rows;
     const [own, full] = sh.title;
     // One set of words for all the fields: a second may be left before the rows are built from the first one's answer.
