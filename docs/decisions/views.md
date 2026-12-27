@@ -216,6 +216,8 @@ The index is [DECISIONS.md](../DECISIONS.md).
   way (`pane_show`, then `pane_work`, which changes the two).
 - **What is begun goes on.** The pad says when the command in hand has something begun (`begun`: a first point, or what was selected),
   or waits for a place (`aims`) or a solid (`picks`): a touch of 3D then turns the view, gives the place or picks, and the mode stays.
+  That holds for a turn of the view. A click into 3D goes over and gives up what was begun, unless the command took something from it: Line is in hand
+  from the start, so a click on the plan and one on the house left the keys of 2D (found by walking the test, 2026-12-27).
   The other way, a command begun in 3D goes on in the drawing that is touched, and a line in another view of the same drawing.
 - **Rejected:** changing the mode at every touch (a line lost its first point when the model was turned to look at it), and a wheel that
   takes a view in hand (one zooms beside what one draws).

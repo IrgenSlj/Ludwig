@@ -5,7 +5,7 @@
 // each part; what each view shows is the module's.
 
 import { picture } from './picture3d.js';
-import { listen } from './pointer3d.js';
+import { TAP, listen } from './pointer3d.js';
 import { Cursor } from './cursor.js';
 import { Painter } from './paint.js';
 import { GridNames, sameLine } from './gridnames.js';
@@ -466,13 +466,13 @@ export class Windows {
   }
 
   /** A view is touched, and the mode is that of what it shows: 3D, a sketch or a drawing. Not in 3D while a command has something begun,
-   * which would be lost, or waits for a place or a solid, which that touch may give. */
-  touched(part) {
+   * which a turn of the view leaves in hand and a `click` gives up, or waits for a place or a solid, which that touch may give. */
+  touched(part, click = false) {
     const { begun, aims, picks, current } = this.pad.chrome(); // as it is now: a press may come before the page has drawn it
     if (flat(part)) {
       this.work(this.now.parts.indexOf(part));
       if (this.sketched(part) !== this.s.modes.some((m) => m.on && m.id === 'sketch')) this.send({ do: 'mode', mode: this.back(part) });
-    } else if (this.worked && !begun && !aims && !(picks && current !== 'select')) this.space();
+    } else if (this.worked && (click || !begun) && !aims && !(picks && current !== 'select')) this.space();
   }
 
   sketched(part) {
@@ -638,7 +638,10 @@ export class Windows {
         this.eyes[i] = h('div', { class: 'eye' });
         this.el.append(this.eyes[i]);
         listen(this.solids, this.eyes[i]);
-        this.eyes[i].addEventListener('pointerdown', () => this.touched(this.parts.find((p) => p.el === this.eyes[i])));
+        const touched = (click) => this.touched(this.parts.find((p) => p.el === this.eyes[i]), click);
+        let at = null;
+        this.eyes[i].addEventListener('pointerdown', (e) => ((at = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null), touched(false)));
+        this.eyes[i].addEventListener('pointerup', (e) => at && Math.hypot(e.clientX - at[0], e.clientY - at[1]) <= TAP && touched(true));
         this.cursor.watch(this.eyes[i], (at) => this.solids.takes(this.eyes[i], at));
       }
       part.el = this.eyes[i];

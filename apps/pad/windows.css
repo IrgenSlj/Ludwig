@@ -369,7 +369,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #layers .signs{flex:none;margin:2px 10px 6px}
 #layers .signs button{width:52px;height:44px}
 #layers .signs svg{width:32px;height:32px}
-#layers .list{display:flex;flex-direction:column}
+#layers .list{display:flex;flex-direction:column;max-height:none;overflow:visible}
 #layers .section{margin-top:6px;font-size:12px;color:var(--win-quiet)}
 #layers .sort{flex:none;width:18px;height:18px;margin-right:2px}
 #layers .sheet{display:flex;align-items:center;min-height:var(--layer-row);margin:0 -6px 0 0;padding:0}

@@ -127,10 +127,10 @@ export class SheetList {
     const on = id === s.sheet;
     const row = h('div', { class: `sheet${on ? ' on' : ''}${sh.hidden ? ' hidden' : ''}`, role: 'listitem', 'data-sheet': id });
     const name = h('button', {
-      class: 'name', title: on && !this.solid ? 'Drawing here · press to rename' : 'Draw on it', 'aria-current': on ? 'true' : null,
+      class: 'name', title: `${titled(sh)} · ${on && !this.solid ? 'press to rename' : 'draw on it'}`, 'aria-current': on ? 'true' : null,
       onclick: () => (on && !this.solid ? this.rename(sh, name) : this.lists.draw(id)),
     }, `<span>${esc(titled(sh))}</span>`);
-    row.append(this.sign(sh), name);
+    row.append(name);
     if (sh.outlines) {
       // Open from a solid: it is no drawing to set up, and leaves the list with the next one that is opened.
       Object.assign(name, { title: 'What solids are made from', onclick: null });

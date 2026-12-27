@@ -105,6 +105,18 @@ try {
   await on(tab, send, { do: 'finish' });
   await on(tab, send, { do: 'pick', tool: 'select' });
 
+  // A click there takes 3D in hand, from a line that is begun as well: whoever clicks into a view means that view.
+  await on(tab, send, { do: 'pick', tool: 'line' });
+  const lines = await on(tab, count);
+  await tab.click(200, 600);
+  check(await on(tab, () => window.pad.pad.chrome().begun), 'follows: a line has its first point');
+  await tab.click(1150, 720);
+  await until(tab, stands, (s) => s === deep, 'follows: a click into 3D takes it in hand');
+  check((await on(tab, count)) === lines, 'follows: and half a line leaves nothing');
+  await tab.click(300, 700);
+  await until(tab, stands, (s) => s === split, 'follows: the drawing is in hand again');
+  await on(tab, send, { do: 'pick', tool: 'select' });
+
   // Move, begun in 3D, takes its places from the drawing.
   await tab.drag([900, 500], [930, 500]);
   await until(tab, stands, (s) => s === deep, 'follows: 3D is in hand again');

@@ -364,6 +364,8 @@ drew like a primary one before; no requested gesture used it). On a short window
   of a command key, and its outline round the one chosen.
 - Not for long lists (stocks, colours, names), for rows where several can be on, or for keys that do something.
 - On dark paper every sign in a window turns light by one rule, no longer by a list of places.
+  So do the command keys at rest (`keys.css`), which could hardly be seen there; one under the pointer or in hand has its light face
+  and keeps its dark sign. `tools/pad-check/dark.mjs` measures each sign against the paper.
 - **Why:** the owner's wish; one look says "one of these", so a row need not be read to know what a press does.
 - **Would reverse:** a choice that grows past five words, which then becomes a drop-down.
 

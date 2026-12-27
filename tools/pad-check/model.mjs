@@ -65,6 +65,19 @@ try {
   await step('Sheet 2', 'Down');
   await expect(tab, [['Drawings', ['Plan', 'Drawing 2']], ['Pages', ['Sheet 1', 'Sheet 2']]], 'and so does a step down');
 
+  // A name of two words is read whole, and eight drawings are in sight at once.
+  const more = ['North elevation', 'South elevation', 'West elevation', 'East elevation'];
+  for (const name of more) await on(tab, send, { do: 'new_figure', name });
+  await until(tab, () => document.querySelectorAll('#layers .sheet').length, (n) => n === 8, 'eight in the list');
+  const cut = () => {
+    const box = document.querySelector('#layers .f-rows').getBoundingClientRect();
+    const names = [...document.querySelectorAll('#layers .sheet .name span')];
+    const out = names.filter((n) => n.scrollWidth > n.clientWidth || n.getBoundingClientRect().bottom > box.bottom || n.closest('.list').scrollHeight > n.closest('.list').clientHeight);
+    return out.map((n) => n.textContent).join();
+  };
+  await until(tab, cut, (c) => c === '', 'every name in the list is whole and in sight');
+  for (const name of more) await on(tab, (n) => window.pad.send({ do: 'delete_sheet', sheet: window.pad.pad.chrome().sheets.find((s) => s.name === n).id }), name);
+
   // A sketch is laid over a drawing and has a list of its own, with all its settings in its row.
   await on(tab, send, { do: 'select', sheet: 'sheet-1' });
   await list(tab, 'sketches');
