@@ -11,8 +11,8 @@
 //!   pairs with it: a double click to stop is a stop, never a new latch or a dot.
 //! - A second touch turns the contact into a pinch. A contact that never left the slop is cancelled; one that
 //!   moved ends and is kept, so a drawn line is never lost.
-//! - The middle button pans, and in Ludwig a mouse's right button that is dragged (V287). While a pen is down, touches are
-//!   ignored (the palm).
+//! - The middle button pans; a mouse's right button that is dragged scrolls, straight along one side of the screen at a
+//!   time (V318). While a pen is down, touches are ignored (the palm).
 
 use crate::taps::{Latch, LiftOn, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
 use crate::{Point2, Vec2};
@@ -214,6 +214,40 @@ struct Aside {
     held: bool,
 }
 
+/// A drag of the sheet by a button.
+#[derive(Clone, Copy, Debug)]
+struct Drag {
+    id: u32,
+    last: Point2,
+    /// The right button's.
+    scroll: Option<Straight>,
+}
+
+/// Which way a hand scrolls: along the side of the screen that the last stretch of its way lies along.
+#[derive(Clone, Copy, Debug, Default)]
+struct Straight {
+    /// That stretch, px, where what is long ago counts ever less.
+    way: Vec2,
+    upright: bool,
+}
+
+impl Straight {
+    /// How long the stretch is, px: as far as the hand goes before it is seen to have turned.
+    const STRETCH: f64 = 24.0;
+    /// How many times as far across as along it must have gone.
+    const TURNED: f64 = 2.0;
+
+    /// What of a move `by` scrolls.
+    fn along(&mut self, by: Vec2) -> Vec2 {
+        let began = self.way == Vec2::default();
+        self.way = self.way * (Self::STRETCH / (Self::STRETCH + by.length())) + by;
+        let (across, up) = (self.way.x.abs(), self.way.y.abs());
+        let turned = if began { 1.0 } else { Self::TURNED };
+        self.upright = if self.upright { across <= up * turned } else { up > across * turned };
+        if self.upright { Vec2::new(0.0, by.y) } else { Vec2::new(by.x, 0.0) }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Contact {
     id: u32,
@@ -247,8 +281,7 @@ pub struct Recognizer {
     pinch: Option<Pinch>,
     /// Touches down that are not the contact.
     touches: Vec<(u32, Point2)>,
-    /// A drag of the sheet by a button: pointer id and last position.
-    pan: Option<(u32, Point2)>,
+    pan: Option<Drag>,
     aside: Option<Aside>,
     /// A press consumed by lifting the pen or ending a pinch; its moves and release are ignored.
     swallowed: Option<u32>,
@@ -273,6 +306,14 @@ impl Recognizer {
     /// Whether a button drags the sheet.
     pub fn panning(&self) -> bool {
         self.pan.is_some()
+    }
+
+    /// The wheel is rolled: whether the right button is down, whose release is no click then. It is held, and scrolls.
+    pub(crate) fn rolled(&mut self) -> bool {
+        if let Some(a) = self.aside.take() {
+            self.pan = Some(Drag { id: a.id, last: a.at, scroll: Some(Straight::default()) });
+        }
+        self.pan.is_some_and(|d| d.scroll.is_some())
     }
 
     /// Whether a tap series is open, or a secondary press not yet held: the caller keeps sending ticks until it settles.
@@ -325,7 +366,7 @@ impl Recognizer {
             return;
         }
         if e.button == Button::Middle {
-            self.pan = Some((e.id, e.at));
+            self.pan = Some(Drag { id: e.id, last: e.at, scroll: None });
             return;
         }
         if e.button == Button::Secondary {
@@ -416,14 +457,13 @@ impl Recognizer {
         if e.pointer == Pointer::Mouse {
             let slop = TapRules::of(e.pointer).slop_px;
             if let Some(a) = self.aside.take_if(|a| a.id == e.id && a.at.distance(e.at) > slop) {
-                self.pan = Some((a.id, a.at));
+                self.pan = Some(Drag { id: a.id, last: a.at, scroll: Some(Straight::default()) });
             }
         }
-        if let Some((id, last)) = &mut self.pan
-            && *id == e.id
-        {
-            out.push(Gesture::View(ViewMove::Pan(e.at - *last)));
-            *last = e.at;
+        if let Some(drag) = self.pan.as_mut().filter(|d| d.id == e.id) {
+            let by = e.at - std::mem::replace(&mut drag.last, e.at);
+            let by = drag.scroll.as_mut().map_or(by, |s| s.along(by));
+            out.push(Gesture::View(ViewMove::Pan(by)));
             return;
         }
         if self.swallowed == Some(e.id) || self.aside.is_some_and(|a| a.id == e.id) {
@@ -469,7 +509,7 @@ impl Recognizer {
             return;
         }
         self.touches.retain(|t| t.0 != e.id);
-        if self.pan.is_some_and(|(id, _)| id == e.id) {
+        if self.pan.is_some_and(|d| d.id == e.id) {
             self.pan = None;
             return;
         }

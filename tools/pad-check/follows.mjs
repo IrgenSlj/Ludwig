@@ -72,7 +72,7 @@ try {
   // Turning the view of 3D takes it in hand; the drawing stays, to the px.
   const looks = () => [...window.pad.solids.eye.looks].join();
   const before = await on(tab, looks);
-  await tab.drag([900, 500], [960, 520]);
+  await tab.turn([900, 500], [960, 520]);
   await until(tab, stands, (s) => s === deep, 'follows: 3D is touched, and the keys are those of 3D');
   check((await on(tab, looks)) !== before, 'follows: the same touch turned the view');
   check((await on(tab, lies)) === at, `follows: the drawing stays as it lies: ${await on(tab, lies)}, before ${at}`);
@@ -98,7 +98,7 @@ try {
   const count = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.name === 'Room').items.length;
   const had = await on(tab, count);
   await tab.click(200, 600);
-  await tab.drag([900, 500], [930, 500]);
+  await tab.turn([900, 500], [930, 500]);
   check((await on(tab, stands)) === split, `follows: what is begun goes on: ${await on(tab, stands)}`);
   await tab.click(500, 650);
   await until(tab, count, (n) => n === had + 1, 'follows: the line has both its points');
@@ -118,7 +118,7 @@ try {
   await on(tab, send, { do: 'pick', tool: 'select' });
 
   // Move, begun in 3D, takes its places from the drawing.
-  await tab.drag([900, 500], [930, 500]);
+  await tab.turn([900, 500], [930, 500]);
   await until(tab, stands, (s) => s === deep, 'follows: 3D is in hand again');
   await on(tab, send, { do: 'pick', tool: 'move' });
   await on(tab, () => window.pad.send({ do: 'part', part: JSON.parse(window.pad.pad.book()).parts[0].meta.id }));

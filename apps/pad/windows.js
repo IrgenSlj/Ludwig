@@ -672,8 +672,8 @@ export class Windows {
     canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.touched(pane.part);
-      // The right button goes on where it began, as in 3D: this drawing is the one in hand now.
-      if (e.button === 2) this.painter.canvas.dispatchEvent(new PointerEvent('pointerdown', e));
+      // The right button and the wheel go on where they began, as in 3D: this drawing is the one in hand now.
+      if (e.button) this.painter.canvas.dispatchEvent(new PointerEvent('pointerdown', e));
     });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     scrolls(canvas, (...scroll) => {

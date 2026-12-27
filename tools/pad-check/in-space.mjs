@@ -266,12 +266,12 @@ try {
   check(Math.abs(all[1].depth - 2000) < 1e-6 && Math.abs(all[1].places[0].origin[2] - 3000) < 60, `in space: it lies on the posts and is as long as they are apart: ${JSON.stringify(all[1])}`);
   check((await on(tab, stands)) === '0,0,0 2000,0,0 4000,0,0 6000,0,0', 'in space: the posts stay');
 
-  // A drag still turns the view, with a tool in hand.
+  // The right button still turns the view, with a tool in hand.
   const [x, y] = [600, 500];
   const look = () => JSON.stringify(window.pad.solids.stands());
   const was = await on(tab, look);
-  await tab.drag([x, y], [x + 40, y + 15], [x + 80, y + 30]);
-  check((await on(tab, look)) !== was && (await on(tab, parts)).length === 2, 'in space: a drag turns the view and takes no place');
+  await tab.turn([x, y], [x + 40, y + 15], [x + 80, y + 30]);
+  check((await on(tab, look)) !== was && (await on(tab, parts)).length === 2, 'in space: the right button turns the view and takes no place');
 } finally {
   await close();
 }

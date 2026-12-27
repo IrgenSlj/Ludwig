@@ -1,5 +1,5 @@
-//! The mouse over a drawing, as over 3D (V287, V288): its wheel zooms at the pointer, and with Shift or Alt it scrolls as before; its
-//! right button drags the sheet. A trackpad's scroll, a pen and fingers stay as they were.
+//! The mouse over a drawing (V287, V288, V318): its wheel zooms at the pointer, and with Shift or Alt it scrolls; pressed, it drags the
+//! sheet. The right button held scrolls it, straight up and down or sideways. A trackpad's scroll, a pen and fingers stay as they were.
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
@@ -32,7 +32,11 @@ fn went(was: &Viewport, now: &Viewport) -> Vec2 {
 
 /// A drag with the right button from [`AT`] by `by` px, begun `wait` ms after the press.
 fn dragged(r: &mut Rig, by: Vec2, wait: f64) {
-    r.button = Button::Secondary;
+    dragged_by(r, Button::Secondary, by, wait);
+}
+
+fn dragged_by(r: &mut Rig, button: Button, by: Vec2, wait: f64) {
+    r.button = button;
     r.ev(Phase::Down, AT);
     r.t += wait;
     r.pad.tick(r.t);
@@ -91,7 +95,54 @@ fn a_drawing_beside_the_one_in_hand_zooms_on_its_own() {
 }
 
 #[test]
-fn a_drag_with_the_right_button_moves_the_sheet_and_does_no_more() {
+fn the_wheel_pressed_drags_the_sheet_any_way() {
+    for mode in ["sketch", "design"] {
+        let mut r = ludwig(mode);
+        let was = view(&r);
+        dragged_by(&mut r, Button::Middle, Vec2::new(80.0, -40.0), 0.0);
+        assert!((went(&was, &view(&r)) - Vec2::new(80.0, -40.0)).length() < 1e-9, "{mode}");
+    }
+}
+
+/// As scroll bars do: a long drawing is gone along without leaving the line one reads.
+#[test]
+fn held_the_right_button_scrolls_straight_and_turns_with_the_hand() {
+    let mut r = ludwig("design");
+    let was = view(&r);
+    r.button = Button::Secondary;
+    r.ev(Phase::Down, AT);
+    // Across, with a hand that drifts; then down, a little askew; then back up.
+    let mut at = AT;
+    for (by, times) in [(Vec2::new(10.0, 1.5), 20), (Vec2::new(-1.0, 10.0), 20), (Vec2::new(0.5, -10.0), 5)] {
+        for _ in 0..times {
+            at = at + by;
+            r.ev(Phase::Move, at);
+        }
+    }
+    r.ev(Phase::Up, at);
+    let to = went(&was, &view(&r));
+    // The hand turns within a few px, and what it drifted never shows.
+    assert!((170.0..=200.0).contains(&to.x) && (110.0..=150.0).contains(&to.y), "{to:?}");
+}
+
+/// The wheel rolled while the right button is held scrolls too, and the release is no click then.
+#[test]
+fn rolled_with_the_right_button_held_the_wheel_scrolls() {
+    let mut r = ludwig("design");
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    let was = view(&r);
+    r.button = Button::Secondary;
+    r.ev(Phase::Down, AT);
+    r.pad.notch(AT, Point2::new(0.0, 60.0), Mods::default(), r.t);
+    r.ev(Phase::Up, AT);
+    let now = view(&r);
+    assert_eq!(now.px_per_unit, was.px_per_unit);
+    assert!((went(&was, &now) - Vec2::new(0.0, -60.0)).length() < 1e-9);
+    assert_eq!(r.pad.chrome().tool, "line", "it neither finishes nor opens anything");
+}
+
+#[test]
+fn a_drag_with_the_right_button_scrolls_the_sheet_and_does_no_more() {
     for mode in ["sketch", "design"] {
         let mut r = ludwig(mode);
         r.cmd(r#"{"do":"pick","tool":"line"}"#);
@@ -100,7 +151,7 @@ fn a_drag_with_the_right_button_moves_the_sheet_and_does_no_more() {
         let (was, drawn) = (view(&r), r.drawn().len());
         dragged(&mut r, Vec2::new(80.0, -40.0), 0.0);
         let now = view(&r);
-        assert!((went(&was, &now) - Vec2::new(80.0, -40.0)).length() < 1e-9, "{mode}: from where the button went down");
+        assert!((went(&was, &now) - Vec2::new(80.0, 0.0)).length() < 1e-9, "{mode}: from where the button went down");
         assert_eq!(now.px_per_unit, was.px_per_unit);
         let c = r.pad.chrome();
         assert_eq!((c.tool, c.values_at, c.fits.is_some()), ("line", None, false), "{mode}: no click, no hold");

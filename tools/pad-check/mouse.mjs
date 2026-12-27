@@ -1,10 +1,10 @@
-// The mouse over a drawing as over 3D (V287, V288): the wheel zooms at the pointer, with Shift or Alt it scrolls as it did, and a drag with
-// the right button moves the sheet. First how a wheel is told from a trackpad, by what each browser and system says of the two
-// (`apps/pad/scroll.js`), then the page.
+// The mouse over a drawing and over 3D (V287, V288, V318): the wheel zooms at the pointer, and pressed it moves the view; the right button
+// held scrolls a drawing and turns 3D; the left one only picks. First how a wheel is told from a trackpad, by what each browser and system
+// says of the two (`apps/pad/scroll.js`), then the page.
 
 import { scrolled } from '../../apps/pad/scroll.js';
 import { check } from './common.mjs';
-import { on, ready, served, until } from './page.mjs';
+import { on, ready, served, solid, until } from './page.mjs';
 
 const SLOW = 4.000244140625;
 let t = 0;
@@ -55,6 +55,7 @@ const shot = async (tab, name) => process.env[name] && (await import('node:fs'))
 
 try {
   const tab = await browser.tab();
+  await tab.still(); // a view goes where it is sent at once
   await tab.size(1200, 800);
   await tab.open(url());
   await ready(tab);
@@ -91,7 +92,7 @@ try {
     check(now[0] === from[0] && Math.hypot(now[4] - from[4] + 8, now[5] - from[5] + 20) < 0.01, `mouse: ${mode}: a trackpad moves the sheet as ever`);
   }
 
-  // The right button: a click opens the keys that fit, a drag moves the sheet with a hand on it and puts them away.
+  // The right button: a click opens the keys that fit, a drag scrolls the sheet with a hand on it and puts them away.
   await on(tab, send, { do: 'run', id: 'zoom_all' });
   await on(tab, send, { do: 'pick', tool: 'select' });
   const right = { button: 'right', clickCount: 1 };
@@ -115,11 +116,34 @@ try {
   await until(tab, () => document.getElementById('pad').classList.contains('held'), Boolean, 'mouse: a hand holds the sheet');
   await until(tab, open, (is) => !is, 'mouse: and the keys are gone');
   await up([520, 440]);
-  const now = await until(tab, view, (v) => Math.hypot(v[4] - was[4] - 120, v[5] - was[5] + 60) < 0.01, 'mouse: a drag with the right button moves the sheet');
+  const now = await until(tab, view, (v) => Math.hypot(v[4] - was[4] - 120, v[5] - was[5]) < 0.01, 'mouse: a drag with the right button scrolls the sheet, straight');
   check(!(await on(tab, open)) && now[0] === was[0], 'mouse: and does no more');
   await until(tab, () => document.getElementById('pad').classList.contains('held'), (is) => !is, 'mouse: let go');
 
-  // Another drawing beside it: the wheel zooms the one under it, and the right button takes it in hand and moves it at once.
+  // The wheel pressed moves it any way, with those keys out too; it does not zoom under the finger, and pressed twice it shows all.
+  await down(line);
+  await up(line);
+  await until(tab, open, Boolean, 'mouse: the keys that fit are out again');
+  await tab.pan([400, 500], [520, 440]);
+  await until(tab, view, (v) => Math.hypot(v[4] - now[4] - 120, v[5] - now[5] + 60) < 0.01, 'mouse: the wheel pressed moves the sheet');
+  check(!(await on(tab, open)), 'mouse: and puts the keys away');
+  await on(tab, roll, at, { ...notch, buttons: 4 });
+  check((await on(tab, view))[0] === now[0], 'mouse: rolled while it is pressed it does nothing');
+  const twice = async ([x, y]) => {
+    await tab.mouse('mouseMoved', x, y);
+    for (const clickCount of [1, 2]) for (const type of ['mousePressed', 'mouseReleased']) await tab.mouse(type, x, y, { button: 'middle', clickCount, buttons: type === 'mousePressed' ? 4 : 0 });
+  };
+  await on(tab, send, { do: 'pick', tool: 'line' });
+  await tab.click(600, 200);
+  const begun = () => window.pad.pad.chrome().begun;
+  await until(tab, begun, Boolean, 'mouse: a line has its first point');
+  await twice([500, 600]);
+  await until(tab, view, (v) => Math.hypot(...v.map((n, i) => n - was[i])) < 0.01, 'mouse: pressed twice it shows all of the drawing');
+  check(await on(tab, begun), 'mouse: and what is begun goes on');
+  await on(tab, send, { do: 'cancel' });
+  await on(tab, send, { do: 'pick', tool: 'select' });
+
+  // Another drawing beside it: the wheel zooms the one under it, and the right button or the wheel pressed takes it in hand and goes on at once.
   await on(tab, () => {
     const ids = JSON.parse(window.pad.pad.book()).sheets.map((s) => s.head.meta.id);
     window.pad.send({ do: 'ai', follow: true }); // else the window stays as the person has it
@@ -139,21 +163,102 @@ try {
   await drag([900, 500], [980, 540]);
   await up([980, 540]);
   await until(tab, parts, (p) => p === 'Ground floor,Plan*', 'mouse: the right button takes another drawing in hand');
-  await until(tab, view, (v) => Math.hypot(v[4] - lies[4] - 80, v[5] - lies[5] - 40) < 0.01, 'mouse: and moves it at once');
+  await until(tab, view, (v) => Math.hypot(v[4] - lies[4] - 80, v[5] - lies[5]) < 0.01, 'mouse: and scrolls it at once');
+  const first = await on(tab, other);
+  await tab.pan([300, 500], [380, 540]);
+  await until(tab, parts, (p) => p === 'Ground floor*,Plan', 'mouse: the wheel pressed takes it in hand too');
+  await until(tab, view, (v) => Math.hypot(v[4] - first[4] - 80, v[5] - first[5] - 40) < 0.01, 'mouse: and moves it at once');
 
   // 3D: a notch is as large as over a drawing.
   await on(tab, send, { do: 'mode', mode: '3d' });
-  const eye = () => window.pad.solids.eye && window.pad.solids.views.length;
-  await until(tab, eye, Boolean, 'mouse: 3D stands');
+  await until(tab, () => window.pad.solids.rows?.length, (n) => n === 1, 'mouse: 3D shows the block');
   await on(tab, () => {
-    window.zoomed = [];
-    const move = window.pad.solids.move.bind(window.pad.solids);
-    window.pad.solids.move = (how, ...by) => (window.zoomed.push([how, ...by]), move(how, ...by));
+    const { solids } = window.pad;
+    window.moved = [];
+    const move = solids.move.bind(solids);
+    solids.move = (how, ...by) => (window.moved.push([how, ...by]), move(how, ...by));
+    solids.keys.zoom_all();
   });
+  /** What moved the view since it was asked last: 0 turns it, 1 moves it, 2 comes closer, 4 shows all. */
+  const moved = () => window.moved.splice(0);
+  const kinds = async () => [...new Set((await on(tab, moved)).map(([how]) => how))].join();
+  const picked = () => window.pad.pad.chrome().solids?.length ?? 0;
+  const windowed = () => document.querySelector('.eye .frame')?.style.borderStyle ?? null;
   await on(tab, pause);
+  await on(tab, moved);
   await on(tab, roll, [600, 300], notch);
-  const by = await on(tab, () => window.zoomed.at(-1));
-  check(Math.abs(by.at(-1) - Math.exp(60 * 0.0015)) < 1e-6, `mouse: in 3D as much: ${by}`);
+  const [by] = await on(tab, moved);
+  check(by?.[0] === 2 && Math.abs(by.at(-1) - Math.exp(60 * 0.0015)) < 1e-6, `mouse: in 3D as much: ${by}`);
+
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+  await on(tab, moved);
+
+  // The left button picks, and nothing else: a click, or a drag, which draws the window that picks and begins on a solid as well.
+  const block = await until(tab, solid, Boolean, 'mouse: the block is in sight');
+  const { left, top, width, height } = await on(tab, () => window.pad.solids.eye.el.getBoundingClientRect().toJSON());
+  const corners = [[left + 8, top + 60], [left + width - 90, top + height - 8]];
+  const press = async (button, buttons, from, ...to) => {
+    await tab.mouse('mouseMoved', ...from);
+    await tab.mouse('mousePressed', ...from, { button, buttons, clickCount: 1 });
+    for (const at of to) await tab.mouse('mouseMoved', ...at, { button, buttons });
+  };
+  const release = (button, at) => tab.mouse('mouseReleased', ...at, { button, clickCount: 1 });
+  await press('left', 1, corners[0], [600, 400], corners[1]);
+  await until(tab, windowed, (s) => s === '', 'mouse: in 3D a drag with the left button draws a window');
+  await shot(tab, 'SHOT_WINDOW');
+  await release('left', corners[1]);
+  await until(tab, picked, (n) => n === 1, 'mouse: which picks what lies in it');
+  check((await on(tab, windowed)) === null, 'mouse: and is gone');
+  await tab.click(...corners[0]);
+  await until(tab, picked, (n) => n === 0, 'mouse: a click beside the block picks nothing');
+  await tab.click(...corners[0]);
+  await until(tab, windowed, (s) => s === null, 'mouse: twice there it leaves nothing');
+  const aside = [block[0] - 60, block[1] - 30];
+  await press('left', 1, block, [block[0] - 20, block[1] - 10], aside);
+  await until(tab, windowed, (s) => s === 'dashed', 'mouse: to the left it takes what it touches, begun on the block too');
+  await release('left', aside);
+  await until(tab, picked, (n) => n === 1, 'mouse: and has the block');
+  check((await kinds()) === '', 'mouse: nothing of that moved the view');
+
+  // The right button turns the view, and the wheel moves it: what is picked stays. A right click that trembles is a click.
+  await tab.turn([600, 700], [700, 660]);
+  check((await kinds()) === '0', 'mouse: held, the right button turns the view');
+  await tab.pan([600, 700], [700, 660]);
+  check((await kinds()) === '1', 'mouse: and the wheel moves it');
+  await on(tab, roll, [600, 300], { ...notch, buttons: 4 });
+  check((await kinds()) === '', 'mouse: and does not zoom meanwhile');
+  await twice([600, 700]);
+  await until(tab, () => window.moved.at(-1)?.[0], (how) => how === 4, 'mouse: pressed twice it shows all');
+  await on(tab, moved);
+  check(!(await on(tab, open)) && (await on(tab, picked)) === 1, 'mouse: the block is still picked');
+  await press('right', 2, [600, 700], [602, 701], [601, 702], [602, 700], [600, 702], [602, 702]);
+  await release('right', [602, 702]);
+  await until(tab, open, Boolean, 'mouse: a right click opens the keys that fit, though the hand trembles');
+  check((await kinds()) === '', 'mouse: and turns nothing');
+  await tab.key('Escape');
+
+  // A trackpad has no other button to turn with: two fingers do, with Shift they move the view, and a pinch comes closer.
+  await on(tab, pause);
+  for (const [e, how, what] of [
+    [{ deltaX: 8, deltaY: 20, wheelDeltaX: -24, wheelDeltaY: -60 }, '0,-8,-20', 'two fingers on a trackpad turn it'],
+    [{ deltaX: 8, deltaY: 20, wheelDeltaX: -24, wheelDeltaY: -60, shiftKey: true }, '1,-8,-20', 'with Shift they move it'],
+  ]) {
+    await on(tab, roll, [600, 300], e);
+    const [to] = await on(tab, moved);
+    check(String(to) === how, `mouse: ${what}: ${to}`);
+  }
+  await on(tab, roll, [600, 300], { deltaY: -2.5, wheelDeltaY: 7.5, ctrlKey: true });
+  check((await kinds()) === '2', 'mouse: and a pinch comes closer');
+
+  // A tool that waits for a place has it where the button is let go.
+  await on(tab, () => window.pad.solids.keys.zoom_all());
+  await on(tab, send, { do: 'run', id: 'move' });
+  await until(tab, () => window.pad.pad.chrome().aims, Boolean, 'mouse: Move has the block and waits for a place');
+  await on(tab, moved);
+  const at3d = block.map(Math.round);
+  await tab.drag([at3d[0] - 200, at3d[1] + 60], [at3d[0] - 100, at3d[1] + 60]);
+  await until(tab, () => Boolean(window.pad.pad.space()?.run), Boolean, 'mouse: a drag gives it the place where it ends');
+  check((await kinds()) === '' && (await on(tab, windowed)) === null, 'mouse: and draws no window');
 } finally {
   await close();
 }

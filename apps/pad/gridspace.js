@@ -194,7 +194,7 @@ export class GridSpace {
     return met;
   }
 
-  /** The same for a press: with `drags`, whether a drag from there moves the line and does not turn the view. A finger moves only one that is chosen. */
+  /** The same for a press: with `drags`, whether a drag from there moves the line and nothing else. A finger moves only one that is chosen. */
   press(v, at, finger) {
     const met = this.hover(v, at, finger);
     if (!met) return null;

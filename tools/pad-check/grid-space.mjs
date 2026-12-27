@@ -74,9 +74,11 @@ try {
   check((await on(tab, eyes)) === before, 'grid-space: and the view did not turn');
   await on(tab, send, { do: 'undo' });
   await on(tab, send, { do: 'cancel' });
-  // From where nothing lies a drag turns the view.
+  // From where nothing lies a drag draws a window, and with the right button it turns the view.
   await tab.drag([600, 740], [660, 740]);
-  await until(tab, eyes, (now) => now !== before, 'grid-space: a drag from beside turns it');
+  check((await on(tab, eyes)) === before, 'grid-space: nor does it from beside');
+  await tab.turn([600, 740], [660, 740]);
+  await until(tab, eyes, (now) => now !== before, 'grid-space: the right button turns it');
   check((await on(tab, place)) === '0,7200,14400', 'grid-space: and moves no line');
 } finally {
   close();

@@ -538,9 +538,14 @@ impl Pad {
         self.scroll(ViewMove::wheel(at, delta, mods), t_ms)
     }
 
-    /// A mouse's wheel turned at a screen point: it zooms, and with Shift or Alt the sheet pans (V287).
+    /// A mouse's wheel turned at a screen point: it zooms, and with Shift or Alt, or with the right button held, the sheet scrolls
+    /// (V287, V318).
     pub fn notch(&mut self, at: Point2, delta: Point2, mods: Mods, t_ms: f64) -> Effects {
-        self.scroll(ViewMove::notch(at, delta, mods), t_ms)
+        let held = self.recognizer.rolled();
+        if held {
+            self.values_home();
+        }
+        self.scroll(ViewMove::notch(at, delta, Mods { shift: mods.shift || held && !mods.alt, ..mods }), t_ms)
     }
 
     fn scroll(&mut self, m: ViewMove, t_ms: f64) -> Effects {

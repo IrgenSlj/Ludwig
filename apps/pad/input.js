@@ -23,6 +23,7 @@ export function mods(e) {
 export function scrolls(el, to) {
   el.addEventListener('wheel', (e) => {
     e.preventDefault();
+    if (e.buttons & 4) return; // it rolls a little under the finger that presses it
     const r = el.getBoundingClientRect();
     const { dx, dy, notched } = scrolled(e, el.clientHeight);
     to(e.clientX - r.left, e.clientY - r.top, dx, dy, mods(e) | (notched ? 8 : 0), e.timeStamp);

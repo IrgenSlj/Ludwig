@@ -92,7 +92,8 @@ export function launch() {
     /** The tabs there are, those a page opened too: any of them can be given to `tab`. */
     tabs: async () => (await send('Target.getTargets')).targetInfos.filter((t) => t.type === 'page'),
     /** A tab, new or one of `tabs`: `open(url)` waits for the page, `run(expression)` answers with its value, a promise's too; `size` is the
-     * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `twice(x, y)` a double tap, `type(text)` goes to the field that has the caret,
+     * window's in px, `click(x, y, held)` a press of the mouse there, for `held` ms, `twice(x, y)` a double tap, `drag(from, …to)` a drag with the left button, `turn` with the
+     * right one and `pan` with the wheel pressed, `type(text)` goes to the field that has the caret,
      * `key(name, modifiers)` presses a key as a person does (Ctrl is 2, Cmd 4), `tabKey()` is Tab, and `shot()` is the window as a PNG in base64. */
     async tab(opened) {
       const { targetId } = opened ?? (await send('Target.createTarget', { url: 'about:blank' }));
@@ -140,18 +141,21 @@ export function launch() {
         const tap = () => [mouse('mousePressed', x, y, { ...left, buttons: 1 }), mouse('mouseReleased', x, y, left)];
         return Promise.all([mouse('mouseMoved', x, y), ...tap(), ...tap()]);
       };
-      const drag = async (...line) => {
-        const left = { button: 'left', clickCount: 1 };
+      const drags = (button, buttons) => async (...line) => {
+        const by = { button, clickCount: 1 };
         await mouse('mouseMoved', ...line[0]);
-        await mouse('mousePressed', ...line[0], { ...left, buttons: 1 });
+        await mouse('mousePressed', ...line[0], { ...by, buttons });
         for (const [i, to] of line.slice(1).entries()) {
           const from = line[i];
           for (const k of [0.3, 0.7, 1]) {
-            await mouse('mouseMoved', from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, { button: 'left', buttons: 1 });
+            await mouse('mouseMoved', from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, { button, buttons });
           }
         }
-        await mouse('mouseReleased', ...line[line.length - 1], left);
+        await mouse('mouseReleased', ...line[line.length - 1], by);
       };
+      const drag = drags('left', 1);
+      const turn = drags('right', 2);
+      const pan = drags('middle', 4);
       /** Whether the screen takes fingers. */
       const fingers = (enabled) => send('Emulation.setTouchEmulationEnabled', { enabled, ...(enabled && { maxTouchPoints: 5 }) }, sessionId);
       /** A phone's or a tablet's screen, touched with fingers: nothing hovers. */
@@ -173,7 +177,7 @@ export function launch() {
       };
       const tabKey = () => key('Tab');
       const shot = async () => (await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data;
-      return { open, run, size, still, handheld, fingers, touch, tap, mouse, click, twice, drag, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
+      return { open, run, size, still, handheld, fingers, touch, tap, mouse, click, twice, drag, turn, pan, type, key, tabKey, shot, close: () => send('Target.closeTarget', { targetId }) };
     },
     async close() {
       if (browser.exitCode === null && browser.signalCode === null) {

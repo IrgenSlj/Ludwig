@@ -24,14 +24,14 @@ export class Fits extends Popup {
       e.preventDefault();
       e.stopPropagation();
     });
-    // A press beside them only puts them away: on the sheet and on a view it does nothing more. The right button opens them anew,
-    // and a drag with it, which moves the sheet or the view, puts them away.
+    // A press beside them only puts them away: on the sheet and on a view it does nothing more, but for the wheel, which moves those.
+    // The right button opens them anew, and a drag with it, which scrolls the sheet or turns the view, puts them away.
     window.addEventListener('pointerdown', (e) => {
       if (!this.open || this.el.contains(e.target)) return;
       const over = e.target instanceof Element && e.target.closest('canvas, .eye');
       if (over && e.button === 2) return void (this.from = [e.clientX, e.clientY]);
       this.close();
-      if (over) e.stopPropagation(), e.preventDefault();
+      if (over && e.button !== 1) e.stopPropagation(), e.preventDefault();
     }, true);
     window.addEventListener('pointermove', (e) => {
       if (this.open && e.buttons === 2 && this.from && Math.hypot(e.clientX - this.from[0], e.clientY - this.from[1]) > 8) this.close();

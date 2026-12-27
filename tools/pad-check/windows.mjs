@@ -124,8 +124,8 @@ try {
   // A 3D view is turned where it lies: the tool and the other views stay.
   const looks = () => window.pad.solids.views.map((v) => [...v.looks].join());
   const [one, two] = await on(tab, looks);
-  await tab.drag([300, 700], [380, 720]);
-  await until(tab, looks, ([a, b]) => a !== one && b === two, 'windows: a drag turns the 3D view under it alone').then((l) => l, () => null);
+  await tab.turn([300, 700], [380, 720]);
+  await until(tab, looks, ([a, b]) => a !== one && b === two, 'windows: the right button turns the 3D view under it alone').then((l) => l, () => null);
   check((await on(tab, () => window.pad.pad.chrome().tool)) === 'line', 'windows: and the tool in hand stays');
   // The zoom keys are for the view last touched (V190): here a 3D one, and a window is drawn over it.
   const held = () => Boolean(window.pad.solids.waits);

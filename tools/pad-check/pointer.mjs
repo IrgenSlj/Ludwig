@@ -102,10 +102,10 @@ try {
   await sees(on3, 'cross sign', 'and then for a place');
   await tab.key('Escape');
   await tab.key('Escape');
-  await tab.mouse('mousePressed', ...beside, { button: 'left', buttons: 1, clickCount: 1 });
-  await tab.mouse('mouseMoved', beside[0] + 30, beside[1] + 10, { button: 'left', buttons: 1 });
+  await tab.mouse('mousePressed', ...beside, { button: 'right', buttons: 2, clickCount: 1 });
+  await tab.mouse('mouseMoved', beside[0] + 30, beside[1] + 10, { button: 'right', buttons: 2 });
   await until(tab, look, (t) => t === 'hand', 'pointer: a hand turns the view', beside);
-  await tab.mouse('mouseReleased', beside[0] + 30, beside[1] + 10, { button: 'left', clickCount: 1 });
+  await tab.mouse('mouseReleased', beside[0] + 30, beside[1] + 10, { button: 'right', clickCount: 1 });
   await sees(beside, 'arrow', 'and lets it go');
 
   // Over an instrument it says what a press there does: its signs by the drawing of the pointer, the rest by a hand.

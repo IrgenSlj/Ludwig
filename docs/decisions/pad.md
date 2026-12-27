@@ -155,7 +155,11 @@ line and text aliases. A drag on a selection moves it, Alt copies, and Shift hel
   glass brings the value keys in every mode.
 - **Keys:** they rest once four presses or keys came close together, not by the clock alone, so a person who looks for
   a tool still finds it. Times stay the display settings'.
-- **Dragged with a mouse (V287, 2026-12-27):** past the slop of a tap it moves the view, as in 3D, and neither finishes nor opens anything.
+- **Dragged with a mouse (V287, 2026-12-27):** past the slop of a tap it neither finishes nor opens anything. **One job for each button
+  (V318, V319, 2026-12-28):** the left one picks, draws and takes places, and moves no view: a drag in 3D that turned the view spoilt every second
+  window that was to pick. The right one held turns 3D and scrolls a drawing, straight, the way the last 24 px of the hand went (`Straight`); the wheel
+  pressed moves either freely, and twice it shows all. Fingers and pens stay as they were. A trackpad, which has no right button to
+  hold with ease, turns 3D with two fingers and comes closer with a pinch.
 - **Rejected:** a menu at the right click (never a menu of commands, C7); the value keys coming up by themselves when the
   tool starts again.
 - **Would reverse:** people at the owner's tests who miss the value keys on a quick click.

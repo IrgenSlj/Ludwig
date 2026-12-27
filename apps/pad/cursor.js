@@ -80,7 +80,7 @@ export class Cursor {
       ask();
     });
     el.addEventListener('pointerleave', () => (at = null));
-    // The middle button holds the drawing, and a mouse's right one that drags; 3D says itself when its view is held (`pointer3d.js`).
+    // The middle button holds the drawing, and a mouse's right one that drags; 3D says itself when a finger or a pen holds its view (`pointer3d.js`).
     el.addEventListener('pointerdown', (e) => e.button === 1 && holds());
     for (const end of ['pointerup', 'pointercancel']) el.addEventListener(end, () => el.classList.remove('held'));
     this.over.set(el, ask);

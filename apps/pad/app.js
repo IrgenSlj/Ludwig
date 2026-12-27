@@ -428,6 +428,7 @@ async function main() {
     }
   }
   attach(canvas, pad, fx, (e) => chrome.rest.place(e));
+  canvas.addEventListener('auxclick', (e) => e.button === 1 && e.detail === 2 && send({ do: 'run', id: 'zoom_all' })); // the wheel pressed twice
   // Keys come from the command table (`chrome.keys`); `act` says which the page runs. While the command line is open a
   // letter typed on the sheet, or on a key just pressed, goes to it.
   // A press on the sheet or a view ends the focus of a key pressed before, or Enter and Space would go to that key.
