@@ -66,7 +66,8 @@ precision mediump float;
 uniform vec4 ink;
 out vec4 colour;
 void main() { colour = ink; }`;
-// The shade the solids cast on the ground (PLAN M2): their feet, painted flat into a texture, laid softly behind them.
+// The shade the solids cast on the ground (PLAN M2): their feet, painted flat into a texture, then softly into another one, which is
+// laid behind them. Both have half the window's px: the forty looks at the feet for every whole px were most of a picture's time.
 const WINDOW = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
 const SHADE = `#version 300 es
@@ -77,7 +78,7 @@ out vec4 colour;
 const int TAPS = 40;
 void main() {
   vec2 size = vec2(textureSize(feet, 0));
-  vec2 from = gl_FragCoord.xy - vec2(5.0, -4.0) * px;
+  vec2 from = gl_FragCoord.xy * 2.0 - vec2(5.0, -4.0) * px;
   float sum = 0.0, all = 0.0;
   for (int i = 0; i < TAPS; i++) {
     float r = sqrt((float(i) + 0.5) / float(TAPS)), turn = float(i) * 2.39996323;
@@ -86,7 +87,14 @@ void main() {
     sum += share * textureLod(feet, (from + 22.0 * px * r * vec2(cos(turn), sin(turn))) / (2.0 * size), 2.0).r;
     all += share;
   }
-  float a = 0.45 * sum / all;
+  colour = vec4(0.45 * sum / all, 0.0, 0.0, 1.0);
+}`;
+const LAYS = `#version 300 es
+precision highp float;
+uniform sampler2D soft;
+out vec4 colour;
+void main() {
+  float a = texture(soft, gl_FragCoord.xy / (2.0 * vec2(textureSize(soft, 0)))).r;
   colour = vec4(vec3(0.11, 0.106, 0.098) * a, a);
 }`;
 const FEET = [[1, 1, 1, 1], [1, 1, 1, 1]];
@@ -144,7 +152,9 @@ export class Brush {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ground.ends);
     this.pairs();
     this.shade = made(WINDOW, SHADE, ['feet', 'px']);
-    this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer() };
+    this.lays = made(WINDOW, LAYS, ['soft']);
+    this.feet = { texture: gl.createTexture(), frame: gl.createFramebuffer(), far: 'LINEAR_MIPMAP_LINEAR' };
+    this.soft = { texture: gl.createTexture(), frame: gl.createFramebuffer(), far: 'LINEAR' };
     this.texture();
     this.cross = { lines: gl.createVertexArray(), ends: gl.createBuffer() };
     gl.bindVertexArray(this.cross.lines);
@@ -167,16 +177,18 @@ export class Brush {
     gl.polygonOffset(1, 1);
   }
 
-  /** What the feet are painted into: half the window's px, as they are only seen soft. */
+  /** What the feet and their shade are painted into: half the window's px, as they are only seen soft. */
   texture() {
-    const { gl, canvas: { width, height }, feet: { texture, frame } } = this;
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, Math.max(1, width >> 1), Math.max(1, height >> 1), 0, gl.RED, gl.UNSIGNED_BYTE, null);
-    for (const [name, value] of [['MIN_FILTER', 'LINEAR_MIPMAP_LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) {
-      gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+    const { gl, canvas: { width, height } } = this;
+    for (const { texture, frame, far } of [this.soft, this.feet]) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, Math.max(1, width >> 1), Math.max(1, height >> 1), 0, gl.RED, gl.UNSIGNED_BYTE, null);
+      for (const [name, value] of [['MIN_FILTER', far], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) {
+        gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
@@ -304,16 +316,24 @@ export class Brush {
         gl.bindVertexArray(mesh.faces);
         gl.drawElements(gl.TRIANGLES, mesh.indices, gl.UNSIGNED_INT, 0);
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.bindTexture(gl.TEXTURE_2D, this.feet.texture);
       gl.generateMipmap(gl.TEXTURE_2D);
+      // The feet and their shade lie in their textures where the part lies in the window, with a px more round it for the last look.
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.soft.frame);
+      gl.viewport(0, 0, width >> 1, height >> 1);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(...lies.map((n, i) => Math.round(n / 2) + (i < 2 ? -1 : 2)));
+      gl.useProgram(this.shade.program);
+      gl.uniform1f(this.shade.px, dpr);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, this.soft.texture);
     }
     gl.enable(gl.SCISSOR_TEST);
     gl.scissor(...lies);
     if (ground) {
-      gl.viewport(0, 0, width, height); // the feet lie in their texture where the part lies in the window
-      gl.useProgram(this.shade.program);
-      gl.uniform1f(this.shade.px, dpr);
+      gl.viewport(0, 0, width, height);
+      gl.useProgram(this.lays.program);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     gl.viewport(...lies);
