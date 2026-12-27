@@ -131,9 +131,9 @@ try {
   await tab.mouse('mouseMoved', 500, 300);
   const looks = await on(tab, () => {
     const line = (el) => getComputedStyle(el).boxShadow;
-    return [...document.querySelectorAll('#agent .ask button')].map((b) => `${b.getAttribute('aria-pressed')} ${line(b)}`);
+    return [document.querySelector('#agent .ask .switch'), ...document.querySelectorAll('#agent .ask button')].map(line);
   });
-  check(looks.length === 3 && looks.every((l) => l.startsWith('true none') || /^false rgb\(\d+, \d+, \d+\) 0px 0px 0px 1px inset$/.test(l)), `frames: what is not chosen has a thin line: ${looks}`);
+  check(looks.length === 4 && /^rgb\(\d+, \d+, \d+\) 0px 0px 0px 1px inset$/.test(looks[0]) && looks.slice(1).every((l) => l === 'none'), `frames: one thin line goes round the whole switch: ${looks}`);
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(process.env.SHOT, Buffer.from(await tab.shot(), 'base64'));
 
   // On a phone one is there at a time, and its key brings the other.

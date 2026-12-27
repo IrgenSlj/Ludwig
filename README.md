@@ -54,6 +54,7 @@ cargo test --workspace --locked                                     # Rust only,
 tools/pad.sh && node tools/site.mjs && python3 -m http.server -d target/site   # Ludwig 2D and the pad
 cargo run -p ludwig-cli -- draft open BOOK.mies                     # a saved book in a window, an agent beside the hand
 tools/mac-app.sh                                                    # Ludwig.app in ~/Applications: a double click on a .mies file does the same
+tools/mac-app.sh --trial                                            # "Ludwig Trial.app" beside it, for a branch: it keeps nothing where Ludwig does
 ```
 
 The gates every change passes are in [AGENTS.md](AGENTS.md); OCCT, the MCP server, icons and focused replays in

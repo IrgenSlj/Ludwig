@@ -52,7 +52,7 @@ try {
   await on(tab, call, 'line', { refs: [[0, 1000], [3000, 1000]] });
   await on(tab, send, { do: 'pick', tool: 'select' });
   await on(tab, send, { do: 'run', id: 'zoom_fit' });
-  check(await on(tab, () => document.getElementById('props-key').disabled), 'props: its key is grey while nothing is chosen');
+  await until(tab, () => document.getElementById('props-key').disabled, (is) => is, 'props: its key is grey while nothing is chosen');
 
   const at = await on(tab, () => {
     const { a, b, c, d, e, f } = new DOMMatrix(window.pad.pad.view());

@@ -14,10 +14,11 @@ import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
+import { own } from './own.js';
 import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
-const STORE = 'ludwig.window/1';
+const STORE = own('ludwig.window/1');
 /** A window narrower than this, px, shows the part worked on alone. */
 const NARROW = 700;
 const PERSPECTIVE = 4;

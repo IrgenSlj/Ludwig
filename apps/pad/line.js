@@ -6,9 +6,10 @@ import { esc, h, tapped } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { keyIcon } from './icons.js';
 import { key } from './keys.js';
+import { own } from './own.js';
 
 /** Where what was typed is kept for the next visit, how much of it, and how many lines can be read back. */
-const [TYPED, MOST, LINES] = ['ludwig.line/1', 200, 1000];
+const [TYPED, MOST, LINES] = [own('ludwig.line/1'), 200, 1000];
 
 const TITLE = 'Command line: type a command, then Enter or space';
 /** What the window says before anything was typed. */
