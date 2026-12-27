@@ -43,6 +43,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::LeaveOut { sheet, id, without } => w.leave_out(&sheet, &id, without),
         Edit::ShowWithin { sheet, id, within } => w.show_within(&sheet, &id, within),
         Edit::TitleView { sheet, id, titled } => w.title_view(&sheet, &id, titled),
+        Edit::TurnOver { sheet, id, place } => w.turn_over(&sheet, &id, place),
         Edit::Resize { sheet, id, scale, mirrored, place } => w.resize(&sheet, &id, scale, mirrored, place),
         Edit::FitView { sheet, id, fit } => w.fit_view(&sheet, &id, fit),
 

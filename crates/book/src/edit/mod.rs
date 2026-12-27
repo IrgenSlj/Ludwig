@@ -340,6 +340,12 @@ pub enum Edit {
         id: ItemId,
         titled: bool,
     },
+    /// Turn what a hand drew over, as a mirror does, and lay it at `place` ([`Body::turned_over`]).
+    TurnOver {
+        sheet: SheetId,
+        id: ItemId,
+        place: Place,
+    },
     /// How large a placed view or a copy shows its figure, whether a copy is mirrored, and where it lies then.
     Resize {
         sheet: SheetId,

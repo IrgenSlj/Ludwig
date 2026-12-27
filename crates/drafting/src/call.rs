@@ -207,7 +207,9 @@ pub(crate) fn why(fault: Fault) -> String {
                 Refusal::OffCircle => "falls off its circle",
             }
         ),
-        Fault::Mirrored(i) => format!("item {i} is not a drafted path, and a mirror carries only those"),
+        Fault::Mirrored(i) => {
+            format!("item {i} has a side to be read from: a mirror carries lines, strokes and copies of a block")
+        }
     }
 }
 

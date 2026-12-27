@@ -660,6 +660,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         | Edit::ShowWithin { sheet, .. }
         | Edit::TitleView { sheet, .. }
         | Edit::Resize { sheet, .. }
+        | Edit::TurnOver { sheet, .. }
         | Edit::LegendSheet { sheet, .. }
         | Edit::ListParts { sheet, .. }
         | Edit::SetFamily { sheet, .. }

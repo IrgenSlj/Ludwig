@@ -32,7 +32,7 @@ try {
   await plain.open(url());
   await ready(plain);
   await on(plain, sheet, 'Mine');
-  await until(plain, keeps, (k) => k.includes('ludwig.books'), 'apart: the page keeps its drawing');
+  await until(plain, keeps, (k) => k.includes('ludwig.books') && k.some((name) => name.startsWith('ludwig.prefs/')), 'apart: the page keeps its drawing and how it is set');
   const before = await on(plain, keeps);
 
   const trial = await browser.tab();

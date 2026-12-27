@@ -217,6 +217,13 @@ impl Writer<'_> {
         Ok(self.item(sheet, item, |i| i.body = body))
     }
 
+    pub fn turn_over(&mut self, sheet: &SheetId, id: &ItemId, place: Place) -> Changed {
+        check_place(&place)?;
+        let item = self.live_item(sheet, id)?;
+        let body = item.body.turned_over().ok_or(EditError::Invalid("only what a hand drew is turned over"))?;
+        Ok(self.item(sheet, item, |i| (i.body, i.place) = (body, place)))
+    }
+
     pub fn resize(&mut self, sheet: &SheetId, id: &ItemId, scale: f64, mirrored: bool, place: Place) -> Changed {
         check_place(&place)?;
         let item = self.live_item(sheet, id)?;

@@ -3,8 +3,8 @@
 //! A drafted path's coordinates are rewritten through the motion, its place folded in first, so the file holds the
 //! exact result and the place goes back to identity: a move adds the same vector to every point, so the path's ends
 //! stay shared and level or plumb segments stay so. Any other item (a stroke, a note) moves by its place, as the
-//! pad's own drag moves it. A mirror, which no place makes, carries drafted paths, copies of a block, which it turns over, and
-//! construction lines, which it only turns.
+//! pad's own drag moves it. A mirror, which no place makes, carries drafted paths, copies of a block and what a hand drew, both of
+//! which it turns over, and construction lines, which it only turns.
 
 use crate::refs::Fault;
 use ludwig_book::edit::Edit;
@@ -12,6 +12,7 @@ use ludwig_book::group;
 use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Book, Construction, Item, ItemId, Place, Sheet, View};
 use ludwig_book::placed;
+use ludwig_book::turned;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_plane::place::Motion;
@@ -55,6 +56,7 @@ pub fn carry(
                 Body::View(View { scale, mirrored, .. }) if placed.body != item.body => {
                     Edit::Resize { sheet: on.clone(), id, scale, mirrored, place: placed.place }
                 }
+                _ if placed.body != item.body => Edit::TurnOver { sheet: on.clone(), id, place: placed.place },
                 _ => Edit::Place { sheet: on.clone(), id, place: placed.place },
             });
         }
@@ -80,6 +82,9 @@ pub(crate) fn carried_item(item: &Item, motion: &Motion, index: usize, tol: Tol)
         let path = carried(&p.path, &item.place, motion, tol).map_err(|why| Fault::Carried(index, why))?;
         placed.body = Body::Path(model::Path::new(path, p.scale));
         placed.place = Place::IDENTITY;
+    } else if motion.mirrors() {
+        placed.body = item.body.turned_over().ok_or(Fault::Mirrored(index))?;
+        placed.place = turned::placed_over(|p| motion.point(item.place.apply(p)));
     } else {
         let (a, b, t) = motion.as_similar().ok_or(Fault::Mirrored(index))?;
         placed.place = Place { a, b, t }.after(&item.place);

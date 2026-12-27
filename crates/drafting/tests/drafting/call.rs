@@ -554,12 +554,30 @@ fn mirror_reverses_arc_winding_and_refuses_a_mixed_batch_atomically() {
     let span = reflected.spans().next().unwrap();
     assert!(matches!(span, ludwig_plane::path::Span::Arc { ccw: false, .. }));
 
+    // A pencil's stroke goes along, there and back.
     r.cmd(r#"{"do":"pick","tool":"free"}"#);
     r.drag(r.at(-250.0, -180.0), r.at(-220.0, -120.0));
     let ink = r.drawn().pop().unwrap();
-    assert!(matches!(ink.body, Body::Stroke(_)));
+    let ends = |item: &Item| {
+        let Body::Stroke(s) = &item.body else { panic!("a stroke") };
+        [&s.samples[0], &s.samples[s.samples.len() - 1]].map(|s| item.place.apply(s.at))
+    };
+    let both = request.replace(r#""arc""#, &format!(r#""arc","{}""#, ink.meta.id));
+    call(&mut r, "mirror", &both, Vec::new());
+    let there = r.sheet().item(&ItemId(ink.meta.id.clone())).unwrap().clone();
+    for (was, now) in ends(&ink).into_iter().zip(ends(&there)) {
+        assert!(now.distance(Point2::new(was.x, -was.y)) < 1e-9, "{was:?} {now:?}");
+    }
+    call(&mut r, "mirror", &both, Vec::new());
+    let back = r.sheet().item(&ItemId(ink.meta.id.clone())).unwrap();
+    assert!((back.body == ink.body) && ends(back)[1].distance(ends(&ink)[1]) < 1e-9);
+
+    // What is read has a side: with it, nothing is mirrored.
+    call(&mut r, "text", r#"{"start":[-250,-180],"text":"Hall","height":10}"#, Vec::new());
+    let note = r.drawn().pop().unwrap();
+    assert!(matches!(note.body, Body::Note(_)));
     let book = r.pad.book().clone();
-    let mixed = request.replace(r#""arc""#, &format!(r#""arc","{}""#, ink.meta.id));
+    let mixed = request.replace(r#""arc""#, &format!(r#""arc","{}""#, note.meta.id));
     assert!(matches!(
         r.pad.call("mirror", &args(&mixed), Vec::new()),
         Err(PadError::Call(why)) if why.contains("item 1")

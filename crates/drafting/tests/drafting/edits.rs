@@ -50,6 +50,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("Add", Run("line"), "line"),
     ("Delete", Run("delete"), "delete"),
     ("Place", Run("move"), "move"),
+    ("TurnOver", Run("mirror"), "mirror"),
     ("Reshape", Run("stretch"), "stretch"),
     ("RebuildPath", Run("trim"), "trim"),
     ("Restyle", Run("match"), "restyle"),
