@@ -16,6 +16,7 @@ const name = TRIAL ? 'Ludwig Trial' : 'Ludwig';
 const build =
   process.argv.slice(2).find((a) => !a.startsWith('--')) || execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
 const v = `?v=${build}`;
+const TEXT = new TextDecoder('utf-8', { fatal: true });
 
 /**
  * Copies an app's page, scripts and module, each reference to a sibling file stamped with the build.
@@ -25,11 +26,11 @@ function app(from, to, files) {
   const named = new Set();
   for (const f of readdirSync(`${root}${from}`).filter(files)) {
     const src = `${root}${from}/${f}`;
-    if (/\.(wasm|mies)$/.test(f)) {
+    if (!/\.(js|css|html|json)$/.test(f)) {
       cpSync(src, `${out}/${to}/${f}`);
       continue;
     }
-    let text = readFileSync(src, 'utf8');
+    let text = TEXT.decode(readFileSync(src)); // throws at what is no text: a picture went through here and came out broken (2026-12-27)
     text = text.replace(/(['"])(\.\/[\w-]+\.(?:js|wasm|json|mies))\1/g, (_, quote, file) => {
       named.add(file.slice(2));
       return `${quote}${file}${v}${quote}`;
