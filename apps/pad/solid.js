@@ -206,7 +206,7 @@ export class Solids {
     }
     if (this.broke) return null; // `fresh` asks again
     const [book, points] = new TextDecoder().decode(question).split('\n'); // the places a call asks for stand on a second line
-    if (!points && !JSON.parse(book).sheets.some(({ head }) => head.shows && !head.meta.deleted)) return null;
+    if (!JSON.parse(points ?? '[]').length && !JSON.parse(book).sheets.some(({ head }) => head.shows && !head.meta.deleted)) return null;
     this.load().then(this.came, (e) => this.say(`The sections are not cut: ${e.message}`));
     return null;
   };
