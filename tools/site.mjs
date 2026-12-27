@@ -8,6 +8,7 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { scripts } from './scripts.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const out = `${root}target/site`;
@@ -66,7 +67,11 @@ const program = {
   launch_handler: { client_mode: 'focus-existing' },
 };
 writeFileSync(`${out}/ludwig.webmanifest`, JSON.stringify(program));
-let entry = page.replace(mark[0], `${mark[0]}\n<link rel="manifest" href="./ludwig.webmanifest${v}">`);
+// What the page needs is named at its head: a browser finds the scripts only as it reads those that import them, five deep, and the
+// module after all of them. Named here they come at once.
+const first = scripts((f) => readFileSync(`${root}apps/pad/${f}`, 'utf8'), 'app.js').map((f) => `<link rel="modulepreload" href="${f}${v}">`);
+first.push(`<link rel="preload" as="fetch" crossorigin href="drafting.wasm${v}">`);
+let entry = page.replace(mark[0], `${mark[0]}\n<link rel="manifest" href="./ludwig.webmanifest${v}">`).replace('</head>', `${first.join('\n')}\n</head>`);
 if (TRIAL) {
   // `apps/pad/own.js` reads the first; search engines the last.
   entry = entry.replace('<html', '<html data-apart="trial"').replace('<title>Ludwig</title>', `<title>${name}</title>\n<meta name="robots" content="noindex">`);
