@@ -569,7 +569,7 @@ impl Bridge {
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
         self.pad.follow_with(edit::follower(move |book, points| {
             let mut text = book.of_parts().to_json();
-            if LUDWIG && !points.is_empty() {
+            if LUDWIG && let Some(points) = points {
                 text.push('\n');
                 text.push_str(&json::to_string(points));
             }

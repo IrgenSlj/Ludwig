@@ -27,17 +27,18 @@ pub fn follower(kernel: Box<dyn KernelAdapter>) -> Follower {
 }
 
 impl Solids {
-    /// What this engine says of `book` as of the last [`Solids::follow`]: its views, the parts with no solid,
-    /// and what holds each of `points`.
-    pub fn built(&mut self, book: &Book, points: &[[f64; 3]]) -> Built {
+    /// What this engine says of `book` as of the last [`Solids::follow`]: its solids, the parts with none, and what holds each of
+    /// `points`; or, without points, its views, which take the longest by far.
+    pub fn built(&mut self, book: &Book, points: Option<&[[f64; 3]]>) -> Built {
         let left = |(part, made): &(_, Result<_, Refusal>)| {
             Some(Left { part: Clone::clone(part), why: made.as_ref().err()?.detail.clone() })
         };
         let left = self.parts().iter().filter_map(left).collect();
         let solid = |(part, made): &(_, Result<Placed, _>)| made.as_ref().ok().map(|placed| bulk(part, placed));
         let solids = self.parts().iter().filter_map(solid).collect();
-        let held = points.iter().map(|p| self.held(*p)).collect();
-        Built { left, solids, cuts: self.cuts(book), held }
+        let held = points.unwrap_or_default().iter().map(|p| self.held(*p)).collect();
+        let cuts = if points.is_none() { self.cuts(book) } else { Vec::new() };
+        Built { left, solids, cuts, held }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].

@@ -181,13 +181,16 @@ impl Host {
         if self.cut.0 != text {
             // A book is one line; the points that are asked for are the next.
             let (book, points) = match text.iter().position(|b| *b == b'\n') {
-                Some(at) => (&text[..at], &text[at + 1..]),
-                None => (text, &b"[]"[..]),
+                Some(at) => (&text[..at], Some(&text[at + 1..])),
+                None => (text, None),
             };
-            let points = std::str::from_utf8(points).map_err(|e| e.to_string())?;
-            let points: Vec<[f64; 3]> = json::from_str(points).map_err(|e| e.to_string())?;
+            let points = points.map(|p| {
+                let p = std::str::from_utf8(p).map_err(|e| e.to_string())?;
+                json::from_str::<Vec<[f64; 3]>>(p).map_err(|e| e.to_string())
+            });
+            let points = points.transpose()?;
             self.read(book)?;
-            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book, &points)));
+            self.cut = (text.to_vec(), json::to_string(&self.solids.built(&self.book, points.as_deref())));
         }
         Ok(&self.cut.1)
     }

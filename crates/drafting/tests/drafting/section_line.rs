@@ -225,6 +225,23 @@ fn a_change_and_what_is_cut_anew_are_one_step_and_one_revision() {
     assert_eq!(bar(&r), Some(800.0));
 }
 
+/// The views of a large model take far longer than its solids (X24), and a proposal shows only the solids.
+#[test]
+fn a_proposal_asks_for_no_views_and_its_yes_asks_once() {
+    let mut r = rig();
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let host = asked.clone();
+    r.pad.follow_with(follower(move |book, points| {
+        host.borrow_mut().push(points.is_none());
+        Some(cut(book))
+    }));
+    call(&mut r, r#"{"from":[0,700],"to":[1200,700]}"#).unwrap();
+    asked.borrow_mut().clear();
+    widen(&mut r, 1100.0);
+    assert_eq!(*asked.borrow(), [false, true]);
+    assert_eq!(bar(&r), Some(1100.0));
+}
+
 #[test]
 fn an_elevation_is_the_same_three_picks_and_its_switch_brings_the_layer_of_hidden_lines_once() {
     let mut r = rig();
