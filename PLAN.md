@@ -71,17 +71,20 @@ and a **type** is never asked for: what has none stands, prints and is listed li
 
 | ON10 | The pad of its own goes: the switch `LUDWIG` (204 times in 39 files), `pad.wasm`, and the page's old frame; the public page starts empty but for the Steel house. Room in the page's module, which has about 3,000 bytes left of 933,888 (gzip) | No switch is left and nothing in Ludwig changed: its page check as before. The module has room for the cameras, by smaller code or a limit the owner agrees to |
 
-| ON11 | A sketch is a small project of its own (V284). **Built**: its background, a layer that hides and locks with it. Open: layers of its own in its row, and files, pictures and links attached to it | A sketch is hidden, locked, copied and deleted with all that belongs to it, and shows it in one place |
+| ON11 | A sketch is a small project of its own (V284). **Built**: its background, a layer that hides and locks with it. It shows only with its sketch in hand. Open: layers of its own in its row, files, pictures and links attached to it, and that the background is renamed and deleted with its sketch | A sketch is hidden, locked, copied and deleted with all that belongs to it, and shows it in one place |
 
-From the first test (V280 to V285), each a small step after ON10:
+From the first test (V280 to V285), in this order. What takes minutes is mended while the owner tests and goes on the trial at once; these take longer:
 
-- **On round an instrument.** A line drawn along an edge goes on along the next one past a corner. It turns once the pointer has gone about 10 px along the new edge (14 px for a
-  finger) and is nearer to it. A stroke then remembers each edge from its sample on (`crates/book/src/outline.rs`), as strokes ended at each corner would thin there. Never through a lens. Done when a line round a set square has three sharp corners and one undo.
-- **Own line types.** A **+** in the line type key opens a small window with a strip of a few lengths: a tap makes a piece line, gap or dot, a drag its length, a slider how strong it is. Lengths go with the line's width, as `Dash::Own` has them; how strong each piece is, is new in the file. Done when one made on a phone in ten taps shows the same in a DXF.
-- **No colour** for the ground of a hatch, so that what lies under it shows. A line without a colour is no line.
-- **The scale as a key** at the foot, as the grid's, with the unit, the steps and where it stands in Properties, and on a page as a placed bar.
+1. **On round an instrument**, first and before ON10, as only a hand can judge it and the owner has it in hand now. A line drawn along an edge goes on along the next one past a corner. It
+   turns once the pointer has gone about 10 px along the new edge (14 px for a finger) and is nearer to it. A stroke then remembers each edge from its sample on (`crates/book/src/outline.rs`), as
+   strokes ended at each corner would thin there. Never through a lens. Done when a line round a set square has three sharp corners and one undo.
+2. **No colour** for the ground of a hatch, so that what lies under it shows; after ON10. A line without a colour is no line. Done when a hatch without a ground shows the same on the page, in a DXF and for the laser.
+3. **Own line types**, after ON10. A **+** in the line type key opens a small window with a strip of a few lengths: a tap makes a piece line, gap or dot, a drag its length, a slider how strong it
+   is. Lengths go with the line's width, as `Dash::Own` has them; how strong each piece is, is new in the file. Done when one made on a phone in ten taps shows the same in a DXF.
+4. **The scale placed on a page** as a bar of its own. The key and its window are built.
+5. **The clean-up of the round**, before the merge: `exec` (`pad/command.rs`) grew past 100 lines and `read` (`pad/envelope.rs`) by 11; both go back to what they were on `main`.
 
-The owner tests after ON3, ON6 and ON8. The order since 2026-12-27 (sharpened, the owner agreed): ON10 first, as every later step would be written round the switch and has no room; the cameras
+The owner tests after ON3, ON6 and ON8. The order since 2026-12-27 (sharpened, the owner agreed): once it is merged, ON10 first, as every later step would be written round the switch and has no room; the cameras
 before ON4 and ON7 to ON9, as they hang on none of these and showing live to a client comes first; a frozen model waits for the smaller file, and a phase for the models.
 
 ### Cameras, lenses and rails (V266), between the two halves of One Ludwig
