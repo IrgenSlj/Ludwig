@@ -54,16 +54,17 @@ Group 2 needs nobody. Group 3 is for a test with the owner. Group 4 waits for wh
 | 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
 | 6 Local models (at night; no owner) | Three models ranked on the same jobs, five runs each, then OC11g a | Each has a saved result; a is measured against it |
 
-### Cameras, lenses and rails (V266), planned and not built before the owner's answers
+### Cameras, lenses and rails (V266), after the test with the owner
 
 A kept view is a camera already: a name, a place to stand and a look. So nothing new is stored beside it. A view just shows, and its camera stays out of
 sight; the camera's window turns it on: its frame, its lens, the other cameras and the rails as thin marks in 3D. Closed, all of it is gone.
+The owner's answers (2026-12-27): the cameras are in the view key's window; showing live to a client comes first, so CAM4 a before CAM5 b.
 
 | Step | Work | Done when |
 |---|---|---|
 | CAM2 | A kept view has a lens in mm or degrees, a format, and upright lines that stay upright (a shift of the picture). The usual values are not written, so older files stay as they are. By call: one row, `camera` | A 24 mm view shows what the formula says; picking and snapping hold; a shifted wall is upright to rounding |
-| CAM3 | The camera's window: all cameras by name, in groups, one tap to look through; its numbers as in Properties. Open, moving the view moves the camera; closed, it does not | Made, set, renamed, sorted and deleted by hand and by call; each is one undo |
-| CAM4 | Rails. A shot says which camera, along which drawn line, at what height, what it looks at (ahead, a point, a part), and how many seconds. Without a line: go to, orbit, come nearer, rise. It is walked by length, so its speed is even, and soft at both ends. Ludwig says where it goes through a wall or loses what it looks at | A walk along a curve through the steel house, by hand and in one call; the line changed, the walk follows |
+| CAM3 | The cameras in the view key's window: one tap looks through, a small key beside the name opens the camera's numbers. Open, the view and the camera move together; what was moved is kept by Save alone, and says so until then. Chosen again without Save, the camera is as it was last saved | Made, set, saved, renamed, sorted and deleted by hand and by call; a save is one undo, a move is none |
+| CAM4 | Rails. a: along a drawn line. b: through cameras a person placed. A shot says which camera, along which drawn line, at what height, what it looks at (ahead, a point, a part), and how many seconds. Without a line: go to, orbit, come nearer, rise. It is walked by length, so its speed is even, and soft at both ends. Ludwig says where it goes through a wall or loses what it looks at | A walk along a curve through the steel house, by hand and in one call; the line changed, the walk follows |
 | CAM5 | b: a shot as pictures or a film, by the browser's own recorder. a is in group 2 | The film has the length and the size asked for |
 | CAM6 | Aperture and focus: what is nearer and farther grows soft, in the picture only | f 0 is all sharp, as now |
 
