@@ -360,7 +360,7 @@ impl Solids {
         let (mut all, mut whose) = (Vec::new(), Vec::new());
         for (i, (id, _, places)) in parts.iter().enumerate() {
             let Some((Ok((shape, _)), _)) = self.made(id) else { continue };
-            for s in places {
+            for s in places.iter().filter(|s| !s.hidden) {
                 all.push(Shown { shape: *shape, at: s.at, clear: s.clear });
                 whose.push((i, s.id));
             }

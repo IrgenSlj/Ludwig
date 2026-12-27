@@ -356,3 +356,35 @@ fn a_switch_in_a_view_brings_and_takes_its_lines() {
         assert_eq!(kinds(&r), held, "beyond {beyond}, hidden {with}");
     }
 }
+
+#[test]
+fn what_lies_on_a_hidden_layer_is_neither_seen_nor_cut() {
+    let mut r = rig();
+    let layer = LayerId("w".into());
+    let def = LayerDef::new("Walls".into());
+    let shows = Shows { seen: Seen::Section, beyond: false, hidden: false };
+    r.edit(vec![
+        Edit::AddView {
+            id: sid("s"),
+            name: "s".into(),
+            frame: upright(&PLAN, p(0.0, 1100.0), p(6000.0, 1100.0)).unwrap(),
+            shows,
+        },
+        Edit::AddLayer { id: layer.clone(), def: def.clone() },
+        Edit::Lay {
+            sheet: sid("plan"),
+            id: iid("wall"),
+            layer: Some(layer.clone()),
+            own: ludwig_book::layer::Own::default(),
+        },
+    ]);
+    r.recut();
+    let of = |r: &Rig, sheet: &str, kind: &str| {
+        r.book.sheet(&sid(sheet)).unwrap().live().filter(|i| i.meta.id.starts_with(kind)).count()
+    };
+    let behind = of(&r, "a", "hidden/house");
+    r.edit(vec![Edit::SetLayer { id: layer, def: LayerDef { hidden: true, ..def } }]);
+    r.recut();
+    assert_eq!((of(&r, "a", "seen/wall"), of(&r, "s", "cut/wall")), (0, 0));
+    assert!(of(&r, "a", "hidden/house") < behind);
+}
