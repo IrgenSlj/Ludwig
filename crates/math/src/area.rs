@@ -259,6 +259,15 @@ pub fn loop_winding(vertices: &[Point2], spans: &[Span], p: Point2) -> i32 {
                 }
             }
             Span::Free { way } => {
+                // Beside its box the curve crosses the ray as its ends do, or not at all.
+                let hull = way.hull(a, b);
+                if p.y < hull.min.y || p.y > hull.max.y || p.x > hull.max.x {
+                    continue;
+                }
+                if p.x < hull.min.x {
+                    w += crossing(a, b, p, |_| f64::INFINITY);
+                    continue;
+                }
                 let curve = Free::through(a, way, b);
                 let mut from = (0.0, a);
                 for t in curve.turns(Vec2::new(0.0, 1.0)).skip(1) {

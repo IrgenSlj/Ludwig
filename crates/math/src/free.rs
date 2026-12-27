@@ -48,6 +48,18 @@ impl Way {
         (r - 1.0).abs() * r / Vec2::new(u.x / a, u.y / (a * ratio)).length()
     }
 
+    /// A box that a curve on it from `start` to `end` never leaves.
+    pub fn hull(self, start: Point2, end: Point2) -> Box2 {
+        match self {
+            Way::Ellipse { center, long, ratio, .. } => {
+                let short = long.perp() * ratio;
+                let half = Vec2::new(Vec2::new(long.x, short.x).length(), Vec2::new(long.y, short.y).length());
+                Box2 { min: center - half, max: center + half }.with(start).with(end)
+            }
+            Way::Cubic { a, b } => Box2 { min: start, max: start }.with(a).with(b).with(end),
+        }
+    }
+
     /// The same from the other end.
     pub fn reversed(self) -> Way {
         match self {
@@ -305,14 +317,7 @@ impl Free {
 
     /// A box the curve never leaves, at once: round the whole ellipse, or round a cubic's four points.
     pub fn hull(&self) -> Box2 {
-        match self.way {
-            Way::Ellipse { center, long, ratio, .. } => {
-                let short = long.perp() * ratio;
-                let half = Vec2::new(Vec2::new(long.x, short.x).length(), Vec2::new(long.y, short.y).length());
-                Box2 { min: center - half, max: center + half }.with(self.start).with(self.end)
-            }
-            Way::Cubic { a, b } => Box2 { min: self.start, max: self.start }.with(a).with(b).with(self.end),
-        }
+        self.way.hull(self.start, self.end)
     }
 
     /// The parameters that part the curve where it turns back along `axis`, 0 and 1 among them: between two of them it
@@ -574,6 +579,11 @@ impl Near<'_> {
             }
         }
         out
+    }
+
+    /// Whether the curve may come within `most` of `p`.
+    pub fn reaches(&self, p: Point2, most: f64) -> bool {
+        self.parts.iter().any(|part| part.mid.distance(p) - part.reach <= most)
     }
 
     /// As [`Free::nearest`]. Only the parts that can come as near as the nearest middle are searched.

@@ -23,7 +23,7 @@ use crate::surface::{Flat, SLANT, across, covers, holds, rolled};
 use ludwig_math::area::{Span, loop_crossings};
 use ludwig_math::cubics::cubics_meet;
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
-use ludwig_math::free::{Free, Way};
+use ludwig_math::free::{Free, Near, Way};
 use ludwig_math::intersect::{Hits2, LineLine2, circle_circle_2d, line_circle_2d, line_line_2d};
 use ludwig_math::interval::Box3;
 use ludwig_math::num::{atan2, cos, normalize_angle, sin};
@@ -32,6 +32,7 @@ use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
+use std::cell::OnceCell;
 use std::f64::consts::{PI, TAU};
 use std::fmt;
 
@@ -157,7 +158,7 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
     let mut open: Option<(usize, f64, f64)> = None;
     for (piece, hidden) in pieces.iter().zip(covered) {
         let (s, lines) = (all[wanted[piece.of]], &mut lines[piece.of]);
-        let instead = |o: &usize| all[*o].stands_for(*o, wanted[piece.of], piece);
+        let instead = |o: &usize| within(&boxes[*o], piece.at) && all[*o].stands_for(*o, wanted[piece.of], piece);
         if piece.depth > NEAR || !hidden && s.buried || beside[piece.of].iter().any(instead) {
             open = None;
             continue;
@@ -404,6 +405,16 @@ fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>
         nth[*i] = Some(n);
     }
     let own: Vec<Box3> = wanted.iter().map(|i| boxes[*i]).collect();
+    // Each curve is made ready once, when it is first asked.
+    let nears: Vec<OnceCell<Near>> = all.iter().map(|_| OnceCell::new()).collect();
+    let on = |i: usize, p: Point2| match &all[i].bend {
+        Some(Bend::Oval(oval)) => {
+            let near = nears[i].get_or_init(|| oval.near());
+            let (t, at) = near.reaches(p, 2.0 * NEAR).then(|| near.nearest(p))?;
+            (at.distance(p) <= NEAR).then_some(t)
+        }
+        _ => all[i].on(p),
+    };
     each_close(&own, boxes, |n, other| {
         let one = wanted[n];
         // Two that are both wanted are found twice.
@@ -413,8 +424,9 @@ fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>
         let (i, j) = (one.min(other), one.max(other));
         let (a, b) = (all[i], all[j]);
         let mut met = false;
-        for p in crossings(a, b).into_iter().chain(a.ends).chain(b.ends) {
-            if let (Some(s), Some(t)) = (a.on(p), b.on(p)) {
+        let both = |p: &Point2| within(&boxes[i], *p) && within(&boxes[j], *p);
+        for p in crossings(a, b).into_iter().chain(a.ends).chain(b.ends).filter(both) {
+            if let (Some(s), Some(t)) = (on(i, p), on(j, p)) {
                 nth[i].into_iter().for_each(|n: usize| cuts[n].push(s));
                 nth[j].into_iter().for_each(|n: usize| cuts[n].push(t));
                 met = true;
@@ -434,6 +446,12 @@ fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>
         cuts.push(1.0);
     }
     (cuts, beside)
+}
+
+/// Whether a place of the view may lie on what has this box: outside it nothing does.
+fn within(b: &Box3, p: Point2) -> bool {
+    let hair = 2.0 * NEAR;
+    p.x >= b.min.x - hair && p.x <= b.max.x + hair && p.y >= b.min.y - hair && p.y <= b.max.y + hair
 }
 
 /// Where the lines, circles or ellipses two strands run on meet, and with an ellipse a few places more.
@@ -756,8 +774,10 @@ fn covered(placed: &[(&Body, &Placed)], all: &[&Strand], wanted: &[usize], piece
         let w = all[wanted[p.of]].aside(0.5 * (p.from + p.to)) * BESIDE;
         [p.at + w, p.at - w]
     };
-    let cuts: Vec<&Vec<Flat>> = placed.iter().map(|(_, p)| &p.cut).filter(|c| !c.is_empty()).collect();
-    let cut = |q: Point2| cuts.iter().any(|c| holds(c, q));
+    let whole = |p: &Placed| p.boxes.iter().copied().reduce(Box3::union);
+    let cuts: Vec<(Box3, &Vec<Flat>)> =
+        placed.iter().filter(|(_, p)| !p.cut.is_empty()).filter_map(|(_, p)| Some((whole(p)?, &p.cut))).collect();
+    let cut = |q: Point2| cuts.iter().any(|(b, c)| within(b, q) && holds(c, q));
     let mut found: Vec<[bool; 2]> = pieces.iter().map(|p| sides(p).map(cut)).collect();
     each_close(&rays, &boxes, |i, k| {
         if found[i] == [true; 2] {

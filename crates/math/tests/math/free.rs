@@ -185,6 +185,15 @@ proptest! {
     }
 
     #[test]
+    fn a_curve_that_comes_near_a_point_reaches_it(c in any_free(), q in any_point(), t in 0.0..1.0f64, off in 0.0..0.01f64) {
+        let near = c.near();
+        for q in [q, c.at(t) + Vec2::new(off, -off)] {
+            let away = near.nearest(q).1.distance(q);
+            prop_assert!(near.reaches(q, away + 1e-9), "{away}");
+        }
+    }
+
+    #[test]
     fn a_point_of_the_curve_is_found_on_it(c in any_free(), t in 0.0..1.0f64) {
         prop_assert!(c.nearest(c.at(t)).1.distance(c.at(t)) < 1e-9);
     }
