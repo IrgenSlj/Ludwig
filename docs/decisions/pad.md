@@ -385,7 +385,8 @@ drew like a primary one before; no requested gesture used it). On a short window
   ends, unless the sketch has a background already. The picture lies on the sketch itself, under its marks, on a locked layer of its own
   (in the system "Behind"); taken again, it takes the place of the one before. The list shows it as a row under the sketch with its own eye
   and lock; hidden or locked, the sketch takes it along. It is never one of the drawings: there it stayed when its sketch was hidden, which
-  the owner met in the first test.
+  the owner met in the first test. It shows while its sketch is in hand and not otherwise (`Scene::sync`): over a drawing, or over another
+  sketch, it would hide what one works on. The marks of the sketch still show there.
 - **Rejected:** a picture laid into the sketch by itself; drawing on the canvas of 3D, where no pen,
   layer or file reaches.
 - **Would reverse:** sketches that should turn with the model, which are drawings on a plane in it.

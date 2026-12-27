@@ -11,15 +11,12 @@ use ludwig_book::frame::Frame;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::layer::{Layer, LayerDef, LayerId};
 use ludwig_book::model::{Anchor, Body, Book, Image, Item, ItemId, Pen, Place, Rect, Sheet, SheetId, SheetKind};
-use ludwig_book::placed::{eye_anchor, eye_under, is_block, listed};
+use ludwig_book::placed::{BEHIND, behind, eye_anchor, eye_under, is_block, listed};
 use ludwig_book::view::Viewport;
 use ludwig_ops::modes::{self, Mode};
 
 /// What a new sketch leaves of the window at each edge, of the shorter side.
 const MARGIN: f64 = 0.05;
-
-/// The system of the layers that hold what is kept behind sketches, one for each.
-const BEHIND: &str = "Behind";
 
 /// The view of the model under a sketch, for the page to paint: where it is looked from, and how far the picture goes from its
 /// middle, across and up, in the sheet's units.
@@ -71,11 +68,9 @@ impl ToJson for Behind {
     }
 }
 
-/// The pictures on `sheet` that were kept behind it, each with its layer; before 2026-12-27 all sketches had one between them.
+/// The pictures on `sheet` that were kept behind it, each with its layer.
 fn kept<'a>(book: &'a Book, sheet: &'a Sheet) -> impl Iterator<Item = (&'a Item, &'a Layer)> {
-    let on = |i: &'a Item| Some((i, book.layer_of(i).filter(|_| matches!(i.body, Body::Image(_)))?));
-    let behind = |(_, l): &(_, &Layer)| l.def.system.as_deref() == Some(BEHIND) || l.def.name == BEHIND;
-    sheet.live().filter_map(on).filter(behind)
+    sheet.live().filter_map(|i| Some((i, behind(book, i)?)))
 }
 
 /// A sketch that no one asked for by name: it was laid for the mark that began, or over a view of the model.

@@ -344,6 +344,23 @@ fn each_sketch_has_a_background_of_its_own() {
     assert_eq!((stack(&r).as_str(), told(&r).len()), ("Plan 0*, Sketch 1 1", 0));
 }
 
+/// V284: it is the ground of its sketch: over a drawing, or over another sketch, it would hide what is in hand.
+#[test]
+fn a_background_shows_with_its_sketch_in_hand_alone() {
+    let mut r = ludwig();
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    let on = r.pad.active_sheet().clone();
+    let picture = keep(&r, &on, 'a');
+    let painted = |r: &mut Rig| r.pad.take_scene().orders.iter().map(|(_, all)| all.len()).collect::<Vec<_>>();
+    painted(&mut r);
+    r.pad.command(picture).unwrap();
+    assert_eq!(painted(&mut r), [2], "the picture and the line");
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!((stack(&r).as_str(), painted(&mut r)), ("Plan 0*, Sketch 1 2", vec![1]));
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, on.0));
+    assert_eq!(painted(&mut r), [2]);
+}
+
 /// V284: a picture of a screen is no drawing.
 #[test]
 fn a_shared_screen_kept_without_a_sketch_in_hand_lies_among_the_sketches() {

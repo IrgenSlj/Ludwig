@@ -248,8 +248,10 @@ impl Scene {
             // only for what it sends.
             let strip = if LUDWIG { beside::on_screen(book, sheet) } else { beside::items(book, sheet) };
             let print = book.print_on(&sid);
-            cache.fill(book, &sid, sheet.live().chain(&strip));
-            for item in sheet.live().chain(&strip) {
+            // The background of a sketch is there while that sketch is in hand: it would cover what lies under it (V284).
+            let live = || sheet.live().filter(|i| sid == *active || placed::behind(book, i).is_none()).chain(&strip);
+            cache.fill(book, &sid, live());
+            for item in live() {
                 let (version, nonce) = (item.meta.version, item.meta.nonce);
                 // Asked again only when the stroke or its paper changed.
                 let known = slot.items.get(&item.meta.id).map(|s| s.look);

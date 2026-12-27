@@ -18,7 +18,7 @@ use crate::frame::{AXIS_TOL, Frame};
 use crate::grid;
 use crate::hatch;
 use crate::hit::{Bounds, Shape, path_bounds, winding};
-use crate::layer::{LayerId, Layered, Own};
+use crate::layer::{Layer, LayerId, Layered, Own};
 
 use crate::model;
 use crate::model::{
@@ -64,6 +64,15 @@ pub(crate) fn outlines_anchor(sheet: &Sheet) -> Option<Anchor> {
 /// Whether a sheet is no drawing: it holds the outlines of solids, which are the model's.
 pub fn is_outlines(sheet: &Sheet) -> bool {
     matches!(&sheet.head.anchor, Anchor::View { view, .. } if view.starts_with(OUTLINES))
+}
+
+/// The system of the layers that hold what is kept behind sketches, one for each.
+pub const BEHIND: &str = "Behind";
+
+/// The layer of the background of a sketch, where `item` is its picture (V284); before 2026-12-27 all sketches had one between them.
+pub fn behind<'a>(book: &'a Book, item: &Item) -> Option<&'a Layer> {
+    let layer = book.layer_of(item).filter(|_| matches!(item.body, Body::Image(_)))?;
+    (layer.def.system.as_deref() == Some(BEHIND) || layer.def.name == BEHIND).then_some(layer)
 }
 
 /// What the view of a sheet is called that lies over the model as it is looked at (ON5 b), whoever looks from there.
