@@ -24,6 +24,7 @@ export class Frame {
     Object.assign(this.box.style, {
       left: `${left}px`, top: `${top}px`, width: `${this.size[0]}px`, height: `${this.size[1]}px`,
       borderStyle: this.picks && x < a ? 'dashed' : '',
+      visibility: this.drawn ? '' : 'hidden', // a first corner alone would be a dot
     });
   }
 

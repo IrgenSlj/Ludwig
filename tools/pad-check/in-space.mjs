@@ -147,9 +147,12 @@ try {
     return [[left + box[0] - 12, top + box[1] - 12], [left + box[2] + 12, top + box[3] + 12]];
   };
   const [head, foot] = await on(tab, round);
+  const seen = () => document.querySelector('#parts .eye .frame')?.checkVisibility({ visibilityProperty: true }) ?? null;
   await tab.click(...foot);
+  await until(tab, seen, (is) => is === false, 'in space: a click beside the posts begins a window, and leaves no dot');
   await tab.mouse('mouseMoved', ...head);
   await until(tab, framed, (f) => f === 'dashed', 'in space: a window to the left is dashed');
+  check(await on(tab, seen), 'in space: and in sight');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-window.png`, Buffer.from(await tab.shot(), 'base64'));
   await tab.click(...head);
   await until(tab, lit, (t) => t === '0,1,2,3', 'in space: it takes every post');
