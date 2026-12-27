@@ -1,5 +1,5 @@
 //! What the solids are dressed in where 3D shows them (V153, V164): paper as it was from the start, white, see-through, lines
-//! alone, or coloured by element, which goes by any fact of a part. A style says what the faces, the edges, those behind
+//! alone, or coloured by element, which goes by any fact of a part. On paper a part has its own colour, where it was given one. A style says what the faces, the edges, those behind
 //! and the shade on the ground are; the painter knows no style, only what is given here. What is of glass is seen through in
 //! each of them (FH4).
 
@@ -101,12 +101,14 @@ impl Dress {
     /// What each place of `part` is painted with, in their order; `key` is what [`Dress::key`] gave.
     pub fn tones(&self, book: &Book, part: &Part, key: &[(Said, Colour)]) -> Vec<Tone> {
         let solid = |colour| Tone { colour, cover: 1.0, hides: true };
+        let own = |place: &PartPlace| facts::colour(part, Some(place));
         let tone = |place: &PartPlace| match self.style {
             _ if part.hidden(book, place) => UNSEEN,
             Style::Clear => Tone { hides: !part.clear(place), ..SMOKE },
             Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(place) },
+            Style::Paper if part.clear(place) => Tone { colour: own(place).unwrap_or(GLASS.colour), ..GLASS },
             _ if part.clear(place) => GLASS,
-            Style::Paper => solid(PAPER),
+            Style::Paper => solid(own(place).unwrap_or(PAPER)),
             Style::White => solid(WHITE),
             Style::Element => {
                 let said = self.by.of(book, part, Some(place));
@@ -127,9 +129,12 @@ impl Dress {
         }
         for part in book.parts.iter().filter(|p| !p.meta.deleted) {
             let painted = part.def.places.iter().filter(|place| !part.clear(place));
-            for said in painted.filter_map(|place| self.by.of(book, part, Some(place))) {
+            for (place, said) in painted.filter_map(|p| Some((p, self.by.of(book, part, Some(p))?))) {
                 if !key.iter().any(|(of, _)| *of == said) {
-                    key.push((said, SOFT[key.len() % SOFT.len()]));
+                    // A layer has a colour already, where it was given one.
+                    let layer = part.on_layer(book, place).filter(|_| self.by == Fact::Layer);
+                    let own = layer.and_then(|l| l.def.colour);
+                    key.push((said, own.unwrap_or(SOFT[key.len() % SOFT.len()])));
                 }
             }
         }

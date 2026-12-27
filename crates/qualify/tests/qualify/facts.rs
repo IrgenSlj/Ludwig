@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 /// Who may name a field of the record: the record itself, the one reader, and the row that changes it.
 const KNOWS: [&str; 3] = ["book/src/about.rs", "book/src/facts.rs", "drafting/src/describe.rs"];
-const FIELDS: [&str; 6] = ["number", "role", "material", "layer", "level", "props"];
+const FIELDS: [&str; 7] = ["number", "role", "material", "layer", "level", "colour", "props"];
 
 pub(super) fn sources(folder: &Path, out: &mut Vec<PathBuf>) {
     for path in std::fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {

@@ -11,6 +11,7 @@ use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
 use crate::part::Definition;
+use crate::pen::Colour;
 use ludwig_material::catalogue::Material;
 
 /// One thing that can be known of a part.
@@ -88,6 +89,11 @@ pub(crate) fn material(part: &Part, place: Option<&PartPlace>) -> Option<Materia
 
 pub(crate) fn role(part: &Part, place: Option<&PartPlace>) -> Option<Role> {
     said(part, place, |a| a.role.as_ref()).copied()
+}
+
+/// The colour of its own.
+pub(crate) fn colour(part: &Part, place: Option<&PartPlace>) -> Option<Colour> {
+    said(part, place, |a| a.colour.as_ref()).copied()
 }
 
 /// The level that was said, else none.

@@ -6,6 +6,7 @@ use crate::facts::Fact;
 use crate::grid::Binds;
 use crate::json::{Named, Obj, Out, ToJson};
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
+use crate::pen::Colour;
 use ludwig_material::catalogue::Material;
 
 pub struct Row {
@@ -128,6 +129,8 @@ fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
             book.live_levels().map(|l| twice(&l.def.name)).collect(),
         ),
     ];
+    let hex = |c: Colour| c.to_string();
+    rows.push(typed("colour", "Colour", own.colour.map_or("medium".into(), hex), of_part(all.colour.map(hex))));
     if let Some(place) = one.or(part.def.places.first())
         && (book.live_grid().is_some() || book.live_levels().next().is_some())
     {

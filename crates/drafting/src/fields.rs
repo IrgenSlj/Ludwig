@@ -9,7 +9,7 @@ pub(crate) const LAYER: Field = (
     r#"{"type":["string","null"],"description":"The layer's name; one not there yet is made. null takes the items off their layers."}"#,
 );
 pub(crate) const COLOUR: Field =
-    ("colour", r##"{"type":"string","description":"As #rrggbb, or medium for the pen's own."}"##);
+    ("colour", r##"{"type":"string","description":"As #rrggbb, or medium for the pen's own, or a solid's view's."}"##);
 pub(crate) const WEIGHT: Field = (
     "weight",
     r#"{"type":"integer","minimum":1,"maximum":211,"description":"How wide its lines are on paper, in hundredths of a mm: 13, 18, 25, 35, 50, 70 and 100 are usual."}"#,

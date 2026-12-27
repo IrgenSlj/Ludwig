@@ -8,6 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::LayerDef;
 use ludwig_book::model::PlaceId;
+use ludwig_book::pen::Colour;
 use ludwig_material::catalogue::Material;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
@@ -34,6 +35,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::ROLE,
         fields::MATERIAL,
         fields::LAYER,
+        fields::COLOUR,
         (
             "on_level",
             r#"{"type":["string","null"],"description":"The name of the level the part stands on. Omit it where the height of its foot tells; null has that tell again."}"#,
@@ -78,7 +80,7 @@ fn set(props: &mut Props, change: Change) -> String {
 }
 
 /// `{"part": id}` with `"name"`, `"number"`, `"role"`, `"material"`, `"layer"`, `"on_level"`, `"loose"` and `"about": [{"name", "to"},
-/// ...]`, each left as it is when it is not given and taken away by null. With `"place"`, the number of one of its places,
+/// ...]`, and `"colour"`, each left as it is when it is not given and taken away by null. With `"place"`, the number of one of its places,
 /// it is said of that one alone, and null has it as its part again.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
@@ -93,6 +95,11 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || Ok((own(&f, "layer")?, own(&f, "on_level")?));
     let (layer, level) = read().map_err(|e: Error| e.to_string())?;
     let loose = given::<bool>(&f, "loose").map_err(|e| e.to_string())?;
+    let colour = match f.opt::<String>("colour").map_err(|e| e.to_string())? {
+        Some(text) if text == "medium" => Some(None),
+        Some(text) => Some(Some(Colour::parse(&text).ok_or("`colour` is written #rrggbb, or medium for none")?)),
+        None => None,
+    };
 
     let of = part(cx, &id)?;
     let mut def = of.def.clone();
@@ -157,6 +164,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         };
         said.push(format!("{who} {goes}"));
         about.loose = loose.filter(|loose| *loose || place.is_some());
+    }
+    if let Some(colour) = colour {
+        said.push(colour.map_or(format!("{who} has the colour of its view"), |c| format!("{who} is {c}")));
+        about.colour = colour;
     }
     for change in changes {
         said.push(format!("{who} {}", set(&mut about.props, change)));

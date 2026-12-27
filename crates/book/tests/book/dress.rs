@@ -8,6 +8,7 @@ use ludwig_book::facts::Fact;
 use ludwig_book::json;
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Book, PlaceId};
+use ludwig_book::pen::Colour;
 use ludwig_material::catalogue::Material;
 
 fn by(name: &str) -> Dress {
@@ -102,4 +103,55 @@ fn a_dress_is_kept_in_few_words() {
         assert_eq!(json::from_str::<Dress>(text).unwrap(), dress);
     }
     assert!(json::from_str::<Dress>(r#"{"style":"velvet"}"#).is_err());
+}
+
+/// "Front door black": on paper a part is of its own colour, and one place of another; a look that says something else by its colours,
+/// or says nothing by them, keeps its own.
+#[test]
+fn a_part_is_seen_in_its_own_colour_on_paper() {
+    let mut book = columns();
+    let plain = [Style::White, Style::Clear, Style::Lines].map(|style| Dress { style, ..Dress::default() });
+    let before = plain.clone().map(|dress| tones(&book, "columns", &dress));
+    let mut def = book.part(&pid("columns")).unwrap().def.clone();
+    def.about.colour = Some(Colour(0x1e_1e1e));
+    def.places.about(PlaceId(1)).unwrap().colour = Some(Colour(0xc0_2020));
+    def.places.about(PlaceId(2)).unwrap().material = Some(Material::Glass);
+    let glass = Dress { style: Style::White, ..Dress::default() };
+    commit(&mut book, &mut History::default(), vec![Edit::SetPart { id: pid("columns"), def }], st(3)).unwrap();
+    assert_eq!(Book::from_json(&book.to_json()).unwrap(), book, "it is kept");
+    let seen = tones(&book, "columns", &Dress::default());
+    let colours: Vec<u32> = seen.iter().map(|t| t.colour.0).collect();
+    assert_eq!(colours[..3], [0x1e_1e1e, 0xc0_2020, 0x1e_1e1e]);
+    assert!(seen[2].cover < 0.5 && !seen[2].hides, "a pane is tinted, and seen through all the same");
+    for (dress, was) in plain.iter().zip(before) {
+        assert_eq!(tones(&book, "columns", dress)[..2], was[..2], "{:?}", dress.style);
+    }
+    assert_eq!(
+        tones(&book, "door", &Dress::default())[0].colour,
+        tones(&columns(), "door", &Dress::default())[0].colour
+    );
+    assert!(tones(&book, "columns", &glass)[2].colour != Colour(0x1e_1e1e));
+}
+
+/// By layer an element has its layer's own colour, where the layer has one.
+#[test]
+fn by_layer_the_colours_are_those_of_the_layers() {
+    let mut book = columns();
+    let (red, none) = (LayerId("red".into()), LayerId("none".into()));
+    let mut def = book.part(&pid("columns")).unwrap().def.clone();
+    def.places.about(PlaceId(0)).unwrap().layer = Some(red.clone());
+    def.places.about(PlaceId(1)).unwrap().layer = Some(none.clone());
+    let own = LayerDef { colour: Some(Colour(0xc0_2020)), ..LayerDef::new("Red".into()) };
+    let edits = vec![
+        Edit::AddLayer { id: red, def: own },
+        Edit::AddLayer { id: none, def: LayerDef::new("None".into()) },
+        Edit::SetPart { id: pid("columns"), def },
+    ];
+    commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
+    let dress = by("layer");
+    let seen = tones(&book, "columns", &dress);
+    assert_eq!(seen[0].colour, Colour(0xc0_2020));
+    assert!(seen[1].colour != seen[0].colour);
+    let key = dress.key(&book);
+    assert!(key.iter().any(|(_, colour)| *colour == Colour(0xc0_2020)), "and the legend says so");
 }

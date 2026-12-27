@@ -296,7 +296,7 @@ pub static SPLIT: C = op("split", "Split", F::Solid, T::Make, "SP").words("divid
 pub static DESCRIBE: C = C::new("describe", "Describe", F::Solid, T::Change, L::Instant)
     .alias("DE")
     .needs(Needs::WRITE)
-    .words("property data wall material role tag fire rating bim name rename");
+    .words("property data wall material role tag fire rating bim name rename colour paint");
 
 pub static MOVE: C = on_selection("move", "Move", "M").keys(&[Key::canvas("m")]).words("shift displace drag");
 pub static COPY: C = on_selection("copy", "Copy", "C").keys(&[Key::canvas("c")]).words("duplicate repeat again clone");

@@ -172,3 +172,18 @@ fn a_level_is_named_moved_and_removed_by_its_name() {
     call(&mut r, "level", r#"{"name":"Upper","remove":true}"#);
     assert_eq!(levels(&r), []);
 }
+
+#[test]
+fn front_door_black_is_one_call() {
+    let mut r = rig();
+    let (id, before) = leaf(&r);
+    let args = r##"{"part":"ID","colour":"#1e1e1e"}"##.replace("ID", &id);
+    assert!(call(&mut r, "describe", &args).contains("Leaf is #1e1e1e"));
+    let text = r.pad.book().to_json();
+    assert!(text.contains(r##""colour":"#1e1e1e""##), "{text}");
+    let wrong = args.replace("#1e1e1e", "black");
+    assert!(propose(&mut r, "describe", &wrong).unwrap_err().contains("#rrggbb"));
+    let none = args.replace("#1e1e1e", "medium");
+    assert!(call(&mut r, "describe", &none).contains("Leaf has the colour of its view"));
+    assert_eq!(leaf(&r).1, before);
+}

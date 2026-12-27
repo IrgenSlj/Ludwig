@@ -17,7 +17,7 @@ const part = () => {
 /** What its rows say, without those that nobody has said anything in. */
 const panel = () => {
   const el = document.getElementById('properties');
-  return el?.checkVisibility() ? [...el.querySelectorAll('input')].map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*)$/.test(t)).join('|') : null;
+  return el?.checkVisibility() ? [...el.querySelectorAll('input')].map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*|As the view)$/.test(t)).join('|') : null;
 };
 /** Types in the field of that label, and leaves it by Enter. */
 const type = (label, text) => {
@@ -74,6 +74,28 @@ try {
   await until(tab, panel, (t) => t === 'North wall|Wall|EI 30', 'about: an emptied one is taken away');
   await on(tab, send, { do: 'undo' });
   await until(tab, panel, (t) => t === 'North wall|Wall|EI 30|0.18 W/m²K', 'about: one undo brings it back');
+
+  // Its own colour, by hand (LOOK1): 3D paints it, and the first of the list gives it back to the view.
+  const red = () => {
+    const { solids } = window.pad;
+    const { gl } = solids;
+    solids.draw();
+    const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+    const px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i + 3] === 255 && px[i] > 2 * px[i + 1] && px[i] > 60) n++;
+    return n / (w * h);
+  };
+  const own = () => JSON.parse(window.pad.pad.book()).parts[0].colour ?? null;
+  check((await on(tab, red)) < 0.001, 'about: as the view paints it, the wall is not red');
+  await on(tab, type, 'Colour', '#c02020');
+  await until(tab, own, (c) => c === '#c02020', 'about: the wall has a colour of its own');
+  await until(tab, red, (n) => n > 0.01, 'about: and 3D paints it so');
+  if (process.env.SHOT_RED) (await import('node:fs')).writeFileSync(process.env.SHOT_RED, Buffer.from(await tab.shot(), 'base64'));
+  await on(tab, pressed, 'Colour', 'As the view');
+  await until(tab, own, (c) => c === null, 'about: chosen from the list, it has none');
+  await until(tab, red, (n) => n < 0.001, 'about: and is as the view paints it');
 
   // Two posts of one record: one of them gets a number and a material of its own, and stands on the level under its foot.
   const row = (id, args) => window.pad.send({ do: 'row', id, sheet: window.pad.pad.chrome().sheet, args });

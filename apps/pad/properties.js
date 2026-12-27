@@ -12,6 +12,8 @@ import { actions, field, holds, keys, note, reason, typed } from './popup.js';
 const TITLE = 'Properties of what is chosen (PR)';
 const SEVERAL = 'Several';
 const OWN = 'Instrument’s own';
+/** What a row says where no colour is given: a line has its instrument's, a solid its part's or the view's. */
+const plain = (r) => (r.run !== 'describe' ? OWN : r.usual ? 'As its part' : 'As the view');
 const NUMBERS = ['level', 'height', 'run_past'];
 
 export class Properties {
@@ -136,7 +138,7 @@ export class Properties {
   reads(r) {
     if (r.several) return SEVERAL;
     if (r.field === 'weight') return `${thickness(r.said)} mm`;
-    if (r.field === 'colour') return this.state.palette.find((p) => p.colour === r.said)?.name ?? (r.said === 'medium' ? OWN : r.said);
+    if (r.field === 'colour') return this.state.palette.find((p) => p.colour === r.said)?.name ?? (r.said === 'medium' ? plain(r) : r.said);
     return r.choices?.find(([value]) => value === r.said)?.[1] || r.said || 'none';
   }
 
@@ -212,7 +214,7 @@ export class Properties {
     const { palette, own } = this.state;
     const tone = (text) => (text === OWN ? own : palette.find((p) => p.name === text)?.colour ?? text);
     const sign = (text) => (/^#[\da-f]{6}$/i.test(tone(text)) ? `<b class="tone" style="--c:${tone(text)}"></b>` : '');
-    return this.named(r, [['medium', OWN], ...palette.map((p) => [p.colour, p.name])], wrong, set, sign);
+    return this.named(r, [['medium', plain(r)], ...palette.map((p) => [p.colour, p.name])], wrong, set, sign);
   }
 
   /** One step, however many calls. A field holds what was typed, so it is painted again whatever the book then says. */

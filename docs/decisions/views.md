@@ -8,6 +8,10 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By
   element goes by any fact of a part: its kind, material, layer, level or a property. A place that says its own has its own colour, and
   the key under the model says which is which. The colours follow the order things are first said in, so a new part changes none of them.
+- **A solid has a colour of its own where it was given one (LOOK1, 2026-12-27),** a place before its part, and paper shows it: "front door
+  black". White, see-through and lines stay without colours. By element the colours say a fact, so there an own colour would lie; by layer
+  they are the layers' own, where a layer has one. A pane takes the tint and is seen through all the same. A page draws a solid by its lines
+  and hatches a cut by its material, so nothing on it changes: painted faces there come with VC3.
 - **It belongs to the view,** not to the project: four views may show four looks. The window's set-up keeps it, and a kept view has it
   as it has where it stands. Dressed otherwise a view is no longer the kept one, as when it is turned.
 - **Rust says what each place is painted with** and how the edges are (`book/src/dress.rs`); the page knows no look, only a colour, how

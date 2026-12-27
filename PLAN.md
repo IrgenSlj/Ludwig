@@ -40,12 +40,11 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 
 Before anything else in this file. Showing comes before shapes: the one real use so far stopped on showing, ten minutes for one orbit, and no shape was
 missing. A group is what one kind of check covers, so a step runs that check and not all of them; the full check runs once a group, before its push.
-Group 2 needs nobody. Group 3 is for a test with the owner. Group 4 waits for what they say there.
+Group 2, showing, is built (CAM1, CAM5 a, LOOK1). Group 3 is for a test with the owner. Group 4 waits for what they say there.
 
 | Group | Step | Done when |
 |---|---|---|
 | 1 Faults (engine; no owner) | X24 c: a counted limit past which a view shows its cut alone and says why. The stair of 21 round treads needs none: its four views take 7.9 s in the page's own module, 8 treads 1.2 s (2026-12-27); past that the time grows with the square of the treads | A stair of 60 round treads answers or says why not, and no fixture meets the limit |
-| 2 Showing (agent, page; no owner) | LOOK1. A solid in its own colour, or its layer's (with VC3) | "Front door black" by hand and by call, in 3D, on a page and in the picture |
 | 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
 | 4 Cameras (book, engine, then page) | CAM2 to CAM6, below | |
 | 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
@@ -157,7 +156,7 @@ given, so each says how far off it is.
 | FH7 | The long tests grew one by one, each with shapes of its own (V151) | Those that walk through many commands are rebuilt on the house's chapters. An old one goes only after a fault put in on purpose, which it finds, is found by the new one too. The small tests stay: they say what broke, where a house's test says only that the house did |
 | X13 | No drawing on a face of a solid: a face's name doesn't last through a change (L6), and `WORK_PLANE` has no binding | A picked face carries a figure, which stays on it when the solid changes; a name that is missing or stands for two blocks the write and says which |
 | X14 | Rows without a binding: grid, site, setback, envelope, floors, compare, option, and more (loft and sweep are OC15) | Each is built, planned here with its use, or taken out of the table. Level is built (G2): a named height, which a floor plan could be cut at; it is made by call alone, so its way by hand comes with the floors |
-| VC3 | A page's print look goes by layer and by kind of line, not by what a part says (left of G2) | A print look colours a cut or seen part by any fact of it, as 3D does by element, and a check can ask the same question |
+| VC3 | A page's print look goes by layer and by kind of line, not by what a part says (left of G2), and a part's own colour (LOOK1) shows in 3D and in its picture alone, as a page paints no faces | A print look colours a cut or seen part by any fact of it, or in its own colour, as 3D does by element, and a check can ask the same question |
 
 ### 3. The keys and the agent's panel
 

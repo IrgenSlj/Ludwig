@@ -7,6 +7,7 @@ use crate::layer::LayerId;
 use crate::level::LevelId;
 use crate::measure::{self, Measure, plain};
 use crate::model::Book;
+use crate::pen::Colour;
 use ludwig_material::catalogue::Material;
 
 /// What a part is in the building.
@@ -104,6 +105,8 @@ pub struct About {
     pub level: Option<LevelId>,
     /// Let loose: it stays where a line of the grid or a level that it stands on moves (V236).
     pub loose: Option<bool>,
+    /// What 3D paints it with where the view's look has no colours of its own (LOOK1).
+    pub colour: Option<Colour>,
     pub props: Props,
 }
 
@@ -139,6 +142,7 @@ impl About {
             .field_if(self.layer.is_some(), "layer", &self.layer.as_ref().map(|l| &l.0))
             .field_if(self.level.is_some(), "level", &self.level.as_ref().map(|l| &l.0))
             .field_if(self.loose.is_some(), "loose", &self.loose)
+            .field_if(self.colour.is_some(), "colour", &self.colour)
             .field_if(!self.props.0.is_empty(), "props", &self.props);
     }
 
@@ -155,6 +159,7 @@ impl About {
             layer: f.opt("layer")?.map(LayerId),
             level: f.opt("level")?.map(LevelId),
             loose: f.opt("loose")?,
+            colour: f.opt("colour")?,
             props: f.or("props", Props::default())?,
         })
     }

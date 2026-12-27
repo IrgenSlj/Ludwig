@@ -50,6 +50,7 @@ fn a_card_says_all_of_a_part_and_what_one_place_says_itself() {
         "Material: LW-CONCRETE ()",
         "Layer:  ()",
         "Level:  (Ground)",
+        "Colour: medium ()",
         "Goes along:  ()",
         "Fire rating: 30 min ()",
     ];
@@ -60,6 +61,7 @@ fn a_card_says_all_of_a_part_and_what_one_place_says_itself() {
         "Material:  (Concrete, unreinforced)",
         "Layer:  ()",
         "Level:  (Ground)",
+        "Colour: medium ()",
         "Goes along:  ()",
         "Fire rating:  (30 min)",
         "Bolted: yes ()",
