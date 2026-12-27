@@ -422,7 +422,9 @@ and all else out of what is there.
 - **Between two paths.** The profile's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs
   round one centre keep to the surfaces above, and their width stays. One that widens on a turn has the same top, but its edge is a line on
   it that we lack: with B5.
-- **Through outlines.** Straight from one outline to the next, corner to corner, or to a point. With sides parallel in pairs every face is flat, and
+- **To a like outline or a point** (built 2026-12-27, `crates/kernel/src/loft.rs`). Corner to corner, with sides parallel in pairs, so every face is
+  flat; a taper leans each side in or out by as much. An arc, a twisted side and a side used up before the top are refused by name.
+- **Through outlines.** Straight from one to the next. With sides parallel in pairs every face is flat, and
   two arcs round one axis give a cylinder or a cone; a twisted face is refused by name. The first corners are matched by the shortest way. A roof is the same from one outline: each side leans by its
   own slope, and the planes meet in hips and valleys.
 

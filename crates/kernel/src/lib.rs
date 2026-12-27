@@ -5,6 +5,7 @@
 //! - [`Body`]: the same after every check, and the only thing an operation or a measure takes.
 //! - [`Fault`]: why a draft is no body, naming the parts in the draft's own numbers.
 //! - [`sweep()`]: a flat region with holes drawn up to a body, with what made each face.
+//! - [`loft()`]: straight from it to another like it, or to a point; [`taper()`] leans each side by as much.
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
 //! - [`wind()`]: the same while it rises, as many times round as its turns clear each other.
 //! - [`along()`]: a flat region with holes carried along a flat path of lines and arcs, its corners mitred.
@@ -32,6 +33,7 @@ mod draft;
 mod eased;
 mod fault;
 mod gap;
+mod loft;
 mod measure;
 mod moved;
 mod near;
@@ -57,6 +59,7 @@ pub use draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Meridian, Rising, St
 pub use eased::{Ease, Eased, From as EasedFrom, Uneased};
 pub use fault::{Fault, Part};
 pub use gap::{Gap, Stand, gap, stand};
+pub use loft::{Top, Unlofted, loft, taper};
 pub use measure::Measures;
 pub use moved::Unmoved;
 pub use section::{CutArc, CutLoop, Section, Unclear};
