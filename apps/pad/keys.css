@@ -144,5 +144,5 @@ body.presenting #rail>.key.mark{pointer-events:auto}
 #column.rows .key:is(:hover,.hot,:focus-visible) + .key + .key + .key + .group{visibility:hidden}
 /* The two keys by a press held on an instrument's centre mark (ask.js): beside the finger, which chooses by sliding. */
 #ask{position:fixed;inset:0;z-index:4;pointer-events:none}
-.ask{position:absolute;translate:-50% -50%;width:76px;height:60px;display:grid;place-items:center;align-content:center;gap:3px;border-radius:14px;background:#FCFBF7;color:#1C1B19;font:11px system-ui,sans-serif;box-shadow:0 0 0 1px var(--key-line),0 6px 18px rgba(0,0,0,.18)}
-.ask.on{box-shadow:0 0 0 2.6px var(--key-line),0 6px 18px rgba(0,0,0,.18);background:#fff}
+.mark-key{position:absolute;translate:-50% -50%;width:76px;height:60px;display:grid;place-items:center;align-content:center;gap:3px;border-radius:14px;background:#FCFBF7;color:#1C1B19;font:11px system-ui,sans-serif;box-shadow:0 0 0 1px var(--key-line),0 6px 18px rgba(0,0,0,.18)}
+.mark-key.on{box-shadow:0 0 0 2.6px var(--key-line),0 6px 18px rgba(0,0,0,.18);background:#fff}

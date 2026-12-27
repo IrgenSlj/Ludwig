@@ -20,7 +20,7 @@ export class Ask {
     const { left, top } = this.zero();
     const { draw, centre, lit } = s.ask ?? {};
     const key = (id, at, sign, name) =>
-      at && h('div', { class: id === lit ? 'ask on' : 'ask', 'data-ask': id, style: `left:${left + at[0]}px;top:${top + at[1]}px` }, `${sign}<span>${name}</span>`);
+      at && h('div', { class: id === lit ? 'mark-key on' : 'mark-key', 'data-ask': id, style: `left:${left + at[0]}px;top:${top + at[1]}px` }, `${sign}<span>${name}</span>`);
     this.el.replaceChildren(...[
       key('draw', draw, icon(s.tool, 24) || icon('pen', 24), 'Draw'), key('centre', centre, MARK, 'Move centre'),
     ].filter(Boolean));

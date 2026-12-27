@@ -6,7 +6,7 @@ import { on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
-const keys = () => [...document.querySelectorAll('#ask .ask')].map((k) => {
+const keys = () => [...document.querySelectorAll('#ask .mark-key')].map((k) => {
   const r = k.getBoundingClientRect();
   return { id: k.dataset.ask, on: k.classList.contains('on'), at: [r.x + r.width / 2, r.y + r.height / 2], in: r.left >= 0 && r.right <= innerWidth && r.top >= 0 };
 });
