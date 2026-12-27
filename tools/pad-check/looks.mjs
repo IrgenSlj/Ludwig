@@ -81,6 +81,30 @@ try {
   check((await on(tab, facts)).startsWith('wall'), `looks: the key: ${await on(tab, facts)}`);
   const { hue } = await on(tab, painted);
   check(paper.hue < 0.001 && hue > 0.02, `looks: the wall has a colour: ${hue}`);
+  // The name of the one chosen covers no other name, whichever it is.
+  const covers = () => {
+    const out = [];
+    for (const row of document.querySelectorAll('#views .over .keys')) {
+      const all = [...row.querySelectorAll('.pictured')];
+      const was = all.map((b) => b.ariaPressed);
+      const words = (b) => {
+        const text = document.createRange();
+        text.selectNodeContents(b.querySelector('.of'));
+        return text.getBoundingClientRect();
+      };
+      for (const [i, one] of all.entries()) {
+        all.forEach((b) => (b.ariaPressed = String(b === one)));
+        const name = one.querySelector('.of');
+        const [pill, own] = [name.getBoundingClientRect(), words(one)];
+        if (own.left < pill.left || own.right > pill.right) out.push(`${name.textContent} is wider than its ground`);
+        for (const b of [all[i - 1], all[i + 1]]) if (b && words(b).right > pill.left && words(b).left < pill.right) out.push(`${name.textContent} covers ${b.textContent}`);
+      }
+      all.forEach((b, i) => (b.ariaPressed = was[i]));
+    }
+    return out.join('; ');
+  };
+  await list(tab);
+  check((await on(tab, covers)) === '', `looks: a chosen name covers no other: ${await on(tab, covers)}`);
   await press(tab, '#views [aria-label=Colours] button', 'Material');
   await until(tab, facts, (t) => /^\S*[Cc]oncrete/.test(t), 'looks: then by material');
 
