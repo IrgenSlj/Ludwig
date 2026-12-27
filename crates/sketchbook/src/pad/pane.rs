@@ -2,7 +2,7 @@
 //! and nothing that writes: no tool, no draft, no desk. It reads the book when it is painted, so the pad knows nothing of
 //! it, and an input on the worked view costs no more with four panes than with none.
 
-use super::zoom::{Fitted, fitted, opening};
+use super::zoom::{Fitted, extent, fitted, opening};
 use super::{Effects, Pad};
 use crate::gesture::{Mods, ViewMove};
 use crate::scene::{Delta, Scene};
@@ -67,6 +67,14 @@ impl Pane {
             self.seen = None;
         }
         true
+    }
+
+    /// Shows this part of its sheet, or all that is on it, to the edges: for a picture, which has no keys to leave room for.
+    pub fn frame(&mut self, pad: &Pad, part: Option<Bounds>) {
+        if let Some(b) = part.or_else(|| extent(&pad.book, &self.sheet, &mut self.cache)) {
+            self.fit(b);
+            self.view.px_per_unit *= 1.2;
+        }
     }
 
     pub fn sheet(&self) -> &SheetId {

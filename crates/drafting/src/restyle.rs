@@ -5,7 +5,7 @@ use crate::{Command, fields};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::layer::{self, LayerDef, Own};
-use ludwig_book::model::{Body, ItemId};
+use ludwig_book::model::ItemId;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::pad::Relayer;
 use ludwig_sketchbook::tool::Cx;
@@ -34,7 +34,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     for id in items.into_iter().map(ItemId) {
         let item =
             sheet.item(&id).filter(|i| !i.meta.deleted).ok_or_else(|| format!("{} is not on this sheet", id.0))?;
-        let line = matches!(item.body, Body::Path(_) | Body::Line(_));
+        let line = layer::ruled(&item.body);
         if !(line || kept.weight && kept.dash) {
             return Err(format!("{} is no line: only its `colour` can change", id.0));
         }

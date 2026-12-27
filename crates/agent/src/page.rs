@@ -252,6 +252,9 @@ impl<P: Page> Document for PageDocument<P> {
         if let Some((name, size)) = asked.picture {
             (question["picture"], question["size"]) = (json!(name), json!(size));
         }
+        if let Some(part) = asked.within {
+            question["within"] = json!(part);
+        }
         let seen = self.ask(&question)?;
         if seen["shape"].is_string() && seen["show"].is_array() { Ok(seen) } else { Err(garbled("views")) }
     }

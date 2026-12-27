@@ -270,6 +270,15 @@ pub extern "C" fn pane_scene(i: u32) -> u32 {
 
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
+pub extern "C" fn pane_frame(i: u32, x0: f64, y0: f64, x1: f64, y1: f64) {
+    with(|b| {
+        b.pane_frame(i, x0, y0, x1, y1);
+        0
+    });
+}
+
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
 pub extern "C" fn pane_view(i: u32) -> u32 {
     with(|b| b.pane_view(i))
 }

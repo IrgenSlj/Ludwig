@@ -22,6 +22,8 @@ import { ViewKeys } from './viewkey.js';
 const STORE = ours('ludwig.window/1');
 /** A window narrower than this, px, shows the part worked on alone. */
 const NARROW = 700;
+/** The number of the view that only makes pictures: the window shows three others at most. */
+const SITTER = 3;
 const PERSPECTIVE = 4;
 
 function stored(at) {
@@ -363,10 +365,14 @@ export class Windows {
   }
 
   /** A clean picture of a view of 3D by its name, `w` by `h` px, as PNG in base64: as the person has it where it is in sight, else all of
-   * the solids from there. Nothing of the window changes. */
-  async picture(name, [w, h]) {
-    const to = named(name, [], () => this.keptNames());
-    if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a view of 3D, one of ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+   * the solids from there; or of a drawing, all of it or its part `within`. Nothing of the window changes. */
+  async picture(name, [w, h], within) {
+    const { sheets } = this.s;
+    const to = named(name, sheets, () => this.keptNames()) ?? sheets.find((sh) => sh.name.toLowerCase() === name.toLowerCase());
+    const sheet = to?.sheet ?? to?.id;
+    if (sheet) return (this.sitting = (this.sitting ?? Promise.resolve()).then(() => this.pictured(sheet, w, h, within)));
+    if (!to || !inSpace(to)) return { refused: { code: 'no_view', message: `a picture is of a sheet, by its id or name, or of a view of 3D: ${[...PLACES, ...this.keptNames()].join(', ')}` } };
+    if (within) return { refused: { code: 'bad_arguments', message: '`within` is a part of a sheet, and this picture is of a view of 3D' } };
     try {
       await this.solids.ready();
       const view = this.now.parts.find((p) => same(p, to) && this.solids.views.includes(p) && p.by === this.solids.x);
@@ -375,6 +381,29 @@ export class Windows {
     } catch (e) {
       return { refused: { code: 'no_picture', message: e.message } };
     }
+  }
+
+  /** A drawing's picture, painted on a canvas that nobody sees: one at a time. */
+  async pictured(sheet, width, height, within) {
+    if (!this.sitter) {
+      this.sitter = new Painter(h('canvas'));
+      this.sitter.pictures = this.painter.pictures;
+    }
+    const { pad, sitter } = this;
+    for (const canvas of [sitter.canvas, sitter.off]) Object.assign(canvas, { width, height });
+    if (!pad.paneShow(SITTER, sheet, width, height)) return { refused: { code: 'no_view', message: `no sheet ${sheet}` } };
+    pad.paneFrame(SITTER, within);
+    sitter.setView(pad.paneView(SITTER));
+    const scene = pad.paneScene(SITTER);
+    if (scene.byteLength) sitter.apply(scene);
+    this.named(sitter, SITTER, { sheet, box: [0, 0, width, height] });
+    sitter.frame();
+    if (sitter.pictures?.coming.size) {
+      await sitter.pictures.here();
+      sitter.again();
+      sitter.frame();
+    }
+    return { picture: sitter.canvas.toDataURL('image/png').split(',')[1] };
   }
 
   /** Has the window show what a program asked for, once the pad says that the person goes along: it is not their hand that does it. */

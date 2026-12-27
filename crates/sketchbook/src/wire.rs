@@ -60,6 +60,7 @@ use crate::taps::Pointer;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit;
 use ludwig_book::figures;
+use ludwig_book::hit::Bounds;
 use ludwig_book::json::{self, FromJson};
 use ludwig_book::paint::{Geom, Part};
 use ludwig_book::section::Built;
@@ -389,8 +390,8 @@ pub struct Bridge {
     io: Vec<u8>,
 }
 
-/// Four views at most share a window, and one of them is the pad's own.
-const MOST_PANES: usize = 3;
+/// Four views at most share a window, and one of them is the pad's own; one more is only for pictures, out of sight.
+const MOST_PANES: usize = 4;
 
 /// The bit beside those of [`Mods`] that says a mouse's wheel made the scroll, notch by notch (`apps/pad/scroll.js`).
 const NOTCHED: u32 = 8;
@@ -666,6 +667,14 @@ impl Bridge {
         let i = self.pane(i);
         self.panes[i].resize(width, height);
         u32::from(self.panes[i].show(&self.pad, &sheet))
+    }
+
+    /// Has pane `i` show the part of its sheet between these points to its edges, or all that is on it where they are no box.
+    pub fn pane_frame(&mut self, i: u32, x0: f64, y0: f64, x1: f64, y1: f64) {
+        let i = self.pane(i);
+        let part = Bounds { min: Point2::new(x0, y0), max: Point2::new(x1, y1) };
+        let is_box = [x0, y0, x1, y1].iter().all(|v| v.is_finite()) && x0 < x1 && y0 < y1;
+        self.panes[i].frame(&self.pad, is_box.then_some(part));
     }
 
     /// Writes pane `i`'s scene changes since the last call, as [`Bridge::scene`]; returns their length, 0 for none.

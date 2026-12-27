@@ -159,9 +159,8 @@ impl LayerDef {
 
     /// The size of a nib of `medium` that draws a line of this weight, as near as a nib goes.
     pub(crate) fn size(&self, medium: Medium) -> Size {
-        let factor = f64::from(self.weight) / 100.0 / (media::of(medium).nib_px() * PAPER);
         let [least, .., most] = Size::LADDER;
-        Size::new(factor).unwrap_or(if factor < 1.0 { least } else { most })
+        size(self.weight, medium).unwrap_or(if self.weight < reach(medium)[1] { least } else { most })
     }
 
     /// What of `pen` is an item's own on this layer: what the layer would draw otherwise.
@@ -193,6 +192,17 @@ pub fn weight(pen: Pen) -> u32 {
     ((mm * 100.0).round() as u32).clamp(1, LayerDef::HEAVIEST)
 }
 
+/// The size at which a line of `medium` is this wide on paper, in hundredths of a mm; `None` past what it draws.
+pub fn size(weight: u32, medium: Medium) -> Option<Size> {
+    Size::new(f64::from(weight) / 100.0 / (media::of(medium).nib_px() * PAPER))
+}
+
+/// The lightest and the heaviest line of `medium` on paper, in hundredths of a mm.
+pub fn reach(medium: Medium) -> [u32; 2] {
+    let [least, .., most] = Size::LADDER;
+    [least, most].map(|size| (size.factor() * media::of(medium).nib_px() * PAPER * 100.0).round() as u32)
+}
+
 /// The lightest line this pen draws, in hundredths of a mm.
 pub fn lightest(pen: Pen) -> u32 {
     weight(Pen { size: Size::LADDER[0], ..pen })
@@ -204,7 +214,7 @@ pub fn mm(weight: u32) -> String {
 }
 
 /// Whether an item is a line that a layer gives its weight and dash: ink has the hand's, a hatch and letters their own.
-pub(crate) fn ruled(body: &Body) -> bool {
+pub fn ruled(body: &Body) -> bool {
     matches!(body, Body::Path(_) | Body::Line(_))
 }
 

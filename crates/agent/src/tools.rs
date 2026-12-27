@@ -26,6 +26,7 @@ use crate::port::{Document, Query, Refusal, Scope, Views};
 use ludwig_ops::table;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
+use std::sync::LazyLock;
 
 static TOOLS: [Tool; 6] = [ROWS, INSPECT, MEASURE, PROPOSE, COMMIT, VIEWS];
 /// The same with a step in one call.
@@ -176,7 +177,10 @@ impl Table {
             };
             close(&mut input["properties"]["args"]);
             if !reads {
-                close(&mut input["properties"]["then"]["items"]["properties"]["args"]);
+                let step = &mut input["properties"]["then"]["items"]["properties"];
+                close(&mut step["args"]);
+                // The same look again, its words said once.
+                step["look"] = bare(&LOOK);
             }
         }
         if tool.name == INSPECT.name {
@@ -365,7 +369,7 @@ impl Table {
     }
 
     fn propose(&mut self, doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer", "then"])?;
+        let a = Args::of(args, &["revision", "sheet", "row", "args", "checks", "layer", "look", "then"])?;
         let (revision, sheet, row, call_args) = self.row_call(&a)?;
         let checks = match a.0.get("checks") {
             None => Vec::new(),
@@ -380,12 +384,13 @@ impl Table {
             Some(_) => return Err(bad("`then`: an array")),
         };
         let scope = self.scope(revision, sheet, "a proposal")?;
-        let mut request = json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?});
+        let mut request =
+            json!({"id": row, "args": call_args, "checks": checks, "layer": a.text("layer")?, "look": a.look("")?});
         if !then.is_empty() {
             request["then"] = then.into();
         }
         self.proposed = None;
-        let p = doc.propose(&scope, &request)?;
+        let p = doc.propose(&scope, &request).map_err(makes_one)?;
         self.proposed = Some(Pending {
             id: p.id.clone(),
             summary: p.summary,
@@ -462,8 +467,11 @@ impl Table {
         let fields = self.arguments.rows.iter().find(|r| r.id == row).map_or(&[][..], |r| r.fields);
         let stray = args.as_object().and_then(|a| a.keys().find(|key| !fields.iter().any(|(name, _)| name == key)));
         match stray.map(String::as_str) {
-            Some(key @ ("layer" | "sheet" | "checks" | "then" | "revision")) if why.starts_with("unknown") => {
+            Some(key @ ("layer" | "look" | "sheet" | "checks" | "then" | "revision")) if why.starts_with("unknown") => {
                 format!("`{key}` stands beside `args`, not in it")
+            }
+            Some(key) if why.starts_with("unknown") && LOOK["properties"].get(key).is_some() => {
+                format!("`{key}` stands in `look`, beside `args`: how the new marks look")
             }
             Some(_) if why.starts_with("unknown") => {
                 format!("{why}: {row} takes {}", fields.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", "))
@@ -475,10 +483,11 @@ impl Table {
     /// The `i`th row after the first, as the document reads it.
     fn step(&self, (i, v): (usize, &Value)) -> Result<Value, Refusal> {
         let at = format!("then[{i}].");
-        let a =
-            Args::of(v, &["row", "args", "layer", "sheet"]).map_err(|r| bad(format!("`then[{i}]`: {}", r.message)))?;
+        let a = Args::of(v, &["row", "args", "layer", "look", "sheet"])
+            .map_err(|r| bad(format!("`then[{i}]`: {}", r.message)))?;
         let (row, args) = self.row_args(&a, &at)?;
-        Ok(json!({"id": row, "args": args, "layer": a.text("layer")?, "sheet": a.text("sheet")?}))
+        let (layer, look, sheet) = (a.text("layer")?, a.look(&at)?, a.text("sheet")?);
+        Ok(json!({"id": row, "args": args, "layer": layer, "look": look, "sheet": sheet}))
     }
 
     /// The scope of this connection's latest inspection at `revision` and `sheet`: `what` names it once read.
@@ -501,6 +510,33 @@ impl Table {
     }
 }
 
+/// The schema of the look of new marks, as `propose` and `draw` take it.
+static LOOK: LazyLock<Value> = LazyLock::new(|| {
+    let mut input: Value = serde_json::from_str(PROPOSE.input).expect("a tool's input schema is JSON (tested)");
+    input["properties"]["look"].take()
+});
+
+/// A schema without its words, which stand where it is said first.
+fn bare(schema: &Value) -> Value {
+    match schema {
+        Value::Object(all) => all
+            .iter()
+            .filter(|(k, _)| *k != "description")
+            .map(|(k, v)| (k.clone(), bare(v)))
+            .collect::<Map<_, _>>()
+            .into(),
+        other => other.clone(),
+    }
+}
+
+/// A layer that is not there: what makes one.
+fn makes_one(mut why: Refusal) -> Refusal {
+    if why.message.contains("no layer `") {
+        why.message += "; the row layer makes one, also as a step before this in the same call";
+    }
+    why
+}
+
 /// The texts of a list of nothing else.
 fn texts(list: &Value) -> Option<Vec<&str>> {
     list.as_array()?.iter().map(Value::as_str).collect()
@@ -510,7 +546,7 @@ fn texts(list: &Value) -> Option<Vec<&str>> {
 const LONGEST: u64 = 2048;
 
 fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
-    let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds", "picture", "size"])?;
+    let a = Args::of(args, &["shape", "show", "orbit", "about", "seconds", "picture", "size", "within"])?;
     let shape = a.text("shape")?;
     let room = shape.map_or(Ok(4), |shape| {
         let known = SHAPES.iter().find(|(s, _)| *s == shape).map(|(_, room)| *room);
@@ -545,8 +581,17 @@ fn views(doc: &mut dyn Document, args: &Value) -> Result<Value, Refusal> {
     if size.is_some() && picture.is_none() {
         return Err(bad("`size`: of a `picture`, and there is none"));
     }
+    let within = a.0.get("within").map(|v| {
+        let read = v.as_array().and_then(|v| v.iter().map(Value::as_f64).collect::<Option<Vec<_>>>());
+        let part = read.and_then(|v| <[f64; 4]>::try_from(v).ok()).filter(|[x0, y0, x1, y1]| x0 < x1 && y0 < y1);
+        part.ok_or_else(|| bad("`within`: a part of the sheet, the lowest x and y, then the highest"))
+    });
+    let within = within.transpose()?;
+    if within.is_some() && picture.is_none() {
+        return Err(bad("`within`: a part of a sheet's `picture`, and there is none"));
+    }
     let picture = picture.map(|name| (name, size.unwrap_or([1200, 800])));
-    doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds, picture })
+    doc.views(&Views { shape, show: show.transpose()?, orbit, about, seconds, picture, within })
 }
 
 /// The forms a check has: the fields that make it one, and no others.
@@ -594,6 +639,12 @@ impl<'a> Args<'a> {
 
     fn uint(&self, key: &str) -> Result<Option<u64>, Refusal> {
         self.0.get(key).map(|v| v.as_u64().ok_or_else(|| bad(format!("`{key}`: a whole number from 0")))).transpose()
+    }
+
+    /// How the new marks of a row look, as [`LOOK`] says it; `at` is where the row stands in the call.
+    fn look(&self, at: &str) -> Result<Option<&'a Value>, Refusal> {
+        let look = self.0.get("look");
+        look.map(|v| check::check_at(None, &LOOK, v, &format!("{at}look")).map_err(bad).map(|()| v)).transpose()
     }
 
     fn absent(&self, key: &str, why: &str) -> Result<(), Refusal> {

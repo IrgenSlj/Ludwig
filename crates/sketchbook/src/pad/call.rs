@@ -15,7 +15,7 @@ use super::agent::Stand;
 use super::checks::{Check, Outcome, Verdict};
 use super::layers::closed;
 use super::steps::Steps;
-use super::{Effects, Pad, PadError};
+use super::{Effects, Look, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
 use crate::tool::catalogue::{Entry, Measure, Run};
@@ -31,6 +31,7 @@ use ludwig_book::reach::Reach;
 use ludwig_book::section::Bulk;
 use ludwig_book::solids;
 use ludwig_book::wide::Wide;
+use ludwig_ops::modes::Mode;
 
 /// How many commits a session remembers by their proposal, for a program that lost the answer.
 const RECEIPTS: usize = 64;
@@ -304,13 +305,22 @@ impl Pad {
         if edits.is_empty() { Ok(()) } else { self.commit_or_refuse(edits) }
     }
 
-    /// One row run on the active sheet, its new marks on the layer named `on`, in that layer's look.
-    pub(super) fn run_step(&mut self, on: Option<&str>, id: &str, args: &Value) -> Result<Ran, PadError> {
+    /// One row run on the active sheet, its new marks on the layer named `on`, in that layer's look but for what `look` gives them.
+    pub(super) fn run_step(
+        &mut self,
+        on: Option<&str>,
+        look: Option<&Look>,
+        id: &str,
+        args: &Value,
+    ) -> Result<Ran, PadError> {
         let (entry, run) = match self.batch(id)? {
             (entry, Run::Make(run)) => (entry, run),
             (_, Run::Back) => return Err(PadError::Call("it is a call of its own".into())),
             (_, Run::Read(_)) => return Err(PadError::Proposal(ProposalRefusal::Reads)),
         };
+        if on.is_some() && self.mode == Mode::Sketch {
+            return Err(PadError::Call("a sketch has no layers: its marks take a `look` instead".into()));
+        }
         let named = on.map(|name| self.named(name)).transpose()?;
         let mut cx = self.call_cx(entry);
         if let Some(layer) = &named {
@@ -319,6 +329,9 @@ impl Pad {
         }
         let mut edits = run(args, &mut cx).map_err(PadError::Call)?;
         let (mut notes, layer) = (cx.notes, cx.layer);
+        if let Some(look) = look {
+            look.dress(&mut edits, id).map_err(PadError::Call)?;
+        }
         let bodiless = gone::bodiless(&self.book, &edits);
         if !bodiless.is_empty() {
             let whose = if bodiless.len() == 1 { "its solid goes" } else { "their solids go" };

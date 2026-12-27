@@ -41,6 +41,7 @@ export class Pictures {
     this.arrived = arrived;
     this.bitmaps = new Map(); // hash -> ImageBitmap
     this.asked = new Set();
+    this.coming = new Set(); // what is being fetched
   }
 
   /** Stores a picture's bytes; resolves with its hash and size once the painter can draw it. */
@@ -57,15 +58,22 @@ export class Pictures {
     const b = this.bitmaps.get(name);
     if (b || this.asked.has(name)) return b;
     this.asked.add(name);
-    this.blob(name)
+    const comes = this.blob(name)
       .then((blob) => blob && createImageBitmap(blob))
       .then((bitmap) => {
         if (!bitmap) return;
         this.bitmaps.set(name, bitmap);
         this.arrived();
       })
-      .catch(() => {});
+      .catch(() => {})
+      .then(() => this.coming.delete(comes));
+    this.coming.add(comes);
     return undefined;
+  }
+
+  /** Once each that was asked for is here, or cannot come. */
+  async here() {
+    while (this.coming.size) await Promise.all(this.coming);
   }
 
   /** The stored bytes of `name`, or undefined. */

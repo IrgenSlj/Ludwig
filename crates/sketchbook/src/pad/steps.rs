@@ -3,7 +3,7 @@
 //! `"step:0.2"` its third; `"sheet": "step:0"` draws on a figure made there.
 
 use super::call::{Ran, Request};
-use super::{Pad, PadError};
+use super::{Look, Pad, PadError};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::json::{Error, Fields, FromJson, Key, Value};
@@ -21,6 +21,8 @@ pub struct Step {
     pub id: String,
     pub args: Value,
     pub layer: Option<String>,
+    /// How its new marks look, where that is not their layer's.
+    pub look: Option<Look>,
     /// The figure it draws on, made by an earlier row; else the active sheet.
     pub sheet: Option<String>,
 }
@@ -29,7 +31,8 @@ pub struct Step {
 impl FromJson for Step {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        Ok(Step { id: f.req("id")?, args: f.or("args", Value::Null)?, layer: f.opt("layer")?, sheet: f.opt("sheet")? })
+        let (layer, look, sheet) = (f.opt("layer")?, f.opt("look")?, f.opt("sheet")?);
+        Ok(Step { id: f.req("id")?, args: f.or("args", Value::Null)?, layer, look, sheet })
     }
 }
 
@@ -37,19 +40,22 @@ impl FromJson for Step {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Steps {
     pub first: Request,
+    /// How the first row's new marks look, where that is not their layer's.
+    pub look: Option<Look>,
     pub then: Vec<Step>,
 }
 
 impl From<Request> for Steps {
     fn from(first: Request) -> Self {
-        Self { first, then: Vec::new() }
+        Self { first, look: None, then: Vec::new() }
     }
 }
 
-/// A [`Request`] with `"then": [...]`.
+/// A [`Request`] with `"look": {...}` and `"then": [...]`.
 impl FromJson for Steps {
     fn read(v: &Value) -> Result<Self, Error> {
-        Ok(Self { first: Request::read(v)?, then: Fields::of(v)?.or("then", Vec::new())? })
+        let f = Fields::of(v)?;
+        Ok(Self { first: Request::read(v)?, look: f.opt("look")?, then: f.or("then", Vec::new())? })
     }
 }
 
@@ -122,7 +128,7 @@ impl Pad {
     pub(super) fn run_steps(&mut self, steps: &Steps) -> Result<Ran, PadError> {
         let first = &steps.first;
         if steps.then.is_empty() {
-            let mut ran = self.run_step(first.layer.as_deref(), &first.id, &first.args)?;
+            let mut ran = self.run_step(first.layer.as_deref(), steps.look.as_ref(), &first.id, &first.args)?;
             ran.made.push(made(&ran.edits, &self.book));
             return Ok(ran);
         }
@@ -148,9 +154,9 @@ impl Pad {
         let mut all = Ran::default();
         let mut things: Vec<Vec<String>> = Vec::new();
         let first = &steps.first;
-        let first = (&first.id, &first.args, &first.layer, &None);
-        let then = steps.then.iter().map(|s| (&s.id, &s.args, &s.layer, &s.sheet));
-        for (n, (id, args, layer, on)) in std::iter::once(first).chain(then).enumerate() {
+        let first = (&first.id, &first.args, &first.layer, &steps.look, &None);
+        let then = steps.then.iter().map(|s| (&s.id, &s.args, &s.layer, &s.look, &s.sheet));
+        for (n, (id, args, layer, look, on)) in std::iter::once(first).chain(then).enumerate() {
             let fault = |why: String| PadError::Step(n, format!("step {n}, {id}: {why}"));
             let args = filled(args, &things).map_err(fault)?;
             self.sheet = match on.as_deref() {
@@ -164,7 +170,7 @@ impl Pad {
             if self.book.sheet(&self.sheet).is_none() {
                 return Err(fault("`sheet` names no sheet".into()));
             }
-            let ran = self.run_step(layer.as_deref(), id, &args).map_err(|e| match e {
+            let ran = self.run_step(layer.as_deref(), look.as_ref(), id, &args).map_err(|e| match e {
                 PadError::Call(why) => fault(why),
                 e => fault(e.to_string()),
             })?;

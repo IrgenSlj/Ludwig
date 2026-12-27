@@ -3,6 +3,10 @@
 
 use ludwig_agent::pad::PadDocument;
 use ludwig_agent::tools::{CallError, Table};
+use ludwig_book::json::{self, Named};
+use ludwig_book::media;
+use ludwig_book::pen::Pen;
+use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_sketchbook::pad::{Config, Pad};
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 use serde_json::{Value, json};
@@ -151,4 +155,84 @@ fn a_step_waits_for_the_yes_where_a_commit_would() {
     let Err(CallError::Approve(pending)) = t.call(&mut doc, "draw", &gone) else { panic!() };
     assert_eq!(doc.pad().revision(), 1, "nothing is gone yet");
     assert_eq!(t.approved(&mut doc, &pending.id).unwrap()["removed"], json!([drawn["made"][0]["id"]]));
+}
+
+/// Each row dresses its own new marks in the call itself (V312), whatever their layer's look, and says what of a look it cannot give.
+#[test]
+fn a_step_dresses_its_new_marks_at_once() {
+    let (mut pad, mut t) = (pad(), table());
+    let mut doc = PadDocument::new(&mut pad);
+    call(&mut t, &mut doc, "inspect", &json!({"what": "items"}));
+    let mut both = line(0, json!([]));
+    both["look"] = json!({"colour": "#16406b", "weight": 50, "dash": "dashed"});
+    let band = json!({"colour": "#a9cbe8", "weight": 600, "pen": "marker", "opacity": 0.4});
+    both["then"] = json!([
+        {"row": "line", "args": {"refs": [[0, 0], [9, 0]]}, "look": band},
+        {"row": "layer", "args": {"layer": "Sea", "weight": 25}},
+        {"row": "line", "args": {"refs": [[0, 5], [9, 5]]}, "layer": "Sea", "look": {"colour": "#c8102e"}},
+        {"row": "text", "args": {"start": [0, 9], "text": "Sea", "height": 5}, "look": {"colour": "#16406b"}}
+    ]);
+    call(&mut t, &mut doc, "draw", &both);
+
+    let why = |look: Value, row: &str, args: Value| {
+        let mut one = step(1, row, args);
+        one["look"] = look;
+        one
+    };
+    let across = || json!({"refs": [[0, 0], [5, 0]]});
+    let said = |t: &mut Table, doc: &mut PadDocument<'_>, call: Value, words: &str| {
+        let (_, why) = refused(t, doc, "draw", &call);
+        assert!(why.contains(words), "{words}: {why}");
+    };
+    said(
+        &mut t,
+        &mut doc,
+        why(json!({"weight": 5000}), "line", across()),
+        "is from 0.07 mm to 9.52 mm wide, not 50.00 mm",
+    );
+    said(&mut t, &mut doc, why(json!({"color": "#ff0000"}), "line", across()), "unknown argument `look.color`");
+    said(
+        &mut t,
+        &mut doc,
+        why(json!({"dash": "dotted"}), "text", json!({"start": [0, 0], "text": "a", "height": 5})),
+        "makes no line",
+    );
+    said(&mut t, &mut doc, why(json!({"colour": "#ff0000"}), "layer", json!({"layer": "Sky"})), "makes no new mark");
+    let mut inside = across();
+    inside["colour"] = json!("#ff0000");
+    said(&mut t, &mut doc, step(1, "line", inside), "`colour` stands in `look`, beside `args`");
+
+    let book = pad.book();
+    let pens: Vec<_> = book.sheets[0].live().map(|i| book.pen(i)).collect();
+    let wide = |p: &Pen| p.size.factor() * media::of(p.medium).nib_px() / CSS_PX_PER_MM;
+    let told: Vec<_> = pens
+        .iter()
+        .map(|p| {
+            let colour = p.colour.map(|c| c.to_string()).unwrap_or_default();
+            format!("{} {:.2} {colour} {} {}", p.medium.name(), wide(p), p.opacity.fraction(), json::to_string(&p.dash))
+        })
+        .collect();
+    let wanted = [
+        r##"pencil 0.50 #16406b 1 "dashed""##,
+        r##"marker 6.00 #a9cbe8 0.4 "solid""##,
+        r##"pencil 0.25 #c8102e 1 "solid""##,
+        r##"pencil 0.60 #16406b 1 "solid""##,
+    ];
+    assert_eq!(told, wanted, "the third has its layer's width and a colour of its own");
+}
+
+/// In a sketch, which has no layers, a look is how a program chooses its pens; it asks for a layer in vain.
+#[test]
+fn a_sketch_takes_a_look_and_no_layer() {
+    let (mut pad, mut t) = (pad(), table());
+    pad.command(json::from_str(r#"{"do":"mode","mode":"sketch"}"#).unwrap()).unwrap();
+    let mut doc = PadDocument::new(&mut pad);
+    call(&mut t, &mut doc, "inspect", &json!({"what": "items"}));
+    let mut one = line(0, json!([]));
+    one["look"] = json!({"colour": "#b5651d", "pen": "pencil"});
+    call(&mut t, &mut doc, "draw", &one);
+    let mut on = line(1, json!([]));
+    on["layer"] = json!("Sea");
+    let (_, why) = refused(&mut t, &mut doc, "draw", &on);
+    assert!(why.contains("a sketch has no layers"), "{why}");
 }

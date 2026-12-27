@@ -57,6 +57,7 @@ mod layers;
 mod life;
 mod line;
 mod lock;
+mod look;
 mod mode;
 mod near;
 mod pane;
@@ -89,6 +90,7 @@ pub(crate) use group::{back_call, delete_call, dissolve_call, front_call, named,
 pub use layers::{Filed, LayerView, LayersView, Relayer};
 pub use life::hosted;
 pub use line::{LineKept, LineView, Spoken};
+pub use look::Look;
 pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
 pub use pane::Pane;
 pub(crate) use paper::setup_call;

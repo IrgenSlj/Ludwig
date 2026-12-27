@@ -291,6 +291,10 @@ export class Pad {
     new Uint8Array(this.x.memory.buffer, this.x.io_reserve(bytes.length), bytes.length).set(bytes);
     return Boolean(this.x.pane_show(i, bytes.length, width, height));
   }
+  /** Has one show the part `[x0, y0, x1, y1]` of its sheet to its edges, or all that is on it. */
+  paneFrame(i, part) {
+    this.x.pane_frame(i, ...(part ?? [NaN, NaN, NaN, NaN]));
+  }
   /** Its scene changes, as `scene`; empty when nothing changed. */
   paneScene(i) {
     const n = this.x.pane_scene(i);

@@ -125,7 +125,7 @@ impl Pad {
         }
         let args = filled(&step.args, &play.made).map_err(PadError::Call)?;
         let request = Request { id: step.id.clone(), args, checks: Vec::new(), layer: step.layer.clone() };
-        let steps = Steps::from(request);
+        let steps = Steps { look: step.look, ..Steps::from(request) };
         let sheet = self.book.sheet(&self.sheet).map(|s| s.head.name.clone()).unwrap_or_default();
         self.propose_steps(&steps)?;
         let proposal = self.proposal.as_ref().expect("the call just answered");

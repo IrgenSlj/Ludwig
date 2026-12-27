@@ -49,7 +49,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     }
     if let Some(storey) = storey {
         if height.is_some() || rename.is_some() {
-            return Err("`storey` is given with `name`, and `alone`".into());
+            return Err("`storey` is for a level that is there: make it first by its `name` and `level`, then give its `storey` in a step of its own".into());
         }
         return raised(cx, &over(cx.book, named(cx.book, &name)?, storey)?, alone);
     }

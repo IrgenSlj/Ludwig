@@ -1,4 +1,4 @@
-// A clean picture of a view of 3D (PLAN CAM5 a): for an agent by the view's name, whether it is in sight or not, and by hand from the
+// A clean picture of a sheet or a view of 3D (PLAN CAM5 a): for an agent by its name, whether it is in sight or not, and by hand from the
 // export window as wide as asked. The same view gives the same picture, whatever is picked, and the window shows nothing of it.
 
 import { check } from './common.mjs';
@@ -27,8 +27,8 @@ const shown = async (png) => {
   }
   return { width, height, all: all / (width * height), blue, clear, sum };
 };
-const taken = async (tab, name, size) => {
-  const got = await on(tab, (name, size) => window.pad.windows.picture(name, size), name, size);
+const taken = async (tab, name, size, within) => {
+  const got = await on(tab, (name, size, within) => window.pad.windows.picture(name, size, within ?? undefined), name, size, within ?? null);
   return got.picture ? { ...(await on(tab, shown, got.picture)), bytes: got.picture.length } : got;
 };
 /** What the person sees of 3D. */
@@ -64,7 +64,17 @@ try {
   check((await taken(tab, 'perspective', [900, 600])).sum === first.sum, 'picture: the same view gives the same picture');
   const top = await taken(tab, 'Top', [900, 600]);
   check(top.sum !== first.sum, 'picture: another view another one');
-  check((await taken(tab, await on(tab, () => window.pad.pad.chrome().sheet), [900, 600])).refused?.code === 'no_view', 'picture: a sheet is no view of 3D');
+  // A sheet's: all that is on it, or one part of it, by its id or its name.
+  const sheet = await on(tab, () => window.pad.pad.chrome().sheet);
+  const whole = await taken(tab, sheet, [900, 600]);
+  check(whole.width === 900 && whole.height === 600 && whole.clear === 0 && whole.sum !== top.sum, `picture: a sheet has one too: ${JSON.stringify(whole)}`);
+  check((await taken(tab, 'room', [900, 600])).sum === whole.sum, 'picture: by its name as well');
+  const part = await taken(tab, sheet, [900, 600], [0, 0, 300, 200]);
+  check(part.width === 900 && part.sum !== whole.sum, `picture: and a part of it: ${JSON.stringify(part)}`);
+  check((await taken(tab, sheet, [900, 600])).sum === whole.sum, 'picture: then all of it again');
+  check((await on(tab, mode)) === was, 'picture: the window stays where it was');
+  check((await taken(tab, 'Top', [900, 600], [0, 0, 1, 1])).refused?.code === 'bad_arguments', 'picture: a view of 3D has no part');
+  check((await taken(tab, 'Left', [900, 600])).refused?.code === 'no_view', 'picture: nothing of that name');
   check((await taken(tab, 'Top', [9000, 9000])).refused?.code === 'no_picture', 'picture: one too large is refused');
 
   // In sight it is what the person looks at; a pick is not in it, and the screen is as before.
