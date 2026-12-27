@@ -430,6 +430,7 @@ impl KernelAdapter for SolidKernel {
         let mut scene = kept.unwrap_or_else(|| Scene::new(&at));
         let lines = scene.look_through(&bodies, |shown| shown.clear).map_err(|e| match e {
             Unseen::Uncut { body, .. } => refused(Some(body), Code::InvalidInput, e.to_string()),
+            Unseen::Much => refused(None, Code::Unsupported, e.to_string()),
         })?;
         if self.views.len() == VIEWS {
             self.views.remove(0);

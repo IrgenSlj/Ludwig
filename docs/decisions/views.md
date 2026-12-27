@@ -103,6 +103,11 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Measured** in the browser on the steel house with other programs running, an edge of the floor moved by 10 mm: the plan, the stair section and the
   south elevation follow in 44 ms, 247 to 255 before; all six drawings in 62 ms, 608 to 680 before. Painting adds about 20 ms. The book opens in
   0.3 s, 2.5 before (in Node).
+- **A view that would take minutes shows its cut alone and says why (X24 c, 2026-12-27).** The work is counted before it begins, from all of the
+  view, so that the same project gives the same answer on every computer and after every change: two lines whose boxes meet count one, four
+  where one is an ellipse or a cubic. The most is 8,000,000. The steel house comes to 10,149, a building of 1,010 parts to 46,858, a stair of 21
+  round treads to 1,953,639, one of 40 to 6,002,642 (10.7 s for its four views, 16.3 before their curves were made ready once); one of 60 is refused in
+  the views where most of its rims lie over each other. A clock would have refused on a slow computer what a fast one draws.
 - **Reason to reverse:** a project whose views take more than 100 ms. Then the views in sight go first, and the others follow.
 - **Evidence:** `a_moved_edge_is_looked_at_and_not_the_whole_body`, `a_face_that_comes_nearer_hides_no_more_than_it_did` and the random
   `a_view_of_shapes_that_change_is_the_view` (kernel); `a_change_reaches_every_drawing_in` (cli, run by hand) measures.

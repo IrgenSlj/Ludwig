@@ -199,7 +199,7 @@ pub fn sees(
     let lines = match seen(&[(now, *at)], eye) {
         Ok(l) => l,
         // A cut along the side of a corner within its tolerance.
-        Err(Unseen::Uncut { .. }) => return Err(TestCaseError::reject("not cut")),
+        Err(Unseen::Uncut { .. } | Unseen::Much) => return Err(TestCaseError::reject("not cut")),
     };
     let Some(rays) = Rays::new(now, &Transform::from_frame(own).inverse(), fine) else { return Ok(()) };
     for l in lines.iter().filter(|l| l.ends[0].distance(l.ends[1]) > 0.3) {

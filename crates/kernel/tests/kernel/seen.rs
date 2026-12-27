@@ -1,7 +1,7 @@
 //! What is seen of bodies from one side, and what they hide.
 
 use crate::rig::{arc, circle, moved, prism, rect, round_prism, straight};
-use ludwig_kernel::{Body, Draft, Join, Scene, Seen, join, seen};
+use ludwig_kernel::{Body, Draft, Join, Scene, Seen, Unseen, join, seen};
 use ludwig_math::area::Span;
 use ludwig_math::free::{Free, Way};
 use ludwig_math::transform::{Frame, Transform};
@@ -215,6 +215,21 @@ fn a_leaning_round_part_is_seen_with_ellipses_for_its_ends() {
     let whole = 2.0 * Free::through(Point2::new(5.0, 0.0), half, Point2::new(-5.0, 0.0)).length();
     close(oval(false), 1.5 * whole);
     close(oval(true), 0.5 * whole);
+}
+
+/// A stair of round treads from the side of its slope (X24): all its rims are ellipses, and each lies over most of the others.
+#[test]
+fn a_view_that_would_take_minutes_is_refused_at_once() {
+    let tread = body(&round_prism(&circle(0.0, 0.0, 900.0), &[], 0.0, 40.0));
+    let eye = Frame::new(Point3::new(0.0, -9_000.0, 0.0), Dir3::new(Vec3::new(0.3, -1.0, 0.7)).unwrap(), None);
+    let stair = |n: u32| {
+        let at = |i: u32| Transform::translation(Vec3::new(2.0 * f64::from(i), 0.0, 3.0 * f64::from(i)));
+        seen(&(0..n).map(|i| (&tread, at(i))).collect::<Vec<_>>(), &eye)
+    };
+    assert!(stair(20).is_ok());
+    let from = std::time::Instant::now();
+    assert_eq!(stair(1_200), Err(Unseen::Much));
+    assert!(from.elapsed().as_secs_f64() < 10.0, "{:?}", from.elapsed());
 }
 
 fn close(a: f64, b: f64) {

@@ -85,7 +85,7 @@ impl<K: PartialEq + Copy> Scene<K> {
         self.anew = wanted.len();
         let placed: Vec<(&Body, &Placed)> =
             bodies.iter().zip(&now).map(|((_, body, _), k)| (*body, &k.placed)).collect();
-        let mut found = shown(&placed, &all, &boxes, &wanted).into_iter();
+        let mut found = shown(&placed, &all, &boxes, &wanted)?.into_iter();
         let slots = now.iter_mut().flat_map(|k| &mut k.lines);
         for (slot, _) in slots.zip(again).filter(|(_, again)| *again) {
             *slot = found.next().expect("one for each that is wanted");

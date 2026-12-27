@@ -56,12 +56,15 @@ pub struct Seen {
 pub enum Unseen {
     /// The plane of the view goes through this body and does not cut it.
     Uncut { body: usize, why: Unclear },
+    /// So many lines cross in the view that it would take minutes.
+    Much,
 }
 
 impl fmt::Display for Unseen {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Unseen::Uncut { why, .. } => why.fmt(f),
+            Unseen::Much => f.write_str("too many lines cross behind it"),
         }
     }
 }
@@ -77,6 +80,10 @@ const EDGE_ON: f64 = 1e-9;
 /// Two faces whose normals differ by less than this angle join smoothly, radians.
 const SMOOTH: f64 = 1e-6;
 
+/// The most work a view may be: two lines whose boxes meet count one, and four where one is an ellipse or a cubic, as that
+/// takes four times as long or more. The largest that is taken is some seconds (X24).
+const MOST: usize = 8_000_000;
+
 /// Every line of the bodies that lie behind the plane of the view, where they stand. The view's z points to the eye.
 pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Unseen> {
     let all: Vec<_> = bodies.iter().enumerate().map(|(i, (body, at))| (i, *body, *at)).collect();
@@ -84,7 +91,12 @@ pub fn seen(bodies: &[(&Body, Transform)], view: &Frame) -> Result<Vec<Seen>, Un
 }
 
 /// What the lines at the places `wanted` show, each one's pieces in order; the others only cross and cover them.
-fn shown(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> Vec<Vec<Seen>> {
+fn shown(
+    placed: &[(&Body, &Placed)],
+    all: &[&Strand],
+    boxes: &[Box3],
+    wanted: &[usize],
+) -> Result<Vec<Vec<Seen>>, Unseen> {
     let shaded = shaded(all);
     let mut lines: Vec<Vec<Seen>> = vec![vec![]; wanted.len()];
     // The rest goes on without them, by its own numbers.
@@ -95,10 +107,20 @@ fn shown(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
         wanted.iter().enumerate().filter_map(|(slot, i)| Some((slot, number[*i]?))).unzip();
     let all: Vec<&Strand> = left.iter().map(|i| all[*i]).collect();
     let boxes: Vec<Box3> = left.iter().map(|i| boxes[*i]).collect();
+    // Counted for all of the view and not for what is wanted: a look says the same whatever was looked at before.
+    let mut work = 0;
+    if 2 * all.len() * all.len() > MOST {
+        let hard = |i: usize| matches!(all[i].bend, Some(Bend::Oval(_)));
+        each_close(&boxes, &boxes, |i, j| work += if hard(i) || hard(j) { 4 } else { 1 });
+    }
+    // Each two were met from both sides.
+    if work / 2 > MOST {
+        return Err(Unseen::Much);
+    }
     for (slot, found) in slots.into_iter().zip(drawn(placed, &all, &boxes, &wanted)) {
         lines[slot] = found;
     }
-    lines
+    Ok(lines)
 }
 
 /// Which strands lie wholly behind another one on the very same line of the view, as the rows of a floor's tiles do from the
@@ -141,7 +163,8 @@ fn shaded(all: &[&Strand]) -> Vec<bool> {
 
 /// The same for strands none of which is shaded.
 fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> Vec<Vec<Seen>> {
-    let (cuts, beside) = meetings(all, boxes, wanted);
+    let ready = Ready::of(all);
+    let (cuts, beside) = meetings(&ready, boxes, wanted);
     let mut pieces = vec![];
     for (n, cuts) in cuts.into_iter().enumerate().filter(|(n, _)| !all[wanted[*n]].cut) {
         let s = all[wanted[n]];
@@ -158,7 +181,7 @@ fn drawn(placed: &[(&Body, &Placed)], all: &[&Strand], boxes: &[Box3], wanted: &
     let mut open: Option<(usize, f64, f64)> = None;
     for (piece, hidden) in pieces.iter().zip(covered) {
         let (s, lines) = (all[wanted[piece.of]], &mut lines[piece.of]);
-        let instead = |o: &usize| within(&boxes[*o], piece.at) && all[*o].stands_for(*o, wanted[piece.of], piece);
+        let instead = |o: &usize| within(&boxes[*o], piece.at) && ready.stands_for(*o, wanted[piece.of], piece);
         if piece.depth > NEAR || !hidden && s.buried || beside[piece.of].iter().any(instead) {
             open = None;
             continue;
@@ -304,9 +327,9 @@ impl Strand {
         v * (1.0 / v.length())
     }
 
-    /// Where on it a point lies, when it does.
-    fn on(&self, p: Point2) -> Option<f64> {
-        let (t, long) = match self.bend {
+    /// Where on it a point lies, when it does; `near` is its own curve made ready, once it was asked.
+    fn on<'a>(&'a self, near: &OnceCell<Near<'a>>, p: Point2) -> Option<f64> {
+        let (t, long) = match &self.bend {
             Some(Bend::Round { circle, from, sweep }) => {
                 let r = p - circle.center;
                 if (r.length() - circle.radius).abs() > NEAR {
@@ -318,7 +341,8 @@ impl Strand {
                 (turn / sweep.abs(), self.length())
             }
             Some(Bend::Oval(oval)) => {
-                let (t, at) = oval.nearest(p);
+                let near = near.get_or_init(|| oval.near());
+                let (t, at) = near.reaches(p, 2.0 * NEAR).then(|| near.nearest(p))?;
                 return (at.distance(p) <= NEAR).then_some(t);
             }
             None => {
@@ -350,15 +374,6 @@ impl Strand {
         }
     }
 
-    /// Whether this strand is drawn in place of a piece of another, the strand `of`: it runs along it and lies nearer, or as
-    /// near and is the earlier of the two (`own` is its number).
-    fn stands_for(&self, own: usize, of: usize, piece: &Piece) -> bool {
-        self.on(piece.at).is_some_and(|t| {
-            let nearer = self.depth(t) - piece.depth;
-            self.depth(t) <= NEAR && (nearer > NEAR || nearer >= -NEAR && (self.cut || own < of))
-        })
-    }
-
     fn bounds(&self) -> Box3 {
         let mut b = Box3::around(self.ends.map(|p| Point3::new(p.x, p.y, 0.0))).expect("two points");
         let mut with = |p: Point2| b = b.with(Point3::new(p.x, p.y, 0.0));
@@ -381,6 +396,33 @@ impl Strand {
     }
 }
 
+/// Strands whose curves are made ready once, each when it is first asked.
+struct Ready<'a> {
+    all: &'a [&'a Strand],
+    nears: Vec<OnceCell<Near<'a>>>,
+}
+
+impl<'a> Ready<'a> {
+    fn of(all: &'a [&'a Strand]) -> Self {
+        Self { all, nears: all.iter().map(|_| OnceCell::new()).collect() }
+    }
+
+    /// Where on the strand `i` a place of the view lies.
+    fn on(&self, i: usize, p: Point2) -> Option<f64> {
+        self.all[i].on(&self.nears[i], p)
+    }
+
+    /// Whether the strand `own` is drawn in place of a piece of another, the strand `of`: it runs along it and lies nearer, or as
+    /// near and is the earlier of the two.
+    fn stands_for(&self, own: usize, of: usize, piece: &Piece) -> bool {
+        self.on(own, piece.at).is_some_and(|t| {
+            let depth = self.all[own].depth(t);
+            let nearer = depth - piece.depth;
+            depth <= NEAR && (nearer > NEAR || nearer >= -NEAR && (self.all[own].cut || own < of))
+        })
+    }
+}
+
 /// A part of a strand that no other line crosses.
 struct Piece {
     /// Which of the wanted strands.
@@ -397,7 +439,8 @@ fn flat(p: Point3) -> Point2 {
 }
 
 /// Where each of the wanted strands has to be split, its end last, and which others it meets.
-fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+fn meetings(ready: &Ready, boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>, Vec<Vec<usize>>) {
+    let all = ready.all;
     let mut cuts: Vec<Vec<f64>> = wanted.iter().map(|i| all[*i].through()).collect();
     let mut beside = vec![vec![]; wanted.len()];
     let mut nth = vec![None; all.len()];
@@ -405,16 +448,6 @@ fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>
         nth[*i] = Some(n);
     }
     let own: Vec<Box3> = wanted.iter().map(|i| boxes[*i]).collect();
-    // Each curve is made ready once, when it is first asked.
-    let nears: Vec<OnceCell<Near>> = all.iter().map(|_| OnceCell::new()).collect();
-    let on = |i: usize, p: Point2| match &all[i].bend {
-        Some(Bend::Oval(oval)) => {
-            let near = nears[i].get_or_init(|| oval.near());
-            let (t, at) = near.reaches(p, 2.0 * NEAR).then(|| near.nearest(p))?;
-            (at.distance(p) <= NEAR).then_some(t)
-        }
-        _ => all[i].on(p),
-    };
     each_close(&own, boxes, |n, other| {
         let one = wanted[n];
         // Two that are both wanted are found twice.
@@ -426,7 +459,7 @@ fn meetings(all: &[&Strand], boxes: &[Box3], wanted: &[usize]) -> (Vec<Vec<f64>>
         let mut met = false;
         let both = |p: &Point2| within(&boxes[i], *p) && within(&boxes[j], *p);
         for p in crossings(a, b).into_iter().chain(a.ends).chain(b.ends).filter(both) {
-            if let (Some(s), Some(t)) = (on(i, p), on(j, p)) {
+            if let (Some(s), Some(t)) = (ready.on(i, p), ready.on(j, p)) {
                 nth[i].into_iter().for_each(|n: usize| cuts[n].push(s));
                 nth[j].into_iter().for_each(|n: usize| cuts[n].push(t));
                 met = true;

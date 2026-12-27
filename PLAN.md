@@ -40,11 +40,10 @@ About ten minutes in all, 2,040 tests of the workspace in 103 s of it (2026-12-2
 
 Before anything else in this file. Showing comes before shapes: the one real use so far stopped on showing, ten minutes for one orbit, and no shape was
 missing. A group is what one kind of check covers, so a step runs that check and not all of them; the full check runs once a group, before its push.
-Group 2, showing, is built (CAM1, CAM5 a, LOOK1). Group 3 is for a test with the owner. Group 4 waits for what they say there.
+Groups 1 and 2 are built: the faults (X24), and showing (CAM1, CAM5 a, LOOK1). Group 3 is for a test with the owner. Group 4 waits for what they say there.
 
 | Group | Step | Done when |
 |---|---|---|
-| 1 Faults (engine; no owner) | X24 c: a counted limit past which a view shows its cut alone and says why. The stair of 21 round treads needs none: its four views take 7.9 s in the page's own module, 8 treads 1.2 s (2026-12-27); past that the time grows with the square of the treads | A stair of 60 round treads answers or says why not, and no fixture meets the limit |
 | 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
 | 4 Cameras (book, engine, then page) | CAM2 to CAM6, below | |
 | 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
@@ -144,9 +143,7 @@ given, so each says how far off it is.
 `crates/cli/tests/cli/odd_input.rs` feeds the whole program random calls, damaged books and damaged DXF, some in every run and
 400,000 in the nightly one. What it or a random kernel test finds comes here first.
 
-| Step | Fault | Done when |
-|---|---|---|
-| X24 c | The views of a model with many round parts take long: 21 round treads 4.8 s for four views, 7.9 s in the page, 26.4 before (2026-12-27). What the random calls found was this and not a Union. The seed is played every night | In group 1 |
+None is open (2026-12-27).
 
 ### 2. Joints: the engines, the agent, the command line and the window
 
