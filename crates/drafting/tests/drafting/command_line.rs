@@ -327,6 +327,35 @@ fn while_the_line_is_open_the_keys_that_type_rest_and_chords_work() {
     assert!(chords(&r).iter().any(|c| c.len() == 1));
 }
 
+/// With the line shut a digit set the opacity while Extrude said "Type its depth", and Enter left it without a word (2026-12-27).
+#[test]
+fn a_number_typed_with_the_line_shut_is_for_the_command_that_waits() {
+    let mut r = ludwig("design");
+    r.cmd(r#"{"do":"line","open":false}"#);
+    let digit = |r: &Rig| r.pad.chrome().keys.iter().any(|k| k.chord == "4");
+    let line = |r: &Rig| r.pad.chrome().line;
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(digit(&r) && !line(&r).lends, "at rest a digit is the opacity's");
+    r.cmd(r#"{"do":"run","id":"rectangle"}"#);
+    assert!(!digit(&r) && line(&r).lends && !line(&r).open);
+    r.cmd(r#"{"do":"line","open":true,"lent":true}"#);
+    assert!(line(&r).open && !line(&r).lends);
+    let had = r.drawn().len();
+    typed(&mut r, "0,0");
+    typed(&mut r, "@4000,3000");
+    assert_eq!(r.drawn().len(), had + 1, "{}", answer(&r));
+    assert!(line(&r).open, "the next one is typed too");
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(!line(&r).open, "it goes with the command");
+    r.cmd(r#"{"do":"run","id":"rectangle"}"#);
+    assert!(!line(&r).open, "and is not kept");
+    // The pencil's digits stay the opacity's.
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r.cmd(r#"{"do":"pick","tool":"pen"}"#);
+    assert!(digit(&r) && !line(&r).lends);
+}
+
 /// Its key is there in every mode (V273). Sketch is drawn in by hand: there it is opened for itself.
 #[test]
 fn it_is_closed_at_first_and_sketch_opens_its_own() {

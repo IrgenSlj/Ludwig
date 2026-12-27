@@ -138,7 +138,13 @@ export class CommandLine {
   /** Takes a key pressed outside the field, if it is the line's: a character goes into the field, and Enter is sent from
    * it. On a button Enter and the space bar are the button's. */
   takes(e, onSheet) {
-    if (!this.typing || (e.ctrlKey || e.metaKey || e.altKey) && !sign(e)) return false;
+    if ((e.ctrlKey || e.metaKey || e.altKey) && !sign(e)) return false;
+    // Shut, it opens for a number or a place typed for the command in hand, and goes with that command.
+    if (!this.typing && this.lends && onSheet && /^[\d@.+-]$/.test(e.key)) {
+      this.send({ do: 'line', open: true, lent: true });
+      this.frame.show((this.typing = true)); // now: the field takes this very character
+    }
+    if (!this.typing) return false;
     if (!onSheet && (e.key === 'Enter' || e.key === ' ')) return false;
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -217,6 +223,7 @@ export class CommandLine {
   render(s, say) {
     const { line } = s;
     this.typing = line.open && !s.presenting;
+    this.lends = line.lends;
     this.frame.show(line.open);
     this.offer(line.told || line.command ? say : FIRST, s.talk, line.offers);
     this.inHand = Boolean(line.command); // Esc is the command's first

@@ -54,6 +54,20 @@ try {
   await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
   await until(tab, open, (s) => s, 'line: and opens it');
 
+  // Shut, it opens for a number typed for the command in hand, and goes with that command.
+  await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
+  await until(tab, open, (s) => !s, 'line: shut again');
+  await on(tab, () => document.activeElement.blur());
+  await on(tab, () => window.pad.send({ do: 'run', id: 'rectangle' }));
+  await until(tab, () => !!window.pad.chrome.line.lends, (s) => s, 'line: the command in hand waits for a number');
+  await type('@4');
+  await until(tab, field, (s) => s === '@4', 'line: a number typed on the sheet opens it for the command in hand');
+  await tab.key('Escape');
+  await tab.key('Escape');
+  await until(tab, open, (s) => !s, 'line: and it goes with the command');
+  await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
+  await until(tab, open, (s) => s, 'line: its key opens it still');
+
   // By its short name and the space bar; then the hand draws, and Enter on the sheet ends it and starts it again.
   await type('l ');
   await until(tab, tool, (s) => s === 'line', 'line: a short name and a space start the command');

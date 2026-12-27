@@ -414,6 +414,7 @@ impl Pad {
         self.apply(Outcome::clear());
         self.values_home();
         self.line.asks = None;
+        self.line.lent = false;
         self.places.renew();
         self.gathering = false;
         self.asking = None;

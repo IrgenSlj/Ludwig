@@ -308,9 +308,11 @@ pub enum Command {
     Typing {
         text: String,
     },
-    /// Opens or closes the command line: Sketch keeps its own, the other modes one for all of them.
+    /// Opens or closes the command line: Sketch keeps its own, the other modes one for all of them. `lent`: until the command in
+    /// hand is left, for a number typed on the sheet.
     Line {
         open: bool,
+        lent: bool,
     },
     /// Opens or shuts the AI window, or chooses its tab or model, or has the window go along with the program; what is
     /// absent stays.
@@ -512,7 +514,7 @@ impl Pad {
             Command::Finish => self.enter(),
             Command::Typed { text } => self.typed(&text)?,
             Command::Typing { text } => self.typing(&text),
-            Command::Line { open } => self.set_line(open),
+            Command::Line { open, lent } => self.set_line(open, lent),
             Command::Cancel => self.esc(),
             Command::Shift { on } => {
                 self.shift = on;

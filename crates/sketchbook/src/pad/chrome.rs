@@ -511,7 +511,7 @@ impl Pad {
     /// The keys that act now, each once: what works on the line in hand first. Letters go to the command line while it is
     /// open. A mode of one's own may hold two commands of one letter; the first has it.
     pub(super) fn keys(&self) -> Vec<KeyView> {
-        let typing = self.line_open();
+        let (typing, lends) = (self.line_open(), self.line_lends());
         let mut keys: Vec<KeyView> = Vec::new();
         if self.zoom_waiting() && !typing {
             let letter = |name: &str| name.chars().take(1).collect();
@@ -524,6 +524,7 @@ impl Pad {
                         && (!in_hand || self.owns(c))
                         && k.acts_in(self.mode)
                         && (!typing || k.primary || k.key.len() > 1)
+                        && !(lends && !k.primary && Self::is_place(k.key))
                 };
                 for k in c.keys.iter().filter(acts) {
                     let chord = k.chord();

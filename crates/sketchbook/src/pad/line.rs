@@ -76,6 +76,8 @@ impl ToJson for Offer {
 #[derive(Clone, Debug, PartialEq)]
 pub struct LineView {
     pub open: bool,
+    /// Whether a number or a place typed on the sheet opens it, for the command in hand.
+    pub lends: bool,
     /// The command in hand, by name; none at rest.
     pub command: Option<&'static str>,
     /// The number it asks for, by name.
@@ -105,6 +107,7 @@ impl ToJson for LineView {
             .field("offers", &self.offers)
             .field("said", &self.said)
             .field("told", &self.told);
+        o.field_if(LUDWIG && self.lends, "lends", &true);
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         o.field_if(!self.wrong.is_empty(), "wrong", &self.wrong);
         if let Some((seq, id)) = &self.ask {
@@ -133,6 +136,8 @@ pub(super) struct Line {
     with: Vec<f64>,
     /// Orbit was typed, and waits for its degrees.
     turning: bool,
+    /// A number typed on the sheet opened it for the command in hand: it is shown until that one is left.
+    pub lent: bool,
 }
 
 impl Line {
@@ -220,9 +225,17 @@ impl Named {
 }
 
 impl Pad {
-    /// Whether the mode has it open.
+    /// Whether the mode has it open, or the command in hand for as long as it lasts.
     fn line_shown(&self) -> bool {
-        if self.mode == Mode::Sketch { self.line.kept.sketch } else { self.line.kept.open }
+        let kept = if self.mode == Mode::Sketch { self.line.kept.sketch } else { self.line.kept.open };
+        kept || LUDWIG && self.line.lent
+    }
+
+    /// Whether a number or a place typed on the sheet is for the command in hand, which then has the line open: with the line
+    /// shut a digit set the opacity, and Enter left the command without a word (2026-12-27). Sketch keeps its digits.
+    pub(super) fn line_lends(&self) -> bool {
+        let waits = self.mode != Mode::Sketch && self.life.current() != REST && self.has_turn() && self.works();
+        LUDWIG && waits && !self.line_open() && !self.presenting
     }
 
     /// Whether letters go to it now.
@@ -234,6 +247,7 @@ impl Pad {
         let turning = self.line.turning && !self.profile().on_drawing();
         LineView {
             open: self.line_shown(),
+            lends: self.line_lends(),
             // The drawing's tool waits behind 3D.
             command: (self.life.current() != REST && self.has_turn()).then(|| self.current().name),
             asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
@@ -307,13 +321,17 @@ impl Pad {
     }
 
     /// Whether what is typed starts as a number or a place does.
-    fn is_place(text: &str) -> bool {
+    pub(super) fn is_place(text: &str) -> bool {
         matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+', ..])
     }
 
-    pub(super) fn set_line(&mut self, open: bool) {
-        let kept = &mut self.line.kept;
-        *(if self.mode == Mode::Sketch { &mut kept.sketch } else { &mut kept.open }) = open;
+    /// `lent`: for the command in hand alone, which is not kept.
+    pub(super) fn set_line(&mut self, open: bool, lent: bool) {
+        self.line.lent = LUDWIG && open && lent;
+        if !(LUDWIG && lent) {
+            let kept = &mut self.line.kept;
+            *(if self.mode == Mode::Sketch { &mut kept.sketch } else { &mut kept.open }) = open;
+        }
         self.changed.chrome = true;
     }
 
