@@ -31,11 +31,11 @@ fn a_rule_lays_centred_and_comes_back_where_it_lay() {
 }
 
 #[test]
-fn the_body_moves_it_and_the_grip_turns_it_onto_detents() {
+fn the_body_moves_it_and_the_grip_turns_it_as_finely_as_the_hand_goes() {
     let s = scope();
     let mut d = rule_desk();
     assert!(d.press(1, Point2::new(350.0, 500.0), false, &s), "the body");
-    assert!(d.drag(1, Point2::new(360.0, 520.0), false, &s));
+    assert!(d.drag(1, Point2::new(360.0, 520.0), Mods::default(), &s));
     assert!(d.release(1));
     assert_eq!(d.find(Kind::Rule).unwrap().pose.at, Point2::new(310.0, 488.0));
     // The grip sits 16 mm from the far end, mid-width; the pivot is the zero.
@@ -43,13 +43,23 @@ fn the_body_moves_it_and_the_grip_turns_it_onto_detents() {
     let grip = pivot + Vec2::new(368.0, 32.0);
     assert!(d.press(2, grip, false, &s));
     assert!(matches!(d.grab(), Some(Grab::Turn { .. })));
-    // Swing the grip 44°: the rule settles on 45°, its zero where it was.
+    // Each degree is there, 1° from level too, and half of one: a line of a perspective is laid on (V297). Its zero stays where it was.
     let r = (grip - pivot).length();
     let from = Dir2::new(grip - pivot).unwrap();
-    let to = angle::turn(from, angle::degree(44));
-    d.drag(2, pivot + to * r, false, &s);
+    let mut swing = |by: Dir2, mods: Mods| {
+        d.drag(2, pivot + angle::turn(from, by) * r, mods, &s);
+        d.find(Kind::Rule).unwrap().pose.dir
+    };
+    let half = Dir2::new(Vec2::new(1.0, 0.5_f64.to_radians().tan())).unwrap();
+    for by in [angle::degree(1), half, angle::degree(7), angle::degree(44), angle::degree(89)] {
+        assert!((swing(by, Mods::default()).vec() - by.vec()).length() < 1e-12, "{by:?}");
+    }
+    // Two px from level, 738 px from the centre, it is level.
+    let near = Dir2::new(Vec2::new(1.0, 0.0027)).unwrap();
+    assert_eq!(swing(near, Mods::default()), Dir2::X);
+    let shift = Mods { shift: true, ..Mods::default() };
+    assert_eq!(swing(angle::degree(40), shift), angle::degree(45), "by steps with Shift");
     let l = d.find(Kind::Rule).unwrap();
-    assert!((l.pose.dir.vec() - angle::degree(45).vec()).length() < 1e-12, "{:?}", l.pose.dir);
     assert!(l.pose.at.distance(pivot) < 1e-9);
     assert!(d.release(2) && d.level(Kind::Rule, &s));
     let l = d.find(Kind::Rule).unwrap();
@@ -81,8 +91,8 @@ fn two_fingers_turn_and_move_it_together() {
     assert!(d.press(1, a, true, &s));
     assert!(d.press(2, b, true, &s));
     // Both fingers turn a quarter about their midpoint.
-    d.drag(2, Point2::new(450.0, 600.0), false, &s);
-    d.drag(1, Point2::new(450.0, 400.0), false, &s);
+    d.drag(2, Point2::new(450.0, 600.0), Mods::default(), &s);
+    d.drag(1, Point2::new(450.0, 400.0), Mods::default(), &s);
     let l = d.find(Kind::Rule).unwrap();
     assert!((l.pose.dir.vec() - Dir2::Y.vec()).length() < 1e-12);
     let mid = Desk::place(l, &s).local(Point2::new(450.0, 500.0));
@@ -106,17 +116,17 @@ fn two_fingers_size_it_under_them() {
     let (a, b) = (Point2::new(400.0, 500.0), Point2::new(600.0, 500.0));
     assert!(d.press(1, a, true, &s) && d.press(2, b, true, &s));
     // A small change of the span is the hand's own: the size holds, so a turn alone keeps it.
-    d.drag(2, Point2::new(610.0, 500.0), false, &s);
+    d.drag(2, Point2::new(610.0, 500.0), Mods::default(), &s);
     assert_eq!(length_and_share(&d, a).0, 200.0);
     // Twice as far apart: longer by as much, less the part that held, by whole mm; no wider.
-    d.drag(1, Point2::new(300.0, 500.0), false, &s);
-    d.drag(2, Point2::new(700.0, 500.0), false, &s);
+    d.drag(1, Point2::new(300.0, 500.0), Mods::default(), &s);
+    d.drag(2, Point2::new(700.0, 500.0), Mods::default(), &s);
     let (long, under) = length_and_share(&d, Point2::new(500.0, 500.0));
     assert!(long > 360.0 && long < 400.0 && long.fract() == 0.0, "{long}");
     assert!((under - Vec2::new(0.5, 0.5)).length() < 1e-9, "the same place on it under the fingers: {under:?}");
     assert_eq!(d.find(Kind::Rule).unwrap().form.bounds().1.y, 32.0);
     // It stops at its longest, and keeps the size when put away.
-    d.drag(2, Point2::new(9000.0, 500.0), false, &s);
+    d.drag(2, Point2::new(9000.0, 500.0), Mods::default(), &s);
     assert_eq!(length_and_share(&d, a).0, 800.0);
     assert!(d.release(1) && d.release(2) && d.remove(Kind::Rule));
     d.lay(Kind::Rule, Point2::ORIGIN, (Point2::default(), Point2::new(1000.0, 1000.0)), &s);
@@ -127,7 +137,7 @@ fn two_fingers_size_it_under_them() {
     let c = d.laid[0].form.lenses[0].c;
     let p = Desk::place(&d.laid[0], &s).sheet(c);
     assert!(d.press(1, p, true, &s) && d.press(2, p + Vec2::new(20.0, 0.0), true, &s));
-    d.drag(2, p + Vec2::new(200.0, 0.0), false, &s);
+    d.drag(2, p + Vec2::new(200.0, 0.0), Mods::default(), &s);
     assert_eq!(d.laid[0].form.size, 1.0);
 }
 
@@ -233,7 +243,7 @@ fn the_centre_mark_drags_alone_and_a_turn_keeps_it_still() {
     assert!(d.press(1, zero, false, &s), "the mark starts on the pivot, the zero");
     assert!(matches!(d.grab(), Some(Grab::Centre { .. })));
     let mark = Point2::new(500.0, 500.0);
-    assert!(d.drag(1, mark, false, &s) && d.release(1));
+    assert!(d.drag(1, mark, Mods::default(), &s) && d.release(1));
     let l = d.find(Kind::Rule).unwrap();
     assert_eq!((l.pose.at, l.pose.dir), (zero, Dir2::X), "the rule stays");
     assert!(l.centre.unwrap().distance(Point2::new(100.0, 16.0)) < 1e-12);
@@ -244,8 +254,8 @@ fn the_centre_mark_drags_alone_and_a_turn_keeps_it_still() {
     let grip = zero + Vec2::new(368.0, 32.0);
     assert!(d.press(2, grip, false, &s));
     let to = mark + angle::turn(Dir2::new(grip - mark).unwrap(), angle::degree(44)) * (grip - mark).length();
-    assert!(d.drag(2, to, false, &s) && d.release(2));
-    assert!((d.find(Kind::Rule).unwrap().pose.dir.vec() - angle::degree(45).vec()).length() < 1e-12);
+    assert!(d.drag(2, to, Mods::default(), &s) && d.release(2));
+    assert!((d.find(Kind::Rule).unwrap().pose.dir.vec() - angle::degree(44).vec()).length() < 1e-12);
     assert!(at(&d).distance(mark) < 1e-9, "turned about the mark");
     assert!(d.level(Kind::Rule, &s) && at(&d).distance(mark) < 1e-9, "levelled about the mark");
     assert!(d.recentre(Kind::Rule) && d.find(Kind::Rule).unwrap().centre.is_none());
@@ -262,7 +272,7 @@ fn the_knob_sizes_about_the_mark_which_keeps_its_place_on_the_dial() {
     let place = Desk::place(&d.laid[0], &s);
     let (at, knob) = (place.sheet(Point2::new(10.0, 20.0)), place.sheet(d.laid[0].form.knob.unwrap().0));
     assert!(d.press(1, knob, false, &s) && matches!(d.grab(), Some(Grab::Size { .. })));
-    assert!(d.drag(1, at + (knob - at) * 2.0, false, &s) && d.release(1));
+    assert!(d.drag(1, at + (knob - at) * 2.0, Mods::default(), &s) && d.release(1));
     let l = d.find(Kind::Protractor).unwrap();
     assert_eq!(l.form.size, 2.0, "300 mm across");
     assert!(l.centre.unwrap().distance(Point2::new(20.0, 40.0)) < 1e-12, "its place on the dial as the dial grows");

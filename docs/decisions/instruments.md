@@ -139,8 +139,9 @@ protractor (150 mm) and the template (200 × 110 mm of paper) keep theirs as the
   round glasses and the cocktail glass (D18), which lie beside an A4 at their real size.
 - The pen is captured only where a stroke starts: a press on paper within a band (12 px fine pointer, 20 px touch)
   of an edge holds the stroke to that edge until it lifts; the stroke records the guide it followed. A press on a
-  body moves the instrument without turning it; its grip turns it with 15° detents (2° pull) and a level and plumb
-  hold (8° pull); two fingers turn, move and size it (D20). A window or hole is paper. The desk takes a press only when no
+  body moves the instrument without turning it; its grip turns it as finely as the hand goes, with a catch of 3 px at
+  level and plumb, and by 15° with Shift (V297: it was held within 8°, and could not be laid on a line of a perspective);
+  two fingers turn, move and size it (D20). A window or hole is paper. The desk takes a press only when no
   contact is active, so it never steals the press that lifts a latched pen.
 - The compass is a tool that draws with the current medium (needle, open, set, swing; a tap lifts), shown as a bow
   compass up to 140 mm radius on the glass and a beam compass beyond. Shift (or straight mode) draws in 15° steps

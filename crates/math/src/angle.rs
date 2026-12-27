@@ -179,16 +179,6 @@ fn split(u: Dir2, w: Dir2, out: &mut Vec<Dir2>, depth: u32) {
     split(m, w, out, depth + 1);
 }
 
-/// A direction settled on a detent: level or plumb within 8°, else a 15° step within 2°, else as it is.
-pub fn detent(dir: Dir2) -> Dir2 {
-    let dirs = directions_15();
-    let axes = [dirs[0], dirs[6], dirs[12], dirs[18]];
-    if let Some(&a) = axes.iter().find(|a| dir.dot(**a) >= COS_8) {
-        return a;
-    }
-    dirs.iter().copied().find(|d| dir.dot(*d) >= COS_2).unwrap_or(dir)
-}
-
 /// The nearest of the 15° directions to `dir`, with level and plumb held within 8°.
 pub fn nearest_15(dir: Dir2) -> Dir2 {
     let dirs = directions_15();
@@ -310,11 +300,8 @@ mod tests {
     }
 
     #[test]
-    fn detents_hold_level_wider_than_the_steps() {
-        let near = |deg: i32| detent(degree(deg));
-        assert_eq!(near(7), Dir2::X, "7° holds level");
-        assert_eq!(near(44), directions_15()[3], "44° settles on 45°");
-        assert_eq!(near(40), degree(40), "40° is free");
+    fn steps_hold_level_and_plumb_wider_than_the_others() {
+        assert_eq!(nearest_15(degree(7)), Dir2::X, "7° holds level");
         assert_eq!(nearest_15(degree(52)), directions_15()[3]);
         assert_eq!(nearest_15(degree(97)), directions_15()[6], "97° holds plumb");
     }

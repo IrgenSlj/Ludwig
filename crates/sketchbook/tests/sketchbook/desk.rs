@@ -148,9 +148,9 @@ fn a_double_tap_on_the_grip_levels_it_and_on_the_body_takes_it_away() {
     };
     r.drag(screen(zero + grip), screen(turned(29.0)));
     let axis = r.pad.take_scene().desk.unwrap()[0].axis;
-    assert!((axis.vec() - Vec2::new(0.866, 0.5)).length() < 1e-3, "turned onto the 30° detent: {axis:?}");
+    assert!((axis.vec() - Vec2::new(0.8746, 0.4848)).length() < 1e-3, "turned as far as the hand went: {axis:?}");
 
-    let at = screen(turned(30.0));
+    let at = screen(turned(29.0));
     r.click(at.0, at.1);
     r.click(at.0, at.1);
     let desk = r.pad.take_scene().desk.unwrap();

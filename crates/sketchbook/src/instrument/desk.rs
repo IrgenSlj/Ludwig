@@ -1,8 +1,8 @@
 //! The desk: the instruments laid over the sheets, top last, each kind at most once.
 //!
 //! A press anywhere on an instrument's body moves it without turning it (parallel motion); there is no move key. A
-//! press on its grip's ring turns it about its centre mark, settling on 15° steps within 2° and on level and plumb
-//! within 8°; a second finger while one holds it turns, moves and sizes it with both. A drag on its size knob sizes
+//! press on its grip's ring turns it about its centre mark, as finely as the hand goes, but for a light catch at level and
+//! plumb, or with Shift by steps of 15°; a second finger while one holds it turns, moves and sizes it with both. A drag on its size knob sizes
 //! it about the centre mark, through its steps with Alt ([`super::size`]). An instrument whose mm are of glass begins
 //! at nine tenths of the view, until the person gives it a size of their own (D20). The mark starts on the
 //! instrument's pivot and drags anywhere, on or off it; a double tap puts it back. The pressed instrument comes to
@@ -14,6 +14,7 @@ use super::form::{Form, Sizing};
 use super::handles;
 use super::look::{self, Coat, Look, Posed, Shown};
 use super::{Kind, Place, Pose, Scope, size};
+use crate::gesture::Mods;
 use crate::table::Table;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -22,6 +23,18 @@ use ludwig_math::angle;
 
 /// The share of the view an instrument begins at, along the side it fills first.
 const FILL: f64 = 0.9;
+
+/// How near level or plumb, px, a hand that turns an instrument catches it: so little that it can be laid on a line of a perspective
+/// that is all but level (V297). It was 8°, wherever the hand was.
+const CATCH_PX: f64 = 3.0;
+
+/// Where a hand `reach` px from the centre turns it to: by `steps` of 15°, or as it is, but for the catch. Farther out it turns finer.
+fn settled(dir: Dir2, steps: bool, reach: f64) -> Dir2 {
+    let near = angle::nearest_15(dir);
+    let axis = near.x() == 0.0 || near.y() == 0.0;
+    let caught = steps || (axis && dir.vec().cross(near.vec()).abs() * reach <= CATCH_PX);
+    if caught { near } else { dir }
+}
 
 /// One instrument on the desk, or put away as it lay.
 #[derive(Clone, Debug)]
@@ -319,8 +332,8 @@ impl Desk {
         true
     }
 
-    /// A held pointer moves, `free` with Alt; returns whether the desk had it.
-    pub fn drag(&mut self, id: u32, p: Point2, free: bool, scope: &Scope) -> bool {
+    /// A held pointer moves; returns whether the desk had it. Alt sizes past the standard sizes, Shift turns by steps of 15°.
+    pub fn drag(&mut self, id: u32, p: Point2, mods: Mods, scope: &Scope) -> bool {
         let Some(grab) = self.grab else { return false };
         match grab {
             Grab::Centre { id: g, kind, delta } if g == id => {
@@ -337,12 +350,13 @@ impl Desk {
                 let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
                 let at = Self::place(l, scope).sheet(Self::centre(l));
                 let Some(now) = Dir2::new(p - at) else { return true };
-                Self::turn_to(l, angle::detent(angle::turn(dir, angle::turn_between(from, now))), scope);
+                let to = angle::turn(dir, angle::turn_between(from, now));
+                Self::turn_to(l, settled(to, mods.shift, p.distance(at) / scope.units_per_px), scope);
             }
             Grab::Size { id: g, kind, from, size } if g == id => {
                 let Some(l) = self.find(kind) else { return true };
                 let at = Self::place(l, scope).sheet(Self::centre(l));
-                let to = size::snap(kind, size * p.distance(at) / from, !free);
+                let to = size::snap(kind, size * p.distance(at) / from, !mods.alt);
                 if to != l.form.size {
                     self.resize(kind, to, scope);
                 }
@@ -357,7 +371,9 @@ impl Desk {
                     self.resize(kind, to, scope);
                 }
                 let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
-                l.pose = Pose { at: Point2::ORIGIN, dir: angle::detent(angle::turn(dir, angle::turn_between(u0, u1))) };
+                let to = angle::turn(dir, angle::turn_between(u0, u1));
+                let reach = b.1.distance(a.1) / scope.units_per_px / 2.0;
+                l.pose = Pose { at: Point2::ORIGIN, dir: settled(to, mods.shift, reach) };
                 l.pose.at = a.1.lerp(b.1, 0.5) - Self::place(l, scope).sheet(l.form.at_share(mid)).to_vec();
             }
             _ => return false,
