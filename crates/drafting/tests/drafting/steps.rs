@@ -94,6 +94,24 @@ fn one_refused_step_leaves_nothing_and_says_which_it_was() {
     }
 }
 
+/// An agent that hides four of five layers may name one that is hidden already: the other rows are no worse for it.
+#[test]
+fn a_step_with_nothing_to_change_is_passed_over_and_told() {
+    let mut r = rig();
+    let walls = r#"{"id":"layer","args":{"layer":"Walls"}}"#;
+    let line = r#"{"id":"line","args":{"refs":[[0,0],[100,0]]},"layer":"Walls"}"#;
+    let said = propose(&mut r, &format!(r#"{{"id":"layer","args":{{"layer":"Walls"}},"then":[{walls},{line}]}}"#));
+    assert!(said.unwrap().summary("layer", "frame").contains("step 1, layer: nothing to change"));
+    commit(&mut r);
+
+    // A later row that names what it made is told that it made nothing; a call of such rows alone makes nothing.
+    let named = r#"{"id":"extrude","args":{"outline":"step:0","depth":5}}"#;
+    for (then, why) in [(named, "makes 0 of them"), (walls, "makes nothing")] {
+        let call = format!(r#"{{"id":"layer","args":{{"layer":"Walls"}},"then":[{then}]}}"#);
+        assert!(propose(&mut r, &call).unwrap_err().contains(why), "{then}");
+    }
+}
+
 #[test]
 fn words_that_look_like_a_name_stay_as_they_are() {
     let mut r = rig();

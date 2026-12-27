@@ -299,3 +299,17 @@ fn a_sketch_takes_a_look_and_no_layer() {
     let (_, why) = refused(&mut t, &mut doc, "draw", &on);
     assert!(why.contains("a sketch has no layers"), "{why}");
 }
+
+/// A row that finds all as it asks is no fault of the rows beside it, and the program is told.
+#[test]
+fn a_row_with_nothing_to_change_is_told_in_the_answer() {
+    let (mut pad, mut t) = (pad(), table());
+    let mut doc = PadDocument::new(&mut pad);
+    let now = call(&mut t, &mut doc, "inspect", &json!({"what": "sheets"}))["revision"].as_u64().unwrap();
+    let walls = json!({"row": "layer", "args": {"layer": "Walls"}});
+    let mut first = step(now, "layer", walls["args"].clone());
+    first["then"] = json!([walls, {"row": "line", "args": {"refs": [[0, 0], [40, 0]]}, "layer": "Walls"}]);
+    let done = call(&mut t, &mut doc, "draw", &first);
+    assert_eq!(done["made"].as_array().unwrap().len(), 1, "{done}");
+    assert!(done["notes"].to_string().contains("step 1, layer: nothing to change"), "{done}");
+}

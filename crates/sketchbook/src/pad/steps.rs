@@ -1,8 +1,9 @@
 //! Several rows in one call (G4): each runs on the book as the rows before it leave it, and all of them are one proposal, one
-//! yes and one undo, or none is. A later row names what an earlier one made: `"step:0"` is the first thing the first row made,
-//! `"step:0.2"` its third; `"sheet": "step:0"` draws on a figure made there.
+//! yes and one undo, or none is; one with nothing to change is passed over and told. A later row names what an earlier one
+//! made: `"step:0"` is the first thing the first row made, `"step:0.2"` its third; `"sheet": "step:0"` draws on a figure
+//! made there.
 
-use super::call::{InSight, Ran, Request};
+use super::call::{InSight, ProposalRefusal, Ran, Request};
 use super::{Look, Pad, PadError};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
@@ -180,14 +181,24 @@ impl Pad {
                 return Err(fault("`sheet` names no sheet".into()));
             }
             self.stand_on(sheet, seen);
-            let ran = self.run_step(layer.as_deref(), look.as_ref(), id, &args).map_err(|e| match e {
-                PadError::Call(why) => fault(why),
-                e => fault(e.to_string()),
-            })?;
+            let ran = match self.run_step(layer.as_deref(), look.as_ref(), id, &args) {
+                Ok(ran) => ran,
+                // What it asks for is so already: the others are no worse for it.
+                Err(PadError::Proposal(ProposalRefusal::Empty)) => {
+                    all.notes.push(format!("step {n}, {id}: nothing to change"));
+                    things.push(Vec::new());
+                    continue;
+                }
+                Err(PadError::Call(why)) => return Err(fault(why)),
+                Err(e) => return Err(fault(e.to_string())),
+            };
             things.push(made(&ran.edits, &self.book));
             edit::commit(&mut self.book, &mut History::default(), ran.edits.clone(), Stamp { nonce: 0, at_ms: 0 })
                 .map_err(|e| fault(e.to_string()))?;
             all.add(ran);
+        }
+        if all.edits.is_empty() {
+            return Err(PadError::Proposal(ProposalRefusal::Empty));
         }
         all.made = things;
         Ok(all)
