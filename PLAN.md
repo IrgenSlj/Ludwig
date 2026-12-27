@@ -45,11 +45,33 @@ Groups 1 and 2 are built: the faults (X24), and showing (CAM1, CAM5 a, LOOK1). G
 | Group | Step | Done when |
 |---|---|---|
 | 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
+| 3b One Ludwig (book, then page) | ON1 to ON9, below | |
 | 4 Cameras (book, engine, then page) | CAM2 to CAM6, below | |
 | 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
 | 6 Local models (at night; no owner) | Three models ranked on the same jobs, five runs each, then OC11g a | Each has a saved result; a is measured against it |
 
-### Cameras, lenses and rails (V266), after the test with the owner
+### One Ludwig (V267 to V272), after the test with the owner and before the cameras
+
+The pad becomes a mode, and one window lists what the project holds. This takes the place of "Ludwig is one program; the pad is its sketch supermode" once ON5 is
+built. The words: a **drawing** is the model seen in 2D at a size, a scale and a look, with 2D things on top; a **sketch** holds anything in 2D and is never bound to
+the model; a **model** is one state of the building, the live one or a frozen one; a **phase** has models under it. A **view** looks, a **mode** only changes the keys,
+and a **type** is never asked for: what has none stands, prints and is listed like the rest.
+
+| Step | Work | Done when |
+|---|---|---|
+| ON1 | A solid's outline belongs to the model and to no drawing. Extrude and its kin move it there; two presses on a solid open it; older files are read | Every drawing of the steel house is removed and all its solids stand, the same to the bit |
+| ON2 | The words on the screen, in the help and in what an agent reads: project, drawing, sketch. The names inside the file stay | No old word is left on the screen; an agent's jobs come out as before |
+| ON3 | One window of lists behind the layers' key, with keys on top: Layers, Sketches, Drawings. One kind of row: name, eye, lock, and a menu of what it can do. Section, elevation, floor plan and blocks are made there | The two lists of today are one code; each thing they could do is still there |
+| ON4 | Drawings in drawings. Live, to scale, cut to a box and with layers left out they are placed already; new is a drawing that holds others, a look for each placed one, a line that names the drawing it comes from, and Match between drawings (scale, look, layers, cut) | Five details on one overview without their dimensions, each still whole in its own drawing, all following one change |
+| ON5 | Sketch is a mode of Ludwig, and Art is in it. The sketches kept by the pad are brought over first; then its frame, its second document and the small build go. `sketchbook` and `paint` go on without `drafting` and `engine`, and a check says so | An old sketch opens in Ludwig; a sketch lies over a drawing and over a camera's view |
+| ON6 | The keys: the mode follows the view that is touched, and one may be pressed to borrow its keys. Sketch: Select, Draw, Shapes, Instruments, Notes, Craft. 2D: Select, Draw, Change, Annotate, Solids. 3D: Select, Place, Solids, Shape | Every row has one home, a check counts them; each is found by its everyday word |
+| ON7 | The file. Lines that are computed from the live model are made again and not saved; a frozen model is a packed part, read when opened; one damaged part never closes the project. `/research` first | The steel house with five frozen models is smaller than it is today alone, and opens as fast |
+| ON8 | Models, the window's fourth key, as a list like the layers: the one in hand is live, a locked one is frozen, an eye shows another one faint beside it. To work in a frozen one, the live one is frozen first | Freeze, look, go on from an old one and come back, by hand and by call, each one undo |
+| ON9 | Phases as headings over the models, and the first use of `check`: an agent gives the types that are clear, and the report names what is unidentified, missing or extra | A model without types gets them by one request; what is left is shown in 3D |
+
+The owner tests after ON3, ON6 and ON8.
+
+### Cameras, lenses and rails (V266), after One Ludwig
 
 A kept view is a camera already: a name, a place to stand and a look. So nothing new is stored beside it. A view just shows, and its camera stays out of
 sight; the camera's window turns it on: its frame, its lens, the other cameras and the rails as thin marks in 3D. Closed, all of it is gone.
