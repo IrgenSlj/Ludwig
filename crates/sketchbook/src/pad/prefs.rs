@@ -65,6 +65,9 @@ pub struct Prefs {
     pub settings: Vec<Kept>,
 }
 
+/// How far the paper of a new sketch hides what is under it.
+const SKETCH_VEIL: f64 = 0.5;
+
 /// How a new sheet of one kind is cut: its stock, its size (`None`: endless) and edge, and its veil.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Blank {
@@ -83,7 +86,10 @@ impl Default for Blank {
 
 impl Blank {
     pub fn for_kind(kind: SheetKind) -> Self {
-        Self { stock: Stock::default_for(kind == SheetKind::Trace), ..Self::default() }
+        let trace = kind == SheetKind::Trace;
+        // A new sketch lets half of what is under it through (V274). The files keep the veil they always had where none is written.
+        let veil = if trace { SKETCH_VEIL } else { DEFAULT_VEIL };
+        Self { stock: Stock::default_for(trace), veil, ..Self::default() }
     }
 
     /// This blank with whatever does not fit a sheet of `kind` set back to the default.

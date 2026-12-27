@@ -125,5 +125,5 @@ window_eraser 0: 8329a 4adc6 8329a 4adc6 8329a 4adc6 8329a 4adc6 8329a 4adc6 832
 compass 0: 8329a 043ff 2e9bf 8329a 2afbd 9f327 b66de cd009 75709 c9e83 9cbd8 75709
 sticky 0: 4ddb6 623fb f0855 8cebb 4ddb6 1b150 ddd50 8cebb 4ddb6 bab83 0f869 8cebb
 edit_paper 0: 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 31f8a 8329a
-circle_hatch 0: 96e43 8329a f4f19 8329a 7ce0d 443b4 1a662 8329a 8329a 7542b b6601 4adc6
-window_hatch 0: 8329a 4adc6 8329a 4adc6 8329a 4adc6 8329a 4adc6 8329a 4adc6 8329a 8329a
+circle_hatch 0: 96e43 c078c ac4e2 8329a a420d 40b62 2d1aa 8329a 8329a 469e5 84b4d 5c1cb
+window_hatch 0: 8329a 5c1cb 8329a 5c1cb 8329a 5c1cb 8329a 5c1cb 8329a 5c1cb 8329a 8329a

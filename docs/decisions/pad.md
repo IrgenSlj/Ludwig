@@ -2,6 +2,20 @@
 
 How the Pad's tools, instruments and keys behave in the hand. The index is [DECISIONS.md](../DECISIONS.md).
 
+## In Sketch a mark never lands on a drawing (V267, V274, V278, ON5, 2026-12-27)
+
+- **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`.
+- **Decision:**
+  - One just draws. The first mark in Sketch lays a sketch over the drawing or page in hand, or takes up the topmost unlocked one that lies
+    there; the next marks go on with it (`pad/sketch.rs`). Back in 2D the drawing under it is in hand.
+  - A new sketch covers nine tenths of the window and hides half of what is under it. The drawing itself stays as it is.
+  - The first mark and its sketch are one step. A sketch that nothing came onto goes when it is left, and is no step either.
+  - A hatch on a sketch finds the closed shapes of what shows under it too. What changes a mark that is there works where that lies.
+- **Why:** the owner's direction: nothing to set up before a line, and no drawing changed by a pencil.
+- **Not changed:** a file without a veil keeps the 45 % it always had. In the pad, a program of its own later, a mark lies on the sheet in hand.
+- **Would reverse it:** people who look for their pencil lines on the drawing itself.
+- **Tests:** `crates/drafting/tests/drafting/sketching.rs`, `tools/pad-check/modes.mjs`.
+
 ## One window lists the sketches, the drawings and the layers (V268, V274, V276, ON3, 2026-12-27)
 
 - **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`.

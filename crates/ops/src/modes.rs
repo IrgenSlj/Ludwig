@@ -170,6 +170,14 @@ pub static SHAPES: Group = Group {
     ],
 };
 
+/// Whether what this row draws in Sketch lies on a sketch, never on the drawing under it: all that makes a mark, and not what
+/// changes one that is there.
+pub fn on_a_sketch(row: &C) -> bool {
+    let makes = |g: &&Group| matches!(g.id, "draw" | "shapes" | "notes" | "craft");
+    let changes = [s::EDIT_PAPER.id, l::SCISSORS.id].contains(&row.id);
+    !changes && SKETCH.groups.iter().filter(|g| makes(g)).any(|g| g.rows.iter().any(|r| r.id == row.id))
+}
+
 /// Pencils and exact shapes on one sheet: a picture has both (V134, V272).
 pub static SKETCH: Profile = Profile {
     mode: Mode::Sketch,

@@ -691,6 +691,15 @@ pub fn undo(book: &mut Book, history: &mut History, stamp: Stamp) -> bool {
     true
 }
 
+/// Takes back the last local step as if it had never been: there is nothing to redo. Returns false when there is none.
+pub fn unmake(book: &mut Book, history: &mut History, stamp: Stamp) -> bool {
+    let undone = undo(book, history, stamp);
+    if undone {
+        history.redo.pop();
+    }
+    undone
+}
+
 /// Redoes the last undone step. Returns false when there is nothing to redo.
 pub fn redo(book: &mut Book, history: &mut History, stamp: Stamp) -> bool {
     let Some(step) = history.redo.pop() else { return false };

@@ -46,7 +46,7 @@ fn a_new_page_is_a3_lying_until_another_size_is_chosen() {
     assert_eq!(size(&r).1, "endless");
     assert_eq!(paper(&mut r, "Four").1, "A3");
     r.cmd(r#"{"do":"new_sheet","kind":"trace","name":"Trace"}"#);
-    assert_eq!(size(&r).1, "endless", "a trace is to draw on");
+    assert_eq!(size(&r).1, "custom", "a sketch is as large as what one sees");
 }
 
 #[test]
@@ -225,7 +225,7 @@ fn a_page_is_made_by_its_name_and_by_a_call() {
     r.cmd(r#"{"do":"mode","mode":"design"}"#);
     r.cmd(r#"{"do":"line","open":true}"#);
     let named = |r: &Rig| r.sheet().head.name.clone();
-    for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Figure 3")] {
+    for (typed, name) in [("new sheet", "Sheet 2"), ("ns", "Sheet 3"), ("new figure", "Drawing 3")] {
         r.cmd(&format!(r#"{{"do":"typed","text":"{typed}"}}"#));
         assert_eq!(named(&r), name);
     }

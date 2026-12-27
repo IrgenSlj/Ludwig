@@ -280,6 +280,12 @@ impl Pad {
         }
         (self.mode, self.own_at) = (mode, own);
         self.changed.chrome = true;
+        if mode != Mode::Sketch {
+            self.drops_the_sketch(None);
+        }
+        if mode == Mode::Design {
+            self.leaves_the_sketch();
+        }
         if !self.profile().on_drawing() {
             return Ok(());
         }

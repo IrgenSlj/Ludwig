@@ -1,0 +1,174 @@
+//! Sketching over what one sees (V267, V274, ON5): in Ludwig's Sketch a mark never lands on a drawing. The first one lays a sketch
+//! over it, and the next ones go on with it.
+
+use crate::rig::Rig;
+use ludwig_book::model::{Body, Sheet, SheetKind};
+use ludwig_drafting::ENTRIES;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::pad::{Config, Pad};
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+
+/// A new Ludwig, in Sketch.
+fn ludwig() -> Rig {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    r.pad =
+        Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue: Catalogue::with(&ENTRIES) });
+    r.cmd(r#"{"do":"resize","width":800,"height":600}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    r
+}
+
+fn live(r: &Rig) -> Vec<&Sheet> {
+    r.pad.book().sheets.iter().filter(|s| !s.head.meta.deleted).collect()
+}
+
+/// Each sheet from the bottom up: its name and how much lies on it, a star at the one in hand.
+fn stack(r: &Rig) -> String {
+    let on = r.pad.active_sheet().clone();
+    let one = |s: &&Sheet| format!("{} {}{}", s.head.name, s.live().count(), if s.id() == on { "*" } else { "" });
+    live(r).iter().map(one).collect::<Vec<_>>().join(", ")
+}
+
+/// The sheet point at these shares of the screen, from its top left.
+fn at(r: &Rig, x: f64, y: f64) -> Point2 {
+    r.pad.viewport().to_sheet(Point2::new(800.0 * x, 600.0 * y))
+}
+
+fn stroke(r: &mut Rig, from: (f64, f64), to: (f64, f64)) {
+    let (a, b) = (at(r, from.0, from.1), at(r, to.0, to.1));
+    r.drag(a, b);
+}
+
+#[test]
+fn the_first_mark_lays_a_sketch_and_the_next_goes_on_with_it() {
+    let mut r = ludwig();
+    assert_eq!(stack(&r), "Plan 0*");
+    let view = *r.pad.viewport();
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 1*");
+    stroke(&mut r, (0.4, 0.6), (0.6, 0.6));
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 2*");
+    assert_eq!(*r.pad.viewport(), view, "nothing moves");
+
+    // It is half see-through and nine tenths of the screen, about its middle.
+    let head = &live(&r)[1].head;
+    assert_eq!((head.kind, head.veil), (SheetKind::Trace, 0.5));
+    let rect = head.rect.expect("it has a size");
+    let (a, b) = (view.to_screen(rect.min), view.to_screen(rect.max));
+    let whole = Point2::new(800.0, 600.0);
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    assert!(near(b.x - a.x, whole.x * 0.9) && near(a.y - b.y, whole.y * 0.9), "{a:?} {b:?}");
+    assert!(near(a.x + b.x, whole.x) && near(a.y + b.y, whole.y), "{a:?} {b:?}");
+}
+
+#[test]
+fn a_locked_drawing_is_sketched_over_too_and_a_shape_as_a_pencil_line() {
+    let mut r = ludwig();
+    let plan = r.pad.active_sheet().0.clone();
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{plan}","locked":true}}"#));
+    r.cmd(r#"{"do":"pick","tool":"circle"}"#);
+    let (a, b) = (at(&r, 0.5, 0.5), at(&r, 0.6, 0.5));
+    r.pick(a);
+    r.pick(b);
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 1*");
+}
+
+#[test]
+fn a_mark_by_the_edge_lies_on_the_paper() {
+    let mut r = ludwig();
+    stroke(&mut r, (0.01, 0.01), (0.3, 0.3));
+    let at = at(&r, 0.01, 0.01);
+    let rect = live(&r)[1].head.rect.unwrap();
+    assert!(rect.min.x < at.x && rect.max.y > at.y, "{rect:?} {at:?}");
+}
+
+#[test]
+fn back_on_the_drawing_the_topmost_sketch_there_is_taken_up() {
+    let mut r = ludwig();
+    let plan = r.pad.active_sheet().0.clone();
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    r.cmd(r#"{"do":"new_sheet","kind":"trace"}"#);
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 1, Sketch 2 1*");
+    // One that is locked or out of sight is left alone.
+    let top = r.pad.active_sheet().0.clone();
+    r.cmd(&format!(r#"{{"do":"sheet_state","sheet":"{top}","locked":true}}"#));
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    assert_eq!(stack(&r), "Plan 0, Sketch 1 2*, Sketch 2 1");
+}
+
+#[test]
+fn two_dimensions_draw_on_the_drawing_again_and_undo_goes_back_to_it() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"new_figure"}"#);
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    let with = stack(&r);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    let on = |r: &Rig| r.pad.book().sheet(r.pad.active_sheet()).unwrap().head.name.clone();
+    assert_eq!(on(&r), "Drawing 2", "{with}");
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    stroke(&mut r, (0.4, 0.5), (0.6, 0.6));
+    assert_eq!(on(&r), "Sketch 1");
+    // The marks go one by one, the first with the sketch it laid, and the drawing under it is in hand.
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(on(&r), "Sketch 1");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stack(&r), "Plan 0, Drawing 2 0*");
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stack(&r), "Plan 0*");
+}
+
+#[test]
+fn a_sketch_nothing_came_onto_goes_when_it_is_left() {
+    let mut r = ludwig();
+    let plan = r.pad.active_sheet().0.clone();
+    let turned = format!(r#"{{"do":"select","sheet":"{plan}"}}"#);
+    for (tool, leave) in [("circle", turned.as_str()), ("line", r#"{"do":"mode","mode":"design"}"#)] {
+        r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+        let a = at(&r, 0.5, 0.5);
+        r.pick(a);
+        r.cmd(r#"{"do":"cancel"}"#);
+        assert_eq!(stack(&r), "Plan 0, Sketch 1 0*", "{leave}");
+        r.cmd(leave);
+        assert_eq!(stack(&r), "Plan 0*", "{leave}");
+        assert!(!r.pad.chrome().can_redo && !r.pad.chrome().can_undo, "it is no step either");
+    }
+}
+
+/// V278: the drawing is never changed from Sketch.
+#[test]
+fn a_shape_of_the_drawing_is_hatched_on_the_sketch() {
+    for tool in ["hatch", "circle_hatch"] {
+        let mut r = ludwig();
+        r.cmd(r#"{"do":"mode","mode":"design"}"#);
+        r.cmd(r#"{"do":"pick","tool":"rectangle"}"#);
+        let (a, b) = (at(&r, 0.4, 0.4), at(&r, 0.6, 0.6));
+        r.pick(a);
+        r.pick(b);
+        r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+        let p = at(&r, 0.5, 0.5);
+        r.tap(p);
+        r.t += 700.0;
+        r.pad.tick(r.t);
+        assert_eq!(stack(&r), "Plan 1, Sketch 1 1*", "{tool}");
+        let Body::Hatch(h) = &live(&r)[1].live().next().unwrap().body else { panic!("{tool} lays a hatch") };
+        assert_eq!(h.boundary.len(), 4);
+        r.cmd(r#"{"do":"undo"}"#);
+        assert_eq!(stack(&r), "Plan 1*", "{tool}");
+    }
+}
+
+#[test]
+fn what_changes_a_mark_lays_none() {
+    let mut r = ludwig();
+    for tool in ["select", "eraser", "pan"] {
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+        stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+        assert_eq!(stack(&r), "Plan 0*", "{tool}");
+    }
+}

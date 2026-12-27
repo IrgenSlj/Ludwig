@@ -48,10 +48,15 @@ export class SheetList {
     this.more.fill();
   }
 
+  /** Whether 3D is in hand: no drawing is drawn on, and a press on one goes to it. */
+  get solid() {
+    return this.state.prefs.mode === '3d';
+  }
+
   fill(anew = false) {
     const s = this.state;
     const sketches = this.lists.now === 'sketches';
-    const now = JSON.stringify([s.sheets, s.sheet, sketches]);
+    const now = JSON.stringify([s.sheets, s.sheet, sketches, this.solid]);
     if (now === this.shown && !anew) return;
     // A name being typed keeps the rows as they are until it is done.
     if (!anew && this.el.contains(document.activeElement) && document.activeElement.matches('input[type=text]')) return;
@@ -121,8 +126,8 @@ export class SheetList {
     const on = id === s.sheet;
     const row = h('div', { class: `sheet${on ? ' on' : ''}${sh.hidden ? ' hidden' : ''}`, role: 'listitem', 'data-sheet': id });
     const name = h('button', {
-      class: 'name', title: on ? 'Drawing here · press to rename' : 'Draw on it', 'aria-current': on ? 'true' : null,
-      onclick: () => (on && s.prefs.mode !== '3d' ? this.rename(sh, name) : this.lists.draw(id)),
+      class: 'name', title: on && !this.solid ? 'Drawing here · press to rename' : 'Draw on it', 'aria-current': on ? 'true' : null,
+      onclick: () => (on && !this.solid ? this.rename(sh, name) : this.lists.draw(id)),
     }, `<span>${esc(titled(sh))}</span>`);
     row.append(this.sign(sh), name);
     if (sh.outlines) {

@@ -519,6 +519,7 @@ impl Pad {
                     return Err(PadError::NoSheet(id.0));
                 }
                 self.put_down();
+                self.drops_the_sketch(Some(&id));
                 self.turn_to(id);
             }
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,

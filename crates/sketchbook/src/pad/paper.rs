@@ -197,14 +197,22 @@ impl Pad {
     /// sheet lies on, but paper asked for on a figure is a page, to show the figure on.
     pub(super) fn new_sheet(&mut self, kind: SheetKind, name: String) -> Result<(), PadError> {
         let name = match kind {
-            SheetKind::Trace => self.or_next(name, "Trace", |s| s.head.kind == SheetKind::Trace),
+            SheetKind::Trace => self.or_next(name, "Sketch", |s| s.head.kind == SheetKind::Trace),
             _ => self.or_next(name, "Sheet", |s| s.head.kind != SheetKind::Trace && !is_figure(s)),
         };
         let anchor = match self.book.sheet(&self.sheet) {
             Some(s) if kind == SheetKind::Trace || !is_figure(s) => s.head.anchor.clone(),
             _ => Anchor::PAGE,
         };
-        self.add_sheet(kind, name, anchor)
+        self.put_down();
+        self.add_sheet(kind, name, anchor, None)
+    }
+
+    /// Lays a sketch over the sheet in hand while a press that draws on it goes on: the contact is not ended.
+    pub(super) fn lay_sketch(&mut self, holds: Point2) -> Result<(), PadError> {
+        let anchor = self.book.sheet(&self.sheet).map_or(Anchor::PAGE, |s| s.head.anchor.clone());
+        let name = self.or_next(String::new(), "Sketch", |s| s.head.kind == SheetKind::Trace);
+        self.add_sheet(SheetKind::Trace, name, anchor, Some(holds))
     }
 
     /// The sheet a book without one gets, not a step to undo: paper on the pad, as one needs something to draw on, and
@@ -226,8 +234,9 @@ impl Pad {
 
     /// Adds a figure on top, on the plan, and makes it active.
     pub(super) fn new_figure(&mut self, name: String) -> Result<(), PadError> {
-        let name = self.or_next(name, "Figure", |s| s.head.kind != SheetKind::Trace && is_figure(s));
-        self.add_sheet(SheetKind::Paper, name, plan())
+        let name = self.or_next(name, "Drawing", |s| s.head.kind != SheetKind::Trace && is_figure(s));
+        self.put_down();
+        self.add_sheet(SheetKind::Paper, name, plan(), None)
     }
 
     /// The name given, or else its kind and number: the third page is `Sheet 3`, or the next number that is free.
@@ -243,8 +252,14 @@ impl Pad {
         format!("{word} {n}")
     }
 
-    fn add_sheet(&mut self, kind: SheetKind, name: String, anchor: Anchor) -> Result<(), PadError> {
-        self.put_down();
+    /// A sketch without a size of its own covers what one sees, and `holds` if a mark begins there.
+    fn add_sheet(
+        &mut self,
+        kind: SheetKind,
+        name: String,
+        anchor: Anchor,
+        holds: Option<Point2>,
+    ) -> Result<(), PadError> {
         let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
         let page = std::ptr::eq(self.program, &LUDWIG) && kind == SheetKind::Paper && anchor.paper_per_unit().is_some();
         let mut blank = self.blank(kind).clone();
@@ -252,7 +267,13 @@ impl Pad {
             (blank.format, blank.landscape) = (Some(PAGE.0.into()), PAGE.1);
         }
         let place = if page { Cut::AtNought } else { Cut::About(self.view.centre) };
-        let cut = cut(id.clone(), &anchor, &blank, place);
+        let mut cut = cut(id.clone(), &anchor, &blank, place);
+        if let Edit::StyleSheet { rect: rect @ None, .. } = &mut cut
+            && kind == SheetKind::Trace
+            && std::ptr::eq(self.program, &LUDWIG)
+        {
+            *rect = Some(self.sketch_size(holds));
+        }
         // A trace lies on what shows, so on a view of the model or a page of a set it goes under the next one above.
         let last = self.book.shown(&self.sheet).last().map(Sheet::id);
         let own = matches!(anchor, Anchor::View { .. }) || self.book.page_of(&self.sheet).is_some();

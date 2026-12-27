@@ -122,7 +122,7 @@ try {
     await tab.mouse('mousePressed', 600, 420, { button: 'left', buttons: 1, clickCount });
     await tab.mouse('mouseReleased', 600, 420, { button: 'left', clickCount });
   }
-  const opened = await until(tab, told, (t) => t.mode === 'design' && t.outlines && t.chosen === 1, 'house: two presses on a solid open its outline');
+  const opened = await until(tab, told, (t) => t.mode === 'design' && t.outlines && t.chosen === 1 && t.key.startsWith('Outlines'), 'house: two presses on a solid open its outline');
   check(opened?.key === `Outlines · ${opened?.name}` && opened.sheets === 8, `house: which says what it is: ${JSON.stringify(opened)}`);
   if (process.env.OUTLINE) (await import('node:fs')).writeFileSync(process.env.OUTLINE, Buffer.from(await tab.shot(), 'base64'));
   await on(tab, () => {

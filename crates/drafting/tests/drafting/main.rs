@@ -96,6 +96,7 @@ mod shapes;
 mod sheet;
 mod shortcuts;
 mod sizes;
+mod sketching;
 mod smooth_curve;
 mod spiral;
 mod split;

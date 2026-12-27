@@ -10,7 +10,7 @@ use super::Cx;
 use crate::Point2;
 use ludwig_book::cut::{self, Rect};
 use ludwig_book::hit::{Bounds, Shape, Take, Window, segment_segment, winding};
-use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId, Path, Place};
+use ludwig_book::model::{Body, Fill, Hatch, Item, ItemId, Path, Place, SheetKind};
 use ludwig_math::area::polygon_area;
 use ludwig_math::tol::Tol;
 use ludwig_plane::nest::{Lies, Outline, outermost};
@@ -84,11 +84,19 @@ fn inside(ring: &[Point2], p: Point2) -> bool {
     winding(p, ring) != 0
 }
 
-/// Every closed ring on the sheet.
+/// Every closed ring on the sheet, and for a sketch those of what shows under it: it is hatched there, and what lies under it stays
+/// as it is (V278).
 fn rings(cx: &mut Cx) -> Vec<Ring> {
     let tol = CLOSE_PX * cx.units_per_px;
     let Some(sheet) = cx.book.sheet(cx.sheet) else { return Vec::new() };
-    sheet.live().filter_map(|item| ring(&cx.cache.get(cx.book, cx.sheet, item).shape, tol)).collect()
+    let below = cx.book.shown(cx.sheet).take_while(|s| s.head.meta.id != sheet.head.meta.id);
+    let below = below.filter(|_| sheet.head.kind == SheetKind::Trace);
+    let mut all = Vec::new();
+    for s in below.chain([sheet]) {
+        let id = s.id();
+        all.extend(s.live().filter_map(|item| ring(&cx.cache.get(cx.book, &id, item).shape, tol)));
+    }
+    all
 }
 
 /// The corners and the area of a ring.

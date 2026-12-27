@@ -69,6 +69,7 @@ mod record;
 mod settings;
 mod sheets;
 mod sight;
+mod sketch;
 mod steps;
 mod summary;
 mod tune;
@@ -303,6 +304,8 @@ pub struct Pad {
     own_steps: usize,
     /// Which of the steps are a program's, and which took others back.
     marks: Vec<back::Mark>,
+    /// The sketch that a press or a view laid, until something comes onto it.
+    laid: Option<sketch::Laid>,
     /// The kind of what is chosen that Properties is about.
     only: Option<chosen::Only>,
     /// What a program beside the hand proposed last, and how the person answered.
@@ -401,6 +404,7 @@ impl Pad {
             proposal_sequence: 0,
             committed: Vec::new(),
             own_steps: 0,
+            laid: None,
             marks: Vec::new(),
             only: None,
             said: Vec::new(),
@@ -567,7 +571,11 @@ impl Pad {
                 // A contact, and the tap series it opens, is let through or kept off whole, as its press began.
                 // Hover passes: a tool latches only through a press it was given.
                 if let Event::Begin { p, count, .. } = ev {
-                    self.barred = if self.homing(count) { None } else { self.barred_at(p.at) };
+                    let homing = self.homing(count);
+                    if !homing {
+                        self.takes_a_sketch(p.at);
+                    }
+                    self.barred = if homing { None } else { self.barred_at(p.at) };
                     if let Some(why) = self.barred.clone() {
                         self.refuse(why);
                     }
@@ -810,6 +818,7 @@ impl Pad {
         }
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
+                self.joins_the_sketch();
                 self.cut_again(stamp);
                 self.book_changed();
                 self.scene.sync(&self.book, &self.sheet, &mut self.cache);

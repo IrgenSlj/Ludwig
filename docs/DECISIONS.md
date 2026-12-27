@@ -174,6 +174,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Pad tools, instruments and interaction: [decisions/pad.md](decisions/pad.md)
 
+- In Sketch a mark never lands on a drawing (V267, V274, V278, ON5, 2026-12-27)
 - One window lists the sketches, the drawings and the layers (V268, V274, V276, ON3, 2026-12-27)
 - The section hatch's material is a value on the hatch key, its choices a grid by group (V29, 2026-12-16)
 - The small comments: what a person tried and expected (V155, SC1 to SC4, 2026-12-24)

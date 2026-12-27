@@ -124,10 +124,11 @@ impl Pad {
         Ok(())
     }
 
-    /// Works on `id` if the book has it live; else on [`Self::top`]. The one rule for the sheet a pad works on
+    /// Works on `id` if the book has it live; else on what a sketch lay over, or on [`Self::top`]. The one rule for the sheet a pad works on
     /// after a load, an undo or a stored record.
     pub(super) fn work_on(&mut self, id: SheetId) {
-        let id = if self.book.sheet(&id).is_some_and(|s| !s.head.meta.deleted) { Some(id) } else { self.top() };
+        let live = self.book.sheet(&id).is_some_and(|s| !s.head.meta.deleted);
+        let id = if live { Some(id) } else { self.lay_over(&id).or_else(|| self.top()) };
         if let Some(id) = id.filter(|id| *id != self.sheet) {
             self.turn_to(id);
         }
