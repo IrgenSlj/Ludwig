@@ -5,7 +5,6 @@
 use super::paper::{Cut, cut};
 use super::{Pad, PadError};
 use crate::Point2;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::edit::{self, Edit};
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Out, ToJson};
@@ -87,7 +86,7 @@ impl Pad {
     /// Takes up the sketch that a mark begun at `p` lies on, where one of a drawing begins in Sketch: the topmost one there that
     /// may be drawn on, or a new one.
     pub(super) fn takes_a_sketch(&mut self, p: Point2) {
-        let makes = LUDWIG && self.mode == Mode::Sketch && modes::on_a_sketch(self.entry.cmd);
+        let makes = self.mode == Mode::Sketch && modes::on_a_sketch(self.entry.cmd);
         let begins = makes && self.is_ludwig() && self.tool.anchor().is_none();
         let Some(on) = self.book.sheet(&self.sheet).filter(|s| begins && sketched_over(s)) else { return };
         let on = on.id();

@@ -13,7 +13,7 @@ use super::{Kept, Pad};
 use crate::instrument::{Desk, DeskRecord};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
 use crate::tool::Style;
-use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
+use crate::tool::catalogue::{Catalogue, Entry, Kind};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
@@ -194,7 +194,7 @@ impl Pad {
         // The tool comes back where the mode's rail shows it, as the pad sketched with it before its first Design. An exact
         // tool does not: the first click on a drawing just opened would begin a line, so there Select is in hand.
         let mut back = self.kept(self.mode, &p.tool);
-        if LUDWIG && back.is_some_and(|e| matches!(e.kind, Kind::Plug(_))) {
+        if back.is_some_and(|e| matches!(e.kind, Kind::Plug(_))) {
             back = self.catalogue.find_in(self.mode, "select");
         }
         if let Some(e) = back.filter(|&e| self.group_of(e).is_some()) {

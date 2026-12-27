@@ -6,7 +6,6 @@ use super::zoom::{Fitted, fitted, opening};
 use super::{Effects, Pad};
 use crate::gesture::{Mods, ViewMove};
 use crate::scene::{Delta, Scene};
-use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::hit::Bounds;
@@ -52,7 +51,7 @@ impl Pane {
 
     fn fit(&mut self, b: Bounds) {
         self.view = fitted(&self.view, self.room, b);
-        self.fitted = Fitted::new(b, &self.view);
+        self.fitted = Some(Fitted::new(b, &self.view));
     }
 
     /// Shows a sheet of the book, all that is on it in sight; the one it shows already stays as it is. False for a sheet the
@@ -127,9 +126,7 @@ impl Pad {
             self.view = Viewport { at: self.view.at, ..pane.view };
             self.changed.view = true;
             (pane.sheet, pane.view) = (was.0, Viewport { at: pane.view.at, ..was.1 });
-            if LUDWIG {
-                std::mem::swap(&mut pane.fitted, &mut self.fitted);
-            }
+            std::mem::swap(&mut pane.fitted, &mut self.fitted);
             pane.seen = None;
         }
         self.finish_call()

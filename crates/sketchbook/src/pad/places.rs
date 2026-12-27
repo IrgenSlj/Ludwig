@@ -7,7 +7,6 @@ use super::lock::Axis;
 use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::{Step, Talk, Val};
 use crate::tool::{Act, Aim, Event, Sight, polar};
 use crate::{Point2, Vec2};
@@ -201,7 +200,7 @@ impl Pad {
     /// Takes a place or a length typed for the tool in hand and says why, where it is not taken. `None` where the text is
     /// neither.
     pub(super) fn placed(&mut self, text: &str) -> Option<String> {
-        if LUDWIG && matches!(self.talk().step, Step::Each(_)) && text.contains([',', 'x']) && !text.starts_with('@') {
+        if matches!(self.talk().step, Step::Each(_)) && text.contains([',', 'x']) && !text.starts_with('@') {
             return Some(match self.no_place() {
                 Some(why) => why,
                 None => {

@@ -85,7 +85,7 @@ impl Pad {
 
     /// Shift held for a finger lets go once the tool in hand has no more use for it.
     pub(super) fn shift_ends(&mut self) {
-        if crate::tool::catalogue::LUDWIG && self.shift && !self.talk().taps.iter().any(|t| t.sends == UNSHIFT) {
+        if self.shift && !self.talk().taps.iter().any(|t| t.sends == UNSHIFT) {
             self.shift = false;
             self.changed.chrome = true;
         }

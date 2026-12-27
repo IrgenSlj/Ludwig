@@ -3,7 +3,6 @@
 
 use super::Proposal;
 use super::call::length;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::inspect::{Shape, Short};
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::model::{Body, Definition, ItemId, PartId, Place, SheetId};
@@ -119,15 +118,10 @@ impl Proposal {
             .field_if(removed.len() > most, "removed_count", &removed.len())
             .field_if(self.deletes(), "deletes", &true)
             .field_if(self.paper.is_some(), "paper", &self.paper)
-            .field_if(!self.reach.is_empty(), "reach", &self.reach);
-        if LUDWIG {
-            o.field_if(!self.solids.is_empty(), "solids", &&self.solids[..self.solids.len().min(TOLD)]).field_if(
-                self.solids.len() > TOLD,
-                "solid_count",
-                &self.solids.len(),
-            );
-        }
-        o.field_if(self.layer.is_some(), "layer", &self.layer)
+            .field_if(!self.reach.is_empty(), "reach", &self.reach)
+            .field_if(!self.solids.is_empty(), "solids", &&self.solids[..self.solids.len().min(TOLD)])
+            .field_if(self.solids.len() > TOLD, "solid_count", &self.solids.len())
+            .field_if(self.layer.is_some(), "layer", &self.layer)
             .field_if(!self.notes.is_empty(), "notes", &self.notes)
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());

@@ -2,7 +2,6 @@
 
 use super::Pad;
 use crate::tool::Cx;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Fields, Value};
@@ -18,7 +17,7 @@ fn tie(sheet: &Sheet, fresh: ItemId, items: &[ItemId]) -> Result<Vec<Edit>, &'st
 
 fn dissolve(sheet: &Sheet, items: &[ItemId]) -> Result<Vec<Edit>, &'static str> {
     let block = |id: &ItemId| matches!(sheet.item(id).map(|i| &i.body), Some(Body::View(v)) if v.copy);
-    let why = if LUDWIG && items.iter().any(block) { BLOCK } else { NONE };
+    let why = if items.iter().any(block) { BLOCK } else { NONE };
     Some(group::dissolve(sheet, items)).filter(|e| !e.is_empty()).ok_or(why)
 }
 

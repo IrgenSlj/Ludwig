@@ -124,14 +124,6 @@ pub enum Run {
     Back,
 }
 
-/// Whether this build serves Ludwig: rows run by a program or a panel, and commands found by everyday words. The page's pad
-/// alone does without them.
-pub(crate) const LUDWIG: bool = cfg!(feature = "ludwig");
-
-fn unserved(_: &ludwig_book::json::Value, _: &mut super::Cx) -> Result<Vec<ludwig_book::edit::Edit>, String> {
-    Err("this build takes no calls".into())
-}
-
 /// A row's batch and an example JSON argument object.
 #[derive(Clone, Copy)]
 pub struct Call {
@@ -151,8 +143,7 @@ pub struct FileText {
 
 impl Call {
     pub const fn new(run: RunCall, example: &'static str) -> Self {
-        // Held nowhere, what a batch runs is left out of a build that serves no program.
-        Self { run: Run::Make(if LUDWIG { run } else { unserved }), example, file: None }
+        Self { run: Run::Make(run), example, file: None }
     }
 
     /// A reading's batch: exact values, nothing kept (`Pad::measure`).

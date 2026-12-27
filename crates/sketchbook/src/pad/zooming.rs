@@ -9,7 +9,6 @@ use super::zoom::extent;
 use crate::Point2;
 use crate::Vec2;
 use crate::gesture::{Button, Gesture, Phase, PointerInput, ViewMove};
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::{Talk, plain};
 use ludwig_book::hit::Bounds;
 use ludwig_book::measure::number;
@@ -18,18 +17,14 @@ use ludwig_book::paper::Format;
 use ludwig_book::scale::{STOPS, ratio};
 use ludwig_ops::table::shared as s;
 
-/// What it can be told, each by its first letter. The pad's zoom key has them in one.
-pub(super) static WAYS: &[(&str, Instant)] = if LUDWIG {
-    &[
-        ("all", (&s::ZOOM_ALL, Some(|p, _| p.show_sheet()))),
-        ("selection", (&s::ZOOM_SELECTION, Some(|p, _| p.show_all()))),
-        ("window", (&s::ZOOM_WINDOW, Some(|p, _| p.zoom_waits()))),
-        ("home", (&s::ZOOM_HOME, Some(|p, _| p.zoom_home()))),
-        ("previous", (&s::ZOOM_PREVIOUS, Some(|p, _| p.view_before()))),
-    ]
-} else {
-    &[]
-};
+/// What it can be told, each by its first letter.
+pub(super) static WAYS: &[(&str, Instant)] = &[
+    ("all", (&s::ZOOM_ALL, Some(|p, _| p.show_sheet()))),
+    ("selection", (&s::ZOOM_SELECTION, Some(|p, _| p.show_all()))),
+    ("window", (&s::ZOOM_WINDOW, Some(|p, _| p.zoom_waits()))),
+    ("home", (&s::ZOOM_HOME, Some(|p, _| p.zoom_home()))),
+    ("previous", (&s::ZOOM_PREVIOUS, Some(|p, _| p.view_before()))),
+];
 
 /// What it says while it waits.
 const WANTS: &str = "Draw a window, or A all · S selection · H home · P previous";
@@ -48,15 +43,8 @@ pub(super) struct Zooming {
 }
 
 impl Pad {
-    /// Z: waits for what to show; in the pad, or again, the selection or all.
-    pub(super) fn zoom_key(&mut self) {
-        if LUDWIG { self.zoom_waits() } else { self.show_all() }
-    }
-
-    fn zoom_waits(&mut self) {
-        if !LUDWIG {
-            return;
-        }
+    /// Z: waits for what to show.
+    pub(super) fn zoom_waits(&mut self) {
         // A pen that stays down would go on drawing under the window.
         if self.recognizer.latched() {
             self.release();
@@ -81,7 +69,7 @@ impl Pad {
 
     /// Whether it waits for what is to be home.
     pub(super) fn home_waits(&self) -> bool {
-        LUDWIG && self.zooming.is_some_and(|z| z.home)
+        self.zooming.is_some_and(|z| z.home)
     }
 
     /// Runs what was chosen while it waited for home, and keeps the view that gives. A window is still to be drawn, and H and P are
@@ -148,7 +136,7 @@ impl Pad {
     }
 
     pub(super) fn zoom_waiting(&self) -> bool {
-        LUDWIG && self.zooming.is_some()
+        self.zooming.is_some()
     }
 
     /// It waits no more; whether it did.

@@ -6,7 +6,7 @@ use super::Pad;
 use super::life::Instant;
 use crate::instrument::On;
 use crate::taps::Pointer;
-use crate::tool::catalogue::{Entry, Kind, LUDWIG};
+use crate::tool::catalogue::{Entry, Kind};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Select, Shift, Tool, under};
 use ludwig_book::Point2;
@@ -19,7 +19,7 @@ use ludwig_ops::REST;
 use ludwig_ops::table::ludwig as l;
 
 /// P, beside the pad's own instants.
-pub(super) static PREVIOUS: &[Instant] = if LUDWIG { &[(&l::PREVIOUS, Some(|p, _| p.previous()))] } else { &[] };
+pub(super) static PREVIOUS: &[Instant] = &[(&l::PREVIOUS, Some(|p, _| p.previous()))];
 
 /// What a click on the drawing would select, or hold.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,13 +79,13 @@ pub(super) struct Things {
 impl Pad {
     /// Whether an entry's command has what it works on picked, when it starts with nothing selected.
     pub(super) fn gathers(entry: &Entry) -> bool {
-        LUDWIG && entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
+        entry.cmd.needs.selection && matches!(entry.kind, Kind::Plug(_))
     }
 
     /// Puts the tool of a command in hand, with the lines that are selected, or in 3D the solid that is picked. With none it asks
     /// for them first; in 3D lines are none, for they are not in sight. Returns the tool it replaces.
     pub(super) fn begin(&mut self, entry: &'static Entry, op: Box<dyn Tool>, handed: Vec<ItemId>) -> Box<dyn Tool> {
-        let of_solids = LUDWIG && !self.profile().on_drawing() && op.solids().is_some();
+        let of_solids = !self.profile().on_drawing() && op.solids().is_some();
         let handed = if Self::gathers(entry) && !of_solids { self.only_free(handed) } else { handed };
         if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
             let under = self.swap(entry, op, handed);
@@ -114,7 +114,7 @@ impl Pad {
 
     /// The solids picked at rest go to the command that starts, where it works on parts; what it changed is picked no more.
     fn gives_picked(&mut self) {
-        if !LUDWIG || self.profile().on_drawing() || self.picked.is_empty() {
+        if self.profile().on_drawing() || self.picked.is_empty() {
             return;
         }
         let there = |s: &&Solid| self.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
@@ -128,12 +128,12 @@ impl Pad {
 
     /// Escape at rest lets the solids go, and what is chosen of the grid; says whether there were any.
     pub(super) fn lets_go(&mut self) -> bool {
-        LUDWIG && self.idle() && (!std::mem::take(&mut self.picked).is_empty() | self.leaves_grid())
+        self.idle() && (!std::mem::take(&mut self.picked).is_empty() | self.leaves_grid())
     }
 
     /// Lets go what is chosen of the grid; whether there was any.
     fn leaves_grid(&mut self) -> bool {
-        let some = LUDWIG && self.life.current() == REST && self.status.grid.is_some();
+        let some = self.life.current() == REST && self.status.grid.is_some();
         if some {
             let out = self.tool.hand(Vec::new(), &mut cx!(self, self.entry));
             self.apply(out);
@@ -143,7 +143,7 @@ impl Pad {
 
     /// Undo while a command asks for its solids lets the one picked last go; whether there was one.
     pub(super) fn lets_last_go(&mut self) -> bool {
-        if !LUDWIG || self.profile().on_drawing() {
+        if self.profile().on_drawing() {
             return false;
         }
         self.changed.chrome = true;
@@ -172,13 +172,13 @@ impl Pad {
 
     /// Whether a window over the solids picks now.
     pub(super) fn windows(&self) -> bool {
-        LUDWIG && !self.profile().on_drawing() && (self.gathering || self.idle())
+        !self.profile().on_drawing() && (self.gathering || self.idle())
     }
 
     /// The solids that show as picked: those the command in hand works on, or those that wait for one.
     pub(super) fn lit(&self) -> Vec<Solid> {
         if !self.holds_solids() {
-            return if LUDWIG { self.picked.clone() } else { Vec::new() };
+            return self.picked.clone();
         }
         let held = self.tool.solids().unwrap_or_default();
         held.into_iter().map(|(part, place)| Solid { part, place: place.map(|p| p.0) }).collect()
@@ -241,7 +241,7 @@ impl Pad {
     /// The command in hand goes on with what was picked for it, when it waits for that and something is.
     /// With nothing free among it the command says why and still waits.
     pub(super) fn go_on(&mut self) -> bool {
-        if !LUDWIG || !self.gathering || self.tool.selection().is_empty() {
+        if !self.gathering || self.tool.selection().is_empty() {
             return false;
         }
         self.changed.chrome = true;
@@ -266,7 +266,7 @@ impl Pad {
 
     /// The first solid picked in 3D for the command that waits, where it takes solids: its own tool holds it, and those after it.
     pub(super) fn takes_solid(&mut self, act: &Act) -> bool {
-        if !LUDWIG || !self.gathering || self.tool.aims() {
+        if !self.gathering || self.tool.aims() {
             return false;
         }
         let Some(tool) = self.entry.make() else { return false };
@@ -291,13 +291,13 @@ impl Pad {
 
     /// Whether a click on the drawing selects: with nothing in hand, or for the command that waits for its things.
     pub(super) fn picks(&self) -> bool {
-        LUDWIG && (self.gathering || self.life.current() == REST)
+        self.gathering || self.life.current() == REST
     }
 
     /// What such a click at this point of the screen takes there: the page's pointer shows it.
     pub fn takes_at(&mut self, at: Point2) -> Takes {
         let at = self.view.to_sheet(at);
-        if LUDWIG && let Some(on) = self.holds_at(at) {
+        if let Some(on) = self.holds_at(at) {
             return Takes::Held(on);
         }
         if !self.picks() {
@@ -321,26 +321,21 @@ impl Pad {
 
     /// Whether the tool in hand works on solids now, and not on lines.
     pub(super) fn holds_solids(&self) -> bool {
-        LUDWIG && self.tool.solids().is_some_and(|held| !held.is_empty())
+        self.tool.solids().is_some_and(|held| !held.is_empty())
     }
 
     /// What a command says while its own tool holds the solids that are picked for it.
     pub(super) fn gathers_solids(&self) -> Option<Talk> {
-        let held = self.tool.solids().filter(|_| LUDWIG && self.gathering && self.tool.aims())?;
+        let held = self.tool.solids().filter(|_| self.gathering && self.tool.aims())?;
         Some(Talk::picked(held.len(), true))
     }
 
     /// The words of a command that asks for its things name P, once there was a command before.
     pub(super) fn offers_previous(&self, mut talk: Talk) -> Talk {
-        if LUDWIG
-            && self.gathering
-            && !self.profile().on_drawing()
-            && self.tool.selection().is_empty()
-            && !self.tool.aims()
-        {
+        if self.gathering && !self.profile().on_drawing() && self.tool.selection().is_empty() && !self.tool.aims() {
             talk.wants = "Pick what to work on, or click beside it for a window · Esc cancels".into();
         }
-        if LUDWIG && self.gathering && !self.things.items.is_empty() {
+        if self.gathering && !self.things.items.is_empty() {
             talk.wants = format!("{} · P the last ones", talk.wants).into();
         }
         talk

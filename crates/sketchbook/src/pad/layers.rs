@@ -4,7 +4,7 @@
 
 use super::Pad;
 use super::command::{PadError, Tint};
-use crate::tool::catalogue::{Control, Entry, LUDWIG};
+use crate::tool::catalogue::{Control, Entry};
 use crate::tool::{Act, Style, nib_on};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
@@ -185,7 +185,7 @@ impl Pad {
     }
 
     fn own_look(&self, entry: &Entry) -> Option<(LayerDef, bool)> {
-        let own = LUDWIG && self.mode != Mode::Sketch && entry.id == self.entry.id;
+        let own = self.mode != Mode::Sketch && entry.id == self.entry.id;
         if own { self.tool.look(&self.book).map(|(def, made)| (def, made.is_some())) } else { None }
     }
 
@@ -380,9 +380,9 @@ impl Pad {
         if self.status.selected > 0 { self.tool.selection() } else { Vec::new() }
     }
 
-    /// What the list shows; `None` in the pad.
+    /// What the list shows; `None` in Sketch.
     pub(super) fn layers_view(&self) -> Option<LayersView> {
-        if !LUDWIG || self.mode == Mode::Sketch {
+        if self.mode == Mode::Sketch {
             return None;
         }
         let (sheet, laid) = (self.book.sheet(&self.sheet), self.laid());

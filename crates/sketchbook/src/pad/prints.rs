@@ -5,7 +5,6 @@
 use super::Pad;
 use crate::Point2;
 use crate::taps::NEAR_PX;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::json::{Named, Out, ToJson};
 use ludwig_book::layer::{Layer, LayerId};
 use ludwig_book::legend;
@@ -52,9 +51,9 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// What the settings show; `None` in the pad.
+    /// What the settings show; `None` in Sketch.
     pub(super) fn prints_view(&self) -> Option<PrintsView> {
-        if !LUDWIG || self.mode == Mode::Sketch {
+        if self.mode == Mode::Sketch {
             return None;
         }
         let names = |def: &PrintDef| def.but.iter().map(|b| self.about(&b.of)).collect();

@@ -6,23 +6,18 @@
 use super::Pad;
 use super::life::Instant;
 use crate::tool::Act;
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::{Talk, plain};
 use crate::{Point2, Vec2};
 use ludwig_ops::table::ludwig as l;
 use ludwig_ops::{CommandSpec, REST};
 
 /// L, H, V and R, beside the pad's own instants.
-pub(super) static LOCK: &[Instant] = if LUDWIG {
-    &[
-        (&l::LOCK_AXIS, Some(|p, _| p.lock(Axis::after))),
-        (&l::HORIZONTAL, Some(|p, _| p.lock(Axis::level))),
-        (&l::VERTICAL, Some(|p, _| p.lock(Axis::upright))),
-        (&l::REFERENCE, Some(|p, _| p.refer())),
-    ]
-} else {
-    &[]
-};
+pub(super) static LOCK: &[Instant] = &[
+    (&l::LOCK_AXIS, Some(|p, _| p.lock(Axis::after))),
+    (&l::HORIZONTAL, Some(|p, _| p.lock(Axis::level))),
+    (&l::VERTICAL, Some(|p, _| p.lock(Axis::upright))),
+    (&l::REFERENCE, Some(|p, _| p.refer())),
+];
 
 /// What the next place is held to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -80,7 +75,7 @@ impl Axis {
 impl Pad {
     /// Whether L is the lock's now: the command in hand asks for a place that can be held.
     fn locks(&self) -> bool {
-        LUDWIG && !self.gathering && self.works() && self.life.current() != REST && self.tool.locks()
+        !self.gathering && self.works() && self.life.current() != REST && self.tool.locks()
     }
 
     fn lock(&mut self, next: fn(Option<Axis>, bool) -> Option<Axis>) {
@@ -93,7 +88,7 @@ impl Pad {
 
     /// Whether R is a reference's now: the command in hand has its origin.
     fn refers(&self) -> bool {
-        LUDWIG && !self.gathering && self.works() && self.life.current() != REST && self.tool.refers()
+        !self.gathering && self.works() && self.life.current() != REST && self.tool.refers()
     }
 
     fn refer(&mut self) {
@@ -118,7 +113,7 @@ impl Pad {
     pub(super) fn own_word(&self, text: &str) -> Option<&'static CommandSpec> {
         let word = plain(text);
         let mut rows = [&l::PREVIOUS, &l::LOCK_AXIS, &l::REFERENCE, &l::HORIZONTAL, &l::VERTICAL].into_iter();
-        rows.find(|row| LUDWIG && !word.is_empty() && self.owns(row) && plain(row.name).starts_with(&word))
+        rows.find(|row| !word.is_empty() && self.owns(row) && plain(row.name).starts_with(&word))
     }
 
     /// The words of a command that asks for a place name H and V, and what the place is held to.

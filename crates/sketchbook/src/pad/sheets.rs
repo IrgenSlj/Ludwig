@@ -5,7 +5,6 @@
 use super::Pad;
 use super::command::PadError;
 use crate::Point2;
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
 use ludwig_book::gone;
@@ -114,9 +113,7 @@ impl Pad {
         if live.iter().all(|s| *s == id) {
             return Err(PadError::Invalid("a book keeps at least one sheet"));
         }
-        // The pad has no solids, so its module goes without what is kept of them.
-        let edits =
-            if LUDWIG { gone::drawing(&self.book, &id) } else { Ok(vec![Edit::DeleteSheet { sheet: id.clone() }]) };
+        let edits = gone::drawing(&self.book, &id);
         self.put_down();
         self.commit_or_refuse(edits.map_err(PadError::Invalid)?)?;
         if self.sheet == id {

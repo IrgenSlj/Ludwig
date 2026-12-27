@@ -7,7 +7,6 @@ use super::command::PadError;
 use super::prefs::PX_PER_MM;
 use super::sketch::Under;
 use crate::gesture::ViewMove;
-use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::beside;
 use ludwig_book::cache::Cache;
@@ -37,7 +36,7 @@ pub(super) fn extent(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bou
 /// main one, and with none the building's grid.
 pub(super) fn opening(book: &Book, id: &SheetId, cache: &mut Cache) -> Option<Bounds> {
     let sheet = book.sheet(id)?;
-    if !LUDWIG || sheet.head.rect.is_some() {
+    if sheet.head.rect.is_some() {
         return extent(book, id, cache);
     }
     let drawn = sheet.live().filter_map(|item| cache.get(book, id, item).extent()).collect();
@@ -81,16 +80,12 @@ pub(super) struct Fitted {
 }
 
 impl Fitted {
-    /// The pad has one view, and its hand moves it at once.
-    pub fn new(to: Bounds, view: &Viewport) -> Option<Self> {
-        LUDWIG.then_some(Self { to, view: *view })
+    pub fn new(to: Bounds, view: &Viewport) -> Self {
+        Self { to, view: *view }
     }
 
     /// What to fit again, where the view still stands so.
     pub fn again(this: Option<Self>, now: &Viewport) -> Option<Bounds> {
-        if !LUDWIG {
-            return None;
-        }
         this.filter(|f| f.view == Viewport { at: f.view.at, ..*now }).map(|f| f.to)
     }
 }
@@ -212,7 +207,7 @@ impl Pad {
         let to = fitted(&self.view, self.room, b);
         self.view.centre = to.centre;
         self.move_view(ViewMove::Zoom { about: self.view.at, k: to.px_per_unit / self.view.px_per_unit });
-        self.fitted = Fitted::new(b, &self.view);
+        self.fitted = Some(Fitted::new(b, &self.view));
     }
 
     /// N in the 1:N shown, where the sheet is to scale.

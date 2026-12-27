@@ -4,7 +4,6 @@
 
 use super::by_layer::is_by_layer;
 use super::{Pad, PadError};
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::talk::plain;
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
@@ -107,7 +106,7 @@ impl ToJson for LineView {
             .field("offers", &self.offers)
             .field("said", &self.said)
             .field("told", &self.told);
-        o.field_if(LUDWIG && self.lends, "lends", &true);
+        o.field_if(self.lends, "lends", &true);
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         o.field_if(!self.wrong.is_empty(), "wrong", &self.wrong);
         if let Some((seq, id)) = &self.ask {
@@ -189,7 +188,7 @@ impl Named {
 
     /// Whether drawing hands know it by this word.
     fn known_as(&self, word: &str) -> bool {
-        LUDWIG && table::KNOWN_AS.iter().any(|(known, id)| *known == word && *id == self.id)
+        table::KNOWN_AS.iter().any(|(known, id)| *known == word && *id == self.id)
     }
 
     /// Its name, and its short name after it.
@@ -228,14 +227,14 @@ impl Pad {
     /// Whether the mode has it open, or the command in hand for as long as it lasts.
     fn line_shown(&self) -> bool {
         let kept = if self.mode == Mode::Sketch { self.line.kept.sketch } else { self.line.kept.open };
-        kept || LUDWIG && self.line.lent
+        kept || self.line.lent
     }
 
     /// Whether a number or a place typed on the sheet is for the command in hand, which then has the line open: with the line
     /// shut a digit set the opacity, and Enter left the command without a word (2026-12-27). Sketch keeps its digits.
     pub(super) fn line_lends(&self) -> bool {
         let waits = self.mode != Mode::Sketch && self.life.current() != REST && self.has_turn() && self.works();
-        LUDWIG && waits && !self.line_open() && !self.presenting
+        waits && !self.line_open() && !self.presenting
     }
 
     /// Whether letters go to it now.
@@ -312,9 +311,6 @@ impl Pad {
 
     /// Those of `here` that everyday words mean, the likeliest first.
     fn meant(text: &str, here: &[Named], most: usize) -> Vec<Named> {
-        if !LUDWIG {
-            return Vec::new();
-        }
         let rows: Vec<_> = here.iter().map(|n| n.row).collect();
         let found = table::search(text, &rows, most);
         found.iter().filter_map(|row| here.iter().find(|n| n.row.id == row.id)).copied().collect()
@@ -327,8 +323,8 @@ impl Pad {
 
     /// `lent`: for the command in hand alone, which is not kept.
     pub(super) fn set_line(&mut self, open: bool, lent: bool) {
-        self.line.lent = LUDWIG && open && lent;
-        if !(LUDWIG && lent) {
+        self.line.lent = open && lent;
+        if !lent {
             let kept = &mut self.line.kept;
             *(if self.mode == Mode::Sketch { &mut kept.sketch } else { &mut kept.open }) = open;
         }
@@ -431,7 +427,7 @@ impl Pad {
             // One that only a program calls names those that a hand has for the same thing, as Layer its seven.
             let of = |n: &&Named| n.id != found.id && n.id.split('_').any(|w| w.trim_end_matches('s') == found.id);
             let ways: Vec<String> = here.iter().filter(of).map(Named::both).collect();
-            if LUDWIG && !ways.is_empty() && super::life::is_called(&self.catalogue, found.row) {
+            if !ways.is_empty() && super::life::is_called(&self.catalogue, found.row) {
                 self.line.say(false, format!("{}: {}.", found.name, joined(&ways, ", ")));
                 return Ok(());
             }
@@ -445,7 +441,7 @@ impl Pad {
 
     /// The drawing's command that a word means in 3D: one known by the whole word comes before one of 3D's that only begins so.
     fn drawn(&self, text: &str) -> Option<Named> {
-        if !LUDWIG || self.profile().on_drawing() || !self.program.modes.contains(&Mode::Design) {
+        if self.profile().on_drawing() || !self.program.modes.contains(&Mode::Design) {
             return None;
         }
         let word = plain(text);
@@ -461,7 +457,7 @@ impl Pad {
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
-        let waits = LUDWIG && (*row == s::ZOOM || *row == s::ZOOM_WINDOW || is_by_layer(row));
+        let waits = *row == s::ZOOM || *row == s::ZOOM_WINDOW || is_by_layer(row);
         let paged = !waits && !self.profile().on_drawing() && super::life::is_instant(row);
         if super::life::is_clients(row) || paged {
             if id == l::ORBIT.id {

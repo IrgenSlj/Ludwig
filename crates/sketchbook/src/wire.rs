@@ -54,12 +54,9 @@
 
 use crate::gesture::{Button, Mods, Phase, PointerInput, Resting};
 use crate::instrument::Coat;
-#[cfg(feature = "ludwig")]
-use crate::pad::Play;
-use crate::pad::{Command, Config, Effects, Pad, Pane, Request, Takes};
+use crate::pad::{Command, Config, Effects, Pad, Pane, Play, Request, Takes};
 use crate::scene::Delta;
 use crate::taps::Pointer;
-use crate::tool::catalogue::LUDWIG;
 use crate::{Dir2, Point2, Vec2};
 use ludwig_book::edit;
 use ludwig_book::figures;
@@ -388,7 +385,6 @@ pub struct Bridge {
     /// The other 2D views in the window, by the number the page gives each (W3).
     panes: Vec<Pane>,
     /// What is being played, once a script is given.
-    #[cfg(feature = "ludwig")]
     play: Option<Play>,
     io: Vec<u8>,
 }
@@ -404,13 +400,7 @@ pub const REFUSED: u32 = 1 << 31;
 
 impl Bridge {
     pub fn new(config: Config) -> Self {
-        Self {
-            pad: Pad::new(config),
-            panes: Vec::new(),
-            #[cfg(feature = "ludwig")]
-            play: None,
-            io: vec![0; 64 * 1024],
-        }
+        Self { pad: Pad::new(config), panes: Vec::new(), play: None, io: vec![0; 64 * 1024] }
     }
 
     pub fn pad(&self) -> &Pad {
@@ -451,7 +441,7 @@ impl Bridge {
             return 0;
         }
         let (at, delta, keys) = (Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods));
-        let notch = LUDWIG && mods & NOTCHED != 0;
+        let notch = mods & NOTCHED != 0;
         if notch { self.pad.notch(at, delta, keys, t_ms) } else { self.pad.wheel(at, delta, keys, t_ms) }.bits()
     }
 
@@ -541,7 +531,6 @@ impl Bridge {
     }
 
     /// Writes the lines of the grid as the drawing in hand shows them, those on their way to another place where they are now, and how far that is ([`Shift`]), or pane `i` ([`ludwig_book::grid::shown::ends`]); returns the length.
-    #[cfg(feature = "ludwig")]
     pub fn grid_ends(&mut self, i: Option<u32>) -> u32 {
         let pane = i.map(|i| self.pane(i));
         let sheet = pane.map_or_else(|| self.pad.active_sheet(), |i| self.panes[i].sheet());
@@ -552,13 +541,11 @@ impl Bridge {
     }
 
     /// The same as they lie on the ground, for a view in 3D ([`ludwig_book::grid::shown::on_ground`]).
-    #[cfg(feature = "ludwig")]
     pub fn ground_ends(&mut self) -> u32 {
         let now = self.pad.grid_now().map(|(now, _)| now);
         self.put_ends(ludwig_book::grid::shown::on_ground(self.pad.book(), now))
     }
 
-    #[cfg(feature = "ludwig")]
     fn put_ends(&mut self, ends: Vec<ludwig_book::grid::shown::End>) -> u32 {
         let shift = self.pad.grid_now().map(|(_, shift)| shift);
         let mut out = json::Out::default();
@@ -577,7 +564,7 @@ impl Bridge {
     pub fn cut_by(mut self, ask: fn(&[u8]) -> Option<Vec<u8>>) -> Self {
         self.pad.follow_with(edit::follower(move |book, points| {
             let mut text = book.of_parts().to_json();
-            if LUDWIG && let Some(points) = points {
+            if let Some(points) = points {
                 text.push('\n');
                 text.push_str(&json::to_string(points));
             }
@@ -621,7 +608,6 @@ impl Bridge {
 
     /// Opens an empty drawing for the script in the first `len` bytes of the buffer, to be played on it from its first step
     /// ([`Pad::play`]). Returns the effects' bits, or [`REFUSED`] plus the length of the reason.
-    #[cfg(feature = "ludwig")]
     pub fn script(&mut self, len: usize) -> u32 {
         let play = self.text(len).and_then(|text| Play::read(text).map_err(|e| e.to_string()));
         match play.and_then(|play| Ok((self.pad.stage(&play).map_err(|e| e.to_string())?, play))) {
@@ -635,7 +621,6 @@ impl Bridge {
 
     /// Plays the next step: the effects' bits, then the step as JSON. Returns the length of both, 0 once all are played, or
     /// [`REFUSED`] plus the length of the reason.
-    #[cfg(feature = "ludwig")]
     pub fn play(&mut self) -> u32 {
         let Some(play) = &mut self.play else { return 0 };
         match self.pad.play(play) {
@@ -706,7 +691,7 @@ impl Bridge {
         if [x, y, dx, dy].iter().all(|v| v.is_finite()) {
             let i = self.pane(i);
             let (at, delta, keys) = (Point2::new(x, y), Point2::new(dx, dy), Mods::from_bits(mods));
-            if LUDWIG && mods & NOTCHED != 0 {
+            if mods & NOTCHED != 0 {
                 self.panes[i].notch(at, delta, keys);
             } else {
                 self.panes[i].wheel(at, delta, keys);

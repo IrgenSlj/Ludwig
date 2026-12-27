@@ -11,7 +11,7 @@ use super::lock::LOCK;
 use super::zooming::WAYS;
 use super::{Pad, PadError};
 use crate::gesture::Point;
-use crate::tool::catalogue::{Catalogue, Entry, Kind, LUDWIG};
+use crate::tool::catalogue::{Catalogue, Entry, Kind};
 use crate::tool::{Act, Aim, Event, Outcome, Tool};
 use ludwig_book::Point2;
 use ludwig_book::grid::GridId;
@@ -37,7 +37,7 @@ static INSTANTS: [Instant; 28] = [
             }
         }),
     ),
-    (&s::ZOOM, Some(|p, _| p.zoom_key())),
+    (&s::ZOOM, Some(|p, _| p.zoom_waits())),
     (&s::ZOOM_SELECTION, Some(|p, _| p.show_all())),
     (&s::SET_HOME, Some(|p, _| p.set_home())),
     (&s::FULL_SCREEN, Some(|p, _| p.full = !p.full)),
@@ -184,7 +184,7 @@ impl Pad {
                 let _ = self.carry(steps, None, "");
                 return;
             }
-            if LUDWIG && let Some((_, run)) = BARE.iter().find(|(c, _)| *c == entry.cmd) {
+            if let Some((_, run)) = BARE.iter().find(|(c, _)| *c == entry.cmd) {
                 return run(self).unwrap_or_else(|e| self.refuse(e.to_string()));
             }
             return self.refuse(format!("{} has a key of its own", entry.name));
@@ -306,7 +306,7 @@ impl Pad {
 
     /// Whether the tool in hand is this mode's, or takes the solids chosen in it.
     pub(super) fn has_turn(&self) -> bool {
-        !crate::tool::catalogue::LUDWIG || self.works() || self.gathers_solids().is_some()
+        self.works() || self.gathers_solids().is_some()
     }
 
     /// Escape. A line half drawn ends there and stays (V244). With nothing in progress it first brings the keys back, then leaves full screen; then, with no instrument's turn, the tool is
@@ -391,8 +391,7 @@ impl Pad {
                         .or_else(|| self.catalogue.entries().iter().find(|e| e.cmd == cmd).copied());
                     if let Some((e, op)) = e.and_then(|e| Some((e, e.make()?))) {
                         let was = self.entry;
-                        let line =
-                            LUDWIG && grid.as_ref().is_some_and(|(_, lines)| !lines.is_empty()) && cmd == &l::MOVE;
+                        let line = grid.as_ref().is_some_and(|(_, lines)| !lines.is_empty()) && cmd == &l::MOVE;
                         let handed = std::mem::take(&mut handed);
                         let under = if line { self.swap(e, op, handed) } else { self.begin(e, op, handed) };
                         self.recall();
@@ -444,13 +443,13 @@ impl Pad {
 
     /// What is chosen of a grid, and the keys of its lines.
     fn of_grid(&self) -> Option<(GridId, Vec<u32>)> {
-        let grid = if LUDWIG { self.status.grid.clone()? } else { return None };
+        let grid = self.status.grid.clone()?;
         Some((grid, self.status.grid_lines.clone()))
     }
 
     /// The tool in hand gets it. It may be what the tool works on, so nothing is asked of its selection first.
     fn gives_grid(&mut self, of: Option<(GridId, Vec<u32>)>) {
-        if LUDWIG && let Some((grid, lines)) = of {
+        if let Some((grid, lines)) = of {
             let out = self.tell(&Act::Grid(grid, lines));
             self.apply(out);
         }
@@ -458,7 +457,7 @@ impl Pad {
 
     /// Enter with lines of the grid chosen begins to move them; whether there were any.
     pub(super) fn moves_lines(&mut self) -> bool {
-        let lines = LUDWIG && self.life.current() == REST && !self.status.grid_lines.is_empty();
+        let lines = self.life.current() == REST && !self.status.grid_lines.is_empty();
         if lines {
             let steps = self.life.step(Input::Lend(&l::MOVE));
             let _ = self.carry(steps, None, "");

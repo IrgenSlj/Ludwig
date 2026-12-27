@@ -62,7 +62,6 @@ mod near;
 mod pane;
 mod paper;
 mod places;
-#[cfg(feature = "ludwig")]
 mod play;
 mod prefs;
 mod prints;
@@ -94,7 +93,6 @@ pub use mode::{ModeState, ModeView, Offer, OwnMode, OwnView};
 pub use pane::Pane;
 pub(crate) use paper::setup_call;
 pub use paper::{CUSTOM, ENDLESS, Restyle, new_page};
-#[cfg(feature = "ludwig")]
 pub use play::{Play, Played};
 pub use prefs::{Blank, Prefs};
 pub use prints::{PrintsView, Touched};
@@ -106,7 +104,7 @@ use crate::aid::{AidCx, Aids};
 use crate::gesture::{Gesture, Mods, Phase, Point, PointerInput, Recognizer, Resting, SETTLE_GRACE_MS, ViewMove};
 use crate::scene::{Delta, Scene};
 use crate::taps::{LiftOn, Pointer};
-use crate::tool::catalogue::{self, Catalogue, Entry};
+use crate::tool::catalogue::{Catalogue, Entry};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Aim, Cx, Event, Ids, InSpace, Outcome, Status, Style, Tool};
 use crate::{Point2, Vec2};
@@ -479,9 +477,7 @@ impl Pad {
                 self.scene.draft(&self.sheet, &d, &[]);
             }
         }
-        if catalogue::LUDWIG {
-            self.show_looked();
-        }
+        self.show_looked();
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
         fx.tick = self.recognizer.pending() || self.ask_waits();
@@ -490,7 +486,7 @@ impl Pad {
 
     /// One pointer event.
     pub fn handle(&mut self, input: &PointerInput) -> Effects {
-        let held = catalogue::LUDWIG && self.shift && input.pointer == Pointer::Touch;
+        let held = self.shift && input.pointer == Pointer::Touch;
         let input = &PointerInput { mods: Mods { shift: held || input.mods.shift, ..input.mods }, ..*input };
         self.now_ms = self.now_ms.max(input.t_ms);
         self.mods = input.mods;
@@ -579,7 +575,7 @@ impl Pad {
         for g in gestures.drain(..) {
             match g {
                 Gesture::View(m) => {
-                    if catalogue::LUDWIG && self.recognizer.panning() {
+                    if self.recognizer.panning() {
                         self.values_home();
                     }
                     self.move_view(m);
@@ -621,9 +617,7 @@ impl Pad {
     fn feed(&mut self, ev: Event, aim: Aim) {
         let out = self.run(Some(&ev), aim);
         self.apply(out);
-        if catalogue::LUDWIG
-            && let (Some(from), Event::Move { p }) = (self.tool.drags(), ev)
-        {
+        if let (Some(from), Event::Move { p }) = (self.tool.drags(), ev) {
             self.drags_line(from, p);
         }
     }
@@ -696,9 +690,7 @@ impl Pad {
         if !self.tool.closes() {
             return self.refuse("no line is being drawn to close".into());
         }
-        if catalogue::LUDWIG
-            && let Some(count) = self.talk().settings.iter().find(|s| s.name == "Copies")
-        {
+        if let Some(count) = self.talk().settings.iter().find(|s| s.name == "Copies") {
             self.line.asks = Some(count.name);
             self.changed.chrome = true;
             return;
@@ -756,7 +748,7 @@ impl Pad {
         if anew {
             self.held = self.tool.held().cloned();
         }
-        let slides = catalogue::LUDWIG && self.tool.grid_now().is_some();
+        let slides = self.tool.grid_now().is_some();
         if anew || slides || status != self.status || words != self.words || takes != self.line.takes {
             (self.status, self.words, self.line.takes) = (status, words, takes);
             self.changed.chrome = true;
@@ -825,8 +817,7 @@ impl Pad {
     }
 
     fn cut_again(&mut self, stamp: Stamp) -> bool {
-        // The pad alone has no engine: so its module leaves the code of the sections out.
-        let Some(follow) = self.follower.as_mut().filter(|_| catalogue::LUDWIG) else { return false };
+        let Some(follow) = &mut self.follower else { return false };
         let done = follow.follow(&mut self.book, &mut self.history, stamp);
         if let Some(why) = done.notice {
             self.refuse(why);
@@ -837,11 +828,9 @@ impl Pad {
     /// Commit an edit batch and publish the resulting book and scene changes. A solid whose outline goes, goes with it.
     fn commit(&mut self, mut edits: Vec<Edit>) -> bool {
         let stamp = self.stamp();
-        if catalogue::LUDWIG {
-            edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
-            edits.extend(gone::emptied(&self.book, &edits, &self.sheet));
-            self.marks_end();
-        }
+        edits.extend(gone::delete(&self.book, &gone::bodiless(&self.book, &edits)));
+        edits.extend(gone::emptied(&self.book, &edits, &self.sheet));
+        self.marks_end();
         match edit::commit(&mut self.book, &mut self.history, edits, stamp) {
             Ok(()) => {
                 self.joins_the_sketch();
