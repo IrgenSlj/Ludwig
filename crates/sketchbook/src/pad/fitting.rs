@@ -8,7 +8,7 @@ use super::gather::{By, Solid};
 use super::{Pad, PadError};
 use crate::Point2;
 use crate::tool::Cx;
-use crate::tool::catalogue::{LUDWIG, Run};
+use crate::tool::catalogue::Run;
 use crate::tool::select::choices;
 use ludwig_book::json::{Out, ToJson, Value};
 use ludwig_book::model::{Body, ItemId};
@@ -51,7 +51,7 @@ impl Pad {
     pub(super) fn secondary(&mut self, at: Point2, on: Option<Solid>) {
         let resting = self.life.current() == REST || !self.works();
         let waits = self.zoom_waiting() || self.layer_waits() || self.gathering || self.values_at.is_some();
-        if !LUDWIG || !std::ptr::eq(self.program, &modes::LUDWIG) || !resting || waits || self.presenting {
+        if !std::ptr::eq(self.program, &modes::LUDWIG) || !resting || waits || self.presenting {
             return self.aside();
         }
         if self.mode == Mode::Sketch && self.at_hand().len() == 0 {
@@ -76,7 +76,7 @@ impl Pad {
 
     /// The keys go; whether they were out.
     pub(super) fn fits_end(&mut self) -> bool {
-        let out = LUDWIG && self.fitting.take().is_some();
+        let out = self.fitting.take().is_some();
         self.changed.chrome |= out;
         out
     }
@@ -160,7 +160,7 @@ impl Pad {
     }
 
     pub(super) fn fits_view(&self) -> Option<FitsView> {
-        let Fitting { at, chosen, keys } = self.fitting.as_ref().filter(|_| LUDWIG)?;
+        let Fitting { at, chosen, keys } = self.fitting.as_ref()?;
         let bound = self.keys();
         let view = |c: &'static CommandSpec| {
             let (by, alone) = self.reach(c, &bound);

@@ -2,7 +2,6 @@
 //! of the wheel is one view and not twenty; what a command shows is always one of its own.
 
 use super::Pad;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::model::SheetId;
 use ludwig_book::view::Viewport;
 
@@ -23,7 +22,7 @@ pub(super) struct Been {
 impl Pad {
     /// Keeps the view before this one, where it changed. A `whole` step was not one of many that a hand makes in one go.
     pub(super) fn note_view(&mut self, whole: bool) {
-        if !LUDWIG || !self.changed.view {
+        if !self.changed.view {
             return;
         }
         let been = &mut self.been;
@@ -48,7 +47,7 @@ impl Pad {
 
     /// The view stands as it does for a reason that is no step of the person's: a window of another size.
     pub(super) fn stands_anew(&mut self) {
-        if LUDWIG && let Some((_, was)) = &mut self.been.now {
+        if let Some((_, was)) = &mut self.been.now {
             *was = self.view;
         }
     }

@@ -5,7 +5,6 @@
 use super::agent::{Said, Stand};
 use super::call::Proposal;
 use super::{Pad, PadError};
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Stamp};
 use ludwig_book::model::Book;
@@ -42,10 +41,6 @@ impl Pad {
 
     /// Where the step of `proposal` is, if it can be taken back.
     pub(super) fn step_of(&self, proposal: &str) -> Option<usize> {
-        // The pad alone has no program beside it: so its module leaves this out.
-        if !LUDWIG {
-            return None;
-        }
         let mark = self.marks.iter().rev().find(|m| m.proposal == proposal && m.to.is_none())?;
         Some(mark.at).filter(|at| self.stands_at(*at))
     }

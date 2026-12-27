@@ -12,7 +12,7 @@ use super::sketch::{Behind, Under};
 use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
-use crate::tool::catalogue::{Control, Entry, LUDWIG};
+use crate::tool::catalogue::{Control, Entry};
 use ludwig_book::collage::Craft;
 use ludwig_book::dash;
 use ludwig_book::facts::Question;
@@ -169,7 +169,7 @@ impl SheetView {
             title: h.title.clone().zip(title::shown(book, sheet)).map(<[Title; 2]>::from),
             print: book.print_on(&sheet.id()).map(|p| p.id().0),
             legend: h.legend,
-            lists: if LUDWIG && page && h.rect.is_some() {
+            lists: if page && h.rect.is_some() {
                 let mut all = list::kinds(book);
                 all.extend(h.lists.iter().map(|l| l.of.clone()).filter(|of| !all.contains(of)).collect::<Vec<_>>());
                 let on = |of: &Question| h.lists.iter().any(|l| l.of == *of);
@@ -276,9 +276,9 @@ pub struct Chrome {
     pub can_redo: bool,
     pub sheet: String,
     pub sheets: Vec<SheetView>,
-    /// The project's layers; none in the pad.
+    /// The project's layers; none in Sketch.
     pub layers: Option<LayersView>,
-    /// How its pages print; none in the pad.
+    /// How its pages print; none in Sketch.
     pub prints: Option<PrintsView>,
     /// The copies picked, where their block has named values.
     pub copies: Option<CopiesView>,
@@ -454,12 +454,12 @@ impl ToJson for Chrome {
             .field("display", &Stored(self.display))
             .field("full", &self.full)
             .field("presenting", &self.presenting)
-            .field_if(LUDWIG && self.zooming, "zooming", &true)
-            .field_if(LUDWIG && self.aims, "aims", &true)
-            .field_if(LUDWIG && self.begun, "begun", &true)
-            .field_if(LUDWIG && self.picks, "picks", &true)
-            .field_if(LUDWIG && !self.solids.is_empty(), "solids", &self.solids)
-            .field_if(LUDWIG && self.windows, "windows", &true)
+            .field_if(self.zooming, "zooming", &true)
+            .field_if(self.aims, "aims", &true)
+            .field_if(self.begun, "begun", &true)
+            .field_if(self.picks, "picks", &true)
+            .field_if(!self.solids.is_empty(), "solids", &self.solids)
+            .field_if(self.windows, "windows", &true)
             .field("current", &self.current)
             .field("desk", &self.desk)
             .field("keys", &self.keys)
@@ -485,11 +485,11 @@ impl ToJson for Chrome {
             .field("notice", &self.notice)
             .field("line", &self.line)
             .field_if(!self.agent.is_empty(), "agent", &self.agent)
-            .field_if(LUDWIG, "ai", &self.ai)
-            .field_if(LUDWIG, "properties", &self.properties)
-            .field_if(LUDWIG && self.choose.is_some(), "choose", &self.choose.as_ref().filter(|_| LUDWIG))
-            .field_if(LUDWIG && !self.looked.is_empty(), "looked", &self.looked)
-            .field_if(LUDWIG && self.fits.is_some(), "fits", &self.fits.as_ref().filter(|_| LUDWIG))
+            .field("ai", &self.ai)
+            .field("properties", &self.properties)
+            .field_if(self.choose.is_some(), "choose", &self.choose)
+            .field_if(!self.looked.is_empty(), "looked", &self.looked)
+            .field_if(self.fits.is_some(), "fits", &self.fits)
             .field_if(self.ask.is_some(), "ask", &self.ask);
     }
 }
@@ -546,7 +546,7 @@ impl Pad {
                     && cmd.alias.len() > 1
                     && cmd.alias.as_bytes()[0].eq_ignore_ascii_case(&k.key.as_bytes()[0])
             };
-            return (cmd.alias.into(), LUDWIG && cmd.keys.iter().any(first));
+            return (cmd.alias.into(), cmd.keys.iter().any(first));
         }
         let acts = |k: &&Key| keys.iter().any(|v| v.id == cmd.id && v.chord == k.chord());
         (cmd.keys.iter().find(acts).map(Key::label).unwrap_or_default(), false)
@@ -687,10 +687,8 @@ impl Pad {
             full: self.full,
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
-            aims: LUDWIG && self.aims(),
-            begun: LUDWIG
-                && self.life.current() != ludwig_ops::REST
-                && (self.tool.busy() || !self.tool.selection().is_empty()),
+            aims: self.aims(),
+            begun: self.life.current() != ludwig_ops::REST && (self.tool.busy() || !self.tool.selection().is_empty()),
             picks: self.picks(),
             solids: self.lit_now(),
             windows: self.windows(),
@@ -705,7 +703,7 @@ impl Pad {
             keys,
             can_undo: self.history.can_undo()
                 || self.tool.backs()
-                || LUDWIG && self.tool.busy() && self.tool.selection().is_empty(),
+                || self.tool.busy() && self.tool.selection().is_empty(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,

@@ -8,7 +8,6 @@ use super::gather::By;
 use super::sight::Sighted;
 use super::{Relayer, Restyle};
 use crate::Point2;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::grid::GridId;
 use ludwig_book::json::{Error, Fields, FromJson, Value, names};
 use ludwig_book::pen::Colour;
@@ -175,25 +174,6 @@ impl FromJson for Command {
             Verb::Turn => Command::Turn { to: f.req("to")?, fine: f.or("fine", false)? },
             Verb::Cycle => Command::Cycle,
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
-            // The pad alone has no 3D, and its module none of this.
-            Verb::Sight
-            | Verb::Parts
-            | Verb::Aside
-            | Verb::Again
-            | Verb::Sift
-            | Verb::Preview
-            | Verb::LightOn
-            | Verb::OnName
-            | Verb::Arrow
-            | Verb::Ai
-            | Verb::Answer
-            | Verb::TouchPrint
-            | Verb::Kind
-            | Verb::Like
-                if !LUDWIG =>
-            {
-                return Err(Error::new("only in Ludwig"));
-            }
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
             Verb::Again => Command::Again,
             Verb::Aside => {
@@ -209,7 +189,7 @@ impl FromJson for Command {
             Verb::Text => Command::Text { text: f.req("text")?, width: f.opt("width")? },
             Verb::Typed => Command::Typed { text: f.req("text")? },
             Verb::Typing => Command::Typing { text: f.req("text")? },
-            Verb::Line => Command::Line { open: f.req("open")?, lent: LUDWIG && f.or("lent", false)? },
+            Verb::Line => Command::Line { open: f.req("open")?, lent: f.or("lent", false)? },
             Verb::Finish => Command::Finish,
             Verb::Cancel => Command::Cancel,
             Verb::Shift => Command::Shift { on: f.req("on")? },

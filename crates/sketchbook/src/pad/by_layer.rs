@@ -5,7 +5,6 @@
 use super::gather::Solid;
 use super::life::Instant;
 use super::{Pad, PadError};
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::{Act, Select};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
@@ -48,19 +47,15 @@ impl Way {
 }
 
 /// Beside the pad's own instants.
-pub(super) static BY_LAYER: &[Instant] = if LUDWIG {
-    &[
-        (&l::LAYER_ALONE, Some(|p, _| p.by_layer(Way::Alone))),
-        (&l::LAYER_FADE, Some(|p, _| p.by_layer(Way::Fade))),
-        (&l::HIDE_LAYER, Some(|p, _| p.by_layer(Way::Hide))),
-        (&l::LOCK_LAYER, Some(|p, _| p.by_layer(Way::Lock))),
-        (&l::WORK_ON_LAYER, Some(|p, _| p.by_layer(Way::WorkOn))),
-        (&l::PUT_ON_LAYER, Some(|p, _| p.by_layer(Way::PutOn))),
-        (&l::SHOW_LAYERS, Some(|p, _| p.show_layers())),
-    ]
-} else {
-    &[]
-};
+pub(super) static BY_LAYER: &[Instant] = &[
+    (&l::LAYER_ALONE, Some(|p, _| p.by_layer(Way::Alone))),
+    (&l::LAYER_FADE, Some(|p, _| p.by_layer(Way::Fade))),
+    (&l::HIDE_LAYER, Some(|p, _| p.by_layer(Way::Hide))),
+    (&l::LOCK_LAYER, Some(|p, _| p.by_layer(Way::Lock))),
+    (&l::WORK_ON_LAYER, Some(|p, _| p.by_layer(Way::WorkOn))),
+    (&l::PUT_ON_LAYER, Some(|p, _| p.by_layer(Way::PutOn))),
+    (&l::SHOW_LAYERS, Some(|p, _| p.show_layers())),
+];
 
 /// Whether the row is one of these: in 3D too the pad runs them, not the page.
 pub(super) fn is_by_layer(row: &CommandSpec) -> bool {
@@ -148,7 +143,7 @@ fn names(defs: &[&LayerDef]) -> String {
 impl Pad {
     /// Whether this is Delete where it can ask what it deletes.
     pub(super) fn erases(&self, id: &str) -> bool {
-        LUDWIG && self.mode == Mode::Design && id == s::DELETE.id
+        self.mode == Mode::Design && id == s::DELETE.id
     }
 
     /// Deletes what is selected. With nothing selected a letter or a word asks for it, as every command that works on things
@@ -162,9 +157,6 @@ impl Pad {
     }
 
     fn by_layer(&mut self, way: Way) {
-        if !LUDWIG {
-            return;
-        }
         if self.mode == Mode::Sketch {
             return self.refuse("a sketch has no layers".into());
         }
@@ -211,12 +203,12 @@ impl Pad {
 
     /// Whether one of these waits for what is to be picked.
     pub(super) fn layer_waits(&self) -> bool {
-        LUDWIG && self.asking.is_some()
+        self.asking.is_some()
     }
 
     /// What it says while it waits.
     pub(super) fn layer_wants(&self) -> Option<&'static str> {
-        self.asking.as_ref().filter(|_| LUDWIG).map(Asking::wants)
+        self.asking.as_ref().map(Asking::wants)
     }
 
     /// It waits no more, and what was picked for it stays picked; whether it did.
@@ -237,7 +229,7 @@ impl Pad {
 
     /// Enter: goes on with what was picked; whether it waited.
     pub(super) fn layer_goes(&mut self) -> bool {
-        let Some(asking) = self.asking.clone().filter(|_| LUDWIG) else { return false };
+        let Some(asking) = self.asking.clone() else { return false };
         let picked = self.picked_now();
         if picked.len() == 0 {
             self.refuse("nothing is picked".into());
@@ -251,7 +243,7 @@ impl Pad {
 
     /// A layer typed by its name while it waits: what was done, or `None` where that is no layer.
     pub(super) fn layer_typed(&mut self, text: &str) -> Option<String> {
-        let asking = self.asking.clone().filter(|_| LUDWIG)?;
+        let asking = self.asking.clone()?;
         let before = self.last_notice();
         if text.is_empty() {
             self.layer_goes();
@@ -367,7 +359,7 @@ impl Pad {
 
     /// The layers that were set and are still so; none after an undo, for then that is over.
     fn still_set(&self) -> Vec<&Set> {
-        let Some(alone) = self.alone.as_ref().filter(|_| LUDWIG) else { return Vec::new() };
+        let Some(alone) = &self.alone else { return Vec::new() };
         let still = |s: &&Set| self.book.layer(&s.id).is_some_and(|l| !l.meta.deleted && state(&l.def) == s.to);
         let changed = |s: &Set| s.was != s.to;
         let still: Vec<&Set> = alone.set.iter().filter(still).collect();
@@ -431,9 +423,6 @@ impl Pad {
 
     /// Every layer is shown and free, as one step.
     fn show_layers(&mut self) {
-        if !LUDWIG {
-            return;
-        }
         self.layer_ends();
         self.alone = None;
         let to: Vec<_> =

@@ -4,7 +4,6 @@
 
 use super::{Pad, PadError, ProposalRefusal};
 use crate::scene::Suggested;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{self, History, Stamp};
 use ludwig_book::ground;
@@ -58,10 +57,9 @@ pub struct Said {
 impl ToJson for Said {
     fn write(&self, out: &mut Out) {
         let mut o = out.obj();
-        if LUDWIG {
-            o.field_if(self.yours, "yours", &true).field_if(self.back, "back", &true);
-        }
-        o.field("proposal", &self.proposal)
+        o.field_if(self.yours, "yours", &true)
+            .field_if(self.back, "back", &true)
+            .field("proposal", &self.proposal)
             .field("summary", &self.summary)
             .field("ok", &self.ok)
             .field("stand", &self.stand)
@@ -180,7 +178,7 @@ impl Pad {
     pub(super) fn ai_view(&self) -> AiView {
         let away = self.along.on.clone().filter(|on| *on != self.sheet && self.live_sheet(&on.0).is_ok());
         let ask = self.asks_for();
-        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes || LUDWIG && s.yours);
+        let waits = self.waiting().is_some_and(|s| ask != Ask::Never || s.deletes || s.yours);
         let along = self.along.from.is_some();
         AiView { open: self.ai.open, tab: self.ai.tab, ask, waits, away, along, views: self.along.views }
     }
@@ -379,7 +377,7 @@ impl Pad {
         self.said.iter().any(|s| {
             s.proposal == id
                 && match self.asks_for() {
-                    _ if LUDWIG && s.yours => true,
+                    _ if s.yours => true,
                     Ask::Each => true,
                     Ask::Matters => s.asks || s.on != *self.theirs(),
                     Ask::Never => s.deletes,
@@ -412,7 +410,7 @@ impl Pad {
         let (mut after, mut history) = (self.book.clone(), History::default());
         // It went through once, when it was proposed.
         let done = edit::commit(&mut after, &mut history, p.edits.clone(), Stamp { nonce: 0, at_ms: 0 });
-        if LUDWIG && let Some(to) = p.to.or(p.back.then(|| self.history.depth().saturating_sub(1))) {
+        if let Some(to) = p.to.or(p.back.then(|| self.history.depth().saturating_sub(1))) {
             after = self.before(to);
         }
         let (Ok(()), Some(old), Some(new)) = (done, self.book.sheet(&said.on), after.sheet(&said.on)) else {

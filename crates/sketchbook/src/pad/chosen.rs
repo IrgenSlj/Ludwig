@@ -5,15 +5,13 @@ use super::Pad;
 use super::Solid;
 use super::life::Instant;
 use crate::tool::Act;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::chosen::{self, Chosen};
 use ludwig_book::grid::GridId;
 use ludwig_book::grid::table::Table;
 use ludwig_book::model::{ItemId, PlaceId};
 use ludwig_ops::table::ludwig as l;
 
-pub(super) static PROPERTIES: &[Instant] =
-    if LUDWIG { &[(&l::PROPERTIES, Some(|p, _| p.show_properties()))] } else { &[] };
+pub(super) static PROPERTIES: &[Instant] = &[(&l::PROPERTIES, Some(|p, _| p.show_properties()))];
 
 /// The one kind of what is chosen that the window shows and changes; it holds for as long as the same things are chosen.
 #[derive(Clone, Debug)]
@@ -26,7 +24,7 @@ pub(super) struct Only {
 impl Pad {
     /// The kind that alone is shown and changed.
     fn only(&self) -> Option<&str> {
-        let only = self.only.as_ref().filter(|_| LUDWIG)?;
+        let only = self.only.as_ref()?;
         (only.things == self.laid() && only.solids == self.lit()).then_some(&*only.kind)
     }
 
@@ -56,9 +54,6 @@ impl Pad {
 
     /// The grid of the building that the hand is at: chosen, or the one that its own command goes on with.
     pub(super) fn on_grid(&self) -> Option<GridId> {
-        if !LUDWIG {
-            return None;
-        }
         let chosen = self.status.grid.clone().filter(|id| self.book.live_grids().any(|g| g.meta.id == id.0));
         chosen.or_else(|| self.tool.look(&self.book)?.1)
     }

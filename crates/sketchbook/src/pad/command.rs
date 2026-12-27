@@ -10,7 +10,6 @@ use super::sight::Sighted;
 use super::zoom::Fitted;
 use super::{Effects, Pad, Prefs, ProposalRefusal, Relayer, Restyle};
 use crate::taps::{LiftOn, TAP_GAP_RANGE};
-use crate::tool::catalogue::LUDWIG;
 use crate::tool::{Act, Style};
 use crate::{Point2, Vec2};
 use ludwig_book::collage::Craft;
@@ -573,12 +572,7 @@ impl Pad {
             | Command::Row { .. }
             | Command::Ai { .. }
             | Command::Answer { .. }
-            | Command::TouchPrint { .. }) => {
-                if !LUDWIG {
-                    return Err(PadError::Invalid("the pad alone has no figures, layers or rows"));
-                }
-                self.exec_drawing(drawing)?
-            }
+            | Command::TouchPrint { .. }) => self.exec_drawing(drawing)?,
         }
         Ok(())
     }
@@ -620,31 +614,29 @@ impl Pad {
         self.changed.chrome = true;
     }
 
-    /// What is chosen, in 3D and by what it is; the pad alone has none of it but the solid's name.
+    /// What is chosen, in 3D and by what it is.
     fn exec_chosen(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
             Command::Part { part, place, by } => {
                 self.pick_solid(part.map(|part| Solid { part: PartId(part), place }), by);
             }
             Command::Parts { parts, by } => self.pick_solids(parts, by),
-            Command::Again if LUDWIG => self.last_again(),
-            Command::Aside { at, on } if LUDWIG => self.aside_at(at, on)?,
-            Command::Sift(steps) if LUDWIG => self.sift(steps)?,
-            Command::Preview(steps) if LUDWIG => self.preview(steps),
-            Command::LightOn { layers } if LUDWIG => self.light_on(&layers),
-            Command::OnName(line) if LUDWIG => {
+            Command::Again => self.last_again(),
+            Command::Aside { at, on } => self.aside_at(at, on)?,
+            Command::Sift(steps) => self.sift(steps)?,
+            Command::Preview(steps) => self.preview(steps),
+            Command::LightOn { layers } => self.light_on(&layers),
+            Command::OnName(line) => {
                 self.tell(&Act::Name(line));
             }
-            Command::Kind { kind } if LUDWIG => self.show_kind(kind),
-            Command::Like { on } if LUDWIG => self.act(&Act::Like(on)),
-            Command::Arrow(way) if LUDWIG => {
+            Command::Kind { kind } => self.show_kind(kind),
+            Command::Like { on } => self.act(&Act::Like(on)),
+            Command::Arrow(way) => {
                 if self.moves_lines() && self.life.current() != ludwig_ops::REST {
                     self.act(&Act::Arrow(way));
                 }
             }
-            Command::Sight(sight) if LUDWIG => self.sighted(&sight),
-            // The pad alone has no 3D and chooses nothing by what it is.
-            _ if !LUDWIG => {}
+            Command::Sight(sight) => self.sighted(&sight),
             _ => unreachable!("`exec` sends it elsewhere"),
         }
         Ok(())
@@ -718,7 +710,7 @@ impl Pad {
         Ok(())
     }
 
-    /// The commands only Ludwig's own page sends; the pad alone is built without them.
+    /// The commands on figures, layers and rows.
     fn exec_drawing(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
             Command::NewFigure { name } => self.new_figure(name)?,
@@ -755,7 +747,7 @@ impl Pad {
         if back && self.lets_last_go() {
             return;
         }
-        if !(crate::tool::catalogue::LUDWIG && back && self.tool.stays()) {
+        if !(back && self.tool.stays()) {
             self.put_down();
         }
         let (stamp, drawing) = (self.stamp(), self.on_a_drawing());
@@ -794,9 +786,7 @@ impl Pad {
         self.book_changed();
         self.opened += 1;
         self.history = Default::default();
-        if LUDWIG {
-            self.marks.clear();
-        }
+        self.marks.clear();
         let stamp = self.stamp();
         self.cut_again(stamp);
         self.cache = Default::default();

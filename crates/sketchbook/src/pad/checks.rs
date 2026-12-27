@@ -5,7 +5,6 @@
 
 use super::steps::named;
 use super::summary::{count, number};
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::PartId;
@@ -88,7 +87,6 @@ impl Outcome<'_> {
     fn verdict(&self, check: &Check, held: Option<&Held>) -> Verdict {
         let (is, why) = match check {
             Check::Length { item, .. } => self.length(*item),
-            _ if !LUDWIG => (None, None),
             Check::Volume { part, .. } => match self.bulk(part) {
                 Ok(bulk) => (Some(bulk.volume), None),
                 Err(why) => (None, Some(why)),
@@ -156,9 +154,9 @@ impl Verdict {
     pub fn ok(&self) -> bool {
         match (&self.check, self.is) {
             (Check::Length { length, .. }, Some(is)) => (is - length).abs() <= RESOLUTION,
-            (Check::Volume { volume, .. }, Some(is)) => LUDWIG && (is - volume).abs() <= SHARE * is.abs(),
+            (Check::Volume { volume, .. }, Some(is)) => (is - volume).abs() <= SHARE * is.abs(),
             (Check::Length { .. } | Check::Volume { .. }, None) => false,
-            _ => LUDWIG && self.why.is_none(),
+            _ => self.why.is_none(),
         }
     }
 }
@@ -168,7 +166,7 @@ impl Verdict {
 impl FromJson for Check {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
-        if LUDWIG && v.get("item").is_none() {
+        if v.get("item").is_none() {
             if let Some(p) = f.opt("filled")? {
                 return Ok(Check::Filled(p));
             }
@@ -192,7 +190,6 @@ impl ToJson for Verdict {
         let mut o = out.obj();
         match &self.check {
             Check::Length { item, length } => o.field("item", item).field("length", length).field("is", &self.is),
-            _ if !LUDWIG => &mut o,
             Check::Volume { part, volume } => o.field("part", part).field("volume", volume).field("is", &self.is),
             Check::Box { part, sides } => o.field("part", part).field("box", sides),
             Check::Filled(p) => o.field("filled", p),

@@ -7,7 +7,6 @@ use super::Pad;
 use super::command::PadError;
 use super::gather::Solid;
 use super::life::Instant;
-use crate::tool::catalogue::LUDWIG;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::model::{Item, ItemId, PartId};
 use ludwig_book::paint::{Geom, Part, SELECT};
@@ -16,7 +15,7 @@ use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::ludwig as l;
 
-pub(super) static CHOOSE: &[Instant] = if LUDWIG { &[(&l::CHOOSE, Some(|p, _| p.show_choose()))] } else { &[] };
+pub(super) static CHOOSE: &[Instant] = &[(&l::CHOOSE, Some(|p, _| p.show_choose()))];
 
 /// What is chosen: items of the open sheet, or solids.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -229,7 +228,7 @@ impl Pad {
     }
 
     pub(super) fn choose_view(&self) -> Option<ChooseView> {
-        if !LUDWIG || !self.choosing.open {
+        if !self.choosing.open {
             return None;
         }
         let (among, steps) = self.narrowing();

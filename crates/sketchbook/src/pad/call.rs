@@ -12,13 +12,13 @@
 //! A reading's row (area) is not proposed: [`Pad::measure`] gives its exact values and keeps nothing.
 
 use super::agent::Stand;
-use super::checks::{Check, Outcome, Tried, Verdict};
+use super::checks::{Check, Outcome, Verdict};
 use super::layers::closed;
 use super::steps::Steps;
 use super::{Effects, Pad, PadError};
 use crate::taps::Pointer;
 use crate::tool::Cx;
-use crate::tool::catalogue::{Entry, LUDWIG, Measure, Run};
+use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::gone;
@@ -319,8 +319,7 @@ impl Pad {
         }
         let mut edits = run(args, &mut cx).map_err(PadError::Call)?;
         let (mut notes, layer) = (cx.notes, cx.layer);
-        // The pad has no solids, so its module goes without what is said of them.
-        let bodiless = if LUDWIG { gone::bodiless(&self.book, &edits) } else { Vec::new() };
+        let bodiless = gone::bodiless(&self.book, &edits);
         if !bodiless.is_empty() {
             let whose = if bodiless.len() == 1 { "its solid goes" } else { "their solids go" };
             notes.push(format!("{whose} too: {}", solids::said(bodiless.iter().copied(), true)));
@@ -344,7 +343,7 @@ impl Pad {
             }
             _ => false,
         };
-        let deletes = deletes(&edits) || LUDWIG && edits.iter().any(leaves);
+        let deletes = deletes(&edits) || edits.iter().any(leaves);
         let layers = layer.map(|l| l.def.name.clone()).into_iter().collect();
         Ok(Ran { layers, edits, notes, deletes, made: Vec::new() })
     }
@@ -362,14 +361,11 @@ impl Pad {
         edit::commit(&mut copy, &mut history, edits.clone(), Stamp { nonce: 0, at_ms: 0 })
             .map_err(|e| PadError::Edit(e.to_string()))?;
         let checks = &steps.first.checks[..];
-        let mut tried = Tried::default();
-        if LUDWIG {
-            let no_solid = |why| PadError::Call(format!("no solid comes of it. {why}"));
-            let points: Vec<[f64; 3]> = checks.iter().filter_map(Check::point).collect();
-            tried = self.unbuilt(&copy, checks.iter().any(Check::of_solids), &points).map_err(no_solid)?;
-            notes.extend(tried.note);
-        }
-        if LUDWIG && let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
+        let no_solid = |why| PadError::Call(format!("no solid comes of it. {why}"));
+        let points: Vec<[f64; 3]> = checks.iter().filter_map(Check::point).collect();
+        let tried = self.unbuilt(&copy, checks.iter().any(Check::of_solids), &points).map_err(no_solid)?;
+        notes.extend(tried.note);
+        if let Some(names) = solids::flat(&self.book, &copy, &self.sheet) {
             notes.push(format!("flat, where most outlines here make solids ({names}): extrude makes it one"));
         }
         // As they are at the end: a later row may have changed what an earlier one made.
@@ -407,15 +403,13 @@ impl Pad {
             .map(|s| ProposedPaper { rect: s.head.rect, anchor: s.head.anchor.clone() });
         let reach = Reach::between(&self.book, &copy, &self.sheet);
         let mut solids = tried.solids.unwrap_or_default();
-        if LUDWIG {
-            let new = |s: &Bulk| edits.iter().any(|e| matches!(e, Edit::AddPart { id, .. } if *id == s.part));
-            solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));
-        }
+        let new = |s: &Bulk| edits.iter().any(|e| matches!(e, Edit::AddPart { id, .. } if *id == s.part));
+        solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));
         let figure = edits.iter().any(|e| match e {
             Edit::AddSheet { id, .. } => copy.sheet(id).is_none_or(|s| !is_block(s)),
             _ => false,
         });
-        let matters = figure || LUDWIG && Wide::between(&self.book, &copy, &reach).matters();
+        let matters = figure || Wide::between(&self.book, &copy, &reach).matters();
         Ok(self.proposal.insert(Proposal {
             id,
             base: self.revision,
@@ -506,9 +500,7 @@ impl Pad {
         let within = |p: &Proposal| {
             let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
             let there = |e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id));
-            p.edits
-                .iter()
-                .all(|e| there(e) || LUDWIG && (of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book)))
+            p.edits.iter().all(|e| there(e) || of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book))
         };
         if self.proposal.as_ref().is_some_and(within) {
             return Ok(self.proposal.as_ref().expect("the call just answered"));
@@ -584,14 +576,12 @@ impl Pad {
         if p.back {
             self.undo(true);
             self.own_steps = own.saturating_sub(1);
-        } else if let Some(to) = p.to.filter(|_| LUDWIG) {
+        } else if let Some(to) = p.to {
             self.go_back(to);
             self.mark(&p.id, steps, Some(to));
         } else if self.commit(p.edits) {
             self.own_steps = own + 1;
-            if LUDWIG {
-                self.mark(&p.id, steps, None);
-            }
+            self.mark(&p.id, steps, None);
         } else {
             return Err(PadError::Proposal(ProposalRefusal::BookRefused));
         }
