@@ -366,3 +366,18 @@ drew like a primary one before; no requested gesture used it). On a short window
 - On dark paper every sign in a window turns light by one rule, no longer by a list of places.
 - **Why:** the owner's wish; one look says "one of these", so a row need not be read to know what a press does.
 - **Would reverse:** a choice that grows past five words, which then becomes a drop-down.
+
+## A sketch over the model stays with the place it was looked at from (V274, V278, ON5 b, 2026-12-27)
+
+- Sketch, pressed in 3D, lays tracing paper over the view, or takes up the sketch from the very same place. What is under it does not
+  move: the sheet's units are the view's own, a camera's (its half height is 1) or the plane's of a parallel view, in mm.
+- The sheet's anchor is `View` with the name `eye` (`placed::eye_anchor`), so no drawing lies there and it is no figure: it is not placed
+  on a page and does not show in 3D.
+- The page paints the model under it (`under3d.js`), always as it is now and in the look of the view last seen in 3D. The project keeps
+  the place, never the picture; it is painted again 150 ms after a change or a zoom.
+- One only sketches there: leaving Sketch takes up the drawing from before. An empty one goes; a project keeps at least one drawing
+  beside them.
+- **Why:** the owner's choice: follow the model. A picture kept would grow old in silence.
+- **Rejected:** a picture laid into the sketch by itself (a key will do that on demand); drawing on the canvas of 3D, where no pen,
+  layer or file reaches.
+- **Would reverse:** sketches that should turn with the model, which are drawings on a plane in it.

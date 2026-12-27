@@ -283,7 +283,7 @@ impl Pad {
         if mode != Mode::Sketch {
             self.drops_the_sketch(None);
         }
-        if mode == Mode::Design {
+        if mode == Mode::Design || (mode != Mode::Sketch && self.over_the_model()) {
             self.leaves_the_sketch();
         }
         if !self.profile().on_drawing() {

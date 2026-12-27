@@ -57,6 +57,7 @@ enum Verb {
     Open,
     NewSheet,
     NewFigure,
+    SketchView,
     Keep,
     Select,
     RenameSheet,
@@ -128,6 +129,7 @@ names!(Verb {
     Open: "open",
     NewSheet: "new_sheet",
     NewFigure: "new_figure",
+    SketchView: "sketch_view",
     Keep: "keep",
     Select: "select",
     RenameSheet: "rename_sheet",
@@ -223,6 +225,9 @@ impl FromJson for Command {
             Verb::Open => Command::Open { book: f.req("book")? },
             Verb::NewSheet => Command::NewSheet { kind: f.req("kind")?, name: f.or("name", String::new())? },
             Verb::NewFigure => Command::NewFigure { name: f.or("name", String::new())? },
+            Verb::SketchView => {
+                Command::SketchView { frame: f.req("frame")?, half: f.req("half")?, anew: f.or("anew", false)? }
+            }
             Verb::Keep => Command::Keep {
                 hash: f.req("hash")?,
                 w: f.req("w")?,

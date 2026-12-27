@@ -1,16 +1,49 @@
 //! Sketching over what one sees (V267, V274, ON5). In Ludwig's Sketch a mark never lands on a drawing: the first one lays a
-//! sketch over it, and the next ones go on with that. Back in 2D the drawing under it is in hand again.
+//! sketch over it, and the next ones go on with that. Back in 2D the drawing under it is in hand again. Over a view of the model
+//! the sketch is laid as Sketch is pressed, and stays with the place that is looked from: the page paints the model under it.
 
-use super::Pad;
+use super::paper::{Cut, cut};
+use super::{Pad, PadError};
 use crate::Point2;
 use crate::tool::catalogue::LUDWIG;
-use ludwig_book::edit;
-use ludwig_book::model::{Rect, Sheet, SheetId, SheetKind};
-use ludwig_book::placed::{is_block, listed};
+use ludwig_book::edit::{self, Edit};
+use ludwig_book::frame::Frame;
+use ludwig_book::json::{Out, ToJson};
+use ludwig_book::model::{Anchor, Rect, Sheet, SheetId, SheetKind};
+use ludwig_book::placed::{eye_anchor, eye_under, is_block, listed};
+use ludwig_book::view::Viewport;
 use ludwig_ops::modes::{self, Mode};
 
 /// How much of the window a new sketch covers, each way.
 const COVERS: f64 = 0.9;
+
+/// The view of the model under a sketch, for the page to paint: where it is looked from, and how far the picture goes from its
+/// middle, across and up, in the sheet's units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Under {
+    frame: Frame,
+    half: crate::Vec2,
+}
+
+impl Under {
+    pub(super) fn of(sheet: &Sheet) -> Option<Self> {
+        let frame = *eye_under(sheet)?;
+        // As it was when the sketch was laid: the whole window, of which the sketch covers so much.
+        let Rect { min, max } = sheet.head.rect?;
+        let most = |a: f64, b: f64| a.abs().max(b.abs()) / COVERS;
+        Some(Self { frame, half: crate::Vec2::new(most(min.x, max.x), most(min.y, max.y)) })
+    }
+
+    pub(super) fn half(self) -> crate::Vec2 {
+        self.half
+    }
+}
+
+impl ToJson for Under {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("frame", &self.frame).field("half", &[self.half.x, self.half.y]);
+    }
+}
 
 /// A sketch that no one asked for by name: it was laid for the mark that began, or over a view of the model.
 #[derive(Clone, Debug)]
@@ -44,8 +77,61 @@ impl Pad {
         }
     }
 
-    /// The step just made on a sketch laid for it is one with the laying: one undo takes both back.
+    /// Lays a sketch over the model as the window shows it, `half` of its height being so many units of `frame`; or takes up the
+    /// topmost one from the same place that may be drawn on, unless one is wanted `anew`.
+    pub(super) fn sketch_view(&mut self, frame: Frame, half: f64, anew: bool) -> Result<(), PadError> {
+        if !(self.is_ludwig() && half.is_finite() && half > 0.0) {
+            return Err(PadError::Invalid("a sketch over the model needs how much of it the window shows"));
+        }
+        frame.check().map_err(PadError::Invalid)?;
+        self.put_down();
+        self.drops_the_sketch(None);
+        let from = self.sheet.clone();
+        if self.book.sheet(&from).is_some_and(|s| eye_under(s).is_none()) {
+            self.before = Some(from.clone());
+        }
+        let anchor = eye_anchor(frame);
+        let (middle, scale) = (Point2::ORIGIN + self.room * 0.5, 0.5 * self.room.y / half);
+        let there = |s: &&Sheet| {
+            listed(s) && s.head.kind == SheetKind::Trace && s.head.anchor == anchor && !s.head.locked && !s.head.hidden
+        };
+        match self.book.sheets.iter().rev().find(there).filter(|_| !anew).map(Sheet::id) {
+            Some(id) => self.turn_to(id),
+            None => {
+                let half = self.room * (0.5 * COVERS / scale);
+                let rect = Rect { min: Point2::ORIGIN - half, max: Point2::ORIGIN + half };
+                self.add_sketch(anchor, rect)?;
+                self.laid = Some(Laid { sheet: self.sheet.clone(), from, depth: self.history.depth() });
+            }
+        }
+        self.view = Viewport::new(Point2::ORIGIN, middle, scale);
+        self.changed.view = true;
+        self.set_mode(Mode::Sketch.id())
+    }
+
+    fn add_sketch(&mut self, anchor: Anchor, size: Rect) -> Result<(), PadError> {
+        let id = SheetId(format!("sheet-{}", self.ids.item(None).0));
+        let name = self.or_next(String::new(), "Sketch", |s| s.head.kind == SheetKind::Trace);
+        let mut cut = cut(id.clone(), &anchor, self.blank(SheetKind::Trace), Cut::About(Point2::ORIGIN));
+        if let Edit::StyleSheet { rect, .. } = &mut cut {
+            *rect = Some(size);
+        }
+        self.commit_or_refuse(vec![Edit::AddSheet { id: id.clone(), name, kind: SheetKind::Trace, anchor }, cut])?;
+        self.turn_to(id);
+        Ok(())
+    }
+
+    /// Whether the sheet in hand lies over a view of the model.
+    pub(super) fn over_the_model(&self) -> bool {
+        self.book.sheet(&self.sheet).is_some_and(|s| eye_under(s).is_some())
+    }
+
+    /// The step just made on a sketch laid for it is one with the laying: one undo takes both back. Over the model the sketch
+    /// stays, as without it there would be another drawing in sight.
     pub(super) fn joins_the_sketch(&mut self) {
+        if self.over_the_model() {
+            return;
+        }
         let Some(laid) = self.laid.take() else { return };
         if self.history.depth() == laid.depth + 1 && self.sheet == laid.sheet {
             self.history.join();
@@ -94,9 +180,17 @@ impl Pad {
         found.filter(|_| on.kind == SheetKind::Trace).map(Sheet::id)
     }
 
-    /// Back in 2D: the drawing under the sketch in hand.
+    /// Back in 2D: the drawing under the sketch in hand, or from over the model the one that was in hand before.
     pub(super) fn leaves_the_sketch(&mut self) {
-        if let Some(id) = self.lay_over(&self.sheet).filter(|_| self.is_ludwig()) {
+        let drawing = |id: &SheetId| self.book.sheet(id).is_some_and(|s| listed(s) && eye_under(s).is_none());
+        let under = if self.over_the_model() {
+            let topmost = || self.book.sheets.iter().rev().map(Sheet::id).find(drawing);
+            let was = self.before.clone().filter(drawing).or_else(topmost);
+            was.map(|id| self.lay_over(&id).unwrap_or(id))
+        } else {
+            self.lay_over(&self.sheet)
+        };
+        if let Some(id) = under.filter(|_| self.is_ludwig()) {
             self.put_down();
             self.turn_to(id);
         }

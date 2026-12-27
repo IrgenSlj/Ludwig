@@ -306,6 +306,8 @@ pub struct Pad {
     marks: Vec<back::Mark>,
     /// The sketch that a press or a view laid, until something comes onto it.
     laid: Option<sketch::Laid>,
+    /// The drawing that was in hand before a sketch over the model, for when it is left.
+    before: Option<SheetId>,
     /// The kind of what is chosen that Properties is about.
     only: Option<chosen::Only>,
     /// What a program beside the hand proposed last, and how the person answered.
@@ -405,6 +407,7 @@ impl Pad {
             committed: Vec::new(),
             own_steps: 0,
             laid: None,
+            before: None,
             marks: Vec::new(),
             only: None,
             said: Vec::new(),

@@ -16,9 +16,10 @@ const FIRST = { sketch: 'sketches', design: 'drawings', '3d': 'layers' };
 
 export class Lists {
   /** `side` holds the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the
-   * window of the grid; `draw(sheet)` shows a sheet to draw on, also from 3D; `screen` is what is shared under the drawing. */
-  constructor(side, send, { held, grid, draw, screen }) {
-    Object.assign(this, { draw, on: false, state: null, mode: 'design', last: { ...FIRST }, told: null });
+   * window of the grid; `draw(sheet)` shows a sheet to draw on, also from 3D;
+   * `over()` lays a sketch over the model, if it is what one sees; `screen` is what is shared under the drawing. */
+  constructor(side, send, { held, grid, draw, over, screen }) {
+    Object.assign(this, { draw, over, on: false, state: null, mode: 'design', last: { ...FIRST }, told: null });
     const toggle = () => this.toggle();
     this.key = key(false, { id: 'layers-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'layers', onclick: toggle }, keyIcon('layers'));
     this.el = h('div', { id: 'layers', class: 'popup', role: 'group', 'aria-label': 'Lists' });

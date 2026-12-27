@@ -66,6 +66,22 @@ pub fn is_outlines(sheet: &Sheet) -> bool {
     matches!(&sheet.head.anchor, Anchor::View { view, .. } if view.starts_with(OUTLINES))
 }
 
+/// What the view of a sheet is called that lies over the model as it is looked at (ON5 b), whoever looks from there.
+const EYE: &str = "eye";
+
+/// The anchor of a sketch over a view of the model: it stays with the place that is looked from, and no drawing lies there.
+pub fn eye_anchor(frame: Frame) -> Anchor {
+    Anchor::View { view: EYE.into(), frame }
+}
+
+/// Where the model is looked at from under a sheet, if it lies over such a view.
+pub fn eye_under(sheet: &Sheet) -> Option<&Frame> {
+    match &sheet.head.anchor {
+        Anchor::View { view, frame } if view == EYE => Some(frame),
+        _ => None,
+    }
+}
+
 /// Whether it is one of the project's drawings, pages and sketches: there, and no sheet of outlines.
 pub fn listed(sheet: &Sheet) -> bool {
     !sheet.head.meta.deleted && !is_outlines(sheet)
@@ -73,7 +89,7 @@ pub fn listed(sheet: &Sheet) -> bool {
 
 /// Whether two views on one plane are one space to draw in.
 pub(crate) fn one_space(a: &str, b: &str) -> bool {
-    let own = |view: &str| view.starts_with(BLOCK) || view.starts_with(OUTLINES) || section::own(view);
+    let own = |view: &str| view.starts_with(BLOCK) || view.starts_with(OUTLINES) || view == EYE || section::own(view);
     a == b || !own(a) && !own(b)
 }
 
@@ -157,9 +173,9 @@ pub fn is_block(sheet: &Sheet) -> bool {
     matches!(&sheet.head.anchor, Anchor::View { view, .. } if own(view)) && is_figure(sheet)
 }
 
-/// Whether a sheet can be shown by a view: a drawing on a plane, in model mm.
+/// Whether a sheet can be shown by a view: a drawing on a plane, in model mm, and none over a view of the model.
 pub fn is_figure(sheet: &Sheet) -> bool {
-    matches!(sheet.head.anchor, Anchor::View { frame: Frame::Plane { .. }, .. })
+    matches!(sheet.head.anchor, Anchor::View { frame: Frame::Plane { .. }, .. }) && eye_under(sheet).is_none()
 }
 
 /// What a figure of the project is a view of the building as: as it was made, else by the plane it is drawn on.

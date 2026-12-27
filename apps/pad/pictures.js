@@ -2,9 +2,9 @@
 // decoded once into bitmaps for the painter. The book never holds pixels; a picture not here yet is drawn as its
 // outline until its bytes arrive.
 
-import { own } from './own.js';
+import { ours } from './own.js';
 
-const DB = own('ludwig.pictures');
+const DB = ours('ludwig.pictures');
 const STORE = 'pictures';
 /** What a picture is called in a saved file, before its hash. */
 export const MEDIA = 'media/';

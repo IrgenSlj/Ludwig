@@ -15,7 +15,7 @@ use crate::model::{Anchor, Body, Book, Item, Sheet};
 use crate::outline::{self, Node};
 use crate::paint::{self, Geom, Part, Rgba};
 use crate::pen::Dash;
-use crate::placed;
+use crate::placed::{self, eye_under};
 use crate::{Point2, Point3};
 
 /// One straight piece in the model, mm, and its colour.
@@ -74,7 +74,10 @@ fn grid(book: &Book, out: &mut Vec<Piece3>) {
 }
 
 fn of<'a>(book: &Book, sheet: &Sheet, items: impl Iterator<Item = &'a Item>, out: &mut Vec<Piece3>) {
-    if let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor {
+    // A sketch over a view of the model is seen from there alone, not in it.
+    if let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor
+        && eye_under(sheet).is_none()
+    {
         on(book, frame, items, out);
     }
 }

@@ -17,14 +17,15 @@ const [MOST, SIDE] = [24e6, 8192];
 export const fits = (w, h) => (w >= 16 && h >= 16 && w <= SIDE && h <= SIDE && w * h <= MOST ? null : `a picture is 16 to ${SIDE} px wide and high, and at most ${MOST / 1e6} million px in all`);
 
 /** A canvas of `w` by `h` px with what `view` shows, all of its part of the window and more at the sides where the shape is another;
- * or, for a `place` (its number, or a kept view's name), all of the solids as seen from there. */
-export function picture(solids, { view, place, dress }, w, h) {
+ * or, for a `place` (its number, or a kept view's name), all of the solids as seen from there; or what a sketch over the model lies on,
+ * `through` its place, as a window of `size` px shows it. */
+export function picture(solids, { view, place, through, size: shown, dress }, w, h) {
   const why = fits(w, h);
   if (why) throw new Error(why);
   const { brush, canvas, trips, x } = solids;
   const was = [canvas.width, canvas.height];
-  const ratio = view ? Math.min(w / view.box[2], h / view.box[3]) : Math.max(w, h) / LONG;
-  const size = [w / ratio, h / ratio];
+  const ratio = through ? h / shown[1] : view ? Math.min(w / view.box[2], h / view.box[3]) : Math.max(w, h) / LONG;
+  const size = shown ?? [w / ratio, h / ratio];
   const v = view ?? { n: SPARE, dress };
   // One on its way is taken as it stands at the end; it goes on from where it is.
   const trip = view && trips.on.get(view);
@@ -32,6 +33,10 @@ export function picture(solids, { view, place, dress }, w, h) {
     if (view) {
       if (trip && !trip.round) solids.view(v, MOVE.ALONG, 1);
       solids.view(v, MOVE.RESIZE, ...size);
+    } else if (through) {
+      solids.view(v, MOVE.RESIZE, ...size);
+      solids.wear(v);
+      solids.through(v, through);
     } else {
       const kept = typeof place === 'string';
       solids.view(v, MOVE.RESIZE, ...size);

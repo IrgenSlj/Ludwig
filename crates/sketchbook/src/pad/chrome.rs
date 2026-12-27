@@ -7,6 +7,7 @@ use super::gather::Solid;
 use super::line::LineView;
 use super::mode::{ModeView, Offer, OwnView};
 use super::paper::{cut_of, size_name};
+use super::sketch::Under;
 use super::zooming::WAYS;
 use super::{LayersView, Pad, Prefs, PrintsView};
 use crate::taps::LiftOn;
@@ -24,7 +25,7 @@ use ludwig_book::model::{Anchor, Body, Book, Edge, ItemId, Sheet, SheetKind, Sti
 use ludwig_book::paint::{self, PALETTE, Part, Rgba};
 use ludwig_book::paper::{FORMATS, Stock};
 use ludwig_book::pen::{Colour, Size};
-use ludwig_book::placed::{Seen, is_block, is_figure, is_outlines, listed, seen_as};
+use ludwig_book::placed::{Seen, eye_under, is_block, is_figure, is_outlines, listed, seen_as};
 use ludwig_book::scale::{Bar, STOPS};
 use ludwig_book::section::Shows;
 use ludwig_book::title::{self, Title};
@@ -91,6 +92,8 @@ pub struct SheetView {
     pub block: bool,
     /// Whether it is no drawing, but holds the outlines of solids.
     pub outlines: bool,
+    /// The view of the model it lies over, for the page to paint under it.
+    pub under: Option<Under>,
     pub hidden: bool,
     pub locked: bool,
     /// How opaque the sheet's ground shows ([`ludwig_book::model::MIN_OPACITY`] to 1).
@@ -137,7 +140,7 @@ impl SheetView {
         let h = &sheet.head;
         let (page, scale) = match h.anchor {
             Anchor::Page { scale } => (true, scale),
-            _ => (false, h.anchor.world_per_unit()),
+            _ => (false, h.anchor.world_per_unit().filter(|_| eye_under(sheet).is_none())),
         };
         Self {
             id: h.meta.id.clone(),
@@ -155,6 +158,7 @@ impl SheetView {
             shows: h.shows,
             block: is_block(sheet),
             outlines: is_outlines(sheet),
+            under: Under::of(sheet),
             hidden: h.hidden,
             locked: h.locked,
             opacity: h.opacity,
@@ -378,6 +382,7 @@ impl ToJson for SheetView {
             .field_if(self.shows.is_some(), "shows", &self.shows.map(Switches))
             .field_if(self.block, "block", &self.block)
             .field_if(self.outlines, "outlines", &self.outlines)
+            .field_if(self.under.is_some(), "under", &self.under)
             .field_if(self.family.is_some(), "family", &self.family);
     }
 }

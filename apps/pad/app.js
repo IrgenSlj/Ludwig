@@ -12,7 +12,7 @@ import { Pictures } from './pictures.js';
 import { Beside, token } from './beside.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
-import { own } from './own.js';
+import { ours } from './own.js';
 import * as shown from './shown.js';
 import { Player } from './play.js';
 import { stopped } from './stopped.js';
@@ -23,11 +23,11 @@ const FILES_WASM = new URL('./files.wasm', import.meta.url);
 /** The project that comes with the page, where the address names it: kept apart from the person's own drawing. */
 const SHOWN = token() ? null : shown.named();
 const APART = SHOWN ? `:${SHOWN.id}` : '';
-const STORE = own(`ludwig.sketch/1:drafting${APART}`);
+const STORE = ours(`ludwig.sketch/1:drafting${APART}`);
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
-const PREFS = own(`ludwig.prefs/1:drafting${APART}`);
-const LETTERS = own('ludwig.letters/1');
-const PLOT_INSTRUMENTS = own('ludwig.plot-instruments/1');
+const PREFS = ours(`ludwig.prefs/1:drafting${APART}`);
+const LETTERS = ours('ludwig.letters/1');
+const PLOT_INSTRUMENTS = ours('ludwig.plot-instruments/1');
 /** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
 const TYPED = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])';
 /** Ms between frames of a liquid's moving light. */
@@ -175,6 +175,7 @@ async function main() {
     if (pad.over) return;
     if (bits & FX.BOOK) changed();
     if (bits & FX.BOOK) solids.changed();
+    if (bits & FX.BOOK) windows?.beneath.changed();
     if (bits & FX.WAKE) chrome.rest.woke();
     pending |= bits & ~FX.WAKE; // a change of the book may be in another part of the window alone
     if (!scheduled && pending) {
@@ -244,7 +245,7 @@ async function main() {
     return part;
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {
@@ -318,6 +319,12 @@ async function main() {
       solids.aim(Boolean(s.aims), s.picks && s.current !== 'select');
       solids.lets(s.solids ?? [], Boolean(s.windows), s.looked);
       windows?.render(s); // before the keys are placed: 3D shows fewer
+      if (windows?.turned) {
+        // A sketch lies over the model now: it is painted in this frame, and not the drawing from before.
+        windows.turned = false;
+        pending |= bits & FX.TICK;
+        return flush();
+      }
       chrome.render(s);
       origin.classList.toggle('on', s.sheets.some((sh) => sh.id === s.sheet && sh.figure));
       keep(s.prefs);

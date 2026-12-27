@@ -317,6 +317,18 @@ export class Solids {
     v.looks = new Float32Array(this.bytes(len).slice().buffer);
   }
 
+  /** Where a view looks from, for a sketch to lie over it: `{ frame, half }`. */
+  from(v = this.eye) {
+    this.x?.solid_look(v.n);
+    return this.json(this.x?.solid_frame() ?? 0);
+  }
+
+  /** Has a view look from where a sketch over the model lies. */
+  through(v, { frame, half }) {
+    this.x.solid_look(v.n);
+    v.looks = new Float32Array(served(this.x, 'solid_through', new TextEncoder().encode(JSON.stringify({ frame, half: half[1] }))).buffer);
+  }
+
   /** Has the module look from where the view says it does, at its size; a view already there keeps how it was moved. */
   stand(v) {
     if (!this.x) return;

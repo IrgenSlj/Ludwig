@@ -10,7 +10,7 @@ use crate::tool::writer::NOT_LETTERED;
 use ludwig_book::edit::Edit;
 use ludwig_book::gone;
 use ludwig_book::model::{Anchor, Sheet, SheetHead, SheetId};
-use ludwig_book::placed::listed;
+use ludwig_book::placed::{eye_under, listed};
 use ludwig_book::title::{self, Title};
 use ludwig_book::view::Viewport;
 use ludwig_plane::letter;
@@ -105,10 +105,12 @@ impl Pad {
         self.sheet_edit(Edit::MoveSheet { sheet: id, above })
     }
 
-    /// Deletes a sheet, and no solid with it; the last one stays. The active sheet passes to the one below, or the new bottom.
+    /// Deletes a sheet, and no solid with it; the last one stays, whatever is sketched over the model. The active sheet passes to the
+    /// one below, or the new bottom.
     pub(super) fn delete_sheet(&mut self, sheet: &str) -> Result<(), PadError> {
         let id = self.live_sheet(sheet)?.id();
-        let live: Vec<SheetId> = self.book.sheets.iter().filter(|s| listed(s)).map(Sheet::id).collect();
+        let live = self.book.sheets.iter().filter(|s| listed(s) && eye_under(s).is_none()).map(Sheet::id);
+        let live: Vec<SheetId> = live.collect();
         if live.iter().all(|s| *s == id) {
             return Err(PadError::Invalid("a book keeps at least one sheet"));
         }
@@ -118,8 +120,11 @@ impl Pad {
         self.put_down();
         self.commit_or_refuse(edits.map_err(PadError::Invalid)?)?;
         if self.sheet == id {
-            let i = live.iter().position(|s| *s == id).unwrap_or(0);
-            self.turn_to(live[if i > 0 { i - 1 } else { 1 }].clone());
+            let next = match live.iter().position(|s| *s == id) {
+                Some(i) => live.get(if i > 0 { i - 1 } else { 1 }).cloned(),
+                None => self.top(),
+            };
+            next.into_iter().for_each(|next| self.turn_to(next));
         }
         Ok(())
     }
@@ -179,9 +184,9 @@ impl Pad {
         self.scene.sync(&self.book, &self.sheet, &mut self.cache);
     }
 
-    /// The topmost sheet that shows, or the topmost one if none shows.
+    /// The topmost sheet that shows, or the topmost one if none shows. One over a view of the model is turned to only by hand.
     pub(super) fn top(&self) -> Option<SheetId> {
-        let live = || self.book.sheets.iter().rev().filter(|s| listed(s));
+        let live = || self.book.sheets.iter().rev().filter(|s| listed(s) && eye_under(s).is_none());
         live().find(|s| !s.head.hidden).or_else(|| live().next()).map(|s| s.id())
     }
 

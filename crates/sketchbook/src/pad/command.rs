@@ -16,6 +16,7 @@ use crate::{Point2, Vec2};
 use ludwig_book::collage::Craft;
 use ludwig_book::edit;
 use ludwig_book::eye::HOME;
+use ludwig_book::frame::Frame;
 use ludwig_book::grid::GridId;
 use ludwig_book::hatch::Pattern;
 use ludwig_book::json::Value;
@@ -185,6 +186,13 @@ pub enum Command {
     /// Add a figure on top, a sheet drawn in model mm, and make it active.
     NewFigure {
         name: String,
+    },
+    /// Lay a sketch over the model as the window shows it from `frame`, half its height being `half` units there; or take up the
+    /// one from that place, unless another is wanted `anew`.
+    SketchView {
+        frame: Frame,
+        half: f64,
+        anew: bool,
     },
     /// Keep a picture as it shows: a new endless sheet at the bottom of the stack, holding the picture `w` × `h`
     /// pixels named by `hash`, laid where the screen shows its top left at `at` (screen px), `across` px wide.
@@ -512,6 +520,7 @@ impl Pad {
             Command::Load { book } => self.load(&book)?,
             Command::Open { book } => self.open(&book)?,
             Command::NewSheet { kind, name } => self.new_sheet(kind, name)?,
+            Command::SketchView { frame, half, anew } => self.sketch_view(frame, half, anew)?,
             Command::Keep { hash, w, h, at, across, name } => self.keep(Image { hash, w, h }, at, across, name)?,
             Command::Select { sheet } => {
                 let id = SheetId(sheet);
@@ -521,6 +530,10 @@ impl Pad {
                 self.put_down();
                 self.drops_the_sketch(Some(&id));
                 self.turn_to(id);
+                // Over the model one only sketches: a tool of 2D would find no drawing there.
+                if self.over_the_model() && self.mode != Mode::Sketch {
+                    self.set_mode(Mode::Sketch.id())?;
+                }
             }
             Command::RenameSheet { sheet, name } => self.rename_sheet(&sheet, name)?,
             Command::SheetState { sheet, hidden, locked, opacity } => {

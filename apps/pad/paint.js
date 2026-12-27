@@ -29,6 +29,7 @@ export class Painter {
     this.screenLive = false;
     this.pictures = null; // kept pictures' bitmaps (pictures.js), set by the page
     this.names = null; // those of the building's grid (gridnames.js), set by the page
+    this.model = null; // what draws the model under a sketch over it (under3d.js), set by the page
   }
 
   /** CSS size of the canvas; returns it for the pad's resize command. */
@@ -115,8 +116,8 @@ export class Painter {
     const snapshot = new Painter(canvas);
     snapshot.off.width = canvas.width;
     snapshot.off.height = canvas.height;
-    const { m, dpr, layers, items, orders, names } = this;
-    Object.assign(snapshot, { m, dpr, layers, items, orders, names, plotting: true });
+    const { m, dpr, layers, items, orders, names, model } = this;
+    Object.assign(snapshot, { m, dpr, layers, items, orders, names, model, plotting: true });
     if (this.screenLive && !video.hidden && video.videoWidth && video.videoHeight && video.readyState >= 2) {
       snapshot.plotVideo = video;
     }
@@ -169,6 +170,7 @@ export class Painter {
   /** Compose the paper stack first, with an independent ink pass for overlapping sheets. */
   sheets(m, see) {
     const { g, og, canvas, layers } = this;
+    this.model?.draw(g, m, this.dpr);
     const px = 1 / Math.hypot(m[0], m[1]); // one CSS px in sheet units
     const base = layers.findLastIndex(layer => layer.covers && !layer.shape.length);
     const shown = layers.slice(Math.max(0, base));

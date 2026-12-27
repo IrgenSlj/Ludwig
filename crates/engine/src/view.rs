@@ -8,9 +8,10 @@
 //! set of formulas serves both. World z is up on the screen. All of it is reckoned in f64 from the middle of the view,
 //! and only what the painter takes is f32, so a model far from the origin does not tremble.
 
-use ludwig_book::Point3;
 use ludwig_book::eye::Stand;
+use ludwig_book::frame::Frame;
 use ludwig_book::model::{PartId, PlaceId};
+use ludwig_book::{Point3, Vec3};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::placement::Placement;
 use ludwig_math::angle::direction;
@@ -194,6 +195,50 @@ impl View {
         self.middle = DVec3::new(at.middle.x, at.middle.y, at.middle.z);
         (self.turn, self.tilt, self.perspective) = (at.turn, at.tilt, at.perspective);
         self.px_per_mm = (self.size[1] / at.height).clamp(SCALES[0], SCALES[1]);
+    }
+
+    /// Where it looks from, as a sheet over it has it, and how many units of the sheet half the height is.
+    pub fn frame(&self) -> (Frame, f64) {
+        let Axes { right, up, eye } = self.axes();
+        let (at, vec) = (|p: DVec3| Point3::new(p.x, p.y, p.z), |v: DVec3| Vec3::new(v.x, v.y, v.z));
+        match self.away() {
+            Some(away) => {
+                let eye_at = at(self.middle + eye * away);
+                (Frame::Camera { eye: eye_at, forward: vec(-eye), up: vec(up), half_height: 0.5 / REACH }, 1.0)
+            }
+            None => {
+                let half = 0.5 * self.size[1] / self.px_per_mm;
+                (Frame::Plane { origin: at(self.middle), u: vec(right), v: vec(up) }, half)
+            }
+        }
+    }
+
+    /// Looks from where a sheet over the model does, `half` its units from the middle up. Not through another lens than its own, nor
+    /// with the model leaning: the answer says whether it does.
+    pub fn look_through(&mut self, frame: &Frame, half: f64, parts: &Parts) -> bool {
+        let vec = |v: Vec3| DVec3::new(v.x, v.y, v.z);
+        let at = |p: Point3| DVec3::new(p.x, p.y, p.z);
+        let (from, eye, up, away) = match *frame {
+            Frame::Plane { origin, u, v } => (at(origin), vec(u).cross(vec(v)), vec(v), None),
+            Frame::Camera { eye, forward, up, half_height } => {
+                if (half * half_height * 2.0 * REACH - 1.0).abs() > 1e-6 {
+                    return false;
+                }
+                // Any middle on the way gives the same picture: the one beside the middle of the solids has them in reach.
+                let way = vec(forward);
+                let [least, most] = extent(parts, |p| DVec3::splat(way.dot(p))).unwrap_or_default();
+                (at(eye), -way, vec(up), Some((0.5 * (least.x + most.x) - way.dot(at(eye))).max(1.0)))
+            }
+        };
+        let level = eye.x.hypot(eye.y);
+        // Straight above or below, the way round is where up points.
+        let round = if level > 1e-9 { eye } else { up * -eye.z.signum() };
+        (self.turn, self.tilt) = (round.y.atan2(round.x).to_degrees(), eye.z.atan2(level).to_degrees());
+        self.perspective = away.is_some();
+        self.middle = from - eye * away.unwrap_or(0.0);
+        let scale = self.size[1] * away.map_or(0.5 / half, |away| REACH / away);
+        self.px_per_mm = scale.clamp(SCALES[0], SCALES[1]);
+        self.axes().up.dot(up) > 1.0 - 1e-6
     }
 
     /// Turns the model under the pointer: across round the upright axis, up and down from below to straight above. It turns

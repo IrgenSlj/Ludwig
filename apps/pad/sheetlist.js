@@ -92,7 +92,7 @@ export class SheetList {
     const does = h('div', { class: 'does' });
     if (sketches) {
       does.append(
-        h('button', { title: 'Tracing paper over what you see', onclick: () => this.send({ do: 'new_sheet', kind: 'trace' }) }, 'New sketch'),
+        h('button', { title: 'Tracing paper over what you see', onclick: () => this.lists.over() || this.send({ do: 'new_sheet', kind: 'trace' }) }, 'New sketch'),
         ...this.keys.map(([button]) => button),
       );
     } else {

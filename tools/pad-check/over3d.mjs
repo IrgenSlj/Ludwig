@@ -1,0 +1,113 @@
+// A sketch over the model (ON5 b): Sketch, pressed in 3D, lays a sheet over the view, and what is under it stands where it stood in 3D.
+// The model under it is always as it is now, and nothing of the picture is kept.
+
+import { check } from './common.mjs';
+import { list, on, ready, served, until, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  window.pad.chrome.on.fx(pad.commit(pad.call({ id, args }))); // as the page does it for an agent
+};
+const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.meta.id === window.pad.pad.chrome().sheet).items.at(-1).meta.id;
+/** Each sheet's name, a star at the one in hand, and the mode. */
+const stands = () => {
+  const { sheet, sheets, modes } = window.pad.pad.chrome();
+  return `${sheets.map((s) => s.name + (s.id === sheet ? '*' : '')).join()} ${modes.find((m) => m.on)?.id}`;
+};
+/** How dark the middle of a picture of the window is, by squares of 4 px: the paper over the model only makes it fainter. */
+const tones = async (png) => {
+  const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+  const [w, h] = [200, 130];
+  const g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+  const k = image.width / innerWidth;
+  g.drawImage(image, 200 * k, 140 * k, 800 * k, 520 * k, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data;
+  return Array.from({ length: w * h }, (_, i) => px[4 * i] + px[4 * i + 1] + px[4 * i + 2]);
+};
+const like = (a, b, by = 0) => {
+  const pairs = a.map((v, i) => [v, b[i + by]]).filter(([, w]) => w !== undefined);
+  const mean = (n) => pairs.reduce((s, p) => s + p[n], 0) / pairs.length;
+  const [p, q] = [mean(0), mean(1)];
+  const [xy, xx, yy] = pairs.reduce(([xy, xx, yy], [x, y]) => [xy + (x - p) * (y - q), xx + (x - p) ** 2, yy + (y - q) ** 2], [0, 0, 0]);
+  return xy / Math.sqrt(xx * yy);
+};
+const seen = async (tab) => on(tab, tones, await tab.shot());
+const steady = () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length;
+const under = () => {
+  const { places } = window.pad.windows.beneath;
+  return [...places.values()].map((p) => (p.wants || !p.seen ? null : p.made));
+};
+
+try {
+  const tab = await browser.tab();
+  await tab.still();
+  await tab.size(1200, 800);
+  await tab.open(url());
+  await ready(tab);
+  await on(tab, send, { do: 'new_figure', name: 'Room' });
+  for (const [name, corners] of [['Wall', [[0, 2000], [4000, 2300]]], ['Post', [[0, 0], [300, 1000]]]]) {
+    await on(tab, call, 'rectangle', { corners });
+    await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name });
+  }
+  const before = await on(tab, stands);
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, steady, (n) => n === 2, 'over3d: two solids stand in 3D');
+
+  // In perspective and in a parallel view.
+  for (const [place, what] of [[4, 'a camera'], [3, 'a parallel view']]) {
+    await on(tab, send, { do: 'mode', mode: '3d' });
+    await until(tab, () => window.pad.solids.on, Boolean, 'over3d: 3D is back');
+    await on(tab, (place) => window.pad.solids.go(window.pad.solids.eye, place, 0), place);
+    await wait(120);
+    const was = await seen(tab);
+    await on(tab, send, { do: 'mode', mode: 'sketch' });
+    await until(tab, stands, (s) => /Sketch \d\* sketch$/.test(s), `over3d: a sketch lies over ${what}`);
+    await until(tab, under, (all) => all.length && all.every(Boolean), 'over3d: with the model under it');
+    await wait(60);
+    const now = await seen(tab);
+    const [there, beside] = [like(was, now), like(was, now, 3)];
+    check(there > 0.9 && there > beside + 0.05, `over3d: the model stands where it stood, from ${what}: ${there.toFixed(3)}, 12 px beside ${beside.toFixed(3)}`);
+    await tab.drag(...Array.from({ length: 16 }, (_, i) => [420 + 20 * i, 380 + 6 * i]));
+    await until(tab, () => JSON.parse(window.pad.pad.book()).sheets.at(-1).items.length, (n) => n === 1, 'over3d: one draws on it');
+  }
+
+  // The model changes: another picture. A mark on the sketch changes nothing under it.
+  const [made] = (await on(tab, under)).slice(-1);
+  const picture = await seen(tab);
+  await on(tab, call, 'delete_solid', { parts: ['Post'] });
+  await until(tab, under, (all) => all.at(-1) && all.at(-1) !== made, 'over3d: it follows the model');
+  await wait(60);
+  const without = like(picture, await seen(tab));
+  check(without < 0.98, `over3d: and shows it so: ${without.toFixed(3)}`);
+  const [after] = (await on(tab, under)).slice(-1);
+  await tab.drag([420, 480], [500, 500], [580, 490]);
+  await wait(300);
+  check((await on(tab, under)).at(-1) === after, 'over3d: a mark paints no model anew');
+
+  // Of the model the project keeps the place alone.
+  const kept = await on(tab, () => window.pad.pad.book().length);
+  check(kept < 40000, `over3d: no picture is in the project: ${kept} B`);
+
+  // Back in 2D the drawing from before; a new sketch from 3D is another one, from the list's key too.
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await until(tab, stands, (s) => s.includes('Room*') && s.endsWith('design'), `over3d: 2D has the drawing again, as before: ${before}`);
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, () => window.pad.solids.on, Boolean, 'over3d: 3D is back');
+  await list(tab, 'sketches');
+  const press = () => [...document.querySelectorAll('#layers button')].find((b) => b.textContent === 'New sketch')?.click();
+  await until(tab, () => [...document.querySelectorAll('#layers button')].some((b) => b.textContent === 'New sketch'), Boolean, 'over3d: the list makes sketches in 3D');
+  await on(tab, press);
+  await until(tab, stands, (s) => /Sketch 3\* sketch$/.test(s), 'over3d: its key lays another one over the model');
+
+  // On a phone the name of the sheet lies clear of the switch.
+  await tab.size(390, 844);
+  const clear = () => {
+    const [a, b] = ['#modes', '.view-key'].map((s) => document.querySelector(s).getBoundingClientRect());
+    return b.width > 0 && (a.right <= b.left || a.bottom <= b.top);
+  };
+  await until(tab, clear, Boolean, 'over3d: on a phone the name lies clear of the switch');
+} finally {
+  await close();
+}

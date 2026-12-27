@@ -6,8 +6,9 @@ use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
 use ludwig_book::eye::Stand;
 use ludwig_book::facts::Fact;
+use ludwig_book::frame::Frame;
 use ludwig_book::hit::Window;
-use ludwig_book::json::{self, Out, ToJson};
+use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
 use ludwig_engine::beside::{Beside, Standing};
@@ -161,6 +162,25 @@ impl Move {
     }
 }
 
+/// Where a sheet over the model is looked from, and how many of its units half the height of the view is.
+pub struct Framed {
+    frame: Frame,
+    half: f64,
+}
+
+impl ToJson for Framed {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("frame", &self.frame).field("half", &self.half);
+    }
+}
+
+impl FromJson for Framed {
+    fn read(v: &Value) -> Result<Self, json::Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { frame: f.req("frame")?, half: f.req("half")? })
+    }
+}
+
 /// More than a window and the set-up it goes back to can show.
 const MOST_VIEWS: usize = 16;
 
@@ -246,6 +266,17 @@ impl Host {
     /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
     pub fn stand(&self) -> String {
         json::to_string(&self.view().kept())
+    }
+
+    /// Where the view looks from now, as JSON for a sheet to lie over it: `{"frame", "half"}` ([`View::frame`]).
+    pub fn frame(&self) -> String {
+        let (frame, half) = self.view().frame();
+        json::to_string(&Framed { frame, half })
+    }
+
+    /// Looks from where such a sheet does; whether it can.
+    pub fn through(&mut self, Framed { frame, half }: Framed) -> bool {
+        self.views[self.at].view.look_through(&frame, half, self.solids.parts())
     }
 
     /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a

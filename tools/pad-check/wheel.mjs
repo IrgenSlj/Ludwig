@@ -39,7 +39,8 @@ try {
   const key = await until(tab, () => {
     const k = [...document.querySelectorAll('#values .key')].find((e) => e.title.startsWith('Size'));
     const r = k?.getBoundingClientRect();
-    return r && [r.x + r.width / 2, r.y + r.height / 2];
+    const at = r && [r.x + r.width / 2, r.y + r.height / 2];
+    return at && k.contains(document.elementFromPoint(...at)) && at; // in its place, which it takes at the next frame
   }, Boolean, 'the size has a key');
 
   // Scrolled over its key, closed: a little turns it a little, and one notch of a mouse wheel is a stop.

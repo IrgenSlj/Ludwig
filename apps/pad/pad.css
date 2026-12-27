@@ -46,6 +46,7 @@ body.solid #values{display:none}
 .edge.both::after{left:-9px;top:-9px;width:18px;height:18px}
 .edge:hover::before{background:var(--pad-ink);opacity:1}
 .view-key{position:fixed;margin:calc(12px + var(--key-mark)/2 - 16px) 14px 0 0;min-height:32px;padding:0 12px;border:0;border-radius:999px;background:var(--view-key-ground);color:var(--pad-ink);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;z-index:2}
+@media (max-width:480px){.view-key{margin-top:calc(20px + var(--key-mark))}} /* under the switch of modes, which takes a phone's width */
 .view-key:hover{background:var(--view-key-hover)}
 .view-key.worked{background:var(--pad-ink);color:var(--pill);font-weight:700}
 #view-sets{width:292px;max-height:calc(100vh - 16px);overflow:auto}

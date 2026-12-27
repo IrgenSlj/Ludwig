@@ -14,11 +14,12 @@ import { mods } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
-import { own } from './own.js';
+import { ours } from './own.js';
+import { Beneath } from './under3d.js';
 import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
-const STORE = own('ludwig.window/1');
+const STORE = ours('ludwig.window/1');
 /** A window narrower than this, px, shows the part worked on alone. */
 const NARROW = 700;
 const PERSPECTIVE = 4;
@@ -75,6 +76,15 @@ export class Windows {
     this.own = []; // the set-ups a person made: `{ name, setup }`
     this.hidden = []; // those the view key does not offer: a shape's id, or `own:` and a name
     this.keys = new ViewKeys(doc, this);
+    this.turned = false; // a sketch was laid over the model, and is to be painted at once
+    this.beneath = new Beneath(solids, {
+      read: (all) => [pad.parts(), pad.figures(all)],
+      dress: () => [this.deep, ...(this.now?.parts ?? []), ...(this.last?.parts ?? [])].find((p) => p && inSpace(p))?.dress,
+      again: () => {
+        for (const p of [painter, ...this.panes.map((pane) => pane.painter)]) p.again();
+        fx(1);
+      },
+    });
     this.lines = ['both', 'x', 'y', 'below', 'right'].map((of) => this.line(of)); // the first lies over the others
   }
 
@@ -124,6 +134,7 @@ export class Windows {
     if (this.wanted && !s.ai.views) return this.take(); // the person goes along again
     const { worked, solid } = this;
     if (solid === Boolean(worked)) {
+      if (!solid && s.modes.some((m) => m.on && m.id === 'sketch') && this.sketch()) return;
       // The switch of 2D and 3D was pressed: the window is that mode's alone, and the set-up stays for the view key.
       return this.whole(solid ? this.now.parts.find(inSpace) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
     }
@@ -140,6 +151,22 @@ export class Windows {
     this.named(this.painter, -1, this.worked);
     this.panes.forEach(({ painter, part }, at) => part && this.named(painter, at, part));
     this.ground();
+  }
+
+  /** Lays a sketch over the model as the view of 3D last touched shows it, or goes on with the one from there; `anew` lays another.
+   * Whether it did: not where no solid is in sight, or a sketch over the model is in hand already. */
+  sketch(anew = false) {
+    const { solids } = this;
+    const { eye } = solids;
+    const on = this.pad.chrome();
+    if (!eye || !solids.x || !solids.gl || !solids.rows.some((r) => r.places?.length)) return false;
+    if (!anew && on.sheets.find((sh) => sh.id === on.sheet)?.under) return false;
+    solids.trips.stop(eye);
+    if (!this.send({ do: 'sketch_view', ...solids.from(eye), anew })) return false;
+    this.turned = true;
+    this.s = this.pad.chrome();
+    this.whole(Object.assign(this.drawn ?? {}, { sheet: this.s.sheet }));
+    return true;
   }
 
   /** The names on the lines of the grid in 3D. */
@@ -198,8 +225,10 @@ export class Windows {
     this.lit(ends.filter((end) => end.grid === grid && called.includes(end.name)));
   }
 
-  /** The names on the lines of the grid that a part shows: of the drawing worked on, with -1, or of a pane. */
+  /** The names on the lines of the grid that a part shows, and the model under a sketch over it: of the drawing worked on, with -1, or
+   * of a pane. */
   named(painter, at, part) {
+    painter.model = this.beneath.of(part && this.s.sheets.find((sh) => sh.id === part.sheet)?.under);
     const names = (painter.names ??= new GridNames());
     names.next = () => {
       painter.again();

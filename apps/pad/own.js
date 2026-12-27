@@ -4,4 +4,4 @@
 const APART = globalThis.document?.documentElement?.dataset?.apart;
 
 /** The name under which this copy keeps a value or a database. */
-export const own = (name) => (APART ? `${APART}.${name}` : name);
+export const ours = (name) => (APART ? `${APART}.${name}` : name);

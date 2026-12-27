@@ -137,6 +137,29 @@ pub extern "C" fn solid_stand() -> u32 {
     put(HOST.with(|h| h.borrow().stand()))
 }
 
+/// Where the view looks from, for a sheet to lie over it ([`Host::frame`]); its length.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_frame() -> u32 {
+    put(HOST.with(|h| h.borrow().frame()))
+}
+
+/// Looks from where a sheet over the model does, as the JSON in the buffer's first `n` bytes says ([`Host::through`]), and leaves what
+/// to paint with ([`Host::looks`]); its length, or [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_through(n: u32) -> u32 {
+    let mut said = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    said.truncate(n as usize);
+    match from_str(std::str::from_utf8(&said).unwrap_or("not text")).map_err(|e| e.to_string()) {
+        Ok(framed) => HOST.with(|h| {
+            let mut host = h.borrow_mut();
+            if host.through(framed) { put(host.looks()) } else { REFUSED | put("no view of 3D looks so".to_owned()) }
+        }),
+        Err(why) => REFUSED | put(why),
+    }
+}
+
 /// The face under a point of the screen ([`Host::pick`]); its length, 0 for none.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

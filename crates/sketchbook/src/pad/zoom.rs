@@ -5,6 +5,7 @@
 use super::Pad;
 use super::command::PadError;
 use super::prefs::PX_PER_MM;
+use super::sketch::Under;
 use crate::gesture::ViewMove;
 use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
@@ -13,7 +14,7 @@ use ludwig_book::cache::Cache;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Bounds;
 use ludwig_book::model::{Anchor, Book, SheetId};
-use ludwig_book::placed::{is_figure, middle};
+use ludwig_book::placed::{eye_under, is_figure, middle};
 use ludwig_book::scale::{self, Bar, STOPS, ZOOMS};
 use ludwig_book::view::{Home, Viewport};
 use ludwig_math::sorted::sort_by;
@@ -145,7 +146,7 @@ impl Pad {
     /// nothing is.
     pub(super) fn open_view(&mut self) {
         self.go_home();
-        if self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_none())
+        if self.book.sheet(&self.sheet).is_some_and(|s| s.head.home.is_none() && eye_under(s).is_none())
             && let Some(b) = opening(&self.book, &self.sheet, &mut self.cache)
         {
             self.fit(b);
@@ -165,6 +166,10 @@ impl Pad {
         let head = sheet.map(|s| &s.head);
         match head.and_then(|h| h.home) {
             Some(h) => Viewport::from_home(&h, at, self.px_per_mm),
+            // All of the model's view that a sketch was laid on, as large as it fits.
+            None if let Some(half) = sheet.and_then(Under::of).map(Under::half) => {
+                Viewport::new(Point2::ORIGIN, at, (at.x / half.x).min(at.y / half.y))
+            }
             None if let Some(figure) = sheet.filter(|s| is_figure(s)) => {
                 let life = Viewport::new(middle(&self.book, figure, None), at, self.px_per_mm);
                 life.at_scale(&figure.head.anchor, self.px_per_mm, scale::USUAL)
@@ -217,7 +222,15 @@ impl Pad {
 
     /// Paper shown at this fraction of its size (1: actual size).
     pub(super) fn zoom(&self) -> f64 {
-        self.view.px_per_unit / (self.px_per_mm * self.anchor().paper_per_unit().unwrap_or(1.0))
+        self.view.px_per_unit / self.life()
+    }
+
+    /// Px per sheet unit at a zoom of one: as large as life, or over a view of the model as it is at home.
+    fn life(&self) -> f64 {
+        if self.over_the_model() {
+            return self.home_of(&self.sheet, self.view.at).px_per_unit;
+        }
+        self.px_per_mm * self.anchor().paper_per_unit().unwrap_or(1.0)
     }
 
     /// One step finer (closer) or coarser through the standard scales, or the zoom steps where the sheet is not to
@@ -230,7 +243,7 @@ impl Pad {
                 scale::next(&STOPS, n, !finer).map(|m| self.view.at_scale(anchor, self.px_per_mm, m).px_per_unit)
             }
             None => {
-                let paper = self.px_per_mm * anchor.paper_per_unit().unwrap_or(1.0);
+                let paper = self.life();
                 scale::next(&ZOOMS, self.zoom(), finer).map(|z| z * paper)
             }
         };

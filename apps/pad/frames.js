@@ -3,10 +3,10 @@
 // alone on its side stands open; as soon as two are there both fold to a line. On a phone one is there at a time, whatever its
 // side, and the others are keys. Which one the person keeps open, how large it is and where they put it is kept by the browser.
 
-import { own } from './own.js';
+import { ours } from './own.js';
 import { ABOVE, LEAST, PHONE, SLIM, TWO, WIDE, asides, hanging, measures, most, stack, width } from './tiles.js';
 
-const STORE = own('ludwig.frames/1');
+const STORE = ours('ludwig.frames/1');
 
 function stored() {
   try {

@@ -276,7 +276,8 @@ try {
   await tab.open(url());
   await ready(tab);
   await on(tab, () => window.pad.send({ do: 'mode', mode: 'sketch' }));
-  check(!(await on(tab, open)) && (await on(tab, () => document.getElementById('line-key').checkVisibility())), 'line: Sketch has its key, and it is closed');
+  await until(tab, open, (s) => !s, 'line: in Sketch it is closed');
+  check(await on(tab, () => document.getElementById('line-key').checkVisibility()), 'line: and has its key');
   await on(tab, () => window.pad.send({ do: 'line', open: true }));
   await until(tab, open, (s) => s, 'line: Sketch opens it');
   await wait(1500);

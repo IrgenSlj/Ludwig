@@ -11,7 +11,7 @@ const files = new URL('../../apps/pad/', import.meta.url);
 const KINDS = ["const KIND = 'ludwig.", "table: 'ludwig.projects'"];
 for (const f of readdirSync(files).filter((f) => f.endsWith('.js'))) {
   for (const line of readFileSync(new URL(f, files), 'utf8').split('\n')) {
-    if (/['"`]ludwig\.[a-z]/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line) && !line.includes('own(')) {
+    if (/['"`]ludwig\.[a-z]/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line) && !line.includes('ours(')) {
       check(KINDS.some((k) => line.includes(k)), `apart: ${f} keeps something under a name that a trial shares: ${line.trim()}`);
     }
   }

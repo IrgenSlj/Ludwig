@@ -428,6 +428,34 @@ fn a_kept_view_is_looked_from_again_on_this_screen_and_another() {
     }
 }
 
+/// ON5 b: the picture under a sketch is the one the sketch was laid on, at any size.
+#[test]
+fn a_view_is_looked_through_again_from_the_frame_of_a_sketch_over_it() {
+    let r = Rig::new();
+    let p = DVec3::new(700.0, 900.0, 90.0);
+    for at in From::ALL {
+        for (dx, dy) in [(0.0, 0.0), (35.0, 12.0), (-160.0, 500.0), (90.0, -500.0)] {
+            let mut view = from(&r, at);
+            view.turned(dx, dy, r.solids.parts());
+            view.zoom([100.0, 80.0], 1.3);
+            let (frame, half) = view.frame();
+            frame.check().unwrap();
+            let mut other = View::new(SIZE[0], SIZE[1]);
+            assert!(other.look_through(&frame, half, r.solids.parts()), "{at:?} {dx} {dy}");
+            assert!(near(other.screen(p), view.screen(p), 1e-6), "{at:?} {dx} {dy}: {other:?} {view:?}");
+            let mut large = View::new(2.0 * SIZE[0], 2.0 * SIZE[1]);
+            assert!(large.look_through(&frame, half, r.solids.parts()));
+            assert!(near(large.screen(p), view.screen(p).map(|n| 2.0 * n), 1e-6), "{at:?} {dx} {dy}");
+        }
+    }
+    // A camera that leans, or has another lens, has no such view.
+    let tilted = Frame::Plane { origin: Point3::default(), u: Vec3::new(0.6, 0.0, 0.8), v: Vec3::new(-0.8, 0.0, 0.6) };
+    assert!(!seen().1.look_through(&tilted, 100.0, r.solids.parts()));
+    let Frame::Camera { eye, forward, up, .. } = from(&r, From::Perspective).frame().0 else { panic!("a camera") };
+    let wide = Frame::Camera { eye, forward, up, half_height: 1.0 };
+    assert!(!seen().1.look_through(&wide, 1.0, r.solids.parts()));
+}
+
 /// A drag turns the solids where they are: about their middle while all of them are in sight, else about the face in the
 /// middle of the screen, in a parallel view and in perspective.
 #[test]

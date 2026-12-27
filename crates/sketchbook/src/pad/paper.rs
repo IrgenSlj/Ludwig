@@ -240,7 +240,7 @@ impl Pad {
     }
 
     /// The name given, or else its kind and number: the third page is `Sheet 3`, or the next number that is free.
-    fn or_next(&self, name: String, word: &str, alike: fn(&Sheet) -> bool) -> String {
+    pub(super) fn or_next(&self, name: String, word: &str, alike: fn(&Sheet) -> bool) -> String {
         if !name.trim().is_empty() {
             return name;
         }

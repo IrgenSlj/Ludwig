@@ -2,7 +2,9 @@
 //! over it, and the next ones go on with it.
 
 use crate::rig::Rig;
+use ludwig_book::json;
 use ludwig_book::model::{Body, Sheet, SheetKind};
+use ludwig_book::view::Viewport;
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::{Config, Pad};
@@ -161,6 +163,105 @@ fn a_shape_of_the_drawing_is_hatched_on_the_sketch() {
         r.cmd(r#"{"do":"undo"}"#);
         assert_eq!(stack(&r), "Plan 1*", "{tool}");
     }
+}
+
+const CAMERA: &str =
+    r#"{"kind":"camera","eye":[0,-5000,1500],"forward":[0,1,0],"up":[0,0,1],"half_height":0.42857142857142855}"#;
+const SLANTED: &str = r#"{"kind":"plane","origin":[0,0,1000],"u":[1,0,0],"v":[0,0.6,0.8]}"#;
+
+fn over(r: &mut Rig, frame: &str, half: f64, more: &str) {
+    r.cmd(&format!(r#"{{"do":"sketch_view","frame":{frame},"half":{half}{more}}}"#));
+}
+
+/// ON5 b: a sketch over the model lies as large as the window shows it, and is taken up again from the same place.
+#[test]
+fn a_view_of_the_model_is_sketched_over() {
+    for (frame, half) in [(CAMERA, 1.0), (SLANTED, 2500.0)] {
+        let mut r = ludwig();
+        over(&mut r, frame, half, "");
+        assert_eq!(stack(&r), "Plan 0, Sketch 1 0*");
+        let view = *r.pad.viewport();
+        let near = |a: Point2, b: Point2| (a - b).length() < 1e-6;
+        assert!(near(view.to_screen(Point2::ORIGIN), Point2::new(400.0, 300.0)), "the middle in the middle");
+        assert!(near(view.to_screen(Point2::new(0.0, half)), Point2::new(400.0, 0.0)), "and its height the window's");
+        assert!((r.pad.chrome().zoom - 1.0).abs() < 1e-9, "that is its hundred per cent: {}", r.pad.chrome().zoom);
+        let head = &live(&r)[1].head;
+        let rect = head.rect.unwrap();
+        assert!(near(view.to_screen(rect.min), Point2::new(40.0, 570.0)), "nine tenths of it: {rect:?}");
+        assert_eq!((head.kind, head.veil), (SheetKind::Trace, 0.5));
+        let shown = r.pad.chrome().sheets.iter().find(|s| s.name == "Sketch 1").unwrap().clone();
+        assert!(shown.under.is_some() && !shown.figure && shown.scale.is_none(), "it is no drawing: {shown:?}");
+
+        stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+        over(&mut r, SLANTED, 700.0, "");
+        let two = if frame == SLANTED { "Plan 0, Sketch 1 1*" } else { "Plan 0, Sketch 1 1, Sketch 2 0*" };
+        assert_eq!(stack(&r), two, "one from the same place is gone on with, however much of it is seen");
+        over(&mut r, frame, half, r#","anew":true"#);
+        assert!(stack(&r).ends_with("0*") && stack(&r).contains("Sketch 1 1,"), "{}", stack(&r));
+
+        // It is the same after it was saved.
+        let kept = json::to_string(&r.pad.book().to_json());
+        let mut again = ludwig();
+        again.cmd(&format!(r#"{{"do":"load","book":{kept}}}"#));
+        again.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+        assert!(stack(&again).starts_with("Plan 0*"), "a drawing is in hand: {}", stack(&again));
+        let sketch = live(&again)[1].id().0;
+        again.cmd(&format!(r#"{{"do":"select","sheet":"{sketch}"}}"#));
+        let same = |a: &Viewport, b: &Viewport| {
+            near(a.to_screen(Point2::ORIGIN), b.to_screen(Point2::ORIGIN))
+                && (a.px_per_unit / b.px_per_unit - 1.0).abs() < 1e-6
+        };
+        assert!(same(again.pad.viewport(), &view), "it opens as it was laid: {:?} {view:?}", again.pad.viewport());
+        over(&mut again, frame, half, "");
+        assert_eq!(live(&again).len(), live(&r).len(), "{}", stack(&again));
+    }
+}
+
+#[test]
+fn leaving_a_sketch_over_the_model_takes_the_drawing_from_before() {
+    let mut r = ludwig();
+    r.cmd(r#"{"do":"new_figure","name":"Front"}"#);
+    let plan = live(&r)[0].id().0;
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{plan}"}}"#));
+    over(&mut r, CAMERA, 1.0, "");
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(stack(&r), "Plan 0*, Front 0", "an empty one goes");
+    r.cmd(r#"{"do":"mode","mode":"sketch"}"#);
+    over(&mut r, CAMERA, 1.0, "");
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(stack(&r), "Plan 0, Front 0, Sketch 1 0*", "one mark back, and the model still in sight");
+    r.cmd(r#"{"do":"redo"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    assert_eq!(stack(&r), "Plan 0*, Front 0, Sketch 1 1");
+    // Picked in the list, it is sketched on: no tool of 2D finds a drawing there.
+    let sketch = live(&r)[2].id().0;
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{sketch}"}}"#));
+    assert!(r.pad.chrome().modes.iter().any(|m| m.on && m.id == "sketch"));
+}
+
+#[test]
+fn a_project_keeps_a_drawing_beside_its_sketches_over_the_model() {
+    let mut r = ludwig();
+    let plan = r.pad.active_sheet().0.clone();
+    over(&mut r, CAMERA, 1.0, "");
+    stroke(&mut r, (0.4, 0.4), (0.6, 0.5));
+    let sketch = r.pad.active_sheet().0.clone();
+    let delete = |sheet: &str| json::from_str(&format!(r#"{{"do":"delete_sheet","sheet":"{sheet}"}}"#)).unwrap();
+    assert!(r.pad.command(delete(&plan)).is_err());
+    r.pad.command(delete(&sketch)).unwrap();
+    assert_eq!(stack(&r), "Plan 0*");
+}
+
+#[test]
+fn a_place_that_is_none_lays_no_sketch() {
+    let mut r = ludwig();
+    let flat = r#"{"kind":"plane","origin":[0,0,0],"u":[1,0,0],"v":[1,0,0]}"#;
+    for (frame, half) in [(flat, "1"), (CAMERA, "0"), (CAMERA, "-2")] {
+        let cmd = format!(r#"{{"do":"sketch_view","frame":{frame},"half":{half}}}"#);
+        assert!(r.pad.command(json::from_str(&cmd).unwrap()).is_err(), "{cmd}");
+    }
+    assert_eq!(stack(&r), "Plan 0*");
 }
 
 #[test]
