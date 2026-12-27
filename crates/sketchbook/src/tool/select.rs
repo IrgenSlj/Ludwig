@@ -14,7 +14,6 @@
 //! A command that works on things, started with none selected, first has them picked by this same tool ([`Select::for_command`]):
 //! each tap and each window adds, nothing moves, and Enter goes on.
 
-use super::catalogue::LUDWIG;
 use super::talk::{Talk, Where};
 use super::{Act, Cx, Draft, Event, Outcome, Status, Tool, matcher, region, under, within};
 use crate::taps::{NEAR_PX, Pointer};
@@ -105,7 +104,7 @@ pub(crate) fn choices(cx: &mut Cx, p: Point2) -> Vec<Vec<ItemId>> {
 /// What a tap at `p` can pick of the grids: each line seen there, then all of the grid that the first one is of.
 fn of_grids(cx: &Cx, p: Point2) -> Vec<OfGrid> {
     let mut out = Vec::new();
-    if !LUDWIG || !cx.layered {
+    if !cx.layered {
         return out;
     }
     let Some(sheet) = cx.active() else { return out };
@@ -214,23 +213,16 @@ impl Select {
         Self { gathers: true, ..Self::default() }
     }
 
-    /// Only Ludwig has commands that wait for their things.
-    fn gathers(&self) -> bool {
-        LUDWIG && self.gathers
-    }
-
     /// Drop selected ids that are no longer live (an undo, a peer's delete).
     fn prune(&mut self, cx: &Cx) {
-        if LUDWIG {
-            self.grid = self.grid.take().and_then(|of| of.left(cx.book));
-        }
+        self.grid = self.grid.take().and_then(|of| of.left(cx.book));
         let Some(sheet) = cx.active() else { return self.selected.clear() };
         self.selected.retain(|id| sheet.item(id).is_some_and(|i| !i.meta.deleted));
     }
 
     /// Those of the selected that a change is for: all of them, or those that alone stay lit.
     fn lit(&self) -> &[ItemId] {
-        let light = self.light.as_ref().filter(|(of, _)| LUDWIG && *of == self.selected);
+        let light = self.light.as_ref().filter(|(of, _)| *of == self.selected);
         light.map_or(&self.selected, |(_, lit)| lit)
     }
 
@@ -295,7 +287,7 @@ impl Select {
                 draft.parts.push(Part { geom: Geom::Frame(ring), colour: SELECT });
             }
         }
-        if LUDWIG && let Some(of) = &self.grid {
+        if let Some(of) = &self.grid {
             // On a light casing, which carries it on a dark sheet.
             let segs = shown::lines(cx.book, sheet, &of.grid, &of.lines);
             for (px, colour) in [(5.0, CASING), (2.0, SELECT)] {
@@ -318,12 +310,12 @@ impl Select {
     /// A tap at `p`: the topmost item there, or the next one down on a second tap at the same spot.
     fn tap(&mut self, p: Point2, shift: bool, cx: &mut Cx) {
         let (mut choices, mut grids) = match &self.name {
-            Some(line) if LUDWIG => (Vec::new(), vec![line.clone(), OfGrid { lines: vec![], ..line.clone() }]),
-            _ if self.gathers() => (choices(cx, p), Vec::new()),
+            Some(line) => (Vec::new(), vec![line.clone(), OfGrid { lines: vec![], ..line.clone() }]),
+            _ if self.gathers => (choices(cx, p), Vec::new()),
             _ => (choices(cx, p), of_grids(cx, p)),
         };
         let was = self.grid.take();
-        if LUDWIG && shift {
+        if shift {
             // With Shift lines are added to lines, and things to things.
             if choices.is_empty() && self.selected.is_empty() && !grids.is_empty() {
                 let one = grids.swap_remove(0);
@@ -334,9 +326,7 @@ impl Select {
             grids.clear();
         }
         let items = choices.len();
-        if LUDWIG {
-            choices.extend(grids.iter().map(|_| vec![])); // no item: what is of a grid
-        }
+        choices.extend(grids.iter().map(|_| vec![])); // no item: what is of a grid
         if choices.is_empty() {
             self.stack = None;
             if !shift {
@@ -355,7 +345,7 @@ impl Select {
         };
         let ids = choices[pick].clone();
         self.stack = Some(Stack { at: p, choices, pick });
-        self.grid = if LUDWIG { pick.checked_sub(items).and_then(|i| grids.into_iter().nth(i)) } else { None };
+        self.grid = pick.checked_sub(items).and_then(|i| grids.into_iter().nth(i));
         if !shift {
             self.selected = ids;
         } else if ids.iter().all(|id| self.selected.contains(id)) {
@@ -442,23 +432,21 @@ impl Select {
 impl Tool for Select {
     fn on(&mut self, ev: &Event, cx: &mut Cx) -> Outcome {
         self.prune(cx);
-        if LUDWIG && self.likens {
+        if self.likens {
             return self.liken(ev, cx);
         }
         match *ev {
-            Event::Begin { p, .. } if self.gathers() => {
+            Event::Begin { p, .. } if self.gathers => {
                 self.grip = Some(Grip::Window(Window { from: p.at, to: p.at }));
                 self.show(cx)
             }
             Event::Begin { p, .. } => {
-                let line = if LUDWIG && !p.mods.shift { self.grasped(p.at, cx) } else { None };
-                if LUDWIG {
-                    let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
-                    self.grid = self.grid.take().filter(stays);
-                }
+                let line = if !p.mods.shift { self.grasped(p.at, cx) } else { None };
+                let stays = |of: &OfGrid| p.mods.shift || line.as_ref().is_some_and(|l| l.in_all(of));
+                self.grid = self.grid.take().filter(stays);
                 // What is selected is dragged from as far as a hand reaches, anything else only from right under it, so a finger
                 // still draws a window between lines; a tap picks from as far as it reaches.
-                let named = LUDWIG && self.name.is_some();
+                let named = self.name.is_some();
                 let held = !named && under(cx, p.at).iter().any(|id| self.selected.contains(id));
                 let ids = if named { Vec::new() } else { within(cx, p.at, NEAR_PX * cx.units_per_px) };
                 self.grip = match held {
@@ -507,7 +495,7 @@ impl Tool for Select {
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),
                     Some(Grip::Window(w)) => w.to = p.at,
-                    Some(Grip::Line { from, .. }) if !LUDWIG || p.at.distance(*from) <= slop => {}
+                    Some(Grip::Line { from, .. }) if p.at.distance(*from) <= slop => {}
                     Some(Grip::Line { from, of }) => {
                         (self.drags, self.grid) = (Some(*from), Some(of.clone()));
                         (self.selected, self.stack, self.grip) = (Vec::new(), None, None);
@@ -517,8 +505,8 @@ impl Tool for Select {
                 self.show(cx)
             }
             Event::End { p, .. } => {
-                let shift = p.mods.shift || self.gathers();
-                let was = self.gathers().then(|| self.selected.clone());
+                let shift = p.mods.shift || self.gathers;
+                let was = self.gathers.then(|| self.selected.clone());
                 match self.grip.take() {
                     Some(Grip::Move { from, moved: true, copy, along, .. }) => {
                         let d = if shift { held(p.at - from) } else { p.at - from };
@@ -531,7 +519,7 @@ impl Tool for Select {
                         self.selected.retain(|s| !added.contains(s));
                         self.tap(p.at, shift, cx);
                     }
-                    Some(Grip::Line { .. }) if LUDWIG => self.tap(p.at, shift, cx),
+                    Some(Grip::Line { .. }) => self.tap(p.at, shift, cx),
                     Some(Grip::Lasso(path)) => {
                         let ink = path.windows(2).map(|w| w[1].distance(w[0])).sum::<f64>();
                         if ink <= cx.pointer.slop_px() * cx.units_per_px {
@@ -548,7 +536,7 @@ impl Tool for Select {
                             self.pick(w.items(cx.book, sheet), shift, cx);
                         }
                     }
-                    Some(Grip::Line { .. }) | None => {}
+                    None => {}
                 }
                 self.before.extend(was.filter(|was| *was != self.selected));
                 self.show(cx)
@@ -566,7 +554,7 @@ impl Tool for Select {
     }
 
     fn abort(&mut self) -> Outcome {
-        if LUDWIG && std::mem::take(&mut self.likens) {
+        if std::mem::take(&mut self.likens) {
             return Outcome::default(); // what is selected stays
         }
         self.selected.clear();
@@ -582,7 +570,7 @@ impl Tool for Select {
     }
 
     fn backs(&self) -> bool {
-        self.gathers() && !self.before.is_empty()
+        self.gathers && !self.before.is_empty()
     }
 
     fn drags(&self) -> Option<Point2> {
@@ -596,37 +584,31 @@ impl Tool for Select {
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
         self.prune(cx);
         match act {
-            Act::Light(lit) if LUDWIG => {
+            Act::Light(lit) => {
                 self.light = Some((self.selected.clone(), lit.clone()));
                 self.show(cx)
             }
-            Act::Like(on) if LUDWIG && !self.gathers() => {
+            Act::Like(on) if !self.gathers => {
                 self.likens = *on && !self.selected.is_empty();
                 Outcome::default()
             }
-            Act::Name(on) if LUDWIG => {
+            Act::Name(on) => {
                 let line = |(grid, key): (GridId, u32)| OfGrid { grid, lines: vec![key] };
-                self.name = on.clone().map(line).filter(|_| !self.gathers());
+                self.name = on.clone().map(line).filter(|_| !self.gathers);
                 Outcome::default()
             }
             // Back from the command that moved them.
-            Act::Grid(grid, lines) if LUDWIG && !self.gathers() => {
+            Act::Grid(grid, lines) if !self.gathers => {
                 self.grid = Some(OfGrid { grid: grid.clone(), lines: lines.clone() });
                 self.prune(cx);
                 self.show(cx)
             }
-            Act::Part(..)
-            | Act::Parts(_)
-            | Act::Grid(..)
-            | Act::Name(_)
-            | Act::Arrow(_)
-            | Act::Dress(_)
-            | Act::Light(_)
-            | Act::Like(_) => Outcome::default(),
-            Act::Delete if self.gathers() => Outcome::default(),
+            Act::Part(..) | Act::Parts(_) | Act::Grid(..) | Act::Arrow(_) | Act::Dress(_) | Act::Like(_) => {
+                Outcome::default()
+            }
+            Act::Delete if self.gathers => Outcome::default(),
             Act::Cycle
-                if LUDWIG
-                    && !self.things_there()
+                if !self.things_there()
                     && let Some(of) = &mut self.grid =>
             {
                 of.next(cx.book);
@@ -641,15 +623,15 @@ impl Tool for Select {
                 {
                     return Outcome::default();
                 }
-                if self.gathers() {
+                if self.gathers {
                     // The next one in place of this one, beside what was picked elsewhere.
                     let last = s.choices[s.pick].clone();
                     self.selected.retain(|id| !last.contains(id));
                 }
-                self.tap(at, self.gathers(), cx);
+                self.tap(at, self.gathers, cx);
                 self.show(cx)
             }
-            Act::Delete if LUDWIG && let Some(of) = &self.grid => {
+            Act::Delete if let Some(of) = &self.grid => {
                 let gone = of.delete(cx.book);
                 if !gone.edits.is_empty() {
                     (self.grid, self.stack) = (None, None);
@@ -677,20 +659,20 @@ impl Tool for Select {
     fn status(&self) -> Status {
         let choice = self.stack.as_ref().filter(|s| s.choices.len() > 1).map(|s| [s.pick, s.choices.len()]);
         let mut status = Status { selected: self.selected.len(), choice, ..Status::default() };
-        if LUDWIG && let Some(of) = &self.grid {
+        if let Some(of) = &self.grid {
             (status.grid, status.grid_lines) = (Some(of.grid.clone()), of.lines.clone());
         }
-        status.likens = LUDWIG && self.likens;
+        status.likens = self.likens;
         status
     }
 
     fn talk(&self, at: &Where) -> Talk {
         let talk = match self.selected.len() {
-            0 if self.gathers() => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
-            n if self.gathers() => Talk::picked(n, false),
-            0 if LUDWIG && let Some(of) = &self.grid => of.talk(at.book),
+            0 if self.gathers => Talk::new("Pick what to work on, or drag a window round it · Esc cancels"),
+            n if self.gathers => Talk::picked(n, false),
+            0 if let Some(of) = &self.grid => of.talk(at.book),
             0 => Talk::default(),
-            _ if LUDWIG && self.likens => Talk::new("Click the thing to copy from · Esc lets it go"),
+            _ if self.likens => Talk::new("Click the thing to copy from · Esc lets it go"),
             n => Talk::new(format!("{n} selected · Delete removes · Alt drag copies")),
         };
         talk.of_several(self.status().choice)
@@ -709,7 +691,7 @@ impl Tool for Select {
     }
 
     fn held(&self) -> Option<&ItemId> {
-        self.selected.first().filter(|_| !self.gathers())
+        self.selected.first().filter(|_| !self.gathers)
     }
 
     fn hand(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {

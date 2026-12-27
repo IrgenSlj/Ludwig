@@ -724,11 +724,9 @@ impl ToJson for Status {
         if let Some(length) = self.limited_length {
             fields.field("limited_length", &length);
         }
-        if catalogue::LUDWIG
-            && let Some(grid) = &self.grid
-        {
+        if let Some(grid) = &self.grid {
             fields.field("grid", &grid.0).field("grid_lines", &self.grid_lines);
         }
-        fields.field_if(catalogue::LUDWIG && self.likens, "likens", &true);
+        fields.field_if(self.likens, "likens", &true);
     }
 }

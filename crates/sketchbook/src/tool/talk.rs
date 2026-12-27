@@ -403,7 +403,7 @@ impl ToJson for Talk {
             o.field("taps", &self.taps);
         }
         // Enter in the tool's own field then does what the number does in the command line.
-        if crate::tool::catalogue::LUDWIG && matches!(self.step, Step::Own(_) | Step::Each(_)) {
+        if matches!(self.step, Step::Own(_) | Step::Each(_)) {
             o.field("own", &true);
         }
     }

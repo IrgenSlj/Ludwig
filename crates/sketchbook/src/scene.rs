@@ -17,7 +17,6 @@ use std::borrow::Cow;
 
 use crate::instrument::{self, Coat, Posed, Reading};
 use crate::tool::Draft;
-use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::beside;
 use ludwig_book::cache::Cache;
@@ -246,7 +245,7 @@ impl Scene {
             let suggested = all_suggested.as_ref().filter(|s| s.sheet == sid);
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
             // only for what it sends.
-            let strip = if LUDWIG { beside::on_screen(book, sheet) } else { beside::items(book, sheet) };
+            let strip = beside::on_screen(book, sheet);
             let print = book.print_on(&sid);
             // The background of a sketch is there while that sketch is in hand: it would cover what lies under it (V284).
             let live = || sheet.live().filter(|i| sid == *active || placed::behind(book, i).is_none()).chain(&strip);
@@ -433,9 +432,7 @@ impl Scene {
         if self.drafted.as_ref().is_some_and(same) {
             return;
         }
-        if LUDWIG {
-            self.windowed = false;
-        }
+        self.windowed = false;
         let view = DraftView { sheet, parts: parts.into_owned(), hidden };
         let aside: Vec<_> = aside.into_iter().map(|(h, p)| (h, p.into_owned())).collect();
         self.drafted = Some((view.clone(), aside.clone()));

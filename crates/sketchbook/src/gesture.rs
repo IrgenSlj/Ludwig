@@ -15,7 +15,6 @@
 //!   ignored (the palm).
 
 use crate::taps::{Latch, LiftOn, PenStep, Pointer, TAP_GAP_MS, TapRules, Taps};
-use crate::tool::catalogue::LUDWIG;
 use crate::{Point2, Vec2};
 use ludwig_book::view::Viewport;
 use ludwig_book::within::Within;
@@ -414,7 +413,7 @@ impl Recognizer {
             out.push(Gesture::View(ViewMove::Pan(m1 - m0)));
             return;
         }
-        if LUDWIG && e.pointer == Pointer::Mouse {
+        if e.pointer == Pointer::Mouse {
             let slop = TapRules::of(e.pointer).slop_px;
             if let Some(a) = self.aside.take_if(|a| a.id == e.id && a.at.distance(e.at) > slop) {
                 self.pan = Some((a.id, a.at));
