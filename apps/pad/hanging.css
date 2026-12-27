@@ -47,17 +47,19 @@
 #views .over:is([role=group]){display:block}
 #views .over .label{display:block;margin:0 0 3px 6px}
 #views .over .keys{flex-wrap:nowrap;gap:9px;padding:2px 6px 4px}
-#views .over .pictured{flex:0 0 var(--picture-look);min-width:0;width:var(--picture-look)}
+/* No picture is narrower than its name, but for 3px of the space at each side: where the letters are wide, the short
+   names give the long ones room. */
+#views .over .pictured{flex:0 1 var(--picture-look);min-width:min-content;width:var(--picture-look)}
 #views .sheet-of{height:47px;border-radius:4px}
 /* Beside the row's name, where it makes the menu no taller. */
 #views .over{position:relative}
 #views .round{position:absolute;top:-4px;right:6px;height:20px;padding:0 7px;font-size:12px}
 #views .round::after{content:"";position:absolute;inset:-7px 0}
-#views .of{margin:1px 0 0;padding:0 1px;font-size:12px;line-height:18px;overflow:visible}
+#views .of{margin:1px -3px 0;padding:0 0 0 4px;font-size:12px;line-height:18px;overflow:visible}
 #views .pictured[aria-pressed=true]{color:var(--win-ink)}
 #views .pictured[aria-pressed=true]::before{display:none}
 #views .pictured[aria-pressed=true] .sheet-of{box-shadow:0 0 0 2.5px var(--win-ink)}
-#views .pictured[aria-pressed=true] .of{width:max-content;min-width:100%;margin:3px 0 -2px 50%;padding:0 2px;border-radius:4px;translate:-50%;background:var(--win-ink);color:var(--win-word);font-weight:400;text-align:center}
+#views .pictured[aria-pressed=true] .of{width:max-content;min-width:100%;margin:3px -3px -2px calc(50% - 3px);padding:0 2px;border-radius:4px;translate:calc(3px - 50%);background:var(--win-ink);color:var(--win-word);font-weight:400;text-align:center}
 #views .shape{width:38px}
 #views .shape svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round}
 #views small{font-size:12px;color:var(--win-quiet)}
@@ -77,7 +79,7 @@
   #views .label{display:block;margin:0 0 3px 6px}
   #views .shape{width:46px}
   #views .over .keys{overflow-x:auto;scrollbar-width:none;margin-right:-7px}
-  #views .over .pictured{flex-basis:88px;width:88px}
+  #views .over .pictured{flex:0 0 88px;width:88px}
   #views .sheet-of{height:60px}
   #views .of{font-size:14px;line-height:20px}
   #views .names{margin-left:6px}

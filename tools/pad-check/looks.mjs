@@ -104,7 +104,18 @@ try {
     return out.join('; ');
   };
   await list(tab);
-  check((await on(tab, covers)) === '', `looks: a chosen name covers no other: ${await on(tab, covers)}`);
+  // In this computer's own letters, and in the widest that a computer has for its keys.
+  for (const letters of ['', 'Verdana, "DejaVu Sans"']) {
+    await on(tab, (letters) => (document.body.style.fontFamily = letters), letters);
+    const covered = await on(tab, covers);
+    check(covered === '', `looks: a chosen name covers no other, in ${letters || 'the usual letters'}: ${covered}`);
+    const past = await on(tab, () => {
+      const [row, menu] = ['#views .over .keys', '#views'].map((q) => document.querySelector(q).getBoundingClientRect());
+      return [...document.querySelectorAll('#views .over .pictured')].filter((b) => b.getBoundingClientRect().right > menu.right).map((b) => b.textContent).join() || (row.right > menu.right ? 'the row' : '');
+    });
+    check(past === '', `looks: nor stands past the menu, in ${letters || 'the usual letters'}: ${past}`);
+  }
+  await on(tab, () => (document.body.style.fontFamily = ''));
   await press(tab, '#views [aria-label=Colours] button', 'Material');
   await until(tab, facts, (t) => /^\S*[Cc]oncrete/.test(t), 'looks: then by material');
 
