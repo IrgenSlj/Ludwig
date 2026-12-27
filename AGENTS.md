@@ -86,7 +86,7 @@ RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
 cargo deny check                                         # licences, advisories, sources
 cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material -p ludwig-paint
 tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's four modules, drives them
-node tools/wasm-size.mjs pad                             # where a module's bytes go (pad, drafting, analysis, solid)
+node tools/wasm-size.mjs drafting                        # where a module's bytes go (drafting, analysis, files, solid)
 node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
 cargo test -p ludwig-cli --features occt --no-fail-fast  # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
 cargo test -p ludwig-engine <name>                       # one test; <file>:: for one test file
@@ -115,8 +115,8 @@ A command touches these in order; most steps are a slice of this path, and each 
 5. **Agents** read the same rows through `crates/agent` and `crates/mcp`: a new row or field changes the transcripts in
    `fixtures/mcp`. `BLESS=1 cargo test -p ludwig-mcp transcripts` writes them again; read the diff.
 
-In the page, `drafting.wasm` serves Ludwig and `pad.wasm` the pad; the files, the region search and the solids are modules of
-their own that load later. `tools/pad-check.mjs` fails when one outgrows its limit.
+In the page, `drafting.wasm` has the sketch and the drawing; the files, the region search and the solids are modules of their
+own that load later. `tools/pad-check.mjs` fails when one outgrows its limit.
 
 ## Invariants
 
