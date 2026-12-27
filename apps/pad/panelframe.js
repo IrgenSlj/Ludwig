@@ -21,13 +21,13 @@ const PRESSED = 'button, input, select, textarea, label, a, summary, canvas, [ro
 
 export class PanelFrame {
   /**
-   * `el` becomes a window of `side`; `key` opens it and `toggle()` is what a press on it does. `way` is where it stands:
+   * `el` becomes a window of `side`; `key` opens it, where it has one, and `toggle()` is what a press on it does; without one it stands at the key `by`. `way` is where it stands:
    * `right`, where `at()` says how many keys stand under its own, `left`, or `under` its key. While `busy()` Esc is not its.
    * `own` is its least width, px, where slim is too narrow.
    */
   constructor(side, el, { id, name, sign, key, toggle, way = 'right', at, busy, own = 0 }) {
     Object.assign(this, { side, el, id, key, way, at, busy, own, on: false, over: false, stands: false, held: false, aside: false, used: 0, tall: 0 });
-    Object.assign(this, { kept: false, wide: null, high: null, moved: null }, side.kept[id]);
+    Object.assign(this, { kept: false, wide: null, high: null, moved: null, by: null }, side.kept[id]);
     el.classList.add('panel', 'framed');
     this.title = h('b');
     this.sub = h('span');

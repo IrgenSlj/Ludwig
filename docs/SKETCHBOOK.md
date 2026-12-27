@@ -68,9 +68,11 @@ Outside the two crates:
     - `popup.js`: the one pop-up template (L18): a title, a close key, rows of controls bound to commands, one
       spacing scale; a pop-up is described as rows and drawn by this one renderer.
     - `fits.js`: the keys that fit what is chosen, where the right button or two fingers were pressed (`pad/fitting.rs` tries each).
-    - `drawings.js`: the sheets, top first, one row each: name, opacity slider, eye, lock, up, down, Edit. Ludwig
-      lists them in two sections: Model, what lies in the modelling space, and Sheets, the pages it is shown on.
-    - `layerwindow.js`: Ludwig alone: the project's layers in their systems, each with how much lies on it, an eye (shown,
+    - `lists.js`: the one window of lists: three signs at its foot choose the sketches, the drawings or the layers, and each mode
+      opens on its own.
+    - `sheetlist.js`: the sketches, one row each: name, opacity slider, eye, lock, up, down, Edit; and the drawings, the blocks and
+      the pages: name, eye, lock, Edit, where Edit has the rest.
+    - `layerlist.js`: the project's layers in their systems, each with how much lies on it, an eye (shown,
       faded, hidden) and a lock. A tap picks the layer for what is drawn and lays the selection on it. `layersettings.js`: what is
       set of one (kind, weight, line, colour, system), and how it goes: with what lies on it, after a yes.
     - `tokens.css`: every colour and size of the design system, by its name there; the other style files only use them.

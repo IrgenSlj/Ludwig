@@ -62,7 +62,8 @@ export class Frames {
     const there = this.all.filter((w) => w.on && !w.moved && w.way === frame.way);
     if (there.length === 1 && (there.length !== this.there[frame.way] || fresh)) there[0].stands = true;
     if (there.length > 1 && comes) for (const w of there) w.stands = false;
-    if (comes && frame.moved) frame.stands = true; // away from the others it stands as one alone
+    // Away from the others it stands as one alone, and so does one that was asked for in a window.
+    if (comes && (frame.moved || !frame.key)) frame.stands = true;
     this.there[frame.way] = there.length;
     this.changed();
   }
@@ -103,7 +104,7 @@ export class Frames {
     const m = measures(innerWidth, innerHeight);
     if (this.phone) return [m.edge, m.edge];
     if (frame.way === 'right') return [innerWidth - m.edge - m.row - m.key - frame.el.offsetWidth, m.edge + frame.at() * (m.row + m.gap)];
-    const r = frame.key.getBoundingClientRect();
+    const r = (frame.key ?? frame.by).getBoundingClientRect();
     const middle = (r.top + r.bottom) / 2;
     return [(r.left + r.right + m.row) / 2 + m.key, (frame.hangs ? middle : innerHeight - middle) - m.row / 2];
   }
@@ -133,7 +134,7 @@ export class Frames {
     const laid = stack(right.map((w) => ({ at: phone ? 0 : w.at(), tall: w.tall, open: w.open, used: w.used })), innerWidth, innerHeight);
     const edge = m.edge + m.row + m.key;
     right.forEach((w, i) => this.put(w, laid[i], { right: `${edge}px`, left: '' }));
-    const beside = asides(left);
+    const beside = asides(left.map((w) => ({ open: w.open, aside: w.aside, keyless: !w.key })));
     left.forEach((w, i) => {
       w.aside = !phone && beside[i];
       const [from, below] = this.home(w);

@@ -20,8 +20,7 @@ import { Modes } from './modes.js';
 import { ModeSets } from './modesets.js';
 import { Values } from './values.js';
 import { Import } from './import.js';
-import { Drawings } from './drawings.js';
-import { LayerWindow } from './layerwindow.js';
+import { Lists } from './lists.js';
 import { Confirm } from './confirm.js';
 import { CommandLine } from './line.js';
 import { Frames } from './frames.js';
@@ -82,7 +81,6 @@ export class Chrome {
     this.column = new Column($('#column'));
     this.tools = new Tools($('#tools'), this.column, send);
     this.values = new Values($('#values'), this.column, send);
-    this.drawings = new Drawings($('#drawings'), send, screen);
     this.calibrate = new Calibrate($('#calibrate'), send);
     this.settings = new Settings($('#settings'), send, (at) => this.calibrate.toggle(at), plot);
     const toast = (t) => this.toast(t);
@@ -110,7 +108,8 @@ export class Chrome {
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
     this.sift = new Sift(side, send);
     this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
-    this.layers = new LayerWindow(side, send, () => pad.onLayers());
+    this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, screen });
+    this.grid.frame.by = this.lists.key;
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.line = new CommandLine($('#line'), side, send, on.act);
     this.rest = new Rest();
@@ -135,9 +134,6 @@ export class Chrome {
     const plain = (id, title, onclick) => key(false, { title, 'aria-label': title, onclick }, keyIcon(id));
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
-    const drawings = plain('figure', 'Drawings: plans, sheets, blocks and traces', () => this.drawings.toggle(drawings));
-    drawings.id = 'drawings-key';
-    drawings.setAttribute('aria-haspopup', 'dialog');
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
     const act = (id, cmd) => () => {
       if (cmd && cmd !== 'zoom_window') return this.on.act(cmd);
@@ -157,13 +153,12 @@ export class Chrome {
           );
     bindZoom(this.zoom, { tap: zoomTo, close: () => this.column.close(), fit: () => this.on.act('zoom_fit'), send: this.on.steer,
       gap: () => this.state?.tap_gap_ms ?? 500 });
-    drawings.classList.add('flat'); // of the sheet, which 3D does not show
-    this.el.foot.append(this.redo, this.undo, this.grid.key, drawings, this.layers.key, this.zoom);
+    this.el.foot.append(this.redo, this.undo, this.lists.key, this.zoom);
   }
 
   /** Closes whatever is open over the sheet; says whether anything was. */
   dismiss() {
-    return this.fits.close() || this.import.close() || this.column.close() || this.layers.close() || this.drawings.settings.close() || this.drawings.close() || this.file.close() || this.settings.close() || this.calibrate.close();
+    return this.fits.close() || this.import.close() || this.column.close() || this.lists.close() || this.file.close() || this.settings.close() || this.calibrate.close();
   }
 
   /** The switch of the modes stands beside the tools, and stays there as the value keys come and go: where a short window
@@ -189,8 +184,7 @@ export class Chrome {
     document.body.dataset.ground = s.modes.some((m) => m.on && m.id === '3d') ? '' : paper ?? '';
     this.values.render(s);
     this.besides();
-    this.drawings.render(s);
-    this.layers.render(s);
+    this.lists.render(s);
     this.settings.render(s);
     this.agent.render(s);
     const say = words(s);

@@ -1,14 +1,12 @@
-// The grid's window (design system, `Grid`; V249) and its key, over the one of Layers: every line by its name and how far it
+// The grid's window (design system, `Grid`; V249), opened from its row among the layers and beside them: every line by its name and how far it
 // stands after the one before, those that stand equally far apart in one row; the floors; and how all of it looks. The book
 // says the rows (crates/book/src/grid/table.rs); what is typed here is a call of the grid, or of a level.
 
 import { h, esc, rename } from './dom.js';
 import { PanelFrame } from './panelframe.js';
 import { icon, keyIcon } from './icons.js';
-import { key } from './keys.js';
 import { actions, choose, field, holds, keys, note, reason, typed } from './popup.js';
 
-const TITLE = 'Grid: its lines, the floors and the look';
 const LOOKS = [['dash_dot', 'Centre'], ['solid', 'Solid']];
 /** `7200` as `7 200`, with a space that does not break. */
 const spaced = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
@@ -23,12 +21,11 @@ export class GridWindow {
   /** `side` holds the window; `table(which)` is what the book tells of the grid at hand, or of the `which`th; `why()` is what was last said of a call that was refused. */
   constructor(side, send, table, why) {
     Object.assign(this, { send, table, why, state: null, on: false, tab: 'across', which: 0, spread: new Set(), wrong: null, asks: null, shown: '' });
-    this.key = key(false, { id: 'grid-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'grid', onclick: () => this.toggle() }, keyIcon('grid'));
     this.el = h('div', { id: 'grid', class: 'popup', role: 'group', 'aria-label': 'Grid' });
     document.body.append(this.el);
     this.points = () => {}; // told whose row the pointer is on: the grid, and the names of the lines
     this.over = [];
-    this.frame = new PanelFrame(side, this.el, { id: 'grid', name: 'Grid', sign: keyIcon('grid'), key: this.key, toggle: () => this.toggle(), way: 'left' });
+    this.frame = new PanelFrame(side, this.el, { id: 'grid', name: 'Grid', sign: keyIcon('grid'), toggle: () => this.toggle(), way: 'left' });
     this.el.addEventListener('keydown', (e) => e.stopPropagation()); // a key typed in a field is not a tool's
     // The next field has the focus after the rows are built anew.
     holds(this);

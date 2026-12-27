@@ -2,6 +2,23 @@
 
 How the Pad's tools, instruments and keys behave in the hand. The index is [DECISIONS.md](../DECISIONS.md).
 
+## One window lists the sketches, the drawings and the layers (V268, V274, V276, ON3, 2026-12-27)
+
+- **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`.
+- **Decision:**
+  - One key and one window (`lists.js`) take the place of three keys: the list of sheets, the layers and the grid. Three large signs at its foot
+    choose the list, the chosen one with an outline as a key has it.
+  - A mode only decides which list shows first: Sketch the sketches, 2D the drawings, 3D the layers. What a person chose stays for that mode.
+  - A sketch keeps all its settings in its row, as it had on the pad, and the share of a screen stands with them. A drawing's row is its name,
+    eye, lock and Edit; its opacity and its place in the stack are under Edit. Pages and blocks are listed under the drawings.
+  - The grid is a row among the layers, for its lines lie on one. The row opens the grid's window beside this one.
+  - A drawing that is pressed comes to the view, from 3D as well.
+- **Why:** the owner's direction, and the corner: with four keys at the foot the switch of the modes stands at the same place in every mode, down to
+  a screen 780 px high.
+- **Rejected:** the signs over the list (they moved up and down with its length, under the pointer).
+- **Would reverse it:** a person who needs the layers and the drawings in sight at once.
+- **Tests:** `tools/pad-check/model.mjs`, `layers.mjs`, `grid.mjs`.
+
 ## G6, one answer to what lies inside: its receipt (V155, 2026-12-24)
 
 - **Done:** `plane/src/nest.rs` says how one closed outline lies to another, for lines, arcs and free curves: out, inside (touching or
@@ -143,7 +160,7 @@ drew like a primary one before; no requested gesture used it). On a short window
 - **Status:** accepted (owner, R7: "an opacity slider in the layers window", "a button EDIT that opens up the sheet
   artboard settings window", "the paper edges and corners become adjustable and the whole paper movable by click
   and drag", "a pop up windows design template"). Built in the sketchbook (`SheetHead.opacity`, `tool/framer.rs`,
-  `scene::Framing`), `ops` (`shared::EDIT_PAPER`) and `apps/pad/popup.js`, `drawings.js`, `sheet.js`.
+  `scene::Framing`), `ops` (`shared::EDIT_PAPER`) and `apps/pad/popup.js`, `sheetlist.js`, `sheet.js`.
 - **Decision:**
   - A sheet's opacity (0.1 to 1, stored only when not 1) is its own value, set with hidden and locked in one
     `SheetState` edit. It is not the veil: the veil washes the sheets below, opacity fades the sheet itself. A sheet

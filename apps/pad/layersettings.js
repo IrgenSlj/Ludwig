@@ -1,4 +1,4 @@
-// What is set of a layer or of a system, beside the window that lists them (layerwindow.js): a layer's kind, line, colour and
+// What is set of a layer or of a system, beside the window that lists them (layerlist.js): a layer's kind, line, colour and
 // system, a system's name; and how they go. What lies on a layer goes with it, after a yes to what would be lost (V255).
 
 import { h, esc } from './dom.js';

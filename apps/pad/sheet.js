@@ -1,4 +1,4 @@
-// A sheet's settings, opened by EDIT on its row in the layers: its paper (stock, size and how it lies, edge), a
+// A sheet's settings, opened by EDIT on its row in the lists: its paper (stock, size and how it lies, edge), a
 // trace's own opacity, the scale of a page, and the keys to turn it into a trace or back into paper, to edit the
 // paper by hand and to remove the sheet. Every change is a pad command, undone like a stroke; the window follows the
 // book as the pad answers.
@@ -97,7 +97,9 @@ export class SheetSettings {
       keys('', stocks, (paper) => look({ paper })),
       lies,
       keys('Edge', edges, (edge) => look({ edge })),
-      trace ? slider('Opacity', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil })) : null,
+      trace
+        ? slider('Paper', { min: 0, max: 0.9, step: 0.05, value: sh.veil }, (veil) => look({ veil }))
+        : slider('Opacity', { min: 0, max: 1, step: 0.05, value: sh.opacity }, (opacity) => this.send({ do: 'sheet_state', sheet: sh.id, opacity })),
       sh.page ? this.scale(sh) : sh.figure ? note('Drawn in model mm') : sh.scale ? note(`Over the model at 1:${round(sh.scale)}`) : null,
       ...(sh.page && s.prints ? this.prints(sh) : []),
       ...(s.layers ? familyRows(sh, (cmd) => this.block(sh, cmd)) : []),
@@ -108,10 +110,22 @@ export class SheetSettings {
         trace
           ? { text: 'Make paper', icon: 'paper', title: 'Turn this trace into paper: it hides what lies below', run: () => look({ kind: 'paper' }) }
           : { text: 'Make trace', icon: 'trace', title: 'Turn this sheet into a trace: what lies below shows through', run: () => look({ kind: 'trace' }) },
+        ...(trace ? [] : this.steps(sh)),
         { text: 'Edit paper', title: hand ?? 'Drag a corner, an edge, or the sheet', disabled: hand !== null, run: () => this.edit(sh) },
         { text: 'Remove', icon: 'remove', danger: true, disabled: top === 0, title: 'The solids made on it stay', run: () => this.send({ do: 'delete_sheet', sheet: sh.id }) },
       ]),
     ];
+  }
+
+  /** Up and down among the drawings of its kind, over those of other kinds between them. */
+  steps(sh) {
+    const { sheets } = this.state;
+    const kind = (x) => [x.kind, Boolean(x.page), Boolean(x.block)].join();
+    const held = sheets.filter((x) => kind(x) === kind(sh));
+    const at = held.indexOf(sh);
+    return [['Up', 'Over the next one', at + 1], ['Down', 'Under the one below', at - 1]].map(([text, title, to]) => ({
+      text, title, disabled: !held[to], run: () => this.send({ do: 'move_sheet', sheet: sh.id, by: sheets.indexOf(held[to]) - sheets.indexOf(sh) }),
+    }));
   }
 
   /** A change of a block's values. The tool that names one works in the block, so that is opened and the windows close. */

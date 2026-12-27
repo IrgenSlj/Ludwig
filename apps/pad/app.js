@@ -243,7 +243,7 @@ async function main() {
     return part;
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {

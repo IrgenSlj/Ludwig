@@ -33,7 +33,7 @@ export async function served(host = () => false) {
     server.close();
     for (const error of browser.thrown) check(false, `the page threw: ${error}`);
   };
-  return { url: () => `http://127.0.0.1:${server.address().port}/?ludwig`, browser, asked, close };
+  return { url: () => `http://127.0.0.1:${server.address().port}/?check=1`, browser, asked, close };
 }
 
 /** Runs `f` in the page, with the values it is given. */
@@ -96,6 +96,20 @@ export const drawing = (name) => {
 export const listed = () =>
   [...document.querySelectorAll('#views.on [aria-label=Drawing] button, #views.on .names button')]
     .filter((b) => b.title && !/^(A call|The solids)/.test(b.title)).map((b) => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join(', ');
+/** Opens the window of lists, as a person does, at its `sketches`, its `drawings` or its `layers`. */
+export const list = (tab, id) => on(tab, (id) => {
+  if (!document.querySelector('#layers.on')) document.getElementById('layers-key').click();
+  document.querySelector(`#layers [data-list=${id}]`).click();
+}, id);
+
+/** Opens the window of the grid, from its row among the layers. */
+export const grid = async (tab) => {
+  await list(tab, 'layers');
+  await until(tab, () => Boolean(document.querySelector('#layers [aria-label=Grid]')), (is) => is, 'the grid has its row among the layers');
+  await on(tab, () => document.querySelector('#layers .layer[aria-label=Grid] .more, #layers .smart .name').click());
+  await until(tab, () => Boolean(document.querySelector('#grid.on')), (is) => is, 'and its window opens there');
+};
+
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

@@ -431,6 +431,14 @@ export class Windows {
     this.set(this.now);
   }
 
+  /** Shows a sheet to draw on: in the part that is drawn in, else in one that shows a drawing, else in place of 3D. */
+  draw(sheet) {
+    const at = this.now.parts.findIndex(flat);
+    if (at < 0) return this.show(this.now.parts[0], { sheet });
+    if (!this.worked) this.work(at);
+    this.send({ do: 'select', sheet });
+  }
+
   /** A solid is opened where its outline lies: in a part that shows a drawing, or else in all of the window. */
   open(part) {
     const at = this.now.parts.findIndex(flat);

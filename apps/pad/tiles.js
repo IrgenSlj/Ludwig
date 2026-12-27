@@ -34,10 +34,11 @@ export function hanging(top, reach, height) {
   return Math.max(LEAST, height - Math.max(UNDER, reach && reach + UNDER) - top);
 }
 
-/** Which of the windows at the left stand beside the first one, `{ open, aside }` from the lowest up: a line, or one that is
- * open already, moves there while the one under it is open; one open there stays until it folds, so that nothing moves under a hand. */
+/** Which of the windows at the left stand beside the first one, `{ open, aside, keyless }` from the lowest up: a line, or one that is
+ * open already, moves there while the one under it is open; one open there stays until it folds, so that nothing moves under a
+ * hand. One without a key of its own has no row of its own, so it always does. */
 export function asides(all) {
-  return all.map((w, i) => i > 0 && (all[0].open || Boolean(w.open && w.aside)));
+  return all.map((w, i) => i > 0 && (all[0].open || w.keyless || Boolean(w.open && w.aside)));
 }
 
 /** How wide one of `count` windows is: as wide as the person made it, `wide` px; else two have a row each and are wide, one alone

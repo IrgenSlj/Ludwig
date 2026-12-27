@@ -146,7 +146,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
   #sift .away{width:34px;height:34px}
   #sift .value{height:44px}
   body.has-window #foot{bottom:calc(2*var(--window-edge) + var(--window-row))}
-  body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + 6*(var(--key-small) + var(--key-gap)))}
+  body.has-window #rail{bottom:calc(2*var(--window-edge) + var(--window-row) + 4*(var(--key-small) + var(--key-gap)))}
 }
 /* The AI window (agent.js): what answers in its head, when it asks, then the talk, which alone scrolls. */
 #agent .name{min-height:22px;max-width:100%;padding:0 6px;font-size:12px;color:var(--win-quiet)}
@@ -228,10 +228,6 @@ body:not([data-ground=blueprint],[data-ground=blackboard]) :is(#agent .talks-key
 #agent .write textarea:disabled{box-shadow:none}
 #agent .say{padding:0 4px}
 #agent.asks-you:not(.open) .write,#agent:is(.open,:not(.asks-you)) .question{display:none}
-#drawings{width:352px}
-#drawings .list{display:flex;flex-direction:column;gap:2px;max-height:72vh;overflow:auto}
-#drawings .section{font-size:12px;color:var(--win-quiet)}
-#drawings .section~.list{max-height:26vh}
 .panel select{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--pad-rule);border-radius:8px;background:rgba(255,255,255,.7);color:var(--pad-ink)}
 /* A pop-up window (popup.js): head, then rows; it sits beside the panel that opened it. */
 .popup{width:292px;z-index:6}
@@ -358,7 +354,20 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
   #grid .field .ib{width:34px;height:34px}
   #grid .why .note{margin-left:76px}
 }
-/* The layers (layerwindow.js): a row for a system or a layer, with how much lies there, its eye and its lock. */
+/* The lists (lists.js): three large signs at the foot, the one whose list shows with an outline as a key has it; the grid stands beside. */
+#layers .signs{flex:none;display:flex;gap:6px;padding:2px 10px 6px}
+#layers .signs .key{--key:44px}
+#layers .signs .key:not(:hover,:focus-visible,:active,[aria-pressed=true]){background:transparent;box-shadow:none}
+#layers .list{display:flex;flex-direction:column}
+#layers .section{margin-top:6px;font-size:12px;color:var(--win-quiet)}
+#layers .sort{flex:none;width:18px;height:18px;margin-right:2px}
+#layers .sheet{display:flex;align-items:center;min-height:var(--layer-row);margin:0 -6px 0 0;padding:0}
+#layers .sheet.on{background:none;box-shadow:none}
+#layers .sheet .name{padding:0 8px}
+#layers .sheet .edit{height:24px;padding:0 7px!important}
+#layers .sheet .fade{flex:0 1 64px;min-width:40px}
+#layers .sheet .ib:is([title^=Up],[title^=Down]){width:22px}
+/* The layers (layerlist.js): a row for a system or a layer, with how much lies there, its eye and its lock. */
 #layers{--layer-row:30px}
 #layers .f-rows{padding-right:6px}
 #layers .layer{display:flex;align-items:center;height:var(--layer-row);touch-action:pan-y}
@@ -387,7 +396,9 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 #layers .f-last{gap:0}
 #layers :is(.in-hand,.does){flex:1;min-width:0;display:flex;align-items:center;gap:1px}
 #layers .in-hand b{flex:1;min-width:0;margin-left:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#layers .does button:not(.ib){padding:0 7px;white-space:nowrap}
+#layers .does{gap:4px}
+#layers .does button:not(.ib){height:24px;min-height:0;padding:0 7px;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--win-ink)}
+#layers .does button[aria-pressed=true]{box-shadow:none}
 #layers .does .ib{margin-left:auto}
 #layers.open .in-hand,#layers:not(.open) .does{display:none}
 @media (max-width:640px){
@@ -414,7 +425,7 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) :is(#grid,#layers) .ib
 /* While a touch on the page is asked for (sheet.js). */
 #touch{position:fixed;inset:0;z-index:4;cursor:crosshair}
 /* The windows make way for the press that is asked for. */
-body:has(#touch) :is(#drawings,.popup){opacity:.15;pointer-events:none}
+body:has(#touch) .popup{opacity:.15;pointer-events:none}
 .panel .row .stock.own{outline:1.5px dashed #fff;outline-offset:-4px}
 .sheet .fade{width:56px;margin:0 2px;accent-color:var(--pad-graphite)}
 .sheet .edit{font-size:12px;padding:4px 8px!important;color:var(--pad-graphite)}

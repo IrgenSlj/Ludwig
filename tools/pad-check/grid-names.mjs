@@ -2,7 +2,7 @@
 
 import { laid, shifted } from '../../apps/pad/gridnames.js';
 import { check } from './common.mjs';
-import { on, ready, served, until, wait } from './page.mjs';
+import { grid as gridWindow, on, ready, served, until, wait } from './page.mjs';
 
 const still = [1, 0, 0, 1, 0, 0];
 const room = [0, 0, 1000, 800];
@@ -71,10 +71,7 @@ try {
   // A line and its name answer the pointer, with their row in the window; a press on the name takes the line.
   await on(tab, send, { do: 'home' });
   await until(tab, shown, (all) => all.length === 5, 'grid-names: all are back');
-  await tab.click(...(await on(tab, () => {
-    const { left, top, width, height } = document.getElementById('grid-key').getBoundingClientRect();
-    return [left + width / 2, top + height / 2];
-  })));
+  await gridWindow(tab);
   const two = (await on(tab, rested)).find((n) => n.name === '2').at;
   const lit = () => [window.pad.painter.names.over, [...document.querySelectorAll('#grid .lit')]].map((all) => all.map((n) => n.name ?? n.dataset.lines.replace('\n', '+')).join()).join(' ');
   for (const [where, spot] of [['its name', two], ['the line', [two[0] + 4, 500]]]) {

@@ -94,7 +94,7 @@ try {
   const whole = () => ['solid', 'pad'].map((id) => document.getElementById(id)).map((e) => [e.clientWidth, e.clientHeight].join());
   check((await on(tab, whole)).join(' ') === '1200,800 1200,800', '3D: it has the whole window, and the drawing keeps its size behind it');
   const shown = await on(tab, inSight);
-  const stray = shown.filter((n) => !/^(File|Undo|Redo|Zoom|Sketch|2D|3D|solid|line-key|ai-key|props-key|grid-key|layers-key|Top|Front|Side|Perspective|Select: Select|Move: |Change: |Solids: )/.test(n));
+  const stray = shown.filter((n) => !/^(File|Undo|Redo|Zoom|Sketch|2D|3D|solid|line-key|ai-key|props-key|layers-key|Top|Front|Side|Perspective|Select: Select|Move: |Change: |Solids: )/.test(n));
   check(!stray.length && shown.length >= 5, `3D: only what works there is in sight: ${shown}`);
   await go(tab, 'design');
   check((await on(tab, place2d)) === flat, '3D: the drawing is where it was');

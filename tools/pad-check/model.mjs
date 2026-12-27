@@ -1,22 +1,23 @@
-// The modelling space and the pages apart, in a real browser (PLAN M1): a new Ludwig opens on the plan, its layers list
-// the model and the sheets in two sections, and the pad keeps one list of paper and traces.
+// The window of lists, in a real browser (PLAN M1, ON3): a new Ludwig opens on the plan, its drawings and its pages are listed
+// apart, and its sketches have a list of their own, which Sketch shows first, as 3D does the layers.
 
 import { check } from './common.mjs';
-import { on, ready, served, wait } from './page.mjs';
+import { list, on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const send = (cmd) => window.pad.send(cmd);
-const press = (text) => [...document.querySelectorAll('#drawings button')].find((b) => b.textContent === text).click();
-const step = (name, title) => {
-  const row = [...document.querySelectorAll('#drawings .sheet')].find((r) => r.querySelector('.name').textContent === name);
-  row.querySelector(`[title="${title}"]`).click();
+const press = (text, within = '#layers') => [...document.querySelectorAll(`${within} button`)].find((b) => b.textContent === text).click();
+const edit = (name) => [...document.querySelectorAll('#layers .sheet')].find((r) => r.querySelector('.name').textContent === name).querySelector('.edit').click();
+/** Makes a drawing of the kind that says this. */
+const make = async (tab, kind) => {
+  await list(tab, 'drawings');
+  await on(tab, press, 'New drawing');
+  await on(tab, press, kind, '#new-drawing');
 };
-/** Each list of sheets that shows in the open panel with its heading, top row first; the layers are in `strata.mjs`. */
-const lists = () => {
-  if (!document.querySelector('#drawings.on')) document.querySelector('#drawings-key').click();
-  return [...document.querySelectorAll('#drawings .list')].filter((l) => l.offsetParent).map((l) => [l.ariaLabel, [...l.querySelectorAll('.name')].map((n) => n.textContent)]);
-};
+/** The lists that show in the window with their headings, top row first. */
+const lists = () => [...document.querySelectorAll('#layers.on .list')].filter((l) => l.offsetParent).map((l) => [l.ariaLabel, [...l.querySelectorAll('.name')].map((n) => n.textContent)]);
+const sign = () => document.querySelector('#layers.on .signs [aria-pressed=true]')?.dataset.list ?? null;
 /** Asks until the lists are `want`, for the page answers at its next frame; then checks the last answer. */
 const expect = async (tab, want, what) => {
   let got = await on(tab, lists);
@@ -33,7 +34,9 @@ try {
   await tab.open(url());
   await ready(tab);
   let got;
-  await expect(tab, [['Model', ['Plan']], ['Sheets', []]], 'a new Ludwig opens in the modelling space');
+  await on(tab, () => document.getElementById('layers-key').click());
+  await expect(tab, [['Drawings', ['Plan']]], 'a new Ludwig opens on its plan, and 2D lists the drawings');
+  check((await on(tab, sign)) === 'drawings', 'their sign is outlined');
   const mark = () => {
     const { x, y, width } = document.getElementById('origin').getBoundingClientRect();
     const m = window.pad.pad.view();
@@ -45,22 +48,55 @@ try {
   await wait(60);
   got = await on(tab, mark);
   check(same(got, [32, 0, 0]), `and goes with the view: ${JSON.stringify(got)}`);
-  // Mixed in the stack: Plan, a page, a figure, a page.
-  await on(tab, press, 'New sheet');
-  await expect(tab, [['Model', ['Plan']], ['Sheets', ['Sheet 1']]], 'a page goes to the sheets');
+  // Mixed in the stack: Plan, a page, a drawing, a page.
+  await make(tab, 'Page');
+  await expect(tab, [['Drawings', ['Plan']], ['Pages', ['Sheet 1']]], 'a page goes to the pages');
   check((await on(tab, mark))[0] === 0, 'a page has no such mark');
-  await on(tab, press, 'New figure');
-  await expect(tab, [['Model', ['Figure 2', 'Plan']], ['Sheets', ['Sheet 1']]], 'a figure to the model');
-  await on(tab, press, 'New sheet');
-  await expect(tab, [['Model', ['Figure 2', 'Plan']], ['Sheets', ['Sheet 2', 'Sheet 1']]], 'the last made on top');
-  await on(tab, step, 'Plan', 'Up the stack');
-  await expect(tab, [['Model', ['Plan', 'Figure 2']], ['Sheets', ['Sheet 2', 'Sheet 1']]], 'a step up passes the next of its section');
-  await on(tab, step, 'Sheet 2', 'Down the stack');
-  await expect(tab, [['Model', ['Plan', 'Figure 2']], ['Sheets', ['Sheet 1', 'Sheet 2']]], 'and so does a step down');
-  // A trace lies with what it is laid over.
+  await make(tab, 'Empty drawing');
+  await expect(tab, [['Drawings', ['Figure 2', 'Plan']], ['Pages', ['Sheet 1']]], 'a drawing to the drawings');
+  await make(tab, 'Page');
+  await expect(tab, [['Drawings', ['Figure 2', 'Plan']], ['Pages', ['Sheet 2', 'Sheet 1']]], 'the last made on top');
+  const step = async (name, way) => {
+    await on(tab, edit, name);
+    await on(tab, press, way, '#sheet-settings');
+  };
+  await step('Plan', 'Up');
+  await expect(tab, [['Drawings', ['Plan', 'Figure 2']], ['Pages', ['Sheet 2', 'Sheet 1']]], 'a step up passes the next of its kind');
+  await step('Sheet 2', 'Down');
+  await expect(tab, [['Drawings', ['Plan', 'Figure 2']], ['Pages', ['Sheet 1', 'Sheet 2']]], 'and so does a step down');
+
+  // A sketch is laid over a drawing and has a list of its own, with all its settings in its row.
   await on(tab, send, { do: 'select', sheet: 'sheet-1' });
-  await on(tab, press, 'New trace');
-  await expect(tab, [['Model', ['Trace 1', 'Plan', 'Figure 2']], ['Sheets', ['Sheet 1', 'Sheet 2']]], 'a trace over the plan is in the model');
+  await list(tab, 'sketches');
+  await expect(tab, [['Sketches', []]], 'no sketch yet');
+  await on(tab, press, 'New sketch');
+  await expect(tab, [['Sketches', ['Trace 1']]], 'a sketch over the plan');
+  const row = () => [...document.querySelectorAll('#layers .sheet > :is(input, .ib, .edit)')].map((el) => el.className.replace('ib', '').trim() || el.title).join();
+  check((await on(tab, row)) === 'fade,Hide,Lock,Up the stack,Down the stack,edit', `its row sets it: ${await on(tab, row)}`);
+  await list(tab, 'drawings');
+  await expect(tab, [['Drawings', ['Plan', 'Figure 2']], ['Pages', ['Sheet 1', 'Sheet 2']]], 'and it is none of the drawings');
+
+  // Each mode has the list it was left with: Sketch begins with the sketches, 3D with the layers.
+  const shows = async (mode, want, what) => {
+    await on(tab, send, { do: 'mode', mode });
+    await until(tab, sign, (s) => s === want, `${what}, in ${mode}`);
+  };
+  await shows('sketch', 'sketches', 'the sketches show first');
+  await shows('3d', 'layers', 'the layers show first');
+  await list(tab, 'drawings');
+  await shows('design', 'drawings', 'the drawings are still there');
+  await shows('3d', 'drawings', 'what a person took stays');
+  // From 3D a row shows its drawing, in 2D.
+  await on(tab, () => document.querySelector('#layers [data-sheet=sheet-1] .name').click());
+  await until(tab, () => [window.pad.pad.chrome().prefs.mode, window.pad.pad.chrome().sheet].join(), (s) => s === 'design,sheet-1', 'a press on a drawing goes to it from 3D');
+  if (process.env.SHOT) {
+    const { writeFileSync } = await import('node:fs');
+    for (const id of ['sketches', 'drawings', 'layers']) {
+      await list(tab, id);
+      await wait(500);
+      writeFileSync(`${process.env.SHOT}-${id}.png`, Buffer.from(await tab.shot(), 'base64'));
+    }
+  }
 } finally {
   await close();
 }

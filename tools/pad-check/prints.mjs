@@ -78,7 +78,7 @@ try {
     el.value = value;
     el.dispatchEvent(new Event('change'));
   };
-  await on(tab, () => document.querySelector('#drawings-key').click());
+  await on(tab, () => document.querySelector('#layers-key').click());
   await until(tab, () => document.querySelector('.sheet.on .edit') !== null, (x) => x, 'the page is listed');
   await on(tab, () => document.querySelector('.sheet.on .edit').click());
   await until(tab, settings, (rows) => rows.includes('Prints') && rows.includes('The rest'), 'the settings say how it prints');
@@ -111,7 +111,7 @@ try {
   await on(tab, () => window.pad.send({ do: 'undo' }));
   await on(tab, () => window.pad.send({ do: 'undo' }));
   await on(tab, () => window.pad.send({ do: 'undo' }));
-  await on(tab, () => document.querySelector('#drawings-key').click());
+  await on(tab, () => document.querySelector('#layers-key').click());
 } finally {
   await close();
 }

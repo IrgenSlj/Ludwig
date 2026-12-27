@@ -1,17 +1,16 @@
-// The window of the project's layers (design system, `Layers`; R2b, V237) and its key: each layer in the system it is listed
+// The project's layers, one of the lists of the window (lists.js; design system, `Layers`; R2b, V237): each in the system it is listed
 // under, with its colour, how much lies on it, an eye of three steps and a lock. The one in hand is dark: what is drawn goes
 // there. A layer that is dragged onto another makes a system of both. Every change is a pad command, undone like a stroke.
 // While one placed view is selected, the eyes show and hide the layers in that view alone.
 
 import { h, esc, rename } from './dom.js';
-import { icon, keyIcon } from './icons.js';
-import { key } from './keys.js';
+import { icon } from './icons.js';
 import { LayerSettings } from './layersettings.js';
 import { listed } from './listed.js';
-import { PanelFrame } from './panelframe.js';
 import { keys, note } from './popup.js';
 
-const TITLE = 'Layers: what is drawn on, shown and locked';
+/** The layer the lines of a grid lie on: its name opens the window of the grid. */
+const GRID = 'Grid';
 /** What the eye says of each step, and what a press does. */
 const EYES = [['eye', 'Shown', 'fade'], ['eye_faded', 'Faded', 'hide'], ['eye_shut', 'Hidden', 'show']];
 const STEPS = [{ hidden: false, faded: false }, { hidden: false, faded: true }, { hidden: true, faded: false }];
@@ -29,24 +28,18 @@ const free = (word, used) => {
   return `${word} ${n}`;
 };
 
-export class LayerWindow {
-  /** `side` holds the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer. */
-  constructor(side, send, held) {
-    Object.assign(this, { send, held, state: null, on: false, spread: new Set(), naming: null, soon: null, drag: null, shown: '' });
-    this.key = key(false, { id: 'layers-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': 'layers', onclick: () => this.toggle() }, keyIcon('layers'));
-    this.el = h('div', { id: 'layers', class: 'popup', role: 'group', 'aria-label': 'Layers' });
-    document.body.append(this.el);
-    this.frame = new PanelFrame(side, this.el, { id: 'layers', name: 'Layers', sign: keyIcon('layers'), key: this.key, toggle: () => this.toggle(), way: 'left', busy: () => this.drag?.moves });
+export class LayerList {
+  /** `lists` is the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the grid's window. */
+  constructor(lists, send, held, grid) {
+    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, state: null, spread: new Set(), naming: null, soon: null, drag: null, shown: '' });
     this.settings = new LayerSettings(send, this, SYSTEMS);
     this.el.addEventListener('keydown', (e) => this.pressed(e));
     this.dragged();
   }
 
-  toggle() {
-    if (this.frame.bring()) return;
-    this.on = !this.on;
-    this.settings.close();
-    if (this.state) this.render(this.state);
+  /** Whether it is the list that shows. */
+  get on() {
+    return this.lists.on && this.lists.now === 'layers';
   }
 
   get all() {
@@ -62,11 +55,8 @@ export class LayerWindow {
     this.state = s;
     const { soon } = this;
     this.soon = null;
-    if (soon && s.layers) soon();
-    this.key.hidden = !s.layers;
-    if (this.on && s.layers) this.fill(Boolean(soon));
-    else this.shown = '';
-    this.frame.show(this.on && Boolean(s.layers));
+    soon?.();
+    if (soon && this.on) this.fill(true);
     this.settings.popup.fill();
   }
 
@@ -102,6 +92,7 @@ export class LayerWindow {
     const none = this.much.every((m) => m.items + m.solids === 0);
     box.replaceChildren(...[
       all.titled === undefined ? null : this.title(all),
+      all.list.some((l) => l.name === GRID) ? null : this.gridless(),
       this.layer({ id: null, name: 'No layer' }, !inHand),
       ...rows.flatMap((r) => (r.system ? this.system(r, inHand) : [this.layer(r.layers[0], r.layers[0] === inHand)])),
       ...(none ? [note('Nothing is drawn yet.'), note('What you draw goes on the dark layer.')] : []),
@@ -156,7 +147,16 @@ export class LayerWindow {
       onclick: () => (!on ? this.send({ do: 'pick_layer', layer: l.id }) : l.id && ((this.naming = { layer: l.id }), this.fill(true))),
     }, `<span>${esc(l.name)}</span>${l.holds ? '<b class="holds" title="Something selected lies on it"></b>' : ''}`);
     if (l.id !== null) this.watch(name, [l.id]);
-    el.prepend(this.square(l), name);
+    const lines = l.name === GRID ? [h('button', { class: 'ib more', title: 'The grid: its lines, the floors and the look', 'aria-label': 'Set up the grid', onclick: this.grid }, icon('grid', 16))] : [];
+    el.prepend(this.square(l), name, ...lines);
+    return el;
+  }
+
+  /** While no grid is drawn, its row opens the window that makes one. */
+  gridless() {
+    const el = this.row(GRID, { much: '–' });
+    el.classList.add('smart');
+    el.prepend(h('span', { class: 'sort' }, icon('grid', 16)), h('button', { class: 'name', title: 'Draw a grid: its lines and the floors', onclick: this.grid }, `<span>${GRID}</span>`));
     return el;
   }
 

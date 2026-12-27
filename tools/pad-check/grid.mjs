@@ -1,7 +1,7 @@
 // The building's grid (V228): laid once, it is on every plan and once in 3D, and its one layer hides it in both.
 
 import { check } from './common.mjs';
-import { on, post, ready, served, until, wait } from './page.mjs';
+import { grid as gridWindow, on, post, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -234,10 +234,7 @@ const window_ = async (tab) => {
   await tab.click(...at);
   await until(tab, () => document.getElementById('props-key').disabled, (off) => off === false, 'grid: a click on a line chooses it');
   await on(tab, () => document.getElementById('props-key').click());
-  await tab.click(...(await on(tab, () => {
-    const r = document.getElementById('grid-key').getBoundingClientRect();
-    return [r.x + r.width / 2, r.y + r.height / 2];
-  })));
+  await gridWindow(tab);
   const rows = () => [...document.querySelectorAll('#grid .side.at .grid-line')].map((r) => `${r.querySelector('.named').firstChild.textContent} ${r.querySelector('input').value}${r.querySelector('[aria-pressed=true]') ? '*' : ''}`).join().replace(/\u00a0/g, '');
   const said = await until(tab, rows, (t) => t === '2 7700,3 4300,4 6000,5 4500', 'grid: its lines are told');
   // Typed, then Tab: the next field has the focus, though the rows are built anew.
@@ -368,6 +365,9 @@ try {
   await on(tab, call, 'layer', { layer: 'Grid', hidden: true });
   await until(tab, lines, (n) => n === 0, 'grid: its layer hides it in 3D');
   await on(tab, send, { do: 'mode', mode: 'design' });
+  // The two windows lie over the plan here: they go first.
+  await on(tab, () => document.querySelectorAll('#grid.on [aria-label^=Close], #layers.on [aria-label^=Close]').forEach((b) => b.click()));
+  await wait(300);
   check((await inked(tab, 'hidden')) === 0, 'grid: and on the plan');
 } finally {
   await close();

@@ -113,15 +113,14 @@ export class ScreenLayer extends Share {
       button.disabled = !source.available() || (this.request !== null && !this.stream);
       button.textContent = on ? 'Stop sharing' : source.label;
       button.classList.toggle('sharing', on);
+      button.title = on ? '' : source.available() ? source.hint ?? '' : 'Screen sharing is unavailable here';
     }
     this.stopButton.hidden = !sharing;
     this.row.hidden = !sharing;
     this.name.textContent = this.source?.name ?? '';
     this.visibility.disabled = this.request !== null;
     this.visibility.textContent = this.visible ? 'Hide' : 'Show';
-    const first = this.keys[0]?.[1];
-    const hint = this.source?.hint ?? (first?.available() ? first.hint : 'Screen sharing is unavailable here');
-    this.status.textContent = message || hint;
+    this.status.textContent = message || (this.source?.hint ?? ''); // at rest the key says it
   }
 
   present(live, message = '') {

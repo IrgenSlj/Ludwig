@@ -69,6 +69,17 @@ try {
   await until(tab, tool, (t) => t === 'circle', '2D has its circle still');
   await press(tab, '#modes > button', 'Sketch');
   await until(tab, tool, (t) => t === 'brush', 'and Sketch its brush');
+  // The switch stands still, however many keys a mode has.
+  for (const [w, h] of [[1200, 800], [1368, 780], [390, 844], [1200, 900]]) {
+    await tab.size(w, h);
+    const lefts = [];
+    for (const mode of ['design', '3d', 'sketch']) {
+      await on(tab, (mode) => window.pad.send({ do: 'mode', mode }), mode);
+      await wait(120);
+      lefts.push(await on(tab, () => Math.round(document.getElementById('modes').getBoundingClientRect().left)));
+    }
+    check(new Set(lefts).size === 1, `the switch stands still at ${w} by ${h}: ${lefts}`);
+  }
   // An exact circle in Sketch, without another program or module.
   await on(tab, () => window.pad.send({ do: 'pick', tool: 'circle' }));
   const count = () => JSON.parse(window.pad.pad.book()).sheets.flatMap((s) => s.items ?? []).length;

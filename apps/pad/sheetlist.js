@@ -1,0 +1,167 @@
+// The project's drawings and its sketches, two of the lists of the window (lists.js), the top of the stack first. A drawing shows
+// the model or is a page with such drawings on it; blocks stand under them. A sketch is a trace laid over any of them, and has its
+// settings in its row, as in a sketchbook: how opaque it is, its eye, its lock and its place in the stack. A row picks the sheet
+// to draw on (once more it is renamed), and EDIT opens its settings (sheet.js). Every change is a pad command, undone like a stroke.
+
+import { h, esc, rename } from './dom.js';
+import { icon } from './icons.js';
+import { Popup, actions } from './popup.js';
+import { SheetSettings } from './sheet.js';
+import { titled } from './setup.js';
+
+/** What a new drawing can be: its name, its sign, what it is, and the command. */
+const NEW = [
+  ['Floor plan', 'figure', 'Cut from the solids at a height', { do: 'pick', tool: 'floor_plan' }],
+  ['Section', 'figure', 'Cut from the solids along a line', { do: 'pick', tool: 'section' }],
+  ['Elevation', 'figure', 'The solids, seen from a line', { do: 'pick', tool: 'elevation' }],
+  ['Empty drawing', 'figure', 'Drawn by hand, in the size of the model', { do: 'new_figure' }],
+  ['Page', 'paper', 'Paper of a size, to show drawings on', { do: 'new_sheet', kind: 'paper' }],
+];
+const sketch = (sh) => sh.kind === 'trace';
+
+export class SheetList {
+  /** `lists` is the window; `send(cmd)` runs a pad command and says whether the pad took it. */
+  constructor(lists, send, screen) {
+    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, state: null, shown: '' });
+    this.settings = new SheetSettings(send, () => this.close());
+    this.more = new Popup('new-drawing', 'New drawing');
+    this.share(screen);
+  }
+
+  /** What another window shows, under the drawing (screen.js): its key, and its row while it runs. */
+  share(screen) {
+    const row = h('div', { class: 'screen-layer' });
+    this.keys = screen.sources.map((source) => [h('button', { type: 'button', class: 'screen-share' }), source]);
+    const name = h('span', {});
+    const visibility = h('button', { type: 'button' });
+    const stop = h('button', { type: 'button', id: 'screen-stop', hidden: '' }, 'Stop sharing');
+    const status = h('small', { class: 'screen-status', role: 'status' });
+    row.append(name, visibility);
+    document.body.append(stop);
+    this.shared = [row, status];
+    screen.mount({ keys: this.keys, status, row, name, visibility, stop });
+  }
+
+  render(s) {
+    this.state = s;
+    this.settings.render(s);
+    this.more.fill();
+  }
+
+  fill(anew = false) {
+    const s = this.state;
+    const sketches = this.lists.now === 'sketches';
+    const now = JSON.stringify([s.sheets, s.sheet, sketches]);
+    if (now === this.shown && !anew) return;
+    // A name being typed keeps the rows as they are until it is done.
+    if (!anew && this.el.contains(document.activeElement) && document.activeElement.matches('input[type=text]')) return;
+    this.shown = now;
+    const of = (is) => s.sheets.filter(is);
+    const list = (name, held) => {
+      const el = h('div', { class: 'list', role: 'list', 'aria-label': name });
+      el.append(...held.map((_, i) => this.row(held, i, sketches)).reverse());
+      return el;
+    };
+    const head = (text) => h('div', { class: 'section', 'aria-hidden': 'true' }, text);
+    const { rows, last, sub } = this.frame;
+    const { scrollTop } = rows;
+    if (sketches) {
+      const held = of(sketch);
+      sub.textContent = held.length ? `${held.length}` : '';
+      rows.replaceChildren(list('Sketches', held), ...(held.length ? [] : [h('p', { class: 'note' }, 'No sketch yet.')]), ...this.shared);
+    } else {
+      const [drawings, blocks, pages] = [of((sh) => !sketch(sh) && !sh.page && !sh.block), of((sh) => sh.block), of((sh) => sh.page && !sketch(sh))];
+      sub.textContent = `${drawings.length + pages.length}`;
+      const parts = [['Drawings', drawings], ['Blocks', blocks], ['Pages', pages]].filter(([, held]) => held.length);
+      rows.replaceChildren(...parts.flatMap(([name, held]) => [...(parts.length > 1 ? [head(name)] : []), list(name, held)]));
+    }
+    rows.scrollTop = scrollTop;
+    last.replaceChildren(...this.foot(sketches));
+  }
+
+  /** The line of the window: folded the sheet that is drawn on, open what can be made. */
+  foot(sketches) {
+    const on = this.state.sheets.find((sh) => sh.id === this.state.sheet);
+    const folded = h('div', { class: 'in-hand' });
+    folded.append(this.sign(on), h('b', {}, esc(titled(on))));
+    const does = h('div', { class: 'does' });
+    if (sketches) {
+      does.append(
+        h('button', { title: 'Tracing paper over what you see', onclick: () => this.send({ do: 'new_sheet', kind: 'trace' }) }, 'New sketch'),
+        ...this.keys.map(([button]) => button),
+      );
+    } else {
+      const add = h('button', { title: 'A plan, a section, an elevation or a page', 'aria-haspopup': 'dialog' }, 'New drawing');
+      add.addEventListener('click', () => this.more.show(add, () => 'New drawing', () => this.kinds(), [this.el]));
+      does.append(add);
+    }
+    return [folded, does];
+  }
+
+  kinds() {
+    return NEW.map(([text, sign, title, cmd]) => actions([{ text, icon: sign, title, run: () => this.make(cmd) }]));
+  }
+
+  /** A new drawing is begun in 2D, whatever the mode. */
+  make(cmd) {
+    this.more.close();
+    if (this.state.prefs.mode !== 'design') this.send({ do: 'mode', mode: 'design' });
+    this.send(cmd);
+  }
+
+  sign(sh) {
+    return h('span', { class: 'sort' }, icon(sketch(sh) ? 'trace' : sh.figure ? 'figure' : 'paper', 18));
+  }
+
+  /** The row of one of the sheets a list holds. */
+  row(held, i, sketches) {
+    const s = this.state;
+    const sh = held[i];
+    const { id } = sh;
+    const on = id === s.sheet;
+    const row = h('div', { class: `sheet${on ? ' on' : ''}${sh.hidden ? ' hidden' : ''}`, role: 'listitem', 'data-sheet': id });
+    const name = h('button', {
+      class: 'name', title: on ? 'Drawing here · press to rename' : 'Draw on it', 'aria-current': on ? 'true' : null,
+      onclick: () => (on && s.prefs.mode !== '3d' ? this.rename(sh, name) : this.lists.draw(id)),
+    }, `<span>${esc(titled(sh))}</span>`);
+    row.append(this.sign(sh), name);
+    if (sh.outlines) {
+      // Open from a solid: it is no drawing to set up, and leaves the list with the next one that is opened.
+      Object.assign(name, { title: 'What solids are made from', onclick: null });
+      return row;
+    }
+    const ib = (sign, title, attrs, cmd) => h('button', { class: 'ib', title, 'aria-label': `${title} ${sh.name}`, onclick: () => this.send(cmd), ...attrs }, icon(sign, 18));
+    const state = (more) => ({ do: 'sheet_state', sheet: id, ...more });
+    const edit = h('button', { class: 'edit', title: 'Its paper, its scale and more', 'aria-haspopup': 'dialog' }, 'Edit');
+    edit.addEventListener('click', () => this.settings.open(edit, id, [this.el]));
+    if (sketches) {
+      row.append(h('input', {
+        class: 'fade', type: 'range', min: '0', max: '1', step: '0.05', value: String(sh.opacity),
+        title: `Opacity ${Math.round(sh.opacity * 100)}%`, 'aria-label': `Opacity of ${sh.name}`,
+        onchange: (e) => this.send(state({ opacity: Number(e.target.value) })),
+      }));
+    }
+    row.append(
+      ib('eye', sh.hidden ? 'Show' : 'Hide', { class: sh.hidden ? 'ib off' : 'ib' }, state({ hidden: !sh.hidden })),
+      ib('lock', sh.locked ? 'Unlock' : 'Lock', { 'aria-pressed': String(sh.locked) }, state({ locked: !sh.locked })),
+    );
+    if (sketches) {
+      const step = (to) => ({ do: 'move_sheet', sheet: id, by: s.sheets.indexOf(held[to] ?? sh) - s.sheets.indexOf(sh) });
+      row.append(
+        ib('up', 'Up the stack', { disabled: i === held.length - 1 ? '' : null }, step(i + 1)),
+        ib('down', 'Down the stack', { disabled: i === 0 ? '' : null }, step(i - 1)),
+      );
+    }
+    row.append(edit);
+    return row;
+  }
+
+  rename(sh, button) {
+    rename(button, sh.name, 'Name', (name) => this.send({ do: 'rename_sheet', sheet: sh.id, name }), () => this.fill(true));
+  }
+
+  close() {
+    const open = this.more.close();
+    return this.settings.close() || open;
+  }
+}

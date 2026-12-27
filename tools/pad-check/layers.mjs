@@ -6,7 +6,10 @@ import { check } from './common.mjs';
 import { on, ready, served, until, wait } from './page.mjs';
 
 const { url, browser, close } = await served();
-const open = () => document.querySelector('#layers.on') || document.querySelector('#layers-key').click();
+const open = () => {
+  document.querySelector('#layers.on') || document.querySelector('#layers-key').click();
+  document.querySelector('#layers [data-list=layers]').click();
+};
 /** Presses the key that says this, in the window or where `within` says, once the page shows what was done before. */
 const press = async (text, within = '#layers') => {
   for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
@@ -30,7 +33,7 @@ const type = async (at, text) => {
   input.blur();
 };
 /** The rows as they read: `▾Facade 1 of 2`, `*Glass 3`, the one in hand with a star. */
-const shown = () => [...document.querySelectorAll('#layers .layer')].map((r) => {
+const shown = () => [...document.querySelectorAll('#layers .layer:not(.smart)')].map((r) => {
   const name = r.querySelector('.name');
   return `${r.classList.contains('on') ? '*' : ''}${name.textContent} ${r.querySelector('output').textContent}`;
 });

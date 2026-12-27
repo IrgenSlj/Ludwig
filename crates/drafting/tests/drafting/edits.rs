@@ -106,9 +106,9 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
         let page = |file: &str, words: &str| file.contains(words);
         let made = match hand {
             Run(id) => hosted(&catalogue).any(|c| c.id == *id),
-            Drawings(words) => page(page!("drawings.js"), words),
+            Drawings(words) => page(page!("sheetlist.js"), words),
             Sheet(words) => page(page!("sheet.js"), words),
-            Layers(words) => page(page!("layerwindow.js"), words) || page(page!("layersettings.js"), words),
+            Layers(words) => page(page!("layerlist.js"), words) || page(page!("layersettings.js"), words),
             Family(words) => page(page!("family.js"), words),
             Views(words) => page(page!("viewkey.js"), words),
             Not(plan) => !plan.is_empty(),
