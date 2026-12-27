@@ -119,3 +119,62 @@ fn a_fit_fills_the_part_of_the_window_that_is_worked_in() {
     assert!(low.x > 400.0 && high.x < 800.0 && high.y > 0.0 && low.y < 600.0, "{low:?} {high:?}");
     assert!((high.x - low.x - 320.0).abs() < 1.0, "four fifths of its width: {low:?} {high:?}");
 }
+
+/// Two views of one drawing are one place to draw: a line begun in the one has its second point in the other.
+#[test]
+fn a_line_begun_goes_on_in_another_view_of_its_drawing() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"pick","tool":"select"}"#);
+    r.cmd(r#"{"do":"pick","tool":"line"}"#);
+    let had = r.sheet().items.len();
+    let mut near = pane(&r, "sill");
+    r.tap(p(2000.0, 2000.0));
+    assert!(r.pad.chrome().begun);
+    r.pad.work_in(&mut near);
+    assert!(r.pad.chrome().begun, "nothing was let go");
+    r.tap(p(3000.0, 2500.0));
+    assert_eq!(r.sheet().items.len(), had + 1);
+}
+
+/// From 3D to the drawing beside it (V271): a command that has its solid and waits for a place goes on there. With nothing under way
+/// the drawing has the tool back that it was left with.
+#[test]
+fn a_command_begun_in_3d_goes_on_in_the_drawing_beside_it() {
+    let mut r = rig();
+    r.cmd(r#"{"do":"select","sheet":"frame"}"#);
+    r.cmd(r#"{"do":"row","id":"extrude","sheet":"frame","args":{"outline":"outline","depth":10,"holes":[],"name":"Leaf"}}"#);
+    let leaf = r.pad.book().parts.last().unwrap().meta.id.clone();
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    let mut beside = pane(&r, "frame");
+    let there_and_back = |r: &mut Rig, beside: &mut Pane, tool: &str| {
+        r.pad.work_in(beside);
+        r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+        r.cmd(&format!(r#"{{"do":"pick","tool":"{tool}"}}"#));
+        r.cmd(&format!(r#"{{"do":"part","part":"{}"}}"#, leaf));
+        r.cmd(r#"{"do":"finish"}"#);
+        r.pad.work_in(beside);
+        r.cmd(r#"{"do":"mode","mode":"design"}"#);
+        r.pad.chrome()
+    };
+    // The solid goes where its outline goes.
+    let outline = |r: &Rig| r.sheet().live().find(|i| i.meta.id == "outline").unwrap().body.clone();
+    let (at, stood) = (r.pad.view(), outline(&r));
+    let now = there_and_back(&mut r, &mut beside, "move");
+    assert_eq!((now.tool, now.aims), ("move", true), "{:?}", now.talk);
+    assert_eq!(r.pad.view(), at, "and the drawing is seen from where it was");
+    r.tap(p(0.0, 0.0));
+    r.tap(p(0.0, 725.0)); // the middle of its left edge
+    let by_hand = outline(&r);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(outline(&r), stood);
+    r.cmd(r#"{"do":"row","id":"move","sheet":"frame","args":{"parts":["Leaf"],"base":[0,0],"target":[0,725]}}"#);
+    assert_eq!(outline(&r), by_hand, "as a call moves it");
+    r.cmd(r#"{"do":"cancel"}"#);
+    r.cmd(r#"{"do":"pick","tool":"polyline"}"#);
+    let now = there_and_back(&mut r, &mut beside, "select");
+    assert_eq!(now.tool, "polyline");
+}

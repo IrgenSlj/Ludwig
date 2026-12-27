@@ -27,7 +27,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Status:** decided by the owner, 2026-12-23. The whole window (W1) and the views to choose from (W2a, W2b) are built; how it splits is decided and built too (V133,
   2026-12-23), PLAN's W3a to W3d. It reverses "half the window each" (L5, fifth part).
-- **Decision.** The switch of 2D and 3D changes the whole window; the project stays the same. 2D is worked from its set views:
+- **Decision.** The switch of 2D and 3D changes the whole window (since V271 only where no view of the other is in sight: `views.md`); the project stays the same. 2D is worked from its set views:
   plans, sections, elevations. 3D has the space to itself and views of its own: from eye level, from above, a bird's eye.
   Each mode shows its own keys.
 - **Splitting** is asked for, never the start: either mode can divide its window, and the person says what each part shows.

@@ -82,6 +82,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A section is a figure the engine fills (S1b, 2026-12-22)
 - A view on its way is worked out in the engine (CAM1, 2026-12-27)
 - A picture of a view is painted aside, by the painter of the window (CAM5 a, 2026-12-27)
+- The mode follows the view that is touched (V271, ON6, 2026-12-27)
 
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 

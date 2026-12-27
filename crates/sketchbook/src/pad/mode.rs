@@ -261,7 +261,8 @@ impl Pad {
 
     /// Takes a mode the program offers, if it is ready. It opens with the tool it was left with; at first the group that
     /// draws gives its last used one, or in a mode of one's own that has none of it the first key that does. A mode without a
-    /// drawing leaves the tool and what it holds as they are, for the way back.
+    /// drawing leaves the tool and what it holds as they are, for the way back; and from there a command that waits for its things or
+    /// a place goes on, where the drawing has it too.
     pub(super) fn set_mode(&mut self, id: &str) -> Result<(), PadError> {
         let own = id.strip_prefix(OWN).and_then(|name| self.own_modes.iter().position(|o| o.name == name));
         let mode = own
@@ -275,7 +276,8 @@ impl Pad {
             return Ok(());
         }
         self.layer_ends();
-        if self.profile().on_drawing() {
+        let deep = !self.profile().on_drawing();
+        if !deep {
             self.left[self.mode as usize] = Some(self.entry);
         }
         (self.mode, self.own_at) = (mode, own);
@@ -287,6 +289,9 @@ impl Pad {
             self.leaves_the_sketch();
         }
         if !self.profile().on_drawing() {
+            return Ok(());
+        }
+        if deep && (self.gathering || self.aims()) && self.group_of(self.entry).is_some() {
             return Ok(());
         }
         let left = self.left[mode as usize].filter(|e| self.group_of(e).is_some());

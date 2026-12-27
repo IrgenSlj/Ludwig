@@ -205,3 +205,18 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a picture of the window as it is (keys and picks lie in it, and it is as small as the window), and a second painter on the
   server (another picture than the person's).
 - **Would reverse:** pictures for a book that no window shows.
+
+## The mode follows the view that is touched (V271, ON6, 2026-12-27)
+
+- **Status:** decided by the owner; built 2026-12-27.
+- **Decision.** A mode is a set of keys, not a view. In a window of several views the mode is that of the one in hand: 3D, a sketch or a
+  drawing. Pressed on the switch, a mode goes to a view of its kind that is in sight, and the window stays. Only with none in sight
+  does the window become that mode's alone, as before.
+- **What was in hand stays as it lies.** A drawing left for 3D goes on a canvas of its own with the very view it had, and back the same
+  way (`pane_show`, then `pane_work`, which changes the two).
+- **What is begun goes on.** The pad says when the command in hand has something begun (`begun`: a first point, or what was selected),
+  or waits for a place (`aims`) or a solid (`picks`): a touch of 3D then turns the view, gives the place or picks, and the mode stays.
+  The other way, a command begun in 3D goes on in the drawing that is touched, and a line in another view of the same drawing.
+- **Rejected:** changing the mode at every touch (a line lost its first point when the model was turned to look at it), and a wheel that
+  takes a view in hand (one zooms beside what one draws).
+- **Would reverse:** keys of two views in sight at once.

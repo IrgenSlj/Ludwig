@@ -135,7 +135,10 @@ export class Windows {
     const { worked, solid } = this;
     if (solid === Boolean(worked)) {
       if (!solid && s.modes.some((m) => m.on && m.id === 'sketch') && this.sketch()) return;
-      // The switch of 2D and 3D was pressed: the window is that mode's alone, and the set-up stays for the view key.
+      // The switch was pressed. Where a view of that mode is in sight it is the one in hand now, and the others stay.
+      const there = this.parts.length > 1 && this.parts.filter(solid ? inSpace : flat);
+      if (there?.length) return solid ? this.space() : this.work(this.now.parts.indexOf(there.includes(this.drawn) ? this.drawn : there[0]));
+      // Else the window is that mode's alone, and the set-up stays for the view key.
       return this.whole(solid ? this.now.parts.find(inSpace) ?? this.deep ?? { place: PERSPECTIVE } : Object.assign(this.drawn ?? {}, { sheet: s.sheet }));
     }
     if (worked && worked.sheet !== s.sheet) {
@@ -360,10 +363,11 @@ export class Windows {
   take() {
     const { setup, move } = this.wanted;
     const { parts } = setup;
-    const at = [parts.indexOf(this.worked), parts.findIndex((p) => p.sheet === this.s.sheet), parts.findIndex(flat)].find((i) => i >= 0);
+    const deep = !this.worked && this.now.parts.some(flat) && parts.some(inSpace); // the person has 3D in hand beside a drawing
+    const at = deep ? -1 : [parts.indexOf(this.worked), parts.findIndex((p) => p.sheet === this.s.sheet), parts.findIndex(flat)].find((i) => i >= 0);
     setup.worked = at ?? -1;
     const worked = parts[at];
-    const mode = this.solid === Boolean(worked) ? (worked ? this.back() : '3d') : null;
+    const mode = this.solid === Boolean(worked) ? (worked ? this.back(worked) : '3d') : null;
     const { text, bits } = this.pad.answer(JSON.stringify({ ask: 'look', mode, sheet: worked?.sheet ?? null }));
     const said = JSON.parse(text);
     if (!said.waiting) this.wanted = null;
@@ -447,18 +451,48 @@ export class Windows {
     this.live.start(DISPLAY);
   }
 
+  /** 3D is in hand beside the drawing worked on, with its keys (V271). The drawing stays as it lies, on a canvas of its own: its view
+   * goes there, and comes back when it is touched. */
+  space() {
+    const was = this.worked;
+    const at = this.paneOf(was);
+    this.panes[at].part = this.panes[at].was = was;
+    this.pad.paneShow(at, was.sheet, was.box[2], was.box[3]);
+    const bits = this.pad.paneWork(at);
+    this.now.worked = -1;
+    this.set(this.now);
+    this.fx(bits); // after the mode: `render` would take the part in hand for a press of the switch
+    this.frame(); // in the same picture as the pad's own canvas goes
+  }
+
+  /** A view is touched, and the mode is that of what it shows: 3D, a sketch or a drawing. Not in 3D while a command has something begun,
+   * which would be lost, or waits for a place or a solid, which that touch may give. */
+  touched(part) {
+    const { begun, aims, picks, current } = this.pad.chrome(); // as it is now: a press may come before the page has drawn it
+    if (flat(part)) {
+      this.work(this.now.parts.indexOf(part));
+      if (this.sketched(part) !== this.s.modes.some((m) => m.on && m.id === 'sketch')) this.send({ do: 'mode', mode: this.back(part) });
+    } else if (this.worked && !begun && !aims && !(picks && current !== 'select')) this.space();
+  }
+
+  sketched(part) {
+    return this.s.sheets.find((sh) => sh.id === part.sheet)?.kind === 'trace';
+  }
+
   /** Works on the drawing in part `i`, and leaves the one before where it is. */
   work(i) {
     const part = this.now.parts[i];
     const was = this.worked;
     const at = this.panes.findIndex((p) => p.part === part);
+    let bits = 0;
     this.now.worked = i;
     if (at >= 0) {
       this.panes[at].part = was && flat(was) ? was : null;
-      this.fx(this.pad.paneWork(at));
+      bits = this.pad.paneWork(at);
       this.s = { ...this.s, sheet: part.sheet };
     }
     this.set(this.now);
+    this.fx(bits);
   }
 
   /** Shows a sheet to draw on: in the part that is drawn in, else in one that shows a drawing, else in place of 3D. */
@@ -476,8 +510,9 @@ export class Windows {
     this.send({ do: 'outline', part });
   }
 
-  /** The mode a drawing comes back in from 3D: the last 2D one, while it is there. */
-  back() {
+  /** The mode a part comes back in from 3D: a sketch in its own, a drawing in the last 2D one, while it is there. */
+  back(part = this.worked) {
+    if (this.sketched(part)) return 'sketch';
     return this.s.own_modes?.some((m) => m.id === this.flat) ? this.flat : 'design';
   }
 
@@ -543,14 +578,18 @@ export class Windows {
     this.fx(1); // each canvas is painted at the next frame
   }
 
+  /** The number of the canvas for a drawing that is not worked on: the one it has or had, else one that is free. */
+  paneOf(part) {
+    const is = [(p) => p.part === part, (p) => !p.part && p.was === part, (p) => !p.part];
+    const at = is.map((one) => this.panes.findIndex(one)).find((i) => i >= 0);
+    return at ?? this.panes.push(this.pane(this.panes.length)) - 1;
+  }
+
   /** The other drawings, each on a canvas of its own. */
   layPanes(parts) {
     for (const pane of this.panes) if (!parts.includes(pane.part)) (pane.part = null), (pane.canvas.hidden = true);
     for (const part of parts) {
-      let at = this.panes.findIndex((p) => p.part === part);
-      if (at < 0) at = this.panes.findIndex((p) => !p.part && p.was === part);
-      if (at < 0) at = this.panes.findIndex((p) => !p.part);
-      if (at < 0) at = this.panes.push(this.pane(this.panes.length)) - 1;
+      const at = this.paneOf(part);
       const pane = this.panes[at];
       pane.part = pane.was = part;
       pane.canvas.hidden = false;
@@ -568,7 +607,7 @@ export class Windows {
     const painter = new Painter(canvas);
     painter.pictures = this.painter.pictures;
     const pane = { canvas, painter, part: null };
-    canvas.addEventListener('pointerdown', (e) => (e.preventDefault(), this.work(this.now.parts.indexOf(pane.part))));
+    canvas.addEventListener('pointerdown', (e) => (e.preventDefault(), this.touched(pane.part)));
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -599,6 +638,7 @@ export class Windows {
         this.eyes[i] = h('div', { class: 'eye' });
         this.el.append(this.eyes[i]);
         listen(this.solids, this.eyes[i]);
+        this.eyes[i].addEventListener('pointerdown', () => this.touched(this.parts.find((p) => p.el === this.eyes[i])));
         this.cursor.watch(this.eyes[i], (at) => this.solids.takes(this.eyes[i], at));
       }
       part.el = this.eyes[i];

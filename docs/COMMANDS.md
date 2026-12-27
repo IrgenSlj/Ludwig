@@ -105,7 +105,7 @@ Every mode begins with Select, Move and Change, then has its own groups, and Mor
 |---|---|
 | Sketch | Draw: pencil, free line and the media · Shapes: line, polyline, rectangle, polygon, circle, arc, ellipse, smooth curve · Instruments: scale rule, set squares, drafting head, protractor, shape template, compass, glasses · Notes: text, sticky note, paper tape, hatch by hand, plain dimension · Craft: what cuts, prints, types and glows |
 | 2D (`design`) | Draw: line, polyline, rectangle, polygon, circle, arc, ellipse, spiral, smooth curve, construction line · Annotate: dimension, level mark, leader, text, section hatch, boundary · Area · Solids · Issue |
-| 3D | Solids. The solids have the whole window, so a row that works on the drawing alone has no key here and its shortcut does not run. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right |
+| 3D | Solids. A view of 3D is in hand, alone or beside drawings, so a row that works on the drawing alone has no key here and its shortcut does not run. The places to look from, the looks and the kept views (`view`, whose `dress` says a look and whether the drawn figures are seen) stand at the top right |
 
 Each mode remembers the tool it was left with, and opens with it; the first time it takes the one used last of the group that
 draws (`Profile.draws`), in Sketch the pencil. The corners are the same in every mode: left, from the edge up, zoom, layers,

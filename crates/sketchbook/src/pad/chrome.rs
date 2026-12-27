@@ -254,6 +254,8 @@ pub struct Chrome {
     pub zooming: bool,
     /// Whether a click in a 3D view is a place for the command in hand; else it picks a solid.
     pub aims: bool,
+    /// The command in hand has something begun, as a line its first point or Move what was selected: a touch of 3D leaves it in hand.
+    pub begun: bool,
     /// Whether a click on the drawing selects, for the hand or for the command that waits: the page's pointer is an arrow.
     pub picks: bool,
     /// The solids picked in 3D, or those the command in hand works on: one that is done lets them go.
@@ -447,6 +449,7 @@ impl ToJson for Chrome {
             .field("presenting", &self.presenting)
             .field_if(LUDWIG && self.zooming, "zooming", &true)
             .field_if(LUDWIG && self.aims, "aims", &true)
+            .field_if(LUDWIG && self.begun, "begun", &true)
             .field_if(LUDWIG && self.picks, "picks", &true)
             .field_if(LUDWIG && !self.solids.is_empty(), "solids", &self.solids)
             .field_if(LUDWIG && self.windows, "windows", &true)
@@ -676,6 +679,9 @@ impl Pad {
             presenting: self.presenting,
             zooming: self.zoom_waiting(),
             aims: LUDWIG && self.aims(),
+            begun: LUDWIG
+                && self.life.current() != ludwig_ops::REST
+                && (self.tool.busy() || !self.tool.selection().is_empty()),
             picks: self.picks(),
             solids: self.lit_now(),
             windows: self.windows(),
@@ -690,7 +696,7 @@ impl Pad {
             keys,
             can_undo: self.history.can_undo()
                 || self.tool.backs()
-                || crate::tool::catalogue::LUDWIG && self.tool.busy() && self.tool.selection().is_empty(),
+                || LUDWIG && self.tool.busy() && self.tool.selection().is_empty(),
             can_redo: self.history.can_redo(),
             sheet: self.sheet.0.clone(),
             sheets,

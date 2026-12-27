@@ -153,6 +153,8 @@ try {
   await until(tab, held, (s) => !s, 'windows: Escape lets a 3D view go');
   check((await on(tab, () => window.pad.pad.chrome().zoom)) === flat, 'windows: the drawings stay as they were');
 
+  await on(tab, () => window.pad.windows.work(0)); // 3D was touched, and in hand (follows.mjs)
+
   // The lines between the parts: a drag sizes them, a double tap puts them back.
   await tab.drag([640, 200], [720, 200]);
   await until(tab, parts, (p) => p.startsWith('Frame* 80,0,640,400 | Frame 720,0,480,400'), 'windows: a drag of the upright line sizes the parts');
@@ -187,7 +189,13 @@ try {
   await until(tab, () => window.pad.pad.chrome().modes.find((m) => m.on).id, (m) => m === 'design', 'windows: in 2D');
   // The switch may rest by now, so its command is sent.
   await on(tab, send, { do: 'mode', mode: '3d' });
-  await until(tab, parts, (p) => /^Perspective, turned 0,0,1200,800$/.test(p), 'windows: the switch gives 3D the whole window');
+  await until(tab, parts, (p) => p === all.replace('*', ''), 'windows: the switch takes the 3D in sight in hand, and the views stay (V271)');
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await until(tab, parts, (p) => p === all, 'windows: and the drawing');
+  await twice(...(await on(tab, middle, '.view-key', 'Frame')));
+  await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: two taps give the drawing the whole window');
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, parts, (p) => p === 'Top 0,0,1200,800', 'windows: from one view the switch gives 3D the whole window, as it was last in hand');
   await on(tab, send, { do: 'mode', mode: 'design' });
   await until(tab, parts, (p) => p === 'Frame* 0,0,1200,800', 'windows: and the drawing');
   await twice(...(await on(tab, middle, '.view-key')));

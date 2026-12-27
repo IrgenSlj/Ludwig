@@ -102,15 +102,23 @@ impl Pane {
 impl Pad {
     /// Works on what the pane shows, from where it shows it; the pane shows what was worked on. The page then says how
     /// large each is now. It is the person's hand, but where the window went along with a program to the sheet the pane shows.
+    /// In another view of the same drawing what is begun goes on.
     pub fn work_in(&mut self, pane: &mut Pane) -> Effects {
         if self.live_sheet(&pane.sheet.0).is_ok() {
-            self.put_down();
+            let same = pane.sheet == self.sheet && self.along.before.is_none();
+            if same {
+                self.release()
+            } else {
+                self.put_down()
+            }
             let before = self.along.before.take().filter(|_| pane.sheet == self.sheet);
             if pane.sheet != self.sheet {
                 self.hand_on();
             }
             let was = before.unwrap_or_else(|| (self.sheet.clone(), self.view));
-            self.turn_to(pane.sheet.clone());
+            if !same {
+                self.turn_to(pane.sheet.clone());
+            }
             self.view = Viewport { at: self.view.at, ..pane.view };
             self.changed.view = true;
             (pane.sheet, pane.view) = (was.0, Viewport { at: pane.view.at, ..was.1 });
