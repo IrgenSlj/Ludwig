@@ -8,6 +8,7 @@
 //! - [`turn()`]: a flat region with holes turned about a line, all the way or a part of it.
 //! - [`wind()`]: the same while it rises, as many times round as its turns clear each other.
 //! - [`along()`]: a flat region with holes carried along a flat path of lines and arcs, its corners mitred.
+//! - [`climb()`]: the same along a path that goes up and down.
 //! - [`Body::with_faces_moved`]: every face out or in by its own distance, and [`Body::layer`]: what lies between two such.
 //! - [`Body::section`]: the closed loops a plane cuts from a body, each piece with its face.
 //! - [`Body::with_edges_eased`]: edges rounded with a constant radius, or cut off.
@@ -49,7 +50,7 @@ mod turned;
 mod wind;
 
 pub use adapter::SolidKernel;
-pub use along::{Uncarried, along};
+pub use along::{Uncarried, along, climb};
 pub use body::{Body, Counts, Joint};
 pub use boolean::{Join, Joined, Operand, Refusal, join};
 pub use draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Meridian, Rising, Step, Surface, Turned, Vertex};

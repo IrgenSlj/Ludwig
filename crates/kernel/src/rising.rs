@@ -57,7 +57,8 @@ impl Rising {
         self.wound(self.of.meridian.at(s), angle)
     }
 
-    fn wound(&self, q: Point2, angle: f64) -> Point3 {
+    /// The point at an angle that a place in the half plane is carried to.
+    pub(crate) fn wound(&self, q: Point2, angle: f64) -> Point3 {
         lifted(&self.of.axis, Point2::new(q.x, q.y + self.climb * angle), angle)
     }
 

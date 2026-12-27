@@ -5,6 +5,7 @@ mod along;
 mod between;
 mod booleans;
 mod chained;
+mod climbs;
 mod damage;
 mod eased;
 mod exchange;

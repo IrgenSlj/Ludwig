@@ -14,7 +14,7 @@ use std::f64::consts::{PI, TAU};
 /// How far a cut may lie from the true one, mm.
 const NEAR: f64 = 0.002;
 
-fn plane(at: (f64, f64, f64), n: (f64, f64, f64)) -> Plane {
+pub fn plane(at: (f64, f64, f64), n: (f64, f64, f64)) -> Plane {
     Plane::new(Point3::new(at.0, at.1, at.2), Dir3::new(Vec3::new(n.0, n.1, n.2)).unwrap())
 }
 
@@ -33,15 +33,21 @@ fn along(l: &CutLoop, i: usize, n: usize) -> Vec<Point3> {
     (0..n).map(|k| at(k as f64 / n as f64)).collect()
 }
 
-/// How far a point lies off a surface; off one that rises, by its height or its way out, whichever is less.
+/// How far a point near a surface lies off it. What is measured in the half plane is more than that where the surface rises:
+/// straight up from a steep ramp it is farther than square to it.
 fn off(s: &Surface, p: Point3) -> f64 {
     let of = |frame: &Frame, m: &Meridian, climb: f64| {
         let l = frame.to_local(p);
         let q = Point2::new(l.x.hypot(l.y), l.z - climb * l.y.atan2(l.x));
-        match m {
-            Meridian::Line(m) => m.signed_distance(q),
-            Meridian::Arc { circle, .. } => q.distance(circle.center) - circle.radius,
-        }
+        // How far off in the half plane, and how much of that is upward there.
+        let (far, up) = match m {
+            Meridian::Line(m) => (m.signed_distance(q), m.dir.x()),
+            Meridian::Arc { circle, .. } => {
+                let out = q - circle.center;
+                (out.length() - circle.radius, out.y / out.length())
+            }
+        };
+        far / (climb * up / q.x).hypot(1.0)
     };
     match s {
         Surface::Plane(f) => f.signed_distance(p),
@@ -52,7 +58,7 @@ fn off(s: &Surface, p: Point3) -> f64 {
 }
 
 /// A section whose every piece lies in the plane and on its face.
-fn cut(b: &Body, p: &Plane) -> Section {
+pub fn cut(b: &Body, p: &Plane) -> Section {
     let s = b.section(p).unwrap_or_else(|e| panic!("{e}"));
     for l in &s.loops {
         for i in 0..l.points.len() {
@@ -164,8 +170,8 @@ fn a_spring_is_cut_in_ovals_wherever_the_plane_stands() {
 
 /// Which way a plane looks, where it stands and on which side of its edges it is asked: as picked by chance.
 #[derive(Debug, Clone)]
-struct Any {
-    n: (f64, f64, f64),
+pub struct Any {
+    pub n: (f64, f64, f64),
     kind: u8,
     share: f64,
     corner: prop::sample::Index,
@@ -173,7 +179,7 @@ struct Any {
     spots: Vec<(f64, f64)>,
 }
 
-fn chosen() -> impl Strategy<Value = Any> {
+pub fn chosen() -> impl Strategy<Value = Any> {
     let n = (-1.0..1.0_f64, -1.0..1.0_f64, -1.0..1.0_f64).prop_filter("a way", |n| n.0.hypot(n.1) > 0.1);
     let spots = proptest::collection::vec((0.0..1.0_f64, 0.0..1.0_f64), 24);
     (n, 0u8..5, 0.02..0.98_f64, any::<prop::sample::Index>(), any::<bool>(), spots)
@@ -182,7 +188,7 @@ fn chosen() -> impl Strategy<Value = Any> {
 
 /// The points of the plane inside the cut are those inside the body, and from its other side it is cut in as much. `up`
 /// is the body's axis, through the origin.
-fn agrees(still: &Body, up: Dir3, any: Any) -> Result<(), TestCaseError> {
+pub fn agrees(still: &Body, up: Dir3, any: Any) -> Result<(), TestCaseError> {
     let place = Transform::rotation(Point3::ORIGIN, Dir3::new(Vec3::new(1.0, 2.0, 3.0)).unwrap(), 77.0)
         .then(&Transform::translation(Vec3::new(8.5e4, -8.5e4, 100.0)));
     let place = if any.far { place } else { Transform::IDENTITY };

@@ -408,11 +408,17 @@ and all else out of what is there.
   flat end, parts may stand.
 - **Spiral in 2D** (built 2026-12-26, `crates/plane/src/spiral.rs`). Arcs that run on into each other, each with a centre of its own, so no
   new curve comes into the plane. The true curve lies within a distance that is told, and more arcs a turn make it smaller.
-- **Along a path that rises.** Lines go up as slanted pieces, arcs as turns with a rise. The profile stands upright, as a ramp's does;
-  a round one on a slope would need a cylinder that is not round, and waits.
+- **Along a path that rises** (built 2026-12-27, `climb` in `crates/kernel/src/along.rs`). Each point of the path has a height, and it climbs evenly
+  from one to the next. The profile stands upright, as a ramp's does: lines go up as slanted flat pieces, arcs as turns with a rise. All
+  heights 0 are the flat path, to the bit; one arc is the turn with the same rise. A round profile on a line that climbs would need a
+  cylinder that is not round, and is refused by name.
   Arcs that run on into each other fit, whatever their centres: both pieces end in one upright plane, at one height. A corner does not:
   beside the path the outer way round is longer, so at `d` from it the two pieces miss each other by `2 d m tan(a/2)`, with `m` the climb
   a mm and `a` the corner's angle. It is refused, unless both pieces lie level there.
+  An arc that climbs past half round is two pieces; the first is numbered after the last of the path, so no other face changes its name.
+  Where a line meets a bend at one slope the top runs on smoothly on the path itself, and beside it has a faint crease. A view asks in the
+  middle of the seam: with the path along the middle it draws no line there, with the path to one side it does.
+  12,000 random ramps hold their profile times its length, and as many were cut by any plane; 400 were seen where rays say.
 - **Between two paths.** The profile's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs
   round one centre keep to the surfaces above, and their width stays. One that widens on a turn has the same top, but its edge is a line on
   it that we lack: with B5.
