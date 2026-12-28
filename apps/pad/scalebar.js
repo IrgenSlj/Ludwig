@@ -3,11 +3,10 @@
 // The browser keeps both.
 
 import { h, esc, railEdge } from './dom.js';
-import { ours } from './own.js';
 import { PanelFrame } from './panelframe.js';
 import { note, oneOf } from './popup.js';
 
-const KEPT = ours('ludwig.scalebar/1');
+const KEPT = 'ludwig.scalebar/1';
 const LOOKS = [['blocks', 'Blocks'], ['line', 'Line'], ['none', 'None']];
 const LONG = [[0.5, 'Short'], [1, 'Medium'], [2, 'Long']];
 

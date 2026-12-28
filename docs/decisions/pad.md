@@ -20,7 +20,7 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
 
 ## In Sketch a mark never lands on a drawing (V267, V274, V278, ON5, 2026-12-27)
 
-- **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`.
+- **Status:** accepted by the owner in words, and merged after their first test (2026-12-27).
 - **Decision:**
   - One just draws. The first mark in Sketch lays a sketch over the drawing or page in hand, or takes up the topmost unlocked one that lies
     there; the next marks go on with it (`pad/sketch.rs`). Back in 2D the drawing under it is in hand.
@@ -34,7 +34,7 @@ How the Pad's tools, instruments and keys behave in the hand. The index is [DECI
 
 ## One window lists the sketches, the drawings and the layers (V268, V274, V276, ON3, 2026-12-27)
 
-- **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`.
+- **Status:** accepted by the owner in words, and merged after their first test (2026-12-27).
 - **Decision:**
   - One key and one window (`lists.js`) take the place of three keys: the list of sheets, the layers and the grid. Three large signs at its foot
     choose the list, the chosen one with an outline as a key has it.

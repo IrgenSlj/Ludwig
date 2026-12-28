@@ -12,7 +12,6 @@ import { Pictures } from './pictures.js';
 import { Beside, token } from './beside.js';
 import { Solids } from './solid.js';
 import { Windows } from './windows.js';
-import { ours } from './own.js';
 import * as shown from './shown.js';
 import { Player } from './play.js';
 import { stopped } from './stopped.js';
@@ -23,11 +22,11 @@ const FILES_WASM = new URL('./files.wasm', import.meta.url);
 /** The project that comes with the page, where the address names it: kept apart from the person's own drawing. */
 const SHOWN = token() ? null : shown.named();
 const APART = SHOWN ? `:${SHOWN.id}` : '';
-const STORE = ours(`ludwig.sketch/1:drafting${APART}`);
+const STORE = `ludwig.sketch/1:drafting${APART}`;
 /** What was used last (mode, tool, pen, paper, scale, screen size), handed to the next visit. */
-const PREFS = ours(`ludwig.prefs/1:drafting${APART}`);
-const LETTERS = ours('ludwig.letters/1');
-const PLOT_INSTRUMENTS = ours('ludwig.plot-instruments/1');
+const PREFS = `ludwig.prefs/1:drafting${APART}`;
+const LETTERS = 'ludwig.letters/1';
+const PLOT_INSTRUMENTS = 'ludwig.plot-instruments/1';
 /** What takes every key pressed in it: a field that is typed in. A slider, a tick box and a colour are pressed like a button. */
 const TYPED = 'textarea, input:not([type="range"], [type="checkbox"], [type="radio"], [type="color"])';
 /** Ms between frames of a liquid's moving light. */

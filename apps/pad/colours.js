@@ -1,8 +1,7 @@
 // The colours a pen is offered beyond the palette of the pad: sixteen of building and land, then eight hues in four even
 // tones. The last key doubles how many are shown, 16, 32 and 64, and then goes back; the browser keeps the choice.
-import { ours } from './own.js';
 
-const KEPT = ours('ludwig.colours/1');
+const KEPT = 'ludwig.colours/1';
 const NAMED = 'Brick 8f3b2e,Terracotta c46f4e,Sienna 9a5a33,Ochre c08a2e,Olive 7c7a36,Moss 5a6b3b,Pine 2f5d4a,Sage 9db08b,'
   + 'Sky 8db8dc,Steel 5f7f99,Navy 23365f,Aqua 7cc6c3,Lavender b3a4dc,Plum 6b3560,Blush eab8b4,Sand d8c3a0';
 const HUES = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'violet', 'pink'];

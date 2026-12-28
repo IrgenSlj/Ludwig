@@ -14,12 +14,11 @@ import { scrolls } from './input.js';
 import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
-import { ours } from './own.js';
 import { Beneath } from './under3d.js';
 import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 
-const STORE = ours('ludwig.window/1');
+const STORE = 'ludwig.window/1';
 /** A window narrower than this, px, shows the part worked on alone. */
 const NARROW = 700;
 /** The number of the view that only makes pictures: the window shows three others at most. */

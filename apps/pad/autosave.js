@@ -6,9 +6,8 @@
 // The database does not finish a large write for a page that is gone. What changed just before the page is left also
 // goes into a slot that is written at once (`localStorage`), if the book fits there; if not, the browser asks first.
 
-import { ours } from './own.js';
 
-const DB = ours('ludwig.books');
+const DB = 'ludwig.books';
 const TABLE = 'versions';
 
 /** The versions of the book `name`, keyed `[name, n]`. */

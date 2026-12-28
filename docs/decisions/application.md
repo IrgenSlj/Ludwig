@@ -30,8 +30,8 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Sketch, 2D and 3D are modes of one program (V267–V276, 2026-12-27)
 
-- **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`, merged or dropped after their test. It
-  takes the place of the decision below.
+- **Status:** accepted by the owner in words, and merged after their first test (2026-12-27). It takes the place of the
+  decision below.
 - **Decision:**
   - The pad is no program in front of Ludwig any more: Sketch is a mode, Art is in it, and all work on one project.
   - Three modes, Sketch, 2D and 3D. A mode is a way of working: which keys are there and which list shows first. It never

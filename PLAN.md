@@ -45,13 +45,13 @@ Groups 1 and 2 are built: the faults (X24), and showing (CAM1, CAM5 a, LOOK1). G
 | Group | Step | Done when |
 |---|---|---|
 | 3 With the owner | The looks in [BACKLOG](docs/BACKLOG.md#waiting-on-the-owner), CAM1, CAM5 a and LOOK1, the sketch pad inside Ludwig.app, and the questions on cameras | What they say has its row |
-| 3b One Ludwig, first half | After the test, if it is merged: ON10, then what is open of ON2, ON3, ON5 and ON6 | |
+| 3b One Ludwig, first half | What is open of ON2, ON3, ON5 and ON6 | |
 | 4 Cameras (book, engine, then page) | CAM2, CAM3, CAM4 a; CAM4 b to CAM6 after 4b | |
 | 4b One Ludwig, second half | ON4, ON7, ON8, ON9, in this order | |
 | 5 Shapes (kernel; no owner) | OC15g a and b, OC15h a and b, OC15i | As their rows say |
 | 6 Local models (at night; no owner) | Three models ranked on the same jobs, five runs each, then OC11g a | Each has a saved result; a is measured against it |
 
-### One Ludwig (V267 to V279), on the branch `one-ludwig` until the owner has tried it
+### One Ludwig (V267 to V279), merged on 2026-12-27
 
 The pad becomes a mode, and one window lists what the project holds. This takes the place of "Ludwig is one program; the pad is its sketch supermode". The words: a **drawing** is the model seen in 2D at a size, a scale and a look, with 2D things on top; a **sketch** holds anything in 2D and is never bound to
 the model; a **model** is one state of the building, the live one or a frozen one; a **phase** has models under it. A **view** looks, a **mode** only changes the keys,
@@ -73,7 +73,7 @@ and a **type** is never asked for: what has none stands, prints and is listed li
 
 | ON11 | A sketch is a small project of its own (V284). **Built**: its background, a layer that hides and locks with it. It shows only with its sketch in hand. Open: layers of its own in its row, files, pictures and links attached to it, and that the background is renamed and deleted with its sketch | A sketch is hidden, locked, copied and deleted with all that belongs to it, and shows it in one place |
 
-From the first test (V280 to V285), in this order. What takes minutes is mended while the owner tests and goes on the trial at once; these take longer:
+From the first test (V280 to V285), in this order. What takes minutes is mended while the owner tests and goes on the test site at once; these take longer:
 
 1. **On round an instrument**, first and before ON10, as only a hand can judge it and the owner has it in hand now. A line drawn along an edge goes on along the next one past a corner. It
    turns once the pointer has gone about 10 px along the new edge (14 px for a finger) and is nearer to it. A stroke then remembers each edge from its sample on (`crates/book/src/outline.rs`), as
@@ -82,9 +82,9 @@ From the first test (V280 to V285), in this order. What takes minutes is mended 
 3. **Own line types**, after ON10. A **+** in the line type key opens a small window with a strip of a few lengths: a tap makes a piece line, gap or dot, a drag its length, a slider how strong it
    is. Lengths go with the line's width, as `Dash::Own` has them; how strong each piece is, is new in the file. Done when one made on a phone in ten taps shows the same in a DXF.
 4. **The scale placed on a page** as a bar of its own. The key and its window are built.
-5. **The clean-up of the round**, before the merge: `exec` (`pad/command.rs`) grew past 100 lines and `read` (`pad/envelope.rs`) by 11; both go back to what they were on `main`.
+5. **The clean-up of the round**: `exec` (`pad/command.rs`) grew past 100 lines and `read` (`pad/envelope.rs`) by 11; both go back to what they were on `main`.
 
-The owner tests after ON3, ON6 and ON8. The order since 2026-12-27 (sharpened, the owner agreed): once it is merged, ON10 first, as every later step would be written round the switch and has no room; the cameras
+The owner tests after ON3, ON6 and ON8. The order since 2026-12-27 (sharpened, the owner agreed): ON10 is done; the cameras
 before ON4 and ON7 to ON9, as they hang on none of these and showing live to a client comes first; a frozen model waits for the smaller file, and a phase for the models.
 
 ### Cameras, lenses and rails (V266), between the two halves of One Ludwig

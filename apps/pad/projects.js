@@ -1,7 +1,6 @@
 // The projects a person saved in this browser (design system, `FileWindow`): each a whole file with its name, when it was saved
 // and a picture of it. The drawing being worked on is kept apart from them, after every change (autosave.js).
 
-import { ours } from './own.js';
 
 const TABLE = 'projects';
 
@@ -13,7 +12,7 @@ export class Projects {
 
   db() {
     return (this.opened ??= new Promise((ok, no) => {
-      const r = indexedDB.open(ours(this.name), 1);
+      const r = indexedDB.open(this.name, 1);
       r.onupgradeneeded = () => r.result.createObjectStore(TABLE, { keyPath: 'id' });
       r.onsuccess = () => ok(r.result);
       r.onerror = () => no(r.error);
