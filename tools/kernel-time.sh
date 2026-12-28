@@ -24,6 +24,7 @@ for level in 0 1; do
     cd "$dir"
     export CARGO_TARGET_DIR="$PWD/target"
     measure 'cold workspace build' --workspace --no-run
+    measure 'kernel test build on its own' -p ludwig-kernel --test kernel --no-run
     measure 'warm kernel tests' -p ludwig-kernel --test kernel --no-fail-fast
     # Change a source file without changing the test workload.
     printf '\n// Rebuild the kernel.\n' >> crates/kernel/src/lib.rs

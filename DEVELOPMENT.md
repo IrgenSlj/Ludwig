@@ -15,8 +15,9 @@ PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties:
 ```
 
 Use `RUNS=5 FOCUS=turned_shapes_anywhere tools/repeat.sh` or `FOCUS=slanting_bodies_add_up` for the two geometry properties.
-Without `FOCUS` the script repeats the workspace. Each failed iteration prints the full output before continuing. To replay a
-property failure, set `PROPTEST_RNG_SEED` to the printed seed on the original test command at that commit. Keep the minimized
+Without `FOCUS` the script repeats the workspace. For two or more workspace runs it builds just the kernel at level 1,
+with debug and overflow checks on. Single runs and focused properties use the usual settings. Each failed iteration prints the full output before continuing. To replay a
+property failure, set `PROPTEST_RNG_SEED` to the printed seed on the test command printed at the start of that run, including any `--config` argument. Keep the minimized
 input as a regression case. The manual repeat workflow runs the same script and fails if any iteration fails.
 
 Choose `compare_kernel` in the same workflow for one comparison on a single runner. It ignores the repeat count.

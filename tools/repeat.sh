@@ -4,7 +4,13 @@ set -euo pipefail
 runs=${RUNS:-20}
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || { echo "Use a positive run count" >&2; exit 2; }
 case "${FOCUS:-workspace}" in
-  workspace) args=(--workspace) ;;
+  workspace)
+    args=(--workspace)
+    # The extra build time pays back on repeated full runs. Keep single and focused runs as in development.
+    if [[ $runs != 1 ]]; then
+      args+=(--config profile.test.package.ludwig-kernel.opt-level=1)
+    fi
+    ;;
   slanting_bodies_add_up|turned_shapes_anywhere) args=(-p ludwig-kernel --test kernel "$FOCUS") ;;
   *) echo "Unknown test group" >&2; exit 2 ;;
 esac
@@ -13,7 +19,7 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 failed=0
 summary=${GITHUB_STEP_SUMMARY:-/dev/null}
-echo "Repeating ${FOCUS:-workspace} for $runs runs" | tee -a "$summary"
+echo "Repeating ${FOCUS:-workspace} for $runs runs with cargo test --locked --no-fail-fast ${args[*]}" | tee -a "$summary"
 for ((i=1; i<=runs; ++i)); do
   seed=$((RANDOM * 32768 + RANDOM))
   status=0
