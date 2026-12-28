@@ -1,4 +1,4 @@
-//! The laser by hand and by call (PLAN A6): a tap is the switch, a hand's line is burnt, a closed shape is engraved.
+//! The laser by hand and by call (A6): a tap is the switch, a hand's line is burnt, a closed shape is engraved.
 
 use crate::paper::drag;
 use crate::pieces::{call, p, rig};

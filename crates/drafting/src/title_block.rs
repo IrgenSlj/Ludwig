@@ -1,4 +1,4 @@
-//! The title block by call: the words of the strip at the page's bottom right (PLAN D1b). By hand they are typed in the
+//! The title block by call: the words of the strip at the page's bottom right (D1b). By hand they are typed in the
 //! sheet's settings. The strip itself is drawn from the sheet ([`ludwig_book::title`]).
 
 use crate::Command;

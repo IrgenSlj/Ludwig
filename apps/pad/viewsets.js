@@ -1,4 +1,4 @@
-// Custom, the views manager (PLAN W3d, V133): which set-ups of the window the view key offers, and the ones a person makes:
+// Custom, the views manager (W3d, V133): which set-ups of the window the view key offers, and the ones a person makes:
 // their shape, what each part shows and their name. A change shows in the window at once where that set-up is in use.
 
 import { h, esc } from './dom.js';

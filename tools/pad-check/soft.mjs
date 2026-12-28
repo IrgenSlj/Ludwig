@@ -1,4 +1,4 @@
-// The views of 3D on their way (PLAN CAM1): softly to a place, round and round by the key, once round by an agent's one call about a
+// The views of 3D on their way (CAM1): softly to a place, round and round by the key, once round by an agent's one call about a
 // point that stays, stopped by a touch or Escape, and there at once on a system set to less motion.
 
 import { check } from './common.mjs';

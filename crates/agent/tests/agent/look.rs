@@ -1,4 +1,4 @@
-//! What an agent sees when it looks at a drawing (PLAN OC11a, V207): enough to know a post from a spiral without reading
+//! What an agent sees when it looks at a drawing (OC11a, V207): enough to know a post from a spiral without reading
 //! each of them, and never a refusal because there is much to see.
 
 use crate::pad::pad;

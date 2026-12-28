@@ -1,4 +1,4 @@
-// The properties window on a drawing (PLAN G6b): its key comes over the AI window's with a choice, one press opens it, and what
+// The properties window on a drawing (G6b): its key comes over the AI window's with a choice, one press opens it, and what
 // it sets goes to all that is chosen as one step.
 
 import { writeFileSync } from 'node:fs';

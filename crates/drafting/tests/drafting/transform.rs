@@ -1,4 +1,4 @@
-//! Items carried through a motion as a batch (docs/PLANE.md 3.3, D6): a drafted path's coordinates are rewritten,
+//! Items carried through a motion as a batch (decision D6): a drafted path's coordinates are rewritten,
 //! its place folded in, to the bit for a move; a copy leaves the original; any other item moves by its place; a
 //! batch that would break or miss an item carries nothing.
 

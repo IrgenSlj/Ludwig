@@ -1,4 +1,4 @@
-//! Regions of the sheet's exact curves (docs/PLANE.md M11): the face under a point, cut from the arrangement of
+//! Regions of the sheet's exact curves: the face under a point, cut from the arrangement of
 //! every path on the sheet (`ludwig_plane::region`), and its loops as closed paths.
 //!
 //! Boundary keeps one closed path per loop of the face, its outline counter-clockwise first and then each hole

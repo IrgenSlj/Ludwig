@@ -1,4 +1,4 @@
-//! A typewriter's letters (PLAN A4): our own lettering, a cell to each character, with the feet a type bar has, struck
+//! A typewriter's letters (A4): our own lettering, a cell to each character, with the feet a type bar has, struck
 //! through a ribbon.
 //!
 //! What is uneven on a machine is kept apart as it is there. A key's type sits a little askew, the same way each time it is

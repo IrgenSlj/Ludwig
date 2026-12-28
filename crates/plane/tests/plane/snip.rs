@@ -1,4 +1,4 @@
-//! Scissors through paper (PLAN A2): the pieces have the paper's whole area, and each point of it lies in one of them.
+//! Scissors through paper (A2): the pieces have the paper's whole area, and each point of it lies in one of them.
 
 use ludwig_math::area::{polygon_area, winding};
 use ludwig_math::vec::Point2;

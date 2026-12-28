@@ -1,4 +1,4 @@
-// The live view (PLAN OC16a, V208): a part of the window that shows what runs in another tab or window, a call or a film,
+// The live view (OC16a, V208): a part of the window that shows what runs in another tab or window, a call or a film,
 // while the others are worked in. The browser asks which one, at each start: a page can't begin by itself. The picture
 // alone is taken, for the sound goes on where it runs, and nothing of it goes into the book.
 

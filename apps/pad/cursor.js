@@ -1,4 +1,4 @@
-// Ludwig's own pointer (PLAN OC19), which says what a click does: an arrow selects, and is blue over a thing that a click takes; a
+// Ludwig's own pointer (OC19), which says what a click does: an arrow selects, and is blue over a thing that a click takes; a
 // thin open cross takes a place for the command in hand, and has its sign beside it; an arrow with a sign picks what that command
 // works on; a hand holds the view. The same over the drawing and over 3D. The pad says which (`picks`, `aims`); the signs are the
 // keys' own.

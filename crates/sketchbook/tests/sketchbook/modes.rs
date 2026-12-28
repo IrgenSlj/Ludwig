@@ -182,7 +182,7 @@ fn the_drawing_waits_behind_3d_as_it_was_left() {
     assert!(!r.pad.chrome().full, "Escape still leaves full screen");
 }
 
-/// A new book opens on paper in the pad, and in Ludwig in the modelling space, its origin in the middle (PLAN M1). A
+/// A new book opens on paper in the pad, and in Ludwig in the modelling space, its origin in the middle (M1). A
 /// book begun is never turned into another, and an emptied one opens as a new one does.
 #[test]
 fn a_new_book_opens_on_paper_in_the_pad_and_in_the_modelling_space_in_ludwig() {

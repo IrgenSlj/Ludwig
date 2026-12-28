@@ -234,7 +234,7 @@ async function main() {
   });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store());
 
-  // What the first paint does not need comes after it: the region tools' module (docs/PLANE.md 11.4a), and the one that
+  // What the first paint does not need comes after it: the region tools' module, and the one that
   // writes files, so that an export works where the network has gone since.
   const later = (load) => requestAnimationFrame(() => setTimeout(() => load().catch(console.error)));
   const regions = () => later(() => analysis.load(ANALYSIS_WASM));

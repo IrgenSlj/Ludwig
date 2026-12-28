@@ -1,4 +1,4 @@
-// A label by hand in the page, in a real browser (PLAN D1): Ludwig's text key opens a field where it is tapped, and
+// A label by hand in the page, in a real browser (D1): Ludwig's text key opens a field where it is tapped, and
 // what is typed closes as strokes of the lettering; tapped again it opens with its text; one undo takes it back. Then
 // the sheet with it leaves by the file panel's keys as SVG, PDF and DXF.
 

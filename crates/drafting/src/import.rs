@@ -1,4 +1,4 @@
-//! A DXF file as a figure, by call (PLAN D2d): what the file's model holds, at true size, on a sheet of its own. What
+//! A DXF file as a figure, by call (D2d): what the file's model holds, at true size, on a sheet of its own. What
 //! the reader ([`ludwig_book::dxf::read`]) passes over, changes or moves is named in the proposal's notes. A block of the file
 //! is a block here, on a sheet of its own (R3).
 //!

@@ -1,4 +1,4 @@
-//! Dimension (docs/PLANE.md 12.3, 12.4b): Ludwig's dimensions over the sheet's exact curves.
+//! Dimension: Ludwig's dimensions over the sheet's exact curves.
 //!
 //! A call names its points and a point its line passes through, `{"a": ref, "b": ref, "line": ref}`, each a point
 //! reference as a line's are ([`crate::call`]). Without `"measures"` it is straight: `"along": deg` makes it

@@ -1,5 +1,5 @@
 //! Shell and Rim, by one pick and by call: a part is hollowed out to a wall, and the edges round either of its ends are rounded
-//! or cut off (PLAN K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
+//! or cut off (K5a, K5b). Both stay values of the part, so a later call changes them and zero takes them away.
 
 use crate::Command;
 use crate::combine::{NO_PART, live, of_outlines, outline, part, under, whole};

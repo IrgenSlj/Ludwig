@@ -1,4 +1,4 @@
-//! The agent's tools as one table over the [`Document`] port (docs/AGENT-MODEL.md "Hosts"): `rows`, `inspect`,
+//! The agent's tools as one table over the [`Document`] port (docs/AGENT.md "The port"): `rows`, `inspect`,
 //! `measure`, `propose` and `commit`, and `views` beside a window, their schemas ([`Tool`]) and one dispatcher
 //! ([`Table::call`]). Every host serves this table: MCP, a direct model loop, or the owner's agent host in process.
 //!

@@ -1,4 +1,4 @@
-//! What an agent is told of the person beside it (PLAN OC17a): what they have selected, the solid they picked in 3D and the command in
+//! What an agent is told of the person beside it (OC17a): what they have selected, the solid they picked in 3D and the command in
 //! their hand, so that "this" needs no question back.
 
 use crate::pad::decode_record;

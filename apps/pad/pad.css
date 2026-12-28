@@ -6,7 +6,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--pad-paper);color
 #pad.over{cursor:var(--drawing-over)}
 #screen-view{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
 #plot{display:none}
-/* The mark at 0,0,0 of the modelling space (PLAN M2). It lies over the drawing, not in it: no file or print has it. */
+/* The mark at 0,0,0 of the modelling space (M2). It lies over the drawing, not in it: no file or print has it. */
 #origin{position:fixed;left:-16px;top:-16px;width:32px;height:32px;pointer-events:none;display:none;fill:none;stroke:var(--mark-red);stroke-width:1.6;stroke-linecap:round}
 #origin.on{display:block}
 /* The parts of Ludwig's window (windows.js). The drawing worked on keeps the whole canvas; the other drawings and what takes

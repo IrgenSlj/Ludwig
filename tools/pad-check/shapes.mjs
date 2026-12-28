@@ -1,4 +1,4 @@
-// Combine, and the offset of a region with its island, in a real browser (PLAN F2): the analysis module answers, by hand and by call.
+// Combine, and the offset of a region with its island, in a real browser (F2): the analysis module answers, by hand and by call.
 
 import { writeFileSync } from 'node:fs';
 import { on, ready, served, until } from './page.mjs';

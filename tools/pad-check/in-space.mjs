@@ -1,4 +1,4 @@
-// Move, Copy and Bar by clicks in 3D alone (PLAN OC18b): of four posts that are one solid one is moved, lifted and copied, and
+// Move, Copy and Bar by clicks in 3D alone (OC18b): of four posts that are one solid one is moved, lifted and copied, and
 // a bar runs from the top of one to the top of another. No click lands in a drawing, for none is in sight.
 
 import { check } from './common.mjs';

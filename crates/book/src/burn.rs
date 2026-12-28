@@ -1,4 +1,4 @@
-//! What a laser does to a line or an area (PLAN A6): cut through, scored, or engraved. As a light is, it is of the pen: the
+//! What a laser does to a line or an area (A6): cut through, scored, or engraved. As a light is, it is of the pen: the
 //! line stays exact, a copy keeps it, and the file for the machine is made from the line, never from the look (`crate::laser`).
 //!
 //! How deep an engraving goes is the pen's size, from a mark to a relief. No watts and no speed: the same depth takes other

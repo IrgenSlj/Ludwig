@@ -1,4 +1,4 @@
-//! The lettering (`docs/PLANE.md` 13.2, 13.3): each glyph fills its box, strokes that do not meet keep a line width
+//! The lettering: each glyph fills its box, strokes that do not meet keep a line width
 //! apart, and the table is one golden on every target; a line set is as wide as its glyphs, stands on its anchor,
 //! turns a quarter exactly and sets 8.5 km out as at home.
 

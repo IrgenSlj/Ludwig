@@ -1,4 +1,4 @@
-// Break, Join and Equal parts in a real browser (PLAN F2): by hand on the drawing, with the words beside the tool and the number typed.
+// Break, Join and Equal parts in a real browser (F2): by hand on the drawing, with the words beside the tool and the number typed.
 
 import { writeFileSync } from 'node:fs';
 import { on, ready, served, until } from './page.mjs';

@@ -1,4 +1,4 @@
-//! Views laid out on a page (PLAN G1): every drawing of a building on one sheet, at one scale, clear of each other and of the
+//! Views laid out on a page (G1): every drawing of a building on one sheet, at one scale, clear of each other and of the
 //! title block. The building has the size of a long pavilion on a terrace.
 
 use crate::rig::Rig;

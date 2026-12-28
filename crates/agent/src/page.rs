@@ -1,4 +1,4 @@
-//! The document port for a drawing open in a page (PLAN N3.7).
+//! The document port for a drawing open in a page (N3.7).
 //!
 //! The page holds the one writer, the session the hand draws in. This side asks it
 //! ([`Pad::answer`](ludwig_sketchbook::pad::Pad::answer) has the questions) and keeps a copy of the book, only to read

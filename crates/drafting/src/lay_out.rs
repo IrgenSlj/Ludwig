@@ -1,4 +1,4 @@
-//! Views laid out on a page (PLAN G1): every drawing of the building on one sheet, at one scale, clear of each other and of
+//! Views laid out on a page (G1): every drawing of the building on one sheet, at one scale, clear of each other and of
 //! the title block. By hand it is a key in the page's settings.
 //!
 //! They stand in rows, in reading order. A row starts with the next drawing; beside it stand those that fit there, more than

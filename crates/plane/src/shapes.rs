@@ -1,5 +1,5 @@
 //! Closed shapes taken together: what two or more cover, what one has beyond the others, what they share, and a region with
-//! islands made wider or narrower (PLAN F2). All of it is one arrangement and a rule on how often each path runs round a face.
+//! islands made wider or narrower (F2). All of it is one arrangement and a rule on how often each path runs round a face.
 //!
 //! The page asks these of its analysis module, which alone links the arrangement ([`ask`], [`serve`]); the answer is read by
 //! [`crate::offset::answer`].

@@ -1,4 +1,4 @@
-//! Ludwig's dimensions qualified (docs/PLANE.md 12.5): each kind, called on snapped points, measures its closed form
+//! Ludwig's dimensions qualified: each kind, called on snapped points, measures its closed form
 //! and reads it; it follows the curves its points were snapped to through a scale, a turn and a move, and undo brings
 //! it back; 8.5 km from the origin it measures, reads and lays out as at home.
 

@@ -1,4 +1,4 @@
-//! Ludwig's own file, `.mies` (PLAN O11): the book, the pictures it names and any other part, each stored as it is in one
+//! Ludwig's own file, `.mies` (O11): the book, the pictures it names and any other part, each stored as it is in one
 //! [`zip`], with a list that gives every part its type, size and digest.
 //!
 //! In this order: `mimetype` (so that a program knows the file by its first bytes), `manifest.json`, `book.json`, then the

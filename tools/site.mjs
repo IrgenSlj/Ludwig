@@ -45,7 +45,7 @@ function app(from, to, files) {
 rmSync(out, { recursive: true, force: true });
 app('apps/pad', '.', (f) => /\.(js|css|html|wasm|mies|webp)$|-steps\.json$/.test(f));
 
-// The page can be installed as a program, and then a `.mies` file opens in it with a double click (PLAN O11), in the window that is
+// The page can be installed as a program, and then a `.mies` file opens in it with a double click (O11), in the window that is
 // open. Only the site says so: a page opened by `ludwig draft open` belongs to one file.
 const page = readFileSync(`${out}/index.html`, 'utf8');
 const mark = page.match(/<link rel="icon" href="data:image\/svg\+xml,([^"]*)">/);

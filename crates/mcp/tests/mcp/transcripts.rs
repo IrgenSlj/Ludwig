@@ -117,7 +117,7 @@ fn a_stateless_commit_asks_the_person_in_its_answer() {
     replay("stateless-ask.txt", Approval::Ask);
 }
 
-/// PLAN OC11f: each answer gives the next call its revision and sheet.
+/// OC11f: each answer gives the next call its revision and sheet.
 #[test]
 fn a_step_is_drawn_in_one_call() {
     replay_with("draw.txt", || Server::new(&ludwig_drafting::ARGUMENTS, Approval::Checked).in_one());

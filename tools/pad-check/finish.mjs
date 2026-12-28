@@ -1,4 +1,4 @@
-// A tray and a table top in the page (PLAN K5a, K5b): Shell and Rim take a number and a way, then a pick, in 2D and in 3D.
+// A tray and a table top in the page (K5a, K5b): Shell and Rim take a number and a way, then a pick, in 2D and in 3D.
 
 import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';

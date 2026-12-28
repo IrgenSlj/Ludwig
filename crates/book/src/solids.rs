@@ -1,4 +1,4 @@
-//! The solids in short, for who reads the project (PLAN OC11a): alike ones in one row, by the name they share, with how
+//! The solids in short, for who reads the project (OC11a): alike ones in one row, by the name they share, with how
 //! many there are, whether they stand or lie, and how high they reach. Rounded for reading; nothing is made or issued from it.
 
 use crate::card::joined;

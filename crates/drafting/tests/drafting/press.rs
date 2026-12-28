@@ -1,4 +1,4 @@
-//! Screen print by hand and by call (PLAN A5): the squeegee across a shape, a tone along the pull, a tap, a line drawn round.
+//! Screen print by hand and by call (A5): the squeegee across a shape, a tone along the pull, a tap, a line drawn round.
 
 use crate::paper::drag;
 use crate::pieces::{call, p, rig};

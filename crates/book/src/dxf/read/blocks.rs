@@ -1,4 +1,4 @@
-//! What a file's model draws, its blocks laid out (PLAN D2e): a block is a drawing kept under a name, and an INSERT is
+//! What a file's model draws, its blocks laid out (D2e): a block is a drawing kept under a name, and an INSERT is
 //! a copy of it, moved, turned, scaled or mirrored, once or in rows and columns. Blocks hold copies of other blocks. A
 //! dimension names a block too, with its lines and its number as they were last drawn.
 //!

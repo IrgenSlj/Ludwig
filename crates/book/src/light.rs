@@ -1,4 +1,4 @@
-//! Tubes, strips and points of light (PLAN A3). A light is how a line is drawn, so it is of the pen, as a dash is: the line
+//! Tubes, strips and points of light (A3). A light is how a line is drawn, so it is of the pen, as a dash is: the line
 //! stays exact, and a copy, a cut and another shape of it keep the light. What shows is derived here: the light on the wall
 //! behind, then the thing that gives it.
 //!

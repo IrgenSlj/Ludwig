@@ -1,4 +1,4 @@
-// Stretch and Align in a real browser (PLAN F2): a window dragged over a room's end wall, and a room put on a
+// Stretch and Align in a real browser (F2): a window dragged over a room's end wall, and a room put on a
 // line, to size; then Extrude, its depth typed after the outline.
 
 import { writeFileSync } from 'node:fs';

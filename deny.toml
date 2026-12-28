@@ -1,6 +1,6 @@
 # Supply-chain gate: `cargo deny check` (all four checks) runs with the tests.
-# Policy and reasons: docs/MASTERPLAN.md §7. Every rule here exists so that
-# Ludwig can ship closed-source binaries and a hosted service.
+# Policy and reasons: docs/ARCHITECTURE.md, "Rules for crates". Every rule here exists so that
+# no licence but Ludwig's own binds whoever uses it or builds on it.
 
 [graph]
 # The widest graph: OCCT, the independent kernel our own is compared with, is a feature and never ships.
@@ -27,7 +27,7 @@ ignore = []                               # each entry needs `reason` and `expir
 [licenses]
 # Permissive only. No copyleft (GPL, AGPL, LGPL in Rust crates), no source-
 # available (SSPL, BUSL), no field-of-use terms. OCCT is C++ outside this
-# graph. Native comparison libraries need separate review (MASTERPLAN §7).
+# graph. Native comparison libraries need separate review (docs/ARCHITECTURE.md).
 allow = [
     "MIT",
     "MIT-0",
@@ -60,8 +60,8 @@ deny = [
     { crate = "openssl-sys", reason = "C dependency", use-instead = "rustls" },
     { crate = "openssl", reason = "C dependency", use-instead = "rustls" },
     # Licence: GPL-3.0 or a restricted royalty-free licence.
-    { crate = "slint", reason = "licence (MASTERPLAN §7)" },
-    { crate = "i-slint-core", reason = "licence (MASTERPLAN §7)" },
+    { crate = "slint", reason = "licence (docs/ARCHITECTURE.md)" },
+    { crate = "i-slint-core", reason = "licence (docs/ARCHITECTURE.md)" },
 ]
 
 [sources]

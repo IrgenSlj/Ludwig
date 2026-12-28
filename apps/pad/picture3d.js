@@ -1,4 +1,4 @@
-// A clean picture of a view of 3D (PLAN CAM5 a): the solids in the view's look, on paper, at any size. No key lies on it, no grid, no
+// A clean picture of a view of 3D (CAM5 a): the solids in the view's look, on paper, at any size. No key lies on it, no grid, no
 // mark of the origin, and nothing in it is picked. It is painted on the canvas that the views share and copied off within one frame,
 // so the window shows nothing of it.
 

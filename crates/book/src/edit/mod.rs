@@ -157,7 +157,7 @@ pub enum Edit {
         place: Place,
     },
     /// Lay a drafted path on other exact coordinates, which now hold where it is: its place goes back to identity
-    /// (D6 in docs/PLANE.md). The caller keeps span order when the span count stays the same; else every span is new.
+    /// (decision D6). The caller keeps span order when the span count stays the same; else every span is new.
     Reshape {
         sheet: SheetId,
         id: ItemId,

@@ -1,4 +1,4 @@
-//! Modes: which groups of commands a program shows (BACKLOG V11–V17, PLAN N6). A mode is a profile: named groups
+//! Modes: which groups of commands a program shows (V11–V17, N6). A mode is a profile: named groups
 //! of rows, in rail order. Each group is one key with its last used command on top and the rest beside it; a row
 //! the program has not built holds its place and stays hidden, and a group with nothing built hides.
 //!

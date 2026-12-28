@@ -1,4 +1,4 @@
-// The part that is picked in 3D and what is known of it (PLAN K2e), in the properties window (G6b): its name, what it is and a
+// The part that is picked in 3D and what is known of it (K2e), in the properties window (G6b): its name, what it is and a
 // property, each one step that undo takes back.
 
 import { check } from './common.mjs';

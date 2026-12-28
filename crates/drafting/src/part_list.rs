@@ -1,4 +1,4 @@
-//! A list of parts by pick and by call (PLAN K2g): the parts of one role, or all of them, with their size, count and
+//! A list of parts by pick and by call (K2g): the parts of one role, or all of them, with their size, count and
 //! properties, its top left corner where it is put. The sheet keeps which parts and where; the rows are the parts' own
 //! ([`ludwig_book::list`]). In the sheet's settings each kind is put on the page or taken off by the same call.
 

@@ -1,4 +1,4 @@
-// An elevation in the page, in a real browser (PLAN K4): three picks on the plan, and the parts are seen from there; it
+// An elevation in the page, in a real browser (K4): three picks on the plan, and the parts are seen from there; it
 // follows the drawing in one step; a tap in the list of views brings the house behind the wall in dashed lines, on a layer
 // of their own; a page has it to scale; a reload brings it back.
 

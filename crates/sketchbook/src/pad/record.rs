@@ -1,5 +1,5 @@
 //! A proposal as JSON: whole for the page, which proves by it that it and the program agree to the bit, and in short for an
-//! agent, which reads every word of it again in each round (PLAN OC11f).
+//! agent, which reads every word of it again in each round (OC11f).
 
 use super::Proposal;
 use super::call::length;

@@ -1,4 +1,4 @@
-// A list of parts on a page, in a real browser (PLAN K2g): put down by a pick, it follows the model, the sheet's settings
+// A list of parts on a page, in a real browser (K2g): put down by a pick, it follows the model, the sheet's settings
 // take it off and put it back, and a reload has it.
 
 import { writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-//! A sheet of paper cut along a line (PLAN A2). Every place where the line enters the paper and leaves it again is spliced into the
+//! A sheet of paper cut along a line (A2). Every place where the line enters the paper and leaves it again is spliced into the
 //! outlines, once for each side of the cut; followed round, the outlines are then those of the pieces. So a line may cross
 //! windows, go in and out many times or come round to itself, by one rule. The pieces' areas are checked against the paper's,
 //! and where they do not add up nothing is cut.

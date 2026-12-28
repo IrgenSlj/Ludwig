@@ -1,4 +1,4 @@
-//! Collage by hand and by call (PLAN A2): paper out of the drawer, cut or torn, and scissors through what lies there.
+//! Collage by hand and by call (A2): paper out of the drawer, cut or torn, and scissors through what lies there.
 
 use crate::pieces::{call, p, paths, rig};
 use crate::rig::Rig;

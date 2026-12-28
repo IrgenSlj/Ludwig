@@ -1,4 +1,4 @@
-// The parts of Ludwig's window (PLAN W3): up to four views of the one book, 2D and 3D, side by side. The drawing worked on
+// The parts of Ludwig's window (W3): up to four views of the one book, 2D and 3D, side by side. The drawing worked on
 // keeps the whole canvas and is told which part of it is in sight; the other parts lie over it. Another drawing is painted
 // on a canvas of its own from the pad's `pane`, which reads the book when it is painted; the 3D views are solid.js's. A press
 // on another drawing works on that one. This file holds what lies where, and the view key (viewkey.js) at the top right of
@@ -315,7 +315,7 @@ export class Windows {
   }
 
   /**
-   * A program asks what is in sight, or for other views (docs/AGENT-HOSTS.md): `shape`, one of SHAPES, and `show`, what its
+   * A program asks what is in sight, or for other views (docs/AGENT.md): `shape`, one of SHAPES, and `show`, what its
    * parts show by name; and to have the first view of 3D go round so many degrees (`orbit`), about what is named (`about`, or the box
    * `within`), or come near that, and all of it in so many `seconds`. With a `picture` alone those are of the picture, and the
    * window stays. Answers the same of what is in sight, with a `note` where that is not what it asked for.

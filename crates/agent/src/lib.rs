@@ -1,4 +1,4 @@
-//! The agent over a drawing (BACKLOG U11, docs/AGENT-MODEL.md "Hosts").
+//! The agent over a drawing (docs/AGENT.md).
 //!
 //! A model draws through the rows the hand uses: it lists them, proposes a row's call dry with checks, and commits
 //! the proposal it names on the revision it was made on. The crate does no I/O; a host moves the model's bytes and

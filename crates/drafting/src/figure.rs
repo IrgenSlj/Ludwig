@@ -1,4 +1,4 @@
-//! New figure and new sheet by call. A figure is a sheet drawn in model mm, on the plan, as the key in the sheets makes one (PLAN L5). It leaves
+//! New figure and new sheet by call. A figure is a sheet drawn in model mm, on the plan, as the key in the sheets makes one (L5). It leaves
 //! every other sheet as it is; whoever calls opens it by its id to draw on it.
 
 use crate::Command;

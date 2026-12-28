@@ -11,7 +11,7 @@ import { Popup, actions, field, note, oneOf } from './popup.js';
 import { Projects, since, when } from './projects.js';
 import { read } from './shown.js';
 
-/** A saved book's name ends in `.mies` (PLAN O11); one of before, in `.json`. */
+/** A saved book's name ends in `.mies` (O11); one of before, in `.json`. */
 const BOOK = /\.(mies|json)$/i;
 /** The ways out: what each is called and what it is for. */
 const FORMATS = {

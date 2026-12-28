@@ -105,7 +105,7 @@ fn rows_gives_the_rows_named_whole() {
     assert_eq!(plain.as_object().unwrap().len(), 1);
 }
 
-/// Each field is one line: how it is written, then what it means (PLAN OC11e). A call is still checked against its schema.
+/// Each field is one line: how it is written, then what it means (OC11e). A call is still checked against its schema.
 #[test]
 fn a_field_is_said_in_one_line_whatever_its_schema() {
     let mut pad = pad();
@@ -163,7 +163,7 @@ fn rows_finds_by_everyday_words() {
     assert!(said.contains("smooth_curve"), "{said}");
 }
 
-/// What a model reads before its first line (PLAN X11): the tools, the list and one row. The answers of `rows` go out once, as
+/// What a model reads before its first line (X11): the tools, the list and one row. The answers of `rows` go out once, as
 /// text; those of the tools with a schema go out as a record too, and some hosts hand their model both.
 #[test]
 fn an_agent_reads_less_than_20_kb_before_it_draws() {
@@ -533,7 +533,7 @@ fn a_program_alone_opens_the_sheet_it_names_and_stays_there() {
 }
 
 /// A lattice of many lengths is many solids: a few are named and all are counted, so that the answer stays short.
-/// What is as usual is left out, and only that (PLAN LC8): a sheet hidden or locked says so, a plane that stands says how.
+/// What is as usual is left out, and only that (LC8): a sheet hidden or locked says so, a plane that stands says how.
 #[test]
 fn an_answer_leaves_out_what_is_as_usual() {
     let mut pad = pad();

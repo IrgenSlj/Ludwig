@@ -1,4 +1,4 @@
-// The views of 3D on their way (PLAN CAM1): softly to a place, and round the solids or one of them. The 3D module knows where a
+// The views of 3D on their way (CAM1): softly to a place, and round the solids or one of them. The 3D module knows where a
 // view is at each share of the time (`ludwig_engine::trip`); this file only gives it that share, frame by frame, and stops where the
 // person takes the view, presses Escape or has another move come. With a system set to less motion a view is there at once.
 

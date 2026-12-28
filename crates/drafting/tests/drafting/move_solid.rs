@@ -1,4 +1,4 @@
-//! Solids moved, turned and copied (PLAN OC10a): one, several or all of a name, by hand and by one call. The
+//! Solids moved, turned and copied (OC10a): one, several or all of a name, by hand and by one call. The
 //! lines of one go along (V224), what a solid is made with goes along, and a copy is a solid of its own under a name of its own.
 
 use crate::rig::Rig;
@@ -137,7 +137,7 @@ fn a_copy_is_solids_of_their_own_under_a_name_of_their_own() {
     assert_eq!(names(&r)[8..], ["Post copy 2", "Post copy 2"]);
 }
 
-/// A small model drew the missing beam as a rectangle and said it was done, three times of three (PLAN OC11e).
+/// A small model drew the missing beam as a rectangle and said it was done, three times of three (OC11e).
 #[test]
 fn an_outline_left_flat_among_solids_is_told() {
     let mut r = rig();

@@ -1,4 +1,4 @@
-//! R in Rotate and Scale (PLAN OC18c, V219): without it a click says where the things' x goes and a number is the turn or the
+//! R in Rotate and Scale (OC18c, V219): without it a click says where the things' x goes and a number is the turn or the
 //! factor; with it, first a place of what is there and then what that has to match.
 
 use crate::rig::{Rig, path};

@@ -1,4 +1,4 @@
-// The view key (PLAN W3b, V133): at the top right of each part of the window, the name of the view it shows. A tap opens the menu
+// The view key (W3b, V133): at the top right of each part of the window, the name of the view it shows. A tap opens the menu
 // of that view (design system, `ViewMenu`): how the window is split, what the solids look like and from where they are seen, as
 // small pictures of the person's own model, and the project's drawings by their kinds; at its foot the views a person kept. Two taps give
 // the part the whole window, and two more bring back the set-up before.

@@ -1,4 +1,4 @@
-//! A place taken in a 3D view (PLAN OC18b). The 3D module knows the solids and the view, and sends the line of sight under the
+//! A place taken in a 3D view (OC18b). The 3D module knows the solids and the view, and sends the line of sight under the
 //! pointer with the corner or edge near it; here it meets the figure in hand and goes to the tool as a place of the drawing, with
 //! how high over the figure it is. So a tool has one way to take a place, wherever it is pointed at.
 

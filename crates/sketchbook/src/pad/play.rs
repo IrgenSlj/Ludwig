@@ -1,4 +1,4 @@
-//! A drawing made before one's eyes, one command at a time (PLAN FH6): chapters of calls, kept as a file.
+//! A drawing made before one's eyes, one command at a time (FH6): chapters of calls, kept as a file.
 //!
 //! Each step goes the way of a program's call, so it is checked as one and one undo takes it back. The drawing is an
 //! ordinary one throughout: whoever stops the play has what was made so far, and draws on.

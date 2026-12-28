@@ -1,4 +1,4 @@
-// Ludwig's own file in a real browser (PLAN O11): what is saved is one file with the book, its pictures and the parts of a
+// Ludwig's own file in a real browser (O11): what is saved is one file with the book, its pictures and the parts of a
 // program that is not here; it opens with them all, after a reload too, and a damaged one leaves the drawing as it was.
 
 import { createHash } from 'node:crypto';

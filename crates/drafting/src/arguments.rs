@@ -4,7 +4,7 @@
 use crate::{COMMANDS, fields};
 use ludwig_sketchbook::tool::catalogue::{Arguments, Takes};
 
-/// The drafting rows' arguments (docs/AGENT-MODEL.md "Tools").
+/// The drafting rows' arguments (docs/AGENT.md "The port").
 pub const ARGUMENTS: Arguments = Arguments { references: crate::call::REFERENCES, parts: PARTS, rows: &ROWS };
 
 // Rows of the session itself, which have no module here.

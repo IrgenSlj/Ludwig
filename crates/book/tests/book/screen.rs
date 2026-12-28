@@ -1,4 +1,4 @@
-//! Screen prints (PLAN A5): ink within the stencil, one hair for a whole ink, a tone as dense as it says, and inks that
+//! Screen prints (A5): ink within the stencil, one hair for a whole ink, a tone as dense as it says, and inks that
 //! multiply on the page.
 
 use ludwig_book::ground::on_dark;

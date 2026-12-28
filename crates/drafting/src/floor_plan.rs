@@ -1,4 +1,4 @@
-//! Floor plan by hand and by call (PLAN X12): the parts cut level, at a height over the drawing in hand, and seen from above
+//! Floor plan by hand and by call (X12): the parts cut level, at a height over the drawing in hand, and seen from above
 //! as a figure of its own. The host's engine cuts it, in the same step and after every change of the parts, as it does a
 //! section; the outlines that were drawn stay as they are (decision "A floor plan is cut from the solids").
 

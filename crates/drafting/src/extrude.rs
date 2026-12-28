@@ -1,5 +1,5 @@
 //! Extrude by pick and by call: a closed path of a figure becomes a part, a solid that goes a depth from the figure's
-//! plane (PLAN L4). The closed paths that lie in the outline are its holes. The part only names the paths, so the solid
+//! plane (L4). The closed paths that lie in the outline are its holes. The part only names the paths, so the solid
 //! follows every change of the drawing, and one undo takes both back.
 
 use crate::Command;

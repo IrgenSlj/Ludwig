@@ -1,4 +1,4 @@
-//! Ludwig's own file as the page asks for it (PLAN O11).
+//! Ludwig's own file as the page asks for it (O11).
 
 use ludwig_files_web::file::{open, save};
 

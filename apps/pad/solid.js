@@ -1,4 +1,4 @@
-// The solids in 3D (PLAN L5, W1, W3): the parts of the open book, painted from what the 3D module gives (crates/solid-web),
+// The solids in 3D (L5, W1, W3): the parts of the open book, painted from what the 3D module gives (crates/solid-web),
 // in each 3D part of the window. The module has every rule: it builds the solids on Ludwig's own kernel, holds the views
 // and says which face lies under the pointer; it also cuts the book's sections, with 3D open or not. This file fetches it
 // when 3D is first opened or a section is to be cut, and passes the pointer on. One canvas over the whole window has all the

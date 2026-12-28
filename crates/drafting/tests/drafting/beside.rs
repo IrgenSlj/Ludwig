@@ -1,4 +1,4 @@
-//! A program's commit while the hand is in the middle of something (docs/AGENT-MODEL.md "Hosts"): the hand never waits,
+//! A program's commit while the hand is in the middle of something (docs/AGENT.md "The hosts"): the hand never waits,
 //! nothing of either is lost, and each undo takes back one of the two.
 
 use crate::rig::{Rig, bits, path};

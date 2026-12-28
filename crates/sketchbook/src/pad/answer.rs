@@ -1,4 +1,4 @@
-//! What an open pad answers a program that works beside the hand (PLAN N3.7).
+//! What an open pad answers a program that works beside the hand (N3.7).
 //!
 //! The person draws here, so every change is made here: a program on the computer asks, and keeps at most a copy of the
 //! book to read from. One question, one answer, each a JSON object:

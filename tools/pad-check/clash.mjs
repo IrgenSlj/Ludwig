@@ -1,4 +1,4 @@
-// What the picked part clashes with and what stands nearest to it (PLAN K5a), said under the parts in 3D, and said anew when
+// What the picked part clashes with and what stands nearest to it (K5a), said under the parts in 3D, and said anew when
 // its drawing changes.
 
 import { check } from './common.mjs';

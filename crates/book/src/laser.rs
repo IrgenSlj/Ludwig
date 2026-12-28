@@ -1,4 +1,4 @@
-//! A sheet for a laser (PLAN A6): what is on it to engrave, to score and to cut, as a drawing at true size with a layer for each
+//! A sheet for a laser (A6): what is on it to engrave, to score and to cut, as a drawing at true size with a layer for each
 //! job, in the order a machine does them. A line to cut is moved by half the beam, a part's outline outward and a hole's
 //! inward, so what is left has the size drawn. Of the cuts the innermost come first: a part cut free no longer lies still.
 

@@ -1,4 +1,4 @@
-//! The way from an agent to the open page (docs/AGENT-MODEL.md "Hosts"). The page keeps one request waiting here; a
+//! The way from an agent to the open page (docs/AGENT.md "The hosts"). The page keeps one request waiting here; a
 //! question goes out as its answer, and what the pad said comes in with the page's next request. One window has the
 //! drawing: the last one that opened it.
 

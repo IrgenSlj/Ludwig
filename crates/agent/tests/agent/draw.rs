@@ -1,4 +1,4 @@
-//! A step in one call (PLAN OC11f): `draw` checks a row, draws it and answers with what stands. It waits for the person where
+//! A step in one call (OC11f): `draw` checks a row, draws it and answers with what stands. It waits for the person where
 //! a commit would, and the same call sent again never draws twice.
 
 use ludwig_agent::pad::PadDocument;

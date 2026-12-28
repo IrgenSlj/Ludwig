@@ -1,4 +1,4 @@
-//! A refusal is read by a model that then tries again: it says the way on, not only what is wrong (PLAN OC11f). Each of these
+//! A refusal is read by a model that then tries again: it says the way on, not only what is wrong (OC11f). Each of these
 //! was met by a model at work.
 
 use ludwig_agent::pad::PadDocument;

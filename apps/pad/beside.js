@@ -1,4 +1,4 @@
-// The program on this computer that opened this page (docs/AGENT-MODEL.md "Hosts"): it asks the pad on an agent's
+// The program on this computer that opened this page (docs/AGENT.md "The hosts"): it asks the pad on an agent's
 // behalf. The page keeps one request waiting there. The reply is a question; the next request carries what the pad
 // said to it. The pad decides everything: this file only carries.
 

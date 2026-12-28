@@ -1,4 +1,4 @@
-// Nothing moves under the pointer (PLAN SC3): the switch of the modes stands still as the value keys come and go, on a window so
+// Nothing moves under the pointer (SC3): the switch of the modes stands still as the value keys come and go, on a window so
 // short that they take a column of their own too; and a list that opened by itself stays open on a slanted way to it.
 
 import { check } from './common.mjs';

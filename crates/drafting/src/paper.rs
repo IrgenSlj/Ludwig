@@ -1,4 +1,4 @@
-//! Collage, by hand and by call (PLAN A2). Cut paper takes a sheet from the drawer to a closed line, drawn or there already;
+//! Collage, by hand and by call (A2). Cut paper takes a sheet from the drawer to a closed line, drawn or there already;
 //! Scissors part the paper that lies uppermost under a line, or cut a window where the line comes round. Tab tears instead.
 //! What is cut is an exact outline (`ludwig_plane::snip`); how it looks is the book's (`ludwig_book::collage`).
 

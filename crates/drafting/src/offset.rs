@@ -1,5 +1,5 @@
-//! Offset by pick and by call: new paths at a distance from one path, on one side of it (`docs/PLANE.md` M9), or a
-//! region with its islands made narrower or wider (PLAN F2).
+//! Offset by pick and by call: new paths at a distance from one path, on one side of it, or a
+//! region with its islands made narrower or wider (F2).
 
 use crate::Command;
 use crate::cut::placed_path;

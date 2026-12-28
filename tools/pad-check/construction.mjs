@@ -1,4 +1,4 @@
-// Construction lines in a real browser (PLAN F1): two picks draw one from edge to edge at any zoom, Tab makes it start at its
+// Construction lines in a real browser (F1): two picks draw one from edge to edge at any zoom, Tab makes it start at its
 // point, the plot leaves it out, and all of the sheet still fits the window.
 
 import { writeFileSync } from 'node:fs';

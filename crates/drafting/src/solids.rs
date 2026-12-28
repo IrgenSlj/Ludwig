@@ -1,4 +1,4 @@
-//! Solids moved, turned and copied (PLAN OC10a): what Move, Rotate and Copy do with solids in place of items. The motion is one in
+//! Solids moved, turned and copied (OC10a): what Move, Rotate and Copy do with solids in place of items. The motion is one in
 //! the plane of the figure in hand, and it takes a solid of any figure along that plane, as high over it as it stood. The
 //! places of a solid change, and its lines go along where it leaves them (V224); of a solid that stands in several places one
 //! can go alone (OC18). What a solid is

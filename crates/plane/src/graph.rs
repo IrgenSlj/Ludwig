@@ -1,4 +1,4 @@
-//! The arrangement: curves cut at every meeting into vertices, edges and faces (`docs/PLANE.md` M8).
+//! The arrangement: curves cut at every meeting into vertices, edges and faces.
 //!
 //! The input is put in one order and direction first (by kind, then by coordinates; a segment from its smaller
 //! end, an arc counter-clockwise), so the graph does not depend on how the curves were given. Each curve is cut at

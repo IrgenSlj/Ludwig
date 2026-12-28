@@ -1,5 +1,5 @@
 {"format": "ludwig.fixture.plane-hit/1",
- "about": "Curve against curve (docs/PLANE.md step 1.3). `expect` is the closed form, hits by ascending t on a. `oracle` is the oracle's answer as probed: points, and segments that are overlaps or tolerance zones. Segments that share an end form one chain; a chain whose ends are an overlap's ends is that overlap, and any other chain is a zone that holds a crossing or touch. `error` is an oracle fault.",
+ "about": "Curve against curve. `expect` is the closed form, hits by ascending t on a. `oracle` is the oracle's answer as probed: points, and segments that are overlaps or tolerance zones. Segments that share an end form one chain; a chain whose ends are an overlap's ends is that overlap, and any other chain is a zone that holds a crossing or touch. `error` is an oracle fault.",
  "cases": [
   {"name": "segments crossing", "tol": 1e-06,
    "a": {"seg": [[0, 0], [10, 10]]}, "b": {"seg": [[0, 10], [10, 0]]},

@@ -1,4 +1,4 @@
-//! The analysis module of Ludwig 2D's page (`docs/PLANE.md` 11.4a): `ludwig_plane::region` and `offset::path` behind
+//! The analysis module of Ludwig 2D's page: `ludwig_plane::region` and `offset::path` behind
 //! plain exported functions, so the drafting module need not link the arrangement.
 //!
 //! The page loads it after first paint. When a drafting tool asks for a region or an offset, the page copies the question's bytes

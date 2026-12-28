@@ -1,4 +1,4 @@
-//! The model stream: one vocabulary for a model's reply and the request that asks for it (BACKLOG U11).
+//! The model stream: one vocabulary for a model's reply and the request that asks for it.
 //!
 //! Sans-I/O. A host moves the bytes; a decoder turns them into [`Event`]s, the last always one [`Event::Done`]
 //! holding the whole [`Message`]. A failure is a `Done` too, never a panic. Nothing here knows a drawing.

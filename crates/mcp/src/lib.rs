@@ -1,4 +1,4 @@
-//! The agent's tools over the Model Context Protocol (docs/AGENT-MODEL.md "Hosts"), with no I/O of its own. A host
+//! The agent's tools over the Model Context Protocol (docs/AGENT.md "The hosts"), with no I/O of its own. A host
 //! reads a line from the client and gives it to [`Server::handle`] with the document, then writes the line
 //! returned, if any; [`serve`] does that over any reader and writer, its standard input and output on stdio, and
 //! [`http`] has the rules for a host that takes each message as an HTTP POST. The

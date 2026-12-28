@@ -1,4 +1,4 @@
-//! What a pick is made on: the sheet's own curves, or a figure's seen through a placed view (PLAN L3). Through a view
+//! What a pick is made on: the sheet's own curves, or a figure's seen through a placed view (L3). Through a view
 //! the pointer is taken back into the figure, so a target, its construction and every length are the figure's own, in
 //! model mm, and equal whichever view of it is picked in.
 

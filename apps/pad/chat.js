@@ -1,4 +1,4 @@
-// The talk with a model on this computer (docs/AGENT-MODEL.md "Hosts"), in the AI window (agent.js). The program that opened this
+// The talk with a model on this computer (docs/AGENT.md "The hosts"), in the AI window (agent.js). The program that opened this
 // page (`ludwig draft open`) finds the models and runs the talk; what the model proposes comes over the same link as any
 // program's. What is said goes into the talks (talks.js).
 

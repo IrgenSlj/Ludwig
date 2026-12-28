@@ -51,7 +51,7 @@ export function served(x, run, bytes) {
 }
 
 /**
- * The modules the drafting module asks through its two imports: the region work it does not link (docs/PLANE.md 11.4a)
+ * The modules the drafting module asks through its two imports: the region work it does not link
  * and the cut of the solids. Each is a function from a question's bytes to the answer's, or to null while its module has
  * not loaded; its place is the number it is asked by. This class only copies the bytes.
  */

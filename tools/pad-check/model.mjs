@@ -1,4 +1,4 @@
-// The window of lists, in a real browser (PLAN M1, ON3): a new Ludwig opens on the plan, its drawings and its pages are listed
+// The window of lists, in a real browser (M1, ON3): a new Ludwig opens on the plan, its drawings and its pages are listed
 // apart, and its sketches have a list of their own, which Sketch shows first, as 3D does the layers.
 
 import { check } from './common.mjs';

@@ -1,4 +1,4 @@
-// Choosing by what things are (PLAN G7b; design system, `ChooseBy`): the window at the bottom right, whose key stands under the one of
+// Choosing by what things are (G7b; design system, `ChooseBy`): the window at the bottom right, whose key stands under the one of
 // Properties (V286), narrows the choice by one step after the other, like a stair, and a step that is taken away widens it.
 
 import { writeFileSync } from 'node:fs';

@@ -1,4 +1,4 @@
-// 3D in the page, in a real browser (PLAN L5, W1): its module comes only when 3D is opened, and it then has the whole
+// 3D in the page, in a real browser (L5, W1): its module comes only when 3D is opened, and it then has the whole
 // window; a figure's outline becomes a solid by a typed depth and a pick in 2D; the solid follows its figure, and undo;
 // each mode is found again as it was left; a face is named; a reload opens 3D again.
 

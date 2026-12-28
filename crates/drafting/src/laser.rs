@@ -1,4 +1,4 @@
-//! The laser, by hand and by call (PLAN A6): a line or a label that is there is cut, scored or engraved by a tap, a second tap
+//! The laser, by hand and by call (A6): a line or a label that is there is cut, scored or engraved by a tap, a second tap
 //! takes the beam off again; a line drawn by hand is burnt as it is drawn; and a closed shape is engraved from within.
 //! How it looks is the book's (`ludwig_book::burn`).
 

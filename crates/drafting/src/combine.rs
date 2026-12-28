@@ -1,5 +1,5 @@
 //! Union, Subtract and Intersect, by pick and by call: a part is joined with others, has them taken out, or keeps what it
-//! has in common with them (PLAN K2c). The part only names the others, so the solid follows both drawings, and one undo
+//! has in common with them (K2c). The part only names the others, so the solid follows both drawings, and one undo
 //! gives each its own solid again.
 
 use crate::Command;

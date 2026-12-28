@@ -1,4 +1,4 @@
-//! Describe: what a part is called, what it is in the building and what is known of it (PLAN K2e). In the page it is
+//! Describe: what a part is called, what it is in the building and what is known of it (K2e). In the page it is
 //! beside a part that is picked in 3D. The solid stays as it is.
 
 use crate::Command;

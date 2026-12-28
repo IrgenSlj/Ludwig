@@ -1,4 +1,4 @@
-//! A view on its way (PLAN CAM1): from one place to another, or round a point that stays where it is. The page gives the
+//! A view on its way (CAM1): from one place to another, or round a point that stays where it is. The page gives the
 //! share of the time that has gone by and paints; where the eye is then is worked out here, from where it began, so a slow
 //! page shows fewer pictures and never another way.
 

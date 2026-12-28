@@ -1,4 +1,4 @@
-// A clean picture of a sheet or a view of 3D (PLAN CAM5 a): for an agent by its name, whether it is in sight or not, and by hand from the
+// A clean picture of a sheet or a view of 3D (CAM5 a): for an agent by its name, whether it is in sight or not, and by hand from the
 // export window as wide as asked. The same view gives the same picture, whatever is picked, and the window shows nothing of it.
 
 import { check } from './common.mjs';

@@ -1,4 +1,4 @@
-//! The region under a point (`docs/PLANE.md` 11.4): the face of the arrangement of a sheet's curves that holds the
+//! The region under a point: the face of the arrangement of a sheet's curves that holds the
 //! point, as closed paths with its moments, and the exact bytes that carry the question and its answer between two
 //! wasm modules (11.4a).
 //!

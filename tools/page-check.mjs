@@ -1,4 +1,4 @@
-// The issued page read by readers we did not write (docs/PLANE.md 14.3, 14.5). The system's browser opens the saved
+// The issued page read by readers we did not write. The system's browser opens the saved
 // SVG (tools/browser.mjs) and measures it against what the Rust side says it drew. The saved PDF is turned into SVG by
 // a PDF reader (tools/pdf-svg, built here) and measured the same way. Each passes when the page reads at its size in mm, the 1,000 mm model line reads 20 mm on the A4 at 1:50,
 // and every stroke runs through the middle of each of its own curves and nowhere off them: a flipped arc or a wrong

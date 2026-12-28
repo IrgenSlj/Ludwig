@@ -1,4 +1,4 @@
-//! The look a page prints in, by call (PLAN P1): one is made or changed by its name, and the page shown in it. The drawing
+//! The look a page prints in, by call (P1): one is made or changed by its name, and the page shown in it. The drawing
 //! keeps its colours whatever a look says.
 
 use crate::Command;

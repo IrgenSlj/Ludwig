@@ -1,4 +1,4 @@
-// The set-ups of the window (PLAN W3): how many views it shows, how they lie and what each shows. No page here, only the
+// The set-ups of the window (W3): how many views it shows, how they lie and what each shows. No page here, only the
 // arithmetic of it. A part is what one view shows: `{ sheet }`, a sheet's id; `{ place }`, a place 3D is looked at from,
 // by its number in `view::From::ALL`; `{ kept }`, a kept view's name; or `{ live: true }`, what the person shares from another
 // tab or window, in one part at most and never alone. One of 3D may say its `dress`, what the solids look like. A set-up is `{ shape, x, y, parts, worked }`: where its upright and its level line lie, as shares of the window, and

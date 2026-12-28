@@ -1,4 +1,4 @@
-// Level marks and leaders in a real browser (PLAN F4): the height of a point in its figure, there and through a view on a
+// Level marks and leaders in a real browser (F4): the height of a point in its figure, there and through a view on a
 // page, over another line after Tab, and words typed where their arrow starts.
 
 import { writeFileSync } from 'node:fs';

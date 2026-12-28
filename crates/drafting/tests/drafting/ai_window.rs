@@ -1,4 +1,4 @@
-//! The AI window as the session keeps it (PLAN T5): open or closed, its tab, and what a program's proposal does to it.
+//! The AI window as the session keeps it (T5): open or closed, its tab, and what a program's proposal does to it.
 
 use crate::grid_leads::call;
 use crate::rig::Rig;

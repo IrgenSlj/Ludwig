@@ -1,4 +1,4 @@
-// The files module: an open sheet as SVG, PDF and DXF (docs/PLANE.md 14.4, 14.5). Its SVG and PDF of a paper sheet are
+// The files module: an open sheet as SVG, PDF and DXF. Its SVG and PDF of a paper sheet are
 // the CLI's, byte for byte, from the page's own book; a sheet with no paper size has neither, and says why.
 
 import { readFileSync } from 'node:fs';

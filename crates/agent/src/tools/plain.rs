@@ -1,4 +1,4 @@
-//! An answer without what is as always, which a model reads again and again (PLAN LC8). `inspect` says so in its description. The
+//! An answer without what is as always, which a model reads again and again (LC8). `inspect` says so in its description. The
 //! document's own records stay whole: other programs read those.
 
 use serde_json::{Map, Value};

@@ -1,4 +1,4 @@
-// The laser in a real browser (PLAN A6): its three jobs on shapes that are there, by a tap each, and a line drawn under the head.
+// The laser in a real browser (A6): its three jobs on shapes that are there, by a tap each, and a line drawn under the head.
 
 import { writeFileSync } from 'node:fs';
 import { check } from './common.mjs';

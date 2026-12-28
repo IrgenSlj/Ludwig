@@ -1,4 +1,4 @@
-//! Break and Equal parts, by pick and by call (PLAN F2): a path is cut at a point or loses what lies between two, or gets a
+//! Break and Equal parts, by pick and by call (F2): a path is cut at a point or loses what lies between two, or gets a
 //! corner at every even part of its length. What was kept on the path is found on the piece where it lies.
 
 use crate::Command;

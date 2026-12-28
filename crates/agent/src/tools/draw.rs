@@ -1,4 +1,4 @@
-//! `draw`: a step in one call (PLAN OC11f). It proposes and commits in one, waits for the person where a commit would, and
+//! `draw`: a step in one call (OC11f). It proposes and commits in one, waits for the person where a commit would, and
 //! answers with what stands now, the revision and the sheet, so that the next step needs no look in between.
 
 use super::{CallError, Table, refuse};

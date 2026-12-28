@@ -1,4 +1,4 @@
-//! Enforces the dependency directions in docs/WORKSPACE.md.
+//! Enforces the dependency directions in docs/ARCHITECTURE.md.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -124,7 +124,7 @@ fn workspace_crates_depend_only_downward() {
         .iter()
         .map(|p| (p["name"].as_str().unwrap(), p["metadata"]["agora"]["layer"].as_u64().unwrap()))
         .collect();
-    assert_eq!(layers.len(), ALLOWED.len(), "update the layering table and docs/WORKSPACE.md");
+    assert_eq!(layers.len(), ALLOWED.len(), "update the layering table and docs/ARCHITECTURE.md");
     for entry in std::fs::read_dir(&crates).unwrap() {
         let path = entry.unwrap().path();
         if path.join("Cargo.toml").is_file() {
@@ -138,7 +138,7 @@ fn workspace_crates_depend_only_downward() {
         let (_, allowed) = ALLOWED
             .iter()
             .find(|(n, _)| *n == short)
-            .unwrap_or_else(|| panic!("add {name} to the layering table and docs/WORKSPACE.md"));
+            .unwrap_or_else(|| panic!("add {name} to the layering table and docs/ARCHITECTURE.md"));
         for dependency in package["dependencies"].as_array().unwrap() {
             let dep = dependency["name"].as_str().unwrap();
             if !dep.starts_with("ludwig-") {

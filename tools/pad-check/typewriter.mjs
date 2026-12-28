@@ -1,4 +1,4 @@
-// The typewriter in a real browser (PLAN A4): keys strike letters on the paper as they go down, the field's cursor stands in
+// The typewriter in a real browser (A4): keys strike letters on the paper as they go down, the field's cursor stands in
 // the cell that is struck next, a letter with no type shows in the field, and a click beside it finishes.
 
 import { writeFileSync } from 'node:fs';

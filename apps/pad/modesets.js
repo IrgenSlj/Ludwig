@@ -1,4 +1,4 @@
-// Modes of one's own (PLAN M1, V134): a copy of one of ours, the tools it shows and its name. The pad keeps the list with the
+// Modes of one's own (M1, V134): a copy of one of ours, the tools it shows and its name. The pad keeps the list with the
 // settings and says which tools there are (`offer`); this panel shows both, changes the one in hand and sends each change back at once.
 
 import { h, esc } from './dom.js';

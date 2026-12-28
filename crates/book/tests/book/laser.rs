@@ -1,4 +1,4 @@
-//! A sheet for a laser (PLAN A6): a layer for each job in the machine's order, cuts moved by half the beam, a hole before the
+//! A sheet for a laser (A6): a layer for each job in the machine's order, cuts moved by half the beam, a hole before the
 //! part it is in, all at the size drawn.
 
 use crate::dxf::{all, p, path, real, records, sid, whole};

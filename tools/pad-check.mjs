@@ -1,6 +1,6 @@
 // Drives Ludwig's built modules the way the browser client does, and checks their budgets.
 // Run tools/pad.sh first, then: node tools/pad-check.mjs
-// Exits 1 when a check fails, timings included (in CI too: docs/PLANE.md, step 0.2). Prints the measurements as JSON.
+// Exits 1 when a check fails, timings included (in CI too). Prints the measurements as JSON.
 // The parts, in tools/pad-check/: the pen, then the drafting tools with the analysis and files modules, then the
 // page beside a program and, in the system's browser, its proposal and the person's answer, the program itself with the page
 // and an agent, a typed label, a title block, a DXF file read in, the lists of

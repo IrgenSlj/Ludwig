@@ -1,4 +1,4 @@
-//! The 3D module of Ludwig's page (PLAN L5): the parts of the open book as solids on Ludwig's own kernel, and the
+//! The 3D module of Ludwig's page (L5): the parts of the open book as solids on Ludwig's own kernel, and the
 //! view they are seen and picked in, behind plain exported functions.
 //!
 //! The page loads it when 3D is first opened, or when a book has a section to cut, and hands it the parts of the book after

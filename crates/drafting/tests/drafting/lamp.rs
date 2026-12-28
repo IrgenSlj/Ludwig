@@ -1,4 +1,4 @@
-//! Neon and LEDs by hand and by call (PLAN A3).
+//! Neon and LEDs by hand and by call (A3).
 
 use crate::paper::drag;
 use crate::pieces::{call, p, rig};

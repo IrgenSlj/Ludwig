@@ -66,7 +66,7 @@ precision mediump float;
 uniform vec4 ink;
 out vec4 colour;
 void main() { colour = ink; }`;
-// The shade the solids cast on the ground (PLAN M2): their feet, painted flat into a texture, then softly into another one, which is
+// The shade the solids cast on the ground (M2): their feet, painted flat into a texture, then softly into another one, which is
 // laid behind them. Both have half the window's px: the forty looks at the feet for every whole px were most of a picture's time.
 const WINDOW = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;

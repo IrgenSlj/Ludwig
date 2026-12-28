@@ -1,4 +1,4 @@
-// Collage in a real browser (PLAN A2): paper out of the drawer into a closed shape and to a line drawn round, scissors
+// Collage in a real browser (A2): paper out of the drawer into a closed shape and to a line drawn round, scissors
 // across a pile of it, a tear, and a window; what is painted and one undo.
 
 import { writeFileSync } from 'node:fs';

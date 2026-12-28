@@ -1,4 +1,4 @@
-// A view that shows what runs elsewhere (PLAN OC16a, V208): Live in the view key's list, the browser's own choice of a tab or
+// A view that shows what runs elsewhere (OC16a, V208): Live in the view key's list, the browser's own choice of a tab or
 // a window, the picture in one part while the others are drawn in, another choice, the end of it, and a reload.
 
 import { check } from './common.mjs';

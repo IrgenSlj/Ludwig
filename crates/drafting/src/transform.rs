@@ -1,4 +1,4 @@
-//! Items carried through a motion as a batch: moved, or copied under new names (docs/PLANE.md 3.3, D6).
+//! Items carried through a motion as a batch: moved, or copied under new names (decision D6).
 //!
 //! A drafted path's coordinates are rewritten through the motion, its place folded in first, so the file holds the
 //! exact result and the place goes back to identity: a move adds the same vector to every point, so the path's ends

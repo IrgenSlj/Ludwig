@@ -1,4 +1,4 @@
-// How a page prints its layers, in a real browser (F5, PLAN M1): on screen a view is painted as it prints, in the look of its
+// How a page prints its layers, in a real browser (F5, M1): on screen a view is painted as it prints, in the look of its
 // page; the settings of the page say why a line prints as it does, and a legend explains it.
 
 import { check } from './common.mjs';

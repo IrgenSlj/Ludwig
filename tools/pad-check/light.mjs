@@ -1,4 +1,4 @@
-// Neon and LEDs in a real browser (PLAN A3): a tube drawn by hand, a shape lit by a tap, lamps apart, the drawer of colours,
+// Neon and LEDs in a real browser (A3): a tube drawn by hand, a shape lit by a tap, lamps apart, the drawer of colours,
 // and what is painted on the paper and on a dark one.
 
 import { writeFileSync } from 'node:fs';

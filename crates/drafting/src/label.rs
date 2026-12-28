@@ -1,4 +1,4 @@
-//! Labels by call: text in the lettering, new at a point or said again (PLAN D1). By hand the text tool of a drawing
+//! Labels by call: text in the lettering, new at a point or said again (D1). By hand the text tool of a drawing
 //! mode types one ([`ludwig_sketchbook::tool::Writer`]).
 
 use crate::Command;

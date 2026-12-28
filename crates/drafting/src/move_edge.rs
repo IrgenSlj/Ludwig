@@ -1,5 +1,5 @@
 //! Move edge by pick and by call: edges of one path go along their normals, arcs about their centres, and the edges beside
-//! them follow (`docs/PLANE.md`, PLAN L3). The path keeps its spans and their names, so what is kept on them follows. An edge
+//! them follow. The path keeps its spans and their names, so what is kept on them follows. An edge
 //! seen through a placed view is the figure's: it moves there, in model mm, and every view of it follows.
 
 use crate::Command;

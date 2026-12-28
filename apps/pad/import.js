@@ -1,4 +1,4 @@
-// A DXF file drawn into the book as a figure (PLAN D2f). The pad calls the row `import_dxf` dry, as for an agent: this
+// A DXF file drawn into the book as a figure (D2f). The pad calls the row `import_dxf` dry, as for an agent: this
 // pop-up shows what it says the file would make, takes a name, a unit and a weight for each colour whose lines state none,
 // and commits on Import. The files module reads the file, again for each answer. No rule is here.
 

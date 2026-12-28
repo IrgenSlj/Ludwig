@@ -1,4 +1,4 @@
-//! Parts made with others (PLAN K2c): a wall with its door taken out, both drawn on the plan. The solid follows both
+//! Parts made with others (K2c): a wall with its door taken out, both drawn on the plan. The solid follows both
 //! drawings, a part used in another is seen there alone, and a face keeps the name of the curve that swept it.
 
 use crate::linked::{Rig, add, frame, iid, pid, polyline, sid, side};

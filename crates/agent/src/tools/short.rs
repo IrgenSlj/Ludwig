@@ -1,5 +1,5 @@
 //! A field's JSON Schema said in one line, as `rows` tells it to a model: how it is written, then what it means. The schema stays
-//! what every call is checked against; a model that reads it in full reads the same few forms again and again (PLAN OC11e).
+//! what every call is checked against; a model that reads it in full reads the same few forms again and again (OC11e).
 
 use serde_json::Value;
 

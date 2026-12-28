@@ -1,4 +1,4 @@
-//! Regions (docs/PLANE.md 11.4): Boundary keeps a face's loops as closed paths, the same to the bit by pick and by
+//! Regions: Boundary keeps a face's loops as closed paths, the same to the bit by pick and by
 //! call, through a reopen; a point in no face is refused with the open ends; the page's bridge gives the answer
 //! that pad-check expects of the browser's modules. Area reads a face's exact measures and keeps nothing.
 
@@ -169,7 +169,7 @@ const FIXTURE: &str = include_str!("../../../../fixtures/plane/boundary.json");
 
 /// The page's bridge, run natively: the arched frame drawn by call, then the proposals of its region and of its
 /// section hatch as the page receives them. pad-check replays the fixture's calls in the browser's modules, where the
-/// drafting module asks the analysis module, and expects these answers to the bit (`docs/PLANE.md` 11.4a, 11.4).
+/// drafting module asks the analysis module, and expects these answers to the bit.
 /// `BLESS=1` rewrites the fixture.
 #[test]
 fn the_pages_boundary_answer_is_the_natives_to_the_bit() {
@@ -192,8 +192,8 @@ fn the_pages_boundary_answer_is_the_natives_to_the_bit() {
     let hatched = send(&mut b, HATCH, Bridge::call);
     let fixture = format!(
         "{{\n  \"about\": \"The arched frame by call in the page's bridge, then its region and its section hatch: \
-         written by crates/drafting/tests/drafting/region.rs (BLESS=1), replayed by tools/pad-check.mjs (docs/PLANE.md 11.4a, \
-         11.4).\",\n  \"seed\": {SEED},\n  \"calls\": [\n    {}\n  ],\n  \"boundary\": {BOUNDARY},\n  \
+         written by crates/drafting/tests/drafting/region.rs (BLESS=1), replayed by \
+         tools/pad-check.mjs.\",\n  \"seed\": {SEED},\n  \"calls\": [\n    {}\n  ],\n  \"boundary\": {BOUNDARY},\n  \
          \"proposal\": {answer},\n  \"hatch\": {HATCH},\n  \"hatched\": {hatched}\n}}\n",
         FRAME.join(",\n    ")
     );

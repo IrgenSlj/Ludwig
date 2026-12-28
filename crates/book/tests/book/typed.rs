@@ -1,4 +1,4 @@
-//! Typed letters (PLAN A4): a cell to each character, a key askew the same way each time, and strikes that differ.
+//! Typed letters (A4): a cell to each character, a key askew the same way each time, and strikes that differ.
 
 use ludwig_book::Point2;
 use ludwig_book::model::{CAPITAL, NOTE_LINE, Note, Place};

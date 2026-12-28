@@ -1,4 +1,4 @@
-//! Combine, by pick and by call (PLAN F2): closed paths made one, the first without the others, or what all of them cover. The first
+//! Combine, by pick and by call (F2): closed paths made one, the first without the others, or what all of them cover. The first
 //! keeps its id and its look, the others are used up, and what was measured on any of them follows the stretch it lies on.
 
 use crate::Command;

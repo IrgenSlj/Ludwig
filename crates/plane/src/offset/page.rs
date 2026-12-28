@@ -1,4 +1,4 @@
-//! The offset as a question to the page's analysis module, which alone links the arrangement (`docs/PLANE.md` 11.4a),
+//! The offset as a question to the page's analysis module, which alone links the arrangement,
 //! and its answer: the native offset to the bit.
 
 use super::{Fault, Join, path};

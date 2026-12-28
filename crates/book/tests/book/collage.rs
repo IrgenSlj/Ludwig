@@ -1,4 +1,4 @@
-//! Pieces of paper (PLAN A2): what is kept is where the scissors went; the tear, the fibres and the shadow are derived.
+//! Pieces of paper (A2): what is kept is where the scissors went; the tear, the fibres and the shadow are derived.
 
 use ludwig_book::collage::{Craft, Cutout, SHADOW, Texture, piece as laid, rings as rings_of};
 use ludwig_book::edit::{Edit, History, Stamp, commit};

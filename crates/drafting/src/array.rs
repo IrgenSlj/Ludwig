@@ -1,4 +1,4 @@
-//! Array by pick and by call: copies of the selection in rows and columns, or round a centre (`docs/PLANE.md` M10). A solid
+//! Array by pick and by call: copies of the selection in rows and columns, or round a centre. A solid
 //! is not copied: it stands once more in each place.
 
 use crate::call::why;

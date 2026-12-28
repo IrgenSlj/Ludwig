@@ -1,4 +1,4 @@
-// A section in the page, in a real browser (PLAN S1b): the 3D module comes for it though 3D stays closed; three picks cut
+// A section in the page, in a real browser (S1b): the 3D module comes for it though 3D stays closed; three picks cut
 // the part and show what lies beyond the cut, which a tap takes off; a page shows it to scale; it follows a change of the
 // drawing in the same step, and a reload brings it back.
 

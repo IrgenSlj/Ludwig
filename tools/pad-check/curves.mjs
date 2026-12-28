@@ -1,4 +1,4 @@
-// The Ellipse and Smooth curve tools in a real browser (PLAN F3): both are picked by hand on the canvas, an ellipse from its
+// The Ellipse and Smooth curve tools in a real browser (F3): both are picked by hand on the canvas, an ellipse from its
 // centre or from an axis, and a smooth curve ends with Enter or closes on its first point.
 
 import { writeFileSync } from 'node:fs';

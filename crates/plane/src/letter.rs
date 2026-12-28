@@ -1,4 +1,4 @@
-//! Lettering: Ludwig's own single-stroke glyphs after ISO 3098 type B (`docs/PLANE.md` D4, 13.1).
+//! Lettering: Ludwig's own single-stroke glyphs after ISO 3098 type B (decision D4).
 //!
 //! A glyph is the centre line of its strokes, drawn with a pen one line width d wide on a grid of pitch d, a tenth of
 //! the lettering height h. Coordinates are in d. The outline runs from x = 0 to the glyph's width `k`, and from the

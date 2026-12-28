@@ -202,7 +202,7 @@ impl SheetRow<'_> {
 impl ToJson for SheetRow<'_> {
     fn write(&self, out: &mut Out) {
         let s = &self.0.head;
-        // Where a page lies: one made on the pad or before PLAN G1 lies wherever it was made, so a view is placed by the
+        // Where a page lies: one made on the pad or before G1 lies wherever it was made, so a view is placed by the
         // corners (V114e).
         let paper = s.rect.filter(|_| s.anchor.paper_per_unit().is_some());
         out.obj()

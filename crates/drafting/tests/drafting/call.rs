@@ -1,4 +1,4 @@
-//! Line and polyline called with their references as JSON (docs/PLANE.md 3.2b, D5): a proposal, then its commit,
+//! Line and polyline called with their references as JSON (decision D5): a proposal, then its commit,
 //! makes what the hand's picks make, to the bit, ids and pens included.
 
 use crate::rig::{Rig, bits, on, path, typed};
@@ -350,7 +350,7 @@ fn a_call_that_makes_nothing_says_why() {
 }
 
 /// A row that only changes items is checked on those: a small model that moved a beam and checked its length was told
-/// `"is":null`, and gave up (PLAN OC11e).
+/// `"is":null`, and gave up (OC11e).
 #[test]
 fn a_check_reads_what_a_call_changes_when_it_makes_nothing() {
     let mut r = rig();
@@ -372,7 +372,7 @@ fn a_check_reads_what_a_call_changes_when_it_makes_nothing() {
 }
 
 /// What a call makes is told once and in short, as a look at the sheet tells it, and what it changes with where it was: a
-/// model read every point of every path twice for a copy (PLAN OC11f).
+/// model read every point of every path twice for a copy (OC11f).
 #[test]
 fn a_proposal_tells_what_it_makes_and_changes_in_short() {
     let mut r = rig();

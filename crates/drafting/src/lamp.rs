@@ -1,4 +1,4 @@
-//! Neon and LEDs, by hand and by call (PLAN A3). A line drawn by hand becomes a smooth tube, and a tap on a line that is
+//! Neon and LEDs, by hand and by call (A3). A line drawn by hand becomes a smooth tube, and a tap on a line that is
 //! there, or on a label, lights it: a second tap puts it out. How it shines is the book's (`ludwig_book::light`).
 
 use crate::Command;

@@ -1,4 +1,4 @@
-//! Calls: a command row's batch run by a program as one call (D5, `docs/PLANE.md` 3.2).
+//! Calls: a command row's batch run by a program as one call (decision D5).
 //!
 //! A call is dry. Its edits are committed to a copy of the book, so the proposal knows they will be taken, and the
 //! session keeps it. The proposal gives:

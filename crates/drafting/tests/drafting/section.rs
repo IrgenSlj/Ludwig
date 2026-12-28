@@ -1,4 +1,4 @@
-//! The section hatch (docs/PLANE.md 11.4): a material laid in the face under a point, the same to the bit by pick
+//! The section hatch: a material laid in the face under a point, the same to the bit by pick
 //! and by call and through a reopen; its dashes end on the face's arcs; its spacing follows the paper and the
 //! face's area; a material not in the catalogue and a point in no face are refused.
 

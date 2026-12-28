@@ -1,4 +1,4 @@
-//! Line and polyline as calls (docs/PLANE.md 3.2, D5): their references typed as JSON, built by the batch's
+//! Line and polyline as calls (decision D5): their references typed as JSON, built by the batch's
 //! functions, as the hand's picks are, so a call makes the hand's items to the bit.
 //!
 //! A reference is `[x, y]`, a value in sheet units, or a construction on the sheet's curves named the snap's way

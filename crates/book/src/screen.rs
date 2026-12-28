@@ -1,4 +1,4 @@
-//! A screen print (PLAN A5): a hatch whose fill is ink pushed through a screen. Its rings are the stencil, exactly; its colour is
+//! A screen print (A5): a hatch whose fill is ink pushed through a screen. Its rings are the stencil, exactly; its colour is
 //! the pen's. What shows is derived here.
 //!
 //! Every ink has a screen of its own, and a printer never lays two of them down quite in the same place: all of one ink is

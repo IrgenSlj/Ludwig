@@ -1,4 +1,4 @@
-// Ludwig's own file, `.mies` (PLAN O11), in the page. The files module takes one apart and puts one together (`book::file`), and
+// Ludwig's own file, `.mies` (O11), in the page. The files module takes one apart and puts one together (`book::file`), and
 // reads what books were saved as before; here the pictures go to where the painter finds them, and the parts that this
 // Ludwig does not know are kept, to be saved again with the book.
 

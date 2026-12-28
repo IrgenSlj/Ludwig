@@ -1,4 +1,4 @@
-//! Screen print, by hand and by call (PLAN A5). A closed shape on the sheet is the stencil: pull the squeegee across it, or tap in
+//! Screen print, by hand and by call (A5). A closed shape on the sheet is the stencil: pull the squeegee across it, or tap in
 //! it; a straight pull that starts beside one takes it as it comes to it. On bare paper a line drawn round is the stencil. Tab prints in dots, whose tone runs out along the pull.
 //! How a print looks is the book's (`ludwig_book::screen`).
 

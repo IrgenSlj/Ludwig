@@ -1,4 +1,4 @@
-//! Ludwig 2D's face commands qualified (docs/PLANE.md 11.5): boundary, area and the section hatch give the same bits
+//! Ludwig 2D's face commands qualified: boundary, area and the section hatch give the same bits
 //! for any pick in a face and any order the face was drawn in; 8.5 km from the origin they measure and hatch as at
 //! home; an island in an opening is a face of its own and no hole of the frame; a point on an edge gets one face from
 //! every command; a face too large for its pattern is refused, its hover showing the outline alone; a hover that

@@ -1,4 +1,4 @@
-// Places taken in a 3D view for the tool in hand (PLAN OC18b). The 3D module says what lies under the pointer: the line of
+// Places taken in a 3D view for the tool in hand (OC18b). The 3D module says what lies under the pointer: the line of
 // sight, and the corner or edge of a solid near it. The session makes it a place of the figure (`pad/sight.rs`) and says what
 // the tool shows in the model; this file passes on the one and has the other painted.
 

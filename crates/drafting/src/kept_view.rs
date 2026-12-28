@@ -1,4 +1,4 @@
-//! Kept views by call (PLAN W2a): a place to look at the solids from is kept, changed or removed by its name. By hand the
+//! Kept views by call (W2a): a place to look at the solids from is kept, changed or removed by its name. By hand the
 //! same call is made beside the places to look from, in 3D. And what the view in hand shows of the solids (V155), by hand in
 //! the list of views.
 

@@ -1,4 +1,4 @@
-//! What a stick leaves follows from the paper and the hand (PLAN A8): peaks first, hollows with force or a second pass, and the
+//! What a stick leaves follows from the paper and the hand (A8): peaks first, hollows with force or a second pass, and the
 //! same bits on every target.
 
 use ludwig_paint::stick::{Kind, Stick, Touch};

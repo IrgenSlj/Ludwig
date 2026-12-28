@@ -1,4 +1,4 @@
-//! An operator through the pad (`docs/COMMANDS.md`, `docs/PLANE.md` 3.3b): a host's plug brings it, and it runs
+//! An operator through the pad (`docs/COMMANDS.md`): a host's plug brings it, and it runs
 //! over the tool in hand with that tool's selection. With nothing selected it has that picked first. Done by itself, kept
 //! by Enter or dropped by Escape, it hands the selection back to the tool beneath; a new tool takes its place.
 

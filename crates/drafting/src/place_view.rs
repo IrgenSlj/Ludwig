@@ -1,4 +1,4 @@
-//! Place view by pick and by call: a figure shown on the page at 1:N, its middle where it is put (PLAN L3). A figure
+//! Place view by pick and by call: a figure shown on the page at 1:N, its middle where it is put (L3). A figure
 //! is a sheet on a plane, in model mm (decision "The project is a book, and a page shows a figure through a placed
 //! view"); the view only names it, so each view of it follows every change. It may show a part of the figure alone: a box
 //! dragged over a placed one, or `within` in the call.

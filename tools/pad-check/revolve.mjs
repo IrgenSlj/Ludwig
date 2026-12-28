@@ -1,4 +1,4 @@
-// Revolve in a real browser (PLAN K3b): two picks turn a ring, 3D measures it, a half turn halves it, and a section along its
+// Revolve in a real browser (K3b): two picks turn a ring, 3D measures it, a half turn halves it, and a section along its
 // axis cuts both its sides.
 
 import { check } from './common.mjs';

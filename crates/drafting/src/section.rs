@@ -1,4 +1,4 @@
-//! Ludwig's section hatch (docs/PLANE.md 11.4): a material's drafting pattern laid in the face under a point, the
+//! Ludwig's section hatch: a material's drafting pattern laid in the face under a point, the
 //! face's arcs kept (D8). Decision: "A section hatch is a hatch with a section fill and arc edges".
 //!
 //! A call names the material by its catalogue name, `{"at": ref, "material": "LW-CONCRETE"}`; a pick lays the

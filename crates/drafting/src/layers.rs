@@ -1,4 +1,4 @@
-//! Layers by call (PLAN R2b): one is made, changed or removed by its name, items are laid on it, and a placed view leaves
+//! Layers by call (R2b): one is made, changed or removed by its name, items are laid on it, and a placed view leaves
 //! it out or shows it. By hand all of it is in the list of layers.
 
 use crate::Command;

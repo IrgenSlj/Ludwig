@@ -6,8 +6,8 @@
 //! the buffer may move when it grows.
 //!
 //! Build: `tools/pad.sh`, which writes it as `apps/pad/drafting.wasm`. The module asks others through two imports,
-//! `modules.ask` and `modules.take`: the page passes a question about regions to `ludwig-analysis-web` (`docs/PLANE.md`
-//! 11.4a), and one for the sections of the book to `ludwig-solid-web`.
+//! `modules.ask` and `modules.take`: the page passes a question about regions to `ludwig-analysis-web`, and one
+//! for the sections of the book to `ludwig-solid-web`.
 
 use std::cell::RefCell;
 

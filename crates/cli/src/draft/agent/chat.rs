@@ -1,4 +1,4 @@
-//! The chat in the open page (docs/AGENT-MODEL.md "Hosts"): what the person writes there goes to a model on this computer,
+//! The chat in the open page (docs/AGENT.md "The hosts"): what the person writes there goes to a model on this computer,
 //! which works on the drawing through the page as any agent does. Each change waits for their yes in the page.
 
 use super::super::relay::{REST, Relay, Who, taken};

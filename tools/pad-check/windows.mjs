@@ -1,4 +1,4 @@
-// The parts of Ludwig's window in a real browser (PLAN W3b, W3c): the view key, the five set-ups, another drawing and 3D
+// The parts of Ludwig's window in a real browser (W3b, W3c): the view key, the five set-ups, another drawing and 3D
 // views beside the one worked on, the double tap, the lines between them, and a reload.
 
 import { check } from './common.mjs';

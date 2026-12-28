@@ -1,4 +1,4 @@
-//! Stretch, by hand and by call (PLAN F2): every corner and end in a window goes by one vector, and the lines between a corner that goes
+//! Stretch, by hand and by call (F2): every corner and end in a window goes by one vector, and the lines between a corner that goes
 //! and one that stays follow. What lies wholly in the window moves; a dimension follows the edges it was laid on.
 
 use crate::Command;

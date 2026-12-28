@@ -1,4 +1,4 @@
-// The keys that fit what is chosen (PLAN T7, V246): the right button opens them where it was pressed, in 2D and in 3D, two fingers
+// The keys that fit what is chosen (T7, V246): the right button opens them where it was pressed, in 2D and in 3D, two fingers
 // on glass do too, and the space bar takes the last command again.
 
 import { writeFileSync } from 'node:fs';

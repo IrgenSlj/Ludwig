@@ -1,4 +1,4 @@
-// The book in a file, when a program on this computer opened the page (docs/AGENT-MODEL.md "Hosts"): that program
+// The book in a file, when a program on this computer opened the page (docs/AGENT.md "The hosts"): that program
 // reads and writes the file, this keeps it up to date. It stands where the browser's autosave does (`autosave.js`).
 
 /** Ms before a write that failed is tried again. */

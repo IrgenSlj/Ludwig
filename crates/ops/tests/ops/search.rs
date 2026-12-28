@@ -44,7 +44,7 @@ fn what_no_row_has_finds_nothing_and_the_most_is_kept() {
     assert_eq!(search("wall", 2).len(), 2);
 }
 
-/// Who says a command's whole name means it, whatever else is in the sentence. What models asked on the bench (PLAN OC11e).
+/// Who says a command's whole name means it, whatever else is in the sentence. What models asked on the bench (OC11e).
 #[test]
 fn a_command_that_is_named_comes_before_one_that_shares_a_word() {
     for (asked, id) in [

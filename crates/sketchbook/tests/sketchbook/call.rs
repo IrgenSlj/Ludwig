@@ -1,4 +1,4 @@
-//! A row's batch as a call (D5, `docs/PLANE.md` 3.2): a dry call leaves the book as it is and answers with a
+//! A row's batch as a call (decision D5): a dry call leaves the book as it is and answers with a
 //! proposal, which names what it would make, measures it and judges the checks sent with it. The commit is a second
 //! call on the proposal's base, and it makes exactly what was proposed. Once the book has changed, the commit is
 //! refused as stale.

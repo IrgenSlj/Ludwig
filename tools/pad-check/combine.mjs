@@ -1,4 +1,4 @@
-// A door taken out of a wall in the page (PLAN K2c): two picks in 2D, one solid in 3D that follows both drawings, and one
+// A door taken out of a wall in the page (K2c): two picks in 2D, one solid in 3D that follows both drawings, and one
 // undo gives each its own again.
 
 import { check } from './common.mjs';

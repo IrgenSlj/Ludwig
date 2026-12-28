@@ -1,4 +1,4 @@
-// A floor plan in the page, in a real browser (PLAN X12): its short name and a height typed cut the solids, a wall shows its
+// A floor plan in the page, in a real browser (X12): its short name and a height typed cut the solids, a wall shows its
 // door, the drawn outlines stay, it follows the drawing in one step, its width is measured, a page has it, a reload too.
 
 import { writeFileSync } from 'node:fs';

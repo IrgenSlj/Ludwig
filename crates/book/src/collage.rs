@@ -1,4 +1,4 @@
-//! A piece of paper of a collage (PLAN A2): a hatch whose fill is paper. Its rings are where the scissors went, exactly;
+//! A piece of paper of a collage (A2): a hatch whose fill is paper. Its rings are where the scissors went, exactly;
 //! its colour is the pen's. What shows is derived here: a soft shadow, the paper with what it is made of in it, and along
 //! a torn edge the pale fibres the tear lays bare.
 //!

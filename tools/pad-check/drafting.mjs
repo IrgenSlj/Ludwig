@@ -58,7 +58,7 @@ const dP99 = Math.min(
 check(paths().length === 1003, `drafting: ${paths().length} paths`);
 check(dP99 <= BUDGET.inputP99Ms, `drafting hover p99 ${dP99.toFixed(3)} ms`);
 // A dimension placed over the same sheet: each move snaps and lays the dimension out at the pointer, a linear one
-// between two line ends, then an angle at the end two lines share (docs/PLANE.md 12.5). Escape drops each.
+// between two line ends, then an angle at the end two lines share. Escape drops each.
 const placing = (picks, tabs) => {
   dPad.command({ do: 'pick', tool: 'dimension' });
   dPick(...picks[0]);
@@ -108,7 +108,7 @@ const denseTimes = Array.from({ length: 150 }, (_, i) => {
 }).slice(20).sort((a, b) => a - b);
 const denseP95 = denseTimes[Math.floor(0.95 * (denseTimes.length - 1))];
 check(denseP95 <= BUDGET.inputP99Ms, `dense drafting hover p95 ${denseP95.toFixed(3)} ms`);
-// A program's call (docs/PLANE.md 3.2): a line from the origin line's start, dry, with a check on its length, then
+// A program's call: a line from the origin line's start, dry, with a check on its length, then
 // committed on the proposal's base; a commit after the book has changed is refused.
 const origin = JSON.parse(dPad.book()).sheets[0].items.find((i) => i.body.kind === 'path');
 const [fx, fy] = origin.body.start;
@@ -234,7 +234,7 @@ fAt(2, hx, hy);
 const kept = JSON.parse(framePad.book()).sheets[0].items.slice(-2).map((i) => i.body);
 check(bits(kept) === bits(region.made.map((m) => m.body)), 'boundary by hand in the page equals the call to the bit');
 // The section hatch's hover lays the whole face's hatch on each move: at the fit, in the band and in the opening, then
-// with the opening forty times the screen (docs/PLANE.md 11.5).
+// with the opening forty times the screen.
 framePad.command({ do: 'pick', tool: 'hatch' });
 const hoverP99 = (x, y) =>
   Math.min(

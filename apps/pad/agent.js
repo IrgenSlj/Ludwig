@@ -1,4 +1,4 @@
-// The AI window (docs/AGENT-MODEL.md "The open drawing"; design system, `AiWindow`): its key stands over the command line's, and
+// The AI window (docs/AGENT.md "The hosts"; design system, `AiWindow`): its key stands over the command line's, and
 // it stays there until that is pressed. Beside its name it says what answers. With No AI nothing is loaded, asked or sent; MCP is a
 // program that is connected; Local model has the talk (chat.js). Three choices say which steps wait for the person. What either
 // proposes stands here and on the drawing, in the same colour, with Yes, No and a word back. The pad keeps the list and decides

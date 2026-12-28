@@ -1,4 +1,4 @@
-//! Section and Elevation by pick and by call (PLAN S1b, K4): a line on a figure becomes a figure of its own, the parts cut
+//! Section and Elevation by pick and by call (S1b, K4): a line on a figure becomes a figure of its own, the parts cut
 //! upright along the line, or seen from there. The line only names the plane; the host's engine cuts and looks, in the same
 //! step and after every change of the parts (decisions "A section is a figure the engine fills" and "An elevation is seen from
 //! a line of the plan").

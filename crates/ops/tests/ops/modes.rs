@@ -1,5 +1,5 @@
 //! The modes' own rules: groups that resolve to rows of the table, each row once in a mode, one key per group id,
-//! and the programs' modes (PLAN "Modes, first version").
+//! and the programs' modes (docs/COMMANDS.md "Modes").
 
 use ludwig_ops::modes::{self, Mode, Program};
 use ludwig_ops::table::{self, ludwig, pad, shared};

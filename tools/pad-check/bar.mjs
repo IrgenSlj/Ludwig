@@ -1,4 +1,4 @@
-// Bar in a real browser (PLAN OC15a): each of its numbers has a field beside the key, two clicks make a leaning tube, 3D
+// Bar in a real browser (OC15a): each of its numbers has a field beside the key, two clicks make a leaning tube, 3D
 // measures it, and a lattice by one call stands beside it.
 
 import { check } from './common.mjs';

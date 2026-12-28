@@ -4,9 +4,9 @@
 import { readFileSync } from 'node:fs';
 import { instantiate, Analysis, Modules, Pad } from '../../apps/pad/wasm.js';
 
-// Line and polyline driven as the client does (docs/PLANE.md, 2.4d); their picks snap, so a pick near an end lands on it to the bit.
+// Line and polyline driven as the client does; their picks snap, so a pick near an end lands on it to the bit.
 const dBytes = readFileSync(new URL('../../apps/pad/drafting.wasm', import.meta.url));
-// Its region work, which it asks of the analysis module through two imports (docs/PLANE.md 11.4a).
+// Its region work, which it asks of the analysis module through two imports.
 const aBytes = readFileSync(new URL('../../apps/pad/analysis.wasm', import.meta.url));
 const analysis = new Analysis();
 await analysis.load(aBytes);

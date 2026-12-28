@@ -1,4 +1,4 @@
-//! Join, on a selection and by call (PLAN F2): lines and arcs whose ends meet become one path, the first one's. Two straight
+//! Join, on a selection and by call (F2): lines and arcs whose ends meet become one path, the first one's. Two straight
 //! pieces of one line, and two arcs of one circle, become one, so a broken wall joined again is the wall it was.
 
 use crate::at_once::{self, Made};

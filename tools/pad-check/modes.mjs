@@ -1,5 +1,5 @@
 // The three modes in a real browser (V267, V273): one switch, each with the tool it was left with. And a mode of one's own
-// (PLAN M1): copied from one of ours, a tool of another put into it, named, on the switch after a reload, and still the one
+// (M1): copied from one of ours, a tool of another put into it, named, on the switch after a reload, and still the one
 // a drawing comes back in from 3D.
 
 import { check } from './common.mjs';

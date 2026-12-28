@@ -104,7 +104,7 @@ impl Ask {
     }
 }
 
-/// What is kept of the AI window between visits (PLAN T5): on this computer, so no file brings a key with it.
+/// What is kept of the AI window between visits (T5): on this computer, so no file brings a key with it.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AiKept {
     pub open: bool,

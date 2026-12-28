@@ -1,4 +1,4 @@
-//! What a laser does to a line, a label and an area (PLAN A6): the look is derived, and what is drawn stays exact.
+//! What a laser does to a line, a label and an area (A6): the look is derived, and what is drawn stays exact.
 
 use ludwig_book::burn::Burn;
 use ludwig_book::hatch::{PX_PER_MM, Pattern};

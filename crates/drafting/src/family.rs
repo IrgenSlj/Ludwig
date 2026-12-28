@@ -1,4 +1,4 @@
-//! Named values and types of a block, and which of them a copy has (PLAN R5), by pick and by call. A value is measured from an
+//! Named values and types of a block, and which of them a copy has (R5), by pick and by call. A value is measured from an
 //! edge that stays to one that goes, and what goes along is worked out from the drawing: what lies past the middle slides, what
 //! crosses it stretches, and a door's swing and its leaf grow. That is written down as plain rules in the block (decision "A
 //! family is a block with named values"), so a person or a program can say each one otherwise.

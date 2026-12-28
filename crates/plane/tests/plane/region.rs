@@ -1,4 +1,4 @@
-//! The region under a point (`docs/PLANE.md` 11.4, 11.4a): the face's loops and moments, and the same answer read
+//! The region under a point: the face's loops and moments, and the same answer read
 //! back from the bytes that carry it between the page's two modules, to the bit.
 
 use ludwig_math::tol::Tol;

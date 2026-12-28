@@ -1,4 +1,4 @@
-// A title block by hand in the page, in a real browser (PLAN D1b): the sheet's settings turn the strip on and ask for
+// A title block by hand in the page, in a real browser (D1b): the sheet's settings turn the strip on and ask for
 // its words, one field each; Tab goes from one to the next, and a second sheet shows what the first lends it.
 
 import { check } from './common.mjs';

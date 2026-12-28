@@ -441,7 +441,7 @@ impl View {
         (deep, -self.off(near) - deep * near)
     }
 
-    /// The mark at 0,0,0 (PLAN M2): the ends of two lines on the ground, along x and along y, in clip space. It is as
+    /// The mark at 0,0,0 (M2): the ends of two lines on the ground, along x and along y, in clip space. It is as
     /// large at every zoom. Before or behind all of the solids it stays at the edge of their depth, so it is not cut.
     /// Behind an eye in perspective it lies off the screen.
     pub fn cross(&self, parts: &Parts) -> [[f32; 3]; 4] {

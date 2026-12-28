@@ -1,4 +1,4 @@
-// Solids moved, copied and turned in the page (PLAN OC10a): with 3D beside the plan a post is picked by a face and placed in the
+// Solids moved, copied and turned in the page (OC10a): with 3D beside the plan a post is picked by a face and placed in the
 // plan; its lines stay where they are, and what is deleted is the copy alone.
 
 import { check } from './common.mjs';

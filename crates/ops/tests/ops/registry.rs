@@ -59,7 +59,7 @@ fn a_key_starts_one_command_in_a_mode() {
     }
 }
 
-/// The owner's bindings (BACKLOG A14, 2026-12-16): where their row runs no other may take them over.
+/// The owner's bindings (A14, 2026-12-16): where their row runs no other may take them over.
 #[test]
 fn the_owners_keys_are_kept() {
     for (chord, id) in OWNERS {

@@ -1,5 +1,5 @@
 //! `ludwig draft open BOOK`: the drawing open in a window on this computer, and an agent beside the hand
-//! (docs/AGENT-MODEL.md "Hosts"). The page holds the drawing and makes every change; this program gives it the file,
+//! (docs/AGENT.md "The hosts"). The page holds the drawing and makes every change; this program gives it the file,
 //! writes the file back, and passes an agent's calls (MCP over HTTP POST) to it.
 
 use super::agent::chat::Chat;

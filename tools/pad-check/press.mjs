@@ -1,4 +1,4 @@
-// Screen print in a real browser (PLAN A5): the squeegee pulled across two shapes that overlap, in two inks; where they meet
+// Screen print in a real browser (A5): the squeegee pulled across two shapes that overlap, in two inks; where they meet
 // the inks multiply on the canvas; and a tone in dots along the pull.
 
 import { writeFileSync } from 'node:fs';

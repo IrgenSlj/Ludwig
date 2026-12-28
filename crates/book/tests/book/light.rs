@@ -1,4 +1,4 @@
-//! Tubes and strips of light (PLAN A3): the light on the wall against the sum it stands for, and what keeps a light.
+//! Tubes and strips of light (A3): the light on the wall against the sum it stands for, and what keeps a light.
 
 use ludwig_book::Point2;
 use ludwig_book::ground::on_dark;

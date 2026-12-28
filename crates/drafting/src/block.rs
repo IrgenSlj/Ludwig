@@ -1,4 +1,4 @@
-//! Blocks (PLAN R3): made from picked items, placed many times, taken apart. A block is a figure of its own and a copy is a
+//! Blocks (R3): made from picked items, placed many times, taken apart. A block is a figure of its own and a copy is a
 //! view of it on another figure (decision "A block is a figure, and a copy is a view of it"), so what changes in the block
 //! changes in every copy. What was drawn keeps its ids in the block, so a dimension on it goes on, read through the copy.
 

@@ -1,4 +1,4 @@
-//! A view on its way (PLAN CAM1): softly to a place, and round a point that stays.
+//! A view on its way (CAM1): softly to a place, and round a point that stays.
 
 use crate::linked::{Rig, frame, pid};
 use ludwig_book::Point3;

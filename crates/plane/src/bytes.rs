@@ -1,4 +1,4 @@
-//! The exact bytes that carry a question to the page's analysis module and its answer back (`docs/PLANE.md` 11.4a):
+//! The exact bytes that carry a question to the page's analysis module and its answer back:
 //! every number as its bits, every path as its start and spans.
 
 use crate::curve::{Circle, Refusal, Way};

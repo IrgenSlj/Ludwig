@@ -1,4 +1,4 @@
-//! Ludwig's dimension (docs/PLANE.md 12.3, 12.4b): the hand's picks and the call make the same item to the bit,
+//! Ludwig's dimension: the hand's picks and the call make the same item to the bit,
 //! straight, round or an angle, each point kept on the curve its snap named, so a trim or a fillet after it moves
 //! the point with its curve and measures it again in the same step.
 

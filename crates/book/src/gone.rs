@@ -1,4 +1,4 @@
-//! What goes along when something is deleted (PLAN OC11d). A solid is its outline with a depth: without the outline it has no
+//! What goes along when something is deleted (OC11d). A solid is its outline with a depth: without the outline it has no
 //! body, so it goes in the same step, and no list or count names what nobody can see. What was made with a solid that goes
 //! is made without it.
 //!

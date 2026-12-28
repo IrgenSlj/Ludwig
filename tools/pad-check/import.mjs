@@ -1,4 +1,4 @@
-// A DXF file by hand in the page, in a real browser (PLAN D2f): picked or dropped, it is shown as what it would make,
+// A DXF file by hand in the page, in a real browser (D2f): picked or dropped, it is shown as what it would make,
 // its unit is asked for when it states none, and Import makes the figure in one undo and opens it.
 
 import { check } from './common.mjs';

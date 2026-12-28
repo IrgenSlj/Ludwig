@@ -1,4 +1,4 @@
-//! Split, by two picks and by call: a straight line of the figure cuts a part in two (PLAN K2f). Each half is a part with
+//! Split, by two picks and by call: a straight line of the figure cuts a part in two (K2f). Each half is a part with
 //! its own name. Both keep the outline and name the line, so both solids follow the drawing, and one undo makes them one.
 
 use crate::Command;

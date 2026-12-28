@@ -1,4 +1,4 @@
-//! Tasks for an agent, taken from the house, each with its known answer (PLAN FH6; `fixtures/agent/house.json`). The answer is
+//! Tasks for an agent, taken from the house, each with its known answer (FH6; `fixtures/agent/house.json`). The answer is
 //! what stands in the book at the end, by volume and extent, whatever commands made it.
 
 use crate::build::House;
