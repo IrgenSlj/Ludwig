@@ -70,18 +70,34 @@ try {
 
   // The end of the sharing: the sketch in hand has the last frame.
   await on(tab, () => (window.turns = true));
-  await new Promise((ok) => setTimeout(ok, 200));
+  await until(tab, () => {
+    const g = document.createElement('canvas').getContext('2d');
+    g.drawImage(document.querySelector('#screen-view'), 0, 0, 1, 1);
+    const [red, green] = g.getImageData(0, 0, 1, 1).data;
+    return green > red;
+  }, Boolean, 'behind: the shared frame has turned green');
   await on(tab, press, '#screen-stop');
   await until(tab, stands, (s) => /Sketch 1 1,Sketch 2\* 1$/.test(s), 'behind: the last frame is on the sketch in hand, and no drawing');
   check((await on(tab, kept, 2)).startsWith('green'), 'behind: as it was at the end');
   if (process.env.SHOT) (await import('node:fs')).writeFileSync(`${process.env.SHOT}-behind.png`, Buffer.from(await tab.shot(), 'base64'));
 
   // By itself and with its sketch.
-  const of = (row, sign) => document.querySelector(`#layers [data-behind="${window.pad.pad.chrome().sheets[row].id}"] .ib[title=${sign}]`)?.click();
-  await on(tab, of, 2, 'Hide');
+  const pressBackground = async (sign) => {
+    const id = await on(tab, () => window.pad.pad.chrome().sheets[2].id);
+    const selector = `#layers [data-behind="${id}"] .ib[title=${sign}]`;
+    const clicked = await until(tab, (selector) => {
+      const button = document.querySelector(selector);
+      if (!button || button.disabled) return false;
+      button.click();
+      return true;
+    }, Boolean, `behind: could not press ${selector}`, selector);
+    if (!clicked) throw new Error(`Missing or disabled ${selector}. Rows: ${await on(tab, rows)}`);
+  };
+  await pressBackground('Hide');
   await until(tab, rows, (r) => r === 'Sketch 2,-Background hidden,Sketch 1,-Background', 'behind: hidden alone, the sketch stays');
-  await on(tab, of, 2, 'Show');
-  await on(tab, of, 2, 'Unlock');
+  await pressBackground('Show');
+  await until(tab, rows, (r) => r === 'Sketch 2,-Background,Sketch 1,-Background', 'behind: shown again');
+  await pressBackground('Unlock');
   await until(tab, () => window.pad.pad.chrome().sheets.map((s) => s.behind?.locked).join(), (l) => l === ',true,false', 'behind: unlocked alone');
   await on(tab, () => window.pad.send({ do: 'sheet_state', sheet: window.pad.pad.chrome().sheets[1].id, hidden: true }));
   await until(tab, rows, (r) => r === 'Sketch 2,-Background,Sketch 1 hidden,-Background hidden', 'behind: and with its sketch');

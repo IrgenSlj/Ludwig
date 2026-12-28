@@ -22,7 +22,6 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Step | Work | Done when |
 |---|---|---|
-| S1 | Sketch background test | A delayed frame passes and a missing button fails by name |
 | S2 | Repeated tests | A failed iteration survives a later pass with its seed and output. Either suspect geometry test can run alone |
 | S3 | Time browser cases | Each case reports elapsed time. Start long work early and keep timed checks isolated |
 | S4 | Prepare model inputs once by sheet and item | Same bytes for live and deleted paths, repeated uses and views. Measure 400 and 4,000 walls |
