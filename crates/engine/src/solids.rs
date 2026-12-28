@@ -261,8 +261,9 @@ impl Solids {
         for old in gone.into_values() {
             self.release(Some(old.made));
         }
-        let order = joined::order(&live);
-        self.join(&live, &order, &figures);
+        let index = joined::index(&live);
+        let order = joined::order(&live, &index);
+        self.join(&index, &order, &figures);
         let used = joined::used_up(&live, &order);
         let (mut parts, mut shown, mut anew) = (Vec::new(), HashMap::new(), Vec::new());
         for part in live.iter().filter(|p| !used.contains(p.meta.id.as_str())) {
@@ -290,12 +291,12 @@ impl Solids {
     }
 
     /// Makes the parts that are made with others, each after those.
-    fn join(&mut self, live: &[&Part], order: &[(&Part, bool)], figures: &HashMap<&str, Option<Items>>) {
+    fn join(&mut self, index: &joined::Parts, order: &[(&Part, bool)], figures: &HashMap<&str, Option<Items>>) {
         let mut old = std::mem::take(&mut self.joined);
         for &(part, round) in order {
             let id = part.id();
             let first = self.built[&id].serial;
-            let with: Vec<With> = part.def.with.iter().map(|w| self.with(live, &part.def, w)).collect();
+            let with: Vec<With> = part.def.with.iter().map(|w| self.with(index, &part.def, w)).collect();
             let figure = figures.get(part.def.of.0.as_str()).and_then(Option::as_ref);
             let halves: Vec<Half> = part.def.halves.iter().map(|h| half(figure, h)).collect();
             let from = (first, with, halves, round);
@@ -323,8 +324,8 @@ impl Solids {
     }
 
     /// One part another is made with, as it is now, and where it stands as seen from that one's first place.
-    fn with(&self, live: &[&Part], of: &Definition, with: &ludwig_book::model::With) -> With {
-        let part = live.iter().find(|p| p.meta.id == with.part.0);
+    fn with(&self, index: &joined::Parts, of: &Definition, with: &ludwig_book::model::With) -> With {
+        let part = index.get(with.part.0.as_str()).copied();
         let places = part.map_or(&[][..], |p| &p.def.places).iter().map(|s| &s.frame);
         let from = of.places.first().map(|s| &s.frame);
         With {

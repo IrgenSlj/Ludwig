@@ -2,7 +2,7 @@
 //! their figure. The book names the others and the lines, and this makes the solid, in the part's own coordinates, after
 //! each of the others is made.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ludwig_book::model::{By, ItemId, Part, PartId};
@@ -48,31 +48,52 @@ pub(crate) struct Joined {
     pub serial: u64,
 }
 
-/// The parts made with others or split, each after the ones it is made with. A part that comes back to itself on the way is
-/// marked: two people's changes may meet in one.
-pub(crate) fn order<'a>(live: &[&'a Part]) -> Vec<(&'a Part, bool)> {
-    fn visit<'a>(part: &'a Part, live: &[&'a Part], on: &mut Vec<&'a str>, done: &mut Vec<(&'a Part, bool)>) {
-        if part.def.with.is_empty() && part.def.halves.is_empty() || done.iter().any(|(p, _)| p.meta.id == part.meta.id)
-        {
-            return;
+/// An index for both ordering joins and placing the parts they use. The book still gives the traversal order.
+pub(crate) type Parts<'a> = HashMap<&'a str, &'a Part>;
+
+pub(crate) fn index<'a>(live: &[&'a Part]) -> Parts<'a> {
+    if live.iter().all(|p| p.def.with.is_empty()) {
+        return Parts::new();
+    }
+    live.iter().map(|&p| (p.meta.id.as_str(), p)).collect()
+}
+
+/// Visit a part's tools before the part, in the order they are applied. A link back into the current
+/// path marks the part using it, as can happen when two edits meet. A completed tool may be used again.
+pub(crate) fn order<'a>(live: &[&'a Part], index: &Parts<'a>) -> Vec<(&'a Part, bool)> {
+    let mut path = HashSet::new();
+    let mut done = HashSet::new();
+    let mut order = Vec::new();
+    let mut stack = Vec::new();
+    let needs_work = |p: &Part| !p.def.with.is_empty() || !p.def.halves.is_empty();
+    for &part in live {
+        if !needs_work(part) || done.contains(part.meta.id.as_str()) {
+            continue;
         }
-        on.push(&part.meta.id);
-        let mut round = false;
-        for with in &part.def.with {
-            if on.contains(&with.part.0.as_str()) {
-                round = true;
-            } else if let Some(next) = live.iter().find(|p| p.meta.id == with.part.0) {
-                visit(next, live, on, done);
+        path.insert(part.meta.id.as_str());
+        stack.push((part, part.def.with.iter(), false));
+        while let Some((part, tools, round)) = stack.last_mut() {
+            if let Some(tool) = tools.next() {
+                let id = tool.part.0.as_str();
+                if path.contains(id) {
+                    *round = true;
+                } else if !done.contains(id)
+                    && let Some(&next) = index.get(id)
+                    && needs_work(next)
+                {
+                    path.insert(id);
+                    stack.push((next, next.def.with.iter(), false));
+                }
+            } else {
+                let id = part.meta.id.as_str();
+                path.remove(id);
+                done.insert(id);
+                order.push((*part, *round));
+                stack.pop();
             }
         }
-        on.pop();
-        done.push((part, round));
     }
-    let mut done = Vec::new();
-    for part in live {
-        visit(part, live, &mut Vec::new(), &mut done);
-    }
-    done
+    order
 }
 
 /// The parts seen only in another one that is made with them. One made with itself is seen, to say so.
