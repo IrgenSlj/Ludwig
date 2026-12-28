@@ -408,8 +408,8 @@ export class Solids {
   }
 
   /** Comes near what `to` names, in `seconds` where they are given. */
-  near(v, to, seconds) {
-    if (this.waiting(v, () => this.near(v, to, seconds))) return;
+  comes(v, to, seconds) {
+    if (this.waiting(v, () => this.comes(v, to, seconds))) return;
     this.view(v, MOVE.KEEP);
     this.trips.go(v, () => (this.name(to), this.view(v, MOVE.NEAR)), seconds);
     this.strayed(v, false);

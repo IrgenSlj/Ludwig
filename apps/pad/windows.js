@@ -348,7 +348,7 @@ export class Windows {
     const move = () => {
       const v = this.now.parts.find(inSpace);
       const turns = orbit !== undefined;
-      const then = () => v && (turns ? this.solids.round(v, { degrees: orbit, seconds, to: to ?? null }) : to !== undefined && this.solids.near(v, to, seconds));
+      const then = () => v && (turns ? this.solids.round(v, { degrees: orbit, seconds, to: to ?? null }) : to !== undefined && this.solids.comes(v, to, seconds));
       for (const [part, at] of goes) this.solids.go(part, at.kept ?? at.place, turns || to !== undefined ? undefined : seconds, part === v ? then : undefined);
       if (!goes.some(([part]) => part === v)) then();
       this.keep();
