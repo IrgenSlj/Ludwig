@@ -1,16 +1,13 @@
 //! Construction line (F1): two picks or a call, both ways or one, snapped to by the next tool, and carried by every transform.
 
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{Body, Construction};
 use ludwig_book::{Point2, Vec2};
 use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn call(r: &mut Rig, id: &str, args: &str) -> Result<(), String> {
     let made = r.pad.call(id, &json::parse(args).unwrap(), vec![]).map_err(|e| e.to_string())?;

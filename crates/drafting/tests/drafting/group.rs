@@ -1,6 +1,7 @@
 //! Groups (R4) by hand and by call: items of several layers picked and moved as one, until the group is dissolved.
 
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{Body, GroupId, Item, ItemId};
 use ludwig_book::placed;
@@ -9,10 +10,6 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Mods;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn call(rig: &mut Rig, id: &str, data: &str) -> Result<(String, Vec<String>), String> {
     let proposal = rig.pad.call(id, &json::parse(data).unwrap(), vec![]).map_err(|e| e.to_string())?;

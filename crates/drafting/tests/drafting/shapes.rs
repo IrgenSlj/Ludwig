@@ -1,7 +1,8 @@
 //! Combine, and the offset of a region with islands (F2): closed paths made one, cut or shared, and what was measured on them.
 
-use crate::pieces::{call, dimension, p, paths, rig};
+use crate::pieces::{call, dimension, paths, rig};
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_math::sorted::sort_by;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;

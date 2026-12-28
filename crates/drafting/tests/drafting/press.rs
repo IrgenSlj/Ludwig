@@ -1,8 +1,9 @@
 //! Screen print by hand and by call (A5): the squeegee across a shape, a tone along the pull, a tap, a line drawn round.
 
 use crate::paper::drag;
-use crate::pieces::{call, p, rig};
+use crate::pieces::{call, rig};
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::hatch::area;
 use ludwig_book::model::{Body, Fill, Hatch, Item};
 use ludwig_book::pen::Colour;

@@ -2,6 +2,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::extent;
@@ -12,10 +13,6 @@ use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{self, Span};
 use ludwig_sketchbook::pad::Request;
 use ludwig_sketchbook::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn iid(id: &str) -> ItemId {
     ItemId(id.into())

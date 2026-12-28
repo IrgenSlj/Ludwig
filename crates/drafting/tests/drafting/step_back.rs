@@ -1,14 +1,11 @@
 //! Undo with something in progress takes back its last point, and nothing that was drawn before.
 
+use crate::rig::p;
 use crate::rig::{Rig, path};
 use ludwig_drafting::ENTRIES;
 use ludwig_plane::path::Span;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A line that was drawn before, away from the rest, and a tool in hand.
 fn rig(tool: &str) -> Rig {

@@ -3,6 +3,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, follower};
 use ludwig_book::frame::Frame;
@@ -14,15 +15,10 @@ use ludwig_book::section::{self, Cut, Loop, views};
 use ludwig_drafting::ENTRIES;
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path, Span};
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::tool::catalogue::Kind;
 use std::cell::RefCell;
 use std::rc::Rc;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// The flat frame's figure in hand, and the frame as a part.
 fn rig() -> Rig {

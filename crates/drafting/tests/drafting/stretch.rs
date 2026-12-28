@@ -1,6 +1,7 @@
 //! Stretch and Align (F2): the corners in a window go, their walls follow; two points onto two others.
 
-use crate::pieces::{call, dimension, p, paths, rig};
+use crate::pieces::{call, dimension, paths, rig};
+use crate::rig::p;
 use ludwig_book::Point2;
 use ludwig_book::model::Body;
 use ludwig_plane::path::Path;

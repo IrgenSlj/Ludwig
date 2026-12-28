@@ -2,12 +2,8 @@
 
 use crate::rig::Rig;
 use crate::rig::line::{ludwig, talk, typed};
+use crate::rig::p;
 use ludwig_ops::modes::Mode;
-use ludwig_sketchbook::Point2;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A tool in hand, and Move run over it with one thing picked and its base point given.
 fn rig(tool: &str) -> Rig {

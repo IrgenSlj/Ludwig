@@ -2,6 +2,7 @@
 //! dimension on what went into a block goes on reading it.
 
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{Body, Item, ItemId, Sheet, SheetId, View};
 use ludwig_book::placed;
@@ -9,10 +10,6 @@ use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A plan with a door, its leaf and its swing, its hinge at (1000, 0).
 fn rig() -> Rig {

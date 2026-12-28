@@ -2,6 +2,7 @@
 //! call, through a reopen; a point in no face is refused with the open ends; the page's bridge gives the answer
 //! that pad-check expects of the browser's modules. Area reads a face's exact measures and keeps nothing.
 
+use crate::rig::p;
 use crate::rig::{Rig, bits, path};
 use ludwig_book::json;
 use ludwig_book::paint::Geom;
@@ -15,10 +16,6 @@ use ludwig_sketchbook::pad::{Command, Config, PadError, ProposalRefusal};
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Measure, Quantity};
 use ludwig_sketchbook::wire::{Bridge, REFUSED};
 use ludwig_sketchbook::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn rig() -> Rig {
     Rig::new(Catalogue::with(&ENTRIES))

@@ -3,15 +3,12 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::ItemId;
+use ludwig_sketchbook::Vec2;
 use ludwig_sketchbook::gesture::{Mods, Phase};
 use ludwig_sketchbook::pad::Pane;
-use ludwig_sketchbook::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn pane(r: &Rig, sheet: &str) -> Pane {
     let mut pane = Pane::default();

@@ -1,6 +1,7 @@
 //! Move edge (L3): the hand's two picks and the call make one path, one undo takes it back, and what is kept on the
 //! edges follows.
 
+use crate::rig::p;
 use crate::rig::{Rig, path};
 use ludwig_book::json;
 use ludwig_book::model::{Body, Dimension, ItemId};
@@ -11,10 +12,6 @@ use ludwig_plane::path::Path;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// The rig with an opening from (-190, -80) to (-60, -20), drawn counter-clockwise: its jambs are the spans 1 and 3.
 fn opening() -> (Rig, ItemId) {

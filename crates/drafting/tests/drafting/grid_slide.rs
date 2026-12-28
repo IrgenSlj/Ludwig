@@ -4,7 +4,7 @@ use crate::grid_leads::{call, part, solid, stands};
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use crate::rig::line::talk;
-use ludwig_book::Point2;
+use crate::rig::p;
 use ludwig_book::paint::{Geom, PICKED_LIT};
 use ludwig_book::places::PlaceId;
 use ludwig_sketchbook::gesture::Phase;
@@ -27,10 +27,6 @@ pub(crate) fn rig() -> Rig {
     r.cmd(r#"{"do":"pick","tool":"select"}"#);
     r.cmd(r#"{"do":"run","id":"zoom_fit"}"#);
     r
-}
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
 }
 
 fn ev(r: &mut Rig, phase: Phase, x: f64, y: f64) {

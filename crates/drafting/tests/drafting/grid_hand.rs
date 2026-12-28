@@ -2,14 +2,11 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed;
+use crate::rig::p;
 use ludwig_book::Point2;
 use ludwig_book::grid::{GridDef, GridLine};
 use ludwig_book::json;
 use ludwig_sketchbook::gesture::Phase;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// The tool in hand on an empty plan.
 fn rig() -> Rig {

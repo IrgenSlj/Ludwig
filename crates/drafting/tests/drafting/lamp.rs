@@ -1,8 +1,9 @@
 //! Neon and LEDs by hand and by call (A3).
 
 use crate::paper::drag;
-use crate::pieces::{call, p, rig};
+use crate::pieces::{call, rig};
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::light::{Glow, Light};
 use ludwig_book::model::{Body, Item};
 use ludwig_sketchbook::Point2;

@@ -1,7 +1,8 @@
 //! Collage by hand and by call (A2): paper out of the drawer, cut or torn, and scissors through what lies there.
 
-use crate::pieces::{call, p, paths, rig};
+use crate::pieces::{call, paths, rig};
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::collage::{Craft, Cutout, Texture};
 use ludwig_book::hatch::{area, contains};
 use ludwig_book::model::{Body, Fill, Hatch, Item};

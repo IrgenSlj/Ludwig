@@ -4,6 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
 use crate::rig::line::tools;
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::model::{Body, How, ItemId, Part, Path};
@@ -13,10 +14,6 @@ use ludwig_plane::path::{Path as PlanePath, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Request;
 use std::collections::BTreeSet;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn path(points: &[Point2]) -> Body {
     let spans: Vec<Span> = points[1..].iter().map(|to| Span::Line { to: *to }).collect();

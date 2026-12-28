@@ -1,8 +1,9 @@
 //! The laser by hand and by call (A6): a tap is the switch, a hand's line is burnt, a closed shape is engraved.
 
 use crate::paper::drag;
-use crate::pieces::{call, p, rig};
+use crate::pieces::{call, rig};
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::burn::Burn;
 use ludwig_book::hatch::area;
 use ludwig_book::model::{Body, Item};

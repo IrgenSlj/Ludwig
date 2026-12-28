@@ -198,3 +198,7 @@ impl Rig {
         self.pad.viewport().to_sheet(Point2::new(400.0 + x, 300.0 - y))
     }
 }
+
+pub fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}

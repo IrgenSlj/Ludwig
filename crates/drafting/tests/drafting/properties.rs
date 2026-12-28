@@ -4,17 +4,13 @@
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
 use crate::rig::line::said;
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
 use ludwig_book::layer;
 use ludwig_book::model::{Body, ItemId, Path};
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path as PlanePath, Span};
-use ludwig_sketchbook::Point2;
-
-pub fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// Three upright lines on the sill, 200 apart.
 pub fn rig() -> Rig {

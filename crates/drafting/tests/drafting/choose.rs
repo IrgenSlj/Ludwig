@@ -1,9 +1,10 @@
 //! Choosing by what things are (G7b, V234): a window whose steps narrow the choice, on the sheet and in 3D.
 
-use crate::properties::{p, rig};
+use crate::properties::rig;
 use crate::rig::Rig;
 use crate::rig::framed::{commit, sid};
 use crate::rig::line::said;
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{self, Value};
 use ludwig_book::model::ItemId;

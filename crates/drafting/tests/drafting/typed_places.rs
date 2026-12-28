@@ -3,14 +3,11 @@
 
 use crate::rig::Rig;
 use crate::rig::line::{answer, ludwig, ludwig_with, not_a_place, said, start, talk, tools, typed, ways};
+use crate::rig::p;
 use ludwig_book::json;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::{Mods, Phase};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A number as it is read back to the bit.
 fn n(x: f64) -> String {

@@ -4,6 +4,7 @@
 //! every command; a face too large for its pattern is refused, its hover showing the outline alone; a hover that
 //! stays in one face sends its draft once.
 
+use crate::rig::p;
 use crate::rig::{Rig, bits};
 use ludwig_book::hatch::{self, Mark};
 use ludwig_book::json;
@@ -16,10 +17,6 @@ use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Measure, Quantity};
 use ludwig_sketchbook::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn rig() -> Rig {
     Rig::new(Catalogue::with(&ENTRIES))

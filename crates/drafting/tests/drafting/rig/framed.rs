@@ -1,6 +1,7 @@
 //! The rig's page over two figures: the flat frame of docs/KERNEL.md, and a sill with nothing on it yet.
 
 use super::Rig;
+use crate::rig::p;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Anchor, Body, ItemId, Path, SheetId, SheetKind};
@@ -10,10 +11,6 @@ use ludwig_plane::path::{Path as PlanePath, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())

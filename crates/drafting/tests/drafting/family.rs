@@ -1,6 +1,7 @@
 //! Families (R5) by hand and by call: a door and a window drawn with the ordinary tools, given values with two picks, and
 //! copies of them at other sizes. What goes along is worked out from the drawing, and each number is one a person reads.
 
+use crate::rig::p;
 use crate::rig::{Rig, path};
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::family::Family;
@@ -14,10 +15,6 @@ use ludwig_plane::path::{Path, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Request;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn call(rig: &mut Rig, id: &str, data: &str) -> Result<Vec<String>, String> {
     // As a program calls beside the hand: only what the open sheet holds may change.

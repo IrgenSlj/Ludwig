@@ -2,15 +2,12 @@
 //! longer by a number, and a size by two clicks.
 
 use crate::rig::line::{ludwig, talk, typed};
+use crate::rig::p;
 use crate::rig::{Rig, path};
 use ludwig_book::json;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Request;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// These lines beside what is there, and the command in hand.
 fn rig(command: &str, lines: &[[f64; 4]]) -> Rig {

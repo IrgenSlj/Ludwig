@@ -3,6 +3,7 @@
 //! face's area; a material not in the catalogue and a point in no face are refused.
 
 use crate::rig::Rig;
+use crate::rig::p;
 use ludwig_book::hatch::{self, Mark};
 use ludwig_book::json;
 use ludwig_book::model::{Body, Fill, Hatch, Item, Span};
@@ -15,10 +16,6 @@ use ludwig_sketchbook::pad::Command;
 use ludwig_sketchbook::tool::Style;
 use ludwig_sketchbook::tool::catalogue::{Catalogue, Control};
 use ludwig_sketchbook::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn rig() -> Rig {
     Rig::new(Catalogue::with(&ENTRIES))

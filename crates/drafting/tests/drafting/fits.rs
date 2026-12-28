@@ -3,17 +3,13 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::layer::{LayerDef, LayerId, Own};
 use ludwig_book::model::{Body, ItemId, Path};
 use ludwig_drafting::refs::TOL;
 use ludwig_plane::path::{Path as PlanePath, Span};
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::FitsView;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// a and b meet at a corner; c stands alone, on the layer Walls.
 fn rig() -> Rig {

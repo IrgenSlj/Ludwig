@@ -2,17 +2,13 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::model::{Anchor, End, Finish, PartId, Rim, SheetKind, Shell};
 use ludwig_book::{Point3, Vec3};
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Request;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn propose(r: &mut Rig, row: &str, args: &str) -> Result<String, String> {
     let ask = Request { id: row.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };

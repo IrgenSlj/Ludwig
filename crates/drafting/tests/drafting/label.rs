@@ -3,6 +3,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed as rig;
+use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{Body, CAPITAL, Item, Note};
 use ludwig_book::page::{Ink, Page};
@@ -10,10 +11,6 @@ use ludwig_book::typed::{HIGH, PITCH};
 use ludwig_plane::letter;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn run(rig: &mut Rig, data: &str) -> Result<(), String> {
     let proposal = rig.pad.call("text", &json::parse(data).unwrap(), vec![]).map_err(|e| e.to_string())?;

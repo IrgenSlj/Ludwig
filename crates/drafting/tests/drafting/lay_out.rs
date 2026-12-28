@@ -4,6 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::{commit, sid};
 use crate::rig::line::ludwig;
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::Bounds;
@@ -12,14 +13,10 @@ use ludwig_book::model::{Body, Item, ItemId, Path};
 use ludwig_book::placed::{self, Seen};
 use ludwig_book::section::{self, Shows};
 use ludwig_book::view_title;
-use ludwig_book::{Point2, Point3, Vec3, title};
+use ludwig_book::{Point3, Vec3, title};
 use ludwig_drafting::refs::TOL;
 use ludwig_ops::modes::Mode;
 use ludwig_plane::path::{Path as PlanePath, Span};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A drawing of the building, called and shown as `seen`, with a box in its own mm. One that stands upright has its x axis
 /// `low` mm over the ground.

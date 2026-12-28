@@ -3,6 +3,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use crate::rig::line::{ludwig, said, talk, typed};
+use crate::rig::p;
 use ludwig_book::cache::Derived;
 use ludwig_book::json;
 use ludwig_math::sorted::sort_by;
@@ -10,10 +11,6 @@ use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Request;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A line of its own, picked, and the command in hand with the line held at its start.
 fn rig(command: &str) -> Rig {

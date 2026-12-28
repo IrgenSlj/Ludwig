@@ -3,6 +3,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::framed as rig;
+use crate::rig::p;
 use ludwig_book::json;
 use ludwig_book::model::{Body, Item, ItemId, Rect};
 use ludwig_book::paint::Geom;
@@ -11,10 +12,6 @@ use ludwig_drafting::ENTRIES;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn run(rig: &mut Rig, data: &str) -> Result<(), String> {
     let proposal = rig.pad.call("place_view", &json::parse(data).unwrap(), vec![]).map_err(|e| e.to_string())?;

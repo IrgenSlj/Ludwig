@@ -2,6 +2,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, ToJson};
@@ -14,10 +15,6 @@ use ludwig_plane::path::{Path as PlanePath, Span};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::{Command, Request};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn iid(id: &str) -> ItemId {
     ItemId(id.into())

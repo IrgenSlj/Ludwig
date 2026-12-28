@@ -2,6 +2,7 @@
 //! and Move edge give the same, to the bit, whichever view is picked in and as the call does.
 
 use crate::rig::framed::{commit, framed, sid};
+use crate::rig::p;
 use crate::rig::{Rig, on, path};
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
@@ -13,10 +14,6 @@ use ludwig_plane::snap::On;
 use ludwig_sketchbook::gesture::Phase;
 use ludwig_sketchbook::pad::Request;
 use ludwig_sketchbook::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 pub fn iid(id: &str) -> ItemId {
     ItemId(id.into())
