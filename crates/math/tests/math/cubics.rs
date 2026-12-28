@@ -1,5 +1,6 @@
 //! Where two cubics meet, against a walk along both in small steps.
 
+use crate::p;
 use ludwig_math::cubics::cubics_meet;
 use ludwig_math::vec::Point2;
 use proptest::prelude::*;
@@ -23,10 +24,6 @@ fn off(c: &[Point2; 4], p: Point2) -> f64 {
         least = least.min(far(0.5 * (a + b)));
     }
     least
-}
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
 }
 
 #[test]

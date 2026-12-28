@@ -8,3 +8,9 @@ mod free;
 mod helix;
 mod oval;
 mod properties;
+
+use ludwig_math::vec::Point2;
+
+fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}

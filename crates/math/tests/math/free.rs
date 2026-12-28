@@ -1,5 +1,6 @@
 //! Pieces of ellipses and cubics: known shapes, then what must hold for any of them against a dense walk along the curve.
 
+use crate::p;
 use ludwig_math::area::{Span, loop_crossings, loop_extent, loop_moments, loop_winding};
 use ludwig_math::curve::Refusal;
 use ludwig_math::free::{Free, Way};
@@ -10,10 +11,6 @@ use proptest::prelude::*;
 use std::f64::consts::{PI, TAU};
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn ellipse(center: Point2, long: Vec2, ratio: f64, from: f64, sweep: f64) -> Free {
     let at = |a: f64| center + long * cos(a) + long.perp() * (ratio * sin(a));
