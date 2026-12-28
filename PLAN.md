@@ -35,13 +35,14 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.1 | One order of the keys in every mode: Select, Draw, Transform, Edit, Tools, Annotate, More. 3D shows what it can do already and hides: Extrude, Revolve, Sweep, Stair, Split, Group, blocks (V320, N3.7f, ON6) | Every command has one home in a mode, and a test counts them; each is found by its everyday word |
-| 1.2 | The shared piece: an axis, a plane and a frame in 3D, by two points, by an edge or face, or as x, y, z; one record for how a solid is placed: moved, turned, mirrored, sized | By hand and by call the same to the bit; a motion and its reverse leave the solid as it was |
+| 1.1 | One order of the keys in every mode: Select, Draw, Transform, Edit, Tools, Annotate, More. 3D shows what it can do already and hides: Extrude, Revolve, Sweep, Stair, Split, Group, blocks (V320, N3.7f, ON6). A command that is not built yet has no key until its step builds it | Every command has one home in a mode, and a test counts them; each is found by its everyday word |
+| 1.2 | The shared piece: an axis, a plane and a frame in 3D, by two points, by an edge or face, or as x, y, z; one record for how a solid is placed: moved, turned, mirrored, sized. Today's holds no mirror and no size: one worked example of each comes before the choice (V336). With it the command Work plane | By hand and by call the same to the bit; a motion and its reverse leave the solid as it was |
 | 1.3 | Scale, Mirror, Align, Array, and Rotate about any axis, on solids. Scale in one, two or three directions on lines too; Stretch on solids (V320, T11) | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
-| 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
-| 1.5 | Commands for what the kernel has: from outline to outline, taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
+| 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320). One shared piece of code makes them all, from an outline that is extruded or revolved (V336) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
+| 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
 | 1.6 | One key for types: wall, slab, beam, column, roof, finish, each made at once with its kept size, layer and material. No command ever asks for a type (V320) | A wall by two points and nothing else typed; a list still counts what has no type |
 | 1.7 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright; an empty plan or section to draw on (OC10) | By hand and by call |
+| 1.8 | Measure: a length, an angle, an area, a volume, in 2D and 3D, by hand and by call (V336) | The same number by hand, by call and from the formula |
 
 ## 2. Hand aids and windows
 
@@ -56,7 +57,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.5 | No colour, for a hatch's ground. Line types of one's own: lengths of line, gap and dot, each as strong as one likes (V281, V282) | The same on the page and in a DXF; a line type made on a phone in ten taps |
 | 2.6 | The keys at hand: Match in three places, more colours, keys only for what is selected; a press on a dimension's number changes it; the last old words, page and "Sheet N" (OC4, LC1, ON2) | A key that can do nothing is not in sight |
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links. Its background is renamed and deleted with it; its opacity and that of what is under it are linked or apart. A layer's eye for one drawing alone, or for 3D alone (V284, ON3, ON5, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
-| 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
+| 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12). When the owner says so | No kept value without a row; an agent never changes its own limits, keys or models |
 | 2.10 | Systems above the layers: structure, facade, services, one's own (V237, V250, G11, DS7). After a talk | Hiding the facade leaves the rest; an old file looks the same |
 
@@ -147,8 +148,8 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 |---|---|---|
 | 8.1 | A smaller file: lines worked out from the live model are made again and not saved; a frozen model is a packed part, read when opened. Research first (ON7) | The steel house with five frozen models is smaller than it is alone today, and opens as fast; one damaged part never closes the project |
 | 8.2 | Models as a list: the one in hand is live, a locked one frozen, an eye shows another faint beside it (ON8) | Freeze, look, go on from an old one and come back, each one undo |
-| 8.3 | Phases as headings over the models, and `check`: an agent gives the types that are clear and reports what is unidentified, missing or extra (ON9) | A model without types gets them by one request |
-| 8.4 | Commands with nothing behind them: site, setback, envelope, floors, compare, option (X14) | Each is built or taken out of the table |
+| 8.3 | Phases as headings over the models, and the command Check: an agent gives the types that are clear and reports what is unidentified, missing or extra (ON9) | A model without types gets them by one request |
+| 8.4 | The last commands with nothing behind them: Site, Setback, Envelope, Floors, then Option and Compare, on the models of 8.2 (X14). All are built, none is taken out (V336) | Each works by hand and by call, and the list `WAITING` in `drafting/tests/drafting/table.rs` holds only what the page itself runs |
 
 ## The code, in every round
 

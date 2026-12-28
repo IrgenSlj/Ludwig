@@ -116,3 +116,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   The pen's times are now taken on `drafting.wasm`, which the page loads.
 - **Raised (agents, 2026-12-27):** a sketch laid by a program, the pen of a drawing that is not open, a sheet's picture in part and a person's early
   answer: the drafting module from 931,506 to 933,892 B gzip, from 912 to 916 KiB. It loads after the first paint.
+- **Raised (the owner, V336, 2026-12-28):** the drafting module's guard goes from 916 to 960 KiB, ahead of the commands in 3D (PLAN, group 1): 1,111 bytes
+  were left. It loads after the first paint.
