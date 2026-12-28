@@ -129,3 +129,33 @@ fn what_is_known_changes_no_solid_and_what_cannot_be_is_refused() {
         |d: &mut Definition| d.places.about(PlaceId(1)).unwrap().props = Props(vec![("".into(), Said::Yes(true))]);
     assert!(matches!(refuse(&blank), EditError::Invalid(_)));
 }
+
+#[test]
+fn an_indexed_figure_resolves_layers_like_the_book() {
+    let mut book = columns();
+    let mut h = History::default();
+    let own = LayerId("override".into());
+    let mut columns = book.part(&pid("columns")).unwrap().def.clone();
+    columns.lay(Some(PlaceId(2)), Some(&own));
+    let edits = vec![
+        Edit::AddLayer { id: own.clone(), def: LayerDef { hidden: true, ..LayerDef::new("Out".into()) } },
+        Edit::SetPart { id: pid("columns"), def: columns },
+    ];
+    commit(&mut book, &mut h, edits, st(3)).unwrap();
+    let check = |book: &Book| {
+        let plan = book.figure_items(&book.part(&pid("door")).unwrap().def.of).unwrap();
+        let other = book.figure_items(&ludwig_book::model::SheetId("page".into())).unwrap();
+        assert!(plan.get(&iid("leaf")).is_some());
+        assert!(other.get(&iid("leaf")).is_none());
+        for part in &book.parts {
+            for place in part.def.places.iter() {
+                let expected = part.on_layer(book, place);
+                assert_eq!(plan.layer_of(part, place), expected);
+                assert_eq!(other.layer_of(part, place), expected);
+            }
+        }
+    };
+    check(&book);
+    commit(&mut book, &mut h, vec![Edit::DeleteLayer { id: own }], st(4)).unwrap();
+    check(&book);
+}

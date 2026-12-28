@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use ludwig_book::Point2;
+use ludwig_book::facts::FigureItems as Items;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
     Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
@@ -245,7 +246,7 @@ impl Solids {
         let (mut kept, mut figures) = (HashMap::new(), HashMap::new());
         for part in &live {
             let (id, def) = (part.id(), &part.def);
-            let figure = figures.entry(def.of.0.as_str()).or_insert_with(|| live_items(book, def));
+            let figure = figures.entry(def.of.0.as_str()).or_insert_with(|| book.figure_items(&def.of));
             let from = inputs(figure.as_ref(), def);
             let built = match self.built.remove(&id) {
                 Some(built) if built.from == from => built,
@@ -270,9 +271,11 @@ impl Solids {
             let (id, def) = (part.id(), &part.def);
             let (made, serial) = self.made(&id).expect("every live part is made or refused");
             let placed = made.as_ref().map_err(Refusal::clone).and_then(|(_, shape)| {
+                let figure = figures[def.of.0.as_str()].as_ref().expect("a built part has a figure");
                 let place = |s: &PartPlace| {
-                    let faded = part.on_layer(book, s).is_some_and(|l| l.def.faded);
-                    let (at, hidden) = (stand(&s.frame)?, part.hidden(book, s));
+                    let layer = figure.layer_of(part, s);
+                    let faded = layer.is_some_and(|l| l.def.faded);
+                    let (at, hidden) = (stand(&s.frame)?, layer.is_some_and(|l| l.def.hidden));
                     Ok(Stood { id: s.id, at, clear: part.clear(s), hidden, faded })
                 };
                 let places = def.places.iter().map(place).collect::<Result<_, _>>()?;
@@ -448,16 +451,8 @@ impl Solids {
     }
 }
 
-type Items<'a> = HashMap<&'a str, &'a Item>;
-
-/// The live items of a part's figure by id; `None` when it is gone.
-fn live_items<'a>(book: &'a Book, def: &Definition) -> Option<Items<'a>> {
-    let figure = book.sheet(&def.of).filter(|s| !s.head.meta.deleted)?;
-    Some(figure.live().map(|i| (i.meta.id.as_str(), i)).collect())
-}
-
 fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
-    let read = |id: &ItemId| match figure.and_then(|items| items.get(id.0.as_str())) {
+    let read = |id: &ItemId| match figure.and_then(|items| items.get(id)) {
         None => Input::Gone,
         Some(Item { body: Body::Path(path), place, .. }) => Input::Path(path.clone(), *place),
         Some(_) => Input::NotAPath,
@@ -595,12 +590,12 @@ fn laid(drafted: &Path, place: &Place) -> Option<ludwig_plane::path::Path> {
 
 /// A straight span of the figure where it is drawn now.
 fn side(figure: Option<&Items>, key: &CurveRef) -> Option<[Point2; 2]> {
-    ludwig_book::part::axis(figure?.get(key.item.0.as_str())?, key.span)
+    ludwig_book::part::axis(figure?.get(&key.item)?, key.span)
 }
 
 /// The line a part is split by, as it is drawn now.
 fn half(figure: Option<&Items>, half: &ludwig_book::model::Half) -> Half {
-    let item = figure.and_then(|items| items.get(half.line.0.as_str()));
+    let item = figure.and_then(|items| items.get(&half.line));
     let line = item.and_then(|item| {
         let Body::Path(path) = &item.body else { return None };
         path.straight()?;

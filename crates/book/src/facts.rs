@@ -9,10 +9,11 @@ use crate::card::joined;
 use crate::json::{Error, Fields, FromJson, Key, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
-use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
+use crate::model::{Book, Item, ItemId, Part, PartId, PartPlace, PlaceId, SheetId};
 use crate::part::Definition;
 use crate::pen::Colour;
 use ludwig_material::catalogue::Material;
+use std::collections::HashMap;
 
 /// One thing that can be known of a part.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,7 +57,7 @@ impl Fact {
             Fact::Number => said(part, place, |a| a.number.as_ref()).and_then(|n| text(n)),
             Fact::Role => role(part, place).and_then(|r| text(r.name())),
             Fact::Material => material(part, place).and_then(|m| text(m.name())),
-            Fact::Layer => layer(book, part, place).and_then(|l| text(&l.def.name)),
+            Fact::Layer => layer(book, part, place, None).and_then(|l| text(&l.def.name)),
             Fact::Level => book.level_of(part, place).and_then(|l| text(&l.def.name)),
             Fact::Prop(name) => said(part, place, |a| a.props.get(name)).cloned(),
         }
@@ -129,7 +130,7 @@ impl Part {
 
     /// The layer it lies on at `place`.
     pub fn on_layer<'a>(&self, book: &'a Book, place: &PartPlace) -> Option<&'a Layer> {
-        layer(book, self, Some(place))
+        layer(book, self, Some(place), None)
     }
 
     /// Whether that layer hides it there.
@@ -154,12 +155,46 @@ impl Definition {
     }
 }
 
+/// Live paths and construction lines can be shared by many parts on one figure.
+/// Borrow the book so the index cannot survive an edit.
+pub struct FigureItems<'a> {
+    book: &'a Book,
+    sheet: &'a str,
+    items: HashMap<&'a str, &'a Item>,
+}
+
+impl Book {
+    pub fn figure_items(&self, id: &SheetId) -> Option<FigureItems<'_>> {
+        let sheet = self.sheet(id).filter(|s| !s.head.meta.deleted)?;
+        let items = sheet.live().map(|item| (item.meta.id.as_str(), item)).collect();
+        Some(FigureItems { book: self, sheet: &sheet.head.meta.id, items })
+    }
+}
+
+impl<'a> FigureItems<'a> {
+    pub fn get(&self, id: &ItemId) -> Option<&'a Item> {
+        self.items.get(id.0.as_str()).copied()
+    }
+
+    /// The same layer as `Part::on_layer`. Item names are local to a sheet.
+    pub fn layer_of(&self, part: &Part, place: &PartPlace) -> Option<&'a Layer> {
+        let figure = (part.def.of.0 == self.sheet).then_some(self);
+        layer(self.book, part, Some(place), figure)
+    }
+}
+
 /// The layer a part lies on at one of its places: the one that was said, or that of its outline.
-fn layer<'a>(book: &'a Book, part: &Part, place: Option<&PartPlace>) -> Option<&'a Layer> {
+fn layer<'a>(
+    book: &'a Book,
+    part: &Part,
+    place: Option<&PartPlace>,
+    figure: Option<&FigureItems>,
+) -> Option<&'a Layer> {
     let live = |id| book.layer(id).filter(|l| !l.meta.deleted);
-    said(part, place, |a| a.layer.as_ref())
-        .and_then(live)
-        .or_else(|| book.layer_of(book.sheet(&part.def.of)?.item(&part.def.outline)?))
+    said(part, place, |a| a.layer.as_ref()).and_then(live).or_else(|| {
+        let outline = figure.and_then(|items| items.get(&part.def.outline));
+        book.layer_of(outline.or_else(|| book.sheet(&part.def.of)?.item(&part.def.outline))?)
+    })
 }
 
 /// All parts of a role, or without one every part.
@@ -213,7 +248,7 @@ impl Question {
             let said = fact.of(book, part, place);
             // A program knows a layer and a level by its id, a person by its name.
             let id = || match fact {
-                Fact::Layer => layer(book, part, place).map(|l| Said::Text(l.id().0)),
+                Fact::Layer => layer(book, part, place, None).map(|l| Said::Text(l.id().0)),
                 Fact::Level => book.level_of(part, place).map(|l| Said::Text(l.id().0)),
                 _ => None,
             };
