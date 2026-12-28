@@ -1,30 +1,13 @@
 //! The distance between two curves, held against points close together on both.
 
-use crate::common::any_curve;
+use crate::common::{any_curve, ccw_arc as arc, circle, p, seg};
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::Point2;
-use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_plane::curve::Curve;
 use ludwig_plane::gap::gap;
 use ludwig_plane::hit::hits;
 use proptest::prelude::*;
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn arc(c: Point2, a: Point2, b: Point2) -> Curve {
-    Arc::new(c, a, b, true, TOL).unwrap().into()
-}
-
-fn circle(c: Point2, r: f64) -> Curve {
-    Circle::new(c, r, TOL).unwrap().into()
-}
-
-fn seg(a: Point2, b: Point2) -> Curve {
-    Seg::new(a, b, TOL).unwrap().into()
-}
 
 #[test]
 fn known_distances() {

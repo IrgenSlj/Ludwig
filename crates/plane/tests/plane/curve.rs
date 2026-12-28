@@ -1,5 +1,6 @@
 //! Curves: closed-form values, exact ends, boxes over every quadrant crossing, and each refusal.
 
+use crate::common::p;
 use ludwig_math::angle::degree;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Point2, Vec2};
@@ -8,10 +9,6 @@ use proptest::prelude::*;
 use std::f64::consts::{FRAC_1_SQRT_2, PI, TAU};
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn close(a: Point2, b: Point2) -> bool {
     a.distance(b) < 1e-9

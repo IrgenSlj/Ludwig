@@ -1,13 +1,10 @@
 //! Scissors through paper (A2): the pieces have the paper's whole area, and each point of it lies in one of them.
 
+use crate::common::p;
 use ludwig_math::area::{polygon_area, winding};
 use ludwig_math::vec::Point2;
 use ludwig_plane::snip::{Ring, line, outline, snip};
 use proptest::prelude::*;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn ring(points: &[(f64, f64)]) -> Ring {
     points.iter().map(|&(x, y)| (p(x, y), false)).collect()

@@ -1,6 +1,7 @@
 //! The region under a point: the face's loops and moments, and the same answer read
 //! back from the bytes that carry it between the page's two modules, to the bit.
 
+use crate::common::{p, seg_xy as seg};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Refusal as CurveRefusal, Seg};
@@ -8,14 +9,6 @@ use ludwig_plane::graph::{Refusal, arrange};
 use ludwig_plane::region::{Cache, Miss, Region, answer, ask, bridges, find, serve};
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
-    Seg::new(p(a.0, a.1), p(b.0, b.1), T).unwrap().into()
-}
 
 /// The invented arched frame: three sides open at the top, the arch over them, and the opening as a rectangle.
 fn frame() -> Vec<Curve> {

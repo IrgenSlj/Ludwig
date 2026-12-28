@@ -1,5 +1,6 @@
 //! Nearest points, points on a curve, and splits: each decided edge case, then the properties on random input.
 
+use crate::common::{any_curve, p};
 use ludwig_math::angle::degree;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -7,13 +8,7 @@ use ludwig_plane::curve::{Arc, Circle, Curve, Refusal, Seg};
 use proptest::prelude::*;
 use std::f64::consts::PI;
 
-use crate::common::any_curve;
-
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn on(c: Point2, r: f64, deg: i32) -> Point2 {
     c + degree(deg).vec() * r

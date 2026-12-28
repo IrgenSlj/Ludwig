@@ -1,6 +1,7 @@
 //! Paths: spans end to end share their ends bit for bit, give back the data they were made from, and a refused span
 //! is named.
 
+use crate::common::p;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Curve, Refusal};
@@ -8,10 +9,6 @@ use ludwig_plane::path::{Path, Refused, Span};
 use proptest::prelude::*;
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn bits(p: Point2) -> (u64, u64) {
     (p.x.to_bits(), p.y.to_bits())

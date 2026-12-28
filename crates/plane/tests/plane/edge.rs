@@ -1,5 +1,6 @@
 //! Moving edges: closed-form corners, the same bits whichever way the path runs, and each refusal by the span's name.
 
+use crate::common::p;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 use ludwig_plane::curve::{Circle, Curve, Refusal};
@@ -7,10 +8,6 @@ use ludwig_plane::edge::{Fault, moved, opposite, outside, stretched};
 use ludwig_plane::path::{Path, Refused, Span};
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn lines(points: &[(f64, f64)]) -> Path {
     let spans: Vec<Span> = points[1..].iter().map(|&(x, y)| Span::Line { to: p(x, y) }).collect();

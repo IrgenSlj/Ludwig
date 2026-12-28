@@ -1,4 +1,4 @@
-//! Random curves for the property tests.
+//! Points and curves for the plane tests, and random curves for the property tests.
 
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -7,6 +7,30 @@ use proptest::prelude::*;
 use std::f64::consts::TAU;
 
 const T: Tol = Tol::RESOLUTION;
+
+pub fn p(x: f64, y: f64) -> Point2 {
+    Point2::new(x, y)
+}
+
+pub fn seg(a: Point2, b: Point2) -> Curve {
+    Seg::new(a, b, T).unwrap().into()
+}
+
+pub fn seg_xy(a: (f64, f64), b: (f64, f64)) -> Curve {
+    seg(p(a.0, a.1), p(b.0, b.1))
+}
+
+pub fn circle(center: Point2, radius: f64) -> Curve {
+    Circle::new(center, radius, T).unwrap().into()
+}
+
+pub fn circle_xy(center: (f64, f64), radius: f64) -> Curve {
+    circle(p(center.0, center.1), radius)
+}
+
+pub fn ccw_arc(center: Point2, a: Point2, b: Point2) -> Curve {
+    Arc::new(center, a, b, true, T).unwrap().into()
+}
 
 fn arc_of(c: Point2, r: f64, a0: f64, sweep: f64, ccw: bool) -> Arc {
     let at = |a: f64| c + Vec2::new(a.cos(), a.sin()) * r;

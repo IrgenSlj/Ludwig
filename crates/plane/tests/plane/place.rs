@@ -1,6 +1,7 @@
 //! Motions: exact where their numbers are (quarter turns, axis mirrors, fixed points), lengths times the scale, arcs
 //! turned round by a mirror, closed paths kept closed, and a motion that breaks a curve refused.
 
+use crate::common::p;
 use ludwig_math::angle::degree;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_math::vec::{Dir2, Point2, Vec2};
@@ -10,10 +11,6 @@ use ludwig_plane::place::Motion;
 use proptest::prelude::*;
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn bits(p: Point2) -> (u64, u64) {
     (p.x.to_bits(), p.y.to_bits())

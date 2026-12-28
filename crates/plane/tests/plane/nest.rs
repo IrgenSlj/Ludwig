@@ -1,26 +1,14 @@
 //! What lies inside an outline, held against the arrangement: an outline lies in another when no face is in the one
 //! and out of the other.
 
+use crate::common::{ccw_arc as arc, p, seg};
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::Point2;
-use ludwig_plane::curve::{Arc, Curve, Seg};
+use ludwig_plane::curve::Curve;
 use ludwig_plane::graph::arrange;
 use ludwig_plane::nest::{Lies, Outline, outermost};
 use proptest::prelude::*;
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn seg(a: Point2, b: Point2) -> Curve {
-    Curve::Seg(Seg::new(a, b, TOL).unwrap())
-}
-
-fn arc(c: Point2, a: Point2, b: Point2) -> Curve {
-    Curve::Arc(Arc::new(c, a, b, true, TOL).unwrap())
-}
 
 fn polygon(corners: &[(f64, f64)]) -> Vec<Curve> {
     let n = corners.len();

@@ -1,5 +1,6 @@
 //! Closed shapes taken together, against what "covered" and "nearer than" mean point by point.
 
+use crate::common::p;
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
@@ -12,10 +13,6 @@ use proptest::prelude::*;
 use std::f64::consts::TAU;
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn polygon(points: &[Point2]) -> Path {
     let spans: Vec<_> = points[1..].iter().chain(&points[..1]).map(|&to| Span::Line { to }).collect();

@@ -3,6 +3,7 @@
 //! input; circles, nested pieces, dangling edges and the refusals.
 #![allow(clippy::disallowed_methods)] // tests never reach the page modules: the standard sorts are fine here
 
+use crate::common::seg_xy as seg;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
@@ -40,10 +41,6 @@ fn cases() -> Vec<(String, Vec<Curve>, Value)> {
             )
         })
         .collect()
-}
-
-fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
-    Seg::new(Point2::new(a.0, a.1), Point2::new(b.0, b.1), T).unwrap().into()
 }
 
 /// `V − E + F = 1 + C`, counting components directly from the complete graph, wires included.

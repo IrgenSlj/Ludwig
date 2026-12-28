@@ -1,16 +1,12 @@
 //! Paths cut at places along them, and parted evenly.
 
+use crate::common::p;
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Circle, Curve, Refusal};
 use ludwig_plane::parts::{Spot, cut, even, nearest};
 use ludwig_plane::path::{Path, Span};
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A line of 100, then a half circle of radius 10 up.
 fn hook() -> Path {

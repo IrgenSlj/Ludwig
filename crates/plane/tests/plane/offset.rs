@@ -1,6 +1,7 @@
 //! Offsets of one span: closed forms, the side by the sense of travel, the same bits run backwards, and a collapse on
 //! an arc's inner side only. Then the raw offset of a path: each join by its closed form, on both sides of a corner.
 
+use crate::common::{circle, p, seg};
 use ludwig_math::angle::degree;
 use ludwig_math::area;
 use ludwig_math::sorted::sort_by;
@@ -16,20 +17,8 @@ use serde_json::Value;
 
 const TOL: Tol = Tol::RESOLUTION;
 
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn seg(a: Point2, b: Point2) -> Curve {
-    Seg::new(a, b, TOL).unwrap().into()
-}
-
 fn arc(center: Point2, start: Point2, end: Point2, ccw: bool) -> Curve {
     Arc::new(center, start, end, ccw, TOL).unwrap().into()
-}
-
-fn circle(center: Point2, radius: f64) -> Curve {
-    Circle::new(center, radius, TOL).unwrap().into()
 }
 
 #[test]

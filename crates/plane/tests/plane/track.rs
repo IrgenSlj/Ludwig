@@ -1,27 +1,16 @@
 //! Tracking: guides from the last point and through rested points, their crossings with each other and with curves,
 //! points along them, their rank among the snap kinds, and the one-shot kind.
 
+use crate::common::{circle_xy as circle, p, seg_xy as seg};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
-use ludwig_plane::curve::{Circle, Curve, Seg};
+use ludwig_plane::curve::Curve;
 use ludwig_plane::guide::{Guide, cross, meets};
 use ludwig_plane::hit::{Hit, line_hits};
 use ludwig_plane::snap::{Ask, Kind, Kinds, On, Snap, snap};
 use proptest::prelude::*;
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
-    Seg::new(p(a.0, a.1), p(b.0, b.1), T).unwrap().into()
-}
-
-fn circle(c: (f64, f64), r: f64) -> Curve {
-    Circle::new(p(c.0, c.1), r, T).unwrap().into()
-}
 
 /// The polar set every `step` degrees from `last`, and the ortho pair through each rested point.
 fn guides(last: Point2, step: u16, rested: &[Point2]) -> Vec<Guide> {

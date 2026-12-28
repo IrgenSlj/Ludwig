@@ -1,6 +1,7 @@
 //! What the plane does with pieces of ellipses and cubics: meetings against a walk along the curve, then cuts, offsets,
 //! faces, snaps and moves.
 
+use crate::common::{p, seg};
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -20,14 +21,6 @@ use proptest::prelude::*;
 use std::f64::consts::{PI, TAU};
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn seg(a: Point2, b: Point2) -> Curve {
-    Seg::new(a, b, T).unwrap().into()
-}
 
 fn ellipse(center: Point2, long: Vec2, ratio: f64, from: f64, sweep: f64) -> Free {
     let at = |a: f64| center + long * cos(a) + long.perp() * (ratio * sin(a));

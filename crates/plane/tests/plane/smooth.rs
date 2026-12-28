@@ -1,5 +1,6 @@
 //! A smooth curve through points, held to what it promises, and an ellipse by its axes with what trims it.
 
+use crate::common::p;
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
@@ -12,10 +13,6 @@ use proptest::prelude::*;
 use std::f64::consts::{PI, TAU};
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn pieces(path: &Path) -> Vec<Free> {
     let free = |c: &Curve| if let Curve::Free(f) = c { *f } else { panic!("{c:?} is no free curve") };

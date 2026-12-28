@@ -1,29 +1,16 @@
 //! Snap: kinds in priority, the nearest target within a kind, exact targets, and constructions that find the point
 //! again.
 
+use crate::common::{any_curve, circle_xy as circle, p, seg_xy as seg};
 use ludwig_math::tol::Tol;
-use ludwig_math::vec::{Dir2, Point2};
-use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
+use ludwig_math::vec::Dir2;
+use ludwig_plane::curve::{Arc, Curve};
 use ludwig_plane::guide::Guide;
 use ludwig_plane::hit::{Hit, hits};
 use ludwig_plane::snap::{Ask, Grid, Kind, Kinds, On, Snap, snap};
 use proptest::prelude::*;
 
-use crate::common::any_curve;
-
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
-
-fn seg(a: (f64, f64), b: (f64, f64)) -> Curve {
-    Seg::new(p(a.0, a.1), p(b.0, b.1), T).unwrap().into()
-}
-
-fn circle(c: (f64, f64), r: f64) -> Curve {
-    Circle::new(p(c.0, c.1), r, T).unwrap().into()
-}
 
 fn ask(x: f64, y: f64, aperture: f64) -> Ask<'static> {
     Ask { cursor: p(x, y), aperture, kinds: Kinds::ALL, last: None, grid: None, guides: &[], tol: T }

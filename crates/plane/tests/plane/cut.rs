@@ -1,13 +1,10 @@
+use crate::common::p;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::Point2;
 use ludwig_plane::curve::{Arc, Circle, Curve, Seg};
 use ludwig_plane::cut::{End, Fault, extend, lengthen, picked_end, trim};
 
 const TOL: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn line(a: (f64, f64), b: (f64, f64)) -> Curve {
     Seg::new(p(a.0, a.1), p(b.0, b.1), TOL).unwrap().into()

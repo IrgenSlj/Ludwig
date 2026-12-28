@@ -1,5 +1,6 @@
 //! M10.1 and 10.2: every copy where its own product or quotient puts it, quarter turns to the bit.
 
+use crate::common::p;
 use ludwig_math::tol::Tol;
 use ludwig_math::vec::{Point2, Vec2};
 use ludwig_plane::array::{Fault, MOST, climb, grid, ring, spiral};
@@ -7,10 +8,6 @@ use ludwig_plane::place::Motion;
 use proptest::prelude::*;
 
 const T: Tol = Tol::RESOLUTION;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn places(motions: &[Motion], of: Point2) -> Vec<Point2> {
     motions.iter().map(|m| m.point(of)).collect()
