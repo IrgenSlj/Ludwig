@@ -115,7 +115,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 - **Size:** with Area the drafting module was 251,849 B gzip here and 251,915 B on CI's newer zlib, 11 B over its
   ceiling, so the test site kept Boundary alone. One sort for the 2D crates brought it to 247,774 B, 4.0 KiB under.
 - **Would reverse:** a room tag that follows its walls, which would make a note as well as read. The owner kept
-  Area reading only (2026-12-16, BACKLOG question 16).
+  Area reading only (2026-12-16).
 
 ## The page's region search is a third module, asked through the page (2026-12-16)
 
@@ -154,7 +154,7 @@ How a sketch is stored, shaped, saved and painted. The index is [DECISIONS.md](.
 
 ## Ludwig draws its 2D in the book, as exact paths; its tools are a second module (D2, 2026-12-13)
 
-- **Status:** accepted (`docs/PLANE.md` step 2.3). Built: `plane::path`, `Body::Path`, its record and its painting.
+- **Status:** accepted (`docs/PLANE.md`). Built: `plane::path`, `Body::Path`, its record and its painting.
 - **Decision:** the book is the 2D document of both programs (N5, O2). Ludwig's 2D tools draw items on its sheets,
   on a sheet over a plan view in model mm from the view's origin (`docs/COMMANDS.md` "Coordinates"). Versions,
   undo, merge, sheets and the file are the pad's own.

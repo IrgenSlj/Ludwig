@@ -129,7 +129,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   distance with the joined tolerance of the entities. Transcendentals come
   from one pure-Rust implementation, and angles in degrees are reduced
   exactly, so right angles are exact and every target gives the same bits.
-  Details: `docs/KERNEL.md`, "Numeric model".
+  Details: `docs/KERNEL.md`, "Numbers".
 - **Evidence:** at 10 km one ulp is 1.9e-9 mm, so the resolution is more
   than 500 ulps above rounding. `crates/math/tests/math/determinism.rs` pins
   the bits of results through sin, cos, atan2 and acos; they are equal on
@@ -251,7 +251,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   and cylinders alone. Seen along the cylinder its angle is the angle round the axis, so unrolled it is one wave that only runs forward.
 - **Why:** where an ellipse meets a plane, a cylinder, a cone, a ball or another edge is one equation of the second degree in the
   cosine and sine of that angle, so one solver answers all. Area and volume need no new formula: the wave is a side of the unrolled face.
-- **Evidence:** [KERNEL](../KERNEL.md#k2b-union-cut-and-common).
+- **Evidence:** [KERNEL](../KERNEL.md).
 - **Price:** the 3D module grows from 354 to 368 KB gzipped; its limit goes from 352 to 376 KiB. Results of round bodies moved in their last bits.
 - **Rejected:** arcs or cubics near the ellipse: the two faces would no longer lie on their edge, and the checks would need a looser limit.
 - **Left:** two cylinders at an angle and slanting cuts through cones, balls and rings. Their edges need the curve itself.
@@ -262,7 +262,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   points of the curve with its own tangents: exact for a parabola, within 1e-6 mm for a hyperbola.
 - **Why:** the 2D side, its snaps, DXF and PDF know cubics already. A conic arm of its own would touch each of them for a curve
   that is seen only in sections.
-- **Evidence:** [KERNEL](../KERNEL.md#k3b-turned-solids). On a cone 300 wide a hyperbola takes 16 pieces when cut 100 from the axis and 74
+- **Evidence:** [KERNEL](../KERNEL.md). On a cone 300 wide a hyperbola takes 16 pieces when cut 100 from the axis and 74
   at a ten-thousandth of a mm.
 - **Rejected:** one wide limit of a hundredth of a mm for fewer pieces: a dimension taken on the cut would show it.
 - **Would reverse:** joins whose edge is such a curve (then the body needs the conic itself), or files that must keep it as one.
@@ -274,7 +274,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   and a tip. Its loop is a rectangle in the angle and the way along the meridian. A whole turn is two halves.
 - **Why:** where a level or an upright edge meets it is a question about two plane curves, already answered by the 2D rules, and
   one measure serves all, the cylinder too. Three kinds would each need their own check, measure and drawing.
-- **Evidence:** [KERNEL](../KERNEL.md#k3b-turned-solids).
+- **Evidence:** [KERNEL](../KERNEL.md).
 - **Price:** a cut that would leave a turned face in another shape is refused by name: a notch half way round a ball. A tip has no angle of its own and is
   treated apart in the loop, the check and the drawing.
 - **Would reverse:** an everyday part that needs a hole through a cone or a ball. The patch rule then gives way to any loop.
@@ -334,7 +334,7 @@ materials. The index is [DECISIONS.md](../DECISIONS.md).
   `cap.end`), an edge by its two faces, never by kernel enumeration order.
   **Amended 2026-12-19 (V51.7).** An adjacent face pair or a carrier surface alone can match several
   outputs. Require generating spans, bounded intervals and orientation where necessary. Preserve recorded
-  splits and merges. [Identity contract](../ARCHITECTURE.md#identity-across-edits).
+  splits and merges. [Identity contract](../ARCHITECTURE.md).
 - **Evidence:** generic naming for sweeps (Capoyleas, Chen, Hoffmann 1994/96);
   production systems treat entity IDs as transient. `crates/cli/tests/cli/engine_occt.rs`
   `generative_names_survive_edits`: all 10 faces and 24 edges of the fixture

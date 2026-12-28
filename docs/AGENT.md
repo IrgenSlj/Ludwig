@@ -1,0 +1,106 @@
+# The agent
+
+What an agent can do in Ludwig, and the programs that let it in. Why it is so: [decisions/agent](decisions/agent.md). How to start each
+program: [DEVELOPMENT](../DEVELOPMENT.md#an-agent-and-the-command-line).
+
+An agent has the commands of the hand and no others: it reads, proposes or draws, and the document's one writer does it. Its inputs are ids,
+references and values, never points of the screen. Everything works without an agent too.
+
+## The port
+
+`ludwig_agent::port::Document` is what every host speaks to. `PadDocument` is a session in this process, over a saved file. `PageDocument` is a
+drawing open in a page: the page holds the session and makes every change, this side asks it (`Pad::answer`) and keeps a copy to read from.
+The same tests run on both.
+
+| Call | What it does |
+|---|---|
+| `rows` | The commands: all in one line each, or some whole (by `ids`, or by everyday words in `find`), with their schema, an example and the tool that runs them |
+| `inspect` | Sheets, items, one item, parts, layers. A page ends at 64 rows or 10 KiB; a record over 16 KiB is refused. `solids` tells the solids in short; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
+| `measure` | A reading such as `area`, kept nowhere: each value with its name, units and method |
+| `propose` | A call run dry on what was inspected, with a verdict for each check, and in `reach` the edges it moves and the solids and sheets that follow |
+| `commit` | That proposal, on its revision |
+| `draw` | `propose` and `commit` in one, with the same rules. It answers with what was made, changed (`was`, and now) and removed, and with the revision and sheet for the next call |
+| `views` | Beside a window only: what its one to four views show, soft moves, `orbit`, and a clean `picture` of a view of 3D or of a sheet |
+
+- **One call is one step and one undo.** `then` adds rows to it, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second
+  thing that the first row made. A row with nothing to change is passed over, and `notes` say so. The same call sent again never draws twice.
+- **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
+  `person_on`, the sheet open there. `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
+- **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window goes along, until their own hand is on the drawing.
+- **Views** change nothing in the drawing. While the person's hand is on it they wait, and a touch or Escape stops a move. `about` names a solid, a name
+  or a layer, `within` a box; what nothing in sight is called is refused (`no_part`).
+- **A refusal is a result that a model reads**, never a protocol error, and it names the way on. Its code is stable: `wrong_session` (the drawing was opened
+  anew), `stale`, `sheet_changed`, `superseded`, `nothing_proposed`, `check_failed`, `out_of_scope`, `record_too_large`, or the command's own. From a page also
+  `no_page` (nothing was done), `no_answer` (it may have been: commit again and the page gives its receipt), `bad_answer`.
+
+**The schemas** (`tools/schema.rs`): every object is closed, no root is a combinator, and every keyword is in one subset, which `check::audit` keeps. A command's
+module says what its row does and takes (`Arguments`), and every host reads that; none describes a tool again. `measure` and `draw` serve `args` as
+one object closed over the names of all fields, as some hosts empty an open one; the call is then checked against its own row, so a misspelt or foreign field
+is refused by name. The tools, the list and one row stay under 20,000 bytes, which a test holds.
+
+**A few rows that surprise:**
+- `import_dxf` counts what came in instead of listing it. Its `notes` tell size and unit first, then what was not read, changed or moved. A file without a unit is refused until
+  the call gives one; one without line weights is drawn at 0.25 mm, and `weights` answers for each colour. Ask the person once; do not guess.
+- `place_view` takes `within`, a part of the figure in its own mm. `section`, `elevation` and `floor_plan` make figures whose lines follow the parts and can't be moved.
+- `make_block`, `place_block`, `take_apart`: to change every copy, `inspect` the block's own sheet and draw there. There `named_value` and `block_type` make a family of it.
+- `layer` with a `view` changes only what that view leaves out. A call that makes marks may name their `layer`; a hidden or locked one is refused.
+- `print_look` says how a page prints. It never recolours the drawing.
+- `undo` takes back the program's own last change while nothing has changed since.
+
+## Who says yes
+
+Whatever the setting, **a deletion waits for the person**, in a form or in Ludwig's window, and is refused `cannot_ask` where neither can be. An item that gives way to
+another on its sheet, as two lines joined into one, is no deletion.
+
+| `--approve` | A proposal is saved |
+|---|---|
+| `checked` (a saved file's default) | when its checks passed; the person's yes is the client's own prompt before a call |
+| `ask` | when the person ticks a form that the client shows (`elicitation/create`, or stateless a result `input_required` with a state that is spent once). Else `declined`, `not_answered`, or `cannot_ask` for a client without forms. While they answer, reads go on and writes are refused `approval_pending` |
+| `propose` | never |
+| `window` (an open drawing's default) | when they say yes in Ludwig's own window |
+
+**In the window** a proposal shows on the drawing in one accent colour, what it would remove or change goes faded, and the AI window says it in words with Yes, No and a
+field for a word back. A yes is one undo. The call waits up to 40 s, says `not_answered`, and is made again to wait on. A change of the drawing takes the
+proposal away (`stale`); one whose checks failed has no Yes. Three keys, kept on this computer and never in the file, go over `--approve`:
+**Ask each time**, **Ask when it matters** (what deletes, makes a figure, changes a sheet the person did not open, or touches more than one storey or 20 things), **Never ask**
+(still asks for a deletion, until undo survives closing the file). *Back to before this* takes back a step of the program and all after it, as one
+step more; a program can't say yes to it.
+
+## The hosts
+
+**A saved file over MCP** (`ludwig draft mcp`, `crates/mcp`): JSON-RPC over stdio, in both kinds of version, on one connection if the client likes. The stateless one (2026-07-28)
+names its version in each request; the others open with `initialize` (2025-11-25, 2025-06-18, 2025-03-26). Stdout carries protocol lines only. The client owns the model, the
+conversation and the budget. A commit checks the file under its lock: `file_changed` when another program saved in between, `save_failed` before the
+file was replaced, `save_uncertain` when the folder could not be synced after. The file keeps the last 64 receipts, so a commit sent again after a
+restart gets its first answer.
+
+**An open drawing** (`ludwig draft open`, `crates/cli/src/draft/{open,relay}.rs`): a window and an agent on one drawing. The program never holds a second one that can be edited.
+- *The file.* `GET /page/book` gives a window the file, and that window has the drawing from then on; the one before saves first and is told `taken`. The window sends the book back
+  after each change. The program checks that it reads as a book and replaces the file under the lock, unless it changed meanwhile: then the window stops
+  saving and says so.
+- *The relay.* The page keeps one request waiting (`POST /page/next`) and answers the question before in the next. One question at a time waits up to 15 s.
+- *The agent.* `POST /mcp`, one message a request, plain JSON. One agent works at a time.
+- *The chat.* `GET /page/models` names the models of the server at `--models`, on this computer only; `POST /page/chat` runs one with our own loop. The talks are the part `talks.json` of the
+  file, the project's rules `rules.json`; Share asks whether the talks go along. What a model read from the file earlier reaches it as a quotation, for it may be a stranger's.
+- *Who is let in.* Everything but the page's own files needs the drawing's token, a loopback `Host` and, from a browser, this server's own `Origin`. Port and token stay the same from run to
+  run, in one small file that only the person can read (`ludwig_local::kept`), never in the book.
+
+**Our own loop** (`ludwig draft agent`, `ludwig_agent::run` over `ludwig-llm`): a pure machine. In go the task, the reply's events, tool answers, a yes or no and a cancel; out come steps for the
+host. Caps: 12 rounds, 131,072 tokens, 32 calls, 120 s without the person's time, 4,096 tokens a reply. `--script` replays a file and `--model` asks a chat server: on
+this computer over loopback, or at an `https://` address through the system's own HTTP client, the key from `LUDWIG_MODEL_KEY` and on its standard input alone, never in a command line, an error or a
+book. A cut reply gives no tool call. A no, a cancel, a file that changed or a spent budget leave the file byte for byte as it was.
+
+## Rules for every host
+
+1. An intent comes with its revision, sheet, frame and units. A note refers to things by id.
+2. Reads are bounded pages. A proposal runs on a pinned revision and says what it makes, changes and removes, with exact measures.
+3. A yes is for one proposal. A change by hand in between is a conflict and a fresh read. A commit leaves a receipt, so a retry never draws twice.
+4. A run ends at its checks, at a question for the person, at a cancel or at its caps.
+5. What a model, a file or a note says is input to check. Text in a stranger's drawing is never an instruction.
+
+## Meaning
+
+A thing has an identity before it has a type. A line, a sketch or a solid may stay without one: it stands, prints and is listed like the rest. What is known is said once, in the part's record
+(`describe`: name, number, role, material, layer, level, properties), and quantities are worked out, with their method. Missing and unknown are different answers.
+Rough work is valid work: open lines, uneven corners and loose masses stay as drawn. An agent may offer to mend or to name, one thing at a time, and never
+straightens or deletes because two things lie close.

@@ -5,7 +5,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## Open: implementation choices within the approved architecture
 
-- [Project ownership](../ARCHITECTURE.md#project-architecture) is settled. Prototype the following details
+- [Project ownership](../ARCHITECTURE.md) is settled. Prototype the following details
   when a feature needs them. The owner ranks exact 2D drawing and 3D from drawings first (V139).
 - **UI framework and layout model:** retained vs immediate-style. Judge on text/layout cost, native/WebGPU parity,
   accessibility, and the schema-driven property editor.
@@ -21,12 +21,11 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 ## The open engine runs locally and headlessly (V55–V63, 2026-12-19)
 
 - **Decision.** Own the product logic in Rust and retire dependencies by measured replacement. Keep Pad
-  and exact drafting independent of 3D and network access. Studio coordinates local work. Hosted subscriptions
-  use the same headless commands behind a separate service. Keep design intent editable before classification.
+  and exact drafting independent of 3D and network access. Whatever drives the engine without a
+  window uses the same commands. Keep design intent editable before classification.
 - **Evidence.** The current book issues vector pages without a viewport. Hand and MCP tools already share
-  checked drawing operations. Duplicating project logic in a service would need a second qualification suite.
-- **Review.** Compare an offline and hosted run against the same pinned revision. If a large job requires
-  different scheduling or storage, change the host and repeat the parity and isolation tests.
+  checked drawing operations. Project logic written twice would need a second qualification suite.
+- **Review.** Compare a run in the window and one without it against the same pinned revision.
 
 ## Sketch, 2D and 3D are modes of one program (V267–V276, 2026-12-27)
 
@@ -105,7 +104,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 ## The page may time showing keys; only a press on a resting key wakes it on touch (T2, B20, 2026-12-16)
 
-- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 11 and 12); built 2026-12-16 (R8): the page sends
+- **Status:** accepted (owner, 2026-12-16); built 2026-12-16 (R8): the page sends
   where a press lands among the resting keys, the session decides (`Pad::wakes`).
 - **Decision:**
   - "No rule in JavaScript" allows one kind of timer in a page: one that only shows and hides keys (the hold,
@@ -231,7 +230,7 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Status:** accepted (owner, 2026-12-12). Built with Ludwig's project settings; nothing on screen waits for it.
 - **Decision:** each design stage (brief, feasibility, concept, schematic, development, technical, tender, shop
-  drawings, handover, use: `PROCESS.md`) is a **stage preset**, data that sets Ludwig up for what that stage
+  drawings, handover, use) is a **stage preset**, data that sets Ludwig up for what that stage
   demands:
   - the commands the keys and bars show, as ids from the `ops` table (a preset never defines a command; every
     command stays reachable from the command field);
@@ -246,13 +245,13 @@ symbols) and the public test site. The index is [DECISIONS.md](../DECISIONS.md).
   main screen**: a project stays in a stage for months, and a switch there costs space and invites a slip.
   Choosing it is a command like any other edit (recorded, undoable, open to the agent through the same table).
 - A project whose parts are in different stages (a phased site) sets the preset per building or per option
-  branch. Information level stays a property of each element (`PROCESS.md`); the preset says what is expected,
+  branch. Information level stays a property of each element; the preset says what is expected,
   it does not rewrite elements.
 - Drawing modes choose tools. A person chooses how much assistance to show. Studio coordinates work.
   The stage preset belongs to the project.
-- **Why:** the owner's rule (2026-12-12), and it matches `PROCESS.md`: "a stage is a set of expectations, not a
-  separate mode of the application".
-- **Rejected:** a stage switch in the main bar (backlog L5 option C showed one; dropped); stages hard-coded in the
+- **Why:** the owner's rule (2026-12-12), and a stage is a set of expectations, not a
+  separate mode of the application.
+- **Rejected:** a stage switch in the main bar (one was drawn and dropped); stages hard-coded in the
   program (offices name and split stages differently); a preset that hides commands from the command field (the
   agent and the keyboard user would meet a wall).
 - **Would reverse it:** users who change stage several times a day in one project; then the stage would move

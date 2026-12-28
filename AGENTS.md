@@ -1,12 +1,9 @@
 # AGENTS.md
 
-Ludwig is a 2D/3D precision modelling application. One Rust session owns each document. The Pad book stays
-independent. Linked figures, solids and sheets share one project revision. **Ludwig is one program with three modes: Sketch, 2D and 3D**, over one
-project (decision "Sketch, 2D and 3D are modes of one program"). One codebase, no code twice; a sketch pad of its own can later be made
-from `sketchbook` and `paint`, which never use `drafting`, `kernel` or `engine`. Before work, read the **Status** paragraph of `PLAN.md` (the state, the next step, what waits on the
-owner), then `docs/WORKSPACE.md` (each crate's ownership, allowed dependencies and the workspace rules).
-Read the active queue row, its linked contract and the relevant code and tests. The migration table describes
-future imports. Add a crate when its first fixture moves real code. Keep one next step in PLAN and link to it.
+Ludwig is one program for sketching, drafting and solid modelling: Sketch, 2D and 3D are modes over one project, a **book** that one Rust session writes. No code twice; a sketch pad of its own can still be made
+from `sketchbook` and `paint`, which never use `drafting`, `kernel` or `engine`.
+
+**Start here:** `PLAN.md` (where it stands, the groups, the one order of work), then the page its group names, then the code and its tests. Which crate owns what: `docs/ARCHITECTURE.md`.
 
 ## Shared rules
 
@@ -63,17 +60,15 @@ leads; their word beats these rules and any tool default.
   Read only, never built, run or imported. The provenance rule in `lab/README.md` binds: read, write a note
   in our own words in `lab/kernel/`, implement from the note and the paper, never translate. OCCT serves only
   as a black-box oracle in tests.
-- Decisions go in `docs/decisions/<area>.md` (kernel, project, data, views, application, art, agent, issue, sketchbook, size, pad), each with its line in the
-  `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
-- Record each owner message before working on it: verbatim in `lab/research/owner-notes/verbatim.md`, and each
-  request in it as a row with a review stage in the ledger `docs/BACKLOG.md` lists.
-- Stop for the owner (shared rule "Work") on a look or brand choice with no clear winner, a ground-rule change
-  or a gate that can't be made green. Write any other question in full under BACKLOG "Waiting on the owner",
-  then go on.
+- Decisions go in `docs/decisions/<area>.md`, each with its line in the `docs/DECISIONS.md` index; DECISIONS "Title" names an entry there.
+- **Owner messages:** write each one down word for word before working on it, in the ignored `lab/research/owner-notes/verbatim.md`, with its number (V1, V2, ...). What it asks for is built at once or becomes a row
+  of `PLAN.md`; there is no second list. A V number in a comment or a document names that message.
+- Stop for the owner (shared rule "Work") on a look or brand choice with no clear winner, a ground-rule change or a gate that can't be made green. Any other question goes, in full, into the ignored `lab/NEXT.md`, and work goes on.
+- **One place for each truth.** `PLAN.md` has what is open and nothing finished; a document has what holds now; a decision has why; git has the history. A step that is done leaves the plan and changes the page it touched.
 
 ## Steps and gates
 
-- `PLAN.md` "Now and next" is the one order of work; `docs/PLANE.md`'s **Now** line names the next 2D step.
+- `PLAN.md` is the one order of work. Its steps come in groups that share code and checks; build in rounds of 4 to 8 steps of a group.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
 - A step is green when the five gates pass here, before the push (the first five commands below), and with them the
   pad check after a pad or 3D change, the page check after a page change and the OCCT tests after an engine or kernel change. On CI the Rust run must be green; what the advice run finds is fixed when
@@ -94,8 +89,7 @@ cargo test -p ludwig-engine <name>                       # one test; <file>:: fo
 
 Rust 1.95.0, edition 2024, with the wasm32 targets (`rust-toolchain.toml`); the wasm tests run under Node.
 Every crate passes `RUSTFLAGS="-D warnings" cargo test -p <crate>` on its own. OCCT is off by default: the
-default build runs our own kernel. Qualify, the MCP server, the test
-site, icons and focused replays: `DEVELOPMENT.md`.
+default build runs our own kernel. The rest of the commands (qualify, an agent on a book, the test site, icons): `DEVELOPMENT.md`.
 
 ## How a feature runs through the crates
 
@@ -120,20 +114,20 @@ own that load later. `tools/pad-check.mjs` fails when one outgrows its limit.
 
 ## Invariants
 
-Crate ownership and edges are in `docs/WORKSPACE.md`, enforced by `crates/qualify/tests/qualify/layering.rs`: a new
+Crate ownership and edges are in `docs/ARCHITECTURE.md`, enforced by `crates/qualify/tests/qualify/layering.rs`: a new
 crate or edge updates both. A crate's public items are its contract; change them deliberately. Across crates:
 
 - **One direction.** Each `Cargo.toml` declares its layer (`[package.metadata.agora] layer`).
   Import only allowed crates at the same or a lower layer. Hosts supply a kernel through `geometry`
-  to `engine` and `qualify`. The 2D kernel depends on `math` alone. See [current imports](docs/WORKSPACE.md#crates)
-  and [migration boundaries](docs/WORKSPACE.md#migration-boundaries) before moving code.
+  to `engine` and `qualify`. The 2D kernel depends on `math` alone. See [the crates](docs/ARCHITECTURE.md#the-crates)
+  before moving code.
 - **Exact in Rust.** What must be exact lives in Rust; `apps/pad/` only paints, holds view
   state and forwards input: no rule in JavaScript, save timers that only show and hide keys. Results are
   bit-identical on wasm: no platform maths, transcendentals only through `ludwig-math`.
 - **One writer, one table.** The pad session is a book's single writer, and the engine only follows the book; a
   command is the only way to change a document, and undo is a new revision. UI, MCP and the agent share the
   command table (`crates/ops`): a surface binds ids and never redefines a command, and the AI seam never gains
-  an edit the UI lacks (`docs/COMMANDS.md`, `docs/spec/15`).
+  an edit the UI lacks (`docs/COMMANDS.md`, `docs/AGENT.md`).
 - **Kernel seam.** `ludwig_geometry::kernel::KernelAdapter` is the only interface to a 3D kernel; its handles,
   C++ types and arena indices never cross a crate boundary or reach a file. All C++ and `unsafe` live in
   `crates/geometry-occt`; the only other `unsafe` is the wasm exports of `sketchbook-web`, `analysis-web`,
@@ -142,8 +136,15 @@ crate or edge updates both. A crate's public items are its contract; change them
 - **Exact authority.** Measure and issue from analytic 2D geometry or checked solid boundaries. Keep loose design
   input and label estimates. Display meshes and GPU buffers are derived and never persisted.
 
-## Docs map
+## Documents
 
-Every document, one line each: README "Documents". Start with `PLAN.md` (Status, "Now and next"), then the sub-plan
-it names: `docs/PLANE.md` (2D; finished steps in `docs/plane/`), `docs/KERNEL.md` (3D kernel), `docs/AGENT-MODEL.md` (agent); requests and owner
-questions in `docs/BACKLOG.md`; decisions in `docs/DECISIONS.md`.
+| Page | What it holds |
+|---|---|
+| `PLAN.md` | What is open, in groups, and how the work runs |
+| `docs/PRODUCT.md` | What Ludwig is for, and the way from brief to building |
+| `docs/ARCHITECTURE.md` | The crates, what is true, how a change happens, the file, precision, rules for crates |
+| `docs/PLANE.md`, `docs/KERNEL.md` | The 2D and the solid kernel |
+| `docs/SKETCHBOOK.md` | The session and the page |
+| `docs/COMMANDS.md`, `docs/COMMAND-LINE.md` | The commands, their keys, and what can be typed |
+| `docs/AGENT.md` | The agent's port, tools and hosts |
+| `docs/DECISIONS.md` | Why: an index into `docs/decisions/` |

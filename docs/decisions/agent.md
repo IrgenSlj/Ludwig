@@ -262,8 +262,7 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 
 ## The direct loop and the owner's agent host over the same table (V7, 2026-12-15; answered 2026-12-16)
 
-- **Status:** accepted (owner, 2026-12-16, BACKLOG questions 13–15); drafted at PLAN N3, the design in
-  AGENT-MODEL, "Hosts".
+- **Status:** accepted (owner, 2026-12-16); the design is in `docs/AGENT.md`, "The hosts".
 - **Decision:**
   - The direct loop is ours and sans-I/O: provider stream (`ludwig-llm`) and loop (`ludwig-agent::run`), copied
     from the owner's agent host with their tests; the table in process; the host carries out the loop's steps.
@@ -303,7 +302,7 @@ How an agent reaches Ludwig, what it may do and where it runs. The index is [DEC
 - **Status:** accepted at the M2 review (`docs/PLANE.md`). Built: `drafting::refs` (references and the batch) and
   line and polyline tools that build through it; the dry call (3.2): `Pad::call` proposes, with a verdict per
   check, `Pad::commit_proposal` commits on the proposal's base, and line and polyline answer it to the hand's bit.
-- **Decision:** Ludwig serves two equal surfaces over one set of command rows (BACKLOG Q7):
+- **Decision:** Ludwig serves two equal surfaces over one set of command rows:
   - the architect's hand, through tools, snaps and the pen;
   - an agent, through batches.
 

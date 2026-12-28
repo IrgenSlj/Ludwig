@@ -1,266 +1,110 @@
-# Architecture: foundation contracts
+# Architecture
 
-[PLAN](../PLAN.md#now-and-next) owns the queue. [WORKSPACE](WORKSPACE.md) describes the crates that exist.
-[AGENT-MODEL](AGENT-MODEL.md) lists host capabilities and tests.
-Changes to accepted contracts go through [DECISIONS](DECISIONS.md).
+How Ludwig is built: what is true, which crate owns what, how a change happens, what the file holds. A crate's public items are its contract; this page has what
+no single crate can say. Why it is so: [DECISIONS](DECISIONS.md).
 
-## Project architecture
+## In one paragraph
 
-**Accepted 2026-12-19, V53–V65.** This is the target. [WORKSPACE](WORKSPACE.md) separates today's imports
-from the [migration steps](WORKSPACE.md#migration-boundaries). Build one local Rust application with testable
-libraries. A project can begin with a single planar figure. Keep the same authored figure when it drives a solid,
-appears on two sheets and acquires a construction role. A person and an agent can take turns editing that figure.
-The project owns the edit, its consequences and its place in history.
+A project is one **book**: sheets with drawings and sketches, parts, layers, views, all plain data with lasting ids. One **session** writes it, for the hand and for an agent alike. Everything
+else follows the book and can be made again from it: solids, sections, elevations, pictures, pages, files. Rules live in Rust under test; the page forwards input and paints.
 
-### The first linked project
+## The crates
 
-Use the [flat frame](KERNEL.md#flat-frame) with a 980 × 1,180 mm through opening. Extrude it 90 mm,
-place six occurrences and show it at 1:50 and 1:10. Pick a jamb in either view or identify the opening by a typed reference.
-Widen the opening to 1,000 mm about its centre. Before accepting, show the two moving jambs, the six affected
-occurrences and the sheets that will change. Both routes must produce the following results.
+`crates/plane` is the package `ludwig-plane`, and so on. A crate uses only its own layer or a lower one. The third column has its normal imports in the workspace, "test" those of its tests alone.
 
-- One definition rebuilds. The opening widens by 20 mm. Each solid loses 2,124,000 mm³. Its placements stay fixed.
-- The new width measures 20 mm and 100 mm on the two sheets. Both report 1,000 model mm. A paper note stays put.
-- The chosen jamb remains identifiable. A reference with two plausible successors prompts for a choice.
-- A concurrent hand edit invalidates the prepared change. Retrying an acknowledged request returns its receipt.
-  One undo restores every affected representation. Reopening and rebuilding from scratch gives the same geometry.
+| Crate | Layer | Uses | Owns |
+|---|---|---|---|
+| `math` | 0 | – | Numbers, tolerance, exact predicates, intersections, integrals, angles, the one stable sort |
+| `plane` | 0 | math | [The 2D kernel](PLANE.md): curves, snaps, constructions, regions, lettering |
+| `paint` | 0 | – | Paint on paper: a surface of cells, and what a stick leaves on its tooth |
+| `ops` | 1 | – | [The command table](COMMANDS.md): ids, names, keys, modes, lifecycle, display settings |
+| `geometry` | 1 | math, plane | The contract of a solid kernel (`KernelAdapter`): checked profiles, places, budgets, what made each face |
+| `material` | 2 | math | Section hatches and their exact clip |
+| `kernel` | 2 | geometry, math | [Our solid kernel](KERNEL.md) |
+| `geometry-occt` | 2 | geometry | The comparison kernel behind the feature `occt`; tests only |
+| `local` | 2 | – | A host on this computer: the loopback server with its token, the file that one writer at a time replaces |
+| `llm` | 2 | – | A model's stream: request, events, assembled message. No transport |
+| `book` | 3 | material, math, plane | The document: model, codec, edits with history, merge, inspection, the issued page, DXF |
+| `qualify` | 3 | geometry; test: kernel | The fixtures' runner and report, and the tests about the repository itself |
+| `engine` | 4 | book, geometry, math, plane; test: kernel | The solids of a book's parts, their sections and views, the eye they are seen from. It saves nothing |
+| `sketchbook` | 4 | book, material, math, ops, plane | [The session](SKETCHBOOK.md), the book's one writer: gestures, tools, instruments, the scene |
+| `drafting` | 5 | book, material, math, ops, plane, sketchbook | The exact commands of 2D and 3D, by hand and by call |
+| `agent` | 5 | book, llm, ops, sketchbook; test: drafting | [The agent's port and tools](AGENT.md), proposals, our own loop |
+| `mcp` | 6 | agent; test: drafting, sketchbook | The tools over the Model Context Protocol, no I/O |
+| `cli` | 6 | nearly all; test: math, plane | The program `ludwig`: saved books, hosts, comparison |
+| `sketchbook-web` | 6 | drafting, sketchbook | The page's main module |
+| `analysis-web` | 6 | plane; test: math | The page's region search, loaded after the first paint |
+| `files-web` | 6 | book | The page's files: SVG, PDF, DXF, a laser's jobs |
+| `solid-web` | 6 | book, engine, kernel; test: math, plane | The page's 3D, loaded when it is first opened |
 
-This is the acceptance test for basic 3D. N11 independently qualifies issued 2D drawings. A polygonal opening
-tests the full path at K2. The arched reference fixture adds curved geometry at K3.
+`crates/qualify/tests/qualify/layering.rs` holds this table; change both together. Three edges matter most:
 
-### What owns a value
+- `sketchbook` and `paint` never use `drafting`, `kernel` or `engine`, so a sketch pad of its own can still be made from them.
+- `book` names no command, session or tool, so an engine, a job or a check reads and issues a book without the pad.
+- A kernel's handle or index never leaves its crate. Outside, a shape goes by a name that says what made it.
 
-| Question | Authority | What can be rebuilt |
+The page is `apps/pad`: ES modules without a build step or anyone else's code. The first lines of each file say what it is for.
+
+## What is true
+
+| Question | Where it stands | What is made from it |
 |---|---|---|
-| What did the designer specify? | Versioned project data. Named parameters, work planes, 2D paths, ordered features, definitions, occurrences, views, annotations and typed properties | Dependency order, search indexes and selection sets |
-| What is the shape? | Evaluated analytic curves and checked boundary representation at a stated revision | Regions, bodies, exact sections, measures and generated names |
-| What is printed? | Authored view placement, paper size, annotation and issue settings, pinned to a project revision | Visible curves, hatches, page marks and output bytes |
-| What was issued? | A frozen deliverable and receipt identifying the revision, settings, evaluator version and checks | A later regeneration is a new issue when the result changes |
-| What is being tried? | A session holds a proposal. Each editor owns its camera, selection, tool gesture and overlays | Ghost geometry, previews, meshes and graphics buffers |
+| What did the designer say? | The book: lines, parts with their outline, depth or turn, places, layers, views, notes, properties | Lists, search, selections |
+| What is the shape? | The kernel's checked solids and exact curves, at one revision | Sections, measures, names of faces |
+| What is on paper? | A placed view of a figure, the page's size and look | Lines, hatches, SVG, PDF, DXF |
+| What is being tried? | The session: selection, tool in hand, proposal | Ghosts and previews |
 
-Keep three kinds of 2D content explicit. **Model geometry** lives in a work plane in model millimetres.
-**Projected geometry** comes from a named view and can lead a pick back to a model input. **Paper ink** lives
-in paper millimetres. A scale change resizes a placed view. Changing a legacy scaled page retains its existing
-measurement semantics. Turning paper ink into model geometry is an explicit operation with a preview of the frame,
-scale and resulting size. Perspective traces need an explicit calibration or reconstruction step.
+- **A drawing shows the model.** A solid's outline is the model's own; a section, a plan or an elevation is a figure that the engine fills. Taking a drawing away takes away no solid.
+- **Paper ink is on paper.** It lies in paper mm and never becomes geometry by itself. A sketch lies over a drawing or over the model and never lands on it.
+- **Exact stays exact.** Measures, sections and snaps come from curves and checked solids, never from triangles or pixels. What can only be approached says how near it is.
 
-The Pad keeps its own book, undo and settings. It can trace a revision of Ludwig and propose a transfer with
-source IDs. Acceptance creates project entities in one project transaction. A later change to the Pad book
-requires another explicit transfer. The standalone Pad uses the same book and tools.
+## One change, from either side
 
-### Rust boundaries and migration
+1. **Read.** A pick or an agent's reference is resolved against exact geometry, at a revision.
+2. **Prepare.** The command runs on a copy. Preview and proposal come from the same result, with everything that would follow: other sheets, solids, dimensions.
+3. **Decide.** A gesture is a yes. An agent's step is one by the person's setting.
+4. **Commit.** One writer checks the base again and publishes one revision and one step of undo.
+5. **Follow.** Solids, sections, dimensions and views are made again; what can't follow says so.
 
-Use the existing workspace. Start with modules and concrete types. Extract a crate when it enforces a real
-dependency boundary or a second host needs it. Keep changes to the layer table and workspace map in the same step.
+What always holds:
 
-| Area | First change to existing Rust | Boundary to introduce when needed |
-|---|---|---|
-| Numeric and planar geometry | Share local-frame integration through `math`. Keep analytic paths, intersections, arrangements and snap constructions in `plane`. | One validated planar profile with oriented outer and inner loops, frame, units and source span intervals for drafting and extrusion. |
-| Solids | Keep `geometry` as the contract and `engine` as the consumer. `kernel` holds checked bodies and implements the contract for straight outlines with holes (K2a). | The kernel uses `math` and reuses `plane` for planar operations. What it cannot do yet is an explicit refusal. |
-| Authored data | The book holds the project: figures as sheets, placed views, parts as plain records (V93). The engine follows the book and holds no document of its own. Preserve existing typed IDs. | The document is the crate `book` (V95). Keep kernel handles outside it. |
-| Transactions | Reuse the two existing writers in their respective documents. Have each prepare checked changes from an immutable base. | For a linked project, the book's session owns the root and publishes one revision; `engine` evaluates its parts and never writes. Reuse pure preparation from the domains. No second commit or undo stack in the linked path. |
-| Commands | `ops` owns IDs and lifecycle. Domain crates own typed arguments, validation, execution, checks and examples. | Assemble the available handlers once per host. Derive command help, forms and agent schemas from each handler's descriptor. Require an executable fixture for each advertised capability. |
-| Views and issue | Reuse the existing page and lettering pipeline. Bind each derived mark to its source, view transform and editing policy. | Extract a shared vector output module when model views supply marks. Keep display tessellation outside measurement and issue. |
-| Hosts | Keep CLI, browser bridges, file I/O, model providers and MCP at the edges. | A desktop host wires the same Rust libraries in process. A headless host can inspect, evaluate and issue without a window or model provider. |
+- **One writer.** Hand, agent, command line and tests go through the same table, checks and session.
+- **All or nothing.** What is refused leaves the book, its revision and its history as they were, and the refusal names the cause and the way on.
+- **A stale base is refused,** never merged in silence. Undo makes a new revision; a name is never given twice.
+- **The same input gives the same bits,** natively and on wasm. Records are in a fixed order, so files compare line by line.
+- **A result of a revision that has passed is dropped.**
 
-The target direction of **Rust imports** is from left to right. Each box here can start as a module.
+## Names that last
 
-```text
-host → application commands → project session → authored model → plane → math
-host → application commands → ops
-project session → evaluation → geometry → plane
-evaluation → authored model
-host → kernel implementation → geometry, plane, math
-host → drafting → sketchbook → plane, material, ops
-host → MCP → agent → document port
-host → optional model loop → provider stream
-```
+A thing has an id for the life of the project. A path's span keeps its name through Trim, Extend, Fillet and Chamfer, and a cut says which spans went on in another path. A solid's face is named by the line
+that made it, and keeps that name through joins and cuts as long as it stays one piece. A dimension keeps the construction of its points and finds them again after each edit. One that can't be found shows UNRESOLVED; one with
+two candidates is asked about, never guessed.
 
-Keep product algorithms in our Rust sources. For each existing external primitive, record its purpose,
-replacement cost and independent tests. Remove unused features first. Replace a dependency once its owned
-implementation passes the same correctness, portability and performance tests. New dependencies still require
-owner approval. Isolate input, graphics, native storage and provider I/O behind narrow host bindings.
-Build and test the headless core offline from a prepared toolchain and pinned inputs.
+## The file
 
-The host supplies the kernel to evaluation and implements the document port over the active session.
-Use enums for closed domain choices and traits at replaceable boundaries. Keep provider messages and transport
-JSON in adapters. A command handler receives typed inputs and returns a checked change or a structured error.
-Keep the current book codec readable. Move shared semantics first and retire old implementations only after
-the same fixture passes through their replacement.
+- **`.mies`** is a zip of stored parts: `mimetype`, `manifest.json` (its version, the oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name: `media/<SHA-256>` for a picture, and what a program adds. An unknown part
+  is kept when the file is saved, save one under `cache/`. A part that differs from its line in the list refuses the file.
+- **A book is read whole or not at all.** An unknown field is refused with its place, for the next save would lose it. An older file is read, and written back unchanged where nothing changed.
+- **Saving.** A program stages the new bytes, checks its base under the file's lock, replaces the file in one step and syncs the folder. The browser keeps its own versions in its database, and of two tabs on one book the first to save has it.
 
-### Identity across edits
+## Precision
 
-An entity has a durable, document-scoped ID. A path has durable span IDs. A generated face has a feature ID,
-an output role and generating references. An occurrence selects a particular placement. A view adds presentation
-context. A kernel arena index lasts for one evaluation. A wire ordinal lasts for one response.
+- Millimetres in `f64`, within ±10 km of a local origin; a place on the earth is a record beside it. Resolution 1e-6 mm.
+- The aperture on screen, the tolerance of the model and the scale of a print are three different numbers. A tolerance is handed to each decision; there is no global one.
+- `f32` only on the way to the screen, after a local origin is taken off. Where a painter needs short lines they stay within 0.5 px of the curve.
+- Only a number that is shown is rounded.
 
-For each edit, record how old references correspond to new ones, including changes in orientation and parameter
-interval. A split can preserve an anchored point on one child. A midpoint of an entire span may need a decision.
-A merge retains all contributing sources. Coplanar faces need their bounded source intervals. Use geometry to
-check a proposed match. Return a unique target, candidates, a removed target or insufficient evidence.
-Show the last known point and reason on unresolved annotations. Block dependent writes and flag affected issues.
-On old files, resolve an ordinal against the original path before allocating stable IDs. Preserve uncertainty if
-an earlier edit already destroyed the evidence.
+## Other programs' files
 
-In the book a path's span keeps its name through Trim, Extend, Fillet and Chamfer, and no name is given twice on one path.
-Spans are named 0, 1, 2 as drawn; a file writes the names only once a cut has made them differ from the order. The same
-edit says which spans went on in another path, as a split does. A construction on a span with two surviving fragments
-keeps its last point and is marked unresolved. The drawing shows UNRESOLVED in the number's place, and the MCP proposal
-includes the flag in the changed dimension. The reader checks each stored construction against its point. A matching
-point alone cannot recover lineage already lost in an older save.
+One adapter for each format, at the edge, never part of the document. It states its units, names the subset it is tested for, and says what was kept, changed, approximated and lost. Each export is
+opened again by an independent reader in a test. DXF goes both ways, SVG and PDF and STEP go out.
 
-### One operation from either surface
+## Rules for crates
 
-1. **Read.** Inspect a bounded page at a project ID, revision and target scope. Carry units, frame, occurrence
-   and source IDs. A human pick resolves against exact geometry. A typed request can supply the same reference.
-2. **Prepare.** Resolve inputs and permissions against that scope. Apply a domain command to a private candidate.
-   Check affected references, geometry and requested outcomes. Return a visual overlay and a structured change set
-   from the same result. Include indirect changes, omissions, unresolved references and checks that could not run.
-3. **Decide.** Bind approval to the specific proposal, scope and checks. A hand gesture can accept on release.
-   Agent grants can limit the actor to inspection or proposals. Issuing files has a separate grant.
-4. **Commit.** The writer rechecks the base and authorization. Publish a single validated root and history entry.
-   A retry key identifies one request and its recorded result. Reusing the key with a different payload is an error.
-   Undo publishes a new revision and keeps the allocation high-water mark.
-5. **Observe.** Return the receipt and changed IDs. Each client can fetch the exact values, preview and reasons
-   for that revision. A stale proposal must be prepared and reviewed again. The agent can resume from the receipt
-   after a lost response. The person can inspect its actions, interrupt it and undo the accepted batch.
-
-Start with direct, synchronous Rust calls. Let a gesture update a disposable preview locally. Send expensive
-work to bounded workers with immutable inputs. The writer installs only results matching the project,
-revision and request generation. Each worker owns any transient kernel handles it uses.
-
-### Evaluation, recovery and growth
-
-Keep an explicit, acyclic list of dependencies per feature. Validate cycles before accepting a definition.
-If constraints become necessary, put coupled equations inside one solver operation with diagnostics. A measured
-dimension reads its source. A driving dimension proposes a change to an identified parameter. An approved view
-edit follows that link back to its source and regenerates downstream views.
-
-Key a cached result by the inputs that affect it, including tolerance policy, evaluator version and geometric
-frame. Use a normalized local plane and body generation for a section. A camera move touches display work.
-A placement change updates the occurrence and affected views. A style change invalidates presentation. A
-geometry change invalidates dependent geometry. Compare cached and clean results after every fixture edit.
-Keep correctness checks for analytic outputs independent of frame time and mesh quality.
-
-Distinguish an in-memory revision, a durable save and a published issue. Direct native saves first support
-local disks. For saved-book commands, stage the candidate before publishing success. Serialize cooperating
-writers per document with a stable lock across
-replacement. Check the disk base under the lock, create an exclusive sibling temporary file, sync and replace,
-then complete the platform's durability steps. Persist the receipt with the saved revision. After an uncertain
-replacement read back the revision and request ID before retrying. Browser storage needs its own atomic
-transaction and two-tab test. Route live clients to the active writer.
-
-A saved-book inspection starts from the latest complete save. Keep subsequent pages pinned to that base
-or report a conflict. For a native editor, retain the disk base from open or the last successful save, including
-an explicit absent state for a new path. A conflict preserves the editor's unsaved work. A saved-book
-command that fails before replacement leaves the prior book intact. After replacement, a lost reply
-must be recoverable without applying the command twice. Test these cases separately.
-
-Prefer a versioned snapshot of authored data with explicit migrations and recoverable saved revisions.
-Prove both existing file families reopen, preserve IDs and units, and survive interrupted upgrades. Keep a
-bounded local history. Add journaling or chunked storage when measured save cost or crash recovery requires it.
-Keep classifications, issue states and workflow rules as typed properties and commands above the kernel.
-An architecture, exchange or fabrication workflow earns its first module with a real consuming deliverable.
-
-### Precision, from the model to the screen and the page
-
-The book holds lengths in model millimetres and positions in local `f64` frames. A placed view adds its transform from model to
-paper and its scale. Pixel aperture, model tolerance and print scale are three separate quantities. A pick turns its aperture
-on the screen into model units and returns a model point with the curve it lies on. Only a displayed value is rounded.
-
-Lines and arcs stay lines and arcs up to the scene's edge, and snaps, picks and eraser sweeps read the same curves. Where a
-painter needs short segments, they stay within 0.5 CSS px of the exact curve at the current zoom. Coordinates are narrowed to
-`f32` only after a local origin is subtracted.
-
-A drawing hands the 3D side closed, oriented loops with their source curve IDs, a plane frame and millimetres. An open,
-self-crossing or ambiguous boundary is refused before any solid is made. In 3D a mesh names the build of its part, an
-occurrence its own transform and identity, and a section the revision and plane it was cut with. Show only results that match
-the active view, and label a measure taken from a mesh as an estimate.
-
-### Exchange with other programs
-
-Translate at the edge, one adapter a format, never wired into the document. State the units on both sides. Report a placement
-that was applied, never bake it in silently. Keep IDs where the format can carry them. Each import or export returns a report of
-what was kept, changed, approximated and lost. Publish the subset of each format that is tested, and reopen every export in an
-independent reader. Arcs and circles leave a 2D drawing or a solid as arcs and circles. A mesh format carries no units or
-topology, so its report says which unit was assumed.
-
-## Invariants
-
-1. **One writer.** Only `Session` changes the document, and only by committing
-   a proposal. The shell, the agent, MCP, the CLI and tests all go through the
-   same `ops` registry, validation and revision check. No client has a private
-   edit path.
-2. **Nothing changes until everything is checked.** A rejected request leaves
-   the document, revision, history and caches as they were.
-3. **Every edit names its base revision.** A stale base is rejected and the
-   caller asks for a fresh proposal. Nothing is merged silently.
-4. **One gesture, one undo step.** A drag, a modal tool or an agent batch
-   commits once. Cancelling leaves no step.
-5. **Exact geometry.** Measurements, sections, snap targets and drawing dimensions come from
-   analytic 2D geometry or the checked solid. Meshes and GPU buffers are disposable.
-6. **Outputs are functions of a revision.** A mesh, view, sheet or export is
-   keyed by `(revision, inputs)` and may be cached, recomputed or done
-   headless.
-7. **Long work never blocks edits.** Kernel jobs run on workers, tagged with
-   the revision they read; a stale result is dropped.
-8. **IDs survive.** Entity IDs are allocated once and never reused. Faces and
-   edges are referenced by generative names; a name that no longer resolves
-   is reported as unresolved, not guessed.
-
-## Threads and jobs
-
-```
-UI thread ──calls─► engine thread (Session, single writer) ──► worker pool (kernel jobs)
-     ▲                         │                                       │
-     └──── revision events ◄───┴──────── results tagged with revision ◄┘
-```
-
-- The native UI drains events. One synchronous writer owns document state, revision and history. Producers
-  submit work through bounded inboxes. A full command inbox rejects new work before creating a document change.
-  Derived display jobs can coalesce by request slot.
-- Workers receive immutable intent and input identifiers. Every result names its source document revision and
-  the relevant job inputs, such as a view generation. The host drops results superseded by either and rechecks
-  the base at the writer before installing document changes. Publish export files only for accepted results.
-- Each worker owns its kernel session. Shape handles stay in their originating session. Use direct Rust calls
-  within the writer and add async I/O at the native provider or transport boundary when needed.
-- Keep comparison jobs isolated. Test crashes, hangs and retries before relying on process recovery.
-  [Milestones](../PLAN.md#milestones-beyond-the-queue)
-
-## Headless jobs and publication
-
-Use a typed Rust request and result, with a CLI adapter first. A job reads an immutable snapshot. The
-local runner and a hosted worker execute the same checks and issue code. A design change returns a
-proposal to the active writer. No job mutates a live project from a snapshot.
-
-1. Pin project, revision, input content, linked assets, units, command and evaluator versions, settings,
-   expected outputs and limits. Resolve prerequisites before starting. Never substitute the latest revision.
-2. Stage outputs privately. Return a manifest of inputs, artifact digests, diagnostics, checks and losses.
-   Compare local and worker bytes for deterministic files. For variable metadata or images, define a
-   normalized comparison or visual tolerance before the test.
-3. Keep a durable request key per tenant and project. A repeated key with different inputs fails. An
-   interrupted attempt can resume missing artifacts. Publish a complete manifest only once after rechecking
-   the issue grant and approval for that exact result. Cancellation keeps partial work private.
-4. The service authenticates and meters requests outside the engine. Bind each job to its own allowed
-   inputs, output location, time and memory limits. Isolate tenant storage, caches, logs and credentials.
-   No ambient access to the studio, other clients or model providers. Scope client downloads to named issues.
-
-Prove the offline route first with a saved drawing and an independent page check. For a service pilot,
-compare a hosted replay, interrupt before publication, retry after a lost response and revoke access.
-Two customers using identical project and request IDs must see only their own results. Test recovery
-of the manifest, a single usage record and delivery after restart. A subscription change never changes
-the file format or the ability to open local work.
-
-## Workspace rules
-
-- [WORKSPACE](WORKSPACE.md#rules) owns the allowed dependencies and host boundaries.
-  Keep file, network and process I/O in hosts. Create a crate when real code moves into it.
-  Test resolved dependencies for native, browser, comparison and development builds, including renamed
-  and optional dependencies. Keep model providers out of drafting and solid kernels out of standalone Pad.
-- **Toolchain** pinned in `rust-toolchain.toml`. Release builds use LTO and
-  one codegen unit.
-- **Unsafe:** the workspace denies unsafe code by default. Review the narrow bridge exceptions in
-  the workspace map. Require a safety explanation for each new exception.
-- **Licence gate.** Use the allowlist in `deny.toml` for the checked graph. [Dependency policy](MASTERPLAN.md#7-dependencies-and-licences).
-- **Determinism:** document serialisation is ordered (maps sorted by id) and
-  stable across runs, so saved files and revision hashes diff cleanly.
+- Start with a module. A crate comes when it guards an edge of the table or another program needs it.
+- `math` is the one place for numbers: sines, roots and sorts go through it, so that results are the same on every computer.
+- Unsafe code is denied, but for the comparison bridge and the wasm exports. No panic on what a person or a file can cause: typed errors that name the thing.
+- Every crate passes its tests alone. The default build needs no native library.
+- `Cargo.toml` names a crate's layer. A source file stays under about 600 lines.
+- **Dependencies** are rare and the owner's yes comes first: purpose, licence, cost in build and size, and what writing it ourselves would take. `deny.toml` has the licences we accept. No crate for product logic: kernels, tools, pages, protocols
+  and painters are our own.

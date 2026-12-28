@@ -185,7 +185,7 @@ The index is [DECISIONS.md](../DECISIONS.md).
 
 - **Accepted by the owner.** Keep independent books and the comparison preview working. When a planar feature first
   drives a solid and two placed views, let one session own their common revision, references and undo: the
-  book's (V93). Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md#project-architecture).
+  book's (V93). Leave the Pad book independent. [Design and acceptance case](../ARCHITECTURE.md).
 - **Evidence.** V51 reproduced a dimension jumping to a different span, ambiguous names on aligned openings
   and a save acknowledging another writer's geometry. All three need identity checks at the point of change.
 - **Alternatives.** Synchronizing separate commits would require recovery from partially applied edits.
