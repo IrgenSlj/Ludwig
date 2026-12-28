@@ -1,0 +1,45 @@
+# The command line
+
+Commands typed by name, in the table of [COMMANDS](COMMANDS.md); why it is so stands in the [decisions](DECISIONS.md).
+
+Typed commands are the table's own (V150, T1): there is no second list. A word is a row's short name, its id or its name, or the name of a
+variant a key offers; case, spaces and signs don't count, so Title block is typed `titleblock`. A test refuses a word that means two
+commands in one mode.
+
+- **Enter or the space bar** runs the word. With nothing typed they finish the command and leave it, and at rest
+  they do the last one again, whatever kind it is: a line, or a zoom or a save that was typed.
+- **In 3D** a word of the drawing's own, such as `line`, goes back to 2D and starts there (V263).
+- **As a terminal** (V191): the up and down arrows bring back what was typed, on this visit and before, to be changed or sent again; then
+  what was being typed. What was typed and answered, a thousand lines of it, is read back with the wheel, a finger or the page keys, and stays
+  where it is read while the drawing goes on; the next line typed shows the end again. This computer's browser keeps the last 200 lines
+  typed, in no file.
+- **Esc** clears a word being typed; with none it is Esc on the sheet.
+- **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, then what everyday words mean, as
+  `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones.
+- **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
+- **With a tool in hand** the window says what the tool wants next and what can be set of it, the letters that are enough underlined: `d`
+  for Diameter, `r20` for a radius of 20, `1:50` for a scale. A press on it does the same, and Tab goes through the ways. A number's name
+  alone asks for the number. A tool's own options come before the commands of the same letters.
+- **Places and lengths** (T3), in the sheet's units, x to the right, y up, angles counter-clockwise from the right:
+
+  | Typed | Means |
+  |---|---|
+  | `500,200` | that place; a space after the comma does no harm |
+  | `@500,200` | that far from the last place; `@` alone is the last place itself |
+  | `3000<45` | that far from the last place, at that angle |
+  | `3000` | that far towards the pointer, or back where it is negative |
+
+  A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
+  what the tool measures itself at that step (a circle's radius, the angle to rotate by, a factor to scale by), then a setting that the
+  pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
+- **A tool starts as it was last set** (owner), but for what belongs to one drawing: the figure or block to place, the line in progress, and
+  a number that the pointer gives while nothing is typed.
+- **While it is open** the keys that type a character rest, as letters go to the line from wherever the caret is. Keys with Ctrl or Cmd,
+  Tab and Delete work on.
+- **Where:** in every mode, by its key at the bottom right. Closed at first, then as it was left; Sketch, which is drawn in by hand, keeps this for itself.
+
+What only the page can do, saving and 3D's own zoom, the pad asks it for (`LineView::ask`).
+
+A tool says all this itself, in `Tool::talk` (`crates/sketchbook/src/tool/talk.rs`): each option with the fields of the command's call it
+stands for. The strip beside the key shows the same words while the line is closed. A field that is no option needs its reason in
+`crates/drafting/tests/drafting/options.rs`, which fails without one.
