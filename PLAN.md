@@ -22,7 +22,6 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Step | Work | Done when |
 |---|---|---|
-| S4 | Prepare model inputs once by sheet and item | Same bytes for live and deleted paths, repeated uses and views. Measure 400 and 4,000 walls |
 | S5 | Index cutters and join order | Same source order, cycles, nested cuts and refusals. Time the same edits |
 | S6 | Resolve layer flags once using indexed outlines | Overrides, deleted layers and fallback agree. Compare native, Wasm, module size and unchanged follow |
 | S7 | Measure the remaining transfer, report, view and mesh work | Separate first feedback from all views ready on the house, many walls and repeated placements. Check results against a fresh build |

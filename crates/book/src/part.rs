@@ -16,6 +16,7 @@ use crate::refs::CurveRef;
 use crate::section;
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::curve::Curve;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PartId(pub String);
@@ -295,17 +296,21 @@ impl Book {
     /// Following it gives the same solids as following the whole book, however much ink that holds.
     pub fn of_parts(&self) -> Book {
         let parts: Vec<Part> = self.parts.iter().filter(|p| !p.meta.deleted).cloned().collect();
-        let named = |of: &SheetId, item: &Item| {
-            let mut paths = parts.iter().filter(|p| p.def.of == *of).flat_map(|p| p.def.drawn());
-            paths.any(|id| id.0 == item.meta.id)
-        };
+        // A path may be named by many parts. Look it up by figure, but keep the book's order on the wire.
+        let mut paths: HashMap<&str, HashSet<&str>> = HashMap::new();
+        for part in &parts {
+            paths.entry(&part.def.of.0).or_default().extend(part.def.drawn().map(|id| id.0.as_str()));
+        }
         let least = |sheet: &Sheet| {
-            let of = sheet.id();
-            let used = parts.iter().any(|p| p.def.of == of);
-            let items = || sheet.live().filter(|i| named(&of, i)).cloned().collect();
-            // A section or an elevation is made by its sheet's plane, whatever is drawn on it.
-            ((used || section::follows(sheet)) && !sheet.head.meta.deleted)
-                .then(|| Sheet { head: sheet.head.clone(), items: items() })
+            let named = paths.get(sheet.head.meta.id.as_str());
+            if sheet.head.meta.deleted || (named.is_none() && !section::follows(sheet)) {
+                return None;
+            }
+            // A view needs its plane even when none of its lines are used.
+            let items = named.map_or_else(Vec::new, |ids| {
+                sheet.live().filter(|i| ids.contains(i.meta.id.as_str())).cloned().collect()
+            });
+            Some(Sheet { head: sheet.head.clone(), items })
         };
         let sheets = self.sheets.iter().filter_map(least).collect();
         Book {
