@@ -14,6 +14,11 @@ node tools/pad-check/layers.mjs                     # one part of it, by its fil
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties::   # more random cases
 ```
 
+Use `RUNS=5 FOCUS=turned_shapes_anywhere tools/repeat.sh` or `FOCUS=slanting_bodies_add_up` for the two geometry properties.
+Without `FOCUS` the script repeats the workspace. Each failed iteration prints the full output before continuing. To replay a
+property failure, set `PROPTEST_RNG_SEED` to the printed seed on the original test command at that commit. Keep the minimized
+input as a regression case. The manual repeat workflow runs the same script and fails if any iteration fails.
+
 Give focused and full runs the same `RUSTFLAGS`, so that Cargo builds once.
 
 Every push to `main` runs the checks on Linux, natively and on wasm, and publishes the page to this repository's GitHub Pages site under `/Ludwig/` (`.github/workflows/site.yml`), after the page's own checks. The comparison tests run on a developer's

@@ -22,7 +22,6 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Step | Work | Done when |
 |---|---|---|
-| S2 | Repeated tests | A failed iteration survives a later pass with its seed and output. Either suspect geometry test can run alone |
 | S3 | Time browser cases | Each case reports elapsed time. Start long work early and keep timed checks isolated |
 | S4 | Prepare model inputs once by sheet and item | Same bytes for live and deleted paths, repeated uses and views. Measure 400 and 4,000 walls |
 | S5 | Index cutters and join order | Same source order, cycles, nested cuts and refusals. Time the same edits |

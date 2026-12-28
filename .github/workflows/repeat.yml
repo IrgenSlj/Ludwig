@@ -8,6 +8,14 @@ on:
       runs:
         description: How many times to run the tests
         default: "20"
+      focus:
+        description: Test group
+        type: choice
+        default: workspace
+        options:
+          - workspace
+          - slanting_bodies_add_up
+          - turned_shapes_anywhere
 
 permissions:
   contents: read
@@ -23,26 +31,5 @@ jobs:
       - name: Run the tests many times
         env:
           RUNS: ${{ inputs.runs }}
-        run: |
-          [[ "$RUNS" =~ ^[0-9]+$ ]] || { echo "runs must be a number"; exit 1; }
-          cargo test --workspace --locked --no-run -q
-          : > failed.txt
-          : > crashed.txt
-          for i in $(seq "$RUNS"); do
-            cargo test --workspace --locked --no-fail-fast > run.txt 2>&1 || true
-            grep -E '^test .* \.\.\. FAILED$' run.txt >> failed.txt || true
-            # A test binary that crashes prints no FAILED line; cargo names the signal that ended it.
-            grep -E '\(signal: ' run.txt >> crashed.txt || true
-            echo "run $i: $(grep -c '^test result: ok' run.txt) binaries passed"
-          done
-          {
-            echo "Runs: $RUNS. Each line: how many runs failed, then the test."
-            echo "Fewer than $RUNS failures means the test is flaky."
-            echo '```'
-            sort failed.txt | uniq -c | sort -rn
-            echo '```'
-            echo "Crashed test binaries: $(wc -l < crashed.txt)."
-            echo '```'
-            sort crashed.txt | uniq -c | sort -rn
-            echo '```'
-          } | tee -a "$GITHUB_STEP_SUMMARY"
+          FOCUS: ${{ inputs.focus }}
+        run: tools/repeat.sh
