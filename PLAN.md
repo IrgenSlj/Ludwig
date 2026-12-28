@@ -11,7 +11,25 @@ Ludwig is one program on one page, with an agent beside the hand if one wants it
 - **3D:** solids drawn up, turned, swept, joined, cut, hollowed and rounded by our own kernel; plans, sections and elevations of them; STEP out.
 - **Agents:** the same checked commands over MCP, in a saved file or in the open window, where a step waits for a yes.
 
-No fault is known. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
+Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves an older site online. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
+
+## Stabilize before expanding (V337, V338)
+
+**Freeze.** Work through the agreed scope below. Add no new features until it works correctly and the owner
+clears the direction. Start with reliability and speed. Keep the existing command and interaction contracts
+in [Product](docs/PRODUCT.md#what-to-preserve-when-improving-the-tools-v338). A choice about the feel of a tool
+belongs to the owner. Bring a worked comparison, leaving familiar sequences usable.
+
+| Step | Work | Done when |
+|---|---|---|
+| S1 | Sketch background test | A delayed frame passes and a missing button fails by name |
+| S2 | Repeated tests | A failed iteration survives a later pass with its seed and output. Either suspect geometry test can run alone |
+| S3 | Time browser cases | Each case reports elapsed time. Start long work early and keep timed checks isolated |
+| S4 | Prepare model inputs once by sheet and item | Same bytes for live and deleted paths, repeated uses and views. Measure 400 and 4,000 walls |
+| S5 | Index cutters and join order | Same source order, cycles, nested cuts and refusals. Time the same edits |
+| S6 | Resolve layer flags once using indexed outlines | Overrides, deleted layers and fallback agree. Compare native, Wasm, module size and unchanged follow |
+| S7 | Measure the remaining transfer, report, view and mesh work | Separate first feedback from all views ready on the house, many walls and repeated placements. Check results against a fresh build |
+| S8 | Use timings to split independent browser work if it pays. Trial kernel test optimization | Compare equivalent Linux runs, wall time, runner minutes, cold and edited builds. Keep all checks before publishing the tested files |
 
 ## How the work runs
 
@@ -26,7 +44,16 @@ No fault is known. `crates/cli/tests/cli/odd_input.rs` feeds the program random 
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 1, then 2, then 4, with the owner; 3 and 6 beside them; then 5 and 8; 7 last. The owner changes it with a word.
+**Order:** S first. Then 1.1 and 2.1, 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
+below with 1.6 to 1.8 and the first part of 5.2. Finish the other work in 1 and 2, then 4 and 3, then the rest
+of 5, 6 and 8. Bring kernel prerequisites forward as needed. Keep 7 last.
+
+**First issue test (5.2).** Widen one door from 900 to 1,000 mm in a 4,000 × 200 × 2,700 mm wall. At
+2,100 mm opening height the net wall volume falls from 1.782 to 1.740 m³. By hand and by call the plan,
+section, jamb dimension and schedule agree. Count the door once. Each grouped row leads back to the parts
+and places measured, with method, units and revision. Test undo, reopen and reissue. The earlier package
+stays unchanged. Delay the engine and refuse a view. No formal issue silently accepts a stale cut, omitted
+solid or unresolved dimension. A partial export needs an explicit choice before writing.
 
 ## 1. Commands in 3D
 
@@ -36,8 +63,10 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 | Step | Work | Done when |
 |---|---|---|
 | 1.1 | One order of the keys in every mode: Select, Draw, Transform, Edit, Tools, Annotate, More. 3D shows what it can do already and hides: Extrude, Revolve, Sweep, Stair, Split, Group, blocks (V320, N3.7f, ON6). A command that is not built yet has no key until its step builds it | Every command has one home in a mode, and a test counts them; each is found by its everyday word |
-| 1.2 | The shared piece: an axis, a plane and a frame in 3D, by two points, by an edge or face, or as x, y, z; one record for how a solid is placed: moved, turned, mirrored, sized. Today's holds no mirror and no size: one worked example of each comes before the choice (V336). With it the command Work plane | By hand and by call the same to the bit; a motion and its reverse leave the solid as it was |
-| 1.3 | Scale, Mirror, Align, Array, and Rotate about any axis, on solids. Scale in one, two or three directions on lines too; Stretch on solids (V320, T11) | A circle scaled along one axis is an ellipse; a solid scaled along one axis keeps its other sizes and its holes |
+| 1.2 | Axis, plane and frame by picks, edge, face or x, y, z. Work plane (V336) | Hand and call agree to the bit. Older files round trip unchanged |
+| 1.2a | Keep a solid's handedness through save. Work examples for reflection and size before deciding the record (V336) | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, issue, reopen and undo |
+| 1.3 | Align, Array, Rotate about any axis and Mirror on solids (V320) | A motion and inverse agree within a stated bound. Undo restores exact inputs |
+| 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
 | 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320). One shared piece of code makes them all, from an outline that is extruded or revolved (V336) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
 | 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
 | 1.6 | One key for types: wall, slab, beam, column, roof, finish, each made at once with its kept size, layer and material. No command ever asks for a type (V320) | A wall by two points and nothing else typed; a list still counts what has no type |
@@ -85,7 +114,7 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 
 | Step | Work | Done when |
 |---|---|---|
-| 4.1 | Quicker first: the soft shade on the ground at half the pixels; one call for all places of a part (V291) | All five looks within 1 of 255 of today; the steel house in fewer than 10 calls |
+| 4.1 | Batch repeated placements of a part by mesh and pass (V291) | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls. Measure frame time and check picking in split views |
 | 4.2 | White with shadows: light belongs to a look (soft, drawing, sun), and the picture grows finer while the view stands (V291, V314) | A post's shadow is as long as the formula says; nothing runs once it rests; seconds read on the owner's tablet and phone |
 | 4.3 | A kept view is a camera: lens, format, upright lines that stay upright, its light, the layers it leaves out (CAM2) | A 24 mm view shows what the formula says, and picking holds |
 | 4.4 | Scenes: the kept views as one list to go to, set, sort and show. Moved, a view is kept by Save alone (CAM3) | A show of five by the arrow keys; a save is one undo, a move is none |
@@ -109,7 +138,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
 | 5.6 | Any language, by a font of one's own that fills in what our lettering lacks (V102, D1d) | Its outlines are kept in the file; a font that forbids it is refused by name |
 | 5.7 | The houses that come with Ludwig, in detail (V175, V193, V196) | They open from the list, and a build can leave them out |
-| 5.8 | Building files (IFC): first which ones a studio is sent most | A model linked, its names kept across revisions |
+| 5.8 | Building files (IFC): first which ones a studio is sent most | Link two revisions. Keep units, origin, external ids and local annotations. Identify changed and removed parts |
 
 ## 6. The engine
 
@@ -158,7 +187,6 @@ A round leaves five numbers no higher than it found them: files over 1,000 lines
 - One kit of test helpers a crate: 61 test files define their own `p(x, y)`. The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
 - 13 functions over 100 lines. The newest and longest to split: `joints` (`kernel/src/along.rs`, 132 lines), before 6.2 builds on it.
 - The circles in `drafting` between operator, solids and call. Text cut by byte position, 18 places: each that can meet outside text takes `get`.
-- `engine::solids::follow` looks parts up in a list: fine at 400 walls (20 ms an edit), to be measured at 4,000.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
 
 ## Not now

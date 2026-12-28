@@ -70,12 +70,15 @@ leads; their word beats these rules and any tool default.
 
 - `PLAN.md` is the one order of work. Its steps come in groups that share code and checks; build in rounds of 4 to 8 steps of a group.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
-- A step is green when the five gates pass here, before the push (the first five commands below), and with them the
+- For Ludwig the green step in the shared rules is a coherent round (V338). Commit each small change after its focused tests.
+  Run all relevant gates once and push the round together. A blocker fix, a change to the saved format or a geometry
+  invariant gets its own round. Take no new feature requests into the build during the freeze in PLAN.
+- A round is green when the five gates pass here, before the push (the first five commands below), and with them the
   pad check after a pad or 3D change, the page check after a page change and the OCCT tests after an engine or kernel change. On CI the Rust run must be green; what the advice run finds is fixed when
   that code is next touched.
 
 ```bash
-cargo fmt --all --check                                  # these five: default features (no OCCT); CI runs them on Linux
+cargo fmt --all --check                                  # these five use default features (no OCCT)
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
 cargo deny check                                         # licences, advisories, sources

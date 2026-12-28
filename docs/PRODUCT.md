@@ -12,6 +12,25 @@ The direction every module serves. The order of work is in the [plan](../PLAN.md
 - **It works offline and needs no agent.** An agent uses the same commands, checks and undo as the hand.
 - **What is used most is nearest.** Exact 2D and 3D made from drawings are the everyday work (V139): a key, a short name, repeat, good first values. The rest is found by its everyday word.
 
+## What to preserve when improving the tools (V338)
+
+**Core Ludwig.** A mark can grow into a measured part and an issued drawing without being drawn again.
+One book holds the intention. A command has the same result by hand and by call. A revision ties every
+measured quantity to its source. A preview is disposable. Editing, undo and saving work offline.
+
+**Familiar by choice.** Keep picking before or after a command, typed distances, snaps, repeat, Enter and Esc
+predictable. Test an experienced drafter on the same small task before and after a change. Record missed
+picks, corrections and breaks in the sequence. Protect a learned sequence even when a new one is shorter.
+
+**Particular to Ludwig.** A sketch can lie over the live building. The outline on paper and the solid it makes
+are two ways to edit the same thing. A person can watch, refuse and undo an agent's work in the same window.
+Judge a proposed shortcut by whether it preserves that continuity across Sketch, 2D and 3D.
+
+**The owner's decisions.** Keep the established keys, gestures, tool order, language, visual identity and
+defaults unless a change is agreed. Bring a concrete comparison to the owner where habits conflict. Show
+the same task on a keyboard and with a pen, including what happens on cancel and repeat. Keep personal
+preferences out of saved geometry and the meaning of a typed call.
+
 ## How a design comes about
 
 Countries, building types and offices change the details: what a stage is called, which drawings it needs, when the permit is filed. The way itself stays. It comes from the owner's practice and was held against the published national frameworks and the standards on information
