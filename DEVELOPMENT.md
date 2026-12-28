@@ -9,7 +9,7 @@ tools/pad.sh                                        # the page's four wasm modul
 node tools/site.mjs && python3 -m http.server -d target/site   # the site as it is published
 tools/mac-app.sh                                    # Ludwig.app in ~/Applications; a double click on a .mies file opens it
 cargo test -p ludwig-drafting -q corner::           # one crate, one file of tests: quick while editing
-node tools/pad-check.mjs                            # the page's check, about 90 s
+node tools/pad-check.mjs                            # the page's check, including timings in ms
 node tools/pad-check/layers.mjs                     # one part of it, by its file in tools/pad-check/
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties::   # more random cases
 ```
@@ -18,6 +18,9 @@ Use `RUNS=5 FOCUS=turned_shapes_anywhere tools/repeat.sh` or `FOCUS=slanting_bod
 Without `FOCUS` the script repeats the workspace. Each failed iteration prints the full output before continuing. To replay a
 property failure, set `PROPTEST_RNG_SEED` to the printed seed on the original test command at that commit. Keep the minimized
 input as a regression case. The manual repeat workflow runs the same script and fails if any iteration fails.
+
+The pad report's `timings` gives elapsed milliseconds per browser case, including browser startup.
+Cases overlap. Run one by filename for diagnosis. Keep the pen and house opening timings isolated.
 
 Give focused and full runs the same `RUSTFLAGS`, so that Cargo builds once.
 

@@ -26,25 +26,36 @@ await page('autosave');
 // The parts that open a browser come after the timed ones above: six browsers starting beside the pen once made its slowest
 // inputs three times slower (2026-12-22). They run a few at a time. All at once, forty browsers shared the four cores of
 // the check's machine, and the longest part had its answer after 50 s, or not within the minute it may take (2026-12-24).
-const AT_ONCE = Number(process.env.AT_ONCE) || availableParallelism();
+// Even on eight cores, launching eight at once timed out opening the storage test.
+const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
 const PARTS = [
-  'beside', 'agent', 'back', 'ai', 'talks', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
+  'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
-  'notes', 'colours', 'ask', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'play', 'wheel', 'live',
+  'notes', 'colours', 'ask', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'wheel', 'live',
   'move-solid', 'in-space', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'loads',
 ];
+// Start the long house playback first. Keep the separately timed house opening alone at the end.
+const timings = {};
+const timed = async (part) => {
+  const started = performance.now();
+  try {
+    return await page(part);
+  } finally {
+    timings[part] = Math.round(performance.now() - started);
+  }
+};
 const done = {};
 const left = [...PARTS];
 const hand = async () => {
-  for (let part; (part = left.shift()); ) done[part] = await page(part);
+  for (let part; (part = left.shift()); ) done[part] = await timed(part);
 };
 await Promise.all(Array.from({ length: AT_ONCE }, hand));
 const { storeReport } = done.store;
 const { sBytes, solidReport } = done.solid;
 const { sectionReport } = done.section;
 // Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
-const { houseReport } = await page('house');
+const { houseReport } = await timed('house');
 
 const dGzip = gzipSize(dBytes).size;
 check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
@@ -75,6 +86,7 @@ const report = {
   files: { raw: fBytes.length, gzip: fGzip, gzipBudget: FILES_GZIP },
   solid: { raw: sBytes.length, gzip: sGzip, gzipBudget: SOLID_GZIP, ...solidReport, ...sectionReport },
   house: houseReport,
+  timings,
   store: storeReport,
   budget: BUDGET,
   fails,

@@ -22,7 +22,6 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Step | Work | Done when |
 |---|---|---|
-| S3 | Time browser cases | Each case reports elapsed time. Start long work early and keep timed checks isolated |
 | S4 | Prepare model inputs once by sheet and item | Same bytes for live and deleted paths, repeated uses and views. Measure 400 and 4,000 walls |
 | S5 | Index cutters and join order | Same source order, cycles, nested cuts and refusals. Time the same edits |
 | S6 | Resolve layer flags once using indexed outlines | Overrides, deleted layers and fallback agree. Compare native, Wasm, module size and unchanged follow |

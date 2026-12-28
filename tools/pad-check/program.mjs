@@ -3,6 +3,7 @@
 // one another's place shows only here: the page's module once read no DXF file, and no check knew (2026-12-24).
 
 import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,8 +15,10 @@ import { on, ready, until, wait } from './page.mjs';
 const root = new URL('../../', import.meta.url).pathname;
 const PROGRAM = process.env.LUDWIG ?? join(root, 'target/debug/ludwig');
 if (!process.env.LUDWIG) {
-  const { status } = spawnSync('cargo', ['build', '-q', '--locked', '-p', 'ludwig-cli'], { cwd: root, stdio: 'inherit' });
-  check(status === 0, 'program: it builds');
+  // Keep serving the other browsers while the command line builds.
+  const build = spawn('cargo', ['build', '-q', '--locked', '-p', 'ludwig-cli'], { cwd: root, stdio: 'inherit' });
+  const [status] = await once(build, 'close');
+  if (status !== 0) throw new Error('program: the command line did not build');
 }
 
 const folder = mkdtempSync(join(tmpdir(), 'ludwig-program-'));
