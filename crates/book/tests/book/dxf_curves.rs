@@ -1,7 +1,7 @@
 //! Free curves read in: an ellipse and a cubic exactly (F3), any other as arcs within a hundredth of a millimetre (D2h).
 //! The true curve is worked out here by another formula, and what is read runs on smoothly where it does.
 
-use crate::dxf::p;
+use crate::common::p;
 use crate::dxf_blocks::{block, drawn};
 use crate::dxf_read::{counted, in_unit, mm, paths};
 use ludwig_book::dxf::read::Drawing;

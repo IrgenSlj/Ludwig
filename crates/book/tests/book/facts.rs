@@ -1,7 +1,8 @@
 //! What is known of a part (G2, V156): said once for all of its places, and by a place only where it differs. One question
 //! finds parts by any of it.
 
-use crate::parts::{add, frame, iid, line, p, pid, scene, st};
+use crate::common::p;
+use crate::parts::{add, frame, iid, line, pid, scene, st};
 use ludwig_book::about::{About, Props, Role, Said};
 use ludwig_book::edit::{Edit, EditError, History, commit};
 use ludwig_book::facts::{Fact, Question};

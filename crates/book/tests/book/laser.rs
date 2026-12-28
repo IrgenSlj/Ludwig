@@ -1,7 +1,8 @@
 //! A sheet for a laser (A6): a layer for each job in the machine's order, cuts moved by half the beam, a hole before the
 //! part it is in, all at the size drawn.
 
-use crate::dxf::{all, p, path, real, records, sid, whole};
+use crate::common::p;
+use crate::dxf::{all, path, real, records, sid, whole};
 use ludwig_book::burn::Burn;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;

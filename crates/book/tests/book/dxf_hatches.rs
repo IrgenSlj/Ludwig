@@ -1,6 +1,6 @@
 //! Hatches read in (D2h): each filled area with its holes, its pattern where the file has it, a solid one in its colour.
 
-use crate::dxf::p;
+use crate::common::p;
 use crate::dxf_blocks::{block, drawn};
 use crate::dxf_read::{counted, file, in_unit, mm};
 use ludwig_book::dxf::read::{Drawing, read};

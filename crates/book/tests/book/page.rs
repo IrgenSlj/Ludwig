@@ -2,6 +2,7 @@
 //! arc and circle kept exact, a dimension's number in the lettering, and what a page cannot carry named; then
 //! saved as SVG one user unit to the mm, read back bit for bit.
 
+use crate::common::p;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
@@ -20,10 +21,6 @@ use ludwig_plane::letter;
 use ludwig_plane::path::{self, Span};
 
 const SHEET: &str = "s";
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A book with one sheet on `anchor`, lying on `rect`, with `items` on it, each placed by its `Place`.
 fn book(anchor: Anchor, rect: Option<Rect>, items: Vec<(&str, Pen, Body, Place)>) -> Book {

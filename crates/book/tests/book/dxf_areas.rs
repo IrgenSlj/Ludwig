@@ -1,9 +1,10 @@
 //! Solid areas in a DXF file (V114c): each as large as the sheet has it, its holes cut out and its arcs exact, in the model with the
 //! lines round it, and what the format cannot say of it named.
 
+use crate::common::p;
 use crate::copies::{change, copy, figure, near};
 use crate::dxf::{all, records, whole};
-use crate::views::{iid, p, place, sheet, sid};
+use crate::views::{iid, place, sheet, sid};
 use ludwig_book::dxf::dxf;
 use ludwig_book::dxf::read::{Drawing, read};
 use ludwig_book::edit::Edit;

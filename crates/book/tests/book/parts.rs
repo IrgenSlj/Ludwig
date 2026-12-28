@@ -1,6 +1,7 @@
 //! Parts (L4): a solid is a record in the book that names a figure's closed paths, a depth and where it stands. The
 //! book keeps it as it keeps a sheet: versioned, undone, merged and written the same way.
 
+use crate::common::p;
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, redo, undo};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{
@@ -11,10 +12,6 @@ use ludwig_book::refs::CurveRef;
 use ludwig_book::{Point2, Point3, Vec3};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
-
-pub fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn sid(id: &str) -> SheetId {
     SheetId(id.into())

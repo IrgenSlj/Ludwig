@@ -1,6 +1,7 @@
 //! What a change reaches (L5): an edge has moved when it left its own line or circle, and only the parts made from a
 //! changed path follow.
 
+use crate::common::p;
 use ludwig_book::Point2;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
@@ -10,10 +11,6 @@ use ludwig_book::model::{
 use ludwig_book::reach::Reach;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn plan() -> SheetId {
     SheetId("plan".into())

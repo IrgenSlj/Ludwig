@@ -1,6 +1,7 @@
 //! A placed view (L1) and dimensions through it (L2): one figure on a work plane, shown on paper at 1:50 and at 1:10. The figure is the flat frame of
 //! docs/KERNEL.md: 1,200 × 1,450 mm around an opening of 980 × 1,180 mm.
 
+use crate::common::p;
 use ludwig_book::cache::{Cache, Derived};
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, undo};
 use ludwig_book::frame::Frame;
@@ -22,10 +23,6 @@ use ludwig_math::sorted::sort_by;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
-
-pub fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())

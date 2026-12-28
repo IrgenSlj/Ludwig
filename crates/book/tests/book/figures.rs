@@ -1,8 +1,9 @@
 //! What is drawn on the views of the building, in its place in the model (V153, VC2).
 
+use crate::common::p;
 use crate::copies::figure;
 use crate::parts::{frame, pid};
-use crate::views::{iid, p, sid, st};
+use crate::views::{iid, sid, st};
 use ludwig_book::edit::{Edit, History, commit};
 use ludwig_book::figures::{bytes, loose, pieces};
 use ludwig_book::frame::Frame;

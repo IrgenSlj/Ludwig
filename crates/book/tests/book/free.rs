@@ -1,8 +1,9 @@
 //! A path with pieces of an ellipse and cubics in the book: kept to the bit, turned over in a mirrored copy, picked along
 //! its curve, filled, and written to pages and drawing files.
 
+use crate::common::p;
 use crate::copies::{change, copy, scene};
-use crate::dxf::{all, p, path as body, real, records, sid, whole};
+use crate::dxf::{all, path as body, real, records, sid, whole};
 use crate::dxf_read::paths;
 use crate::views::{add, iid};
 use ludwig_book::cache::Cache;

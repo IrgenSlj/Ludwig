@@ -1,7 +1,8 @@
 //! Layers in a DXF file (R2c): what lies on a layer goes out on it, the file keeps the layer's look, a page's view leaves
 //! out in the file what it leaves out on the page, and what goes out comes back the same.
 
-use crate::dxf::{Record, all, p, path, records, sid, whole};
+use crate::common::p;
+use crate::dxf::{Record, all, path, records, sid, whole};
 use ludwig_book::dxf::{Dxf, dxf, read::read};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;

@@ -1,6 +1,7 @@
 //! A list of parts on a page (K2g): sizes from the drawing alone, rows that say the same counted together, and a place that
 //! stays on the paper.
 
+use crate::common::p;
 use ludwig_book::about::{About, Props, Role, Said};
 use ludwig_book::beside;
 use ludwig_book::dxf::dxf;
@@ -19,10 +20,6 @@ use ludwig_material::catalogue::Material;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::{self, Span};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn sid(id: &str) -> SheetId {
     SheetId(id.into())

@@ -4,6 +4,7 @@ mod burn;
 mod card;
 mod chosen;
 mod collage;
+mod common;
 mod construction;
 mod copies;
 mod dimension;

@@ -1,8 +1,8 @@
 //! What chosen things have in common (G6b, V235): one value where they agree, "several" where they differ, and the call that
 //! sets it for those that have it.
 
+use crate::common::p;
 use crate::parts::{frame, pid, scene, st};
-use ludwig_book::Point2;
 use ludwig_book::about::{About, Role};
 use ludwig_book::chosen::Chosen;
 use ludwig_book::edit::{Edit, commit};
@@ -20,10 +20,6 @@ use ludwig_plane::path::{Path, Span};
 const TOL: Tol = Tol::RESOLUTION;
 
 const RED: Colour = Colour(0xa8_4a2c);
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 pub fn iid(name: &str) -> ItemId {
     ItemId(name.into())

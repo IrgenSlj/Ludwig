@@ -1,5 +1,6 @@
 //! Pieces of paper (A2): what is kept is where the scissors went; the tear, the fibres and the shadow are derived.
 
+use crate::common::p;
 use ludwig_book::collage::{Craft, Cutout, SHADOW, Texture, piece as laid, rings as rings_of};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::ground::on_dark;
@@ -10,10 +11,6 @@ use ludwig_book::{Point2, Vec2};
 
 /// Sheet units per screen px that make one unit a paper mm.
 const MM: f64 = 1.0 / ludwig_book::hatch::PX_PER_MM;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn piece(boundary: Vec<Point2>, texture: Texture, torn: Vec<[u32; 3]>) -> Hatch {
     let fill = Fill::Paper(Cutout { texture, torn });

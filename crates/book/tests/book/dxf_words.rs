@@ -1,6 +1,6 @@
 //! Paragraphs read in (D2h): one label to a line, each where the file has it.
 
-use crate::dxf::p;
+use crate::common::p;
 use crate::dxf_read::{base, counted, mm, notes};
 use ludwig_book::dxf::read::Drawing;
 use ludwig_book::{Point2, Vec2};

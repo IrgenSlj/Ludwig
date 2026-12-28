@@ -1,7 +1,8 @@
 //! Copies of a block (R3): a door drawn once, a leaf and its swing, placed on a plan turned, mirrored and larger.
 
+use crate::common::p;
 use crate::prints::{lid, look, on};
-use crate::views::{add, iid, p, place, sheet, sid, st};
+use crate::views::{add, iid, place, sheet, sid, st};
 use ludwig_book::cache::Cache;
 use ludwig_book::edit::{Edit, History, commit, undo};
 use ludwig_book::frame::Frame;

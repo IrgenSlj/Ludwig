@@ -1,7 +1,8 @@
 //! DXF read in (D2c): our own file comes back as it was drawn, another program's comes in at true size whatever its
 //! unit, and every thing in it is either drawn or counted.
 
-use crate::dxf::{arch, p, records, sid, text_of};
+use crate::common::p;
+use crate::dxf::{arch, records, sid, text_of};
 use ludwig_book::dxf::dxf;
 use ludwig_book::dxf::read::{Drawing, Unread, read, text, unit};
 use ludwig_book::edit::{Edit, History, Stamp, commit};

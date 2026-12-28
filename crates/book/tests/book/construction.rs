@@ -1,5 +1,6 @@
 //! Construction lines (F1): without end, there to snap to and to measure from, and on no page, view or print.
 
+use crate::common::p;
 use ludwig_book::Point2;
 use ludwig_book::cache::Derived;
 use ludwig_book::dxf::{dxf, read::read};
@@ -16,10 +17,6 @@ use ludwig_book::refs::{CurveRef, Curves};
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_plane::path::{self, Span};
 use ludwig_plane::snap::On;
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn sid(id: &str) -> SheetId {
     SheetId(id.into())

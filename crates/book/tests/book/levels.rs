@@ -1,6 +1,7 @@
 //! Levels (G2, V156): a project names its heights, and a part says which it stands on. Where nobody said, its foot tells.
 
-use crate::parts::{add, frame, iid, line, p, pid, scene, st};
+use crate::common::p;
+use crate::parts::{add, frame, iid, line, pid, scene, st};
 use ludwig_book::about::{About, Role, Said};
 use ludwig_book::edit::{Edit, EditError, History, commit, merge, undo};
 use ludwig_book::facts::{Fact, Question};

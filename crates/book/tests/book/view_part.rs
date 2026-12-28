@@ -1,6 +1,7 @@
 //! A view of part of its figure (V114a): one figure holds two plans side by side, and a view shows one of them, cut at
 //! the part's edge on screen, in the files and under a press.
 
+use crate::common::p;
 use ludwig_book::cache::Derived;
 use ludwig_book::cut::{Ring, inside, nearest};
 use ludwig_book::dxf::dxf;
@@ -18,10 +19,6 @@ use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_book::{Point2, Point3, Vec2};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{self, Span};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn sid(id: &str) -> SheetId {
     SheetId(id.into())

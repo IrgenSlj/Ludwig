@@ -1,12 +1,13 @@
 //! Blocks and DXF (R3): a block of the book is a block of the file and its copies are copies there, where the sheet paints
 //! them; and a block of a file stays one where that draws the same as laying its copies out line by line.
 
+use crate::common::p;
 use crate::copies::{change, copy, figure, leaf, near, scene};
 use crate::dxf::{all, real, records, whole};
 use crate::dxf_blocks::{block, file};
 use crate::dxf_read::counted;
 use crate::prints::lid;
-use crate::views::{add, iid, p, place, sheet, sid};
+use crate::views::{add, iid, place, sheet, sid};
 use ludwig_book::cache::Derived;
 use ludwig_book::dxf::dxf;
 use ludwig_book::dxf::read::{Answers, Drawing, Drawn, Unread, asked, read};

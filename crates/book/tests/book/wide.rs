@@ -1,6 +1,7 @@
 //! How wide a change is (V256): the things and the storeys it touches, each counted once.
 
-use crate::parts::{add, frame, iid, line, p, pid, scene, st};
+use crate::common::p;
+use crate::parts::{add, frame, iid, line, pid, scene, st};
 use ludwig_book::Point3;
 use ludwig_book::edit::{Edit, History, commit};
 use ludwig_book::frame::Frame;

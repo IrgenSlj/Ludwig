@@ -1,5 +1,6 @@
 //! What a laser does to a line, a label and an area (A6): the look is derived, and what is drawn stays exact.
 
+use crate::common::p;
 use ludwig_book::burn::Burn;
 use ludwig_book::hatch::{PX_PER_MM, Pattern};
 use ludwig_book::light::{self, Light};
@@ -9,10 +10,6 @@ use ludwig_book::pen::{Outline, Pen, Size};
 use ludwig_book::{Point2, json};
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path as Laid, Span};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 fn path(points: &[Point2]) -> Path {
     let spans: Vec<_> = points[1..].iter().map(|&to| Span::Line { to }).collect();

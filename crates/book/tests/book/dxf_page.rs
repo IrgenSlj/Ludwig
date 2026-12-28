@@ -2,7 +2,8 @@
 //! shows its own figure alone, where the page prints it. A page with a scale of its own is one window onto a drawing
 //! at true size.
 
-use crate::dxf::{Record, all, arch, p, path, real, records, sid, whole};
+use crate::common::p;
+use crate::dxf::{Record, all, arch, path, real, records, sid, whole};
 use ludwig_book::dxf::{Dxf, Unwritten, dxf};
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;

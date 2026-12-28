@@ -1,6 +1,7 @@
 //! A figure as DXF (D2a): the file holds what a reader of the format needs, a path keeps its arcs and a circle its
 //! centre at true size, text is text, what is lost is named, and the bytes are one golden on every target.
 
+use crate::common::p;
 use ludwig_book::dxf::dxf;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;
@@ -17,10 +18,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const GOLDEN: &[u8] = include_bytes!("../golden/figure.dxf");
 const TOL: Tol = Tol::RESOLUTION;
-
-pub fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 pub fn sid(id: &str) -> SheetId {
     SheetId(id.into())

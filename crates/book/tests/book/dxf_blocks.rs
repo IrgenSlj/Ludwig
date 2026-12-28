@@ -1,7 +1,7 @@
 //! Blocks of a DXF file (D2e): each copy's things lie where the copy puts them, on its layer and in its line type, and
 //! a file whose blocks go on for ever is refused.
 
-use crate::dxf::p;
+use crate::common::p;
 use crate::dxf_read::{base, counted, notes, paths};
 use ludwig_book::dxf::read::{Answers, Ask, Drawing, Unread, asked, read};
 use ludwig_book::layer::LayerDef;

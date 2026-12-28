@@ -1,7 +1,8 @@
 //! Marks that point at one thing (F4): a level mark, whose number is the height of its point in the figure's own
 //! coordinates, and a leader, whose words are typed.
 
-use crate::views::{add, iid, p, place, sheet, sid, st};
+use crate::common::p;
+use crate::views::{add, iid, place, sheet, sid, st};
 use ludwig_book::dimension;
 use ludwig_book::dxf::{dxf, read::read};
 use ludwig_book::edit::{Edit, History, commit, undo};

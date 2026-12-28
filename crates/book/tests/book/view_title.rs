@@ -1,6 +1,7 @@
 //! A placed view's name and scale, written under what it shows (V160).
 
-use crate::dxf::{p, sid};
+use crate::common::p;
+use crate::dxf::sid;
 use ludwig_book::beside;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::frame::Frame;

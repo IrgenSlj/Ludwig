@@ -1,6 +1,7 @@
 //! An exact path in the book: what Ludwig's 2D tools draw on a plan. It goes through an edit, reads back from the file
 //! bit for bit, names a refused span, and is drawn and hit along its arcs.
 
+use crate::common::p;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
 use ludwig_book::hit::Shape;
@@ -13,10 +14,6 @@ use ludwig_plane::snap::On;
 
 fn st(nonce: u32) -> Stamp {
     Stamp { nonce, at_ms: 1_797_000_000_000 + nonce as u64 }
-}
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
 }
 
 fn bits(p: Point2) -> (u64, u64) {

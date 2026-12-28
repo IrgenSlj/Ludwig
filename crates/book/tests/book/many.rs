@@ -1,7 +1,8 @@
 //! Many items in one edit (D2c): a batch finds its items by a table once it is long, and gives the same book as the
 //! same edits one at a time, which walk the sheet; nor does its time grow with the square of its length.
 
-use crate::dxf::{p, path, sid};
+use crate::common::p;
+use crate::dxf::{path, sid};
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, redo, undo};
 use ludwig_book::model::{Anchor, Book, ItemId, Pen, Place, SheetKind};
 use ludwig_book::{Point2, Vec2};

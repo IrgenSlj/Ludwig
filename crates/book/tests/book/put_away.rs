@@ -1,7 +1,8 @@
 //! A drawing that goes leaves its solids standing (V271, ON1): what they are made from stays on its plane, on a sheet that is no
 //! drawing any more.
 
-use crate::parts::{add, frame, iid, line, p, pid, scene, st};
+use crate::common::p;
+use crate::parts::{add, frame, iid, line, pid, scene, st};
 use ludwig_book::edit::{Edit, commit, redo, undo};
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{Body, Book, Definition, SheetId, SheetKind, View};

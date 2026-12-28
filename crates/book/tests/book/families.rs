@@ -1,9 +1,10 @@
 //! Families (R5): a door and a window drawn once as blocks, their named values, types, and copies that have their own. Each
 //! number here is one a person would read off the drawing.
 
+use crate::common::p;
 use crate::copies::{change, copy, figure, near};
 use crate::dxf::whole;
-use crate::views::{add, iid, p, place, sheet, sid, st};
+use crate::views::{add, iid, place, sheet, sid, st};
 use ludwig_book::cache::Cache;
 use ludwig_book::dxf::dxf;
 use ludwig_book::dxf::read::{Answers, asked};

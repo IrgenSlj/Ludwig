@@ -1,6 +1,7 @@
 //! Screen prints (A5): ink within the stencil, one hair for a whole ink, a tone as dense as it says, and inks that
 //! multiply on the page.
 
+use crate::common::p;
 use ludwig_book::ground::on_dark;
 use ludwig_book::hatch::{self, PX_PER_MM};
 use ludwig_book::model::Hatch;
@@ -8,10 +9,6 @@ use ludwig_book::paint::{self, Geom, Part};
 use ludwig_book::pen::{Colour, Pen};
 use ludwig_book::screen::{Pulled, astray, print};
 use ludwig_book::{Point2, Vec2};
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
-}
 
 /// A square of 60 mm with a window of 20, on paper.
 fn square(tone: Option<[Point2; 2]>) -> Hatch {

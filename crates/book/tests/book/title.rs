@@ -1,7 +1,8 @@
 //! The title block (D1b): a strip in the corner of a sheet of paper, whatever its size, that says what was typed for
 //! the sheet, what another sheet has said already, and the sheet's own name, scale and size.
 
-use crate::dxf::{all, p, real, records, sid};
+use crate::common::p;
+use crate::dxf::{all, real, records, sid};
 use ludwig_book::cache::Cache;
 use ludwig_book::dxf::dxf;
 use ludwig_book::dxf::read::{read, text};

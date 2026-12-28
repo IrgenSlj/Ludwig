@@ -2,6 +2,7 @@
 //! the writer, in the same undo step, when its place or its sheet's scale changes; a typed one kept as typed; an
 //! earlier book's reads unchanged.
 
+use crate::common::p;
 use ludwig_book::edit::{Edit, History, Stamp, Went, commit, undo};
 use ludwig_book::model::{
     Anchor, Body, Book, Dimension, DimensionKind, ItemId, Number, Path, Pen, Place, SheetId, SheetKind,
@@ -95,10 +96,6 @@ fn a_dimension_keeps_its_kind_placement_and_number_through_the_file_and_an_earli
     let body: Body = ludwig_book::json::from_str(earlier).unwrap();
     let plain = Dimension::new(Point2::new(0.0, 0.0), Point2::new(3.0, 4.0), "5.00".into(), 2.0, 0.5);
     assert_eq!(body, Body::Dimension(plain));
-}
-
-fn p(x: f64, y: f64) -> Point2 {
-    Point2::new(x, y)
 }
 
 fn polyline(points: &[Point2]) -> path::Path {

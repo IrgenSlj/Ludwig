@@ -1,7 +1,8 @@
 //! Every kind of thing a sheet holds, through every way out of it: the file, a page's SVG and PDF, the drawing file, a view at
 //! half its size, and turned over. Each kind was built on its own, so this is where they meet.
 
-use crate::dxf::{p, path, sid};
+use crate::common::p;
+use crate::dxf::{path, sid};
 use ludwig_book::burn::Burn;
 use ludwig_book::cache::Derived;
 use ludwig_book::collage::{Cutout, Texture};

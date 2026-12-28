@@ -1,6 +1,6 @@
 //! Dimensions read in (D2h) as the lines, arrows and number that the file keeps for each.
 
-use crate::dxf::p;
+use crate::common::p;
 use crate::dxf_blocks::{block, drawn};
 use crate::dxf_read::{counted, mm};
 use ludwig_book::Point2;
