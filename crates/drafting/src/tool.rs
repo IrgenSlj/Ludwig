@@ -104,7 +104,7 @@ struct Live {
 /// Snap against the current sheet, the optional construction origin, the building's grid and a tool's temporary curves. A typed place is
 /// where it was typed.
 pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let lines = cx.active().map_or_else(Vec::new, |s| shown::near(cx.book, s, None, at, cx.aperture()));
     let own = [own, &lines].concat();
     let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, &own) };

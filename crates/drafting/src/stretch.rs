@@ -73,7 +73,7 @@ fn edits(cx: &Cx, items: Vec<Item>) -> Vec<Edit> {
 
 /// `{"corners": [ref, ref], "base": ref, "target": ref}`: the window, then from where to where.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let read = |f: Fields| {
         let at = |key| {
             curves.resolve(&f.req(key)?, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key))

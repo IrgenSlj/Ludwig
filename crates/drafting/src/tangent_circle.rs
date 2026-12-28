@@ -185,7 +185,7 @@ impl Pointer {
     }
 
     pub(crate) fn point(&mut self, at: Point2, pick: bool, cx: &mut Cx) -> Outcome {
-        let curves = crate::call::curves(cx);
+        let curves = crate::refs::curves(cx);
         let mut draft = Draft::default();
         let place = pick && self.picks.len() == 2;
         if self.picks.len() < 2 {
@@ -239,7 +239,7 @@ impl Pointer {
     }
 
     pub(crate) fn three(&mut self, at: Point2, pick: bool, cx: &mut Cx) -> Outcome {
-        let curves = crate::call::curves(cx);
+        let curves = crate::refs::curves(cx);
         let px = cx.units_per_px;
         let mut draft = Draft::default();
         for p in &self.picks {

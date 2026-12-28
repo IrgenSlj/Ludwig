@@ -111,7 +111,7 @@ fn part(cx: &mut Cx, line: &[Point2], closed: bool, torn: bool, only: Option<&st
 pub(crate) fn points(fields: &Fields, cx: &Cx) -> Result<(Option<Vec<Point2>>, bool), String> {
     let refs = fields.opt::<Vec<Ref>>("refs").map_err(|e| e.to_string())?;
     let torn = fields.or("torn", false).map_err(|e| e.to_string())?;
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let at = |(i, r): (usize, &Ref)| {
         curves.resolve(r, TOL).ok_or_else(|| format!("reference {i} does not resolve on the sheet's curves"))
     };
@@ -126,7 +126,7 @@ pub(crate) fn cut_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let rings = match (line, fields.opt::<Ref>("at").map_err(|e| e.to_string())?) {
         (Some(line), None) => vec![ring(snip::outline(&line).ok_or(EMPTY)?, torn)],
         (None, Some(at)) => {
-            let at = crate::call::curves(cx).resolve(&at, TOL).ok_or("reference at does not resolve")?;
+            let at = crate::refs::curves(cx).resolve(&at, TOL).ok_or("reference at does not resolve")?;
             shape(cx, at, torn).ok_or("no closed shape lies round that point")?
         }
         _ => return Err("give the outline as refs, or at: a point in a closed shape".into()),

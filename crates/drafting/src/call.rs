@@ -7,7 +7,7 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
-use crate::refs::{self, Curves, Fault, Ref, TOL};
+use crate::refs::{self, Curves, Fault, Ref, TOL, curves};
 use crate::selection::carry_row;
 use crate::solids;
 use crate::transform::{MOST, Operation, rotation, scale};
@@ -190,10 +190,6 @@ fn transform_parts(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
     let copy = op == Operation::Copy || f.or("copy", false).map_err(|e| e.to_string())?;
     let by = row(motion.map_err(|e| e.to_string())?, 0.0, count(&f, op)?);
     carry(cx, &taken, &by, op, copy).map_err(|fault| fault.words())
-}
-
-pub(crate) fn curves(cx: &Cx) -> Curves {
-    cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default()
 }
 
 /// The edit the hand's pick makes: the path on the active sheet, in the style's pen at the view's scale.

@@ -114,7 +114,7 @@ struct Revolve {
 
 /// The nearest curve under the pointer of which `of` makes something. Of two on each other either will do.
 fn under<T>(cx: &Cx, at: Point2, of: impl Fn(&CurveRef) -> Option<T>) -> Option<T> {
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let mut best = (cx.aperture(), None);
     for (i, curve) in curves.iter() {
         let far = curve.nearest(at).map_or(f64::INFINITY, |(_, p)| p.distance(at));

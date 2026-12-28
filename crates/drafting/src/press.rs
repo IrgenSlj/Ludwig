@@ -78,7 +78,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let rings = match (line, fields.opt::<Ref>("at").map_err(read)?) {
         (Some(line), None) => vec![snip::outline(&line).ok_or(EMPTY)?.into_iter().map(|p| (p, false)).collect()],
         (None, Some(at)) => {
-            let at = crate::call::curves(cx).resolve(&at, TOL).ok_or("reference at does not resolve")?;
+            let at = crate::refs::curves(cx).resolve(&at, TOL).ok_or("reference at does not resolve")?;
             shape(cx, at, false).ok_or("no closed shape lies round that point")?
         }
         _ => return Err("give the stencil as refs, or at: a point in a closed shape".into()),
@@ -86,7 +86,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let tone = match fields.opt::<Vec<Ref>>("tone").map_err(read)?.as_deref() {
         None => None,
         Some([from, to]) => {
-            let curves = crate::call::curves(cx);
+            let curves = crate::refs::curves(cx);
             let at = |r| curves.resolve(r, TOL).ok_or("tone does not resolve on the sheet's curves");
             Some([at(from)?, at(to)?])
         }

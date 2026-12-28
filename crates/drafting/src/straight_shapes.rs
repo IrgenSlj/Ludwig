@@ -116,7 +116,7 @@ fn call(shape: Shape, fields: Fields, key: &str, cx: &mut Cx) -> Result<Vec<Edit
     if refs.len() != shape.witnesses() {
         return Err(Error::new(format!("expected {} references", shape.witnesses())).in_field(key).to_string());
     }
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let points = refs
         .iter()
         .enumerate()
@@ -209,7 +209,7 @@ impl Steps for Shapes {
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Measure(height) if let Shape::SideHeight = self.shape => {
-                let points = crate::refs::points(&crate::call::curves(cx), &self.refs, TOL);
+                let points = crate::refs::points(&crate::refs::curves(cx), &self.refs, TOL);
                 let Ok(&[a, b]) = points.as_deref() else { return Heard::Not };
                 Heard::Done(match self.shape.build(&[a, b, raised(a, b, *height, cx.aim.at())]) {
                     Ok(path) => {

@@ -95,7 +95,7 @@ fn lit(fields: &Fields, light: Light, cx: &mut Cx) -> Result<Vec<Edit>, String> 
     let refs = fields.opt::<Vec<Ref>>("refs").map_err(|e| e.to_string())?;
     match (refs, fields.opt::<String>("item").map_err(|e| e.to_string())?) {
         (Some(refs), None) if !off => {
-            let path = refs::smooth(&crate::call::curves(cx), &refs, closed, TOL).map_err(crate::call::why)?;
+            let path = refs::smooth(&crate::refs::curves(cx), &refs, closed, TOL).map_err(crate::call::why)?;
             Ok(vec![tube(path, lamp, cx)])
         }
         (None, Some(id)) => {

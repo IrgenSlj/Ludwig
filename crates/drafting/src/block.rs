@@ -5,8 +5,8 @@
 pub(crate) mod restore;
 
 use crate::Command;
-use crate::call::curves;
 use crate::fields;
+use crate::refs::curves;
 use crate::refs::{CurveRef, Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, hand, shown};
 use crate::transform::carried_item;

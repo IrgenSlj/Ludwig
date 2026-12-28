@@ -104,7 +104,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !(scale.is_finite() && scale > 0.0) {
         return Err(NO_SCALE.into());
     }
-    let at = crate::call::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
+    let at = crate::refs::curves(cx).resolve(&middle, TOL).ok_or("middle does not resolve on the sheet's curves")?;
     let view = View { within, titled: titled.unwrap_or(true), ..View::whole(figure.id(), scale) };
     let off = off_paper(cx, figure, &view, at);
     cx.notes.extend(off);

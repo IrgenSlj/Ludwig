@@ -143,7 +143,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
                 Some(rows(f.req("columns")?, f.req("rows")?, Vec2::new(x, y), rise))
             }
             (false, true) => {
-                let centre = crate::call::curves(cx).resolve(&f.req("base")?, TOL);
+                let centre = crate::refs::curves(cx).resolve(&f.req("base")?, TOL);
                 let centre = centre.ok_or_else(|| Error::new("reference does not resolve").in_field("base"))?;
                 Some(round(centre, f.req("count")?, f.or("degrees", 360.0)?, rise))
             }

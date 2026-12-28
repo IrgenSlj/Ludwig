@@ -48,7 +48,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let fields = Fields::of(args)?;
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let resolve = |r: &Ref| curves.resolve(r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
     let ends: Vec<Ref> = fields.req("axis_ends")?;
     let end = |i: usize| resolve(&ends[i]).map_err(|e| e.in_element(i).in_field("axis_ends"));
@@ -130,7 +130,7 @@ impl Steps for EllipseTool {
                 self.forget();
                 Heard::Again
             }
-            Act::Measure(half) => match crate::refs::points(&crate::call::curves(cx), &self.refs, TOL).as_deref() {
+            Act::Measure(half) => match crate::refs::points(&crate::refs::curves(cx), &self.refs, TOL).as_deref() {
                 Ok(&[a, b]) => Heard::Done(self.keep(made(self.ends, a, b, *half), cx)),
                 _ => Heard::Not,
             },

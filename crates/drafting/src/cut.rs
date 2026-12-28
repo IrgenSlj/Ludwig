@@ -211,7 +211,7 @@ impl Operation {
         let key = pick.req("curve").map_err(|e| e.to_string())?;
         let near = pick.req("near").map_err(|e| e.to_string())?;
         let explicit: Option<Vec<CurveRef>> = fields.opt("boundaries").map_err(|e| e.to_string())?;
-        let curves = crate::call::curves(cx);
+        let curves = crate::refs::curves(cx);
         let on = fields.opt("drawn_on").map_err(|e| e.to_string())?.unwrap_or(false);
         let change = op.change(cx, &curves, &[(key, near)], explicit.as_deref(), on)?;
         Ok(change.edits(cx))
@@ -463,7 +463,7 @@ impl Steps for Hands {
 
     /// A drag cuts all that it crosses, each where it is crossed. One that crosses nothing picks at its end.
     fn drag(&mut self, from: Point2, to: Point2, take: bool, cx: &mut Cx) -> Option<Outcome> {
-        let curves = crate::call::curves(cx);
+        let curves = crate::refs::curves(cx);
         let crossed = crossed(from, to, &curves);
         let mut ids: Vec<ItemId> = Vec::new();
         for (key, _) in &crossed {

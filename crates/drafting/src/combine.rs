@@ -141,7 +141,7 @@ struct Combine {
 /// The part whose outline is nearest the pointer. Where two run together, as a door's does along its wall, it is not `of`,
 /// the one that is picked already; else the last made. Of two halves of one outline it is the one on that side.
 pub(crate) fn under<'a>(cx: &mut Cx<'a>, at: Point2, of: Option<&PartId>) -> Result<&'a Part, &'static str> {
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let far = |p: &Part| {
         let own = curves.iter().filter(|(i, _)| curves.key(*i).is_some_and(|c| c.item == p.def.outline));
         own.filter_map(|(_, c)| c.nearest(at)).map(|(_, near)| near.distance(at)).fold(f64::INFINITY, f64::min)

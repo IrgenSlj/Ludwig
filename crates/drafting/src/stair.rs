@@ -315,7 +315,7 @@ fn made(
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
-        let curves = crate::call::curves(cx);
+        let curves = crate::refs::curves(cx);
         let place = |key: &'static str| {
             curves.resolve(&f.req(key)?, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key))
         };

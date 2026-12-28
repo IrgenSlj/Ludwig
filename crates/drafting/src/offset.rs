@@ -157,7 +157,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let to = match &by {
         By::Side(..) => None,
         By::Through(r) => Some(
-            crate::call::curves(cx)
+            crate::refs::curves(cx)
                 .resolve(r, TOL)
                 .ok_or("reference through_point does not resolve on the sheet's curves")?,
         ),

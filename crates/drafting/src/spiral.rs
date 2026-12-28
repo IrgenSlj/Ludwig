@@ -98,7 +98,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 fn read(args: &Value, cx: &Cx) -> Result<(Drawn, u32), Error> {
     let fields = Fields::of(args)?;
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let place = |key: &str, r: Ref| {
         curves.resolve(&r, TOL).ok_or_else(|| Error::new("reference does not resolve").in_field(key))
     };
@@ -215,7 +215,7 @@ impl Steps for SpiralTool {
             Act::Text { text, .. } => self.typed(text),
             // The last radius: it ends on the ray it began on, or as far round as its turns lie apart.
             Act::Measure(radius) => {
-                return match crate::refs::points(&crate::call::curves(cx), &self.refs, TOL).as_deref() {
+                return match crate::refs::points(&crate::refs::curves(cx), &self.refs, TOL).as_deref() {
                     Ok(&[center, from]) => {
                         let to = Point2::new(center.x + radius, center.y);
                         let goes = self.goes.map(|goes| if let Goes::To(n) = goes { Goes::Round(n) } else { goes });

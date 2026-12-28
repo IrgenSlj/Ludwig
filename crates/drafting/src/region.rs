@@ -171,7 +171,7 @@ pub(crate) fn faces(cx: &Cx, items: &[ItemId]) -> Vec<Vec<Path>> {
 pub(crate) fn region_at(args: &Value, cx: &mut Cx) -> Result<Region, String> {
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let at: Ref = fields.req("at").map_err(|e| e.to_string())?;
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let p = curves.resolve(&at, TOL).ok_or("reference at does not resolve on the sheet's curves")?;
     let gap = fields.opt::<f64>("gap").map_err(|e| e.to_string())?.unwrap_or(0.0);
     if !gap.is_finite() || gap < 0.0 {

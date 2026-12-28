@@ -9,11 +9,17 @@ use ludwig_plane::build::arc_tangent;
 use ludwig_plane::curve::{Curve, Refusal, Seg};
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::Cx;
 
 pub use ludwig_book::refs::{CurveRef, Curves, Ref};
 
 /// The tolerance references resolve and segments are checked within: the model's resolution.
 pub const TOL: Tol = Tol::RESOLUTION;
+
+/// The active sheet’s visible curves, shared by picks and typed references.
+pub(crate) fn curves(cx: &Cx) -> Curves {
+    cx.active().map(|s| Curves::shown(cx.book, s, TOL)).unwrap_or_default()
+}
 
 /// Why a batch builds nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

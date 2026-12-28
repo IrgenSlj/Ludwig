@@ -5,8 +5,8 @@
 
 use crate::Command;
 use crate::block::named;
-use crate::call::curves;
 use crate::fields;
+use crate::refs::curves;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Steps, Takes, hand, shown};
 use ludwig_book::edit::Edit;

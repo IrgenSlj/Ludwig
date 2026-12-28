@@ -63,7 +63,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let at = match (&at, was) {
         _ if remove => None,
         (Some(at), _) => {
-            Some(crate::call::curves(cx).resolve(at, TOL).ok_or("`at` does not resolve on the sheet's curves")?)
+            Some(crate::refs::curves(cx).resolve(at, TOL).ok_or("`at` does not resolve on the sheet's curves")?)
         }
         (None, Some(was)) => Some(was),
         // The list itself keeps clear of the edges.

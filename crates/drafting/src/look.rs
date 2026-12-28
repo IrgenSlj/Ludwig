@@ -38,7 +38,7 @@ pub(crate) struct Look {
 
 impl Look {
     pub fn own(cx: &Cx) -> Self {
-        Self { curves: crate::call::curves(cx), seen: None }
+        Self { curves: crate::refs::curves(cx), seen: None }
     }
 
     /// Through the view `id` on the active sheet, or on the sheet's own curves.

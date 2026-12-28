@@ -118,7 +118,7 @@ pub(crate) fn break_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     let id = ItemId(fields.req("item").map_err(|e| e.to_string())?);
     let at: Ref = fields.req("at").map_err(|e| e.to_string())?;
     let to: Option<Ref> = fields.opt("to").map_err(|e| e.to_string())?;
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let point = |r: &Ref| curves.resolve(r, TOL).ok_or("a reference does not resolve on the sheet's curves");
     let (at, to) = (point(&at)?, to.as_ref().map(point).transpose()?);
     Ok(Source::new(cx, &id)?.broken(at, to)?.edits(cx))

@@ -57,7 +57,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = || {
         let f = Fields::of(args)?;
         let at = f.opt::<Ref>("at")?;
-        let curves = at.is_some().then(|| crate::call::curves(cx));
+        let curves = at.is_some().then(|| crate::refs::curves(cx));
         let at = at.map(|at| curves.as_ref().and_then(|c| c.resolve(&at, TOL)));
         Ok::<_, json::Error>((at, f.opt::<f64>("rise")?, f.opt::<bool>("mirrored")?, f.opt::<String>("item")?))
     };

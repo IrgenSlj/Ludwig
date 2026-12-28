@@ -126,12 +126,12 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         (None, Some(refs), None) if !off => {
             let closed = fields.or("closed", false).map_err(read)?;
-            let path = refs::smooth(&crate::call::curves(cx), &refs, closed, TOL).map_err(crate::call::why)?;
+            let path = refs::smooth(&crate::refs::curves(cx), &refs, closed, TOL).map_err(crate::call::why)?;
             let body = Body::Path(model::Path::new(path, cx.nib()));
             Ok(vec![add(body, pen, cx)])
         }
         (None, None, Some(at)) if !off && burn == Burn::Engrave => {
-            let at = crate::call::curves(cx).resolve(&at, TOL).ok_or("reference at does not resolve")?;
+            let at = crate::refs::curves(cx).resolve(&at, TOL).ok_or("reference at does not resolve")?;
             let rings = shape(cx, at, false).ok_or("no closed shape lies round that point")?;
             let body = Body::Hatch(floor(rings, cx));
             Ok(vec![add(body, pen, cx)])

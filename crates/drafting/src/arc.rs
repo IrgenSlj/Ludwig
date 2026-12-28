@@ -45,7 +45,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 fn read(args: &Value, cx: &Cx) -> Result<Path, Error> {
     let fields = Fields::of(args)?;
     let Value::Obj(keys) = args else { unreachable!("Fields requires an object") };
-    let curves = crate::call::curves(cx);
+    let curves = crate::refs::curves(cx);
     let resolve = |r: Ref| curves.resolve(&r, TOL).ok_or_else(|| Error::new("reference does not resolve"));
     let point = |key| resolve(fields.req(key)?).map_err(|e| e.in_field(key));
     let has = |key| args.get(key).is_some();
@@ -128,7 +128,7 @@ impl ArcTool {
     /// The arc by a number typed for its last step: the direction it ends in from its centre, or how high it bows to
     /// the side the pointer is on.
     fn measured(&self, n: f64, cx: &Cx) -> Option<Result<Arc, Refusal>> {
-        let curves = crate::call::curves(cx);
+        let curves = crate::refs::curves(cx);
         let [a, b] = crate::refs::points(&curves, &self.refs, TOL).ok()?.try_into().ok()?;
         Some(match self.mode {
             0 => return None,

@@ -2,9 +2,9 @@
 //! finds it under the pointer, tells a look from a pick, shows it again after Tab or a number, and lets it all go. So every
 //! tool that lists its steps picks, hints and leaves in the same way.
 
-use crate::call::curves;
 use crate::cut::nearest;
 use crate::mark;
+use crate::refs::curves;
 use crate::refs::{CurveRef, Curves, Ref};
 use crate::tool::{add, picked, target};
 use crate::touch::{Touch, then};
