@@ -155,6 +155,7 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 A round leaves five numbers no higher than it found them: files over 1,000 lines, functions over 100, the share of code in them, copied lines, uses against the order of the modules. Known:
 
 - One kit of test helpers a crate: 61 test files define their own `p(x, y)`. The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
+- 13 functions over 100 lines. The newest and longest to split: `joints` (`kernel/src/along.rs`, 132 lines), before 6.2 builds on it.
 - The circles in `drafting` between operator, solids and call. Text cut by byte position, 18 places: each that can meet outside text takes `get`.
 - `engine::solids::follow` looks parts up in a list: fine at 400 walls (20 ms an edit), to be measured at 4,000.
 - Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
