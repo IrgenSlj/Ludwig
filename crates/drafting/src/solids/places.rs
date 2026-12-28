@@ -241,7 +241,7 @@ pub(super) fn along_with(at: &Frame, was: &Frame, now: &Frame) -> Option<Frame> 
 }
 
 /// The middle of the solids as they are seen on the figure in hand; `None` where the drawing does not give it.
-pub(super) fn middle(cx: &Cx, taken: &[Taken], figure: &Frame) -> Option<Point2> {
+pub(crate) fn middle(cx: &Cx, taken: &[Taken], figure: &Frame) -> Option<Point2> {
     let Frame::Plane { origin, u, v } = *figure else { return None };
     let mid = |way: Vec3| {
         let [mut low, mut high] = [f64::INFINITY, f64::NEG_INFINITY];

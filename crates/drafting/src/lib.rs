@@ -57,6 +57,7 @@ mod restyle;
 mod revolve;
 mod section;
 mod section_line;
+mod selection;
 mod shapes;
 mod sheet;
 mod solids;

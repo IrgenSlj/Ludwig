@@ -13,6 +13,7 @@ use ludwig_book::layer::Ink;
 use ludwig_book::model::{self, Body, Book, Construction, Item, ItemId, Place, Sheet, View};
 use ludwig_book::placed;
 use ludwig_book::turned;
+use ludwig_math::angle;
 use ludwig_math::tol::Tol;
 use ludwig_plane::path::{Path, Refused};
 use ludwig_plane::place::Motion;
@@ -121,4 +122,30 @@ fn carried_copy(view: &View, item: &Item, motion: &Motion) -> Option<Item> {
     let (step, size) = (along - at, motion.scale() / view.scale);
     let place = Place { a: step.x / step.length(), b: step.y / step.length(), t: at.to_vec() };
     Some(Item { place, body: Body::View(View { scale: 1.0 / size, mirrored, ..view.clone() }), ..item.clone() })
+}
+
+/// The most copies of a row.
+pub(crate) const MOST: u32 = 1000;
+
+/// Build the same rigid rotation from a numeric argument or a picked bearing.
+pub(crate) fn rotation(base: Point2, degrees: f64) -> Option<Motion> {
+    let dir = angle::direction(degrees)?;
+    (dir != Dir2::X).then(|| Motion::turned(base, dir))
+}
+
+pub(crate) fn scale(base: Point2, factor: f64) -> Option<Motion> {
+    if factor == 1.0 {
+        return None;
+    }
+    Motion::scaled(base, factor).ok()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Operation {
+    Move,
+    Copy,
+    Rotate,
+    Mirror,
+    Scale,
+    Align,
 }

@@ -3,8 +3,8 @@
 
 use crate::Command;
 use crate::fields;
-use crate::operator::carry_selection;
 use crate::refs::{Ref, TOL};
+use crate::selection::carry_selection;
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{BASELINE, Body, CAPITAL, ItemId, Note};

@@ -9,10 +9,9 @@ mod places;
 pub(crate) mod shift;
 
 use crate::combine::live;
-use crate::operator::{Operation, rotation};
-use crate::{call, extrude};
+use crate::extrude;
+use crate::transform::Operation;
 use ludwig_book::edit::Edit;
-use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
 use ludwig_book::part::{Definition, How, WHOLE_TURN};
 use ludwig_book::places::{PartPlace, PlaceId};
@@ -20,8 +19,8 @@ use ludwig_book::solids::said;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
-pub(crate) use places::{Carry, Taken, edges, gone, line, no_place, one_of, outlines, placed, places};
-use places::{along_with, middle, settled};
+pub(crate) use places::{Carry, Taken, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
+use places::{along_with, settled};
 
 /// Why solids are not carried.
 pub(crate) enum Fault {
@@ -332,25 +331,4 @@ pub(crate) fn row(motion: Motion, rise: f64, count: u32) -> Vec<Carry> {
     let step = motion.point(Point2::ORIGIN) - Point2::ORIGIN;
     let at = |n: u32| Carry { motion: Motion::moved(step * f64::from(n)), rise: rise * f64::from(n) };
     (1..=count).map(at).collect()
-}
-
-/// `{"parts": ids or names, "place": the number of one place of one solid, "base": ref, "target": ref}`, or `"degrees"` for the
-/// target; a turn without a base is about the middle of the solids.
-pub(crate) fn call(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
-    let f = Fields::of(args).map_err(|e| e.to_string())?;
-    let names: Vec<String> = f.req("parts").map_err(|e| e.to_string())?;
-    let parts = named(cx, &names)?;
-    let place = placed(&f, &parts)?;
-    let taken: Vec<Taken> = parts.into_iter().map(|p| (p, place)).collect();
-    let own = op == Operation::Rotate && !matches!(f.get("base"), Ok(Some(_)));
-    let motion = if own {
-        let (_, figure) = extrude::figure(cx)?;
-        let base = middle(cx, &taken, &figure).ok_or("give `base`: the drawing does not tell the middle of these")?;
-        f.req("degrees").and_then(|by| rotation(base, by).ok_or_else(|| Error::new(call::TURN)))
-    } else {
-        call::motion(&f, &call::curves(cx), op).map(|(motion, _)| motion)
-    };
-    let copy = op == Operation::Copy || f.or("copy", false).map_err(|e| e.to_string())?;
-    let by = row(motion.map_err(|e| e.to_string())?, 0.0, call::count(&f, op)?);
-    carry(cx, &taken, &by, op, copy).map_err(|fault| fault.words())
 }

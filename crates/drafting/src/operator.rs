@@ -2,10 +2,11 @@
 
 use crate::Command;
 use crate::grid::slide;
-use crate::refs::{Fault, TOL};
+use crate::refs::TOL;
+use crate::selection::carry_row;
 use crate::solids::{Carry, Taken};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
-use crate::transform::{carried_item, carry};
+use crate::transform::{MOST, Operation, carried_item, rotation, scale};
 use crate::{call, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
@@ -40,8 +41,6 @@ pub(crate) const COPY_COMMAND: Command = Command::new(
     &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET, COPIES],
 );
 
-/// The most copies of a row.
-pub(crate) const MOST: u32 = 1000;
 /// Of a longer row so many show on their way: they say enough.
 const SHOWN: u32 = 100;
 /// With more solids than this in hand no dashes show where they stood: they would hide the building.
@@ -102,62 +101,6 @@ pub(crate) const ALIGN_COMMAND: Command = Command::new(
         ),
     ],
 );
-
-pub(crate) fn carry_selection(cx: &mut Cx, items: &[ItemId], motion: &Motion, copy: bool) -> Result<Vec<Edit>, Fault> {
-    let sheet = cx.book.sheet(cx.sheet).ok_or(Fault::Missing(0))?;
-    let mut fresh = Vec::new();
-    let next = || {
-        fresh.push(cx.ids.item(Some(sheet)));
-        fresh[fresh.len() - 1].clone()
-    };
-    let mut edits = carry(cx.book, sheet, items, motion, copy, next, TOL)?;
-    // The copies are named in the sheet's order.
-    let was = sheet.live().map(|item| ItemId(item.meta.id.clone())).filter(|id| items.contains(id));
-    let copied: Vec<_> = was.zip(fresh).collect();
-    edits.extend(solids::along(cx, &copied, motion));
-    if !copy {
-        edits.extend(solids::upright(cx, items, motion));
-    }
-    Ok(edits)
-}
-
-/// The same for a row of `count` copies, each one step on from the one before.
-pub(crate) fn carry_row(
-    cx: &mut Cx,
-    items: &[ItemId],
-    motion: &Motion,
-    copy: bool,
-    count: u32,
-) -> Result<Vec<Edit>, Fault> {
-    let mut edits = Vec::new();
-    for by in solids::row(*motion, 0.0, count) {
-        edits.extend(carry_selection(cx, items, &by.motion, copy)?);
-    }
-    Ok(edits)
-}
-
-/// Build the same rigid rotation from a numeric argument or a picked bearing.
-pub(crate) fn rotation(base: Point2, degrees: f64) -> Option<Motion> {
-    let dir = angle::direction(degrees)?;
-    (dir != Dir2::X).then(|| Motion::turned(base, dir))
-}
-
-pub(crate) fn scale(base: Point2, factor: f64) -> Option<Motion> {
-    if factor == 1.0 {
-        return None;
-    }
-    Motion::scaled(base, factor).ok()
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Operation {
-    Move,
-    Copy,
-    Rotate,
-    Mirror,
-    Scale,
-    Align,
-}
 
 struct Transform {
     op: Operation,

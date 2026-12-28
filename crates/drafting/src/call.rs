@@ -7,9 +7,10 @@
 //! `perpendicular` and `tangent` (curve, from, t), `nearest` (curve, t), `guides` (a, b), `guide_curve`
 //! (guide, curve, t), `along` (guide, d). A curve's span is 0 when left out; a guide is `{"through": [x, y], "deg": d}`.
 
-use crate::operator::{MOST, Operation, carry_row, rotation, scale};
 use crate::refs::{self, Curves, Fault, Ref, TOL};
+use crate::selection::carry_row;
 use crate::solids;
+use crate::transform::{MOST, Operation, rotation, scale};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
@@ -55,7 +56,7 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
         match (given("items"), given("parts")) {
             (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
             (true, false) => {}
-            (false, true) => return solids::call(args, cx, op),
+            (false, true) => return transform_parts(args, cx, op),
             (true, true) => return Err("give `items` or `parts`, not both: solids go by `parts` alone".into()),
             (false, false) => return Err("give `items`, or `parts` for solids".into()),
         }
@@ -167,6 +168,28 @@ pub fn align_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 /// Uniformly scale selected items about base.
 pub fn scale_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     transform(args, cx, Operation::Scale)
+}
+
+/// `{"parts": ids or names, "place": the number of one place of one solid, "base": ref, "target": ref}`, or `"degrees"` for the
+/// target; a turn without a base is about the middle of the solids.
+fn transform_parts(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
+    use crate::solids::{Taken, carry, middle, named, placed, row};
+    let f = Fields::of(args).map_err(|e| e.to_string())?;
+    let names: Vec<String> = f.req("parts").map_err(|e| e.to_string())?;
+    let parts = named(cx, &names)?;
+    let place = placed(&f, &parts)?;
+    let taken: Vec<Taken> = parts.into_iter().map(|p| (p, place)).collect();
+    let own = op == Operation::Rotate && !matches!(f.get("base"), Ok(Some(_)));
+    let motion = if own {
+        let (_, figure) = crate::extrude::figure(cx)?;
+        let base = middle(cx, &taken, &figure).ok_or("give `base`: the drawing does not tell the middle of these")?;
+        f.req("degrees").and_then(|by| rotation(base, by).ok_or_else(|| Error::new(TURN)))
+    } else {
+        motion(&f, &curves(cx), op).map(|(motion, _)| motion)
+    };
+    let copy = op == Operation::Copy || f.or("copy", false).map_err(|e| e.to_string())?;
+    let by = row(motion.map_err(|e| e.to_string())?, 0.0, count(&f, op)?);
+    carry(cx, &taken, &by, op, copy).map_err(|fault| fault.words())
 }
 
 pub(crate) fn curves(cx: &Cx) -> Curves {
