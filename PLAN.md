@@ -22,8 +22,8 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Step | Work | Done when |
 |---|---|---|
-| S7 | Measure the remaining transfer, report, view and mesh work | Separate first feedback from all views ready on the house, many walls and repeated placements. Check results against a fresh build |
 | S8 | Use timings to split independent browser work if it pays. Trial kernel test optimization | Compare equivalent Linux runs, wall time, runner minutes, cold and edited builds. Keep all checks before publishing the tested files |
+| S9 | Tell the agent when a cut or join loses contact (V339) | Name both parts once on loss of contact in the proposal and answer. Check outline and solid moves, stretch, edge, depth and undo in the file and window |
 
 ## How the work runs
 
