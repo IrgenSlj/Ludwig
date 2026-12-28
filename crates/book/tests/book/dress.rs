@@ -155,3 +155,26 @@ fn by_layer_the_colours_are_those_of_the_layers() {
     let key = dress.key(&book);
     assert!(key.iter().any(|(_, colour)| *colour == Colour(0xc0_2020)), "and the legend says so");
 }
+
+/// A view can use the flags already resolved for each placement, in placement order.
+#[test]
+fn resolved_flags_give_the_same_tones_as_the_layer_records() {
+    let mut book = columns();
+    let mut def = book.part(&pid("columns")).unwrap().def.clone();
+    let mut edits = Vec::new();
+    for (place, name, hidden, faded) in [(0, "Away", true, false), (1, "Guide", false, true)] {
+        let id = LayerId(name.into());
+        def.places.about(PlaceId(place)).unwrap().layer = Some(id.clone());
+        let def = LayerDef { hidden, faded, ..LayerDef::new(name.into()) };
+        edits.push(Edit::AddLayer { id, def });
+    }
+    edits.push(Edit::SetPart { id: pid("columns"), def });
+    commit(&mut book, &mut History::default(), edits, st(3)).unwrap();
+    let part = book.part(&pid("columns")).unwrap();
+    for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
+        let dress = Dress { style, by: Fact::Material, figures: false };
+        let key = dress.key(&book);
+        let got = dress.tones_with(&book, part, &key, |_, place| (place.id == PlaceId(0), place.id == PlaceId(1)));
+        assert_eq!(got, dress.tones(&book, part, &key), "{style:?}");
+    }
+}

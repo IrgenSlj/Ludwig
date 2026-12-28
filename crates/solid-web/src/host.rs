@@ -1,6 +1,8 @@
 //! What the exports do: one book's solids and the views of them that share the window, with the answers in the forms a page reads. Facts go
 //! out as JSON, and what a graphics buffer takes as bytes.
 
+use std::collections::{HashMap, HashSet};
+
 use ludwig_book::Point2;
 use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
@@ -22,13 +24,15 @@ use ludwig_kernel::SolidKernel;
 pub struct Host {
     solids: Solids,
     /// The parts built anew that no report has told of yet: a cut follows the book too.
-    anew: Vec<PartId>,
+    anew: HashSet<PartId>,
     /// The last question [`Host::cut`] was asked, and its answer.
     cut: (Vec<u8>, String),
     /// The corners of what was named last, for [`Move::Near`] and [`Move::About`].
     named: Vec<Corners>,
     /// The least of the book that was followed last.
     book: Book,
+    /// Indices in that book, including tools consumed by a cut. Never used for iteration.
+    positions: HashMap<PartId, usize>,
     /// A view for each 3D part of the window, by the number the page gives it, and the one that is moved and read now.
     views: Vec<Sight>,
     at: usize,
@@ -62,12 +66,18 @@ impl Sight {
         }
     }
 
-    fn paint(&mut self, book: &Book, solids: &Solids) {
+    fn paint(&mut self, book: &Book, solids: &Solids, positions: &HashMap<PartId, usize>) {
         self.key = self.dress.key(book);
-        let tones = |id: &PartId| book.part(id).map(|part| self.dress.tones(book, part, &self.key));
-        // None for a part without a solid, as `View::looks` has it.
-        let of =
-            |(id, made): &(PartId, Result<Placed, _>)| made.as_ref().ok().and_then(|_| tones(id)).unwrap_or_default();
+        let of = |(id, made): &(PartId, Result<Placed, _>)| {
+            let Ok(made) = made else { return Vec::new() };
+            let part = &book.parts[positions[id]];
+            // Follow produced the placements in this very book's order, including hidden ones.
+            self.dress.tones_with(book, part, &self.key, |i, place| {
+                let stood = &made.places[i];
+                debug_assert_eq!(place.id, stood.id);
+                (stood.hidden, stood.faded)
+            })
+        };
         self.tones = solids.parts().iter().map(of).collect();
     }
 }
@@ -77,10 +87,11 @@ impl Default for Host {
         let solids = Solids::new(Box::new(SolidKernel::default()));
         Self {
             solids,
-            anew: Vec::new(),
+            anew: HashSet::new(),
             cut: Default::default(),
             named: Vec::new(),
             book: Book::new(""),
+            positions: HashMap::new(),
             views: vec![Sight::new()],
             at: 0,
         }
@@ -221,7 +232,7 @@ impl Host {
         self.at = i.min(MOST_VIEWS - 1);
         while self.views.len() <= self.at {
             let mut sight = Sight::new();
-            sight.paint(&self.book, &self.solids);
+            sight.paint(&self.book, &self.solids, &self.positions);
             self.views.push(sight);
         }
     }
@@ -236,7 +247,7 @@ impl Host {
         let sight = &mut self.views[self.at];
         if let Some(dress) = dress {
             sight.dress = dress;
-            sight.paint(&self.book, &self.solids);
+            sight.paint(&self.book, &self.solids, &self.positions);
         }
         json::to_string(&Worn(&self.book, sight))
     }
@@ -279,18 +290,19 @@ impl Host {
     fn read(&mut self, text: &[u8]) -> Result<(), String> {
         let text = std::str::from_utf8(text).map_err(|_| "the book is not UTF-8 text".to_owned())?;
         let book = Book::from_json(text).map_err(|e| e.to_string())?;
-        for part in self.solids.follow(&book) {
-            if !self.anew.contains(&part) {
-                self.anew.push(part);
-            }
-        }
-        self.views.iter_mut().for_each(|sight| sight.paint(&book, &self.solids));
+        self.anew.extend(self.solids.follow(&book));
+        self.positions = book.parts.iter().enumerate().map(|(i, p)| (p.id(), i)).collect();
+        self.views.iter_mut().for_each(|sight| sight.paint(&book, &self.solids, &self.positions));
         self.book = book;
         Ok(())
     }
 
+    fn part(&self, id: &PartId) -> Option<&Part> {
+        self.book.parts.get(*self.positions.get(id)?)
+    }
+
     fn called<'a>(&'a self, id: &'a PartId) -> &'a str {
-        self.book.part(id).map_or(&id.0, |part| &part.def.name)
+        self.part(id).map_or(&id.0, |part| &part.def.name)
     }
 
     /// Where the view stands now, as JSON (`ludwig_book::eye::Stand`), for the book to keep.
@@ -395,7 +407,7 @@ impl Host {
         };
         let mut all = Vec::new();
         for (id, made) in parts {
-            let (Some(part), Ok(made)) = (book.part(id), made) else { continue };
+            let (Some(part), Ok(made)) = (self.part(id), made) else { continue };
             all.extend(made.seen().map(|s| (part, s.id, stands(made, s))));
         }
         let is = |way, part: &Part, at| match way {
@@ -529,13 +541,13 @@ impl ToJson for Worn<'_> {
 
 struct Report<'a> {
     host: &'a Host,
-    anew: Vec<PartId>,
+    anew: HashSet<PartId>,
 }
 
 impl ToJson for Report<'_> {
     fn write(&self, out: &mut Out) {
         let rows = self.host.solids.parts().iter().filter_map(|(id, made)| {
-            let part = self.host.book.part(id)?;
+            let part = self.host.part(id)?;
             let (anew, method) = (self.anew.contains(id), self.host.solids.method());
             Some(Row { host: self.host, id: id.0.clone(), part, anew, method, made })
         });
@@ -637,7 +649,7 @@ impl Picked<'_> {
     /// An end of a part's own as it is seen where it stands. The ends of a turn, and those another part left, lie any way.
     fn end(&self, end: End) -> &'static str {
         let own = matches!(self.faces, [face] if !matches!(face, Face::Of(..)));
-        let part = self.host.book.part(self.part).filter(|p| own && matches!(p.def.how, How::Depth(_)));
+        let part = self.host.part(self.part).filter(|p| own && matches!(p.def.how, How::Depth(_)));
         match part.and_then(|p| p.def.places.find(self.place)) {
             Some(place) => end.seen(&place.frame),
             None if end == End::Back => "start",

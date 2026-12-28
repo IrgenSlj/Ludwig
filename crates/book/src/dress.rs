@@ -100,10 +100,24 @@ impl Dress {
 
     /// What each place of `part` is painted with, in their order; `key` is what [`Dress::key`] gave.
     pub fn tones(&self, book: &Book, part: &Part, key: &[(Said, Colour)]) -> Vec<Tone> {
+        self.tones_with(book, part, key, |_, place| {
+            let layer = part.on_layer(book, place);
+            (layer.is_some_and(|l| l.def.hidden), layer.is_some_and(|l| l.def.faded))
+        })
+    }
+
+    /// Like [`Dress::tones`], with the hidden and faded flags already resolved by the caller.
+    pub fn tones_with(
+        &self,
+        book: &Book,
+        part: &Part,
+        key: &[(Said, Colour)],
+        flags: impl Fn(usize, &PartPlace) -> (bool, bool),
+    ) -> Vec<Tone> {
         let solid = |colour| Tone { colour, cover: 1.0, hides: true };
         let own = |place: &PartPlace| facts::colour(part, Some(place));
-        let tone = |place: &PartPlace| match self.style {
-            _ if part.hidden(book, place) => UNSEEN,
+        let tone = |place: &PartPlace, hidden: bool| match self.style {
+            _ if hidden => UNSEEN,
             Style::Clear => Tone { hides: !part.clear(place), ..SMOKE },
             Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(place) },
             Style::Paper if part.clear(place) => Tone { colour: own(place).unwrap_or(GLASS.colour), ..GLASS },
@@ -115,9 +129,12 @@ impl Dress {
                 solid(key.iter().find(|(of, _)| Some(of) == said.as_ref()).map_or(PAPER, |(_, colour)| *colour))
             }
         };
-        let faded = |place: &PartPlace| part.on_layer(book, place).is_some_and(|l| l.def.faded);
-        let thin = |t: Tone| Tone { cover: t.cover * FADED, hides: false, ..t };
-        part.def.places.iter().map(|p| if faded(p) { thin(tone(p)) } else { tone(p) }).collect()
+        let paint = |(i, place)| {
+            let (hidden, faded) = flags(i, place);
+            let t = tone(place, hidden);
+            if faded { Tone { cover: t.cover * FADED, hides: false, ..t } } else { t }
+        };
+        part.def.places.iter().enumerate().map(paint).collect()
     }
 
     /// What the parts say of the fact the colours go by, each with its colour, in the order it is first said: so a part
