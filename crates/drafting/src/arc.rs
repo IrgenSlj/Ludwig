@@ -227,7 +227,7 @@ impl Steps for ArcTool {
         ][self.mode];
         let fields = &["through", "center", "start", "end", "ccw", "radius", "side"];
         let step = match (self.refs.len(), self.mode) {
-            (2, 1 | 2) => Step::Own("Angle"),
+            (2, 1 | 2) => Step::Bare("Angle"),
             (2, 3) => Step::Own("Height"),
             _ => Step::default(),
         };

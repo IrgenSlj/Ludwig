@@ -54,6 +54,67 @@ try {
   await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
   await until(tab, open, (s) => s, 'line: and opens it');
 
+  // Tab and the arrows go through the commands offered, and the line keeps the keyboard (V322). It threw one out of the word.
+  const taken = () => document.querySelector('#line .options .taken')?.textContent;
+  const here = () => document.activeElement === document.querySelector('#line input');
+  await type('mo');
+  await until(tab, taken, (s) => s === 'Move M', 'line: Enter would take Move');
+  await tab.key('Tab');
+  check((await on(tab, taken)) === 'Move edge EDG' && (await on(tab, here)) && (await on(tab, field)) === 'mo', 'line: Tab goes to the next one offered, and stays in the line');
+  await tab.key('Tab');
+  check((await on(tab, taken)) === 'Move M', 'line: and from the last to the first');
+  await tab.key('ArrowDown');
+  await tab.key('Enter');
+  await until(tab, tool, (s) => s === 'move_edge', 'line: an arrow goes there too, and Enter takes it');
+  await tab.key('Escape');
+  await until(tab, tool, (s) => s === 'select', 'line: Esc puts it down again');
+
+  // After a number Tab goes on to the second one: the angle of a length, the other side of a box.
+  for (const [word, number, sign] of [['l ', '3m', '3m<'], ['rec ', '4m', '@4m,']]) {
+    await type(word);
+    await type('0,0 ');
+    await type(number);
+    await tab.key('Tab');
+    check((await on(tab, field)) === sign, `line: Tab after ${number} of ${word}: ${await on(tab, field)}`);
+    for (let i = 0; i < 3; i++) await tab.key('Escape');
+    await until(tab, tool, (s) => s === 'select', 'line: and Esc leaves it');
+  }
+
+  // Several lines pasted are typed one after the other: an empty one is Enter alone, and two columns of a table are places.
+  const items = () => JSON.parse(window.pad.pad.book()).sheets.reduce((n, s) => n + s.items.length, 0);
+  const paste = (text) => {
+    const [at, data] = [document.querySelector('#line input'), new DataTransfer()];
+    data.setData('text', text);
+    at.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    return window.pad.pad.chrome().tool;
+  };
+  const none = await on(tab, items);
+  const ended = await on(tab, paste, 'polyline\r\n0,0\r\n3m,0\r\n3000\t2000\r\n\r\ncircle 1000,1000 30cm\n\n');
+  const said = await on(tab, () => window.pad.pad.chrome().line.said.filter((l) => l.typed).slice(-7).map((l) => l.text).join(' '));
+  check(ended === 'select' && (await on(tab, items)) === none + 2, `line: a polyline and a circle are pasted: ${ended}, ${none} then ${await on(tab, items)}`);
+  check(said === 'polyline 0,0 3m,0 3000,2000 circle 1000,1000 30cm', `line: and stand in the log as typed: ${said}`);
+  for (let i = 0; i < 9 && (await on(tab, items)) > none; i++) await on(tab, () => window.pad.send({ do: 'undo' }));
+
+  // The window answers a key at once: it is where it stays in the next picture, and does not roll out and back at each letter.
+  await on(tab, () => {
+    const el = document.getElementById('line');
+    let [was, since] = [el.offsetHeight, 0];
+    window.moved = [];
+    window.addEventListener('keydown', () => { since = performance.now(); }, true);
+    const look = () => {
+      if (el.offsetHeight !== was) window.moved.push([Math.round(performance.now() - since), (was = el.offsetHeight)]);
+      window.looking = requestAnimationFrame(look);
+    };
+    look();
+  });
+  for (const c of 'line') {
+    await tab.key(c);
+    await wait(120);
+  }
+  const moved = await on(tab, () => (cancelAnimationFrame(window.looking), window.moved));
+  check(moved.length <= 2 && moved.every(([, high], i) => !i || high > moved[i - 1][1]), `line: four letters move its window: ${JSON.stringify(moved)}`);
+  await tab.key('Escape');
+
   // Shut, it opens for a number typed for the command in hand, and goes with that command.
   await tab.click((k.left + k.right) / 2, (k.top + k.bottom) / 2);
   await until(tab, open, (s) => !s, 'line: shut again');

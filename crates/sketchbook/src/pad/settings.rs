@@ -7,7 +7,7 @@ use crate::taps::Pointer;
 use crate::tool::talk::{Number, Setting, Talk, UNSHIFT, Unit, Val, Where};
 use crate::tool::{Act, Aim, Outcome};
 use ludwig_book::json::{self, Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::measure::number;
+use ludwig_book::measure::{Worked, worked_out};
 
 /// One setting of one command, as last chosen.
 #[derive(Clone, Debug, PartialEq)]
@@ -168,7 +168,7 @@ impl Pad {
         let talk = self.talk();
         // A scale is typed as it is written, 1:50, or by its number alone.
         let scale = text.strip_prefix("1:");
-        if let Some(n) = number(scale.unwrap_or(text)) {
+        if let Some(n) = worked_out(scale.unwrap_or(text)) {
             let asked = self.line.asks.take();
             if asked.is_none() && scale.is_none() {
                 return Some(self.lone(n));
@@ -189,7 +189,7 @@ impl Pad {
                 self.line.asks = Some(name);
                 return Some(String::new());
             }
-            (Val::Number(_), _) => return number(&rest).map(|n| self.numbered(&talk, i, n)),
+            (Val::Number(_), _) => return worked_out(&rest).map(|n| self.numbered(&talk, i, n)),
             (Val::Does, _) => {
                 let before = self.last_notice();
                 self.act(&Act::Close);
@@ -203,9 +203,9 @@ impl Pad {
         Some(self.set_to(i))
     }
 
-    pub(super) fn numbered(&mut self, talk: &Talk, i: usize, n: f64) -> String {
+    pub(super) fn numbered(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> String {
         let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return String::new() };
-        if number.takes(n) {
+        if number.takes(n) && (!length || number.unit == Unit::Length) {
             self.type_number(i, n);
             let now = self.talk().settings.get(i).map(|s| s.value.clone());
             if matches!(now, Some(Val::Number(now)) if now.now == Some(n)) {
@@ -247,7 +247,7 @@ fn digits(n: f64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use ludwig_book::measure::number;
 
     #[test]
     fn a_number_is_read_as_a_person_types_it() {

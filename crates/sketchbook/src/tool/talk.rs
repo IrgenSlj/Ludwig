@@ -91,7 +91,9 @@ pub enum Step {
     Length(&'static str),
     /// A measure the tool makes something of itself ([`super::Act::Measure`]).
     Own(&'static str),
-    /// The same, and several can be typed in one go, as `6000,6000,4500` or `3x6000` ([`super::Act::Steps`]).
+    /// The same for what is no length, such as an angle: it has no unit.
+    Bare(&'static str),
+    /// Such a measure, and several can be typed in one go, as `6000,6000,4500` or `3x6000` ([`super::Act::Steps`]).
     Each(&'static str),
     /// Nothing: the next place is the far corner of a box, which takes two numbers.
     Corner,
@@ -403,7 +405,7 @@ impl ToJson for Talk {
             o.field("taps", &self.taps);
         }
         // Enter in the tool's own field then does what the number does in the command line.
-        if matches!(self.step, Step::Own(_) | Step::Each(_)) {
+        if matches!(self.step, Step::Own(_) | Step::Bare(_) | Step::Each(_)) {
             o.field("own", &true);
         }
     }

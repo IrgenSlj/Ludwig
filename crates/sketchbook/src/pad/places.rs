@@ -10,7 +10,7 @@ use crate::taps::Pointer;
 use crate::tool::talk::{Step, Talk, Val};
 use crate::tool::{Act, Aim, Event, Sight, polar};
 use crate::{Point2, Vec2};
-use ludwig_book::measure::number;
+use ludwig_book::measure::{Worked, length, sum};
 use ludwig_math::angle;
 use ludwig_math::tol::{EXTENT, Tol, in_plane};
 use ludwig_ops::REST;
@@ -55,13 +55,13 @@ fn read(text: &str) -> Option<Form> {
         return Some(Form::By(Vec2::ZERO));
     }
     if let Some((n, degrees)) = rest.split_once('<') {
-        return Some(Form::Along(number(n.trim())?, number(degrees.trim())?));
+        return Some(Form::Along(length(n)?, sum(degrees)?));
     }
     let Some((x, y)) = rest.split_once(',') else {
-        return number(rest).filter(|_| from_last).map(Form::Length);
+        return length(rest).filter(|_| from_last).map(Form::Length);
     };
-    let half = Half { from_last, x: number(x.trim())? };
-    if y.trim().is_empty() { Some(Form::Half(half)) } else { number(y.trim()).map(|y| half.and(y)) }
+    let half = Half { from_last, x: length(x)? };
+    if y.trim().is_empty() { Some(Form::Half(half)) } else { length(y).map(|y| half.and(y)) }
 }
 
 /// The place `n` from `base` at an angle. A whole degree is a guide, which keeps its x or its y where it is upright or
@@ -90,6 +90,8 @@ fn towards(base: Point2, at: Point2, n: f64) -> Option<Point2> {
 enum Means {
     /// A measure the tool makes something of itself.
     Own(&'static str),
+    /// The same, and no length.
+    Bare(&'static str),
     /// Its setting, by its place in the list.
     Set(usize),
     Corner,
@@ -213,10 +215,15 @@ impl Pad {
         Some(self.place(form))
     }
 
-    /// The second number of a place, or why it is none; `None` where no place was begun.
+    /// The second number of a place, or why it is none; `None` where no place was begun. One that several words begin with is
+    /// not said yet: the place waits.
     pub(super) fn rest_of_place(&mut self, text: &str) -> Option<String> {
+        let y = length(text);
+        if y.is_none() && text.contains(char::is_whitespace) {
+            return None;
+        }
         let half = self.places.half.take()?;
-        match number(text) {
+        match y {
             Some(y) => Some(self.place(half.and(y))),
             None => text.is_empty().then(|| HALF.into()),
         }
@@ -244,7 +251,8 @@ impl Pad {
     }
 
     /// Takes a number typed alone, for what it is to the tool in hand now.
-    pub(super) fn lone(&mut self, n: f64) -> String {
+    pub(super) fn lone(&mut self, typed: Worked) -> String {
+        let n = typed.n;
         let no_place = self.no_place();
         // A line of the grid that a drag holds is where it was seen last, and the number is how far that goes.
         if no_place.is_none() && self.tool.grid_now().is_none() {
@@ -252,10 +260,11 @@ impl Pad {
         }
         let talk = self.talk();
         match (self.means(&talk), no_place) {
-            (Means::Set(i), _) => self.numbered(&talk, i, n),
+            (Means::Set(i), _) => self.numbered(&talk, i, typed),
             (_, Some(why)) => why,
+            (Means::Bare(name), _) if typed.length => format!("{name}: a number without a unit."),
             _ if self.lifts() => self.lift(n),
-            (Means::Own(_), _) => self.heard(|pad| pad.act(&Act::Measure(n))),
+            (Means::Own(_) | Means::Bare(_), _) => self.heard(|pad| pad.act(&Act::Measure(n))),
             (Means::Corner, _) => CORNER.into(),
             (Means::Length(_, base), _) => match self.towards(base, n) {
                 Ok(at) => self.tap(at),
@@ -272,6 +281,7 @@ impl Pad {
         };
         match (talk.step, self.base()) {
             (Step::Own(name) | Step::Each(name), _) => Means::Own(name),
+            (Step::Bare(name), _) => Means::Bare(name),
             (step, base) => set(false).unwrap_or_else(|| match (step, base) {
                 (Step::Corner, _) => Means::Corner,
                 (Step::Length(name), Some(base)) => Means::Length(name, base),
@@ -297,11 +307,22 @@ impl Pad {
             return String::new();
         }
         match self.means(talk) {
-            Means::Own(name) => format!("{name}, or a place"),
+            Means::Own(name) | Means::Bare(name) => format!("{name}, or a place"),
             Means::Set(i) => format!("{}, or a place", talk.settings[i].name),
             Means::Corner => "The other corner, such as @4000,3000".into(),
             Means::Length(name, _) => format!("{name}, @500,200 or 3000<45"),
             Means::Nothing => "A place, such as 500,200".into(),
+        }
+    }
+
+    /// The sign between the first number typed now and the second one, where there may be one.
+    pub(super) fn goes_on(&self, talk: &Talk) -> Option<char> {
+        let waits =
+            self.life.current() != REST && self.places.half.is_none() && self.line.asks.is_none() && self.works();
+        match self.means(talk) {
+            Means::Length(..) if waits => Some('<'),
+            Means::Corner if waits => Some(','),
+            _ => None,
         }
     }
 

@@ -111,6 +111,9 @@ body:is([data-ground=blueprint],[data-ground=blackboard]) .panel .pin[aria-press
 /* The command line (line.js): what was typed, what the tool wants and what can be set of it stand over the line. */
 #line .log{flex:none;height:clamp(0px,var(--last,0px),90px);overflow:auto;scrollbar-width:none;color:var(--win-quiet);-webkit-user-select:text;user-select:text}
 #line.sized .log{flex:1;height:auto}
+/* What is typed is answered at once: the window opens and grows without rolling out. */
+#line.typed,#line.typed .f-body{transition:none}
+#line:not(.sized) .f-rows{margin-top:auto}
 #line .log p{margin:0;padding:3px 0;overflow-wrap:anywhere}
 #line .log .typed::before{content:"› "}
 #line .wants{padding:3px 0}

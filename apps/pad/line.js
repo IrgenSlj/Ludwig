@@ -15,6 +15,14 @@ const TITLE = 'Command line: type a command, then Enter or space (Ctrl 9)';
 /** What the window says before anything was typed. */
 const FIRST = 'Type a command, such as line or move.';
 
+/** The least width of its window, px, so that what can be typed next stands in it whole. */
+const ROOM = 340;
+/** What is pasted in several lines, as it would be typed: an empty line is Enter alone, and two columns of a table are places. */
+const lines = (text) => text.replace(/\r\n?/g, '\n').replace(/^(-?[\d.]+)\t(-?[\d.]+)$/gm, '$1,$2').trimStart().split(/\n[ \t]*\n/)
+  .map((part) => part.trim().replace(/\s+/g, ' ')).flatMap((part, i) => [...i ? [''] : [], ...part ? [part] : []]);
+/** A number that a second one may follow: a length and its angle, one side of a box and the other. */
+const FIRST_OF_TWO = /^[@\d.(+-][^<,]*$/;
+
 /** The signs of a place that many keyboards type with Alt, which is then no chord. */
 const sign = (e) => e.altKey && ['@', '<'].includes(e.key);
 
@@ -41,16 +49,19 @@ function underlined(name, short) {
 
 export class CommandLine {
   /** `side` holds the window; `send(cmd)` runs a pad command; `act(id)` runs one by its id as its key does, for what only the
-   * page can do. */
-  constructor(el, side, send, act) {
+   * page can do; `now()` is the line as it stands, before the next picture shows it. */
+  constructor(el, side, send, act, now) {
     this.el = el;
     this.send = send;
     this.act = act;
+    this.latest = now;
     this.asked = 0; // the last thing the page was asked to do
     this.typing = false; // whether letters go to the line
     this.typed = before();
     this.at = this.typed.length; // where the arrows stand in it; at its end what is being typed
     this.draft = '';
+    this.offers = []; // the commands that the letters may become
+    this.mark = null; // the one of them that Tab or the arrows went to, for Enter; none: the one it takes by itself
     this.told = 0; // the number of the last line in the log
     this.end = true; // the log shows its last line, and goes on with the next
     this.log = h('div', { class: 'log', role: 'log', 'aria-label': 'Typed and answered' });
@@ -67,16 +78,25 @@ export class CommandLine {
       const ends = !e.inputType?.startsWith('delete') && (e.data ?? this.field.value).includes(' ');
       ends ? this.enter() : this.letters();
     });
+    this.field.addEventListener('paste', (e) => {
+      const text = e.clipboardData?.getData('text') ?? '';
+      if (!/[\r\n]/.test(text)) return;
+      e.preventDefault(); // a field of one line would run its lines together
+      this.letters('');
+      lines(text).forEach((words) => this.run(words));
+    });
     this.field.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') this.enter();
       else if (e.key === 'Escape' && this.field.value) this.letters('');
+      else if (e.key === 'Tab' && this.field.value && !this.passes(e)) this.tab(e.shiftKey ? -1 : 1); // it does not leave a word half typed
       else if (!this.moves(e)) return;
       e.preventDefault();
       e.stopPropagation();
     });
     this.key = key(false, { id: 'line-key', title: TITLE, 'aria-label': TITLE, 'aria-controls': el.id, onclick: () => this.toggle() }, keyIcon('command_line'));
     document.body.append(this.key);
-    this.frame = new PanelFrame(side, el, { id: 'line', name: 'Command line', sign: '', key: this.key, toggle: () => this.toggle(), at: () => 0, busy: () => this.inHand });
+    this.frame = new PanelFrame(side, el, { id: 'line', name: 'Command line', sign: '', key: this.key, toggle: () => this.toggle(), at: () => 0, busy: () => this.inHand, own: ROOM, steady: true });
+    el.addEventListener('pointerenter', () => el.classList.remove('typed'));
     this.frame.sign.append(this.now);
     this.frame.last.append(this.field);
     this.frame.rows.append(this.log, this.wants, this.options);
@@ -85,16 +105,50 @@ export class CommandLine {
   toggle() {
     if (this.frame.bring()) return this.field.focus();
     const open = !this.frame.on;
+    this.el.classList.remove('typed');
     this.send({ do: 'line', open });
     this.frame.show(open); // now, as the field of a window out of sight takes no caret
     if (open) this.field.focus();
   }
 
   enter() {
-    const text = this.field.value;
+    const text = this.offers[this.mark]?.name ?? this.field.value;
     this.field.value = '';
-    this.frame.hold(false);
+    this.mark = null;
+    this.frame.hold(false, true); // for what the command says, till the sheet is pressed
     this.run(text);
+  }
+
+  /** Goes on to the next of the commands offered, which Enter then takes; `round` from the last to the first. Whether it did. */
+  turns(by, round = false) {
+    if (!this.field.value || this.at !== this.typed.length) return false;
+    this.has(this.latest().offers); // one types faster than the page draws
+    const n = this.offers.length;
+    if (!n) return false;
+    const from = this.mark ?? this.offers.findIndex((o) => o.taken);
+    const to = round ? (from + by + n) % n : Math.min(from + by, n - 1);
+    if (to < 0) return false;
+    this.mark = to;
+    this.marked();
+    return true;
+  }
+
+  /** What is offered now; the mark stays where that is the same. */
+  has(offers) {
+    if (JSON.stringify(offers) !== JSON.stringify(this.offers)) [this.offers, this.mark] = [offers, null];
+  }
+
+  /** The one that Enter takes is black. */
+  marked() {
+    this.offers.forEach((o, i) => this.options.children[i]?.classList.toggle('taken', this.mark == null ? Boolean(o.taken) : i === this.mark));
+  }
+
+  /** Tab, with something typed: the next command offered, or on from a length to its angle and from one side of a box to the other. */
+  tab(by) {
+    const text = this.field.value;
+    if (this.turns(by, true) || !FIRST_OF_TWO.test(text)) return;
+    const { tab } = this.latest();
+    if (tab) this.letters(`${tab === ',' && !text.startsWith('@') ? '@' : ''}${text}${tab}`);
   }
 
   /** Sends what was typed, or pressed instead, and keeps it for the arrows. */
@@ -119,6 +173,7 @@ export class CommandLine {
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (page) this.log.scrollBy(0, page * this.log.clientHeight);
     if (!step) return Boolean(page);
+    if (this.turns(step)) return true;
     const to = Math.min(Math.max(this.at + step, 0), this.typed.length);
     if (to === this.at) return true;
     if (this.at === this.typed.length) this.draft = this.field.value;
@@ -131,6 +186,8 @@ export class CommandLine {
   /** Tells what is typed so far, for what it may become; with `text`, that stands in the field. */
   letters(text = this.field.value) {
     this.field.value = text;
+    this.mark = null;
+    if (text) this.el.classList.add('typed');
     this.frame.hold(text !== ''); // open for what it may become
     this.send({ do: 'typing', text });
   }
@@ -140,7 +197,7 @@ export class CommandLine {
   takes(e, onSheet) {
     if ((e.ctrlKey || e.metaKey || e.altKey) && !sign(e)) return false;
     // Shut, it opens for a number or a place typed for the command in hand, and goes with that command.
-    if (!this.typing && this.lends && onSheet && /^[\d@.+-]$/.test(e.key)) {
+    if (!this.typing && this.lends && onSheet && /^[\d@.+(-]$/.test(e.key)) {
       this.send({ do: 'line', open: true, lent: true });
       this.frame.show((this.typing = true)); // now: the field takes this very character
     }
@@ -174,6 +231,7 @@ export class CommandLine {
     const now = JSON.stringify([say, settings, taps, offers]);
     if (now === this.offered) return;
     this.offered = now;
+    this.has(offers);
     this.wants.textContent = offers.length ? '' : say; // while one types only the commands that fit
     const option = (name, short, pressed, value = '') => {
       const b = h('button', { type: 'button', onclick: () => this.run(name) });
@@ -184,7 +242,6 @@ export class CommandLine {
     const commands = offers.map((o) => {
       const b = option(o.name, '', null, o.short && ` ${o.short}`);
       b.addEventListener('click', () => { this.field.value = ''; });
-      b.classList.toggle('taken', Boolean(o.taken)); // by Enter, as the letters stand
       return b;
     });
     this.options.replaceChildren(...commands.length ? commands : settings.flatMap((t) => {
@@ -195,6 +252,7 @@ export class CommandLine {
       b.addEventListener('click', () => this.field.focus()); // for the number it asks for then
       return b;
     }), ...commands.length ? [] : taps.filter((t) => !settings.some((s) => s.name === t.name)).map((t) => tapped(t, this.send)));
+    this.marked();
     this.follow();
   }
 

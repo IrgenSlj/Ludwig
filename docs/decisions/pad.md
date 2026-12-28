@@ -2,6 +2,22 @@
 
 How the Pad's tools, instruments and keys behave in the hand. The index is [DECISIONS.md](../DECISIONS.md).
 
+## The command line forgives, and its window keeps still (V322, 2026-12-28)
+
+- **Found:** the owner felt it slower than two classic programs. A letter is on the screen 15.5 ms after its key in an empty drawing and
+  18.2 ms in the steel house, a command 16 to 22 ms (medians, a test browser of 1600 by 1000). What one felt was the window: each key
+  rolled it to another height, seven heights for `line` and Enter, 128 to 195 ms a time. And what those programs read was refused: `3m`,
+  `1000/3`, a pasted `line 0,0 3000,0`; Tab threw one out of the word.
+- **Decision:** what is typed is answered in the next picture, at a place that stays: the window opens at once, only grows while a word is
+  typed, and folds when the sheet is pressed. After the change it is still 15 to 48 ms after a key, at one height or two.
+- **Lengths** are read by one reader (`measure::worked_out`): a number, a unit, a sum. It moves the decimal point instead of multiplying, so
+  `1.005m` is 1005 to the bit. A setting that is no length refuses a unit (`Step::Bare`).
+- **Several words** are split only where a number stands among them: a pasted sentence starts nothing.
+- **Kept different on purpose:** one key without Enter while the line is shut; a word starts another command inside one; `500,200` counts from
+  the sheet's zero.
+- **Rejected:** a shorter rolling, which still moves what is read; a window always at full height, which covers the drawing.
+- **Would reverse:** what is typed shown at the pointer, which would leave the window for the log.
+
 ## In Sketch a mark never lands on a drawing (V267, V274, V278, ON5, 2026-12-27)
 
 - **Status:** accepted by the owner in words; on trial on the branch `one-ludwig`.

@@ -178,6 +178,7 @@ export class Frames {
     const high = !this.phone && w.high ? least(w.high) : null;
     w.body.style.height = high ? `${high - row}px` : '';
     w.body.style.maxHeight = `${(high ?? most) - row}px`;
+    w.body.style.minHeight = w.steady && w.held && !high ? `${Math.min(w.tall, most) - row}px` : '';
     w.tall = row + w.body.offsetHeight;
   }
 

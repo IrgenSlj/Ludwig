@@ -618,14 +618,14 @@ impl Transform {
                     (None, ..) => ("Pick the point it turns about", Step::default()),
                     (_, false, _) => (
                         "Pick where its x goes, or type the angle · R takes a reference · Esc cancels",
-                        Step::Own("Angle"),
+                        Step::Bare("Angle"),
                     ),
                     (_, _, None) => (
                         "Pick a point of it as the reference, or type its angle · Esc cancels",
-                        Step::Own("Reference angle"),
+                        Step::Bare("Reference angle"),
                     ),
                     _ => {
-                        ("Pick where that point turns to, or type its new angle · Esc cancels", Step::Own("New angle"))
+                        ("Pick where that point turns to, or type its new angle · Esc cancels", Step::Bare("New angle"))
                     }
                 };
                 Talk::new(wants).step(step)
@@ -635,7 +635,7 @@ impl Transform {
                     (None, ..) => ("Pick the point that stays where it is", Step::default()),
                     (_, false, _) => (
                         "Type how many times the size, or pick a point of it and then where that goes · R takes a reference · Esc cancels",
-                        Step::Own("Factor"),
+                        Step::Bare("Factor"),
                     ),
                     (_, _, None) => (
                         "Pick a point of it as the reference, or type its distance · Esc cancels",

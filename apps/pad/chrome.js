@@ -115,7 +115,7 @@ export class Chrome {
     this.scale = new ScaleBar($('#bar'), side, this.lists.key);
     this.fits = new Fits(send, on.act, () => canvas.getBoundingClientRect());
     this.ask = new Ask(() => canvas.getBoundingClientRect());
-    this.line = new CommandLine($('#line'), side, send, on.act);
+    this.line = new CommandLine($('#line'), side, send, on.act, () => pad.chrome().line);
     this.rest = new Rest();
     this.state = null;
     this.head();

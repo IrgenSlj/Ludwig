@@ -20,6 +20,8 @@ const NEAR: usize = 3;
 const DEGREES: &str = "30, or 30,15 to rise too";
 /// How many commands are offered while a word is typed.
 const OFFERS: usize = 6;
+/// Among how many of the first words a command's name is looked for.
+const LONGEST: usize = 5;
 
 /// What is kept of it between visits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,6 +85,8 @@ pub struct LineView {
     pub asks: Option<&'static str>,
     /// What can be typed now, for the empty line to say.
     pub takes: String,
+    /// What Tab puts after a number typed now, for the second one: the angle of a length, or the other side of a box.
+    pub tab: Option<char>,
     /// What the letters typed so far may become.
     pub offers: Vec<Offer>,
     /// The latest lines, the oldest first.
@@ -107,6 +111,9 @@ impl ToJson for LineView {
             .field("said", &self.said)
             .field("told", &self.told);
         o.field_if(self.lends, "lends", &true);
+        if let Some(sign) = self.tab {
+            o.field("tab", &sign.to_string());
+        }
         o.field_if(self.asks.is_some(), "asks", &self.asks);
         o.field_if(!self.wrong.is_empty(), "wrong", &self.wrong);
         if let Some((seq, id)) = &self.ask {
@@ -265,13 +272,15 @@ impl Pad {
 
     pub(super) fn line_view(&self) -> LineView {
         let turning = self.line.turning && !self.profile().on_drawing();
+        let talk = self.talk();
         LineView {
             open: self.line_shown(),
             lends: self.line_lends(),
             // The drawing's tool waits behind 3D.
             command: (self.life.current() != REST && self.has_turn()).then(|| self.current().name),
             asks: if turning { Some(l::ORBIT.name) } else { self.line.asks },
-            takes: if turning { DEGREES.into() } else { self.takes(&self.talk()) },
+            takes: if turning { DEGREES.into() } else { self.takes(&talk) },
+            tab: self.goes_on(&talk),
             offers: self.offers(),
             said: self.line.said.clone(),
             told: self.line.told,
@@ -340,7 +349,7 @@ impl Pad {
 
     /// Whether what is typed starts as a number or a place does.
     pub(super) fn is_place(text: &str) -> bool {
-        matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+', ..])
+        matches!(text.as_bytes(), [b'0'..=b'9' | b'@' | b'.' | b'-' | b'+' | b'(' | b'<', ..])
     }
 
     /// `lent`: for the command in hand alone, which is not kept.
@@ -365,35 +374,73 @@ impl Pad {
         rows.chain(entries).filter(|n| runs(n.row)).collect()
     }
 
-    /// Enter in the line, or the space bar: runs what was typed. With nothing typed it does as a right click: it
-    /// finishes the command and leaves it, and at rest it does the last one again, one done at once too.
+    /// Enter in the line, or the space bar: runs what was typed. What is pasted with spaces in it is typed one word after the
+    /// other, up to one that is not understood, which stays with all that follow it.
     pub(super) fn typed(&mut self, text: &str) -> Result<(), PadError> {
         self.changed.chrome = true;
         self.line.typing.clear();
         self.line.wrong.clear();
-        let text = text.trim();
+        let mut rest = text.trim();
+        let whole = rest;
+        while !self.understood(rest)? {
+            let Some((word, after)) = self.first_of(rest).filter(|_| whole.contains(|c: char| c.is_ascii_digit()))
+            else {
+                let said = if rest == whole { rest } else { rest.split_whitespace().next().unwrap_or_default() };
+                let answer = self.unknown(said, &plain(said));
+                self.line.asks = None;
+                self.line.answer(said, answer);
+                rest.clone_into(&mut self.line.wrong);
+                return Ok(());
+            };
+            self.understood(word)?;
+            rest = after;
+        }
+        Ok(())
+    }
+
+    /// The first of several words, and the rest: as many as are a command's name together, else one that is understood alone.
+    fn first_of<'a>(&self, text: &'a str) -> Option<(&'a str, &'a str)> {
+        let ends = text.char_indices().filter(|(_, c)| c.is_whitespace()).take(LONGEST);
+        let cuts: Vec<_> = ends.filter_map(|(i, _)| text.split_at_checked(i)).collect();
+        let here = self.typeable(self.mode);
+        let command = |word: &str| self.drawn(word).or_else(|| self.taken(word, &here));
+        let named = cuts.iter().rev().find(|(word, _)| command(word).is_some_and(|n| n.means(&plain(word))));
+        let alone = || {
+            cuts.first().filter(|(word, _)| {
+                Self::is_place(word)
+                    || self.talk().begins(&plain(word))
+                    || self.own_word(word).is_some()
+                    || command(word).is_some()
+            })
+        };
+        named.or_else(alone).map(|(word, rest)| (*word, rest.trim_start()))
+    }
+
+    /// Runs what was typed, where it is one thing that is understood: whether it was. With nothing typed it does as a right click:
+    /// it finishes the command and leaves it, and at rest it does the last one again, one done at once too.
+    fn understood(&mut self, text: &str) -> Result<bool, PadError> {
         if self.turned(text) {
-            return Ok(());
+            return Ok(true);
         }
         if let Some(answer) = self.zoom_typed(text) {
             self.line.answer(text, answer);
-            return Ok(());
+            return Ok(true);
         }
         self.zoom_ends();
         if let Some(answer) = self.layer_typed(text) {
             self.line.answer(text, answer);
-            return Ok(());
+            return Ok(true);
         }
         if let Some(row) = self.own_word(text) {
             let before = self.last_notice();
             self.run_id(row.id, "")?;
             let done = self.done(row.name, before);
             self.line.answer(text, done);
-            return Ok(());
+            return Ok(true);
         }
         if let Some(answer) = self.rest_of_place(text) {
             self.line.answer(text, answer);
-            return Ok(());
+            return Ok(true);
         }
         if text.is_empty() {
             // Asked for a number, it keeps the one there is.
@@ -401,34 +448,34 @@ impl Pad {
                 let kept = self.talk().settings.iter().position(|s| s.name == name);
                 let kept = kept.map_or(String::new(), |i| self.set_to(i));
                 self.line.say(false, kept);
-                return Ok(());
+                return Ok(true);
             }
             if self.moves_lines() {
                 self.line.say(false, self.current().name);
-                return Ok(());
+                return Ok(true);
             }
             let rested = self.life.current() == REST;
             if (rested || !self.works())
                 && let Some(last) = self.line.at_once
             {
-                return self.run_named(last);
+                return self.run_named(last).map(|()| true);
             }
             self.aside();
             if rested && self.life.current() != REST {
                 self.line.say(false, self.current().name);
             }
-            return Ok(());
+            return Ok(true);
         }
         // What the tool in hand knows comes before a command of the same name.
         if let Some(answer) = self.answered(text).or_else(|| self.placed(text)) {
             self.line.answer(text, answer);
-            return Ok(());
+            return Ok(true);
         }
-        self.line.say(true, text);
-        self.line.asks = None;
         let word = plain(text);
         if let Some(drawn) = self.drawn(text) {
             // What draws has no drawing to work on in 3D: the way back to it is taken along (V263).
+            self.line.asks = None;
+            self.line.say(true, text);
             self.set_mode(Mode::Design.id())?;
             self.run_named(drawn)?;
             if !drawn.is(&word) {
@@ -437,28 +484,27 @@ impl Pad {
             if let Some(last) = self.line.said.last_mut() {
                 last.text = format!("In {} now: {}", self.program.word(Mode::Design), last.text);
             }
-            return Ok(());
+            return Ok(true);
         }
         let here = self.typeable(self.mode);
         if let Some(found) = self.taken(text, &here) {
+            self.line.asks = None;
+            self.line.say(true, text);
             if !found.is(&word) {
                 self.run_named(found)?;
                 self.line.teach(&found);
-                return Ok(());
+                return Ok(true);
             }
             // One that only a program calls names those that a hand has for the same thing, as Layer its seven.
             let of = |n: &&Named| n.id != found.id && n.id.split('_').any(|w| w.trim_end_matches('s') == found.id);
             let ways: Vec<String> = here.iter().filter(of).map(Named::both).collect();
             if !ways.is_empty() && super::life::is_called(&self.catalogue, found.row) {
                 self.line.say(false, format!("{}: {}.", found.name, joined(&ways, ", ")));
-                return Ok(());
+                return Ok(true);
             }
-            return self.run_named(found);
+            return self.run_named(found).map(|()| true);
         }
-        let answer = self.unknown(text, &word);
-        text.clone_into(&mut self.line.wrong);
-        self.line.say(false, answer);
-        Ok(())
+        Ok(false)
     }
 
     /// The drawing's command that a word means in 3D: one known by the whole word comes before one of 3D's that only begins so.

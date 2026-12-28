@@ -79,7 +79,7 @@ try {
   const title = await middle('#agent .f-head b');
   await tab.drag(title, [title[0] - 300, title[1] - 200]);
   const away = await until(tab, seen, (s) => s.agent.at[1] > 200, 'frames: a window is moved by its title');
-  await until(tab, seen, (s) => s.line.at[2] === 236, 'frames: and the one that stays is alone beside the keys');
+  await until(tab, seen, (s) => s.line.at[2] === 340, 'frames: and the one that stays is alone beside the keys');
   await wait(400);
   const now = await middle('#agent .f-head b');
   const twice = async (at) => (await tab.click(...at), await tab.click(...at));

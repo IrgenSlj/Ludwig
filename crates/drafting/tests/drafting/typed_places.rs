@@ -386,10 +386,95 @@ fn the_empty_line_says_what_can_be_typed() {
     assert_eq!(after("line", 0, &[]), "A place, such as 500,200");
     assert_eq!(after("line", 0, &["500,"]), "The second number");
     assert_eq!(after("line", 0, &["500,200"]), "Length, @500,200 or 3000<45");
+    // After the first number typed Tab goes on to the second: the angle of a length, the other side of a box.
+    let tab = |tool: &str, texts: &[&str]| {
+        let mut r = ready(Mode::Design, tool, 0);
+        texts.iter().for_each(|text| typed(&mut r, text));
+        r.pad.chrome().line.tab
+    };
+    assert_eq!((tab("line", &["500,200"]), tab("rectangle", &["500,200"])), (Some('<'), Some(',')));
+    assert_eq!((tab("line", &[]), tab("circle", &["500,200"]), tab("fillet", &[])), (None, None, None));
     assert_eq!(after("circle", 0, &["500,200"]), "Radius, or a place");
     assert_eq!(after("circle", 1, &["500,200"]), "Diameter, @500,200 or 3000<45");
     assert_eq!(after("rectangle", 0, &["500,200"]), "The other corner, such as @4000,3000");
     assert_eq!(after("fillet", 0, &[]), "Radius, or a place");
     assert_eq!(after("fillet", 0, &["radius"]), "", "it is asked for by name");
     assert_eq!(after("rotate", 0, &["0,0"]), "Angle, or a place");
+}
+
+/// V322: a length is typed as it is said or worked out, `3m`, `27.5cm` or `6000/7`, wherever one is asked for.
+#[test]
+fn a_length_takes_its_unit_and_a_sum() {
+    let line = |texts: &[&str]| {
+        let mut r = ready(Mode::Design, "line", 0);
+        texts.iter().for_each(|text| assert_eq!(said(&mut r, text), "", "{text}"));
+        typed(&mut r, "");
+        drawn(&r)
+    };
+    let plain = |to: &str| line(&["0,0", to]);
+    for (text, to) in [
+        ("3m<0", "3000<0"),
+        ("1.005 m<0", "1005<0"),
+        ("27.5cm<90", "275<90"),
+        ("@3M,20cm", "3000,200"),
+        ("6000/8,(1200-90)/2", "750,555"),
+        ("2*450+90<0", "990<0"),
+        ("1m-10cm/2,-(3+4)*100", "950,-700"),
+        ("1000<360/8", "1000<45"),
+    ] {
+        assert_eq!(plain(text), plain(to), "{text}");
+    }
+    // A number of a tool, by its name and alone; and one that is no length has no unit.
+    let mut r = ready(Mode::Design, "fillet", 0);
+    assert_eq!((said(&mut r, "r25cm"), said(&mut r, "1m/8")), ("Radius 250".into(), "Radius 125".into()));
+    typed(&mut r, "radius");
+    assert_eq!(said(&mut r, "(20+4)/2"), "Radius 12");
+    let mut r = ready(Mode::Design, "polygon", 0);
+    assert_eq!(
+        (said(&mut r, "sides 3m"), said(&mut r, "sides 2*4")),
+        ("Sides: a whole number from 3 up.".into(), "Sides 8".into())
+    );
+    let mut r = ready(Mode::Design, "rotate", 0);
+    typed(&mut r, "0,0");
+    let before = drawn(&r);
+    assert_eq!(said(&mut r, "3m"), "Angle: a number without a unit.");
+    assert_eq!(drawn(&r), before);
+    let mut r = ready(Mode::Design, "line", 0);
+    typed(&mut r, "0,0");
+    for text in ["3km", "1000/0", "(3+4", "3+", "3mm4", "<45", "()", "2**3", "3000<1m", &"(".repeat(3000)] {
+        assert_eq!(said(&mut r, text), not_a_place(text), "{text}");
+    }
+}
+
+/// V322: what is pasted, or typed with spaces in it, is one word after the other, as if each had its own Enter.
+#[test]
+fn words_with_spaces_between_them_are_typed_one_after_the_other() {
+    let one_by_one = |texts: &[&str]| {
+        let mut r = ready(Mode::Design, "select", 0);
+        texts.iter().for_each(|text| typed(&mut r, text));
+        r
+    };
+    let same = |text: &str, texts: &[&str]| {
+        let (a, b) = (one_by_one(&[text, ""]), one_by_one(&[texts, &[""]].concat()));
+        assert_eq!(drawn(&a), drawn(&b), "{text}");
+        assert_eq!(a.pad.chrome().line.wrong, "", "{text}");
+    };
+    same("polyline 0,0 3m,0 @0,200/2 c", &["polyline", "0,0", "3000,0", "@0,100", "c"]);
+    same("circle 100, 200 30", &["circle", "100,200", "30"]);
+    same("fillet r 25 0", &["fillet", "radius", "25", "0"]);
+    same("Construction line 0,0 45", &["construction_line", "0,0", "45"]);
+    // It stops where it is not understood, and the rest stays to be put right.
+    let mut r = one_by_one(&["line 0,0 500,0 qqqq 500,500"]);
+    let line = r.pad.chrome().line;
+    assert_eq!((line.command, line.wrong.as_str()), (Some("Line"), "qqqq 500,500"));
+    assert_eq!(answer(&r), "No command “qqqq”.");
+    typed(&mut r, "500,500");
+    typed(&mut r, "");
+    assert_eq!(drawn(&r), drawn(&one_by_one(&["line", "0,0", "500,0", "500,500", ""])));
+    // What begins with no word of the line's does nothing at all.
+    let r = one_by_one(&["qqqq line 0,0"]);
+    assert_eq!((r.pad.chrome().line.command, drawn(&r)), (None, drawn(&one_by_one(&[]))));
+    assert!(answer(&r).starts_with("No command “qqqq line 0,0”."), "{}", answer(&r));
+    let r = one_by_one(&["line up the walls"]);
+    assert_eq!(r.pad.chrome().line.command, None, "a sentence is no series: it has no number in it");
 }

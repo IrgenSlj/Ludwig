@@ -15,7 +15,8 @@ commands in one mode.
   typed, in no file.
 - **Esc** clears a word being typed; with none it is Esc on the sheet.
 - **While a word is typed** up to six commands it may become are offered, each a key: names that begin so, then what everyday words mean, as
-  `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones.
+  `window` means Subtract. The words are data of each row (`words`), and an agent's search reads the same ones. Tab and the down arrow go to
+  the next one offered, Shift Tab and the up arrow to the one before, and Enter takes the one marked (V322).
 - **A wrong word** changes nothing and is answered with up to three names near it; a command of another mode, with that mode.
 - **With a tool in hand** the window says what the tool wants next and what can be set of it, the letters that are enough underlined: `d`
   for Diameter, `r20` for a radius of 20, `1:50` for a scale. A press on it does the same, and Tab goes through the ways. A number's name
@@ -28,14 +29,22 @@ commands in one mode.
   | `@500,200` | that far from the last place; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |
   | `3000` | that far towards the pointer, or back where it is negative |
+  | `3m`, `27.5cm`, `6000/7`, `2*(1m-90)` | a length with its unit, or a sum, wherever a length is typed |
 
   A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
   what the tool measures itself at that step (a circle's radius, the angle to rotate by, a factor to scale by), then a setting that the
   pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
+  An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle, after the first side of a
+  box the comma for the other.
+- **Several at once** (V322): `line 0,0 3000,0 3m,2m`, pasted or brought back, is typed one word after the other, up to the first that is not
+  understood, which stays in the line with those after it. Of several lines pasted an empty one is Enter alone, and two columns of a table are
+  places. Words without any number are one name, never several commands.
 - **A tool starts as it was last set** (owner), but for what belongs to one drawing: the figure or block to place, the line in progress, and
   a number that the pointer gives while nothing is typed.
 - **While it is open** the keys that type a character rest, as letters go to the line from wherever the caret is. Keys with Ctrl or Cmd,
   Tab and Delete work on.
+- **Its window keeps still** (V322): a letter opens it at once and it only grows while a word is typed. After Enter it stays open for what the
+  command says, until the sheet is pressed.
 - **Where:** in every mode, by its key at the bottom right. Closed at first, then as it was left; Sketch, which is drawn in by hand, keeps this for itself.
 
 What only the page can do, saving and 3D's own zoom, the pad asks it for (`LineView::ask`).

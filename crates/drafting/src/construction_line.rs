@@ -123,7 +123,7 @@ impl Steps for Liner {
             true => "Pick where it starts, then its direction · Tab for both ways",
             false => "Pick a point, then the direction · Tab for one way",
         };
-        let step = if self.begun() { Step::Own("Angle") } else { Step::default() };
+        let step = if self.begun() { Step::Bare("Angle") } else { Step::default() };
         Talk::new(wants).step(step).is(&["one_way"], "One way", self.one_way)
     }
 }

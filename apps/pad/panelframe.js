@@ -22,10 +22,10 @@ export class PanelFrame {
   /**
    * `el` becomes a window of `side`; `key` opens it, where it has one, and `toggle()` is what a press on it does; without one it stands at the key `by`. `way` is where it stands:
    * `right`, where `at()` says how many keys stand under its own, or `left`. While `busy()` Esc is not its.
-   * `own` is its least width, px, where slim is too narrow.
+   * `own` is its least width, px, where slim is too narrow. A `steady` one does not shrink while one types in it.
    */
-  constructor(side, el, { id, name, sign, key, toggle, way = 'right', at, busy, own = 0 }) {
-    Object.assign(this, { side, el, id, key, way, at, busy, own, on: false, over: false, stands: false, held: false, aside: false, used: 0, tall: 0 });
+  constructor(side, el, { id, name, sign, key, toggle, way = 'right', at, busy, own = 0, steady = false }) {
+    Object.assign(this, { side, el, id, key, way, at, busy, own, steady, on: false, over: false, stands: false, held: false, aside: false, used: 0, tall: 0 });
     Object.assign(this, { kept: false, wide: null, high: null, moved: null, by: null }, side.kept[id]);
     el.classList.add('panel', 'framed');
     this.title = h('b');
@@ -89,10 +89,11 @@ export class PanelFrame {
     this.side.show(this, on, fresh, along);
   }
 
-  /** Open for as long as something in it asks for it, such as what is being typed. */
-  hold(on) {
+  /** Open for as long as something in it asks for it, such as what is being typed; `stays`: and then till the sheet is pressed. */
+  hold(on, stays = false) {
     if (this.held === on) return;
     this.held = on;
+    this.stands ||= stays;
     this.side.changed(this);
   }
 
