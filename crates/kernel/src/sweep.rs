@@ -20,7 +20,7 @@ pub enum Source {
     Side { ring: usize, span: usize },
     /// The same span on the far half of a whole turn.
     Back { ring: usize, span: usize },
-    /// The same span along one piece of the path it was carried along.
+    /// The same span along one piece of the path it was carried along; [`climb()`](crate::climb()) says which has two.
     Along { ring: usize, span: usize, piece: usize },
 }
 

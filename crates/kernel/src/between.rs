@@ -5,24 +5,30 @@
 //! the two does not, whatever they have in common lies on an edge of that one, and the edges are asked for themselves.
 
 use crate::body::Course;
-use crate::draft::{Meridian, Turned};
+use crate::draft::{Meridian, Rising, Surface, Turned};
 use crate::parts::Parts;
 use crate::surface::{Chart, SLANT, corners};
-use crate::turned::{half, lifted, spoke};
+use crate::turned::{half, spoke};
 use ludwig_math::num::{atan2, cos, sin};
 use ludwig_math::vec::{Dir3, Point2, Vec2, Vec3};
 use std::f64::consts::PI;
 
+/// What a round face lies on, whether it rises or not.
+fn round(surface: &Surface) -> Option<Rising> {
+    surface.patch().or(surface.round().map(Rising::from))
+}
+
 /// The ways a plane beside a face may look: along its axis, and along, across and out of it at its corners and its middle.
 fn ways(parts: &Parts, f: usize) -> Vec<Vec3> {
     let surface = &parts.body.faces[f].surface;
-    let Some(t) = surface.round() else { return surface.plane().map(|p| p.normal().vec()).into_iter().collect() };
+    let Some(r) = round(surface) else { return surface.plane().map(|p| p.normal().vec()).into_iter().collect() };
+    let t = r.of;
     let (low, high) = corners(&parts.flat[f][0]);
     let chart = Chart::new(surface, &parts.flat[f][0]);
     let mut all = vec![t.axis.z().vec()];
     for q in [low.midpoint(high), low, high, Point2::new(low.x, high.y), Point2::new(high.x, low.y)] {
         let p = chart.solid(q);
-        let (out, z) = (t.front(p), t.axis.z().vec());
+        let (out, z) = (r.front(p), t.axis.z().vec());
         let round = z.cross(spoke(&t.axis, half(&t.axis, p).1));
         for n in [round, out, out.cross(round)] {
             // The same way twice, or its opposite, would tell nothing new.
@@ -37,15 +43,19 @@ fn ways(parts: &Parts, f: usize) -> Vec<Vec3> {
 /// Whether a face that reaches as far as `level` along `n` touches the plane there inside its outline.
 fn bulges(parts: &Parts, f: usize, n: Vec3, level: f64, limit: f64) -> bool {
     let surface = &parts.body.faces[f].surface;
-    let Some(t) = surface.round() else {
-        // One that rises may anywhere.
+    let Some(r) = round(surface) else {
         return surface.plane().is_none_or(|p| n.cross(p.normal().vec()).length() <= SLANT);
     };
+    let t = r.of;
+    // One that rises looks level only where its meridian does, as one that does not; any other way it may look anywhere.
+    if r.climb != 0.0 && n.dot(t.axis.z().vec()).abs() > SLANT {
+        return true;
+    }
     let (low, high) = corners(&parts.flat[f][0]);
     let (chart, middle) = (Chart::new(surface, &parts.flat[f][0]), low.midpoint(high));
     let upright = n.cross(t.axis.z().vec()).length() <= SLANT;
     spots(&t, n).into_iter().any(|(angle, q)| {
-        let mut at = chart.flat(lifted(&t.axis, q, angle));
+        let mut at = chart.flat(r.wound(q, angle));
         // Looking along the axis it does so all the way round, and a straight meridian does all along.
         if upright {
             at.x = middle.x;
@@ -56,7 +66,7 @@ fn bulges(parts: &Parts, f: usize, n: Vec3, level: f64, limit: f64) -> bool {
         let p = chart.solid(at);
         let inside = at.x > low.x && at.x < high.x && at.y > low.y && at.y < high.y;
         let edge = [at.x - low.x, high.x - at.x, at.y - low.y, high.y - at.y].into_iter().fold(f64::INFINITY, f64::min);
-        inside && edge > limit && t.front(p).cross(n).length() <= 1e-6 && p.to_vec().dot(n) >= level - limit
+        inside && edge > limit && r.front(p).cross(n).length() <= 1e-6 && p.to_vec().dot(n) >= level - limit
     })
 }
 

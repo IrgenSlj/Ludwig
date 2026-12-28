@@ -116,7 +116,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.1 | The branch `climb` comes in: a sweep that climbs, from outline to outline and to a point, a panel from corners (OC15g a, OC15h a, OC15i) | Its own check is green |
 | 6.2 | A loft between unlike outlines; a roof with a slope for each side; a ramp between two paths (OC15g c, OC15h b, c) | A roof over an L and over a court, one face a side, without a gap; a twisted face is refused by name |
 | 6.3 | A solid along a path in space: round or square, along lines, arcs and a helix (V320) | A spring and a bent handrail hold their volume; what crosses itself is refused by name |
 | 6.4 | A flat face cuts a cone, a ball or a ring anywhere; then any one edge rounded or cut (B4, OC15j) | A dome over a square room; a tapered column in a wall |
