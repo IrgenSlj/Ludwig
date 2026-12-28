@@ -90,7 +90,7 @@ impl ScriptedModel {
 fn chunks(text: &str, size: usize) -> impl Iterator<Item = &str> {
     let mut start = 0;
     text.char_indices().skip(size).step_by(size).map(|(i, _)| i).chain([text.len()]).map(move |end| {
-        let part = &text[start..end];
+        let part = text.get(start..end).expect("chunk ends come from character boundaries");
         start = end;
         part
     })

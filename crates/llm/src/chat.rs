@@ -21,7 +21,7 @@ fn error_message(error: &Value) -> Option<String> {
 }
 
 fn clip(text: &str) -> String {
-    text[..text.floor_char_boundary(MAX_ERROR)].to_owned()
+    text.get(..text.floor_char_boundary(MAX_ERROR)).unwrap_or(text).to_owned()
 }
 
 /// Encodes the JSON body for a streaming request.

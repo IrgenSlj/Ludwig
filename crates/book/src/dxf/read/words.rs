@@ -195,23 +195,25 @@ fn lines(text: &str, size: f64) -> (Vec<Line>, bool) {
         let code = if c == '\\' { rest.as_bytes().get(1).copied().unwrap_or_default() } else { 0 };
         // A code with a value runs to its semicolon; without one it says nothing.
         let valued = b"HpSfFCcWQTA".contains(&code);
-        let (value, after) = if valued { rest[2..].split_once(';').unwrap_or(("", &rest[2..])) } else { ("", "") };
+        // Only a recognised pair of ASCII bytes consumes both bytes. A literal may be multibyte.
+        let tail = rest.get(2..).unwrap_or_default();
+        let (value, after) = if valued { tail.split_once(';').unwrap_or(("", tail)) } else { ("", "") };
         let mut said = String::new();
         let mut ends = false;
         rest = match code {
             b'P' | b'N' | b'X' => {
                 ends = true;
-                &rest[2..]
+                tail
             }
             b'~' => {
                 said.push(' ');
-                &rest[2..]
+                tail
             }
             b'\\' | b'{' | b'}' => {
                 said.push(char::from(code));
-                &rest[2..]
+                tail
             }
-            b'L' | b'l' | b'O' | b'o' | b'K' | b'k' => &rest[2..],
+            b'L' | b'l' | b'O' | b'o' | b'K' | b'k' => tail,
             b'H' => {
                 let (times, by) = value.strip_suffix('x').map_or((1.0, value), |by| (height, by));
                 height = number(by).map(|h| h * times).filter(|h| *h > 0.0).unwrap_or(height);
@@ -233,15 +235,15 @@ fn lines(text: &str, size: f64) -> (Vec<Line>, bool) {
             _ if valued => after,
             _ if c == '{' => {
                 outer.push(height);
-                &rest[1..]
+                rest.get(1..).unwrap_or_default()
             }
             _ if c == '}' => {
                 height = outer.pop().unwrap_or(height);
-                &rest[1..]
+                rest.get(1..).unwrap_or_default()
             }
             _ if rest.starts_with("^J") => {
                 ends = true;
-                &rest[2..]
+                tail
             }
             _ => {
                 let (kept, taken) = sign(rest, c);

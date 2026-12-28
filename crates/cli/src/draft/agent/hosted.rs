@@ -139,7 +139,9 @@ impl Key {
     /// The text without the key, whole or cut off at the text's end.
     fn hidden(&self, text: &str) -> String {
         let mut text = text.replace(&self.0, "[key]");
-        if let Some(cut) = (4..self.0.len()).rev().find(|&n| text.ends_with(&self.0[..n])) {
+        if let Some(cut) =
+            (4..self.0.len()).rev().find(|&n| self.0.get(..n).is_some_and(|prefix| text.ends_with(prefix)))
+        {
             text.truncate(text.len() - cut);
             text.push_str("[key]");
         }

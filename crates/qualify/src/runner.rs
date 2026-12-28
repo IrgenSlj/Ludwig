@@ -320,9 +320,8 @@ fn enclosing(points: &[DVec3]) -> Bounds {
 /// The `FILE_SCHEMA` header entry, which may span lines.
 fn file_schema(step: &str) -> String {
     let Some(at) = step.find("FILE_SCHEMA") else { return String::new() };
-    let rest = &step[at..];
-    let end = rest.find(';').map_or(rest.len(), |i| i + 1);
-    rest[..end].split_whitespace().collect::<Vec<_>>().join(" ")
+    let rest = step.get(at..).unwrap_or_default();
+    rest.split_inclusive(';').next().unwrap_or_default().split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Whether a unit name a STEP reader reports denotes `unit`.

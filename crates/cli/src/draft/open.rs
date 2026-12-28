@@ -218,7 +218,7 @@ fn page(folder: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
         if !files.contains_key(needed) {
             return Err(format!(
                 "{folder:?} has no {}: build the page with tools/pad.sh, or name it with --page",
-                &needed[1..]
+                needed.strip_prefix('/').unwrap_or(needed)
             ));
         }
     }
@@ -294,7 +294,7 @@ impl Host<'_> {
             (_, "/mcp") => Reply { headers: vec![("Allow", "POST".into())], ..Reply::error(405, "post_only", "") },
             ("GET", path) => match self.files.get_key_value(if path == "/" { "/index.html" } else { path }) {
                 Some((name, bytes)) => {
-                    let media = media(&name[1..]).expect("only files with one are read");
+                    let media = name.strip_prefix('/').and_then(media).expect("only files with one are read");
                     Reply { status: 200, headers: vec![("Content-Type", media.into())], body: bytes.clone() }
                 }
                 None => Reply::error(404, "not_found", path),
