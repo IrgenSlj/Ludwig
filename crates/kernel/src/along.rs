@@ -203,6 +203,67 @@ pub fn climb(
     Ok(Sweep { body, sources: c.sources })
 }
 
+/// Directions at the ends and the rise per millimetre of line or radian of arc.
+fn travel(piece: usize, span: &Span, ends: [Point2; 2], rise: f64, tol: Tol) -> Result<([Dir2; 2], f64), Uncarried> {
+    let long = ends[0].distance(ends[1]) > tol.mm();
+    let both = ends.map(|p| way(span, ends, p));
+    let [Some(a), Some(b)] = both else { return Err(Uncarried::Short { piece }) };
+    if !long {
+        return Err(Uncarried::Short { piece });
+    }
+    let run = match *span {
+        Span::Arc { center, ccw } => arc_sweep(ends[0], ends[1], center, ccw).abs(),
+        _ => ends[0].distance(ends[1]),
+    };
+    Ok(([a, b], rise / run))
+}
+
+/// Both sides of the region must clear the centre of a bend and the mitres at the ends of a line.
+fn fits(
+    piece: usize,
+    span: Span,
+    [a, b]: [Joint; 2],
+    start: Dir2,
+    (low, high): (f64, f64),
+    tol: Tol,
+) -> Result<(), Uncarried> {
+    for x in [low, high] {
+        match span {
+            Span::Arc { center, ccw } => {
+                let radius = center.distance(a.at);
+                if radius + if ccw { x } else { -x } <= tol.mm() {
+                    return Err(Uncarried::Wide { piece, radius });
+                }
+            }
+            _ if (b.at + b.across * x - (a.at + a.across * x)).dot(start.vec()) <= tol.mm() => {
+                return Err(Uncarried::Cut { piece });
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Intermediate joints of a rising arc and the run of the whole piece.
+fn stops(span: Span, a: Joint, b: Joint) -> (Vec<Joint>, f64) {
+    // What rises goes half round at the most, so that no face meets itself.
+    match span {
+        Span::Arc { center, ccw } => {
+            let sweep = arc_sweep(a.at, b.at, center, ccw);
+            let parts = if a.up == b.up { 1.0 } else { (sweep.abs() / PI - 1e-9).ceil().max(1.0) };
+            let stop = |k: usize| {
+                let share = k as f64 / parts;
+                let (out, angle) = (a.at - center, sweep * share);
+                let at = center + out * cos(angle) + out.perp() * sin(angle);
+                let on = way(&span, [a.at, b.at], at).expect("an arc has a radius");
+                Joint { at, up: a.up + (b.up - a.up) * share, across: right(on), on, smooth: true }
+            };
+            ((1..parts as usize).map(stop).collect(), sweep.abs())
+        }
+        _ => (vec![], a.at.distance(b.at)),
+    }
+}
+
 /// The path's joints and pieces for a region that reaches from `low` to `high` across it. Lines that go on straight are one piece.
 fn joints(
     path: &[(Point2, Span)],
@@ -221,18 +282,10 @@ fn joints(
     let (mut ways, mut climbs) = (vec![], vec![]);
     for (piece, (from, span)) in path.iter().enumerate() {
         let ends = [*from, point(piece + 1)];
-        let long = ends[0].distance(ends[1]) > tol.mm();
-        let both = ends.map(|p| way(span, ends, p));
-        let [Some(a), Some(b)] = both else { return Err(Uncarried::Short { piece }) };
-        if !long {
-            return Err(Uncarried::Short { piece });
-        }
-        ways.push([a, b]);
-        let run = match *span {
-            Span::Arc { center, ccw } => arc_sweep(ends[0], ends[1], center, ccw).abs(),
-            _ => ends[0].distance(ends[1]),
-        };
-        climbs.push((height(piece + 1) - height(piece)) / run);
+        let rise = height(piece + 1) - height(piece);
+        let (both, climb) = travel(piece, span, ends, rise, tol)?;
+        ways.push(both);
+        climbs.push(climb);
     }
     let far = low.abs().max(high.abs()).max(1.0);
     // The joint at the path's point `i`, between the pieces before and after it.
@@ -289,36 +342,8 @@ fn joints(
         let last = (kept[to] + n - 1) % n;
         let [a, b] = [i, kept[to]].map(|k| all[k]);
         let span = path[i].1;
-        for x in [low, high] {
-            match span {
-                Span::Arc { center, ccw } => {
-                    let radius = center.distance(a.at);
-                    if radius + if ccw { x } else { -x } <= tol.mm() {
-                        return Err(Uncarried::Wide { piece: i, radius });
-                    }
-                }
-                _ if (b.at + b.across * x - (a.at + a.across * x)).dot(ways[i][0].vec()) <= tol.mm() => {
-                    return Err(Uncarried::Cut { piece: i });
-                }
-                _ => {}
-            }
-        }
-        // What rises goes half round at the most, so that no face meets itself.
-        let (stops, run) = match span {
-            Span::Arc { center, ccw } => {
-                let sweep = arc_sweep(a.at, b.at, center, ccw);
-                let parts = if a.up == b.up { 1.0 } else { (sweep.abs() / PI - 1e-9).ceil().max(1.0) };
-                let stop = |k: usize| {
-                    let share = k as f64 / parts;
-                    let (out, angle) = (a.at - center, sweep * share);
-                    let at = center + out * cos(angle) + out.perp() * sin(angle);
-                    let on = way(&span, [a.at, b.at], at).expect("an arc has a radius");
-                    Joint { at, up: a.up + (b.up - a.up) * share, across: right(on), on, smooth: true }
-                };
-                ((1..parts as usize).map(stop).collect(), sweep.abs())
-            }
-            _ => (vec![], a.at.distance(b.at)),
-        };
+        fits(i, span, [a, b], ways[i][0], (low, high), tol)?;
+        let (stops, run) = stops(span, a, b);
         let climb = (b.up - a.up) / run;
         let mut on = ways[i][0];
         joints.push(a);
