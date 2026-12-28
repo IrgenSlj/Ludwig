@@ -293,13 +293,14 @@ export class Solids {
     this.rows = parts;
     const names = views.join('\n') !== this.names.join('\n');
     this.names = views;
+    const gone = new Set(this.meshes.keys());
     this.rows.forEach((row, i) => {
-      const old = this.meshes.get(row.id);
-      if (old && !row.anew) return;
+      const kept = gone.delete(row.id);
+      if (kept && !row.anew) return;
       this.brush.free(row.id);
       if (row.places?.length) this.brush.upload(row.id, this.bytes(this.x.solid_mesh(i)).slice().buffer);
     });
-    for (const id of [...this.meshes.keys()]) if (!this.rows.some((r) => r.id === id)) this.brush.free(id);
+    for (const id of gone) this.brush.free(id);
     // Its triangles are the same while its solid is.
     if (!this.rows.some((r) => r.id === (this.picked ?? this.lit.at(-1))?.part && !r.anew)) this.unpick();
     const home = this.anew && this.eye && views.find((n) => n.toLowerCase() === 'home');
