@@ -3,7 +3,7 @@
 
 import { check } from './common.mjs';
 import { book } from './pad.mjs';
-import { on, ready, served, wait } from './page.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
 
 /** What one site may keep in `localStorage`, in characters (measured 2026-12-22). */
 const FORMER_LIMIT = 5_242_308;
@@ -45,7 +45,7 @@ const note = () => document.getElementById('toast').textContent;
 
 export let storeReport;
 try {
-  const [one, two] = [await browser.tab(), await browser.tab()];
+  const one = await browser.tab();
   await one.open(url);
   await ready(one);
 
@@ -71,6 +71,7 @@ try {
   check(await on(one, () => localStorage.getItem('ludwig.sketch/1:drafting') === null), 'store: the earlier copy goes once it has');
 
   // Two tabs on one book: the first to save has it, the other says so and leaves it alone.
+  const two = await browser.tab();
   await two.open(url);
   await ready(two);
   const add = (name) => window.pad.send({ do: 'new_sheet', kind: 'paper', name });
@@ -78,8 +79,7 @@ try {
   keys = await saved(one, 2);
   check(keys.length === 1 && keys[0][1] === 2, `store: the version before goes (${JSON.stringify(keys)})`);
   await on(two, add, 'from two');
-  await wait(1500);
-  check(/changed/.test(await on(two, note)), 'store: the second tab says its copy is not saved');
+  await until(two, note, (text) => /copy changed.*autosave is paused/i.test(text), 'store: the second tab says its copy is not saved');
   keys = await on(two, versions);
   check(keys.length === 1 && keys[0][1] === 2, `store: the second tab writes nothing (${JSON.stringify(keys)})`);
 
