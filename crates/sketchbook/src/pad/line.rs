@@ -8,7 +8,7 @@ use crate::tool::talk::plain;
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
-use ludwig_ops::modes::Mode;
+use ludwig_ops::modes::{Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, REST};
 
@@ -181,6 +181,11 @@ pub(super) struct Named {
     row: &'static CommandSpec,
 }
 
+/// Whether drawing hands know the command of this id by the word.
+fn known(word: &str, id: &str) -> bool {
+    table::KNOWN_AS.iter().any(|(known, of)| *known == word && *of == id)
+}
+
 impl Named {
     fn is(&self, word: &str) -> bool {
         [self.row.alias, self.id, self.name].iter().any(|n| !n.is_empty() && plain(n) == word)
@@ -188,7 +193,23 @@ impl Named {
 
     /// Whether drawing hands know it by this word.
     fn known_as(&self, word: &str) -> bool {
-        table::KNOWN_AS.iter().any(|(known, id)| *known == word && *id == self.id)
+        known(word, self.id)
+    }
+
+    /// Whether it deletes and the word is one for Delete, which means the solids where no drawing is worked on (V321).
+    fn deletes_for(&self, word: &str) -> bool {
+        self.takes_away()
+            && ([s::DELETE.id, s::DELETE.alias].map(plain).contains(&word.to_owned()) || known(word, s::DELETE.id))
+    }
+
+    /// Whether the word is one for it, typed whole.
+    fn means(&self, word: &str) -> bool {
+        self.is(word) || self.known_as(word) || self.deletes_for(word)
+    }
+
+    /// Whether it deletes what is chosen: never what a few letters may become, only a name typed whole.
+    fn takes_away(&self) -> bool {
+        [ON_DRAWN.delete, ON_SOLIDS.delete].contains(&self.row)
     }
 
     /// Its name, and its short name after it.
@@ -290,16 +311,17 @@ impl Pad {
     }
 
     /// The command that Enter takes for these letters, and that the line shows in black: the one of that name, one that drawing
-    /// hands know by that word, or of those that begin so the one with the fewest letters left: Move before Move edge. No number or
-    /// place begins a name, nor does a word of the tool in hand.
+    /// hands know by that word, or of those that begin so the one with the fewest letters left: Move before Move edge, and none that
+    /// deletes. No number or place begins a name, nor does a word of the tool in hand.
     fn taken(&self, text: &str, here: &[Named]) -> Option<Named> {
         let word = plain(text);
-        let whole = here.iter().find(|n| n.is(&word)).or_else(|| here.iter().find(|n| n.known_as(&word)));
+        let first = |of: fn(&Named, &str) -> bool| here.iter().find(|n| of(n, &word));
+        let whole = first(Named::is).or_else(|| first(Named::known_as)).or_else(|| first(Named::deletes_for));
         if whole.is_some() || word.is_empty() || Self::is_place(text) || self.talk().begins(&word) {
             return whole.copied();
         }
         let mut nearest: Option<(usize, &Named)> = None;
-        for n in here {
+        for n in here.iter().filter(|n| !n.takes_away()) {
             if let Some(left) = n.left(&word)
                 && nearest.is_none_or(|(least, _)| left < least)
             {
@@ -445,7 +467,7 @@ impl Pad {
             return None;
         }
         let word = plain(text);
-        let whole = |n: &Named| n.is(&word) || n.known_as(&word);
+        let whole = |n: &Named| n.means(&word);
         let there = self.taken(text, &self.typeable(Mode::Design))?;
         let here = self.taken(text, &self.typeable(self.mode));
         here.is_none_or(|here| whole(&there) && !whole(&here)).then_some(there)

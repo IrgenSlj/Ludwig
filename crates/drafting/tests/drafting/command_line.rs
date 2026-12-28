@@ -249,6 +249,50 @@ fn the_word_that_a_hand_knows_a_command_by_runs_it() {
     assert_eq!(answer(&r).split(':').next(), Some("Hide layer (LH)"), "{}", answer(&r));
 }
 
+/// D is Dimension and E deletes in every mode (V321): in 3D, D ran Delete solid, and E left the solids for the drawing.
+#[test]
+fn d_is_dimension_and_e_deletes_in_every_mode() {
+    for mode in ["design", "3d", "sketch"] {
+        for (word, name) in [
+            ("d", "Dimension"),
+            ("dim", "Dimension"),
+            ("e", "Delete"),
+            ("er", "Delete"),
+            ("erase", "Delete"),
+            ("del", "Delete"),
+        ] {
+            let mut r = ludwig(mode);
+            offered(&mut r, word);
+            let taken = r.pad.chrome().line.offers[0];
+            let solid = mode == "3d" && name == "Delete";
+            assert_eq!(
+                (taken.name, taken.taken),
+                (if solid { "Delete solid" } else { name }, true),
+                "{word} in {mode}"
+            );
+            typed(&mut r, word);
+            let stays = if mode == "3d" && !solid { "design" } else { mode };
+            assert_eq!(r.pad.chrome().prefs.mode.as_deref(), Some(stays), "{word} in {mode}: {}", answer(&r));
+        }
+    }
+}
+
+/// What takes something away is never what a letter or two may become: its name or its short name is typed whole.
+#[test]
+fn a_few_letters_never_delete() {
+    for mode in ["design", "3d", "sketch"] {
+        for word in ["de", "dele", "ds"] {
+            let mut r = ludwig(mode);
+            offered(&mut r, word);
+            let (offers, whole) = (r.pad.chrome().line.offers, word == "ds");
+            assert!(
+                offers.iter().all(|o| !o.taken || whole || !o.name.starts_with("Delete")),
+                "{word} in {mode}: {offers:?}"
+            );
+        }
+    }
+}
+
 /// Each such word is no name of ours, and what it means can be typed in some mode.
 #[test]
 fn a_word_known_from_elsewhere_hides_no_command() {

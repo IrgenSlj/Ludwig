@@ -55,7 +55,7 @@ pub static HATCH: C = C::new("hatch", "Hatch", F::Sketch, T::Draw, L::Tool)
 pub static DIMENSION: C = C::new("dimension", "Dimension", F::Document, T::Draw, L::Tool)
     .alias("DIM")
     .needs(Needs::WRITE)
-    .keys(&[Key::canvas("d").only(&[Mode::Design])])
+    .keys(&[Key::canvas("d")])
     .words("measure length size distance angle width");
 pub static MATCH: C = C::new("match", "Match properties", F::Change, T::Change, L::Tool)
     .alias("MA")

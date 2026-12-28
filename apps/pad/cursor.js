@@ -42,7 +42,7 @@ const GRIPS = { '-1': HOLD, '-2': TURN, '-3': SIZE, '-4': HOLD };
 
 /** What the pointer looks like for a state of the pad: over nothing and over a thing, on the drawing and in 3D. */
 export function looks({ current, picks, aims, zooming }) {
-  const of = zooming ? sign('rectangle') : current === 'select' ? '' : sign(current);
+  const of = zooming ? sign('zoom_window') : current === 'select' ? '' : sign(current);
   const places = current === 'pan' && !zooming ? HOLD : cross(of);
   const selects = (of) => [arrow(INK, of), arrow(BLUE, of)];
   // A click in 3D picks a solid whatever draws on the drawing: only a command that waits for its things shows its sign there.

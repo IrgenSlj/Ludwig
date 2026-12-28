@@ -35,17 +35,17 @@ import { JSON_PART, Mies } from './mies.js';
 import { Full } from './full.js';
 import { bindZoom } from './zoom.js';
 
-/** The zoom key's choices, each its icon, its name and its command: on a page to scale a step is the next standard scale, else
+/** The zoom key's choices, each its command, whose sign it shows, and its name: on a page to scale a step is the next standard scale, else
  * the next zoom. Z and a letter do the same (`pad/zooming.rs`). */
 const ZOOMS = [
-  ['zoom_in', 'Closer (=)', 'zoom_in'],
-  ['zoom_out', 'Farther (-)', 'zoom_out'],
-  ['fit', 'All (Z A)', 'zoom_all'],
-  ['select', 'Selection (Z S)', 'zoom_selection'],
-  ['rectangle', 'Window (Z W)', 'zoom_window'],
-  ['home', 'Home (Z H)', 'zoom_home'],
-  ['undo', 'Previous (Z P)', 'zoom_previous'],
-  ['calibrate', 'Screen size', null],
+  ['zoom_in', 'Closer (=)'],
+  ['zoom_out', 'Farther (-)'],
+  ['zoom_all', 'All (Z A)'],
+  ['zoom_selection', 'Selection (Z S)'],
+  ['zoom_window', 'Window (Z W)'],
+  ['zoom_home', 'Home (Z H)'],
+  ['zoom_previous', 'Previous (Z P)'],
+  ['calibrate', 'Screen size'],
 ];
 
 /** A number as it stands in a field; nothing where there is none. */
@@ -139,19 +139,17 @@ export class Chrome {
     this.undo = plain('undo', 'Undo (Ctrl Z)', () => this.send({ do: 'undo' }));
     this.redo = plain('redo', 'Redo (Ctrl Shift Z)', () => this.send({ do: 'redo' }));
     this.zoom = key(false, { 'aria-haspopup': 'true', title: 'Drag up or down to zoom, left or right to pan · double-tap to fit' });
-    const act = (id, cmd) => () => {
-      if (cmd && cmd !== 'zoom_window') return this.on.act(cmd);
-      if (id === 'home') return this.send({ do: 'home' });
-      this.column.close(); // for a window it is in the way
-      cmd ? this.on.act(cmd) : this.calibrate.toggle(this.zoom);
+    const act = (id) => () => {
+      if (['zoom_window', 'calibrate'].includes(id)) this.column.close(); // it is in the way
+      id === 'calibrate' ? this.calibrate.toggle(this.zoom) : this.on.act(id);
     };
     const zoomTo = (focus) =>
       this.column.shows(this.zoom)
         ? this.column.close()
         : this.column.show(
             this.zoom,
-            ZOOMS.map(([id, name, cmd]) =>
-              key(false, { 'aria-label': name, onclick: act(id, cmd) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
+            ZOOMS.map(([id, name]) =>
+              key(false, { 'aria-label': name, onclick: act(id) }, `${keyIcon(id)}<span class="name">${esc(name)}</span>`),
             ),
             { named: true, focus, label: 'Zoom' },
           );

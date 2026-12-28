@@ -42,7 +42,7 @@ fn a_new_hatch_is_outlined_in_its_medium_colour_and_a_stroke_never_is() {
 fn the_keys_are_in_the_chrome_and_x_d_and_slash_set_fill_and_stroke() {
     let mut r = Rig::new();
     let keys = r.pad.chrome().keys;
-    for (chord, id) in [("x", "swap_colours"), ("d", "default_colours"), ("/", "no_stroke"), ("[", "smaller")] {
+    for (chord, id) in [("x", "swap_colours"), ("shift+d", "default_colours"), ("/", "no_stroke"), ("[", "smaller")] {
         assert!(keys.iter().any(|k| k.chord == chord && k.id == id && k.canvas), "{chord} runs {id}");
     }
     assert_eq!(keys.iter().filter(|k| k.id == "opacity").count(), 10, "one per digit");

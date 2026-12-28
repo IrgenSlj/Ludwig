@@ -53,7 +53,8 @@ const fn value(id: &'static str, name: &'static str, keys: &'static [Key]) -> C 
 /// X: the fill and the stroke trade colours.
 pub static SWAP_COLOURS: C = value("swap_colours", "Swap fill and stroke", &[Key::canvas("x")]);
 /// D, where the hand draws: the medium's own colour for both.
-pub static DEFAULT_COLOURS: C = value("default_colours", "Default colours", &[Key::canvas("d").only(&[Mode::Sketch])]);
+pub static DEFAULT_COLOURS: C =
+    value("default_colours", "Default colours", &[Key::canvas_shift("d").only(&[Mode::Sketch])]);
 /// /: no stroke.
 pub static NO_STROKE: C = value("no_stroke", "No stroke", &[Key::canvas("/")]);
 /// [ and ]: the size a stop down or up.

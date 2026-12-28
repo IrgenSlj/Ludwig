@@ -2,10 +2,12 @@
 (pad.py draws them with the pen). Instruments lie tip down-left."""
 import math
 
-from ludwig import BLUE, CLAY, INK, OCHRE, OLIVE, ZOOM_CORNERS
+from ludwig import BLUE, CLAY, INK, OCHRE, OLIVE
 
 GRAPHITE, MUTED = "#4F5358", "#66696F"
 ACT = ' stroke="#A84A2C"'
+# A magnifier: a round lens as large as the key lets it be, and only the end of its stick.
+LENS = '<circle cx="11" cy="11" r="9.8"/><path d="M18.2 18.2l2.6 2.6"/>'
 
 
 def at(s, o):
@@ -198,12 +200,7 @@ DRAWN = {
     "properties": ('<path d="M3.2 3.9L11.9 3.1L21.3 12.6L12.9 21.2L3.6 12.1Z"/>' f'<circle cx="8" cy="8" r="1.75"{ACT} fill="currentColor"/>', INK),
     # Choose by: a stair, each step what is left of the one before.
     "choose": ('<path d="M2.9 4.1L20.9 3.9M4.6 5.2L4.7 11.1L20.8 10.9M9.5 12.2L9.6 18.1"/>' f'<path d="M9.6 18.1L20.9 17.9"{ACT}/>', INK),
-    # Calibrate: a card held to the screen, a ruler's ticks along its edge.
-    "calibrate": (
-        '<rect x="3" y="5" width="18" height="12"/><path d="M6 9.5h5"/>' f'<path d="M3 21h18M6 21v-2.5M9 21v-1.5M12 21v-2.5M15 21v-1.5M18 21v-2.5"{ACT}/>',
-        BLUE,
-    ),
-    # The rail's own keys: the book on file, zoom.
+    # The rail's own key: the book on file.
     "book": (
         '<path d="M5 19.5V5C5 3.8 5.8 3 7 3H19V17.5H7C5.8 17.5 5 18.3 5 19.5C5 20.7 5.8 21.5 7 21.5H19"/>'
         f'<path d="M9 7.5h6"{ACT}/>',
@@ -230,17 +227,20 @@ DRAWN = {
         '<path d="M16 4.2 20.2 7 16 9.8z" fill="currentColor"/><path d="M4.2 16.6 7 20.8 9.8 16.6z" fill="currentColor"/>',
         INK,
     ),
-    "fit": (
-        ZOOM_CORNERS + f'<path d="M12 5.8l5.5 3.2v6L12 18.2 6.5 15V9zM6.5 9l5.5 3.2L17.5 9M12 12.2v6"{ACT}/>',
-        BLUE,
-    ),
     "arc": (
         '<path d="M4.5 17C5.5 7 15 3.5 20 9"/>'
         f'<circle cx="4.5" cy="17" r="1.25"{ACT} fill="currentColor"/><circle cx="20" cy="9" r="1.25"{ACT} fill="currentColor"/>',
         BLUE,
     ),
-    "zoom_in": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6M10 7v6"{ACT}/>', BLUE),
-    "zoom_out": ('<circle cx="10" cy="10" r="6.5"/><path d="M15 15l6 6"/>' f'<path d="M7 10h6"{ACT}/>', BLUE),
+    # The zoom keys: one round lens on a short stick, and in it what each brings into view (V321).
+    "zoom_in": (LENS + f'<path d="M6 11h10M11 6v10"{ACT}/>', BLUE),
+    "zoom_out": (LENS + f'<path d="M6 11h10"{ACT}/>', BLUE),
+    "zoom_all": (LENS + f'<path d="M11 5l5.2 3v6L11 17 5.8 14V8zM5.8 8l5.2 3 5.2-3M11 11v6"{ACT}/>', BLUE),
+    "zoom_selection": (LENS + f'<path d="M7.6 5.4L16.6 11.4L12.4 12.4L10.4 16.4Z"{ACT} fill="currentColor"/>', BLUE),
+    "zoom_window": (LENS + f'<path d="M5.4 7.6H16.6V14.4H5.4Z"{ACT}/>', BLUE),
+    "zoom_home": (LENS + f'<path d="M6.8 15.8V9.8L11 5.8L15.2 9.8V15.8Z"{ACT}/>', BLUE),
+    "zoom_previous": (LENS + f'<path d="M16.2 15.4C16.8 11 13.4 9 9 9.2"{ACT}/>' f'<path d="M10 5.4L5 9.3L10.2 13Z"{ACT} fill="currentColor"/>', BLUE),
+    "calibrate": (LENS + f'<path d="M5.6 6.8H16.4V13H5.6ZM8.2 15.8H13.8"{ACT}/>', BLUE),
     # The layer rows' keys.
     "eye": ('<path d="M2.6 12.2C6 6.9 9 5.6 12.1 5.6C15.4 5.6 18.4 7.2 21.4 12.1C18.2 16.9 15.2 18.4 12 18.4C8.8 18.4 5.6 16.8 2.6 12.2Z"/><circle cx="12" cy="12.1" r="3.1" fill="currentColor"/>', INK),
     "eye_faded": ('<path d="M2.6 12.2C6 6.9 9 5.6 12.1 5.6C15.4 5.6 18.4 7.2 21.4 12.1C18.2 16.9 15.2 18.4 12 18.4C8.8 18.4 5.6 16.8 2.6 12.2Z" stroke-dasharray="2.6 3.4"/><circle cx="12" cy="12.1" r="3.1"/>', INK),
@@ -448,7 +448,6 @@ SHARED = {
     "eraser": "delete",
     "undo": "undo",
     "redo": "redo",
-    "home": "zoom fit",
     "open": "import",
     "save": "export",
 }
