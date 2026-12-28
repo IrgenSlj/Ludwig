@@ -19,6 +19,12 @@ Without `FOCUS` the script repeats the workspace. Each failed iteration prints t
 property failure, set `PROPTEST_RNG_SEED` to the printed seed on the original test command at that commit. Keep the minimized
 input as a regression case. The manual repeat workflow runs the same script and fails if any iteration fails.
 
+Choose `compare_kernel` in the same workflow for one comparison on a single runner. It ignores the repeat count.
+`tools/kernel-time.sh` builds two clean copies of the current commit with the kernel at levels 0 and 1.
+For each it times a cold workspace test build, the kernel integration suite with a fixed seed, then the
+workspace test build after a comment edit in the copy. Both keep debug and overflow checks. Neither uses
+incremental compilation or changes the working tree. Compare build and test times separately.
+
 The pad report's `timings` gives elapsed milliseconds per browser case, including browser startup.
 Cases overlap. Run one by filename for diagnosis. Keep the pen and house opening timings isolated.
 
