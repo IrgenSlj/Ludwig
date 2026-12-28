@@ -810,17 +810,25 @@ impl Pad {
         let made_from = |book: &Book| book.of_parts().to_json();
         let asks = |_: &&mut Follower| asked || !to.parts.is_empty() && made_from(to) != made_from(&self.book);
         let Some(engine) = self.follower.as_mut().filter(asks) else { return Ok(Default::default()) };
-        let Some(Built { left: now, solids, held, .. }) = engine.built(to, points) else {
+        let Some(Built { left, solids, held, apart, .. }) = engine.built(to, points) else {
             let note = Some("not tried as a solid yet: the engine is still loading".into());
             return Ok(Tried { note, ..Tried::default() });
         };
-        let tried = |note| Tried { note, solids: Some(solids), held };
-        let Some(first) = now.first() else { return Ok(tried(None)) };
-        let was = engine.built(&self.book, &[]).unwrap_or_default().left;
-        match now.iter().find(|l| !was.iter().any(|w| w.part == l.part)) {
-            Some(new) => Err(new.why.clone()),
-            None => Ok(tried(Some(format!("still without a solid, {}", first.why)))),
+        let mut tried = Tried { solids: Some(solids), held, ..Tried::default() };
+        if !left.is_empty() || !apart.is_empty() {
+            let was = engine.built(&self.book, &[]).unwrap_or_default();
+            if let Some(new) = left.iter().find(|l| !was.left.iter().any(|w| w.part == l.part)) {
+                return Err(new.why.clone());
+            }
+            tried.note = left.first().map(|l| format!("still without a solid, {}", l.why));
+            let mut seen: std::collections::HashSet<_> = was.apart.into_iter().collect();
+            for pair in apart {
+                if seen.insert(pair.clone()) {
+                    tried.missed.push(pair);
+                }
+            }
         }
+        Ok(tried)
     }
 
     fn cut_again(&mut self, stamp: Stamp) -> bool {

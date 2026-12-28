@@ -4,8 +4,10 @@
 use super::Proposal;
 use super::call::length;
 use ludwig_book::inspect::{Shape, Short};
-use ludwig_book::json::{Out, ToJson};
-use ludwig_book::model::{Body, Definition, ItemId, PartId, Place, SheetId};
+use ludwig_book::json::{self, Out, ToJson};
+use ludwig_book::model::{Body, Book, Definition, ItemId, PartId, Place, SheetId};
+use ludwig_book::section::Apart;
+use std::collections::HashMap;
 
 /// How many new solids are told one by one, as many as the places of one that are, and in short how many items.
 const TOLD: usize = 8;
@@ -37,6 +39,11 @@ impl ToJson for Proposal {
 
 /// The same in short: each item once, as it stands at the end and as a look at its sheet tells it, its length exact.
 pub struct InShort<'a>(pub &'a Proposal);
+
+impl InShort<'_> {
+    /// The agent checks this limit again after adding the sheet to the record.
+    pub const MAX_BYTES: usize = 16 * 1024;
+}
 
 impl ToJson for InShort<'_> {
     fn write(&self, out: &mut Out) {
@@ -94,6 +101,31 @@ impl ToJson for Figure<'_> {
 }
 
 impl Proposal {
+    /// Report a new miss once. Names can change or be shared, so always identify both parts by id.
+    pub(super) fn warn(&mut self, book: &Book, sheet: &SheetId, missed: Vec<Apart>) {
+        if missed.is_empty() {
+            return;
+        }
+        let names: HashMap<_, _> = book.parts.iter().map(|p| (&p.meta.id, &p.def.name)).collect();
+        let name = |id: &PartId| match names.get(&id.0) {
+            Some(label) if !label.is_empty() && label.len() <= 128 && **label != id.0 => format!("{label} ({})", id.0),
+            _ => id.0.clone(),
+        };
+        // Include the sheet, the notes field and the count of any further misses in the allowance.
+        let used = json::to_string(&InShort(self)).len() + json::to_string(&sheet.0).len();
+        let mut room = InShort::MAX_BYTES.saturating_sub(used + 128);
+        let mut pairs = missed.into_iter();
+        while let Some(pair) = pairs.next() {
+            let line = format!("{} no longer touches {}", name(&pair.tool), name(&pair.part));
+            let Some(left) = room.checked_sub(json::to_string(&line).len() + 1) else {
+                self.notes.push(format!("{} more contacts lost", pairs.len() + 1));
+                break;
+            };
+            room = left;
+            self.notes.push(line);
+        }
+    }
+
     fn record<M: ToJson, C: ToJson>(&self, out: &mut Out, made: &[M], changed: &[C], most: usize) {
         let of = |all: usize| all.min(most);
         let figures: Vec<Figure> = self.figures().map(|(id, name)| Figure(id, name, self.items_on(id))).collect();
@@ -126,4 +158,19 @@ impl Proposal {
             .field("checks", &self.verdicts)
             .field("ok", &self.ok());
     }
+}
+
+#[test]
+fn the_contact_list_fits_the_room_left_in_the_proposal() {
+    let mut p = Proposal::back("test".into(), 1);
+    let earlier = "x".repeat(15_000);
+    p.notes.push(earlier.clone());
+    let pairs =
+        (0..100).map(|i| Apart { part: PartId(format!("wall-{i}")), tool: PartId(format!("window-{i}")) }).collect();
+    p.warn(&Book::new("contact"), &SheetId("sheet".into()), pairs);
+    assert!(json::to_string(&InShort(&p)).len() < 16 * 1024);
+    assert_eq!(p.notes[0], earlier);
+    assert!(p.notes[1].contains("window-0") && p.notes[1].contains("wall-0"));
+    let more = p.notes.last().unwrap().split_whitespace().next().unwrap().parse::<usize>().unwrap();
+    assert_eq!(p.notes.len() - 2 + more, 100);
 }

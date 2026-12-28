@@ -8,7 +8,7 @@ use super::summary::{count, number};
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::PartId;
-use ludwig_book::section::{Bulk, Held};
+use ludwig_book::section::{Apart, Bulk, Held};
 use ludwig_math::tol::RESOLUTION;
 
 /// Of a volume: what the digits of a circle worked out by hand may be off by.
@@ -59,6 +59,8 @@ pub struct Verdict {
 pub(super) struct Tried {
     /// What it leaves open.
     pub note: Option<String>,
+    /// Contacts newly missed by cuts or joins, in book order.
+    pub missed: Vec<Apart>,
     /// Every solid there would be; `None` where it was not asked or cannot say.
     pub solids: Option<Vec<Bulk>>,
     /// For each point it was asked for, in that order.

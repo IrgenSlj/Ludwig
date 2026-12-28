@@ -159,7 +159,7 @@ struct Step {
     /// Made here, so also released here.
     own: bool,
     faces: Vec<Vec<Face>>,
-    apart: Vec<String>,
+    apart: Vec<(PartId, String)>,
 }
 
 impl Step {
@@ -203,7 +203,7 @@ impl Step {
             self.go_on(kernel, made, &names);
         }
         if !touched {
-            self.apart.push(with.name.clone());
+            self.apart.push((with.part.clone(), with.name.clone()));
         }
         Ok(())
     }

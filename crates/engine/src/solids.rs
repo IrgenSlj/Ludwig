@@ -17,6 +17,7 @@ use ludwig_book::model::{
     WHOLE_TURN,
 };
 use ludwig_book::refs::CurveRef;
+use ludwig_book::section::Apart;
 use ludwig_book::section::{Held, Line};
 use ludwig_geometry::kernel::{
     DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
@@ -78,10 +79,12 @@ pub struct Shape {
     pub diagnostics: Vec<String>,
     /// The parts it is made with that do not touch it, by name.
     pub apart: Vec<String>,
+    apart_ids: Vec<PartId>,
 }
 
 impl Shape {
-    pub(crate) fn new(solid: Solid, faces: Vec<Vec<Face>>, apart: Vec<String>) -> Self {
+    pub(crate) fn new(solid: Solid, faces: Vec<Vec<Face>>, apart: Vec<(PartId, String)>) -> Self {
+        let (apart_ids, apart) = apart.into_iter().unzip();
         let measures = Measures {
             volume_mm3: solid.mass.volume_mm3,
             area_mm2: solid.mass.surface_area_mm2,
@@ -97,6 +100,7 @@ impl Shape {
             faces,
             diagnostics: solid.diagnostics,
             apart,
+            apart_ids,
         };
         let edges = solid.edges.into_iter().enumerate();
         shape.edges = edges.filter(|(i, _)| shape.seen(*i)).map(|(_, e)| e).collect();
@@ -228,6 +232,20 @@ impl Solids {
     /// another is made with is seen in that one alone.
     pub fn parts(&self) -> &[(PartId, Result<Placed, Refusal>)] {
         &self.parts
+    }
+
+    /// Keep the order of the book, even for a tool which is itself made with other parts.
+    pub(crate) fn apart(&self, book: &Book) -> Vec<Apart> {
+        let mut missing = Vec::new();
+        for part in book.parts.iter().filter(|p| !p.meta.deleted && !p.def.with.is_empty()) {
+            let id = part.id();
+            if let Some(Ok((_, shape))) = self.joined.get(&id).map(|join| &join.made) {
+                for tool in &shape.apart_ids {
+                    missing.push(Apart { part: id.clone(), tool: tool.clone() });
+                }
+            }
+        }
+        missing
     }
 
     /// How the kernel reads a solid's measures: from its exact boundary, or from triangles.

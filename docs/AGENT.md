@@ -24,6 +24,9 @@ The same tests run on both.
 
 - **One call is one step and one undo.** `then` adds rows to it, all or none, each with its own `layer`, `look` and `sheet`; `step:0.1` names the second
   thing that the first row made. A row with nothing to change is passed over, and `notes` say so. The same call sent again never draws twice.
+- **Lost contact.** When the engine checks a change, including undo, a new miss between a solid and one of its
+  cuts or joins appears in the proposal and the `draw` answer. The note names both parts by id and, for short names,
+  by name. A long list gives the remaining count. The warning returns only after they touch and separate again.
 - **Beside a person** `inspect` tells their "this": what is `selected`, the `solid` picked in 3D, the command their hand `holds` (`person.rs`), and
   `person_on`, the sheet open there. `holds_for_this_project` gives up to 20 lines that the person wrote for every agent.
 - **Another sheet:** `inspect` with a `sheet` works there from then on. Beside a person the window goes along, until their own hand is on the drawing.

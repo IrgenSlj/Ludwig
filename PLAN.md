@@ -13,16 +13,12 @@ Ludwig is one program on one page, with an agent beside the hand if one wants it
 
 Check Rust, advice and site publication separately at the pushed commit. A failed publish leaves an older site online. `crates/cli/tests/cli/odd_input.rs` feeds the program random calls and damaged files, 400,000 of them each night; what it finds comes before all else.
 
-## Stabilize before expanding (V337, V338)
+## Feature freeze (V338 to V340)
 
-**Freeze.** Work through the agreed scope below. Add no new features until it works correctly and the owner
-clears the direction. Start with reliability and speed. Keep the existing command and interaction contracts
+Keep the scope to reliability, correctness and speed. New features wait for the owner to clear the
+direction. A green build alone does not lift the freeze. Preserve the command and interaction contracts
 in [Product](docs/PRODUCT.md#what-to-preserve-when-improving-the-tools-v338). A choice about the feel of a tool
 belongs to the owner. Bring a worked comparison, leaving familiar sequences usable.
-
-| Step | Work | Done when |
-|---|---|---|
-| S9 | Tell the agent when a cut or join loses contact (V339) | Name both parts once on loss of contact in the proposal and answer. Check outline and solid moves, stretch, edge, depth and undo in the file and window |
 
 ## How the work runs
 
@@ -37,7 +33,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** S first. Then 1.1 and 2.1, 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
+**Order after clearance:** 1.1 and 2.1, 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
 below with 1.6 to 1.8 and the first part of 5.2. Finish the other work in 1 and 2, then 4 and 3, then the rest
 of 5, 6 and 8. Bring kernel prerequisites forward as needed. Keep 7 last.
 

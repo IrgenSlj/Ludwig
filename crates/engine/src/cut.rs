@@ -38,7 +38,7 @@ impl Solids {
         let solids = self.parts().iter().filter_map(solid).collect();
         let held = points.unwrap_or_default().iter().map(|p| self.held(*p)).collect();
         let cuts = if points.is_none() { self.cuts(book) } else { Vec::new() };
-        Built { left, solids, cuts, held }
+        Built { left, solids, cuts, held, apart: self.apart(book) }
     }
 
     /// Every live view of `book`, drawn from the solids as of the last [`Solids::follow`].

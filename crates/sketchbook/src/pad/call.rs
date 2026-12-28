@@ -433,7 +433,7 @@ impl Pad {
             _ => false,
         });
         let matters = figure || Wide::between(&self.book, &copy, &reach).matters();
-        Ok(self.proposal.insert(Proposal {
+        let mut proposal = Proposal {
             id,
             base: self.revision,
             edits,
@@ -448,7 +448,9 @@ impl Pad {
             matters,
             back: false,
             to: None,
-        }))
+        };
+        proposal.warn(&copy, &self.sheet, tried.missed);
+        Ok(self.proposal.insert(proposal))
     }
 
     /// The items on the sheets there are that `edits` change, as `copy` has them after.
@@ -489,6 +491,12 @@ impl Pad {
         let matters = !self.book.sheets.iter().filter(other).eq(copy.sheets.iter().filter(other));
         let id = self.next_proposal()?;
         let mut back = Proposal::back(id, self.revision);
+        if copy.parts.iter().any(|p| !p.def.with.is_empty())
+            && let Ok(tried) = self.unbuilt(&copy, false, &[])
+        {
+            back.notes.extend(tried.note);
+            back.warn(&copy, &self.sheet, tried.missed);
+        }
         (back.reach, back.matters, back.back) = (reach, matters, true);
         Ok(self.proposal.insert(back))
     }

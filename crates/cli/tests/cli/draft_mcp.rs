@@ -11,6 +11,8 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
+mod contact;
+
 const EMPTY: &str = r#"{"format":"ludwig.sketch/1","project":"p","sheets":[]}"#;
 
 struct Client {

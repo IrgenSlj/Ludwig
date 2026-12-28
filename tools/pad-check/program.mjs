@@ -137,6 +137,7 @@ try {
   check((await on(tab, pressed)) === 'Ask each time', 'program: it asks each time until the person says otherwise');
   await ask('Never ask');
   await until(tab, pressed, (text) => text === 'Never ask', 'program: the key is pressed');
+  await opening((row, args) => draw(plan, row, args));
   const drawn = await draw(plan, 'line', { refs: [[0, 0], [3000, 0]] });
   check(drawn.revision > 0, `program: with Never ask a step is drawn at once: ${JSON.stringify(drawn)}`);
   await agreed(plan, 'delete', { items: [drawn.made[0].id] }, 'with Never ask a deletion');
@@ -229,3 +230,43 @@ try {
   rmSync(folder, { recursive: true, force: true });
 }
 for (const error of [...browser.thrown, ...other.thrown]) check(false, `program: the page threw: ${error}`);
+
+/** In the open drawing the same warning has to make it through the solid and drawing modules. */
+async function opening(draw) {
+  const block = async (name, corners, depth, z) => {
+    const outline = (await draw('rectangle', { corners })).made[0].id;
+    const made = await draw('extrude', { outline, holes: [], name, depth, origins: [[0, 0, z]] });
+    return [outline, made.parts[0].id];
+  };
+  const [outline, part] = await block('Wall', [[0, 0], [4000, 200]], 3000, 0);
+  const [, tool] = await block('Window', [[1000, -50], [2000, 250]], 1200, 900);
+  const cut = await draw('subtract', { part, with: [tool] });
+  check(cut.solids?.[0].volume === 2160000000, 'program: the window is cut');
+  const undo = () => draw('undo', {});
+  const by = (y) => ({ base: [0, 0], target: [0, y] });
+  const shift = (y) => draw('move', { items: [outline], ...by(y) });
+  const whole = await draw('move', { parts: [part], ...by(1000) });
+  check(whole.solids?.[0].volume === 2160000000 && whole.notes?.length === 1, 'program: a solid takes its opening with it');
+  await undo();
+  const lost = (row, answer) => {
+    const notes = answer.notes ?? [];
+    check(notes.length === 1 && ['Wall', 'Window', 'no longer touches'].every((s) => notes[0].includes(s)),
+      `program: ${row} names the lost contact once, got ${JSON.stringify(notes)}`);
+    check(Buffer.byteLength(JSON.stringify(answer)) < 20000, 'program: a short answer');
+  };
+  for (const [row, args] of [
+    ['extrude', { part, depth: 800 }],
+    ['stretch', { corners: [[3900, -10], [4100, 210]], base: [4000, 0], target: [800, 0] }],
+    ['move_edge', { edges: [{ item: outline, span: 1 }], by: -3200 }],
+  ]) {
+    lost(row, await draw(row, args));
+    await undo();
+  }
+  const moved = await shift(1000);
+  check(moved.solids?.[0].volume === 2400000000, 'program: just the outline leaves the opening behind');
+  lost('move', moved);
+  check(!(await shift(10)).notes && !(await shift(-1010)).notes, 'program: no repeat and none on return');
+  lost('undo', await undo());
+  // Leave the plan empty for the opening view check.
+  for (let i = 0; i < 7; i++) check((await undo()).drawn, 'program: undo the test wall');
+}

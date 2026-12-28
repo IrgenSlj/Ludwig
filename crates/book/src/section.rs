@@ -205,8 +205,30 @@ pub struct Built {
     pub cuts: Vec<Cut>,
     pub left: Vec<Left>,
     pub solids: Vec<Bulk>,
+    /// Contacts missing from this build, including joins inside other parts.
+    pub apart: Vec<Apart>,
     /// For each point it was asked for, in that order.
     pub held: Vec<Held>,
+}
+
+/// A part and the tool that missed it. Names can change or be shared.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Apart {
+    pub part: PartId,
+    pub tool: PartId,
+}
+
+impl ToJson for Apart {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("part", &self.part.0).field("tool", &self.tool.0);
+    }
+}
+
+impl FromJson for Apart {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        Ok(Self { part: PartId(f.req("part")?), tool: PartId(f.req("tool")?) })
+    }
 }
 
 /// What lies at a point of the project.
@@ -248,6 +270,7 @@ impl ToJson for Built {
         let mut o = out.obj();
         o.field("cuts", &self.cuts).field_if(!self.left.is_empty(), "left", &self.left);
         o.field_if(!self.solids.is_empty(), "solids", &self.solids);
+        o.field_if(!self.apart.is_empty(), "apart", &self.apart);
         o.field_if(!self.held.is_empty(), "held", &self.held);
     }
 }
@@ -256,7 +279,7 @@ impl FromJson for Built {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (left, solids, held) = (f.or("left", Vec::new())?, f.or("solids", Vec::new())?, f.or("held", Vec::new())?);
-        Ok(Self { cuts: f.req("cuts")?, left, solids, held })
+        Ok(Self { cuts: f.req("cuts")?, left, solids, held, apart: f.or("apart", Vec::new())? })
     }
 }
 

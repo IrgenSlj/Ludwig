@@ -26,7 +26,6 @@ pub(crate) fn next_session() -> u64 {
 
 /// What an inspection calls the project's rules. The name says it all: no guide has to.
 pub(crate) const RULES: &str = "holds_for_this_project";
-const MAX_RECORD_BYTES: usize = 16 * 1024;
 
 /// Hold one adapter for the lifetime of the host's document connection. A host may route human input through
 /// `pad_mut` between model turns and during approval. Both paths use the same writer.
@@ -243,7 +242,7 @@ pub(crate) fn proposed(scope: &Scope, mut record: Value, summary: String) -> Res
 }
 
 fn check_size(text: &str) -> Result<(), Refusal> {
-    if text.len() > MAX_RECORD_BYTES {
+    if text.len() > InShort::MAX_BYTES {
         return Err(refuse("record_too_large", "the document record exceeds 16 KiB"));
     }
     Ok(())
