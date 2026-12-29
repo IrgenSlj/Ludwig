@@ -301,7 +301,12 @@ pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
     .words("wall slab beam column roof finish building concrete");
 pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
     .words("steps treads flight spiral staircase climb floor up 3d solid");
-pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
+/// Goes up from an outline to another one or a point, or with leaning sides.
+pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO")
+    .words("taper lean pyramid frustum hopper roof blend point batter slope 3d solid");
+/// A flat pane by its corners in the model.
+pub static PANEL: C = op("panel", "Panel", F::Solid, T::Make, "PNL")
+    .words("pane glass glazing sheet plate slope roof facet corners flat 3d solid");
 /// Carries an outline along a path.
 pub static SWEEP: C = op("sweep", "Sweep", F::Solid, T::Make, "SW")
     .words("path follow along profile handrail rail gutter frame moulding skirting pipe extrude 3d solid");
@@ -460,6 +465,7 @@ pub static ROWS: &[&C] = &[
     &TYPES,
     &STAIR,
     &LOFT,
+    &PANEL,
     &SWEEP,
     &SHELL,
     &UNION,

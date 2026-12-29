@@ -77,6 +77,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A work plane opens a new figure (V348, 2026-12-29)
 - A drawing shows the model, and a solid's outline is the model's own (V271, ON1, 2026-12-27)
 - A simple shape is a usual solid, and its sizes are read from its lines (1.4, V320, V336, 2026-12-29)
+- A loft and a climb are records of their own, a panel is not (1.5, V367, 2026-12-29)
 - A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 - Views lay themselves out on a page (V161, G1, 2026-12-24)
 - A placed view says its name and its scale (V160, G1, 2026-12-24)

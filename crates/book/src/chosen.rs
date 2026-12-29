@@ -10,7 +10,8 @@ use crate::group;
 use crate::inspect::{Shape, Short};
 use crate::json::{self, Named, Out, ToJson};
 use crate::layer::{self, LayerDef, ruled};
-use crate::model::{Body, Book, CAPITAL, Fill, How, Item, ItemId, Note, Part, PartId, PlaceId, SheetId, View};
+use crate::loft::{Loft, Top};
+use crate::model::{Along, Body, Book, CAPITAL, Fill, How, Item, ItemId, Note, Part, PartId, PlaceId, SheetId, View};
 use crate::pen::Dash;
 use crate::placed::{is_block, is_figure};
 use crate::simple::{Simple, simple};
@@ -281,7 +282,15 @@ fn sizes(book: &Book, parts: &[&Part]) -> Vec<Row> {
     let round =
         size("degrees", "Turned, °", "revolve", |how| if let How::Turn(t) = how { Some(t.degrees) } else { None });
     let rise = size("rise", "Rise, mm", "revolve", |how| if let How::Turn(t) = how { Some(t.rise) } else { None });
-    own.into_iter().chain([depth, round, rise].into_iter().flatten()).collect()
+    let climb = size("climb", "Climb, mm", "sweep", |how| {
+        if let How::Along(Along { climb, .. }) = how { Some(*climb) } else { None }
+    });
+    let height = size("height", "Height, mm", "loft", |how| if let How::Loft(l) = how { Some(l.height) } else { None });
+    let lean = size("lean", "Leaning, °", "loft", |how| match how {
+        How::Loft(Loft { top: Top::Lean(by), .. }) => Some(*by),
+        _ => None,
+    });
+    own.into_iter().chain([depth, round, rise, climb, height, lean].into_iter().flatten()).collect()
 }
 
 /// The rows of all these cards as one.

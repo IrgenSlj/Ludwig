@@ -221,17 +221,27 @@ impl Solid {
     }
 }
 
+/// The sheet of the outlines that no drawing shows, with the edit that makes it where there is none, and the axis on it.
+pub(crate) fn shapes(cx: &mut Cx) -> (Vec<Edit>, SheetId, Option<ItemId>) {
+    if let Some((sheet, axis)) = simple::halves(cx.book) {
+        return (Vec::new(), sheet.id(), axis);
+    }
+    let sheet = SheetId(format!("sheet-{}", cx.ids.item(None).0));
+    let anchor = simple::halves_anchor(&sheet);
+    let made = Edit::AddSheet { id: sheet.clone(), name: "Shapes".into(), kind: SheetKind::Paper, anchor };
+    (vec![made], sheet, None)
+}
+
+/// An outline for that sheet, in the pen and on the layer in hand.
+pub(crate) fn keeps(cx: &mut Cx, sheet: &SheetId, body: Body) -> (Edit, ItemId) {
+    let id = cx.ids.item(cx.book.sheet(sheet));
+    let layer = cx.layer.clone();
+    (Edit::Add { sheet: sheet.clone(), id: id.clone(), pen: cx.style.pen, layer, body }, id)
+}
+
 /// The edits that keep a shape's half, and the solid it is turned to where it stands.
 fn turned(cx: &mut Cx, shape: Turned, stands: Frame) -> Result<(Vec<Edit>, Definition), &'static str> {
-    let (sheet, axis) = match simple::halves(cx.book) {
-        Some((sheet, axis)) => (sheet.id(), axis),
-        None => (SheetId(format!("sheet-{}", cx.ids.item(None).0)), None),
-    };
-    let mut edits = Vec::new();
-    if cx.book.sheet(&sheet).is_none() {
-        let anchor = simple::halves_anchor(&sheet);
-        edits.push(Edit::AddSheet { id: sheet.clone(), name: "Shapes".into(), kind: SheetKind::Paper, anchor });
-    }
+    let (mut edits, sheet, axis) = shapes(cx);
     let (half, how) = half_of(cx, shape, &sheet, axis, &mut edits)?;
     let def =
         Definition { of: sheet, places: vec![stands].into(), ..extrude::part(cx, figure(cx)?, half, vec![], how) };
@@ -250,14 +260,8 @@ fn half_of(
     let (path, side) = shape.half().ok_or(OUTSIDE)?;
     let nib = cx.nib();
     let mut keep = |body| {
-        let id = cx.ids.item(cx.book.sheet(sheet));
-        edits.push(Edit::Add {
-            sheet: sheet.clone(),
-            id: id.clone(),
-            pen: cx.style.pen,
-            layer: cx.layer.clone(),
-            body,
-        });
+        let (edit, id) = keeps(cx, sheet, body);
+        edits.push(edit);
         id
     };
     let axis = axis.or_else(|| side.is_none().then(|| keep(Body::Construction(simple::axis()))));

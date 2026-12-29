@@ -134,8 +134,13 @@ stair 0: ab0c7 23dc4 2d1a3 81328 68590 e9877 d8a00 36a07 17410 c438d c438d
 stair 1: 7f7eb 9e858 15027 bf1fa 9dccd 23ef6 5fbe5 9586f cfcfb eaaac eaaac
 stair 2: 8b2ab 3dc9c dd274 36c04 de414 8825f 3c9b7 dc8cb 1feb8 1235f 1235f
 stair 3: e6d89 a4f6a 00d9e 5062f 72bbb 9370d 4999e a013c 8d3a3 6a87d 6a87d
-sweep 0: ebabb ebabb c3dcf c3dcf 088b8 fd3b4 055ac 8fde6 60c08 09bff 09bff
-sweep 1: 9aa48 9aa48 ed686 ed686 2d279 c523d 3ca8b 286b8 d6f9e 09bff 09bff
+loft 0: 48f3f 48f3f d9ee6 d9ee6 ebbd8 241de 474f5 41e71 67f65 d058e d058e
+loft 1: a058c a058c 363b0 363b0 90e13 e210a 731bb b5ffc b60f3 d058e d058e
+loft 2: b6a59 b6a59 9db91 9db91 37683 b9829 ae077 7c8be 15c72 d058e d058e
+panel 0: fbb14 1f8cd fbb14 9b5bf faf9f 1773e 34929 68339 2f092 aae7d f6028
+panel 1: 66218 04386 66218 72bb1 08041 31426 2a39e 5d6ee 2ee63 aae7d f6028
+sweep 0: 0354d 0354d 4f455 4f455 08045 dedff 0b26a 1a27e 7eb4f 09bff 09bff
+sweep 1: b6ef4 b6ef4 adbca adbca bef26 1d28a a05fb 0fc79 d27c8 09bff 09bff
 free 0: e343d 8329a ba00e 8329a f4ff2 1d93e b928c 0a8e8 b5e9e b928c b928c
 pan 0: 8329a 8329a 8329a 8329a 8329a 8329a 188ae 188ae 188ae 188ae 188ae
 select 0: 5b431 8efeb 2b00a 8efeb 4adc6 db588 7aacf 89f9a 89f9a ab780 7c522

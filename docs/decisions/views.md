@@ -64,6 +64,22 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a saved kind of solid with its sizes (a second truth beside the lines, and a new format); the half on the figure.
 - **Would reverse:** a shape whose sizes its lines can't tell.
 
+## A loft and a climb are records of their own, a panel is not (1.5, V367, 2026-12-29)
+
+- **Decision.** A solid is made by a depth, a turn, a path or, new, a `loft`: a height, and one of another path, a point or a lean. One
+  command has the three, as they differ in one word. A sweep has one more number, `climb`, beside its `rise`.
+- **A panel is a usual extruded solid.** Its outline lies on the sheet of outlines that no drawing shows, and its place says where the
+  corners are, so a thickness is a depth and everything that works on a solid works on it.
+- **The match of the corners is kept, not found again:** the hand and the call take the nearest, and the record says which corner that is,
+  so a top that is moved later does not turn the match over.
+- **What cannot be is said before it is made:** unlike corners, an arc, a side that would be twisted, a climb at a corner or on a closed path,
+  corners off their plane with how far. The kernel refuses the same by itself.
+- **The plane of corners in space** is found in `math` (`flat`), as commands need it too; the kernel's own `panel` is gone with it.
+- **Evidence:** `crates/cli/tests/cli/lofted.rs` (a ramp of three turns cut by a plan, a glazed roof), `crates/engine/tests/engine/lofted.rs`,
+  `crates/drafting/tests/drafting/in_space/panel.rs`.
+- **Rejected:** a command of its own for a taper; the corners of a panel kept in space beside its outline (a second truth).
+- **Would reverse:** panels whose corners must follow other solids.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By

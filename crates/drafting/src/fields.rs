@@ -94,7 +94,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar stair box cylinder cone sphere ring sweep split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft panel bar stair box cylinder cone sphere ring sweep split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -107,7 +107,7 @@ pub(crate) const CLOSED: Field =
 pub(crate) const CENTER: Field = ("center", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const HEIGHT: Field = (
     "height",
-    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text.","box cylinder cone":"In model mm."}}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text.","box cylinder cone loft":"In model mm."}}"#,
 );
 pub(crate) const RADIUS: Field = ("radius", r#"{"type":"number","exclusiveMinimum":0}"#);
 pub(crate) const CCW: Field = (
@@ -136,7 +136,7 @@ pub(crate) const GRID: Field = (
 );
 pub(crate) const ITEM: Field = (
     "item",
-    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along, of lines and arcs.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"break equal_parts offset":"The id of the path.","sweep":"The id of the path it goes along, of lines and arcs.","loft":"The id of the closed path it goes up to, drawn in the same figure, with as many corners.","scissors":"The id of the paper to cut, where another lies over it.","laser neon leds":"The id of the item it works on.","hatch":"The id of the one whose material changes.","dimension text":"The id of the one whose text changes.","take_apart":"The id of the copy of a block to take apart."}}"#,
 );
 pub(crate) const ITEMS: Field = (
     "items",
@@ -156,7 +156,7 @@ pub(crate) const TO: Field = (
 );
 pub(crate) const AT: Field = (
     "at",
-    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","place_block":"Where its origin goes.","leader":"Where its words stand, on the page.","level_mark":"Where its mark stands, on the page.","part_list":"Its top left corner; left out, the page's."}}"##,
+    r##"{"$ref":"#/$defs/ref","for":{"cut_paper screen_print laser offset boundary area hatch":"A point inside the region, whose islands count.","break":"Where on the path.","sweep":"In place of rise: the point of the outline's drawing that runs on the path.","loft":"In place of item: the point it goes up to.","place_block":"Where its origin goes.","leader":"Where its words stand, on the page.","level_mark":"Where its mark stands, on the page.","part_list":"Its top left corner; left out, the page's."}}"##,
 );
 pub(crate) const GAP: Field = (
     "gap",
@@ -183,7 +183,7 @@ pub(crate) const BASE: Field = ("base", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const TARGET: Field = ("target", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const THICK: Field = (
     "thick",
-    r#"{"type":"number","minimum":0,"description":"In mm.","for":{"shell":"How thick the wall is that stays, inside the faces as drawn; zero makes the part solid again.","stair":"How thick each tread is: 40 when left out."}}"#,
+    r#"{"type":"number","minimum":0,"description":"In mm.","for":{"shell":"How thick the wall is that stays, inside the faces as drawn; zero makes the part solid again.","stair":"How thick each tread is: 40 when left out.","panel":"Towards the side from where its corners go round to the left."}}"#,
 );
 pub(crate) const DEGREES: Field = (
     "degrees",
@@ -199,7 +199,7 @@ pub(crate) const RISE: Field = (
 );
 pub(crate) const MIRRORED: Field = (
     "mirrored",
-    r#"{"type":"boolean","for":{"place_block":"Mirrored across its own upright line first, then turned: a door that opens the other way.","sweep":"What is right on the outline's drawing goes to the left of the path as it runs. Without it, to the right, and outside round a closed path."}}"#,
+    r#"{"type":"boolean","for":{"place_block":"Mirrored across its own upright line first, then turned: a door that opens the other way.","sweep":"What is right on the outline's drawing goes to the left of the path as it runs. Without it, to the right, and outside round a closed path.","panel":"Thick to its other side."}}"#,
 );
 pub(crate) const COUNT: Field = (
     "count",

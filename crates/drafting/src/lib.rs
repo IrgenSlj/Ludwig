@@ -39,12 +39,14 @@ mod lay_out;
 mod layers;
 mod length;
 mod levels;
+mod loft;
 mod look;
 pub mod mark;
 mod measure;
 mod move_edge;
 mod offset;
 mod operator;
+mod panel;
 mod paper;
 mod part;
 mod part_list;
@@ -107,7 +109,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 88] = [
+const COMMANDS: [Command; 90] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -195,6 +197,8 @@ const COMMANDS: [Command; 88] = [
     restore::COMMAND,
     building::COMMAND,
     stair::COMMAND,
+    loft::COMMAND,
+    panel::COMMAND,
     sweep::COMMAND,
 ];
 

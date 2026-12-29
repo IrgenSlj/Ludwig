@@ -232,10 +232,13 @@ impl Select {
         let mut lit = self.lit().to_vec();
         let said = cx.free(&mut lit);
         let Some(edits) = matcher::from(p.at, &lit, cx) else {
-            return Outcome { refusal: Some("nothing lies there: click the thing to copy from"), ..self.show(cx) };
+            return Outcome {
+                refusal: Some("nothing lies there: click the thing to copy from".into()),
+                ..self.show(cx)
+            };
         };
         self.likens = false;
-        let refusal = edits.is_empty().then_some("they look like that already");
+        let refusal = edits.is_empty().then_some("they look like that already".into());
         Outcome { edits, said, refusal, ..self.show(cx) }
     }
 

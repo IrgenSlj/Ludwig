@@ -156,7 +156,7 @@ impl Writer {
                 }]
             }
         };
-        let refusal = (lacking && !edits.is_empty()).then_some(NOT_LETTERED);
+        let refusal = (lacking && !edits.is_empty()).then_some(NOT_LETTERED.into());
         Outcome { refusal, ..Outcome::commit(edits) }
     }
 

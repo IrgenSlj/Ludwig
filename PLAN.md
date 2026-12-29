@@ -33,11 +33,10 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 41 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 40 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
-| D | 1.5 | It needs no new curve, and one sees it (V367). Its saved records first |
 | E | 6.3, 6.6, then the helix of 1.4 and 1.3a | The helix and scaled circles need these curves |
 | F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
@@ -56,7 +55,6 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 |---|---|---|
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
 | 1.4 | Helix, the last of the simple shapes (V320, V336): in three picks, its sizes changed later as theirs are | It has the volume its formula says, by hand and by call. It waits for 6.3 |
-| 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
 
 ## 2. Hand aids and windows
 

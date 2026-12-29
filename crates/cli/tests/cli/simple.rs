@@ -12,7 +12,7 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::Pad;
 use std::f64::consts::PI;
 
-fn built(book: &Book) -> Vec<Bulk> {
+pub fn built(book: &Book) -> Vec<Bulk> {
     let mut solids = Solids::new(Box::new(SolidKernel::default()));
     solids.follow(book);
     let built = solids.built(book, None);
@@ -20,15 +20,15 @@ fn built(book: &Book) -> Vec<Bulk> {
     built.solids
 }
 
-fn parts(pad: &Pad) -> Vec<&Part> {
+pub fn parts(pad: &Pad) -> Vec<&Part> {
     pad.book().parts.iter().filter(|p| !p.meta.deleted).collect()
 }
 
-fn last(pad: &Pad) -> PartId {
+pub fn last(pad: &Pad) -> PartId {
     parts(pad).last().unwrap().id()
 }
 
-fn close(a: f64, b: f64) {
+pub fn close(a: f64, b: f64) {
     assert!((a - b).abs() <= 1e-9 * b.abs().max(1.0), "{a} is not {b}");
 }
 

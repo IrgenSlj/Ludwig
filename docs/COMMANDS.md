@@ -43,8 +43,8 @@ The rail follows Select, Draw, Transform, Edit, Tools, Annotate, More. A group w
 In Sketch, Shapes sits beside Draw so the last pen and the last exact shape are both one tap away (V347).
 Tools holds the instruments in Sketch and the solid commands in 2D.
 
-In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Stair and
-Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
+In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Loft, Stair
+and Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
 Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
 items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
 without lighting its key.
@@ -126,7 +126,12 @@ more than one thing, else from all. Things on locked layers are not counted, and
 - Box, Cylinder, Cone, Sphere, Ring (V320, V336): a corner or the middle, how wide, then how high or how thick, by clicks or typed; numbers typed first leave one click. They
   stand on the figure, upright on it, or in 3D at the height that was clicked. Their sizes stay theirs: Properties shows them while the solid is still such a shape, and by call the command changes them with `part`.
 - Bar: between two points in space, round, a tube or an outline; a program gives a whole lattice in `lines`, and equal bars are one part in many places.
-- Sweep: a closed path stands upright on another and follows it; `rise` is its height over the path, Tab turns it over.
+- Sweep: a closed path stands upright on another and follows it; `rise` is its height over the path, Tab turns it over. `climb` is how
+  much higher it ends than it starts, evenly along the path: a ramp along a spiral. Such a path is open and has no corners.
+- Loft: a closed path of straight lines goes up to another one drawn over it, to a point, or with every side leaning; Tab goes through the
+  three. Each corner goes to the nearest, and `shift` turns that match on. A side that would be twisted is refused.
+- Panel: a flat pane by its corners in the model, picked in 3D on what stands there, and its thickness. A corner off the plane of the others by
+  more than 0.01 mm is refused, with how far; Tab puts the thickness on the other side.
 - Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split keeps the name on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.
 - Stair: from the figure's level to the next, or between two `levels`; steps as near 175 mm as the height allows, each as deep as walks well. `turn` makes two flights with a landing or `winders`. A level that moves counts the steps anew.
 - Section, Elevation and Floor plan draw the solids along a line, from a line, and cut level at a height. They follow every change.

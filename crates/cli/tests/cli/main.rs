@@ -11,6 +11,7 @@ mod draft_open;
 mod engine_occt;
 mod issue;
 mod limits;
+mod lofted;
 mod measured;
 mod no_solid;
 mod odd_input;

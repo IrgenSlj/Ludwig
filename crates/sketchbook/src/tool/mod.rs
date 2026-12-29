@@ -70,6 +70,7 @@ use ludwig_book::prints::{Print, PrintId};
 use ludwig_book::section::Built;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_material::catalogue::Material;
+use std::borrow::Cow;
 
 /// A contact as a tool sees it: the recognizer's gestures with points in sheet units.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -495,7 +496,7 @@ pub struct Outcome {
     /// The operator in hand has completed by itself: the tool beneath comes back.
     pub done: bool,
     /// A refused action to report in the chrome.
-    pub refusal: Option<&'static str>,
+    pub refusal: Option<Cow<'static, str>>,
     /// What the edits did, where the drawing in hand does not show it.
     pub said: Option<String>,
 }
@@ -529,8 +530,8 @@ impl Outcome {
         Self { said: Some(words.into()), ..self }
     }
 
-    pub fn refusal(message: &'static str) -> Self {
-        Self { refusal: Some(message), ..Self::clear() }
+    pub fn refusal(message: impl Into<Cow<'static, str>>) -> Self {
+        Self { refusal: Some(message.into()), ..Self::clear() }
     }
 
     /// The same, with what the draft shows in the model.

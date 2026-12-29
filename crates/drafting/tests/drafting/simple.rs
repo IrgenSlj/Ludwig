@@ -90,3 +90,19 @@ fn a_call_that_makes_no_shape_says_why() {
         assert!(said.contains(why), "{id} {args}: {said}");
     }
 }
+
+#[test]
+fn a_loft_shows_its_height_and_lean_and_a_sweep_its_climb() {
+    let mut r = rig();
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[4000,2000]]}"#).unwrap();
+    call(&mut r, "line", r#"{"refs":[[-1000,0],[-1000,5000]]}"#).unwrap();
+    let drawn: Vec<String> = r.sheet().live().map(|i| i.meta.id.clone()).collect();
+    let [foot, way] = &drawn[..] else { panic!("{drawn:?}") };
+    let said = call(&mut r, "loft", &format!(r#"{{"outline":"{foot}","height":500,"lean":12}}"#)).unwrap();
+    assert!(said.contains("500 mm up its sides leaning 12 degrees"), "{said}");
+    assert_eq!(rows(&r, &[last(&r)]), ["loft height Height, mm 500", "loft lean Leaning, ° 12"]);
+    let said =
+        call(&mut r, "sweep", &format!(r#"{{"outline":"{foot}","item":"{way}","rise":100,"climb":300}}"#)).unwrap();
+    assert!(said.contains("carried along a path and 300 mm up on the way"), "{said}");
+    assert_eq!(rows(&r, &[last(&r)]), ["sweep climb Climb, mm 300"]);
+}

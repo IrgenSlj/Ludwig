@@ -278,7 +278,7 @@ impl Drafter {
         let Some(live) = &mut self.live else { return Outcome::default() };
         let (start, last, n) = (live.start, live.last, live.refs.len());
         if n < 3 {
-            return Outcome { refusal: Some(FEW_TO_CLOSE), ..self.hover(last, cx) };
+            return Outcome { refusal: Some(FEW_TO_CLOSE.into()), ..self.hover(last, cx) };
         }
         if self.shape != Shape::Line {
             if self.tangent {

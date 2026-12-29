@@ -1,0 +1,347 @@
+//! Loft by two picks and a height, and by call (1.5): a closed path of straight lines goes straight up to another one of its
+//! figure, to a point, or with every side leaning. The drawing shows both ends in plan, one over the other.
+
+use crate::Command;
+use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, on_figure, pulled, rings};
+use crate::fields;
+use crate::refs::{Ref, TOL};
+use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
+use ludwig_book::edit::Edit;
+use ludwig_book::json::{self, Fields, Value};
+use ludwig_book::loft::{self, Loft, Top};
+use ludwig_book::model::{How, ItemId, Sheet};
+use ludwig_book::paint::{Geom, Part as Drawn};
+use ludwig_ops::table::ludwig;
+use ludwig_plane::path::Path as Laid;
+use ludwig_sketchbook::Point2;
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
+use ludwig_sketchbook::tool::{Act, Cx, GUIDE, InSpace, Outcome, Status, Tool};
+
+const LEAN: Field = (
+    "lean",
+    r#"{"type":"number","minimum":-89,"maximum":89,"description":"In place of item: by how many degrees every side leans in on its way up, or out below zero."}"#,
+);
+const SHIFT: Field = (
+    "shift",
+    r#"{"type":"integer","minimum":0,"description":"With item: turns the match of the corners on by so many from the nearest one."}"#,
+);
+
+pub(crate) const COMMAND: Command = Command::new(
+    "Goes up from an outline to another, to a point or leaning.",
+    Entry::tool(&ludwig::LOFT, tool, Call::new(call, r#"{"outline":"room","height":1500,"at":[2000,1500]}"#)),
+    &[
+        fields::OUTLINE,
+        fields::HEIGHT,
+        fields::ITEM,
+        fields::AT,
+        LEAN,
+        SHIFT,
+        fields::HOLES,
+        fields::NAME,
+        fields::ORIGINS,
+        fields::PART,
+    ],
+);
+
+const ROUND: &str = "a loft goes along straight sides: draw the outline and the one it goes up to of lines alone";
+const UNLIKE: &str = "the two outlines have not as many corners as each other";
+const ITSELF: &str = "that is the outline itself: pick the one it goes up to";
+const TWISTED: &str = "a side does not run beside the one it goes up to, so its face would be twisted: turn the match, or draw the two alike";
+const TALL: &str = "a height is a number above zero";
+
+/// The corners of the outline and what each goes up to, when the match is turned `on` by so many from the nearest; and that
+/// turn as the record counts it.
+fn matched(outline: &Laid, top: &Laid, on: u32) -> Result<(u32, [Vec<Point2>; 2]), &'static str> {
+    let [foot, over] = [outline, top].map(loft::corners);
+    let (foot, over) = (foot.ok_or(ROUND)?, over.ok_or(ROUND)?);
+    if foot.len() != over.len() {
+        return Err(UNLIKE);
+    }
+    let n = over.len() as u32;
+    let shift = (loft::nearest(&foot, &over) + on % n) % n;
+    let over = loft::matched(&foot, &over, shift);
+    // Two level sides lie in one plane when they run the same way.
+    let next = |all: &[Point2], i: usize| all[(i + 1) % all.len()] - all[i];
+    let beside = |i: usize| {
+        let (low, high) = (next(&foot, i), next(&over, i));
+        low.cross(high).abs() <= TOL.mm() * low.length()
+    };
+    if (0..foot.len()).all(beside) { Ok((shift, [foot, over])) } else { Err(TWISTED) }
+}
+
+fn to_path(sheet: &Sheet, outline: &Laid, id: ItemId, on: u32) -> Result<Top, &'static str> {
+    let top = sheet.item(&id).and_then(closed).ok_or(NONE_CLOSED)?;
+    Ok(Top::Path { shift: matched(outline, &top, on)?.0, path: id })
+}
+
+fn how(height: f64, top: Top) -> Result<How, &'static str> {
+    let loft = Loft { height, top };
+    loft.fault().map_or(Ok(How::Loft(loft)), Err)
+}
+
+/// `{"outline": item id, "height": mm, "item": id}` on a figure: the part, from the outline to that path so high over it, each
+/// corner to the nearest, or `"shift"` corners on; `"at"` is a point in its place, and `"lean"` by how many degrees every side
+/// leans in. The rest is as for Extrude.
+fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let read = || {
+        let f = Fields::of(args)?;
+        let at = f.opt::<Ref>("at")?;
+        let at = at.map(|at| crate::refs::curves(cx).resolve(&at, TOL));
+        Ok::<_, json::Error>((f.opt::<String>("item")?.map(ItemId), at, f.opt::<f64>("lean")?, f.opt::<u32>("shift")?))
+    };
+    let (item, at, lean, shift) = read().map_err(|e| e.to_string())?;
+    let at = at.map(|at| at.ok_or("at: reference does not resolve")).transpose()?;
+    extrude::called(args, cx, |fields, sheet, outline, was| {
+        let was = match was {
+            Some(How::Loft(loft)) => Some(loft),
+            Some(how) => return Err(changed_by(how).into()),
+            None => None,
+        };
+        let height = fields.opt::<f64>("height").map_err(|e| e.to_string())?;
+        let height = height.or(was.map(|l| l.height)).ok_or("say how high its top lies: `height`")?;
+        let top = match (item, at, lean, was.map(|l| &l.top)) {
+            (Some(id), None, None, _) => to_path(sheet, outline, id, shift.unwrap_or(0))?,
+            (None, None, None, Some(Top::Path { path, .. })) if shift.is_some() => {
+                to_path(sheet, outline, path.clone(), shift.unwrap_or(0))?
+            }
+            (None, Some(at), None, _) => Top::Point(at),
+            (None, None, Some(by), _) => Top::Lean(by),
+            (None, None, None, Some(top)) => top.clone(),
+            _ => return Err("say what it goes up to: one of `item`, `at` and `lean`".into()),
+        };
+        if loft::corners(outline).is_none() {
+            return Err(ROUND.into());
+        }
+        Ok(how(height, top)?)
+    })
+}
+
+const WAYS: [&str; 3] = ["To an outline", "To a point", "Leaning"];
+const TO_PATH: usize = 0;
+const TO_POINT: usize = 1;
+const LEANING: usize = 2;
+
+fn tool() -> Box<dyn Tool> {
+    hand(Lofting { way: TO_PATH, height: None, lean: 10.0, on: 0, of: Vec::new(), top: None, from: None, high: None })
+}
+
+/// The outline is picked, then what it goes up to, then how high that lies, as for Extrude. What was typed before needs no
+/// pick.
+struct Lofting {
+    way: usize,
+    /// As typed; they stay for the next one.
+    height: Option<f64>,
+    lean: f64,
+    /// How far the match is turned on.
+    on: u32,
+    of: Vec<ItemId>,
+    top: Option<Goal>,
+    /// Where the height is pulled from, and how far.
+    from: Option<Point2>,
+    high: Option<f64>,
+}
+
+#[derive(Clone)]
+enum Goal {
+    Path(ItemId),
+    Point(Point2),
+}
+
+impl Lofting {
+    /// Whether only the height is open.
+    fn whole(&self) -> bool {
+        !self.of.is_empty() && (self.way == LEANING || self.top.is_some())
+    }
+
+    fn goes(&self, sheet: &Sheet, outline: &Laid, goal: Option<&Goal>) -> Result<Top, &'static str> {
+        match goal {
+            _ if self.way == LEANING => Ok(Top::Lean(self.lean)),
+            Some(Goal::Path(id)) => to_path(sheet, outline, id.clone(), self.on),
+            Some(Goal::Point(at)) => Ok(Top::Point(*at)),
+            None => Err(ITSELF),
+        }
+    }
+
+    fn make(&mut self, height: f64, cx: &mut Cx) -> Outcome {
+        let made = figure(cx).and_then(|(sheet, _)| {
+            extrude::made_of(cx, &self.of, |outline| {
+                loft::corners(outline).ok_or(ROUND)?;
+                how(height, self.goes(sheet, outline, self.top.as_ref())?)
+            })
+        });
+        if made.is_ok() {
+            self.forget();
+        }
+        made.unwrap_or_else(Outcome::refusal)
+    }
+
+    /// The outlines, what they go up to, and a line from each corner to its own; in the model at its height.
+    fn show(&self, goal: Option<&Goal>, cx: &Cx) -> Outcome {
+        let Ok((sheet, frame)) = figure(cx) else { return Outcome::clear() };
+        let mut paths: Vec<Drawn> = self.of.iter().filter_map(|id| rings(id, cx).ok()).flatten().collect();
+        let mut pairs: Vec<[Point2; 2]> = Vec::new();
+        let mut edges = Vec::new();
+        for outline in self.of.iter().filter_map(|id| sheet.item(id).and_then(closed)) {
+            let [foot, over] = match goal {
+                Some(Goal::Path(id)) => {
+                    let Some(top) = sheet.item(id).and_then(closed) else { continue };
+                    paths.push(drawn(cx, top.clone()));
+                    let Ok((_, both)) = matched(&outline, &top, self.on) else { continue };
+                    both
+                }
+                Some(Goal::Point(at)) => {
+                    let Some(foot) = loft::corners(&outline) else { continue };
+                    [foot.clone(), vec![*at; foot.len()]]
+                }
+                None => continue,
+            };
+            pairs.extend(foot.iter().zip(&over).map(|(a, b)| [*a, *b]));
+            let height = self.height.or(self.high).unwrap_or(0.0);
+            let place = |p: Point2, high: f64| extrude::stood(frame, p, high);
+            let round = |all: &[Point2], high| -> Vec<_> {
+                all.iter().zip(all.iter().cycle().skip(1)).map(|(a, b)| [place(*a, high), place(*b, high)]).collect()
+            };
+            edges.extend(round(&foot, 0.0));
+            edges.extend(round(&over, height));
+            edges.extend(foot.iter().zip(&over).map(|(a, b)| [place(*a, 0.0), place(*b, height)]));
+        }
+        edges.retain(|[a, b]| a != b);
+        let lines = Geom::Lines { segs: pairs, width: 1.5 * cx.units_per_px };
+        shown(Some(Drawn { geom: lines, colour: GUIDE }), paths).in_space(InSpace { edges, ..InSpace::default() })
+    }
+}
+
+impl Steps for Lofting {
+    fn takes(&mut self, _cx: &Cx) -> Takes {
+        match self.way {
+            _ if self.of.is_empty() => Takes::Curve,
+            _ if self.whole() => Takes::Side,
+            TO_POINT => Takes::Place(None),
+            _ => Takes::Curve,
+        }
+    }
+
+    fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if self.of.is_empty() {
+            return match curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item))) {
+                Err(why) if take => Outcome::refusal(why),
+                Err(_) => Outcome::clear(),
+                Ok((rings, outline)) => {
+                    if take {
+                        (self.of, self.from) = (vec![outline], Some(at));
+                        if self.whole()
+                            && let Some(height) = self.height
+                        {
+                            return self.make(height, cx);
+                        }
+                    }
+                    shown(None, rings)
+                }
+            };
+        }
+        if self.whole() {
+            self.high = self.from.and_then(|from| pulled(at.distance(from), cx.units_per_px));
+            return match self.height.or(self.high) {
+                Some(height) if take => self.make(height, cx),
+                _ => self.show(self.top.as_ref(), cx),
+            };
+        }
+        let goal = match (self.way, curve) {
+            (TO_POINT, _) => Goal::Point(at),
+            (_, Ok(key)) => Goal::Path(key.item),
+            (_, Err(why)) if take => return Outcome::refusal(why),
+            (_, Err(_)) => return self.show(None, cx),
+        };
+        if !take {
+            return self.show(Some(&goal), cx);
+        }
+        // What it goes up to may have been selected with the outlines.
+        let mut of = self.of.clone();
+        of.retain(|id| !matches!(&goal, Goal::Path(top) if top == id));
+        let fits = figure(cx).and_then(|(sheet, _)| {
+            let outlines = of.iter().map(|id| sheet.item(id).and_then(closed).ok_or(NONE_CLOSED));
+            outlines.map(|outline| self.goes(sheet, &outline?, Some(&goal))).collect::<Result<Vec<_>, _>>()
+        });
+        match fits {
+            Err(why) => return Outcome::refusal(why),
+            Ok(all) if all.is_empty() => return Outcome::refusal(ITSELF),
+            Ok(_) => (self.of, self.top, self.from) = (of, Some(goal), Some(at)),
+        }
+        match self.height {
+            Some(height) => self.make(height, cx),
+            None => self.show(self.top.as_ref(), cx),
+        }
+    }
+
+    fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {
+        self.of = if figure(cx).is_ok() { extrude::outlines(cx, &items) } else { Vec::new() };
+        if self.of.is_empty() { unused(&items, NONE_CLOSED) } else { self.show(None, cx) }
+    }
+
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
+        match act {
+            Act::Text { text, .. } => {
+                let typed = if text.is_empty() { Vec::new() } else { numbers(text) };
+                let [height, second] = [0, 1].map(|k| typed.get(k).copied().flatten());
+                self.height = height.filter(|n| n.is_finite() && *n > 0.0);
+                match self.way {
+                    LEANING => self.lean = second.unwrap_or(self.lean),
+                    TO_PATH => self.on = second.map_or(0, |n| n as u32),
+                    _ => {}
+                }
+            }
+            Act::Measure(n) if self.whole() => return Heard::Done(self.make(*n, cx)),
+            Act::Measure(n) if *n > 0.0 => self.height = Some(*n),
+            Act::Measure(_) => return Heard::Done(Outcome::refusal(TALL)),
+            Act::Cycle => {
+                self.way = (self.way + 1) % WAYS.len();
+                self.top = None;
+            }
+            _ => return Heard::Not,
+        }
+        Heard::Again
+    }
+
+    fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
+        self.height.filter(|_| self.whole()).map(|height| self.make(height, cx))
+    }
+
+    fn back(&mut self) {
+        if self.top.take().is_none() {
+            self.of.clear();
+        }
+    }
+
+    fn forget(&mut self) {
+        self.of.clear();
+        (self.top, self.from, self.high) = (None, None, None);
+    }
+
+    fn begun(&self) -> bool {
+        !self.of.is_empty()
+    }
+
+    fn status(&self) -> Status {
+        Status { choice: Some([self.way, WAYS.len()]), ..Status::default() }
+    }
+
+    fn talk(&self, at: &Where) -> Talk {
+        let wants = match self.way {
+            _ if !on_figure(at) => NO_FIGURE,
+            _ if self.of.is_empty() => "Pick the outline at its foot",
+            _ if self.whole() => "Type how high it goes, or point how far and click · Enter makes it · Esc cancels",
+            TO_POINT => "Pick the point it goes up to, as seen from above · Esc cancels",
+            _ => "Pick the outline it goes up to, drawn over the first · Esc cancels",
+        };
+        let height = Number::length(self.height.or(self.high)).or_pointer();
+        let talk = Talk::new(wants).step(if self.whole() { Step::Own("Height") } else { Step::default() });
+        let talk = talk.number(&["height"], "Height", height);
+        let talk = match self.way {
+            LEANING => talk.number(&["lean"], "Lean", Number::angle(Some(self.lean))),
+            TO_PATH => talk.number(&["shift"], "Turn the match", Number::count(Some(f64::from(self.on)), 0)),
+            _ => talk,
+        };
+        talk.way(&["item", "at", "lean"], "Way", self.way, &WAYS)
+    }
+}

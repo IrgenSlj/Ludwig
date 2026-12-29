@@ -6,12 +6,11 @@ use ludwig_sketchbook::pad::hosted;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
 /// Rows that nothing runs by id, each with the reason. Building one, or losing one, fails until this list says so.
-const WAITING: [(&str, &str); 14] = [
+const WAITING: [(&str, &str); 13] = [
     ("import", "the page's own: it reads the file"),
     ("export", "the page's own: it saves the file"),
     ("print", "the page's own: it opens the browser's print"),
     ("ask", "not built"),
-    ("loft", "not built"),
     ("site", "not built"),
     ("setback", "not built"),
     ("envelope", "not built"),

@@ -14,6 +14,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, Kind};
+use ludwig_book::loft::Top;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
@@ -125,6 +126,17 @@ pub(crate) fn part(
     }
 }
 
+/// Where a place of the figure is in the model, so high over it; and where the drawing shows one of the model.
+pub(crate) fn stood(figure: Frame, at: Point2, high: f64) -> Point3 {
+    let Frame::Plane { origin, u, v } = figure else { return Point3::ORIGIN };
+    origin + u * at.x + v * at.y + u.cross(v) * high
+}
+
+pub(crate) fn seen_on(figure: Frame, at: Point3) -> Option<Point2> {
+    let Frame::Plane { origin, u, v } = figure else { return None };
+    Some(Point2::new((at - origin).dot(u), (at - origin).dot(v)))
+}
+
 /// A new line of the figure, and the solid that goes up from it, so high over the figure's plane and so deep.
 pub(crate) fn raised(
     cx: &mut Cx,
@@ -189,6 +201,11 @@ pub(crate) fn changed_by(how: &How) -> &'static str {
     }
 }
 
+/// Whether a solid made so can have holes: what ends in another outline or a point has none.
+fn holed(how: &How) -> bool {
+    !matches!(how, How::Loft(loft) if !matches!(loft.top, Top::Lean(_)))
+}
+
 /// One part of each of these outlines, as `how` says for it. The one solid that an outline has already is changed.
 pub(crate) fn made_of(
     cx: &mut Cx,
@@ -201,10 +218,11 @@ pub(crate) fn made_of(
         let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
         let how = how(&around)?;
         if let Some(part) = changes(cx.book, cx.sheet, outline, &how) {
-            changed.push(Edit::SetPart { id: part.id(), def: Definition { how, ..part.def.clone() } });
+            let holes = if holed(&how) { part.def.holes.clone() } else { Vec::new() };
+            changed.push(Edit::SetPart { id: part.id(), def: Definition { how, holes, ..part.def.clone() } });
             continue;
         }
-        let holes = holes(sheet, &outline.0, &around);
+        let holes = if holed(&how) { holes(sheet, &outline.0, &around) } else { Vec::new() };
         let mut def = part(cx, (sheet, frame), outline.clone(), holes, how);
         def.name = format!("Part {}", cx.book.parts.len() + defs.len() + 1);
         defs.push(def);
@@ -296,6 +314,7 @@ pub(crate) fn called(
     let how = how(&fields, sheet, &around, was.map(|part| &part.def.how))?;
     let holes = match (named, was) {
         (Some(holes), _) => holes,
+        _ if !holed(&how) => Vec::new(),
         (None, Some(part)) if part.def.outline == outline => part.def.holes.clone(),
         _ => {
             let touching = touching(sheet, &outline.0, &around);

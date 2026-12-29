@@ -141,7 +141,7 @@ impl Tool for Polyline {
                 out
             }
             Some(live) if *act == Act::Close && live.vertices.len() < 3 => {
-                Outcome { refusal: Some(FEW_TO_CLOSE), ..live.draft(None, cx) }
+                Outcome { refusal: Some(FEW_TO_CLOSE.into()), ..live.draft(None, cx) }
             }
             Some(_) if *act == Act::Close => self.end(true, cx),
             _ => Outcome::default(),
