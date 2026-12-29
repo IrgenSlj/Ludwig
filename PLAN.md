@@ -2,7 +2,7 @@
 
 The one list of open work. A finished step leaves this file: git has its commit, and [the decisions](docs/DECISIONS.md) say why it is as it is.
 
-## Where it stands (2026-12-28)
+## Where it stands (2026-12-29)
 
 Ludwig is one program on one page, with an agent beside the hand if one wants it.
 
@@ -32,7 +32,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 1.1 and 2.1, 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
+**Order:** 2.1, 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
 below with 1.6 to 1.8 and the first part of 5.2. Finish the other work in 1 and 2, then 4 and 3, then the rest
 of 5, 6 and 8. Bring kernel prerequisites forward as needed. Keep 7 last.
 
@@ -50,7 +50,6 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.1 | One order of the keys in every mode: Select, Draw, Transform, Edit, Tools, Annotate, More. 3D shows what it can do already and hides: Extrude, Revolve, Sweep, Stair, Split, Group, blocks (V320, N3.7f, ON6). A command that is not built yet has no key until its step builds it | Every command has one home in a mode, and a test counts them; each is found by its everyday word |
 | 1.2 | Axis, plane and frame by picks, edge, face or x, y, z. Work plane (V336) | Hand and call agree to the bit. Older files round trip unchanged |
 | 1.2a | Keep a solid's handedness through save. Work examples for reflection and size before deciding the record (V336) | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, issue, reopen and undo |
 | 1.3 | Align, Array, Rotate about any axis and Mirror on solids (V320) | A motion and inverse agree within a stated bound. Undo restores exact inputs |

@@ -39,13 +39,17 @@ is a value. A key, a menu, a typed word and a tool call bind an id; none gives i
 
 A mode is a list of groups in `ludwig_ops::modes`; each group is one key with its last command on top and the rest beside it. Where hand and precision have a command of one name, the mode says which: Sketch the mark, 2D the exact one.
 
-| Mode | Its own groups |
-|---|---|
-| Sketch | Draw: pencil, free line, the media · Shapes · Instruments · Notes: text, sticky note, typewriter, plain dimension, hatch by hand, paper tape · Craft: what cuts, prints and glows |
-| 2D (`design`) | Draw · Change · Annotate: dimension, level mark, leader, text, section hatch, boundary, area · Solids · Issue |
-| 3D | Solids, in the views and beside a drawing. A command that works on a drawing alone has no key here, and its letter does nothing |
+The rail follows Select, Draw, Transform, Edit, Tools, Annotate, More. A group with no tools stays hidden.
+In Sketch, Shapes sits beside Draw so the last pen and the last exact shape are both one tap away (V347).
+Tools holds the instruments in Sketch and the solid commands in 2D.
 
-Every mode begins with Select and Move and ends with More. The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Choose by and Properties. A key with nothing to do is grey, so none ever moves. Each mode opens with the tool it was left with.
+In 3D, Draw offers Bar and the commands that start with a drawing. Extrude, Revolve, Sweep, Stair and
+Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
+Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
+items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
+without lighting its key.
+
+The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Choose by and Properties. A key with nothing to do is grey, so none ever moves. Each mode opens with the tool it was left with.
 
 **Windows by key** (V289): Ctrl 1 Properties, 2 Choose by, 3 Layers, 8 AI, 9 the command line. On a Mac that is Control, as the browser keeps Cmd with a number.
 
