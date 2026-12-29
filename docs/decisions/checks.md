@@ -14,6 +14,10 @@
   | Built again after an edit in `kernel` or `drafting` | 9 to 15 s | 2 to 3 s |
 
   Level 1 was timed second after each edit. So the last row says that it costs no more, and not how much less.
+- **A full check** took 421 s before, without the page check. Now it takes 160 s with it when `kernel` and `drafting` are built again,
+  and 419 s from nothing with the comparison kernel's tests.
+- **One set of compiler flags** for the tests, the program and the browsers' part. With two, the program was built again in the middle
+  of the browsers' part, and checks that read times or wait for a frame failed.
 - **On CI** the Rust run and the site's build stay at level 0: each builds from nothing, where level 1 costs more than it saves. So the
   tests also run unoptimised at every push. The wasm run is at level 1.
 - **No documentation tests** (`doctest = false` in each crate): there are none, and looking for them took 38 s.
