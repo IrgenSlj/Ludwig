@@ -91,6 +91,11 @@ pub enum Edit {
     KeepOutlines {
         sheet: SheetId,
     },
+    /// The drawing stands on another plane of the model; what is on it stays as it is.
+    PlaceSheet {
+        sheet: SheetId,
+        frame: crate::frame::Frame,
+    },
     /// Show or hide a sheet; lock or unlock its items; how opaque it shows.
     SheetState {
         sheet: SheetId,

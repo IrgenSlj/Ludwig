@@ -57,9 +57,20 @@ pub(crate) const PLACE: Field = (
     "place",
     r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it.","for":{"move copy rotate delete_solid":"That one alone goes; omit it for all of them.","describe":"That one alone is described, and null has it as its part again; omit it for all of them."}}"#,
 );
+/// How a plane in the model is said ([`crate::work_plane`]).
+pub(crate) const NORMAL: Field =
+    ("normal", r#"{"enum":["x","y","z"],"description":"Normal of a plane through one point."}"#);
+pub(crate) const POSITIONS: Field = (
+    "positions",
+    r#"{"type":"array","minItems":1,"maxItems":3,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"description":"World coordinates in mm. One origin with normal, or origin, point along X and point towards Y."}"#,
+);
+pub(crate) const FRAME: Field = (
+    "frame",
+    r#"{"type":"object","description":"An exact plane instead of points. Give kind plane, origin, u and v as triples with perpendicular unit axes."}"#,
+);
 pub(crate) const LEVEL: Field = (
     "level",
-    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level":"How high over the model's zero it lies."}}"#,
+    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies."}}"#,
 );
 pub(crate) const STOREY: Field = (
     "storey",
@@ -149,7 +160,7 @@ pub(crate) const GAP: Field = (
 );
 pub(crate) const ALONE: Field = (
     "alone",
-    r#"{"type":"boolean","for":{"level":"Only the level moves. Without it, what stands there goes along as far as the grid `binds` it.","grid":"Only its lines move. Without it, what stands there goes along as far as the grid `binds` it."}}"#,
+    r#"{"type":"boolean","for":{"level":"Only the level moves. Without it, what stands there goes along as far as the grid `binds` it.","grid":"Only its lines move. Without it, what stands there goes along as far as the grid `binds` it.","move_drawing":"The solids drawn on it stay. Without it they go along."}}"#,
 );
 pub(crate) const RENAME: Field = ("rename", r#"{"type":"string","minLength":1,"description":"Another name for it."}"#);
 pub(crate) const TYPE: Field = (

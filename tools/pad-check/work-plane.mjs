@@ -1,5 +1,5 @@
 // Work plane by clicks in 3D (1.2): a face, an edge with a point, and an axis each open a new figure of their own, and the
-// drawing that was open stays as it was.
+// drawing that was open stays as it was. Then Move drawing (1.7): the drawing itself goes to another height, with its post.
 
 import { check } from './common.mjs';
 import { drawn, on, post, ready, served, until } from './page.mjs';
@@ -34,6 +34,8 @@ const reference = (kind, passes) => {
   }
   return null;
 };
+/** The Shift key, as the browser counts it. */
+const SHIFT = 8;
 const same = (a, b) => a.length === b.length && a.every((n, i) => Math.abs(n - b[i]) < 1e-9);
 try {
   const tab = await browser.tab();
@@ -92,6 +94,23 @@ try {
   await take('Z', 'Pick the origin');
   await tab.click(...(await on(tab, post, 0)));
   await opened('Z', [1, 0, 0], [0, 1, 0]);
+
+  // Move drawing, from its key to a typed height: the drawing and its post are 2800 higher, and one undo has both back.
+  const heights = () => {
+    const { sheets, parts } = JSON.parse(window.pad.pad.book());
+    const ground = sheets.find((s) => s.head.name === 'Ground floor').head.anchor.frame;
+    return [ground, parts.find((p) => (p.def ?? p).name === 'Post')].map((at) => (at.origin ? at : (at.def ?? at).places[0]).origin[2]);
+  };
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, post, Boolean, 'move drawing: 3D shows the post', 0);
+  await tab.key('W', SHIFT);
+  await until(tab, hint, (t) => t.startsWith('Pick how high Ground floor lies'), 'move drawing: Shift W asks how high');
+  await on(tab, send, { do: 'typed', text: '2800' });
+  await until(tab, heights, (at) => at.every((z) => z === 2800), 'move drawing: the drawing goes up with its post');
+  await until(tab, () => window.pad.solids.stale, (is) => !is, 'move drawing: 3D shows it there');
+  check((await on(tab, mode)) === '3d', 'move drawing: it stays in 3D');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, heights, (at) => at.every((z) => z === 0), 'move drawing: one undo has both back');
 } finally {
   await close();
 }

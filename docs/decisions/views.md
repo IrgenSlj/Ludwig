@@ -3,6 +3,20 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A drawing goes to another plane by a command of its own (V169, OC10, 2026-12-29)
+
+- **Decision.** Move drawing puts the drawing in hand on another plane. Work plane stays as V348 has it and moves nothing. Both take a plane the same
+  ways, by one tool.
+- **What goes along:** the tracing paper over it and the solids drawn on it, for a drawing and its solids are one (V224). They keep how they lie to it.
+  A solid that shapes one of another drawing stays, or that one would lose its opening. `alone` leaves the solids, for a plan drawn at zero whose solids
+  stand at their height already.
+- **Its axes stay** when it is parallel to the plane already, whichever side the plane is seen from. So a plan on the underside of a slab is still a
+  plan, and the number that was said is kept to the bit.
+- **A view that the solids fill keeps its direction:** a plan that stands up would be listed as what it is not.
+- **The file has nothing new:** the plane is the frame every drawing has (`Edit::PlaceSheet`).
+- **Evidence:** `crates/drafting/tests/drafting/move_drawing.rs`, `a_drawing_steps_to_a_plane_that_is_parallel` (book), `tools/pad-check/work-plane.mjs`.
+- **Would reverse:** nothing foreseen.
+
 ## A work plane opens a new figure (V348, 2026-12-29)
 
 - **Decision.** Work plane never turns or moves the drawing that is open. It adds one figure on the plane picked and goes on in 2D there; one undo takes

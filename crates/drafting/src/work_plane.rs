@@ -1,5 +1,11 @@
-//! Work plane (V348). A new figure takes the plane and leaves the old drawing alone.
+//! Work plane (V348): a new figure takes the plane picked and leaves the old drawing alone. Move drawing takes a plane the same
+//! ways, and the drawing in hand goes there ([`carry`]).
+
+mod carry;
+
 use crate::{Command, fields, figure};
+pub(crate) use carry::COMMAND as MOVE_COMMAND;
+use carry::To;
 use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
@@ -19,22 +25,14 @@ pub(crate) const COMMAND: Command = Command::new(
         || Box::<Work>::default(),
         Call::new(call, r#"{"name":"Jamb","normal":"x","positions":[[900,0,0]]}"#),
     ),
-    &[
-        fields::NAME,
-        ("normal", r#"{"enum":["x","y","z"],"description":"Normal of a plane through one point."}"#),
-        (
-            "positions",
-            r#"{"type":"array","minItems":1,"maxItems":3,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"description":"World coordinates in mm. One origin with normal, or origin, point along X and point towards Y."}"#,
-        ),
-        (
-            "frame",
-            r#"{"type":"object","description":"An exact plane instead of points. Give kind plane, origin, u and v as triples with perpendicular unit axes."}"#,
-        ),
-    ],
+    &[fields::NAME, fields::NORMAL, fields::POSITIONS, fields::FRAME],
 );
 
 const BAD: &str = "Pick three distinct points away from one straight line";
+const NO_PLANE: &str = "Give a plane or points";
 const WAYS: [&str; 6] = ["Face", "Edge", "Points", "X", "Y", "Z"];
+/// The first of the ways that take one point and an axis.
+const UPRIGHT: usize = 3;
 
 fn from_points(points: &[Point3], normal: Option<&str>) -> Result<Frame, &'static str> {
     match (points, normal) {
@@ -59,38 +57,63 @@ fn from_points(points: &[Point3], normal: Option<&str>) -> Result<Frame, &'stati
     }
 }
 
-fn make(name: String, frame: Frame, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+/// A plane that a drawing can stand on.
+fn sound(frame: &Frame) -> Result<(), String> {
     let Frame::Plane { origin, .. } = frame else { return Err("A camera is not a work plane".into()) };
     frame.check()?;
     if [origin.x, origin.y, origin.z].iter().any(|x| x.abs() > EXTENT) {
         return Err("The plane lies outside the model".into());
     }
+    Ok(())
+}
+
+fn make(name: String, frame: Frame, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    sound(&frame)?;
     Ok(vec![figure::on_plane(name, frame, cx)?.1])
 }
 
+/// The plane that a call names in one of the ways a hand picks one; `None` where it names none.
+fn plane(f: &Fields) -> Result<Option<To>, String> {
+    let read = || Ok::<_, Error>((f.opt("frame")?, f.opt::<Vec<Point3>>("positions")?, f.opt::<String>("normal")?));
+    let (frame, points, normal) = read().map_err(|why| why.to_string())?;
+    Ok(Some(match (frame, points, normal.as_deref()) {
+        (None, None, None) => return Ok(None),
+        (Some(frame), None, None) => To::Plane(frame),
+        (None, Some(points), None) => To::Axes(from_points(&points, None)?),
+        (None, Some(points), normal) => To::Plane(from_points(&points, normal)?),
+        _ => return Err(NO_PLANE.into()),
+    }))
+}
+
 fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    let read = || {
-        let f = Fields::of(args)?;
-        Ok::<_, Error>((
-            f.req("name")?,
-            f.opt::<String>("normal")?,
-            f.opt::<Vec<Point3>>("positions")?,
-            f.opt("frame")?,
-        ))
-    };
-    let (name, normal, points, frame) = read().map_err(|why| why.to_string())?;
-    let frame = match (frame, points, normal.as_deref()) {
-        (Some(frame), None, None) => frame,
-        (None, Some(points), normal) => from_points(&points, normal)?,
-        _ => return Err("Give a plane or points".into()),
-    };
-    make(name, frame, cx)
+    let fields = Fields::of(args).map_err(|why| why.to_string())?;
+    let name = fields.req("name").map_err(|why| why.to_string())?;
+    match plane(&fields)? {
+        Some(To::Plane(frame) | To::Axes(frame)) => make(name, frame, cx),
+        _ => Err(NO_PLANE.into()),
+    }
+}
+
+/// What is done with the plane that is picked.
+#[derive(Default)]
+enum Does {
+    #[default]
+    Open,
+    /// The drawing in hand goes there, and leaves its solids where that says so.
+    Move { alone: bool },
+}
+
+/// A name that no drawing has.
+fn unused(cx: &Cx) -> String {
+    let taken = |name: &String| cx.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == *name);
+    (1..).map(|n| format!("Drawing {n}")).find(|name| !taken(name)).unwrap_or_default()
 }
 
 #[derive(Default)]
 struct Work {
     way: usize,
     picks: Vec<Point3>,
+    does: Does,
 }
 
 impl Work {
@@ -133,7 +156,10 @@ impl Tool for Work {
         Outcome::clear()
     }
 
-    fn talk(&self, _: &Where) -> Talk {
+    fn talk(&self, at: &Where) -> Talk {
+        if let Does::Move { alone } = self.does {
+            return self.asks(alone, at);
+        }
         let wants = match (self.way, self.picks.len()) {
             (0, _) => "Pick a flat face for a new figure",
             (1, 0) => "Pick a straight edge",
@@ -145,12 +171,21 @@ impl Tool for Work {
     }
 
     fn act(&mut self, act: &Act, cx: &mut Cx) -> Outcome {
-        let frame = match act {
+        let to = match act {
             Act::Cycle => {
                 self.way = (self.way + 1) % WAYS.len();
                 return self.abort();
             }
-            Act::Plane(frame) => *frame,
+            Act::Close => {
+                if let Does::Move { alone } = &mut self.does {
+                    *alone = !*alone;
+                }
+                return self.marked(Outcome::clear());
+            }
+            Act::Plane(frame) => To::Plane(*frame),
+            Act::Measure(far) if matches!(self.does, Does::Move { .. }) && self.way >= UPRIGHT => {
+                To::At(self.way - UPRIGHT, *far)
+            }
             Act::Edge(ends) => {
                 self.picks = ends.to_vec();
                 return self.marked(Outcome::clear());
@@ -170,24 +205,23 @@ impl Tool for Work {
                 let result = from_points(&self.picks, normal);
                 self.picks.pop();
                 match result {
-                    Ok(frame) => frame,
+                    Ok(frame) if normal.is_some() => To::Plane(frame),
+                    Ok(frame) => To::Axes(frame),
                     Err(why) => return self.marked(Outcome::refusal(why)),
                 }
             }
             _ => return Outcome::default(),
         };
-        let mut n = 1;
-        let name = loop {
-            let name = format!("Drawing {n}");
-            if !cx.book.sheets.iter().any(|s| !s.head.meta.deleted && s.head.name == name) {
-                break name;
-            }
-            n += 1;
+        let made = match (&self.does, to) {
+            (Does::Move { alone }, to) => carry::edits(cx, to, *alone),
+            (Does::Open, To::Plane(frame) | To::Axes(frame)) => make(unused(cx), frame, cx),
+            (Does::Open, To::At(..)) => return Outcome::default(),
         };
-        match make(name, frame, cx) {
+        match made {
             Ok(edits) => {
                 self.picks.clear();
-                Outcome::done(edits)
+                let done = Outcome::done(edits);
+                if let Does::Move { .. } = self.does { done.saying(carry::said(cx)) } else { done }
             }
             Err(why) => self.marked(Outcome::clear().saying(why)),
         }

@@ -187,6 +187,22 @@ pub fn is_figure(sheet: &Sheet) -> bool {
     matches!(sheet.head.anchor, Anchor::View { frame: Frame::Plane { .. }, .. }) && eye_under(sheet).is_none()
 }
 
+/// Whether a sheet has a plane of its own in the model, or lies over one that has: no block, and no outlines of solids.
+pub fn stands(sheet: &Sheet) -> bool {
+    is_figure(sheet) && !is_block(sheet) && !is_outlines(sheet)
+}
+
+/// The drawing that a sheet is or lies over, and the live tracing paper over that, which goes where it goes.
+pub fn stack<'a>(book: &'a Book, sheet: &SheetId) -> Option<(&'a Sheet, Vec<&'a Sheet>)> {
+    let at = book.sheets.iter().position(|s| s.head.meta.id == sheet.0)?;
+    let on = &book.sheets[at].head.anchor;
+    let with = |s: &&Sheet| !s.head.meta.deleted && on.lies_with(&s.head.anchor);
+    let paper = |s: &Sheet| s.head.kind == SheetKind::Paper && with(&s);
+    let base = book.sheets[..=at].iter().rposition(paper).filter(|i| stands(&book.sheets[*i]))?;
+    let over = book.sheets[base + 1..].iter().take_while(|s| !paper(s)).filter(with);
+    Some((&book.sheets[base], over.collect()))
+}
+
 /// What a figure of the project is a view of the building as: as it was made, else by the plane it is drawn on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seen {

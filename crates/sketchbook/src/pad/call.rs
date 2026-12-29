@@ -728,6 +728,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
         // And the grid, which every plan shows.
         Edit::AddGrid { .. } | Edit::SetGrid { .. } | Edit::DeleteGrid { .. } => true,
+        // A drawing goes to another plane with the tracing paper over it.
+        Edit::PlaceSheet { .. } => true,
         // How a sheet is framed on the screen, and whether it is paper or a trace, is the person's.
         Edit::SetHome { .. } | Edit::TurnSheet { .. } => false,
     }

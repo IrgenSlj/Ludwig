@@ -357,7 +357,7 @@ pub static SOLID: Profile = Profile {
             name: "Edit",
             rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SPLIT, &l::SHELL, &l::RIM, &l::DELETE_SOLID],
         },
-        &Group { id: "view", name: "Tools", rows: &[&l::ORBIT, &l::WORK_PLANE] },
+        &Group { id: "view", name: "Tools", rows: &[&l::ORBIT, &l::WORK_PLANE, &l::MOVE_DRAWING] },
         &Group {
             id: "blocks",
             name: "More",

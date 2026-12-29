@@ -32,10 +32,39 @@ fn among(all: &[&Part], part: &Part) -> bool {
     all.iter().any(|p| p.meta.id == part.meta.id)
 }
 
+/// Takes out of `goes` what shapes a solid that neither goes nor is one of `walls`: that stays with it. Each comes back with the
+/// solid it stays for.
+pub(crate) fn torn<'a, T>(
+    cx: &Cx<'a>,
+    walls: &[&Part],
+    goes: &mut Vec<T>,
+    part: impl Fn(&T) -> &'a Part,
+) -> Vec<(&'a Part, &'a Part)> {
+    let other = |goes: &[T], tool: &Part| {
+        let there = |p: &Part| among(walls, p) || goes.iter().any(|g| part(g).meta.id == p.meta.id);
+        live(cx).find(|p| !there(p) && p.def.with.iter().any(|w| w.part.0 == tool.meta.id))
+    };
+    let mut stays = Vec::new();
+    while let Some((at, by)) = goes.iter().enumerate().find_map(|(i, g)| Some((i, other(goes, part(g))?))) {
+        stays.push((part(&goes.remove(at)), by));
+    }
+    stays
+}
+
+/// Says what goes along, and what stays for the sake of another.
+pub(crate) fn told(goes: &[&Part], stays: &[(&Part, &Part)], notes: &mut Vec<String>) {
+    if !goes.is_empty() {
+        notes.push(format!("takes along {}", said(goes.iter().copied(), true)));
+    }
+    for (tool, other) in stays {
+        notes.push(format!("{} stays, for it shapes {} too", tool.def.name, other.def.name));
+    }
+}
+
 /// What goes with these items of the sheet where they are carried, beside themselves.
 pub(crate) fn along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> Windows<'a> {
     let walls = of(cx.book, cx.sheet, items);
-    let (mut all, mut stays) = (Windows::default(), Vec::new());
+    let mut all = Windows::default();
     let mut goes: Vec<(&Part, Pose)> = Vec::new();
     for wall in &walls {
         let Some(first) = wall.def.places.first() else { continue };
@@ -45,13 +74,7 @@ pub(crate) fn along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> Windows<'a> {
             }
         }
     }
-    let other = |goes: &[(&Part, Pose)], tool: &Part| {
-        let there = |p: &Part| among(&walls, p) || goes.iter().any(|(g, _)| g.meta.id == p.meta.id);
-        live(cx).find(|p| !there(p) && p.def.with.iter().any(|w| w.part.0 == tool.meta.id))
-    };
-    while let Some((at, by)) = goes.iter().enumerate().find_map(|(i, (tool, _))| Some((i, other(&goes, tool)?))) {
-        stays.push((goes.remove(at).0, by));
-    }
+    let stays = torn(cx, &walls, &mut goes, |(part, _)| part);
     // A solid that is drawn on this figure and lies in it as the wall does goes by its lines, so it is as exact as the wall.
     let lies = |(tool, pose): &(&Part, Pose)| {
         tool.def.of == *cx.sheet && tool.def.places.iter().all(|p: &PartPlace| p.pose == *pose)
@@ -108,12 +131,7 @@ impl Windows<'_> {
     }
 
     pub(crate) fn told(&self, notes: &mut Vec<String>) {
-        if !self.goes.is_empty() {
-            notes.push(format!("takes along {}", said(self.goes.iter().copied(), true)));
-        }
-        for (tool, other) in &self.stays {
-            notes.push(format!("{} stays, for it shapes {} too", tool.def.name, other.def.name));
-        }
+        told(&self.goes, &self.stays, notes);
     }
 }
 

@@ -94,6 +94,12 @@ work_plane 2: 2f43a 2f43a 1d523 1d523 1d523 1d523 1d523 56391 f7a92 f7a92 5914c
 work_plane 3: 453e0 453e0 865a1 865a1 865a1 865a1 865a1 620aa 8c1ba 8c1ba 5914c
 work_plane 4: f0527 f0527 aef23 aef23 aef23 aef23 aef23 92230 400f9 400f9 5914c
 work_plane 5: f6242 f6242 877c3 877c3 877c3 877c3 877c3 0dfe8 8778c 8778c 5914c
+move_drawing 0: fb944 fb944 5b794 5b2aa c4cfc c4cfc c4cfc c4cfc be9a3 be9a3 d0854
+move_drawing 1: 1c316 1c316 9f578 9f578 9f578 9f578 9f578 13122 d2dd4 d2dd4 5914c
+move_drawing 2: e35ff e35ff 40395 40395 40395 40395 40395 907a9 deeb7 deeb7 5914c
+move_drawing 3: 8b4a0 8b4a0 cc580 cc580 cc580 cc580 cc580 61390 c8f4f c8f4f 5914c
+move_drawing 4: 9b927 9b927 5b794 5b2aa c4cfc c4cfc c4cfc c4cfc be9a3 be9a3 19398
+move_drawing 5: 50505 50505 5b794 5b2aa c4cfc c4cfc c4cfc c4cfc be9a3 be9a3 43efd
 union 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 23eff 15963 15963 9d54b
 subtract 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 26108 de915 de915 084a8
 intersect 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 1836a 9f4dc 9f4dc 5f497

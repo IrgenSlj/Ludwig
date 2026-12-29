@@ -289,3 +289,28 @@ fn a_flat_face_off_by_rounding_opens_along_world_x() {
     let wall = Frame::upright(Plane::new(Point3::ORIGIN, Dir3::X));
     assert_eq!(wall, Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(0.0, 1.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) });
 }
+
+/// A plane that lies as the drawing's own only takes it along its normal: the axes stay, and the height is the one that was said.
+#[test]
+fn a_drawing_steps_to_a_plane_that_is_parallel() {
+    let seen = |u: [f64; 3], v: [f64; 3], origin: [f64; 3]| Frame::Plane {
+        origin: Point3::new(origin[0], origin[1], origin[2]),
+        u: Vec3::new(u[0], u[1], u[2]),
+        v: Vec3::new(v[0], v[1], v[2]),
+    };
+    let (x, y, z) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+    let plan = seen(x, y, [10.0, 20.0, 0.3]);
+    let up = seen(x, y, [10.0, 20.0, 2800.1]);
+    assert_eq!(plan.stepped_to(&seen(x, y, [7.0, 8.0, 2800.1])), Some(up));
+    // The underside of a slab, and a face that is level but for the rounding of a turn.
+    assert_eq!(plan.stepped_to(&seen(y, x, [7.0, 8.0, 2800.1])), Some(up));
+    assert_eq!(plan.stepped_to(&seen([1.0, 0.0, 1e-12], y, [7.0, 8.0, 2800.1])), Some(up));
+    assert_eq!(plan.stepped_to(&seen(x, z, [7.0, 8.0, 9.0])), None);
+    assert_eq!(plan.stepped_to(&seen([1.0, 0.0, 1e-6], y, [7.0, 8.0, 9.0])), None);
+    // On a slant it goes square to itself.
+    let slant = seen([0.6, 0.8, 0.0], z, [0.0, 0.0, 0.0]);
+    let Some(Frame::Plane { origin, .. }) = slant.stepped_to(&seen([0.6, 0.8, 0.0], z, [100.0, 0.0, 50.0])) else {
+        panic!("it is parallel")
+    };
+    assert!(origin.distance(Point3::new(64.0, -48.0, 0.0)) < 1e-9, "{origin:?}");
+}

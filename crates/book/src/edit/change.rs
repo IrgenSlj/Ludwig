@@ -15,6 +15,7 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::SetHome { sheet, home } => w.set_home(&sheet, home),
         Edit::DeleteSheet { sheet } => w.delete_sheet(&sheet),
         Edit::KeepOutlines { sheet } => w.keep_outlines(&sheet),
+        Edit::PlaceSheet { sheet, frame } => w.place_sheet(&sheet, frame),
         Edit::SheetState { sheet, hidden, locked, opacity } => w.sheet_state(&sheet, hidden, locked, opacity),
         Edit::MoveSheet { sheet, above } => w.move_sheet(&sheet, above.as_ref()),
         Edit::TurnSheet { sheet, kind } => w.turn_sheet(&sheet, kind),

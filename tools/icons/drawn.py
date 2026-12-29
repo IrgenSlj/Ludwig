@@ -203,6 +203,8 @@ DRAWN = {
     # What helps the hand to be exact: a right angle with a ray at a step between, and the point it snaps to.
     "assist": ('<path d="M4.1 2.9L4.3 20.2L21.2 19.9M4.6 19.8L15.2 9.3"/>' f'<path d="M15.1 4.1L20.3 4L20.4 9.2L15.2 9.3Z"{ACT}/>', INK),
     "work_plane": ('<path d="M2 14L10 8L22 11L14 18Z" fill="wash"/>' f'<path d="M12 13V2M9 5L12 2L15 5"{ACT}/>', BLUE),
+    # A drawing that goes up from where it lay.
+    "move_drawing": ('<path d="M2 18.5L10 13.5L22 16L14 21Z"/><path d="M2 8L10 3L22 5.5L14 10.5Z" fill="wash"/>' f'<path d="M12 17V12M9.6 14.2L12 11.8L14.4 14.2"{ACT}/>', BLUE),
     # The rail's own key: the book on file.
     "book": (
         '<path d="M5 19.5V5C5 3.8 5.8 3 7 3H19V17.5H7C5.8 17.5 5 18.3 5 19.5C5 20.7 5.8 21.5 7 21.5H19"/>'

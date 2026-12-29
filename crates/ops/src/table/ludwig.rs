@@ -39,6 +39,11 @@ pub static PREVIOUS: C = C::new("previous", "Previous selection", F::Change, T::
 pub static LOCK_AXIS: C = C::new("lock_axis", "Lock axis", F::Change, T::Look, L::Instant)
     .keys(&[Key::canvas("l").in_hand()])
     .words("ortho upright vertical level straight hold constrain");
+/// Puts the drawing in hand at another height or on another plane, with the solids drawn on it.
+pub static MOVE_DRAWING: C = C::new("move_drawing", "Move drawing", F::View, T::Make, L::Operator)
+    .alias("MD")
+    .keys(&[Key::canvas_shift("w")])
+    .words("raise lift lower level height upright stand plan elevation section plane");
 /// H, while a place is asked for: held along x, in 3D then along y, and free again.
 pub static HORIZONTAL: C = C::new("lock_horizontal", "Horizontal lock", F::Change, T::Look, L::Instant)
     .keys(&[Key::canvas("h").in_hand()])
@@ -369,6 +374,7 @@ pub static ROWS: &[&C] = &[
     &ORBIT,
     &VIEW,
     &WORK_PLANE,
+    &MOVE_DRAWING,
     &POLYLINE,
     &RECTANGLE,
     &POLYGON,

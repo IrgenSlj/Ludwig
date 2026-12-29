@@ -101,6 +101,17 @@ impl Writer<'_> {
         Ok(self.head(&was.head, |h| *h = SheetHead { meta: h.meta.clone(), ..blank }))
     }
 
+    pub fn place_sheet(&self, sheet: &SheetId, frame: Frame) -> Changed {
+        let was = live_sheet(self.book, sheet)?;
+        let (Anchor::View { view, .. }, Frame::Plane { .. }, true) = (&was.head.anchor, frame, placed::stands(was))
+        else {
+            return Err(EditError::Invalid("only a drawing in model mm stands on a plane"));
+        };
+        let anchor = Anchor::View { view: view.clone(), frame };
+        anchor.check().map_err(EditError::Invalid)?;
+        Ok(self.head(&was.head, |h| h.anchor = anchor))
+    }
+
     pub fn sheet_state(&self, sheet: &SheetId, hidden: bool, locked: bool, opacity: f64) -> Changed {
         if !(MIN_OPACITY..=1.0).contains(&opacity) {
             return Err(EditError::Invalid("a sheet's opacity must lie within 0..=1"));

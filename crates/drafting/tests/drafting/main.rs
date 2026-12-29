@@ -62,6 +62,7 @@ mod layers;
 mod level_leads;
 mod locked;
 mod mouse;
+mod move_drawing;
 mod move_edge;
 mod move_solid;
 mod new_page;

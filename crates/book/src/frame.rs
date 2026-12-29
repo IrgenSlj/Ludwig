@@ -58,6 +58,26 @@ impl Frame {
         })
     }
 
+    /// The same view, stepped along its normal to a plane that lies as its own does, whichever side that is seen from. `None`
+    /// where the planes are not parallel, or one is a camera.
+    pub fn stepped_to(&self, to: &Self) -> Option<Self> {
+        let (Frame::Plane { origin, u, v }, Frame::Plane { origin: there, u: a, v: b }) = (*self, *to) else {
+            return None;
+        };
+        let n = u.cross(v);
+        if n.cross(a.cross(b)).length() > AXIS_TOL {
+            return None;
+        }
+        let mut at = origin + n * (there - origin).dot(n);
+        // Along an axis the number that was said is kept to the bit.
+        for (n, at, there) in [(n.x, &mut at.x, there.x), (n.y, &mut at.y, there.y), (n.z, &mut at.z, there.z)] {
+            if n.abs() == 1.0 {
+                *at = there;
+            }
+        }
+        Some(Frame::Plane { origin: at, u, v })
+    }
+
     /// Whether the axes are unit and square and every number is finite.
     pub fn check(&self) -> Result<(), &'static str> {
         let unit = |a: Vec3| a.is_finite() && (a.length() - 1.0).abs() <= AXIS_TOL;

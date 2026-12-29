@@ -110,7 +110,7 @@ pub(crate) fn named<'a>(cx: &Cx<'a>, names: &[String]) -> Result<Vec<&'a Part>, 
 }
 
 /// The solids with all they are made with, each after what it is made with.
-fn whole<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Vec<&'a Part> {
+pub(crate) fn whole<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Vec<&'a Part> {
     fn visit<'a>(cx: &Cx<'a>, part: &'a Part, seen: &mut Vec<&'a str>, all: &mut Vec<&'a Part>) {
         // Seen before it is done: two people's changes may have made a part with itself.
         if seen.contains(&&*part.meta.id) {

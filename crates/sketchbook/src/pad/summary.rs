@@ -104,6 +104,13 @@ impl Proposal {
         for edit in &self.edits {
             match edit {
                 Edit::RenameSheet { name, .. } => effects.push(format!("names the sheet {name}")),
+                // The tracing paper over a drawing goes with it.
+                Edit::PlaceSheet { .. } => {
+                    let said = "puts the drawing on another plane";
+                    if !effects.iter().any(|e| e == said) {
+                        effects.push(said.into());
+                    }
+                }
                 Edit::SetShows { beyond, hidden, .. } => effects.push(match (beyond, hidden) {
                     (true, true) => "shows what lies beyond the cut, and shows hidden lines".into(),
                     (true, false) => "shows what lies beyond the cut, without hidden lines".into(),
