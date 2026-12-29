@@ -279,3 +279,23 @@ fn a_ring_is_cut_by_any_plane() {
         );
     }
 }
+
+/// Where a plane meets a seam at so flat an angle that it lies less than the resolution over it, the cut turns back just
+/// past the seam. It stays in the plane there too.
+#[test]
+fn a_cut_that_turns_back_just_past_a_seam_stays_in_the_plane() {
+    let ring = about_y(&[circle(20.0, 0.0, 0.4)], None).unwrap().body;
+    let areas: Vec<f64> = [1.0, -1.0]
+        .into_iter()
+        .flat_map(|side| [0.0, 1e-6, 1e-4, 1.3e-4, 1e-3, 1e-2].map(|lean| (side, lean)))
+        .map(|(side, lean)| {
+            let s = cut(&ring, &plane((20.4 * side, 0.0, 0.0), (-0.75, lean, -0.73)));
+            assert_eq!(s.loops.len(), 2, "{side} {lean}");
+            assert!(s.loops.iter().map(|l| l.points.len()).sum::<usize>() < 40, "few pieces for {side} {lean}");
+            s.area
+        })
+        .collect();
+    for (side, other) in areas[..6].iter().zip(&areas[6..]) {
+        close(*side, *other, 1e-5);
+    }
+}

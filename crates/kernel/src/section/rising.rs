@@ -197,9 +197,13 @@ impl<'a> Heights<'a> {
                     let middle = 0.5 * (w[0] + w[1]);
                     let wide = circle.radius * Vec2::new(self.side(middle), self.rate).length();
                     if w[0] < w[1] && self.at(middle, circle.center).abs() <= wide {
-                        // At a side of the face it does not turn back: there it is taken to go on.
+                        // At a side of the face it does not turn back: it goes on to where it does, or as far as is
+                        // looked. That may lie so near that no edge is cut twice, and then the cut runs round it.
                         let on = 0.5 * (w[1] - w[0]);
-                        let ends = [if i == 0 { w[0] - on } else { w[0] }, if i == last { w[1] + on } else { w[1] }];
+                        let [low, high] = [w[0] - on, w[1] + on];
+                        let from = |a: f64| self.touches(circle, low, a).into_iter().fold(low, f64::max);
+                        let to = |b: f64| self.touches(circle, b, high).into_iter().fold(high, f64::min);
+                        let ends = [if i == 0 { from(w[0]) } else { w[0] }, if i == last { to(w[1]) } else { w[1] }];
                         all.push((Way::Back { circle, ends, up: !*ccw }, [w[0], w[1]]));
                     }
                 }
