@@ -1,6 +1,6 @@
 //! Solids that go along with what they stand on, each by a step of its own: with a line of the grid (V228), with a level (LC3).
 
-use super::places::{along_with, settled};
+use super::places::settled;
 use super::{Fault, with_tools};
 use crate::combine::live;
 use crate::refs::TOL;
@@ -9,7 +9,7 @@ use ludwig_book::extent;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Book, Part, PartId};
 use ludwig_book::part::{Definition, How};
-use ludwig_book::places::{PartPlace, Places};
+use ludwig_book::places::{PartPlace, Places, Pose};
 use ludwig_book::solids::said;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::{Point3, Vec3};
@@ -49,7 +49,7 @@ pub(crate) fn going<'a>(cx: &Cx<'a>, to: To, deep: Deep) -> Going<'a> {
     let shapes: Vec<&str> = live(cx).flat_map(|p| p.def.with.iter().map(|w| &*w.part.0)).collect();
     let mut all = Going::default();
     for part in live(cx).filter(|p| !shapes.contains(&&*p.meta.id)) {
-        let goes = |p: &&PartPlace| to(part, p).is_some_and(|frame| frame != p.frame);
+        let goes = |p: &&PartPlace| to(part, p).is_some_and(|frame| frame != p.pose.frame);
         let mut going = part.def.places.iter().filter(goes).peekable();
         if going.peek().is_none() && deep(part).is_none() {
             continue;
@@ -83,7 +83,7 @@ pub(crate) fn shifted<'a>(cx: &mut Cx<'a>, to: To, deep: Deep) -> Result<Vec<Edi
     let mut all = Vec::new();
     for &part in &going.parts {
         let bound = |p: &PartPlace| if cx.book.bound(part, p) { to(part, p) } else { None };
-        let places = part.def.places.carried(|p| Some(bound(p).unwrap_or(p.frame)));
+        let places = part.def.places.carried(|p| Some(bound(p).unwrap_or(p.pose.frame)));
         all.push((part, places.ok_or(Fault::Outside)?, deep(part)));
     }
     going.told(&mut cx.notes);
@@ -96,13 +96,15 @@ pub(crate) fn given<'a>(cx: &Cx<'a>, all: Vec<(&'a Part, Places, Option<f64>)>) 
     let mut defs: Vec<(PartId, Definition)> = Vec::new();
     for (part, places, deep) in all {
         if let (Some(was), Some(now)) = (part.def.places.first(), places.first())
-            && (was.frame != now.frame || deep.is_some())
+            && (was.pose != now.pose || deep.is_some())
         {
             for tool in with_tools(cx, &[part])?.into_iter().filter(|p| p.meta.id != part.meta.id) {
-                let more = deep.and_then(|deep| through(cx.book, part, &was.frame, deep, tool));
+                let more = deep.and_then(|deep| through(cx.book, part, &was.pose.frame, deep, tool));
                 let (back, how) = more.map_or((Vec3::ZERO, tool.def.how.clone()), |(by, deep)| (by, How::Depth(deep)));
-                let places =
-                    tool.def.places.carried(|p| Some(stepped(&along(&p.frame, &was.frame, &now.frame)?, back)));
+                let places = tool.def.places.mapped(|p| {
+                    let pose = p.pose.carried(was.pose, now.pose)?;
+                    Some(Pose { frame: stepped(&pose.frame, back), ..pose })
+                });
                 let places = places.ok_or(Fault::Outside)?;
                 defs.push((tool.id(), Definition { places, how, ..tool.def.clone() }));
             }
@@ -117,11 +119,11 @@ pub(crate) fn given<'a>(cx: &Cx<'a>, all: Vec<(&'a Part, Places, Option<f64>)>) 
 /// one that does not reach the end of the part that moves, or that runs another way.
 fn through(book: &Book, part: &Part, at: &Frame, deep: f64, tool: &Part) -> Option<(Vec3, f64)> {
     let (How::Depth(was), How::Depth(own)) = (&part.def.how, &tool.def.how) else { return None };
-    let (Frame::Plane { origin, .. }, frame) = (*at, &tool.def.places.first()?.frame) else { return None };
+    let (Frame::Plane { origin, .. }, pose) = (*at, tool.def.places.first()?.pose) else { return None };
     let way = normal(at)? * was.signum();
     let end = (origin - Point3::default()).dot(way) + was.abs();
-    let [_, reach] = extent::along(book, tool, frame, way)?;
-    let same = normal(frame)?.dot(way) * own.signum();
+    let [_, reach] = extent::along(book, tool, pose, way)?;
+    let same = normal(&pose.frame)?.dot(way) * own.signum();
     if reach < end - TOL.mm() || same.abs() < 1.0 - LEVEL {
         return None;
     }
@@ -148,12 +150,5 @@ const LEVEL: f64 = 1e-12;
 
 /// `at` as it lies to `was`, but to `now`; a step alone is added as it is.
 pub(crate) fn along(at: &Frame, was: &Frame, now: &Frame) -> Option<Frame> {
-    match (*at, *was, *now) {
-        (
-            Frame::Plane { origin, u, v },
-            Frame::Plane { origin: from, u: x, v: y },
-            Frame::Plane { origin: to, u: a, v: b },
-        ) if (x, y) == (a, b) => Some(Frame::Plane { origin: origin + (to - from), u, v }),
-        _ => along_with(at, was, now),
-    }
+    Some(Pose::from(at).carried(Pose::from(was), Pose::from(now))?.frame)
 }

@@ -82,6 +82,8 @@ two candidates is asked about, never guessed.
 
 ## The file
 
+- A solid's place keeps its plane and, only when reflected, `"mirrored":true`. Its local axes are then −u, v and u × v.
+  The part, its profile and its cutters are shared by all its places. A reader that predates the field refuses it by name.
 - **`.mies`** is a zip of stored parts: `mimetype`, `manifest.json` (its version, the oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name: `media/<SHA-256>` for a picture, and what a program adds. An unknown part
   is kept when the file is saved, save one under `cache/`. A part that differs from its line in the list refuses the file.
 - **A book is read whole or not at all.** An unknown field is refused with its place, for the next save would lose it. An older file is read, and written back unchanged where nothing changed.

@@ -79,7 +79,7 @@ pub(super) fn went<'a>(cx: &Cx<'a>, was: &GridDef, now: &GridDef) -> Vec<Went<'a
     for part in going(cx, &to, &|_| None).parts {
         let bound = part.def.places.iter().filter(|p| cx.book.bound(part, p));
         let there = bound.filter_map(|place| Some(Went { part, place, to: to(part, place)? }));
-        all.extend(there.filter(|w| w.to != w.place.frame));
+        all.extend(there.filter(|w| w.to != w.place.pose.frame));
     }
     all
 }
@@ -98,7 +98,7 @@ pub(super) fn outline(cx: &Cx, part: &Part, at: &PartPlace, to: &Frame, plan: &F
 /// The same as closed rings.
 pub(super) fn rings(cx: &Cx, part: &Part, at: &PartPlace, to: &Frame, plan: &Frame) -> Vec<Vec<Point2>> {
     let on = |frame: &Frame| plan.from_world(frame.to_world(Point2::ORIGIN)?);
-    let (Some(from), Some(to)) = (on(&at.frame), on(to)) else { return Vec::new() };
+    let (Some(from), Some(to)) = (on(&at.pose.frame), on(to)) else { return Vec::new() };
     let paths = outlines(cx, (part, Some(at.id)));
     paths.iter().map(|path| points(path).into_iter().map(|p| p + (to - from)).collect()).collect()
 }
@@ -114,7 +114,7 @@ fn goes(book: &Book, was: &GridDef, now: &GridDef, part: &Part, place: &PartPlac
         by[i] = to.map_or(0.0, |to| to.place - line.place);
     }
     stands.then_some(())?;
-    let frame = along(&place.frame, &was.frame(), &now.frame())?;
+    let frame = along(&place.pose.frame, &was.frame(), &now.frame())?;
     stepped(&frame, now, Vec2::new(by[0], by[1]))
 }
 
@@ -125,16 +125,16 @@ pub(super) fn stepped(frame: &Frame, def: &GridDef, by: Vec2) -> Option<Frame> {
 }
 
 /// How far a solid reaches along a row of the grid at one of its places, from the corner on.
-pub(super) fn span(book: &Book, def: &GridDef, row: Row, part: &Part, at: &Frame) -> Option<[f64; 2]> {
+pub(super) fn span(book: &Book, def: &GridDef, row: Row, part: &Part, at: &PartPlace) -> Option<[f64; 2]> {
     let Frame::Plane { origin, u, v } = def.frame() else { return None };
     let way = if row == Row::Across { u } else { v };
     let zero = (origin - Point3::default()).dot(way);
-    Some(extent::along(book, part, at, way)?.map(|at| at - zero))
+    Some(extent::along(book, part, at.pose, way)?.map(|at| at - zero))
 }
 
 /// The line of the row on which it stands.
 fn on<'a>(book: &Book, def: &'a GridDef, row: Row, part: &Part, place: &PartPlace) -> Option<&'a GridLine> {
-    let [low, high] = span(book, def, row, part, &place.frame)?;
+    let [low, high] = span(book, def, row, part, place)?;
     let (lines, near) = (def.row(row), TOL.mm());
     let i = lines.iter().position(|l| (l.place - (low + high) / 2.0).abs() <= near)?;
     let free = lines[..i].last().is_none_or(|l| l.place < low - near)

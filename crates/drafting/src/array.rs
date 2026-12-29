@@ -101,19 +101,19 @@ fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>, rise: f6
     let (_, figure) = extrude::figure(cx)?;
     let motions = motions.map_err(refusal)?;
     let mut def = part.def.clone();
-    let from: Vec<Frame> = def.places.iter().map(|p| p.frame).collect();
+    let from = &part.def.places;
     if (motions.len() + 1) * from.len() > MOST {
         return Err("a solid stands in at most 10,000 places");
     }
     let steps = motions.iter().zip(1_u32..).map(|(motion, k)| Carry { motion: *motion, rise: rise * f64::from(k) });
     for (by, at) in steps.flat_map(|by| from.iter().map(move |at| (by, at))) {
-        let to = by.of(at, &figure).ok_or("the solid cannot stand there")?;
+        let to = by.of(&at.pose.frame, &figure).ok_or("the solid cannot stand there")?;
         if let Frame::Plane { origin, .. } = to
             && ![origin.x, origin.y, origin.z].iter().all(|n| n.abs() <= EXTENT)
         {
             return Err("a place leaves model space");
         }
-        def.places.add(to);
+        def.places.again(at.id, to).ok_or("the place is gone")?;
     }
     cx.notes.push(format!("stands {} in {} places", def.name, def.places.len()));
     Ok(Edit::SetPart { id: part.id(), def })

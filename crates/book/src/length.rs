@@ -27,22 +27,28 @@ pub fn items(book: &Book, figure: &Sheet) -> Vec<Item> {
             continue;
         }
         for place in part.def.places.iter() {
-            let Frame::Plane { origin: at, u: right, v: up } = place.frame else { continue };
+            let Some((at, right, up, through)) = place.pose.axes() else { continue };
             if part.hidden(book, place) {
                 continue;
             }
-            let through = right.cross(up);
+            let mirrored = place.pose.mirrored;
             if through.cross(u.cross(v)).length() <= AXIS_TOL {
                 let by = at - origin;
+                let right = if mirrored { -right } else { right };
                 let by = Place { a: right.dot(u), b: right.dot(v), t: Vec2::new(by.dot(u), by.dot(v)) };
-                if through.dot(u.cross(v)) < 0.0 || lies(&by) {
+                if through.dot(u.cross(v)) < 0.0 || (!mirrored && lies(&by)) {
                     continue;
                 }
                 for path in part.def.paths() {
                     let Some(item) = figure.item(path) else { continue };
                     let nonce = [by.a, by.b, by.t.x, by.t.y].into_iter().fold(NONCE, told);
                     let id = format!("stands/{}/{}/{}", part.meta.id, place.id.0, path.0);
-                    out.push(made(item, id, nonce, by.after(&item.place)));
+                    let onto = crate::placed::Onto { place: by, mirrored };
+                    let mut copy = made(item, id, nonce ^ u32::from(mirrored), onto.of(&item.place));
+                    if mirrored {
+                        copy.body = onto.turned(&item.body).into_owned();
+                    }
+                    out.push(copy);
                 }
                 continue;
             }

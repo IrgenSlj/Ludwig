@@ -224,7 +224,7 @@ impl Definition {
             How::Along(a) if !a.sound() => return bad("a part goes along its path by finite numbers"),
             _ => {}
         }
-        if !self.places.iter().all(|s| matches!(s.frame, Frame::Plane { .. }) && s.frame.check().is_ok()) {
+        if !self.places.iter().all(|s| matches!(s.pose.frame, Frame::Plane { .. }) && s.pose.frame.check().is_ok()) {
             return bad("a part stands on planes with a finite origin and unit, square axes");
         }
         let figure = book.sheet(&self.of).filter(|s| !s.head.meta.deleted);

@@ -1,8 +1,9 @@
 //! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
-use crate::frame::{AXIS_TOL, Frame};
+use crate::frame::AXIS_TOL;
 use crate::model::{Body, Book, How, Item, ItemId, Part};
 use crate::part::{By, axis};
+use crate::places::Pose;
 use crate::{Point2, Vec2, Vec3};
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -68,20 +69,20 @@ fn sides(book: &Book, part: &Part) -> Option<(Vec2, [f64; 2], f64)> {
     Some((u, [across(u)?, across(u.perp())?], depth))
 }
 
-/// How low and how high a part reaches where it lies on `frame`, in mm over the model's zero: by its own outline, whatever
+/// How low and how high a part reaches at this place, in mm over the model's zero: by its own outline, whatever
 /// it is made with. `None` where its outline is gone, or where it is turned about a line that is not upright.
-pub fn heights(book: &Book, part: &Part, frame: &Frame) -> Option<[f64; 2]> {
-    along(book, part, frame, Vec3::new(0.0, 0.0, 1.0))
+pub fn heights(book: &Book, part: &Part, at: impl Into<Pose>) -> Option<[f64; 2]> {
+    along(book, part, at, Vec3::new(0.0, 0.0, 1.0))
 }
 
 /// The same along any unit vector of the model, from the model's zero.
-pub fn along(book: &Book, part: &Part, frame: &Frame, way: Vec3) -> Option<[f64; 2]> {
-    let Frame::Plane { origin, u, v } = *frame else { return None };
+pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option<[f64; 2]> {
+    let (origin, u, v, z) = at.into().axes()?;
     let (outline, sides) = drawn(book, part)?;
     // How much a step on the drawing goes that way.
     let up = Vec2::new(u.dot(way), v.dot(way));
     let through = match &part.def.how {
-        How::Depth(depth) => u.cross(v).dot(way) * depth,
+        How::Depth(depth) => z.dot(way) * depth,
         How::Turn(turn) => {
             let axis = axis(item(book, part, &turn.about.item)?, turn.about.span)?;
             let along = Dir2::new(axis[1] - axis[0])?.vec();
@@ -92,7 +93,7 @@ pub fn along(book: &Book, part: &Part, frame: &Frame, way: Vec3) -> Option<[f64;
         }
         How::Along(path) => {
             // It stands on the figure's plane, so only the way square to that is told by its outline.
-            let up = u.cross(v).dot(way);
+            let up = z.dot(way);
             if up.abs() < 1.0 - AXIS_TOL {
                 return None;
             }

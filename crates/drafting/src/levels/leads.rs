@@ -82,7 +82,7 @@ impl<'a> Rise<'a> {
     fn carries(&self, part: &'a Part, locked: bool) -> Vec<Slab> {
         let one = |place: &PartPlace| {
             let [under, _] =
-                extent::heights(self.book, part, &place.frame).filter(|_| part.role(place) == Some(Role::Slab))?;
+                extent::heights(self.book, part, place.pose).filter(|_| part.role(place) == Some(Role::Slab))?;
             let by = self.book.level_of(part, Some(place)).map_or(0.0, |l| self.by(l));
             let by = if !locked && self.book.bound(part, place) { by } else { 0.0 };
             Some(Slab { under, lies: lies(self.book, part, place)?, by })
@@ -103,7 +103,7 @@ impl<'a> Rise<'a> {
 
     /// How far the foot and the top of a solid go at one of its places.
     fn ends(&self, part: &Part, place: &PartPlace) -> Option<[f64; 2]> {
-        let [foot, top] = extent::heights(self.book, part, &place.frame)?;
+        let [foot, top] = extent::heights(self.book, part, place.pose)?;
         let own = || self.book.level_of(part, Some(place)).map_or(0.0, |l| self.by(l));
         let role = part.role(place);
         Some(match role {
@@ -130,7 +130,7 @@ impl<'a> Rise<'a> {
         let mut all = None;
         let bound = self.any_bound(part);
         for place in part.def.places.iter() {
-            let up = normal(&place.frame)?.z * was.signum();
+            let up = normal(&place.pose.frame)?.z * was.signum();
             let [foot, top] = self.ends(part, place)?;
             if up.abs() < UPRIGHT || (top - foot).abs() <= TOL.mm() || self.book.bound(part, place) != bound {
                 return None;
@@ -154,13 +154,13 @@ impl<'a> Rise<'a> {
     fn goes(&self, part: &Part, place: &PartPlace) -> Option<Frame> {
         let ends = self.ends(part, place)?;
         let by = self.deep(part).map_or(ends[0], |(end, _)| ends[end]);
-        (by != 0.0).then(|| stepped(&place.frame, Vec3::new(0.0, 0.0, by)))
+        (by != 0.0).then(|| stepped(&place.pose.frame, Vec3::new(0.0, 0.0, by)))
     }
 }
 
 /// How far a solid reaches along the model's two axes.
 pub(super) fn lies(book: &Book, part: &Part, place: &PartPlace) -> Option<[[f64; 2]; 2]> {
-    let along = |x, y| extent::along(book, part, &place.frame, Vec3::new(x, y, 0.0));
+    let along = |x, y| extent::along(book, part, place.pose, Vec3::new(x, y, 0.0));
     Some([along(1.0, 0.0)?, along(0.0, 1.0)?])
 }
 

@@ -4,6 +4,7 @@
 use crate::about::About;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::{Point3, Vec3};
 
 /// The number a place keeps, from 0, in the order the places of its part were made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -21,14 +22,59 @@ impl FromJson for PlaceId {
     }
 }
 
+/// A part's position and orientation. The plane stays right-handed. A reflection reverses
+/// the part's own x axis before placement, leaving its depth in the same direction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    pub frame: Frame,
+    pub mirrored: bool,
+}
+
+impl From<&Frame> for Pose {
+    fn from(frame: &Frame) -> Self {
+        Self { frame: *frame, mirrored: false }
+    }
+}
+
+impl Pose {
+    /// Origin and the part's three axes in world coordinates, including its handedness.
+    pub fn axes(self) -> Option<(Point3, Vec3, Vec3, Vec3)> {
+        let Frame::Plane { origin, u, v } = self.frame else { return None };
+        Some((origin, if self.mirrored { -u } else { u }, v, u.cross(v)))
+    }
+
+    /// Where this stands relative to `was`, carried to `now`. A translation alone stays exact.
+    pub fn carried(self, was: Self, now: Self) -> Option<Self> {
+        let (origin, u, v, _) = self.axes()?;
+        let (from, x, y, z) = was.axes()?;
+        let (to, a, b, c) = now.axes()?;
+        if (x, y, z) == (a, b, c) {
+            let Frame::Plane { u, v, .. } = self.frame else { return None };
+            return Some(Self { frame: Frame::Plane { origin: origin + (to - from), u, v }, ..self });
+        }
+        let turn = |w: Vec3| a * w.dot(x) + b * w.dot(y) + c * w.dot(z);
+        let mirrored = self.mirrored ^ was.mirrored ^ now.mirrored;
+        let u = if mirrored { -turn(u) } else { turn(u) };
+        Some(Self { frame: Frame::Plane { origin: to + turn(origin - from), u, v: turn(v) }, mirrored })
+    }
+}
+
 /// One of a part's places.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PartPlace {
     pub id: PlaceId,
-    /// The plane in the world that the figure's own plane lies on there. Always [`Frame::Plane`].
-    pub frame: Frame,
+    pub pose: Pose,
     /// What is said of this one alone; its part says the rest.
     pub about: About,
+}
+
+/// The plane is still available to readers that need only its origin or normal.
+impl std::ops::Deref for PartPlace {
+    type Target = Pose;
+
+    fn deref(&self) -> &Pose {
+        &self.pose
+    }
 }
 
 /// The places of a part, in the order they are painted and counted. No two have one number.
@@ -42,17 +88,30 @@ pub struct Places {
 impl Places {
     /// Stands the part once more.
     pub fn add(&mut self, frame: Frame) -> PlaceId {
+        self.put(Pose::from(&frame))
+    }
+
+    /// Another place of the same part, reflected in its own upright line.
+    pub fn add_mirrored(&mut self, frame: Frame) -> PlaceId {
+        self.put(Pose { frame, mirrored: true })
+    }
+
+    pub fn put(&mut self, pose: Pose) -> PlaceId {
         let id = PlaceId(self.next);
         self.next = self.next.saturating_add(1);
-        self.all.push(PartPlace { id, frame, about: About::default() });
+        self.all.push(PartPlace { id, pose, about: About::default() });
         id
     }
 
     /// Stands the part once more as it is at the place `of`, on another plane. What was that one's alone, such as its number, is
     /// not said of the new one.
     pub fn again(&mut self, of: PlaceId, frame: Frame) -> Option<PlaceId> {
+        self.copy_at(of, Pose { frame, ..self.find(of)?.pose })
+    }
+
+    pub fn copy_at(&mut self, of: PlaceId, pose: Pose) -> Option<PlaceId> {
         let about = self.find(of)?.about.clone().of_a_copy();
-        let id = self.add(frame);
+        let id = self.put(pose);
         *self.about(id)? = about;
         Some(id)
     }
@@ -65,7 +124,12 @@ impl Places {
 
     /// Stands every place elsewhere; each keeps its number and what is said of it. `None` where one cannot stand there.
     pub fn carried(&self, by: impl Fn(&PartPlace) -> Option<Frame>) -> Option<Self> {
-        let carry = |p: &PartPlace| Some(PartPlace { frame: by(p)?, ..p.clone() });
+        self.mapped(|p| Some(Pose { frame: by(p)?, ..p.pose }))
+    }
+
+    /// A motion that may change the hand of each place.
+    pub fn mapped(&self, by: impl Fn(&PartPlace) -> Option<Pose>) -> Option<Self> {
+        let carry = |p: &PartPlace| Some(PartPlace { pose: by(p)?, ..p.clone() });
         Some(Self { all: self.all.iter().map(carry).collect::<Option<_>>()?, next: self.next })
     }
 
@@ -88,7 +152,7 @@ impl Places {
 
     /// Whether the same places lie on the same planes, whatever is said of them.
     pub(crate) fn lie_as(&self, was: &Self) -> bool {
-        let same = |(a, b): (&PartPlace, &PartPlace)| (a.id, a.frame) == (b.id, b.frame);
+        let same = |(a, b): (&PartPlace, &PartPlace)| (a.id, a.pose) == (b.id, b.pose);
         self.len() == was.len() && self.iter().zip(was.iter()).all(same)
     }
 
@@ -104,11 +168,13 @@ impl Places {
         for (i, row) in rows.iter().enumerate() {
             let stand = || {
                 // A place that says no number has that of its order, as in every book before 2026-12-24.
-                let id = Fields::of(row)?.opt("id")?.unwrap_or(PlaceId(i as u32));
+                let fields = Fields::of(row)?;
+                let id = fields.opt("id")?.unwrap_or(PlaceId(i as u32));
                 if places.find(id).is_some() || id.0 == u32::MAX {
                     return Err(Error::new("each place of a part has a number of its own").in_field("id"));
                 }
-                Ok(PartPlace { id, frame: Frame::read(row)?, about: About::read(&Fields::of(row)?)? })
+                let pose = Pose { frame: Frame::read(row)?, mirrored: fields.or("mirrored", false)? };
+                Ok(PartPlace { id, pose, about: About::read(&fields)? })
             };
             let stand = stand().map_err(|e| e.in_element(i))?;
             places.all.push(stand);
@@ -156,7 +222,8 @@ impl ToJson for Places {
                 let Row(i, stand) = self;
                 let mut o = out.obj();
                 o.field_if(stand.id.0 as usize != *i, "id", &stand.id);
-                stand.frame.fields(&mut o);
+                stand.pose.frame.fields(&mut o);
+                o.field_if(stand.pose.mirrored, "mirrored", &true);
                 stand.about.fields(&mut o);
             }
         }

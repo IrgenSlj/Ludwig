@@ -98,7 +98,7 @@ impl Slide {
             let (there, mine) = (all.get(i)?, all.get(i.checked_add_signed(if way < 0 { 1 } else { -1 })?)?);
             Some((there.key, (there.place - mine.place).abs()))
         };
-        let far = |w: &Went| match (&w.place.frame, &w.to) {
+        let far = |w: &Went| match (&w.place.pose.frame, &w.to) {
             (Frame::Plane { origin: from, .. }, Frame::Plane { origin: to, .. }) => {
                 let by = *to - *from;
                 [by.x, by.y, by.z]

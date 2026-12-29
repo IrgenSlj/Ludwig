@@ -12,7 +12,7 @@ use ludwig_book::json::Fields;
 use ludwig_book::model::{Anchor, ItemId, Part, PartId};
 use ludwig_book::outline;
 use ludwig_book::part::{Definition, How};
-use ludwig_book::places::{PartPlace, PlaceId};
+use ludwig_book::places::{PartPlace, PlaceId, Pose};
 use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
@@ -52,7 +52,16 @@ pub(crate) fn outlines(cx: &Cx, (part, only): Taken) -> Vec<Path> {
     let seen = || {
         let (_, figure) = extrude::figure(cx).ok()?;
         let path = extrude::closed(cx.book.sheet(&part.def.of)?.item(&part.def.outline)?)?;
-        Some(places((part, only)).filter_map(|p| level(&p.frame, &figure)?.path(&path, TOL).ok()).collect())
+        let show = |p: &PartPlace| {
+            let by = level(&p.pose.frame, &figure)?;
+            if p.pose.mirrored {
+                let over = Motion::mirrored(Point2::ORIGIN, Point2::new(0.0, 1.0), TOL).ok()?;
+                by.path(&over.path(&path, TOL).ok()?, TOL).ok()
+            } else {
+                by.path(&path, TOL).ok()
+            }
+        };
+        Some(places((part, only)).filter_map(show).collect())
     };
     seen().unwrap_or_default()
 }
@@ -117,10 +126,12 @@ pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Edg
         let ends = if let How::Depth(depth) = part.def.how { vec![0.0, depth] } else { vec![0.0] };
         let mut all = Vec::new();
         for place in places((part, only)) {
-            let Frame::Plane { origin, u, v } = by.map_or(Some(place.frame), |by| by.of(&place.frame, &figure))? else {
-                return None;
-            };
-            let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + u.cross(v) * high;
+            let mut pose = place.pose;
+            if let Some(by) = by {
+                pose.frame = by.of(&pose.frame, &figure)?;
+            }
+            let (origin, u, v, z) = pose.axes()?;
+            let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + z * high;
             for &end in &ends {
                 all.extend(ring.windows(2).map(|side| [at(side[0], end), at(side[1], end)]));
             }
@@ -199,12 +210,15 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
     let (mut to, mut lines) = (None, Vec::<ItemId>::new());
     for &i in these {
         for place in defs[i].1.places.iter() {
-            let Some(by) = level(&place.frame, &figure) else { continue };
+            if place.pose.mirrored {
+                continue;
+            }
+            let Some(by) = level(&place.pose.frame, &figure) else { continue };
             let (a, _, step) = by.as_similar()?;
             if a >= 1.0 - LEVEL && step.length() <= RESOLUTION {
                 return None;
             }
-            to = to.or(Some((place.frame, by)));
+            to = to.or(Some((place.pose.frame, by)));
         }
         for line in defs[i].1.drawn() {
             if cx.book.layer_of(sheet.item(line)?).is_some_and(|l| l.def.locked) {
@@ -219,7 +233,7 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
     let was = Frame::Plane { origin: at - rise, u: right, v: up };
     let mut now = Vec::with_capacity(these.len());
     for &i in these {
-        now.push(defs[i].1.places.carried(|p| along_with(&figure, &was, &p.frame))?);
+        now.push(defs[i].1.places.mapped(|p| Pose::from(&figure).carried(Pose::from(&was), p.pose))?);
     }
     for (&i, places) in these.iter().zip(now) {
         defs[i].1.places = places;
@@ -230,23 +244,13 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
     Some(edits)
 }
 
-/// `at` as it lies to `was`, but to `now`.
-pub(super) fn along_with(at: &Frame, was: &Frame, now: &Frame) -> Option<Frame> {
-    let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *was) else {
-        return None;
-    };
-    let Frame::Plane { origin: onto, u: to_x, v: to_y } = *now else { return None };
-    let turned = |w: Vec3| to_x * w.dot(x) + to_y * w.dot(y) + to_x.cross(to_y) * w.dot(x.cross(y));
-    Some(Frame::Plane { origin: onto + turned(origin - zero), u: turned(u), v: turned(v) })
-}
-
 /// The middle of the solids as they are seen on the figure in hand; `None` where the drawing does not give it.
 pub(crate) fn middle(cx: &Cx, taken: &[Taken], figure: &Frame) -> Option<Point2> {
     let Frame::Plane { origin, u, v } = *figure else { return None };
     let mid = |way: Vec3| {
         let [mut low, mut high] = [f64::INFINITY, f64::NEG_INFINITY];
         for (part, place) in taken.iter().flat_map(|of| places(*of).map(move |at| (of.0, at))) {
-            let [least, most] = extent::along(cx.book, part, &place.frame, way)?;
+            let [least, most] = extent::along(cx.book, part, place.pose, way)?;
             [low, high] = [low.min(least), high.max(most)];
         }
         let mid = (low + high) / 2.0 - origin.to_vec().dot(way);

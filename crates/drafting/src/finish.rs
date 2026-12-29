@@ -307,7 +307,7 @@ fn ends(at: &Where) -> (Names, Names) {
     let here =
         |p: &&Part| !p.meta.deleted && matches!(p.def.how, How::Depth(_)) && (at.solids || p.def.of == *at.sheet);
     let parts = at.book.parts.iter().filter(here);
-    let mut seen = parts.flat_map(|p| p.def.places.iter()).map(|place| place.frame.faces());
+    let mut seen = parts.flat_map(|p| p.def.places.iter()).map(|place| place.pose.frame.faces());
     let first = match seen.next() {
         Some(first) if seen.all(|other| other == first) => first,
         Some(_) => return MIXED,

@@ -105,3 +105,96 @@ fn it_follows_the_solids_and_its_height_says_what_is_cut() {
     assert!(r.recut());
     assert_eq!(cuts(&r, "ground"), [[0.0, 0.0, 1000.0, 300.0], [2400.0, 0.0, 4000.0, 300.0]], "a wider door");
 }
+
+#[test]
+fn mirrored_wall_keeps_its_opening_and_its_part() {
+    use ludwig_engine::view::From;
+    use ludwig_geometry::DVec3;
+
+    let mut r = rig();
+    let mut def = r.book.part(&pid("wall")).unwrap().def.clone();
+    let copy = def.places.add_mirrored(Frame::plan(Point3::new(10000.0, 0.0, 0.0)));
+    let cuts = |r: &Rig| lines(&r.book, "ground", "cut/").into_iter().map(|(b, _)| [b[0], b[2]]).collect::<Vec<_>>();
+    let shows = Shows { seen: Seen::Elevation, beyond: true, hidden: false };
+    let frame = ludwig_book::section::upright(&GROUND, p(0.0, -500.0), p(10000.0, -500.0)).unwrap();
+    r.edit(vec![
+        Edit::SetPart { id: pid("wall"), def },
+        Edit::AddView { id: sid("front"), name: "Front".into(), frame, shows },
+    ]);
+    assert!(r.recut());
+    assert_eq!(cuts(&r), [[0.0, 1000.0], [1900.0, 4000.0], [6000.0, 8100.0], [9000.0, 10000.0]]);
+    assert!(r.part("wall").at(copy).unwrap().is_mirrored());
+    assert!(lines(&r.book, "front", "seen/").iter().any(|(b, _)| *b == [8100.0, 0.0, 8100.0, 2000.0]));
+    assert!((r.shape("wall").measures.volume_mm3 - 2.46e9).abs() < 0.01);
+    let jamb = ludwig_engine::solids::Face::Of(pid("door"), Box::new(crate::linked::side("door", 1)));
+    let plane = r.solids.face_plane(&pid("wall"), copy, &jamb).unwrap();
+    assert_eq!(plane.normal().vec(), Vec3::new(1.0, 0.0, 0.0));
+    assert_eq!(plane.origin().x, 8100.0);
+    let front = crate::sight::from(&r, From::Front);
+    let pick = |x| front.pick(r.solids.parts(), front.screen(DVec3::new(x, 0.0, 1000.0)));
+    assert!(pick(8500.0).is_none());
+    let face = pick(7500.0).unwrap();
+    assert_eq!((&face.part, face.place), (&pid("wall"), copy));
+    assert_eq!(face.face, pick(2500.0).unwrap().face);
+    let file = r.book.to_json();
+    assert!(file.contains(r#""mirrored":true"#));
+    let mut reopened = Rig::new();
+    reopened.book = Book::from_json(&file).unwrap();
+    reopened.follow();
+    assert!(reopened.part("wall").at(copy).unwrap().is_mirrored());
+    assert_eq!(reopened.book.to_json(), file);
+    let step = reopened.solids.step(&reopened.book, "2026-12-29T12:00:00").unwrap();
+    assert!(step.left_out.is_empty());
+    let wide = rectangle(p(1000.0, -100.0), p(2000.0, 400.0));
+    r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("door"), path: wide }]);
+    r.recut();
+    assert_eq!(cuts(&r), [[0.0, 1000.0], [2000.0, 4000.0], [6000.0, 8000.0], [9000.0, 10000.0]]);
+    assert_eq!(r.solids.face_plane(&pid("wall"), copy, &jamb).unwrap().origin().x, 8000.0);
+    r.undo();
+    r.recut();
+    assert_eq!(cuts(&r), cuts(&reopened));
+    r.undo();
+    assert_eq!(r.part("wall").places.len(), 1);
+}
+
+#[test]
+fn mirrored_wall_as_first_place_carries_its_cutter_and_dimensions() {
+    use ludwig_geometry::kernel::SectionPlane;
+
+    let mut r = rig();
+    let mut edits = Vec::new();
+    for name in ["wall", "door"] {
+        let mut def = r.book.part(&pid(name)).unwrap().def.clone();
+        def.places = Default::default();
+        def.places.add_mirrored(Frame::plan(Point3::new(10000.0, 0.0, 0.0)));
+        edits.push(Edit::SetPart { id: pid(name), def });
+    }
+    r.edit(edits);
+    r.recut();
+    let section =
+        |r: &mut Rig| r.solids.section(&SectionPlane { origin: [0.0, 0.0, 1000.0], normal: [0.0, 0.0, 1.0] }).unwrap();
+    let cut = section(&mut r);
+    assert!(cut.exact);
+    assert!(cut.dimensions.iter().any(|d| d.value_mm == 2100.0 && d.at[0] == 7050.0));
+    assert!(cut.dimensions.iter().any(|d| d.value_mm == 1000.0 && d.at[0] == 9500.0));
+    let area = |r: &mut Rig| {
+        section(r)
+            .loops
+            .iter()
+            .filter(|l| l.part == pid("wall"))
+            .map(|l| {
+                l.edges
+                    .iter()
+                    .map(|e| {
+                        let [a, b] = [e.points[0], e.points[1]];
+                        a[0] * b[1] - b[0] * a[1]
+                    })
+                    .sum::<f64>()
+                    / 2.0
+            })
+            .sum::<f64>()
+    };
+    let mirrored = area(&mut r);
+    r.undo();
+    assert_eq!(mirrored, area(&mut r), "the outside keeps its winding");
+}

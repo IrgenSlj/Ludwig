@@ -683,7 +683,7 @@ impl Picked<'_> {
         let own = matches!(self.faces, [face] if !matches!(face, Face::Of(..)));
         let part = self.host.part(self.part).filter(|p| own && matches!(p.def.how, How::Depth(_)));
         match part.and_then(|p| p.def.places.find(self.place)) {
-            Some(place) => end.seen(&place.frame),
+            Some(place) => end.seen(&place.pose.frame),
             None if end == End::Back => "start",
             None => "end",
         }

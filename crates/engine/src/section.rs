@@ -151,11 +151,21 @@ fn place_loops(at: (&PartId, PlaceId, &Placement), local: &SectionPlane, loops: 
     let v = |a: [f64; 3]| (placement.basis() * DVec3::from_array(a)).to_array();
     loops
         .iter()
-        .map(|l| CutLoop {
-            part: part.clone(),
-            place,
-            closed: l.closed,
-            edges: l.edges.iter().map(|e| world_edge(e, normal, &p, &v)).collect(),
+        .map(|l| {
+            let mut edges: Vec<_> = l.edges.iter().map(|e| world_edge(e, normal, &p, &v)).collect();
+            // Reflection reverses a loop relative to the cutting plane. Keep material on the same side.
+            if placement.is_mirrored() {
+                edges.reverse();
+                for e in &mut edges {
+                    e.points.reverse();
+                    match &mut e.kind {
+                        CurveKind::Cubic { near, far } => std::mem::swap(near, far),
+                        CurveKind::Ellipse { short, .. } => *short = short.map(|a| -a),
+                        _ => {}
+                    }
+                }
+            }
+            CutLoop { part: part.clone(), place, closed: l.closed, edges }
         })
         .collect()
 }

@@ -308,7 +308,7 @@ impl Solids {
                 let place = |s: &PartPlace| {
                     let layer = figure.layer_of(part, s);
                     let faded = layer.is_some_and(|l| l.def.faded);
-                    let (at, hidden) = (stand(&s.frame)?, layer.is_some_and(|l| l.def.hidden));
+                    let (at, hidden) = (stand(s)?, layer.is_some_and(|l| l.def.hidden));
                     Ok(Stood { id: s.id, at, clear: part.clear(s), hidden, faded })
                 };
                 let places = def.places.iter().map(place).collect::<Result<_, _>>()?;
@@ -362,8 +362,8 @@ impl Solids {
     /// One part another is made with, as it is now, and where it stands as seen from that one's first place.
     fn with(&self, index: &joined::Parts, of: &Definition, with: &ludwig_book::model::With) -> With {
         let part = index.get(with.part.0.as_str()).copied();
-        let places = part.map_or(&[][..], |p| &p.def.places).iter().map(|s| &s.frame);
-        let from = of.places.first().map(|s| &s.frame);
+        let places = part.map_or(&[][..], |p| &p.def.places).iter();
+        let from = of.places.first();
         With {
             by: with.by,
             part: with.part.clone(),
@@ -673,12 +673,12 @@ fn half(figure: Option<&Items>, half: &ludwig_book::model::Half) -> Half {
 }
 
 /// Where an occurrence stands: the figure's x, y and the way it is seen from, on the plane of the world it lies on.
-fn stand(frame: &Frame) -> Result<Placement, Refusal> {
-    let Frame::Plane { origin, u, v } = *frame else {
+fn stand(place: &PartPlace) -> Result<Placement, Refusal> {
+    let Some((origin, u, v, z)) = place.pose.axes() else {
         return Err(Refusal::new("not_a_plane", "it stands on a view that is not a plane"));
     };
     let [origin, x, y] = [[origin.x, origin.y, origin.z], [u.x, u.y, u.z], [v.x, v.y, v.z]].map(DVec3::from_array);
-    Placement::from_axes(x, y, x.cross(y), origin).map_err(|e| Refusal::new(e.code(), e.to_string()))
+    Placement::from_axes(x, y, DVec3::new(z.x, z.y, z.z), origin).map_err(|e| Refusal::new(e.code(), e.to_string()))
 }
 
 #[cfg(test)]

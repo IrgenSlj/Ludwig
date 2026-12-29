@@ -3,10 +3,10 @@
 
 use crate::card::joined;
 use crate::extent;
-use crate::frame::Frame;
 use crate::inspect::Short;
 use crate::json::{Out, ToJson, names};
 use crate::model::{Body, Book, Item, ItemId, Part, SheetId};
+use crate::places::Pose;
 use ludwig_math::num::acos;
 
 /// The most rows told, and the most ids beside them: what is left out is in the list of parts.
@@ -52,8 +52,8 @@ pub fn kinds<'a>(book: &'a Book, sheet: Option<&SheetId>) -> Kinds<'a> {
     for part in parts {
         let name = stem(&part.def.name);
         for place in part.def.places.iter() {
-            let stands = stands(book, part, &place.frame);
-            let height = extent::heights(book, part, &place.frame);
+            let stands = stands(book, part, place.pose);
+            let height = extent::heights(book, part, place.pose);
             let at = match rows.iter().position(|k| k.name == name && k.stands == stands) {
                 Some(at) => at,
                 None if rows.len() == ROWS => {
@@ -118,11 +118,11 @@ fn both(a: Option<[f64; 2]>, b: Option<[f64; 2]>) -> Option<[f64; 2]> {
     Some([a.min(c), b.max(d)])
 }
 
-fn stands(book: &Book, part: &Part, frame: &Frame) -> Option<Stands> {
-    let Frame::Plane { u, v, .. } = *frame else { return None };
+fn stands(book: &Book, part: &Part, pose: Pose) -> Option<Stands> {
+    let (_, u, v, z) = pose.axes()?;
     let [x, y, through] = extent::long(book, part)?;
     // How much of its own length it rises.
-    let rise = (u * x + v * y + u.cross(v) * through).z.abs();
+    let rise = (u * x + v * y + z * through).z.abs();
     let lean = acos(rise.min(1.0)).to_degrees();
     Some(match lean {
         l if l <= NEAR => Stands::Upright,

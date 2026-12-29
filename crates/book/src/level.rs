@@ -88,7 +88,7 @@ impl Book {
         };
         let at = Some(place);
         facts::level(part, at).and_then(|id| self.level(id)).filter(|l| !l.meta.deleted).or_else(|| {
-            let [foot, top] = heights(self, part, &place.frame)?;
+            let [foot, top] = heights(self, part, place.pose)?;
             let slab = facts::role(part, at) == Some(Role::Slab);
             self.level_under(if slab { top } else { foot })
         })

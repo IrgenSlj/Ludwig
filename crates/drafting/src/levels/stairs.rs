@@ -6,14 +6,14 @@ use super::leads::{Rise, lies};
 use crate::combine::live;
 use crate::refs::TOL;
 use crate::solids::Fault;
-use crate::solids::shift::{along, locked, normal};
+use crate::solids::shift::{locked, normal};
 use crate::stair::steps;
 use ludwig_book::about::Role;
 use ludwig_book::frame::Frame;
 use ludwig_book::level::Level;
 use ludwig_book::model::{Book, Part};
 use ludwig_book::part::How;
-use ludwig_book::places::{PartPlace, PlaceId, Places};
+use ludwig_book::places::{PartPlace, PlaceId, Places, Pose};
 use ludwig_sketchbook::tool::Cx;
 
 /// A stair as it stands: the height of its foot, that of a step, and how far the levels at its two ends go.
@@ -42,7 +42,7 @@ fn own<'a>(cx: &Cx<'a>, level: &Level, top: f64, near: &[(&Part, &PartPlace)]) -
         let Some((on, thick)) = whole(cx, other) else { return false };
         let mut places = other.def.places.iter();
         let (Some(place), None) = (places.next(), places.next()) else { return false };
-        let high = height(&place.frame).is_some_and(|h| (h + thick - top).abs() <= TOL.mm());
+        let high = height(&place.pose.frame).is_some_and(|h| (h + thick - top).abs() <= TOL.mm());
         high && on.id() == level.id() && near.iter().all(|step| touch(cx.book, (other, place), *step) == Some(true))
     })
 }
@@ -60,13 +60,13 @@ impl<'a> Climb<'a> {
         let foot = from.def.height;
         let mut places = part.def.places.iter();
         let mut before = places.next()?;
-        let step = height(&before.frame)? + thick - foot;
+        let step = height(&before.pose.frame)? + thick - foot;
         if step <= TOL.mm() {
             return None;
         }
         let (mut number, mut corner, mut first) = (1, Vec::new(), 0);
         for place in places {
-            let top = height(&place.frame)? + thick;
+            let top = height(&place.pose.frame)? + thick;
             let at = |n: usize| foot + step * n as f64;
             let next = ((top - foot) / step).round() as usize;
             let bare = next > number + 1;
@@ -119,8 +119,8 @@ impl<'a> Climb<'a> {
         }
         while places.len() + more < count {
             let (last, [before, after]) = places.iter().last().zip(pair).ok_or(Fault::Outside)?;
-            let (id, frame) = (last.id, along(after, before, &last.frame).ok_or(Fault::Outside)?);
-            places.again(id, frame).ok_or(Fault::Outside)?;
+            let pose = after.carried(before, last.pose).ok_or(Fault::Outside)?;
+            places.copy_at(last.id, pose).ok_or(Fault::Outside)?;
         }
         let up = |number: usize| foot + rise * number as f64;
         let tops: Vec<_> =
@@ -137,8 +137,8 @@ impl<'a> Climb<'a> {
 }
 
 /// Two treads of one flight, the one after the other: the last two, or where only one lies over the `lower` ones, two of those.
-fn pair(places: &Places, lower: usize) -> Option<[&Frame; 2]> {
-    let all: Vec<&Frame> = places.iter().map(|p| &p.frame).collect();
+fn pair(places: &Places, lower: usize) -> Option<[Pose; 2]> {
+    let all: Vec<Pose> = places.iter().map(|p| p.pose).collect();
     let flight = if all.len() >= lower + 2 { &all[lower..] } else { &all[..lower] };
     flight.last_chunk().copied()
 }
@@ -146,7 +146,7 @@ fn pair(places: &Places, lower: usize) -> Option<[&Frame; 2]> {
 /// `places` of the part, the top of each as high as said.
 fn raised(part: &Part, places: &Places, top: impl Fn(PlaceId) -> Option<f64>) -> Result<Places, Fault> {
     let How::Depth(thick) = part.def.how else { return Err(Fault::Outside) };
-    places.carried(|p| at(&p.frame, top(p.id)? - thick)).ok_or(Fault::Outside)
+    places.carried(|p| at(&p.pose.frame, top(p.id)? - thick)).ok_or(Fault::Outside)
 }
 
 /// How high a plane that lies flat, seen from above, is.

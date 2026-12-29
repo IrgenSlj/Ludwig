@@ -3,6 +3,16 @@
 The kernel and its provenance, the base maths (K0), the numeric model, topology names and drawing
 materials. The index is [DECISIONS.md](../DECISIONS.md).
 
+## A reflection belongs to a place of a part (V358, 2026-12-29)
+
+A left and a right wall share one outline and the same openings. Keep the plane of each place right-handed.
+When the place is mirrored, reverse its local x axis and keep its depth direction. A change to the part now
+reaches both walls. Each wall keeps its own place number and the same names for corresponding faces.
+
+The first place determines where a cutter acts. When the next place takes over, carry the cutter through
+the change of axes too. A cut through a reflected place reverses the order of its edges to keep the outside
+and holes wound as before. The wall with an off-centre door in `engine/tests/engine/floor_plans.rs` checks both hands.
+
 ## G7, one way to write a curve between 2D and 3D: its receipt (V155, 2026-12-24)
 
 - **Done:** a solid's outline is made of the 2D kernel's own curves (`plane::curve::Curve`), so a drawn path hands them over as they are.

@@ -19,8 +19,8 @@ use ludwig_book::solids::said;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
+use places::settled;
 pub(crate) use places::{Carry, Taken, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
-use places::{along_with, settled};
 
 /// Why solids are not carried.
 pub(crate) enum Fault {
@@ -138,7 +138,7 @@ pub(crate) fn carry(
         let mut def = part.def.clone();
         for id in taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).filter_map(|(_, place)| *place) {
             for by in all_by {
-                let at = part.def.places.find(id).and_then(|p| by.of(&p.frame, &figure)).ok_or(Fault::Outside)?;
+                let at = part.def.places.find(id).and_then(|p| by.of(&p.pose.frame, &figure)).ok_or(Fault::Outside)?;
                 def.places.again(id, at);
             }
         }
@@ -157,7 +157,7 @@ pub(crate) fn carry(
         let mut ids: Vec<(PartId, PartId)> = Vec::new();
         for part in &all {
             let mut def = part.def.clone();
-            let to = |at: &PartPlace| if goes(part, at) { by.of(&at.frame, &figure) } else { Some(at.frame) };
+            let to = |at: &PartPlace| if goes(part, at) { by.of(&at.pose.frame, &figure) } else { Some(at.pose.frame) };
             def.places = def.places.carried(to).ok_or(Fault::Outside)?;
             match &called {
                 Some(called) => edits.push(own(cx, part.id(), def, called, &mut ids)),
@@ -206,8 +206,7 @@ pub(crate) fn take(cx: &mut Cx, part: &Part, places: &[PlaceId]) -> Result<Vec<E
         let tools = with_tools(cx, &[part])?;
         for tool in tools.into_iter().filter(|p| p.meta.id != part.meta.id) {
             let mut def = tool.def.clone();
-            def.places =
-                def.places.carried(|at| along_with(&at.frame, &was.frame, &now.frame)).ok_or(Fault::Outside)?;
+            def.places = def.places.mapped(|at| at.pose.carried(was.pose, now.pose)).ok_or(Fault::Outside)?;
             edits.push(Edit::SetPart { id: tool.id(), def });
         }
     }
