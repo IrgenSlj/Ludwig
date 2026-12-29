@@ -145,3 +145,33 @@ fn by_hand_the_window_goes_along_with_move_and_with_a_drag() {
     dragged.ev(Phase::Up, to);
     alike(&dragged, &typed, 30.0);
 }
+
+/// A wall that is locked stays, and so does its window, also where the window is not locked itself.
+#[test]
+fn a_locked_wall_that_is_dragged_or_moved_keeps_its_window() {
+    let mut r = windowed();
+    let layer = LayerId("locked".into());
+    let def = LayerDef::new("Locked".into());
+    let edits = vec![
+        Edit::AddLayer { id: layer.clone(), def: def.clone() },
+        Edit::Lay {
+            sheet: sid("frame"),
+            id: ItemId("outline".into()),
+            layer: Some(layer.clone()),
+            own: Own::default(),
+        },
+        Edit::SetLayer { id: layer, def: LayerDef { locked: true, ..def } },
+    ];
+    framed::commit(&mut r, edits);
+    let was = all(&r);
+    let [from, to] = [Point2::new(1200.0, 700.0), Point2::new(1500.0, 1100.0)].map(|p| r.pad.viewport().to_screen(p));
+    for (phase, at) in [(Phase::Move, from), (Phase::Down, from), (Phase::Move, to), (Phase::Up, to)] {
+        r.ev(phase, at);
+    }
+    assert_eq!(all(&r), was, "by a drag");
+    r.pick(Point2::new(1200.0, 700.0));
+    r.cmd(r#"{"do":"pick","tool":"move"}"#);
+    r.pick(Point2::new(5000.0, 5000.0));
+    r.pick(Point2::new(5300.0, 5400.0));
+    assert_eq!(all(&r), was, "by Move");
+}

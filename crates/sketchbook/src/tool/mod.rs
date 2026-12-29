@@ -397,7 +397,10 @@ impl Cx<'_> {
     /// what is elsewhere.
     pub fn along(&self, items: &[ItemId], by: Vec2) -> (Vec<ItemId>, Vec<Edit>) {
         let mut free = items.to_vec();
-        self.free(&mut free);
+        // With none of them free nothing moves, so nothing goes along.
+        if let Some(sheet) = self.active() {
+            group::free(self.book, sheet, &mut free);
+        }
         self.follow.map_or_else(Default::default, |follow| follow(self, &free, by))
     }
 
