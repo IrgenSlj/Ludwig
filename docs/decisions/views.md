@@ -87,10 +87,13 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Why as said:** a handrail is changed by its bend and a spring by its turns. Arcs kept with their ends would have to be guessed back into that.
 - **Why from its place:** no drawing holds a way in space, so no line can move it, and every place of the solid turns or mirrors it whole. Where on its sheet the outline
   is drawn does not count: its middle runs on the way, its y goes up, or along the place's y where the way starts upright.
+- **No command of its own.** Bar takes rows of points and every outline already, so a `bend` makes a row one bar, and a spring is the Helix among the simple
+  shapes. The outline stands at the row's start as in a straight bar, and each corner turns it no further than it turns the bar. A way that starts upright takes
+  its up from the first leg that isn't, so a rail between two posts of its own lies flat on them.
 - **Rejected:** a new item for a curve in space: every painter, file and tool of the drawing would have to know a curve that lies on no sheet. A second path in an
   upright figure, both read as one curve: a coil has no such two.
 - **How far it reaches** is told without the solid, like that of the others; not across the axis of a coil, where no closed form is short.
-- **Evidence:** `crates/book/tests/book/piped.rs`, `crates/engine/tests/engine/piped.rs`: handrail and spring, round, flat and hollow, to a billionth of their volume.
+- **Evidence:** `crates/book/tests/book/piped.rs`, `crates/engine/tests/engine/piped.rs`, `crates/cli/tests/cli/bent.rs`: handrail and spring, round, flat and hollow, to a billionth of their volume.
 - **Would reverse:** a way that has to follow lines of a drawing, such as a handrail that goes where its stair goes.
 
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)

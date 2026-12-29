@@ -37,7 +37,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Round | Steps | Why here |
 |---|---|---|
-| E | 6.3, 6.6, then 1.3a | Scaled circles need these curves |
+| E | 6.6, then 1.3a | Scaled circles need these curves |
 | F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
@@ -120,7 +120,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | Step | Work | Done when |
 |---|---|---|
 | 6.2 | A loft between unlike outlines; a roof with a slope for each side; a ramp between two paths (OC15g c, OC15h b, c) | A roof over an L and over a court, one face a side, without a gap; a twisted face is refused by name |
-| 6.3 | A solid along a path in space: round or square, along lines, arcs and a helix (V320) | A spring and a bent handrail hold their volume; what crosses itself is refused by name |
 | 6.4 | A flat face cuts a cone, a ball or a ring anywhere; then any one edge rounded or cut (B4, OC15j) | A dome over a square room; a tapered column in a wall |
 | 6.5 | Two round bodies that cross at an angle (B5) | Pipes and crossing vaults against their integrals; no gap wider than the bound it tells |
 | 6.6 | An outline with an ellipse or a smooth curve (B6) | A curved wall drawn by hand stands, is cut and seen from a side |

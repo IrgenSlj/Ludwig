@@ -127,6 +127,9 @@ more than one thing, else from all. Things on locked layers are not counted, and
   round five times unless `turns` is typed, its bar as thick as leaves the turns apart, and Tab turns it clockwise. They
   stand on the figure, upright on it, or in 3D at the height that was clicked. Their sizes stay theirs: Properties shows them while the solid is still such a shape, and by call the command changes them with `part`.
 - Bar: between two points in space, round, a tube or an outline; a program gives a whole lattice in `lines`, and equal bars are one part in many places.
+  With `bend` it is one bar round as many corners as are picked, each bent to that radius and 0 for sharp ones: a handrail, a pipe. By hand, Enter or the
+  last corner again ends it. Corners between climb evenly from the start height to the end height, unless they are picked at heights in 3D. Its outline
+  stands at the start as in a straight bar.
 - Sweep: a closed path stands upright on another and follows it; `rise` is its height over the path, Tab turns it over. `climb` is how
   much higher it ends than it starts, evenly along the path: a ramp along a spiral. Such a path is open and has no corners.
 - Loft: a closed path of straight lines goes up to another one drawn over it, to a point, or with every side leaning; Tab goes through the

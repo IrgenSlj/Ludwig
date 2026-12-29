@@ -124,6 +124,9 @@ impl Pipe {
             let way = way.ok_or_else(|| format!("corner {} is where the one before it is", i + 2))?;
             let next = if let Some(Leg::To(next)) = self.legs.get(i + 1) { Dir3::new(*next - to) } else { None };
             let bent = next.map(|next| (next, way.vec().cross(next.vec())));
+            if bent.is_some_and(|(next, across)| way.dot(next) < 0.0 && across.length() <= 1e-9) {
+                return Err(format!("the way goes straight back at corner {}", i + 2));
+            }
             let bent = bent.filter(|(_, across)| self.bend > 0.0 && across.length() > 1e-9);
             // From the corner to where its bend starts: the radius by the tangent of half the turn.
             let cut = bent.map_or(0.0, |(next, across)| self.bend * across.length() / (1.0 + way.dot(next)));

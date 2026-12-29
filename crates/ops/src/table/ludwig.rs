@@ -283,8 +283,9 @@ pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
     .keys(&[Key::canvas_shift("r")])
     .words("lathe round turn dome ramp spring coil helix rail screw 3d solid");
 /// Straight bars between points in space.
-pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
-    .words("strut beam column rod pipe tube rail truss lattice brace leaning slanted frame 3d solid");
+pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA").words(
+    "strut beam column rod pipe tube rail handrail banister bent truss lattice brace leaning slanted frame 3d solid",
+);
 pub static BOX: C =
     op("box", "Box", F::Solid, T::Make, "BOX").words("cube block cuboid prism simple shape primitive solid 3d");
 pub static CYLINDER: C = op("cylinder", "Cylinder", F::Solid, T::Make, "CYL")

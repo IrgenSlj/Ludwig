@@ -97,6 +97,10 @@ fn a_corner_is_bent_between_its_two_legs() {
     assert_eq!(why, "a bend of 100 mm does not fit at corner 3: a leg there is too short");
     let last = through(&[[0.0; 3], [500.0, 0.0, 0.0], [500.0, 80.0, 0.0]], 100.0).way().unwrap_err();
     assert!(last.contains("at corner 2"), "{last}");
+    for bend in [0.0, 50.0] {
+        let back = through(&[[0.0; 3], [500.0, 0.0, 0.0], [100.0, 0.0, 0.0]], bend).way().unwrap_err();
+        assert_eq!(back, "the way goes straight back at corner 2");
+    }
     let twice = through(&[[0.0; 3], [500.0, 0.0, 0.0], [500.0, 0.0, 0.0]], 0.0).way().unwrap_err();
     assert_eq!(twice, "corner 3 is where the one before it is");
 }

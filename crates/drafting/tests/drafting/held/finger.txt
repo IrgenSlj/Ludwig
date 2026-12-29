@@ -89,8 +89,8 @@ elevation 0: 17fba c7aaf f2105 7c886 16cb6 930e1 e8b0b
 floor_plan 0: 29811 9d237 8e33a 76ce4 dc6df 0ca94 29811
 extrude 0: 19059 da8bf daa42 8fbf5 488f2 da65e be136
 revolve 0: bc3cf 71434 01588 659bf 4cbcf 246c1 b5957
-bar 0: ec277 07961 15dab 6c73d eed32 3cd2a 839bd
-bar 1: 74454 8377b 3c7b1 6cad6 ba40b eee1b f82bf
+bar 0: e87b6 5a2d7 52f36 0eecb a9640 702df 839bd
+bar 1: 00a74 ef794 22b88 9c52c 5eddb 0134d f82bf
 box 0: afd24 9f654 3ce4e 01e4a 7e304 a5d75 b13e7
 cylinder 0: a237d da5ac 935e8 b822f 239df b8839 07a54
 cone 0: 5cd57 9611e e6566 e074c 52c74 7be5c d77e0
