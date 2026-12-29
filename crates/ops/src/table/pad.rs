@@ -19,7 +19,7 @@ pub static PEN: C = hand("pen", "Pen", F::Media).keys(&[Key::canvas_shift("n")])
 pub static INK: C = hand("ink", "Technical pen", F::Media).keys(&[Key::canvas("i")]);
 pub static BRUSH: C = hand("brush", "Brush", F::Media).keys(&[Key::canvas("b")]);
 pub static MARKER: C = hand("marker", "Marker", F::Media).keys(&[Key::canvas_shift("b")]);
-pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media).keys(&[Key::canvas("w")]);
+pub static WATERCOLOUR: C = hand("watercolour", "Watercolour", F::Media);
 pub static ERASER: C =
     C::new("eraser", "Eraser", F::Change, T::Change, L::Tool).keys(&[Key::canvas("e")]).needs(Needs::WRITE);
 pub static COMPASS: C =

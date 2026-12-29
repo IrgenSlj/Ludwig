@@ -62,8 +62,7 @@ pub static VIEW: C = C::new("view", "View", F::View, T::Look, L::Instant)
     .alias("V")
     .needs(Needs::WRITE)
     .words("camera perspective 3d look hidden beyond saved");
-pub static WORK_PLANE: C =
-    C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP").keys(&[Key::canvas("w")]);
+pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Look, L::Operator).alias("WP");
 
 pub static POLYLINE: C =
     draw("polyline", "Polyline", "P").keys(&[Key::canvas("p")]).words("path outline contour wall shape loop");

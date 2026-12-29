@@ -35,3 +35,12 @@ fn every_row_is_bound_or_waits_with_a_reason() {
     let waiting: Vec<_> = table::all().map(|c| c.id).filter(|id| !bound.contains(id)).collect();
     assert_eq!(waiting, WAITING.map(|(id, _)| id));
 }
+
+#[test]
+fn unbuilt_rows_have_no_shortcut() {
+    for (id, why) in WAITING {
+        if why == "not built" {
+            assert!(table::find(id).unwrap().keys.is_empty(), "{id}");
+        }
+    }
+}
