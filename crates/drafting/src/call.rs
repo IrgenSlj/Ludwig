@@ -51,7 +51,7 @@ pub(crate) fn smooth_curve(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Strin
 }
 
 fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
-    if matches!(op, Operation::Move | Operation::Copy | Operation::Rotate) {
+    if op != Operation::Scale {
         let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
         match (given("items"), given("parts")) {
             (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
@@ -179,6 +179,9 @@ fn transform_parts(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
     let parts = named(cx, &names)?;
     let place = placed(&f, &parts)?;
     let taken: Vec<Taken> = parts.into_iter().map(|p| (p, place)).collect();
+    if op == Operation::Align && f.or("fit", false).map_err(|e| e.to_string())? {
+        return Err("A solid keeps its size. Omit fit.".into());
+    }
     let own = op == Operation::Rotate && !matches!(f.get("base"), Ok(Some(_)));
     let motion = if own {
         let (_, figure) = crate::extrude::figure(cx)?;

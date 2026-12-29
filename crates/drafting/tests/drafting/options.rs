@@ -46,9 +46,9 @@ const PICKED: &[(&str, &[&str])] = &[
     ("move", &["place", "items", "base", "target"]),
     ("copy", &["place", "items", "base", "target"]),
     ("rotate", &["place", "items", "base", "degrees"]),
-    ("mirror", &["items", "base", "target"]),
+    ("mirror", &["items", "parts", "place", "base", "target"]),
     ("scale", &["items", "base", "factor"]),
-    ("align", &["items", "points", "onto"]),
+    ("align", &["items", "parts", "place", "points", "onto"]),
     ("array", &["items"]),
     // The solid picked in 3D, where it stands.
     ("delete_solid", &["place"]),

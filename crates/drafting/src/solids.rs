@@ -122,30 +122,25 @@ pub(crate) fn carry(
     copy: bool,
 ) -> Result<Vec<Edit>, Fault> {
     let (_, figure) = extrude::figure(cx).map_err(Fault::Figure)?;
+    if copy && op == Operation::Mirror {
+        cx.notes.push(format!("mirrors {} as linked places", told(taken)));
+        return linked(taken, all_by, &figure);
+    }
     let first = |part: &Part, id: PlaceId| !copy && part.def.places.first().is_some_and(|p| p.id == id);
     let parts: Vec<&Part> =
         taken.iter().filter(|(p, place)| place.is_none_or(|id| first(p, id))).map(|(p, _)| *p).collect();
     let mut all = if copy { whole(cx, &parts) } else { with_tools(cx, &parts)? };
-    let mut edits = Vec::new();
-    for (part, _) in taken.iter().filter(|(_, place)| place.is_some()) {
-        if all.iter().any(|p| p.meta.id == part.meta.id) {
-            continue;
-        }
-        if !copy {
-            all.push(part);
-            continue;
-        }
-        let mut def = part.def.clone();
-        for id in taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).filter_map(|(_, place)| *place) {
-            for by in all_by {
-                let at = part.def.places.find(id).and_then(|p| by.of(&p.pose.frame, &figure)).ok_or(Fault::Outside)?;
-                def.places.again(id, at);
+    let mut some = Vec::new();
+    for &(part, place) in taken {
+        if place.is_some() && !all.iter().any(|p| p.meta.id == part.meta.id) {
+            if copy {
+                some.push((part, place));
+            } else {
+                all.push(part);
             }
         }
-        if !edits.iter().any(|e| matches!(e, Edit::SetPart { id, .. } if id.0 == part.meta.id)) {
-            edits.push(Edit::SetPart { id: part.id(), def });
-        }
     }
+    let mut edits = linked(&some, all_by, &figure)?;
     // What is taken at some of its places stays at the others.
     let goes = |part: &Part, at: &PartPlace| {
         let mut of = taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).peekable();
@@ -157,8 +152,8 @@ pub(crate) fn carry(
         let mut ids: Vec<(PartId, PartId)> = Vec::new();
         for part in &all {
             let mut def = part.def.clone();
-            let to = |at: &PartPlace| if goes(part, at) { by.of(&at.pose.frame, &figure) } else { Some(at.pose.frame) };
-            def.places = def.places.carried(to).ok_or(Fault::Outside)?;
+            let to = |at: &PartPlace| if goes(part, at) { by.pose(at.pose, &figure) } else { Some(at.pose) };
+            def.places = def.places.mapped(to).ok_or(Fault::Outside)?;
             match &called {
                 Some(called) => edits.push(own(cx, part.id(), def, called, &mut ids)),
                 None => moved.push((part.id(), def)),
@@ -169,9 +164,34 @@ pub(crate) fn carry(
     let does = match op {
         _ if copy => "copies",
         Operation::Rotate => "turns",
+        Operation::Mirror => "mirrors",
+        Operation::Align => "aligns",
         _ => "moves",
     };
     cx.notes.push(format!("{does} {}", told(taken)));
+    Ok(edits)
+}
+
+/// New places of the same solids. The cuts belong to their part and need no copies.
+pub(crate) fn linked(taken: &[Taken], steps: &[Carry], figure: &ludwig_book::frame::Frame) -> Result<Vec<Edit>, Fault> {
+    let mut edits = Vec::new();
+    for (i, &(part, _)) in taken.iter().enumerate() {
+        if taken[..i].iter().any(|(p, _)| p.meta.id == part.meta.id) {
+            continue;
+        }
+        let mut def = part.def.clone();
+        let from: Vec<_> = taken.iter().filter(|(p, _)| p.meta.id == part.meta.id).flat_map(|p| places(*p)).collect();
+        if from.len() * steps.len() + def.places.len() > ludwig_plane::array::MOST {
+            return Err(Fault::Figure("a solid stands in at most 10,000 places"));
+        }
+        for at in &from {
+            for by in steps {
+                let to = by.pose(at.pose, figure).ok_or(Fault::Outside)?;
+                def.places.copy_at(at.id, to).ok_or(Fault::Outside)?;
+            }
+        }
+        edits.push(Edit::SetPart { id: part.id(), def });
+    }
     Ok(edits)
 }
 

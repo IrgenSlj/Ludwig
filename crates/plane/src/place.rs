@@ -123,6 +123,12 @@ impl Motion {
         self.scale
     }
 
+    /// How a vector turns or reflects, independent of the origin and translation.
+    pub fn vector(&self, v: Vec2) -> Vec2 {
+        let [[a, b], [c, d]] = self.rows;
+        Vec2::new(a * v.x + b * v.y, c * v.x + d * v.y)
+    }
+
     /// Where `p` goes.
     pub fn point(&self, p: Point2) -> Point2 {
         let d = p - self.about;

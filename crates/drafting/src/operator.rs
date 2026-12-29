@@ -62,13 +62,13 @@ pub(crate) const ROTATE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
-    "Mirrors items over a line, or a copy of them.",
+    "Mirrors items or solids across a line. A mirrored solid copy stays linked.",
     Entry::tool(
         &ludwig::MIRROR,
         mirror_tool,
         Call::new(call::mirror_items, r#"{"items":["wall"],"base":[0,0],"target":[0,1000]}"#),
     ),
-    &[fields::ITEMS, fields::BASE, fields::TARGET, KEEP],
+    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET, KEEP],
 );
 
 pub(crate) const SCALE_COMMAND: Command = Command::new(
@@ -82,7 +82,7 @@ pub(crate) const SCALE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const ALIGN_COMMAND: Command = Command::new(
-    "Moves and turns items to lay their points on others.",
+    "Moves and turns items or solids to lay their points on others.",
     Entry::tool(
         &ludwig::ALIGN,
         align_tool,
@@ -90,6 +90,8 @@ pub(crate) const ALIGN_COMMAND: Command = Command::new(
     ),
     &[
         fields::ITEMS,
+        fields::PARTS,
+        fields::PLACE,
         (
             "points",
             r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"description":"Two points of the items: the first goes onto the first of onto, the second sets the turn."}"##,
@@ -140,7 +142,7 @@ impl Transform {
 
     fn motion(&self, base: Point2, at: Point2, rise: f64) -> Option<Motion> {
         let by = at - base;
-        if by == Vec2::ZERO && rise == 0.0 {
+        if by == Vec2::ZERO && rise == 0.0 && (self.op != Operation::Align || self.parts.is_empty()) {
             return None;
         }
         match self.op {
@@ -158,7 +160,9 @@ impl Transform {
             }
             Operation::Move | Operation::Copy => Some(Motion::moved(by)),
             Operation::Align => match self.more[..] {
-                [onto, from] => Motion::aligned([base, from], [onto, at], self.other, TOL).ok(),
+                [onto, from] => {
+                    Motion::aligned([base, from], [onto, at], self.other && self.parts.is_empty(), TOL).ok()
+                }
                 [onto] => Some(Motion::moved(onto - base)),
                 _ => Some(Motion::moved(by)),
             },
@@ -216,7 +220,7 @@ impl Transform {
 
     /// Whether it takes solids too.
     fn solid(&self) -> bool {
-        matches!(self.op, Operation::Move | Operation::Copy | Operation::Rotate)
+        self.op != Operation::Scale
     }
 
     /// The solids in hand that are still there.
@@ -403,6 +407,7 @@ impl Steps for Transform {
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
+            Act::Cycle if self.op == Operation::Align && !self.parts.is_empty() => Heard::Not,
             Act::Cycle if matches!(self.op, Operation::Mirror | Operation::Align) => {
                 self.other = !self.other;
                 Heard::Again
@@ -513,7 +518,8 @@ impl Steps for Transform {
     fn status(&self) -> Status {
         Status {
             selected: self.items.len().max(self.parts.len()),
-            choice: matches!(self.op, Operation::Mirror | Operation::Align).then_some([usize::from(self.other), 2]),
+            choice: (self.op == Operation::Mirror || self.op == Operation::Align && self.parts.is_empty())
+                .then_some([usize::from(self.other), 2]),
             ..Status::default()
         }
     }
@@ -529,7 +535,9 @@ impl Steps for Transform {
             let count = self.count.unwrap_or(1);
             talk = talk.number(&["copies"], "Copies", Number::count(Some(f64::from(count)), 1));
         }
-        if self.solid() && (!self.parts.is_empty() || !solids::of(at.book, at.sheet, &self.items).is_empty()) {
+        if matches!(self.op, Operation::Move | Operation::Copy | Operation::Rotate)
+            && (!self.parts.is_empty() || !solids::of(at.book, at.sheet, &self.items).is_empty())
+        {
             return talk.way(
                 &["items", "parts"],
                 "What goes",
@@ -599,17 +607,19 @@ impl Transform {
                     self.other,
                 )
             }
-            Operation::Align => says(
-                !self.more.is_empty(),
-                "Pick a point of it, where that goes, a second point, then where that goes",
-                "Pick where that point goes · Esc cancels",
-                if self.more.len() < 2 {
-                    "Pick a second point of it · Esc cancels"
-                } else {
-                    "Pick where the second point goes · Esc cancels"
-                },
-            )
-            .is(&["fit"], "Scale to fit", self.other),
+            Operation::Align => {
+                let talk = says(
+                    !self.more.is_empty(),
+                    "Pick a point of it, where that goes, a second point, then where that goes",
+                    "Pick where that point goes · Esc cancels",
+                    if self.more.len() < 2 {
+                        "Pick a second point of it · Esc cancels"
+                    } else {
+                        "Pick where the second point goes · Esc cancels"
+                    },
+                );
+                if self.parts.is_empty() { talk.is(&["fit"], "Scale to fit", self.other) } else { talk }
+            }
         }
     }
 }

@@ -274,7 +274,7 @@ fn what_cannot_be_is_refused_and_says_what_to_do() {
         ("move", r#"{"parts":["Wall"],"base":[0,0],"target":[1,0]}"#, "there are Leaf, Hole, Post (2)"),
         ("copy", r#"{"parts":[],"base":[0,0],"target":[1,0]}"#, "name a solid"),
         ("rotate", r#"{"parts":["Leaf"],"degrees":360}"#, "full turn"),
-        ("mirror", r#"{"parts":["Leaf"],"base":[0,0],"target":[1,0]}"#, "items"),
+        ("mirror", r#"{"parts":["Leaf"],"base":[0,0],"target":[0,0]}"#, "distinct points"),
     ] {
         let said = propose(&mut r, row, args).unwrap_err();
         assert!(said.contains(why), "{row} {args}: {said}");
@@ -353,4 +353,56 @@ fn by_hand_a_solid_picked_in_3d_is_copied_and_turned() {
     assert_ne!(lines(&r), before, "its line went along");
     r.cmd(r#"{"do":"undo"}"#);
     assert_eq!(lines(&r), before, "and a copy moves none");
+}
+
+#[test]
+fn mirror_keeps_a_link_to_the_leaf_and_its_one_hole() {
+    let mut r = rig();
+    let before = live(&r)[0].def.clone();
+    let to = r#"{"parts":["Leaf"],"base":[5000,0],"target":[5000,100],"copy":true}"#;
+    call(&mut r, "mirror", to);
+    assert_eq!(names(&r), ["Leaf", "Hole", "Post", "Post"]);
+    let leaf = &live(&r)[0].def;
+    assert_eq!(leaf.with, before.with);
+    assert_eq!(leaf.places.len(), 2);
+    assert_eq!(live(&r)[1].def.places.len(), 1);
+    let at = &leaf.places[1];
+    let (p, x, _, z) = at.pose.axes().unwrap();
+    assert_eq!(p.x, 10000.0);
+    assert_eq!((x.x, z.z), (-1.0, 1.0));
+    let remove = format!(r#"{{"parts":["Leaf"],"place":{}}}"#, leaf.places[0].id.0);
+    call(&mut r, "delete_solid", &remove);
+    for part in &live(&r)[..2] {
+        assert_eq!(part.def.places.len(), 1);
+        assert!(part.def.places[0].pose.mirrored);
+        assert_eq!(part.def.places[0].pose.axes().unwrap().0.x, 10000.0);
+    }
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(live(&r)[0].def, before);
+}
+
+#[test]
+fn align_and_a_slanting_mirror_take_the_cut_with_them_and_back() {
+    let mut r = rig();
+    let ends = |r: &Rig| [stands(r, 0), stands(r, 1)];
+    let before = ends(&r);
+    let undo = live(&r)[0].def.clone();
+    let turn = r#"{"parts":["Leaf"],"points":[[2,3],[2,5]],"onto":[[15,10],[9,18]]}"#;
+    let back = r#"{"parts":["Leaf"],"points":[[15,10],[9,18]],"onto":[[2,3],[2,5]]}"#;
+    call(&mut r, "align", turn);
+    assert_ne!(ends(&r), before);
+    let plane = r#"{"parts":["Leaf"],"base":[30,400],"target":[170,800]}"#;
+    call(&mut r, "mirror", plane);
+    assert!(live(&r)[..2].iter().all(|p| p.def.places[0].pose.mirrored));
+    call(&mut r, "mirror", plane);
+    call(&mut r, "align", back);
+    for (p, q) in ends(&r).iter().flatten().zip(before.iter().flatten()) {
+        assert!(p.distance(*q) < 1e-8, "{p:?} {q:?}");
+    }
+    for _ in 0..4 {
+        r.cmd(r#"{"do":"undo"}"#);
+    }
+    assert_eq!(live(&r)[0].def, undo);
+    assert!(propose(&mut r, "align", &turn.replace("}", r#","fit":true}"#)).unwrap_err().contains("fit"));
 }

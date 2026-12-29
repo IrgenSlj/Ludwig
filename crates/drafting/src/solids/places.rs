@@ -106,6 +106,21 @@ pub(crate) struct Carry {
 }
 
 impl Carry {
+    pub(crate) fn pose(&self, at: Pose, figure: &Frame) -> Option<Pose> {
+        if !self.motion.mirrors() {
+            return Some(Pose { frame: self.of(&at.frame, figure)?, ..at });
+        }
+        let Frame::Plane { origin, u, v } = *figure else { return None };
+        let direction = |w: Vec2| u * w.x + v * w.y;
+        let step = direction(self.motion.point(Point2::ORIGIN) - Point2::ORIGIN);
+        let frame = Frame::Plane {
+            origin: origin + step + u.cross(v) * self.rise,
+            u: -direction(self.motion.vector(Vec2::new(1.0, 0.0))),
+            v: direction(self.motion.vector(Vec2::new(0.0, 1.0))),
+        };
+        at.carried(Pose::from(figure), Pose { frame, mirrored: true })
+    }
+
     pub(crate) fn of(&self, at: &Frame, figure: &Frame) -> Option<Frame> {
         let (Frame::Plane { origin, u, v }, Frame::Plane { u: x, v: y, .. }) =
             (carried(at, figure, &self.motion)?, *figure)
@@ -128,7 +143,7 @@ pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Edg
         for place in places((part, only)) {
             let mut pose = place.pose;
             if let Some(by) = by {
-                pose.frame = by.of(&pose.frame, &figure)?;
+                pose = by.pose(pose, &figure)?;
             }
             let (origin, u, v, z) = pose.axes()?;
             let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + z * high;
