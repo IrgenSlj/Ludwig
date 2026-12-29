@@ -1,0 +1,28 @@
+// What the built modules may weigh and may not link. It opens no browser, so on its own it answers in a second: run it after
+// tools/pad.sh, before a round's full check (one stood red at its very end for this alone, 2026-12-29).
+
+import { readFileSync } from 'node:fs';
+import { gzipSize } from '../gzip.mjs';
+import { ANALYSIS_GZIP, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check } from './common.mjs';
+
+const bytes = (name) => readFileSync(new URL(`../../apps/pad/${name}.wasm`, import.meta.url));
+const [dBytes, aBytes] = [bytes('drafting'), bytes('analysis')];
+/** Bytes of each, gzipped. */
+export const sizes = {};
+for (const [name, limit] of Object.entries({ drafting: DRAFTING_GZIP, analysis: ANALYSIS_GZIP, files: FILES_GZIP, solid: SOLID_GZIP })) {
+  sizes[name] = gzipSize(bytes(name)).size;
+  check(sizes[name] <= limit, `${name} gzip ${sizes[name]} B`);
+}
+
+// The arrangement's panic paths mark where it is linked: in the analysis module alone.
+check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
+// Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables, and so does a
+// text cut at an index (`text[..1]`, `split_at`), whose panic prints it: take `get`, `split_once`. That is
+// about 5 KB gzip. Their panic path is the marker.
+check(!dBytes.includes('unicode/printable.rs'), 'the module links string escaping');
+// Debug formatting of a float (`f64::clamp`'s panic message, a `{:?}` of a number) links core's float printer:
+// about 9 KB gzip. Numbers are written by `zmij`; use `.max(lo).min(hi)` for a clamp.
+check(!dBytes.includes('num/flt2dec'), 'the module links core float printing');
+// The standard float parser (`str::parse::<f64>`) carries a table of powers of ten: the module is about 11.5 KB gzip
+// larger with it than with the JSON reader's own (`json::decimal`).
+check(!dBytes.includes('num/dec2flt'), 'the module links the standard float parser');

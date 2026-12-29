@@ -176,8 +176,8 @@ impl Measuring {
         let mut words = words.join(" · ");
         if before {
             words.insert_str(0, "What was selected: ");
-        } else {
-            words[..1].make_ascii_uppercase();
+        } else if let Some(first) = words.get_mut(..1) {
+            first.make_ascii_uppercase();
         }
         self.told = Some(words);
     }

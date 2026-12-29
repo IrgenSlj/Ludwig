@@ -157,7 +157,7 @@ fn grouped(digits: &str) -> String {
 pub fn read(mm: f64) -> String {
     let text = tenth(mm);
     let (sign, text) = text.strip_prefix('-').map_or(("", &*text), |rest| ("-", rest));
-    let (whole, part) = text.find('.').map_or((text, ""), |dot| text.split_at(dot));
+    let (whole, part) = text.split_once('.').map_or((text, String::new()), |(whole, part)| (whole, format!(".{part}")));
     format!("{sign}{}{part} mm", grouped(whole))
 }
 

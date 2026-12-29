@@ -8,7 +8,6 @@
 // its window, and the house that comes with it.
 
 import { availableParallelism } from 'node:os';
-import { gzipSize } from './gzip.mjs';
 import { ANALYSIS_GZIP, BUDGET, DRAFTING_GZIP, FILES_GZIP, SOLID_GZIP, check, fails } from './pad-check/common.mjs';
 
 const page = (part) => import(`./pad-check/${part}.mjs`).catch((e) => {
@@ -59,34 +58,16 @@ const { houseReport } = await timed('house');
 // it had no answer within the minute (2026-12-29).
 const { storeReport } = await timed('store');
 
-const dGzip = gzipSize(dBytes).size;
-check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
-const aGzip = gzipSize(aBytes).size;
-check(aGzip <= ANALYSIS_GZIP, `analysis gzip ${aGzip} B`);
-const fGzip = gzipSize(fBytes).size;
-check(fGzip <= FILES_GZIP, `files gzip ${fGzip} B`);
-const sGzip = gzipSize(sBytes).size;
-check(sGzip <= SOLID_GZIP, `solid gzip ${sGzip} B`);
-// The arrangement's panic paths mark where it is linked: in the analysis module alone.
-check(!dBytes.includes('plane/src/graph.rs') && aBytes.includes('plane/src/graph.rs'), 'the arrangement is linked once');
-// Debug formatting of a string (an `expect` on an error that holds text, a `{:?}`) links the Unicode escape tables:
-// about 5 KB gzip. Their panic path is the marker.
-check(!dBytes.includes('unicode/printable.rs'), 'the module links string escaping');
-// Debug formatting of a float (`f64::clamp`'s panic message, a `{:?}` of a number) links core's float printer:
-// about 9 KB gzip. Numbers are written by `zmij`; use `.max(lo).min(hi)` for a clamp.
-check(!dBytes.includes('num/flt2dec'), 'the module links core float printing');
-// The standard float parser (`str::parse::<f64>`) carries a table of powers of ten: the module is about 11.5 KB gzip
-// larger with it than with the JSON reader's own (`json::decimal`).
-check(!dBytes.includes('num/dec2flt'), 'the module links the standard float parser');
+const { sizes } = await page('modules');
 
 const report = {
   input: { n: lat.length, p50: +p(0.5).toFixed(4), p99: +p(0.99).toFixed(4), max: +lat.at(-1).toFixed(3) },
   across: { p99: +crossP99.toFixed(4), keep: +crossKeep.toFixed(3) },
   load: { strokes: STROKES, bookBytes: book.length, ms: +loadMs.toFixed(1) },
-  drafting: { raw: dBytes.length, gzip: dGzip, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
-  analysis: { raw: aBytes.length, gzip: aGzip, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
-  files: { raw: fBytes.length, gzip: fGzip, gzipBudget: FILES_GZIP },
-  solid: { raw: sBytes.length, gzip: sGzip, gzipBudget: SOLID_GZIP, ...solidReport, ...sectionReport },
+  drafting: { raw: dBytes.length, gzip: sizes.drafting, gzipBudget: DRAFTING_GZIP, hoverP99: +dP99.toFixed(4), dimensionHoverP99: +dimP99.toFixed(4), denseHoverP95: +denseP95.toFixed(4), hatchHoverP99: +hP99.toFixed(4) },
+  analysis: { raw: aBytes.length, gzip: sizes.analysis, gzipBudget: ANALYSIS_GZIP, boundaryHoverP99: +fP99.toFixed(4), regions: await regionBench(aBytes) },
+  files: { raw: fBytes.length, gzip: sizes.files, gzipBudget: FILES_GZIP },
+  solid: { raw: sBytes.length, gzip: sizes.solid, gzipBudget: SOLID_GZIP, ...solidReport, ...sectionReport },
   house: houseReport,
   timings,
   store: storeReport,
