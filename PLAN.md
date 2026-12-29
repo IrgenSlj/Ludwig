@@ -37,23 +37,15 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Round | Steps | Why here |
 |---|---|---|
-| C | The first part of 5.2 | The issue test below, from the model to the sheet. Then the owner can try A to C |
-| D | 6.3, 6.6 | The helix, the climbing sweep and scaled circles need these curves |
-| E | 1.4, 1.5, 1.3a | The rest of group 1 |
+| D | 1.4 without the helix, 1.5 | They need no new curve, and one sees them (V367). The saved records of 1.5 first |
+| E | 6.3, 6.6, then the helix of 1.4 and 1.3a | The helix and scaled circles need these curves |
 | F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
-| H | 2.3 to 2.8 | Hand aids |
+| H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
 | J | 6.2, 6.4, 6.5, 6.9, 6.7 | The hard part of the kernel |
 | K | 3.4, 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
-| | 2.2, 2.9 with 3.7, 2.10, 5.7 | They wait for the owner |
-
-**First issue test (5.2).** Widen one door from 900 to 1,000 mm in a 4,000 × 200 × 2,700 mm wall. At
-2,100 mm opening height the net wall volume falls from 1.782 to 1.740 m³. By hand and by call the plan,
-section, jamb dimension and schedule agree. Count the door once. Each grouped row leads back to the parts
-and places measured, with method, units and revision. Test undo, reopen and reissue. The earlier package
-stays unchanged. Delay the engine and refuse a view. No formal issue silently accepts a stale cut, omitted
-solid or unresolved dimension. A partial export needs an explicit choice before writing.
+| | 5.7 | It waits for the owner |
 
 ## 1. Commands in 3D
 
@@ -72,15 +64,15 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.2 | Values at the pointer: length, angle and what is typed, as a switch in Assist. `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322). Ask first | One draws a wall without looking away from it |
+| 2.2 | Values at the pointer: length, angle and what is typed, on at first, never on touch, with a switch in Assist (V368). `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322) | One draws a wall without looking away from it |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |
 | 2.5 | No colour, for a hatch's ground. Line types of one's own: lengths of line, gap and dot, each as strong as one likes (V281, V282) | The same on the page and in a DXF; a line type made on a phone in ten taps |
 | 2.6 | The keys at hand: Match in three places, more colours, keys only for what is selected; a press on a dimension's number changes it; the last old words, page and "Sheet N" (OC4, LC1, ON2) | A key that can do nothing is not in sight |
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links. Its background is renamed and deleted with it; its opacity and that of what is under it are linked or apart. A layer's eye for one drawing alone, or for 3D alone (V284, ON3, ON5, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
-| 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12). When the owner says so | No kept value without a row; an agent never changes its own limits, keys or models |
-| 2.10 | Groups above the layers: structure, facade, services, one's own (V237, V250, G11, DS7). After a talk | Hiding the facade leaves the rest; an old file looks the same |
+| 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12) | No kept value without a row; an agent never changes its own limits, keys or models |
+| 2.10 | Groups above the layers, as tabs of their window: structure, facade, interior, services from the start, and one's own (V237, V250, V368). A layer is in one group; what a new part is suggests it. A tab hides, fades, locks or picks all in it | Hiding the facade leaves the rest; an old file looks the same |
 
 ## 3. Agents
 
@@ -105,7 +97,7 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 | 4.1 | Batch repeated placements of a part by mesh and pass (V291) | All five looks within 1 of 255 of today. Steel house in fewer than 10 calls. Measure frame time and check picking in split views |
 | 4.2 | White with shadows: light belongs to a look (soft, drawing, sun), and the picture grows finer while the view stands (V291, V314) | A post's shadow is as long as the formula says; nothing runs once it rests; seconds read on the owner's tablet and phone |
 | 4.3 | A kept view is a camera: lens, format, upright lines that stay upright, its light, the layers it leaves out (CAM2) | A 24 mm view shows what the formula says, and picking holds |
-| 4.4 | Scenes: the kept views as one list to go to, set, sort and show. Moved, a view is kept by Save alone (CAM3) | A show of five by the arrow keys; a save is one undo, a move is none |
+| 4.4 | Scenes: cameras and scenes in one list behind its own key, to go to, set, sort and show (V368). Moved, a view is kept by Save alone (CAM3) | A show of five by the arrow keys; a save is one undo, a move is none |
 | 4.5 | Walks: along a drawn line, then through cameras; at one speed, soft at both ends; it says where it meets a wall (CAM4) | A walk through the steel house by hand and in one call; the line changed, the walk follows |
 | 4.6 | Materials: one record by name (kind, colour, gloss, metal, clear), a window, a library of about 25 (V291) | Given to a picked part in two taps; the lists of quantities go by name |
 | 4.7 | A section cut in the 3D picture, with the room in perspective behind it and hatches on the cut | The cut is the same as the drawing's |
@@ -118,7 +110,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | Step | Work | Done when |
 |---|---|---|
 | 5.1 | Drawings in drawings, live and to scale, each with a look of its own; Match between drawings; a part coloured by any fact of it (ON4, VC3) | Five details on one overview, each still whole in its own drawing, all following one change |
-| 5.2 | A window for plotting, with sets of drawings (O4, V182) | Plans, sections and elevations issued as a set; a revision checked across it; the same job gives the same files twice |
+| 5.2 | A window for plotting, with sets of drawings that have a name (O4, V182) | A set is chosen and kept in the project; the receipts of two issues are compared, and what changed is named by page and part. All pages go out as one checked file already |
 | 5.3 | Pictures and PDF pages from files, under a sketch or a drawing, scaled by two points and their true distance (O1) | A site plan dropped in, scaled and traced |
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
