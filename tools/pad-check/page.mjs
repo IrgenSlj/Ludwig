@@ -110,6 +110,8 @@ export const grid = async (tab) => {
   await until(tab, () => Boolean(document.querySelector('#grid.on')), (is) => is, 'and its window opens there');
 };
 
+/** What was sent is drawn: the page reads its keys, and writes what it keeps, at its next frame. */
+export const drawn = (tab) => on(tab, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Asks until `f` answers what `is` takes, for the page answers at its next frame; then checks the last answer. */
 export const until = async (tab, f, is, what, ...args) => {

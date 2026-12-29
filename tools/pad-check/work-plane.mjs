@@ -2,7 +2,7 @@
 // drawing that was open stays as it was.
 
 import { check } from './common.mjs';
-import { on, post, ready, served, until } from './page.mjs';
+import { drawn, on, post, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -58,6 +58,7 @@ try {
     await until(tab, () => window.pad.solids.stale, (is) => !is, 'work plane: and has read the book');
     await tab.key('w');
     for (let was = await until(tab, way, Boolean, 'work plane: W takes it in hand'), i = 0; was !== to && i < 6; i++) {
+      await drawn(tab);
       await tab.key('Tab');
       was = await until(tab, way, (now) => now !== was, 'work plane: Tab goes on to its next way');
     }

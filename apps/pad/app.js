@@ -224,6 +224,7 @@ async function main() {
   };
 
   window.addEventListener('pagehide', () => {
+    if (pending & FX.CHROME && !pad.over) keep(pad.chrome().prefs); // a choice of this moment: its frame no longer comes
     store();
     autosave.leave();
   });

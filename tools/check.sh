@@ -30,7 +30,8 @@ part fmt cargo fmt --all --check
   wait
 ) &
 wait
-AT_ONCE=4 part padcheck node tools/pad-check.mjs # it measures times: so alone, at the end
+# It measures times: so alone, at the end. The same flags as above, or it builds the program again in the middle of that.
+RUSTFLAGS="-D warnings" AT_ONCE=4 part padcheck node tools/pad-check.mjs
 part page page
 
 red=$(awk '$2 != 0 {printf " %s", $1}' "$out/done")
