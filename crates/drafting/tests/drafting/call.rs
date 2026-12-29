@@ -625,7 +625,7 @@ fn scale_by_picked_lengths_matches_a_numeric_factor_and_its_preview() {
     assert_eq!(path(hand.sheet().item(&id).unwrap()), path(&original));
 
     let book = batch.pad.book().clone();
-    for bad in ["0", "-2", "1", "[1,2]", r#"2,"factor_y":3"#, "1e-12", "1e12"] {
+    for bad in ["0", "-2", "1", "[1,2,3]", "[1,1]", "[2,-1]", r#"2,"factor_y":3"#, "1e-12", "1e12"] {
         let request = args(&json.replace(r#""factor":2"#, &format!(r#""factor":{bad}"#)));
         assert!(batch.pad.call("scale", &request, Vec::new()).is_err(), "{bad}");
     }

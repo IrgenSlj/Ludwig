@@ -13,12 +13,12 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::pad::{Pad, Request};
 
 /// Calls a row and gives the id of the newest item of the figure.
-fn drawn(pad: &mut Pad, row: &str, args: &str) -> String {
+pub fn drawn(pad: &mut Pad, row: &str, args: &str) -> String {
     call(pad, row, args);
     pad.book().sheet(pad.active_sheet()).unwrap().live().last().unwrap().meta.id.clone()
 }
 
-fn refused(pad: &mut Pad, row: &str, args: &str) -> String {
+pub fn refused(pad: &mut Pad, row: &str, args: &str) -> String {
     let ask = Request { id: row.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
     pad.propose(ask).map(|_| ()).unwrap_err().to_string()
 }

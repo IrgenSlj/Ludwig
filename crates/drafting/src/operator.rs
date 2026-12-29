@@ -2,19 +2,21 @@
 
 use crate::Command;
 use crate::grid::slide;
-use crate::refs::TOL;
+use crate::refs::{Fault, TOL};
 use crate::selection::carry_row;
+use crate::sizes::{By, Sizes, Way};
 use crate::solids::Carry;
-use crate::solids::window::{self, Windows, follow};
+use crate::solids::scale::{self, Which};
+use crate::solids::window::{self, follow};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
-use crate::transform::{MOST, Operation, carried_item, rotation, scale};
+use crate::transform::{MOST, Operation, carried_item, rotation};
 use crate::{call, fields, solids};
-use ludwig_book::Point3;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::scale::{length, whole_mm};
+use ludwig_book::{Point3, Vec3};
 use ludwig_math::angle;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
@@ -85,13 +87,24 @@ pub(crate) const MIRROR_COMMAND: Command = Command::new(
 );
 
 pub(crate) const SCALE_COMMAND: Command = Command::new(
-    "Makes items larger or smaller from a point.",
+    "Makes items or solids larger or smaller from a point, all ways or along an axis.",
     Entry::tool(
         &ludwig::SCALE,
         scale_tool,
         Call::new(call::scale_items, r#"{"items":["wall"],"base":[0,0],"factor":2}"#),
     ),
-    &[fields::ITEMS, fields::BASE, ("factor", r#"{"type":"number"}"#), KEEP],
+    &[
+        fields::ITEMS,
+        fields::PARTS,
+        fields::PLACE,
+        fields::BASE,
+        (
+            "factor",
+            r#"{"anyOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":3}],"description":"How many times the size: one number, or one for each axis of the figure, [x,y] or for solids [x,y,z], where 1 keeps that size."}"#,
+        ),
+        fields::ALONE,
+        KEEP,
+    ],
 );
 
 pub(crate) const ALIGN_COMMAND: Command = Command::new(
@@ -117,6 +130,14 @@ pub(crate) const ALIGN_COMMAND: Command = Command::new(
     ],
 );
 
+/// What a pick or a number makes of the things in hand.
+enum Go {
+    Carried(Carry),
+    Scaled(Sizes),
+}
+
+const NOTHING: &str = "that changes nothing";
+
 struct Transform {
     op: Operation,
     items: Vec<ItemId>,
@@ -129,9 +150,12 @@ struct Transform {
     base: Option<Point2>,
     /// How high over the figure that is, where it was taken in 3D.
     low: Option<f64>,
-    /// Rotate and Scale: the reference, whose way from the base is turned, or whose distance grows; and whether it is asked for.
-    from: Option<Point2>,
+    /// Rotate and Scale: the reference, whose way from the base is turned, or whose distance grows, and how high over the base
+    /// it was taken; and whether it is asked for.
+    from: Option<(Point2, f64)>,
     refer: bool,
+    /// Scale: which sizes change.
+    way: Way,
     /// Align: where the base goes, and then the point that sets the turn.
     more: Vec<Point2>,
     /// Mirror, Rotate and Scale keep the originals; Align scales as well.
@@ -152,6 +176,7 @@ impl Transform {
             low: None,
             from: None,
             refer: false,
+            way: Way::default(),
             more: Vec::new(),
             other: false,
             count: None,
@@ -179,6 +204,34 @@ impl Transform {
         Heard::Done(out.in_space(InSpace { picks, run, ..InSpace::default() }))
     }
 
+    fn go(&self, base: Point2, at: Point2, cx: &Cx) -> Option<Go> {
+        if self.op == Operation::Scale {
+            let far = self.way.far(self.off(base, (at, self.over(cx))));
+            return self.sizes(reference_length(far)? / self.reference()?);
+        }
+        let rise = self.rise(cx);
+        self.motion(base, at, rise).map(|motion| Go::Carried(Carry { motion, rise }))
+    }
+
+    /// How high the pointer is over the base, for solids that are scaled in 3D.
+    fn over(&self, cx: &Cx) -> f64 {
+        self.low.zip(cx.high).filter(|_| !self.parts.is_empty()).map_or(0.0, |(low, high)| high - low)
+    }
+
+    fn off(&self, base: Point2, (at, over): (Point2, f64)) -> Vec3 {
+        Vec3::new(at.x - base.x, at.y - base.y, over)
+    }
+
+    /// How far off the reference of a scale is, along what it changes.
+    fn reference(&self) -> Option<f64> {
+        reference_length(self.way.far(self.off(self.base?, self.from?)))
+    }
+
+    /// So many times the size, along what it changes.
+    fn sizes(&self, times: f64) -> Option<Go> {
+        Sizes::new(self.base?, self.low.unwrap_or(0.0), self.way.by(times)).map(Go::Scaled)
+    }
+
     fn motion(&self, base: Point2, at: Point2, rise: f64) -> Option<Motion> {
         let by = at - base;
         if by == Vec2::ZERO && rise == 0.0 && (self.op != Operation::Align || self.parts.is_empty()) {
@@ -187,8 +240,8 @@ impl Transform {
         match self.op {
             Operation::Rotate => {
                 // Without a reference it is the things' own x that turns.
-                let was = if self.refer { self.from? - base } else { Vec2::new(1.0, 0.0) };
-                reference_length(by)?;
+                let was = if self.refer { self.from?.0 - base } else { Vec2::new(1.0, 0.0) };
+                reference_length(by.length())?;
                 match (polar(was), polar(by)) {
                     (Some(was), Some(by)) => rotation(base, f64::from(by) - f64::from(was)),
                     _ => {
@@ -206,7 +259,7 @@ impl Transform {
                 _ => Some(Motion::moved(by)),
             },
             Operation::Mirror => Motion::mirrored(base, at, TOL).ok(),
-            Operation::Scale => scale(base, reference_length(by)? / (self.from? - base).length()),
+            Operation::Scale => None,
         }
     }
 
@@ -219,18 +272,19 @@ impl Transform {
 
     /// The motion a number typed for its last step makes: how far it turns or how many times the size, and with a reference the
     /// angle or the length that this one becomes.
-    fn measured(&self, n: f64) -> Option<Motion> {
+    fn measured(&self, n: f64) -> Option<Go> {
         let base = self.base?;
-        match (self.op, self.from) {
+        let motion = match (self.op, self.from) {
+            (Operation::Scale, None) => return self.sizes(n),
+            (Operation::Scale, Some(_)) => return self.sizes(n / self.reference()?),
             (Operation::Rotate, None) => rotation(base, n),
-            (Operation::Rotate, Some(from)) => {
+            (Operation::Rotate, Some((from, _))) => {
                 let was = polar(from - base).map_or_else(|| angle::degrees(from - base), f64::from);
                 rotation(base, n - was)
             }
-            (Operation::Scale, None) => scale(base, n),
-            (Operation::Scale, Some(from)) => scale(base, n / (from - base).length()),
             _ => None,
-        }
+        };
+        motion.map(|motion| Go::Carried(Carry { motion, rise: 0.0 }))
     }
 
     /// Whether it turns or scales, which takes a reference.
@@ -246,10 +300,11 @@ impl Transform {
     /// The reference typed: its angle, or how far it is from the base.
     fn referred(&mut self, n: f64) -> Heard {
         let by = match self.op {
-            Operation::Rotate => angle::direction(n).map(Dir2::vec),
-            _ => Some(Vec2::new(n, 0.0)).filter(|_| n > 0.0),
+            Operation::Rotate => angle::direction(n).map(|way| Vec3::new(way.x(), way.y(), 0.0)),
+            _ => Some(self.way.step(n)).filter(|_| n > 0.0),
         };
-        self.from = self.base.zip(by.filter(|by| reference_length(*by).is_some())).map(|(base, by)| base + by);
+        let by = by.filter(|by| reference_length(by.length()).is_some());
+        self.from = self.base.zip(by).map(|(base, by)| (base + Vec2::new(by.x, by.y), by.z));
         if self.from.is_some() {
             Heard::Again
         } else {
@@ -257,9 +312,18 @@ impl Transform {
         }
     }
 
-    /// Whether it takes solids too.
-    fn solid(&self) -> bool {
-        self.op != Operation::Scale
+    /// Which of the solids a scale changes: C keeps the originals, or of a solid with more places the others.
+    fn which(&self) -> Which {
+        match self.other {
+            false => Which::Linked,
+            true if self.one() => Which::Alone,
+            true => Which::Copy,
+        }
+    }
+
+    /// Whether a scale has a place in hand of a solid that stands in others too.
+    fn one(&self) -> bool {
+        self.op == Operation::Scale && self.parts.iter().any(|(_, place)| place.is_some())
     }
 
     /// The solids of the lines that are selected in place of those lines, or the lines again.
@@ -268,17 +332,34 @@ impl Transform {
         self.parts = solids.into_iter().map(|p| (p.id(), None)).collect();
     }
 
-    fn keep(&mut self, motion: &Motion, rise: f64, cx: &mut Cx) -> Outcome {
+    fn keep(&mut self, by: &Go, cx: &mut Cx) -> Outcome {
+        let &Carry { motion, rise } = match by {
+            Go::Carried(by) => by,
+            Go::Scaled(sizes) => return self.scale(sizes, cx),
+        };
         let count = self.count.unwrap_or(1);
         if !self.parts.is_empty() {
             let parts = solids::picked(&self.parts, cx.book);
-            let made = solids::carry(cx, &parts, &solids::row(*motion, rise, count), self.op, self.copies());
-            let said = self.told(&Carry { motion: *motion, rise }, cx);
+            let made = solids::carry(cx, &parts, &solids::row(motion, rise, count), self.op, self.copies());
+            let said = self.told(&Carry { motion, rise }, cx);
             let made = made.map(|edits| Outcome { said, ..self.made(edits) });
             return made.unwrap_or_else(|fault| Outcome::refusal(fault.short()));
         }
-        match carry_row(cx, &self.items, motion, self.copies(), count) {
+        match carry_row(cx, &self.items, motion.into(), self.copies(), count) {
             Ok(edits) => self.made(edits),
+            Err(_) => Outcome::clear(),
+        }
+    }
+
+    fn scale(&mut self, sizes: &Sizes, cx: &mut Cx) -> Outcome {
+        if !self.parts.is_empty() {
+            let made = scale::scaled(cx, &solids::picked(&self.parts, cx.book), sizes, self.which());
+            return made.map_or_else(|fault| Outcome::refusal(fault.short()), |edits| self.made(edits));
+        }
+        let Some(by) = sizes.lines() else { return Outcome::refusal(NOTHING) };
+        match carry_row(cx, &self.items, by, self.copies(), 1) {
+            Ok(edits) => self.made(edits),
+            Err(Fault::Uneven(_)) => Outcome::refusal("text and symbols keep their shape: scale them all ways"),
             Err(_) => Outcome::clear(),
         }
     }
@@ -306,10 +387,18 @@ impl Transform {
     }
 
     /// What it shows in the model: the solids where they go, or the edges of those that turn or change, and where they stand.
-    fn space(&self, by: Option<Carry>, cx: &Cx) -> InSpace {
+    fn space(&self, by: Option<&Go>, cx: &Cx) -> InSpace {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
         let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
         let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
+        let by = match by {
+            Go::Carried(by) => by,
+            Go::Scaled(sizes) => {
+                space.edges = scale::edges(cx, &parts, sizes, self.which());
+                space.was = if space.copies { Vec::new() } else { edges(None) };
+                return space;
+            }
+        };
         if matches!(self.op, Operation::Move | Operation::Copy) {
             for by in solids::row(by.motion, by.rise, self.count.unwrap_or(1).min(SHOWN)) {
                 let Some(by) = solids::gone(cx, &by) else { continue };
@@ -317,7 +406,7 @@ impl Transform {
                 space.went.extend(stand.map(|(part, place)| (part, place, [by.x, by.y, by.z])));
             }
         } else {
-            space.edges = edges(Some(&by));
+            space.edges = edges(Some(by));
         }
         let solids = parts.iter().map(|p| solids::places(*p).count()).sum::<usize>();
         if !space.copies && solids <= DASHED {
@@ -330,30 +419,32 @@ impl Transform {
         self.op == Operation::Copy || (self.spins() || self.op == Operation::Mirror) && self.other
     }
 
-    fn draft(&self, motion: Option<Motion>, cx: &Cx) -> Draft {
+    fn draft(&self, by: Option<&Go>, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
         let count = self.count.unwrap_or(1).min(SHOWN);
-        let motions: Vec<Motion> =
-            motion.into_iter().flat_map(|m| solids::row(m, 0.0, count)).map(|by| by.motion).collect();
+        let all: Vec<By> = match by {
+            Some(Go::Carried(by)) => {
+                solids::row(by.motion, 0.0, count).into_iter().map(|by| by.motion.into()).collect()
+            }
+            Some(Go::Scaled(sizes)) => sizes.lines().into_iter().collect(),
+            None => Vec::new(),
+        };
         if !self.parts.is_empty() {
             // Where each stands, and where it goes.
             for path in solids::picked(&self.parts, cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
-                let moved = motions.iter().filter_map(|m| m.path(&path, TOL).ok());
+                let moved = all.iter().filter_map(|by| by.path(&path, TOL).ok());
                 draft.parts.extend(moved.map(|moved| drawn(cx, moved)));
                 draft.parts.push(drawn(cx, path));
             }
             return draft;
         }
         let Some(sheet) = cx.active() else { return draft };
-        let along = if self.copies() || !motions.iter().all(Windows::by) {
-            Vec::new()
-        } else {
-            window::along(cx, &self.items).lines
-        };
-        for motion in &motions {
+        let along =
+            if self.copies() || !all.iter().all(By::rigid) { Vec::new() } else { window::along(cx, &self.items).lines };
+        for &by in &all {
             for (index, id) in self.items.iter().chain(&along).enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
-                let Ok(placed) = carried_item(item, motion, index, TOL) else { return Draft::default() };
+                let Ok(placed) = carried_item(item, by, index, TOL) else { return Draft::default() };
                 draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);
                 if !self.copies() {
                     draft.hidden.push(id.clone());
@@ -364,8 +455,7 @@ impl Transform {
     }
 }
 
-fn reference_length(by: Vec2) -> Option<f64> {
-    let length = by.length();
+fn reference_length(length: f64) -> Option<f64> {
     (length.is_finite() && length > TOL.mm()).then_some(length)
 }
 
@@ -399,24 +489,26 @@ impl Steps for Transform {
     }
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
-        let rise = self.rise(cx);
-        let motion = self.base.and_then(|base| self.motion(base, at, rise));
+        let go = self.base.and_then(|base| self.go(base, at, cx));
         if let Some(base) = self.base {
             // A point picked to scale by is the reference: the next one says where it goes.
             self.refer |= take && self.op == Operation::Scale;
             if take && self.wants_reference() {
-                self.from = reference_length(at - base).map(|_| at);
+                self.from = Some((at, self.over(cx)));
+                let far =
+                    if self.op == Operation::Scale { self.reference() } else { reference_length((at - base).length()) };
+                self.from = self.from.filter(|_| far.is_some());
             } else if take && self.op == Operation::Align && self.more.len() < 2 {
                 self.more.push(at);
-            } else if take && let Some(motion) = motion {
-                return self.keep(&motion, rise, cx);
+            } else if take && let Some(go) = &go {
+                return self.keep(go, cx);
             }
         } else if take {
             (self.base, self.low) = (Some(at), cx.high);
         }
-        let mut draft = self.draft(motion, cx);
+        let mut draft = self.draft(go.as_ref(), cx);
         draft.parts.extend(mark);
-        let mut space = self.space(motion.map(|motion| Carry { motion, rise }), cx);
+        let mut space = self.space(go.as_ref(), cx);
         // From where it is held to where that goes.
         let ends = self.base.zip(self.low).zip(cx.high).map(|((base, low), high)| [(base, low), (at, high)]);
         space.run = ends.and_then(|ends| solids::line(cx, ends));
@@ -447,11 +539,16 @@ impl Steps for Transform {
                 self.other = !self.other;
                 Heard::Again
             }
-            Act::Cycle if self.solid() => {
+            Act::Cycle if self.op == Operation::Scale => {
+                self.way = self.way.next(!self.parts.is_empty());
+                self.from = self.from.filter(|_| self.reference().is_some());
+                Heard::Again
+            }
+            Act::Cycle => {
                 self.other_way(cx);
                 Heard::Again
             }
-            Act::Part(id, place) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
+            Act::Part(id, place) => match cx.book.part(id).filter(|p| !p.meta.deleted) {
                 Some(part) => {
                     self.model = true;
                     self.items = solids::pick(&mut self.parts, part, *place, cx.book);
@@ -475,8 +572,8 @@ impl Steps for Transform {
             }
             Act::Measure(n) if self.wants_reference() => self.referred(*n),
             Act::Measure(n) => Heard::Done(match self.measured(*n) {
-                Some(motion) => self.keep(&motion, 0.0, cx),
-                None => Outcome::refusal("that changes nothing"),
+                Some(by) => self.keep(&by, cx),
+                None => Outcome::refusal(NOTHING),
             }),
             _ => Heard::Not,
         }
@@ -523,8 +620,8 @@ impl Steps for Transform {
     fn drag(&mut self, from: Point2, to: Point2, take: bool, cx: &mut Cx) -> Option<Outcome> {
         let base = self.base.filter(|_| self.refers())?;
         let from = Found::by(from, &Takes::Place(Some(base)), cx).at;
-        reference_length(from - base)?;
-        (self.refer, self.from) = (true, Some(from));
+        reference_length((from - base).length())?;
+        (self.refer, self.from) = (true, Some((from, 0.0)));
         let found = Found::by(to, &Takes::Place(Some(base)), cx);
         let made = self.step(found, take, cx);
         // Let go, or not far enough to be anything: the origin stays, without the reference.
@@ -549,7 +646,7 @@ impl Steps for Transform {
     }
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
-        self.solid().then(|| self.parts.clone())
+        Some(self.parts.clone())
     }
 
     fn locks(&self) -> bool {
@@ -559,7 +656,7 @@ impl Steps for Transform {
     /// The motions that solids go through, once one is picked in 3D: with only lines picked on the drawing a click there still
     /// says which of their solids is meant.
     fn aims(&self) -> bool {
-        self.solid() && !self.parts.is_empty()
+        !self.parts.is_empty()
     }
 
     fn status(&self) -> Status {
@@ -574,9 +671,17 @@ impl Steps for Transform {
     fn talk(&self, at: &Where) -> Talk {
         let mut talk = self.steps_said();
         if self.spins() {
-            let says = if self.other { "C makes no copy" } else { "C makes a copy" };
+            let says = match (self.one(), self.other) {
+                (true, false) => "C changes only this one",
+                (true, true) => "C changes all of them",
+                (false, false) => "C makes a copy",
+                (false, true) => "C makes no copy",
+            };
             talk.wants = format!("{} · {says}", talk.wants).into();
-            talk = talk.does(&["copy"], "Copy");
+            talk = if self.one() { talk.does(&["alone"], "Only this one") } else { talk.does(&["copy"], "Copy") };
+        }
+        if self.op == Operation::Scale {
+            return talk.way(&["factor"], "Sizes", self.way as usize, Way::said(!self.parts.is_empty()));
         }
         if self.op == Operation::Copy {
             let count = self.count.unwrap_or(1);

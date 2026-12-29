@@ -18,6 +18,7 @@ mod measured;
 mod no_solid;
 mod odd_input;
 mod refusals;
+mod scaled;
 mod simple;
 mod step_occt;
 mod told_solids;

@@ -90,7 +90,7 @@ fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>) ->
     }
     let mut edits = Vec::new();
     for motion in &motions {
-        edits.extend(carry_selection(cx, items, motion, true).map_err(Refused::Item)?);
+        edits.extend(carry_selection(cx, items, (*motion).into(), true).map_err(Refused::Item)?);
     }
     Ok(edits)
 }
@@ -263,7 +263,7 @@ impl ArrayTool {
         let items: Vec<_> = self.items.iter().filter_map(|id| sheet.item(id).filter(|i| !i.meta.deleted)).collect();
         let every = motions.iter().flat_map(|m| items.iter().enumerate().map(move |(i, item)| (m, i, *item)));
         for (motion, index, item) in every.take(SHOWN) {
-            let Ok(placed) = carried_item(item, motion, index, TOL) else { return Draft::default() };
+            let Ok(placed) = carried_item(item, (*motion).into(), index, TOL) else { return Draft::default() };
             draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);
         }
         draft

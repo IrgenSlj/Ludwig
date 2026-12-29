@@ -77,7 +77,7 @@ pub(crate) fn lay(cx: &Cx, sheet: &SheetId, id: ItemId, item: Item) -> impl Iter
 
 /// An item carried through a motion, its spans called what they were.
 fn carried(item: &Item, motion: &Motion) -> Result<Item, String> {
-    let mut to = carried_item(item, motion, 0, TOL).map_err(|_| "an item goes beyond what a sheet holds")?;
+    let mut to = carried_item(item, (*motion).into(), 0, TOL).map_err(|_| "an item goes beyond what a sheet holds")?;
     if let (Body::Path(to), Body::Path(Path { names, .. })) = (&mut to.body, &item.body) {
         to.names = names.clone();
     }

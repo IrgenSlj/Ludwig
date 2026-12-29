@@ -61,7 +61,9 @@ copy 0: f7c9c 81851 4bb05 e45fb aadf0 9cc5e afdf1 c07c2 fbfb8 36212
 rotate 0: b7cb9 5f33b 52ef2 f2f19 8efeb 8efeb 2b00a d26c2 2b00a 86377
 mirror 0: 52036 4898a 953d4 9fe72 8efeb 8efeb 2b00a c381c 2b00a b5ebd
 mirror 1: a2078 c3a6f d78a4 5bc77 8efeb 8efeb 2b00a d26c2 2b00a 7eaf8
-scale 0: 91439 ab22f 62a32 e59e8 e59e8 d3e8c 3d3a2 d26c2 2b00a b859d
+scale 0: 0b11a 739a3 be16d 8bb23 553b1 e7fb5 cca9f d26c2 2b00a d26c2
+scale 1: da390 3f579 a5ec7 553b1 a84c8 9c72d 3d3a2 d26c2 2b00a b859d
+scale 2: 40ac0 dbd2d 59707 a84c8 8bb23 c77db 1afac d26c2 2b00a a1992
 align 0: 52e6d b0c03 82bdc d1e31 9de33 e1e36 a570b 9de33 0010c 2133a
 align 1: 26db9 473e1 840d2 9de33 d1e31 6b6ac f8349 d1e31 3b4c4 23a9e
 array 0: 48902 4167c b2f29 62efc 8efeb 8efeb 2b00a 9fc96 2b00a d49b9

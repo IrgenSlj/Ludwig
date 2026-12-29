@@ -67,7 +67,7 @@ pub(crate) fn outlines(cx: &Cx, (part, only): Taken) -> Vec<Path> {
 }
 
 /// The motion in `figure`'s plane that lays what is drawn on it where `at` has it; `None` where the two are not level.
-fn level(at: &Frame, figure: &Frame) -> Option<Motion> {
+pub(super) fn level(at: &Frame, figure: &Frame) -> Option<Motion> {
     let (Frame::Plane { origin, u, v }, Frame::Plane { origin: zero, u: x, v: y }) = (*at, *figure) else {
         return None;
     };
@@ -134,18 +134,27 @@ impl Carry {
 /// The edges of a solid in the model, where it stands or, with `by`, where that takes it: its outline at both ends, and up from
 /// each corner of it. One that is turned about an axis shows its outline.
 pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Edge> {
+    let Ok((_, figure)) = extrude::figure(cx) else { return Vec::new() };
+    seen_from(cx, part, places((part, only)), |at| by.map_or(Some(at.pose), |by| by.pose(at.pose, &figure))?.axes())
+}
+
+/// Where a place has the axes of a solid: its zero, and what a step of 1 mm along each is.
+pub(super) type Axes = (Point3, Vec3, Vec3, Vec3);
+
+/// The same edges at these places, with the axes that `axes` gives each.
+pub(super) fn seen_from<'a>(
+    cx: &Cx,
+    part: &Part,
+    places: impl Iterator<Item = &'a PartPlace>,
+    axes: impl Fn(&PartPlace) -> Option<Axes>,
+) -> Vec<Edge> {
     let shown = || {
-        let (_, figure) = extrude::figure(cx).ok()?;
         let path = extrude::closed(cx.book.sheet(&part.def.of)?.item(&part.def.outline)?)?;
         let ring = outline::points(&path);
         let ends = if let How::Depth(depth) = part.def.how { vec![0.0, depth] } else { vec![0.0] };
         let mut all = Vec::new();
-        for place in places((part, only)) {
-            let mut pose = place.pose;
-            if let Some(by) = by {
-                pose = by.pose(pose, &figure)?;
-            }
-            let (origin, u, v, z) = pose.axes()?;
+        for place in places {
+            let (origin, u, v, z) = axes(place)?;
             let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + z * high;
             for &end in &ends {
                 all.extend(ring.windows(2).map(|side| [at(side[0], end), at(side[1], end)]));
@@ -221,7 +230,7 @@ fn shares(a: &Definition, b: &Definition) -> bool {
 /// The edits that move the lines of `these`, whose places then lie to them as they lay to the old ones: no solid moves by it.
 fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> Option<Vec<Edit>> {
     let sheet = cx.book.sheet(&defs[*these.first()?].1.of)?;
-    let Anchor::View { frame: figure @ Frame::Plane { origin, u, v }, .. } = sheet.head.anchor else { return None };
+    let Anchor::View { frame: figure @ Frame::Plane { .. }, .. } = sheet.head.anchor else { return None };
     let (mut to, mut lines) = (None, Vec::<ItemId>::new());
     for &i in these {
         // Its way is in no drawing, so it would stay behind.
@@ -233,8 +242,7 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
                 continue;
             }
             let Some(by) = level(&place.pose.frame, &figure) else { continue };
-            let (a, _, step) = by.as_similar()?;
-            if a >= 1.0 - LEVEL && step.length() <= RESOLUTION {
+            if rests(&by) {
                 return None;
             }
             to = to.or(Some((place.pose.frame, by)));
@@ -246,23 +254,35 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
             lines.push(line.clone());
         }
     }
-    let (Frame::Plane { origin: at, u: right, v: up }, by) = to? else { return None };
+    let (at, by) = to?;
     let edits = carry(cx.book, sheet, &lines, &by, false, || ItemId(String::new()), TOL).ok()?;
-    let rise = u.cross(v) * (at - origin).dot(u.cross(v));
-    let was = Frame::Plane { origin: at - rise, u: right, v: up };
-    let mut now = Vec::with_capacity(these.len());
-    for &i in these {
-        now.push(defs[i].1.places.mapped(|p| Pose::from(&figure).carried(Pose::from(&was), p.pose))?);
-    }
-    for (&i, places) in these.iter().zip(now) {
-        defs[i].1.places = places;
-        match &mut defs[i].1.how {
-            How::Along(along) => along.carried(&by),
-            How::Loft(loft) => loft.carried(&by),
-            How::Depth(_) | How::Turn(_) | How::Pipe(_) => {}
-        }
+    let now = these.iter().map(|&i| relaid(&defs[i].1, &figure, &at, &by)).collect::<Option<Vec<_>>>()?;
+    for (&i, def) in these.iter().zip(now) {
+        defs[i].1 = def;
     }
     Some(edits)
+}
+
+/// Whether a motion of [`level`] leaves everything where it is drawn.
+pub(super) fn rests(by: &Motion) -> bool {
+    by.as_similar().is_some_and(|(a, _, step)| a >= 1.0 - LEVEL && step.length() <= RESOLUTION)
+}
+
+/// How a solid is made from its lines once `by` lays them on their figure where `at` has them: it stays where it stands.
+pub(super) fn relaid(was: &Definition, figure: &Frame, at: &Frame, by: &Motion) -> Option<Definition> {
+    let (Frame::Plane { origin, u, v }, Frame::Plane { origin: at, u: right, v: up }) = (*figure, *at) else {
+        return None;
+    };
+    let rise = u.cross(v) * (at - origin).dot(u.cross(v));
+    let from = Frame::Plane { origin: at - rise, u: right, v: up };
+    let mut def = was.clone();
+    def.places = def.places.mapped(|p| Pose::from(figure).carried(Pose::from(&from), p.pose))?;
+    match &mut def.how {
+        How::Along(along) => along.carried(by),
+        How::Loft(loft) => loft.carried(|p| by.point(p)),
+        How::Depth(_) | How::Turn(_) | How::Pipe(_) => {}
+    }
+    Some(def)
 }
 
 /// The middle of the solids as they are seen on the figure in hand; `None` where the drawing does not give it.

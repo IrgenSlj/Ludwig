@@ -58,7 +58,8 @@ fn sized(item: &ItemId, height: f64, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if by.scale() == 1.0 {
         return Ok(Vec::new());
     }
-    carry_selection(cx, std::slice::from_ref(item), &by, false).map_err(|_| "the label cannot be that large".into())
+    carry_selection(cx, std::slice::from_ref(item), by.into(), false)
+        .map_err(|_| "the label cannot be that large".into())
 }
 
 fn lettered(body: &Body) -> bool {

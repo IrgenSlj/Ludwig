@@ -14,9 +14,6 @@ use ludwig_plane::place::Motion;
 use ludwig_sketchbook::Vec2;
 use ludwig_sketchbook::tool::Cx;
 
-/// How far from 1 the factor of a motion may be that changes no size.
-const RIGID: f64 = 1e-12;
-
 #[derive(Default)]
 pub(crate) struct Windows<'a> {
     /// The lines on the same figure, which go as the outline does.
@@ -61,7 +58,7 @@ pub(crate) fn told(goes: &[&Part], stays: &[(&Part, &Part)], notes: &mut Vec<Str
     }
 }
 
-/// What goes with these items of the sheet where they are carried, beside themselves.
+/// What goes with these items of the sheet where they are carried, beside themselves: by a motion that changes no size.
 pub(crate) fn along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> Windows<'a> {
     let walls = of(cx.book, cx.sheet, items);
     let mut all = Windows::default();
@@ -102,11 +99,6 @@ pub(crate) fn along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> Windows<'a> {
 }
 
 impl Windows<'_> {
-    /// Whether they go through this motion: one that changes sizes leaves them.
-    pub(crate) fn by(motion: &Motion) -> bool {
-        (motion.scale() - 1.0).abs() < RIGID
-    }
-
     /// The edits for the solids that do not go by their lines, once `moved` go through a motion on the figure.
     pub(crate) fn far(&self, cx: &Cx, moved: &[ItemId], motion: &Motion) -> Vec<Edit> {
         let by = Carry { motion: *motion, rise: 0.0 };

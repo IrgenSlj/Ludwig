@@ -40,6 +40,8 @@ pub enum Fault {
     Carried(usize, Refused),
     /// A mirror carries drafted paths only, and the item at this index is not one.
     Mirrored(usize),
+    /// The item at this index has a shape of its own, which no scale along one axis changes.
+    Uneven(usize),
 }
 
 /// The points of a batch, each resolved on the curves as they are.

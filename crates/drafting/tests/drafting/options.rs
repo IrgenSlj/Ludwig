@@ -48,7 +48,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("copy", &["place", "items", "base", "target"]),
     ("rotate", &["place", "items", "base", "degrees", "axis_points"]),
     ("mirror", &["items", "parts", "place", "base", "target"]),
-    ("scale", &["items", "base", "factor"]),
+    ("scale", &["items", "parts", "place", "base"]),
     ("align", &["items", "parts", "place", "points", "onto"]),
     ("array", &["items", "place"]),
     // The solid picked in 3D, where it stands.
@@ -161,6 +161,7 @@ const ELSEWHERE: &[(&str, &[&str], &str)] = &[
     ("move", &["parts"], "a second way of it, where the outline of a solid is selected; or a solid picked in 3D"),
     ("copy", &["parts"], "a second way of it, where the outline of a solid is selected; or a solid picked in 3D"),
     ("rotate", &["parts"], "a second way of it, where the outline of a solid is selected; or a solid picked in 3D"),
+    ("scale", &["alone"], "C, once one place of a solid is picked in 3D"),
     ("delete_solid", &["parts"], "a solid a pick"),
     ("laser", &["engraving"], "the size key"),
     ("union", &["remove"], "the same part picked again"),

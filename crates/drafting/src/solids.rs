@@ -6,11 +6,14 @@
 //! (OC11d). Where solids stand is in [`places`].
 
 mod places;
+pub(crate) mod scale;
 pub(crate) mod shift;
+mod sized;
 pub(crate) mod window;
 
 use crate::combine::live;
 use crate::extrude;
+use crate::sizes::By;
 use crate::transform::Operation;
 use ludwig_book::edit::Edit;
 use ludwig_book::loft::Top;
@@ -19,8 +22,8 @@ use ludwig_book::part::{Definition, How, WHOLE_TURN};
 use ludwig_book::places::{PartPlace, PlaceId};
 use ludwig_book::solids::said;
 use ludwig_plane::place::Motion;
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
+use ludwig_sketchbook::{Point2, Vec2};
 use places::settled;
 pub(crate) use places::{Carry, Taken, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
 
@@ -61,6 +64,8 @@ pub(crate) enum Fault {
     Outside,
     /// The first shapes the second too, which stays.
     Shared(String, String),
+    /// Why the solid of this name is not.
+    Of(String, &'static str),
 }
 
 impl Fault {
@@ -69,6 +74,7 @@ impl Fault {
         match self {
             Fault::Figure(why) => why,
             Fault::Outside => "the solid cannot stand there",
+            Fault::Of(_, why) => why,
             Fault::Shared(..) => "what it is made with shapes another solid too: pick that one with it",
         }
     }
@@ -78,6 +84,7 @@ impl Fault {
             Fault::Shared(tool, other) => {
                 format!("{tool} also shapes {other}: name {other} too, or {tool} itself to take it out of both")
             }
+            Fault::Of(name, why) => format!("{name}: {why}"),
             _ => self.short().into(),
         }
     }
@@ -331,8 +338,8 @@ fn come_along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> (Vec<&'a Part>, Vec<&'a Part
 }
 
 /// Copies of the solids that are copied with their lines: each made from the copies of these as it is from its own. `copied` says
-/// which line became which, by this motion.
-pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion) -> Vec<Edit> {
+/// which line became which.
+pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], by: &By) -> Vec<Edit> {
     let lines: Vec<ItemId> = copied_as.iter().map(|(was, _)| was.clone()).collect();
     let (come, _) = come_along(cx, &lines);
     if come.is_empty() {
@@ -348,38 +355,51 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion
     let mut ids = Vec::new();
     let mut edits = Vec::new();
     for part in all {
-        let mut def = with_lines(&part.def, &lines, motion);
-        now(&mut def.outline);
-        def.holes.iter_mut().for_each(now);
-        match &mut def.how {
-            How::Depth(_) | How::Pipe(_) => {}
-            How::Turn(turn) => now(&mut turn.about.item),
-            How::Along(along) => now(&mut along.path),
-            How::Loft(loft) => {
-                if let Top::Path { path, .. } = &mut loft.top {
-                    now(path);
-                }
-            }
-        }
-        def.halves.iter_mut().for_each(|half| now(&mut half.line));
+        let mut def = with_lines(&part.def, &lines, by);
+        renamed(&mut def, now);
         edits.push(own(cx, part.id(), def, &called, &mut ids));
     }
     edits
 }
 
-/// How a solid is made once these lines are carried through a motion on the figure, its outline among them. In a mirror what lay
+/// Gives every line that a solid is made from the name that `now` puts in its place.
+fn renamed(def: &mut Definition, now: impl Fn(&mut ItemId)) {
+    now(&mut def.outline);
+    def.holes.iter_mut().for_each(&now);
+    match &mut def.how {
+        How::Depth(_) | How::Pipe(_) => {}
+        How::Turn(turn) => now(&mut turn.about.item),
+        How::Along(along) => now(&mut along.path),
+        How::Loft(loft) => {
+            if let Top::Path { path, .. } = &mut loft.top {
+                now(path);
+            }
+        }
+    }
+    def.halves.iter_mut().for_each(|half| now(&mut half.line));
+}
+
+/// How a solid is made once these lines are carried on the figure, its outline among them. In a mirror what lay
 /// left lies right, and a turn goes the other way.
-fn with_lines(was: &Definition, lines: &[ItemId], motion: &Motion) -> Definition {
+fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
     let mut def = was.clone();
-    let mirrored = motion.mirrors();
+    let mirrored = by.mirrors();
     match &mut def.how {
         How::Turn(turn)
             if mirrored && lines.contains(&turn.about.item) && (turn.degrees != WHOLE_TURN || turn.rise != 0.0) =>
         {
             turn.degrees = -turn.degrees;
         }
-        How::Along(along) if lines.contains(&along.path) => along.carried(motion),
-        How::Loft(loft) if lines.contains(&was.outline) => loft.carried(motion),
+        How::Along(along) if lines.contains(&along.path) => match by {
+            By::Motion(motion) => along.carried(motion),
+            // Of the drawing only the region's size and its way up count.
+            By::Scale(scale) if lines.contains(&was.outline) => {
+                let grows = |way: Vec2| scale.vector(way).dot(way);
+                along.at = Vec2::new(along.at.x * grows(-along.up.perp()), along.at.y * grows(along.up));
+            }
+            By::Scale(_) => {}
+        },
+        How::Loft(loft) if lines.contains(&was.outline) => loft.carried(|p| by.point(p)),
         _ => {}
     }
     for half in &mut def.halves {
@@ -389,9 +409,9 @@ fn with_lines(was: &Definition, lines: &[ItemId], motion: &Motion) -> Definition
 }
 
 /// The solids that are made otherwise once their outline and these lines are carried, such as one along a path that turned.
-pub(crate) fn remade(cx: &Cx, lines: &[ItemId], motion: &Motion) -> Vec<Edit> {
+pub(crate) fn remade(cx: &Cx, lines: &[ItemId], by: &By) -> Vec<Edit> {
     let changed = |part: &Part| {
-        let def = with_lines(&part.def, lines, motion);
+        let def = with_lines(&part.def, lines, by);
         (def != part.def).then(|| Edit::SetPart { id: part.id(), def })
     };
     of(cx.book, cx.sheet, lines).into_iter().filter_map(changed).collect()

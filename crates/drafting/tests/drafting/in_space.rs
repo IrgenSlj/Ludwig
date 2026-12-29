@@ -913,4 +913,5 @@ fn work_plane_shows_the_face_only_in_the_scene_of_its_new_figure() {
 
 mod building;
 mod panel;
+mod scale;
 mod transform;

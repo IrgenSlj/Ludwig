@@ -9,8 +9,9 @@
 
 use crate::refs::{self, Curves, Fault, Ref, TOL, curves};
 use crate::selection::carry_row;
+use crate::sizes::{By, FACTOR, Sizes};
 use crate::solids;
-use crate::transform::{MOST, Operation, rotation, scale};
+use crate::transform::{MOST, Operation, rotation};
 use ludwig_book::edit::Edit;
 use ludwig_book::group;
 use ludwig_book::json::{Error, Fields, Value};
@@ -51,21 +52,27 @@ pub(crate) fn smooth_curve(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Strin
 }
 
 fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, String> {
-    if op != Operation::Scale {
-        let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
-        match (given("items"), given("parts")) {
-            (true, false) if given("axis_points") => return Err("An axis in space needs solids".into()),
-            (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
-            (true, false) => {}
-            (false, true) => return transform_parts(args, cx, op),
-            (true, true) => return Err("give `items` or `parts`, not both: solids go by `parts` alone".into()),
-            (false, false) => return Err("give `items`, or `parts` for solids".into()),
-        }
+    if op == Operation::Scale {
+        scale_fields(args)?;
     }
-    let (motion, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
+    let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
+    match (given("items"), given("parts")) {
+        (true, false) if given("axis_points") => return Err("An axis in space needs solids".into()),
+        (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
+        (true, false) if op == Operation::Scale && given("alone") => {
+            return Err("`alone` is of a solid: give `parts`".into());
+        }
+        (true, false) => {}
+        (false, true) if op == Operation::Scale => return scale_parts(args, cx),
+        (false, true) => return transform_parts(args, cx, op),
+        (true, true) => return Err("give `items` or `parts`, not both: solids go by `parts` alone".into()),
+        (false, false) => return Err("give `items`, or `parts` for solids".into()),
+    }
+    let (by, items, copy) = read_transform(args, cx, op).map_err(|e| e.to_string())?;
     let count = Fields::of(args).map_err(|e| e.to_string()).and_then(|f| count(&f, op))?;
-    let edits = carry_row(cx, &items, &motion, copy, count).map_err(|fault| match fault {
+    let edits = carry_row(cx, &items, by, copy, count).map_err(|fault| match fault {
         Fault::Missing(i) if i < items.len() => format!("`{}` is not on this sheet", items[i].0),
+        Fault::Uneven(i) if i < items.len() => format!("`{}` {UNEVEN}", items[i].0),
         fault => why(fault),
     })?;
     if copy {
@@ -89,18 +96,60 @@ pub(crate) fn two(f: &Fields, curves: &Curves, key: &str) -> Result<[Point2; 2],
     Ok([at(a)?, at(b)?])
 }
 
-fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(Motion, Vec<ItemId>, bool), Error> {
+fn read_transform(args: &Value, cx: &Cx, op: Operation) -> Result<(By, Vec<ItemId>, bool), Error> {
     let f = Fields::of(args)?;
-    let names: Vec<String> = f.req("items")?;
-    if op == Operation::Scale
-        && let Value::Obj(fields) = args
-        && fields.iter().any(|(key, _)| !matches!(&**key, "items" | "base" | "factor" | "copy"))
-    {
-        return Err(Error::new("uniform scale accepts items, base, one factor and copy"));
+    let items = f.req::<Vec<String>>("items")?.into_iter().map(ItemId).collect();
+    if op != Operation::Scale {
+        let (motion, copy) = motion(&f, &curves(cx), op)?;
+        return Ok((motion.into(), items, copy));
     }
-    let (motion, copy) = motion(&f, &curves(cx), op)?;
-    Ok((motion, names.into_iter().map(ItemId).collect(), copy))
+    let base = curves(cx).resolve(&f.req("base")?, TOL);
+    let base = base.ok_or_else(|| Error::new("reference does not resolve").in_field("base"))?;
+    let by = Sizes::new(base, 0.0, Sizes::read(&f, false)?).and_then(|s| s.lines());
+    let by = by.ok_or_else(|| Error::new(FACTOR))?;
+    Ok((by, items, f.or("copy", false)?))
 }
+
+/// A size in a field that does not count would be passed over in silence.
+fn scale_fields(args: &Value) -> Result<(), String> {
+    const TAKES: [&str; 7] = ["items", "parts", "place", "base", "factor", "copy", "alone"];
+    match args {
+        Value::Obj(fields) if fields.iter().any(|(key, _)| !TAKES.contains(&&**key)) => {
+            Err("scale takes items or parts, place, base, copy, alone and factor: one number is a uniform scale, \
+                 [x, y] or [x, y, z] one for each axis"
+                .into())
+        }
+        _ => Ok(()),
+    }
+}
+
+/// `{"parts": ids or names, "place": number, "base": ref, "factor": number or one for each axis, "alone": true, "copy": true}`:
+/// from a point of the figure in hand; without one, from the middle of the solids at their foot.
+fn scale_parts(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    use crate::solids::scale::{Which, foot, scaled};
+    let f = Fields::of(args).map_err(|e| e.to_string())?;
+    let parts = solids::named(cx, &f.req::<Vec<String>>("parts").map_err(|e| e.to_string())?)?;
+    let place = solids::placed(&f, &parts)?;
+    let taken: Vec<solids::Taken> = parts.into_iter().map(|p| (p, place)).collect();
+    let flag = |key| f.or(key, false).map_err(|e| e.to_string());
+    let which = match (flag("alone")?, flag("copy")?) {
+        (true, true) => return Err("give `alone` or `copy`: a copy is a solid of its own".into()),
+        (true, _) if place.is_none() => return Err("`alone` is of one place: give its number in `place`".into()),
+        (true, _) => Which::Alone,
+        (_, true) => Which::Copy,
+        _ => Which::Linked,
+    };
+    let (base, high) = match f.opt::<Ref>("base").map_err(|e| e.to_string())? {
+        Some(at) => (curves(cx).resolve(&at, TOL).ok_or("base: reference does not resolve")?, 0.0),
+        None => foot(cx, &taken).ok_or("give `base`: the drawing does not tell the middle of these")?,
+    };
+    let by = Sizes::read(&f, true).map_err(|e| e.to_string())?;
+    let sizes = Sizes::new(base, high, by).ok_or(FACTOR)?;
+    scaled(cx, &taken, &sizes, which).map_err(|fault| fault.words())
+}
+
+/// What refuses a scale along one axis for a thing with a shape of its own.
+pub(crate) const UNEVEN: &str = "keeps its shape: it takes one size all ways";
 
 /// How many copies stand in a row, for Copy alone.
 pub(crate) fn count(f: &Fields, op: Operation) -> Result<u32, String> {
@@ -126,7 +175,7 @@ pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Moti
     let base = resolve("base")?;
     let copy = op == Operation::Copy || op != Operation::Move && f.or("copy", false)?;
     let motion = match op {
-        Operation::Align => unreachable!("read above"),
+        Operation::Align | Operation::Scale => unreachable!("read before"),
         Operation::Move | Operation::Copy => {
             let to = resolve("target")?;
             if base == to {
@@ -137,8 +186,6 @@ pub(crate) fn motion(f: &Fields, curves: &Curves, op: Operation) -> Result<(Moti
         Operation::Rotate => rotation(base, f.req("degrees")?).ok_or_else(|| Error::new(TURN))?,
         Operation::Mirror => Motion::mirrored(base, resolve("target")?, TOL)
             .map_err(|_| Error::new("mirror axis needs two distinct points in model space"))?,
-        Operation::Scale => scale(base, f.req("factor")?)
-            .ok_or_else(|| Error::new("scale factor must be finite, positive and different from one"))?,
     };
     Ok((motion, copy))
 }
@@ -166,7 +213,7 @@ pub fn align_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     transform(args, cx, Operation::Align)
 }
 
-/// Uniformly scale selected items about base.
+/// Items or solids so many times their size, from the base.
 pub fn scale_items(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     transform(args, cx, Operation::Scale)
 }
@@ -240,6 +287,7 @@ pub(crate) fn why(fault: Fault) -> String {
                 Refusal::OffCircle => "falls off its circle",
             }
         ),
+        Fault::Uneven(i) => format!("item {i} {UNEVEN}"),
         Fault::Mirrored(i) => {
             format!("item {i} has a side to be read from: a mirror carries lines, strokes and copies of a block")
         }

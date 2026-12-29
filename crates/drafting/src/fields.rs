@@ -51,11 +51,11 @@ pub(crate) const OUTLINE: Field = (
 pub(crate) const PART: Field = ("part", r#"{"type":"string","minLength":1,"description":"The id of the solid."}"#);
 pub(crate) const PARTS: Field = (
     "parts",
-    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so.","for":{"move copy":"Their lines go along.","rotate":"Their lines go along; turned without base, about their middle."}}"#,
+    r#"{"type":"array","items":{"type":"string","minLength":1},"minItems":1,"description":"In place of items or part: the ids of solids, or a name for all called so.","for":{"move copy":"Their lines go along.","rotate":"Their lines go along; turned without base, about their middle.","scale":"What they are made with goes along; without base, from the middle of their foot."}}"#,
 );
 pub(crate) const PLACE: Field = (
     "place",
-    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it.","for":{"move copy rotate delete_solid":"That one alone goes; omit it for all of them.","describe":"That one alone is described, and null has it as its part again; omit it for all of them.","measure":"That one alone is measured; omit it for all of them together."}}"#,
+    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it.","for":{"move copy rotate delete_solid":"That one alone goes; omit it for all of them.","describe":"That one alone is described, and null has it as its part again; omit it for all of them.","measure":"That one alone is measured; omit it for all of them together.","scale":"The axes and the base are said of that one; all of them change unless `alone`."}}"#,
 );
 /// How a plane in the model is said ([`crate::work_plane`]).
 pub(crate) const NORMAL: Field =
@@ -168,7 +168,7 @@ pub(crate) const GAP: Field = (
 );
 pub(crate) const ALONE: Field = (
     "alone",
-    r#"{"type":"boolean","for":{"level":"Only the level moves. Without it, what stands there goes along as far as the grid `binds` it.","grid":"Only its lines move. Without it, what stands there goes along as far as the grid `binds` it.","move_drawing":"The solids drawn on it stay. Without it they go along."}}"#,
+    r#"{"type":"boolean","for":{"level":"Only the level moves. Without it, what stands there goes along as far as the grid `binds` it.","grid":"Only its lines move. Without it, what stands there goes along as far as the grid `binds` it.","move_drawing":"The solids drawn on it stay. Without it they go along.","scale":"The place named becomes a solid of its own, and the others stay as they are."}}"#,
 );
 pub(crate) const RENAME: Field = ("rename", r#"{"type":"string","minLength":1,"description":"Another name for it."}"#);
 pub(crate) const TYPE: Field = (

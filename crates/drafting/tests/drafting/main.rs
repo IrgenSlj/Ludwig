@@ -93,6 +93,7 @@ mod revolve;
 mod rig;
 mod said;
 mod same_model;
+mod scale;
 mod section;
 mod section_line;
 mod seen_whole;
