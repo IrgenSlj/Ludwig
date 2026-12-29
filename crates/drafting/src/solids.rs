@@ -22,6 +22,37 @@ use ludwig_sketchbook::tool::Cx;
 use places::settled;
 pub(crate) use places::{Carry, Taken, edges, gone, line, middle, no_place, one_of, outlines, placed, places};
 
+/// The solids in hand that are still there.
+pub(crate) fn picked<'a>(parts: &[(PartId, Option<PlaceId>)], book: &'a Book) -> Vec<Taken<'a>> {
+    let there = |(id, place): &(PartId, Option<PlaceId>)| {
+        let part = book.part(id).filter(|p| !p.meta.deleted)?;
+        place.is_none_or(|id| part.def.places.find(id).is_some()).then_some((part, *place))
+    };
+    parts.iter().filter_map(there).collect()
+}
+
+/// A solid picked in 3D goes too, and stays when it is picked again. The last one is let go by Esc. One that was in hand
+/// whole narrows to the place that is picked.
+pub(crate) fn pick(
+    parts: &mut Vec<(PartId, Option<PlaceId>)>,
+    part: &Part,
+    place: Option<PlaceId>,
+    book: &Book,
+) -> Vec<ItemId> {
+    let id = (part.id(), one_of(part, place));
+    if id.1.is_some() {
+        parts.retain(|p| *p != (part.id(), None));
+    }
+    match parts.iter().position(|p| *p == id) {
+        Some(at) if parts.len() > 1 => drop(parts.remove(at)),
+        Some(_) => {}
+        None => parts.push(id),
+    }
+    let mut items: Vec<_> = picked(parts, book).into_iter().map(|(p, _)| p.def.outline.clone()).collect();
+    items.dedup();
+    items
+}
+
 /// Why solids are not carried.
 pub(crate) enum Fault {
     Figure(&'static str),
@@ -214,9 +245,13 @@ pub(crate) fn linked(taken: &[Taken], steps: &[Carry], figure: &ludwig_book::fra
         if from.len() * steps.len() + def.places.len() > ludwig_plane::array::MOST {
             return Err(Fault::Figure("a solid stands in at most 10,000 places"));
         }
-        for at in &from {
-            for by in steps {
+        for by in steps {
+            for at in &from {
                 let to = by.pose(at.pose, figure).ok_or(Fault::Outside)?;
+                let origin = to.axes().ok_or(Fault::Outside)?.0;
+                if ![origin.x, origin.y, origin.z].iter().all(|n| n.abs() <= ludwig_math::tol::EXTENT) {
+                    return Err(Fault::Figure("a place leaves model space"));
+                }
                 def.places.copy_at(at.id, to).ok_or(Fault::Outside)?;
             }
         }

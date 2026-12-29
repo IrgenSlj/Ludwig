@@ -33,19 +33,16 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 45 steps, and 19 more under Later.
+**Order:** 44 steps, and 19 more under Later.
 
 | Round | Steps | Why here |
 |---|---|---|
-| A | 1.3 | What turns and mirrors must keep its name |
 | B | 1.6, 1.7, 1.8 | Walls with a type, changed and measured: what the issue test needs |
 | C | The first part of 5.2 | The issue test below, from the model to the sheet |
 | | **The owner tries A to C** | What they find sets the rounds after |
 | D | 1.4, 6.3, 1.5, 1.3a | The rest of group 1; the helix and the climbing sweep share 6.3 |
 | E | 4.3, 4.4, 4.6 | Cameras, scenes and materials are what a client sees (V358) |
 | F on | 2, then the rest of 4, and 3, then the rest of 5 and 6 | |
-
-The owner sees the first mirrored wall before it is pushed. While that waits, B goes on: it needs nothing of A.
 
 **First issue test (5.2).** Widen one door from 900 to 1,000 mm in a 4,000 × 200 × 2,700 mm wall. At
 2,100 mm opening height the net wall volume falls from 1.782 to 1.740 m³. By hand and by call the plan,
@@ -61,7 +58,6 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.3 | Align, Array, Rotate about any axis and Mirror on solids (V320) | A motion and inverse agree within a stated bound. Undo restores exact inputs |
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
 | 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320). One shared piece of code makes them all, from an outline that is extruded or revolved (V336) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
 | 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |

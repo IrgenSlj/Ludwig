@@ -11,17 +11,16 @@ use crate::transform::carried_item;
 use crate::{Command, extrude, fields, solids};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Error, Fields, Value};
-use ludwig_book::model::{Book, ItemId, Part, SheetId};
+use ludwig_book::model::{Book, ItemId, PartId, SheetId};
 use ludwig_book::paint::{self, Geom};
-use ludwig_math::tol::EXTENT;
+use ludwig_book::places::PlaceId;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, GUIDE, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, GUIDE, InSpace, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
@@ -34,6 +33,7 @@ pub(crate) const COMMAND: Command = Command::new(
     &[
         fields::ITEMS,
         fields::PART,
+        fields::PLACE,
         ("columns", r#"{"type":"integer","minimum":1,"description":"Places along x, the original's included."}"#),
         ("rows", r#"{"type":"integer","minimum":1,"description":"Places along y, the original's included."}"#),
         (
@@ -97,26 +97,26 @@ fn copies(cx: &mut Cx, items: &[ItemId], motions: Result<Vec<Motion>, Fault>) ->
 
 /// The part, on the figure in hand, stands once more through every motion, from each place it has, each time `rise` higher. Its
 /// first place stays the first: a part made with others is made as they stand there.
-fn stood(cx: &mut Cx, part: &Part, motions: Result<Vec<Motion>, Fault>, rise: f64) -> Result<Edit, &'static str> {
+fn steps(motions: &[Motion], rise: f64) -> impl Iterator<Item = Carry> {
+    motions.iter().zip(1_u32..).map(move |(motion, k)| Carry { motion: *motion, rise: rise * f64::from(k) })
+}
+
+fn stood(
+    cx: &mut Cx,
+    taken: &[solids::Taken],
+    motions: Result<Vec<Motion>, Fault>,
+    rise: f64,
+) -> Result<Vec<Edit>, &'static str> {
     let (_, figure) = extrude::figure(cx)?;
     let motions = motions.map_err(refusal)?;
-    let mut def = part.def.clone();
-    let from = &part.def.places;
-    if (motions.len() + 1) * from.len() > MOST {
-        return Err("a solid stands in at most 10,000 places");
-    }
-    let steps = motions.iter().zip(1_u32..).map(|(motion, k)| Carry { motion: *motion, rise: rise * f64::from(k) });
-    for (by, at) in steps.flat_map(|by| from.iter().map(move |at| (by, at))) {
-        let to = by.of(&at.pose.frame, &figure).ok_or("the solid cannot stand there")?;
-        if let Frame::Plane { origin, .. } = to
-            && ![origin.x, origin.y, origin.z].iter().all(|n| n.abs() <= EXTENT)
-        {
-            return Err("a place leaves model space");
+    let by: Vec<_> = steps(&motions, rise).collect();
+    let edits = solids::linked(taken, &by, &figure).map_err(|why| why.short())?;
+    for edit in &edits {
+        if let Edit::SetPart { def, .. } = edit {
+            cx.notes.push(format!("stands {} in {} places", def.name, def.places.len()));
         }
-        def.places.again(at.id, to).ok_or("the place is gone")?;
     }
-    cx.notes.push(format!("stands {} in {} places", def.name, def.places.len()));
-    Ok(Edit::SetPart { id: part.id(), def })
+    Ok(edits)
 }
 
 /// `{"items": ids, "columns": n, "rows": n, "spacing": [x, y]}`, or round a centre
@@ -131,6 +131,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         }
         let crossings = f.or("crossings", false)?;
         let has = |keys: &[&str]| keys.iter().any(|k| matches!(f.get(k), Ok(Some(_))));
+        if has(&["place"]) && (part.is_none() || crossings) {
+            return Err(Error::new("A place needs a solid in rows or round a point"));
+        }
         let rise = f.or("rise", 0.0)?;
         if part.is_none() && has(&["rise"]) {
             return Err(Error::new("`rise` goes with `part`: lines lie in their sheet"));
@@ -157,8 +160,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if part.def.of != *cx.sheet {
             return Err(format!("{} is repeated on its own figure: open {}", part.def.name, part.def.of.0));
         }
+        let place = solids::placed(&Fields::of(args).map_err(|e| e.to_string())?, &[part])?;
         return match motions {
-            Some(motions) => stood(cx, part, motions, rise).map(|edit| vec![edit]).map_err(Into::into),
+            Some(motions) => stood(cx, &[(part, place)], motions, rise).map_err(Into::into),
             None => crossings::stood(cx, part).map_err(|fault| fault.words()),
         };
     }
@@ -173,6 +177,7 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 pub(crate) fn tool() -> Box<dyn Tool> {
     hand(ArrayTool {
         items: vec![],
+        parts: Vec::new(),
         way: 0,
         numbers: [[Some(3.0), Some(2.0)], [Some(6.0), Some(360.0)]],
         rise: Some(0.0),
@@ -184,6 +189,7 @@ pub(crate) fn tool() -> Box<dyn Tool> {
 /// the centre.
 struct ArrayTool {
     items: Vec<ItemId>,
+    parts: Vec<(PartId, Option<PlaceId>)>,
     /// Which of [`WAYS`].
     way: usize,
     /// Columns and rows, then places and degrees, as typed; nothing where what is typed is no number.
@@ -226,6 +232,22 @@ impl ArrayTool {
         if self.way >= SOLIDS { self.rise.unwrap_or_default() } else { 0.0 }
     }
 
+    fn in_model(&self, cx: &Cx, at: Point2) -> Outcome {
+        let mut space = InSpace { copies: true, ..InSpace::default() };
+        if let Some(Ok(motions)) = self.motions(at) {
+            let parts = solids::picked(&self.parts, cx.book);
+            for by in steps(&motions, self.rising()).take(SHOWN) {
+                for part in &parts {
+                    space.edges.extend(solids::edges(cx, *part, Some(&by)));
+                    if space.edges.len() >= SHOWN {
+                        return Outcome::clear().in_space(space);
+                    }
+                }
+            }
+        }
+        Outcome::clear().in_space(space)
+    }
+
     fn draft(&self, at: Point2, cx: &Cx) -> Draft {
         let mut draft = Draft::default();
         if self.way == ON_CROSSINGS {
@@ -254,6 +276,9 @@ impl Steps for ArrayTool {
     }
 
     fn step(&mut self, Found { at, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+        if !self.parts.is_empty() && !take {
+            return self.in_model(cx, at);
+        }
         if take && self.way == ON_CROSSINGS {
             let mut edits = Vec::new();
             for part in solids::of(cx.book, cx.sheet, &self.items) {
@@ -271,11 +296,12 @@ impl Steps for ArrayTool {
             };
             let items = self.items.clone();
             if self.way >= SOLIDS {
-                let rise = self.rising();
-                let all = solids::of(cx.book, cx.sheet, &items);
-                let edits: Result<Vec<_>, _> =
-                    all.into_iter().map(|part| stood(cx, part, motions.clone(), rise)).collect();
-                return edits.map_or_else(Outcome::refusal, Outcome::done);
+                let all = if self.parts.is_empty() {
+                    solids::of(cx.book, cx.sheet, &items).into_iter().map(|p| (p, None)).collect()
+                } else {
+                    solids::picked(&self.parts, cx.book)
+                };
+                return stood(cx, &all, motions, self.rising()).map_or_else(Outcome::refusal, Outcome::done);
             }
             return match copies(cx, &items, motions) {
                 Ok(edits) => Outcome::done(edits),
@@ -294,6 +320,15 @@ impl Steps for ArrayTool {
                 if self.way >= SOLIDS {
                     self.rise = typed.get(2).copied().flatten();
                 }
+            }
+            Act::Part(id, place) => {
+                let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) else { return Heard::Not };
+                self.items = solids::pick(&mut self.parts, part, *place, cx.book);
+                self.way = SOLIDS + usize::from(self.round());
+            }
+            Act::Cycle if !self.parts.is_empty() => {
+                self.way = SOLIDS + usize::from(!self.round());
+                self.base = None;
             }
             Act::Cycle => {
                 self.way = (self.way + 1) % self.ways(cx.book, cx.sheet);
@@ -321,8 +356,19 @@ impl Steps for ArrayTool {
         self.items.clone()
     }
 
+    fn aims(&self) -> bool {
+        !self.parts.is_empty()
+    }
+    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        Some(self.parts.clone())
+    }
+
     fn status(&self) -> Status {
-        Status { selected: self.items.len(), choice: Some([usize::from(self.round()), 2]), ..Status::default() }
+        Status {
+            selected: self.items.len().max(self.parts.len()),
+            choice: Some([usize::from(self.round()), 2]),
+            ..Status::default()
+        }
     }
 
     fn talk(&self, at: &Where) -> Talk {
@@ -348,6 +394,9 @@ impl Steps for ArrayTool {
                 .number(&["rows"], "Rows", Number::count(b, 1))
         };
         let talk = if self.way >= SOLIDS { talk.number(&["rise"], "Rise", Number::offset(self.rise)) } else { talk };
+        if !self.parts.is_empty() {
+            return talk.way(&["part", "place"], "Way", usize::from(self.round()), &WAYS[..SOLIDS]);
+        }
         talk.way(if self.round() { &["base", "count"] } else { &["spacing", "base"] }, "Way", self.way, ways)
     }
 }

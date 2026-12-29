@@ -4,14 +4,14 @@ use crate::Command;
 use crate::grid::slide;
 use crate::refs::TOL;
 use crate::selection::carry_row;
-use crate::solids::{Carry, Taken};
+use crate::solids::Carry;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{MOST, Operation, carried_item, rotation, scale};
 use crate::{call, fields, solids};
 use ludwig_book::Point3;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
-use ludwig_book::model::{Book, ItemId, Part, PartId};
+use ludwig_book::model::{ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_book::scale::{length, whole_mm};
 use ludwig_math::angle;
@@ -169,8 +169,13 @@ impl Transform {
                 Outcome::clear()
             }
         };
-        let run = points.as_slice().try_into().ok();
-        Heard::Done(out.in_space(InSpace { picks: points.clone(), run, ..InSpace::default() }))
+        self.show_axis(out)
+    }
+
+    fn show_axis(&self, out: Outcome) -> Heard {
+        let picks = self.axis.clone().unwrap_or_default();
+        let run = picks.as_slice().try_into().ok();
+        Heard::Done(out.in_space(InSpace { picks, run, ..InSpace::default() }))
     }
 
     fn motion(&self, base: Point2, at: Point2, rise: f64) -> Option<Motion> {
@@ -256,41 +261,16 @@ impl Transform {
         self.op != Operation::Scale
     }
 
-    /// The solids in hand that are still there.
-    fn picked<'a>(&self, book: &'a Book) -> Vec<Taken<'a>> {
-        let there = |(id, place): &(PartId, Option<PlaceId>)| {
-            let part = book.part(id).filter(|p| !p.meta.deleted)?;
-            place.is_none_or(|id| part.def.places.find(id).is_some()).then_some((part, *place))
-        };
-        self.parts.iter().filter_map(there).collect()
-    }
-
     /// The solids of the lines that are selected in place of those lines, or the lines again.
     fn other_way(&mut self, cx: &Cx) {
         let solids = if self.parts.is_empty() { solids::of(cx.book, cx.sheet, &self.items) } else { Vec::new() };
         self.parts = solids.into_iter().map(|p| (p.id(), None)).collect();
     }
 
-    /// A solid picked in 3D goes too, and stays when it is picked again. The last one is let go by Esc. One that was in hand
-    /// whole narrows to the place that is picked.
-    fn pick(&mut self, part: &Part, place: Option<PlaceId>, cx: &Cx) {
-        let id = (part.id(), solids::one_of(part, place));
-        if id.1.is_some() {
-            self.parts.retain(|p| *p != (part.id(), None));
-        }
-        match self.parts.iter().position(|p| *p == id) {
-            Some(at) if self.parts.len() > 1 => drop(self.parts.remove(at)),
-            Some(_) => {}
-            None => self.parts.push(id),
-        }
-        self.items = self.picked(cx.book).into_iter().map(|(p, _)| p.def.outline.clone()).collect();
-        self.items.dedup();
-    }
-
     fn keep(&mut self, motion: &Motion, rise: f64, cx: &mut Cx) -> Outcome {
         let count = self.count.unwrap_or(1);
         if !self.parts.is_empty() {
-            let parts = self.picked(cx.book);
+            let parts = solids::picked(&self.parts, cx.book);
             let made = solids::carry(cx, &parts, &solids::row(*motion, rise, count), self.op, self.copies());
             let said = self.told(&Carry { motion: *motion, rise }, cx);
             let made = made.map(|edits| Outcome { said, ..self.made(edits) });
@@ -327,7 +307,7 @@ impl Transform {
     /// What it shows in the model: the solids where they go, or the edges of those that turn or change, and where they stand.
     fn space(&self, by: Option<Carry>, cx: &Cx) -> InSpace {
         let mut space = InSpace { copies: self.copies(), ..InSpace::default() };
-        let (Some(by), parts) = (by, self.picked(cx.book)) else { return space };
+        let (Some(by), parts) = (by, solids::picked(&self.parts, cx.book)) else { return space };
         let edges = |by| parts.iter().flat_map(|p| solids::edges(cx, *p, by)).collect();
         if matches!(self.op, Operation::Move | Operation::Copy) {
             for by in solids::row(by.motion, by.rise, self.count.unwrap_or(1).min(SHOWN)) {
@@ -356,7 +336,7 @@ impl Transform {
             motion.into_iter().flat_map(|m| solids::row(m, 0.0, count)).map(|by| by.motion).collect();
         if !self.parts.is_empty() {
             // Where each stands, and where it goes.
-            for path in self.picked(cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
+            for path in solids::picked(&self.parts, cx.book).into_iter().flat_map(|p| solids::outlines(cx, p)) {
                 let moved = motions.iter().filter_map(|m| m.path(&path, TOL).ok());
                 draft.parts.extend(moved.map(|moved| drawn(cx, moved)));
                 draft.parts.push(drawn(cx, path));
@@ -448,13 +428,13 @@ impl Steps for Transform {
             Act::Position(p) if self.axis.is_some() => self.axis_pick(*p),
             Act::Measure(n) if self.axis.is_some() => {
                 let Some(&[a, b]) = self.axis.as_deref() else {
-                    return Heard::Done(Outcome::refusal("Pick the axis first"));
+                    return self.show_axis(Outcome::refusal("Pick the axis first"));
                 };
-                let edits = solids::around(cx, &self.picked(cx.book), [a, b], *n, self.copies());
-                Heard::Done(match edits {
-                    Ok(edits) => self.made(edits),
-                    Err(f) => Outcome::refusal(f.short()),
-                })
+                let edits = solids::around(cx, &solids::picked(&self.parts, cx.book), [a, b], *n, self.copies());
+                match edits {
+                    Ok(edits) => Heard::Done(self.made(edits)),
+                    Err(f) => self.show_axis(Outcome::refusal(f.short())),
+                }
             }
             Act::Cycle if self.op == Operation::Align && !self.parts.is_empty() => Heard::Not,
             Act::Cycle if matches!(self.op, Operation::Mirror | Operation::Align) => {
@@ -468,7 +448,7 @@ impl Steps for Transform {
             Act::Part(id, place) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
                 Some(part) => {
                     self.model = true;
-                    self.pick(part, *place, cx);
+                    self.items = solids::pick(&mut self.parts, part, *place, cx.book);
                     Heard::Done(Outcome::draft(self.draft(None, cx)).in_space(self.space(None, cx)))
                 }
                 None => Heard::Not,
@@ -476,7 +456,7 @@ impl Steps for Transform {
             Act::Grid(grid, keys) if self.op == Operation::Move && !keys.is_empty() => slide::lines(grid, keys, cx),
             Act::Close if self.spins() => {
                 self.other = !self.other;
-                Heard::Again
+                if self.axis.is_some() { self.show_axis(Outcome::clear()) } else { Heard::Again }
             }
             Act::Text { text, .. } if self.op == Operation::Copy => {
                 let typed = text.parse().ok().filter(|n| (1..=MOST).contains(n));

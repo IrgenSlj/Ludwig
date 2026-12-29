@@ -342,7 +342,11 @@ pub static SOLID: Profile = Profile {
         &PICK,
         &Group { id: "make", name: "Draw", rows: &[&l::BAR, &l::EXTRUDE, &l::REVOLVE, &l::SWEEP, &l::STAIR] },
         // Their places are taken in the view itself.
-        &Group { id: "stand", name: "Transform", rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::ALIGN] },
+        &Group {
+            id: "stand",
+            name: "Transform",
+            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::ALIGN, &l::ARRAY],
+        },
         &Group {
             id: "shape",
             name: "Edit",

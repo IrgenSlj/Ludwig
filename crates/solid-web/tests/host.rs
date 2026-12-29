@@ -588,6 +588,6 @@ fn a_face_guide_includes_the_opening_and_no_triangle_diagonals() {
     let edges: Vec<[[f64; 2]; 2]> = serde_json::from_value(hit["guide"].clone()).unwrap();
     assert_eq!(edges.len(), 8);
     let mut lengths = edges.iter().map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]).round() as i32).collect::<Vec<_>>();
-    lengths.sort();
+    ludwig_math::sorted::sort_by(&mut lengths, Ord::cmp);
     assert_eq!(lengths, [980, 980, 1180, 1180, 1200, 1200, 1450, 1450]);
 }
