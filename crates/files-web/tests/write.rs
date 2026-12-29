@@ -5,6 +5,7 @@ use ludwig_book::Point2;
 use ludwig_book::burn::Burn;
 use ludwig_book::dxf::dxf;
 use ludwig_book::edit::{Edit, History, Stamp, commit};
+use ludwig_book::issue;
 use ludwig_book::laser::laser;
 use ludwig_book::model::{Anchor, Body, Book, Edge, Image, ItemId, Line, Note, Rect, SheetId, SheetKind, Sticky};
 use ludwig_book::pen::{Pen, Size};
@@ -99,6 +100,37 @@ fn a_sheet_for_the_laser_has_the_beam_asked_for() {
     assert!(made.told.starts_with("Not as drawn: an open cut") && made.told.ends_with("(1)"), "{}", made.told);
     assert_eq!(asked("laser wide", "s", &book_text).unwrap_err(), "a beam is a number of mm");
     assert!(asked("laser 9", "s", &book_text).unwrap_err().contains("0 to 5 mm"));
+}
+
+/// All pages go out as the command line writes them. What is not as the model has it comes back in words and with no bytes,
+/// until it is chosen as it is; and where there is no page there is nothing to choose.
+#[test]
+fn a_set_goes_out_whole_or_by_choice() {
+    let issued = |partial: &str, built: &str, book: &str| write(&format!("issue\n{partial}\n{built}\n{book}"));
+    let mut book = Book::from_json(BOOK).unwrap();
+    let whole = issued("", "", BOOK).unwrap();
+    assert_eq!(whole.bytes, issue::package(&book, None, &issue::pages(&book), false).unwrap());
+    assert_eq!(whole.told, "");
+
+    let picture = Edit::Add {
+        sheet: SheetId(sheet()),
+        id: ItemId("picture".into()),
+        pen: Pen::default(),
+        layer: None,
+        body: Body::Image(Image { hash: "0f".repeat(32), w: 100, h: 100 }),
+    };
+    commit(&mut book, &mut History::default(), vec![picture], Stamp { nonce: 9, at_ms: 0 }).unwrap();
+    let text = book.to_json();
+    let asks = issued("", "", &text).unwrap();
+    assert!(asks.bytes.is_empty() && asks.told.contains("not in the file"), "{}", asks.told);
+    let chosen = issued("partial", "", &text).unwrap();
+    assert_eq!(chosen.told, asks.told);
+    assert!(String::from_utf8_lossy(&chosen.bytes).contains(r#""whole":false"#));
+
+    let none = Book::new("p").to_json();
+    assert!(issued("partial", "", &none).unwrap_err().starts_with("there is no page to issue"));
+    assert!(issued("", "no solids", BOOK).is_err());
+    assert_eq!(write("issue\n").unwrap_err(), "an issue is a choice, the solids and a book");
 }
 
 /// The exports keep to the buffer: a request that is not text, or longer than what was written, is refused.

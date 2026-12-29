@@ -11,6 +11,7 @@ tools/mac-app.sh                                    # Ludwig.app in ~/Applicatio
 cargo test -p ludwig-drafting -q corner::           # one crate, one file of tests: quick while editing
 node tools/pad-check.mjs                            # the page's check, including timings in ms
 node tools/pad-check/layers.mjs                     # one part of it, by its file in tools/pad-check/
+node tools/pad-check/modules.mjs                    # after tools/pad.sh, a second: how big the modules are and what they may link
 PROPTEST_CASES=50000 cargo test --release -p ludwig-math --test math properties::   # more random cases
 ```
 
@@ -35,6 +36,7 @@ ludwig draft help                                   # every command; draft help 
 ludwig draft new BOOK.mies                          # an empty drawing; prints its sheet's id
 ludwig draft call BOOK.mies line '{"refs":[[0,0],[100,0]]}'      # one row, checked and saved; --then ROWS for several as one step
 ludwig draft open BOOK.mies                         # a window, and an agent on the same drawing (after tools/pad.sh)
+ludwig draft issue BOOK.mies > ISSUE.zip            # all pages as PDF with a receipt; refused where one is not as the model has it
 ludwig draft mcp BOOK.mies --approve ask            # an agent over standard input and output; no window
 ludwig draft agent BOOK.mies --script fixtures/agent/draw-line.json
 ludwig draft agent BOOK.mies --model NAME --url http://localhost:PORT/v1 --task "Draw a 3 m line"

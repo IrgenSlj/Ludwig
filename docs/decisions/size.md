@@ -123,3 +123,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (1.7 and 1.8, 2026-12-29):** Move drawing, a solid's sizes in Properties and Measure bring the drafting module from 971,048 to
   982,330 B gzip, 710 bytes under its guard, which goes from 960 to 1,024 KiB ahead of the rest of the plan. It loads after the first paint, and
   the times to load and to answer the hand stay the gates (V28).
+- **Raised (5.2, 2026-12-29):** pages issued as one file bring the files module from 340,974 to 363,767 B gzip: it compares each view with a new cut
+  and writes the lists with their parts into the receipt. Its guard rises from 336 to 360 KiB. It loads when a file is first written or read.

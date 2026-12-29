@@ -264,7 +264,7 @@ async function main() {
     return cutOut(seen, box, seen.width / canvas.clientWidth);
   };
   const chrome = new Chrome(document, send, pad, canvas, screen, plot, {
-    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
+    solids: () => Boolean(solids?.on), act, steer, files, fx, beyond: () => changed(), step: () => solids.step(), built: () => solids.built(), pictures: painter.pictures, book: program ? null : STORE, shown: SHOWN && !SHOWN.given ? SHOWN : shown.show, beside: program && shown.beside, view, draw: (sheet) => windows.draw(sheet), over: () => windows.solid && windows.sketch(true), behind: keepBehind, sized: () => Boolean(solids?.near), slot: STORE,
   });
 
   solids = new Solids(document, {

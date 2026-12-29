@@ -12,6 +12,7 @@
 .hang .body .actions{gap:3px;border:0;padding:0}
 .hang .label{margin:4px 0 0 7px;line-height:16px}
 .hang .note{margin:0 5px;font-size:13px}
+.hang .differs{margin:0 5px;padding-left:18px;font-size:13px}
 .hang .field{margin:0 5px}
 
 /* A small picture with its name. */

@@ -129,6 +129,12 @@ export class Files {
     return { bytes: read(out), told: dec.decode(read(x.files_told())) };
   }
 
+  /** All pages of the book as one file, and what of them is not as the model has it, a line each; no bytes where that is to be
+   *  chosen first (`partial`). `built` is what the 3D module says of the book, empty where it cannot. Throws as `write`. */
+  issue(book, built, partial) {
+    return this.write('issue', `${partial ? 'partial' : ''}\n${built}`, book);
+  }
+
   /**
    * The drawing a DXF file's bytes hold, for a call of `import_dxf`; `answers` is what the file does not say itself, a
    * `unit` and the `weights` of its colours. Throws as `write`.

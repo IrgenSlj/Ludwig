@@ -17,7 +17,7 @@ const BOOK = /\.(mies|json)$/i;
 const FORMATS = {
   pdf: ['PDF', 'For print, true to scale'], image: ['Image', 'PNG of this view'], svg: ['SVG', 'Lines, for other drawing programs'],
   dxf: ['DXF', 'Lines, for other CAD programs'], step: ['STEP', 'Solids, for other CAD programs'], laser: ['For laser', 'Cutting lines, with the width of the beam'],
-  text: ['Text', 'All of the drawing, on the clipboard'],
+  text: ['Text', 'All of the drawing, on the clipboard'], issue: ['Issue', 'All pages as PDF, checked against the model'],
 };
 /** A picture of a project, px, as sharp as a fine screen shows it. */
 const PICTURE = [286, 184];
@@ -39,7 +39,7 @@ const keep = (slot, value) => {
 
 export class FileWindow extends Hanging {
   /**
-   * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any; `send(cmd)` runs a pad command; `toast(text)` tells the user;
+   * `pad.book()` gives the book's text; `files` writes a sheet as a file; `step()` the solids as one, where there are any, and `built()` says how they are now; `send(cmd)` runs a pad command; `toast(text)` tells the user;
    * `view(wide)` is a canvas with what is worked on, `sized()` whether it can be made as many px `wide` as asked; `settings(anchor)` opens the settings beside the file key; `mies` puts a
    * file together and takes one apart, with the pictures and the other parts it carries; `saved` says
    * where the book is kept without asking; `drawing(file)` draws a DXF file into the book. `shown` opens the project that
@@ -47,9 +47,9 @@ export class FileWindow extends Hanging {
    * where a program keeps the drawing in its file, opens another book in a window of its own. `key()` is
    * the key that opens this window; `empty` is a book with nothing in it, and `slot` what the browser keeps the open one's name under.
    */
-  constructor({ pad, files, step, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
+  constructor({ pad, files, step, built, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty, slot, table }) {
     super('file', 'File');
-    Object.assign(this, { pad, files, step, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty });
+    Object.assign(this, { pad, files, step, built, send, toast, view, sized, settings, mies, drawing, shown, beside, key, empty });
     this.instead = new Popup('instead', 'Open a drawing');
     this.projects = beside ? null : new Projects(table); // a program has its own files
     this.latest = [];
@@ -256,6 +256,12 @@ export class FileWindow extends Hanging {
         { text: 'Cancel', run: () => ((this.asks = null), this.again()) },
       ])];
     }
+    if (asks.differs) {
+      return [note('Not as the model has it:'), h('ul', { class: 'differs' }, asks.differs.map((line) => `<li>${esc(line)}</li>`).join('')), actions([
+        { text: 'Cancel', cls: 'yes', run: () => ((this.asks = null), this.again()) },
+        { text: 'Issue it as it is', title: 'The receipt names each of these', run: () => ((this.asks = null), this.again(), this.issue(true)) },
+      ])];
+    }
     if (asks.goes) {
       const { name, id, at } = asks.goes;
       const stays = this.project?.id === id ? ' What is open stays on the screen, not saved any more.' : '';
@@ -368,7 +374,7 @@ export class FileWindow extends Hanging {
   // ---- ways out
 
   does(kind) {
-    return { laser: 'Export for laser', text: 'Copy text' }[kind] ?? `Export ${FORMATS[kind][0]}`;
+    return { laser: 'Export for laser', text: 'Copy text', issue: 'Issue all pages' }[kind] ?? `Export ${FORMATS[kind][0]}`;
   }
 
   /** The formats in place of the projects, or those again. */
@@ -404,7 +410,7 @@ export class FileWindow extends Hanging {
   /** The last format again. */
   export() {
     const { kind } = this;
-    return kind === 'image' ? this.image() : kind === 'step' ? this.solids() : kind === 'text' ? this.copy() : this.page(kind);
+    return kind === 'image' ? this.image() : kind === 'step' ? this.solids() : kind === 'text' ? this.copy() : kind === 'issue' ? this.issue() : this.page(kind);
   }
 
   /** What the open one's files are called. */
@@ -477,6 +483,24 @@ export class FileWindow extends Hanging {
       if (told) this.toast(told);
     } catch (e) {
       this.toast(`No ${kind === 'laser' ? 'laser file' : kind.toUpperCase()}: ${e.message}`);
+    }
+  }
+
+  /** All pages as one file. What is not as the model has it is shown first, and goes out only when that is chosen (`partial`). */
+  async issue(partial = false) {
+    try {
+      const built = (await this.built?.().catch(() => '')) ?? '';
+      const { bytes, told } = await this.files.issue(this.pad.book(), built, partial);
+      if (bytes.length) {
+        // The question of an earlier try is answered.
+        if (this.asks?.differs) (this.asks = null), this.again();
+        return this.hand(new Blob([bytes], { type: 'application/zip' }), `${this.called} issue.zip`);
+      }
+      if (!this.open) this.toggle();
+      Object.assign(this, { ways: false, asks: { differs: told.split('\n') } });
+      this.again();
+    } catch (e) {
+      this.toast(`Not issued: ${e.message}`);
     }
   }
 

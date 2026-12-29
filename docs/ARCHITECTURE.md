@@ -34,7 +34,7 @@ else follows the book and can be made again from it: solids, sections, elevation
 | `cli` | 6 | nearly all; test: math, plane | The program `ludwig`: saved books, hosts, comparison |
 | `sketchbook-web` | 6 | drafting, sketchbook | The page's main module |
 | `analysis-web` | 6 | plane; test: math | The page's region search, loaded after the first paint |
-| `files-web` | 6 | book | The page's files: SVG, PDF, DXF, a laser's jobs |
+| `files-web` | 6 | book | The page's files: SVG, PDF, DXF, a laser's jobs, all pages issued as one |
 | `solid-web` | 6 | book, engine, kernel; test: math, plane | The page's 3D, loaded when it is first opened |
 
 `crates/qualify/tests/qualify/layering.rs` holds this table; change both together. Three edges matter most:

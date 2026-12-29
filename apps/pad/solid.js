@@ -241,6 +241,12 @@ export class Solids {
     return JSON.parse(new TextDecoder().decode(served(this.x, 'solid_step', question)));
   }
 
+  /** What the engine says of the whole book now, its views too, as text; it waits for the module. */
+  async built() {
+    await this.load();
+    return new TextDecoder().decode(served(this.x, 'solid_cut', this.parts()));
+  }
+
   /** The book changed. */
   changed() {
     this.stale = true;
