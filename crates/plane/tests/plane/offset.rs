@@ -725,7 +725,8 @@ proptest! {
             for part in &parts {
                 let q = part.curves()[i.index(part.curves().len())].at(*t);
                 prop_assert!(far(&path, q) >= d.abs() - 1e-6, "{:?} is {} from the path, d {}", q, far(&path, q), d);
-                prop_assert!(any(&raw, q) <= 1e-6, "{:?} is not on the raw offset, d {}", q, d);
+                // Two pieces between the same two points are one where they lie within twice the tolerance.
+                prop_assert!(any(&raw, q) <= 2e-6, "{:?} is not on the raw offset, d {}", q, d);
             }
             for raw in &raw {
                 let q = raw.curves()[i.index(raw.curves().len())].at(*t);
