@@ -62,10 +62,19 @@ body.presenting #play{display:none}
 .key.mark{width:var(--key-mark);height:var(--key-mark)}
 .key.mark svg{width:80%;height:80%}
 /* The keys at the bottom right, one over the other, and the windows beside them (panelframe.js, frames.js says where). */
-:is(#line-key,#ai-key,#choose-key,#props-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
+:is(#line-key,#ai-key,#choose-key,#props-key,#assist-key){--key-small:var(--window-row);--n:0;position:fixed;right:var(--window-edge);bottom:calc(var(--window-edge) + var(--n)*(var(--window-row) + var(--window-gap)));z-index:2}
 #ai-key{--n:1}
 #choose-key{--n:2}
 #props-key{--n:3}
+#assist-key{--n:4}
+#assist .snaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+#assist .snaps button{display:flex;align-items:center;gap:4px;padding:3px 1px;font-size:11px}
+#assist .snaps svg{flex:none;stroke:currentColor;fill:none;stroke-width:1.5}
+#assist .rests{opacity:.65}
+#assist .row{flex-wrap:wrap}
+#assist .row button{flex:1;min-width:0}
+#assist .switch button{padding-inline:3px}
+#assist hr{width:100%;border:0;border-top:1px solid var(--key-line)}
 .panel.framed{gap:0;padding:0;overflow:hidden;max-width:none;max-height:none;transition:bottom var(--slide),width var(--slide),height var(--slide)}
 .framed.dragged{transition:none}
 .framed.kept{box-shadow:0 0 0 1px var(--key-line),inset 0 0 0 1px var(--key-line),inset 0 0 0 calc(1px + var(--key-rim)) #fff}

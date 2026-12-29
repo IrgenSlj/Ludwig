@@ -11,6 +11,7 @@ import { Properties } from './properties.js';
 import { Ask } from './ask.js';
 import { Fits } from './fits.js';
 import { GridWindow } from './gridwindow.js';
+import { Assist } from './assist.js';
 import { Sift } from './sift.js';
 import { esc, h, railEdge, tapped } from './dom.js';
 import { CopyFields } from './family.js';
@@ -108,6 +109,7 @@ export class Chrome {
     };
     mies.came();
     this.properties = new Properties(side, send, (...asked) => pad.chosen(...asked), on.solids, () => this.el.toastBox.textContent);
+    this.assist = new Assist(side, send);
     this.sift = new Sift(side, send);
     this.grid = new GridWindow(side, send, (which) => pad.grid(which), () => this.el.toastBox.textContent);
     this.lists = new Lists(side, send, { held: () => pad.onLayers(), grid: () => this.grid.toggle(), draw: on.draw, over: on.over, behind: on.behind, screen });
@@ -194,6 +196,7 @@ export class Chrome {
     this.properties.render(s); // over the keys of the line and the AI window
     this.grid.render(s);
     this.sift.render(s);
+    this.assist.render(s);
     this.fits.render(s);
     this.ask.render(s);
     this.calibrate.render(s);

@@ -200,6 +200,8 @@ DRAWN = {
     "properties": ('<path d="M3.2 3.9L11.9 3.1L21.3 12.6L12.9 21.2L3.6 12.1Z"/>' f'<circle cx="8" cy="8" r="1.75"{ACT} fill="currentColor"/>', INK),
     # Choose by: a stair, each step what is left of the one before.
     "choose": ('<path d="M2.9 4.1L20.9 3.9M4.6 5.2L4.7 11.1L20.8 10.9M9.5 12.2L9.6 18.1"/>' f'<path d="M9.6 18.1L20.9 17.9"{ACT}/>', INK),
+    # What helps the hand to be exact: a right angle with a ray at a step between, and the point it snaps to.
+    "assist": ('<path d="M4.1 2.9L4.3 20.2L21.2 19.9M4.6 19.8L15.2 9.3"/>' f'<path d="M15.1 4.1L20.3 4L20.4 9.2L15.2 9.3Z"{ACT}/>', INK),
     # The rail's own key: the book on file.
     "book": (
         '<path d="M5 19.5V5C5 3.8 5.8 3 7 3H19V17.5H7C5.8 17.5 5 18.3 5 19.5C5 20.7 5.8 21.5 7 21.5H19"/>'

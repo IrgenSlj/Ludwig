@@ -336,6 +336,7 @@ async function main() {
       keys = s.keys;
       solids.wait(Boolean(s.zooming));
       solids.aim(Boolean(s.aims), s.picks && s.current !== 'select');
+      solids.sight.out = s.assist.out ?? 0;
       solids.lets(s.solids ?? [], Boolean(s.windows), s.looked);
       windows?.render(s); // before the keys are placed: 3D shows fewer
       if (windows?.turned) {

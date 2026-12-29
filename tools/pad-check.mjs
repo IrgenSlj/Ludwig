@@ -32,7 +32,7 @@ const PARTS = [
   'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
-  'notes', 'colours', 'ask', 'about', 'props', 'sift', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'wheel', 'live',
+  'notes', 'colours', 'ask', 'about', 'props', 'sift', 'assist', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'wheel', 'live',
   'move-solid', 'in-space', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'loads',
 ];
 // Start the long house playback first. Keep the separately timed house opening alone at the end.

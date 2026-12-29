@@ -193,4 +193,4 @@ export class Frames {
   }
 }
 
-const ORDER = ['line', 'agent', 'choose', 'properties', 'layers', 'grid', 'scale'];
+const ORDER = ['line', 'agent', 'choose', 'properties', 'assist', 'layers', 'grid', 'scale'];
