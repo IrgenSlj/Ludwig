@@ -28,6 +28,7 @@ pub mod angle;
 pub mod area;
 pub mod cubics;
 pub mod curve;
+pub mod flat;
 pub mod free;
 pub mod helix;
 pub mod intersect;

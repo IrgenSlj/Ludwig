@@ -14,7 +14,6 @@ mod lofts;
 mod measures;
 mod meets;
 mod moved;
-mod panels;
 mod rig;
 mod round;
 mod round_booleans;

@@ -58,7 +58,6 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `wind` | A turn that climbs evenly, up to 100 times round | One turn must clear the next; the outline keeps off the axis. Rise 0 is `turn`, to the bit |
 | `along` | An upright outline carried along lines and arcs, open or closed, level or climbing | A corner is mitred where both pieces lie level. Refused: a corner that climbs, one at an arc, a path that turns back or crosses itself, a round outline on a line that climbs |
 | `loft` | An outline to a like one, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused |
-| `panel` | Three corners or more in space, and a thickness | Corners off one plane by more than 0.01 mm are refused, with how far; nearer ones are laid on it |
 | `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other. Not yet: what crosses a cone, ball or ring at a slant or beside its axis, two round faces at an angle, a rising face |
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
 | `seen` | The lines of any number of bodies seen from anywhere, with what is hidden | In closed form, no triangles; a ring or a rising face at a slant within 0.002 mm |
