@@ -81,3 +81,26 @@ fn a_slip_of_the_keys_finds_the_command_before_words_that_are_like_it() {
     let all = near("line");
     assert!(all.len() == 6 && (1..6).all(|i| !all[..i].contains(&all[i])), "{all:?}");
 }
+
+#[test]
+fn the_solid_rail_answers_to_everyday_words() {
+    let groups = ludwig_ops::modes::Mode::Solid.profile().groups;
+    let rows: Vec<_> = groups.iter().flat_map(|g| g.rows.iter().copied()).collect();
+    for (word, id) in [
+        ("pull", "extrude"),
+        ("lathe", "revolve"),
+        ("along a path", "sweep"),
+        ("steps", "stair"),
+        ("slice", "split"),
+        ("tie together", "group"),
+        ("release", "ungroup"),
+        ("insert", "place_block"),
+        ("create block", "make_block"),
+        ("explode", "take_apart"),
+        ("rebuild", "restore"),
+        ("parameter", "named_value"),
+    ] {
+        let found = table::search(word, &rows, 1);
+        assert_eq!(found.first().map(|r| r.id), Some(id), "{word}");
+    }
+}

@@ -224,7 +224,7 @@ pub static FLOOR_PLAN: C =
 /// Makes a block of the selected items: a figure of its own, and a copy of it where they lay.
 pub static MAKE_BLOCK: C = on_selection("make_block", "Make block", "BL")
     .keys(&[Key::canvas_shift("b")])
-    .words("symbol component family group furniture reuse");
+    .words("create symbol component family group furniture reuse");
 /// Places a copy of a block, which follows it.
 pub static PLACE_BLOCK: C = op("place_block", "Place block", F::Sketch, T::Draw, "PB")
     .keys(&[Key::canvas("b")])
