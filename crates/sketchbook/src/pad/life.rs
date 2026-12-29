@@ -180,9 +180,10 @@ impl Pad {
 
     /// A solid can be picked before Split. Keep that pick when asking for the cutting line.
     fn start_on_drawing(&mut self, entry: &'static Entry) -> Result<(), PadError> {
+        let take_part = self.profile().takes_part_to_drawing(entry.cmd);
         self.set_mode(modes::Mode::Design.id())?;
         self.start(entry);
-        if entry.cmd == &l::SPLIT {
+        if take_part {
             self.gives_picked();
         }
         Ok(())
