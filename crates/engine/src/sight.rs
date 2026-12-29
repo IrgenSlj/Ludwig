@@ -59,6 +59,27 @@ impl View {
 
     /// The same without the kinds of places left `out`, a [`Catch::bit`] each.
     pub fn caught_but(&self, parts: &Parts, at: [f64; 2], px: f64, out: u32) -> Option<(Caught, Vec<[f64; 3]>)> {
+        let (caught, edge, stands) = self.hit_edge(parts, at, px, out, false)?;
+        let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
+        let runs = matches!(caught.what, Catch::Edge | Catch::Middle);
+        Some((caught, if runs { pieces(edge, place) } else { Vec::new() }))
+    }
+
+    /// The actual ends of a straight edge in model coordinates. A curved edge supplies no chord.
+    pub fn straight_edge(&self, parts: &Parts, at: [f64; 2], px: f64) -> Option<[Point3; 2]> {
+        let (_, edge, stands) = self.hit_edge(parts, at, px, !Catch::Edge.bit(), true)?;
+        matches!(edge.kind, CurveKind::Line)
+            .then(|| [edge.start, edge.end].map(|p| point(stands.transform_point(DVec3::from_array(p)))))
+    }
+
+    fn hit_edge<'a>(
+        &self,
+        parts: &'a Parts,
+        at: [f64; 2],
+        px: f64,
+        out: u32,
+        verified: bool,
+    ) -> Option<(Caught, &'a EdgeInfo, &'a ludwig_geometry::placement::Placement)> {
         let takes = |what: Catch| out & what.bit() == 0;
         let far = |p: DVec3| {
             let [x, y] = self.screen(p);
@@ -67,6 +88,9 @@ impl View {
         let mut points: Vec<(f64, Caught, _)> = Vec::new();
         let mut along: Vec<(f64, Caught, _)> = Vec::new();
         for placed @ Placed { shape, .. } in parts.iter().filter_map(|(_, made)| made.as_ref().ok()) {
+            if verified && !shape.measures.verified {
+                continue;
+            }
             for Stood { at: stands, .. } in placed.taken().filter(|s| self.near(shape, &s.at, at, px)) {
                 for edge in &shape.edges {
                     let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
@@ -78,7 +102,7 @@ impl View {
                         points.extend(far(at).map(|d| (d, Caught { what, at }, (edge, stands))));
                     };
                     for end in [edge.start, edge.end] {
-                        if turns(&shape.edges, edge, end) {
+                        if takes(Catch::Corner) && turns(&shape.edges, edge, end) {
                             put(Catch::Corner, end);
                         }
                     }
@@ -108,9 +132,7 @@ impl View {
             let closer = |a: (Caught, _), b: (Caught, _)| if eye.dot(b.0.at - a.0.at) > SAME { b } else { a };
             Some(found.into_iter().map(|(_, c, of)| (c, of)).filter(one).fold(first, closer))
         })?;
-        let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
-        let runs = matches!(caught.what, Catch::Edge | Catch::Middle);
-        Some((caught, if runs { pieces(edge, place) } else { Vec::new() }))
+        Some((caught, edge, stands))
     }
 
     /// Whether no face lies nearer the eye than `p`. A round face is picked by its flat pieces, so a hair is let go.

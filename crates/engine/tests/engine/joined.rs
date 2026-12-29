@@ -247,3 +247,64 @@ fn a_part_is_split_by_a_line_and_both_halves_follow_it() {
     assert!(why(&r, "wall").contains("line joint") && why(&r, "rest").contains("line joint"), "{}", why(&r, "wall"));
     assert_eq!(r.held.get(), 3, "the door, and the wall's own solid for each half");
 }
+
+#[test]
+fn a_face_reference_survives_a_wider_door_but_refuses_a_second_jamb() {
+    let mut r = wall();
+    let jamb = Face::Of(pid("door"), Box::new(side("door line", 1)));
+    let place = r.part("wall").places[0].id;
+    let resolve = |r: &mut Rig, name: &Face| r.solids.face_plane(&pid("wall"), place, name);
+    assert!(resolve(&mut r, &Face::Start).is_ok());
+    assert_eq!(resolve(&mut r, &jamb).unwrap_err().code, "missing_face");
+    make(&mut r, By::Cut);
+    assert_eq!(resolve(&mut r, &Face::Start).unwrap_err().code, "ambiguous_face");
+    let check = |r: &mut Rig, x| {
+        let plane = resolve(r, &jamb).unwrap();
+        near(plane.signed_distance(Point3::new(x, 100.0, 1000.0)), 0.0);
+        near(plane.normal().vec().x, -1.0);
+    };
+    check(&mut r, 1900.0);
+    r.edit(vec![Edit::Reshape {
+        sheet: sid("plan"),
+        id: iid("door line"),
+        path: rectangle([1000.0, 2000.0], [-50.0, 250.0]),
+    }]);
+    check(&mut r, 2000.0);
+    let mut door = on_plan("Door", "door line", 2100.0, vec![]);
+    door.places = vec![Frame::plan(Point3::ORIGIN), Frame::plan(Point3::new(1500.0, 0.0, 0.0))].into();
+    r.edit(vec![Edit::SetPart { id: pid("door"), def: door }]);
+    assert_eq!(resolve(&mut r, &jamb).unwrap_err().code, "ambiguous_face");
+    r.undo();
+    check(&mut r, 2000.0);
+}
+
+#[test]
+fn the_plane_of_a_joined_wall_follows_its_place() {
+    use ludwig_book::Vec3;
+    let mut r = wall();
+    make(&mut r, By::Join);
+    let name = side("wall line", 1);
+    let id = pid("wall");
+    let place = r.part("wall").places[0].id;
+    let plane = r.solids.face_plane(&id, place, &name).unwrap();
+    near(plane.signed_distance(Point3::new(4000.0, 100.0, 900.0)), 0.0);
+    near(plane.normal().vec().x, 1.0);
+
+    let turned = Frame::Plane {
+        origin: Point3::new(100.0, 200.0, 300.0),
+        u: Vec3::new(0.0, 0.0, 1.0),
+        v: Vec3::new(0.0, 1.0, 0.0),
+    };
+    let def = Definition {
+        places: vec![Frame::plan(Point3::ORIGIN), turned].into(),
+        ..on_plan("Wall", "wall line", 2700.0, vec![with(By::Join, "door")])
+    };
+    r.edit(vec![Edit::SetPart { id: id.clone(), def }]);
+    let other = r.part("wall").places[1].id;
+    let above = r.solids.face_plane(&id, other, &name).unwrap();
+    near(above.signed_distance(Point3::new(-800.0, 300.0, 4300.0)), 0.0);
+    near(above.normal().vec().z, 1.0);
+    assert_eq!(r.solids.face_plane(&id, place, &name), Ok(plane));
+    r.undo();
+    assert_eq!(r.solids.face_plane(&id, other, &name).unwrap_err().code, "no_place");
+}

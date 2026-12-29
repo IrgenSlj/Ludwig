@@ -316,3 +316,12 @@ fn a_part_turns_about_a_construction_line_and_follows_it() {
     r.edit(vec![Edit::Place { sheet: sid("plan"), id: iid("guide"), place }]);
     assert!(shape(&r).measures.volume_mm3 > 1.2 * drawn, "{}", shape(&r).measures.volume_mm3);
 }
+
+#[test]
+fn the_side_of_a_partial_turn_cannot_supply_a_flat_drawing_plane() {
+    let mut r = rig(how("line", 0, 90.0));
+    let place = r.part("knob").places[0].id;
+    let face = side("knob", 3);
+    assert_eq!(r.solids.face_plane(&pid("knob"), place, &face).unwrap_err().code, "not_plane");
+    assert!(r.solids.face_plane(&pid("knob"), place, &Face::End).is_ok());
+}

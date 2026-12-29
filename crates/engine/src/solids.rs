@@ -118,7 +118,22 @@ impl Shape {
         of(a).is_some() && of(a) == of(b)
     }
 
-    /// The faces that carry this name alone. A name is good for a write when there is exactly one.
+    /// Resolve a reference on this revision only. A name must identify a single face in both
+    /// directions. A face with several possible sources also counts against uniqueness.
+    /// Keep the name across revisions, never the position in this shape.
+    fn face_for_write(&self, face: &Face) -> Result<usize, Refusal> {
+        let mut found = self.faces.iter().enumerate().filter(|(_, names)| names.contains(face));
+        let (index, names) = found.next().ok_or_else(|| Refusal::new("missing_face", "the named face is missing"))?;
+        if found.next().is_some() {
+            return Err(Refusal::new("ambiguous_face", "the name refers to more than one face"));
+        }
+        if names.len() != 1 {
+            return Err(Refusal::new("ambiguous_face", "the face has more than one possible source"));
+        }
+        Ok(index)
+    }
+
+    /// The faces carrying this name alone. For edits use [`Solids::face_plane`].
     pub fn named<'a>(&'a self, face: &'a Face) -> impl Iterator<Item = usize> + 'a {
         self.faces.iter().enumerate().filter(move |(_, f)| f.as_slice() == std::slice::from_ref(face)).map(|(i, _)| i)
     }
@@ -393,6 +408,40 @@ impl Solids {
             Err((of, why)) => Err((of.map(|i| parts[i].0.clone()), why)),
         }
         .map_err(|(of, why)| Refusal::new(why.code.as_str(), [self.called(of), why.detail].concat()))
+    }
+
+    /// The outward plane of a named face in world coordinates, read from the checked solid.
+    /// The name and the place must still resolve on this revision.
+    pub fn face_plane(
+        &mut self,
+        id: &PartId,
+        place: PlaceId,
+        face: &Face,
+    ) -> Result<ludwig_math::curve::Plane, Refusal> {
+        use ludwig_geometry::kernel::Surface;
+        use ludwig_math::vec::{Dir3, Point3, Vec3};
+
+        let missing = || Refusal::new("no_part", "there is no such solid");
+        let placed = self.part(id).ok_or_else(missing)?.as_ref().map_err(Clone::clone)?;
+        let at = *placed.at(place).ok_or_else(|| Refusal::new("no_place", "the part no longer stands there"))?;
+        if !placed.shape.measures.verified {
+            return Err(Refusal::new("unverified", "the solid geometry is unverified"));
+        }
+        let index = placed.shape.face_for_write(face)?;
+        let key = self.made(id).ok_or_else(missing)?.0.as_ref().map_err(Clone::clone)?.0;
+        let faces = self.kernel.faces(key).map_err(build::kernel_error)?;
+        let info = faces.get(index).ok_or_else(|| Refusal::new("missing_face", "the solid has no such face"))?;
+        let Surface::Plane { origin, normal } = info.surface else {
+            return Err(Refusal::new("not_plane", "the named face is not flat"));
+        };
+        let p = at.transform_point(DVec3::from_array(origin));
+        let n = at.basis() * DVec3::from_array(normal);
+        let invalid = || Refusal::new("invalid_plane", "the face has no usable plane");
+        let normal = Dir3::new(Vec3::new(n.x, n.y, n.z)).ok_or_else(invalid)?;
+        if !p.is_finite() {
+            return Err(invalid());
+        }
+        Ok(ludwig_math::curve::Plane::new(Point3::new(p.x, p.y, p.z), normal))
     }
 
     /// How two parts stand to each other, each at one place.

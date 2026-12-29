@@ -178,3 +178,15 @@ fn every_point_of_a_line_of_sight_shows_where_it_was_asked() {
         assert!((sight.mm_per_px * view.px_per_mm() - 1.0).abs() < 1e-12);
     }
 }
+
+#[test]
+fn an_axis_uses_the_two_exact_ends_of_a_visible_straight_edge() {
+    let r = posts();
+    let v = from(&r, From::Top);
+    let at = |x| v.screen(DVec3::new(x, 0.0, 3000.0));
+    let [a, b] = v.straight_edge(r.solids.parts(), at(80.0), REACH).unwrap();
+    assert_eq!([a.y, a.z, b.y, b.z], [0.0, 3000.0, 0.0, 3000.0]);
+    assert_eq!([a.x.min(b.x), a.x.max(b.x)], [0.0, 200.0]);
+    let rim = v.screen(DVec3::new(1150.0, 100.0, 3000.0));
+    assert!(v.straight_edge(r.solids.parts(), rim, REACH).is_none());
+}
