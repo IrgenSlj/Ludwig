@@ -38,7 +38,7 @@ use crate::view::Home;
 
 use change::change_for;
 use index::Index;
-pub use recut::{Followed, Follower, follower, recut};
+pub use recut::{Followed, Follower, follower, recut, stale};
 
 /// Steps kept for undo.
 const HISTORY_LIMIT: usize = 200;

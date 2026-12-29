@@ -61,6 +61,12 @@ pub fn recut(book: &mut Book, history: &mut History, cuts: &[Cut], stamp: Stamp)
     true
 }
 
+/// Whether the lines of a view are other than what the engine cuts now.
+pub fn stale(book: &Book, cut: &Cut) -> bool {
+    let sheet = book.sheet(&cut.sheet).filter(|s| !s.head.meta.deleted && section::follows(s));
+    sheet.is_some_and(|s| !changes(book, s, cut, Stamp { nonce: 0, at_ms: 0 }).is_empty())
+}
+
 /// The engine a host gives a session. It brings the book's sections up to its parts after a change, so the change and what
 /// follows from it are one step and one revision, and it says of a book which parts it has no solid for.
 pub struct Follower {

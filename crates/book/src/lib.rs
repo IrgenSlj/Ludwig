@@ -54,6 +54,7 @@ pub mod group;
 pub mod hatch;
 pub mod hit;
 pub mod inspect;
+pub mod issue;
 pub mod json;
 pub mod keyed;
 pub mod laser;

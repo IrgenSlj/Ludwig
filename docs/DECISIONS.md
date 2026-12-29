@@ -148,6 +148,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Issued drawings and files: [decisions/issue.md](decisions/issue.md)
 
+- Pages are issued as one file, checked against the model (5.2, 2026-12-29)
 - A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 - The page's files are written by a module of their own (2026-12-22)
 - A title block is words on the sheet, and its strip is drawn from them (2026-12-22)

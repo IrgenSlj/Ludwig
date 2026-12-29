@@ -6,8 +6,9 @@ use crate::beside::{MARGIN, Made};
 pub use crate::extent::size;
 use crate::facts::{self, Fact, Question};
 use crate::json::{Error, Fields, FromJson, Named, Out, ToJson, Value};
-use crate::model::{Body, Book, Item, Note, Part, PartPlace, Sheet};
+use crate::model::{Body, Book, Item, Note, Part, PartId, PartPlace, Sheet};
 use crate::pen::Size;
+use crate::places::PlaceId;
 use crate::{Point2, Vec2, scale};
 use ludwig_material::catalogue::Material;
 
@@ -82,9 +83,36 @@ pub fn kinds(book: &Book) -> Vec<Question> {
     std::iter::once(None).chain(roles).map(Question::from).chain(materials).chain(levels).filter(any).collect()
 }
 
+/// A row of a list: what its cells say, and each place of a part that it counts. The captions count none.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub cells: Vec<String>,
+    pub of: Vec<(PartId, PlaceId)>,
+}
+
+impl ToJson for Row {
+    fn write(&self, out: &mut Out) {
+        let of: Vec<Counted<'_>> = self.of.iter().map(|(part, place)| Counted(part, *place)).collect();
+        out.obj().field("cells", &self.cells).field_if(!of.is_empty(), "of", &of);
+    }
+}
+
+struct Counted<'a>(&'a PartId, PlaceId);
+
+impl ToJson for Counted<'_> {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("part", &self.0.0).field("place", &self.1);
+    }
+}
+
+/// What the rows of a list say ([`grouped`]).
+pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
+    grouped(book, of).into_iter().map(|row| row.cells).collect()
+}
+
 /// The captions, then a row for each kind of part: places that say the same in every cell are one row, counted together. In
 /// the project's order; empty where the book has no such part.
-pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
+pub fn grouped(book: &Book, of: &Question) -> Vec<Row> {
     let listed = book.asked(of);
     let listed: Vec<(&Part, &PartPlace)> = listed
         .iter()
@@ -119,8 +147,8 @@ pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
             }
         }
     }
-    let mut out: Vec<Vec<String>> = vec![columns.iter().map(|(caption, _)| caption.clone()).collect()];
-    let mut counts = vec![0];
+    let captions = columns.iter().map(|(caption, _)| caption.clone()).collect();
+    let mut out = vec![Row { cells: captions, of: vec![] }];
     let mut sized: Option<(&Part, String)> = None;
     for (part, place) in &listed {
         // The places of one part follow one another, and all have its size.
@@ -132,18 +160,16 @@ pub fn rows(book: &Book, of: &Question) -> Vec<Vec<String>> {
             Cell::Size => sized.as_ref().map_or(String::new(), |(_, size)| size.clone()),
             Cell::Says(fact) => say(fact, part, place).unwrap_or(NOTHING.into()),
         };
-        let row: Vec<String> = columns.iter().map(cell).collect();
-        match (1..out.len()).find(|&i| out[i] == row) {
-            Some(i) => counts[i] += 1,
-            None => {
-                out.push(row);
-                counts.push(1);
-            }
+        let cells: Vec<String> = columns.iter().map(cell).collect();
+        let counted = (part.id(), place.id);
+        match out[1..].iter_mut().find(|row| row.cells == cells) {
+            Some(row) => row.of.push(counted),
+            None => out.push(Row { cells, of: vec![counted] }),
         }
     }
     let count = columns.iter().position(|(_, c)| *c == Cell::Count).unwrap_or(0);
-    for i in 1..out.len() {
-        out[i][count] = counts[i].to_string();
+    for row in &mut out[1..] {
+        row.cells[count] = row.of.len().to_string();
     }
     out
 }

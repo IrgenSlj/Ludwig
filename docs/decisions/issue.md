@@ -3,6 +3,22 @@
 What leaves Ludwig and what comes in: sheets, DXF, SVG and PDF, and the module that writes and reads them. The index is
 [DECISIONS.md](../DECISIONS.md).
 
+## Pages are issued as one file, checked against the model (5.2, 2026-12-29)
+
+- **Status:** decided and built 2026-12-29: the first part of 5.2. Named sets, a window for plotting and a revision compared
+  across a set are open in `PLAN.md`.
+- **Decision.** An issue is one zip: a PDF for each page in the order of the book (the sheets of paper; tracing paper over one stays), and
+  `issue.json`, its receipt. The receipt names the book by the digest of its text, each file by its size and digest, each row of a list with
+  the parts and places it counts, and each solid's volume and surface with unit and method. `ludwig_book::issue` writes it for the page and
+  for the command line, so both give the same bytes; measures stand in it to a tenth, as an engine says them to the page.
+- **Nothing goes out in silence.** Before a set is written the engine cuts every view once more. A view that differs from that cut or was
+  refused, a part without a solid, one that does not reach the part it is cut from or joined to, a dimension that lost what it measured, a
+  page that cannot be written and a thing the file does not carry are each a line. The set is refused with those lines; a person can still
+  choose it as it is, and then the receipt has them too.
+- **Why a digest and not a revision number.** The session's counter begins again with each opening, so it cannot name a
+  state of the book a year later. The digest can be taken from the file itself.
+- **No time in it.** The same book gives the same bytes, so two issues can be compared; the date stands in the title block.
+
 ## A drawing goes to other programs as DXF of the year 2000, in millimetres (D2, 2026-12-22)
 
 - **Status:** decided 2026-12-22 after research (`lab/research/dxf/`); a figure (D2a) and a page (D2b) are built. Two other

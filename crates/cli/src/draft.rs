@@ -7,6 +7,7 @@ mod disk;
 mod fail;
 mod help;
 mod import;
+mod issue;
 mod mcp;
 mod open;
 mod relay;
@@ -43,6 +44,7 @@ pub fn run(args: Vec<String>) -> ExitCode {
         "dxf" => exchanged(args),
         "laser" => burnt(args),
         "step" => stepped(args),
+        "issue" => issue::run(args),
         "new" => call::new(args),
         "call" => call::run(args),
         "import" => import::run(args),

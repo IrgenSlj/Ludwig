@@ -9,7 +9,7 @@
 
 mod old;
 mod sha256;
-mod zip;
+pub(crate) mod zip;
 
 use crate::json::{self, Fields, FromJson, Out, ToJson, Value};
 use std::borrow::Cow;
