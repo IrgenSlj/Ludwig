@@ -88,6 +88,12 @@ extrude 0: d7a2c d7a2c eaac1 6a0f8 ba3a1 ba3a1 4f044 93b09 8c5b5 8c5b5 17333
 revolve 0: bc3cf bc3cf 5ee48 cbda8 d2fdf d2fdf 89fc3 d85f5 aeda5 aeda5 d329c
 bar 0: 510c8 083f5 3fd7e 8a9a6 884e8 7e38a 7e74f a9cd2 6c5f0 6c5f0 b9b95
 bar 1: 83280 83280 448a6 b5968 7bdad 7bdad 3c09b b0b40 d0b2c d0b2c 0d1b7
+work_plane 0: 3fb67 3fb67 845e6 845e6 845e6 845e6 845e6 f43f6 d9eb4 d9eb4 5914c
+work_plane 1: 84bf8 84bf8 75200 75200 75200 75200 75200 bf266 ecd34 ecd34 5914c
+work_plane 2: 2f43a 2f43a 1d523 1d523 1d523 1d523 1d523 56391 f7a92 f7a92 5914c
+work_plane 3: 453e0 453e0 865a1 865a1 865a1 865a1 865a1 620aa 8c1ba 8c1ba 5914c
+work_plane 4: f0527 f0527 aef23 aef23 aef23 aef23 aef23 92230 400f9 400f9 5914c
+work_plane 5: f6242 f6242 877c3 877c3 877c3 877c3 877c3 0dfe8 8778c 8778c 5914c
 union 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 23eff 15963 15963 9d54b
 subtract 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 26108 de915 de915 084a8
 intersect 0: 850da 850da 7f237 51ddc 51ddc 51ddc 51ddc 1836a 9f4dc 9f4dc 5f497

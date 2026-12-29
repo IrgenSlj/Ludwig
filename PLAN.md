@@ -50,7 +50,6 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.2 | Axis, plane and frame by picks, edge, face or x, y, z. Work plane (V336) | Hand and call agree to the bit. Older files round trip unchanged |
 | 1.2a | Keep a solid's handedness through save. Work examples for reflection and size before deciding the record (V336) | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, issue, reopen and undo |
 | 1.3 | Align, Array, Rotate about any axis and Mirror on solids (V320) | A motion and inverse agree within a stated bound. Undo restores exact inputs |
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |

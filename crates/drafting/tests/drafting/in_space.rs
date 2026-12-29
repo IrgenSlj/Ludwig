@@ -4,7 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::framed;
 use ludwig_book::json;
-use ludwig_book::model::{How, Part};
+use ludwig_book::model::{Anchor, How, Part};
 use ludwig_book::{Point2, Point3};
 use ludwig_sketchbook::pad::Request;
 
@@ -759,4 +759,112 @@ fn solids_are_chosen_by_what_they_are() {
     assert_eq!(lit(&r), [Some(2)], "of the two that were picked");
     r.cmd(r#"{"do":"sift","steps":{}}"#);
     assert_eq!(lit(&r), [Some(1), Some(2)]);
+}
+
+#[test]
+fn work_plane_opens_an_independent_figure_and_agrees_with_a_call() {
+    let mut r = posts();
+    let original = r.pad.active_sheet().clone();
+    let before = r.pad.book().sheet(&original).unwrap().clone();
+    let frame = r#"{"kind":"plane","origin":[90,40,30],"u":[0,1,0],"v":[0,0,1]}"#;
+    run(&mut r, "work_plane");
+    assert!(r.pad.chrome().aims);
+    r.cmd(&format!(
+        r#"{{"do":"sight","through":[90,40,30],"eye":[1,0,0],"mm_per_px":2,"take":true,"reference":{frame}}}"#
+    ));
+    let made = r.pad.active_sheet().clone();
+    assert_ne!(made, original);
+    assert_eq!(r.pad.chrome().prefs.mode.as_deref(), Some("design"));
+    let anchor = r.pad.book().sheet(&made).unwrap().head.anchor.clone();
+    assert_eq!(&before, r.pad.book().sheet(&original).unwrap());
+    r.cmd(r#"{"do":"run","id":"undo"}"#);
+    assert!(r.pad.book().sheet(&made).is_none_or(|s| s.head.meta.deleted));
+    call(&mut r, "work_plane", &format!(r#"{{"name":"Jamb","frame":{frame}}}"#));
+    assert_eq!(r.pad.book().sheets.last().unwrap().head.anchor, anchor);
+}
+
+/// A click in 3D for Work plane: what the 3D module found there goes with it.
+fn refer(r: &mut Rig, more: &str) {
+    r.cmd(&format!(r#"{{"do":"sight","through":[0,0,0],"eye":[0.6,0,0.8],"mm_per_px":2,"take":true{more}}}"#));
+}
+
+fn anchors(r: &Rig) -> Vec<Anchor> {
+    r.pad.book().sheets.iter().filter(|s| !s.head.meta.deleted).map(|s| s.head.anchor.clone()).collect()
+}
+
+#[test]
+fn each_way_of_a_work_plane_agrees_with_its_call_to_the_bit() {
+    let face = r#"{"kind":"plane","origin":[90,40,30],"u":[0,1,0],"v":[0,0,1]}"#;
+    let (a, b, c) = ("[10.1,20,30]", "[10.1,220,30]", "[10.1,60,130.3]");
+    let at = |p: &str| format!(r#","at":{p}"#);
+    let ways: [(&str, Vec<String>, String); 6] = [
+        ("Face", vec![format!(r#","reference":{face}"#)], format!(r#""frame":{face}"#)),
+        ("Edge", vec![format!(r#","reference":[{a},{b}]"#), at(c)], format!(r#""positions":[{a},{b},{c}]"#)),
+        ("Points", vec![at(a), at(b), at(c)], format!(r#""positions":[{a},{b},{c}]"#)),
+        ("X", vec![at(a)], format!(r#""positions":[{a}],"normal":"x""#)),
+        ("Y", vec![at(a)], format!(r#""positions":[{a}],"normal":"y""#)),
+        ("Z", vec![at(a)], format!(r#""positions":[{a}],"normal":"z""#)),
+    ];
+    for (n, (way, clicks, args)) in ways.iter().enumerate() {
+        let mut r = posts();
+        let before = anchors(&r).len();
+        run(&mut r, "work_plane");
+        (0..n).for_each(|_| r.cmd(r#"{"do":"cycle"}"#));
+        for (i, click) in clicks.iter().enumerate() {
+            assert_eq!(anchors(&r).len(), before, "{way}: nothing is made before its last pick, {i}");
+            refer(&mut r, click);
+        }
+        let made = anchors(&r);
+        assert_eq!(made.len(), before + 1, "{way}: {:?}", r.pad.chrome().notice.map(|n| n.text));
+        call(&mut r, "work_plane", &format!(r#"{{"name":"By call",{args}}}"#));
+        assert_eq!(anchors(&r).last(), made.last(), "{way}");
+    }
+}
+
+#[test]
+fn a_work_plane_that_cannot_be_is_refused_and_leaves_the_picks() {
+    let mut r = posts();
+    let before = anchors(&r);
+    run(&mut r, "work_plane");
+    let told = |r: &Rig| r.pad.chrome().notice.map(|n| n.text).unwrap_or_default();
+    refer(&mut r, r#","reference":"Pick a flat face""#);
+    assert_eq!(told(&r), "Pick a flat face");
+    refer(&mut r, "");
+    assert_eq!(told(&r), "Pick a reference in the current view");
+    (0..2).for_each(|_| r.cmd(r#"{"do":"cycle"}"#));
+    refer(&mut r, r#","at":[0,0,0]"#);
+    refer(&mut r, r#","at":[0,0,0]"#);
+    refer(&mut r, r#","at":[100,0,0]"#);
+    refer(&mut r, r#","at":[300,0,0]"#);
+    assert_eq!(told(&r), "Pick three distinct points away from one straight line");
+    assert_eq!(anchors(&r), before);
+    refer(&mut r, r#","at":[0,0,50]"#);
+    assert_eq!(anchors(&r).len(), before.len() + 1, "the first two picks still hold");
+    for args in [
+        r#"{"name":"A","positions":[[0,0,0],[100,0,0],[300,0,0]]}"#,
+        r#"{"name":"A","positions":[[0,0,0]]}"#,
+        r#"{"name":"A","positions":[[0,0,0],[1,0,0],[0,1,0]],"normal":"x"}"#,
+        r#"{"name":"A","positions":[[1e12,0,0]],"normal":"x"}"#,
+        r#"{"name":" ","positions":[[0,0,0]],"normal":"x"}"#,
+        r#"{"name":"A","frame":{"kind":"plane","origin":[0,0,0],"u":[1,0,0],"v":[1,0,0]}}"#,
+        r#"{"name":"A","frame":{"kind":"camera","eye":[0,0,0],"forward":[0,1,0],"up":[0,0,1],"half_height":0.5}}"#,
+        r#"{"name":"A"}"#,
+    ] {
+        let ask = Request { id: "work_plane".into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
+        assert!(r.pad.propose(ask).is_err(), "{args}");
+    }
+}
+
+/// Tab goes through the ways of a tool that works in 3D, and does nothing unseen to the drawing behind it at rest.
+#[test]
+fn tab_is_a_key_of_3d_only_with_a_tool_that_works_there() {
+    let tab = |r: &Rig| r.pad.chrome().keys.iter().any(|k| k.chord.eq_ignore_ascii_case("tab"));
+    let mut r = posts();
+    assert!(!tab(&r), "at rest");
+    for tool in ["work_plane", "rim", "shell", "move"] {
+        run(&mut r, tool);
+        assert!(tab(&r), "{tool}");
+        run(&mut r, "select");
+        assert!(!tab(&r), "after {tool}");
+    }
 }

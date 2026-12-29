@@ -45,6 +45,7 @@ pub struct Sighted {
     touch: bool,
     /// It is on a line of the grid, or its name, which the tool was told ([`crate::tool::Act::Name`]).
     grid: Option<Press>,
+    reference: Option<Value>,
 }
 
 /// What a hand does to a line of the grid in a 3D view.
@@ -89,6 +90,7 @@ impl FromJson for Sighted {
             take: f.or("take", false)?,
             touch: f.or("touch", false)?,
             grid: f.opt("grid")?,
+            reference: f.opt("reference")?,
         })
     }
 }
@@ -224,6 +226,12 @@ impl Pad {
         if !self.aims() {
             return;
         }
+        if let Some(pick) = self.tool.plane_pick() {
+            if by.take {
+                self.plane_reference(by, pick);
+            }
+            return;
+        }
         if !self.status.grid_lines.is_empty() {
             return self.slides(by);
         }
@@ -272,6 +280,41 @@ impl Pad {
     /// What the tool in hand shows in the model.
     pub fn space(&self) -> Option<&InSpace> {
         self.space.as_deref()
+    }
+
+    /// The reference goes to the active tool. Open its new figure only after a successful edit.
+    fn plane_reference(&mut self, by: &Sighted, pick: crate::tool::PlanePick) {
+        use crate::tool::{Act, PlanePick};
+        use ludwig_book::edit::Edit;
+        if let Some(why) = by.reference.as_ref().and_then(Value::as_str) {
+            return self.refuse(why.into());
+        }
+        let act = match pick {
+            PlanePick::Face => by.reference.as_ref().and_then(|v| Frame::read(v).ok()).map(Act::Plane),
+            PlanePick::Edge => by.reference.as_ref().and_then(|v| FromJson::read(v).ok()).map(Act::Edge),
+            PlanePick::Point => by
+                .at
+                .or_else(|| {
+                    let ground = Frame::plan(Point3::ORIGIN);
+                    let deep = by.on(&Asked { frame: &ground, high: 0.0, before: None, held: None, rises: false })?;
+                    ground.to_world(deep.at)
+                })
+                .map(Act::Position),
+        };
+        let Some(act) = act else { return self.refuse("Pick a reference in the current view".into()) };
+        let out = self.tell(&act);
+        let made = match &out.edits[..] {
+            [Edit::AddSheet { id, .. }] => Some(id.clone()),
+            _ => None,
+        };
+        let revision = self.revision;
+        self.apply(out);
+        if let Some(id) = made.filter(|_| self.revision != revision) {
+            self.turn_to(id);
+            if let Err(why) = self.set_mode(ludwig_ops::modes::Mode::Design.id()) {
+                self.refuse(why.to_string());
+            }
+        }
     }
 
     /// The place under the pointer on the ground, where the grid lies, as a point of the plan in hand; none where no plan is.

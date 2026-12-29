@@ -70,6 +70,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 
 ## Views of the building: [decisions/views.md](decisions/views.md)
 
+- A work plane opens a new figure (V348, 2026-12-29)
 - A drawing shows the model, and a solid's outline is the model's own (V271, ON1, 2026-12-27)
 - A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 - Views lay themselves out on a page (V161, G1, 2026-12-24)

@@ -3,6 +3,18 @@
 Sections, elevations and floor plans, which the engine draws from the solids, and what a view shows and how it opens.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A work plane opens a new figure (V348, 2026-12-29)
+
+- **Decision.** Work plane never turns or moves the drawing that is open. It adds one figure on the plane picked and goes on in 2D there; one undo takes
+  it away. The plane is the frame that every figure has, so the file has no new field.
+- **Exact.** A face or an edge comes from the checked solid by its name. The display mesh only says which one lies under the pointer.
+- **A flat face opens along world X** when its normal is level within `AXIS_TOL`, so the rounding of a turn cannot turn the drawing by 90 or 180 degrees.
+  On any other face the drawing stands upright, seen from outside.
+- **Tab is a key of 3D for a tool that works there.** At rest it stays off, as it would act on a drawing nobody sees.
+- **Evidence:** `a_flat_face_off_by_rounding_opens_along_world_x` (book), `each_way_of_a_work_plane_agrees_with_its_call_to_the_bit` and
+  `tab_is_a_key_of_3d_only_with_a_tool_that_works_there` (drafting), `tools/pad-check/work-plane.mjs`.
+- **Would reverse:** nothing foreseen.
+
 ## A drawing shows the model, and a solid's outline is the model's own (V271, ON1, 2026-12-27)
 
 - **Decision.** A drawing that goes takes no solid with it. Its lines, dimensions and cut views go; the outlines its solids are made from

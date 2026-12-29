@@ -52,10 +52,14 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 
 /// The figure's id and the edit that makes it.
 pub(crate) fn new(name: String, cx: &mut Cx) -> Result<(SheetId, Edit), String> {
+    on_plane(name, Frame::plan(Default::default()), cx)
+}
+
+pub(crate) fn on_plane(name: String, frame: Frame, cx: &mut Cx) -> Result<(SheetId, Edit), String> {
     if name.trim().is_empty() {
         return Err("a figure needs a name to be found by".into());
     }
     let id = SheetId(format!("sheet-{}", cx.ids.item(None).0));
-    let anchor = Anchor::View { view: "plan".into(), frame: Frame::plan(Default::default()) };
+    let anchor = Anchor::View { view: "plan".into(), frame };
     Ok((id.clone(), Edit::AddSheet { id, name, kind: SheetKind::Paper, anchor }))
 }

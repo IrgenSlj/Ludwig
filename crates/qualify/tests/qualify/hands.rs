@@ -4,13 +4,14 @@
 use super::facts::texts;
 
 /// The drafting files that read the pointer themselves, each with the reason. A new one is a tool that goes its own way.
-const OWN: [(&str, &str); 6] = [
+const OWN: [(&str, &str); 7] = [
     ("at_once.rs", "it picks nothing: it acts on what is selected"),
     ("lamp.rs", "a tube is drawn in one stroke"),
     ("laser.rs", "a cut is drawn in one stroke"),
     ("paper.rs", "a piece is cut out in one stroke"),
     ("press.rs", "a squeegee is pulled and a stamp is pressed"),
     ("tool.rs", "a line's points are placed as the press goes down"),
+    ("work_plane.rs", "it takes a face, an edge or places of the model, and nothing of the drawing"),
 ];
 
 #[test]

@@ -445,6 +445,9 @@ impl Host {
 
     /// One exact reference for a tool. Only the hit test uses the display mesh.
     pub fn reference(&mut self, x: f64, y: f64, px: f64, kind: u32) -> String {
+        if kind == 3 {
+            return "null".into();
+        }
         if kind == 2 {
             return match self.view().straight_edge(self.solids.parts(), [x, y], px) {
                 Some(ends) => json::to_string(&ends),

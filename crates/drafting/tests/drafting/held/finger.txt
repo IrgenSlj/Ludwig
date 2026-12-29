@@ -88,6 +88,12 @@ extrude 0: 19059 da8bf daa42 8fbf5 488f2 da65e be136
 revolve 0: bc3cf 71434 01588 659bf 4cbcf 246c1 b5957
 bar 0: ec277 07961 15dab 6c73d eed32 3cd2a 839bd
 bar 1: 74454 8377b 3c7b1 6cad6 ba40b eee1b f82bf
+work_plane 0: 3fb67 3fb67 3fb67 3fb67 3fb67 3fb67 8329a
+work_plane 1: 84bf8 84bf8 84bf8 84bf8 84bf8 84bf8 8329a
+work_plane 2: 2f43a 2f43a 2f43a 2f43a 2f43a 2f43a 8329a
+work_plane 3: 453e0 453e0 453e0 453e0 453e0 453e0 8329a
+work_plane 4: f0527 f0527 f0527 f0527 f0527 f0527 8329a
+work_plane 5: f6242 f6242 f6242 f6242 f6242 f6242 8329a
 union 0: 850da 46a7c 97653 0462e bbb84 44c88 b2e8a
 subtract 0: 850da 46a7c 97653 0462e 82e0d 44c88 b2e8a
 intersect 0: 850da 46a7c 97653 0462e 3c792 44c88 b2e8a

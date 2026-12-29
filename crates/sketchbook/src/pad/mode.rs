@@ -6,7 +6,7 @@ use super::{Pad, PadError};
 use crate::tool::catalogue::Entry;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use ludwig_ops::modes::{self, Group, Mode, Profile, Program};
-use ludwig_ops::{CommandSpec, Family};
+use ludwig_ops::{CommandSpec, Family, REST};
 
 /// What a mode's place on the switch does when pressed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,8 +141,13 @@ impl Pad {
         !matches!(row.family, Family::Solid | Family::Building) || self.program.modes.contains(&Mode::Solid)
     }
 
-    /// Whether a row runs in the mode by its key.
+    /// Whether a row runs in the mode by its key. Tab runs in 3D for a tool that works there, as it goes through its ways.
     pub(super) fn runs(&self, row: &CommandSpec) -> bool {
+        if row.id == ludwig_ops::table::pad::CYCLE.id && !self.profile().on_drawing() {
+            let (there, row) = (self.profile(), self.entry.cmd);
+            let own = there.group_of(row).is_some() && !there.opens_drawing(row);
+            return self.life.current() != REST && self.works() && (own || self.tool.aims());
+        }
         self.own_mode().map_or_else(|| self.profile().runs(row), |o| o.has(row) || modes::modes(row).next().is_none())
     }
 

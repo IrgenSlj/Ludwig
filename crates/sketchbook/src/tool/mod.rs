@@ -102,9 +102,20 @@ pub enum Event {
 /// Why a line of one or two points does not close.
 pub const FEW_TO_CLOSE: &str = "a line closes from three points on";
 
+/// Which exact geometry a spatial tool asks the 3D view to return.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PlanePick {
+    Face = 1,
+    Edge = 2,
+    Point = 3,
+}
+
 /// A key or text a client passes to the active tool.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Act {
+    Plane(ludwig_book::frame::Frame),
+    Edge([ludwig_book::Point3; 2]),
+    Position(ludwig_book::Point3),
     /// Tab: the next of the overlapping candidates (items under the pointer, regions around it).
     Cycle,
     /// C: the line in progress runs back to its first point.
@@ -114,7 +125,10 @@ pub enum Act {
     /// Delete or Backspace: remove what is selected.
     Delete,
     /// The text of the note being typed, as it stands; `width` is its widest line in em, as the client measured it.
-    Text { text: String, width: Option<f64> },
+    Text {
+        text: String,
+        width: Option<f64>,
+    },
     /// A number typed for what the tool measures itself now ([`talk::Step::Own`]): the radius about a centre picked.
     Measure(f64),
     /// Several of them typed in one go, as they were typed ([`talk::Step::Each`]).
@@ -592,6 +606,11 @@ pub trait Tool {
     /// Whether it takes its next place in a 3D view too.
     fn aims(&self) -> bool {
         false
+    }
+
+    /// The reference needed to construct a drawing plane, if any.
+    fn plane_pick(&self) -> Option<PlanePick> {
+        None
     }
 
     /// Where the aids measure from, if not from where the contact began (the last vertex of a polyline).
