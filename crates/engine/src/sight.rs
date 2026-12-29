@@ -3,7 +3,8 @@
 //! Corners, the middles of straight edges and the centres of round ones come first, the nearest of them on the screen; with
 //! none in reach, the nearest place on an edge. What a face hides is not taken.
 
-use crate::solids::{Placed, Stood};
+use crate::courses::chain;
+use crate::solids::{Placed, Shape, Stood};
 use crate::view::{Parts, View};
 use ludwig_geometry::DVec3;
 use ludwig_geometry::kernel::{CurveKind, EdgeInfo};
@@ -59,15 +60,26 @@ impl View {
 
     /// The same without the kinds of places left `out`, a [`Catch::bit`] each.
     pub fn caught_but(&self, parts: &Parts, at: [f64; 2], px: f64, out: u32) -> Option<(Caught, Vec<[f64; 3]>)> {
-        let (caught, edge, stands) = self.hit_edge(parts, at, px, out, false)?;
+        let (caught, (shape, edge), stands) = self.hit_edge(parts, at, px, out, false)?;
         let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
-        let runs = matches!(caught.what, Catch::Edge | Catch::Middle);
-        Some((caught, if runs { pieces(edge, place) } else { Vec::new() }))
+        let mut runs = Vec::new();
+        if matches!(caught.what, Catch::Edge | Catch::Middle) {
+            for (k, back) in chain(&shape.edges, &shape.courses, edge) {
+                let mut piece = pieces(&shape.edges[k], shape.courses[k].is_some(), place);
+                if back {
+                    piece.reverse();
+                }
+                // It starts where the one before it ended.
+                runs.extend(piece.into_iter().skip(usize::from(!runs.is_empty())));
+            }
+        }
+        Some((caught, runs))
     }
 
     /// The actual ends of a straight edge in model coordinates. A curved edge supplies no chord.
     pub fn straight_edge(&self, parts: &Parts, at: [f64; 2], px: f64) -> Option<[Point3; 2]> {
-        let (_, edge, stands) = self.hit_edge(parts, at, px, !Catch::Edge.bit(), true)?;
+        let (_, (shape, edge), stands) = self.hit_edge(parts, at, px, !Catch::Edge.bit(), true)?;
+        let edge = &shape.edges[edge];
         matches!(edge.kind, CurveKind::Line)
             .then(|| [edge.start, edge.end].map(|p| point(stands.transform_point(DVec3::from_array(p)))))
     }
@@ -79,7 +91,7 @@ impl View {
         px: f64,
         out: u32,
         verified: bool,
-    ) -> Option<(Caught, &'a EdgeInfo, &'a ludwig_geometry::placement::Placement)> {
+    ) -> Option<(Caught, (&'a Shape, usize), &'a ludwig_geometry::placement::Placement)> {
         let takes = |what: Catch| out & what.bit() == 0;
         let far = |p: DVec3| {
             let [x, y] = self.screen(p);
@@ -92,21 +104,22 @@ impl View {
                 continue;
             }
             for Stood { at: stands, .. } in placed.taken().filter(|s| self.near(shape, &s.at, at, px)) {
-                for edge in &shape.edges {
+                for (i, edge) in shape.edges.iter().enumerate() {
                     let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
                     let mut put = |what, p: [f64; 3]| {
                         if !takes(what) {
                             return;
                         }
                         let at = place(p);
-                        points.extend(far(at).map(|d| (d, Caught { what, at }, (edge, stands))));
+                        points.extend(far(at).map(|d| (d, Caught { what, at }, ((&**shape, i), stands))));
                     };
                     for end in [edge.start, edge.end] {
-                        if takes(Catch::Corner) && turns(&shape.edges, edge, end) {
+                        if takes(Catch::Corner) && turns(shape, i, end) {
                             put(Catch::Corner, end);
                         }
                     }
                     match &edge.kind {
+                        _ if shape.courses[i].is_some() => {}
                         CurveKind::Line => put(Catch::Middle, edge.mid),
                         CurveKind::Circle { center, .. } => put(Catch::Centre, *center),
                         _ => {}
@@ -115,7 +128,7 @@ impl View {
                         continue;
                     }
                     let on = self.nearest_on(edge, place, at).map(|at| Caught { what: Catch::Edge, at });
-                    along.extend(on.and_then(|c| Some((far(c.at)?, c, (edge, stands)))));
+                    along.extend(on.and_then(|c| Some((far(c.at)?, c, ((&**shape, i), stands)))));
                 }
             }
         }
@@ -202,22 +215,26 @@ fn round(edge: &EdgeInfo, center: [f64; 3], place: impl Fn([f64; 3]) -> DVec3) -
     Arc3::between(center, axis, start, end)
 }
 
-/// The edge where it stands, from end to end, a round one in [`PARTS`].
-fn pieces(edge: &EdgeInfo, place: impl Fn([f64; 3]) -> DVec3) -> Vec<[f64; 3]> {
+/// The edge where it stands, from end to end, a round one in [`PARTS`]; in two where it is a small `part` of a curve.
+fn pieces(edge: &EdgeInfo, part: bool, place: impl Fn([f64; 3]) -> DVec3) -> Vec<[f64; 3]> {
     if let CurveKind::Circle { center, .. } = &edge.kind
         && let Some(arc) = round(edge, *center, &place)
     {
-        return (0..=PARTS).map(|i| back(arc.at(arc.sweep * f64::from(i) / f64::from(PARTS))).to_array()).collect();
+        let n = if part { 2 } else { PARTS };
+        return (0..=n).map(|i| back(arc.at(arc.sweep * f64::from(i) / f64::from(n))).to_array()).collect();
     }
     vec![place(edge.start).to_array(), place(edge.end).to_array()]
 }
 
-/// Whether the outline turns at this end of an edge. Where the halves of one circle meet there is no corner to see.
-fn turns(edges: &[EdgeInfo], edge: &EdgeInfo, end: [f64; 3]) -> bool {
-    let CurveKind::Circle { center, radius } = &edge.kind else { return true };
+/// Whether the outline turns at this end of an edge. Where the halves of one circle meet there is no corner to see, nor where
+/// two arcs do that stand for one curve.
+fn turns(shape: &Shape, i: usize, end: [f64; 3]) -> bool {
+    let edge = &shape.edges[i];
+    let CurveKind::Circle { center, radius } = &edge.kind else { return shape.courses[i].is_none() };
     let one = |a: [f64; 3], b: [f64; 3]| DVec3::from_array(a).distance(DVec3::from_array(b)) < SAME;
-    let on = |e: &&EdgeInfo| one(e.start, end) || one(e.end, end);
-    edges.iter().filter(on).any(|e| match &e.kind {
+    let on = |e: &EdgeInfo| one(e.start, end) || one(e.end, end);
+    shape.edges.iter().enumerate().filter(|(_, e)| on(e)).any(|(k, e)| match &e.kind {
+        _ if shape.courses[i].is_some() && shape.courses[k] == shape.courses[i] => false,
         CurveKind::Circle { center: c, radius: r } => !one(*c, *center) || (r - radius).abs() >= SAME,
         _ => true,
     })

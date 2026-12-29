@@ -77,8 +77,9 @@ const NEAR: f64 = 10.0 * RESOLUTION;
 const BESIDE: f64 = 1e-4;
 /// A face whose normal is this near to square to the way of looking is seen edge on.
 const EDGE_ON: f64 = 1e-9;
-/// Two faces whose normals differ by less than this angle join smoothly, radians.
-const SMOOTH: f64 = 1e-6;
+/// Two faces whose normals differ by less than this angle join smoothly, radians: under 0.002 degrees. Two of the arcs that stand
+/// for a smooth curve may turn that much where it is nearly straight.
+const SMOOTH: f64 = 3e-5;
 
 /// The most work a view may be: two lines whose boxes meet count one, and four where one is an ellipse or a cubic, as that
 /// takes four times as long or more. The largest that is taken is some seconds (X24).

@@ -326,6 +326,26 @@ fn an_arched_top_and_a_round_opening_follow_the_drawing() {
 const OVAL: Way =
     Way::Ellipse { center: Point2::new(600.0, 700.0), long: Vec2::new(200.0, 0.0), ratio: 0.5, ccw: true };
 
+/// Arcs stand for the ellipse; each half is still one face by name, and a view shows no line inside it.
+#[test]
+fn an_oval_opening_goes_through_a_part() {
+    let mut r = Rig::new();
+    let whole = r.shape("frame").measures.volume_mm3;
+    let halves = [-1.0, 1.0].map(|way| Span::Free { way: OVAL, to: p(600.0 + 200.0 * way, 700.0) });
+    let path = path::Path::new(p(800.0, 700.0), &halves, Tol::RESOLUTION).unwrap();
+    r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("opening"), path }]);
+    let shape = r.shape("frame");
+    let holds = whole + 90.0 * (980.0 * 1180.0 - std::f64::consts::PI * 200.0 * 200.0 * 0.5);
+    assert!((shape.measures.volume_mm3 - holds).abs() < 1e-6 * holds, "{}", shape.measures.volume_mm3);
+    // The new outline's lines have names that the old one never had.
+    for half in [4, 5] {
+        assert!(shape.named(&side("opening", half)).count() > 4);
+    }
+    // The twelve edges of the slab, and the two rims: no upright where two arcs meet.
+    let upright = |e: &&EdgeInfo| e.start[2] != e.end[2];
+    assert_eq!(shape.edges.iter().filter(upright).count(), 4 + 2);
+}
+
 #[test]
 fn a_part_without_a_shape_says_why_and_the_rest_stand() {
     let mut r = Rig::new();
@@ -357,19 +377,6 @@ fn a_part_without_a_shape_says_why_and_the_rest_stand() {
             ),
             "self_intersection",
             "path opening",
-        ),
-        (
-            shape(
-                "opening",
-                path::Path::new(
-                    p(800.0, 700.0),
-                    &[-1.0, 1.0].map(|way| Span::Free { way: OVAL, to: p(600.0 + 200.0 * way, 700.0) }),
-                    Tol::RESOLUTION,
-                )
-                .unwrap(),
-            ),
-            "curve_unsupported",
-            "path opening has an ellipse or a smooth curve",
         ),
     ] {
         r.edit(edits);

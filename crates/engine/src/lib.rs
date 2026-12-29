@@ -8,6 +8,7 @@
 
 pub mod beside;
 mod build;
+mod courses;
 pub mod cut;
 mod elevation;
 pub mod exchange;

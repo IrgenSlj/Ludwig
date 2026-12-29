@@ -17,7 +17,6 @@ use crate::places::Places;
 use crate::refs::CurveRef;
 use crate::section;
 use ludwig_math::tol::RESOLUTION;
-use ludwig_plane::curve::Curve;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -311,9 +310,9 @@ pub fn axis(item: &Item, span: usize) -> Option<[Point2; 2]> {
     (ends[0].distance(ends[1]) > RESOLUTION).then_some(ends)
 }
 
-/// Whether an outline can be carried along this: a drafted path of lines and arcs.
+/// Whether an outline can be carried along this: a drafted path.
 pub fn carries(item: &Item) -> bool {
-    matches!(&item.body, Body::Path(p) if p.path.curves().iter().all(|c| !matches!(c, Curve::Free(_))))
+    matches!(&item.body, Body::Path(_))
 }
 
 impl Book {

@@ -30,9 +30,11 @@ use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::{RESOLUTION, Tol};
+use ludwig_plane::biarc::smooth;
 use ludwig_plane::place::Motion;
 
 use crate::build::{self, Solid};
+use crate::courses::{courses, sides};
 use crate::exchange::Row;
 use crate::finish;
 use crate::joined::{self, Half, Joined, With};
@@ -77,6 +79,10 @@ pub struct Shape {
     pub mesh: Arc<DisplayMesh>,
     /// The edges one sees, to the last digit: a click takes a place on them, and the mesh is rounded for the screen.
     pub edges: Vec<EdgeInfo>,
+    /// For each of them the curve that it is a piece of, as [`courses`] has it.
+    pub(crate) courses: Vec<Option<usize>>,
+    /// For each face, the first and the number of those that are parts of one with it.
+    sides: Vec<(usize, usize)>,
     /// What each face may be, in the mesh's order. One is its name; none or several mean it has no single name.
     pub faces: Vec<Vec<Face>>,
     pub diagnostics: Vec<String>,
@@ -100,13 +106,20 @@ impl Shape {
             pieces: solid.validity.solids,
             mesh: solid.mesh,
             edges: Vec::new(),
+            courses: Vec::new(),
+            sides: sides(&faces),
             faces,
             diagnostics: solid.diagnostics,
             apart,
             apart_ids,
         };
         let edges = solid.edges.into_iter().enumerate();
-        shape.edges = edges.filter(|(i, _)| shape.seen(*i)).map(|(_, e)| e).collect();
+        let nowhere = [u32::MAX; 2];
+        let between = |i: usize| shape.mesh.edge_faces.get(i).copied().unwrap_or(nowhere);
+        let seen = edges.filter(|(i, _)| shape.seen(*i)).map(|(i, e)| (e, between(i)));
+        let (edges, between): (Vec<_>, Vec<_>) = seen.unzip();
+        shape.courses = courses(&edges, &between, &shape.sides);
+        shape.edges = edges;
         shape
     }
 
@@ -119,6 +132,11 @@ impl Shape {
     pub fn one_curve(&self, a: usize, b: usize) -> bool {
         let of = |f: usize| self.faces.get(f).filter(|names| names.len() == 1);
         of(a).is_some() && of(a) == of(b)
+    }
+
+    /// How many faces are parts of one with this.
+    pub(crate) fn pieces_of(&self, face: usize) -> usize {
+        self.sides.get(face).map_or(0, |side| side.1)
     }
 
     /// Resolve a reference on this revision only. A name must identify a single face in both
@@ -613,22 +631,27 @@ fn path(id: &ItemId, input: &Input) -> Result<ludwig_plane::path::Path, Refusal>
     }
 }
 
-/// Its curves as segments, each called by its place in it.
-fn segments(id: &ItemId, path: &ludwig_plane::path::Path) -> Result<Vec<Segment>, Refusal> {
-    let segment = |(i, curve): (usize, &Curve)| match curve {
-        Curve::Free(_) => {
-            Err(bad(id, "curve_unsupported", "has an ellipse or a smooth curve, which no solid takes yet"))
+/// Its curves as segments, each with its place in the path. A part of an ellipse or a smooth curve is as many arcs as lie along it.
+fn segments(id: &ItemId, path: &ludwig_plane::path::Path) -> Result<Vec<(usize, Segment)>, Refusal> {
+    let mut all = Vec::new();
+    for (i, curve) in path.curves().iter().enumerate() {
+        let arcs = match curve {
+            Curve::Free(free) => smooth(free, Tol::RESOLUTION)
+                .map_err(|_| bad(id, "curve_unusable", "has a curve that bends too sharply for a solid"))?,
+            curve => vec![*curve],
+        };
+        for curve in arcs {
+            all.push((i, Segment { id: SegmentId::new(all.len().to_string()), curve }));
         }
-        curve => Ok(Segment { id: SegmentId::new(i.to_string()), curve: *curve }),
-    };
-    path.curves().iter().enumerate().map(segment).collect()
+    }
+    Ok(all)
 }
 
 /// What a region is carried along: a mirrored one from the path's end back to its start.
 fn way(along: &Along, input: &Input) -> Result<region::How, Refusal> {
     let id = &along.path;
     let path = path(id, input)?;
-    let mut way = segments(id, &path)?;
+    let mut way: Vec<Segment> = segments(id, &path)?.into_iter().map(|(_, segment)| segment).collect();
     let mut heights = [0.0, along.climb];
     if along.mirrored {
         way.reverse();
@@ -679,9 +702,8 @@ fn read(
     }
     // A full circle is drawn as arcs and is one span.
     let round = path.circle().is_some();
-    let segments = segments(id, &path)?;
     let span = |i| CurveRef { item: id.clone(), span: drafted.names.name(if round { 0 } else { i }) };
-    let keys = (0..segments.len()).map(span).collect();
+    let (keys, segments) = segments(id, &path)?.into_iter().map(|(i, segment)| (span(i), segment)).unzip();
     let profile = Profile::new(segments, policy.coincidence_tol_mm)
         .map_err(|e| Refusal::new(e.code(), format!("path {}: {e}", id.0)))?;
     Ok((profile, keys))

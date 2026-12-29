@@ -1,10 +1,12 @@
 //! The pieces of one curved line of a view as one path. The kernel draws a curve that is no line, arc or ellipse as cubics,
-//! each as long as it is true, and what rises has a face for every half turn: a person picks and measures the whole line.
+//! each as long as it is true, what rises has a face for every half turn, and a side drawn with a smooth curve one for each of the
+//! arcs that stand for it: a person picks and measures the whole line.
 
 use ludwig_book::section::Line;
 use ludwig_math::free::Way;
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Curve;
+use ludwig_plane::biarc::off_line;
+use ludwig_plane::curve::{Curve, Seg};
 use ludwig_plane::path::{Path, Span};
 
 /// Ends this near are one point, mm: a thousandth of what a line of a view may be off.
@@ -18,17 +20,19 @@ struct Run {
     curves: Vec<Curve>,
 }
 
-/// `lines` with the cubics that go on in each other as one, each where its first piece was.
-pub(crate) fn runs(lines: Vec<Line>) -> Vec<Line> {
+/// `lines` with those that go on in each other as one, each where its first piece was: the cubics, and any of a side that is made
+/// in pieces, which is said beside it.
+pub(crate) fn runs(lines: Vec<(Line, bool)>) -> Vec<Line> {
     let mut all: Vec<Option<Run>> = Vec::with_capacity(lines.len());
-    // Where the cubics are: the piece before is most likely the last.
+    // Where the lines are that may go on: the piece before is most likely the last.
     let mut curved: Vec<usize> = Vec::new();
-    for line in lines {
+    for (line, in_pieces) in lines {
         let curves = line.path.curves().to_vec();
         let mut run = Run { line, curves };
         let mut at = all.len();
         all.push(None);
-        if run.curves.iter().all(|c| matches!(c, Curve::Free(f) if matches!(f.way(), Way::Cubic { .. }))) {
+        let cubic = |c: &Curve| matches!(c, Curve::Free(f) if matches!(f.way(), Way::Cubic { .. }));
+        if in_pieces || run.curves.iter().all(cubic) {
             while let Some((i, joined)) = curved.iter().enumerate().rev().find_map(|(i, slot)| {
                 let before = all[*slot].as_ref()?;
                 Some((i, before.with(&run)?))
@@ -74,7 +78,18 @@ impl Run {
             curves = back(&curves);
             from = to;
         }
-        let spans: Vec<Span> = curves.iter().map(Span::of).collect();
+        let mut spans: Vec<Span> = Vec::with_capacity(curves.len());
+        let mut before: Option<Seg> = None;
+        for curve in &curves {
+            // Straight pieces in a row are one.
+            let one = before.zip(if let Curve::Seg(s) = curve { Some(*s) } else { None });
+            let one = one.filter(|(a, b)| off_line(b.a(), a.a(), b.b()) < NEAR);
+            let one = one.and_then(|(a, b)| Seg::new(a.a(), b.b(), Tol::RESOLUTION).ok());
+            spans.truncate(spans.len() - usize::from(one.is_some()));
+            let curve = one.map_or(*curve, Curve::Seg);
+            before = if let Curve::Seg(s) = curve { Some(s) } else { None };
+            spans.push(Span::of(&curve));
+        }
         let path = Path::new(from, &spans, Tol::RESOLUTION).expect("each piece was a path by itself");
         Line { path, ..line }
     }

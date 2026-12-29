@@ -35,14 +35,16 @@ impl Solids {
         lines
     }
 
-    fn line(&self, part: &PartId, place: PlaceId, l: &SeenLine) -> Result<Line, Refusal> {
+    /// The line, and whether it lies on a side that is made in more pieces than the halves of a round one.
+    fn line(&self, part: &PartId, place: PlaceId, l: &SeenLine) -> Result<(Line, bool), Refusal> {
         let shape = self.part(part).and_then(|p| p.as_ref().ok()).map(|p| &p.shape);
         let called = |f: usize| shape.and_then(|s| s.faces.get(f)?.first()).map_or_else(|| "?".into(), called);
         let mut faces = l.faces.map(called).to_vec();
         ludwig_math::sorted::sort_by(&mut faces, Ord::cmp);
         faces.dedup();
         let path = path(l).ok_or_else(|| Refusal::new("no_path", "a line of the view is too short to draw"))?;
-        Ok(Line { part: part.clone(), place, faces, hidden: l.hidden, path })
+        let in_pieces = shape.is_some_and(|s| l.faces.iter().any(|f| s.pieces_of(*f) > 2));
+        Ok((Line { part: part.clone(), place, faces, hidden: l.hidden, path }, in_pieces))
     }
 }
 

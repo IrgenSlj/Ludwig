@@ -1,15 +1,17 @@
 //! What a click in 3D takes: a corner, a middle, a centre or a place on an edge, to the last digit, and nothing hidden.
 
-use crate::linked::{Rig, add, frame, iid, p, pid, rectangle};
+use crate::linked::{Rig, add, frame, iid, p, pid, rectangle, sid};
+use ludwig_book::Vec2;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{Definition, How};
 use ludwig_engine::sight::{Catch, Caught};
 use ludwig_engine::view::{From, View};
 use ludwig_geometry::DVec3;
+use ludwig_geometry::kernel::CurveKind;
 use ludwig_math::tol::Tol;
-use ludwig_plane::curve::Circle;
-use ludwig_plane::path::Path;
+use ludwig_plane::curve::{Circle, Way};
+use ludwig_plane::path::{Path, Span};
 
 const SIZE: [f64; 2] = [800.0, 600.0];
 /// How far from the pointer a place is taken, px.
@@ -141,6 +143,46 @@ fn a_place_on_an_edge_tells_how_the_edge_runs() {
     assert!(edge.len() > 20, "a round one in short pieces");
     for p in edge {
         assert!((DVec3::from_array(p).distance(DVec3::new(1000.0, 100.0, 3000.0)) - 150.0).abs() < 1e-6);
+    }
+}
+
+/// Arcs stand for an ellipse in a solid: where two of them meet nobody drew a corner, nor a centre to either.
+#[test]
+fn the_rim_of_an_oval_is_one_curve_to_a_hand() {
+    let mut r = posts();
+    let oval = Way::Ellipse { center: p(1000.0, 100.0), long: Vec2::new(300.0, 0.0), ratio: 0.5, ccw: true };
+    let halves = [p(700.0, 100.0), p(1300.0, 100.0)].map(|to| Span::Free { way: oval, to });
+    let path = Path::new(p(1300.0, 100.0), &halves, Tol::RESOLUTION).unwrap();
+    r.edit(vec![Edit::Reshape { sheet: sid("plan"), id: iid("round"), path }]);
+    let head: Vec<_> = r.shape("round").edges.iter().filter(|e| e.start[2] == 3000.0).cloned().collect();
+    assert!(head.len() > 40, "{}", head.len());
+    let view = from(&r, From::Top);
+    let mut corners = std::collections::BTreeSet::new();
+    for end in head.iter().map(|e| DVec3::from_array(e.start)) {
+        let (caught, edge) = view.caught_along(r.solids.parts(), view.screen(end), 0.4).unwrap();
+        if caught.what == Catch::Corner {
+            corners.insert(end.x.round() as i64);
+            assert!((end.y - 100.0).abs() < 1e-6, "{end:?}");
+            continue;
+        }
+        // The half that it is on, from one end of the oval to the other.
+        assert_eq!(caught.what, Catch::Edge);
+        let ends = [edge[0], edge[edge.len() - 1]];
+        assert!(
+            ends.iter().all(|e| (e[1] - 100.0).abs() < 1e-6) && (ends[0][0] - ends[1][0]).abs() > 599.0,
+            "{ends:?}"
+        );
+        for pair in edge.windows(2) {
+            let [a, b] = [pair[0], pair[1]].map(DVec3::from_array);
+            let round = ((a.x - 1000.0) / 300.0).hypot((a.y - 100.0) / 150.0);
+            assert!((round - 1.0).abs() < 1e-4 && a.distance(b) < 30.0, "{a:?} {b:?}");
+        }
+    }
+    assert_eq!(corners.into_iter().collect::<Vec<_>>(), [700, 1300]);
+    for edge in &head {
+        let CurveKind::Circle { center, .. } = edge.kind else { panic!("an arc") };
+        let at = view.screen(DVec3::from_array(center));
+        assert!(view.caught(r.solids.parts(), at, 0.4).is_none_or(|c| c.what != Catch::Centre));
     }
 }
 
