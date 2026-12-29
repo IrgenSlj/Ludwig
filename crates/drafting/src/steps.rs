@@ -6,7 +6,7 @@ use crate::cut::nearest;
 use crate::mark;
 use crate::refs::curves;
 use crate::refs::{CurveRef, Curves, Ref};
-use crate::tool::{add, picked, target};
+use crate::tool::{Placed, add, place};
 use crate::touch::{Touch, then};
 use ludwig_book::grid::{Grid, GridId};
 use ludwig_book::json;
@@ -51,10 +51,7 @@ impl Found {
         let px = cx.units_per_px;
         match *takes {
             Takes::Place(from) => {
-                let (curves, hit) = target(at, cx, from, &[]);
-                let (near, of) = picked(at, &curves, hit.as_ref());
-                let at = cx.hold(from, near);
-                let of = if at == near { of } else { Ref::At(at) };
+                let Placed { at, of, hit, curves } = place(at, cx, from, &[], None);
                 Self { at, of, curve: Err(NO_CURVE), curves, mark: hit.map(|s| mark::mark(&s, px)) }
             }
             Takes::Curve => {

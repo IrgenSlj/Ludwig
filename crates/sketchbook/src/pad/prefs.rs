@@ -12,8 +12,8 @@ use super::paper::{Cut, cut};
 use super::{Kept, Pad};
 use crate::instrument::{Desk, DeskRecord};
 use crate::taps::{LiftOn, TAP_GAP_MS, TAP_GAP_RANGE};
-use crate::tool::Style;
 use crate::tool::catalogue::{Catalogue, Entry, Kind};
+use crate::tool::{Assist, Style};
 use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::LayerId;
@@ -61,6 +61,8 @@ pub struct Prefs {
     pub line: LineKept,
     /// The AI window.
     pub ai: AiKept,
+    /// What helps the hand to be exact.
+    pub assist: Assist,
     /// What each tool was last set to.
     pub settings: Vec<Kept>,
 }
@@ -131,6 +133,7 @@ impl Default for Prefs {
             display: Display::default(),
             line: LineKept::default(),
             ai: AiKept::default(),
+            assist: Assist::default(),
             settings: Vec::new(),
         }
     }
@@ -175,6 +178,7 @@ impl Pad {
             display: self.display,
             line: self.line.kept,
             ai: self.ai.clone(),
+            assist: self.assist.now,
             settings: self.settings.clone(),
         }
     }
@@ -207,6 +211,7 @@ impl Pad {
         self.display = p.display.valid();
         self.line.kept = p.line;
         self.ai = p.ai;
+        self.assist.now = p.assist;
         self.display.rest = self.display.rest.renewed();
         self.recognizer.set_lift(p.lift);
         if (TAP_GAP_RANGE.0..=TAP_GAP_RANGE.1).contains(&p.tap_gap_ms) {
@@ -313,6 +318,7 @@ impl ToJson for Prefs {
             .field("display", &Stored(self.display))
             .field_if(self.line != LineKept::default(), "line", &self.line)
             .field_if(self.ai != AiKept::default(), "ai", &self.ai)
+            .field_if(self.assist != Assist::default(), "assist", &self.assist)
             .field_if(!self.settings.is_empty(), "settings", &self.settings);
     }
 }
@@ -341,6 +347,7 @@ impl FromJson for Prefs {
             display: f.or("display", Stored(d.display))?.0,
             line: f.or("line", d.line)?,
             ai: f.or("ai", d.ai)?,
+            assist: f.or("assist", d.assist)?,
             settings: f.or("settings", d.settings)?,
         })
     }

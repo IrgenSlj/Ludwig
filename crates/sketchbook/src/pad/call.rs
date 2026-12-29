@@ -590,7 +590,14 @@ impl Pad {
     pub(super) fn call_cx(&mut self, entry: &Entry) -> Cx<'_> {
         // A call points with nothing: what a hand did before it changes no answer.
         let units_per_px = 1.0 / self.view.px_per_unit;
-        Cx { pointer: Pointer::Mouse, units_per_px, high: None, lock: None, ..cx!(self, entry) }
+        Cx {
+            pointer: Pointer::Mouse,
+            units_per_px,
+            high: None,
+            lock: None,
+            assist: Default::default(),
+            ..cx!(self, entry)
+        }
     }
 
     /// The latest dry call's answer on the current revision.

@@ -2,6 +2,7 @@
 //! module carries out its steps on the pad: keep or drop what the tool has in progress, take a tool in hand, lay
 //! an instrument or take it away, run a command at once. The rail, the keys and the agent all come in here.
 
+use super::assist::ASSIST;
 use super::by_layer::BY_LAYER;
 use super::choose::CHOOSE;
 use super::chosen::PROPERTIES;
@@ -73,7 +74,15 @@ static INSTANTS: [Instant; 28] = [
 /// Those, and the other ways of Zoom.
 fn instants() -> impl Iterator<Item = &'static Instant> {
     let ways = WAYS.iter().map(|(_, way)| way).filter(|(c, _)| **c != s::ZOOM_SELECTION);
-    INSTANTS.iter().chain(ways).chain(PREVIOUS).chain(LOCK).chain(BY_LAYER).chain(PROPERTIES).chain(CHOOSE)
+    INSTANTS
+        .iter()
+        .chain(ways)
+        .chain(PREVIOUS)
+        .chain(LOCK)
+        .chain(BY_LAYER)
+        .chain(PROPERTIES)
+        .chain(CHOOSE)
+        .chain(ASSIST)
 }
 
 /// What a program's row does by hand with nothing said beside it.

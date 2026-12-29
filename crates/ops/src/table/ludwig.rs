@@ -200,6 +200,22 @@ pub static CHOOSE: C = C::new("choose", "Choose by", F::Change, T::Look, L::Inst
     .alias("QS")
     .keys(&[Key::primary("2")])
     .words("quick select filter find similar all kind type colour color layer every");
+/// Holds the hand: every next place is level or upright from the one before, in 3D along x, y or z. Shift turns it round.
+pub static ORTHO: C = C::new("ortho", "Ortho", F::Change, T::Look, L::Instant)
+    .keys(&[Key::anywhere("F8")])
+    .words("square straight level upright horizontal vertical lock right angle");
+/// Draws a line, and an instrument where it is asked to, to the nearest of the angle steps.
+pub static POLAR: C = C::new("polar", "Angle steps", F::Change, T::Look, L::Instant)
+    .keys(&[Key::anywhere("F10")])
+    .words("degrees tracking track increment 15 30 45 90 snap");
+/// Draws a place to the exact point near the pointer.
+pub static OSNAP: C = C::new("osnap", "Snap", F::Change, T::Look, L::Instant)
+    .keys(&[Key::anywhere("F3")])
+    .words("object end middle centre center midpoint endpoint intersection perpendicular tangent magnet");
+/// The three in one window beside its key: what helps the hand to be exact.
+pub static ASSIST: C = C::new("assist", "Assist", F::Change, T::Look, L::Instant)
+    .keys(&[Key::primary("4")])
+    .words("drafting aids settings ortho polar snap angle help exact");
 /// Shows a figure, a sheet drawn in model mm, on the page at 1:N.
 pub static PLACE_VIEW: C =
     op("place_view", "Place view", F::Sheet, T::Draw, "PV").words("viewport layout scale drawing sheet paper");
@@ -392,6 +408,10 @@ pub static ROWS: &[&C] = &[
     &RESTYLE,
     &PROPERTIES,
     &CHOOSE,
+    &ORTHO,
+    &POLAR,
+    &OSNAP,
+    &ASSIST,
     &PLACE_VIEW,
     &LAY_OUT,
     &PART_LIST,

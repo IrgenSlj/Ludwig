@@ -2,6 +2,7 @@
 //! field a verb does not take is ignored, a field it needs must be there, and an optional one may be absent or
 //! null.
 
+use super::assist::Reassist;
 use super::command::{Command, Tint};
 use super::display::Stored;
 use super::gather::By;
@@ -49,6 +50,7 @@ enum Verb {
     Lift,
     TapGap,
     InstrumentEdge,
+    Assist,
     Stabilization,
     InstrumentSize,
     Display,
@@ -122,6 +124,7 @@ names!(Verb {
     Lift: "lift",
     TapGap: "tap_gap",
     InstrumentEdge: "instrument_edge",
+    Assist: "assist",
     Stabilization: "stabilization",
     InstrumentSize: "instrument_size",
     Display: "display",
@@ -200,6 +203,7 @@ impl FromJson for Command {
             Verb::Lift => Command::Lift { on: f.req("on")? },
             Verb::TapGap => Command::TapGap { ms: f.req("ms")? },
             Verb::InstrumentEdge => Command::InstrumentEdge { alignment: f.req("alignment")? },
+            Verb::Assist => Command::Assist(Reassist::read(v)?),
             Verb::Stabilization => Command::Stabilization { percent: f.opt("percent")? },
             Verb::InstrumentSize => Command::InstrumentSize { kind: f.req("kind")?, percent: f.req("percent")? },
             Verb::Display => Command::Display { display: f.req::<Stored<_>>("display")?.0 },

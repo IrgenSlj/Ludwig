@@ -401,6 +401,89 @@ fn l_holds_a_move_upright_then_along_x_then_along_y() {
     }
 }
 
+/// Move in hand with the second post, held at its corner in the plan, and ortho on.
+fn squared() -> Rig {
+    let mut r = posts();
+    run(&mut r, "ortho");
+    run(&mut r, "move");
+    take(&mut r, 1);
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    r
+}
+
+/// The pointer, or a tap, seen along `eye`, where the line of sight comes through this point.
+fn seen(r: &mut Rig, eye: [f64; 3], [x, y, z]: [f64; 3], take: bool) {
+    let long = eye.iter().map(|n| n * n).sum::<f64>().sqrt();
+    let [a, b, c] = eye.map(|n| n / long);
+    r.cmd(&format!(r#"{{"do":"sight","through":[{x},{y},{z}],"eye":[{a},{b},{c}],"mm_per_px":2,"take":{take}}}"#));
+}
+
+#[test]
+fn ortho_in_3d_goes_along_the_way_that_shows_nearest() {
+    // From the front left and above, a little beside each way.
+    let eye = [-1.0, -1.2, 0.9];
+    let ways = [
+        ([4900.0, 40.0, 30.0], [900, 0, 0], "X"),
+        ([4030.0, -800.0, 20.0], [0, -800, 0], "Y"),
+        ([4030.0, 20.0, 700.0], [0, 0, 700], "Vertical"),
+    ];
+    for (at, by, name) in ways {
+        let mut r = squared();
+        seen(&mut r, eye, at, false);
+        assert_eq!(r.pad.space().unwrap().held.unwrap().0, name, "it shows what it is held to");
+        seen(&mut r, eye, at, true);
+        let to = stands(&r)[1];
+        assert!([to[0] - 1000, to[1], to[2]].iter().zip(by).all(|(a, b)| (a - b).abs() <= 60), "{name}: {to:?}");
+        assert_eq!(by.iter().zip([to[0] - 1000, to[1], to[2]]).filter(|(_, n)| *n != 0).count(), 1, "{to:?}");
+    }
+}
+
+#[test]
+fn ortho_in_3d_never_goes_along_the_eye() {
+    let mut r = squared();
+    seen(&mut r, [0.0, 0.0, 1.0], [4100.0, 700.0, 0.0], true);
+    assert_eq!(stands(&r)[1], [1000, 700, 0], "from above");
+    let mut r = squared();
+    seen(&mut r, [0.02, -1.0, 0.02], [4100.0, 0.0, 700.0], true);
+    assert_eq!(stands(&r)[1], [1000, 0, 700], "from the front");
+}
+
+#[test]
+fn under_ortho_a_corner_says_how_far_and_which_way_where_two_show_as_one() {
+    let mut r = squared();
+    corner(&mut r, [4000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r)[1], [1000, 0, 500], "up and to the back show as one from here");
+    let mut r = squared();
+    corner(&mut r, [6000.0, 0.0, 500.0]);
+    assert_eq!(stands(&r)[1], [3000, 0, 0], "as far as that corner, and nothing up");
+    let mut r = squared();
+    tap(&mut r, [4000.0, 600.0, 0.0]);
+    assert_eq!(stands(&r)[1], [1000, 600, 0], "in the free the one that shows longer");
+}
+
+#[test]
+fn under_ortho_a_number_goes_the_way_that_shows() {
+    let eye = [-1.0, -1.2, 0.9];
+    for (at, to) in [([4900.0, 40.0, 30.0], [1250, 0, 0]), ([4030.0, 20.0, 700.0], [1000, 0, 250])] {
+        let mut r = squared();
+        seen(&mut r, eye, at, false);
+        typed(&mut r, "250");
+        assert_eq!(stands(&r)[1], to);
+    }
+    let mut r = squared();
+    run(&mut r, "lock_vertical");
+    seen(&mut r, eye, [4900.0, 40.0, 30.0], false);
+    typed(&mut r, "250");
+    assert_eq!(stands(&r)[1], [1000, 0, 250], "V goes before it");
+}
+
+#[test]
+fn the_first_place_and_a_place_given_are_free_of_ortho_in_3d() {
+    let mut r = squared();
+    r.cmd(r#"{"do":"typed","text":"@300,400"}"#);
+    assert_eq!(stands(&r)[1], [1300, 400, 0], "{}", notice(&mut r));
+}
+
 #[test]
 fn a_corner_says_how_far_along_the_lock() {
     let mut r = locked(1);

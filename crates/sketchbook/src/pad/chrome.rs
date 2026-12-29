@@ -2,6 +2,7 @@
 
 use super::agent::{AiView, Said};
 use super::ask::AskView;
+use super::assist::AssistView;
 use super::choose::ChooseView;
 use super::fitting::FitsView;
 use super::gather::Solid;
@@ -316,6 +317,8 @@ pub struct Chrome {
     pub properties: bool,
     /// The window that chooses by what things are; `None` while it is shut.
     pub choose: Option<ChooseView>,
+    /// What helps the hand to be exact, and its window.
+    pub assist: AssistView,
     /// The solids that light up as the pointer is on what names them, in 3D.
     pub looked: Vec<Solid>,
     /// The keys that fit what is chosen, while they are out.
@@ -488,6 +491,7 @@ impl ToJson for Chrome {
             .field("ai", &self.ai)
             .field("properties", &self.properties)
             .field_if(self.choose.is_some(), "choose", &self.choose)
+            .field("assist", &self.assist)
             .field_if(!self.looked.is_empty(), "looked", &self.looked)
             .field_if(self.fits.is_some(), "fits", &self.fits)
             .field_if(self.ask.is_some(), "ask", &self.ask);
@@ -728,6 +732,7 @@ impl Pad {
             ai: self.ai_view(),
             properties: self.properties,
             choose: self.choose_view(),
+            assist: self.assist_view(),
             looked: self.looked(),
             fits: self.fits_view(),
             ask: self.ask_view(),

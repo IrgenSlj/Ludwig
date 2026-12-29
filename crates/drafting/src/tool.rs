@@ -23,14 +23,13 @@ use ludwig_book::paint;
 use ludwig_book::pen::Pen;
 use ludwig_ops::table::{ludwig, shared};
 use ludwig_plane::curve::Curve;
-use ludwig_plane::guide::Guide;
 use ludwig_plane::path::{Path, Span};
 use ludwig_plane::smooth::smooth;
-use ludwig_plane::snap::{self, Ask, Kind, Kinds, Snap};
+use ludwig_plane::snap::{self, Ask, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, POLAR_DEG, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Assist, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, Status, Tool};
 
 pub(crate) const LINE_COMMAND: Command = Command::new(
     "One straight line between two points.",
@@ -101,35 +100,43 @@ struct Live {
     tangent_ends: Vec<u32>,
 }
 
-/// Snap against the current sheet, the optional construction origin, the building's grid and a tool's temporary curves. A typed place is
-/// where it was typed.
-pub(crate) fn target(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve]) -> (Curves, Option<Snap<usize>>) {
+/// The place that a tool takes.
+pub(crate) struct Placed {
+    pub at: Point2,
+    /// That place by what it was drawn to, or itself where it was held somewhere else.
+    pub of: Ref,
+    pub hit: Option<Snap<usize>>,
+    /// The sheet's curves, on which it was found.
+    pub curves: Curves,
+}
+
+/// The place for `at`: drawn to the sheet's curves, the optional construction origin, the building's grid and a tool's `own`
+/// temporary curves, then held to a line through `last` by the lock or by ortho. `start` is taken as it is, for a chain closes
+/// there; so is a typed place.
+pub(crate) fn place(at: Point2, cx: &Cx, last: Option<Point2>, own: &[Curve], start: Option<Point2>) -> Placed {
     let curves = crate::refs::curves(cx);
     let lines = cx.active().map_or_else(Vec::new, |s| shown::near(cx.book, s, None, at, cx.aperture()));
     let own = [own, &lines].concat();
-    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, &own) };
-    cx.aim.saw(last, cx.hold(last, picked(at, &curves, hit.as_ref()).0));
-    (curves, hit)
+    let snaps = cx.assist.snaps();
+    let hit = if cx.aim.exact { None } else { snapped(&curves, at, cx.aperture(), last, &own, (&cx.assist, snaps)) };
+    let (near, of) = picked(at, &curves, hit.as_ref());
+    let held = if start == Some(near) { near } else { cx.hold(last, at, near) };
+    cx.aim.saw(last, held);
+    Placed { at: held, of: if held == near { of } else { Ref::At(held) }, hit, curves }
 }
 
-/// Snap a point against `curves` and `own`, no farther from it than `aperture`.
+/// Snap a point to what is of these kinds on `curves` and `own`, no farther from it than `aperture`, or to an angle step from
+/// the last.
 pub(crate) fn snapped(
     curves: &Curves,
     at: Point2,
     aperture: f64,
     last: Option<Point2>,
     own: &[Curve],
+    (assist, kinds): (&Assist, Kinds),
 ) -> Option<Snap<usize>> {
-    let guides = last.map(|p| Guide::polar(p, POLAR_DEG)).unwrap_or_default();
-    let ask = Ask {
-        cursor: at,
-        aperture,
-        kinds: Kinds::ALL.without(Kind::Grid),
-        last,
-        grid: None,
-        guides: &guides,
-        tol: TOL,
-    };
+    let guides = last.map(|p| assist.guides(p)).unwrap_or_default();
+    let ask = Ask { cursor: at, aperture, kinds, last, grid: None, guides: &guides, tol: TOL };
     let n = curves.len();
     let all = curves.iter().chain(own.iter().enumerate().map(|(i, c)| (n + i, c)));
     snap::snap(&ask, all)
@@ -172,20 +179,15 @@ impl Drafter {
         self.live.as_ref().filter(|l| self.shape == Shape::Polyline && !l.curves.is_empty())
     }
 
-    /// The target under the cursor, if any, with the sheet's curves it was found on.
-    fn target(&self, at: Point2, cx: &Cx) -> (Curves, Option<Snap<usize>>) {
-        let last = self.live.as_ref().map(|l| l.last);
-        target(at, cx, last, self.own())
-    }
-
     /// The pick at the cursor: the target's construction when it names only the sheet's curves, else its point.
-    fn pick(&self, at: Point2, cx: &Cx) -> (Point2, Ref) {
-        let (curves, hit) = self.target(at, cx);
-        picked(at, &curves, hit.as_ref())
+    fn pick(&self, at: Point2, cx: &Cx) -> Placed {
+        let live = self.live.as_ref();
+        let start = live.filter(|l| l.points.len() >= 3).map(|l| l.start);
+        place(at, cx, live.map(|l| l.last), self.own(), start)
     }
 
     fn place(&mut self, at: Point2, cx: &mut Cx) -> Outcome {
-        let (p, r) = self.pick(at, cx);
+        let Placed { at: p, of: r, .. } = self.pick(at, cx);
         let Some(live) = &mut self.live else {
             self.live = Some(Live {
                 pen: cx.style.pen,
@@ -293,8 +295,7 @@ impl Drafter {
 
     /// The draft: the chain so far, the rubber band to the target and the target's mark.
     fn hover(&self, at: Point2, cx: &Cx) -> Outcome {
-        let (_, hit) = self.target(at, cx);
-        let to = hit.as_ref().map_or(at, |s| s.at);
+        let Placed { at: to, hit, .. } = self.pick(at, cx);
         let mut parts = Vec::new();
         if let Some(l) = &self.live {
             let path = if self.shape == Shape::Smooth {

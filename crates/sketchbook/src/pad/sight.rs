@@ -3,6 +3,7 @@
 //! how high over the figure it is. So a tool has one way to take a place, wherever it is pointed at.
 
 use super::Pad;
+use super::lock::Axis;
 use crate::taps::Pointer;
 use crate::tool::{Aim, Event, InSpace};
 use crate::{Point2, Vec3};
@@ -20,6 +21,12 @@ const NO_FIGURE: &str = "Open a figure of the building first: what is picked in 
 
 /// Below this the figure is seen too much from its edge for a place on it to be meant: the sine of three degrees.
 const FLAT: f64 = 0.05;
+
+/// Ortho holds nothing to a way nearer the eye than this: the sine of ten degrees.
+const END_ON: f64 = 0.17;
+
+/// Two ways nearer each other than this as they are seen show as one: the sine of three degrees.
+const ONE: f64 = 0.05;
 
 /// What lies under the pointer in a 3D view, as `solid_sight` of the 3D module writes it.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,6 +101,8 @@ pub(super) struct Deep {
     pub(super) high: f64,
     /// Sheet units to a px there.
     pub(super) scale: f64,
+    /// The way ortho held it to.
+    pub(super) square: Option<Axis>,
 }
 
 /// What a place is asked for with.
@@ -103,8 +112,8 @@ struct Asked<'a> {
     high: f64,
     /// The place before it, in the figure.
     before: Option<Point2>,
-    /// The line it is held to ([`Pad::held_line`]).
-    held: Option<(Point2, [f64; 3])>,
+    /// The line it is held to: the place before it, and its way.
+    held: Option<(Point2, Axis)>,
     /// Whether the tool takes places that are not in the figure.
     rises: bool,
 }
@@ -126,13 +135,36 @@ impl Sighted {
         (square >= FLAT * FLAT).then(|| from + way * ((slant * off.dot(self.eye) - off.dot(way)) / square))
     }
 
+    /// The way under ortho from the place `before`, so `high` over the figure: of its x and y, and up where the tool rises, the one
+    /// whose line shows nearest to the place. Of two that show as one it is the way to the corner it is near, or the longer one.
+    fn square(&self, frame: &Frame, before: Point2, high: f64, rises: bool) -> Option<Axis> {
+        let Frame::Plane { origin, u, v } = *frame else { return None };
+        let up = u.cross(v);
+        let from = origin + u * before.x + v * before.y + up * high;
+        let off = self.through - from;
+        let seen = (off - self.eye * off.dot(self.eye)).length();
+        let up = rises.then_some((Axis::Up, up));
+        // How far its line shows from the place, how much of it shows, and how far the corner is from it.
+        let ways = [Some((Axis::X, u)), Some((Axis::Y, v)), up].into_iter().flatten().filter_map(|(axis, way)| {
+            let aside = way.cross(self.eye);
+            let shows = aside.length();
+            let past = self.at.map_or(0.0, |at| (at - from).cross(way).length());
+            (shows >= END_ON).then(|| (axis, off.dot(aside).abs() / shows, shows, past))
+        });
+        let ways: Vec<_> = ways.collect();
+        let nearest = ways.iter().map(|w| w.1).min_by(f64::total_cmp)?;
+        let one = ways.into_iter().filter(|w| w.1 <= nearest + seen * ONE);
+        one.min_by(|a, b| a.3.total_cmp(&b.3).then(b.2.total_cmp(&a.2))).map(|w| w.0)
+    }
+
     /// Where it is on the figure in this plane: the corner it is near, or where the line of sight comes through the plane `high`
     /// over the figure's own. From the front or the side, where that plane is a line, it is as deep as the place before.
     fn on(&self, &Asked { frame, high, before, held, rises }: &Asked) -> Option<Deep> {
         let Frame::Plane { origin, u, v } = *frame else { return None };
         let up = u.cross(v);
         let level = rises && self.away.is_none() && self.eye.dot(up).abs() < FLAT;
-        let place = if let Some((base, way)) = held {
+        let place = if let Some((base, axis)) = held {
+            let way = axis.line();
             self.along(origin + u * base.x + v * base.y + up * high, u * way[0] + v * way[1] + up * way[2])
         } else if level && (before.is_some() || self.at.is_none()) {
             let from = before.map_or(origin, |b| origin + u * b.x + v * b.y);
@@ -152,22 +184,28 @@ impl Sighted {
         })?;
         let (at, over) = (place - origin, (place - self.through).dot(self.eye));
         let nearer = self.away.map_or(1.0, |away| (away - over) / away);
-        let deep = Deep { at: Point2::new(at.dot(u), at.dot(v)), high: at.dot(up), scale: self.mm_per_px * nearer };
+        let deep = Deep {
+            at: Point2::new(at.dot(u), at.dot(v)),
+            high: at.dot(up),
+            scale: self.mm_per_px * nearer,
+            square: None,
+        };
         // The sum of three ways may miss the place before by a rounding.
-        let deep = held.filter(|(_, way)| way[2] == 1.0).map_or(deep, |(base, _)| Deep { at: base, ..deep });
+        let deep = held.filter(|(_, axis)| *axis == Axis::Up).map_or(deep, |(base, _)| Deep { at: base, ..deep });
         (in_plane(deep.at) && deep.high.is_finite() && deep.scale.is_finite() && deep.scale > 0.0).then_some(deep)
     }
 }
 
 /// What the place is held to, as the page names it: the line through it.
-fn rail(frame: &Frame, deep: &Deep, [x, y, z]: [f64; 3]) -> Option<(&'static str, Point3, Vec3)> {
+fn rail(frame: &Frame, deep: &Deep, axis: Axis) -> Option<(&'static str, Point3, Vec3)> {
     let Frame::Plane { origin, u, v } = *frame else { return None };
     let up = u.cross(v);
-    let name = match (x == 1.0, y == 1.0) {
-        (true, _) => "X",
-        (_, true) => "Y",
-        _ if frame.is_plan() => "Vertical",
-        _ => "Out",
+    let [x, y, z] = axis.line();
+    let name = match axis {
+        Axis::X => "X",
+        Axis::Y => "Y",
+        Axis::Up if frame.is_plan() => "Vertical",
+        Axis::Up => "Out",
     };
     Some((name, origin + u * deep.at.x + v * deep.at.y + up * deep.high, u * x + v * y + up * z))
 }
@@ -197,14 +235,18 @@ impl Pad {
         // What is dragged or drawn on goes on at the height of the place before.
         let high = if self.tool.busy() { self.places.level() } else { 0.0 };
         let before = self.base().filter(|_| self.tool.busy());
-        let held = self.held_line();
-        let Some(deep) = by.on(&Asked { frame: &frame, high, before, held, rises: self.tool.locks() }) else {
+        let rises = self.tool.locks();
+        let lock = self.places.axis.filter(|_| rises);
+        let square = before.filter(|_| lock.is_none() && self.assist.now.ortho);
+        let square = square.and_then(|before| by.square(&frame, before, high, rises));
+        let held = self.base().zip(lock.or(square));
+        let Some(deep) = by.on(&Asked { frame: &frame, high, before, held, rises }) else {
             if by.take {
                 self.refuse(if held.is_some() { AT_YOU } else { EDGE_ON }.into());
             }
             return;
         };
-        self.points(by, deep);
+        self.points(by, Deep { square, ..deep });
         // The figure's own lines draw a place aside only where it lies among them.
         let near = by.at.is_none() && held.is_none() && deep.high == 0.0;
         let aim = || if near { Aim::default() } else { Aim::exact() };
@@ -213,7 +255,7 @@ impl Pad {
             let out = self.run(Some(&Event::Hover { p }), aim());
             self.apply(out);
             if let Some(space) = &mut self.space {
-                space.held = held.and_then(|(_, way)| rail(&frame, &deep, way));
+                space.held = held.and_then(|(_, axis)| rail(&frame, &deep, axis));
             }
             return;
         }
@@ -266,7 +308,7 @@ impl Pad {
         // To choose a line its name is enough.
         let named = matches!(press, Press::Tap | Press::More).then(|| {
             let at = Point2::default();
-            (Deep { at, high: 0.0, scale: by.mm_per_px }, at)
+            (Deep { at, high: 0.0, scale: by.mm_per_px, square: None }, at)
         });
         let Some((deep, at)) = self.ground(by).or(named) else {
             // Beyond the horizon a drag waits where it was.

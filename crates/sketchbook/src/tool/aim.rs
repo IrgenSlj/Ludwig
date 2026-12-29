@@ -6,13 +6,10 @@ use ludwig_math::angle;
 use ludwig_math::tol::Tol;
 use std::cell::Cell;
 
-/// The directions a tool draws a place to from its last one are this many degrees apart.
-pub const POLAR_DEG: u16 = 15;
-
-/// Which of those directions `by` goes in. A place drawn to one can still be a rounding unit off it.
+/// Which of the directions that a place can be drawn to `by` goes in: every angle step is so many times 5 degrees. A place drawn
+/// to one can still be a rounding unit off it.
 pub fn polar(by: Vec2) -> Option<i32> {
-    let step = i32::from(POLAR_DEG);
-    let deg = (angle::degrees(by) / f64::from(step)).round() as i32 * step;
+    let deg = (angle::degrees(by) / 5.0).round() as i32 * 5;
     (angle::degree(deg).vec().cross(by).abs() <= Tol::RESOLUTION.mm()).then_some(deg)
 }
 

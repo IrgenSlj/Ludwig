@@ -4,6 +4,7 @@
 //! drive the pad the same way. Its wire form is read by [`super::envelope`].
 
 use super::agent::{Ask, Tab};
+use super::assist::Reassist;
 use super::gather::{By, Solid};
 use super::mode::{ModeState, OwnMode};
 use super::sight::Sighted;
@@ -158,6 +159,8 @@ pub enum Command {
     InstrumentEdge {
         alignment: ludwig_book::model::EdgeAlignment,
     },
+    /// What helps the hand to be exact.
+    Assist(Reassist),
     Stabilization {
         percent: Option<u32>,
     },
@@ -515,13 +518,11 @@ impl Pad {
             Command::Typing { text } => self.typing(&text),
             Command::Line { open, lent } => self.set_line(open, lent),
             Command::Cancel => self.esc(),
-            Command::Shift { on } => {
-                self.shift = on;
-                self.changed.chrome = true;
-            }
             view @ (Command::Resize { .. } | Command::Zoom { .. } | Command::PanView { .. }) => self.exec_view(view)?,
             Command::Home => self.go_home(),
-            setting @ (Command::Lift { .. }
+            setting @ (Command::Shift { .. }
+            | Command::Assist(_)
+            | Command::Lift { .. }
             | Command::TapGap { .. }
             | Command::InstrumentEdge { .. }
             | Command::Stabilization { .. }
@@ -679,6 +680,8 @@ impl Pad {
     /// How the program answers the hand, and what is shown.
     fn exec_setting(&mut self, cmd: Command) -> Result<(), PadError> {
         match cmd {
+            Command::Shift { on } => self.shift = on,
+            Command::Assist(by) => self.set_assist(by)?,
             Command::Lift { on } => {
                 self.lift = on;
                 self.recognizer.set_lift(on);

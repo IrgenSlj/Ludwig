@@ -7,7 +7,7 @@ use crate::tool::{picked, snapped};
 use ludwig_book::grid::shown;
 use ludwig_book::model::{Body, Dimension, ItemId, Number, Sheet, SheetId};
 use ludwig_book::placed::{self, Onto};
-use ludwig_plane::snap::{Kind, Snap};
+use ludwig_plane::snap::{Kind, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::Cx;
 
@@ -123,12 +123,12 @@ impl Look {
 
     /// The target by the pointer, `last` a point of the page picked before. A typed place has none.
     pub fn target(&self, at: Point2, cx: &Cx, last: Option<Point2>) -> Option<Snap<usize>> {
-        let hit = self.near(at, cx, last);
+        let hit = self.near(at, cx, last, cx.assist.snaps());
         self.saw(at, hit.as_ref(), cx, last);
         hit
     }
 
-    fn near(&self, at: Point2, cx: &Cx, last: Option<Point2>) -> Option<Snap<usize>> {
+    fn near(&self, at: Point2, cx: &Cx, last: Option<Point2>, kinds: Kinds) -> Option<Snap<usize>> {
         if cx.aim.exact {
             return None;
         }
@@ -137,7 +137,7 @@ impl Look {
         let view = self.seen.as_ref().and_then(|s| cx.active()?.item(&s.id));
         let view = view.and_then(|i| if let Body::View(view) = &i.body { Some(view) } else { None });
         let lines = self.sheet(cx).map_or_else(Vec::new, |s| shown::near(cx.book, s, view, at, reach));
-        snapped(&self.curves, at, reach, last, &lines)
+        snapped(&self.curves, at, reach, last, &lines, (&cx.assist, kinds))
     }
 
     fn saw(&self, at: Point2, hit: Option<&Snap<usize>>, cx: &Cx, last: Option<Point2>) {
@@ -164,13 +164,18 @@ impl Look {
     }
 }
 
+/// The kinds by which a click says which curve it means.
+fn chosen(cx: &Cx) -> Kinds {
+    cx.assist.snaps().with(Kind::Nearest)
+}
+
 /// The curves the pointer is on and their target there: the kind that comes first wins, then the nearest on screen.
-/// Without any target they are the sheet's own.
+/// Without any target they are the sheet's own. Here a target says which curve is meant, so there is one with snap off too.
 pub(crate) fn find(at: Point2, cx: &mut Cx, last: Option<Point2>) -> (Look, Option<Snap<usize>>) {
     let rank = |s: &Snap<usize>| Kind::ALL.iter().position(|k| *k == s.kind());
     let (mut best, mut own): (Option<(Look, Snap<usize>)>, _) = (None, None);
     for look in Look::all(at, cx) {
-        let Some(s) = look.near(at, cx, last) else {
+        let Some(s) = look.near(at, cx, last, chosen(cx)) else {
             own = own.or(Some(look).filter(|l| l.seen.is_none()));
             continue;
         };
@@ -198,7 +203,8 @@ pub(crate) fn again(
     last: Option<Point2>,
 ) -> Result<(Look, Option<Snap<usize>>), &'static str> {
     let look = Look::at(cx, view)?;
-    let hit = look.target(at, cx, last);
+    let hit = look.near(at, cx, last, chosen(cx));
+    look.saw(at, hit.as_ref(), cx, last);
     // A guide or a free point gives way to a curve that is somewhere else; a typed place finds none.
     let loose = hit.as_ref().is_none_or(|s| s.on.curves().is_empty());
     if loose

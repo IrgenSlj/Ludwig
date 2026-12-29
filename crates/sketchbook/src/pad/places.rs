@@ -125,6 +125,11 @@ impl Places {
         self.axis.map(|axis| axis.way(self.deep.is_some()))
     }
 
+    /// What a number goes along: the lock, or the way ortho holds the pointer to in 3D.
+    pub(super) fn along(&self) -> Option<Axis> {
+        self.axis.or_else(|| self.deep.and_then(|d| d.square))
+    }
+
     pub(super) fn sight(&self) -> Option<Sight> {
         self.sight
     }
@@ -379,7 +384,8 @@ impl Pad {
             return TOO_FAR.into();
         }
         let scale = self.places.scale().unwrap_or(1.0 / self.view.px_per_unit);
-        self.places.deep = high.map(|high| Deep { at, high, scale });
+        let square = self.places.deep.and_then(|d| d.square);
+        self.places.deep = high.map(|high| Deep { at, high, scale, square });
         // What is typed is exact: no lock draws it aside.
         let axis = self.places.axis.take();
         let said = self.heard(|pad| {
@@ -404,10 +410,15 @@ impl Pad {
         let (name, before) = (self.current().name, self.last_notice());
         run(self);
         let said = if self.last_notice() == before { String::new() } else { self.done(name, before) };
+        self.see_again();
+        said
+    }
+
+    /// The tool in hand looks again at where the pointer is.
+    pub(super) fn see_again(&mut self) {
         if let Some(p) = self.places.pointer {
             self.dispatch(&mut vec![Gesture::Hover { p }]);
         }
-        said
     }
 
     pub(super) fn typed_point(&self, at: Point2) -> Point {

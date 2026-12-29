@@ -38,6 +38,15 @@ impl Axis {
         }
     }
 
+    /// The way as the figure's x, y and up in 3D.
+    pub(super) fn line(self) -> [f64; 3] {
+        match self {
+            Axis::Up => [0.0, 0.0, 1.0],
+            Axis::X => [1.0, 0.0, 0.0],
+            Axis::Y => [0.0, 1.0, 0.0],
+        }
+    }
+
     /// What L holds it to after `now`. On a drawing upright is its y.
     fn after(now: Option<Self>, in_3d: bool) -> Option<Self> {
         match now {
@@ -131,7 +140,7 @@ impl Pad {
 
     /// The place `n` along the lock from `base`, to the side where the pointer is.
     pub(super) fn along_lock(&self, base: Point2, n: f64) -> Option<Point2> {
-        let way = self.places.axis?.way(false);
+        let way = self.places.along()?.way(false);
         let back = self.places.sight().is_some_and(|s| (s.at - base).dot(way) < 0.0);
         Some(base + way * if back { -n } else { n })
     }
@@ -139,7 +148,7 @@ impl Pad {
     /// Whether a number typed now goes along the lock in a way that is no length on the sheet: up in 3D, or from no place.
     pub(super) fn lifts(&self) -> bool {
         self.locks()
-            && self.places.axis.is_some_and(|axis| {
+            && self.places.along().is_some_and(|axis| {
                 let from_none = self.base().is_none() && !self.tool.selection().is_empty();
                 from_none || axis == Axis::Up && !self.profile().on_drawing() && self.base().is_some()
             })
@@ -147,7 +156,7 @@ impl Pad {
 
     /// What is in hand goes `n` along the lock.
     pub(super) fn lift(&mut self, n: f64) -> String {
-        let Some(axis) = self.places.axis else { return String::new() };
+        let Some(axis) = self.places.along() else { return String::new() };
         let up = axis == Axis::Up && !self.profile().on_drawing();
         let (base, level, down) = match self.base() {
             Some(base) => {
@@ -164,17 +173,5 @@ impl Pad {
             return self.tap_at(base, Some(if down { level - n } else { level + n }));
         }
         self.tap_at(base + axis.way(false) * n, None)
-    }
-
-    /// The line that the next place is held to in 3D, through the one before: a point of it so high over the figure, and its way as
-    /// the figure's x, y and up.
-    pub(super) fn held_line(&self) -> Option<(Point2, [f64; 3])> {
-        let axis = self.places.axis.filter(|_| self.locks())?;
-        let way = match axis {
-            Axis::Up => [0.0, 0.0, 1.0],
-            Axis::X => [1.0, 0.0, 0.0],
-            Axis::Y => [0.0, 1.0, 0.0],
-        };
-        Some((self.base()?, way))
     }
 }

@@ -292,6 +292,7 @@ mod tests {
             stabilization: None,
             high: None,
             lock: None,
+            assist: Default::default(),
             notes: Vec::new(),
             layered: false,
             layer: None,

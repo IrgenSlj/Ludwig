@@ -7,6 +7,7 @@
 //! file here, one entry in [`catalogue`] and its tests.
 
 mod aim;
+mod assist;
 pub mod catalogue;
 mod compass;
 mod dimensioner;
@@ -25,7 +26,8 @@ mod sweeper;
 pub mod talk;
 pub(crate) mod writer;
 
-pub use aim::{Aim, POLAR_DEG, Sight, polar};
+pub use aim::{Aim, Sight, polar};
+pub use assist::{Assist, SIGNS, STEPS, Sign, strokes};
 pub use compass::Compass;
 pub use dimensioner::Dimensioner;
 pub use eraser::GUIDE;
@@ -336,6 +338,8 @@ pub struct Cx<'a> {
     pub high: Option<f64>,
     /// The one way the next place may lie from the one before, along the sheet; none at all while it is held upright in 3D.
     pub lock: Option<Vec2>,
+    /// What helps the hand to be exact, Shift reckoned with.
+    pub assist: Assist,
     /// What a call has to say beside its edits, for whoever approves them.
     pub notes: Vec<String>,
     pub aim: Aim,
@@ -358,9 +362,16 @@ impl Cx<'_> {
         said
     }
 
-    /// The place taken for `at`, from the one before it: on the line that the lock holds it to.
-    pub fn hold(&self, from: Option<Point2>, at: Point2) -> Point2 {
-        self.lock.zip(from).map_or(at, |(way, from)| from + way * (at - from).dot(way))
+    /// The place taken for `at`, which is what is near the pointer at `hand`, from the one before it: on the line that the lock
+    /// holds it to, else under ortho level or upright. A 3D view has held it already.
+    pub fn hold(&self, from: Option<Point2>, hand: Point2, at: Point2) -> Point2 {
+        match (from, self.lock) {
+            (Some(from), Some(way)) => from + way * (at - from).dot(way),
+            (Some(from), None) if self.assist.ortho && !self.aim.exact && self.high.is_none() => {
+                Assist::square(from, hand, at)
+            }
+            _ => at,
+        }
     }
 
     /// How far past its ink a whole thing is still picked, sheet units.

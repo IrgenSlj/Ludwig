@@ -96,6 +96,11 @@ impl Key {
         Key { shift: true, ..Key::canvas(key) }
     }
 
+    /// A key that is no letter, such as `F8`, anywhere.
+    pub const fn anywhere(key: &'static str) -> Key {
+        Key { canvas: false, ..Key::canvas(key) }
+    }
+
     /// Ctrl (Cmd) and the key, anywhere.
     pub const fn primary(key: &'static str) -> Key {
         Key { primary: true, canvas: false, ..Key::canvas(key) }

@@ -25,6 +25,7 @@ macro_rules! cx {
             pointer: $pad.places.hand(),
             high: $pad.places.high(),
             lock: $pad.places.lock(),
+            assist: $pad.assist.now.shifted($pad.mods.shift),
             ids: &mut $pad.ids,
             guide: ludwig_book::model::Guide::Hand,
             edge_ink: None,
@@ -38,6 +39,7 @@ macro_rules! cx {
 mod agent;
 mod answer;
 mod ask;
+mod assist;
 mod back;
 mod been;
 mod by_layer;
@@ -79,6 +81,7 @@ mod zooming;
 
 pub use agent::{AiKept, AiView, Ask, Said, Stand, Tab};
 pub use ask::AskView;
+pub use assist::{AssistView, Reassist, SignView};
 pub use call::{Proposal, ProposalRefusal, ProposedChange, ProposedPaper, Request};
 use checks::Tried;
 pub use checks::{Check, Verdict};
@@ -246,6 +249,8 @@ pub struct Pad {
     properties: bool,
     /// The window that chooses by what things are.
     choosing: choose::Choosing,
+    /// What helps the hand to be exact, and its window.
+    assist: assist::Assisting,
     /// The keys that fit what is chosen, while they are out.
     fitting: Option<fitting::Fitting>,
     /// What Layer alone did, for the same key to bring it back.
@@ -346,6 +351,7 @@ impl Pad {
             asking: None,
             properties: false,
             choosing: Default::default(),
+            assist: Default::default(),
             fitting: None,
             alone: None,
             lift: LiftOn::default(),
