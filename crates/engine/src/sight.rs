@@ -19,6 +19,13 @@ pub enum Catch {
     Edge,
 }
 
+impl Catch {
+    /// Its bit among the kinds that are left out.
+    pub const fn bit(self) -> u32 {
+        1 << self as u32
+    }
+}
+
 /// A place on a solid near a point of the screen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Caught {
@@ -47,6 +54,12 @@ impl View {
     /// The same, with the edge that it is on, or in the middle of, from end to end, a round one in short pieces; none for a corner
     /// or a centre.
     pub fn caught_along(&self, parts: &Parts, at: [f64; 2], px: f64) -> Option<(Caught, Vec<[f64; 3]>)> {
+        self.caught_but(parts, at, px, 0)
+    }
+
+    /// The same without the kinds of places left `out`, a [`Catch::bit`] each.
+    pub fn caught_but(&self, parts: &Parts, at: [f64; 2], px: f64, out: u32) -> Option<(Caught, Vec<[f64; 3]>)> {
+        let takes = |what: Catch| out & what.bit() == 0;
         let far = |p: DVec3| {
             let [x, y] = self.screen(p);
             (self.in_front(p)).then_some((x - at[0]).hypot(y - at[1])).filter(|d| *d <= px)
@@ -58,6 +71,9 @@ impl View {
                 for edge in &shape.edges {
                     let place = |p: [f64; 3]| stands.transform_point(DVec3::from_array(p));
                     let mut put = |what, p: [f64; 3]| {
+                        if !takes(what) {
+                            return;
+                        }
                         let at = place(p);
                         points.extend(far(at).map(|d| (d, Caught { what, at }, (edge, stands))));
                     };
@@ -70,6 +86,9 @@ impl View {
                         CurveKind::Line => put(Catch::Middle, edge.mid),
                         CurveKind::Circle { center, .. } => put(Catch::Centre, *center),
                         _ => {}
+                    }
+                    if !takes(Catch::Edge) {
+                        continue;
                     }
                     let on = self.nearest_on(edge, place, at).map(|at| Caught { what: Catch::Edge, at });
                     along.extend(on.and_then(|c| Some((far(c.at)?, c, (edge, stands)))));

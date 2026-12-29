@@ -187,11 +187,12 @@ pub extern "C" fn solid_within(x0: f64, y0: f64, x1: f64, y1: f64) -> u32 {
     put(HOST.with(|h| h.borrow().within([x0, y0], [x1, y1])))
 }
 
-/// The line of sight under a point of the screen, and the place on a solid within `px` of it ([`Host::sight`]); its length.
+/// The line of sight under a point of the screen, and the place on a solid within `px` of it, but none of the kinds left `out`
+/// ([`Host::sight_but`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]
-pub extern "C" fn solid_sight(x: f64, y: f64, px: f64) -> u32 {
-    put(HOST.with(|h| h.borrow().sight(x, y, px)))
+pub extern "C" fn solid_sight(x: f64, y: f64, px: f64, out: u32) -> u32 {
+    put(HOST.with(|h| h.borrow().sight_but(x, y, px, out)))
 }
 
 /// What the part at `i` of the report clashes with at one of its places, and the nearest of the others ([`Host::beside`]);

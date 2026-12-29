@@ -473,7 +473,12 @@ impl Host {
     /// What a command in hand is told of a point of the screen, as JSON: the line of sight there, and the place on a solid no more
     /// than `px` from it.
     pub fn sight(&self, x: f64, y: f64, px: f64) -> String {
-        let caught = self.view().caught_along(self.solids.parts(), [x, y], px);
+        self.sight_but(x, y, px, 0)
+    }
+
+    /// The same without the kinds of places left `out` ([`View::caught_but`]).
+    pub fn sight_but(&self, x: f64, y: f64, px: f64, out: u32) -> String {
+        let caught = self.view().caught_but(self.solids.parts(), [x, y], px, out);
         json::to_string(&Aimed { sight: self.view().sight([x, y]), caught })
     }
 

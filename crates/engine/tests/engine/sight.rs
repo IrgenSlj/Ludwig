@@ -145,6 +145,25 @@ fn a_place_on_an_edge_tells_how_the_edge_runs() {
 }
 
 #[test]
+fn a_kind_that_is_left_out_is_not_caught_and_hides_no_other() {
+    let r = posts();
+    let view = from(&r, From::Axonometric);
+    let caught = |place: DVec3, out: &[Catch]| {
+        let out = out.iter().fold(0, |all, what| all | what.bit());
+        view.caught_but(r.solids.parts(), view.screen(place), 6.0, out).map(|(c, _)| c.what)
+    };
+    let (corner, middle, head) =
+        (DVec3::new(0.0, 0.0, 3000.0), DVec3::new(0.0, 0.0, 1500.0), DVec3::new(1000.0, 100.0, 3000.0));
+    for (place, what) in [(corner, Catch::Corner), (middle, Catch::Middle)] {
+        assert_eq!(caught(place, &[]), Some(what));
+        assert_eq!(caught(place, &[what]), Some(Catch::Edge), "the edge that it is on is still there");
+        assert_eq!(caught(place, &[what, Catch::Edge]), None);
+    }
+    assert_eq!(caught(head, &[]), Some(Catch::Centre));
+    assert_eq!(caught(head, &[Catch::Centre]), None);
+}
+
+#[test]
 fn every_point_of_a_line_of_sight_shows_where_it_was_asked() {
     let r = posts();
     for at in From::ALL {
