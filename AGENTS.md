@@ -71,24 +71,22 @@ leads; their word beats these rules and any tool default.
 - `PLAN.md` is the one order of work. Its steps come in groups that share code and checks; build in rounds of 4 to 8 steps of a group.
 - A commit changes up to about 400 lines, tests and goldens aside; split a bigger step.
 - For Ludwig the green step in the shared rules is a coherent round (V338). Commit each small change after its focused tests.
-  Run all relevant gates once and push the round together. A blocker fix, a change to the saved format or a geometry
-  invariant gets its own round. Take no new feature requests into the build during the freeze in PLAN.
-- A round is green when the five gates pass here, before the push (the first five commands below), and with them the
-  pad check after a pad or 3D change, the page check after a page change and the OCCT tests after an engine or kernel change. On CI the Rust run must be green; what the advice run finds is fixed when
-  that code is next touched.
+  Run the full check once and push the round together. A blocker fix, a change to the saved format or a geometry
+  invariant gets its own round. Build only what PLAN.md has decided.
+- A round is green when `tools/check.sh` ends with `check: green`, before the push. On CI the Rust run must be green; what
+  the advice run finds is fixed when that code is next touched.
 
 ```bash
-cargo fmt --all --check                                  # these five use default features (no OCCT)
-cargo clippy --workspace --all-targets --locked -- -D warnings
-RUSTFLAGS="-D warnings" cargo test --workspace --locked -q --no-fail-fast
-cargo deny check                                         # licences, advisories, sources
-cargo test --target wasm32-wasip1 --no-fail-fast -p ludwig-math -p ludwig-plane -p ludwig-kernel -p ludwig-book -p ludwig-sketchbook -p ludwig-drafting -p ludwig-material -p ludwig-paint
-tools/pad.sh && node tools/pad-check.mjs                 # builds the pad's four modules, drives them
+cargo nextest run -p ludwig-engine NAME                  # while editing: one crate, or one test of it
+cargo nextest run --workspace                            # before a commit that other crates feel: about 20 s once built
+tools/pad.sh && node tools/pad-check/layers.mjs          # after a page change: that part alone
+tools/check.sh                                           # once a round, of a commit: all of it (OCCT=1 for the comparison kernel too)
 node tools/wasm-size.mjs drafting                        # where a module's bytes go (drafting, analysis, files, solid)
-node tools/page-check.mjs                                # the issued page's SVG and PDF read back by other readers
-cargo test -p ludwig-cli --features occt --no-fail-fast  # OCCT 7.9.3: brew install opencascade, or OCCT_PREFIX
-cargo test -p ludwig-engine <name>                       # one test; <file>:: for one test file
 ```
+
+`tools/check.sh` holds formatting, clippy, licences, the native and wasm tests, the pad's check and the page check. The comparison
+kernel's tests join by themselves when the solids' code changed (OCCT 7.9.3: `brew install opencascade`, or `OCCT_PREFIX`).
+It needs `cargo-nextest` and `cargo-deny`. Don't build beside it: the pad's check measures times.
 
 Rust 1.95.0, edition 2024, with the wasm32 targets (`rust-toolchain.toml`); the wasm tests run under Node.
 Every crate passes `RUSTFLAGS="-D warnings" cargo test -p <crate>` on its own. OCCT is off by default: the

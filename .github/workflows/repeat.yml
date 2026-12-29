@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: Repeats (unused for compare_kernel)
+        description: Repeats
         default: "20"
       focus:
         description: Test group
@@ -16,7 +16,6 @@ on:
           - workspace
           - slanting_bodies_add_up
           - turned_shapes_anywhere
-          - compare_kernel
 
 permissions:
   contents: read
@@ -28,13 +27,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: rustup toolchain install --profile minimal # reads rust-toolchain.toml
-      - name: Time cold and edited workspace builds and the kernel tests
-        if: inputs.focus == 'compare_kernel'
-        run: tools/kernel-time.sh
-      - if: inputs.focus != 'compare_kernel'
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Run the tests many times
-        if: inputs.focus != 'compare_kernel'
         env:
           RUNS: ${{ inputs.runs }}
           FOCUS: ${{ inputs.focus }}

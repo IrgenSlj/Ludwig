@@ -13,6 +13,9 @@ layer = 0
 [lints]
 workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 libm = "0.2"
 robust = "1"

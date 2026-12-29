@@ -15,6 +15,7 @@ workspace = true
 
 # Its tests are in tests/; layering.rs refuses one in src/.
 [lib]
+doctest = false
 test = false
 
 [dependencies]

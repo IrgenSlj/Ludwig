@@ -13,6 +13,9 @@ layer = 4
 [lints]
 workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 ludwig-book = { path = "../book" }
 ludwig-material = { path = "../material" }

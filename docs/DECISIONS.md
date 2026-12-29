@@ -174,6 +174,10 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - Pad layers are sheets of paper; the ground is derived (2026-12-12)
 - Scale is a page property; the screen is calibrated, not guessed (2026-12-12)
 
+## How the checks are built and run: [decisions/checks.md](decisions/checks.md)
+
+- Every check in every round, at level 1, by one command (V350, 2026-12-29)
+
 ## How big the pages' modules may grow: [decisions/size.md](decisions/size.md)
 
 - Ludwig Pad's module budget (V28, 2026-12-16)

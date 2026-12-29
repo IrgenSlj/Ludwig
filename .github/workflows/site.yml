@@ -11,6 +11,9 @@ concurrency:
   group: site
   cancel-in-progress: true
 
+env:
+  CARGO_PROFILE_DEV_OPT_LEVEL: "0" # the pad's check builds the program beside its first parts
+
 jobs:
   build:
     runs-on: ubuntu-latest
