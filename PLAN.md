@@ -37,16 +37,15 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Round | Steps | Why here |
 |---|---|---|
-| A | 1.2a alone | It changes the saved format. Its worked examples go to the owner before any record is chosen |
-| B | 1.2b, the naming test of 6.9, then 1.3 | An axis is picked as the work plane picks it, so picks are marked first. What turns and mirrors must keep its name |
-| C | 1.6, 1.7, 1.8 | Walls with a type, changed and measured: what the issue test needs |
-| D | The first part of 5.2 | The issue test below, from the model to the sheet |
-| | **The owner tries A to D** | What they find sets the rounds after |
-| E | 1.4, 6.3, 1.5, 1.3a | The rest of group 1; the helix and the climbing sweep share 6.3 |
-| F | 4.3, 4.4, 4.6 | Cameras, scenes and materials are what a client sees (V358) |
-| G on | 2, then the rest of 4, and 3, then the rest of 5 and 6 | |
+| A | 1.2a, 1.2b, the naming test of 6.9, then 1.3 | Mirror and pick first, as Align, Array, Rotate and Mirror use both. What turns and mirrors must keep its name |
+| B | 1.6, 1.7, 1.8 | Walls with a type, changed and measured: what the issue test needs |
+| C | The first part of 5.2 | The issue test below, from the model to the sheet |
+| | **The owner tries A to C** | What they find sets the rounds after |
+| D | 1.4, 6.3, 1.5, 1.3a | The rest of group 1; the helix and the climbing sweep share 6.3 |
+| E | 4.3, 4.4, 4.6 | Cameras, scenes and materials are what a client sees (V358) |
+| F on | 2, then the rest of 4, and 3, then the rest of 5 and 6 | |
 
-While A waits for an answer, C goes first: it needs nothing of A.
+The owner sees the first mirrored wall before it is pushed. While that waits, B goes on: it needs nothing of A.
 
 **First issue test (5.2).** Widen one door from 900 to 1,000 mm in a 4,000 × 200 × 2,700 mm wall. At
 2,100 mm opening height the net wall volume falls from 1.782 to 1.740 m³. By hand and by call the plan,
@@ -62,13 +61,13 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.2a | Keep a solid's handedness through save. A mirrored copy stays linked to its part: change the part and both change (V358). Work examples for reflection and size before deciding the record (V336) | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, issue, reopen and undo |
+| 1.2a | Keep a solid's handedness through save. A mirrored copy stays linked to its part: change the part and both change (V358). The record: one optional `mirrored` on the place, as a mirrored block has in 2D (tried 2026-12-29: plan, elevation, STEP and link are right). Every reader of a place gets it, found by the compiler. A size is no part of a place: 1.3a | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, picking, a dimension on the copy, issue, reopen and undo; a part with a cutter whose first place is mirrored; an older program refuses the file by name |
 | 1.2b | A new figure on a face shows the outline of that face, faint, as a guide. Work plane marks each edge and point already picked (V358) | One sees where on the wall one draws; the guide is not in the file or on a print; Escape takes the marks away |
 | 1.3 | Align, Array, Rotate about any axis and Mirror on solids (V320) | A motion and inverse agree within a stated bound. Undo restores exact inputs |
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
 | 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320). One shared piece of code makes them all, from an outline that is extruded or revolved (V336) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
 | 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
-| 1.6 | One key for types: wall, slab, beam, column, roof, finish, each made at once with its kept size, layer and material. No command ever asks for a type (V320). First sizes: wall 200 thick and 2,700 high, slab 200, beam 200 × 400, column 300 × 300; then the last size used (V358). The record leaves room for a type's layers; none are built | A wall by two points and nothing else typed; a list still counts what has no type |
+| 1.6 | One key for types: wall, slab, beam, column, roof, finish, each made at once with its kept size, layer and material. No command ever asks for a type (V320). First sizes: wall 200 thick and 2,700 high, slab 200, beam 200 × 400, column 300 × 300; then the last size used (V358). A type is a record of the project, and a part keeps the id of its type; what a type is built of can then follow later. A new last size changes no wall that stands | A wall by two points and nothing else typed; a list still counts what has no type |
 | 1.7 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright; an empty plan or section to draw on (OC10). When only a wall's outline moves, its window goes along (V339, V358) | By hand and by call |
 | 1.8 | Measure: a length, an angle, an area, a volume, in 2D and 3D, by hand and by call (V336) | The same number by hand, by call and from the formula |
 
@@ -86,7 +85,7 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 | 2.7 | A sketch holds what belongs to it: layers, files, pictures, links. Its background is renamed and deleted with it; its opacity and that of what is under it are linked or apart. A layer's eye for one drawing alone, or for 3D alone (V284, ON3, ON5, ON11) | A sketch is hidden, locked, copied and deleted with all that is in it |
 | 2.8 | One sees what the agent does: its proposal in 3D too; what it reads lights up; its last steps are a list; it points at things; after a step everyone hears the same short record. With it the command Ask (N3.7g, N3.7h, OC17) | A person asks, sees and answers in one place; no module keeps a list of changes of its own |
 | 2.9 | Settings: one table, read by one window, the search, the command line and agents (V259, DS12). When the owner says so | No kept value without a row; an agent never changes its own limits, keys or models |
-| 2.10 | Systems above the layers: structure, facade, services, one's own (V237, V250, G11, DS7). After a talk | Hiding the facade leaves the rest; an old file looks the same |
+| 2.10 | Groups above the layers: structure, facade, services, one's own (V237, V250, G11, DS7). After a talk | Hiding the facade leaves the rest; an old file looks the same |
 
 ## 3. Agents
 
