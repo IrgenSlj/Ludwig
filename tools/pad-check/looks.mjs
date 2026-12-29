@@ -42,6 +42,7 @@ const painted = () => {
 try {
   const tab = await browser.tab();
   await tab.size(1200, 800);
+  await tab.still(); // two pictures are compared, and a view on its way is another picture
   await tab.open(url());
   await ready(tab);
   await on(tab, send, { do: 'new_figure', name: 'Room' });
