@@ -248,6 +248,7 @@ static SOLIDS: &[&C] = &[
     &l::EXTRUDE,
     &l::REVOLVE,
     &l::BAR,
+    &l::TYPES,
     &l::STAIR,
     &l::LOFT,
     &l::SWEEP,
@@ -340,7 +341,11 @@ pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
         &PICK,
-        &Group { id: "make", name: "Draw", rows: &[&l::BAR, &l::EXTRUDE, &l::REVOLVE, &l::SWEEP, &l::STAIR] },
+        &Group {
+            id: "make",
+            name: "Draw",
+            rows: &[&l::BAR, &l::TYPES, &l::EXTRUDE, &l::REVOLVE, &l::SWEEP, &l::STAIR],
+        },
         // Their places are taken in the view itself.
         &Group {
             id: "stand",

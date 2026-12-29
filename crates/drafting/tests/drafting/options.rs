@@ -66,6 +66,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("elevation", &["from", "to"]),
     ("extrude", &["outline"]),
     ("revolve", &["outline", "axis"]),
+    ("types", &["base", "target", "level"]),
     ("bar", &["lines"]),
     ("work_plane", &["normal", "positions", "frame"]),
     ("sweep", &["outline", "item"]),
@@ -327,7 +328,7 @@ fn kept(talk: &Talk) -> Vec<(&'static str, String)> {
     let of = |s: &Setting| match &s.value {
         Val::Is(on) => Some(on.to_string()),
         Val::Way(on, ways) => Some(ways[*on].to_owned()),
-        Val::Number(n) if !n.pointer => Some(format!("{:?}", n.now)),
+        Val::Number(n) if !n.pointer && !n.in_book => Some(format!("{:?}", n.now)),
         _ => None,
     };
     talk.settings.iter().filter_map(|s| Some((s.name, of(s)?))).collect()

@@ -33,7 +33,7 @@ impl To {
         match value {
             Val::Is(on) => Some(Self::Is(*on)),
             Val::Way(on, ways) => Some(Self::Way((*ways.get(*on)?).to_owned())),
-            Val::Number(Number { now, pointer: false, .. }) => now.map(Self::Number),
+            Val::Number(Number { now, pointer: false, in_book: false, .. }) => now.map(Self::Number),
             Val::Number(_) | Val::Of(..) | Val::Now(_) | Val::Does => None,
         }
     }
@@ -131,6 +131,7 @@ impl Pad {
         let talk = self.talk();
         for (i, Setting { name, value, .. }) in talk.settings.iter().enumerate() {
             if let (Val::Number(now), Some(To::Number(n))) = (value, self.last_set(name))
+                && !now.in_book
                 && now.takes(n)
             {
                 self.type_number(i, n);

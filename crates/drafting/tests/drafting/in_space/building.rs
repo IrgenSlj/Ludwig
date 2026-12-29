@@ -1,0 +1,128 @@
+//! Building types in the model. The first size is ready, and a later one changes only the next part.
+use super::*;
+
+#[test]
+fn two_picks_make_a_wall_of_the_same_type_as_a_call() {
+    let mut r = posts();
+    run(&mut r, "types");
+    corner(&mut r, [0., 1000., 0.]);
+    sight(&mut r, [4000., 1000., 0.], true, false);
+    assert_eq!(r.pad.space().unwrap().edges.len(), 12);
+    corner(&mut r, [4000., 1000., 0.]);
+    let first = part(&r, "Wall").def.clone();
+    assert_eq!(first.how, How::Depth(2700.));
+    let id = first.about.part_type.clone().unwrap();
+    let bounds = |r: &Rig, index: usize| {
+        let p = &r.pad.book().parts[index];
+        let item = r.pad.book().sheet(&p.def.of).unwrap().item(&p.def.outline).unwrap();
+        let ludwig_book::model::Body::Path(p) = &item.body else { panic!("outline") };
+        ludwig_math::interval::Box2::around(p.path.spans().map(|s| s.to())).unwrap()
+    };
+    let rows = ludwig_book::list::rows(r.pad.book(), &None.into());
+    assert!(rows.iter().any(|row| row[0] == "Post" && row[1] == "4"), "{rows:?}");
+    assert!(rows.iter().any(|row| row[0] == "Wall" && row[1] == "1"), "{rows:?}");
+    let wall = bounds(&r, 1);
+    assert_eq!(wall.min, Point2::new(0., 900.));
+    assert_eq!(wall.max, Point2::new(4000., 1100.));
+    call(&mut r, "types", r#"{"base":[0,2000],"target":[4000,2000],"sizes_mm":[250,3000]}"#);
+    call(&mut r, "types", r#"{"base":[0,3000],"target":[4000,3000]}"#);
+    assert_eq!(r.pad.book().parts[1].def, first);
+    for i in [2, 3] {
+        assert_eq!(r.pad.book().parts[i].def.how, How::Depth(3000.));
+        assert_eq!(r.pad.book().parts[i].def.about.part_type.as_ref(), Some(&id));
+        assert_eq!(bounds(&r, i).max.y - bounds(&r, i).min.y, 250.);
+    }
+    assert_eq!(r.pad.book().part_types.len(), 1);
+    r.cmd(r#"{"do":"undo"}"#);
+    r.cmd(r#"{"do":"undo"}"#);
+    assert_eq!(
+        r.pad.book().part_type(&id).unwrap().def.size,
+        ludwig_book::types::Size::Wall { thickness: 200., height: 2700. }
+    );
+}
+
+#[test]
+fn the_next_wall_uses_the_project_size_even_after_a_call() {
+    let mut r = posts();
+    run(&mut r, "types");
+    r.cmd(r#"{"do":"typed","text":"thickness=330"}"#);
+    corner(&mut r, [0., 1000., 0.]);
+    corner(&mut r, [4000., 1000., 0.]);
+    let size = |r: &Rig| r.pad.book().part_types[0].def.size;
+    use ludwig_book::types::Size;
+    assert_eq!(size(&r), Size::Wall { thickness: 330., height: 2700. });
+    run(&mut r, "select");
+    call(&mut r, "types", r#"{"base":[0,2000],"target":[4000,2000],"sizes_mm":[250,3000]}"#);
+    run(&mut r, "types");
+    corner(&mut r, [0., 3000., 0.]);
+    corner(&mut r, [4000., 3000., 0.]);
+    assert_eq!(size(&r), Size::Wall { thickness: 250., height: 3000. });
+    assert_eq!(r.pad.book().parts[3].def.how, How::Depth(3000.));
+}
+
+#[test]
+fn each_building_type_makes_an_ordinary_solid_by_hand_and_call() {
+    use ludwig_book::about::Role;
+    for (n, (element, role)) in [
+        ("wall", Role::Wall),
+        ("slab", Role::Slab),
+        ("beam", Role::Beam),
+        ("column", Role::Column),
+        ("roof", Role::Roof),
+        ("finish", Role::Covering),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut r = posts();
+        run(&mut r, "types");
+        for _ in 0..n {
+            r.cmd(r#"{"do":"cycle"}"#);
+        }
+        corner(&mut r, [250., 500., 0.]);
+        let target = if element == "column" {
+            ""
+        } else {
+            corner(&mut r, [3750., 2000., 0.]);
+            r#","target":[3750,2000]"#
+        };
+        let mut called = posts();
+        call(&mut called, "types", &format!(r#"{{"element":"{element}","base":[250,500]{target}}}"#));
+        let p = &r.pad.book().parts[1].def;
+        assert_eq!(p.about.role, Some(role));
+        assert_eq!(*p, called.pad.book().parts[1].def, "{element}");
+    }
+}
+
+#[test]
+fn a_type_keeps_its_layer_until_that_layer_is_deleted() {
+    let mut r = posts();
+    r.cmd(r#"{"do":"new_layer","name":"Outside"}"#);
+    let outside = r.pad.book().layer_named("Outside", None).unwrap().id();
+    run(&mut r, "types");
+    corner(&mut r, [0., 1000., 0.]);
+    corner(&mut r, [4000., 1000., 0.]);
+    run(&mut r, "select");
+    assert_eq!(r.pad.book().part_types[0].def.layer, Some(outside.clone()));
+    r.cmd(r#"{"do":"new_layer","name":"Inside"}"#);
+    let inside = r.pad.book().layer_named("Inside", None).unwrap().id();
+    call(&mut r, "types", r#"{"base":[0,2000],"target":[4000,2000]}"#);
+    assert_eq!(r.pad.book().parts[2].def.about.layer.as_ref(), Some(&outside));
+    r.cmd(&format!(r#"{{"do":"set_layer","layer":"{}","hidden":true}}"#, outside.0));
+    let request = Request {
+        id: "types".into(),
+        args: json::parse(r#"{"base":[0,3000],"target":[4000,3000]}"#).unwrap(),
+        checks: vec![],
+        layer: None,
+    };
+    assert!(r.pad.propose(request).is_err(), "an invisible wall cannot be proposed");
+    r.cmd(&format!(r#"{{"do":"delete_layer","layer":"{}"}}"#, outside.0));
+    run(&mut r, "types");
+    corner(&mut r, [0., 3000., 0.]);
+    corner(&mut r, [4000., 3000., 0.]);
+    assert_eq!(r.pad.book().parts.len(), 4, "{}", notice(&mut r));
+    let book = r.pad.book();
+    assert_eq!(book.part_types[0].def.layer.as_ref(), Some(&inside));
+    assert_eq!(book.parts[3].def.about.layer.as_ref(), Some(&inside));
+    assert_eq!(book.parts[3].def.about.material, book.part_types[0].def.material);
+}

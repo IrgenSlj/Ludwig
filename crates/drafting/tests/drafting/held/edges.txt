@@ -110,6 +110,12 @@ delete_solid 0: 49a0a 49a0a f37c6 f37c6 37efd ea375 323b0 ce3ff 97653 d0c65 d0c6
 grid 0: 9efb1 1f597 f905e ae8f1 3fff6 b2f09 4d602 3b2f7 384ec 78d6e aeb95
 grid 1: d1498 e8ba3 ff5c2 c5fbe 9b7cb 45279 cc749 c0ab9 7b937 bf30b aeb95
 restore 0: 3c73e 0e6ee d378b 2df85 d378b d378b e71db f242b f242b 6e188 d48b7
+types 0: 88106 3b500 bf9e7 b8db4 160ce e2cbd dd31b 024d2 2dc13 384c0 384c0
+types 1: 866b3 03e14 c4f46 97049 3c874 3ba75 8e7d8 bb663 4efb9 97e21 97e21
+types 2: 1e091 1c542 dd7e5 4e65c 09c27 cb8fa b375e b8849 bc69c 565fe 565fe
+types 3: ee37e 7f009 5e601 8b13f aba49 2e0cc f8e8d 8f1e1 81eb7 565fe 565fe
+types 4: ea24b 95665 29bb8 fe81b 9217a 7334e 3f2af 12c5b beeb3 97e21 97e21
+types 5: 21437 c8f55 195f8 fc47a d8c8f 4cd22 7edcb 324e8 a572a 97e21 97e21
 stair 0: ab0c7 23dc4 2d1a3 81328 68590 e9877 d8a00 36a07 17410 c438d c438d
 stair 1: 7f7eb 9e858 15027 bf1fa 9dccd 23ef6 5fbe5 9586f cfcfb eaaac eaaac
 stair 2: 8b2ab 3dc9c dd274 36c04 de414 8825f 3c9b7 dc8cb 1feb8 1235f 1235f

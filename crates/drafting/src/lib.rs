@@ -11,6 +11,7 @@ mod array;
 mod at_once;
 mod bar;
 mod block;
+mod building;
 pub mod call;
 mod circle;
 mod combine;
@@ -104,7 +105,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 80] = [
+const COMMANDS: [Command; 81] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -183,6 +184,7 @@ const COMMANDS: [Command; 80] = [
     grid::COMMAND,
     describe::COMMAND,
     restore::COMMAND,
+    building::COMMAND,
     stair::COMMAND,
     sweep::COMMAND,
 ];

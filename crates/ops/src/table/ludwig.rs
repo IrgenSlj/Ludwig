@@ -281,6 +281,9 @@ pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
 pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
     .words("strut beam column rod pipe tube rail truss lattice brace leaning slanted frame 3d solid");
 /// A stair between two levels: treads, one part in many places.
+pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
+    .keys(&[Key::canvas("t").only(IN_3D)])
+    .words("wall slab beam column roof finish building concrete");
 pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
     .words("steps treads flight spiral staircase climb floor up 3d solid");
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO");
@@ -430,6 +433,7 @@ pub static ROWS: &[&C] = &[
     &EXTRUDE,
     &REVOLVE,
     &BAR,
+    &TYPES,
     &STAIR,
     &LOFT,
     &SWEEP,

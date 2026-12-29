@@ -118,3 +118,5 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   answer: the drafting module from 931,506 to 933,892 B gzip, from 912 to 916 KiB. It loads after the first paint.
 - **Raised (the owner, V336, 2026-12-28):** the drafting module's guard goes from 916 to 960 KiB, ahead of the commands in 3D (PLAN, group 1): 1,111 bytes
   were left. It loads after the first paint.
+- **Building types (V358, 2026-12-29)** bring the files module from 339,817 to 340,974 B gzip as it reads
+  the project's types and the references on its parts. Its guard rises from 332 to 336 KiB. It loads after first paint.

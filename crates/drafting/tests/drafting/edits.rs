@@ -60,6 +60,8 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("Recut", Run("scissors"), "scissors"),
     ("Above", Run("cut_paper"), "cut_paper"),
     ("Retext", Run("text"), "text"),
+    ("AddType", Run("types"), "types"),
+    ("SetType", Run("types"), "types"),
     ("AddPart", Run("extrude"), "extrude"),
     ("SetPart", Run("union"), "union"),
     ("DeletePart", Run("delete_solid"), "delete_solid"),

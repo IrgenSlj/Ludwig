@@ -110,6 +110,12 @@ delete_solid 0: 49a0a f37c6 37efd 92d6f 92d6f ea375 76403
 grid 0: 9efb1 0adcb 488a3 c0d9c 35738 3f330 a0d97
 grid 1: d1498 fa8d3 9d979 87756 d6c78 7487b a0d97
 restore 0: 16ea0 7931c 7931c 3fd56 3fd56 7931c 8329a
+types 0: 88106 1915c 62507 f307f a271f d80a5 ab1cc
+types 1: 866b3 79cbc f268e a1b58 d461e ce263 eabf6
+types 2: 1e091 3a639 540a8 49a61 1a300 1e685 ab1cc
+types 3: ee37e 935b7 b9d2a ff00e aaeb5 eef4c 8329a
+types 4: ea24b e6f97 ba552 9b7e6 071b0 2feab eabf6
+types 5: 21437 88bd9 44193 a085d 89848 aa0c1 eabf6
 stair 0: 1419e db998 244dc b1e00 04170 10bc7 a9c6d
 stair 1: 223f8 faec3 e464a ffe9b 1e84a 96dea a06e3
 stair 2: 4269b 180d0 6f490 851f5 03cf0 e2ad5 95cd0

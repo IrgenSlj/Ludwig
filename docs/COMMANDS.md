@@ -43,7 +43,7 @@ The rail follows Select, Draw, Transform, Edit, Tools, Annotate, More. A group w
 In Sketch, Shapes sits beside Draw so the last pen and the last exact shape are both one tap away (V347).
 Tools holds the instruments in Sketch and the solid commands in 2D.
 
-In 3D, Draw offers Bar and the commands that start with a drawing. Extrude, Revolve, Sweep, Stair and
+In 3D, Draw offers Bar, Types and the commands that start with a drawing. Extrude, Revolve, Sweep, Stair and
 Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
 Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
 items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
@@ -71,7 +71,7 @@ One key starts a command while the command line is shut. While it is open letter
 | On every drawing | `-` Zoom out · `/` No stroke · `1` `2` `3` `4` `5` `6` `7` `8` `9` `0` Opacity · `=` `+` Zoom in · `[` Smaller · `]` Larger · `C` Close the line · `Shift D` Default colours (Sketch) · `E` `Delete` `Backspace` Delete (Design) · `F` Full screen · `Shift F` Present · `H` Horizontal lock · `L` Lock axis · `P` Previous selection · `R` Reference · `U` Undo · `V` Vertical lock · `X` Swap fill and stroke · `Z` Zoom · `{` Fainter · `}` Stronger · `F10` Angle steps · `F3` Snap · `F8` Ortho · `Tab` Next under the pointer |
 | Sketch | `A` Arc · `Shift A` Smooth curve · `B` Brush · `Shift B` Marker · `C` Copy · `Shift C` Circle · `D` Dimension · `E` Eraser · `H` Hatch · `I` Technical pen · `J` Join · `K` Trim · `Shift K` Extend · `L` Line · `Shift L` Free line · `M` Move · `Shift M` Match properties · `N` Pencil · `Shift N` Pen · `O` Offset · `Shift O` Compass · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Scale rule · `S` 45° set square · `Shift S` Scale · `T` Text · `Shift T` Sticky note · `V` Select · `Shift W` Typewriter · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
 | Design | `A` Arc · `Shift A` Smooth curve · `B` Place block · `Shift B` Make block · `C` Copy · `Shift C` Circle · `D` Dimension · `Shift D` Level mark · `Shift E` Extrude · `G` Break · `Shift G` Equal parts · `H` Hatch · `I` Fillet · `Shift I` Chamfer · `J` Join · `Shift J` Combine · `K` Trim · `Shift K` Extend · `L` Line · `M` Move · `Shift M` Match properties · `N` Boundary · `Shift N` Area · `O` Offset · `Shift O` Move edge · `P` Polyline · `Shift P` Pan · `Q` Rotate · `Shift Q` Align · `R` Rectangle · `Shift R` Revolve · `S` Stretch · `Shift S` Scale · `T` Text · `Shift T` Leader · `V` Select · `Shift X` Construction line · `Y` Mirror · `Shift Y` Array |
-| 3D | `B` Place block · `Shift B` Make block · `C` Copy · `E` Delete solid · `Shift E` Extrude · `H` Shell · `I` Intersect · `M` Move · `N` Union · `O` Orbit · `Q` Rotate · `Shift Q` Align · `R` Rim · `Shift R` Revolve · `S` Subtract · `V` Select · `W` Work plane · `Y` Mirror · `Shift Y` Array |
+| 3D | `B` Place block · `Shift B` Make block · `C` Copy · `E` Delete solid · `Shift E` Extrude · `H` Shell · `I` Intersect · `M` Move · `N` Union · `O` Orbit · `Q` Rotate · `Shift Q` Align · `R` Rim · `Shift R` Revolve · `S` Subtract · `T` Types · `V` Select · `W` Work plane · `Y` Mirror · `Shift Y` Array |
 <!-- keys: end -->
 
 ## Windows that tell and change
@@ -109,6 +109,14 @@ more than one thing, else from all. Things on locked layers are not counted, and
 - In 3D, Array repeats the picked places. Tab switches between a grid and a ring. A call names the solid with `part` and optionally one `place`. Array goes in rows, round a point, or onto every crossing of the grid (`crossings`); with `rise` each place stands higher than the one before.
 
 **Solids**
+- On a figure, press `T` in 3D for Types. Pick the two ends of a wall's centre line. Tab changes the type.
+  Beams also take two ends, columns take one centre, and slabs, roofs and finishes take opposite corners.
+  The first wall is 200 mm thick and 2,700 mm high. A beam starts at 200 × 400 mm and a column at
+  300 × 300 mm with a height of 2,700 mm. Slabs and roofs start at 200 mm thick, finishes at 15 mm.
+  The first part of each type takes the active layer and concrete, or plaster for finishes.
+  Type a size before placing a part to keep it for the next one in this project. Existing parts keep their sizes.
+  A call to `types` gives `base`, `target` (omit for a column), and optionally `element`, `sizes_mm` and
+  `level` in mm from the figure. The level sets the top of a slab or the foot of any other part.
 - In 3D, Rotate starts with its usual turn about a point. After choosing the solids, use Tab for Axis, pick its start and end, then type the angle. A call gives `axis_points` as two world points in mm in place of `base`. Positive angles follow the right hand from start to end. The check for a turn and its inverse allows a nanometre at the test points. Undo restores the original inputs exactly.
 - Mirror reflects a solid across the plane through the picked line perpendicular to the current figure. Tab keeps the original too. Each new place shares the part and its openings. Align puts the first point on its target and turns the solid towards the second, keeping its size. Both take `parts` and an optional `place` by call.
 - Work plane opens a new, empty figure on a plane picked in 3D and goes on in 2D. Existing drawings stay where they are. The plane is a flat face, a straight edge and a point, three points, or level or upright through one point. Tab goes through the ways. The points and edge already picked stay marked until Escape, a change of way or the final pick. A figure on a face opens with a faint outline of that face and its openings. This guide lasts only for the session and never prints. A program gives `positions`, with a `normal` for one point, or a whole `frame`.

@@ -141,6 +141,8 @@ pub struct Number {
     pub unit: Unit,
     /// With nothing typed the pointer says.
     pub pointer: bool,
+    /// The project supplies this value each time the tool starts.
+    pub in_book: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,7 +159,7 @@ pub enum Unit {
 
 impl Number {
     const fn new(now: Option<f64>, least: Option<f64>, unit: Unit) -> Self {
-        Self { now, least, unit, pointer: false }
+        Self { now, least, unit, pointer: false, in_book: false }
     }
 
     pub const fn length(now: Option<f64>) -> Self {
@@ -179,6 +181,10 @@ impl Number {
 
     pub const fn scale(now: Option<f64>) -> Self {
         Self::new(now, Some(0.0), Unit::Scale)
+    }
+
+    pub const fn from_book(self) -> Self {
+        Self { in_book: true, ..self }
     }
 
     /// The same, with the pointer saying it while nothing is typed.
