@@ -4,6 +4,7 @@ mod bench;
 mod bent;
 mod carried_occt;
 mod checked_solids;
+mod curved;
 mod cuts_occt;
 mod draft;
 mod draft_agent;

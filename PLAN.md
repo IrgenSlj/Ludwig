@@ -37,7 +37,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Round | Steps | Why here |
 |---|---|---|
-| E | 6.6, then 1.3a | Scaled circles need these curves |
+| E | 1.3a | Scaled circles are ellipses, which a solid takes now |
 | F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
@@ -53,7 +53,7 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
+| 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Refuse unsupported results before writing |
 
 ## 2. Hand aids and windows
 
@@ -122,7 +122,6 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | 6.2 | A loft between unlike outlines; a roof with a slope for each side; a ramp between two paths (OC15g c, OC15h b, c) | A roof over an L and over a court, one face a side, without a gap; a twisted face is refused by name |
 | 6.4 | A flat face cuts a cone, a ball or a ring anywhere; then any one edge rounded or cut (B4, OC15j) | A dome over a square room; a tapered column in a wall |
 | 6.5 | Two round bodies that cross at an angle (B5) | Pipes and crossing vaults against their integrals; no gap wider than the bound it tells |
-| 6.6 | An outline with an ellipse or a smooth curve (B6) | A curved wall drawn by hand stands, is cut and seen from a side |
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |
 | 6.9 | Names that last through a cut or a join; then a drawing on a face (X13) | A figure stays on its face when the solid changes; a name that stands for two stops the write and says so |

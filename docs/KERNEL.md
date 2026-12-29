@@ -104,12 +104,12 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 | Between unlike outlines; a slope for each side; a ramp between two paths | Roof, hopper, a ramp that widens | 6.2 |
 | A flat face through a cone, a ball or a ring anywhere; then any one edge | A dome over a square room, a tapered column in a wall; a worktop, a step's nose | 6.4 |
 | Two round bodies at an angle | Pipes, crossing vaults, a round dormer | 6.5 |
-| An outline with an ellipse or a smooth curve | A curved wall drawn by hand | 6.6 |
 | Reading STEP | A consultant's part, a maker's window | 6.7 |
 | Free surfaces, with a use | A twisted panel, a shell roof, ground over points | 6.10 |
 
 | Not built | What serves instead |
 |---|---|
+| A side that is exactly an ellipse or a smooth curve | Arcs within 0.01 mm of it, made by the engine from the drawn curve |
 | A radius that changes along an edge | Rare in a building; a loft makes the few there are |
 | Rib, groove, boss, drilled hole | Each is a join. The commands know them, not the kernel |
 | Pushing a face of a finished solid | How a part is made is kept: the outline or the opening changes, and the solid follows |

@@ -166,7 +166,7 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
   there once at most; anything else is halved. Looking at more places instead still missed one of two crossings where a
   curve passes close beside itself.
 - **What is not of its kind:** an offset is drawn with arcs within 0.01 mm, a fillet with one is refused, and a cubic does
-  not go on beyond its ends. Solids refuse an outline with one by name until they have such edges.
+  not go on beyond its ends. In a solid arcs stand for it: "Arcs stand for a smooth curve in a solid", below.
 - **By hand and by call** (2026-12-23): Ellipse takes its centre or one end of an axis, that axis's end, then how far it
   goes to the side. Smooth curve takes its points; Enter ends it and its first point closes it. The cubics are spaced by
   the root of the distance between points, so close points make no loops. Trim takes a whole ellipse as it takes a circle.
@@ -386,3 +386,17 @@ and holes wound as before. The wall with an off-centre door in `engine/tests/eng
   the same way round or the opposite. The body's own check still judges what is made.
 - **Known limit.** Nearer than 0.0001 degrees two half spaces join, or are refused by name, by how the corners fall.
 - **Would reverse:** a join that comes out with a wrong volume: the random tests ask for the sum of union and common in each.
+
+## Arcs stand for a smooth curve in a solid (B6, 2026-12-30)
+
+- An outline, a hole or a path with a part of an ellipse or a cubic is made into arcs just before its solid is made, within 0.01 mm of the
+  curve and running on from each other as smoothly as it does. An offset does the same already. The book keeps the curve itself.
+- **Why:** every operation of a solid knows arcs: openings, joins, shells, rims, turned outlines, sweeps, STEP. An exact side for such a
+  curve would have to be taught to each of them, and each pair of surfaces would need its own meeting. A building is not built to 0.01 mm.
+- **To a person it is one curve.** Its faces carry the one name of the drawn curve, so a face picks whole; a view shows no line between them
+  and joins the pieces of its foot and head; a hand finds no corner and no centre there. A plan cut shows the arcs.
+- An ellipse is parted at the same angles in any piece of it, so two solids that follow one ellipse lie on the same arcs and touch.
+- **Known limits:** an area or a volume is that of the arcs, some ten-thousandths of a percent off. Where an arc's centre would lie outside
+  model space a straight piece stands in, and the side turns there by up to 0.002 degrees; a view takes that as smooth.
+- **Rejected:** short straight pieces, which show as facets and shade as such; an exact ruled side for each kind of curve, above.
+- **Would reverse:** a use that needs the exact curve on a solid, such as a tool path. No file changes then: only the solid is made anew.
