@@ -104,7 +104,7 @@ fn bulk(part: &PartId, placed: &Placed) -> Bulk {
             take(own.min);
             take(own.max);
         } else {
-            shape.edges.iter().for_each(|e| take(e.start));
+            shape.edges.iter().flat_map(|e| [e.start, e.end]).for_each(&mut take);
         }
     }
     let room = (known && !placed.places.is_empty()).then_some(room);
