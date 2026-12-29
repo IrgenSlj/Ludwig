@@ -125,3 +125,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
   the times to load and to answer the hand stay the gates (V28).
 - **Raised (5.2, 2026-12-29):** pages issued as one file bring the files module from 340,974 to 363,767 B gzip: it compares each view with a new cut
   and writes the lists with their parts into the receipt. Its guard rises from 336 to 360 KiB. It loads when a file is first written or read.
+- **Raised (6.3, 2026-12-29):** a part that is lofted or goes along a way in space brings the files module from 363,767 to 371,404 B gzip: it reads
+  those records and tells how far such a part reaches, as it does for every other. Its guard rises from 360 to 376 KiB. It loads when a file is
+  first written or read.
