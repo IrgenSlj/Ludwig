@@ -126,7 +126,8 @@ fn scale_fields(args: &Value) -> Result<(), String> {
 /// `{"parts": ids or names, "place": number, "base": ref, "factor": number or one for each axis, "alone": true, "copy": true}`:
 /// from a point of the figure in hand; without one, from the middle of the solids at their foot.
 fn scale_parts(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
-    use crate::solids::scale::{Which, foot, scaled};
+    use crate::solids::change::Which;
+    use crate::solids::scale::{foot, scaled};
     let f = Fields::of(args).map_err(|e| e.to_string())?;
     let parts = solids::named(cx, &f.req::<Vec<String>>("parts").map_err(|e| e.to_string())?)?;
     let place = solids::placed(&f, &parts)?;

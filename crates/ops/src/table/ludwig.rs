@@ -30,6 +30,7 @@ const fn look(id: &'static str, name: &'static str, life: L, alias: &'static str
 
 /// In 2D these letters are the drawing tools'.
 const IN_3D: &[Mode] = &[Mode::Solid];
+const IN_2D: &[Mode] = &[Mode::Design];
 
 /// P, while a command asks what it works on: the things of the command before.
 pub static PREVIOUS: C = C::new("previous", "Previous selection", F::Change, T::Look, L::Instant)
@@ -142,9 +143,10 @@ pub static TYPEWRITER: C = C {
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG")
     .keys(&[Key::canvas_shift("o")])
     .words("push pull wall widen resize");
-/// Moves every corner and end in a window; the lines to the others follow.
-pub static STRETCH: C =
-    op("stretch", "Stretch", F::Sketch, T::Draw, "ST").keys(&[Key::canvas("s")]).words("longer wider resize widen");
+/// Moves every corner and end in a window, or one end of solids; the rest follows.
+pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST")
+    .keys(&[Key::canvas("s").only(IN_2D)])
+    .words("longer wider taller resize widen lengthen push pull");
 /// Keeps the loops of the region under a point as closed paths.
 pub static BOUNDARY: C = op("boundary", "Boundary", F::Sketch, T::Draw, "BO")
     .keys(&[Key::canvas("n")])

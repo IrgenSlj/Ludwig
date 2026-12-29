@@ -4,7 +4,7 @@ use super::*;
 use ludwig_book::model::Body;
 
 /// Of each solid its name, how wide and how deep its outline is and how high it goes, and where the middles of its places are.
-fn sizes(r: &Rig) -> Vec<(String, [i64; 3], Vec<[i64; 3]>)> {
+pub fn sizes(r: &Rig) -> Vec<(String, [i64; 3], Vec<[i64; 3]>)> {
     let book = r.pad.book();
     let whole = |n: f64| n.round() as i64;
     let of = |p: &Part| {

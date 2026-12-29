@@ -150,22 +150,28 @@ pub(super) fn seen_from<'a>(
 ) -> Vec<Edge> {
     let shown = || {
         let path = extrude::closed(cx.book.sheet(&part.def.of)?.item(&part.def.outline)?)?;
-        let ring = outline::points(&path);
-        let ends = if let How::Depth(depth) = part.def.how { vec![0.0, depth] } else { vec![0.0] };
         let mut all = Vec::new();
         for place in places {
-            let (origin, u, v, z) = axes(place)?;
-            let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + z * high;
-            for &end in &ends {
-                all.extend(ring.windows(2).map(|side| [at(side[0], end), at(side[1], end)]));
-            }
-            if let [low, high] = ends[..] {
-                all.extend(path.spans().map(|side| [at(side.to(), low), at(side.to(), high)]));
-            }
+            all.extend(framed(&path, &part.def.how, axes(place)?));
         }
         Some(all)
     };
     shown().unwrap_or_default()
+}
+
+/// The edges of a solid of this outline where its place has these axes: of one that has a depth the outline at both ends.
+pub(super) fn framed(path: &Path, how: &How, (origin, u, v, z): Axes) -> Vec<Edge> {
+    let ring = outline::points(path);
+    let at = |p: Point2, high: f64| origin + u * p.x + v * p.y + z * high;
+    let far = if let How::Depth(depth) = how { Some(*depth) } else { None };
+    let mut all: Vec<Edge> = Vec::new();
+    for end in std::iter::once(0.0).chain(far) {
+        all.extend(ring.windows(2).map(|side| [at(side[0], end), at(side[1], end)]));
+    }
+    if let Some(far) = far {
+        all.extend(path.spans().map(|side| [at(side.to(), 0.0), at(side.to(), far)]));
+    }
+    all
 }
 
 /// Places of the figure in hand in the model, each so high over it.

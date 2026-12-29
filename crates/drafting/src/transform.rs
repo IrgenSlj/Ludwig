@@ -84,6 +84,14 @@ pub(crate) fn carried_item(item: &Item, by: By, index: usize, tol: Tol) -> Resul
     match &by {
         By::Motion(motion) => moved_item(item, motion, index, tol),
         By::Scale(scale) => scaled_item(item, scale, index, tol),
+        By::Pull(_) => match &item.body {
+            Body::Path(p) => {
+                let path = unplaced(&p.path, &item.place, tol).and_then(|p| by.path(&p, tol));
+                let path = path.map_err(|why| Fault::Carried(index, why))?;
+                Ok(Item { body: Body::Path(model::Path::new(path, p.scale)), place: Place::IDENTITY, ..item.clone() })
+            }
+            _ => Err(Fault::Uneven(index)),
+        },
     }
 }
 

@@ -129,7 +129,7 @@ impl Figure<'_> {
         self.laid.map_or_else(|| Some(item.clone()), |by| carried_item(item, by.into(), 0, TOL).ok())
     }
 
-    fn path(&self, line: &ItemId) -> Option<Path> {
+    pub fn path(&self, line: &ItemId) -> Option<Path> {
         let item = self.item(line)?;
         let Body::Path(p) = &item.body else { return None };
         placed_path(&item, &p.path).ok()

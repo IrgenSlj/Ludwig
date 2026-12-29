@@ -382,7 +382,7 @@ pub static SOLID: Profile = Profile {
         &Group {
             id: "stand",
             name: "Transform",
-            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ALIGN, &l::ARRAY],
+            rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::STRETCH, &l::ALIGN, &l::ARRAY],
         },
         &Group {
             id: "shape",

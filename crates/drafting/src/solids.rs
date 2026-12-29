@@ -5,7 +5,9 @@
 //! made with goes along, so it stays the same solid. A line that is copied has its solid copied too, made from the copied line
 //! (OC11d). Where solids stand is in [`places`].
 
+pub(crate) mod change;
 mod places;
+pub(crate) mod pull;
 pub(crate) mod scale;
 pub(crate) mod shift;
 mod sized;
@@ -142,14 +144,21 @@ pub(crate) fn whole<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Vec<&'a Part> {
 /// What goes with `parts`, for they are made with it: nothing that shapes a solid that stays.
 fn with_tools<'a>(cx: &Cx<'a>, parts: &[&'a Part]) -> Result<Vec<&'a Part>, Fault> {
     let all = whole(cx, parts);
-    let among = |all: &[&Part], id: &str| all.iter().any(|p| p.meta.id == id);
-    for tool in all.iter().filter(|p| !among(parts, &p.meta.id)) {
-        let mut others = live(cx).filter(|p| !among(&all, &p.meta.id));
+    let tools: Vec<&Part> = all.iter().filter(|p| parts.iter().all(|q| q.meta.id != p.meta.id)).copied().collect();
+    free(cx, &tools, &all)?;
+    Ok(all)
+}
+
+/// Whether these shape nothing but solids that are among all that go.
+fn free(cx: &Cx, tools: &[&Part], all: &[&Part]) -> Result<(), Fault> {
+    let among = |p: &Part| all.iter().any(|a| a.meta.id == p.meta.id);
+    for tool in tools {
+        let mut others = live(cx).filter(|p| !among(p));
         if let Some(other) = others.find(|p| p.def.with.iter().any(|w| w.part.0 == tool.meta.id)) {
             return Err(Fault::Shared(tool.def.name.clone(), other.def.name.clone()));
         }
     }
-    Ok(all)
+    Ok(())
 }
 
 /// The edits that carry the solids through the motion, or that stand copies of them there. A copy of one place is one more place
@@ -397,7 +406,7 @@ fn with_lines(was: &Definition, lines: &[ItemId], by: &By) -> Definition {
                 let grows = |way: Vec2| scale.vector(way).dot(way);
                 along.at = Vec2::new(along.at.x * grows(-along.up.perp()), along.at.y * grows(along.up));
             }
-            By::Scale(_) => {}
+            By::Scale(_) | By::Pull(_) => {}
         },
         How::Loft(loft) if lines.contains(&was.outline) => loft.carried(|p| by.point(p)),
         _ => {}

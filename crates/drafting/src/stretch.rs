@@ -1,34 +1,40 @@
 //! Stretch, by hand and by call (F2): every corner and end in a window goes by one vector, and the lines between a corner that goes
-//! and one that stays follow. What lies wholly in the window moves; a dimension follows the edges it was laid on.
+//! and one that stays follow. What lies wholly in the window moves; a dimension follows the edges it was laid on. Solids have no
+//! window: one end of them goes (`ends`).
+
+mod ends;
 
 use crate::Command;
 use crate::call::two;
 use crate::cut::{placed_path, refusal};
 use crate::fields;
 use crate::refs::TOL;
-use crate::steps::{Found, Steps, Takes, hand, unused};
+use crate::steps::{Found, Heard, Steps, Takes, hand, unused};
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::model::{self, Body, Item, ItemId, Place};
+use ludwig_book::model::{self, Body, Item, ItemId, PartId, Place};
 use ludwig_book::paint;
+use ludwig_book::places::PlaceId;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::edge::pulled;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
-use ludwig_sketchbook::tool::{Cx, Draft, Outcome, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Moves every corner in a window; lines to the others follow.",
+    "Moves every corner in a window, or one end of solids; the rest follows.",
     Entry::tool(
         &ludwig::STRETCH,
         tool,
         Call::new(call, r#"{"corners":[[55,35],[65,65]],"base":[60,40],"target":[70,40]}"#),
     ),
-    &[fields::CORNERS, fields::BASE, fields::TARGET],
+    &[fields::CORNERS, fields::BASE, fields::TARGET, fields::PARTS, fields::PLACE, fields::POSITIONS, fields::ALONE],
 );
+
+use ends::Ends;
 
 const NOTHING: &str = "no corner and no end lies in the window";
 
@@ -73,6 +79,14 @@ fn edits(cx: &Cx, items: Vec<Item>) -> Vec<Edit> {
 
 /// `{"corners": [ref, ref], "base": ref, "target": ref}`: the window, then from where to where.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    let fields = Fields::of(args).map_err(|e| e.to_string())?;
+    let given = |key: &str| args.get(key).is_some();
+    if given("parts") {
+        if ["corners", "base", "target"].into_iter().any(given) {
+            return Err("give `parts` with `positions`, or `corners`, `base` and `target` for lines".into());
+        }
+        return ends::call(&fields, cx);
+    }
     let curves = crate::refs::curves(cx);
     let read = |f: Fields| {
         let at = |key| {
@@ -130,6 +144,21 @@ impl Steps for Stretch {
         }
         draft.parts.extend(mark);
         Outcome::draft(draft)
+    }
+
+    fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
+        match act {
+            Act::Part(id, place) if self.0.is_empty() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
+                Some(part) => Ends::with(part, *place, cx),
+                None => Heard::Not,
+            },
+            _ => Heard::Not,
+        }
+    }
+
+    /// A solid that is picked in 3D is pulled there.
+    fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
+        Some(Vec::new())
     }
 
     fn given(&mut self, items: Vec<ItemId>, _cx: &mut Cx) -> Outcome {

@@ -1,10 +1,12 @@
 //! What carries a thing: a motion, which keeps its shape, or a scale with a size of its own along each axis of the figure in hand
-//! (T11), by which a circle becomes an ellipse.
+//! (T11), by which a circle becomes an ellipse; or a pull at one end.
 
+use crate::refs::TOL;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::model::{Construction, Hatch, Place};
 use ludwig_math::area::Span as Bend;
 use ludwig_math::tol::Tol;
+use ludwig_plane::edge::pulled;
 use ludwig_plane::path::{Path, Refused, Span};
 use ludwig_plane::place::Motion;
 use ludwig_plane::scale::Scale;
@@ -15,6 +17,26 @@ use ludwig_sketchbook::{Dir2, Point2, Vec2, Vec3};
 pub enum By {
     Motion(Motion),
     Scale(Scale),
+    Pull(Pulled),
+}
+
+/// What lies beyond a line goes by a vector, and the lines to the rest follow.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pulled {
+    /// Square to that line, 1 mm long, towards what goes; and how far that way it is from zero.
+    pub way: Vec2,
+    pub from: f64,
+    pub by: Vec2,
+}
+
+impl Pulled {
+    pub(crate) fn takes(&self, p: Point2) -> bool {
+        p.to_vec().dot(self.way) > self.from + TOL.mm()
+    }
+
+    pub(crate) fn point(&self, p: Point2) -> Point2 {
+        if self.takes(p) { p + self.by } else { p }
+    }
 }
 
 impl From<Motion> for By {
@@ -28,6 +50,7 @@ impl By {
         match self {
             Self::Motion(m) => m.point(p),
             Self::Scale(s) => s.point(p),
+            Self::Pull(pull) => pull.point(p),
         }
     }
 
@@ -35,6 +58,7 @@ impl By {
         match self {
             Self::Motion(m) => m.path(path, tol),
             Self::Scale(s) => s.path(path, tol),
+            Self::Pull(pull) => Ok(pulled(path, |p| pull.takes(p), pull.by, tol)?.unwrap_or_else(|| path.clone())),
         }
     }
 
@@ -53,6 +77,7 @@ impl By {
         match self {
             Self::Motion(m) => m.as_similar() == Some((1.0, 0.0, Vec2::ZERO)),
             Self::Scale(s) => s.even() == Some(1.0),
+            Self::Pull(pull) => pull.by == Vec2::ZERO,
         }
     }
 
