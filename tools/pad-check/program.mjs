@@ -239,12 +239,12 @@ async function opening(draw) {
     return [outline, made.parts[0].id];
   };
   const [outline, part] = await block('Wall', [[0, 0], [4000, 200]], 3000, 0);
-  const [, tool] = await block('Window', [[1000, -50], [2000, 250]], 1200, 900);
+  const [opened, tool] = await block('Window', [[1000, -50], [2000, 250]], 1200, 900);
   const cut = await draw('subtract', { part, with: [tool] });
   check(cut.solids?.[0].volume === 2160000000, 'program: the window is cut');
   const undo = () => draw('undo', {});
   const by = (y) => ({ base: [0, 0], target: [0, y] });
-  const shift = (y) => draw('move', { items: [outline], ...by(y) });
+  const shift = (y) => draw('move', { items: [opened], ...by(y) });
   const whole = await draw('move', { parts: [part], ...by(1000) });
   check(whole.solids?.[0].volume === 2160000000 && whole.notes?.length === 1, 'program: a solid takes its opening with it');
   await undo();
@@ -262,8 +262,12 @@ async function opening(draw) {
     lost(row, await draw(row, args));
     await undo();
   }
+  // The wall's outline alone takes its window along (V358); the window alone leaves the wall.
+  const along = await draw('move', { items: [outline], ...by(1000) });
+  check(along.solids?.[0].volume === 2160000000 && along.notes?.join() === 'takes along Window', `program: the outline takes the window along: ${JSON.stringify(along.notes)}`);
+  await undo();
   const moved = await shift(1000);
-  check(moved.solids?.[0].volume === 2400000000, 'program: just the outline leaves the opening behind');
+  check(moved.solids?.[0].volume === 2400000000, 'program: a window moved by itself leaves the wall whole');
   lost('move', moved);
   check(!(await shift(10)).notes && !(await shift(-1010)).notes, 'program: no repeat and none on return');
   lost('undo', await undo());
