@@ -109,7 +109,7 @@ more than one thing, else from all. Things on locked layers are not counted, and
 - Array goes in rows, round a point, or onto every crossing of the grid (`crossings`); with `rise` each place stands higher than the one before.
 
 **Solids**
-- Work plane opens a new, empty figure on a plane picked in 3D and goes on in 2D; no drawing that is there moves. The plane is a flat face, a straight edge and a point, three points, or level or upright through one point. Tab goes through the ways. A program gives `positions`, with a `normal` for one point, or a whole `frame`.
+- Work plane opens a new, empty figure on a plane picked in 3D and goes on in 2D. Existing drawings stay where they are. The plane is a flat face, a straight edge and a point, three points, or level or upright through one point. Tab goes through the ways. The points and edge already picked stay marked until Escape, a change of way or the final pick. A figure on a face opens with a faint outline of that face and its openings. This guide lasts only for the session and never prints. A program gives `positions`, with a `normal` for one point, or a whole `frame`.
 - Extrude: closed paths in a closed path are its holes. Revolve: the axis is a line beside the outline or a side of it; with `rise` it climbs, up to 100 turns. On an outline that has one solid both ask its new size, and the solid keeps its places, joints and name.
 - Bar: between two points in space, round, a tube or an outline; a program gives a whole lattice in `lines`, and equal bars are one part in many places.
 - Sweep: a closed path stands upright on another and follows it; `rise` is its height over the path, Tab turns it over.

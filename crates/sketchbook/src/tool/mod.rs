@@ -108,6 +108,7 @@ pub enum PlanePick {
     Face = 1,
     Edge = 2,
     Point = 3,
+    FaceWithGuide = 4,
 }
 
 /// A key or text a client passes to the active tool.

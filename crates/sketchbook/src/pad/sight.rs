@@ -290,7 +290,9 @@ impl Pad {
             return self.refuse(why.into());
         }
         let act = match pick {
-            PlanePick::Face => by.reference.as_ref().and_then(|v| Frame::read(v).ok()).map(Act::Plane),
+            PlanePick::Face | PlanePick::FaceWithGuide => {
+                by.reference.as_ref().and_then(|v| Frame::read(v.get("frame").unwrap_or(v)).ok()).map(Act::Plane)
+            }
             PlanePick::Edge => by.reference.as_ref().and_then(|v| FromJson::read(v).ok()).map(Act::Edge),
             PlanePick::Point => by
                 .at
@@ -311,6 +313,15 @@ impl Pad {
         self.apply(out);
         if let Some(id) = made.filter(|_| self.revision != revision) {
             self.turn_to(id);
+            if pick == PlanePick::FaceWithGuide
+                && let Some(guide) = by.reference.as_ref().and_then(|v| v.get("guide"))
+                && let Ok(lines) = Vec::<[Point2; 2]>::read(guide)
+                && let Some(bounds) = ludwig_book::hit::Bounds::of(lines.iter().flatten().copied())
+            {
+                self.fit(bounds);
+                self.scene.face_guide(&self.sheet, lines, 1.0 / self.view.px_per_unit);
+                self.scene.sync(&self.book, &self.sheet, &mut self.cache);
+            }
             if let Err(why) = self.set_mode(ludwig_ops::modes::Mode::Design.id()) {
                 self.refuse(why.to_string());
             }

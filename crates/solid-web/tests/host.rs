@@ -576,3 +576,18 @@ fn the_work_plane_comes_from_the_face_behind_the_pick() {
     assert_eq!(frame.to_world(Point2::ORIGIN).unwrap().z, 90.0);
     assert!(host.reference(-200.0, -200.0, 8.0, 1).starts_with('"'));
 }
+
+#[test]
+fn a_face_guide_includes_the_opening_and_no_triangle_diagonals() {
+    let (mut host, _) = opened();
+    host.turn(Move::of(0, -120.0, 1600.0, 0.0).unwrap());
+    host.turn(Move::Fit);
+    let hit: Value = serde_json::from_str(&host.reference(75.0, 300.0, 8.0, 4)).unwrap();
+    let plain: Value = serde_json::from_str(&host.reference(75.0, 300.0, 8.0, 1)).unwrap();
+    assert_eq!(hit["frame"], plain);
+    let edges: Vec<[[f64; 2]; 2]> = serde_json::from_value(hit["guide"].clone()).unwrap();
+    assert_eq!(edges.len(), 8);
+    let mut lengths = edges.iter().map(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]).round() as i32).collect::<Vec<_>>();
+    lengths.sort();
+    assert_eq!(lengths, [980, 980, 1180, 1180, 1200, 1200, 1450, 1450]);
+}

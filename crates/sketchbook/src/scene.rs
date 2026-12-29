@@ -190,6 +190,7 @@ pub struct Scene {
     /// The last of its parts is a window being drawn over it.
     windowed: bool,
     suggested: Option<Suggested>,
+    guides: Keyed<String, Part>,
 }
 
 impl Scene {
@@ -225,11 +226,32 @@ impl Scene {
         self.sheets.get(&sheet.0)?.items.get(&id.0).map(|s| s.handle)
     }
 
+    /// The face seen under a new figure. Its lines belong to this session alone.
+    pub(crate) fn face_guide(&mut self, id: &SheetId, segs: Vec<[Point2; 2]>, width: f64) {
+        let outline = Part { geom: paint::Geom::Lines { segs, width }, colour: Rgba(0x243b5360) };
+        self.guides.insert(id.0.clone(), outline);
+    }
+
+    /// The guide and the proposal have paint order and no record in the book.
+    fn screen_ink(&mut self, slot: &mut SheetSlot, key: &str, parts: &[Part]) -> Handle {
+        if let Some(sent) = slot.items.get_mut(key) {
+            sent.pass = self.pass;
+            return sent.handle;
+        }
+        let handle = self.handle();
+        let look = Look { version: 0, nonce: 0, dark: slot.dark, cut: false, faded: false, seen: 0 };
+        slot.items.insert(key.to_owned(), Sent { handle, look, pass: self.pass });
+        let parts = if slot.dark { ground::on_dark(parts) } else { parts.to_vec() };
+        self.queue(Upsert { handle, sheet: slot.handle, parts });
+        handle
+    }
+
     /// Queue the difference between the book and what was sent. Prunes the cache of what is gone.
     pub fn sync(&mut self, book: &Book, active: &SheetId, cache: &mut Cache) {
         self.pass = self.pass.wrapping_add(1);
         let pass = self.pass;
         let all_suggested = self.suggested.take();
+        let guides = std::mem::take(&mut self.guides);
         let mut layers = Vec::new();
         for sheet in book.shown(active) {
             let sid = sheet.id();
@@ -241,6 +263,11 @@ impl Scene {
             (slot.dark, slot.pass) = (ground.dark, pass);
             let same_ground = self.layers.iter().any(|l| l.sheet == slot.handle && l.ground == ground);
             let mut order = Vec::new();
+            if sid == *active
+                && let Some(part) = guides.get(&sid.0)
+            {
+                order.push(self.screen_ink(&mut slot, "\u{0}face", std::slice::from_ref(part)));
+            }
             let mut fresh = Vec::new();
             let suggested = all_suggested.as_ref().filter(|s| s.sheet == sid);
             // Geometry for the whole sheet first, so new items are sorted into the cache once; the loop then reads it
@@ -284,22 +311,7 @@ impl Scene {
                 order.push(handle);
             }
             if let Some(s) = suggested {
-                // It goes last, over all there is, and is sent again only as another one.
-                let handle = match slot.items.get_mut(SUGGESTED) {
-                    Some(sent) => {
-                        sent.pass = pass;
-                        sent.handle
-                    }
-                    None => {
-                        let handle = self.handle();
-                        let look = Look { version: 0, nonce: 0, dark: slot.dark, cut: false, faded: false, seen: 0 };
-                        fresh.push((SUGGESTED.to_owned(), Sent { handle, look, pass }));
-                        let parts = if slot.dark { ground::on_dark(&s.parts) } else { s.parts.clone() };
-                        self.queue(Upsert { handle, sheet: slot.handle, parts });
-                        handle
-                    }
-                };
-                order.push(handle);
+                order.push(self.screen_ink(&mut slot, SUGGESTED, &s.parts));
             }
             slot.items.extend(fresh);
             let mut gone = Vec::new();
@@ -330,6 +342,7 @@ impl Scene {
         self.remove(gone);
         self.queue_layers(layers);
         self.suggested = all_suggested;
+        self.guides = guides;
         let sheets = &self.sheets;
         cache.retain(|s, i| sheets.get(s).is_some_and(|slot| slot.items.contains_key(i)));
     }

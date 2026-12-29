@@ -10,7 +10,7 @@ use ludwig_math::vec::Dir3;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Event, Outcome, PlanePick, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Event, InSpace, Outcome, PlanePick, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
     "Opens a new figure on a plane without moving the drawing.",
@@ -93,6 +93,16 @@ struct Work {
     picks: Vec<Point3>,
 }
 
+impl Work {
+    fn marked(&self, out: Outcome) -> Outcome {
+        let edges = match &self.picks[..] {
+            [a, b] if self.way == 1 => vec![[*a, *b]],
+            _ => Vec::new(),
+        };
+        out.in_space(InSpace { picks: self.picks.clone(), edges, ..InSpace::default() })
+    }
+}
+
 impl Tool for Work {
     fn on(&mut self, _: &Event, _: &mut Cx) -> Outcome {
         Outcome::default()
@@ -108,7 +118,7 @@ impl Tool for Work {
 
     fn plane_pick(&self) -> Option<PlanePick> {
         Some(match self.way {
-            0 => PlanePick::Face,
+            0 => PlanePick::FaceWithGuide,
             1 if self.picks.is_empty() => PlanePick::Edge,
             _ => PlanePick::Point,
         })
@@ -143,25 +153,25 @@ impl Tool for Work {
             Act::Plane(frame) => *frame,
             Act::Edge(ends) => {
                 self.picks = ends.to_vec();
-                return Outcome::clear();
+                return self.marked(Outcome::clear());
             }
             Act::Position(p) => {
                 if self.picks.first().is_some_and(|a| a.distance(*p) < RESOLUTION) {
-                    return Outcome::refusal(BAD);
+                    return self.marked(Outcome::refusal(BAD));
                 }
                 self.picks.push(*p);
                 let normal = match self.way {
                     3 => Some("x"),
                     4 => Some("y"),
                     5 => Some("z"),
-                    _ if self.picks.len() < 3 => return Outcome::clear(),
+                    _ if self.picks.len() < 3 => return self.marked(Outcome::clear()),
                     _ => None,
                 };
                 let result = from_points(&self.picks, normal);
                 self.picks.pop();
                 match result {
                     Ok(frame) => frame,
-                    Err(why) => return Outcome::refusal(why),
+                    Err(why) => return self.marked(Outcome::refusal(why)),
                 }
             }
             _ => return Outcome::default(),
@@ -179,7 +189,7 @@ impl Tool for Work {
                 self.picks.clear();
                 Outcome::done(edits)
             }
-            Err(why) => Outcome::clear().saying(why),
+            Err(why) => self.marked(Outcome::clear().saying(why)),
         }
     }
 }

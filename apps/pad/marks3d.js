@@ -90,6 +90,10 @@ export class Marks {
     g.textAlign = 'center';
     if (space?.was.length) inked(() => chained(space.was).forEach(run), look.line, 1.25, 1, WAS);
     if (space?.edges.length) inked(() => chained(space.edges).forEach(run), look.line, 1.75, 1);
+    for (const pick of space?.picks ?? []) {
+      const at = point(pick);
+      if (at) inked(() => square(g, at), look.line, 1.75, 1.5);
+    }
     if (space?.way) inked(() => run([-FAR, 0, FAR].map((n) => space.at.map((x, i) => x + space.way[i] * n))), look.ink, 1.1, 1, AXIS);
     if (space?.run) {
       const [from, to] = space.run;

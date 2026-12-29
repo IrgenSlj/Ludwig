@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use ludwig_book::Point2;
 use ludwig_book::about::Said;
 use ludwig_book::dress::{self, Dress, Tone};
 use ludwig_book::eye::Stand;
@@ -13,6 +12,7 @@ use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
+use ludwig_book::{Point2, Point3};
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
 use ludwig_engine::sight::{Catch, Caught};
@@ -20,6 +20,17 @@ use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::trip::Trip;
 use ludwig_engine::view::{Corners, From, View, corners, stands};
 use ludwig_kernel::SolidKernel;
+
+struct FaceGuide {
+    frame: Frame,
+    guide: Vec<[Point2; 2]>,
+}
+
+impl ToJson for FaceGuide {
+    fn write(&self, out: &mut Out) {
+        out.obj().field("frame", &self.frame).field("guide", &self.guide);
+    }
+}
 
 pub struct Host {
     solids: Solids,
@@ -443,7 +454,7 @@ impl Host {
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
 
-    /// One exact reference for a tool. Only the hit test uses the display mesh.
+    /// The tool takes exact references. Only picking and the faint outline use the display mesh.
     pub fn reference(&mut self, x: f64, y: f64, px: f64, kind: u32) -> String {
         if kind == 3 {
             return "null".into();
@@ -454,20 +465,37 @@ impl Host {
                 None => json::to_string("Pick a straight edge"),
             };
         }
-        match self.face_plane(x, y) {
-            Ok(frame) => json::to_string(&frame),
+        match self.face_plane(x, y, kind == 4) {
+            Ok(face) if kind == 4 => json::to_string(&face),
+            Ok(face) => json::to_string(&face.frame),
             Err(why) => json::to_string(&why),
         }
     }
 
-    fn face_plane(&mut self, x: f64, y: f64) -> Result<Frame, String> {
+    fn face_plane(&mut self, x: f64, y: f64, guide: bool) -> Result<FaceGuide, String> {
         let pick = self.view().pick(self.solids.parts(), [x, y]).ok_or("Pick a flat face")?;
         let at = self.solids.part(&pick.part).and_then(|p| p.as_ref().ok()).ok_or("Pick a solid")?;
         let Some([name]) = at.shape.faces.get(pick.face).map(Vec::as_slice) else {
             return Err("The face has no unique name".into());
         };
         let plane = self.solids.face_plane(&pick.part, pick.place, &name.clone()).map_err(|why| why.detail)?;
-        Ok(Frame::upright(plane))
+        let frame = Frame::upright(plane);
+        let mut face = FaceGuide { frame, guide: Vec::new() };
+        if guide {
+            let at = self.solids.part(&pick.part).and_then(|p| p.as_ref().ok()).ok_or("Pick a solid")?;
+            let stand = at.at(pick.place).ok_or("Pick a place")?;
+            let project = |p: [f32; 3]| {
+                let w = stand.transform_point(p.map(f64::from).into());
+                frame.from_world(Point3::new(w.x, w.y, w.z)).expect("a plane")
+            };
+            let mesh = &at.shape.mesh;
+            for (edge, sides) in mesh.edges.iter().zip(&mesh.edge_faces) {
+                if sides.contains(&(pick.face as u32)) {
+                    face.guide.extend(edge.windows(2).map(|p| [project(p[0]), project(p[1])]));
+                }
+            }
+        }
+        Ok(face)
     }
 
     /// The face under a point of the screen, as JSON; empty when there is none.

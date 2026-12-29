@@ -868,3 +868,45 @@ fn tab_is_a_key_of_3d_only_with_a_tool_that_works_there() {
         assert!(!tab(&r), "after {tool}");
     }
 }
+
+#[test]
+fn work_plane_keeps_the_chosen_marks_until_escape_or_a_change_of_way() {
+    let mut r = posts();
+    run(&mut r, "work_plane");
+    r.cmd(r#"{"do":"cycle"}"#);
+    refer(&mut r, r#","reference":[[5,0,20],[15,0,20]]"#);
+    let a = Point3::new(5.0, 0.0, 20.0);
+    let b = Point3::new(15.0, 0.0, 20.0);
+    assert_eq!(r.pad.space().unwrap().edges, [[a, b]]);
+    r.cmd(r#"{"do":"cycle"}"#);
+    assert!(r.pad.space().is_none());
+    refer(&mut r, r#","at":[5,0,20]"#);
+    assert_eq!(r.pad.space().unwrap().picks, [a]);
+    refer(&mut r, r#","at":[15,0,20]"#);
+    assert_eq!(r.pad.space().unwrap().picks, [a, b]);
+    refer(&mut r, r#","at":[25,0,20]"#);
+    assert_eq!(r.pad.space().unwrap().picks, [a, b]);
+    r.cmd(r#"{"do":"cancel"}"#);
+    assert!(r.pad.space().is_none());
+}
+
+#[test]
+fn work_plane_shows_the_face_only_in_the_scene_of_its_new_figure() {
+    let mut r = posts();
+    run(&mut r, "work_plane");
+    r.pad.take_scene();
+    let frame = r#"{"kind":"plane","origin":[90,40,30],"u":[0,1,0],"v":[0,0,1]}"#;
+    let guide = "[[[17,23],[91,23]],[[91,23],[91,45]]]";
+    refer(&mut r, &format!(r#","reference":{{"frame":{frame},"guide":{guide}}}"#));
+    let delta = r.pad.take_scene();
+    let line = delta
+        .upserts
+        .iter()
+        .find(|up| up.parts.iter().any(|part| part.points().next() == Some(Point2::new(17.0, 23.0))))
+        .expect("face outline");
+    let handle = line.handle;
+    assert!(r.pad.book().sheet(r.pad.active_sheet()).unwrap().items.is_empty());
+    assert!(!r.pad.book().to_json().contains(guide));
+    r.cmd(r#"{"do":"undo"}"#);
+    assert!(r.pad.take_scene().removes.contains(&handle));
+}
