@@ -90,6 +90,37 @@ fn a_region_with_islands_grows_and_shrinks_as_one() {
 }
 
 #[test]
+fn a_polygon_offset_starts_on_the_same_side_by_item_or_region() {
+    let join = Join::Round;
+    let corners = [p(0.0, 0.0), p(40.0, 0.0), p(40.0, 30.0), p(0.0, 30.0)];
+    for mut points in [corners, corners.map(|a| p(0.8 * a.x - 0.6 * a.y, 0.6 * a.x + 0.8 * a.y))] {
+        let region = shape(&[polygon(&points)], How::Offset { out: -5.0, join }, TOL).unwrap().remove(0);
+        for _ in 0..points.len() {
+            points.rotate_left(1);
+            let ring = polygon(&points);
+            for (source, d, want) in [(back(&ring), -5.0, back(&region)), (ring, 5.0, region.clone())] {
+                assert_eq!(ludwig_plane::offset::path(&source, d, join, TOL).unwrap(), [want]);
+            }
+        }
+    }
+}
+
+#[test]
+fn widening_a_region_closes_a_many_sided_hole() {
+    use ludwig_plane::build::{PolygonRadius, regular_polygon};
+
+    let hole = regular_polygon(p(50.0, 50.0), p(60.0, 50.0), 4096, PolygonRadius::Inscribed, TOL).unwrap();
+    let plate = [rect(0.0, 0.0, 100.0, 100.0), back(&hole)];
+    let widen = |out| shape(&plate, How::Offset { out, join: Join::Bevel }, TOL).unwrap();
+    let small = widen(8.0);
+    assert_eq!(counts(&small), [8, 4096]);
+    assert!(!holds(&small, p(50.0, 50.0)));
+    let filled = widen(12.0);
+    assert_eq!(counts(&filled), [8]);
+    assert!(holds(&filled, p(50.0, 50.0)));
+}
+
+#[test]
 fn a_question_in_bytes_gets_the_same_answer() {
     let paths = [rect(0.0, 0.0, 10.0, 10.0), circle(10.0, 5.0, 3.0)];
     for how in [How::Union, How::Subtract, How::Intersect, How::Offset { out: 1.5, join: Join::Round }] {

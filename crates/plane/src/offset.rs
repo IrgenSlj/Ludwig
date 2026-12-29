@@ -191,6 +191,9 @@ pub fn path(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Faul
 /// covers it. What is left inside the path, or what is added outside it, is where that is still positive (the winding
 /// rule of Chen and McMains 2005).
 fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault> {
+    if let Some(inner) = inset(path, d, tol) {
+        return inner.map(|ring| vec![ring]);
+    }
     let way = winds(path, tol)?;
     let raw = raw(path, d, join, tol)?;
     if d == 0.0 || raw.circle().is_some() {
@@ -212,6 +215,65 @@ fn closed(path: &Path, d: f64, join: Join, tol: Tol) -> Result<Vec<Path>, Fault>
             whole(&g, &cycle, true, tol)
         })
         .collect()
+}
+
+/// Inside a convex polygon, each moved side is bounded by its two neighbours. If all sides still
+/// run forwards, their ends already form the answer. If none has length left, nothing can fit.
+/// Otherwise a side may meet a more distant neighbour and the full arrangement decides.
+///
+/// Going back to every original corner on a fine polygon would send thousands of lines across
+/// one another near the centre. The normals must turn the same way exactly once to rule out stars.
+pub(crate) fn inset(path: &Path, d: f64, tol: Tol) -> Option<Result<Path, Fault>> {
+    let sides = path.curves();
+    let Curve::Seg(last) = sides.last()? else { return None };
+    if !path.closed() || d == 0.0 || !d.is_finite() {
+        return None;
+    }
+    let mut corners = Vec::with_capacity(sides.len());
+    let mut n = last.tangent(0.0).perp();
+    let mut turns = 0;
+    for side in sides {
+        let Curve::Seg(s) = side else { return None };
+        let m = s.tangent(0.0).perp();
+        // Leave acute corners to the arrangement. The denominator of tip stays at least one.
+        if n.cross(m) * d <= 0.0 || n.dot(m) < 0.0 {
+            return None;
+        }
+        if n.y() < 0.0 && m.y() >= 0.0 {
+            turns += 1;
+        }
+        corners.push(tip(s.a(), n, m, d));
+        n = m;
+    }
+    if turns != 1 {
+        return None;
+    }
+    let mut left = 0;
+    for (i, side) in sides.iter().enumerate() {
+        let along = corners[(i + 1) % sides.len()] - corners[i];
+        if along.dot(side.tangent(0.0).vec()) > tol.mm() {
+            left += 1;
+        }
+    }
+    if left == 0 {
+        return Some(Err(Fault::Collapsed));
+    }
+    if left != sides.len() {
+        return None;
+    }
+    graph::start_polygon(&mut corners, d > 0.0);
+    Some(crate::build::straight_loop(corners[0], corners[1..].iter().copied(), tol).map_err(Fault::from))
+}
+
+#[test]
+fn turning_the_same_way_twice_does_not_make_a_convex_polygon() {
+    let tol = Tol::RESOLUTION;
+    let start = Point2::new(0.0, 0.0);
+    let square = [(20.0, 0.0), (20.0, 20.0), (0.0, 20.0), (0.0, 0.0)];
+    let once = square.map(|(x, y)| Span::Line { to: Point2::new(x, y) });
+    let twice = Path::new(start, &[once, once].concat(), tol).unwrap();
+    assert!(inset(&twice, 2.0, tol).is_none());
+    assert!(matches!(path(&twice, 2.0, Join::Round, tol), Err(Fault::MeetsItself { .. })));
 }
 
 /// The raw offset together with the rest of the way round the path, about its ends and along its other side, runs
@@ -375,6 +437,11 @@ struct Chain {
     ways: Vec<Way>,
 }
 
+/// Where neighbouring offsets meet along their tangents, at the distance divided by the cosine of half the turn.
+fn tip(at: Point2, n: Dir2, m: Dir2, d: f64) -> Point2 {
+    at + (n.vec() + m.vec()) * (d / (1.0 + n.dot(m)))
+}
+
 #[derive(Clone, Copy)]
 enum Way {
     Line,
@@ -418,8 +485,7 @@ impl Chain {
         // Turning to the other side opens a gap. So does turning straight back, to either side.
         let (turn, along) = (turn(c, next, tol), n.dot(m));
         let gap = turn * d < 0.0 || (turn == 0.0 && along < 0.0);
-        // Where the neighbours' offsets meet if both run on straight: 1 / cos(half the turn) times the distance off.
-        let tip = at + (n.vec() + m.vec()) * (d / (1.0 + along));
+        let tip = tip(at, n, m, d);
         let last = self.points.last_mut().expect("a chain has a start");
         if !gap && last.distance(to) > tol.mm() {
             if cut_by(c, *last, tip, d, tol) && cut_by(next, to, tip, d, tol) {

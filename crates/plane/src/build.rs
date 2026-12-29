@@ -65,7 +65,7 @@ pub fn regular_polygon(
     straight_loop(start, (1..sides).map(vertex), tol)
 }
 
-fn straight_loop(start: Point2, rest: impl IntoIterator<Item = Point2>, tol: Tol) -> Result<Path, Refused> {
+pub(crate) fn straight_loop(start: Point2, rest: impl IntoIterator<Item = Point2>, tol: Tol) -> Result<Path, Refused> {
     let spans: Vec<_> = rest.into_iter().chain([start]).map(|to| Span::Line { to }).collect();
     Path::new(start, &spans, tol)
 }

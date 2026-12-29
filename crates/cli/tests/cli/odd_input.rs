@@ -26,8 +26,8 @@ use std::time::{Duration, Instant};
 /// passed on a fast one (X24).
 const LIMIT: Duration = Duration::from_secs(15);
 /// Seeds that once found a fault, with the share and how many of its calls it takes to come to it: the views of a stair (X24), and a
-/// stretch of a path in thousands of pieces.
-const FOUND: [(u64, u64, usize); 2] = [(259, 4, 13_200), (259, 2, 56_100)];
+/// stretch of a path in thousands of pieces, then an inward offset of a polygon of 65,535 sides.
+const FOUND: [(u64, u64, usize); 3] = [(259, 4, 13_200), (259, 2, 56_100), (292, 1, 51_960)];
 /// Calls on one book, before the next starts empty.
 const STEPS: usize = 160;
 /// The rows a book starts with, so that the others have something to work on.

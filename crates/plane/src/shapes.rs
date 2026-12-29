@@ -8,7 +8,7 @@ use crate::bytes::{self, Reader};
 use crate::curve::{Circle, Curve};
 use crate::edge::outside;
 use crate::graph::arrange;
-use crate::offset::{Fault, Join, page, raw, whole, winds};
+use crate::offset::{Fault, Join, inset, page, raw, whole, winds};
 use crate::path::Path;
 use ludwig_math::tol::Tol;
 use std::ops::Range;
@@ -37,7 +37,8 @@ pub fn shape(paths: &[Path], how: How, tol: Tol) -> Result<Vec<Path>, Fault> {
         let made = if let How::Offset { out, join } = how {
             // The region lies on the left of its outline run counter-clockwise, and of its islands run clockwise.
             let left = if i == 0 { outside(path) } else { -outside(path) };
-            match raw(path, left * out, join, tol) {
+            let d = left * out;
+            match inset(path, d, tol).unwrap_or_else(|| raw(path, d, join, tol)) {
                 // An island the region has closed over bounds it no more.
                 Err(Fault::Collapsed) if i > 0 => continue,
                 made => (made?, left > 0.0),

@@ -331,6 +331,16 @@ The index is [DECISIONS.md](../DECISIONS.md).
   `crates/drafting/tests/drafting/shapes.rs`; `tools/pad-check/shapes.mjs`.
 - **Would reverse:** a need for a region as one item that holds its own holes.
 
+## An inward offset can follow neighbouring sides (2026-12-29)
+
+The random calls found a polygon of 65,535 sides whose inward offset sent lines from every corner across the centre.
+Checking their crossings took longer than the command allows.
+
+For straight sides turning one way through one full turn, with no acute corner, intersect each moved side with its two neighbours.
+They bound how much of that side can survive. If every side still runs forwards, the intersections give the whole outline.
+If none has any length left at the working tolerance, the polygon disappears. When only some sides vanish, other neighbours
+may take their place, so the usual arrangement decides. A hole follows the same rule.
+
 ## A picked part says what it stands beside (K5a, V136, 2026-12-23)
 
 - **Decision:** a part picked in 3D tells every part it clashes with, with the volume both take up, and the nearest of the others with

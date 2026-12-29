@@ -41,7 +41,10 @@ A spatial index comes when a snap over 10,000 curves takes more than 1 ms; it ta
 - **Trim** removes what is under the pick between the nearest hits; a circle needs two. **Extend** takes a free end on to the first hit along its own line or circle.
 - **Fillet** follows the offsets through the sharp corner. A radius too large gives the largest that fits, and says so; one of nothing makes the corner sharp. **Chamfer** measures along the spans. Ends that fall short run on
   to where they meet.
-- **Offset** joins corners sharp, round or bevelled; under 29° a sharp one is bevelled. A closed loop keeps the faces of positive winding: none is a collapse, several are several results. An open path loses the pieces that lie nearer than the distance.
+- **Offset** joins corners sharp, round or bevelled. Under 29° a sharp one is bevelled. A closed loop keeps the faces of positive winding.
+  Each separate piece gives one result. If none remains, the offset has collapsed.
+  When a convex polygon shrinks, the intersections of neighbouring sides can give the answer directly.
+  The same rule applies to a hole as its region grows. An open path loses the pieces that lie nearer than the distance.
 - **The arrangement** puts its input in one order first, so its answer doesn't depend on theirs. A point joins the first vertex within the tolerance, never by a chain; one within reach of two is refused by name.
   A face has its holes; a point in no face is answered with the two open ends nearest it.
 - **Regions.** Area, perimeter and centre in closed form, holes taken off. A hatch keeps its rings' arcs, and its dashes end on them.

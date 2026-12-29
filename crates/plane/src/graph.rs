@@ -273,6 +273,18 @@ fn lexical(a: &[f64], b: &[f64]) -> Ordering {
     a.iter().zip(b).map(|(x, y)| (x + 0.0).total_cmp(&(y + 0.0))).find(|o| o.is_ne()).unwrap_or(Ordering::Equal)
 }
 
+/// Start a simple polygon where `outline_of` starts it, without building the graph. The least
+/// edge joins the least vertex to the lesser of its two neighbours. Trace it counter-clockwise.
+pub(crate) fn start_polygon(points: &mut [Point2], ccw: bool) {
+    let n = points.len();
+    let xy = |k: usize| [points[k].x, points[k].y];
+    let cmp = |a, b| lexical(&xy(a), &xy(b));
+    let Some(k) = (0..n).min_by(|&a, &b| cmp(a, b)) else { return };
+    let (prev, next) = ((k + n - 1) % n, (k + 1) % n);
+    let (before, after) = if ccw { (prev, next) } else { (next, prev) };
+    points.rotate_left(if cmp(before, after).is_lt() { before } else { k });
+}
+
 /// Index pairs `(i, j)`, `i < j`, whose boxes come within the tolerance, ascending: a sweep along x.
 fn pairs(curves: &[Curve], tol: Tol) -> Vec<(usize, usize)> {
     let boxes: Vec<_> = curves.iter().map(Curve::bbox).collect();

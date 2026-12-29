@@ -242,6 +242,23 @@ fn polygon(points: &[(f64, f64)]) -> Path {
     path(p(points[0].0, points[0].1), &spans)
 }
 
+/// The polygon and distance of the stalled Offset call from seed 292.
+#[test]
+fn a_many_sided_polygon_can_shrink_or_disappear() {
+    use ludwig_plane::build::{PolygonRadius, regular_polygon};
+
+    let centre = p(4000.0, 3600.0);
+    let ring = regular_polygon(centre, p(5000.0, 4700.0), u16::MAX, PolygonRadius::Inscribed, TOL).unwrap();
+    let join = Join::Miter { limit: 4.0 };
+    assert_eq!(offset::path(&ring, 3000.0, join, TOL), Err(Fault::Collapsed));
+    let inner = offset::path(&ring, 1400.0, join, TOL).unwrap();
+    assert_eq!(inner.len(), 1);
+    let inset = &inner[0];
+    assert!(inset.closed());
+    assert_eq!(inset.curves().len(), ring.curves().len());
+    assert!((far(&ring, centre) - far(inset, centre) - 1400.0).abs() <= TOL.mm());
+}
+
 /// The points turned about the origin by an angle that no axis shares.
 fn turned(points: &[(f64, f64)]) -> Vec<(f64, f64)> {
     points.iter().map(|&(x, y)| (0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y)).collect()
