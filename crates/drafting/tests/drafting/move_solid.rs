@@ -406,3 +406,26 @@ fn align_and_a_slanting_mirror_take_the_cut_with_them_and_back() {
     assert_eq!(live(&r)[0].def, undo);
     assert!(propose(&mut r, "align", &turn.replace("}", r#","fit":true}"#)).unwrap_err().contains("fit"));
 }
+
+#[test]
+fn an_axis_in_space_is_directed_and_a_turn_and_inverse_agree_within_a_nanometre() {
+    let mut r = rig();
+    let before = [stands(&r, 0), stands(&r, 1)];
+    let turn = |axis: &str| format!(r#"{{"parts":["Leaf"],"axis_points":{axis},"degrees":90}}"#);
+    for bad in ["[[8,7,9],[8,7,9]]", "[[0,0,0]]"] {
+        assert!(propose(&mut r, "rotate", &turn(bad)).is_err());
+    }
+    call(&mut r, "rotate", &turn("[[0,0,20],[0,10,20]]"));
+    near(stands(&r, 0), [Point3::new(-20., 0., 20.), Point3::new(-20., 0., -80.)]);
+    r.cmd(r#"{"do":"undo"}"#);
+    let at = "[234,36,-9]";
+    let to = "[417,793,97]";
+    for axis in [format!("[{at},{to}]"), format!("[{to},{at}]")] {
+        call(&mut r, "rotate", &turn(&axis));
+    }
+    for i in [0, 1] {
+        for (p, q) in stands(&r, i).iter().zip(before[i]) {
+            assert!(p.distance(q) < 1e-6);
+        }
+    }
+}

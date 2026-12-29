@@ -54,6 +54,7 @@ fn transform(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>, Stri
     if op != Operation::Scale {
         let given = |key| Fields::of(args).is_ok_and(|f| matches!(f.get(key), Ok(Some(_))));
         match (given("items"), given("parts")) {
+            (true, false) if given("axis_points") => return Err("An axis in space needs solids".into()),
             (true, false) if given("place") => return Err("`place` is of a solid: give `parts`".into()),
             (true, false) => {}
             (false, true) => return transform_parts(args, cx, op),
@@ -181,6 +182,16 @@ fn transform_parts(args: &Value, cx: &mut Cx, op: Operation) -> Result<Vec<Edit>
     let taken: Vec<Taken> = parts.into_iter().map(|p| (p, place)).collect();
     if op == Operation::Align && f.or("fit", false).map_err(|e| e.to_string())? {
         return Err("A solid keeps its size. Omit fit.".into());
+    }
+    if op == Operation::Rotate
+        && let Some(axis) = f.opt("axis_points").map_err(|e| e.to_string())?
+    {
+        if matches!(f.get("base"), Ok(Some(_))) {
+            return Err("Give base or axis_points".into());
+        }
+        let degrees = f.req("degrees").map_err(|e| e.to_string())?;
+        let copy = f.or("copy", false).map_err(|e| e.to_string())?;
+        return solids::around(cx, &taken, axis, degrees, copy).map_err(|fault| fault.words());
     }
     let own = op == Operation::Rotate && !matches!(f.get("base"), Ok(Some(_)));
     let motion = if own {

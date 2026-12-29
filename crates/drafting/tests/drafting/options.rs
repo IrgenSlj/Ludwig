@@ -45,7 +45,7 @@ const PICKED: &[(&str, &[&str])] = &[
     ("area", &["at"]),
     ("move", &["place", "items", "base", "target"]),
     ("copy", &["place", "items", "base", "target"]),
-    ("rotate", &["place", "items", "base", "degrees"]),
+    ("rotate", &["place", "items", "base", "degrees", "axis_points"]),
     ("mirror", &["items", "parts", "place", "base", "target"]),
     ("scale", &["items", "base", "factor"]),
     ("align", &["items", "parts", "place", "points", "onto"]),

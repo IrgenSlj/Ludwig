@@ -19,7 +19,7 @@ use ludwig_plane::path::Path;
 use ludwig_plane::snap::{On, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::talk::{Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, Shift, Status, Tool};
+use ludwig_sketchbook::tool::{Act, Cx, Dimensioner, Draft, Event, Outcome, PlanePick, Shift, Status, Tool};
 
 /// What a step takes from under the pointer.
 pub(crate) enum Takes {
@@ -179,6 +179,10 @@ pub(crate) trait Steps {
     /// Whether its next step is a place in a 3D view too.
     fn aims(&self) -> bool {
         false
+    }
+
+    fn plane_pick(&self) -> Option<PlanePick> {
+        None
     }
 
     /// How what it makes is drawn, as [`Tool::look`] says.
@@ -396,6 +400,10 @@ impl Tool for Hand {
 
     fn aims(&self) -> bool {
         self.steps.aims() && !self.steps.written().is_some_and(Tool::busy)
+    }
+
+    fn plane_pick(&self) -> Option<PlanePick> {
+        self.steps.plane_pick()
     }
 
     /// A step finds its own place; the pad's aids would move the point first.

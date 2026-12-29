@@ -122,6 +122,36 @@ pub(crate) fn carry(
     copy: bool,
 ) -> Result<Vec<Edit>, Fault> {
     let (_, figure) = extrude::figure(cx).map_err(Fault::Figure)?;
+    carry_on(cx, taken, all_by, op, copy, figure)
+}
+
+/// A turn in a plane normal to the directed axis. Positive angles follow the right hand.
+pub(crate) fn around(
+    cx: &mut Cx,
+    taken: &[Taken],
+    [a, b]: [ludwig_book::Point3; 2],
+    degrees: f64,
+    copy: bool,
+) -> Result<Vec<Edit>, Fault> {
+    use ludwig_math::{curve::Plane, tol::RESOLUTION, vec::Dir3};
+    let axis = Dir3::new(b - a)
+        .filter(|_| a.distance(b) >= RESOLUTION)
+        .ok_or(Fault::Figure("Pick two distinct points of the axis"))?;
+    let f = Plane::new(a, axis).frame;
+    let figure = ludwig_book::frame::Frame::Plane { origin: a, u: f.x().vec(), v: f.y().vec() };
+    let motion = crate::transform::rotation(Point2::ORIGIN, degrees)
+        .ok_or(Fault::Figure("Give an angle other than a full turn"))?;
+    carry_on(cx, taken, &[Carry { motion, rise: 0.0 }], Operation::Rotate, copy, figure)
+}
+
+fn carry_on(
+    cx: &mut Cx,
+    taken: &[Taken],
+    all_by: &[Carry],
+    op: Operation,
+    copy: bool,
+    figure: ludwig_book::frame::Frame,
+) -> Result<Vec<Edit>, Fault> {
     if copy && op == Operation::Mirror {
         cx.notes.push(format!("mirrors {} as linked places", told(taken)));
         return linked(taken, all_by, &figure);

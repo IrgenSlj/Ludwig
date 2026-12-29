@@ -8,6 +8,7 @@ use crate::solids::{Carry, Taken};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{MOST, Operation, carried_item, rotation, scale};
 use crate::{call, fields, solids};
+use ludwig_book::Point3;
 use ludwig_book::cache::Derived;
 use ludwig_book::edit::Edit;
 use ludwig_book::model::{Book, ItemId, Part, PartId};
@@ -18,7 +19,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
-use ludwig_sketchbook::tool::{Act, Cx, Draft, InSpace, Outcome, Status, Tool, polar};
+use ludwig_sketchbook::tool::{Act, Cx, Draft, InSpace, Outcome, PlanePick, Status, Tool, polar};
 use ludwig_sketchbook::{Dir2, Point2, Vec2};
 
 pub(crate) const MOVE_COMMAND: Command = Command::new(
@@ -52,13 +53,24 @@ const COPIES: Field = (
 const KEEP: Field = ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#);
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
-    "Turns items or solids about a point.",
+    "Turns items or solids about a point, or solids about an axis.",
     Entry::tool(
         &ludwig::ROTATE,
         rotate_tool,
         Call::new(call::rotate_items, r#"{"items":["wall"],"base":[0,0],"degrees":90}"#),
     ),
-    &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::DEGREES, KEEP],
+    &[
+        fields::ITEMS,
+        fields::PARTS,
+        fields::PLACE,
+        fields::BASE,
+        fields::DEGREES,
+        KEEP,
+        (
+            "axis_points",
+            r#"{"type":"array","minItems":2,"maxItems":2,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"description":"Two world points in mm instead of base. A positive angle turns a solid about this directed axis by the right hand."}"#,
+        ),
+    ],
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
@@ -110,6 +122,9 @@ struct Transform {
     /// Move, Copy and Rotate: the solids that go in place of the items, which are then their outlines. None are the items.
     /// Of a solid that stands in several places, one that was picked goes alone.
     parts: Vec<(PartId, Option<PlaceId>)>,
+    /// A solid taken by hand in the model can also turn about a picked line.
+    model: bool,
+    axis: Option<Vec<Point3>>,
     base: Option<Point2>,
     /// How high over the figure that is, where it was taken in 3D.
     low: Option<f64>,
@@ -130,6 +145,8 @@ impl Transform {
             op,
             items: Vec::new(),
             parts: Vec::new(),
+            model: false,
+            axis: None,
             base: None,
             low: None,
             from: None,
@@ -138,6 +155,22 @@ impl Transform {
             other: false,
             count: None,
         })
+    }
+
+    fn axis_pick(&mut self, p: Point3) -> Heard {
+        let points = self.axis.as_mut().expect("picking an axis");
+        let out = match points.as_slice() {
+            [a] if a.distance(p) < ludwig_math::tol::RESOLUTION => {
+                Outcome::refusal("Pick two distinct points of the axis")
+            }
+            [_, _] => Outcome::refusal("Type the angle"),
+            _ => {
+                points.push(p);
+                Outcome::clear()
+            }
+        };
+        let run = points.as_slice().try_into().ok();
+        Heard::Done(out.in_space(InSpace { picks: points.clone(), run, ..InSpace::default() }))
     }
 
     fn motion(&self, base: Point2, at: Point2, rise: f64) -> Option<Motion> {
@@ -407,6 +440,22 @@ impl Steps for Transform {
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
+            Act::Cycle if self.op == Operation::Rotate && self.model => {
+                self.forget();
+                self.axis = if self.axis.is_none() { Some(Vec::new()) } else { None };
+                Heard::Done(Outcome::clear())
+            }
+            Act::Position(p) if self.axis.is_some() => self.axis_pick(*p),
+            Act::Measure(n) if self.axis.is_some() => {
+                let Some(&[a, b]) = self.axis.as_deref() else {
+                    return Heard::Done(Outcome::refusal("Pick the axis first"));
+                };
+                let edits = solids::around(cx, &self.picked(cx.book), [a, b], *n, self.copies());
+                Heard::Done(match edits {
+                    Ok(edits) => self.made(edits),
+                    Err(f) => Outcome::refusal(f.short()),
+                })
+            }
             Act::Cycle if self.op == Operation::Align && !self.parts.is_empty() => Heard::Not,
             Act::Cycle if matches!(self.op, Operation::Mirror | Operation::Align) => {
                 self.other = !self.other;
@@ -418,6 +467,7 @@ impl Steps for Transform {
             }
             Act::Part(id, place) if self.solid() => match cx.book.part(id).filter(|p| !p.meta.deleted) {
                 Some(part) => {
+                    self.model = true;
                     self.pick(part, *place, cx);
                     Heard::Done(Outcome::draft(self.draft(None, cx)).in_space(self.space(None, cx)))
                 }
@@ -452,6 +502,10 @@ impl Steps for Transform {
     }
 
     fn back(&mut self) {
+        if let Some(axis) = &mut self.axis {
+            axis.pop();
+            return;
+        }
         if self.more.pop().is_none() && self.from.take().is_none() && !std::mem::take(&mut self.refer) {
             (self.base, self.low) = (None, None);
         }
@@ -460,10 +514,17 @@ impl Steps for Transform {
     fn forget(&mut self) {
         (self.base, self.low, self.from, self.refer) = (None, None, None, false);
         self.more.clear();
+        if let Some(axis) = &mut self.axis {
+            axis.clear();
+        }
     }
 
     fn begun(&self) -> bool {
-        self.base.is_some()
+        self.base.is_some() || self.axis.as_ref().is_some_and(|p| !p.is_empty())
+    }
+
+    fn plane_pick(&self) -> Option<PlanePick> {
+        self.axis.as_ref().map(|_| PlanePick::Point)
     }
 
     /// A drag picks at both its ends: a thing is moved from where it is pressed. From the origin of a turn or a scale it is not
@@ -535,6 +596,9 @@ impl Steps for Transform {
             let count = self.count.unwrap_or(1);
             talk = talk.number(&["copies"], "Copies", Number::count(Some(f64::from(count)), 1));
         }
+        if self.model && self.op == Operation::Rotate {
+            return talk.way(&["axis_points"], "Turn about", usize::from(self.axis.is_some()), &["Point", "Axis"]);
+        }
         if matches!(self.op, Operation::Move | Operation::Copy | Operation::Rotate)
             && (!self.parts.is_empty() || !solids::of(at.book, at.sheet, &self.items).is_empty())
         {
@@ -564,6 +628,11 @@ impl Transform {
                 };
                 says(true, "Pick the origin", to, to)
             }
+            Operation::Rotate if self.axis.is_some() => match self.axis.as_deref() {
+                Some([]) => Talk::new("Pick the start of the axis"),
+                Some([_]) => Talk::new("Pick the end of the axis"),
+                _ => Talk::new("Type the angle about the axis").step(Step::Bare("Angle")),
+            },
             Operation::Rotate => {
                 let (wants, step) = match (self.base, self.refer, self.from) {
                     (None, ..) => ("Pick the point it turns about", Step::default()),
