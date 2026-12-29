@@ -17,6 +17,7 @@ use ludwig_book::model::{
     Along, Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
     WHOLE_TURN,
 };
+use ludwig_book::pipe::Pipe;
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Apart;
 use ludwig_book::section::{Held, Line};
@@ -530,7 +531,7 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
     let way = match &def.how {
         How::Along(along) => Some(read(&along.path)),
         How::Loft(loft) => loft.path().map(read),
-        How::Depth(_) | How::Turn(_) => None,
+        How::Depth(_) | How::Turn(_) | How::Pipe(_) => None,
     };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
     Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, way, figure: figure.is_some(), paths }
@@ -543,11 +544,14 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
     }
     // The curve of the figure behind each segment of the outline, then of each hole.
     let (mut profiles, mut curves) = (Vec::new(), Vec::new());
-    let onto = if let (How::Along(along), Some((id, input))) = (&from.how, from.paths.first()) {
-        let flat = || refused("path_unusable", format!("path {} has no height or no width", id.0));
-        Some(along.laid(&path(id, input)?).ok_or_else(flat)?)
-    } else {
-        None
+    let onto = match (&from.how, from.paths.first()) {
+        (how @ (How::Along(_) | How::Pipe(_)), Some((id, input))) => {
+            let outline = path(id, input)?;
+            let laid = if let How::Along(along) = how { along.laid(&outline) } else { Pipe::laid(&outline) };
+            let flat = || refused("path_unusable", format!("path {} has no height or no width", id.0));
+            Some(laid.ok_or_else(flat)?)
+        }
+        _ => None,
     };
     for (id, input) in &from.paths {
         let (profile, keys) = read(id, input, onto.as_ref(), policy)?;
@@ -577,6 +581,7 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
             let height = PositiveDepthMm::from_mm(up.height).map_err(|e| refused(e.code(), e.to_string()))?;
             region::How::Loft { height, top: top(up, &from.paths[0], from.way.as_ref().unwrap_or(&Input::Gone))? }
         }
+        How::Pipe(pipe) => region::How::Pipe(pipe.way().map_err(|why| refused("way_unusable", why))?),
     };
     check_region(&outer, &openings, |i| format!("hole {}", from.paths[i + 1].0.0), policy)?;
     let geometry = PartGeometry { outer, how, openings };

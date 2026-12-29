@@ -46,6 +46,7 @@ mod nib;
 mod page;
 mod parts;
 mod paths;
+mod piped;
 mod pointed;
 mod prints;
 mod properties;

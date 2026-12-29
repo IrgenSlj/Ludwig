@@ -347,3 +347,24 @@ mod tests {
         assert_eq!(m.distance(Point3::new(3.0, 4.0, 9.0)), 5.0);
     }
 }
+
+/// A way in space that a region is carried along, square to it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Way3 {
+    pub from: Point3,
+    /// Where the region's y goes at the start, as near as lies square to the way.
+    pub up: Dir3,
+    pub runs: Vec<Run>,
+}
+
+/// How a way in space goes on from where it is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Run {
+    /// Straight to a point.
+    Line(Point3),
+    /// Round a centre to a point, counter-clockwise seen against `axis`.
+    Arc { center: Point3, axis: Dir3, to: Point3 },
+    /// Round the axis through `center` by `angle` in radians, counter-clockwise seen against it, and `climb` along it for each. It may go
+    /// round many times.
+    Helix { center: Point3, axis: Dir3, angle: f64, climb: f64 },
+}

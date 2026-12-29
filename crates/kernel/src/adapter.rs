@@ -9,6 +9,7 @@ use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
 use crate::loft::{self, loft, taper};
+use crate::piped::piped;
 use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Scene, Unseen};
 use crate::step::{Exported, step};
@@ -26,7 +27,7 @@ use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_math::area::Span;
-use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::curve::{Arc3, Plane, Way3};
 use ludwig_math::free::{Free, Way};
 use ludwig_math::oval::OvalArc;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -294,6 +295,12 @@ impl KernelAdapter for SolidKernel {
             Top::Lean(by) => taper(&rings, *by, &frame, height, tol),
         };
         made.map(|made| self.swept(made)).map_err(|e| refused("loft", e.to_string()))
+    }
+
+    fn pipe(&mut self, outer: &Profile, holes: &[Profile], way: &Way3) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "pipe")?;
+        let made = piped(&rings, way.from, &way.runs, way.up, tol);
+        made.map(|made| self.swept(made)).map_err(|e| refused("pipe", e.to_string()))
     }
 
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {

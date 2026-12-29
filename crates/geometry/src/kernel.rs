@@ -9,6 +9,7 @@ use std::fmt;
 use std::path::Path;
 
 use ludwig_math::area::Span;
+use ludwig_math::curve::Way3;
 use ludwig_math::vec::Point2;
 
 use crate::DVec2;
@@ -260,7 +261,8 @@ pub enum FaceSource {
     Side { profile: usize, segment: usize },
     /// The other half of what a segment makes when it goes all the way round.
     Back { profile: usize, segment: usize },
-    /// What a segment makes along one piece of the path it was carried along, by the piece's place in that.
+    /// What a segment makes along one piece of the path it was carried along, by the piece's place in that. A piece that goes far
+    /// round is made of several faces, all of this one source.
     Along { profile: usize, segment: usize, piece: usize },
 }
 
@@ -269,7 +271,7 @@ pub enum FaceSource {
 pub struct FaceInfo {
     pub surface: Surface,
     pub area_mm2: f64,
-    /// What made the face, when the kernel keeps track of it. No two faces of a shape have the same.
+    /// What made the face, when the kernel keeps track of it.
     pub source: Option<FaceSource>,
 }
 
@@ -539,6 +541,12 @@ pub trait KernelAdapter {
             "climb",
             "this kernel carries nothing along a path that climbs",
         ))
+    }
+
+    /// Carries the region inside `outer` and outside every one of `holes` along a way in space, square to it all along: seen along the
+    /// way its x goes to the right, and its zero runs on it. Lines may meet in a corner; an arc or a helix goes on as the way came.
+    fn pipe(&mut self, _outer: &Profile, _holes: &[Profile], _way: &Way3) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "pipe", "this kernel carries nothing along a way in space"))
     }
 
     /// Goes straight up from the region inside `outer` and outside every one of `holes`, in the XY plane, to `top`, `height` mm

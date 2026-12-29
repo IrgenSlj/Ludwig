@@ -224,6 +224,10 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
     let Anchor::View { frame: figure @ Frame::Plane { origin, u, v }, .. } = sheet.head.anchor else { return None };
     let (mut to, mut lines) = (None, Vec::<ItemId>::new());
     for &i in these {
+        // Its way is in no drawing, so it would stay behind.
+        if matches!(defs[i].1.how, How::Pipe(_)) {
+            return None;
+        }
         for place in defs[i].1.places.iter() {
             if place.pose.mirrored {
                 continue;
@@ -255,7 +259,7 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
         match &mut defs[i].1.how {
             How::Along(along) => along.carried(&by),
             How::Loft(loft) => loft.carried(&by),
-            How::Depth(_) | How::Turn(_) => {}
+            How::Depth(_) | How::Turn(_) | How::Pipe(_) => {}
         }
     }
     Some(edits)

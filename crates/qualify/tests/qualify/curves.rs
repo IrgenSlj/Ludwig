@@ -6,13 +6,15 @@ use super::facts::texts;
 use std::collections::BTreeSet;
 
 /// The types about a centre, each with what it is for. The kernel's own, behind the seam, are not asked.
-const KNOWN: [(&str, &str); 15] = [
+const KNOWN: [(&str, &str); 17] = [
     ("book/model.rs Guide", "no curve: which instrument a line was drawn along"),
+    ("book/pipe.rs Leg", "a turn round an axis in space as it is said: worked out as a `Run`"),
     ("book/view.rs Home", "no curve: where a view stands"),
     ("book/view.rs Viewport", "no curve: where a view stands"),
     ("geometry/kernel.rs CurveKind", "what an edge of a solid follows, in space"),
     ("math/area.rs Span", "how a loop goes on from a corner"),
     ("math/curve.rs Circle2", "a whole circle, unchecked: what crossings are worked out on"),
+    ("math/curve.rs Run", "how a way in space goes on: the one word for it from the book to the kernel"),
     ("math/free.rs Way", "what a free curve follows"),
     ("math/oval.rs Oval", "a whole ellipse in the plane"),
     ("math/oval.rs OvalArc", "a piece of an ellipse in space"),

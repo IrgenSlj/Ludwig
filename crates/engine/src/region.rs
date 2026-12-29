@@ -6,6 +6,7 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::Top;
 use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
+use ludwig_math::curve::Way3;
 
 /// Why a part has no solid, or a cut no answer. `code` is stable for clients to match.
 #[derive(Debug, Clone, PartialEq)]
@@ -73,6 +74,8 @@ pub(crate) enum How {
         height: PositiveDepthMm,
         top: Top,
     },
+    /// Along a way in space; the region's zero runs on it.
+    Pipe(Way3),
 }
 
 /// Exact inputs for building one part.

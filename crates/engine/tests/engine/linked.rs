@@ -17,6 +17,7 @@ use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::{LengthUnit, PositiveDepthMm};
 use ludwig_geometry::{DVec2, DVec3};
 use ludwig_kernel::SolidKernel;
+use ludwig_math::curve::Way3;
 use ludwig_math::tol::Tol;
 use ludwig_plane::curve::{Circle, Way};
 use ludwig_plane::path::{self, Span};
@@ -478,6 +479,11 @@ impl KernelAdapter for Counted {
         top: &Top,
     ) -> Result<ShapeKey, KernelError> {
         let made = self.kernel.loft(o, h, height, top)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn pipe(&mut self, o: &Profile, h: &[Profile], way: &Way3) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.pipe(o, h, way)?;
         self.held.set(self.held.get() + 1);
         Ok(made)
     }

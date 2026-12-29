@@ -57,6 +57,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `turn` | The same turned about a line in its plane, all the way or in part | The outline may not cross the axis, nor touch it in the middle of an arc |
 | `wind` | A turn that climbs evenly, up to 100 times round | One turn must clear the next; the outline keeps off the axis. Rise 0 is `turn`, to the bit |
 | `along` | An upright outline carried along lines and arcs, open or closed, level or climbing | A corner is mitred where both pieces lie level. Refused: a corner that climbs, one at an arc, a path that turns back or crosses itself, a round outline on a line that climbs |
+| `piped` | An outline carried along lines, arcs and a helix in space, square to the way all along | Lines meet in a mitre; an arc or a helix goes on smoothly from what is before it. Refused by name: an outline that reaches the middle of an arc, a coil that meets itself, pieces that cross |
 | `loft` | An outline to a like one, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused |
 | `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other. Not yet: what crosses a cone, ball or ring at a slant or beside its axis, two round faces at an angle, a rising face |
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
@@ -101,7 +102,6 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 | To be built | For | Plan |
 |---|---|---|
 | Between unlike outlines; a slope for each side; a ramp between two paths | Roof, hopper, a ramp that widens | 6.2 |
-| A solid along a path in space | Spring, bent handrail, pipe | 6.3 |
 | A flat face through a cone, a ball or a ring anywhere; then any one edge | A dome over a square room, a tapered column in a wall; a worktop, a step's nose | 6.4 |
 | Two round bodies at an angle | Pipes, crossing vaults, a round dormer | 6.5 |
 | An outline with an ellipse or a smooth curve | A curved wall drawn by hand | 6.6 |

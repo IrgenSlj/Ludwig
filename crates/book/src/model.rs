@@ -22,6 +22,7 @@ use crate::order::OrderKey;
 use crate::paper::Stock;
 pub use crate::part::{By, Definition, Half, How, Part, PartId, Turn, WHOLE_TURN, With};
 pub use crate::pen::{Colour, Dash, Medium, Opacity, Outline, Pen, Size};
+pub use crate::pipe::Pipe;
 pub use crate::place::Place;
 use crate::placed;
 pub use crate::places::{PartPlace, PlaceId, Places};

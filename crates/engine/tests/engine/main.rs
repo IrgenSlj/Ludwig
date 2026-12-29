@@ -11,6 +11,7 @@ mod hatched;
 mod joined;
 mod linked;
 mod lofted;
+mod piped;
 mod section;
 mod sight;
 mod trip;

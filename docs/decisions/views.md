@@ -80,6 +80,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a command of its own for a taper; the corners of a panel kept in space beside its outline (a second truth).
 - **Would reverse:** panels whose corners must follow other solids.
 
+## A way in space is kept as it is said, from the solid's own place (6.3, V320, 2026-12-29)
+
+- **Decision.** A solid may go along a `pipe`: where its way starts, its legs, and one radius that every corner between two straight legs is bent to. A leg goes straight
+  to a point, or round an axis by degrees, climbing on the way. Lines, arcs and helices are worked out from that once, in `book::pipe`, as the maths crate's `Way3`, and pass unchanged to the kernel.
+- **Why as said:** a handrail is changed by its bend and a spring by its turns. Arcs kept with their ends would have to be guessed back into that.
+- **Why from its place:** no drawing holds a way in space, so no line can move it, and every place of the solid turns or mirrors it whole. Where on its sheet the outline
+  is drawn does not count: its middle runs on the way, its y goes up, or along the place's y where the way starts upright.
+- **Rejected:** a new item for a curve in space: every painter, file and tool of the drawing would have to know a curve that lies on no sheet. A second path in an
+  upright figure, both read as one curve: a coil has no such two.
+- **How far it reaches** is told without the solid, like that of the others; not across the axis of a coil, where no closed form is short.
+- **Evidence:** `crates/book/tests/book/piped.rs`, `crates/engine/tests/engine/piped.rs`: handrail and spring, round, flat and hollow, to a billionth of their volume.
+- **Would reverse:** a way that has to follow lines of a drawing, such as a handrail that goes where its stair goes.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By

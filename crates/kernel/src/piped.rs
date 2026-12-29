@@ -10,24 +10,12 @@ use crate::sweep::Sweep;
 use crate::turn::{meridian, surface};
 use crate::turned::spoke;
 use ludwig_math::area::{Span, loop_extent};
-use ludwig_math::curve::{Arc3, Plane};
+use ludwig_math::curve::{Arc3, Plane, Run};
 use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::{PI, TAU};
-
-/// How a way in space goes on from where it is.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Run {
-    /// Straight to a point.
-    Line(Point3),
-    /// Round a centre to a point, counter-clockwise seen against `axis`.
-    Arc { center: Point3, axis: Dir3, to: Point3 },
-    /// Round the axis through `center` by `angle` in radians, counter-clockwise seen against it, and `climb` along it for each. It may go
-    /// round many times.
-    Helix { center: Point3, axis: Dir3, angle: f64, climb: f64 },
-}
 
 /// What a piece goes round. The frame's x points to where it starts, and `tilt` says how it climbs: so much round, so much up.
 #[derive(Clone, Copy)]

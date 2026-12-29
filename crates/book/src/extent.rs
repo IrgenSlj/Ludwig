@@ -4,6 +4,7 @@ use crate::frame::AXIS_TOL;
 use crate::loft::Top;
 use crate::model::{Body, Book, How, Item, ItemId, Part};
 use crate::part::{By, axis};
+use crate::pipe::Pipe;
 use crate::places::Pose;
 use crate::{Point2, Vec2, Vec3};
 use ludwig_math::curve::Line2;
@@ -116,6 +117,18 @@ pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option
             let ([a, b], [c, d]) = (reach(&ends(outline, &[], up), &[], up), reach(&top, &[], up));
             let [low, high] = [a.min(c + through), b.max(d + through)].map(|h| origin.to_vec().dot(way) + h);
             return (low.is_finite() && high.is_finite()).then_some([low, high]);
+        }
+        How::Pipe(pipe) => {
+            if !sides.is_empty() {
+                return None;
+            }
+            let laid = Pipe::laid(outline)?.point(Point2::ORIGIN).to_vec();
+            let region = |d: Vec2| match Dir2::new(d) {
+                Some(to) => reach(&ends(outline, &[], to.vec()), &[], d).map(|n| n + laid.dot(d)),
+                None => [0.0, 0.0],
+            };
+            let [low, high] = pipe.reach(Vec3::new(u.dot(way), v.dot(way), z.dot(way)), region)?;
+            return Some([low, high].map(|n| origin.to_vec().dot(way) + n));
         }
     };
     let [low, high] = match Dir2::new(up) {

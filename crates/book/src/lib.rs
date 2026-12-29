@@ -77,6 +77,7 @@ pub mod paint;
 pub mod paper;
 pub mod part;
 pub mod pen;
+pub mod pipe;
 mod place;
 pub mod placed;
 pub mod places;

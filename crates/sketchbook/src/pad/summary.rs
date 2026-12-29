@@ -8,7 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
 use ludwig_book::loft::Top;
-use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId};
+use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId, WHOLE_TURN};
 use ludwig_book::placed::holds_outlines;
 
 /// Up to how many lengths the line spells out: more are no reading.
@@ -83,6 +83,13 @@ impl Proposal {
                         format!("carried along a path and {} mm up on the way", short(along.climb))
                     }
                     How::Along(_) => "carried along a path".into(),
+                    How::Pipe(pipe) => match pipe.coiled() {
+                        Some([radius, degrees, climb]) => {
+                            let (turns, radius) = (short(degrees.abs() / WHOLE_TURN), short(radius));
+                            format!("wound {turns} times round at a radius of {radius} mm, {} mm up", short(climb))
+                        }
+                        None => format!("along a way in space of {}", count(pipe.legs.len(), "leg")),
+                    },
                     How::Loft(loft) => {
                         let to = match loft.top {
                             Top::Path { .. } => "to another outline".into(),

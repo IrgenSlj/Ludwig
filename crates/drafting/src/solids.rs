@@ -352,7 +352,7 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion
         now(&mut def.outline);
         def.holes.iter_mut().for_each(now);
         match &mut def.how {
-            How::Depth(_) => {}
+            How::Depth(_) | How::Pipe(_) => {}
             How::Turn(turn) => now(&mut turn.about.item),
             How::Along(along) => now(&mut along.path),
             How::Loft(loft) => {
