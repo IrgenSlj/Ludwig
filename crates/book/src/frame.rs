@@ -39,11 +39,14 @@ impl Frame {
         Frame::Plane { origin, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 1.0, 0.0) }
     }
 
-    /// Draw on a face looking from outside. Keep world up upright and a plan aligned to world X.
+    /// Draw on a face looking from outside. Keep world up upright and a plan aligned to world X, where a face that is
+    /// flat but for the rounding of a turn is a plan too.
     pub fn upright(plane: ludwig_math::curve::Plane) -> Self {
         use ludwig_math::vec::Dir3;
         let n = plane.normal().vec();
-        let u = Dir3::new(Dir3::Z.vec().cross(n)).unwrap_or(Dir3::X).vec();
+        let flat = n.x.abs() <= AXIS_TOL && n.y.abs() <= AXIS_TOL;
+        let along = if flat { None } else { Dir3::new(Dir3::Z.vec().cross(n)) };
+        let u = along.unwrap_or(Dir3::X).vec();
         Self::Plane { origin: plane.origin(), u, v: n.cross(u) }
     }
 

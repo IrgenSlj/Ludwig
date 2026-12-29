@@ -268,3 +268,24 @@ fn a_view_of_an_older_file_shows_what_a_new_one_does() {
     assert!(!on(0).lies_with(on(1)) && !on(1).lies_with(on(3)), "each view is a space of its own");
     assert_eq!(Book::from_json(&read.to_json()).unwrap(), read, "it is written as it is read");
 }
+
+/// A face that is flat but for the rounding of a turn opens along world X, from above and from below.
+#[test]
+fn a_flat_face_off_by_rounding_opens_along_world_x() {
+    use ludwig_math::curve::Plane;
+    use ludwig_math::vec::Dir3;
+    for off in [0.0, 6.1e-17, -6.1e-17, 1e-12] {
+        for (x, y) in [(off, 0.0), (0.0, off), (off, -off)] {
+            for z in [1.0, -1.0] {
+                let n = Dir3::new(Vec3::new(x, y, z)).unwrap();
+                let frame = Frame::upright(Plane::new(Point3::ORIGIN, n));
+                frame.check().unwrap();
+                let Frame::Plane { u, v, .. } = frame else { panic!("a face is no camera") };
+                assert!((u - Vec3::new(1.0, 0.0, 0.0)).length() < 1e-9, "{x} {y} {z}: {u:?}");
+                assert!((u.cross(v) - n.vec()).length() < 1e-9, "seen from outside");
+            }
+        }
+    }
+    let wall = Frame::upright(Plane::new(Point3::ORIGIN, Dir3::X));
+    assert_eq!(wall, Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(0.0, 1.0, 0.0), v: Vec3::new(0.0, 0.0, 1.0) });
+}
