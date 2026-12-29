@@ -29,7 +29,7 @@ use ludwig_sketchbook::{Point2, Point3, Vec2};
 pub(crate) const COMMAND: Command = Command::new(
     "Reads a length, an angle, whole lines or a solid.",
     Entry::tool(&ludwig::MEASURE, || hand(Measuring::default()), Call::read(read, r#"{"refs":[[0,0],[3000,4000]]}"#)),
-    &[fields::REFS, fields::POSITIONS, fields::ITEMS, fields::PART],
+    &[fields::REFS, fields::POSITIONS, fields::ITEMS, fields::PART, fields::PLACE],
 );
 
 const ONE: &str = "give one of `refs`, `positions`, `items` and `part`";
@@ -40,11 +40,13 @@ const NO_LINE: &str = "that is no exact line";
 
 type Read = Result<Vec<Measure>, String>;
 
-/// `{"refs": two or three on the sheet}`, `{"positions": the same in the project}`, `{"items": ids}` or `{"part": id}`.
+/// `{"refs": two or three on the sheet}`, `{"positions": the same in the project}`, `{"items": ids}` or `{"part": id}`, all of its
+/// places or the one that `place` names.
 fn read(args: &Value, cx: &mut Cx) -> Read {
     let f = Fields::of(args).map_err(|e| e.to_string())?;
     let given = || Ok::<_, Error>((f.opt::<Vec<Ref>>("refs")?, f.opt::<Vec<Point3>>("positions")?));
     let things = || Ok::<_, Error>((f.opt::<Vec<String>>("items")?, f.opt::<String>("part")?));
+    let only = f.opt::<PlaceId>("place").map_err(|e| e.to_string())?;
     match (given().map_err(|e| e.to_string())?, things().map_err(|e| e.to_string())?) {
         ((Some(refs), None), (None, None)) => {
             let at = refs::points(&curves(cx), &refs, TOL).map_err(call::why)?;
@@ -53,8 +55,12 @@ fn read(args: &Value, cx: &mut Cx) -> Read {
         ((None, Some(at)), (None, None)) => between(&at, true),
         ((None, None), (Some(ids), None)) => lines(cx, &ids.into_iter().map(ItemId).collect::<Vec<_>>()),
         ((None, None), (None, Some(id))) => {
-            let part = combine::part(cx, &id)?.id();
-            solids(cx, &[(part, 1)])
+            let part = combine::part(cx, &id)?;
+            let times = places((part, only)).count();
+            if times == 0 {
+                return Err(format!("{} has no such place", part.def.name));
+            }
+            solids(cx, &[(part.id(), times)])
         }
         _ => Err(ONE.into()),
     }
@@ -109,6 +115,13 @@ fn lines(cx: &Cx, ids: &[ItemId]) -> Read {
         all.push(Measure { name: "area", value: Quantity::Area(faces.iter().map(|loops| net(loops)).sum()) });
     }
     Ok(all)
+}
+
+/// The solids that these lines are the outlines of, each at all its places. What shapes another is seen in that one alone.
+fn seen(cx: &Cx, items: &[ItemId]) -> Vec<(PartId, usize)> {
+    let shapes = |id: &PartId| combine::live(cx).any(|p| p.def.with.iter().any(|w| w.part == *id));
+    let made = of_outlines(cx, items).into_iter().filter(|id| !shapes(id));
+    made.filter_map(|id| Some((id.clone(), places((cx.book.part(&id)?, None)).count()))).collect()
 }
 
 /// The volume and the surface of these parts together, each as often as it is said.
@@ -176,7 +189,7 @@ impl Measuring {
         let shows = paths.map(|path| drawn(cx, path)).collect();
         if take {
             self.tell(&all, before, cx);
-            let made: Vec<_> = of_outlines(cx, items).into_iter().map(|id| (id, 1)).collect();
+            let made = seen(cx, items);
             if !made.is_empty() {
                 all.extend(solids(cx, &made)?);
                 self.tell(&all, before, cx);

@@ -69,6 +69,12 @@ fn with_them<'a>(cx: &Cx<'a>, sheets: &[&Sheet]) -> (Vec<&'a Part>, Vec<(&'a Par
 pub(super) fn edits(cx: &mut Cx, to: To, alone: bool) -> Result<Vec<Edit>, String> {
     let (drawing, over) = placed::stack(cx.book, cx.sheet).ok_or(NONE)?;
     let Anchor::View { frame: was, .. } = &drawing.head.anchor else { return Err(NONE.into()) };
+    if matches!(to, To::At(2, _)) && !was.is_plan() {
+        return Err(format!(
+            "{} stands upright, and a height would lay it flat: pick a plane for it",
+            drawing.head.name
+        ));
+    }
     let now = to.of(was).ok_or(NONE)?;
     sound(&now)?;
     if now == *was {

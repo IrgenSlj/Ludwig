@@ -55,14 +55,14 @@ pub(crate) const PARTS: Field = (
 );
 pub(crate) const PLACE: Field = (
     "place",
-    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it.","for":{"move copy rotate delete_solid":"That one alone goes; omit it for all of them.","describe":"That one alone is described, and null has it as its part again; omit it for all of them."}}"#,
+    r#"{"type":"integer","minimum":0,"description":"The number of one place of the one solid named, as inspect gives it.","for":{"move copy rotate delete_solid":"That one alone goes; omit it for all of them.","describe":"That one alone is described, and null has it as its part again; omit it for all of them.","measure":"That one alone is measured; omit it for all of them together."}}"#,
 );
 /// How a plane in the model is said ([`crate::work_plane`]).
 pub(crate) const NORMAL: Field =
     ("normal", r#"{"enum":["x","y","z"],"description":"Normal of a plane through one point."}"#);
 pub(crate) const POSITIONS: Field = (
     "positions",
-    r#"{"type":"array","minItems":1,"maxItems":3,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"description":"World coordinates in mm. One origin with normal, or origin, point along X and point towards Y."}"#,
+    r#"{"type":"array","minItems":1,"maxItems":3,"items":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number"}},"description":"World coordinates in mm. One origin with normal, or origin, point along X and point towards Y.","for":{"measure":"Two give a length, three the angle at the middle one."}}"#,
 );
 pub(crate) const FRAME: Field = (
     "frame",

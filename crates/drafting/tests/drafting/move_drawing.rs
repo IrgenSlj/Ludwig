@@ -160,6 +160,22 @@ fn a_number_typed_is_the_height_or_how_far_along_the_axis() {
 }
 
 /// An elevation seen from the west has its normal along -x. Going further east it is still seen from the west.
+/// A height is for what lies level: an elevation would fall over, with its solids. A plane still lays it down.
+#[test]
+fn a_height_does_not_lay_an_upright_drawing_flat() {
+    let mut r = rig();
+    call(&mut r, r#"{"normal":"y","positions":[[0,300,0]]}"#);
+    let (was, wall) = (frame(&r, "frame"), stands(&r, "Wall"));
+    let why = ask(&mut r, "move_drawing", r#"{"level":2800}"#).unwrap_err();
+    assert!(why.contains("stands upright"), "{why}");
+    take(&mut r, 0);
+    r.cmd(r#"{"do":"typed","text":"2800"}"#);
+    assert!(told(&r).contains("stands upright"), "{}", told(&r));
+    assert_eq!((frame(&r, "frame"), stands(&r, "Wall")), (was, wall));
+    call(&mut r, r#"{"normal":"z","positions":[[0,0,2800]]}"#);
+    assert!(frame(&r, "frame").is_plan());
+}
+
 #[test]
 fn a_drawing_that_is_parallel_already_keeps_its_axes() {
     let mut r = rig();
