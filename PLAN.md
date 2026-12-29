@@ -25,16 +25,27 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 1. What its steps share comes first, as one commit.
 2. Then one small commit a step, its test before it, run on its own crate or part of the page.
-3. At the end one full check, one push, one round of CI and one look by the owner.
+3. At the end `tools/check.sh`, one push, one round of CI and one look by the owner.
+4. Then `lab/NEXT.md` says where it stands, and the next round starts in a new session.
 
-- Groups 1, 2, 4 and 5 want the owner's eyes; 3, 6 and 8 want none, so they run when nobody is there.
+- Groups 1, 2, 4 and 5 want the owner's eyes; 3 and 6 want none, so they run when nobody is there.
 - A comment is mended at once when that takes minutes or a test stands still. Else it gets its row here, in the group whose code it touches.
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
-below with 1.6 to 1.8 and the first part of 5.2. Finish the other work in 1 and 2, then 4 and 3, then the rest
-of 5, 6 and 8. Bring kernel prerequisites forward as needed. Keep 7 last.
+**Order:** 46 steps, and 19 more under Later.
+
+| Round | Steps | Why here |
+|---|---|---|
+| A | 1.2a alone | It changes the saved format. Its worked examples go to the owner before any record is chosen |
+| B | The naming test of 6.9, then 1.3 | What turns and mirrors must keep its name. An axis is picked as the work plane picks it |
+| C | 1.6, 1.7, 1.8 | Walls with a type, changed and measured: what the issue test needs |
+| D | The first part of 5.2 | The issue test below, from the model to the sheet |
+| | **The owner tries A to D** | What they find sets the rounds after |
+| E | 1.4, 6.3, 1.5, 1.3a | The rest of group 1; the helix and the climbing sweep share 6.3 |
+| F on | 2, then 4 and 3, then the rest of 5 and 6 | |
+
+While A waits for an answer, C goes first: it needs nothing of A.
 
 **First issue test (5.2).** Widen one door from 900 to 1,000 mm in a 4,000 × 200 × 2,700 mm wall. At
 2,100 mm opening height the net wall volume falls from 1.782 to 1.740 m³. By hand and by call the plan,
@@ -88,10 +99,6 @@ Code: `agent`, `mcp`, `llm`, `cli/src/draft`. Check: those crates and `fixtures/
 | 3.5 | Our own loop minds small models: a thought without end is cut short, the request's words choose the commands, time by the computer, quick or thorough by a key. Solids told in words, how they stand to each other: branch `relations` (OC11c, OC11g) | On the bench 4B, 9B and 12B models are right more often than on 2026-12-24 |
 | 3.6 | Diagnosis: an agent goes through a project, or through Ludwig, in named steps and lists what is wrong and where, each shown by a measure (V295) | A fault put in on purpose is on the list, and nothing that is not one |
 | 3.7 | An installed Ludwig fits its user: recipes, key sets and defaults as data, never code, by hand or by an agent's proposal (V295). With 2.9 | One file takes it to another computer |
-| 3.8 | The record, in the project's file: undo survives closing, and then Never ask runs deletions too; each step with one line; one ranked search (N3.8a, b, c, f) | A file closed and opened takes its last steps back; nine of ten questions about a hundred requests answered right, each under 1,500 tokens |
-| 3.9 | The talk: what is typed reaches an outside agent with its next answer; "Back to before this" and "Undo only this" by call; an agent proposes a rule for the project (N3.8d, e, g) | The talk is never cut; a rule needs the person's yes |
-| 3.10 | Ways in: the window helps to set up a local model; then, by the owner's word, other programs over MCP, a server elsewhere with one's own key, the public page to the model on one's own computer (N3.8h, i) | From a file to the first answer without a terminal; the window names who gets the drawing |
-| 3.11 | A family guessed from two or three drawn sizes (R5b) | One block with values, checked as any family |
 
 ## 4. The 3D picture
 
@@ -106,8 +113,6 @@ Code: `engine` (view, trip, sight), `solid-web`, `apps/pad` (solid, brush3d, pic
 | 4.5 | Walks: along a drawn line, then through cameras; at one speed, soft at both ends; it says where it meets a wall (CAM4) | A walk through the steel house by hand and in one call; the line changed, the walk follows |
 | 4.6 | Materials: one record by name (kind, colour, gloss, metal, clear), a window, a library of about 25 (V291) | Given to a picked part in two taps; the lists of quantities go by name |
 | 4.7 | A section cut in the 3D picture, with the room in perspective behind it and hatches on the cut | The cut is the same as the drawing's |
-| 4.8 | A walk as a film; the sun by place, day and hour; what is near or far grows soft (CAM5 b, CAM6) | The film has the length and size asked for; the sun is within 0.2° of the tables |
-| 4.9 | A picture made with AI: a scene gives its picture, depth, lines and parts to the person's own agent and takes one back, marked as such, onto a sketch | The four fit each other to a pixel |
 | 4.10 | The drawing shown to others in a clean window; a link that plays in a view (OC16 b, c) | The window follows the drawing |
 
 ## 5. Drawings, pages and files
@@ -121,9 +126,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.3 | Pictures and PDF pages from files, under a sketch or a drawing, scaled by two points and their true distance (O1) | A site plan dropped in, scaled and traced |
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
-| 5.6 | Any language, by a font of one's own that fills in what our lettering lacks (V102, D1d) | Its outlines are kept in the file; a font that forbids it is refused by name |
 | 5.7 | The houses that come with Ludwig, in detail (V175, V193, V196) | They open from the list, and a build can leave them out |
-| 5.8 | Building files (IFC): first which ones a studio is sent most | Link two revisions. Keep units, origin, external ids and local annotations. Identify changed and removed parts |
 
 ## 6. The engine
 
@@ -139,9 +142,33 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |
 | 6.9 | Names that last through a cut or a join; then a drawing on a face (X13) | A figure stays on its face when the solid changes; a name that stands for two stops the write and says so |
+
+## The code, in every round
+
+A round leaves five numbers no higher than it found them: files over 1,000 lines, functions over 100, the share of code in them, copied lines, uses against the order of the modules. Known:
+
+- Keep shared test helpers in one place per crate.
+  The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
+- Split functions over 100 lines by responsibility when touching their code.
+- Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
+
+## Later (V350)
+
+19 steps that nobody builds until the owner says so. They keep their numbers and their "done when".
+
+| Step | Work | Done when |
+|---|---|---|
+| 3.8 | The record, in the project's file: undo survives closing, and then Never ask runs deletions too; each step with one line; one ranked search (N3.8a, b, c, f) | A file closed and opened takes its last steps back; nine of ten questions about a hundred requests answered right, each under 1,500 tokens |
+| 3.9 | The talk: what is typed reaches an outside agent with its next answer; "Back to before this" and "Undo only this" by call; an agent proposes a rule for the project (N3.8d, e, g) | The talk is never cut; a rule needs the person's yes |
+| 3.10 | Ways in: the window helps to set up a local model; then, by the owner's word, other programs over MCP, a server elsewhere with one's own key, the public page to the model on one's own computer (N3.8h, i) | From a file to the first answer without a terminal; the window names who gets the drawing |
+| 3.11 | A family guessed from two or three drawn sizes (R5b) | One block with values, checked as any family |
+| 4.8 | A walk as a film; the sun by place, day and hour; what is near or far grows soft (CAM5 b, CAM6) | The film has the length and size asked for; the sun is within 0.2° of the tables |
+| 4.9 | A picture made with AI: a scene gives its picture, depth, lines and parts to the person's own agent and takes one back, marked as such, onto a sketch | The four fit each other to a pixel |
+| 5.6 | Any language, by a font of one's own that fills in what our lettering lacks (V102, D1d) | Its outlines are kept in the file; a font that forbids it is refused by name |
+| 5.8 | Building files (IFC): first which ones a studio is sent most | Link two revisions. Keep units, origin, external ids and local annotations. Identify changed and removed parts |
 | 6.10 | Free surfaces, only when a building needs them: a twisted panel, a smooth loft, ground over points (K6) | Each says how far it is from what it was given |
 
-## 7. Art, last
+### 7. Art
 
 Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `drafting`. Where a tool has a real thing to hold, it shows on the desk.
 
@@ -154,7 +181,7 @@ Code: `paint`, `sketchbook` (media), `apps/pad/paint.js`. Exact tools stay in `d
 | 7.5 | Oil, acrylic, palette knife: thickness with light on it (A13) |
 | 7.6 | Papers at true size with their edges, paper tape, grain that takes the medium (S6) |
 
-## 8. The project and its file
+### 8. The project and its file
 
 Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures`. Contract: [ARCHITECTURE](docs/ARCHITECTURE.md).
 
@@ -164,15 +191,6 @@ Code: `book` (format, edit). Check: `book`, `cli`, every older file in `fixtures
 | 8.2 | Models as a list: the one in hand is live, a locked one frozen, an eye shows another faint beside it (ON8) | Freeze, look, go on from an old one and come back, each one undo |
 | 8.3 | Phases as headings over the models, and the command Check: an agent gives the types that are clear and reports what is unidentified, missing or extra (ON9) | A model without types gets them by one request |
 | 8.4 | The last commands with nothing behind them: Site, Setback, Envelope, Floors, then Option and Compare, on the models of 8.2 (X14). All are built, none is taken out (V336) | Each works by hand and by call, and the list `WAITING` in `drafting/tests/drafting/table.rs` holds only what the page itself runs |
-
-## The code, in every round
-
-A round leaves five numbers no higher than it found them: files over 1,000 lines, functions over 100, the share of code in them, copied lines, uses against the order of the modules. Known:
-
-- Keep shared test helpers in one place per crate.
-  The long tests walk the steel house's chapters instead of shapes of their own (V223, FH7).
-- Split functions over 100 lines by responsibility when touching their code.
-- Two random kernel tests (`slanting_bodies_add_up`, `turned_shapes_anywhere`) may rarely fail: `repeat.yml` finds the case, and it becomes a fixed test.
 
 ## Not now
 
