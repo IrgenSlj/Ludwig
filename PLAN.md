@@ -33,17 +33,18 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 46 steps, and 19 more under Later.
+**Order:** 47 steps, and 19 more under Later.
 
 | Round | Steps | Why here |
 |---|---|---|
 | A | 1.2a alone | It changes the saved format. Its worked examples go to the owner before any record is chosen |
-| B | The naming test of 6.9, then 1.3 | What turns and mirrors must keep its name. An axis is picked as the work plane picks it |
+| B | 1.2b, the naming test of 6.9, then 1.3 | An axis is picked as the work plane picks it, so picks are marked first. What turns and mirrors must keep its name |
 | C | 1.6, 1.7, 1.8 | Walls with a type, changed and measured: what the issue test needs |
 | D | The first part of 5.2 | The issue test below, from the model to the sheet |
 | | **The owner tries A to D** | What they find sets the rounds after |
 | E | 1.4, 6.3, 1.5, 1.3a | The rest of group 1; the helix and the climbing sweep share 6.3 |
-| F on | 2, then 4 and 3, then the rest of 5 and 6 | |
+| F | 4.3, 4.4, 4.6 | Cameras, scenes and materials are what a client sees (V358) |
+| G on | 2, then the rest of 4, and 3, then the rest of 5 and 6 | |
 
 While A waits for an answer, C goes first: it needs nothing of A.
 
@@ -61,13 +62,14 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 
 | Step | Work | Done when |
 |---|---|---|
-| 1.2a | Keep a solid's handedness through save. Work examples for reflection and size before deciding the record (V336) | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, issue, reopen and undo |
+| 1.2a | Keep a solid's handedness through save. A mirrored copy stays linked to its part: change the part and both change (V358). Work examples for reflection and size before deciding the record (V336) | Mirror an off-centre opening. Verify positive volume, normals, winding, naming, issue, reopen and undo |
+| 1.2b | A new figure on a face shows the outline of that face, faint, as a guide. Work plane marks each edge and point already picked (V358) | One sees where on the wall one draws; the guide is not in the file or on a print; Escape takes the marks away |
 | 1.3 | Align, Array, Rotate about any axis and Mirror on solids (V320) | A motion and inverse agree within a stated bound. Undo restores exact inputs |
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
 | 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320). One shared piece of code makes them all, from an outline that is extruded or revolved (V336) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
 | 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
-| 1.6 | One key for types: wall, slab, beam, column, roof, finish, each made at once with its kept size, layer and material. No command ever asks for a type (V320) | A wall by two points and nothing else typed; a list still counts what has no type |
-| 1.7 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright; an empty plan or section to draw on (OC10) | By hand and by call |
+| 1.6 | One key for types: wall, slab, beam, column, roof, finish, each made at once with its kept size, layer and material. No command ever asks for a type (V320). First sizes: wall 200 thick and 2,700 high, slab 200, beam 200 × 400, column 300 × 300; then the last size used (V358). The record leaves room for a type's layers; none are built | A wall by two points and nothing else typed; a list still counts what has no type |
+| 1.7 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright; an empty plan or section to draw on (OC10). When only a wall's outline moves, its window goes along (V339, V358) | By hand and by call |
 | 1.8 | Measure: a length, an angle, an area, a volume, in 2D and 3D, by hand and by call (V336) | The same number by hand, by call and from the formula |
 
 ## 2. Hand aids and windows
