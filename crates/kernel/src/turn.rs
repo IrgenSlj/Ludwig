@@ -106,8 +106,13 @@ pub(crate) fn laid(
     tol: Tol,
 ) -> Result<Laid, Unturned> {
     let along = Dir2::new(axis[1] - axis[0]).ok_or(Unturned::Axis)?;
-    // Out of the axis on the side where the region lies.
-    let far = rings.iter().flatten().map(|(p, _)| (*p - axis[0]).dot(-along.perp().vec()));
+    // Out of the axis on the side where the region lies: by its corners, and by the middle of each bow between two of them.
+    let ends = |ring: &Vec<(Point2, Span)>| -> Vec<Point2> {
+        let next = ring.iter().cycle().skip(1);
+        let bows = ring.iter().zip(next).filter_map(|((a, how), (b, _))| bow(*a, *b, *how));
+        ring.iter().map(|(p, _)| *p).chain(bows).collect()
+    };
+    let far = rings.iter().flat_map(ends).map(|p| (p - axis[0]).dot(-along.perp().vec()));
     let right = far.fold(0.0, |far: f64, d| if d.abs() > far.abs() { d } else { far }) >= 0.0;
     let out = if right { -along.perp() } else { along.perp() };
     let space = |d: Dir2| Dir3::new(frame.x() * d.x() + frame.y() * d.y()).ok_or(Unturned::Axis);
@@ -341,6 +346,13 @@ pub(crate) fn surface(axis: Frame, [a, b]: [Point2; 2], (how, forward): (Span, b
             Surface::Turned(Turned { axis, meridian: Meridian::Arc { circle, ccw: ccw == forward } })
         }
     }
+}
+
+/// The middle of an arc: one that runs counter-clockwise lies on the right of the way from its start to its end.
+fn bow(a: Point2, b: Point2, how: Span) -> Option<Point2> {
+    let Span::Arc { center, ccw } = how else { return None };
+    let right = -Dir2::new(b - a)?.perp();
+    Some(center + if ccw { right } else { -right }.vec() * center.distance(a))
 }
 
 /// How near the axis an arc comes between its ends, or how far beyond; `None` when one of its ends is nearest.

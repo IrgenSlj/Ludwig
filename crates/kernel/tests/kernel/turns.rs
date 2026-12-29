@@ -33,6 +33,20 @@ pub fn half(r: f64, y: f64) -> Round {
     vec![((0.0, y - r), arc(0.0, y, true)), ((0.0, y + r), Span::Line)]
 }
 
+/// Both its corners lie on the axis, so only its bow says on which side of that it is.
+#[test]
+fn half_a_disc_is_a_ball_on_either_side_of_a_line_that_runs_either_way() {
+    let left = vec![((0.0, 7.0), arc(0.0, 2.0, true)), ((0.0, -3.0), Span::Line)];
+    for (side, rings) in [("right", half(5.0, 2.0)), ("left", left)] {
+        for to in [1.0, -1.0] {
+            let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
+            let made = turn(&[ring(&rings)], &frame, [Point2::ORIGIN, Point2::new(0.0, to)], None, T);
+            let ball = made.unwrap_or_else(|why| panic!("{side}, {to}: {why}")).body;
+            close(ball.measures().volume, 500.0 * PI / 3.0, 1e-14);
+        }
+    }
+}
+
 #[test]
 fn a_ball_a_cone_and_a_ring_measure_by_their_formulas() {
     let ball = about_y(&[half(5.0, 2.0)], None).unwrap().body;
