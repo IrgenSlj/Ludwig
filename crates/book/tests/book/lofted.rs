@@ -52,6 +52,9 @@ fn a_loft_and_a_climb_read_back_and_take_their_paths_along() {
     assert!(plan.item(&iid("top")).is_some() && plan.item(&iid("open")).is_some());
     let two = text.replace(r#""lean":-12.5"#, r#""lean":-12.5,"path":"top""#);
     assert!(Book::from_json(&two).unwrap_err().to_string().contains("goes to one of"));
+    // What no command would write is not read either.
+    let steep = text.replace(r#""lean":-12.5"#, r#""lean":135.0"#);
+    assert!(Book::from_json(&steep).unwrap_err().to_string().contains("up to 89 degrees"));
 }
 
 #[test]

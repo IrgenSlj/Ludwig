@@ -11,12 +11,13 @@ use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::loft::{self, Loft, Top};
 use ludwig_book::model::{How, ItemId, Sheet};
 use ludwig_book::paint::{Geom, Part as Drawn};
+use ludwig_math::num::{cos, sin};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
-use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, InSpace, Outcome, Status, Tool};
+use ludwig_sketchbook::{Point2, Vec2};
 
 const LEAN: Field = (
     "lean",
@@ -49,6 +50,43 @@ const UNLIKE: &str = "the two outlines have not as many corners as each other";
 const ITSELF: &str = "that is the outline itself: pick the one it goes up to";
 const TWISTED: &str = "a side does not run beside the one it goes up to, so its face would be twisted: turn the match, or draw the two alike";
 const TALL: &str = "a height is a number above zero";
+const USED_UP: &str = "a side is used up before the top: lean it less, or make it lower";
+
+/// Whether each side runs beside the one it goes up to: two level sides that run the same way lie in one plane.
+fn beside(foot: &[Point2], over: &[Point2]) -> bool {
+    let next = |all: &[Point2], i: usize| all[(i + 1) % all.len()] - all[i];
+    (0..foot.len()).all(|i| {
+        let (low, high) = (next(foot, i), next(over, i));
+        low.cross(high).abs() <= TOL.mm() * low.length() && low.dot(high) > 0.0
+    })
+}
+
+/// Why the region inside the first ring and outside the others can't go up with its sides leaning so.
+fn leans<'a>(rings: impl Iterator<Item = &'a Laid>, height: f64, lean: f64) -> Result<(), &'static str> {
+    let lean = lean.to_radians();
+    let by = height * sin(lean) / cos(lean);
+    for (k, ring) in rings.enumerate() {
+        let all = loft::corners(ring).ok_or(ROUND)?;
+        let n = all.len();
+        let side = |i: usize| all[(i + 1) % n] - all[i % n];
+        // Of a side each corner takes this much for each mm that both of its sides move in; the solid is outside a hole.
+        let takes = |a: Vec2, b: Vec2| a.cross(b) / (a.dot(b) + a.length() * b.length());
+        let round: f64 = (0..n).map(|i| (all[i] - all[0]).cross(all[(i + 1) % n] - all[0])).sum();
+        let by = if (round > 0.0) == (k == 0) { by } else { -by };
+        let left = |i: usize| side(i).length() - by * (takes(side(i + n - 1), side(i)) + takes(side(i), side(i + 1)));
+        if !(0..n).all(|i| left(i) > TOL.mm()) {
+            return Err(USED_UP);
+        }
+    }
+    Ok(())
+}
+
+/// Why a loft can't be made of an outline with these holes, whatever it goes up to.
+pub(crate) fn fits(sheet: &Sheet, outline: &Laid, holes: &[ItemId], how: &How) -> Result<(), &'static str> {
+    let How::Loft(Loft { height, top: Top::Lean(by) }) = how else { return Ok(()) };
+    let holes: Vec<Laid> = holes.iter().filter_map(|id| sheet.item(id).and_then(closed)).collect();
+    leans(std::iter::once(outline).chain(&holes), *height, *by)
+}
 
 /// The corners of the outline and what each goes up to, when the match is turned `on` by so many from the nearest; and that
 /// turn as the record counts it.
@@ -61,18 +99,22 @@ fn matched(outline: &Laid, top: &Laid, on: u32) -> Result<(u32, [Vec<Point2>; 2]
     let n = over.len() as u32;
     let shift = (loft::nearest(&foot, &over) + on % n) % n;
     let over = loft::matched(&foot, &over, shift);
-    // Two level sides lie in one plane when they run the same way.
-    let next = |all: &[Point2], i: usize| all[(i + 1) % all.len()] - all[i];
-    let beside = |i: usize| {
-        let (low, high) = (next(&foot, i), next(&over, i));
-        low.cross(high).abs() <= TOL.mm() * low.length()
-    };
-    if (0..foot.len()).all(beside) { Ok((shift, [foot, over])) } else { Err(TWISTED) }
+    if beside(&foot, &over) { Ok((shift, [foot, over])) } else { Err(TWISTED) }
 }
 
 fn to_path(sheet: &Sheet, outline: &Laid, id: ItemId, on: u32) -> Result<Top, &'static str> {
     let top = sheet.item(&id).and_then(closed).ok_or(NONE_CLOSED)?;
     Ok(Top::Path { shift: matched(outline, &top, on)?.0, path: id })
+}
+
+/// Where a part goes that says nothing new of its top: to the same path, matched as it was where that still fits its outline.
+fn kept(sheet: &Sheet, outline: &Laid, top: &Top) -> Result<Top, &'static str> {
+    let Top::Path { path, shift } = top else { return Ok(top.clone()) };
+    let over = sheet.item(path).and_then(closed).and_then(|top| loft::corners(&top));
+    let same = loft::corners(outline)
+        .zip(over)
+        .is_some_and(|(foot, over)| foot.len() == over.len() && beside(&foot, &loft::matched(&foot, &over, *shift)));
+    if same { Ok(top.clone()) } else { to_path(sheet, outline, path.clone(), 0) }
 }
 
 fn how(height: f64, top: Top) -> Result<How, &'static str> {
@@ -107,7 +149,7 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             }
             (None, Some(at), None, _) => Top::Point(at),
             (None, None, Some(by), _) => Top::Lean(by),
-            (None, None, None, Some(top)) => top.clone(),
+            (None, None, None, Some(top)) => kept(sheet, outline, top)?,
             _ => return Err("say what it goes up to: one of `item`, `at` and `lean`".into()),
         };
         if loft::corners(outline).is_none() {

@@ -5,6 +5,7 @@
 use crate::Command;
 use crate::cut::placed_path;
 use crate::fields;
+use crate::loft;
 use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use crate::tool::add_in;
@@ -218,11 +219,17 @@ pub(crate) fn made_of(
         let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
         let how = how(&around)?;
         if let Some(part) = changes(cx.book, cx.sheet, outline, &how) {
-            let holes = if holed(&how) { part.def.holes.clone() } else { Vec::new() };
+            let holes = match (holed(&how), holed(&part.def.how)) {
+                (false, _) => Vec::new(),
+                (true, true) => part.def.holes.clone(),
+                (true, false) => holes(sheet, &outline.0, &around),
+            };
+            loft::fits(sheet, &around, &holes, &how)?;
             changed.push(Edit::SetPart { id: part.id(), def: Definition { how, holes, ..part.def.clone() } });
             continue;
         }
         let holes = if holed(&how) { holes(sheet, &outline.0, &around) } else { Vec::new() };
+        loft::fits(sheet, &around, &holes, &how)?;
         let mut def = part(cx, (sheet, frame), outline.clone(), holes, how);
         def.name = format!("Part {}", cx.book.parts.len() + defs.len() + 1);
         defs.push(def);
@@ -315,7 +322,7 @@ pub(crate) fn called(
     let holes = match (named, was) {
         (Some(holes), _) => holes,
         _ if !holed(&how) => Vec::new(),
-        (None, Some(part)) if part.def.outline == outline => part.def.holes.clone(),
+        (None, Some(part)) if part.def.outline == outline && holed(&part.def.how) => part.def.holes.clone(),
         _ => {
             let touching = touching(sheet, &outline.0, &around);
             if !touching.is_empty() {
@@ -325,6 +332,7 @@ pub(crate) fn called(
             holes(sheet, &outline.0, &around)
         }
     };
+    loft::fits(sheet, &around, &holes, &how)?;
     let def = match (was, frame) {
         (Some(part), _) => Definition { outline, holes, how, ..part.def.clone() },
         (None, Some(frame)) => {

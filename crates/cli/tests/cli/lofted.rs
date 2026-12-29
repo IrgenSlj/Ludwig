@@ -112,11 +112,32 @@ fn a_loft_that_is_there_is_changed() {
     close(volume(&pad), 2.0 * PYRAMID);
     let said = refused(&mut pad, "extrude", &format!(r#"{{"part":"{id}","depth":5}}"#));
     assert!(said.contains("`loft` changes it"), "{said}");
+    // Once it leans it has the holes that one made anew has.
+    call(&mut pad, "loft", &format!(r#"{{"part":"{id}","height":500,"lean":5}}"#));
+    let (mut anew, [foot, _]) = two();
+    call(&mut anew, "loft", &format!(r#"{{"outline":"{foot}","height":500,"lean":5}}"#));
+    assert_eq!(parts(&pad)[0].def.holes.len(), 1);
+    close(volume(&pad), volume(&anew));
+    call(&mut pad, "loft", &format!(r#"{{"part":"{id}","height":6000,"at":[2000,1000]}}"#));
     // It goes along with its outline, point and all.
     call(&mut pad, "move", &format!(r#"{{"items":["{foot}"],"base":[0,0],"target":[10000,0]}}"#));
     close(volume(&pad), 2.0 * PYRAMID);
     let How::Loft(loft) = &parts(&pad)[0].def.how else { panic!("a loft") };
     assert_eq!(loft.top, Top::Point(Point2::new(12000.0, 1000.0)));
+}
+
+#[test]
+fn another_outline_is_matched_anew_with_the_path_it_goes_up_to() {
+    let (mut pad, [foot, top]) = two();
+    // The same foot from another corner and the other way round, and one with a corner less.
+    let other = drawn(&mut pad, "polyline", r#"{"refs":[[4000,2000],[4000,0],[0,0],[0,2000]],"closed":true}"#);
+    let three = drawn(&mut pad, "polyline", r#"{"refs":[[0,0],[4000,0],[0,2000]],"closed":true}"#);
+    call(&mut pad, "loft", &format!(r#"{{"outline":"{foot}","height":3000,"item":"{top}"}}"#));
+    let id = last(&pad).0;
+    call(&mut pad, "loft", &format!(r#"{{"part":"{id}","outline":"{other}"}}"#));
+    close(volume(&pad), FRUSTUM);
+    let said = refused(&mut pad, "loft", &format!(r#"{{"part":"{id}","outline":"{three}"}}"#));
+    assert!(said.contains("as many corners"), "{said}");
 }
 
 #[test]
@@ -131,6 +152,11 @@ fn a_loft_that_cannot_be_says_why_before_it_is_made() {
         (format!(r#""item":"{round}""#), "of lines alone"),
         (format!(r#""item":"{aslant}""#), "twisted"),
         (format!(r#""item":"{top}","shift":1"#), "twisted"),
+        // Each side beside the one across from it, but the other way.
+        (format!(r#""item":"{top}","shift":2"#), "twisted"),
+        // A round hole can't lean; without one the short sides run out at 1000.
+        (format!(r#""lean":5,"holes":["{round}"]"#), "of lines alone"),
+        (r#""lean":45,"holes":[]"#.into(), "used up before the top"),
         (format!(r#""item":"{top}","at":[0,0]"#), "one of `item`, `at` and `lean`"),
         (r#""lean":0"#.into(), "not by zero"),
         (String::from(r#""name":"Roof""#), "one of `item`, `at` and `lean`"),

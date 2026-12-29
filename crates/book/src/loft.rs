@@ -73,7 +73,7 @@ fn ccw(corners: &[Point2]) -> bool {
 pub fn matched(outline: &[Point2], top: &[Point2], shift: u32) -> Vec<Point2> {
     let (n, shift) = (top.len(), shift as usize);
     let back = n > 0 && ccw(outline) != ccw(top);
-    let at = |i: usize| if back { (shift % n + n - i) % n } else { (shift + i) % n };
+    let at = |i: usize| if back { (shift % n + n - i) % n } else { (shift % n + i) % n };
     (0..n).map(|i| top[at(i)]).collect()
 }
 
@@ -115,6 +115,7 @@ impl FromJson for Loft {
             (None, None, Some(by)) => Top::Lean(by),
             _ => return Err(Error::new("a loft goes to one of `path`, `point` and `lean`")),
         };
-        Ok(Self { height: f.req("height")?, top })
+        let loft = Self { height: f.req("height")?, top };
+        loft.fault().map_or(Ok(loft), |why| Err(Error::new(why)))
     }
 }

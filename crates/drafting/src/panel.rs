@@ -136,7 +136,8 @@ impl Panel {
     fn make(&mut self, cx: &mut Cx) -> Outcome {
         // By hand it is thick upwards, or towards who looks along the ground.
         let looks = flat(&self.corners, TOL).map(|plane| plane.z().vec());
-        let up = looks.is_ok_and(|z| (z.z, -z.y, z.x) > (0.0, 0.0, 0.0));
+        // The first of the three that is more than rounding tells.
+        let up = looks.is_ok_and(|z| [z.z, -z.y, z.x].into_iter().find(|d| d.abs() > 1e-9).is_some_and(|d| d > 0.0));
         match made(cx, &self.corners, self.thick, up == self.under, None) {
             Ok((edits, name)) => {
                 self.corners.clear();
