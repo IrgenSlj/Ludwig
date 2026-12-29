@@ -254,6 +254,7 @@ static SOLIDS: &[&C] = &[
     &l::CONE,
     &l::SPHERE,
     &l::RING,
+    &l::HELIX,
     &l::TYPES,
     &l::STAIR,
     &l::LOFT,
@@ -374,6 +375,7 @@ pub static SOLID: Profile = Profile {
                 &l::CONE,
                 &l::SPHERE,
                 &l::RING,
+                &l::HELIX,
             ],
         },
         // Their places are taken in the view itself.

@@ -274,7 +274,7 @@ fn sizes(book: &Book, parts: &[&Part]) -> Vec<Row> {
         })
     });
     let own: Vec<Row> = of_shape.collect();
-    if alike && matches!(kinds.first(), Some(Simple::Turned(_))) {
+    if alike && matches!(kinds.first(), Some(Simple::Turned(_) | Simple::Helix(_))) {
         return own;
     }
     let size = |field, label, run, of: fn(&How) -> Option<f64>| size(field, label, run, &|i| of(&parts[i].def.how));

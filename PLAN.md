@@ -37,7 +37,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 
 | Round | Steps | Why here |
 |---|---|---|
-| E | 6.3, 6.6, then the helix of 1.4 and 1.3a | The helix and scaled circles need these curves |
+| E | 6.3, 6.6, then 1.3a | Scaled circles need these curves |
 | F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
@@ -54,7 +54,6 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 | Step | Work | Done when |
 |---|---|---|
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
-| 1.4 | Helix, the last of the simple shapes (V320, V336): in three picks, its sizes changed later as theirs are | It has the volume its formula says, by hand and by call. It waits for 6.3 |
 
 ## 2. Hand aids and windows
 

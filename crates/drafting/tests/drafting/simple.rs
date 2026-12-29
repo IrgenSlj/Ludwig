@@ -58,6 +58,11 @@ fn properties_shows_the_sizes_of_a_shape_and_calls_its_command() {
     let column = last(&r);
     let of_column = ["cylinder radius Radius, mm 200", "extrude depth Depth, mm 2700"];
     assert_eq!(rows(&r, std::slice::from_ref(&column)), of_column);
+    call(&mut r, "helix", r#"{"center":[6000,0],"radius":300,"height":900,"turns":2.5,"tube":20,"ccw":false}"#)
+        .unwrap();
+    let spring = last(&r);
+    let of_spring = ["helix radius Radius, mm 300", "helix height Height, mm 900", "helix tube Tube radius, mm 20"];
+    assert_eq!(rows(&r, std::slice::from_ref(&spring)), of_spring);
     // Of two kinds only what both have is told.
     assert_eq!(rows(&r, &[cone, column]).iter().filter(|row| row.contains("Radius")).count(), 0);
 }
@@ -73,6 +78,11 @@ fn a_call_that_makes_no_shape_says_why() {
         ("cone", r#"{"center":[0,0],"radius":300,"height":900,"top":-1}"#, "above zero"),
         ("sphere", r#"{"radius":300}"#, "say its `center`"),
         ("ring", r#"{"center":[0,0],"radius":50,"tube":50}"#, "its radius is more than that"),
+        ("helix", r#"{"center":[0,0],"radius":300,"height":900,"turns":5}"#, "say its `tube`"),
+        ("helix", r#"{"center":[0,0],"radius":300,"height":900,"tube":20}"#, "say its `turns`"),
+        ("helix", r#"{"center":[0,0],"radius":300,"height":900,"turns":0,"tube":20}"#, "up to 100 turns"),
+        ("helix", r#"{"center":[0,0],"radius":300,"height":9000,"turns":5,"tube":300}"#, "the radius is more"),
+        ("helix", r#"{"center":[0,0],"radius":300,"height":200,"turns":5,"tube":20}"#, "its turns meet"),
     ] {
         let said = call(&mut r, id, args).unwrap_err();
         assert!(said.contains(why), "{id} {args}: {said}");

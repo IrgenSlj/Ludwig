@@ -1,18 +1,19 @@
-//! Box, Cylinder, Cone, Sphere and Ring in two or three picks and by call (V320, V336): one piece of code for all five. Each
-//! makes a usual solid, extruded or revolved, so everything that works on a solid works on it; `book::simple` knows it again
+//! Box, Cylinder, Cone, Sphere, Ring and Helix in two or three picks and by call (V320, V336): one piece of code for all six.
+//! Each makes a usual solid, extruded, revolved or carried up a coil, so everything that works on a solid works on it; `book::simple` knows it again
 //! by its sizes, and the same call with `part` changes them.
 
-use crate::extrude::{self, IN_3D, NO_FIGURE, figure, on_figure, pulled, raised};
+use crate::extrude::{self, IN_3D, NO_FIGURE, figure, on_figure, pulled, raised, stood};
 use crate::refs::{self, Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown};
 use crate::{Command, combine, fields};
-use ludwig_book::Point3;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Fields, Value};
 use ludwig_book::model::{self, Body, Definition, How, ItemId, Part, SheetId, SheetKind};
-use ludwig_book::simple::{self, Turned};
+use ludwig_book::simple::{self, Helix, Turned};
 use ludwig_book::spans;
+use ludwig_book::{Point3, Vec2};
+use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::EXTENT;
 use ludwig_ops::spec::CommandSpec;
 use ludwig_ops::table::ludwig;
@@ -23,12 +24,13 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Edge, InSpace, Outcome, Tool};
+use std::f64::consts::TAU;
 
 const TOP: Field =
     ("top", r#"{"type":"number","minimum":0,"description":"The radius of its top: a point when left out."}"#);
 const TUBE: Field = (
     "tube",
-    r#"{"type":"number","exclusiveMinimum":0,"description":"The radius of the ring's own round; `radius` goes to the middle of that."}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"description":"The radius of its own round; `radius` goes to the middle of that."}"#,
 );
 
 pub(crate) const BOX_COMMAND: Command = Command::new(
@@ -77,6 +79,29 @@ pub(crate) const RING_COMMAND: Command = Command::new(
     &[fields::CENTER, fields::RADIUS, TUBE, fields::LEVEL, fields::NAME, fields::PART],
 );
 
+pub(crate) const HELIX_COMMAND: Command = Command::new(
+    "A spring, or a round bar that winds up.",
+    Entry::tool(
+        &ludwig::HELIX,
+        || tool(Shape::Helix),
+        Call::new(
+            |args, cx| call(Shape::Helix, args, cx),
+            r#"{"center":[0,0],"radius":300,"height":900,"turns":5,"tube":20}"#,
+        ),
+    ),
+    &[
+        fields::CENTER,
+        fields::RADIUS,
+        fields::HEIGHT,
+        fields::TURNS,
+        TUBE,
+        fields::CCW,
+        fields::LEVEL,
+        fields::NAME,
+        fields::PART,
+    ],
+);
+
 const FLAT: &str = "pick two corners that give the box a length and a width";
 const SOUND: &str = "a height and a radius are numbers above zero";
 const OUTSIDE: &str = "it leaves model space";
@@ -88,13 +113,20 @@ enum Shape {
     Cone,
     Sphere,
     Ring,
+    Helix,
 }
 
 /// A size of a shape: its field, what a person calls it, and its place among the sizes.
 type Size = (&'static [&'static str], &'static str, usize);
 
+/// What was said of each.
+type Sizes = [Option<f64>; 4];
+
 const RADIUS: Size = (&["radius"], "Radius", 0);
 const TALL: Size = (&["height"], "Height", 1);
+
+/// How often a helix goes round until it is typed.
+const TURNS: f64 = 5.0;
 
 impl Shape {
     /// Its command's row: the id and the name are said there alone.
@@ -105,6 +137,7 @@ impl Shape {
             Self::Cone => &ludwig::CONE,
             Self::Sphere => &ludwig::SPHERE,
             Self::Ring => &ludwig::RING,
+            Self::Helix => &ludwig::HELIX,
         }
     }
 
@@ -115,6 +148,16 @@ impl Shape {
             Self::Cone => &[RADIUS, TALL, (&["top"], "Top radius", 2)],
             Self::Sphere => &[RADIUS],
             Self::Ring => &[RADIUS, (&["tube"], "Tube radius", 1)],
+            Self::Helix => &[RADIUS, TALL, (&["turns"], "Turns", 2), (&["tube"], "Tube radius", 3)],
+        }
+    }
+
+    /// What a size is by hand while it is not typed, where the pointer does not say it.
+    fn usual(self, at: usize) -> Option<f64> {
+        match (self, at) {
+            (Self::Cone, 2) => Some(0.0),
+            (Self::Helix, 2) => Some(TURNS),
+            _ => None,
         }
     }
 }
@@ -126,13 +169,15 @@ enum Foot {
     Round(Point2, f64),
 }
 
-/// A shape with all its sizes: `second` is its height or a ring's own radius, `top` a cone's up there.
+/// A shape with all its sizes: `second` is its height or a ring's own radius, `third` a cone's radius up there or how often a
+/// helix goes round, clockwise below zero, and `tube` the radius of its bar.
 struct Solid {
     shape: Shape,
     foot: Foot,
     level: f64,
     second: f64,
-    top: f64,
+    third: f64,
+    tube: f64,
 }
 
 impl Solid {
@@ -140,35 +185,48 @@ impl Solid {
     fn turned(&self) -> Option<Turned> {
         let Foot::Round(_, radius) = self.foot else { return None };
         match self.shape {
-            Shape::Box | Shape::Cylinder => None,
-            Shape::Cone => Some(Turned::Cone { radius, top: self.top, height: self.second }),
+            Shape::Box | Shape::Cylinder | Shape::Helix => None,
+            Shape::Cone => Some(Turned::Cone { radius, top: self.third, height: self.second }),
             Shape::Sphere => Some(Turned::Sphere { radius }),
             Shape::Ring => Some(Turned::Ring { radius, tube: self.second }),
         }
     }
 
-    /// What it covers of the figure at its widest, and a ring's hole.
+    fn helix(&self) -> Option<Helix> {
+        let Foot::Round(_, radius) = self.foot else { return None };
+        let helix = Helix { radius, height: self.second, turns: self.third, tube: self.tube };
+        (self.shape == Shape::Helix).then_some(helix)
+    }
+
+    /// What it covers of the figure at its widest, and the hole of a ring or a helix.
     fn covers(&self) -> Result<Vec<Path>, &'static str> {
         let round =
             |at, radius| Circle::new(at, radius, TOL).ok().and_then(|c| Path::from_circle(c, TOL).ok()).ok_or(SOUND);
         match self.foot {
             Foot::Corners(a, b) => Ok(vec![rectangle(a, b, TOL).map_err(|_| FLAT)?]),
-            Foot::Round(at, radius) if self.shape == Shape::Ring => {
-                let hole = round(at, radius - self.second);
-                Ok([round(at, radius + self.second)?].into_iter().chain(hole).collect())
+            Foot::Round(at, radius) if matches!(self.shape, Shape::Ring | Shape::Helix) => {
+                let tube = if self.shape == Shape::Ring { self.second } else { self.tube };
+                let hole = round(at, radius - tube);
+                Ok([round(at, radius + tube)?].into_iter().chain(hole).collect())
             }
-            Foot::Round(at, radius) => Ok(vec![round(at, radius.max(self.top))?]),
+            Foot::Round(at, radius) => Ok(vec![round(at, radius.max(self.third))?]),
         }
     }
 
     /// The solid under its name, and the lines it is made of.
     fn make(&self, cx: &mut Cx, name: Option<String>) -> Result<(Vec<Edit>, String), &'static str> {
         let (_, frame) = figure(cx)?;
-        let (mut edits, mut def) = match (self.turned(), self.foot) {
-            (Some(shape), Foot::Round(at, _)) => {
+        let (mut edits, mut def) = match (self.turned(), self.helix(), self.foot) {
+            (Some(shape), _, Foot::Round(at, _)) => {
                 let stands = simple::stands(frame, at, self.level).ok_or(OUTSIDE)?;
                 stands.check()?;
                 turned(cx, shape, stands)?
+            }
+            (_, Some(helix), Foot::Round(at, _)) => {
+                let Frame::Plane { u, v, .. } = frame else { return Err(OUTSIDE) };
+                let stands = Frame::Plane { origin: stood(frame, at, self.level), u, v };
+                stands.check()?;
+                wound(cx, helix, stands)?
             }
             _ => {
                 if !(self.second > TOL.mm() && self.second <= EXTENT) {
@@ -200,6 +258,9 @@ impl Solid {
             }
             Foot::Round(centre, radius) => (centre, radius),
         };
+        if let Some(helix) = self.helix() {
+            return wire(&helix, |p| at(centre + Vec2::new(p.x, p.y), p.z));
+        }
         // Its section beside the axis, by how far from that and how high; and the places in it that go round as an edge.
         let (section, rounds) = match self.turned() {
             Some(Turned::Cone { top, height, .. }) => (vec![[radius, 0.0], [top, height]], vec![0, 1]),
@@ -219,6 +280,27 @@ impl Solid {
         let round = |i: usize| ring((0..=32).map(|k| place(f64::from(k) / 32.0, section[i])).collect());
         quarters.chain(rounds.into_iter().flat_map(round)).filter(|e| e[0] != e[1]).collect()
     }
+}
+
+/// The way a helix goes, and its bar's round at either end.
+fn wire(helix: &Helix, at: impl Fn(Point3) -> Point3) -> Vec<Edge> {
+    let Helix { radius, height, turns, tube } = *helix;
+    if helix.fault().is_some() {
+        return Vec::new();
+    }
+    let line = |points: Vec<Point3>| -> Vec<Edge> { points.windows(2).map(|p| [at(p[0]), at(p[1])]).collect() };
+    // Beside the way by so much, and over it by so much.
+    let place = |gone: f64, out: f64, up: f64| {
+        let on = gone * turns * TAU;
+        Point3::new((radius + out) * cos(on), (radius + out) * sin(on), gone * height + up)
+    };
+    let steps = (turns.abs() * 24.0).ceil().max(1.0) as u32;
+    let way = line((0..=steps).map(|k| place(f64::from(k) / f64::from(steps), 0.0, 0.0)).collect());
+    let round = |gone: f64| {
+        let points = (0..=16).map(|k| f64::from(k) / 16.0 * TAU);
+        line(points.map(|by| place(gone, tube * cos(by), tube * sin(by))).collect())
+    };
+    [way, round(0.0), round(1.0)].concat()
 }
 
 /// The sheet of the outlines that no drawing shows, with the edit that makes it where there is none, and the axis on it.
@@ -248,6 +330,21 @@ fn turned(cx: &mut Cx, shape: Turned, stands: Frame) -> Result<(Vec<Edit>, Defin
     Ok((edits, def))
 }
 
+/// The same of a helix: the round of its bar, carried up its way.
+fn wound(cx: &mut Cx, helix: Helix, stands: Frame) -> Result<(Vec<Edit>, Definition), &'static str> {
+    helix.fault().map_or(Ok(()), Err)?;
+    let (mut edits, sheet, _) = shapes(cx);
+    let (line, round) = bar_of(cx, &helix, &sheet)?;
+    edits.push(line);
+    let part = extrude::part(cx, figure(cx)?, round, vec![], How::Pipe(helix.pipe()));
+    Ok((edits, Definition { of: sheet, places: vec![stands].into(), ..part }))
+}
+
+fn bar_of(cx: &mut Cx, helix: &Helix, sheet: &SheetId) -> Result<(Edit, ItemId), &'static str> {
+    let path = model::Path::new(helix.section().ok_or(SOUND)?, cx.nib());
+    Ok(keeps(cx, sheet, Body::Path(path)))
+}
+
 /// A new half on the sheet of them, with the axis where a ring is the first to want it; and how it is turned.
 fn half_of(
     cx: &mut Cx,
@@ -270,14 +367,17 @@ fn half_of(
     Ok((half, how))
 }
 
-/// The edits that give a solid other sizes: its own lines are drawn anew, and it stays where it stands.
-fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: [Option<f64>; 3]) -> Result<Vec<Edit>, String> {
+/// The edits that give a solid other sizes: its own lines are drawn anew, and it stays where it stands. A helix goes on round
+/// the way it does, unless `ccw` says another.
+fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: Sizes, ccw: Option<bool>) -> Result<Vec<Edit>, String> {
     let other = || format!("{} is no {}", part.def.name, shape.row().id);
     let was = simple::simple(cx.book, part).filter(|was| was.command() == shape.row().id).ok_or_else(other)?;
     let (outline, of) = (&part.def.outline, &part.def.of);
     let on = cx.book.sheet(of).ok_or_else(other)?;
     let mut def = part.def.clone();
     let mut edits = Vec::new();
+    // A copy that is a solid of its own has the same lines: that one keeps its sizes.
+    let shared = combine::live(cx).any(|p| p.meta.id != part.meta.id && p.def.of == *of && p.def.outline == *outline);
     match (was, on.item(outline).map(|i| (&i.body, i.place.scale()))) {
         (simple::Simple::Cylinder { radius }, Some((Body::Path(drawn), scale))) => {
             if let Some(height) = sizes[1] {
@@ -305,15 +405,34 @@ fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: [Option<f64>; 3]) -> R
             };
             new.fault().map_or(Ok(()), Err)?;
             let axis = simple::halves(cx.book).and_then(|(_, axis)| axis);
-            let shared =
-                combine::live(cx).any(|p| p.meta.id != part.meta.id && p.def.of == *of && p.def.outline == *outline);
             if new != old && shared {
-                // A copy that is a solid of its own has the same half: that one keeps its sizes.
                 (def.outline, def.how) = half_of(cx, new, of, axis, &mut edits)?;
             } else if new != old {
                 let (path, _) = new.half().ok_or(OUTSIDE)?;
                 let kept = simple::kept(drawn.count(), spans::count(&path));
                 edits.push(Edit::RebuildPath { sheet: of.clone(), id: outline.clone(), path, kept, moved: Vec::new() });
+            }
+        }
+        (simple::Simple::Helix(old), Some(_)) => {
+            let [radius, height, turns, tube] = sizes;
+            let turns = turns.unwrap_or(old.turns.abs());
+            let new = Helix {
+                radius: radius.unwrap_or(old.radius),
+                height: height.unwrap_or(old.height),
+                turns: if ccw.unwrap_or(old.turns > 0.0) { turns } else { -turns },
+                tube: tube.unwrap_or(old.tube),
+            };
+            new.fault().map_or(Ok(()), Err)?;
+            if new != old {
+                def.how = How::Pipe(new.pipe());
+            }
+            if new.tube != old.tube && shared {
+                let (line, round) = bar_of(cx, &new, of)?;
+                edits.push(line);
+                def.outline = round;
+            } else if new.tube != old.tube {
+                let path = new.section().ok_or(SOUND)?;
+                edits.push(Edit::Reshape { sheet: of.clone(), id: outline.clone(), path });
             }
         }
         _ => return Err(other()),
@@ -327,7 +446,7 @@ fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: [Option<f64>; 3]) -> R
 fn call(shape: Shape, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     let read = |e: ludwig_book::json::Error| e.to_string();
     let f = Fields::of(args).map_err(read)?;
-    let mut sizes = [None; 3];
+    let mut sizes = Sizes::default();
     for (field, _, at) in shape.sizes() {
         sizes[*at] = f.opt::<f64>(field[0]).map_err(read)?;
     }
@@ -335,6 +454,7 @@ fn call(shape: Shape, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         return Err(SOUND.into());
     }
     let (name, level) = (f.opt("name").map_err(read)?, f.opt("level").map_err(read)?);
+    let ccw: Option<bool> = f.opt("ccw").map_err(read)?;
     let centre: Option<Ref> = f.opt("center").map_err(read)?;
     let corners: Option<Vec<Ref>> = f.opt("corners").map_err(read)?;
     if let Some(id) = f.opt::<String>("part").map_err(read)? {
@@ -342,7 +462,7 @@ fn call(shape: Shape, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
             return Err("with `part` its sizes change: `describe` names it, `move` says where it stands".into());
         }
         let part = combine::part(cx, &id)?;
-        return changed(cx, part, shape, sizes);
+        return changed(cx, part, shape, sizes, ccw);
     }
     figure(cx)?;
     let points = refs::curves(cx);
@@ -355,21 +475,34 @@ fn call(shape: Shape, args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     } else {
         Foot::Round(place(centre.ok_or_else(|| missing("center"))?)?, sizes[0].ok_or_else(|| missing("radius"))?)
     };
-    let second = shape.sizes().iter().find(|size| size.2 == 1);
-    let second = second.map_or(Ok(0.0), |(field, ..)| sizes[1].ok_or_else(|| missing(field[0])))?;
-    let solid = Solid { shape, foot, level: level.unwrap_or(0.0), second, top: sizes[2].unwrap_or(0.0) };
+    // Of what it has only a cone's top may be left out.
+    let size = |slot: usize| match shape.sizes().iter().find(|size| size.2 == slot) {
+        Some((field, ..)) if (shape, slot) != (Shape::Cone, 2) => sizes[slot].ok_or_else(|| missing(field[0])),
+        _ => Ok(sizes[slot].unwrap_or(0.0)),
+    };
+    let (second, third, tube) = (size(1)?, size(2)?, size(3)?);
+    let third = if ccw == Some(false) { -third } else { third };
+    let solid = Solid { shape, foot, level: level.unwrap_or(0.0), second, third, tube };
     Ok(solid.make(cx, name)?.0)
 }
 
+/// How thick a helix's bar is by hand while that is not typed: a tenth of its radius, and no thicker than leaves half of each
+/// turn open, in whole mm.
+fn slender(radius: f64, apart: f64) -> f64 {
+    let tube = (0.1 * radius).min(0.25 * apart);
+    if tube >= 1.0 { tube.floor() } else { tube }
+}
+
 fn tool(shape: Shape) -> Box<dyn Tool> {
-    hand(Simple { shape, sizes: [None; 3], from: None, foot: None })
+    hand(Simple { shape, sizes: Sizes::default(), clockwise: false, from: None, foot: None })
 }
 
 /// The hand's: a corner or the middle, then how wide, then how high or how thick. What was typed before needs no pick.
 struct Simple {
     shape: Shape,
     /// As typed; they stay for the next one.
-    sizes: [Option<f64>; 3],
+    sizes: Sizes,
+    clockwise: bool,
     /// The first place, and how high it is.
     from: Option<(Point2, f64)>,
     /// How wide it is, and where that was picked.
@@ -388,7 +521,14 @@ impl Simple {
             }
             _ => pulled(at.distance(picked), cx.units_per_px),
         });
-        Some(Solid { shape: self.shape, foot, level, second: second.unwrap_or(0.0), top: self.sizes[2].unwrap_or(0.0) })
+        let second = second.unwrap_or(0.0);
+        let third = self.sizes[2].or(self.shape.usual(2)).unwrap_or(0.0);
+        let tube = self.sizes[3].unwrap_or_else(|| match foot {
+            Foot::Round(_, radius) => slender(radius, second / third),
+            Foot::Corners(..) => 0.0,
+        });
+        let third = if self.clockwise { -third } else { third };
+        Some(Solid { shape: self.shape, foot, level, second, third, tube })
     }
 
     fn foot_at(&self, from: Point2, at: Point2) -> Foot {
@@ -453,9 +593,13 @@ impl Steps for Simple {
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
         match act {
             Act::Text { text, .. } => {
-                for (n, (_, _, at)) in numbers(text).into_iter().chain([None; 3]).zip(self.shape.sizes()) {
-                    self.sizes[*at] = n.filter(|n| *n > 0.0 || (*at == 2 && *n == 0.0));
+                for (n, (_, _, at)) in numbers(text).into_iter().chain([None; 4]).zip(self.shape.sizes()) {
+                    self.sizes[*at] = n.filter(|n| *n > 0.0 || self.shape.usual(*at) == Some(*n));
                 }
+                Heard::Again
+            }
+            Act::Cycle if self.shape == Shape::Helix => {
+                self.clockwise = !self.clockwise;
                 Heard::Again
             }
             // A number alone is the size that the step is about.
@@ -515,10 +659,15 @@ impl Steps for Simple {
             _ => ("Type the height, or click how far away it is · Esc cancels", Step::Own("Height")),
         };
         let sizes = self.shape.sizes().iter();
-        sizes.fold(Talk::new(wants).step(step), |talk, (field, name, at)| {
-            let zero = *at == 2;
-            let number = Number::length(self.sizes[*at].or(zero.then_some(0.0)));
-            talk.number(field, name, if zero { number } else { number.or_pointer() })
-        })
+        let talk = sizes.fold(Talk::new(wants).step(step), |talk, (field, name, at)| {
+            let usual = self.shape.usual(*at);
+            let now = self.sizes[*at].or(usual);
+            let number = if *field == ["turns"] { Number::times(now) } else { Number::length(now) };
+            talk.number(field, name, if usual.is_some() { number } else { number.or_pointer() })
+        });
+        if self.shape != Shape::Helix {
+            return talk;
+        }
+        talk.way(&["ccw"], "Way", usize::from(self.clockwise), &["Counter-clockwise", "Clockwise"])
     }
 }

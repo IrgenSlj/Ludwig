@@ -27,10 +27,7 @@ pub(crate) const COMMAND: Command = Command::new(
         fields::FROM,
         fields::TO,
         fields::RADIUS,
-        (
-            "turns",
-            r#"{"type":"number","minimum":0,"maximum":100,"description":"How often it goes round: with to the whole turns before it goes on to that point, with radius any number."}"#,
-        ),
+        fields::TURNS,
         fields::PITCH,
         fields::CCW,
         (

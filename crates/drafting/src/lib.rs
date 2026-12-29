@@ -109,7 +109,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 90] = [
+static COMMANDS: [Command; 91] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -182,6 +182,7 @@ static COMMANDS: [Command; 90] = [
     simple::CONE_COMMAND,
     simple::SPHERE_COMMAND,
     simple::RING_COMMAND,
+    simple::HELIX_COMMAND,
     work_plane::COMMAND,
     work_plane::MOVE_COMMAND,
     combine::UNION_COMMAND,

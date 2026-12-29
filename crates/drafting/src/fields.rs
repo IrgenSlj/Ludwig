@@ -70,7 +70,7 @@ pub(crate) const FRAME: Field = (
 );
 pub(crate) const LEVEL: Field = (
     "level",
-    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies.","box cylinder cone sphere ring":"How high over the figure's plane it stands: 0 when left out."}}"#,
+    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies.","box cylinder cone sphere ring helix":"How high over the figure's plane it stands: 0 when left out."}}"#,
 );
 pub(crate) const STOREY: Field = (
     "storey",
@@ -94,7 +94,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft panel bar stair box cylinder cone sphere ring sweep split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft panel bar stair box cylinder cone sphere ring helix sweep split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -107,12 +107,16 @@ pub(crate) const CLOSED: Field =
 pub(crate) const CENTER: Field = ("center", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const HEIGHT: Field = (
     "height",
-    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text.","box cylinder cone loft":"In model mm."}}"#,
+    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text.","box cylinder cone loft helix":"In model mm."}}"#,
 );
 pub(crate) const RADIUS: Field = ("radius", r#"{"type":"number","exclusiveMinimum":0}"#);
 pub(crate) const CCW: Field = (
     "ccw",
-    r#"{"type":"boolean","description":"Counter-clockwise from start to end.","for":{"spiral":"True when left out."}}"#,
+    r#"{"type":"boolean","description":"Counter-clockwise from start to end.","for":{"spiral":"True when left out.","helix":"As it climbs, seen from above; true when left out."}}"#,
+);
+pub(crate) const TURNS: Field = (
+    "turns",
+    r#"{"type":"number","minimum":0,"maximum":100,"description":"How often it goes round.","for":{"spiral":"With `to` the whole turns before it goes on to that point, with radius any number."}}"#,
 );
 pub(crate) const THROUGH: Field = (
     "through",

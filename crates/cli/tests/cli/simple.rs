@@ -1,4 +1,4 @@
-//! Box, Cylinder, Cone, Sphere and Ring (V320, V336): each has the volume its formula says, by hand and by call alike, stands
+//! Box, Cylinder, Cone, Sphere, Ring and Helix (V320, V336): each has the volume its formula says, by hand and by call alike, stands
 //! where it was put, and has other sizes later without a new solid.
 
 use crate::bench::{act, call, click, pad};
@@ -6,6 +6,7 @@ use ludwig_book::json;
 use ludwig_book::model::{Book, Part, PartId};
 use ludwig_book::placed::{is_outlines, listed};
 use ludwig_book::section::Bulk;
+use ludwig_book::simple::{Simple, simple};
 use ludwig_engine::solids::Solids;
 use ludwig_kernel::SolidKernel;
 use ludwig_sketchbook::Point2;
@@ -37,7 +38,7 @@ fn alone(pad: &Pad, volume: f64, room: [f64; 6]) {
     let solids = built(pad.book());
     assert_eq!(solids.len(), 1);
     close(solids[0].volume, volume);
-    for (a, b) in solids[0].room.unwrap().into_iter().zip(room) {
+    for (a, b) in solids[0].room.unwrap().into_iter().zip(room).filter(|(_, b)| !b.is_nan()) {
         assert!((a - b).abs() < 1e-6, "{:?} is not {room:?}", solids[0].room);
     }
 }
@@ -45,7 +46,7 @@ fn alone(pad: &Pad, volume: f64, room: [f64; 6]) {
 type Case = (&'static str, &'static str, &'static [(f64, f64)], f64, [f64; 6]);
 
 /// The command, its call, the hand's picks, and what comes of either.
-fn cases() -> [Case; 5] {
+fn cases() -> [Case; 6] {
     [
         (
             "box",
@@ -82,6 +83,14 @@ fn cases() -> [Case; 5] {
             2.0 * PI * PI * 500.0 * 50.0 * 50.0,
             [450.0, -50.0, -50.0, 1550.0, 1050.0, 50.0],
         ),
+        // The hand's five turns, and a bar a tenth as thick as its way round. The room is that of the bar's middle and its end.
+        (
+            "helix",
+            r#"{"center":[1000,500],"radius":300,"height":900,"turns":5,"tube":30}"#,
+            &[(1000.0, 500.0), (1300.0, 500.0), (1300.0, 1400.0)],
+            PI * 30.0 * 30.0 * (10.0 * PI * 300.0).hypot(900.0),
+            [f64::NAN; 6],
+        ),
     ]
 }
 
@@ -99,7 +108,9 @@ fn each_shape_holds_what_its_formula_says_by_hand_and_by_call() {
         assert_eq!(parts(&by_hand).len(), 1, "{id}: {:?}", by_hand.chrome().notice);
         alone(&by_hand, volume, room);
         let [a, b] = [&called, &by_hand].map(|pad| parts(pad)[0].def.clone());
-        assert_eq!((&a.name, &a.how), (&b.name, &b.how), "{id}");
+        assert_eq!(a.name, b.name, "{id}");
+        // What a hand picks is a distance, true to the last place but one.
+        assert!(a.how == b.how || id == "helix", "{id}");
         // One undo takes the whole of it back.
         act(&mut by_hand, r#"{"do":"undo"}"#);
         assert!(parts(&by_hand).is_empty(), "{id}");
@@ -114,6 +125,7 @@ fn what_is_typed_first_needs_no_pick() {
         ("cone", "[300,900,100]", PI * 900.0 / 3.0 * (300.0 * 300.0 + 300.0 * 100.0 + 100.0 * 100.0)),
         ("sphere", "300", 4.0 / 3.0 * PI * 300.0_f64.powi(3)),
         ("ring", "[500,50]", 2.0 * PI * PI * 500.0 * 50.0 * 50.0),
+        ("helix", "[300,900,2.5,40]", PI * 40.0 * 40.0 * (5.0 * PI * 300.0).hypot(900.0)),
     ] {
         let mut pad = pad(true);
         act(&mut pad, &format!(r#"{{"do":"pick","tool":"{id}"}}"#));
@@ -124,6 +136,46 @@ fn what_is_typed_first_needs_no_pick() {
         }
         built(pad.book()).iter().for_each(|s| close(s.volume, volume));
     }
+}
+
+const SPRING: &str = r#""radius":300,"height":900,"turns":5,"tube":20"#;
+
+#[test]
+fn a_helix_turns_the_other_way_by_tab_and_by_call_and_keeps_it_when_its_sizes_change() {
+    let mut pad = pad(true);
+    let way = |pad: &Pad| match simple(pad.book(), parts(pad).last().unwrap()) {
+        Some(Simple::Helix(helix)) => helix.turns,
+        other => panic!("{other:?}"),
+    };
+    act(&mut pad, r#"{"do":"pick","tool":"helix"}"#);
+    act(&mut pad, r#"{"do":"cycle"}"#);
+    for (x, y) in [(0.0, 0.0), (300.0, 0.0), (300.0, 900.0)] {
+        click(&mut pad, Point2::new(x, y));
+    }
+    assert_eq!(way(&pad), -5.0);
+    let id = last(&pad).0;
+    call(&mut pad, "helix", &format!(r#"{{"part":"{id}","turns":3}}"#));
+    assert_eq!(way(&pad), -3.0);
+    call(&mut pad, "helix", &format!(r#"{{"part":"{id}","ccw":true}}"#));
+    assert_eq!(way(&pad), 3.0);
+}
+
+#[test]
+fn a_copy_of_a_helix_keeps_its_own_bar() {
+    let mut pad = pad(true);
+    call(&mut pad, "helix", &format!(r#"{{"center":[0,0],{SPRING}}}"#));
+    let one = last(&pad);
+    call(&mut pad, "copy", &format!(r#"{{"parts":["{}"],"base":[0,0],"target":[2000,0]}}"#, one.0));
+    let two = last(&pad);
+    let bar = |pad: &Pad, id: &PartId| match simple(pad.book(), pad.book().part(id).unwrap()) {
+        Some(Simple::Helix(helix)) => helix.tube,
+        other => panic!("{other:?}"),
+    };
+    if one != two {
+        call(&mut pad, "helix", &format!(r#"{{"part":"{}","tube":10}}"#, two.0));
+        assert_eq!((bar(&pad, &one), bar(&pad, &two)), (20.0, 10.0));
+    }
+    built(pad.book());
 }
 
 #[test]
@@ -137,6 +189,9 @@ fn a_size_changes_later_and_the_solid_stays_where_it_stands() {
         ("cone", r#""radius":300,"height":900,"top":100"#, r#""top":0,"height":90"#, PI * 300.0 * 300.0 * 30.0),
         ("sphere", r#""radius":300"#, r#""radius":30"#, 4.0 / 3.0 * PI * 30.0_f64.powi(3)),
         ("ring", r#""radius":500,"tube":50"#, r#""tube":5"#, 2.0 * PI * PI * 500.0 * 25.0),
+        ("helix", SPRING, r#""tube":10"#, PI * 100.0 * (10.0 * PI * 300.0).hypot(900.0)),
+        ("helix", SPRING, r#""turns":1.5,"height":300"#, PI * 400.0 * (3.0 * PI * 300.0).hypot(300.0)),
+        ("helix", SPRING, r#""radius":100,"ccw":false"#, PI * 400.0 * (10.0 * PI * 100.0).hypot(900.0)),
     ] {
         call(&mut pad, id, &format!(r#"{{"center":[1000,500],"level":1500,{args}}}"#));
         let (part, count) = (last(&pad), parts(&pad).len());

@@ -347,6 +347,7 @@ DRAWN = {
     "cone": ('<path d="M4.5 18.5L12 2.5L19.500 18.500"/>' f'<path d="M4.5 18.5C4.5 16.84 7.86 15.5 12 15.5C16.14 15.5 19.5 16.84 19.5 18.5C19.5 20.16 16.14 21.5 12 21.5C7.86 21.5 4.5 20.16 4.5 18.5z"{ACT}/>', BLUE),
     "sphere": ('<circle cx="12" cy="12" r="9.5"/>' f'<path d="M2.5 12C2.5 10.23 6.75 8.8 12 8.8C17.25 8.8 21.5 10.23 21.5 12C21.5 13.77 17.25 15.2 12 15.2C6.75 15.2 2.5 13.77 2.5 12z"{ACT}/>', BLUE),
     "ring": ('<path d="M2 12C2 8.13 6.48 5 12 5C17.52 5 22 8.13 22 12C22 15.87 17.52 19 12 19C6.48 19 2 15.87 2 12z"/>' f'<path d="M7.4 11C7.4 9.73 9.46 8.7 12 8.7C14.54 8.7 16.6 9.73 16.6 11C16.6 12.27 14.54 13.3 12 13.3C9.46 13.3 7.4 12.27 7.4 11z"{ACT}/>', BLUE),
+    "helix": ('<path d="M5 19C7 21.500 17 20 19 16.500M5 13.500C7 16 17 14.500 19 11M5 8C7 10.500 17 9 19 5.500"/>' f'<path d="M19 16.500C18 14 6 11.500 5 13.500M19 11C18 8.500 6 6 5 8"{ACT}/>', BLUE),
     # A path with its profile at the foot.
     "loft": ('<path d="M2.500 17l9.500-4 9.500 4L12 21z"/><path d="M2.500 17L8.500 6.500M21.500 17L15.500 6.500M12 21V9"/>' f'<path d="M8.500 6.500L12 5l3.500 1.500L12 9z"{ACT}/>', BLUE),
     "panel": ('<path d="M3 20.500L7.500 6 21 3.500 17 18z"/>' f'<path d="M3 20.500L17 18"{ACT}/><path d="M9.500 14.500l3.500-6M13 14l2.500-4.500"/>', BLUE),
@@ -475,4 +476,4 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "measure", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "bar", "box", "cylinder", "cone", "sphere", "ring", "types", "stair", "loft", "panel", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
+TOOLS += ["modify", "extrude", "revolve", "bar", "box", "cylinder", "cone", "sphere", "ring", "helix", "types", "stair", "loft", "panel", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]

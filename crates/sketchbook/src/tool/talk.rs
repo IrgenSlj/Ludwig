@@ -155,6 +155,8 @@ pub enum Unit {
     Count,
     /// The N of 1:N.
     Scale,
+    /// How often: whole or not.
+    Times,
 }
 
 impl Number {
@@ -177,6 +179,10 @@ impl Number {
 
     pub const fn count(now: Option<f64>, least: u32) -> Self {
         Self::new(now, Some(least as f64), Unit::Count)
+    }
+
+    pub const fn times(now: Option<f64>) -> Self {
+        Self::new(now, Some(0.0), Unit::Times)
     }
 
     pub const fn scale(now: Option<f64>) -> Self {
@@ -394,6 +400,7 @@ impl ToJson for Shown<'_> {
                     Unit::Angle => "angle",
                     Unit::Count => "count",
                     Unit::Scale => "scale",
+                    Unit::Times => "times",
                 };
                 o.field("number", &n.now).field("least", &n.least).field("unit", &unit).field("pointer", &n.pointer);
             }

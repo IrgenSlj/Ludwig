@@ -54,7 +54,7 @@ pub const MEASURE: Tool = Tool {
                   exact value with its units, and nothing changes.",
     input: r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0,"description":"From your last inspect."},"sheet":{"type":"string","description":"From your last inspect."},"row":{"type":"string","description":"A row id from rows whose tool is measure."},"args":{"type":"object","description":"What rows gives for it, and no other field."}},"required":["revision","sheet","row","args"],"additionalProperties":false}"#,
     output: Some(
-        r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"values":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{"anyOf":[{"type":"number"},{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2}]},"units":{"type":"string"},"method":{"enum":["exact"]}},"required":["name","value","units","method"]}}},"required":["revision","sheet","values"]}"#,
+        r#"{"type":"object","properties":{"revision":{"type":"integer","minimum":0},"sheet":{"type":"string"},"values":{"type":"array","items":{"type":"object","properties":{"name":{"type":"string"},"value":{},"units":{"type":"string"}},"required":["name","value","units"]}}},"required":["revision","sheet","values"]}"#,
     ),
     read_only: true,
     idempotent: true,

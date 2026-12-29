@@ -1,17 +1,22 @@
 //! The simple shapes that a solid can be, by their sizes (V320, V336). A box and a cylinder stand on what is drawn on their
-//! figure. A cone, a sphere and a ring are half of their own section, carried once round: no drawing shows that half, so it
-//! lies on a sheet that is none ([`placed::is_outlines`]), its axis upright through the sheet's zero.
+//! figure. A cone, a sphere and a ring are half of their own section, carried once round, and a helix is its round, carried up a
+//! coil: no drawing shows that half or round, so it lies on a sheet that is none ([`placed::is_outlines`]), a half with its axis
+//! upright through the sheet's zero.
 //!
 //! A shape is known again by drawing it anew from the sizes read off it, so nothing is kept beside the solid itself.
 
 use crate::frame::Frame;
 use crate::model::{Anchor, Body, Book, Construction, How, ItemId, Part, Sheet, SheetId, Turn, WHOLE_TURN};
+use crate::part::MOST_TURNED;
+use crate::pipe::Pipe;
 use crate::placed;
 use crate::refs::CurveRef;
 use crate::{Point2, Vec2, Vec3};
+use ludwig_math::num::sin;
 use ludwig_math::tol::{EXTENT, Tol};
 use ludwig_plane::curve::{Circle, Curve};
 use ludwig_plane::path::{Path, Span};
+use std::f64::consts::PI;
 
 const TOL: Tol = Tol::RESOLUTION;
 
@@ -81,6 +86,63 @@ impl Turned {
     }
 }
 
+/// A round bar that goes round and up evenly, in mm: a spring, or a round handrail beside a winding stair.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Helix {
+    /// To the middle of the bar.
+    pub radius: f64,
+    /// From the middle of the bar at its foot to that at its top.
+    pub height: f64,
+    /// Clockwise as it climbs below zero.
+    pub turns: f64,
+    /// The radius of the bar.
+    pub tube: f64,
+}
+
+impl Helix {
+    pub fn fault(&self) -> Option<&'static str> {
+        let Self { radius, height, turns, tube } = *self;
+        let sound = [radius, height, tube].iter().all(|n| *n > TOL.mm() && *n <= EXTENT);
+        if !(sound && turns != 0.0 && turns.abs() * WHOLE_TURN <= MOST_TURNED) {
+            return Some("a helix has a radius, a height and a tube above zero, and up to 100 turns");
+        }
+        if radius - tube <= TOL.mm() {
+            return Some("its tube is as wide as the way round its middle: the radius is more than that of the tube");
+        }
+        let near = self.apart().is_some_and(|apart| apart - 2.0 * tube <= TOL.mm());
+        near.then_some("its turns meet: it takes fewer of them, a thinner tube or more height")
+    }
+
+    /// How near the middle of the bar comes to itself one turn on. `None` where it goes round too little for that, or climbs so
+    /// steeply that no turn is beside another.
+    fn apart(&self) -> Option<f64> {
+        let whole = self.turns.abs() * 2.0 * PI;
+        let (round, climb) = (self.radius * self.radius, self.height / whole);
+        let climb = climb * climb;
+        // Half of how the square of the distance grows with the angle: it is zero where that is least, a little before one turn.
+        let grows = |on: f64| round * sin(on) + climb * on;
+        let [mut low, mut high] = [1.5 * PI, 2.0 * PI];
+        if grows(low) >= 0.0 {
+            return None;
+        }
+        for _ in 0..52 {
+            let mid = 0.5 * (low + high);
+            if grows(mid) < 0.0 { low = mid } else { high = mid }
+        }
+        let half = sin(0.5 * high);
+        (high <= whole).then(|| (4.0 * round * half * half + climb * high * high).sqrt())
+    }
+
+    pub fn pipe(&self) -> Pipe {
+        Pipe::coil(self.radius, self.turns * WHOLE_TURN, self.height)
+    }
+
+    /// The round that is carried up it.
+    pub fn section(&self) -> Option<Path> {
+        Path::from_circle(Circle::new(Point2::new(0.0, 0.0), self.tube, TOL).ok()?, TOL).ok()
+    }
+}
+
 /// A simple shape as a solid has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Simple {
@@ -89,6 +151,7 @@ pub enum Simple {
         radius: f64,
     },
     Turned(Turned),
+    Helix(Helix),
 }
 
 impl Simple {
@@ -99,6 +162,7 @@ impl Simple {
             Self::Turned(Turned::Cone { .. }) => "cone",
             Self::Turned(Turned::Sphere { .. }) => "sphere",
             Self::Turned(Turned::Ring { .. }) => "ring",
+            Self::Helix(_) => "helix",
         }
     }
 
@@ -114,6 +178,12 @@ impl Simple {
             Self::Turned(Turned::Ring { radius, tube }) => {
                 vec![("radius", RADIUS, radius), ("tube", "Tube radius, mm", tube)]
             }
+            Self::Helix(Helix { radius, height, turns, tube }) => vec![
+                ("radius", RADIUS, radius),
+                ("height", "Height, mm", height),
+                ("turns", "Turns", turns.abs()),
+                ("tube", "Tube radius, mm", tube),
+            ],
         }
     }
 }
@@ -130,6 +200,10 @@ pub fn simple(book: &Book, part: &Part) -> Option<Simple> {
             let about = own || sheet.item(&turn.about.item).is_some_and(|i| is_axis(&i.body));
             let side = if own { Some(outline.index(turn.about.span)?) } else { None };
             about.then(|| Turned::of(&outline.path, side))?.map(Simple::Turned)
+        }
+        How::Pipe(pipe) if placed::is_outlines(sheet) && item.place.is_identity() => {
+            let ([radius, degrees, height], tube) = (pipe.coiled()?, outline.path.circle()?.radius());
+            Some(Simple::Helix(Helix { radius, height, turns: degrees / WHOLE_TURN, tube }))
         }
         _ => None,
     }

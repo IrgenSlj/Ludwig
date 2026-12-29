@@ -295,6 +295,8 @@ pub static SPHERE: C =
     op("sphere", "Sphere", F::Solid, T::Make, "SPH").words("ball globe dome round simple shape primitive solid 3d");
 pub static RING: C =
     op("ring", "Ring", F::Solid, T::Make, "RING").words("torus donut tube round simple shape primitive solid 3d");
+pub static HELIX: C = op("helix", "Helix", F::Solid, T::Make, "HX")
+    .words("spring coil spiral screw winding handrail simple shape primitive solid 3d");
 /// A stair between two levels: treads, one part in many places.
 pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
     .keys(&[Key::canvas("t").only(IN_3D)])
@@ -462,6 +464,7 @@ pub static ROWS: &[&C] = &[
     &CONE,
     &SPHERE,
     &RING,
+    &HELIX,
     &TYPES,
     &STAIR,
     &LOFT,
