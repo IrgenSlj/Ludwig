@@ -29,13 +29,13 @@ await page('autosave');
 // Even on eight cores, launching eight at once timed out opening the storage test.
 const AT_ONCE = Number(process.env.AT_ONCE) || Math.min(4, availableParallelism());
 const PARTS = [
-  'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'store', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
+  'play', 'beside', 'agent', 'back', 'ai', 'talks', 'program', 'stopped', 'solid', 'section', 'elevation', 'floor-plan', 'list', 'construction', 'pointed', 'pieces', 'curves',
   'shapes', 'stretch', 'touch', 'label', 'title', 'import', 'mies', 'file', 'model', 'layers', 'prints', 'blocks', 'families',
   'present', 'start', 'windows', 'modes', 'still', 'combine', 'collage', 'press', 'laser', 'light', 'typewriter',
   'notes', 'colours', 'ask', 'about', 'props', 'sift', 'assist', 'fits', 'looks', 'clash', 'lost', 'grid', 'grid-names', 'grid-space', 'revolve', 'bar', 'finish', 'open', 'line', 'frames', 'shortcuts', 'wheel', 'live',
   'move-solid', 'in-space', 'work-plane', 'pointer', 'names', 'soft', 'picture', 'over3d', 'follows', 'dark', 'behind', 'scale-bar', 'mouse', 'loads',
 ];
-// Start the long house playback first. Keep the separately timed house opening alone at the end.
+// Start the long house playback first. The house's opening, which is timed, and the large book in the database come alone at the end.
 const timings = {};
 const timed = async (part) => {
   const started = performance.now();
@@ -51,11 +51,13 @@ const hand = async () => {
   for (let part; (part = left.shift()); ) done[part] = await timed(part);
 };
 await Promise.all(Array.from({ length: AT_ONCE }, hand));
-const { storeReport } = done.store;
 const { sBytes, solidReport } = done.solid;
 const { sectionReport } = done.section;
 // Its opening is timed, so it runs after the others: beside some forty browsers it took 20 s on the check's machine (2026-12-24).
 const { houseReport } = await timed('house');
+// It writes a book of 8.5 MB to the browser's database again and again: 9 s alone, 28 to 75 s beside three others, and twice
+// it had no answer within the minute (2026-12-29).
+const { storeReport } = await timed('store');
 
 const dGzip = gzipSize(dBytes).size;
 check(dGzip <= DRAFTING_GZIP, `drafting gzip ${dGzip} B`);
