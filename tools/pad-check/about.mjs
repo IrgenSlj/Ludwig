@@ -14,10 +14,10 @@ const part = () => {
   const { name, role, props } = JSON.parse(window.pad.pad.book()).parts[0];
   return JSON.stringify({ name, role, props });
 };
-/** What its rows say, without those that nobody has said anything in. */
+/** What its rows say, without those that nobody has said anything in, and without how deep it is. */
 const panel = () => {
   const el = document.getElementById('properties');
-  return el?.checkVisibility() ? [...el.querySelectorAll('input')].map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*|As the view)$/.test(t)).join('|') : null;
+  return el?.checkVisibility() ? [...el.querySelectorAll('input')].filter((f) => !f.closest('label')?.textContent.startsWith('Depth')).map((f) => f.value).filter((t) => t && !/^(Not said|As drawn|By its foot.*|No: .*|As the view)$/.test(t)).join('|') : null;
 };
 /** Types in the field of that label, and leaves it by Enter. */
 const type = (label, text) => {
@@ -96,6 +96,19 @@ try {
   await on(tab, pressed, 'Colour', 'As the view');
   await until(tab, own, (c) => c === null, 'about: chosen from the list, it has none');
   await until(tab, red, (n) => n < 0.001, 'about: and is as the view paints it');
+
+  // How deep it is, by hand (1.7): the solid stands to the new height, and a depth that is none is refused where it was typed.
+  const depth = () => JSON.parse(window.pad.pad.book()).parts[0].depth;
+  await on(tab, type, 'Depth', '3000');
+  await until(tab, depth, (n) => n === 3000, 'about: a wall is made higher');
+  await until(tab, () => window.pad.solids.picked, (p) => p === null, 'about: its solid is made anew, and the face that was picked is no more');
+  await on(tab, () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true)))));
+  check((await on(tab, panel)) === 'North wall|Wall|EI 30|0.18 W/m²K', 'about: the wall itself stays picked, and its window open');
+  await on(tab, type, 'Depth', '0');
+  await until(tab, () => document.querySelector('#properties [role=alert]')?.textContent ?? '', (t) => t.includes('above zero'), 'about: no depth is refused, with the reason');
+  check((await on(tab, depth)) === 3000, 'about: and changes nothing');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, depth, (n) => n === 2700, 'about: one undo takes it back');
 
   // Two posts of one record: one of them gets a number and a material of its own, and stands on the level under its foot.
   const row = (id, args) => window.pad.send({ do: 'row', id, sheet: window.pad.pad.chrome().sheet, args });

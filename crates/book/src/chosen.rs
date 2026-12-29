@@ -10,7 +10,7 @@ use crate::group;
 use crate::inspect::{Shape, Short};
 use crate::json::{self, Named, Out, ToJson};
 use crate::layer::{self, LayerDef, ruled};
-use crate::model::{Body, Book, CAPITAL, Fill, Item, ItemId, Note, PartId, PlaceId, SheetId, View};
+use crate::model::{Body, Book, CAPITAL, Fill, How, Item, ItemId, Note, Part, PartId, PlaceId, SheetId, View};
 use crate::pen::Dash;
 use crate::placed::{is_block, is_figure};
 use ludwig_material::catalogue::Material;
@@ -255,6 +255,21 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     rows
 }
 
+/// How far these solids go from their drawings, and how far those that are turned go round and rise. It is of the whole
+/// solid, wherever it stands.
+fn sizes(parts: &[&Part]) -> Vec<Row> {
+    let size = |field, label, run, of: fn(&How) -> Option<f64>| {
+        let have = || parts.iter().filter_map(|p| of(&p.def.how).map(|n| (p, json::to_string(&Short(n)))));
+        let to = have().map(|(p, _)| To::Part(p.meta.id.clone(), None)).collect();
+        row(field, label, shared(&mut have().map(|(_, n)| n)), Vec::new()).map(|r| r.set_by(run, to))
+    };
+    let depth = size("depth", "Depth, mm", "extrude", |how| if let How::Depth(n) = how { Some(*n) } else { None });
+    let round =
+        size("degrees", "Turned, °", "revolve", |how| if let How::Turn(t) = how { Some(t.degrees) } else { None });
+    let rise = size("rise", "Rise, mm", "revolve", |how| if let How::Turn(t) = how { Some(t.rise) } else { None });
+    [depth, round, rise].into_iter().flatten().collect()
+}
+
 /// The rows of all these cards as one.
 fn merged(cards: Vec<(To, Card)>) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
@@ -353,12 +368,14 @@ impl Chosen {
             }
         }
         let mut names = Vec::new();
+        let mut whole = Vec::new();
         let mut cards = Vec::new();
         let mut places = false;
         for (part, place) in parts {
             let Some(card) = Card::of(book, part, place) else { continue };
             names.push(card.part.def.name.clone());
             places |= card.part.def.places.len() > 1;
+            whole.extend(place.is_none().then_some(card.part));
             cards.push((To::Part(part.0.clone(), place), card));
         }
         if all.is_empty() && cards.is_empty() {
@@ -373,6 +390,7 @@ impl Chosen {
             let name = row("name", "Name", Shared::One(name.clone()), Vec::new());
             rows.extend(name.map(|r| r.set_by("describe", vec![to.again()])));
         }
+        rows.extend(sizes(&whole));
         rows.extend(merged(cards));
         Some(Self { title, places, rows, solids, stays, kinds, only })
     }

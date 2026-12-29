@@ -4,7 +4,7 @@
 use crate::rig::Rig;
 use crate::rig::framed::{framed, sid};
 use ludwig_book::inspect::{self, Laid};
-use ludwig_book::json;
+use ludwig_book::json::{self, Value};
 use ludwig_book::model::{Body, How, Item, ItemId, Number, Part, WHOLE_TURN};
 use ludwig_sketchbook::Point2;
 
@@ -78,6 +78,41 @@ fn a_turned_solid_takes_another_angle_and_keeps_its_line() {
     let How::Turn(last) = one(&r).def.how else { panic!("turned") };
     assert_eq!((last.about.span, last.degrees), (1, -180.0));
     assert_ne!(last.degrees, WHOLE_TURN);
+}
+
+/// Sets a row of the properties window, as typing in its field does.
+fn typed(r: &mut Rig, field: &str, to: &str) {
+    let told = json::parse(&json::to_string(&r.pad.chosen(true, false).unwrap())).unwrap();
+    let rows = told.get("rows").and_then(Value::as_array).unwrap();
+    let row = rows.iter().find(|row| row.get("field").and_then(Value::as_str) == Some(field)).unwrap();
+    let id = row.get("run").and_then(Value::as_str).unwrap();
+    let part = |of: &Value| of.get("part").and_then(Value::as_str).unwrap().to_owned();
+    let all = row.get("to").and_then(Value::as_array).unwrap().iter().map(part);
+    let args: Vec<_> = all.map(|part| format!(r#"{{"part":"{part}","{field}":{to}}}"#)).collect();
+    r.cmd(&format!(r#"{{"do":"row","id":"{id}","sheet":"frame","args":[{}]}}"#, args.join(",")));
+}
+
+/// What stands is changed where it is picked (1.7): the properties window makes the call an agent makes, for each of them.
+#[test]
+fn the_size_of_a_picked_solid_is_set_in_its_window_as_its_call_sets_it() {
+    let (mut hand, mut agent) = (rig(), rig());
+    let id = frame(&mut hand).meta.id;
+    let part = frame(&mut agent).meta.id;
+    hand.cmd(&format!(r#"{{"do":"part","part":"{id}","place":1}}"#));
+    typed(&mut hand, "depth", "120.5");
+    call(&mut agent, "extrude", &format!(r#"{{"part":"{part}","depth":120.5}}"#)).unwrap();
+    assert_eq!(one(&hand).def, one(&agent).def);
+    assert_eq!(one(&hand).def.how, How::Depth(120.5));
+
+    let (mut hand, mut agent) = (rig(), rig());
+    let args = r#"{"outline":"outline","axis":{"item":"outline","span":0},"degrees":90}"#;
+    call(&mut hand, "revolve", args).unwrap();
+    call(&mut agent, "revolve", args).unwrap();
+    let (id, part) = (one(&hand).meta.id, one(&agent).meta.id);
+    hand.cmd(&format!(r#"{{"do":"part","part":"{id}","place":0}}"#));
+    typed(&mut hand, "degrees", "-180");
+    call(&mut agent, "revolve", &format!(r#"{{"part":"{part}","degrees":-180}}"#)).unwrap();
+    assert_eq!(one(&hand).def, one(&agent).def);
 }
 
 #[test]

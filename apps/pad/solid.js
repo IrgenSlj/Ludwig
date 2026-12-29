@@ -301,8 +301,10 @@ export class Solids {
       if (row.places?.length) this.brush.upload(row.id, this.bytes(this.x.solid_mesh(i)).slice().buffer);
     });
     for (const id of gone) this.brush.free(id);
-    // Its triangles are the same while its solid is.
-    if (!this.rows.some((r) => r.id === (this.picked ?? this.lit.at(-1))?.part && !r.anew)) this.unpick();
+    // A face is known by its triangles, which are the same while its solid is: one that is made anew stays picked without it.
+    const of = this.rows.find((r) => r.id === (this.picked ?? this.lit.at(-1))?.part);
+    if (!of) this.unpick();
+    else if (of.anew) this.picked = null;
     const home = this.anew && this.eye && views.find((n) => n.toLowerCase() === 'home');
     if (this.eye) this.anew = false;
     if (home) this.go(this.eye, home);

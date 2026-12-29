@@ -10,7 +10,7 @@ use ludwig_book::hatch;
 use ludwig_book::json::{self, Value};
 use ludwig_book::layer::{LayerDef, LayerId, Own};
 use ludwig_book::model::Path as Drafted;
-use ludwig_book::model::{Body, Book, Definition, Hatch, ItemId, Note, PartId, Pen, PlaceId, SheetId};
+use ludwig_book::model::{Body, Book, Definition, Hatch, How, ItemId, Note, PartId, Pen, PlaceId, SheetId};
 use ludwig_book::pen::Colour;
 use ludwig_material::catalogue::Material;
 use ludwig_math::tol::Tol;
@@ -178,8 +178,16 @@ fn solids_tell_what_is_known_of_them_all() {
     let two = told(&book, &sheet, &[], &both, false);
     assert_eq!(text(&two, "title"), "2 columns");
     let rows = read(&two);
-    assert_eq!(rows[1..3], ["Is a: column (describe 2)", "Material: … (describe 2)"]);
+    assert_eq!(rows[2..4], ["Is a: column (describe 2)", "Material: … (describe 2)"]);
     assert!(Chosen::of(&book, &sheet, &[], &[(pid("gone"), None)], false).is_none());
+
+    // How deep they are is of the whole solid, so a place alone has no row for it.
+    assert_eq!(rows[0], "Depth, mm: 90 (extrude 2)");
+    assert!(!read(&told(&book, &sheet, &[], &both, true)).iter().any(|row| row.starts_with("Depth")));
+    let deeper = Definition { how: How::Depth(120.5), ..def("Prop", Material::WoodPanel) };
+    commit(&mut book, &mut h, vec![Edit::SetPart { id: pid("prop"), def: deeper }], st(3)).unwrap();
+    assert_eq!(read(&told(&book, &sheet, &[], &both, false))[0], "Depth, mm: … (extrude 2)");
+    assert_eq!(read(&told(&book, &sheet, &[], &both[1..], false))[1], "Depth, mm: 120.5 (extrude 1)");
 
     // Two places of one part are the part once, or each alone.
     let places = [(pid("post"), Some(PlaceId(0))), (pid("post"), Some(PlaceId(2)))];
