@@ -53,6 +53,7 @@ pub mod parts;
 pub mod path;
 pub mod place;
 pub mod region;
+pub mod scale;
 pub mod shapes;
 pub mod smooth;
 pub mod snap;

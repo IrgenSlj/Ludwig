@@ -5,7 +5,6 @@ use crate::Point2;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::model::ItemId;
 use ludwig_plane::path::Path;
-use ludwig_plane::place::Motion;
 
 /// How far a side may lean, in degrees: beyond that it lies all but flat.
 pub const MOST_LEAN: f64 = 89.0;
@@ -48,10 +47,10 @@ impl Loft {
         if let Top::Path { path, .. } = &self.top { Some(path) } else { None }
     }
 
-    /// The same once the outline is carried through a motion on the figure: a point goes along, a path by itself.
-    pub fn carried(&mut self, by: &Motion) {
+    /// The same once the outline is carried on the figure, where `by` says each place goes: a point goes along, a path by itself.
+    pub fn carried(&mut self, by: impl Fn(Point2) -> Point2) {
         if let Top::Point(p) = &mut self.top {
-            *p = by.point(*p);
+            *p = by(*p);
         }
     }
 }

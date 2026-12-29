@@ -60,6 +60,19 @@ impl Pipe {
         Self { from: Point3::new(radius, 0.0, 0.0), legs: vec![round], bend: 0.0 }
     }
 
+    /// The same way so many times as large, from the zero of the part's place.
+    pub fn scale(&mut self, by: f64) {
+        let larger = |p: Point3| Point3::ORIGIN + p.to_vec() * by;
+        self.from = larger(self.from);
+        self.bend *= by;
+        for leg in &mut self.legs {
+            match leg {
+                Leg::To(p) => *p = larger(*p),
+                Leg::Round { center, climb, .. } => (*center, *climb) = (larger(*center), *climb * by),
+            }
+        }
+    }
+
     /// The radius, the degrees and the climb of such a one.
     pub fn coiled(&self) -> Option<[f64; 3]> {
         match self.legs[..] {

@@ -94,6 +94,7 @@ fn corners_go_the_same_way_round_and_the_nearest_match_is_the_first_of_equals() 
 #[test]
 fn a_point_goes_along_with_its_outline() {
     let mut roof = Loft { height: 900.0, top: Top::Point(p(1.0, 0.0)) };
-    roof.carried(&Motion::similar(0.0, 1.0, ludwig_book::Vec2::new(10.0, 0.0)).unwrap());
+    let turned = Motion::similar(0.0, 1.0, ludwig_book::Vec2::new(10.0, 0.0)).unwrap();
+    roof.carried(|p| turned.point(p));
     assert_eq!(roof.top, Top::Point(p(10.0, 1.0)));
 }
