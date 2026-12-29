@@ -33,16 +33,20 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 43 steps, and 19 more under Later.
+**Order:** 41 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
-| B | 1.7, 1.8 | Change and measure standing parts for the issue test |
-| C | The first part of 5.2 | The issue test below, from the model to the sheet |
-| | **The owner tries A to C** | What they find sets the rounds after |
-| D | 1.4, 6.3, 1.5, 1.3a | The rest of group 1; the helix and the climbing sweep share 6.3 |
-| E | 4.3, 4.4, 4.6 | Cameras, scenes and materials are what a client sees (V358) |
-| F on | 2, then the rest of 4, and 3, then the rest of 5 and 6 | |
+| C | The first part of 5.2 | The issue test below, from the model to the sheet. Then the owner can try A to C |
+| D | 6.3, 6.6 | The helix, the climbing sweep and scaled circles need these curves |
+| E | 1.4, 1.5, 1.3a | The rest of group 1 |
+| F | 4.3, 4.6, 4.4, 4.5 | Cameras, scenes and materials are what a client sees (V358); their saved records first, as a round of their own |
+| G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
+| H | 2.3 to 2.8 | Hand aids |
+| I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
+| J | 6.2, 6.4, 6.5, 6.9, 6.7 | The hard part of the kernel |
+| K | 3.4, 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
+| | 2.2, 2.9 with 3.7, 2.10, 5.7 | They wait for the owner |
 
 **First issue test (5.2).** Widen one door from 900 to 1,000 mm in a 4,000 × 200 × 2,700 mm wall. At
 2,100 mm opening height the net wall volume falls from 1.782 to 1.740 m³. By hand and by call the plan,
@@ -61,8 +65,6 @@ Contract: [COMMANDS](docs/COMMANDS.md).
 | 1.3a | Scale uniformly, then along selected axes on figures and supported solids. Stretch (T11) | Decide which copies change. Preserve unaffected sizes and holes. A circle becomes an ellipse. Check 6.6 for elliptical bores. Refuse unsupported results before writing |
 | 1.4 | Simple shapes in two or three picks: Box, Cylinder, Cone, Sphere, Ring, Helix. Each is a usual part, so its sizes can be changed later (V320). One shared piece of code makes them all, from an outline that is extruded or revolved (V336) | Each has the volume its formula says, by hand and by call. The helix waits for 6.3 |
 | 1.5 | Commands for what the kernel has: Loft, from outline to outline; taper, to a point; a panel from corners in space; a sweep that climbs, along a spiral too (OC15g b, OC15h, OC15i) | A ramp of three turns, cut by a plan; a glazed roof of flat panes; corners off one plane are told, with how far |
-| 1.7 | What stands can be changed: height, depth, place, slope. A figure is raised to a level or stood upright; an empty plan or section to draw on (OC10). When only a wall's outline moves, its window goes along (V339, V358) | By hand and by call |
-| 1.8 | Measure: a length, an angle, an area, a volume, in 2D and 3D, by hand and by call (V336) | The same number by hand, by call and from the formula |
 
 ## 2. Hand aids and windows
 
