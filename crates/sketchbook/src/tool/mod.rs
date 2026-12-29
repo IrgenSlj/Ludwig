@@ -51,7 +51,7 @@ use crate::taps::{NEAR_PX, Pointer};
 use crate::{Point2, Vec2};
 use ludwig_book::cache::Cache;
 use ludwig_book::collage::Craft;
-use ludwig_book::edit::Edit;
+use ludwig_book::edit::{Edit, Follower};
 use ludwig_book::eye::EyeId;
 use ludwig_book::grid::{Grid, GridId};
 use ludwig_book::group;
@@ -67,6 +67,7 @@ use ludwig_book::paper;
 use ludwig_book::pen::{Change, Outline, Pen, Size, em_px};
 use ludwig_book::places::PlaceId;
 use ludwig_book::prints::{Print, PrintId};
+use ludwig_book::section::Built;
 use ludwig_book::view::CSS_PX_PER_MM;
 use ludwig_material::catalogue::Material;
 
@@ -366,9 +367,16 @@ pub struct Cx<'a> {
     pub aim: Aim,
     /// What goes along with items that are moved, where a host says it.
     pub follow: Option<catalogue::Follow>,
+    /// Who builds the solids, where the host has an engine.
+    pub engine: Option<&'a mut Follower>,
 }
 
 impl Cx<'_> {
+    /// What the engine says of the solids as they stand; `None` while it cannot answer.
+    pub fn built(&mut self) -> Option<Built> {
+        self.engine.as_mut()?.built(self.book, &[])
+    }
+
     pub fn active(&self) -> Option<&Sheet> {
         self.book.sheet(self.sheet)
     }

@@ -53,6 +53,9 @@ move_edge 1: a5c03 a5c03 15b7b c1fd4 5aba0 5aba0 488b9 df7ab efed6 efed6 de91f
 stretch 0: 16b61 574ee c9d7b a9edf b3dd1 b3dd1 b3dd1 db91a b857e b857e 7499f
 boundary 0: c17c1 c17c1 c68f4 fb4c0 fb4c0 fb4c0 fb4c0 57dca b486f b486f a5e52
 area 0: 0ee74 0ee74 bd81e 431ee 431ee 431ee 431ee aef1b 8c8da 8c8da 5ada4
+measure 0: 749dc af296 f56be 538ba 0dbdb dae0e 897de 0558e 564ac 564ac 7499f
+measure 1: 7cfd5 8ba40 b09b5 52464 e03cf c865d c865d 811ec b3bcb b3bcb 5b2bd
+measure 2: c22b5 c22b5 9c403 42762 42762 42762 42762 4dea3 f1542 f1542 3e79d
 move 0: 7ffcb 5cfee 3aa17 d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e
 copy 0: 19d1d 3d890 d235d 57699 99486 f46a8 c5ab7 984cf ed0f8 ed0f8 50a9d
 rotate 0: 31887 bef4c 45d2e d2e1e 7c522 7c522 7c522 7c522 f0598 f0598 c7d2e

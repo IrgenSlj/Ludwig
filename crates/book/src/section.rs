@@ -246,6 +246,8 @@ pub struct Bulk {
     pub part: PartId,
     /// Of one of its places, in cubic millimetres.
     pub volume: f64,
+    /// All round one of its places, in square millimetres; None where only the volume is told.
+    pub surface: Option<f64>,
     /// Round all its places in the space of the project: its lowest corner, then its highest. None where that is not known exactly.
     pub room: Option<[f64; 6]>,
     /// More than one where it was cut apart.
@@ -316,6 +318,7 @@ impl ToJson for Bulk {
         out.obj()
             .field("part", &self.part.0)
             .field("volume", &Short(self.volume))
+            .field_if(self.surface.is_some(), "surface", &self.surface.map(Short))
             .field_if(self.room.is_some(), "box", &self.room.map(|r| r.map(Short)))
             .field_if(self.pieces > 1, "pieces", &self.pieces);
     }
@@ -325,7 +328,8 @@ impl FromJson for Bulk {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let (part, volume) = (PartId(f.req("part")?), f.req("volume")?);
-        Ok(Self { part, volume, room: f.opt("box")?, pieces: f.or("pieces", 1)? })
+        let (surface, room) = (f.opt("surface")?, f.opt("box")?);
+        Ok(Self { part, volume, surface, room, pieces: f.or("pieces", 1)? })
     }
 }
 

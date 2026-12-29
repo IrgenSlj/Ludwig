@@ -272,6 +272,9 @@ fn measurement(m: &Measure, units: &str) -> Value {
         Quantity::Length(x) => (json!(x), units.to_owned()),
         Quantity::Area(a) => (json!(a), format!("{units}^2")),
         Quantity::Point(p) => (json!([p.x, p.y]), units.to_owned()),
+        Quantity::Real(x, 1) => (json!(x), "model_mm".to_owned()),
+        Quantity::Real(x, power) => (json!(x), format!("model_mm^{power}")),
+        Quantity::Degrees(d) => (json!(d), "degrees".to_owned()),
     };
     json!({"name": m.name, "value": value, "units": units, "method": "exact"})
 }

@@ -53,6 +53,9 @@ move_edge 1: e9035 54597 c4322 1d0fb 4f09d fc622 7d6a6
 stretch 0: 16b61 c23f0 8496d 198e3 f3ed8 77784 f79c9
 boundary 0: c17c1 1c988 49198 38103 3f109 397fd cc086
 area 0: 0ee74 5d0f0 68f0d 44201 37425 a8138 2897a
+measure 0: f4bc0 bdbc4 1b7cb 34f41 62e71 5eec9 ffd5d
+measure 1: a2057 e6381 5e739 08dbd ae37d ae469 749cd
+measure 2: 3a01c 0ecb6 5741b f306c 9e176 88eb8 b62be
 move 0: eec29 9950f 2504e 42122 4adc6 f6ba3 8329a
 copy 0: 75d7c f9977 99f24 d3ecd d76ea 78ef7 86821
 rotate 0: 391df a24c3 03889 9dc6c 4adc6 f6ba3 8329a

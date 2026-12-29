@@ -108,7 +108,8 @@ fn bulk(part: &PartId, placed: &Placed) -> Bulk {
         }
     }
     let room = (known && !placed.places.is_empty()).then_some(room);
-    Bulk { part: part.clone(), volume: own.volume_mm3, room, pieces: shape.pieces }
+    let (volume, surface) = (own.volume_mm3, Some(own.area_mm2));
+    Bulk { part: part.clone(), volume, surface, room, pieces: shape.pieces }
 }
 
 /// A closed loop of the world, in the plane it lies on.

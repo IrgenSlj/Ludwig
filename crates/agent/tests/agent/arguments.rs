@@ -96,7 +96,8 @@ fn args_are_closed_over_the_names_of_the_fields() {
     let served: BTreeSet<_> = args["properties"].as_object().unwrap().keys().map(String::as_str).collect();
     assert_eq!(served, names);
     let measured = &Table::new(&ARGUMENTS).input(&MEASURE)["properties"]["args"]["properties"];
-    assert_eq!(*measured, json!({"at": {}, "gap": {}}));
+    let of_both = json!({"at": {}, "gap": {}, "items": {}, "part": {}, "positions": {}, "refs": {}});
+    assert_eq!(*measured, of_both, "of area and of measure");
     for (row, example) in examples() {
         let call = json!({"revision": 0, "sheet": "sheet-1", "row": row, "args": example});
         check(&input, &call).unwrap_or_else(|e| panic!("{row}: {e}"));

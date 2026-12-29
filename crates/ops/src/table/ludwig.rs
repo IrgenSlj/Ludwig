@@ -359,8 +359,11 @@ pub static LEVEL_MARK: C = op("level_mark", "Level mark", F::Document, T::Draw, 
 pub static AREA: C = look("area", "Area", L::Operator, "AA")
     .keys(&[Key::canvas_shift("n")])
     .words("measure size square metres perimeter region room surface");
-/// A reading that keeps nothing; the pad lays a plain dimension instead (G4).
-pub static MEASURE: C = look("measure", "Measure", L::Tool, "ME").needs(Needs::SCALE);
+/// Reads a length, an angle, whole lines or a solid, and keeps nothing.
+pub static MEASURE: C = look("measure", "Measure", L::Operator, "ME")
+    .keys(&[Key::canvas_shift("u")])
+    .needs(Needs::SCALE)
+    .words("distance length angle volume how long far big tape");
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
 pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT");

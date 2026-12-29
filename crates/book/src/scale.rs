@@ -137,11 +137,12 @@ pub fn level(mm: f64) -> String {
 /// A length as a drawing's dimension gives it: whole millimetres, no unit; five figures and more in groups of three
 /// split by a thin space (ISO 80000-1), four figures whole.
 pub fn whole_mm(mm: f64) -> String {
-    let n = mm.abs().round() as u64;
-    let digits = n.to_string();
-    if digits.len() < 5 {
-        return digits;
-    }
+    let digits = (mm.abs().round() as u64).to_string();
+    if digits.len() < 5 { digits } else { grouped(&digits) }
+}
+
+/// Digits in groups of three, split by a thin space.
+fn grouped(digits: &str) -> String {
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
@@ -150,6 +151,23 @@ pub fn whole_mm(mm: f64) -> String {
         out.push(c);
     }
     out
+}
+
+/// A length that was asked for, to a tenth of a mm at every size, with its sign.
+pub fn read(mm: f64) -> String {
+    let text = tenth(mm);
+    let (sign, text) = text.strip_prefix('-').map_or(("", &*text), |rest| ("-", rest));
+    let (whole, part) = text.find('.').map_or((text, ""), |dot| text.split_at(dot));
+    format!("{sign}{}{part} mm", grouped(whole))
+}
+
+/// A volume: whole mm³ below 0.001 m³, else m³ to three decimals.
+pub fn volume(mm3: f64) -> String {
+    if mm3 < 1e6 {
+        format!("{} mm³", grouped(&(mm3.round() as u64).to_string()))
+    } else {
+        format!("{} m³", fixed(mm3 / 1e9, 3))
+    }
 }
 
 /// An angle in radians as a drawing's dimension gives it: degrees to two decimals at most, trailing zeros dropped,
@@ -219,6 +237,15 @@ mod tests {
         assert_eq!(length(9999.6), "10\u{2009}000 mm");
         assert_eq!(length(12_500.0), "12.50 m");
         assert_eq!((fixed(0.05, 1), fixed(-2.5, 0), fixed(-0.0004, 3)), ("0.1".into(), "-3".into(), "0.000".into()));
+    }
+
+    #[test]
+    fn what_is_asked_for_reads_to_a_tenth_and_with_its_sign() {
+        assert_eq!(read(450.0), "450 mm");
+        assert_eq!(read(1250.04), "1\u{2009}250 mm");
+        assert_eq!(read(-12_345.67), "-12\u{2009}345.7 mm");
+        assert_eq!(volume(480_000.0), "480\u{2009}000 mm³");
+        assert_eq!(volume(1.782e9), "1.782 m³");
     }
 
     #[test]

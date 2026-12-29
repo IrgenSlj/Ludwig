@@ -33,6 +33,7 @@ macro_rules! cx {
             notes: Vec::new(),
             aim: crate::tool::Aim::default(),
             follow: $pad.catalogue.follow(),
+            engine: $pad.follower.as_mut(),
         }
     }};
 }

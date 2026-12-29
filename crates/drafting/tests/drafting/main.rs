@@ -61,6 +61,7 @@ mod lay_out;
 mod layers;
 mod level_leads;
 mod locked;
+mod measure;
 mod mouse;
 mod move_drawing;
 mod move_edge;

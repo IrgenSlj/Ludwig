@@ -9,6 +9,7 @@ mod draft_mcp;
 mod draft_open;
 mod engine_occt;
 mod limits;
+mod measured;
 mod no_solid;
 mod odd_input;
 mod refusals;

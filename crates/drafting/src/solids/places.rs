@@ -17,7 +17,7 @@ use ludwig_math::tol::RESOLUTION;
 use ludwig_plane::path::Path;
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::{Cx, Edge};
-use ludwig_sketchbook::{Point2, Vec2, Vec3};
+use ludwig_sketchbook::{Point2, Point3, Vec2, Vec3};
 
 /// A solid that a command takes, at one of its places or, without one, at all of them.
 pub(crate) type Taken<'a> = (&'a Part, Option<PlaceId>);
@@ -159,10 +159,10 @@ pub(crate) fn edges(cx: &Cx, (part, only): Taken, by: Option<&Carry>) -> Vec<Edg
     shown().unwrap_or_default()
 }
 
-/// A line in the model between two places of the figure in hand, each so high over it.
-pub(crate) fn line(cx: &Cx, ends: [(Point2, f64); 2]) -> Option<Edge> {
+/// Places of the figure in hand in the model, each so high over it.
+pub(crate) fn line<const N: usize>(cx: &Cx, places: [(Point2, f64); N]) -> Option<[Point3; N]> {
     let (_, Frame::Plane { origin, u, v }) = extrude::figure(cx).ok()? else { return None };
-    Some(ends.map(|(p, high)| origin + u * p.x + v * p.y + u.cross(v) * high))
+    Some(places.map(|(p, high)| origin + u * p.x + v * p.y + u.cross(v) * high))
 }
 
 /// How far a motion that turns nothing takes what stands in the model, from the figure in hand.

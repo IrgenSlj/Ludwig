@@ -16,7 +16,7 @@ The same tests run on both.
 |---|---|
 | `rows` | The commands: all in one line each, or some whole (by `ids`, or by everyday words in `find`), with their schema, an example and the tool that runs them |
 | `inspect` | Sheets, items, one item, parts, layers. A page ends at 64 rows or 10 KiB; a record over 16 KiB is refused. `solids` tells the solids in short; `again` says nothing changed since the same look; `since` names what the hand did since the agent last read, never the agent's own work |
-| `measure` | A reading such as `area`, kept nowhere: each value with its name, units and method |
+| `measure` | A reading, `area` or `measure`, kept nowhere: each value with its name, units and method |
 | `propose` | A call run dry on what was inspected, with a verdict for each check, and in `reach` the edges it moves and the solids and sheets that follow |
 | `commit` | That proposal, on its revision |
 | `draw` | `propose` and `commit` in one, with the same rules. It answers with what was made, changed (`was`, and now) and removed, and with the revision and sheet for the next call |

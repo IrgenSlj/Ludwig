@@ -298,6 +298,7 @@ mod tests {
             layer: None,
             aim: crate::tool::Aim::default(),
             follow: None,
+            engine: None,
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }

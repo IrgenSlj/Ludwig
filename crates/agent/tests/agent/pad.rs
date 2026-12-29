@@ -128,7 +128,7 @@ fn the_rows_are_the_callable_catalogue() {
         let described: Vec<_> = ludwig_drafting::ARGUMENTS.rows.iter().map(|r| r.id).collect();
         assert_eq!(ids, described);
         let reading: Vec<_> = rows.iter().filter(|r| r.reads).map(|r| r.id).collect();
-        assert_eq!(reading, ["area"]);
+        assert_eq!(reading, ["area", "measure"]);
         let args: Value = serde_json::from_str(rows[0].example).unwrap();
         let base = scope(doc);
         let p = doc.propose(&base, &json!({"id": rows[0].id, "args": args})).unwrap();

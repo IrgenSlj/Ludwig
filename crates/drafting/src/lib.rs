@@ -41,6 +41,7 @@ mod length;
 mod levels;
 mod look;
 pub mod mark;
+mod measure;
 mod move_edge;
 mod offset;
 mod operator;
@@ -105,7 +106,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 82] = [
+const COMMANDS: [Command; 83] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -136,6 +137,7 @@ const COMMANDS: [Command; 82] = [
     stretch::COMMAND,
     region::BOUNDARY_COMMAND,
     region::AREA_COMMAND,
+    measure::COMMAND,
     operator::MOVE_COMMAND,
     operator::COPY_COMMAND,
     operator::ROTATE_COMMAND,

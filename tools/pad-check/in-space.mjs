@@ -2,7 +2,7 @@
 // a bar runs from the top of one to the top of another. No click lands in a drawing, for none is in sight.
 
 import { check } from './common.mjs';
-import { on, post, ready, served, until } from './page.mjs';
+import { corner, on, post, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
 const send = (cmd) => window.pad.send(cmd);
@@ -17,19 +17,6 @@ const stands = () => JSON.parse(window.pad.pad.book()).parts[0].places.map((p) =
 const middle = (selector) => {
   const r = document.querySelector(selector).getBoundingClientRect();
   return [r.x + r.width / 2, r.y + r.height / 2];
-};
-/** A point of the screen where a click takes this corner of a solid. */
-const corner = (to) => {
-  const { x, eye, json } = window.pad.solids;
-  const { left, top, width, height } = eye.el.getBoundingClientRect();
-  x.solid_look(eye.n);
-  for (let v = 4; v < height; v += 4) {
-    for (let u = 4; u < width; u += 4) {
-      const seen = json.call(window.pad.solids, x.solid_sight(u, v, 6));
-      if (seen?.caught === 'corner' && seen.at.every((n, i) => Math.abs(n - to[i]) < 1)) return [left + u, top + v];
-    }
-  }
-  return null;
 };
 try {
   const tab = await browser.tab();

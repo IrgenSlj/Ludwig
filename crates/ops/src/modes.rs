@@ -307,7 +307,16 @@ pub static DESIGN: Profile = Profile {
         &Group {
             id: "annotate",
             name: "Annotate",
-            rows: &[&s::DIMENSION, &l::LEVEL_MARK, &l::LEADER, &s::TEXT, &s::HATCH, &l::BOUNDARY, &l::AREA],
+            rows: &[
+                &s::DIMENSION,
+                &l::LEVEL_MARK,
+                &l::LEADER,
+                &s::TEXT,
+                &s::HATCH,
+                &l::BOUNDARY,
+                &l::AREA,
+                &l::MEASURE,
+            ],
         },
         &Group {
             id: "more",
@@ -357,7 +366,7 @@ pub static SOLID: Profile = Profile {
             name: "Edit",
             rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SPLIT, &l::SHELL, &l::RIM, &l::DELETE_SOLID],
         },
-        &Group { id: "view", name: "Tools", rows: &[&l::ORBIT, &l::WORK_PLANE, &l::MOVE_DRAWING] },
+        &Group { id: "view", name: "Tools", rows: &[&l::ORBIT, &l::WORK_PLANE, &l::MOVE_DRAWING, &l::MEASURE] },
         &Group {
             id: "blocks",
             name: "More",

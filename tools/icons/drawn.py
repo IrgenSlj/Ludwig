@@ -353,6 +353,8 @@ DRAWN = {
     # Design's region and measure tools: a pick inside a closed outline, an area's sign.
     "boundary": ('<path d="M4 5h11l5 6-3 9H6z"/>' f'<circle cx="11" cy="12.5" r="1.5"{ACT} fill="currentColor"/>', OLIVE),
     "area": ('<path d="M4 4h9v7h7v9H4z"/>' f'<path d="M8.5 15h4M10.5 13v4"{ACT}/>', OLIVE),
+    # A tape measure with its tape run out.
+    "measure": ('<path d="M3 17.5V9.5a5.5 5.5 0 0 1 11 0V17.5Z"/>' f'<path d="M14 17.5H22M17 17.5V14.5M20 17.5V14.5"{ACT}/><circle cx="8.5" cy="10" r="2"/>', OLIVE),
     # The issue group's key (board "Modes"): a sheet with its title block.
     "place_view": ('<path d="M4 3h16v18H4z"/>' f'<path d="M8 7h8v7H8z"{ACT}/>', INK),
     # A list of parts: a table, the words of its first column in the accent.
@@ -464,5 +466,5 @@ TOOLS = ["free", "line", "pan", "select", "match", "pencil", "pen", "ink", "brus
 TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "window_hatch", "text", "sticky"]
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
-TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "paper", "place_view", "part_list", "issue"]
+TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "measure", "paper", "place_view", "part_list", "issue"]
 TOOLS += ["modify", "extrude", "revolve", "bar", "types", "stair", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]

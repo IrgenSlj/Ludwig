@@ -192,7 +192,7 @@ impl fmt::Debug for Call {
     }
 }
 
-/// One exact value a reading gives, in the sheet's units.
+/// One exact value a reading gives.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measure {
     pub name: &'static str,
@@ -201,9 +201,14 @@ pub struct Measure {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Quantity {
+    /// In the sheet's units, as the two after it.
     Length(f64),
     Area(f64),
     Point(crate::Point2),
+    /// In mm of the project to this power: 1 for a length in space, 2 for a surface, 3 for a volume.
+    Real(f64, i32),
+    /// An angle.
+    Degrees(f64),
 }
 
 /// How a program writes the arguments of a catalogue's callable rows, for an agent's tools. Only native hosts name

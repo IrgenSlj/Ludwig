@@ -428,6 +428,8 @@ impl Pad {
         let mut solids = tried.solids.unwrap_or_default();
         let new = |s: &Bulk| edits.iter().any(|e| matches!(e, Edit::AddPart { id, .. } if *id == s.part));
         solids.retain(|s| new(s) || reach.parts.iter().any(|p| p.id == s.part));
+        // An answer is kept short: Measure tells the surface.
+        solids.iter_mut().for_each(|s| s.surface = None);
         let figure = edits.iter().any(|e| match e {
             Edit::AddSheet { id, .. } => copy.sheet(id).is_none_or(|s| !is_block(s)),
             _ => false,
