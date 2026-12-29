@@ -364,6 +364,8 @@ pub struct Cx<'a> {
     /// What a call has to say beside its edits, for whoever approves them.
     pub notes: Vec<String>,
     pub aim: Aim,
+    /// What goes along with items that are moved, where a host says it.
+    pub follow: Option<catalogue::Follow>,
 }
 
 impl Cx<'_> {
@@ -381,6 +383,14 @@ impl Cx<'_> {
         }
         *ids = free;
         said
+    }
+
+    /// What goes along when `items` move by `by`, but for those that may not change: more items of the sheet, and the edits for
+    /// what is elsewhere.
+    pub fn along(&self, items: &[ItemId], by: Vec2) -> (Vec<ItemId>, Vec<Edit>) {
+        let mut free = items.to_vec();
+        self.free(&mut free);
+        self.follow.map_or_else(Default::default, |follow| follow(self, &free, by))
     }
 
     /// The place taken for `at`, which is what is near the pointer at `hand`, from the one before it: on the line that the lock

@@ -7,6 +7,7 @@
 
 mod places;
 pub(crate) mod shift;
+pub(crate) mod window;
 
 use crate::combine::live;
 use crate::extrude;
@@ -329,7 +330,7 @@ fn come_along<'a>(cx: &Cx<'a>, items: &[ItemId]) -> (Vec<&'a Part>, Vec<&'a Part
 }
 
 /// Copies of the solids that are copied with their lines: each made from the copies of these as it is from its own. `copied` says
-/// which line became which, by this motion. In a mirror what lay left lies right, and a turn goes the other way.
+/// which line became which, by this motion.
 pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion) -> Vec<Edit> {
     let lines: Vec<ItemId> = copied_as.iter().map(|(was, _)| was.clone()).collect();
     let (come, _) = come_along(cx, &lines);
@@ -337,7 +338,7 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion
         return Vec::new();
     }
     let all = whole(cx, &come);
-    let (called, mirrored) = (copied(cx, &all, 0), motion.mirrors());
+    let called = copied(cx, &all, 0);
     let now = |line: &mut ItemId| {
         if let Some((_, new)) = copied_as.iter().find(|(was, _)| was == line) {
             *line = new.clone();
@@ -346,41 +347,47 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion
     let mut ids = Vec::new();
     let mut edits = Vec::new();
     for part in all {
-        let mut def = part.def.clone();
+        let mut def = with_lines(&part.def, &lines, motion);
         now(&mut def.outline);
         def.holes.iter_mut().for_each(now);
         match &mut def.how {
             How::Depth(_) => {}
-            How::Turn(turn) => {
-                now(&mut turn.about.item);
-                if mirrored && (turn.degrees != WHOLE_TURN || turn.rise != 0.0) {
-                    turn.degrees = -turn.degrees;
-                }
-            }
-            How::Along(along) => {
-                now(&mut along.path);
-                along.carried(motion);
-            }
+            How::Turn(turn) => now(&mut turn.about.item),
+            How::Along(along) => now(&mut along.path),
         }
-        for half in &mut def.halves {
-            now(&mut half.line);
-            half.left ^= mirrored;
-        }
+        def.halves.iter_mut().for_each(|half| now(&mut half.line));
         edits.push(own(cx, part.id(), def, &called, &mut ids));
     }
     edits
 }
 
-/// The solids that are carried along a path, once that and their outline are carried through a motion on the figure.
-pub(crate) fn upright(cx: &Cx, lines: &[ItemId], motion: &Motion) -> Vec<Edit> {
-    let turned = |part: &Part| {
-        let mut def = part.def.clone();
-        let How::Along(along) = &mut def.how else { return None };
-        along.carried(motion);
-        let both = lines.contains(&along.path) && lines.contains(&def.outline);
-        (both && def != part.def).then(|| Edit::SetPart { id: part.id(), def })
+/// How a solid is made once these lines are carried through a motion on the figure, its outline among them. In a mirror what lay
+/// left lies right, and a turn goes the other way.
+fn with_lines(was: &Definition, lines: &[ItemId], motion: &Motion) -> Definition {
+    let mut def = was.clone();
+    let mirrored = motion.mirrors();
+    match &mut def.how {
+        How::Turn(turn)
+            if mirrored && lines.contains(&turn.about.item) && (turn.degrees != WHOLE_TURN || turn.rise != 0.0) =>
+        {
+            turn.degrees = -turn.degrees;
+        }
+        How::Along(along) if lines.contains(&along.path) => along.carried(motion),
+        _ => {}
+    }
+    for half in &mut def.halves {
+        half.left ^= mirrored && lines.contains(&half.line);
+    }
+    def
+}
+
+/// The solids that are made otherwise once their outline and these lines are carried, such as one along a path that turned.
+pub(crate) fn remade(cx: &Cx, lines: &[ItemId], motion: &Motion) -> Vec<Edit> {
+    let changed = |part: &Part| {
+        let def = with_lines(&part.def, lines, motion);
+        (def != part.def).then(|| Edit::SetPart { id: part.id(), def })
     };
-    of(cx.book, cx.sheet, lines).into_iter().filter_map(turned).collect()
+    of(cx.book, cx.sheet, lines).into_iter().filter_map(changed).collect()
 }
 
 /// Says which solids are copied with these lines and which are not, and `how` one is.

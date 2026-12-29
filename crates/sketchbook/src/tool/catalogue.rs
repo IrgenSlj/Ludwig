@@ -17,11 +17,13 @@ use super::{
     CIRCLE_PX, Compass, Dimensioner, Erase, Eraser, Framer, Freehand, Hand, Hatcher, Matcher, Polyline, Select, Style,
     Sweep, Sweeper, Tool, Writer, Writes,
 };
+use crate::Vec2;
 use crate::instrument;
 use core::fmt;
 use ludwig_book::json::names;
 use ludwig_book::layer;
 use ludwig_book::media;
+use ludwig_book::model::ItemId;
 use ludwig_book::paint::HATCH_PX;
 use ludwig_book::pen::Medium;
 use ludwig_book::pen::em_px;
@@ -130,7 +132,12 @@ pub struct Call {
     pub run: Run,
     pub example: &'static str,
     pub file: Option<FileText>,
+    pub follow: Option<Follow>,
 }
+
+/// What goes along when these items of the sheet are moved by so much, though nobody picked it: more items of the sheet, and the
+/// edits for what is elsewhere. A host says it, for it knows what is made from the lines.
+pub type Follow = fn(&super::Cx, &[ItemId], Vec2) -> (Vec<ItemId>, Vec<ludwig_book::edit::Edit>);
 
 /// An argument that holds a file's whole text. The page's module has no reader for one, so a program beside the page reads
 /// it and hands over what it read.
@@ -143,21 +150,26 @@ pub struct FileText {
 
 impl Call {
     pub const fn new(run: RunCall, example: &'static str) -> Self {
-        Self { run: Run::Make(run), example, file: None }
+        Self { run: Run::Make(run), example, file: None, follow: None }
     }
 
     /// A reading's batch: exact values, nothing kept (`Pad::measure`).
     pub const fn read(run: RunRead, example: &'static str) -> Self {
-        Self { run: Run::Read(run), example, file: None }
+        Self { run: Run::Read(run), example, file: None, follow: None }
     }
 
     /// The undo of a program ([`Run::Back`]), which takes no argument.
     pub const fn back() -> Self {
-        Self { run: Run::Back, example: "{}", file: None }
+        Self { run: Run::Back, example: "{}", file: None, follow: None }
     }
 
     pub const fn with_file(self, file: FileText) -> Self {
         Self { file: Some(file), ..self }
+    }
+
+    /// With what goes along where the hand drags a selection itself.
+    pub const fn taking(self, follow: Follow) -> Self {
+        Self { follow: Some(follow), ..self }
     }
 
     pub const fn reads(&self) -> bool {
@@ -484,6 +496,7 @@ pub static ENTRIES: [Entry; 35] = [
 pub struct Catalogue {
     entries: Vec<&'static Entry>,
     host: &'static [Entry],
+    follow: Option<Follow>,
 }
 
 impl Catalogue {
@@ -495,7 +508,13 @@ impl Catalogue {
     /// The pad's, with `host`'s beside them.
     pub fn with(host: &'static [Entry]) -> Self {
         let pad = ENTRIES.iter().filter(|e| !host.iter().any(|h| h.id == e.id));
-        Self { entries: host.iter().chain(pad).collect(), host }
+        let follow = host.iter().find_map(|e| e.call()?.follow);
+        Self { entries: host.iter().chain(pad).collect(), host, follow }
+    }
+
+    /// What goes along with a selection that is dragged, where a host knows it.
+    pub(crate) fn follow(&self) -> Option<Follow> {
+        self.follow
     }
 
     /// Every entry: the host's, then the pad's under ids the host does not take.

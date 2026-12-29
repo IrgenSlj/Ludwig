@@ -27,16 +27,20 @@ fn wall(case: &str, operation: &str) {
         (path, part["parts"][0]["id"].clone())
     };
     let (outline, wall) = block("Wall", json!([[0, 0], [4000, 200]]), 3000, 0);
-    let (_, tool) = block("Window", json!([[1000, -50], [2000, 250]]), 1200, 900);
+    let (cut, tool) = block("Window", json!([[1000, -50], [2000, 250]]), 1200, 900);
     let joined = draw(operation, json!({"part": wall, "with": [tool]}));
     let volume = |v: &Value| v["solids"][0]["volume"].as_f64().unwrap();
     if operation == "subtract" {
         assert_eq!(volume(&joined), 2_160_000_000.0);
     }
-    let shift = |y| json!({"items": [outline], "base": [0, 0], "target": [0, y]});
+    let shift = |y| json!({"items": [cut], "base": [0, 0], "target": [0, y]});
     let moved = draw("move", json!({"parts": [wall], "base": [0, 0], "target": [0, 1000]}));
     assert_eq!(volume(&moved), volume(&joined));
     assert!(moved["notes"] == json!(["moves 1 solid: Wall"]), "{moved}");
+    draw("undo", json!({}));
+    let along = draw("move", json!({"items": [outline], "base": [0, 0], "target": [0, 1000]}));
+    assert_eq!(volume(&along), volume(&joined));
+    assert!(along["notes"] == json!(["takes along Window"]), "{along}");
     draw("undo", json!({}));
     let lost = match case {
         "shorten" => draw("extrude", json!({"part": wall, "depth": 800})),
@@ -98,9 +102,11 @@ fn the_proposal_names_every_cutter_even_when_their_labels_match() {
     let mut draw = |row: &str, args: Value| client.draw_on(on.clone(), row, args);
     let outline = draw("rectangle", json!({"corners": [[0, 0], [4000, 200]]}))["made"][0]["id"].clone();
     let wall = draw("extrude", json!({"name": "Wall", "outline": outline, "depth": 3000}))["parts"][0]["id"].clone();
+    let mut cuts = Vec::new();
     let tools = std::array::from_fn::<_, 10, _>(|i| {
         let x = 50 + i * 400;
         let path = draw("rectangle", json!({"corners": [[x, -50], [x+300, 250]]}))["made"][0]["id"].clone();
+        cuts.push(path.clone());
         draw(
             "extrude",
             json!({"name": "Window", "outline": path, "holes": [], "depth": 1200, "origins": [[0, 0, 900]]}),
@@ -111,7 +117,7 @@ fn the_proposal_names_every_cutter_even_when_their_labels_match() {
     let read = client.call("inspect", on).unwrap();
     let request = json!({
         "sheet": read["sheet"], "revision": read["revision"], "row": "move",
-        "args": {"items": [outline], "base": [0, 0], "target": [0, 1000]}
+        "args": {"items": cuts, "base": [0, 0], "target": [0, 1000]}
     });
     let proposal = client.call("propose", request).unwrap();
     assert!(proposal.to_string().len() < 20_000);

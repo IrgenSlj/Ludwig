@@ -407,6 +407,8 @@ impl Select {
         if copy {
             edits.extend(group::copied(cx.sheet, &copies));
             self.selected = copies.into_iter().map(|(_, id)| id).collect();
+        } else {
+            edits.extend(cx.along(&self.selected, d).1);
         }
         Outcome { edits, said, ..Outcome::default() }
     }
@@ -486,11 +488,15 @@ impl Tool for Select {
             Event::Move { p } => {
                 let slop = cx.pointer.slop_px() * cx.units_per_px;
                 match &mut self.grip {
-                    Some(Grip::Move { from, to, moved, along, .. }) => {
+                    Some(Grip::Move { from, to, moved, copy, along, .. }) => {
                         *to = if p.mods.shift { *from + held(p.at - *from) } else { p.at };
                         if !*moved && p.at.distance(*from) > slop {
                             *moved = true;
                             *along = region::along(cx, &self.selected);
+                            if !*copy {
+                                along.extend(cx.along(&self.selected, Vec2::ZERO).0);
+                                along.retain(|id| !self.selected.contains(id));
+                            }
                         }
                     }
                     Some(Grip::Lasso(path)) => path.push(p.at),

@@ -1,6 +1,8 @@
 //! Solids moved, turned and copied (OC10a): one, several or all of a name, by hand and by one call. The
 //! lines of one go along (V224), what a solid is made with goes along, and a copy is a solid of its own under a name of its own.
 
+mod outline_alone;
+
 use crate::rig::Rig;
 use crate::rig::framed::{framed, sid};
 use ludwig_book::frame::Frame;
@@ -205,9 +207,8 @@ fn a_solid_comes_along_with_all_it_is_made_from_or_the_answer_says_that_it_stays
     assert_eq!(live(&r)[5].def.with[0].part, live(&r)[4].id(), "the copy is cut by the copy of the hole");
 }
 
-/// Seen in a mirror, a solid turned a quarter goes round the other way, and the half that was left of a line is right of it.
-#[test]
-fn a_mirrored_copy_is_the_mirror_image_of_a_turned_and_of_a_split_solid() {
+/// The [`rig`] with a post turned a quarter as well, both split by a line: the post's outline, the axis and that line.
+fn bent() -> (Rig, [String; 3]) {
     let mut r = rig();
     let last = |r: &Rig| r.pad.book().sheet(&sid("frame")).unwrap().live().last().unwrap().meta.id.clone();
     let post = outlines(&r)[2].clone();
@@ -219,6 +220,13 @@ fn a_mirrored_copy_is_the_mirror_image_of_a_turned_and_of_a_split_solid() {
     call(&mut r, "revolve", &format!(r#"{{"outline":"{post}",{about},"degrees":90,"name":"Bend"}}"#));
     let id = live(&r)[2].id().0;
     call(&mut r, "split", &format!(r#"{{"part":"{id}","by_line":"{cut}","name":"Rest"}}"#));
+    (r, [post, axis, cut])
+}
+
+/// Seen in a mirror, a solid turned a quarter goes round the other way, and the half that was left of a line is right of it.
+#[test]
+fn a_mirrored_copy_is_the_mirror_image_of_a_turned_and_of_a_split_solid() {
+    let (mut r, [post, axis, cut]) = bent();
     let to = r#""base":[0,900],"target":[100,900],"copy":true"#;
     let said = call(&mut r, "mirror", &format!(r#"{{"items":["{post}","{axis}","{cut}"],{to}}}"#));
     assert!(said.contains("their solids are copied too: Post, Bend, Rest"), "{said}");
@@ -231,6 +239,19 @@ fn a_mirrored_copy_is_the_mirror_image_of_a_turned_and_of_a_split_solid() {
     let bend = def("Bend copy");
     let How::Turn(turn) = &bend.how else { panic!("{:?}", bend.how) };
     assert!(turn.degrees == -90.0 && turn.about.item.0 != axis, "{turn:?}");
+}
+
+#[test]
+fn mirrored_lines_that_are_not_copied_make_the_mirror_image_too() {
+    let (mut r, [post, axis, cut]) = bent();
+    let sides = |r: &Rig| -> Vec<bool> { live(r).iter().flat_map(|p| &p.def.halves).map(|h| h.left).collect() };
+    let was = sides(&r);
+    let to = r#""base":[0,900],"target":[100,900]"#;
+    call(&mut r, "mirror", &format!(r#"{{"items":["{post}","{axis}","{cut}"],{to}}}"#));
+    assert_eq!(sides(&r), was.iter().map(|left| !left).collect::<Vec<_>>());
+    let bend = live(&r).into_iter().find(|p| p.def.name == "Bend").unwrap();
+    let How::Turn(turn) = &bend.def.how else { panic!("{:?}", bend.def.how) };
+    assert_eq!(turn.degrees, -90.0);
 }
 
 #[test]

@@ -297,6 +297,7 @@ mod tests {
             layered: false,
             layer: None,
             aim: crate::tool::Aim::default(),
+            follow: None,
         };
         evs.iter().flat_map(|e| t.on(e, &mut cx).edits).collect()
     }

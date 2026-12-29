@@ -105,7 +105,7 @@ more than one thing, else from all. Things on locked layers are not counted, and
 **Moving**
 - Copy keeps its first point: each pick makes one more until Enter, and `copies 5` a row. Rotate and Scale keep the original with `C` or `copy`. Scale takes a factor, or a point and where it goes; `R` in either takes a reference.
 - Select moves by a drag: Alt copies, Shift holds level, upright or diagonal.
-- **Solids** move, copy and turn too, by a pick in 3D or by `parts`. A solid's own lines go along unless another solid stands on them or they are locked; an outline that is moved, copied or deleted takes its solid along. Of a solid in many places the picked one goes alone (`place`).
+- **Solids** move, copy and turn too, by a pick in 3D or by `parts`. A solid's own lines go along unless another solid stands on them or they are locked; an outline that is moved, copied or deleted takes its solid along. An outline that is moved, turned or mirrored by itself also takes its window along, be it a hole or a solid that cuts the wall; one that shapes another solid too stays. Of a solid in many places the picked one goes alone (`place`).
 - In 3D, Array repeats the picked places. Tab switches between a grid and a ring. A call names the solid with `part` and optionally one `place`. Array goes in rows, round a point, or onto every crossing of the grid (`crossings`); with `rise` each place stands higher than the one before.
 
 **Solids**

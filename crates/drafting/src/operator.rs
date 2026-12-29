@@ -5,6 +5,7 @@ use crate::grid::slide;
 use crate::refs::TOL;
 use crate::selection::carry_row;
 use crate::solids::Carry;
+use crate::solids::window::{self, Windows, follow};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand};
 use crate::transform::{MOST, Operation, carried_item, rotation, scale};
 use crate::{call, fields, solids};
@@ -27,7 +28,7 @@ pub(crate) const MOVE_COMMAND: Command = Command::new(
     Entry::tool(
         &ludwig::MOVE,
         move_tool,
-        Call::new(call::move_items, r#"{"items":["wall"],"base":[0,0],"target":[1000,0]}"#),
+        Call::new(call::move_items, r#"{"items":["wall"],"base":[0,0],"target":[1000,0]}"#).taking(follow),
     ),
     &[fields::ITEMS, fields::PARTS, fields::PLACE, fields::BASE, fields::TARGET],
 );
@@ -344,8 +345,13 @@ impl Transform {
             return draft;
         }
         let Some(sheet) = cx.active() else { return draft };
+        let along = if self.copies() || !motions.iter().all(Windows::by) {
+            Vec::new()
+        } else {
+            window::along(cx, &self.items).lines
+        };
         for motion in &motions {
-            for (index, id) in self.items.iter().enumerate() {
+            for (index, id) in self.items.iter().chain(&along).enumerate() {
                 let Some(item) = sheet.item(id).filter(|i| !i.meta.deleted) else { return Draft::default() };
                 let Ok(placed) = carried_item(item, motion, index, TOL) else { return Draft::default() };
                 draft.parts.extend(Derived::on(cx.book, cx.print(), &placed).parts);

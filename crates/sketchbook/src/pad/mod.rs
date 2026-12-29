@@ -32,6 +32,7 @@ macro_rules! cx {
             stabilization: None,
             notes: Vec::new(),
             aim: crate::tool::Aim::default(),
+            follow: $pad.catalogue.follow(),
         }
     }};
 }
