@@ -335,15 +335,19 @@ pub(crate) fn surface(axis: Frame, [a, b]: [Point2; 2], (how, forward): (Span, b
         Span::Line if (b.x - a.x).abs() <= tol.mm() => {
             Surface::Cylinder(Cylinder { axis, radius: a.x, hollow: b.y < a.y })
         }
-        Span::Line => {
-            // A span of no length has no direction; any serves until the checks name its two vertices.
-            let line = Line2::through(a, b).unwrap_or(Line2 { origin: a, dir: Dir2::Y });
-            Surface::Turned(Turned { axis, meridian: Meridian::Line(line) })
-        }
+        _ => Surface::Turned(Turned { axis, meridian: meridian([a, b], (how, forward)) }),
+    }
+}
+
+/// The same span as a curve in the half plane out of the axis.
+pub(crate) fn meridian([a, b]: [Point2; 2], (how, forward): (Span, bool)) -> Meridian {
+    match how {
+        // A span of no length has no direction; any serves until the checks name its two vertices.
+        Span::Line => Meridian::Line(Line2::through(a, b).unwrap_or(Line2 { origin: a, dir: Dir2::Y })),
         Span::Free { .. } => unreachable!("a profile has lines and arcs"),
         Span::Arc { center, ccw } => {
             let circle = Circle2 { center, radius: center.distance(a) };
-            Surface::Turned(Turned { axis, meridian: Meridian::Arc { circle, ccw: ccw == forward } })
+            Meridian::Arc { circle, ccw: ccw == forward }
         }
     }
 }
