@@ -2,6 +2,7 @@
 
 mod arc_build;
 mod array;
+mod biarc;
 mod build;
 mod common;
 mod corner;

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1e9000fb2c8332f2abb75bbdcf0dd284d15ebdde1fac5668a660d1d5f410900b # shrinks to free = Free { start: Point2 { x: 1873.9241639759207, y: 877.6153316797216 }, end: Point2 { x: 1859.8946796188848, y: 866.2784226162632 }, way: Ellipse { center: Point2 { x: -400.0, y: 900.0 }, long: Vec2 { x: 2284.915412240566, y: 0.0 }, ratio: 0.1, ccw: false }, from: -0.0981245525308369, sweep: -0.04999999999999986 }
+cc 9fd87015c0919d29780a81001b04e45b149326f52ea1162c0542b641335d49b8 # shrinks to free = Free { start: Point2 { x: -383.63428407515033, y: 901.1496231655074 }, end: Point2 { x: -389.32085539073614, y: 898.3089770243595 }, way: Ellipse { center: Point2 { x: -400.0, y: 900.0 }, long: Vec2 { x: 20.0, y: 0.0 }, ratio: 0.1, ccw: false }, from: 0.612373870938511, sweep: -1.619896231825716 }
