@@ -8,7 +8,7 @@ use super::turned::{Pieces, strung};
 use super::{Cut, CutArc, Hit, Unclear};
 use crate::draft::{Meridian, Rising};
 use crate::surface::covers;
-use crate::turned::{lifted, spoke};
+use crate::turned::spoke;
 use ludwig_math::curve::{Arc3, Circle2, Line2, Plane};
 use ludwig_math::num::{acos, atan2, bracketed_root, cos, normalize_angle, sin};
 use ludwig_math::sorted::sort_by;
@@ -29,13 +29,15 @@ const STRAIGHT: f64 = 1e-10;
 const PARTS: u32 = 48;
 
 /// How high the places of the surface lie over the plane: at an angle and a place of the half plane
-/// `lean · cos(angle − toward) · x + rate · (y + climb · angle) + off`.
+/// `lean · cos(angle − toward) · x + rate · (y + climb · angle) + off`. Where the half plane leans, its up goes `tilt`'s x along the
+/// axis, and `back`, its y times `lean`, times `sin(angle − toward)` along the plane's normal besides.
 struct Heights<'a> {
     of: &'a Rising,
     normal: Dir3,
     lean: f64,
     toward: f64,
     rate: f64,
+    back: f64,
     off: f64,
 }
 
@@ -56,19 +58,28 @@ impl<'a> Heights<'a> {
         let (axis, normal) = (&of.of.axis, plane.normal());
         let [x, y, rate] = [axis.x(), axis.y(), axis.z()].map(|a| normal.dot(a));
         let off = plane.signed_distance(axis.origin);
-        Heights { of, normal, lean: Vec2::new(x, y).length(), toward: atan2(y, x), rate, off }
+        let lean = Vec2::new(x, y).length();
+        Heights { of, normal, lean, toward: atan2(y, x), rate, back: of.tilt.y() * lean, off }
     }
 
     fn side(&self, angle: f64) -> f64 {
         self.lean * cos(angle - self.toward)
     }
 
+    /// How the half plane rises over the plane at an angle, out and up; and how that goes on with the angle.
+    fn looks(&self, angle: f64) -> [Vec2; 2] {
+        let (side, aside) = (self.side(angle), -self.lean * sin(angle - self.toward));
+        let up = self.rate * self.of.tilt.x() - aside * self.of.tilt.y();
+        [Vec2::new(side, up), Vec2::new(aside, side * self.of.tilt.y())]
+    }
+
     fn at(&self, angle: f64, q: Point2) -> f64 {
-        self.side(angle) * q.x + self.rate * (q.y + self.of.climb * angle) + self.off
+        let leans = self.back * sin(angle - self.toward) * q.y;
+        self.side(angle) * q.x + self.rate * (q.y * self.of.tilt.x() + self.of.climb * angle) + leans + self.off
     }
 
     fn point(&self, angle: f64, q: Point2) -> Point3 {
-        lifted(&self.of.of.axis, Point2::new(q.x, q.y + self.of.climb * angle), angle)
+        self.of.wound(q, angle)
     }
 
     /// Which way the cut goes at a place of it: with the plane's normal towards the eye the solid lies on the left. As
@@ -86,7 +97,7 @@ impl<'a> Heights<'a> {
             }
             Way::Back { circle, ends: [from, to], .. } => {
                 let angle = 0.5 * (from + to) - 0.5 * (to - from) * cos(t);
-                let looks = Vec2::new(self.side(angle), self.rate);
+                let [looks, _] = self.looks(angle);
                 let share = -self.at(angle, circle.center) / (circle.radius * looks.length());
                 let round =
                     atan2(looks.y, looks.x) + acos(share.clamp(-1.0, 1.0)) * if sin(t) < 0.0 { -1.0 } else { 1.0 };
@@ -100,29 +111,30 @@ impl<'a> Heights<'a> {
         let (q, angle) = self.of.unwound(p);
         let Way::Back { circle, ends: [from, to], .. } = way else { return angle };
         let round = q - circle.center;
-        let looks = Vec2::new(self.side(angle), self.rate);
+        let [looks, _] = self.looks(angle);
         let t = acos(((from + to - 2.0 * angle) / (to - from)).clamp(-1.0, 1.0));
         if looks.x * round.y - looks.y * round.x < 0.0 { -t } else { t }
     }
 
     /// How much a step along the line rises, at an angle.
     fn climbs(&self, line: &Line2, angle: f64) -> f64 {
-        line.dir.x() * self.side(angle) + line.dir.y() * self.rate
+        line.dir.vec().dot(self.looks(angle)[0])
     }
 
     /// The angles between two where the plane touches the circle: there the cut turns back.
     fn touches(&self, circle: &Circle2, from: f64, to: f64) -> Vec<f64> {
-        let wide = |a: f64| Vec2::new(self.side(a), self.rate).length();
+        let wide = |a: f64| self.looks(a)[0].length();
         let mut all = vec![];
         let n = ((to - from) / TAU * f64::from(PARTS)).ceil().max(1.0) as usize;
         let at = |k: usize| if k == n { to } else { from + (to - from) * k as f64 / n as f64 };
         for sign in [1.0, -1.0] {
             let high = |a: f64| self.at(a, circle.center) + sign * circle.radius * wide(a);
             let slope = |a: f64| {
-                let aside = -self.lean * sin(a - self.toward);
-                let w = wide(a);
-                let turned = if w > 0.0 { circle.radius * self.side(a) * aside / w } else { 0.0 };
-                circle.center.x * aside + self.rate * self.of.climb + sign * turned
+                let [looks, turns] = self.looks(a);
+                let w = looks.length();
+                let round = circle.radius * looks.x * turns.x + circle.radius * looks.y * turns.y;
+                let turned = if w > 0.0 { round / w } else { 0.0 };
+                circle.center.x * turns.x + circle.center.y * turns.y + self.rate * self.of.climb + sign * turned
             };
             // Between two places where it stands still it is zero once at the most.
             let mut still = vec![from];
@@ -176,11 +188,13 @@ impl<'a> Heights<'a> {
             Meridian::Line(line) => {
                 // Where the line does not climb over the plane the cut runs off along it, and comes back on the other
                 // side.
-                let [round, up] = [line.dir.x() * self.lean, line.dir.y() * self.rate];
+                let up = line.dir.y() * self.rate * self.of.tilt.x();
+                let most = Vec2::new(line.dir.x() * self.lean, line.dir.y() * self.back);
+                let (round, way) = if most.y == 0.0 { (most.x, 0.0) } else { (most.length(), atan2(most.y, most.x)) };
                 let mut ends = vec![-PI, PI];
                 if round.abs() > 1e-12 && up.abs() < round.abs() {
                     let turn = acos(-up / round);
-                    ends.extend([turn, -turn].map(|t| normalize_angle(self.toward + t + PI) - PI));
+                    ends.extend([turn, -turn].map(|t| normalize_angle(self.toward + way + t + PI) - PI));
                     sort_by(&mut ends, f64::total_cmp);
                 }
                 let way =
@@ -195,7 +209,7 @@ impl<'a> Heights<'a> {
                 let mut all = vec![];
                 for (i, w) in ends.windows(2).enumerate() {
                     let middle = 0.5 * (w[0] + w[1]);
-                    let wide = circle.radius * Vec2::new(self.side(middle), self.rate).length();
+                    let wide = circle.radius * self.looks(middle)[0].length();
                     if w[0] < w[1] && self.at(middle, circle.center).abs() <= wide {
                         // At a side of the face it does not turn back: it goes on to where it does, or as far as is
                         // looked. That may lie so near that no edge is cut twice, and then the cut runs round it.
@@ -260,6 +274,17 @@ impl<'a> Heights<'a> {
         all
     }
 
+    /// Whether the plane is one of the half planes that the meridian comes to lie in.
+    fn lies(&self, limit: f64) -> bool {
+        if self.back == 0.0 {
+            return self.rate.abs() < 1e-9 && self.off.abs() <= limit;
+        }
+        [0.5, -0.5].into_iter().any(|side| {
+            let angle = normalize_angle(self.toward + side * PI + PI) - PI;
+            self.looks(angle)[0].length() < 1e-9 && self.at(angle, Point2::ORIGIN).abs() <= limit
+        })
+    }
+
     /// A cut through the axis: the meridian itself, on either side of it.
     fn through(&self, hits: &[Hit]) -> Option<Pieces> {
         let mut out = vec![];
@@ -307,8 +332,9 @@ impl Cut<'_> {
         let h = Heights::new(of, self.plane);
         let hits: Vec<Hit> = hits.into_iter().map(|(_, h)| h).collect();
         let tol = hits.iter().map(|h| h.tol).fold(0.0, f64::max);
-        if h.rate.abs() < 1e-9 && h.off.abs() <= 2.0 * tol {
-            return h.through(&hits).ok_or(unclear);
+        if h.lies(2.0 * tol) {
+            // Along a half plane that leans it goes through the axis too, but aslant on the other side.
+            return if of.tilt.y() == 0.0 { h.through(&hits).ok_or(unclear) } else { Err(unclear) };
         }
         let ways = h.ways(from, to);
         let mut on: Vec<Vec<Place>> = vec![vec![]; ways.len()];

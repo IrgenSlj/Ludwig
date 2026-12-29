@@ -41,7 +41,7 @@ fn off(q: Point2, whole: f64, at: impl Fn(f64) -> Point2) -> f64 {
 fn a_ramp_is_seen_from_the_side_and_at_a_slant_by_its_helices() {
     let (whole, climb) = (1.25 * TAU, 3000.0 / TAU);
     let body = about_z(&[ramp()], whole, climb).unwrap().body;
-    for n in [(1.0, 0.0, 0.0), (0.3, -1.0, 0.0), (1.0, 0.4, 0.7), (0.2, 0.1, -1.0)] {
+    let from = |n: (f64, f64, f64)| {
         let eye = eye(n, 1e4);
         let lines = look(&body, &eye);
         let mut met = [0usize; 4];
@@ -60,7 +60,13 @@ fn a_ramp_is_seen_from_the_side_and_at_a_slant_by_its_helices() {
         }
         assert!(met.iter().all(|m| *m > 0), "{met:?} from {n:?}");
         assert!(lines.len() < 1000, "{} lines", lines.len());
-    }
+    };
+    // Each view takes seconds and none needs another.
+    std::thread::scope(|s| {
+        for n in [(1.0, 0.0, 0.0), (0.3, -1.0, 0.0), (1.0, 0.4, 0.7), (0.2, 0.1, -1.0)] {
+            s.spawn(move || from(n));
+        }
+    });
 }
 
 #[test]

@@ -5,7 +5,7 @@
 use super::{Bend, Depth, NEAR, Strand, flat};
 use crate::draft::{Meridian, Rising};
 use crate::surface::{Flat, SLANT, corners};
-use crate::turned::{RADIAN, spoke};
+use crate::turned::RADIAN;
 use ludwig_math::curve::{Circle2, Line2};
 use ludwig_math::free::{Free, Way};
 use ludwig_math::helix::Helix;
@@ -107,10 +107,18 @@ struct Spot {
 impl Before<'_> {
     /// `[a, b, c]` and how fast each changes, at a place of the meridian.
     fn terms(&self, s: f64) -> [[f64; 3]; 2] {
-        let (q, t, k) = self.of.of.meridian.course(s);
+        let (q, t, b) = self.of.of.meridian.course(s);
         let (l, e, c) = (self.lean, self.rate, self.of.climb);
-        let own = [q.x * t.y * l, -c * t.x * l, q.x * t.x * e];
-        let gains = [(t.x * t.y + q.x * k.y) * l, -c * k.x * l, (t.x * t.x + q.x * k.x) * e];
+        let (up, back) = (self.of.tilt.x(), self.of.tilt.y());
+        let on = q.x * up + c * back;
+        // What the leaning adds: its up goes against the way round.
+        let (high, gain) = (q.y * t.y, t.y * t.y + q.y * b.y);
+        let own = [on * t.y * l, (-c * t.x + back * up * high) * l, (q.x * t.x + back * back * high) * e];
+        let gains = [
+            (up * t.x * t.y + on * b.y) * l,
+            (-c * b.x + back * up * gain) * l,
+            (t.x * t.x + q.x * b.x + back * back * gain) * e,
+        ];
         [own, gains]
     }
 
@@ -130,11 +138,10 @@ impl Before<'_> {
         let angle = normalize_angle(self.toward + u - self.middle + PI) - PI;
         // By the angle and along the meridian it goes on so that this way of looking to the eye stays nothing.
         let (round, up) = (da * cos(u) + db * sin(u) - dc, a * sin(u) - b * cos(u));
-        let (axis, whole) = (&self.of.of.axis, self.middle + angle);
+        let whole = self.middle + angle;
         let (q, way, _) = self.of.of.meridian.course(s);
-        let out = spoke(axis, whole);
-        let on = (axis.z().vec().cross(out) * q.x + axis.z() * self.of.climb) * round
-            + (out * way.x + axis.z() * way.y) * up;
+        let ([out, high, ahead], (along, on)) = (self.of.sides(whole), self.of.pace(q));
+        let on = (ahead * on + out * along.x + high * along.y) * round + (out * way.x + high * way.y) * up;
         Spot { at: self.of.at(whole, s), angle, on, round }
     }
 
@@ -144,7 +151,7 @@ impl Before<'_> {
         let [[a, b, c], [da, db, dc]] = self.terms(self.of.of.meridian.place(q, 0.0));
         let u = angle - self.toward;
         let slope = Vec2::new(
-            (b * cos(u) - a * sin(u)) / Vec2::new(q.x, self.of.climb).length(),
+            (b * cos(u) - a * sin(u)) / Vec2::new(self.of.wide(q), self.of.climb).length(),
             da * cos(u) + db * sin(u) - dc,
         );
         [self.of.within(p).abs(), (a * cos(u) + b * sin(u) - c).abs() / slope.length()]
@@ -255,6 +262,30 @@ impl Before<'_> {
     }
 }
 
+/// The places of the meridian that lie farthest from the axis and nearest to it, if it turns back between its ends.
+fn widest(of: &Rising) -> Vec<Point2> {
+    let back = of.tilt.y() * of.tilt.y();
+    // How the square of the distance grows for a step along the meridian, by the half of it.
+    let grows = |q: Point2, way: Vec2| q.x * way.x + back * q.y * way.y;
+    match &of.of.meridian {
+        // The distance along it: a line that goes straight out or runs with the axis never turns back.
+        Meridian::Line(l) => {
+            let bends = l.dir.x() * l.dir.x() + back * l.dir.y() * l.dir.y();
+            if back == 0.0 { vec![] } else { vec![l.at(-grows(l.origin, l.dir.vec()) / bends)] }
+        }
+        Meridian::Arc { circle, .. } if back == 0.0 => {
+            [1.0, -1.0].map(|side| circle.center + Vec2::new(side * circle.radius, 0.0)).to_vec()
+        }
+        Meridian::Arc { circle, .. } => {
+            let at = |t: f64| circle.center + Vec2::new(cos(t), sin(t)) * circle.radius;
+            let slope = |t: f64| grows(at(t), Vec2::new(-sin(t), cos(t)));
+            let half = 0.5 * PI;
+            let turns = [[-half, half], [half, 3.0 * half]].map(|[a, b]| bracketed_root(slope, a, b, 1e-14));
+            turns.into_iter().flatten().map(at).collect()
+        }
+    }
+}
+
 /// The lines along which a face turns away from the eye.
 pub(super) fn outline(face: usize, of: &Rising, flats: &[Flat], to: &Transform, eye: Vec3) -> Vec<Strand> {
     let axis = &of.of.axis;
@@ -264,14 +295,10 @@ pub(super) fn outline(face: usize, of: &Rising, flats: &[Flat], to: &Transform, 
     let lean = Vec2::new(x, y).length();
     if lean <= SLANT {
         // From along the axis: the widest and the narrowest helix.
-        let Meridian::Arc { circle, .. } = &of.of.meridian else { return vec![] };
-        let lines = [1.0, -1.0].into_iter().flat_map(|side| {
-            let q = circle.center + Vec2::new(side * circle.radius, 0.0);
+        let lines = widest(of).into_iter().flat_map(|q| {
             let s = of.of.meridian.place(q, 0.5 * (low.y + high.y));
-            let foot = q.y + of.climb * from;
             let on = s > low.y && s < high.y && q.x > NEAR;
-            let line = Helix { axis: *axis, radius: q.x, foot, climb: of.climb, from, sweep };
-            if on { helix([face; 2], &line, to) } else { vec![] }
+            if on { helix([face; 2], &of.helix(q, from, sweep), to) } else { vec![] }
         });
         return lines.collect();
     }

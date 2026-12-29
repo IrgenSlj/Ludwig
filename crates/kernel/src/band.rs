@@ -4,6 +4,7 @@
 
 use crate::between;
 use crate::body::Course;
+use crate::cells;
 use crate::draft::{Meridian, Rising, Surface, Turned};
 use crate::parts::Parts;
 use crate::surface::{SLANT, corners, parallel};
@@ -36,6 +37,8 @@ impl Band {
         let from = of.axis.origin.to_vec().dot(of.axis.z().vec());
         let (low, high) = parts.body.reach(&parts.body.faces[f], &parts.flat[f], of.axis.z().vec());
         let out = match (&parts.body.faces[f].surface, &of.meridian) {
+            // Of one that leans no closed form says how far out it gets.
+            (Surface::Rising(r), _) if r.tilt.y() != 0.0 => return None,
             (Surface::Turned(t) | Surface::Rising(Rising { of: t, .. }), m) => {
                 let (from, to) = corners(&parts.flat[f][0]);
                 let mut out = [from.y, to.y].into_iter().map(|s| t.meridian.at(s).x).fold(none, grown);
@@ -116,7 +119,7 @@ pub(crate) fn misses(edge: &Course, parts: &Parts, f: usize, limit: f64) -> bool
         let shared = common(b.z, b.heights(edge));
         shared <= if let Course::Straight(_) = edge { limit } else { -limit } || b.far(edge) < b.out.0 - limit
     });
-    by_band || between::edge(edge, parts, f, limit)
+    by_band || between::edge(edge, parts, f, limit) || cells::edge(edge, parts, f, limit)
 }
 
 /// Whether two faces are known to keep clear of each other but at their edges.
@@ -127,4 +130,6 @@ pub(crate) fn apart(a: &Parts, f: usize, b: &Parts, g: usize, limit: f64) -> boo
         || Band::new(a, f).is_some_and(|band| band.clear(b, g, limit))
         || Band::new(b, g).is_some_and(|band| band.clear(a, f, limit))
         || between::faces(a, f, b, g, limit)
+        || cells::face(a, f, b, g, limit)
+        || cells::face(b, g, a, f, limit)
 }

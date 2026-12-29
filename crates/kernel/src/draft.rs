@@ -3,7 +3,7 @@
 use ludwig_math::curve::{Circle2, Line2, Plane};
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
-use ludwig_math::vec::{Dir3, Point3, Vec3};
+use ludwig_math::vec::{Dir2, Dir3, Point3, Vec3};
 
 /// A corner of a body: where it is, and how far from its true place it may be.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,10 +69,15 @@ pub struct Turned {
 /// What a meridian sweeps when it rises as it is carried round, `climb` higher for each radian: the top of a ramp, the
 /// side of a spring. It is one turn alone, half a one to either side of the frame's x, where the meridian stands at its
 /// own height.
+///
+/// The meridian lies in a plane that `tilt` leans back about its way out: a step up in it goes as far along the axis as `tilt`'s x
+/// says, and against the way round as its y does. [`Dir2::X`] stands upright; the bar of a spring is round in the plane square to
+/// it, which leans as steeply as it climbs. It leans back where the surface rises and forward where it falls.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rising {
     pub of: Turned,
     pub climb: f64,
+    pub tilt: Dir2,
 }
 
 /// What a face lies on. Its front looks out of the solid.

@@ -222,7 +222,8 @@ impl Body {
             Course::Round(arc) => {
                 let n = arc.circle.frame.z();
                 let ways = |same: bool| if same == self.along(coedge) { arc.sweep } else { -arc.sweep };
-                if n.dot(z).abs() > 0.5 {
+                // No circle about the axis lies on a face that rises.
+                if r.climb == 0.0 && n.dot(z).abs() > 0.5 {
                     return Vec2::new(ways(n.dot(z) > 0.0) * RADIAN, 0.0);
                 }
                 let out = spoke(&t.axis, half(&t.axis, arc.middle()).1);

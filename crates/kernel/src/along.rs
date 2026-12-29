@@ -3,15 +3,15 @@
 //! both pieces end in the plane that halves it. The path may climb: each upright slice of the region then only moves up, so a
 //! line leans what it draws out, and an arc winds it.
 
-use crate::body::Body;
-use crate::draft::{Bend, Cylinder, Draft, DraftArc, DraftFace, Meridian, Rising, Step, Surface, Turned, Vertex};
+use crate::carried::{Ring, Round, Side, Stretch, Way, Whole, area, carried};
+use crate::draft::{Bend, Cylinder, Meridian, Rising, Surface, Turned};
 use crate::fault::Fault;
 use crate::oval::Turn;
-use crate::sweep::{Source, Sweep};
-use ludwig_math::area::{Span, arc_sweep, loop_area, loop_extent};
+use crate::sweep::Sweep;
+use ludwig_math::area::{Span, arc_sweep, loop_extent};
 use ludwig_math::curve::{Circle2, Line2, Plane};
 use ludwig_math::num::{cos, sin};
-use ludwig_math::tol::{MAX_TOL, Tol};
+use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
 use ludwig_math::vec::{Dir2, Dir3, Point2, Point3, Vec2};
 use std::f64::consts::PI;
@@ -37,6 +37,12 @@ pub enum Uncarried {
     Climbs { corner: usize },
     /// The region has an arc and the piece is a line that climbs: that makes a cylinder that is not round.
     Oval { piece: usize },
+    /// The end of an arc of a way in space is not on its circle.
+    Aside { piece: usize },
+    /// One turn of a coil meets the next, or comes nearer than what is no distance.
+    Crowded { piece: usize },
+    /// These two pieces of a way in space meet, or come nearer than what is no distance.
+    Crosses { pieces: [usize; 2] },
     /// What it makes is no solid.
     Unsound(Vec<Fault>),
 }
@@ -70,6 +76,16 @@ impl fmt::Display for Uncarried {
                     "the outline has an arc, which cannot go along piece {} of the path, a line that climbs",
                     piece + 1
                 )
+            }
+            Uncarried::Aside { piece } => {
+                write!(f, "piece {} of the path is an arc whose ends are not as far from its middle", piece + 1)
+            }
+            Uncarried::Crowded { piece } => {
+                write!(f, "piece {} of the path winds so close that one turn meets the next", piece + 1)
+            }
+            Uncarried::Crosses { pieces: [a, b] } => {
+                let (a, b) = (a + 1, b + 1);
+                write!(f, "pieces {a} and {b} of the path meet: it crosses itself, or comes too near")
             }
             Uncarried::Unsound(faults) => {
                 let all: Vec<String> = faults.iter().map(ToString::to_string).collect();
@@ -120,8 +136,6 @@ struct Carrying<'a> {
     flat: bool,
     /// Whether a closed path goes round counter-clockwise.
     ccw: bool,
-    draft: Draft,
-    sources: Vec<Source>,
 }
 
 fn right(way: Dir2) -> Vec2 {
@@ -167,8 +181,7 @@ pub fn climb(
     if heights.len() != wants {
         return Err(Uncarried::Heights { wants });
     }
-    let split = |r: &Vec<(Point2, Span)>| -> (Vec<Point2>, Vec<Span>) { r.iter().copied().unzip() };
-    let rings: Vec<_> = rings.iter().map(split).collect();
+    let rings: Vec<Ring> = rings.iter().map(|r| r.iter().copied().unzip()).collect();
     // How far it reaches across the path: square to the way straight down.
     let reach = rings.first().and_then(|(points, spans)| loop_extent(points, spans, -Dir2::Y)).unwrap_or((0.0, 0.0));
     let (joints, pieces) = joints(path, end, heights, reach, tol)?;
@@ -178,29 +191,10 @@ pub fn climb(
         return Err(Uncarried::Oval { piece: p.number });
     }
     let flat = pieces.iter().all(|p| p.climb == 0.0);
-    let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
-    let area = |points: &[Point2], spans: &[Span]| loop_area(points, spans, loose).unwrap_or(0.0);
-    let (points, spans): (Vec<Point2>, Vec<Span>) = path.iter().copied().unzip();
+    let (points, spans): Ring = path.iter().copied().unzip();
     let ccw = end.is_none() && area(&points, &spans) > 0.0;
-    let (draft, sources) = (Draft::default(), vec![]);
-    let mut c = Carrying { frame, tol, joints, pieces, closed: end.is_none(), flat, ccw, draft, sources };
-    let mut caps = [vec![], vec![]];
-    for (ring, (points, spans)) in rings.iter().enumerate() {
-        // The solid on the left: the outline goes round counter-clockwise, a hole clockwise.
-        let forward = (area(points, spans) > 0.0) == (ring == 0);
-        c.ring(ring, points, spans, forward, &mut caps);
-    }
-    if !c.closed {
-        for ((joint, back), loops) in [(0, true), (c.joints.len() - 1, false)].into_iter().zip(caps) {
-            let j = c.joints[joint];
-            let way = c.space(j.on);
-            let plane = Plane::new(frame.at_uv(j.at), if back { -way } else { way });
-            c.draft.faces.push(DraftFace { surface: Surface::Plane(plane), loops });
-            c.sources.push(if back { Source::Start } else { Source::End });
-        }
-    }
-    let body = Body::new(c.draft).map_err(Uncarried::Unsound)?;
-    Ok(Sweep { body, sources: c.sources })
+    let way = Carrying { frame, tol, joints, pieces, closed: end.is_none(), flat, ccw };
+    carried(&way, &rings, tol).map_err(|why| Uncarried::Unsound(why.faults))
 }
 
 /// Directions at the ends and the rise per millimetre of line or radian of arc.
@@ -362,39 +356,9 @@ fn joints(
     Ok((joints, pieces))
 }
 
-/// One ring of the region, all along the path.
-struct Around<'a> {
-    points: &'a [Point2],
-    spans: &'a [Span],
-    forward: bool,
-    /// Its first vertex; those of one joint follow those of the joint before.
-    first: usize,
-    /// The edge of each of its spans at each joint.
-    across: Vec<Vec<Option<usize>>>,
-    /// The edge of each of its points along each piece.
-    along: Vec<Vec<Option<usize>>>,
-}
-
-impl Around<'_> {
-    fn vertex(&self, joint: usize, point: usize) -> usize {
-        self.first + joint * self.points.len() + point
-    }
-}
-
 impl Carrying<'_> {
     fn space(&self, d: Dir2) -> Dir3 {
         Dir3::new(self.frame.x() * d.x() + self.frame.y() * d.y()).expect("a way in a plane")
-    }
-
-    /// Where a point of the region is at a joint.
-    fn at(&self, joint: usize, p: Point2) -> Point3 {
-        let j = self.joints[joint];
-        self.frame.at_uv(j.at + j.across * p.x) + self.frame.z() * (p.y + j.up)
-    }
-
-    fn arc(&mut self, arc: DraftArc) -> Option<usize> {
-        self.draft.arcs.push(arc);
-        Some(self.draft.arcs.len() - 1)
     }
 
     /// The cylinder a round span makes along a line of the path.
@@ -409,137 +373,9 @@ impl Carrying<'_> {
         Cylinder { axis, radius, hollow }
     }
 
-    fn ring(&mut self, ring: usize, points: &[Point2], spans: &[Span], forward: bool, caps: &mut [Vec<Vec<Step>>; 2]) {
-        let n = points.len();
-        let first = self.draft.vertices.len();
-        for joint in 0..self.joints.len() {
-            let row: Vec<Vertex> = points.iter().map(|p| Vertex { at: self.at(joint, *p), tol: self.tol }).collect();
-            self.draft.vertices.extend(row);
-        }
-        let mut of = Around { points, spans, forward, first, across: vec![], along: vec![] };
-        for joint in 0..self.joints.len() {
-            let row = (0..n).map(|span| self.bow(&of, joint, span)).collect();
-            of.across.push(row);
-        }
-        for piece in 0..self.pieces.len() {
-            let row = (0..n).map(|point| self.bend(&of, piece, point)).collect();
-            of.along.push(row);
-        }
-        for (span, kind) in spans.iter().enumerate() {
-            let next = (span + 1) % n;
-            let (a, b) = if forward { (span, next) } else { (next, span) };
-            if self.flat && matches!(kind, Span::Line) && (points[a].y - points[b].y).abs() <= self.tol.mm() {
-                self.level(&of, [a, b]);
-                self.sources.push(Source::Side { ring, span });
-                continue;
-            }
-            for piece in 0..self.pieces.len() {
-                self.side(&of, piece, span, [a, b]);
-                self.sources.push(Source::Along { ring, span, piece: self.pieces[piece].name });
-            }
-        }
-        if !self.closed {
-            for (k, (loops, joint)) in caps.iter_mut().zip([0, self.joints.len() - 1]).enumerate() {
-                let step = |v: usize, span: usize| Step { from: of.vertex(joint, v), arc: of.across[joint][span] };
-                loops.push(if (k == 0) == forward {
-                    (0..n).map(|i| step(i, i)).collect()
-                } else {
-                    (0..n).rev().map(|i| step(i, (i + n - 1) % n)).collect()
-                });
-            }
-        }
-    }
-
-    /// The edge of a round span where the region lies at a joint: a part of its circle, or in a corner of an ellipse.
-    fn bow(&mut self, of: &Around, joint: usize, span: usize) -> Option<usize> {
-        let Span::Arc { center, ccw } = of.spans[span] else { return None };
-        let ends = [span, (span + 1) % of.points.len()].map(|p| of.vertex(joint, p));
-        let j = self.joints[joint];
-        // Seen from behind the region's x goes to the right.
-        let way = self.space(j.on);
-        let axis = if ccw { -way } else { way };
-        let round = DraftArc { center: self.at(joint, center), axis, ends, bend: Bend::Circle };
-        if j.smooth {
-            return self.arc(round);
-        }
-        let piece = self.pieces.iter().find(|p| p.from == joint).expect("a corner lies between two pieces");
-        let made = self.cylinder(piece, center, center.distance(of.points[span]), false);
-        let cut = Turn::cut(&made, &Plane::new(self.frame.at_uv(j.at), axis));
-        self.arc(cut.map_or(round, |t| DraftArc { center: t.center, axis: t.axis, ends, bend: t.bend }))
-    }
-
-    /// The edge of a point along a piece of the path: round the middle of an arc.
-    fn bend(&mut self, of: &Around, piece: usize, point: usize) -> Option<usize> {
-        let p = &self.pieces[piece];
-        let Span::Arc { center, ccw } = p.span else { return None };
-        let up = self.frame.z();
-        let ends = [p.from, p.to].map(|joint| of.vertex(joint, point));
-        let center = self.frame.at_uv(center) + up * (of.points[point].y + self.joints[p.from].up);
-        // Seen against its axis it always goes round to the left, so to the right it goes down that axis.
-        let (axis, climb) = if ccw { (up, p.climb) } else { (-up, -p.climb) };
-        let bend = if climb == 0.0 { Bend::Circle } else { Bend::Helix { climb } };
-        self.arc(DraftArc { center, axis, ends, bend })
-    }
-
-    /// The one face of a level side from `a` to `b`, the solid on its left, all along the path.
-    fn level(&mut self, of: &Around, [a, b]: [usize; 2]) {
-        let up = of.points[b].x < of.points[a].x;
-        let normal = if up { self.frame.z() } else { -self.frame.z() };
-        let plane = Plane::new(self.frame.origin + self.frame.z() * of.points[a].y, normal);
-        let on = |v: usize| -> Vec<Step> {
-            let step = |(k, p): (usize, &Piece)| Step { from: of.vertex(p.from, v), arc: of.along[k][v] };
-            self.pieces.iter().enumerate().map(step).collect()
-        };
-        let back = |v: usize| -> Vec<Step> {
-            let step = |(k, p): (usize, &Piece)| Step { from: of.vertex(p.to, v), arc: of.along[k][v] };
-            self.pieces.iter().enumerate().rev().map(step).collect()
-        };
-        let span = if of.forward { a } else { b };
-        let loops = if self.closed {
-            // The outline is the one that goes round counter-clockwise, seen from outside.
-            if self.ccw == up { vec![on(a), back(b)] } else { vec![back(b), on(a)] }
-        } else {
-            let last = self.joints.len() - 1;
-            let mut all = on(a);
-            all.push(Step { from: of.vertex(last, a), arc: of.across[last][span] });
-            all.extend(back(b));
-            all.push(Step { from: of.vertex(0, b), arc: of.across[0][span] });
-            vec![all]
-        };
-        self.draft.faces.push(DraftFace { surface: Surface::Plane(plane), loops });
-    }
-
-    /// The face of a side from `a` to `b`, the solid on its left, along one piece.
-    fn side(&mut self, of: &Around, piece: usize, span: usize, [a, b]: [usize; 2]) {
-        let p = &self.pieces[piece];
-        let line = matches!(of.spans[span], Span::Line);
-        // Level across and along it is flat, round an arc too.
-        let flat = line && p.climb == 0.0 && (of.points[a].y - of.points[b].y).abs() <= self.tol.mm();
-        let surface = match p.span {
-            Span::Arc { center, ccw } if !flat => self.wound(self.turned(of, (center, ccw, p.from), span, [a, b]), p),
-            _ => match of.spans[span] {
-                Span::Arc { center, ccw } => {
-                    let radius = center.distance(of.points[span]);
-                    Surface::Cylinder(self.cylinder(p, center, radius, ccw != of.forward))
-                }
-                _ => {
-                    let up = of.points[b] - of.points[a];
-                    let along = self.space(p.ways[0]).vec() + self.frame.z() * p.climb;
-                    let rise = self.frame.z() * up.y + self.space(p.ways[0].perp()) * -up.x;
-                    // A span of no length has no side; any plane serves until the checks name its two vertices.
-                    let normal = Dir3::new(along.cross(rise)).unwrap_or(self.frame.z());
-                    Surface::Plane(Plane::new(self.at(p.from, of.points[a]), normal))
-                }
-            },
-        };
-        let step = |joint: usize, point: usize, arc: Option<usize>| Step { from: of.vertex(joint, point), arc };
-        let l = vec![
-            step(p.to, a, of.across[p.to][span]),
-            step(p.to, b, of.along[piece][b]),
-            step(p.from, b, of.across[p.from][span]),
-            step(p.from, a, of.along[piece][a]),
-        ];
-        self.draft.faces.push(DraftFace { surface, loops: vec![l] });
+    /// Whether a side lies level across the path.
+    fn level(&self, side: Side) -> bool {
+        matches!(side.span, Span::Line) && (side.a.y - side.b.y).abs() <= self.tol.mm()
     }
 
     /// The surface a side makes along an arc that climbs, by the one it makes along the arc without: what stands upright stays a
@@ -555,27 +391,21 @@ impl Carrying<'_> {
         let out = a.at - center;
         let middle = Dir2::new(out * cos(half) + out.perp() * sin(half)).map(|d| self.space(d));
         of.axis = Frame::new(foot, self.frame.z(), middle);
-        Surface::Rising(Rising { of, climb: if ccw { p.climb } else { -p.climb } })
+        Surface::Rising(Rising { of, climb: if ccw { p.climb } else { -p.climb }, tilt: Dir2::X })
     }
 
     /// The surface a side makes round the middle of an arc of the path.
-    fn turned(
-        &self,
-        of: &Around,
-        (center, ccw, from): (Point2, bool, usize),
-        span: usize,
-        [a, b]: [usize; 2],
-    ) -> Surface {
+    fn turned(&self, side: Side, (center, ccw, from): (Point2, bool, usize)) -> Surface {
         let radius = center.distance(self.joints[from].at);
         let half = |p: Point2| Point2::new(radius + if ccw { p.x } else { -p.x }, p.y);
         let out = Dir2::new(self.joints[from].at - center).map(|d| self.space(d));
         let axis = Frame::new(self.frame.at_uv(center) + self.frame.z() * self.joints[from].up, self.frame.z(), out);
         // Inside out the region is its own mirror image, and goes round it the other way.
-        let [a, b] = if ccw { [a, b] } else { [b, a] }.map(|i| half(of.points[i]));
-        match of.spans[span] {
+        let [a, b] = if ccw { [side.a, side.b] } else { [side.b, side.a] }.map(half);
+        match side.span {
             Span::Arc { center, ccw: round } => {
-                let circle = Circle2 { center: half(center), radius: center.distance(of.points[span]) };
-                Surface::Turned(Turned { axis, meridian: Meridian::Arc { circle, ccw: round == of.forward } })
+                let circle = Circle2 { center: half(center), radius: center.distance(side.first()) };
+                Surface::Turned(Turned { axis, meridian: Meridian::Arc { circle, ccw: round == side.forward } })
             }
             _ if (b.x - a.x).abs() <= self.tol.mm() => {
                 Surface::Cylinder(Cylinder { axis, radius: a.x, hollow: b.y < a.y })
@@ -585,5 +415,87 @@ impl Carrying<'_> {
                 Surface::Turned(Turned { axis, meridian: Meridian::Line(line) })
             }
         }
+    }
+}
+
+impl Way for Carrying<'_> {
+    fn joints(&self) -> usize {
+        self.joints.len()
+    }
+
+    fn stretches(&self) -> Vec<Stretch> {
+        self.pieces.iter().map(|p| Stretch { from: p.from, to: p.to, name: p.name }).collect()
+    }
+
+    fn closed(&self) -> bool {
+        self.closed
+    }
+
+    fn at(&self, joint: usize, p: Point2) -> Point3 {
+        let j = self.joints[joint];
+        self.frame.at_uv(j.at + j.across * p.x) + self.frame.z() * (p.y + j.up)
+    }
+
+    /// A part of its circle, or in a corner of an ellipse.
+    fn bow(&self, joint: usize, center: Point2, ccw: bool, radius: f64) -> Round {
+        let j = self.joints[joint];
+        // Seen from behind the region's x goes to the right.
+        let way = self.space(j.on);
+        let axis = if ccw { -way } else { way };
+        let round = Round { center: self.at(joint, center), axis, bend: Bend::Circle };
+        if j.smooth {
+            return round;
+        }
+        let piece = self.pieces.iter().find(|p| p.from == joint).expect("a corner lies between two pieces");
+        let made = self.cylinder(piece, center, radius, false);
+        let cut = Turn::cut(&made, &Plane::new(self.frame.at_uv(j.at), axis));
+        cut.map_or(round, |t| Round { center: t.center, axis: t.axis, bend: t.bend })
+    }
+
+    /// Round the middle of an arc.
+    fn bend(&self, stretch: usize, point: Point2) -> Option<Round> {
+        let p = &self.pieces[stretch];
+        let Span::Arc { center, ccw } = p.span else { return None };
+        let up = self.frame.z();
+        let center = self.frame.at_uv(center) + up * (point.y + self.joints[p.from].up);
+        // Seen against its axis it always goes round to the left, so to the right it goes down that axis.
+        let (axis, climb) = if ccw { (up, p.climb) } else { (-up, -p.climb) };
+        let bend = if climb == 0.0 { Bend::Circle } else { Bend::Helix { climb } };
+        Some(Round { center, axis, bend })
+    }
+
+    fn surface(&self, stretch: usize, side: Side) -> Surface {
+        let p = &self.pieces[stretch];
+        // Level across and along it is flat, round an arc too.
+        let flat = p.climb == 0.0 && self.level(side);
+        match (p.span, side.span) {
+            (Span::Arc { center, ccw }, _) if !flat => self.wound(self.turned(side, (center, ccw, p.from)), p),
+            (_, Span::Arc { center, ccw }) => {
+                let radius = center.distance(side.first());
+                Surface::Cylinder(self.cylinder(p, center, radius, ccw != side.forward))
+            }
+            _ => {
+                let up = side.b - side.a;
+                let along = self.space(p.ways[0]).vec() + self.frame.z() * p.climb;
+                let rise = self.frame.z() * up.y + self.space(p.ways[0].perp()) * -up.x;
+                // A span of no length has no side; any plane serves until the checks name its two vertices.
+                let normal = Dir3::new(along.cross(rise)).unwrap_or(self.frame.z());
+                Surface::Plane(Plane::new(self.at(p.from, side.a), normal))
+            }
+        }
+    }
+
+    /// A side that lies level goes on round corners and bends.
+    fn whole(&self, side: Side) -> Option<Whole> {
+        let up = side.b.x < side.a.x;
+        let normal = if up { self.frame.z() } else { -self.frame.z() };
+        let plane = Plane::new(self.frame.origin + self.frame.z() * side.a.y, normal);
+        // The outline is the one that goes round counter-clockwise, seen from outside.
+        (self.flat && self.level(side)).then_some(Whole { plane, onward: self.ccw == up })
+    }
+
+    fn cap(&self, joint: usize) -> Plane {
+        let j = self.joints[joint];
+        Plane::new(self.frame.at_uv(j.at), self.space(j.on))
     }
 }

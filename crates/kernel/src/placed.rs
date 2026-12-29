@@ -5,6 +5,7 @@ use crate::draft::{Bend, Draft, DraftArc, DraftFace, Step, Surface};
 use crate::fault::Fault;
 use crate::oval::Turn;
 use ludwig_math::transform::{Frame, Transform};
+use ludwig_math::vec::{Dir2, Vec2};
 
 impl DraftArc {
     /// A curved edge as its maker would describe it.
@@ -55,7 +56,12 @@ impl Body {
                 Surface::Plane(p) => p.frame = frame(&p.frame),
                 Surface::Cylinder(c) => c.axis = frame(&c.axis),
                 Surface::Turned(t) => t.axis = frame(&t.axis),
-                Surface::Rising(r) => (r.of.axis, r.climb) = (frame(&r.of.axis), climbs(r.climb)),
+                Surface::Rising(r) => {
+                    (r.of.axis, r.climb) = (frame(&r.of.axis), climbs(r.climb));
+                    if mirrored {
+                        r.tilt = Dir2::new(Vec2::new(r.tilt.x(), -r.tilt.y())).unwrap_or(r.tilt);
+                    }
+                }
             }
             if mirrored {
                 f.loops.iter_mut().for_each(|l| *l = back(l));

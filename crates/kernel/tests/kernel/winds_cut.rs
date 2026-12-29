@@ -4,7 +4,7 @@
 use crate::rig::circle;
 use crate::turns::about_y;
 use crate::winds::{about_z, close, profile, ramp, tall};
-use ludwig_kernel::{Body, CutArc, CutLoop, Meridian, Section, Surface};
+use ludwig_kernel::{Body, CutArc, CutLoop, Meridian, Rising, Section, Surface};
 use ludwig_math::curve::Plane;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point2, Point3, Vec3};
@@ -53,8 +53,31 @@ fn off(s: &Surface, p: Point3) -> f64 {
         Surface::Plane(f) => f.signed_distance(p),
         Surface::Cylinder(c) => c.axis.to_uv(p).to_vec().length() - c.radius,
         Surface::Turned(t) => of(&t.axis, &t.meridian, 0.0),
-        Surface::Rising(r) => of(&r.of.axis, &r.of.meridian, r.climb),
+        Surface::Rising(r) if r.tilt.y() == 0.0 => of(&r.of.axis, &r.of.meridian, r.climb),
+        Surface::Rising(r) => leaning(r, p),
     }
+}
+
+/// The same where the half plane leans: the nearest point is looked for over the angles near the point's own.
+fn leaning(r: &Rising, p: Point3) -> f64 {
+    let (l, k, s) = (r.of.axis.to_local(p), r.tilt.x(), r.tilt.y());
+    let far = |angle: f64| {
+        let (out, round) = (l.x * angle.cos() + l.y * angle.sin(), l.y * angle.cos() - l.x * angle.sin());
+        let up = l.z - r.climb * angle;
+        let q = Point2::new(out, up * k - round * s);
+        let off = match &r.of.meridian {
+            Meridian::Line(m) => m.signed_distance(q),
+            Meridian::Arc { circle, .. } => q.distance(circle.center) - circle.radius,
+        };
+        off.hypot(round * k + up * s)
+    };
+    let own = l.y.atan2(l.x);
+    let (mut a, mut b) = (own - 0.8, own + 0.8);
+    for _ in 0..36 {
+        let (s, t) = (a + (b - a) / 3.0, b - (b - a) / 3.0);
+        if far(s) < far(t) { b = t } else { a = s }
+    }
+    far(0.5 * (a + b))
 }
 
 /// A section whose every piece lies in the plane and on its face.

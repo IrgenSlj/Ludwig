@@ -47,7 +47,7 @@ fn quarter(climb: f64) -> Draft {
     let axis = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
     let level = |z: f64, dir: Dir2| {
         let of = Turned { axis, meridian: Meridian::Line(Line2 { origin: Point2::new(0.0, z), dir }) };
-        Surface::Rising(Rising { of, climb })
+        Surface::Rising(Rising { of, climb, tilt: Dir2::X })
     };
     let side = |radius: f64, hollow: bool| Surface::Cylinder(Cylinder { axis, radius, hollow });
     let step = |from: usize, arc: Option<usize>| Step { from, arc };

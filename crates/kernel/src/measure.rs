@@ -157,19 +157,19 @@ fn of_round(t: &Turned, flat: &[Flat], [wide, high]: [f64; 2], tip: Point3) -> C
 
 /// A patch that rises, summed over its angles and along its meridian. For a step of both, the face goes round by `r`
 /// and up by `climb`, and along the meridian; the two crossed are the way it looks, as long as the piece of it is
-/// large.
+/// large. Where the half plane leans, some of the first goes along that plane.
 fn of_rising(r: &Rising, flat: &Flat, tip: Point3) -> Cone {
     let (t, (low, high)) = (&r.of, corners(flat));
     let turn = (high.x - low.x) / RADIAN;
     let mut sums = [Sum::default(); 5];
     let mut strip = |q: Point2, n: Vec2, step: f64| {
-        let leans = r.climb * n.y;
-        let size = Vec2::new(q.x, leans).length() * step;
+        let (along, on) = r.pace(q);
+        let leans = n.dot(along);
+        let size = Vec2::new(on, leans).length() * step;
         gauss(&TWELVE, low.x / RADIAN, high.x / RADIAN, (turn / FRAC_PI_2 - 1e-9).ceil().max(1.0), |angle, wide| {
-            let out = spoke(&t.axis, angle);
-            let round = t.axis.z().vec().cross(out);
-            let p = t.axis.origin + out * q.x + t.axis.z() * (q.y + r.climb * angle) - tip;
-            let looks = (out * n.x + t.axis.z() * n.y) * q.x - round * leans;
+            let [out, up, ahead] = r.sides(angle);
+            let p = r.wound(q, angle) - tip;
+            let looks = (out * n.x + up * n.y) * on - ahead * leans;
             let away = p.dot(looks) * step * wide;
             let all = [size * wide, away, p.x * away, p.y * away, p.z * away];
             sums.iter_mut().zip(all).for_each(|(sum, x)| sum.add(x));
@@ -179,12 +179,16 @@ fn of_rising(r: &Rising, flat: &Flat, tip: Point3) -> Cone {
     // arc than a quarter of a circle.
     let (bow, bend) = match &t.meridian {
         Meridian::Line(_) => (f64::INFINITY, 1.0),
-        Meridian::Arc { circle, .. } => (FRAC_PI_2 * circle.radius, Vec2::new(1.0, r.climb / circle.radius).length()),
+        Meridian::Arc { circle, .. } => {
+            let steep = r.pace(circle.center).0.length() / circle.radius + 2.0 * r.tilt.y().abs();
+            (FRAC_PI_2 * circle.radius, Vec2::new(1.0, steep).length())
+        }
     };
     let mut from = low.y;
     while from < high.y {
         let q = t.meridian.at(from);
-        let size = Vec2::new(q.x, r.climb * t.meridian.front(q).y).length();
+        let (along, on) = r.pace(q);
+        let size = Vec2::new(on, t.meridian.front(q).dot(along)).length();
         let to = (from + (0.5 * size / bend).min(bow)).min(high.y);
         gauss(&TWELVE, from, to, 1.0, |s, step| {
             let q = t.meridian.at(s);

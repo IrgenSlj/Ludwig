@@ -92,7 +92,7 @@ impl Body {
         let turned = |f: &Face| {
             let r = f.surface.patch()?;
             let (from, to) = corners(&self.flat(f)[0]);
-            let wide = |k: u8| r.of.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0).x;
+            let wide = |k: u8| r.wide(r.of.meridian.at(from.y + (to.y - from.y) * f64::from(k) / 4.0));
             let rows: Vec<usize> = f.loops[0].clone().filter(|c| self.step(*c, &r).y != 0.0).collect();
             Some(((0..=4).map(wide).fold(0.0, f64::max), (to.x - from.x) / RADIAN, rows))
         };
@@ -161,7 +161,7 @@ impl Body {
         }
         let row = |k: usize| -> Vec<Point3> {
             let s = from.y + (to.y - from.y) * k as f64 / last as f64;
-            let n = fine.count(t.meridian.at(s).x, turn);
+            let n = fine.count(r.wide(t.meridian.at(s)), turn);
             let within = (1..n).map(|i| r.at(angles[0] + turn * i as f64 / n as f64, s));
             std::iter::once(left[k]).chain(within).chain([right[k]]).collect()
         };

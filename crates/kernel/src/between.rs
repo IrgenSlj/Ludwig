@@ -8,9 +8,8 @@ use crate::body::Course;
 use crate::draft::{Meridian, Rising, Surface, Turned};
 use crate::parts::Parts;
 use crate::surface::{Chart, SLANT, corners};
-use crate::turned::{half, spoke};
 use ludwig_math::num::{atan2, cos, sin};
-use ludwig_math::vec::{Dir3, Point2, Vec2, Vec3};
+use ludwig_math::vec::{Dir3, Point2, Point3, Vec2, Vec3};
 use std::f64::consts::PI;
 
 /// What a round face lies on, whether it rises or not.
@@ -28,8 +27,7 @@ fn ways(parts: &Parts, f: usize) -> Vec<Vec3> {
     let mut all = vec![t.axis.z().vec()];
     for q in [low.midpoint(high), low, high, Point2::new(low.x, high.y), Point2::new(high.x, low.y)] {
         let p = chart.solid(q);
-        let (out, z) = (r.front(p), t.axis.z().vec());
-        let round = z.cross(spoke(&t.axis, half(&t.axis, p).1));
+        let (out, round) = (r.front(p), r.sides(r.unwound(p).1)[2]);
         for n in [round, out, out.cross(round)] {
             // The same way twice, or its opposite, would tell nothing new.
             if all.iter().all(|m: &Vec3| m.cross(n).length() > SLANT) {
@@ -47,12 +45,20 @@ fn bulges(parts: &Parts, f: usize, n: Vec3, level: f64, limit: f64) -> bool {
         return surface.plane().is_none_or(|p| n.cross(p.normal().vec()).length() <= SLANT);
     };
     let t = r.of;
-    // One that rises looks level only where its meridian does, as one that does not; any other way it may look anywhere.
-    if r.climb != 0.0 && n.dot(t.axis.z().vec()).abs() > SLANT {
-        return true;
-    }
     let (low, high) = corners(&parts.flat[f][0]);
     let (chart, middle) = (Chart::new(surface, &parts.flat[f][0]), low.midpoint(high));
+    let touches = |at: Point2| {
+        let inside = at.x > low.x && at.x < high.x && at.y > low.y && at.y < high.y;
+        let edge = [at.x - low.x, high.x - at.x, at.y - low.y, high.y - at.y].into_iter().fold(f64::INFINITY, f64::min);
+        inside && edge > limit && chart.solid(at).to_vec().dot(n) >= level - limit
+    };
+    // One that rises looks level only where its meridian does, as one that does not; for any other way its own farthest places tell,
+    // and for one that leans always.
+    if r.climb != 0.0 && (r.tilt.y() != 0.0 || n.dot(t.axis.z().vec()).abs() > SLANT) {
+        let straight = matches!(t.meridian, Meridian::Line(_));
+        let flat = |p: Point3| if straight { Point2::new(chart.flat(p).x, middle.y) } else { chart.flat(p) };
+        return r.level(n).into_iter().chain(r.tops(n)).any(|p| touches(flat(p)));
+    }
     let upright = n.cross(t.axis.z().vec()).length() <= SLANT;
     spots(&t, n).into_iter().any(|(angle, q)| {
         let mut at = chart.flat(r.wound(q, angle));
@@ -63,10 +69,7 @@ fn bulges(parts: &Parts, f: usize, n: Vec3, level: f64, limit: f64) -> bool {
         if matches!(t.meridian, Meridian::Line(_)) {
             at.y = middle.y;
         }
-        let p = chart.solid(at);
-        let inside = at.x > low.x && at.x < high.x && at.y > low.y && at.y < high.y;
-        let edge = [at.x - low.x, high.x - at.x, at.y - low.y, high.y - at.y].into_iter().fold(f64::INFINITY, f64::min);
-        inside && edge > limit && r.front(p).cross(n).length() <= 1e-6 && p.to_vec().dot(n) >= level - limit
+        touches(at) && r.front(chart.solid(at)).cross(n).length() <= 1e-6
     })
 }
 

@@ -10,7 +10,7 @@ use ludwig_math::area::Span;
 use ludwig_math::curve::Plane;
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::Frame;
-use ludwig_math::vec::{Dir3, Point2, Point3};
+use ludwig_math::vec::{Dir2, Dir3, Point2, Point3};
 use std::f64::consts::{PI, TAU};
 
 /// Turns the region inside `rings` as [`turn`](crate::turn()) does, by `angle` in radians, and lifts it along the axis
@@ -156,7 +156,7 @@ impl Winding {
         let middle = piece as f64 + 0.5;
         let foot = self.axis.origin + self.axis.z() * (self.climb * middle * self.part);
         of.axis = Frame::new(foot, self.axis.z(), Dir3::new(spoke(&self.axis, middle * self.part)));
-        Surface::Rising(Rising { of, climb: self.climb })
+        Surface::Rising(Rising { of, climb: self.climb, tilt: Dir2::X })
     }
 
     fn finish(mut self, caps: [Vec<Vec<Step>>; 2]) -> Result<Sweep, Vec<Fault>> {
