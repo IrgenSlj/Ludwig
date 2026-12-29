@@ -28,12 +28,15 @@ const FILL: f64 = 0.9;
 /// that is all but level (V297). It was 8°, wherever the hand was.
 const CATCH_PX: f64 = 3.0;
 
-/// Where a hand `reach` px from the centre turns it to: by `steps` of 15°, or as it is, but for the catch. Farther out it turns finer.
-fn settled(dir: Dir2, steps: bool, reach: f64) -> Dir2 {
+/// A step holds the nearest direction. Free rotation catches only an axis within a few pixels.
+fn settled(dir: Dir2, step: Option<u32>, reach: f64) -> Dir2 {
+    if let Some(step) = step {
+        let n = (angle::degrees(dir.vec()) / f64::from(step)).round() as i32;
+        return angle::degree(n * step as i32);
+    }
     let near = angle::nearest_15(dir);
     let axis = near.x() == 0.0 || near.y() == 0.0;
-    let caught = steps || (axis && dir.vec().cross(near.vec()).abs() * reach <= CATCH_PX);
-    if caught { near } else { dir }
+    if axis && dir.vec().cross(near.vec()).abs() * reach <= CATCH_PX { near } else { dir }
 }
 
 /// One instrument on the desk, or put away as it lay.
@@ -334,6 +337,11 @@ impl Desk {
 
     /// A held pointer moves; returns whether the desk had it. Alt sizes past the standard sizes, Shift turns by steps of 15°.
     pub fn drag(&mut self, id: u32, p: Point2, mods: Mods, scope: &Scope) -> bool {
+        self.drag_by(id, p, mods, scope, mods.shift.then_some(15))
+    }
+
+    /// The pad supplies the angle step for both the grip and a two-finger turn.
+    pub(crate) fn drag_by(&mut self, id: u32, p: Point2, mods: Mods, scope: &Scope, step: Option<u32>) -> bool {
         let Some(grab) = self.grab else { return false };
         match grab {
             Grab::Centre { id: g, kind, delta } if g == id => {
@@ -351,7 +359,7 @@ impl Desk {
                 let at = Self::place(l, scope).sheet(Self::centre(l));
                 let Some(now) = Dir2::new(p - at) else { return true };
                 let to = angle::turn(dir, angle::turn_between(from, now));
-                Self::turn_to(l, settled(to, mods.shift, p.distance(at) / scope.units_per_px), scope);
+                Self::turn_to(l, settled(to, step, p.distance(at) / scope.units_per_px), scope);
             }
             Grab::Size { id: g, kind, from, size } if g == id => {
                 let Some(l) = self.find(kind) else { return true };
@@ -373,7 +381,7 @@ impl Desk {
                 let Some(l) = self.laid.iter_mut().find(|l| l.kind == kind) else { return true };
                 let to = angle::turn(dir, angle::turn_between(u0, u1));
                 let reach = b.1.distance(a.1) / scope.units_per_px / 2.0;
-                l.pose = Pose { at: Point2::ORIGIN, dir: settled(to, mods.shift, reach) };
+                l.pose = Pose { at: Point2::ORIGIN, dir: settled(to, step, reach) };
                 l.pose.at = a.1.lerp(b.1, 0.5) - Self::place(l, scope).sheet(l.form.at_share(mid)).to_vec();
             }
             _ => return false,

@@ -237,7 +237,9 @@ impl Pad {
             }
             Phase::Move if taken => {
                 self.instruments.taps.moved(e.at);
-                self.instruments.desk.drag(e.id, at, e.mods, &scope);
+                let assist = self.assist.now;
+                let steps = (assist.polar && assist.instruments) != e.mods.shift;
+                self.instruments.desk.drag_by(e.id, at, e.mods, &scope, steps.then_some(assist.step));
                 true
             }
             Phase::Up | Phase::Cancel if taken => {

@@ -521,3 +521,25 @@ fn a_press_on_the_centre_mark_that_moves_or_lifts_draws_from_where_it_went_down(
     r.drag((600.0, 100.0), (700.0, 100.0));
     assert_eq!((r.pad.chrome().ask, r.items()), (None, 1));
 }
+
+#[test]
+fn the_rule_takes_the_chosen_step_and_shift_reverses_it() {
+    let turn = |steps: bool, shift: bool| {
+        let mut r = with_rule();
+        r.cmd(&format!(r#"{{"do":"assist","step":45,"instruments":{steps}}}"#));
+        r.mods.shift = shift;
+        let pivot = Vec2::new(-100.0, -16.0);
+        let grip = |degrees: f64| {
+            let (s, c) = degrees.to_radians().sin_cos();
+            let p = pivot + Vec2::new(184.0 * c - 16.0 * s, 184.0 * s + 16.0 * c);
+            (400.0 + p.x * PX, 300.0 - p.y * PX)
+        };
+        r.drag(grip(0.0), grip(29.0));
+        r.pad.take_scene().desk.unwrap()[0].axis
+    };
+    for (enabled, shift) in [(true, false), (false, true), (true, true), (false, false)] {
+        let angle: f64 = if enabled != shift { 45.0 } else { 29.0 };
+        let (s, c) = angle.to_radians().sin_cos();
+        assert!((turn(enabled, shift).vec() - Vec2::new(c, s)).length() < 1e-9);
+    }
+}
