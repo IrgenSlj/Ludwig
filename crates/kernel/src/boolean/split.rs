@@ -205,7 +205,8 @@ impl Split<'_, '_> {
         }
         let Common { order, turns } = common(self.sides, self.nodes, [f, g], both)?;
         for w in order.windows(2).filter(|w| w[0].0 == w[1].0) {
-            let half = self.strand(w[0].1, w[1].1, turns[w[0].0]);
+            let (a, b, turn) = (w[0].1, w[1].1, turns[w[0].0]);
+            let half = self.edge([f, g], a, b, turn).unwrap_or_else(|| self.strand(a, b, turn));
             let lies = [self.lies(0, f, half), self.lies(1, g, half)];
             for (s, face) in [(0, f), (1, g)] {
                 if lies[s] == Lies::Inside && lies[1 - s] != Lies::Outside {
@@ -214,6 +215,24 @@ impl Split<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// The edge of one of two faces that stands for their common line round `turn`, from one node to another: it lies on the
+    /// other face too. Where they meet at a flat angle the line is farther from it than either is from the face.
+    fn edge(&self, faces: [usize; 2], a: usize, b: usize, turn: Option<Turn>) -> Option<Half> {
+        let line = turn?.between(self.nodes[a].at, self.nodes[b].at)?;
+        let limit = self.sides[0].loose[faces[0]] + self.sides[1].loose[faces[1]];
+        let chord = self.nodes[a].at.lerp(self.nodes[b].at, 0.5);
+        let stands = |(s, h): &(usize, Half)| {
+            let on = &self.sides[1 - s].body.faces[faces[1 - s]].surface;
+            // The rest of its circle has the same two ends.
+            let beside = |p: Point3| (p - chord).dot(line.middle() - chord) > 0.0;
+            let ends = [h.from, h.to] == [a, b] || [h.from, h.to] == [b, a];
+            ends && self.arc(*h).is_some_and(|(arc, _)| beside(arc.middle()) && on.off(arc.middle()) <= limit)
+        };
+        let edges = |s: usize| self.loops[s][faces[s]].iter().flatten().map(move |h| (s, *h));
+        let (_, h) = edges(0).chain(edges(1)).find(stands)?;
+        Some(Half { from: a, to: b, ..h })
     }
 
     /// The pieces of a face: each an outline and its holes.

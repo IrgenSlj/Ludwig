@@ -49,6 +49,19 @@ enum Shape {
 const FAR: f64 = 60.0;
 
 impl Shape {
+    /// The same, wider or thicker by a hair; a tip stays one.
+    fn grown(self, by: f64) -> Self {
+        let wider = |r: f64| if r > 0.0 { r + by } else { r };
+        match self {
+            Shape::Cone { z, r } => Shape::Cone { z, r: (wider(r.0), wider(r.1)) },
+            Shape::Ball { z, r } => Shape::Ball { z, r: r + by },
+            Shape::Ring { z, wide, r } => Shape::Ring { z, wide, r: r + by },
+            Shape::Side { degrees } => Shape::Side { degrees: degrees + by },
+            Shape::Slab { z } => Shape::Slab { z: (z.0, z.1 + by) },
+            block @ Shape::Block { .. } => block,
+        }
+    }
+
     fn body(&self, by: &Transform) -> Body {
         let turned = |r: crate::rig::Round| {
             let frame = Frame::new(by.apply_point(Point3::ORIGIN), by.apply_dir(-Dir3::Y), Some(by.apply_dir(Dir3::X)));
@@ -130,6 +143,10 @@ fn block() -> impl Strategy<Value = Shape> {
     })
 }
 
+/// How far a volume may be out, mm³: an edge as long as 50 mm may lie the resolution off each of its faces, some mm from where
+/// the volume is counted from.
+const STRIP: f64 = 2e-4;
+
 fn volume(made: Result<ludwig_kernel::Joined, Refusal>) -> Result<f64, Refusal> {
     match made {
         Ok(j) => Ok(j.body.measures().volume),
@@ -160,13 +177,17 @@ fn agrees(
     let (mut now, mut taken) = (first.body(place), vec![]);
     for (u, how) in steps {
         let tool = u.body(place);
-        let all = [Join::Union, Join::Cut, Join::Common].map(|h| volume(join(&now, &tool, h)));
-        for e in all.iter().filter_map(|v| v.as_ref().err()) {
-            prop_assert!(may(e), "{e}: {first:?} after {taken:?}, with {u:?}");
+        let ways = [Join::Union, Join::Cut, Join::Common];
+        let all = ways.map(|h| volume(join(&now, &tool, h)));
+        for (e, h) in all.iter().zip(ways).filter_map(|(v, h)| Some((v.as_ref().err()?, h))) {
+            // By chance a rim may touch a side: then a tool a hair smaller or larger doesn't.
+            let passes = |by: f64| volume(join(&now, &u.grown(by).body(place), h)).is_ok();
+            let chance = || touches(e) && passes(1e-4) && passes(-1e-4);
+            prop_assert!(may(e) || chance(), "{e}: {first:?} after {taken:?}, with {u:?}");
         }
         let (a, b) = (now.measures().volume, tool.measures().volume);
         // A face of some square mm that lies a hundredth of the resolution off, kilometres from the origin, is right.
-        let near = |x: f64, y: f64| (x - y).abs() < 1e-8 * (a + b) + 1e-5;
+        let near = |x: f64, y: f64| (x - y).abs() < 1e-8 * (a + b) + STRIP;
         if let [Ok(union), _, Ok(common)] = &all {
             prop_assert!(near(union + common, a + b), "{union}, {common} of {a}, {b}: {first:?} {taken:?} {u:?}");
         }
@@ -208,7 +229,7 @@ proptest! {
     #![proptest_config(ProptestConfig::with_cases(300))]
 
     /// Shapes about one axis in no special place, cut level and through it: none is refused, but for two wedges that touch
-    /// along the axis alone, and for a round face left with more than four sides.
+    /// along the axis alone, for a round face left with more than four sides, and for a touch by chance.
     #[test]
     fn turned_shapes_anywhere(first in free(), steps in prop::collection::vec((free(), how()), 1..4), place in place()) {
         let side = |s: &Shape| matches!(s, Shape::Side { .. });
@@ -392,6 +413,27 @@ fn a_cap_as_thin_as_paper_is_cut_in_two() {
                     assert!((v - want).abs() < 1e-9 + 1e-3 * want, "{v} for {want}: {r} {high} {degrees}");
                 }
             }
+        }
+    }
+}
+
+/// A cone goes through a ring so near its inner equator that the edge there lies on the cone, by 0.000,002 mm. They cross at a
+/// flat angle, so the line both have is four times as far from the edge: the edge stands for it.
+#[test]
+fn a_cone_through_the_edge_inside_a_ring() {
+    let ring = Shape::Ring { z: 4.842689800532856, wide: 5.686378878684367, r: 1.6964915661469244 };
+    for off in [-2e-6, -1e-6, 0.0, 1e-6, 2e-6, 8e-6] {
+        let cone = Shape::Cone {
+            z: (3.1740632781727425, 6.88111816030023),
+            r: (4.423538434196554 + off, 3.460125812850904 + off),
+        };
+        for place in [Transform::IDENTITY, Transform::translation(Vec3::new(3e5, -2e5, 40.0))] {
+            let (a, b) = (cone.body(&place), ring.body(&place));
+            let [union, cut, common] = [Join::Union, Join::Cut, Join::Common].map(|h| volume(join(&a, &b, h)).unwrap());
+            let (one, two) = (a.measures().volume, b.measures().volume);
+            assert!((union + common - one - two).abs() < STRIP, "{off}: {union} and {common} of {one} and {two}");
+            assert!((cut + common - one).abs() < STRIP, "{off}: {cut} and {common} of {one}");
+            assert!((common - 0.797).abs() < 1e-3, "{off}: {common}");
         }
     }
 }
