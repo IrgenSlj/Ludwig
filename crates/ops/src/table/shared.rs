@@ -70,13 +70,13 @@ pub static DELETE: C = C::new("delete", "Delete", F::Change, T::Change, L::Insta
 /// Ties what is selected, so that it is picked and moved as one, whatever layers it lies on.
 pub static GROUP: C = C::new("group", "Group", F::Change, T::Change, L::Instant)
     .alias("GP")
-    .keys(&[Key::primary("g")])
+    .keys(&[Key::primary("g").only(&[Mode::Sketch, Mode::Design])])
     .needs(Needs::SELECTION)
     .words("together bind");
 /// Dissolves the groups of what is selected.
 pub static UNGROUP: C = C::new("ungroup", "Ungroup", F::Change, T::Change, L::Instant)
     .alias("UG")
-    .keys(&[Key::primary_shift("g")])
+    .keys(&[Key::primary_shift("g").only(&[Mode::Sketch, Mode::Design])])
     .needs(Needs::SELECTION)
     .words("separate release");
 /// Lays what is selected above everything else on its sheet.

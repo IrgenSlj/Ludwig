@@ -129,6 +129,9 @@ impl Pad {
             .find_in(self.mode, name)
             .or_else(|| self.rail().find(|g| g.id == name).and_then(|g| self.last_in(g)))
             .ok_or_else(|| PadError::UnknownTool(name.to_owned()))?;
+        if self.profile().opens_drawing(entry.cmd) {
+            return self.start_on_drawing(entry);
+        }
         if entry.aid().is_none() && std::ptr::eq(entry, self.current()) {
             let steps = self.life.step(Input::Again(entry.cmd));
             if !steps.is_empty() {
@@ -155,6 +158,9 @@ impl Pad {
             return self.carry(steps, None, key);
         }
         if let Some(e) = row {
+            if self.profile().opens_drawing(e.cmd) {
+                return self.start_on_drawing(e);
+            }
             let last = self.group_of(e).and_then(|g| self.last_in(g)).filter(|l| l.cmd == e.cmd);
             self.start(last.or_else(|| self.catalogue.find_in(self.mode, id)).unwrap_or(e));
             return Ok(());
@@ -170,6 +176,16 @@ impl Pad {
             self.home_chosen(id);
         }
         ran
+    }
+
+    /// A solid can be picked before Split. Keep that pick when asking for the cutting line.
+    fn start_on_drawing(&mut self, entry: &'static Entry) -> Result<(), PadError> {
+        self.set_mode(modes::Mode::Design.id())?;
+        self.start(entry);
+        if entry.cmd == &l::SPLIT {
+            self.gives_picked();
+        }
+        Ok(())
     }
 
     /// Starts an entry's command. Another preset of the command in hand keeps what is in progress and takes over.

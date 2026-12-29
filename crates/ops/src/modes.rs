@@ -6,8 +6,8 @@
 //! does (`table`): Sketch the pad's hand mark, Design Ludwig's exact one. A row's modes are read from the profiles
 //! ([`modes`]), so each fact is written once.
 //!
-//! The rail has one order in every mode (V273): Select, Move and Change are its first three keys, so that a hand finds
-//! them without looking; then what the mode makes, the most used first; and last More, with what is seldom needed.
+//! Select, Draw (with Shapes beside it in Sketch), Transform, Edit, Tools, Annotate, More.
+//! Omit groups with nothing to show (V320, V347).
 //!
 //! A project stage, a studio role and a subscription are never drawing modes. Rank existing commands for
 //! frequent workflows here. The host checks access separately. See docs/COMMANDS.md.
@@ -97,6 +97,26 @@ impl Profile {
         self.alone.is_none()
     }
 
+    /// The key is on the solid rail, but the command needs picks on the drawing.
+    pub fn opens_drawing(&self, row: &C) -> bool {
+        self.mode == Mode::Solid
+            && matches!(
+                row.id,
+                "extrude"
+                    | "revolve"
+                    | "sweep"
+                    | "stair"
+                    | "split"
+                    | "group"
+                    | "ungroup"
+                    | "place_block"
+                    | "make_block"
+                    | "named_value"
+                    | "take_apart"
+                    | "restore"
+            )
+    }
+
     /// Whether a row runs in the mode by its key: one of its groups', or one of no mode's that works here.
     pub fn runs(&self, row: &C) -> bool {
         let free = || match self.alone {
@@ -140,10 +160,10 @@ pub static SELECT: Group = Group {
     rows: &[&s::SELECT, &l::CHOOSE, &s::PAN, &s::MATCH, &s::GROUP, &s::UNGROUP, &s::TO_FRONT, &s::TO_BACK],
 };
 
-/// Second in every mode that shows a drawing: what is chosen stands elsewhere, or once more.
+/// In each drawing mode: what is chosen stands elsewhere, or once more.
 static TRANSFORM: Group = Group {
     id: "transform",
-    name: "Move",
+    name: "Transform",
     rows: &[&l::MOVE, &l::COPY, &l::ROTATE, &l::MIRROR, &l::SCALE, &l::ALIGN, &l::ARRAY],
 };
 
@@ -183,13 +203,13 @@ pub static SKETCH: Profile = Profile {
     mode: Mode::Sketch,
     groups: &[
         &SELECT,
-        &TRANSFORM,
-        &Group { id: "rub", name: "Change", rows: &[&p::ERASER, &l::TRIM, &l::EXTEND, &l::OFFSET, &l::JOIN] },
         &MEDIA,
         &SHAPES,
+        &TRANSFORM,
+        &Group { id: "rub", name: "Edit", rows: &[&p::ERASER, &l::TRIM, &l::EXTEND, &l::OFFSET, &l::JOIN] },
         &Group {
             id: "instruments",
-            name: "Instruments",
+            name: "Tools",
             rows: &[
                 &p::RULE,
                 &p::SQUARE45,
@@ -204,7 +224,7 @@ pub static SKETCH: Profile = Profile {
         },
         &Group {
             id: "notes",
-            name: "Notes",
+            name: "Annotate",
             rows: &[&s::TEXT, &p::STICKY, &l::TYPEWRITER, &s::DIMENSION, &s::HATCH, &p::TAPE],
         },
         &Group {
@@ -256,10 +276,11 @@ pub static DESIGN: Profile = Profile {
     mode: Mode::Design,
     groups: &[
         &SELECT,
+        &LINES,
         &TRANSFORM,
         &Group {
             id: "modify",
-            name: "Change",
+            name: "Edit",
             rows: &[
                 &l::TRIM,
                 &l::EXTEND,
@@ -274,14 +295,13 @@ pub static DESIGN: Profile = Profile {
                 &l::STRETCH,
             ],
         },
-        &LINES,
+        // Made from an outline that is picked on the drawing; a program without 3D does not show it.
+        &Group { id: "solids", name: "Tools", rows: SOLIDS },
         &Group {
             id: "annotate",
             name: "Annotate",
             rows: &[&s::DIMENSION, &l::LEVEL_MARK, &l::LEADER, &s::TEXT, &s::HATCH, &l::BOUNDARY, &l::AREA],
         },
-        // Made from an outline that is picked on the drawing; a program without 3D does not show it.
-        &Group { id: "solids", name: "Solids", rows: SOLIDS },
         &Group {
             id: "more",
             name: "More",
@@ -307,22 +327,27 @@ pub static DESIGN: Profile = Profile {
 
 /// First in a mode without a drawing. A press picks a part there with any tool; the key puts down what runs, so that one does.
 /// What is selected on the drawing waits behind it.
-pub static PICK: Group = Group { id: "pick", name: "Select", rows: &[&s::SELECT, &l::CHOOSE] };
+pub static PICK: Group = Group { id: "pick", name: "Select", rows: &[&s::SELECT, &l::CHOOSE, &s::GROUP, &s::UNGROUP] };
 
 /// The whole window is the solids' (decision "2D and 3D each have the whole window"), so its keys work without a drawing.
 pub static SOLID: Profile = Profile {
     mode: Mode::Solid,
     groups: &[
         &PICK,
+        &Group { id: "make", name: "Draw", rows: &[&l::BAR, &l::EXTRUDE, &l::REVOLVE, &l::SWEEP, &l::STAIR] },
         // Their places are taken in the view itself.
-        &Group { id: "stand", name: "Move", rows: &[&l::MOVE, &l::COPY, &l::ROTATE] },
+        &Group { id: "stand", name: "Transform", rows: &[&l::MOVE, &l::COPY, &l::ROTATE] },
         &Group {
             id: "shape",
-            name: "Change",
-            rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SHELL, &l::RIM, &l::DELETE_SOLID],
+            name: "Edit",
+            rows: &[&l::UNION, &l::SUBTRACT, &l::INTERSECT, &l::SPLIT, &l::SHELL, &l::RIM, &l::DELETE_SOLID],
         },
-        &Group { id: "make", name: "Solids", rows: &[&l::BAR] },
-        &Group { id: "view", name: "View", rows: &[&l::ORBIT, &l::WORK_PLANE] },
+        &Group { id: "view", name: "Tools", rows: &[&l::ORBIT, &l::WORK_PLANE] },
+        &Group {
+            id: "blocks",
+            name: "More",
+            rows: &[&l::PLACE_BLOCK, &l::MAKE_BLOCK, &l::NAMED_VALUE, &l::TAKE_APART, &l::RESTORE],
+        },
     ],
     draws: None,
     awake: true,

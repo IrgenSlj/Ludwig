@@ -25,19 +25,28 @@ fn groups_hold_rows_of_the_table_once_a_mode() {
     }
 }
 
-/// The rail has one order in every mode (V273): a hand finds Select, Move and Change without looking, and what is seldom
-/// needed stands last.
+/// Shapes stays beside Draw so each keeps its own last tool (V320, V347).
 #[test]
-fn every_mode_begins_with_select_move_and_change() {
+fn the_rail_keeps_one_order() {
     for m in Mode::ALL {
         let p = m.profile();
         let names: Vec<_> = p.groups.iter().map(|g| g.name).collect();
-        assert_eq!(names[..3], ["Select", "Move", "Change"], "{}", m.id());
-        let more = names.iter().position(|n| *n == "More");
-        assert!(more.is_none_or(|at| at + 1 == names.len()), "{}: {names:?}", m.id());
+        let mut order = vec!["Select", "Draw", "Transform", "Edit", "Tools", "Annotate", "More"];
+        if m == Mode::Sketch {
+            order.insert(2, "Shapes");
+        }
+        if m == Mode::Solid {
+            order.remove(5);
+        }
+        assert_eq!(names, order, "{}", m.id());
         // The first tool of each is the same one everywhere; in Sketch what changes a mark most is the eraser.
         assert_eq!(p.groups[0].rows[0], &shared::SELECT, "{}", m.id());
-        assert_eq!(p.groups[1].rows[..3], [&ludwig::MOVE, &ludwig::COPY, &ludwig::ROTATE], "{}", m.id());
+        assert_eq!(
+            p.group_of(&ludwig::MOVE).unwrap().rows[..3],
+            [&ludwig::MOVE, &ludwig::COPY, &ludwig::ROTATE],
+            "{}",
+            m.id()
+        );
         // A mode opens with a tool of a group of its own in hand; a view of solids with none.
         assert_eq!(p.draws.is_some(), p.on_drawing(), "{}", m.id());
         assert!(p.draws.is_none_or(|d| p.groups.iter().any(|g| std::ptr::eq(*g, d))), "{}", m.id());
@@ -73,8 +82,8 @@ fn a_row_names_its_modes() {
     assert_eq!(of(&ludwig::CIRCLE), [Mode::Sketch, Mode::Design]);
     assert_eq!(of(&ludwig::TRIM), [Mode::Sketch, Mode::Design]);
     assert_eq!(of(&ludwig::FILLET), [Mode::Design]);
-    // Picked on the drawing, which 3D does not show (W1).
-    assert_eq!(of(&ludwig::EXTRUDE), [Mode::Design]);
+    // Offered in 3D, picked on the drawing.
+    assert_eq!(of(&ludwig::EXTRUDE), [Mode::Design, Mode::Solid]);
     assert_eq!(of(&ludwig::MOVE_EDGE), [Mode::Design]);
     assert_eq!(of(&ludwig::SECTION), [Mode::Design]);
     assert_eq!(of(&shared::UNDO), [], "undo is in every mode, on no group key");
@@ -111,7 +120,8 @@ fn three_d_runs_only_what_works_without_the_drawing() {
     }
     // Select puts down what runs there; a press picks a part with any tool.
     assert!(three.runs(&shared::SELECT));
-    for r in [&shared::DELETE, &shared::GROUP, &pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
+    assert!(three.runs(&shared::GROUP) && three.opens_drawing(&shared::GROUP));
+    for r in [&shared::DELETE, &pad::CYCLE, &pad::LARGER, &pad::OPACITY] {
         assert!(two.runs(r) && !three.runs(r), "{}", r.id);
     }
     assert!(!two.runs(&pad::ERASER), "a row of another mode");

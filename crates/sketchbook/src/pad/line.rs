@@ -476,7 +476,9 @@ impl Pad {
             // What draws has no drawing to work on in 3D: the way back to it is taken along (V263).
             self.line.asks = None;
             self.line.say(true, text);
-            self.set_mode(Mode::Design.id())?;
+            if !self.profile().opens_drawing(drawn.row) {
+                self.set_mode(Mode::Design.id())?;
+            }
             self.run_named(drawn)?;
             if !drawn.is(&word) {
                 self.line.teach(&drawn);
@@ -516,7 +518,12 @@ impl Pad {
         let whole = |n: &Named| n.means(&word);
         let there = self.taken(text, &self.typeable(Mode::Design))?;
         let here = self.taken(text, &self.typeable(self.mode));
-        here.is_none_or(|here| whole(&there) && !whole(&here)).then_some(there)
+        match here {
+            None => Some(there),
+            Some(local) if whole(&there) && !whole(&local) => Some(there),
+            Some(local) if self.profile().opens_drawing(local.row) => Some(local),
+            _ => None,
+        }
     }
 
     /// Runs a command by its name, and says what it did.
@@ -526,7 +533,10 @@ impl Pad {
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
         let waits = *row == s::ZOOM || *row == s::ZOOM_WINDOW || is_by_layer(row);
-        let paged = !waits && !self.profile().on_drawing() && super::life::is_instant(row);
+        let paged = !waits
+            && !self.profile().on_drawing()
+            && !self.profile().opens_drawing(row)
+            && super::life::is_instant(row);
         if super::life::is_clients(row) || paged {
             if id == l::ORBIT.id {
                 self.line.turning = true;

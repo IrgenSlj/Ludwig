@@ -58,7 +58,7 @@ fn try_cmd(r: &mut Rig, line: &str) -> bool {
 fn a_pad_without_a_host_sketches_alone() {
     let mut r = Rig::new();
     assert_eq!(modes(&r), [], "nothing here draws exactly, and one mode needs no switch");
-    assert_eq!(groups(&r), ["select", "rub", "draw", "shapes", "instruments", "notes", "craft"]);
+    assert_eq!(groups(&r), ["select", "draw", "shapes", "rub", "instruments", "notes", "craft"]);
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"design"}"#), "2D needs the tools that draw exactly");
     assert!(!try_cmd(&mut r, r#"{"do":"mode","mode":"3d"}"#), "the pad offers no 3D");
     assert_eq!(r.pad.chrome().current, "pencil", "the pad stays in Sketch");

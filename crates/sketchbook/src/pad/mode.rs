@@ -218,6 +218,10 @@ impl Pad {
 
     /// The group of the mode that lists this entry.
     pub(super) fn group_of(&self, e: &'static Entry) -> Option<&'static Group> {
+        // An entry that opens another mode stays at rest behind this one.
+        if self.profile().opens_drawing(e.cmd) {
+            return None;
+        }
         let listed = |g: &&Group| g.rows.iter().any(|r| r.id == e.cmd.id);
         self.groups().filter(listed).find(|g| self.entries_of(g).any(|x| std::ptr::eq(x, e)))
     }

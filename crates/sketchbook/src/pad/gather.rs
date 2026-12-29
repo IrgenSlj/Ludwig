@@ -89,7 +89,9 @@ impl Pad {
         let handed = if Self::gathers(entry) && !of_solids { self.only_free(handed) } else { handed };
         if !Self::gathers(entry) || !of_solids && !handed.is_empty() {
             let under = self.swap(entry, op, handed);
-            self.gives_picked();
+            if !self.profile().on_drawing() {
+                self.gives_picked();
+            }
             return under;
         }
         let under = self.swap(entry, Box::new(Select::for_command()), Vec::new());
@@ -113,8 +115,8 @@ impl Pad {
     }
 
     /// The solids picked at rest go to the command that starts, where it works on parts; what it changed is picked no more.
-    fn gives_picked(&mut self) {
-        if self.profile().on_drawing() || self.picked.is_empty() {
+    pub(super) fn gives_picked(&mut self) {
+        if self.picked.is_empty() {
             return;
         }
         let there = |s: &&Solid| self.book.part(&s.part).is_some_and(|p| !p.meta.deleted);
