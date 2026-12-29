@@ -30,6 +30,7 @@ use crate::refs::CurveRef;
 use crate::screen::Pulled;
 use crate::spans::{self, SpanNames};
 use crate::title::Title;
+use crate::types::PartType;
 use crate::view::Home;
 use crate::within::Within;
 use crate::{Dir2, Point2, Vec2};
@@ -827,6 +828,7 @@ pub struct Book {
     pub sheets: Vec<Sheet>,
     /// Solids made from its figures.
     pub parts: Vec<Part>,
+    pub part_types: Vec<PartType>,
     /// The layers its items lie on, one table for all of its sheets.
     pub layers: Vec<Layer>,
     /// The looks its pages print in.
@@ -846,6 +848,7 @@ impl Book {
             project: project.into(),
             sheets,
             parts,
+            part_types: Vec::new(),
             layers,
             prints,
             eyes: Vec::new(),
@@ -912,6 +915,9 @@ impl Book {
         for s in &mut self.sheets {
             s.sort();
         }
+        ludwig_math::sorted::sort_by(&mut self.part_types, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
         ludwig_math::sorted::sort_by(&mut self.parts, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });

@@ -88,6 +88,7 @@ pub(super) fn made(edits: &[Edit], before: &Book) -> Vec<String> {
             Edit::AddLayer { id, .. } => (3, &id.0),
             Edit::AddPrint { id, .. } => (3, &id.0),
             Edit::AddEye { id, .. } => (3, &id.0),
+            Edit::AddType { id, .. } => (3, &id.0),
             Edit::AddLevel { id, .. } => (3, &id.0),
             Edit::AddGrid { id, .. } => (3, &id.0),
             _ => continue,

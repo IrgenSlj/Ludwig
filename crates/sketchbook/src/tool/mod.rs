@@ -287,6 +287,12 @@ impl Ids {
         PartId(self.free(|id| book.part(&PartId(id.into())).is_none()))
     }
 
+    /// A fresh id for a building type.
+    pub fn part_type(&mut self, book: &Book) -> ludwig_book::types::TypeId {
+        use ludwig_book::types::TypeId;
+        TypeId(self.free(|id| book.part_type(&TypeId(id.into())).is_none()))
+    }
+
     /// A fresh id for a layer of `book`.
     pub fn layer(&mut self, book: &Book) -> LayerId {
         LayerId(self.free(|id| book.layer(&LayerId(id.into())).is_none()))

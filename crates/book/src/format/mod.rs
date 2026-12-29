@@ -59,6 +59,7 @@ impl Book {
         file.all_read().map_err(FormatError::Unread)?;
         let twice = twice(book.sheets.iter().map(|s| s.head.meta.id.as_str()))
             .or_else(|| book.sheets.iter().find_map(|s| twice(s.items.iter().map(|i| i.meta.id.as_str()))))
+            .or_else(|| twice(book.part_types.iter().map(|t| t.meta.id.as_str())))
             .or_else(|| twice(book.parts.iter().map(|p| p.meta.id.as_str())))
             .or_else(|| twice(book.layers.iter().map(|l| l.meta.id.as_str())))
             .or_else(|| twice(book.prints.iter().map(|p| p.meta.id.as_str())))
@@ -67,6 +68,17 @@ impl Book {
             .or_else(|| twice(book.grids.iter().map(|g| g.meta.id.as_str())));
         if let Some(id) = twice {
             return Err(FormatError::DuplicateId(id.to_owned()));
+        }
+        let mut types: Vec<_> = book.part_types.iter().map(|t| t.meta.id.as_str()).collect();
+        ludwig_math::sorted::sort_by(&mut types, |a, b| a.cmp(b));
+        for (i, p) in book.parts.iter().enumerate() {
+            if let Some(id) = &p.def.about.part_type
+                && types.binary_search(&id.0.as_str()).is_err()
+            {
+                let why =
+                    json::Error::new("The part type is missing").in_field("part_type").in_element(i).in_field("parts");
+                return Err(FormatError::Json(why));
+            }
         }
         book.sort();
         check_constructions(&mut book);

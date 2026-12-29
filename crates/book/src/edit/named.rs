@@ -8,6 +8,7 @@ use crate::layer::{Layer, LayerDef, LayerId};
 use crate::level::{Level, LevelDef, LevelId};
 use crate::part::{Definition, Part, PartId};
 use crate::prints::{Print, PrintDef, PrintId};
+use crate::types::{PartType, TypeDef, TypeId};
 
 type Changed = Result<Change, EditError>;
 
@@ -93,6 +94,26 @@ impl<'a> Writer<'a> {
 
     fn live_eye(&self, id: &EyeId) -> Result<&'a Eye, EditError> {
         self.book.live_eyes().find(|e| e.meta.id == id.0).ok_or_else(|| EditError::NoEye(id.clone()))
+    }
+
+    pub fn add_type(&self, id: &TypeId, def: TypeDef) -> Changed {
+        free(self.book.part_type(id).is_some(), &id.0)?;
+        def.check(self.book, id)?;
+        let meta = self.first(&id.0, self.book.part_types.last().map(|t| &t.meta))?;
+        Ok(made(State::Type(PartType { meta, def })))
+    }
+
+    pub fn set_type(&self, id: &TypeId, def: TypeDef) -> Changed {
+        let old = self
+            .book
+            .part_type(id)
+            .filter(|t| !t.meta.deleted)
+            .ok_or(EditError::Invalid("The part type is missing"))?;
+        if old.def.size.role() != def.size.role() {
+            return Err(EditError::Invalid("A part type keeps its role"));
+        }
+        def.check(self.book, id)?;
+        Ok(self.rewritten(old.clone(), State::Type, |t| t.def = def))
     }
 
     pub fn add_level(&self, id: &LevelId, def: LevelDef) -> Changed {

@@ -59,6 +59,8 @@ pub(super) fn change_for(book: &Book, index: &mut Index, edit: Edit, stamp: Stam
         Edit::AddEye { id, def } => w.add_eye(&id, def),
         Edit::SetEye { id, def } => w.set_eye(&id, def),
         Edit::DeleteEye { id } => w.delete_eye(&id),
+        Edit::AddType { id, def } => w.add_type(&id, def),
+        Edit::SetType { id, def } => w.set_type(&id, def),
         Edit::AddLevel { id, def } => w.add_level(&id, def),
         Edit::SetLevel { id, def } => w.set_level(&id, def),
         Edit::DeleteLevel { id } => w.delete_level(&id),

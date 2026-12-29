@@ -3,6 +3,14 @@
 A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A part keeps the id of its building type and its own sizes (V358, 2026-12-29)
+
+A wall made today must keep its thickness when tomorrow's wall needs another. Each building type is a
+project record with a stable id. Its sizes, layer and material are the starting values for the next part.
+A part keeps its actual outline and depth as well as that id. This lets a list find related parts after a
+rename, including parts with different sizes. Changing one type therefore needs no rebuild of existing solids.
+An ordinary solid can still be drawn and counted without a type.
+
 ## A step that leaves a part without a solid (V229, 2026-12-25)
 
 - **Decision:** a program's step is tried on the engine while it is still a proposal (`Pad::unbuilt`); if a part has a solid now and would have none,

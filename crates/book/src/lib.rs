@@ -92,6 +92,7 @@ pub mod starts;
 pub mod title;
 pub mod turned;
 pub mod typed;
+pub mod types;
 pub mod view;
 pub mod view_title;
 pub mod wide;

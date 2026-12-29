@@ -98,6 +98,8 @@ pub struct About {
     /// What it is known by on the drawings and in the lists, as "D-04".
     pub number: Option<String>,
     pub role: Option<Role>,
+    /// A part keeps the type it was made from. All its places share that type.
+    pub part_type: Option<crate::types::TypeId>,
     pub material: Option<Material>,
     /// The layer it lies on where that is not its outline's.
     pub layer: Option<LayerId>,
@@ -155,6 +157,7 @@ impl About {
         Ok(Self {
             number: f.opt("number")?,
             role: f.opt("role")?,
+            part_type: None,
             material: f.opt("material")?,
             layer: f.opt("layer")?.map(LayerId),
             level: f.opt("level")?.map(LevelId),

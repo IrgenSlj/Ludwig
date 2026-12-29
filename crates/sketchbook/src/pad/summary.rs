@@ -122,6 +122,8 @@ impl Proposal {
                 Edit::AddEye { def, .. } => effects.push(format!("keeps the view {}", def.name)),
                 Edit::SetEye { def, .. } => effects.push(format!("changes the kept view {}", def.name)),
                 Edit::DeleteEye { .. } => effects.push("removes a kept view".into()),
+                Edit::AddType { def, .. } => effects.push(format!("keeps the part type {}", def.name)),
+                Edit::SetType { def, .. } => effects.push(format!("changes {} for the next part", def.name)),
                 Edit::AddLevel { def, .. } => effects.push(format!("names the level {}", def.name)),
                 Edit::SetLevel { def, .. } => effects.push(format!("changes the level {}", def.name)),
                 Edit::DeleteLevel { .. } => effects.push("removes a level".into()),

@@ -55,6 +55,7 @@ mod section;
 mod sift;
 mod title;
 mod typed;
+mod types;
 mod unread;
 mod view_part;
 mod view_title;

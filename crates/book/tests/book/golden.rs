@@ -246,6 +246,7 @@ fn book() -> Book {
         project: "golden ✓".into(),
         sheets,
         parts: Vec::new(),
+        part_types: Vec::new(),
         layers: Vec::new(),
         prints: Vec::new(),
         eyes: Vec::new(),

@@ -33,6 +33,7 @@ use crate::pen::Pen;
 use crate::prints::{Print, PrintDef, PrintId};
 use crate::refs::CurveRef;
 use crate::title::Title;
+use crate::types::{PartType, TypeDef, TypeId};
 use crate::view::Home;
 
 use change::change_for;
@@ -267,6 +268,15 @@ pub enum Edit {
     DeleteEye {
         id: EyeId,
     },
+    /// Keep a type for the next solid made with it.
+    AddType {
+        id: TypeId,
+        def: TypeDef,
+    },
+    SetType {
+        id: TypeId,
+        def: TypeDef,
+    },
     /// Name a height, by a name no other has.
     AddLevel {
         id: LevelId,
@@ -414,6 +424,7 @@ enum State {
     Layer(Layer),
     Print(Print),
     Eye(Eye),
+    Type(PartType),
     Level(Level),
     Grid(Grid),
 }
@@ -427,6 +438,7 @@ impl State {
             State::Layer(l) => &l.meta,
             State::Print(p) => &p.meta,
             State::Eye(e) => &e.meta,
+            State::Type(t) => &t.meta,
             State::Level(l) => &l.meta,
             State::Grid(g) => &g.meta,
         }
@@ -439,6 +451,7 @@ impl State {
             State::Layer(l) => &mut l.meta,
             State::Print(p) => &mut p.meta,
             State::Eye(e) => &mut e.meta,
+            State::Type(t) => &mut t.meta,
             State::Level(l) => &mut l.meta,
             State::Grid(g) => &mut g.meta,
         }
@@ -500,6 +513,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::Layer(l) => book.layer(&l.id()).map(|l| State::Layer(l.clone())),
         State::Print(p) => book.print(&p.id()).map(|p| State::Print(p.clone())),
         State::Eye(e) => book.eye(&e.id()).map(|e| State::Eye(e.clone())),
+        State::Type(t) => book.part_type(&t.id()).cloned().map(State::Type),
         State::Level(l) => book.level(&l.id()).map(|l| State::Level(l.clone())),
         State::Grid(g) => book.grid(&g.id()).map(|g| State::Grid(g.clone())),
     }
@@ -556,6 +570,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(e) => *e = eye,
             None => book.eyes.push(eye),
         },
+        State::Type(new) => match book.part_types.iter_mut().find(|t| t.meta.id == new.meta.id) {
+            Some(t) => *t = new,
+            None => book.part_types.push(new),
+        },
         State::Level(level) => match book.levels.iter_mut().find(|l| l.meta.id == level.meta.id) {
             Some(l) => *l = level,
             None => book.levels.push(level),
@@ -581,6 +599,7 @@ fn remove(book: &mut Book, state: &State) {
         State::Layer(layer) => book.layers.retain(|l| l.meta.id != layer.meta.id),
         State::Print(print) => book.prints.retain(|p| p.meta.id != print.meta.id),
         State::Eye(eye) => book.eyes.retain(|e| e.meta.id != eye.meta.id),
+        State::Type(old) => book.part_types.retain(|t| t.meta.id != old.meta.id),
         State::Level(level) => book.levels.retain(|l| l.meta.id != level.meta.id),
         State::Grid(grid) => book.grids.retain(|g| g.meta.id != grid.meta.id),
     }
@@ -768,6 +787,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.layers, &remote.layers, |l| &l.meta);
     taken += join(&mut local.prints, &remote.prints, |p| &p.meta);
     taken += join(&mut local.eyes, &remote.eyes, |e| &e.meta);
+    taken += join(&mut local.part_types, &remote.part_types, |t| &t.meta);
     taken += join(&mut local.levels, &remote.levels, |l| &l.meta);
     taken += join(&mut local.grids, &remote.grids, |g| &g.meta);
     local.sort();

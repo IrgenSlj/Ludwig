@@ -212,7 +212,15 @@ impl Definition {
             return bad("a part needs a name");
         }
         self.about.check(book)?;
+        if let Some(id) = &self.about.part_type
+            && book.part_type(id).is_none_or(|t| t.meta.deleted)
+        {
+            return bad("The part type is missing");
+        }
         for place in self.places.iter() {
+            if place.about.part_type.is_some() {
+                return bad("A part has one type for all its places");
+            }
             place.about.check(book)?;
         }
         if let Some(why) = self.finish.fault() {
@@ -318,6 +326,7 @@ impl Book {
             project: self.project.clone(),
             sheets,
             parts,
+            part_types: self.part_types.clone(),
             layers: self.layers.clone(),
             prints: Vec::new(),
             eyes: self.live_eyes().cloned().collect(),
@@ -384,6 +393,7 @@ impl Definition {
             .field_if(places && d.places.next().is_some(), "next_place", &d.places.next())
             .field_if(!d.with.is_empty(), "with", &d.with)
             .field_if(!d.halves.is_empty(), "halves", &d.halves);
+        o.field_if(d.about.part_type.is_some(), "part_type", &d.about.part_type.as_ref().map(|id| &id.0));
         d.about.fields(o);
     }
 }
@@ -405,7 +415,7 @@ impl FromJson for Part {
             places: Places::read(f.need("places")?, f.opt("next_place")?).map_err(|e| e.in_field("places"))?,
             with: f.or("with", Vec::new())?,
             halves: f.or("halves", Vec::new())?,
-            about: About::read(&f)?,
+            about: About { part_type: f.opt("part_type")?.map(crate::types::TypeId), ..About::read(&f)? },
         };
         Ok(Self { meta: f.req("meta")?, def })
     }

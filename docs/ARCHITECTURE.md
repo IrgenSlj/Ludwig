@@ -82,6 +82,9 @@ two candidates is asked about, never guessed.
 
 ## The file
 
+- The optional `part_types` table holds the name, role and sizes in mm of each building type, with its material
+  and layer where given. A part can name one by `part_type`. All its places share that reference. The part keeps
+  the geometry it was drawn with when the type changes. An untyped book keeps its original form.
 - A solid's place keeps its plane and, only when reflected, `"mirrored":true`. Its local axes are then −u, v and u × v.
   The part, its profile and its cutters are shared by all its places. A reader that predates the field refuses it by name.
 - **`.mies`** is a zip of stored parts: `mimetype`, `manifest.json` (its version, the oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name: `media/<SHA-256>` for a picture, and what a program adds. An unknown part
