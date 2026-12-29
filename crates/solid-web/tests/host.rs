@@ -564,3 +564,15 @@ fn a_view_comes_near_what_a_program_names() {
     host.turn(Move::Along { gone: 1.0, even: false });
     assert_eq!(middle(&host), (at, near));
 }
+
+#[test]
+fn the_work_plane_comes_from_the_face_behind_the_pick() {
+    let (mut host, _) = opened();
+    host.turn(Move::of(0, -120.0, 1600.0, 0.0).unwrap());
+    host.turn(Move::Fit);
+    let at = host.reference(75.0, 300.0, 8.0, 1);
+    let frame: Frame = json::from_str(&at).unwrap();
+    assert_eq!(frame.faces(), Some(true));
+    assert_eq!(frame.to_world(Point2::ORIGIN).unwrap().z, 90.0);
+    assert!(host.reference(-200.0, -200.0, 8.0, 1).starts_with('"'));
+}

@@ -39,6 +39,14 @@ impl Frame {
         Frame::Plane { origin, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.0, 1.0, 0.0) }
     }
 
+    /// Draw on a face looking from outside. Keep world up upright and a plan aligned to world X.
+    pub fn upright(plane: ludwig_math::curve::Plane) -> Self {
+        use ludwig_math::vec::Dir3;
+        let n = plane.normal().vec();
+        let u = Dir3::new(Dir3::Z.vec().cross(n)).unwrap_or(Dir3::X).vec();
+        Self::Plane { origin: plane.origin(), u, v: n.cross(u) }
+    }
+
     /// Whether it looks straight down or up: a plan.
     pub fn is_plan(&self) -> bool {
         matches!(self, Frame::Plane { u, v, .. } if {

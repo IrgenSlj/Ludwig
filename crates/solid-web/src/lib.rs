@@ -180,6 +180,13 @@ pub extern "C" fn solid_pick(x: f64, y: f64) -> u32 {
     put(HOST.with(|h| h.borrow().pick(x, y)))
 }
 
+/// A face plane or the ends of a straight edge, in world coordinates.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_reference(x: f64, y: f64, px: f64, kind: u32) -> u32 {
+    put(HOST.with(|h| h.borrow_mut().reference(x, y, px, kind)))
+}
+
 /// The solids in a window from corner to corner of it, px of the view ([`Host::within`]); its length.
 #[allow(unsafe_code)]
 #[unsafe(no_mangle)]

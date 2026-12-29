@@ -443,6 +443,30 @@ impl Host {
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
 
+    /// One exact reference for a tool. Only the hit test uses the display mesh.
+    pub fn reference(&mut self, x: f64, y: f64, px: f64, kind: u32) -> String {
+        if kind == 2 {
+            return match self.view().straight_edge(self.solids.parts(), [x, y], px) {
+                Some(ends) => json::to_string(&ends),
+                None => json::to_string("Pick a straight edge"),
+            };
+        }
+        match self.face_plane(x, y) {
+            Ok(frame) => json::to_string(&frame),
+            Err(why) => json::to_string(&why),
+        }
+    }
+
+    fn face_plane(&mut self, x: f64, y: f64) -> Result<Frame, String> {
+        let pick = self.view().pick(self.solids.parts(), [x, y]).ok_or("Pick a flat face")?;
+        let at = self.solids.part(&pick.part).and_then(|p| p.as_ref().ok()).ok_or("Pick a solid")?;
+        let Some([name]) = at.shape.faces.get(pick.face).map(Vec::as_slice) else {
+            return Err("The face has no unique name".into());
+        };
+        let plane = self.solids.face_plane(&pick.part, pick.place, &name.clone()).map_err(|why| why.detail)?;
+        Ok(Frame::upright(plane))
+    }
+
     /// The face under a point of the screen, as JSON; empty when there is none.
     pub fn pick(&self, x: f64, y: f64) -> String {
         let parts = self.solids.parts();
