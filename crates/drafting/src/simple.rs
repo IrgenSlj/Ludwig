@@ -14,6 +14,7 @@ use ludwig_book::model::{self, Body, Definition, How, ItemId, Part, SheetId, She
 use ludwig_book::simple::{self, Turned};
 use ludwig_book::spans;
 use ludwig_math::tol::EXTENT;
+use ludwig_ops::spec::CommandSpec;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::build::rectangle;
 use ludwig_plane::curve::Circle;
@@ -96,13 +97,14 @@ const RADIUS: Size = (&["radius"], "Radius", 0);
 const TALL: Size = (&["height"], "Height", 1);
 
 impl Shape {
-    fn name(self) -> &'static str {
+    /// Its command's row: the id and the name are said there alone.
+    fn row(self) -> &'static CommandSpec {
         match self {
-            Self::Box => "Box",
-            Self::Cylinder => "Cylinder",
-            Self::Cone => "Cone",
-            Self::Sphere => "Sphere",
-            Self::Ring => "Ring",
+            Self::Box => &ludwig::BOX,
+            Self::Cylinder => &ludwig::CYLINDER,
+            Self::Cone => &ludwig::CONE,
+            Self::Sphere => &ludwig::SPHERE,
+            Self::Ring => &ludwig::RING,
         }
     }
 
@@ -177,7 +179,7 @@ impl Solid {
                 (vec![line], def)
             }
         };
-        def.name = name.unwrap_or_else(|| format!("{} {}", self.shape.name(), cx.book.parts.len() + 1));
+        def.name = name.unwrap_or_else(|| format!("{} {}", self.shape.row().name, cx.book.parts.len() + 1));
         let called = def.name.clone();
         edits.extend(extrude::edit(cx, def));
         Ok((edits, called))
@@ -266,9 +268,8 @@ fn half_of(
 
 /// The edits that give a solid other sizes: its own lines are drawn anew, and it stays where it stands.
 fn changed(cx: &mut Cx, part: &Part, shape: Shape, sizes: [Option<f64>; 3]) -> Result<Vec<Edit>, String> {
-    let other = || format!("{} is no {}", part.def.name, shape.name().to_lowercase());
-    let was =
-        simple::simple(cx.book, part).filter(|was| was.command() == shape.name().to_lowercase()).ok_or_else(other)?;
+    let other = || format!("{} is no {}", part.def.name, shape.row().id);
+    let was = simple::simple(cx.book, part).filter(|was| was.command() == shape.row().id).ok_or_else(other)?;
     let (outline, of) = (&part.def.outline, &part.def.of);
     let on = cx.book.sheet(of).ok_or_else(other)?;
     let mut def = part.def.clone();
