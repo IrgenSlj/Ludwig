@@ -8,6 +8,8 @@ commands in one mode.
 
 - **Enter or the space bar** runs the word. With nothing typed they finish the command and leave it, and at rest
   they do the last one again, whatever kind it is: a line, or a zoom or a save that was typed.
+- **Assist** opens the window. `ortho`, `polar` and `osnap` switch each aid. Add `on` or `off` to
+  set one explicitly. `polar 30` enables 30° steps. See [Assist](SKETCHBOOK.md#assist).
 - **In 3D** a word of the drawing's own, such as `line`, goes back to 2D and starts there (V263).
 - **As a terminal** (V191): the up and down arrows bring back what was typed, on this visit and before, to be changed or sent again; then
   what was being typed. What was typed and answered, a thousand lines of it, is read back with the wheel, a finger or the page keys, and stays

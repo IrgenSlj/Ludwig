@@ -84,6 +84,10 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A picture of a view is painted aside, by the painter of the window (CAM5 a, 2026-12-27)
 - The mode follows the view that is touched (V271, ON6, 2026-12-27)
 
+## Interaction [decisions/interaction.md](decisions/interaction.md)
+
+- Keep the two drawing choices and the hand settings independent (V297, V347, 2026-12-29)
+
 ## Both programs and the test site: [decisions/application.md](decisions/application.md)
 
 - Open: implementation choices within the approved architecture

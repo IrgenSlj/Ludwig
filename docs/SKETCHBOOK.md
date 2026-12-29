@@ -84,6 +84,21 @@ Known limits: a stretch ends round under the edge that cuts it, so a wide marker
 
 An opacity belongs to a sheet's paper; marks have their own. Hiding a sheet hides both. A sketch over the model stays with the place it was looked at from, and a sketch over a drawing with the drawing.
 
+## Assist
+
+Ctrl 4 opens Assist. The choices stay with the person across books and modes.
+
+- F8 switches Ortho. A line follows the nearer horizontal or vertical axis. Shift reverses this
+  while drawing in 2D. In space the nearest visible axis wins, including up where the tool allows it.
+  An explicit lock takes precedence.
+- F10 switches angle steps. Choose 5°, 10°, 15°, 30°, 45° or 90°. Lines start with 15° guides.
+  Instruments start free. Shift reverses stepping for a turn with the grip or two fingers.
+  For fine adjustment, move farther from the pivot. A free turn catches level or plumb within three pixels.
+- F3 switches snaps without losing the individual choices. In 3D the choices for ends, middles,
+  centres and nearest points also apply to solid picks.
+
+Typed coordinates and calls keep their own positions.
+
 ## Instruments
 
 - A stroke that begins near an edge is held to it: all sides of the rule, the outer and inner edges of the set squares, the shape template's outlines, both rules of the drafting head. The protractor's centre guides a ray. It is caught 6 px inside an edge and 12 px outside with

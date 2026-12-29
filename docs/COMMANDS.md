@@ -49,9 +49,9 @@ Group and Ungroup under Select and the block commands under More also open 2D. T
 items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
 without lighting its key.
 
-The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Choose by and Properties. A key with nothing to do is grey, so none ever moves. Each mode opens with the tool it was left with.
+The corners are the same in all: left from the edge up zoom, layers, undo and redo; right the command line, AI, Choose by, Properties and Assist. A key with nothing to do is grey, so none ever moves. Each mode opens with the tool it was left with.
 
-**Windows by key** (V289): Ctrl 1 Properties, 2 Choose by, 3 Layers, 8 AI, 9 the command line. On a Mac that is Control, as the browser keeps Cmd with a number.
+**Windows by key** (V289): Ctrl 1 Properties, 2 Choose by, 3 Layers, 4 Assist, 8 AI, 9 the command line. On a Mac that is Control, as the browser keeps Cmd with a number.
 
 ## Shortcuts
 

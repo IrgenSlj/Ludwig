@@ -32,7 +32,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 2.1, 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
+**Order:** 1.2 and 1.3 with the reference test of 6.9. Prove the wall change
 below with 1.6 to 1.8 and the first part of 5.2. Finish the other work in 1 and 2, then 4 and 3, then the rest
 of 5, 6 and 8. Bring kernel prerequisites forward as needed. Keep 7 last.
 
@@ -66,7 +66,6 @@ Code: `plane/src/snap.rs`, `sketchbook` (tool, instrument, pad), `apps/pad`. Che
 
 | Step | Work | Done when |
 |---|---|---|
-| 2.1 | Assist: ortho (F8), angle steps (F10) and snap (F3) in one window (Ctrl 4), for 2D, 3D and the instruments. On the branch `helper` the 2D part is built, 3D and the window are begun (V297) | An instrument turns to any angle by hand's breadth; a program's call is untouched by the three |
 | 2.2 | Values at the pointer: length, angle and what is typed, as a switch in Assist. `<45` holds the angle; a question says the value it keeps; the offers learn from use (V322). Ask first | One draws a wall without looking away from it |
 | 2.3 | Choose by, one window and one key: take out, like this one, several values, bigger or smaller (V286) | Each by hand and in one call |
 | 2.4 | A line goes on round an instrument's corner: after about 10 px along the next edge, 14 for a finger, and nearer to it; never through a lens (V280) | Round a set square: three sharp corners, one undo |
