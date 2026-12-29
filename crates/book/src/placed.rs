@@ -58,12 +58,22 @@ const OUTLINES: &str = "outlines:";
 /// The anchor of a drawing that is gone but for what solids are made from: on the plane it had, in a space of its own.
 pub(crate) fn outlines_anchor(sheet: &Sheet) -> Option<Anchor> {
     let Anchor::View { frame: frame @ Frame::Plane { .. }, .. } = &sheet.head.anchor else { return None };
-    Some(Anchor::View { view: format!("{OUTLINES}{}", sheet.head.meta.id), frame: *frame })
+    Some(outlines_on(&sheet.id(), *frame))
+}
+
+/// The anchor of a sheet that is made for nothing but outlines of solids.
+pub(crate) fn outlines_on(id: &SheetId, frame: Frame) -> Anchor {
+    Anchor::View { view: format!("{OUTLINES}{}", id.0), frame }
 }
 
 /// Whether a sheet is no drawing: it holds the outlines of solids, which are the model's.
 pub fn is_outlines(sheet: &Sheet) -> bool {
-    matches!(&sheet.head.anchor, Anchor::View { view, .. } if view.starts_with(OUTLINES))
+    holds_outlines(&sheet.head.anchor)
+}
+
+/// The same of a sheet that is to be, by its anchor.
+pub fn holds_outlines(anchor: &Anchor) -> bool {
+    matches!(anchor, Anchor::View { view, .. } if view.starts_with(OUTLINES))
 }
 
 /// The system of the layers that hold what is kept behind sketches, one for each.

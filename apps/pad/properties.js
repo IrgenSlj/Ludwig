@@ -14,7 +14,7 @@ const SEVERAL = 'Several';
 const OWN = 'Instrument’s own';
 /** What a row says where no colour is given: a line has its instrument's, a solid its part's or the view's. */
 const plain = (r) => (r.run !== 'describe' ? OWN : r.usual ? 'As its part' : 'As the view');
-const NUMBERS = ['level', 'height', 'run_past', 'depth', 'degrees', 'rise'];
+const NUMBERS = ['level', 'height', 'run_past', 'depth', 'degrees', 'rise', 'radius', 'top', 'tube'];
 
 export class Properties {
   /** `side` holds the window; `why()` is what was last said of a value that was refused; `chosen(seen, alone)` is what the book tells: of the solids too where 3D is `seen()`, and of the picked place `alone`. */

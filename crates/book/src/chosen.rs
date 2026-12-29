@@ -13,6 +13,7 @@ use crate::layer::{self, LayerDef, ruled};
 use crate::model::{Body, Book, CAPITAL, Fill, How, Item, ItemId, Note, Part, PartId, PlaceId, SheetId, View};
 use crate::pen::Dash;
 use crate::placed::{is_block, is_figure};
+use crate::simple::{Simple, simple};
 use ludwig_material::catalogue::Material;
 
 /// What a call is made for: its fields before the one that is set.
@@ -255,19 +256,32 @@ fn items(book: &Book, in_mm: bool, all: &[&Item]) -> Vec<Row> {
     rows
 }
 
-/// How far these solids go from their drawings, and how far those that are turned go round and rise. It is of the whole
-/// solid, wherever it stands.
-fn sizes(parts: &[&Part]) -> Vec<Row> {
-    let size = |field, label, run, of: fn(&How) -> Option<f64>| {
-        let have = || parts.iter().filter_map(|p| of(&p.def.how).map(|n| (p, json::to_string(&Short(n)))));
+/// How far these solids go from their drawings, and how far those that are turned go round and rise; of simple shapes of one
+/// kind their own sizes in place of that. It is of the whole solid, wherever it stands.
+fn sizes(book: &Book, parts: &[&Part]) -> Vec<Row> {
+    let size = |field, label, run, of: &dyn Fn(usize) -> Option<f64>| {
+        let have = || parts.iter().enumerate().filter_map(|(i, p)| of(i).map(|n| (p, json::to_string(&Short(n)))));
         let to = have().map(|(p, _)| To::Part(p.meta.id.clone(), None)).collect();
         row(field, label, shared(&mut have().map(|(_, n)| n)), Vec::new()).map(|r| r.set_by(run, to))
     };
+    let kinds: Vec<Simple> = parts.iter().map_while(|p| simple(book, p)).collect();
+    let alike = kinds.len() == parts.len() && kinds.iter().all(|k| k.command() == kinds[0].command());
+    let of_shape = kinds.first().filter(|_| alike).into_iter().flat_map(|kind| {
+        let fields = kind.sizes().into_iter().enumerate();
+        fields.filter_map(|(n, (field, label, _))| {
+            size(field, label, kind.command(), &|i| kinds[i].sizes().get(n).map(|(.., value)| *value))
+        })
+    });
+    let own: Vec<Row> = of_shape.collect();
+    if alike && matches!(kinds.first(), Some(Simple::Turned(_))) {
+        return own;
+    }
+    let size = |field, label, run, of: fn(&How) -> Option<f64>| size(field, label, run, &|i| of(&parts[i].def.how));
     let depth = size("depth", "Depth, mm", "extrude", |how| if let How::Depth(n) = how { Some(*n) } else { None });
     let round =
         size("degrees", "Turned, °", "revolve", |how| if let How::Turn(t) = how { Some(t.degrees) } else { None });
     let rise = size("rise", "Rise, mm", "revolve", |how| if let How::Turn(t) = how { Some(t.rise) } else { None });
-    [depth, round, rise].into_iter().flatten().collect()
+    own.into_iter().chain([depth, round, rise].into_iter().flatten()).collect()
 }
 
 /// The rows of all these cards as one.
@@ -390,7 +404,7 @@ impl Chosen {
             let name = row("name", "Name", Shared::One(name.clone()), Vec::new());
             rows.extend(name.map(|r| r.set_by("describe", vec![to.again()])));
         }
-        rows.extend(sizes(&whole));
+        rows.extend(sizes(book, &whole));
         rows.extend(merged(cards));
         Some(Self { title, places, rows, solids, stays, kinds, only })
     }

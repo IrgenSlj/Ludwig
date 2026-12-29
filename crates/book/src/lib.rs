@@ -87,6 +87,7 @@ pub mod scale;
 pub mod screen;
 pub mod section;
 pub mod sift;
+pub mod simple;
 pub mod solids;
 pub mod spans;
 pub mod starts;
