@@ -12,20 +12,22 @@ use std::sync::Arc;
 use ludwig_book::Point2;
 use ludwig_book::facts::FigureItems as Items;
 use ludwig_book::frame::Frame;
+use ludwig_book::loft::{self, Loft};
 use ludwig_book::model::{
-    Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
+    Along, Body, Book, Definition, Finish, How, Item, ItemId, Part, PartId, PartPlace, Path, Place, PlaceId, SheetId,
     WHOLE_TURN,
 };
 use ludwig_book::refs::CurveRef;
 use ludwig_book::section::Apart;
 use ludwig_book::section::{Held, Line};
 use ludwig_geometry::kernel::{
-    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart,
+    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, Top,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_geometry::{DVec2, DVec3};
+use ludwig_math::num::{cos, sin};
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_plane::place::Motion;
 
@@ -181,7 +183,7 @@ struct Inputs {
     finish: Finish,
     /// The line it is turned about, where that lies now.
     axis: Option<[Point2; 2]>,
-    /// The path it is carried along.
+    /// The path it is carried along, or goes up to.
     way: Option<Input>,
     /// Whether the figure is there.
     figure: bool,
@@ -525,7 +527,11 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
         Some(_) => Input::NotAPath,
     };
     let axis = if let How::Turn(turn) = &def.how { side(figure, &turn.about) } else { None };
-    let way = if let How::Along(along) = &def.how { Some(read(&along.path)) } else { None };
+    let way = match &def.how {
+        How::Along(along) => Some(read(&along.path)),
+        How::Loft(loft) => loft.path().map(read),
+        How::Depth(_) | How::Turn(_) => None,
+    };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
     Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, way, figure: figure.is_some(), paths }
 }
@@ -566,7 +572,11 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
                 region::How::Wind { axis, angle: part.to_radians(), rise }
             }
         }
-        How::Along(along) => way(&along.path, from.way.as_ref().unwrap_or(&Input::Gone), along.mirrored)?,
+        How::Along(along) => way(along, from.way.as_ref().unwrap_or(&Input::Gone))?,
+        How::Loft(up) => {
+            let height = PositiveDepthMm::from_mm(up.height).map_err(|e| refused(e.code(), e.to_string()))?;
+            region::How::Loft { height, top: top(up, &from.paths[0], from.way.as_ref().unwrap_or(&Input::Gone))? }
+        }
     };
     check_region(&outer, &openings, |i| format!("hole {}", from.paths[i + 1].0.0), policy)?;
     let geometry = PartGeometry { outer, how, openings };
@@ -609,15 +619,40 @@ fn segments(id: &ItemId, path: &ludwig_plane::path::Path) -> Result<Vec<Segment>
     path.curves().iter().enumerate().map(segment).collect()
 }
 
-/// What a region is carried along, `back` from its end to its start.
-fn way(id: &ItemId, input: &Input, back: bool) -> Result<region::How, Refusal> {
+/// What a region is carried along: a mirrored one from the path's end back to its start.
+fn way(along: &Along, input: &Input) -> Result<region::How, Refusal> {
+    let id = &along.path;
     let path = path(id, input)?;
     let mut way = segments(id, &path)?;
-    if back {
+    let mut heights = [0.0, along.climb];
+    if along.mirrored {
         way.reverse();
         way.iter_mut().for_each(|s| s.curve = s.curve.reversed());
+        heights.reverse();
     }
-    Ok(region::How::Along { way, closed: path.closed() })
+    match along.climb {
+        0.0 => Ok(region::How::Along { way, closed: path.closed() }),
+        _ if path.closed() => {
+            Err(bad(id, "path_closed", "is closed, so it ends as high as it starts: it cannot climb"))
+        }
+        _ => Ok(region::How::Climb { way, heights }),
+    }
+}
+
+/// Where a loft from this outline goes.
+fn top(up: &Loft, (id, outline): &(ItemId, Input), input: &Input) -> Result<Top, Refusal> {
+    let place = |p: Point2| DVec2::new(p.x, p.y);
+    Ok(match &up.top {
+        loft::Top::Point(p) => Top::Point(place(*p)),
+        loft::Top::Lean(by) => Top::Lean(sin(by.to_radians()) / cos(by.to_radians())),
+        loft::Top::Path { path: to, shift } => {
+            let round = |id: &ItemId| {
+                bad(id, "curve_unsupported", "has an arc or a curve, and a loft goes along straight lines alone yet")
+            };
+            let ends = |id: &ItemId, input| loft::corners(&path(id, input)?).ok_or_else(|| round(id));
+            Top::Corners(loft::matched(&ends(id, outline)?, &ends(to, input)?, *shift).into_iter().map(place).collect())
+        }
+    })
 }
 
 /// A path of the figure where it lies, or where `onto` lays it from there, as a checked outline, with the name of the curve

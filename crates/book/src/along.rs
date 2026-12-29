@@ -19,6 +19,8 @@ pub struct Along {
     pub at: Vec2,
     /// Whether the region's right lies to the left of the path as it runs.
     pub mirrored: bool,
+    /// How far it climbs from the path's start to its end, evenly by the path's length, in mm; down below zero.
+    pub climb: f64,
 }
 
 /// The way up on a figure.
@@ -27,7 +29,7 @@ const UP: Vec2 = Vec2 { x: 0.0, y: 1.0 };
 impl Along {
     /// Upright on the path with the middle of its foot.
     pub fn new(path: ItemId) -> Self {
-        Self { path, up: UP, at: Vec2::ZERO, mirrored: false }
+        Self { path, up: UP, at: Vec2::ZERO, mirrored: false, climb: 0.0 }
     }
 
     /// The same once the region and its path are carried through a motion on the figure: the solid is carried too.
@@ -48,7 +50,7 @@ impl Along {
     }
 
     pub(crate) fn sound(&self) -> bool {
-        self.at.is_finite() && (self.up.length() - 1.0).abs() < 1e-9
+        self.at.is_finite() && self.climb.is_finite() && (self.up.length() - 1.0).abs() < 1e-9
     }
 }
 
@@ -58,7 +60,8 @@ impl ToJson for Along {
             .field("path", &self.path.0)
             .field_if(self.up != UP, "up", &[self.up.x, self.up.y])
             .field_if(self.at != Vec2::ZERO, "at", &[self.at.x, self.at.y])
-            .field_if(self.mirrored, "mirrored", &true);
+            .field_if(self.mirrored, "mirrored", &true)
+            .field_if(self.climb != 0.0, "climb", &self.climb);
     }
 }
 
@@ -71,6 +74,7 @@ impl FromJson for Along {
             up: pair("up", UP)?,
             at: pair("at", Vec2::ZERO)?,
             mirrored: f.or("mirrored", false)?,
+            climb: f.or("climb", 0.0)?,
         })
     }
 }

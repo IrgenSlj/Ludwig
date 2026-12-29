@@ -428,6 +428,17 @@ pub struct NotSeen {
 /// How far the cutter of a hole reaches past both ends of the prism it cuts, mm.
 const CUTTER_OVERSHOOT_MM: f64 = 1.0;
 
+/// Where a region goes that goes straight up.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Top {
+    /// To a corner for each corner of its outline, in the same order.
+    Corners(Vec<DVec2>),
+    /// All to this point.
+    Point(DVec2),
+    /// Every side leans into it by so many mm for each mm of the height, or out of it below zero.
+    Lean(f64),
+}
+
 /// Narrow exact-geometry boundary. Implementations are thread-confined
 /// unless they state otherwise; the engine owns IDs, edits and regeneration.
 pub trait KernelAdapter {
@@ -513,6 +524,33 @@ pub trait KernelAdapter {
         _closed: bool,
     ) -> Result<ShapeKey, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "carry", "this kernel carries nothing along a path"))
+    }
+
+    /// The same along an open `way` that climbs evenly by its length, from the first of these `heights` to the second.
+    fn climb(
+        &mut self,
+        _outer: &Profile,
+        _holes: &[Profile],
+        _way: &[Segment],
+        _heights: [f64; 2],
+    ) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(
+            KernelErrorCode::Unsupported,
+            "climb",
+            "this kernel carries nothing along a path that climbs",
+        ))
+    }
+
+    /// Goes straight up from the region inside `outer` and outside every one of `holes`, in the XY plane, to `top`, `height` mm
+    /// over it.
+    fn loft(
+        &mut self,
+        _outer: &Profile,
+        _holes: &[Profile],
+        _height: PositiveDepthMm,
+        _top: &Top,
+    ) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "loft", "this kernel makes no loft"))
     }
 
     /// What is left when `shape` is hollowed out to a wall `thick` mm wide, with none at the faces `open`. A face of the hollow

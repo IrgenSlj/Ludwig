@@ -10,7 +10,7 @@ use ludwig_engine::solids::{Face, Placed, Shape, Solids, Stood};
 use ludwig_geometry::kernel::{
     BackendInfo, Bounds, Combine, Combined, Deflection, DisplayMesh, Ease, Eased, EdgeInfo, FaceInfo, KernelAdapter,
     KernelError, KernelErrorCode, MassProps, NotSeen, SectionLoop, SectionPlane, SeenLine, ShapeKey, Shown, Standing,
-    StepPart, StepRead, StepWrite, Validity,
+    StepPart, StepRead, StepWrite, Top, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
@@ -456,6 +456,28 @@ impl KernelAdapter for Counted {
     }
     fn carry(&mut self, o: &Profile, h: &[Profile], way: &[Segment], closed: bool) -> Result<ShapeKey, KernelError> {
         let made = self.kernel.carry(o, h, way, closed)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn climb(
+        &mut self,
+        o: &Profile,
+        h: &[Profile],
+        way: &[Segment],
+        heights: [f64; 2],
+    ) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.climb(o, h, way, heights)?;
+        self.held.set(self.held.get() + 1);
+        Ok(made)
+    }
+    fn loft(
+        &mut self,
+        o: &Profile,
+        h: &[Profile],
+        height: PositiveDepthMm,
+        top: &Top,
+    ) -> Result<ShapeKey, KernelError> {
+        let made = self.kernel.loft(o, h, height, top)?;
         self.held.set(self.held.get() + 1);
         Ok(made)
     }

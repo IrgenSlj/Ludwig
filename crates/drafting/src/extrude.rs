@@ -185,6 +185,7 @@ pub(crate) fn changed_by(how: &How) -> &'static str {
         How::Depth(_) => "it goes by a depth: `extrude` changes it",
         How::Turn(_) => "it is turned about a line: `revolve` changes it",
         How::Along(_) => "it is carried along a path: `sweep` changes it",
+        How::Loft(_) => "it goes up to another shape: `loft` changes it",
     }
 }
 

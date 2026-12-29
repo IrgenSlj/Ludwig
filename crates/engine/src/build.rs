@@ -45,6 +45,8 @@ pub(crate) fn solid(
         How::Turn { axis, angle } => kernel.revolve(&g.outer, &g.openings, *axis, *angle),
         How::Wind { axis, angle, rise } => kernel.wind(&g.outer, &g.openings, *axis, *angle, *rise),
         How::Along { way, closed } => kernel.carry(&g.outer, &g.openings, way, *closed),
+        How::Climb { way, heights } => kernel.climb(&g.outer, &g.openings, way, *heights),
+        How::Loft { height, top } => kernel.loft(&g.outer, &g.openings, *height, top),
     };
     let shape = shape.map_err(kernel_error)?;
     let mut faced = || {

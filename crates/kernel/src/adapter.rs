@@ -3,11 +3,12 @@
 //! What it cannot do yet it says: joins that slant to a round face, sections that slant to a ring's, and reading an exchange
 //! file, are `Unsupported`.
 
-use crate::along::along;
+use crate::along::{along, climb};
 use crate::body::{Body, Course, Joint};
 use crate::boolean::{Join, Joined, Operand, Refusal, join};
 use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
+use crate::loft::{self, loft, taper};
 use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Scene, Unseen};
 use crate::step::{Exported, step};
@@ -19,7 +20,7 @@ use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
     KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
-    SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Validity,
+    SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Top, Validity,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Profile, Segment};
@@ -250,6 +251,49 @@ impl KernelAdapter for SolidKernel {
         let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
         let made = along(&rings, &path, end, &frame, tol);
         made.map(|made| self.swept(made)).map_err(|e| refused("carry", e.to_string()))
+    }
+
+    fn climb(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        way: &[Segment],
+        [from, to]: [f64; 2],
+    ) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "climb")?;
+        let at = |p: DVec2| Point2::new(p.x, p.y);
+        let path: Vec<_> = way.iter().map(|s| (at(s.start()), s.curve.way())).collect();
+        let long: f64 = way.iter().map(|s| s.curve.length()).sum();
+        let mut gone = 0.0;
+        let mut heights = vec![from];
+        for s in way {
+            gone += s.curve.length();
+            heights.push(from + (to - from) * (gone / long));
+        }
+        let frame = Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X));
+        let made = climb(&rings, &path, way.last().map(|s| at(s.end())), &heights, &frame, tol);
+        made.map(|made| self.swept(made)).map_err(|e| refused("climb", e.to_string()))
+    }
+
+    fn loft(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        height: PositiveDepthMm,
+        top: &Top,
+    ) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "loft")?;
+        let at = |p: &DVec2| Point2::new(p.x, p.y);
+        let (frame, height) = (Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X)), height.mm());
+        let made = match top {
+            Top::Corners(all) => {
+                let ring: Vec<Point2> = all.iter().map(at).collect();
+                loft(&rings, loft::Top::Rings(&[ring]), &frame, height, tol)
+            }
+            Top::Point(p) => loft(&rings, loft::Top::Point(at(p)), &frame, height, tol),
+            Top::Lean(by) => taper(&rings, *by, &frame, height, tol),
+        };
+        made.map(|made| self.swept(made)).map_err(|e| refused("loft", e.to_string()))
     }
 
     fn cut(&mut self, target: ShapeKey, tool: ShapeKey) -> Result<ShapeKey, KernelError> {

@@ -252,8 +252,10 @@ fn drawn_along(cx: &Cx, defs: &mut [(PartId, Definition)], these: &[usize]) -> O
     }
     for (&i, places) in these.iter().zip(now) {
         defs[i].1.places = places;
-        if let How::Along(along) = &mut defs[i].1.how {
-            along.carried(&by);
+        match &mut defs[i].1.how {
+            How::Along(along) => along.carried(&by),
+            How::Loft(loft) => loft.carried(&by),
+            How::Depth(_) | How::Turn(_) => {}
         }
     }
     Some(edits)

@@ -3,6 +3,7 @@
 use std::fmt;
 
 use ludwig_geometry::DVec2;
+use ludwig_geometry::kernel::Top;
 use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
 
@@ -61,6 +62,16 @@ pub(crate) enum How {
     Along {
         way: Vec<Segment>,
         closed: bool,
+    },
+    /// Along these lines and arcs, which end elsewhere, evenly from the first of these heights to the second.
+    Climb {
+        way: Vec<Segment>,
+        heights: [f64; 2],
+    },
+    /// Straight up to another shape.
+    Loft {
+        height: PositiveDepthMm,
+        top: Top,
     },
 }
 

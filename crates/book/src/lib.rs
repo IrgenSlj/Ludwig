@@ -64,6 +64,7 @@ pub mod length;
 pub mod level;
 pub mod light;
 pub mod list;
+pub mod loft;
 pub mod measure;
 pub mod media;
 pub mod model;

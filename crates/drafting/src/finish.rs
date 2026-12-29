@@ -9,6 +9,7 @@ use crate::steps::{Found, Heard, Steps, Takes, hand, shown, unused};
 use ludwig_book::edit::Edit;
 use ludwig_book::family::mm;
 use ludwig_book::json::{self, Error, Fields, Value};
+use ludwig_book::loft::Top;
 use ludwig_book::model::{Anchor, End, How, ItemId, Part, PartId, Rim, Shell};
 use ludwig_ops::table::ludwig;
 use ludwig_plane::path::Path as Laid;
@@ -73,6 +74,9 @@ fn shell(cx: &mut Cx, of: &Part, thick: f64, open: Vec<End>) -> Result<Vec<Edit>
         _ if open.is_empty() => {}
         How::Turn(t) if t.closes() => return Err(NO_END),
         How::Along(a) if path(&a.path).is_some() => return Err("a part on a closed path has no end to open"),
+        How::Loft(l) if matches!(l.top, Top::Point(_)) && open.contains(&End::Front) => {
+            return Err("a solid that ends in a point has no end there to open");
+        }
         _ => {}
     }
     let mut def = of.def.clone();

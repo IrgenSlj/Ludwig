@@ -7,6 +7,7 @@ use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
+use ludwig_book::loft::Top;
 use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId};
 use ludwig_book::placed::holds_outlines;
 
@@ -78,7 +79,18 @@ impl Proposal {
                         let (degrees, rise) = (short(turn.degrees), short(turn.rise));
                         format!("turned {degrees} degrees about a line and {rise} mm along it")
                     }
+                    How::Along(along) if along.climb != 0.0 => {
+                        format!("carried along a path and {} mm up on the way", short(along.climb))
+                    }
                     How::Along(_) => "carried along a path".into(),
+                    How::Loft(loft) => {
+                        let to = match loft.top {
+                            Top::Path { .. } => "to another outline".into(),
+                            Top::Point(_) => "to a point".into(),
+                            Top::Lean(by) => format!("its sides leaning {} degrees", short(by)),
+                        };
+                        format!("{} mm up {to}", short(loft.height))
+                    }
                 };
                 let places = count(part.places.len(), "place");
                 effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));

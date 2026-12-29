@@ -1,5 +1,5 @@
 //! Parts: solids as the book keeps them. A part names a closed path of a figure as its outline, other paths of it as
-//! holes, how deep it goes, what line it is turned about or what path it is carried along, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
+//! holes, how deep it goes, what line it is turned about, what path it is carried along or what top it goes up to, where it stands, and the other parts it is joined with or cut by. It is plain input: the book stores
 //! it, checks that it can be read and never works out its shape; an engine does, from the same paths the drawings show.
 
 use crate::Point2;
@@ -9,6 +9,7 @@ use crate::edit::EditError;
 use crate::finish::Finish;
 use crate::frame::Frame;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
+use crate::loft::{Loft, Top};
 use crate::model::{Body, Book, Item, ItemId, Meta, Sheet, SheetId};
 use crate::placed;
 use crate::places::Places;
@@ -83,6 +84,7 @@ pub enum How {
     Depth(f64),
     Turn(Turn),
     Along(Along),
+    Loft(Loft),
 }
 
 /// All the way round.
@@ -179,6 +181,7 @@ impl Definition {
             How::Depth(_) => None,
             How::Turn(t) => Some(&t.about.item),
             How::Along(a) => Some(&a.path),
+            How::Loft(l) => l.path(),
         };
         self.paths().chain(by).chain(self.halves.iter().map(|h| &h.line))
     }
@@ -230,6 +233,10 @@ impl Definition {
             How::Depth(depth) if !(depth.is_finite() && *depth > 0.0) => return bad("a part's depth must be positive"),
             How::Turn(t) if t.fault().is_some() => return bad(t.fault().unwrap_or_default()),
             How::Along(a) if !a.sound() => return bad("a part goes along its path by finite numbers"),
+            How::Loft(l) if l.fault().is_some() => return bad(l.fault().unwrap_or_default()),
+            How::Loft(l) if !self.holes.is_empty() && !matches!(l.top, Top::Lean(_)) => {
+                return bad("a loft to an outline or a point has no holes: subtract another loft from it");
+            }
             _ => {}
         }
         if !self.places.iter().all(|s| matches!(s.pose.frame, Frame::Plane { .. }) && s.pose.frame.check().is_ok()) {
@@ -258,6 +265,14 @@ impl Definition {
             let path = figure.item(&a.path).filter(|i| !i.meta.deleted);
             if !carries(path.ok_or_else(|| EditError::NoItem(a.path.clone()))?) || self.paths().any(|p| *p == a.path) {
                 return bad("a part goes along another path of its figure, of lines and arcs");
+            }
+        }
+        if let How::Loft(l) = &self.how
+            && let Some(top) = l.path()
+        {
+            closed(figure, top)?;
+            if self.outline == *top {
+                return bad("a loft goes from its outline to another path of its figure");
             }
         }
         for (i, half) in self.halves.iter().enumerate() {
@@ -376,10 +391,11 @@ impl Definition {
 
     fn written(&self, o: &mut Obj, places: bool) {
         let d = self;
-        let (depth, turn, along) = match &d.how {
-            How::Depth(depth) => (Some(depth), None, None),
-            How::Turn(turn) => (None, Some(turn), None),
-            How::Along(along) => (None, None, Some(along)),
+        let (depth, turn, along, loft) = match &d.how {
+            How::Depth(depth) => (Some(depth), None, None, None),
+            How::Turn(turn) => (None, Some(turn), None, None),
+            How::Along(along) => (None, None, Some(along), None),
+            How::Loft(loft) => (None, None, None, Some(loft)),
         };
         o.field("name", &d.name)
             .field("of", &d.of.0)
@@ -388,6 +404,7 @@ impl Definition {
             .field_if(depth.is_some(), "depth", &depth)
             .field_if(turn.is_some(), "turn", &turn)
             .field_if(along.is_some(), "along", &along)
+            .field_if(loft.is_some(), "loft", &loft)
             .field_if(d.finish != Finish::default(), "finish", &d.finish)
             .field_if(places, "places", &d.places)
             .field_if(places && d.places.next().is_some(), "next_place", &d.places.next())
@@ -406,10 +423,11 @@ impl FromJson for Part {
             of: SheetId(f.req("of")?),
             outline: ItemId(f.req("outline")?),
             holes: f.or("holes", Vec::new())?.into_iter().map(ItemId).collect(),
-            how: match (f.opt("turn")?, f.opt("along")?) {
-                (Some(turn), _) => How::Turn(turn),
-                (None, Some(along)) => How::Along(along),
-                (None, None) => How::Depth(f.req("depth")?),
+            how: match (f.opt("turn")?, f.opt("along")?, f.opt("loft")?) {
+                (Some(turn), ..) => How::Turn(turn),
+                (None, Some(along), _) => How::Along(along),
+                (None, None, Some(loft)) => How::Loft(loft),
+                (None, None, None) => How::Depth(f.req("depth")?),
             },
             finish: f.or("finish", Finish::default())?,
             places: Places::read(f.need("places")?, f.opt("next_place")?).map_err(|e| e.in_field("places"))?,

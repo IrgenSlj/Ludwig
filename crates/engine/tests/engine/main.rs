@@ -10,6 +10,7 @@ mod floor_plans;
 mod hatched;
 mod joined;
 mod linked;
+mod lofted;
 mod section;
 mod sight;
 mod trip;

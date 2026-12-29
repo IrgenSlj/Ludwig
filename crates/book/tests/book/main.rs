@@ -38,6 +38,7 @@ mod legend;
 mod levels;
 mod light;
 mod list;
+mod lofted;
 mod many;
 mod marks;
 mod measures;

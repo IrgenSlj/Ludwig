@@ -13,6 +13,7 @@ use crate::combine::live;
 use crate::extrude;
 use crate::transform::Operation;
 use ludwig_book::edit::Edit;
+use ludwig_book::loft::Top;
 use ludwig_book::model::{Book, ItemId, Part, PartId, SheetId, With};
 use ludwig_book::part::{Definition, How, WHOLE_TURN};
 use ludwig_book::places::{PartPlace, PlaceId};
@@ -354,6 +355,11 @@ pub(crate) fn along(cx: &mut Cx, copied_as: &[(ItemId, ItemId)], motion: &Motion
             How::Depth(_) => {}
             How::Turn(turn) => now(&mut turn.about.item),
             How::Along(along) => now(&mut along.path),
+            How::Loft(loft) => {
+                if let Top::Path { path, .. } = &mut loft.top {
+                    now(path);
+                }
+            }
         }
         def.halves.iter_mut().for_each(|half| now(&mut half.line));
         edits.push(own(cx, part.id(), def, &called, &mut ids));
@@ -373,6 +379,7 @@ fn with_lines(was: &Definition, lines: &[ItemId], motion: &Motion) -> Definition
             turn.degrees = -turn.degrees;
         }
         How::Along(along) if lines.contains(&along.path) => along.carried(motion),
+        How::Loft(loft) if lines.contains(&was.outline) => loft.carried(motion),
         _ => {}
     }
     for half in &mut def.halves {

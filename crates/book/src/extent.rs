@@ -1,6 +1,7 @@
 //! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
 use crate::frame::AXIS_TOL;
+use crate::loft::Top;
 use crate::model::{Body, Book, How, Item, ItemId, Part};
 use crate::part::{By, axis};
 use crate::places::Pose;
@@ -98,8 +99,23 @@ pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option
                 return None;
             }
             let [_, _, low, high] = upright(outline, path.up)?;
-            let [a, b] = [-path.at.y, high - low - path.at.y].map(|h| origin.to_vec().dot(way) + up * h);
+            let [low, high] = [-path.at.y + path.climb.min(0.0), high - low - path.at.y + path.climb.max(0.0)];
+            let [a, b] = [low, high].map(|h| origin.to_vec().dot(way) + up * h);
             return Some([a.min(b), a.max(b)]);
+        }
+        How::Loft(loft) => {
+            // Its foot and its top; between them it goes straight.
+            let through = z.dot(way) * loft.height;
+            let top = match &loft.top {
+                _ if !sides.is_empty() => return None,
+                Top::Point(p) => vec![*p],
+                Top::Path { path: id, .. } => ends(&path(book, part, id)?.path, &[], up),
+                Top::Lean(by) if *by > 0.0 && through == 0.0 || Dir2::new(up).is_none() => ends(outline, &[], up),
+                Top::Lean(_) => return None,
+            };
+            let ([a, b], [c, d]) = (reach(&ends(outline, &[], up), &[], up), reach(&top, &[], up));
+            let [low, high] = [a.min(c + through), b.max(d + through)].map(|h| origin.to_vec().dot(way) + h);
+            return (low.is_finite() && high.is_finite()).then_some([low, high]);
         }
     };
     let [low, high] = match Dir2::new(up) {
