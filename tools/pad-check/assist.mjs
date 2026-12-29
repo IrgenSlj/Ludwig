@@ -1,5 +1,4 @@
 // The keys, the window and the saved choices agree.
-import { check } from './common.mjs';
 import { on, ready, served, until } from './page.mjs';
 
 const { url, browser, close } = await served();
@@ -9,7 +8,7 @@ try {
   await tab.open(url());
   await ready(tab);
   const state = () => window.pad.pad.chrome().assist;
-  check(await on(tab, () => Boolean(document.querySelector('#assist-key'))), 'Assist has a window key');
+  await until(tab, () => document.querySelector('#assist-key') && document.querySelector('#tools [data-hue]') !== null, Boolean, 'the first tool rail and its shortcuts are ready');
   await tab.key('4', 2);
   await until(tab, () => document.querySelectorAll('#assist .snaps button').length, (n) => n === 9, 'Ctrl 4 shows the snap choices');
   await tab.key('F8');
