@@ -75,7 +75,7 @@ pub(crate) const ROTATE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const MIRROR_COMMAND: Command = Command::new(
-    "Mirrors items or solids across a line. A mirrored solid copy stays linked.",
+    "Mirrors items or solids; a solid's copy stays linked.",
     Entry::tool(
         &ludwig::MIRROR,
         mirror_tool,

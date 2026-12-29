@@ -39,7 +39,7 @@ use ludwig_sketchbook::tool::{Cx, Outcome, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const BOUNDARY_COMMAND: Command = Command::new(
-    "Keeps the outline of the area round a point as closed paths.",
+    "Keeps the outline of the area round a point.",
     Entry::tool(&ludwig::BOUNDARY, boundary_tool, Call::new(boundary_call, r#"{"at":[50,50]}"#)).controls(CONTROLS),
     &[fields::AT, fields::GAP],
 );

@@ -46,6 +46,24 @@ The index is [DECISIONS.md](../DECISIONS.md).
   solids (it is what made people afraid to tidy up).
 - **Would reverse:** solids that are mostly made without an outline.
 
+## A simple shape is a usual solid, and its sizes are read from its lines (1.4, V320, V336, 2026-12-29)
+
+- **Decision.** Box and Cylinder draw their outline on the figure and extrude it. Cone, Sphere and Ring turn half of their section about its
+  own side, or for a ring about an axis. Nothing new is saved: no kind of solid, no sizes beside the lines.
+- **The halves lie on one sheet of outlines, "Shapes"**, in a space of its own, and each solid stands by its place. A half drawn on the plan would
+  show there as a triangle beside the round that the cone is, and would move and turn the wrong way with it.
+- **What a shape is, its lines say.** `ludwig_book::simple` reads the sizes from the half and draws it again from them; where the two are the same
+  to the bit, it is that shape, and Properties shows its sizes. A half that someone changed by hand is a turned solid like any other.
+- **New sizes** draw the half anew and keep its sides' names, so what is made on the solid holds. Where another solid was made from the same half,
+  the one that changes gets a half of its own.
+- **Why a cone is turned, not tapered:** the kernel's taper makes flat sides only.
+- **A call may write on a sheet of outlines** beside the figure it names, as the solids on it are the model's; a proposal says nothing of that sheet.
+- **Evidence:** `crates/cli/tests/cli/simple.rs` (each volume by its formula, by hand and by call), `crates/drafting/tests/drafting/simple.rs`;
+  `half_a_disc_is_a_ball_on_either_side_of_a_line_that_runs_either_way` (kernel): half a disc has both corners on its axis, so the kernel
+  now goes by its bow to tell on which side it lies.
+- **Rejected:** a saved kind of solid with its sizes (a second truth beside the lines, and a new format); the half on the figure.
+- **Would reverse:** a shape whose sizes its lines can't tell.
+
 ## A 3D view has a look of its own (V153, V164, VC2, 2026-12-24)
 
 - **Decision.** Five looks: paper, as 3D was from the start and as a project opens; white; see-through; lines alone; and by element. By

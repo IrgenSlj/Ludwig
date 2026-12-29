@@ -28,7 +28,7 @@ use ludwig_book::layer::Own;
 use ludwig_book::model::{
     Anchor, Body, Book, Definition, GroupId, Item, ItemId, PartId, Place, Rect, Sheet, SheetId, SheetKind,
 };
-use ludwig_book::placed::is_block;
+use ludwig_book::placed::{is_block, is_outlines};
 use ludwig_book::reach::Reach;
 use ludwig_book::section::Bulk;
 use ludwig_book::solids;
@@ -550,8 +550,11 @@ impl Pad {
         let sheet = self.sheet.clone();
         self.weigh(steps)?;
         let within = |p: &Proposal| {
-            let new: Vec<_> = p.figures().map(|(id, _)| id).collect();
-            let there = |e| drafts_on(e, &sheet) || new.iter().any(|id| drafts_on(e, id));
+            let new = p.figures().map(|(id, _)| id.clone());
+            // What solids are made from and no drawing shows is the model's, as the solids are.
+            let kept = self.book.sheets.iter().filter(|s| is_outlines(s)).map(|s| s.id());
+            let more: Vec<_> = new.chain(kept).collect();
+            let there = |e| drafts_on(e, &sheet) || more.iter().any(|id| drafts_on(e, id));
             p.edits.iter().all(|e| there(e) || of_a_grid(e, &p.edits) || back_to_a_grid(e, &p.edits, &self.book))
         };
         if self.proposal.as_ref().is_some_and(within) {

@@ -19,7 +19,7 @@ pub(crate) const COMMAND: Command = Command::new(
 );
 
 pub(crate) const SHEET: Command = Command::new(
-    "Adds a page: paper of a size, for views; or a sketch over the sheet.",
+    "Adds a page of a size, for views, or a sketch over the sheet.",
     Entry::program(&ludwig::NEW_SHEET, Call::new(sheet_call, r#"{"name":"Plans","format":"A1"}"#)),
     &[fields::NAME, fields::FORMAT, fields::LANDSCAPE, fields::SKETCH],
 );

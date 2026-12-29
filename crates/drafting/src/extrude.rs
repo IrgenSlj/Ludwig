@@ -7,12 +7,13 @@ use crate::cut::placed_path;
 use crate::fields;
 use crate::refs::TOL;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
+use crate::tool::add_in;
 use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{self, Fields, Value};
-use ludwig_book::layer::Kind;
+use ludwig_book::layer::{Ink, Kind};
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
@@ -122,6 +123,26 @@ pub(crate) fn part(
         finish: Default::default(),
         halves: Vec::new(),
     }
+}
+
+/// A new line of the figure, and the solid that goes up from it, so high over the figure's plane and so deep.
+pub(crate) fn raised(
+    cx: &mut Cx,
+    ink: Ink,
+    path: Laid,
+    level: f64,
+    depth: f64,
+) -> Result<(Edit, Definition), &'static str> {
+    let (sheet, frame) = figure(cx)?;
+    let Frame::Plane { origin, u, v } = frame else { return Err(NO_FIGURE) };
+    let stands = Frame::Plane { origin: origin + u.cross(v) * level, u, v };
+    stands.check()?;
+    let nib = cx.nib();
+    let line = add_in(cx, ink, nib, path);
+    let Edit::Add { id, .. } = &line else { return Err(NOT_CLOSED) };
+    let def =
+        Definition { places: vec![stands].into(), ..part(cx, (sheet, frame), id.clone(), vec![], How::Depth(depth)) };
+    Ok((line, def))
 }
 
 /// `a hole where Column stands`: a hole is called by the part that stands on the same path. None for holes without a name.
@@ -341,7 +362,7 @@ struct Extrude {
 }
 
 /// A depth the pointer can say: how far it is, to a step it can hold still on.
-fn pulled(by: f64, units_per_px: f64) -> Option<f64> {
+pub(crate) fn pulled(by: f64, units_per_px: f64) -> Option<f64> {
     let mut step = 1.0;
     for times in [5.0, 2.0].into_iter().cycle().take(12) {
         if step >= 2.0 * units_per_px {

@@ -8,6 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json;
 use ludwig_book::list;
 use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId};
+use ludwig_book::placed::holds_outlines;
 
 /// Up to how many lengths the line spells out: more are no reading.
 const LENGTHS: usize = 6;
@@ -32,7 +33,13 @@ impl Proposal {
         let page = |of: &SheetId| {
             self.edits.iter().any(|e| matches!(e, Edit::AddSheet { id, anchor: Anchor::Page { .. }, .. } if id == of))
         };
-        effects.extend(self.figures().map(|(id, name)| {
+        // A sheet that only holds what solids are made from is no drawing, so nothing is said of it.
+        let hidden = |of: &SheetId| {
+            self.edits
+                .iter()
+                .any(|e| matches!(e, Edit::AddSheet { id, anchor, .. } if id == of && holds_outlines(anchor)))
+        };
+        effects.extend(self.figures().filter(|(id, _)| !hidden(id)).map(|(id, name)| {
             let kind = if page(id) { "page" } else { "figure" };
             match self.items_on(id) {
                 0 => format!("makes the {kind} {name}"),

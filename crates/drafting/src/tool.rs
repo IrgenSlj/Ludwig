@@ -43,7 +43,7 @@ pub(crate) const LINE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const POLYLINE_COMMAND: Command = Command::new(
-    "One path of lines and arcs through points, open or closed.",
+    "One path of lines and arcs through points.",
     Entry::tool(
         &ludwig::POLYLINE,
         || Box::new(Drafter::new(Shape::Polyline)),

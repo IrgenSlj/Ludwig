@@ -24,7 +24,7 @@ use ludwig_sketchbook::tool::{Act, Cx, Draft, GUIDE, InSpace, Outcome, Status, T
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Repeats items or a solid in rows and columns or round a point.",
+    "Repeats items or a solid in rows or round a point.",
     Entry::tool(
         &ludwig::ARRAY,
         tool,

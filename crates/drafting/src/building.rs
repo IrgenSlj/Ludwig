@@ -2,12 +2,12 @@
 //! the call keep the profile, solid and change of size in the same undo step.
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown};
-use crate::{Command, extrude, fields, refs, tool};
+use crate::{Command, extrude, fields, refs};
 use ludwig_book::about::About;
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
 use ludwig_book::json::{Error, Fields, Value};
-use ludwig_book::model::{Book, How};
+use ludwig_book::model::Book;
 use ludwig_book::types::{PartType, Size, TypeDef};
 use ludwig_material::catalogue::Material;
 use ludwig_math::vec::Dir2;
@@ -20,7 +20,7 @@ use ludwig_sketchbook::tool::{Act, Cx, InSpace, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Draws a wall or another building part with the sizes kept for its type.",
+    "Draws a wall or another part by the sizes of its type.",
     Entry::tool(&ludwig::TYPES, tool, Call::new(call, r#"{"base":[0,0],"target":[4000,0]}"#)),
     &[
         fields::BASE,
@@ -91,8 +91,7 @@ impl Building {
     }
 
     fn make(&self, cx: &mut Cx, shape: Shape) -> Result<Vec<Edit>, &'static str> {
-        let (sheet, _) = extrude::figure(cx)?;
-        let Shape { path, frame, depth, size } = shape;
+        let Shape { path, foot, depth, size, .. } = shape;
         let mut edits = Vec::new();
         let (id, kind) = match self.kept(cx.book) {
             Some(t) => {
@@ -122,9 +121,7 @@ impl Building {
         };
         let mut ink = cx.ink();
         ink.layer = kind.layer.clone();
-        let line = tool::add_in(cx, ink, cx.nib(), path);
-        let Edit::Add { id: outline, .. } = &line else { unreachable!() };
-        let mut def = extrude::part(cx, (sheet, frame), outline.clone(), vec![], How::Depth(depth));
+        let (line, mut def) = extrude::raised(cx, ink, path, foot, depth)?;
         def.name = kind.name;
         def.about = About {
             role: Some(size.role()),
@@ -142,6 +139,8 @@ impl Building {
 struct Shape {
     path: Path,
     frame: Frame,
+    /// How high over the figure's plane it begins.
+    foot: f64,
     depth: f64,
     size: Size,
 }
@@ -165,7 +164,7 @@ impl Shape {
         let foot = if matches!(size, Size::Slab { .. }) { level - depth } else { level };
         let frame = Frame::Plane { origin: origin + u.cross(v) * foot, u, v };
         frame.check()?;
-        Ok(Self { path: path.map_err(|_| POINTS)?, frame, depth, size })
+        Ok(Self { path: path.map_err(|_| POINTS)?, frame, foot, depth, size })
     }
 
     fn preview(&self) -> InSpace {

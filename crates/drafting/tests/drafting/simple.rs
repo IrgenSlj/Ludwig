@@ -1,0 +1,92 @@
+//! What Properties shows of a simple shape and sets of it, and what its call refuses. That it holds what its formula says is
+//! tested with our engine, in `cli`.
+
+use crate::rig::Rig;
+use ludwig_book::chosen::Chosen;
+use ludwig_book::json::{self, Value};
+use ludwig_book::model::PartId;
+use ludwig_drafting::ENTRIES;
+use ludwig_sketchbook::pad::Request;
+use ludwig_sketchbook::tool::catalogue::Catalogue;
+
+fn rig() -> Rig {
+    let mut r = Rig::new(Catalogue::with(&ENTRIES));
+    r.cmd(r#"{"do":"new_figure","name":"Plan"}"#);
+    r
+}
+
+fn call(r: &mut Rig, id: &str, args: &str) -> Result<String, String> {
+    let ask = Request { id: id.into(), args: json::parse(args).unwrap(), checks: vec![], layer: None };
+    let said = r.pad.propose(ask).map(|p| p.summary(id, "plan")).map_err(|e| e.to_string())?;
+    let id = r.pad.proposal().unwrap().id.clone();
+    r.pad.commit_proposal(r.pad.revision(), &id).map_err(|e| e.to_string())?;
+    Ok(said)
+}
+
+fn last(r: &Rig) -> PartId {
+    r.pad.book().parts.last().unwrap().id()
+}
+
+/// The rows of sizes that Properties shows for these solids: the command that sets each, its field, its name and what it is.
+fn rows(r: &Rig, parts: &[PartId]) -> Vec<String> {
+    let solids: Vec<_> = parts.iter().map(|p| (p.clone(), None)).collect();
+    let sheet = r.pad.active_sheet();
+    let text = json::to_string(&Chosen::of(r.pad.book(), sheet, &[], &solids, false).unwrap());
+    let all = json::parse(&text).unwrap();
+    let told = |row: &Value, field| row.get(field).and_then(Value::as_str).unwrap_or("").to_owned();
+    let line = |row| ["run", "field", "label", "said"].map(|f| told(row, f)).join(" ");
+    let lines = all.get("rows").and_then(Value::as_array).unwrap().iter().map(line);
+    lines.filter(|l| l.contains(", mm") || l.contains('°')).collect()
+}
+
+#[test]
+fn properties_shows_the_sizes_of_a_shape_and_calls_its_command() {
+    let mut r = rig();
+    let said = call(&mut r, "cone", r#"{"center":[0,0],"radius":300,"height":900}"#).unwrap();
+    // The person is told of the solid, not of the sheet its half lies on.
+    assert_eq!(said, "cone on plan: makes a solid, Cone 1, turned 360 degrees about a line, in 1 place; no checks.");
+    let cone = last(&r);
+    assert_eq!(
+        rows(&r, std::slice::from_ref(&cone)),
+        ["cone radius Radius, mm 300", "cone top Top radius, mm 0", "cone height Height, mm 900"]
+    );
+    call(&mut r, "cone", r#"{"center":[2000,0],"radius":300,"height":600}"#).unwrap();
+    let other = last(&r);
+    // Two alike have one row; what they differ in says nothing.
+    assert_eq!(rows(&r, &[cone.clone(), other])[2], "cone height Height, mm ");
+    call(&mut r, "cylinder", r#"{"center":[4000,0],"radius":200,"height":2700}"#).unwrap();
+    let column = last(&r);
+    let of_column = ["cylinder radius Radius, mm 200", "extrude depth Depth, mm 2700"];
+    assert_eq!(rows(&r, std::slice::from_ref(&column)), of_column);
+    // Of two kinds only what both have is told.
+    assert_eq!(rows(&r, &[cone, column]).iter().filter(|row| row.contains("Radius")).count(), 0);
+}
+
+#[test]
+fn a_call_that_makes_no_shape_says_why() {
+    let mut r = rig();
+    for (id, args, why) in [
+        ("box", r#"{"corners":[[0,0],[600,0]],"height":900}"#, "a length and a width"),
+        ("box", r#"{"corners":[[0,0],[600,400]]}"#, "say its `height`"),
+        ("cylinder", r#"{"center":[0,0],"height":900}"#, "say its `radius`"),
+        ("cylinder", r#"{"center":[0,0],"radius":0,"height":900}"#, "above zero"),
+        ("cone", r#"{"center":[0,0],"radius":300,"height":900,"top":-1}"#, "above zero"),
+        ("sphere", r#"{"radius":300}"#, "say its `center`"),
+        ("ring", r#"{"center":[0,0],"radius":50,"tube":50}"#, "its radius is more than that"),
+    ] {
+        let said = call(&mut r, id, args).unwrap_err();
+        assert!(said.contains(why), "{id} {args}: {said}");
+    }
+    assert!(r.pad.book().parts.is_empty());
+    call(&mut r, "sphere", r#"{"center":[0,0],"radius":300}"#).unwrap();
+    let ball = last(&r).0;
+    for (id, args, why) in [
+        ("cone", r#""height":5"#, "is no cone"),
+        ("sphere", r#""radius":300"#, "nothing of it changes"),
+        ("sphere", r#""radius":0"#, "above zero"),
+        ("sphere", r#""radius":5,"center":[0,0]"#, "`move` says where it stands"),
+    ] {
+        let said = call(&mut r, id, &format!(r#"{{"part":"{ball}",{args}}}"#)).unwrap_err();
+        assert!(said.contains(why), "{id} {args}: {said}");
+    }
+}

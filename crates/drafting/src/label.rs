@@ -13,13 +13,8 @@ use ludwig_ops::table::{ludwig, shared};
 use ludwig_plane::letter::{self, Unset};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::Cx;
-use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field, Kind};
+use ludwig_sketchbook::tool::catalogue::{Call, Entry, Kind};
 use ludwig_sketchbook::{Point2, Vec2};
-
-const HEIGHT: Field = (
-    "height",
-    r#"{"type":"number","exclusiveMinimum":0,"description":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text."}"#,
-);
 
 pub(crate) const TYPEWRITER_COMMAND: Command = Command::new(
     "A label in a typewriter's letters.",
@@ -27,7 +22,7 @@ pub(crate) const TYPEWRITER_COMMAND: Command = Command::new(
         &ludwig::TYPEWRITER,
         Kind::Typed(Call::new(typed_call, r#"{"text":"Dear all,\nthe oak is in.","start":[20,250]}"#)),
     ),
-    &[fields::TEXT, HEIGHT, fields::START, fields::MIDDLE],
+    &[fields::TEXT, fields::HEIGHT, fields::START, fields::MIDDLE],
 );
 
 pub(crate) const TEXT_COMMAND: Command = Command::new(
@@ -36,7 +31,7 @@ pub(crate) const TEXT_COMMAND: Command = Command::new(
         &shared::TEXT,
         Kind::Label(Call::new(call, r#"{"text":"Living room\n24.5 m²","middle":[105,150],"height":3.5}"#)),
     ),
-    &[fields::TEXT, HEIGHT, fields::START, fields::MIDDLE, fields::ITEM],
+    &[fields::TEXT, fields::HEIGHT, fields::START, fields::MIDDLE, fields::ITEM],
 );
 
 /// `{"text", "height", "start"}` or `"middle"` in its place: a label whose capitals are `height` high, its first

@@ -62,6 +62,7 @@ mod section_line;
 mod selection;
 mod shapes;
 mod sheet;
+mod simple;
 mod solids;
 mod spiral;
 mod split;
@@ -106,7 +107,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-const COMMANDS: [Command; 83] = [
+const COMMANDS: [Command; 88] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -174,6 +175,11 @@ const COMMANDS: [Command; 83] = [
     extrude::COMMAND,
     revolve::COMMAND,
     bar::COMMAND,
+    simple::BOX_COMMAND,
+    simple::CYLINDER_COMMAND,
+    simple::CONE_COMMAND,
+    simple::SPHERE_COMMAND,
+    simple::RING_COMMAND,
     work_plane::COMMAND,
     work_plane::MOVE_COMMAND,
     combine::UNION_COMMAND,

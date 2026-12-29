@@ -341,6 +341,12 @@ DRAWN = {
     "revolve": ('<path d="M12 3v18" data-dash="4 1.6"/><path d="M12 5h5.5l-2 5 3 9H12"/>' f'<path d="M9.5 8C4.5 8.6 2.5 10.6 2.8 12.6 3 14.4 5.4 15.6 9 16M6.6 13.4 9.4 16l-3 2.4"{ACT}/>', BLUE),
     # A leaning bar with its round end, and the line it runs along.
     "bar": ('<path d="M4.4 15.6 13.6 4.4M10.4 20 19.6 8.8"/><path d="M4.4 15.6c-.9 1.1-.2 2.9 1.4 4.200 1.600 1.300 3.700 1.300 4.600.200"/><path d="M13.6 4.4c.9-1.100 3-1.100 4.600.200 1.600 1.300 2.300 3.100 1.400 4.200-.9 1.100-3 1.100-4.600-.200-1.600-1.300-2.300-3.100-1.400-4.200z"/>' f'<path d="M7.4 17.800 16.600 6.600"{ACT}/>', BLUE),
+    # The simple shapes: each its outline, and what makes it that one in the accent.
+    "box": ('<path d="M3 7.5l9-5 9 5v9l-9 5-9-5z"/>' f'<path d="M3 7.5l9 5 9-5M12 12.5v9"{ACT}/>', BLUE),
+    "cylinder": ('<path d="M5 5.5v13C5 20.2 8.1 21.5 12 21.5C15.9 21.5 19 20.2 19 18.5V5.5"/>' f'<path d="M5 5.5C5 3.84 8.13 2.5 12 2.5C15.87 2.5 19 3.84 19 5.5C19 7.16 15.87 8.5 12 8.5C8.13 8.5 5 7.16 5 5.5z"{ACT}/>', BLUE),
+    "cone": ('<path d="M4.5 18.5L12 2.5L19.500 18.500"/>' f'<path d="M4.5 18.5C4.5 16.84 7.86 15.5 12 15.5C16.14 15.5 19.5 16.84 19.5 18.5C19.5 20.16 16.14 21.5 12 21.5C7.86 21.5 4.5 20.16 4.5 18.5z"{ACT}/>', BLUE),
+    "sphere": ('<circle cx="12" cy="12" r="9.5"/>' f'<path d="M2.5 12C2.5 10.23 6.75 8.8 12 8.8C17.25 8.8 21.5 10.23 21.5 12C21.5 13.77 17.25 15.2 12 15.2C6.75 15.2 2.5 13.77 2.5 12z"{ACT}/>', BLUE),
+    "ring": ('<path d="M2 12C2 8.13 6.48 5 12 5C17.52 5 22 8.13 22 12C22 15.87 17.52 19 12 19C6.48 19 2 15.87 2 12z"/>' f'<path d="M7.4 11C7.4 9.73 9.46 8.7 12 8.7C14.54 8.7 16.6 9.73 16.6 11C16.6 12.27 14.54 13.3 12 13.3C9.46 13.3 7.4 12.27 7.4 11z"{ACT}/>', BLUE),
     # A path with its profile at the foot.
     "sweep": (f'<path d="M3.500 20.500V13A7.500 7.500 0 0 1 11 5.500h9.500"/>' f'<path d="M1.500 17h4v3.500h-4z"{ACT}/>' f'<path d="M17.500 2.500l3 3-3 3"{ACT}/>', BLUE),
     # A wall seen from above its end, with its thickness in the accent.
@@ -467,4 +473,4 @@ TOOLS += ["eraser", "circle_eraser", "window_eraser", "hatch", "circle_hatch", "
 TOOLS += ["dimension", "leader", "level_mark", "polyline", "move", "copy", "rotate", "mirror", "scale", "align", "array"]
 TOOLS += ["rule", "square45", "square60", "head", "protractor", "template", "glasses", "cocktail", "compass"]
 TOOLS += ["rectangle", "polygon", "construction_line", "grid", "circle", "ellipse", "spiral", "smooth_curve", "trim", "extend", "break", "join", "equal_parts", "combine", "cut_paper", "scissors", "screen_print", "laser", "neon", "leds", "typewriter", "fillet", "chamfer", "offset", "move_edge", "stretch", "boundary", "area", "measure", "paper", "place_view", "part_list", "issue"]
-TOOLS += ["modify", "extrude", "revolve", "bar", "types", "stair", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]
+TOOLS += ["modify", "extrude", "revolve", "bar", "box", "cylinder", "cone", "sphere", "ring", "types", "stair", "sweep", "union", "subtract", "intersect", "split", "shell", "rim", "delete_solid", "make_block", "place_block", "named_value", "take_apart", "restore", "section", "elevation", "floor_plan", "group", "ungroup", "to_front", "to_back"]

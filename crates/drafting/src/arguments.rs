@@ -14,12 +14,8 @@ const EDIT_PAPER: Takes = Takes {
     reads: false,
     fields: &[fields::FORMAT, fields::LANDSCAPE, fields::SCALE],
 };
-const UNDO: Takes = Takes {
-    id: "undo",
-    does: "Takes back your last change, while nothing has changed since.",
-    reads: false,
-    fields: &[],
-};
+const UNDO: Takes =
+    Takes { id: "undo", does: "Takes back your last change, if nothing changed since.", reads: false, fields: &[] };
 const DELETE: Takes = Takes {
     id: "delete",
     does: "Takes items off the sheet, on the person's yes.",
@@ -36,7 +32,7 @@ const UNGROUP: Takes =
     Takes { id: "ungroup", does: "Takes a group apart into its items.", reads: false, fields: &[fields::ITEMS] };
 const MATCH: Takes = Takes {
     id: "match",
-    does: "Gives items the look, the layer and the hatch of another.",
+    does: "Gives items the look, layer and hatch of another.",
     reads: false,
     fields: &[
         ("like", r#"{"type":"string","minLength":1,"description":"The id of the item whose look they take."}"#),

@@ -70,7 +70,7 @@ pub(crate) const FRAME: Field = (
 );
 pub(crate) const LEVEL: Field = (
     "level",
-    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies."}}"#,
+    r#"{"type":"number","minimum":-10000000,"maximum":10000000,"description":"In mm.","for":{"floor_plan":"How high over the figure's plane the parts are cut: 1000 when left out.","level move_drawing":"How high over the model's zero it lies.","box cylinder cone sphere ring":"How high over the figure's plane it stands: 0 when left out."}}"#,
 );
 pub(crate) const STOREY: Field = (
     "storey",
@@ -94,7 +94,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar stair sweep split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve bar stair box cylinder cone sphere ring sweep split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",
@@ -105,6 +105,10 @@ pub(crate) const REFS: Field =
 pub(crate) const CLOSED: Field =
     ("closed", r#"{"type":"boolean","description":"Close the path back to its first point."}"#);
 pub(crate) const CENTER: Field = ("center", r##"{"$ref":"#/$defs/ref"}"##);
+pub(crate) const HEIGHT: Field = (
+    "height",
+    r#"{"type":"number","exclusiveMinimum":0,"for":{"text typewriter":"How high a label's capitals are, in the sheet's units: 3.5 on a page is usual. With an item and no text, that label's letters become so high. Label a figure on the page that shows it: a view shows no text.","box cylinder cone":"In model mm."}}"#,
+);
 pub(crate) const RADIUS: Field = ("radius", r#"{"type":"number","exclusiveMinimum":0}"#);
 pub(crate) const CCW: Field = (
     "ccw",
@@ -124,7 +128,7 @@ pub(crate) const SIDE: Field = (
 );
 pub(crate) const CORNERS: Field = (
     "corners",
-    r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"for":{"rectangle":"Opposite corners.","stretch":"Opposite corners of the window whose corners and ends go from base to target."}}"##,
+    r##"{"type":"array","items":{"$ref":"#/$defs/ref"},"minItems":2,"maxItems":2,"for":{"rectangle box":"Opposite corners.","stretch":"Opposite corners of the window whose corners and ends go from base to target."}}"##,
 );
 pub(crate) const GRID: Field = (
     "grid",

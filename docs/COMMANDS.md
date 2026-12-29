@@ -43,7 +43,7 @@ The rail follows Select, Draw, Transform, Edit, Tools, Annotate, More. A group w
 In Sketch, Shapes sits beside Draw so the last pen and the last exact shape are both one tap away (V347).
 Tools holds the instruments in Sketch and the solid commands in 2D.
 
-In 3D, Draw offers Bar, Types and the commands that start with a drawing. Extrude, Revolve, Sweep, Stair and
+In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Stair and
 Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
 Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
 items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
@@ -123,6 +123,8 @@ more than one thing, else from all. Things on locked layers are not counted, and
 - Work plane opens a new, empty figure on a plane picked in 3D and goes on in 2D. Existing drawings stay where they are. The plane is a flat face, a straight edge and a point, three points, or level or upright through one point. Tab goes through the ways. The points and edge already picked stay marked until Escape, a change of way or the final pick. A figure on a face opens with a faint outline of that face and its openings. This guide lasts only for the session and never prints. A program gives `positions`, with a `normal` for one point, or a whole `frame`.
 - Move drawing takes a plane the same ways, and the drawing in hand goes there: a plan to its height, an elevation or a section upright beside it. The tracing paper over it goes along, and so do the solids drawn on it with all they are made with; "Leave its solids" moves the drawing alone. A solid that shapes one on another drawing stays with that one, and the line says so. The drawing keeps its coordinates and its axes where it is parallel to the plane already; three points say new axes. A number typed is the height, or how far along X or Y; one that stands upright takes no height, as it would fall over. A program gives `level` in mm, or the plane as for Work plane, and `alone`. A floor plan or a section made from the solids keeps its direction.
 - Extrude: closed paths in a closed path are its holes. Revolve: the axis is a line beside the outline or a side of it; with `rise` it climbs, up to 100 turns. On an outline that has one solid both ask its new size, and the solid keeps its places, joints and name. A solid picked in 3D has its depth, or its turn and rise, in Properties: it stays picked while it is made anew.
+- Box, Cylinder, Cone, Sphere, Ring (V320, V336): a corner or the middle, how wide, then how high or how thick, by clicks or typed; numbers typed first leave one click. They
+  stand on the figure, upright on it, or in 3D at the height that was clicked. Their sizes stay theirs: Properties shows them while the solid is still such a shape, and by call the command changes them with `part`.
 - Bar: between two points in space, round, a tube or an outline; a program gives a whole lattice in `lines`, and equal bars are one part in many places.
 - Sweep: a closed path stands upright on another and follows it; `rise` is its height over the path, Tab turns it over.
 - Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split keeps the name on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.

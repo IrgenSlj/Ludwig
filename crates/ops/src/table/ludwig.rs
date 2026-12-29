@@ -285,6 +285,16 @@ pub static REVOLVE: C = op("revolve", "Revolve", F::Solid, T::Make, "REV")
 /// Straight bars between points in space.
 pub static BAR: C = op("bar", "Bar", F::Solid, T::Make, "BA")
     .words("strut beam column rod pipe tube rail truss lattice brace leaning slanted frame 3d solid");
+pub static BOX: C =
+    op("box", "Box", F::Solid, T::Make, "BOX").words("cube block cuboid prism simple shape primitive solid 3d");
+pub static CYLINDER: C = op("cylinder", "Cylinder", F::Solid, T::Make, "CYL")
+    .words("round column disc drum pipe simple shape primitive solid 3d");
+pub static CONE: C = op("cone", "Cone", F::Solid, T::Make, "CONE")
+    .words("round point taper spire frustum simple shape primitive solid 3d");
+pub static SPHERE: C =
+    op("sphere", "Sphere", F::Solid, T::Make, "SPH").words("ball globe dome round simple shape primitive solid 3d");
+pub static RING: C =
+    op("ring", "Ring", F::Solid, T::Make, "RING").words("torus donut tube round simple shape primitive solid 3d");
 /// A stair between two levels: treads, one part in many places.
 pub static TYPES: C = op("types", "Types", F::Building, T::Make, "TY")
     .keys(&[Key::canvas("t").only(IN_3D)])
@@ -442,6 +452,11 @@ pub static ROWS: &[&C] = &[
     &EXTRUDE,
     &REVOLVE,
     &BAR,
+    &BOX,
+    &CYLINDER,
+    &CONE,
+    &SPHERE,
+    &RING,
     &TYPES,
     &STAIR,
     &LOFT,

@@ -19,7 +19,7 @@ use ludwig_sketchbook::tool::talk::{Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Event, InSpace, Outcome, PlanePick, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Opens a new figure on a plane without moving the drawing.",
+    "Opens a new figure on any plane.",
     Entry::tool(
         &ludwig::WORK_PLANE,
         || Box::<Work>::default(),

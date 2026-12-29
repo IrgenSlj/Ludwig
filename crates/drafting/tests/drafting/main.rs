@@ -99,6 +99,7 @@ mod seen_whole;
 mod shapes;
 mod sheet;
 mod shortcuts;
+mod simple;
 mod sizes;
 mod sketching;
 mod smooth_curve;
