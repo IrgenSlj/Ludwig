@@ -96,6 +96,9 @@ Ctrl 4 opens Assist. The choices stay with the person across books and modes.
   For fine adjustment, move farther from the pivot. A free turn catches level or plumb within three pixels.
 - F3 switches snaps without losing the individual choices. In 3D the choices for ends, middles,
   centres and nearest points also apply to solid picks.
+- In 3D a finger sees what it picked, as nothing hovers for it: the first corner of a solid is marked, and a size once typed has the key Done.
+  A tap where a key rests wakes that key and draws nothing. A tool taken while a page or a sketch is open turns to the first flat, free drawing,
+  or begins one (V385).
 
 Typed coordinates and calls keep their own positions.
 

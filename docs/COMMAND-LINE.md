@@ -36,8 +36,11 @@ commands in one mode.
   A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
   what the tool measures itself at that step (a circle's radius, the angle to rotate by, a factor to scale by), then a setting that the
   pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
-  An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle, after the first side of a
-  box the comma for the other.
+  An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle.
+  A number alone after the first corner of a box or a rectangle is its first side, along x, and the next one the other: `box 0,0 3000 2000 900`.
+  A radius with nothing pointing goes along x. A count typed after a count is the next one: the columns of an array, then its rows (V385).
+- **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says
+  why nothing was done.
 - **Several at once** (V322): `line 0,0 3000,0 3m,2m`, pasted or brought back, is typed one word after the other, up to the first that is not
   understood, which stays in the line with those after it. Of several lines pasted an empty one is Enter alone, and two columns of a table are
   places. Words without any number are one name, never several commands.
