@@ -90,3 +90,24 @@ fn only_the_one_that_was_picked_changes_when_c_says_so() {
     assert_eq!(all[0], ("Post".into(), [100, 100, 500], ALL.to_vec()));
     assert_eq!((all[1].1, all[1].2[0]), ([200, 200, 1000], ALL[0]));
 }
+
+/// One of several places with a solid that stands in one alone: each of them changes, and nothing is there twice.
+#[test]
+fn beside_one_of_the_posts_a_solid_that_stands_alone_changes_itself() {
+    let mut r = posts();
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    call(&mut r, "box", r#"{"corners":[[8000,0],[8100,200]],"height":300,"name":"Block"}"#);
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    run(&mut r, "scale");
+    pick(&mut r, 1);
+    let block = part(&r, "Block").id().0;
+    r.cmd(&format!(r#"{{"do":"part","part":"{block}"}}"#));
+    enter(&mut r);
+    corner(&mut r, [4000.0, 0.0, 0.0]);
+    r.cmd(r#"{"do":"run","id":"close","key":"c"}"#);
+    typed(&mut r, "2");
+    let said = notice(&mut r);
+    let of = |name: &str| sizes(&r).into_iter().filter(|s| s.0.starts_with(name)).map(|s| s.1).collect::<Vec<_>>();
+    assert_eq!(of("Block"), [[200, 400, 600]], "{said} {:?}", sizes(&r));
+    assert_eq!(of("Post"), [[100, 100, 500], [200, 200, 1000]]);
+}

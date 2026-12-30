@@ -182,8 +182,9 @@ impl Pipe {
     }
 
     /// How far the solid reaches along the unit vector `on` of the part's place, where `region` says from where to where the region does
-    /// along any vector of its drawing. `None` where the way winds round an axis that `on` stands askew to.
-    pub(crate) fn reach(&self, on: Vec3, region: impl Fn(Vec2) -> [f64; 2]) -> Option<[f64; 2]> {
+    /// along any vector of its drawing and `round` that it is a circle. `None` where the way climbs round an axis that `on` stands
+    /// askew to, or with a region that has corners: each of those turns back at a place of its own.
+    pub(crate) fn reach(&self, on: Vec3, round: bool, region: impl Fn(Vec2) -> [f64; 2]) -> Option<[f64; 2]> {
         let [mut low, mut high] = [f64::INFINITY, f64::NEG_INFINITY];
         let mut tell = |s: &Stand| {
             let [a, b] = region(Vec2::new(s.x.dot(on), s.y.dot(on)));
@@ -232,7 +233,8 @@ impl Pipe {
             // Between its ends it turns back where it goes round square to `on`.
             let level = on - axis * on.dot(axis.vec());
             if level.length() > 1e-9 {
-                if climb != 0.0 {
+                // Along the axis it goes on as it turns; square to that it only turns.
+                if climb != 0.0 && !(round && on.dot(axis.vec()).abs() < 1e-9) {
                     return None;
                 }
                 let out = at - foot;

@@ -225,7 +225,8 @@ impl Seen {
                         let wide = self.flat.even().ok_or(LEANS)?;
                         if wide != tall {
                             let lean = angle::direction(*by).ok_or(LEANS)?.vec();
-                            *by = angle::degrees(Vec2::new(lean.x * tall, lean.y * wide));
+                            let to = angle::degrees(Vec2::new(lean.x * tall, lean.y * wide));
+                            *by = if to > 180.0 { to - 360.0 } else { to };
                         }
                         if by.abs() > MOST_LEAN {
                             return Err(STEEP);
@@ -246,7 +247,7 @@ impl Seen {
 }
 
 /// Which way a path of one straight run goes.
-fn straight(path: &Path) -> Option<Vec2> {
+pub(super) fn straight(path: &Path) -> Option<Vec2> {
     let way = Dir2::new(path.end() - path.start())?.vec();
     let runs = |c: &Curve| matches!(c, Curve::Seg(s) if (s.b() - s.a()).cross(way).abs() <= LEVEL * s.length());
     path.curves().iter().all(runs).then_some(way)

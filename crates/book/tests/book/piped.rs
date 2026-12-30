@@ -138,7 +138,7 @@ fn how_far_a_part_reaches_is_told_by_its_way_and_its_outline() {
         (gate(100.0), [0.0, 1020.0], Some([-20.0, 620.0])),
         (arch(1.0), [0.0, 520.0], Some([-520.0, 520.0])),
         (arch(-1.0), [-520.0, 0.0], Some([-520.0, 520.0])),
-        (coil, [-flat, 900.0 + flat], None),
+        (coil, [-flat, 900.0 + flat], Some([-320.0, 320.0])),
         (slope, [-12.0, 412.0], Some([-16.0, 316.0])),
     ];
     let book = made(&all.each_ref().map(|a| a.0.clone()));
@@ -150,6 +150,9 @@ fn how_far_a_part_reaches_is_told_by_its_way_and_its_outline() {
         let said = along(&book, part, pose, Vec3::new(1.0, 0.0, 0.0));
         assert!(said.zip(wide).map_or(said.is_none() && wide.is_none(), |(a, b)| near(a, b)), "{said:?} for {wide:?}");
     }
+    let coil = &book.parts[4];
+    let askew = along(&book, coil, coil.def.places.first().unwrap().pose, Vec3::new(0.6, 0.0, 0.8));
+    assert_eq!(askew, None, "it climbs as it turns");
 }
 
 #[test]

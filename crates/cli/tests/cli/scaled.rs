@@ -150,6 +150,7 @@ const CASES: &[Case] = &[
     ("a pyramid", |p| lofted(p, r#""at":[300,250]"#), &["[2,3,4]", "2"], &[]),
     ("a frustum", |p| lofted(p, r#""item":"TOP""#), &["[2,3,4]", "2"], &[]),
     ("a roof", |p| lofted(p, r#""lean":20"#), &["[2,2,3]", "2"], &[("[2,1,1]", "all its sides lean alike")]),
+    ("a roof turned over", |p| lofted(p, r#""lean":-20"#), &["[2,2,3]", "[2,2,1]", "2"], &[]),
     (
         "a shelled box with a rim",
         |p| {
@@ -260,6 +261,14 @@ fn all_places_of_a_solid_change_or_one_becomes_a_solid_of_its_own() {
     assert_eq!((all[1].1, all[1].2), (11200, [1000, 0, 0]));
     act(&mut p, r#"{"do":"undo"}"#);
     assert_eq!(stands(&p), stands(&twice()));
+    // The first is where its lines are drawn: the other one keeps these, wherever they go.
+    let one = parts(&p)[0].def.places.first().unwrap().id.0;
+    let args = format!(r#"{{"parts":["Block"],"place":{one},"base":[0,0],"factor":[1,1,2],"alone":true}}"#);
+    call(&mut p, "scale", &args);
+    let all = stands(&p);
+    assert_eq!(all[0], ("Block".into(), 5600, [1000, 0, 0]));
+    assert_eq!((all[1].1, all[1].2), (11200, [0, 0, 0]));
+    act(&mut p, r#"{"do":"undo"}"#);
     // A copy is one more, and what was there stays.
     call(&mut p, "scale", r#"{"parts":["Block"],"base":[0,0],"factor":[1,1,2],"copy":true}"#);
     assert_eq!(stands(&p).len(), 2);
@@ -273,6 +282,19 @@ fn without_a_base_a_solid_grows_from_the_middle_of_its_foot() {
     call(&mut p, "box", r#"{"corners":[[0,0],[100,200]],"height":300,"level":500,"name":"Block"}"#);
     call(&mut p, "scale", r#"{"parts":["Block"],"factor":2}"#);
     assert_eq!(built(p.book())[0].room.unwrap().map(f64::round), [-50.0, -100.0, 500.0, 150.0, 300.0, 1100.0]);
+    // What climbs round an axis has a middle and a foot too.
+    let mut h = pad(true);
+    call(&mut h, "helix", r#"{"center":[500,300],"radius":300,"height":900,"turns":2,"tube":30,"name":"It"}"#);
+    let was = built(h.book())[0].volume;
+    call(&mut h, "scale", r#"{"parts":["It"],"factor":2}"#);
+    let coil = &built(h.book())[0];
+    assert!((coil.volume / was - 8.0).abs() < 1e-3);
+    assert_eq!(
+        coil.room.map(|r| [r[0] + r[3], r[1] + r[4]].map(f64::round)),
+        Some([1000.0, 600.0]),
+        "round its own axis"
+    );
+    call(&mut h, "rotate", r#"{"parts":["It"],"degrees":90}"#);
     let not = [
         (r#"{"parts":["Block"],"factor":1}"#, "different from one"),
         (r#"{"parts":["Block"],"factor":[1,2,0]}"#, "different from one"),

@@ -127,7 +127,8 @@ pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option
                 Some(to) => reach(&ends(outline, &[], to.vec()), &[], d).map(|n| n + laid.dot(d)),
                 None => [0.0, 0.0],
             };
-            let [low, high] = pipe.reach(Vec3::new(u.dot(way), v.dot(way), z.dot(way)), region)?;
+            let [low, high] =
+                pipe.reach(Vec3::new(u.dot(way), v.dot(way), z.dot(way)), outline.circle().is_some(), region)?;
             return Some([low, high].map(|n| origin.to_vec().dot(way) + n));
         }
     };
@@ -145,6 +146,11 @@ pub fn upright(outline: &Path, up: Vec2) -> Option<[f64; 4]> {
     let ends = ends(outline, &[], up);
     let ([left, right], [low, high]) = (reach(&ends, &[], -up.perp()), reach(&ends, &[], up));
     (right > left && high > low).then_some([left, right, low, high])
+}
+
+/// From where to where a path lies along a way of its drawing, 1 mm long, its curves too.
+pub fn wide(path: &Path, way: Vec2) -> [f64; 2] {
+    reach(&ends(path, &[], way), &[], way)
 }
 
 /// A path of the figure a part is drawn on, while both are there.

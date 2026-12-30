@@ -183,6 +183,61 @@ const CASES: &[Case] = &[
         |p| call(p, "helix", r#"{"center":[500,300],"radius":300,"height":900,"turns":2,"tube":30,"name":"It"}"#),
         &[([[500.0, 300.0, 900.0], [500.0, 300.0, 1000.0]], Err("it winds round an axis"))],
     ),
+    (
+        // Straight at x = 0, round at x = 200, where it has no corner.
+        "half a disc",
+        |p| {
+            let arc = drawn(p, "arc", r#"{"through":[[0,0],[200,200],[0,400]]}"#);
+            let line = drawn(p, "line", r#"{"refs":[[0,400],[0,0]]}"#);
+            call(p, "join", &format!(r#"{{"items":["{arc}","{line}"]}}"#));
+            let outline = p.book().sheet(p.active_sheet()).unwrap().live().last().unwrap().meta.id.clone();
+            call(p, "extrude", &format!(r#"{{"outline":"{outline}","depth":900,"name":"It"}}"#));
+        },
+        &[
+            ([[200.0, 200.0, 0.0], [400.0, 200.0, 0.0]], Err("no corner of it lies at that end")),
+            ([[0.0, 200.0, 0.0], [-100.0, 200.0, 0.0]], Err("no corner of it lies at the other end")),
+            ([[0.0, 0.0, 900.0], [0.0, 0.0, 1000.0]], Ok((PI * 20.0, [0, 0, 0, 200, 400, 1000]))),
+        ],
+    ),
+    (
+        "an oval block",
+        |p| {
+            let outline = drawn(p, "ellipse", r#"{"center":[0,0],"axis_ends":[[900,0]],"half_width":600}"#);
+            call(p, "extrude", &format!(r#"{{"outline":"{outline}","depth":900,"name":"It"}}"#));
+        },
+        &[
+            ([[900.0, 0.0, 0.0], [1200.0, 0.0, 0.0]], Err("no corner of it lies at")),
+            ([[-900.0, 0.0, 0.0], [-1200.0, 0.0, 0.0]], Err("no corner of it lies at")),
+            ([[0.0, 600.0, 0.0], [0.0, 800.0, 0.0]], Err("no corner of it lies at")),
+        ],
+    ),
+    (
+        "a turn that climbs",
+        |p| {
+            let outline = rect(p, [0.0, 300.0, 100.0, 400.0]);
+            let axis = drawn(p, "line", r#"{"refs":[[0,0],[1000,0]]}"#);
+            let args =
+                format!(r#"{{"outline":"{outline}","axis":{{"item":"{axis}"}},"rise":600,"degrees":720,"name":"It"}}"#);
+            call(p, "revolve", &args);
+        },
+        &[
+            ([[700.0, 0.0, 0.0], [900.0, 0.0, 0.0]], Err("it winds round an axis")),
+            ([[0.0, 0.0, 0.0], [-100.0, 0.0, 0.0]], Err("it winds round an axis")),
+        ],
+    ),
+    (
+        "a straight bar",
+        |p| swept(p, "[[0,0],[2000,0]]", ""),
+        &[
+            ([[0.0, 50.0, 0.0], [0.0, 100.0, 0.0]], Err("no corner of it lies at that end")),
+            ([[2000.0, 0.0, 0.0], [2500.0, 0.0, 0.0]], Ok((50.0, [0, -50, 0, 2500, 50, 200]))),
+        ],
+    ),
+    (
+        "a bar whose ends would cross",
+        |p| swept(p, "[[0,0],[1000,0],[1000,500],[2500,500],[2500,-300]]", ""),
+        &[([[2500.0, 0.0, 0.0], [500.0, 0.0, 0.0]], Err("fold over"))],
+    ),
 ];
 
 #[test]
@@ -288,6 +343,14 @@ fn all_places_of_a_solid_get_longer_or_one_becomes_a_solid_of_its_own() {
     assert_eq!(all[0], ("Block".into(), 5.8, [0, 0, 0, 100, 200, 300]));
     assert_eq!((all[1].1, all[1].2), (11.8, [1000, 0, 0, 1100, 400, 300]));
     act(&mut p, r#"{"do":"undo"}"#);
+    // The first is where its lines are drawn: the other one keeps these, wherever they go.
+    let one = parts(&p)[0].def.places.first().unwrap().id.0;
+    let up = r#""positions":[[0,0,300],[0,0,500]]"#;
+    call(&mut p, "stretch", &format!(r#"{{"parts":["Block"],"place":{one},{up},"alone":true}}"#));
+    let all = stands(&p);
+    assert_eq!(all[0], ("Block".into(), 5.8, [1000, 0, 0, 1100, 200, 300]));
+    assert_eq!((all[1].1, all[1].2), (9.8, [0, 0, 0, 100, 200, 500]));
+    act(&mut p, r#"{"do":"undo"}"#);
     // Of both at once the one beyond the middle between them goes, whole.
     call(&mut p, "stretch", r#"{"parts":["Block"],"positions":[[1100,0,0],[1300,0,0]]}"#);
     assert_eq!(stands(&p), [("Block".into(), 5.8, [0, 0, 0, 1300, 200, 300])]);
@@ -340,6 +403,7 @@ fn a_pull_says_where_to_and_along_what() {
         (r#"{"parts":["Block"],"positions":[[0,0,0],[100,0,100]]}"#, "square to it"),
         (r#"{"parts":["Block"],"positions":[[0,0,0],[100,0,0]],"alone":true}"#, "`place`"),
         (r#"{"parts":["Block"],"positions":[[0,0,0],[100,0,0]],"base":[0,0]}"#, "`corners`"),
+        (r#"{"parts":["Block"],"positions":[[0,0,0],[100,0,0]],"copy":true}"#, "copy"),
         (r#"{"parts":["Nothing"],"positions":[[0,0,0],[100,0,0]]}"#, "Nothing"),
         (r#"{"parts":["Block"]}"#, "positions"),
     ];

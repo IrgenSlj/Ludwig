@@ -1,7 +1,7 @@
 //! Solids made larger or smaller along the axes of the figure in hand (T11): along its figure the lines of a solid get other
 //! sizes, square to it its depth.
 
-use super::change::{Change, Going, Planned, Which, changed, drawn, going, inside, lines, picks, placed, settle};
+use super::change::{Change, Going, Planned, Which, changed, drawn, going, inside, lines, picks, placed, which};
 use super::places::seen_from;
 use super::sized::{Figure, Seen, Space};
 use super::{Fault, Taken, places, with_tools};
@@ -20,16 +20,14 @@ const LEANS: &str = "it would lean over: it takes one size all ways";
 const TURNED: &str = "its places lie turned to one another: pick one of them";
 
 /// The edits that make the solids so many times their size along the axes of the figure in hand.
-pub(crate) fn scaled(cx: &mut Cx, taken: &[Taken], sizes: &Sizes, which: Which) -> Result<Vec<Edit>, Fault> {
+pub(crate) fn scaled(cx: &mut Cx, taken: &[Taken], sizes: &Sizes, how: Which) -> Result<Vec<Edit>, Fault> {
     let (_, figure) = extrude::figure(cx).map_err(Fault::Figure)?;
     let space = Space::of(sizes, &figure).ok_or(Fault::Outside)?;
-    let which = settle(taken, which);
-    if which == Which::Linked {
-        with_tools(cx, &taken.iter().map(|(part, _)| *part).collect::<Vec<_>>())?;
-    }
-    let going = going(cx, taken, Change::Size(space), which)?;
-    let made = changed(cx, &going, which)?;
-    made.told(cx, taken, which, if which == Which::Copy { "scales a copy of" } else { "scales" });
+    let linked = taken.iter().map(|(part, _)| *part).filter(|part| which(taken, part, how) == Which::Linked);
+    with_tools(cx, &linked.collect::<Vec<_>>())?;
+    let going = going(cx, taken, Change::Size(space), how)?;
+    let made = changed(cx, &going)?;
+    made.told(cx, taken, how, if how == Which::Copy { "scales a copy of" } else { "scales" });
     if made.keeps {
         cx.notes.push("a wall's thickness and a rim keep their size".into());
     }
@@ -53,9 +51,9 @@ pub(crate) fn foot(cx: &Cx, taken: &[Taken]) -> Option<(Point2, f64)> {
 }
 
 /// How a solid is made when it has its new sizes.
-pub(super) fn planned(cx: &Cx, of: &Going, space: &Space, which: Which, before: &[Planned]) -> Result<Planned, Fault> {
+pub(super) fn planned(cx: &Cx, of: &Going, space: &Space, before: &[Planned]) -> Result<Planned, Fault> {
     let grows = seen(of, space, &of.def)?.grows();
-    let (figure, was) = placed(cx, of, which != Which::Linked && grows)?;
+    let (figure, was) = placed(cx, of, of.which != Which::Linked && grows)?;
     let seen = seen(of, space, &was)?;
     let mut def = was.clone();
     let about = about(&figure, &was, of, space, &seen, before).ok_or(Fault::Outside)?;
@@ -114,8 +112,7 @@ fn about(
 }
 
 /// The edges of the solids as they are then, for who scales them by hand.
-pub(crate) fn edges(cx: &Cx, taken: &[Taken], sizes: &Sizes, which: Which) -> Vec<Edge> {
-    let which = settle(taken, which);
+pub(crate) fn edges(cx: &Cx, taken: &[Taken], sizes: &Sizes, how: Which) -> Vec<Edge> {
     let shown = || {
         let (_, figure) = extrude::figure(cx).ok()?;
         let space = Space::of(sizes, &figure)?;
@@ -124,7 +121,7 @@ pub(crate) fn edges(cx: &Cx, taken: &[Taken], sizes: &Sizes, which: Which) -> Ve
             if taken[..i].iter().any(|(p, _)| p.meta.id == part.meta.id) {
                 continue;
             }
-            let picked = picks(taken, part);
+            let (picked, all_of_it) = (picks(taken, part), which(taken, part, how) == Which::Linked);
             let first = picked.first().and_then(|id| part.def.places.find(*id)).map(|p| p.pose);
             let axes = |at: &PartPlace| {
                 let by = match first {
@@ -134,7 +131,7 @@ pub(crate) fn edges(cx: &Cx, taken: &[Taken], sizes: &Sizes, which: Which) -> Ve
                 let (origin, u, v, z) = at.pose.axes()?;
                 Some((by.point(origin), by.vector(u), by.vector(v), by.vector(z)))
             };
-            let goes = |at: &&PartPlace| which == Which::Linked || picked.is_empty() || picked.contains(&at.id);
+            let goes = |at: &&PartPlace| all_of_it || picked.is_empty() || picked.contains(&at.id);
             all.extend(seen_from(cx, part, part.def.places.iter().filter(goes), axes));
         }
         Some(all)

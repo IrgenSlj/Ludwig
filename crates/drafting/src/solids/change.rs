@@ -67,6 +67,8 @@ pub(super) struct Going<'a> {
     pub change: Change,
     /// Whether it is one of those the change is said of, and not only what such a one is made with.
     pub root: bool,
+    /// What comes of it, as [`which`] has it.
+    pub which: Which,
 }
 
 const LOCKED: &str = "its lines are on a locked layer";
@@ -81,6 +83,11 @@ impl Going<'_> {
         Fault::Of(self.part.def.name.clone(), why)
     }
 
+    /// Whether it leaves the solid it is a place of: its lines are its own from then on, as those of the others may go elsewhere.
+    fn leaves(&self) -> bool {
+        self.root && self.which == Which::Alone
+    }
+
     /// The first of the places it is said of.
     pub fn first(&self) -> Option<Pose> {
         self.def.places.iter().find(|p| self.is_picked(p)).map(|p| p.pose)
@@ -88,38 +95,35 @@ impl Going<'_> {
 }
 
 /// The edits that change the solids: their lines, and how they are made from these.
-pub(super) fn changed(cx: &mut Cx, going: &[Going], which: Which) -> Result<Changed, Fault> {
+pub(super) fn changed(cx: &mut Cx, going: &[Going]) -> Result<Changed, Fault> {
     let mut edits = Vec::new();
-    if which == Which::Alone {
-        let said = cx.notes.len();
-        for of in going.iter().filter(|g| !g.picked.is_empty()) {
-            edits.extend(take(cx, of.part, &of.picked)?);
-        }
-        cx.notes.truncate(said);
+    let said = cx.notes.len();
+    for of in going.iter().filter(|g| g.leaves()) {
+        edits.extend(take(cx, of.part, &of.picked)?);
     }
-    let all: Vec<&Part> = going.iter().map(|g| g.part).collect();
-    let called = if which == Which::Linked { String::new() } else { copied(cx, &all, 0) };
+    cx.notes.truncate(said);
+    let new: Vec<&Part> = going.iter().filter(|g| g.which != Which::Linked).map(|g| g.part).collect();
+    let called = if new.is_empty() { String::new() } else { copied(cx, &new, 0) };
     let mut planned = Vec::with_capacity(going.len());
     for of in going {
-        let plan = Planned::of(cx, of, which, &planned)?;
+        let plan = Planned::of(cx, of, &planned)?;
         planned.push(plan);
     }
     // The lines come before the solids made from them.
-    let (mut lines, planned) = laid(cx, &all, planned, which);
+    let (mut lines, planned) = laid(cx, going, planned);
     let mut ids: Vec<(PartId, PartId)> = Vec::new();
     let mut keeps = false;
     for (of, Planned { def, even, .. }) in going.iter().zip(planned) {
         let finish = &def.finish;
         keeps |= !even && (finish.shell.is_some() || finish.front.is_some() || finish.back.is_some());
-        if which == Which::Linked {
+        if of.which == Which::Linked {
             edits.push(Edit::SetPart { id: of.part.id(), def });
             continue;
         }
         let (about, places) = (def.about.clone(), def.places.clone());
         let mut edit = own(cx, of.part.id(), def, &called, &mut ids);
         if let Edit::AddPart { def, .. } = &mut edit
-            && !of.picked.is_empty()
-            && which == Which::Alone
+            && of.leaves()
         {
             // It is the thing it was, by its number too.
             (def.about, def.places) = (about, places);
@@ -139,19 +143,19 @@ pub(super) struct Changed {
     pub keeps: bool,
 }
 
-/// A solid that stands in one place, or is picked at all of them, is alone already.
-pub(super) fn settle(taken: &[Taken], which: Which) -> Which {
-    let some = |(part, _): &Taken| (1..part.def.places.len()).contains(&picks(taken, part).len());
-    if which == Which::Alone && !taken.iter().any(some) { Which::Linked } else { which }
+/// What comes of one of the solids: one that stands in one place, or is picked at all of them, is alone already.
+pub(super) fn which(taken: &[Taken], part: &Part, which: Which) -> Which {
+    let some = (1..part.def.places.len()).contains(&picks(taken, part).len());
+    if which == Which::Alone && !some { Which::Linked } else { which }
 }
 
 impl Changed {
     /// What was done, for who asked.
-    pub fn told(&self, cx: &mut Cx, taken: &[Taken], which: Which, does: &str) {
+    pub fn told(&self, cx: &mut Cx, taken: &[Taken], how: Which, does: &str) {
         cx.notes.push(format!("{does} {}", told(taken)));
         let some = |(part, place): &&Taken| place.is_some() && part.def.places.len() > 1;
         let Some((part, _)) = taken.iter().find(some) else { return };
-        cx.notes.push(match which {
+        cx.notes.push(match which(taken, part, how) {
             Which::Linked => format!("all {} places of {} change", part.def.places.len(), part.def.name),
             _ => format!("{}{} is a solid of its own", part.def.name, self.called),
         });
@@ -166,12 +170,7 @@ pub(super) fn picks(taken: &[Taken], part: &Part) -> Vec<PlaceId> {
 
 /// The solids and what they are made with, each after that. What shapes a solid does so at its first place, so there the
 /// change has to lie to it as it lies to the place picked; a solid of its own begins at that place.
-pub(super) fn going<'a>(
-    cx: &Cx<'a>,
-    taken: &[Taken<'a>],
-    change: Change,
-    which: Which,
-) -> Result<Vec<Going<'a>>, Fault> {
+pub(super) fn going<'a>(cx: &Cx<'a>, taken: &[Taken<'a>], change: Change, how: Which) -> Result<Vec<Going<'a>>, Fault> {
     let mut roots: Vec<&Part> = Vec::new();
     for (part, _) in taken {
         if roots.iter().all(|p| p.meta.id != part.meta.id) {
@@ -180,12 +179,12 @@ pub(super) fn going<'a>(
     }
     let mut all: Vec<Going> = Vec::new();
     for root in roots {
-        let picked = picks(taken, root);
+        let (picked, which) = (picks(taken, root), which(taken, root, how));
         let first = root.def.places.first().ok_or(Fault::Outside)?.pose;
         let here = picked.first().and_then(|id| root.def.places.find(*id)).map_or(first, |p| p.pose);
         for part in whole(cx, &[root]) {
             let is_root = part.meta.id == root.meta.id;
-            let mut of = Going { part, def: part.def.clone(), picked: Vec::new(), change, root: is_root };
+            let mut of = Going { part, def: part.def.clone(), picked: Vec::new(), change, root: is_root, which };
             if is_root {
                 of.picked = picked.clone();
                 if which != Which::Linked && !picked.is_empty() {
@@ -200,7 +199,9 @@ pub(super) fn going<'a>(
             }
             match all.iter_mut().find(|g| g.part.meta.id == part.meta.id) {
                 None => all.push(of),
-                Some(there) if there.change.is(&of.change) && there.def.places == of.def.places => {
+                Some(there)
+                    if there.which == which && there.change.is(&of.change) && there.def.places == of.def.places =>
+                {
                     there.root |= is_root
                 }
                 Some(_) => return Err(Fault::Shared(part.def.name.clone(), root.def.name.clone())),
@@ -243,10 +244,10 @@ pub(super) struct Planned {
 pub(super) type Laid = (ItemId, Option<(Carried, Item)>);
 
 impl Planned {
-    fn of(cx: &Cx, of: &Going, which: Which, before: &[Planned]) -> Result<Self, Fault> {
+    fn of(cx: &Cx, of: &Going, before: &[Planned]) -> Result<Self, Fault> {
         match &of.change {
-            Change::Size(space) => scale::planned(cx, of, space, which, before),
-            Change::Pull(pull) => pull::planned(cx, of, pull, which),
+            Change::Size(space) => scale::planned(cx, of, space, before),
+            Change::Pull(pull) => pull::planned(cx, of, pull),
         }
     }
 
@@ -259,6 +260,7 @@ impl Planned {
 /// The figure a solid is made on, with its lines laid where the first of its places is that the change is said of, for a new
 /// solid that is `anew` made of lines of its own; and how it is made from them there.
 pub(super) fn placed<'a>(cx: &Cx<'a>, of: &Going, anew: bool) -> Result<(Figure<'a>, Definition), Fault> {
+    let anew = anew || of.leaves();
     let sheet = cx.book.sheet(&of.def.of).ok_or(Fault::Outside)?;
     let at = of.first().ok_or(Fault::Outside)?;
     Ok(match stands(sheet, &of.def, at).filter(|_| anew) {
@@ -282,7 +284,7 @@ pub(super) fn lines(
         }
         let item = figure.sheet.item(line).filter(|i| !i.meta.deleted).ok_or(Fault::Outside)?;
         let how = Carried { laid: figure.laid, by: by(line) };
-        if how.laid.is_none() && how.by.rests() {
+        if how.laid.is_none() && how.by.rests() && !of.leaves() {
             lines.push((line.clone(), None));
             continue;
         }
@@ -298,10 +300,10 @@ pub(super) fn lines(
 
 /// The edits that lay the lines of the solids anew, and the solids made from these: from the lines they had, or from lines of
 /// their own where they are new solids or something that stays as it is is made from those too.
-fn laid(cx: &mut Cx, all: &[&Part], mut planned: Vec<Planned>, which: Which) -> (Vec<Edit>, Vec<Planned>) {
+fn laid(cx: &mut Cx, going: &[Going], mut planned: Vec<Planned>) -> (Vec<Edit>, Vec<Planned>) {
     let mut edits = Vec::new();
     let mut now: Vec<(SheetId, ItemId, Carried, ItemId)> = Vec::new();
-    for plan in &planned {
+    for (of, plan) in going.iter().zip(&planned) {
         let on = &plan.def.of;
         let Some(sheet) = cx.book.sheet(on) else { continue };
         for (line, to) in plan.lines.iter().filter_map(|(line, to)| Some((line, to.as_ref()?))) {
@@ -314,9 +316,11 @@ fn laid(cx: &mut Cx, all: &[&Part], mut planned: Vec<Planned>, which: Which) -> 
                 let here = p.lines.iter().filter(|(l, _)| p.def.of == *on && l == line);
                 here.into_iter().any(|(_, to)| to.as_ref().is_none_or(|(h, _)| *h != how))
             };
-            let mut stay = live(cx).filter(|p| p.def.of == *on && all.iter().all(|a| a.meta.id != p.meta.id));
-            let anew =
-                which != Which::Linked || planned.iter().any(other) || stay.any(|p| p.def.drawn().any(|l| l == line));
+            let goes = |p: &Part| going.iter().any(|g| g.part.meta.id == p.meta.id && g.which == Which::Linked);
+            let mut stay = live(cx).filter(|p| p.def.of == *on && !goes(p));
+            let anew = of.which != Which::Linked
+                || planned.iter().any(other)
+                || stay.any(|p| p.def.drawn().any(|l| l == line));
             drop(stay);
             if anew {
                 let id = cx.ids.item(Some(sheet));

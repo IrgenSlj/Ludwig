@@ -15,6 +15,9 @@ use ludwig_sketchbook::{Dir2, Point2, Point3};
 
 /// `{"parts": ids or names, "place": the number of one place of one solid, "positions": [from, to], "alone": bool}`.
 pub(super) fn call(f: &Fields, cx: &mut Cx) -> Result<Vec<Edit>, String> {
+    if f.get("copy").is_ok_and(|copy| copy.is_some()) {
+        return Err("stretch makes no copy: `copy` the solid first, then stretch that".into());
+    }
     let why = |e: ludwig_book::json::Error| e.to_string();
     let parts = solids::named(cx, &f.req::<Vec<String>>("parts").map_err(why)?)?;
     let place = solids::placed(f, &parts)?;
