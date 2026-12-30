@@ -119,9 +119,11 @@ impl Steps for Liner {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let wants = match self.one_way {
-            true => "Pick where it starts, then its direction · Tab for both ways",
-            false => "Pick a point, then the direction · Tab for one way",
+        let wants = match (self.one_way, self.begun()) {
+            (true, false) => "Pick where it starts, then its direction · Tab for both ways",
+            (false, false) => "Pick a point, then the direction · Tab for one way",
+            (true, true) => "Pick its direction, or type the angle · Tab for both ways",
+            (false, true) => "Pick its direction, or type the angle · Tab for one way",
         };
         let step = if self.begun() { Step::Bare("Angle") } else { Step::default() };
         Talk::new(wants).step(step).is(&["one_way"], "One way", self.one_way)

@@ -28,7 +28,7 @@ use ludwig_plane::smooth::smooth;
 use ludwig_plane::snap::{self, Ask, Kinds, Snap};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::talk::{Talk, Where};
+use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Assist, Cx, Draft, Event, FEW_TO_CLOSE, Outcome, Status, Tool};
 
 pub(crate) const LINE_COMMAND: Command = Command::new(
@@ -439,12 +439,21 @@ impl Tool for Drafter {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let talk = Talk::new(match self.shape {
-            Shape::Line => "Pick two points · right click finishes · C closes",
-            Shape::Smooth => "Pick the points it goes through · Enter ends · the first point closes it",
-            Shape::Polyline if self.bends().is_none() => "Pick the start, then the next vertex",
-            Shape::Polyline => "Pick the next vertex · right click finishes · C closes · Tab changes segment type",
+        let talk = Talk::new(match (self.shape, self.live.is_some()) {
+            (Shape::Line, false) => "Pick two points · right click finishes · C closes",
+            (Shape::Line, true) => "Pick the next point, or type a length · right click finishes · C closes",
+            (Shape::Smooth, false) => "Pick the points it goes through · Enter ends · the first point closes it",
+            (Shape::Smooth, true) => "Pick the next point · Enter ends · the first point closes it",
+            (Shape::Polyline, false) => "Pick the start, then the next vertex",
+            (Shape::Polyline, true) if self.bends().is_none() => {
+                "Pick the next vertex, or type a length · right click finishes"
+            }
+            (Shape::Polyline, true) => {
+                "Pick the next vertex, or type a length · right click finishes · C closes · Tab changes segment type"
+            }
         });
+        let talk =
+            if self.live.is_none() && self.shape != Shape::Smooth { talk.step(Step::First("Length")) } else { talk };
         let talk = if self.bends().is_some() { talk.now(&["tangent_ends"], "Tangent arc", self.tangent) } else { talk };
         if self.closes() { talk.does(&["closed"], "Close") } else { talk }
     }

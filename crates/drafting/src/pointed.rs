@@ -275,11 +275,16 @@ impl Steps for Pointing {
 
     fn talk(&self, _at: &Where) -> Talk {
         if self.leader {
-            return Talk::new("Pick what it is about, then where the words stand");
+            return Talk::new(match self.placing() {
+                false => "Pick what it is about, then where the words stand",
+                true => "Pick where the words stand",
+            });
         }
-        let wants = match self.zero {
-            true => "Pick what counts as zero, the point, then where the mark stands",
-            false => "Pick the point, then where the mark stands",
+        let wants = match (self.zero, self.picks.is_empty()) {
+            _ if self.placing() => "Pick where the mark stands",
+            (true, true) => "Pick what counts as zero, the point, then where the mark stands",
+            (true, false) => "Pick the point, then where the mark stands",
+            (false, _) => "Pick the point, then where the mark stands",
         };
         Talk::new(wants).is(&["zero"], "From a zero I pick", self.zero)
     }

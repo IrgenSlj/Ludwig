@@ -155,12 +155,19 @@ impl Steps for EllipseTool {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let wants = match self.ends {
-            true => "Pick both ends of an axis, then how wide it is",
-            false => "Pick the centre, the end of an axis, then how wide it is",
+        let wants = match (self.ends, self.refs.len()) {
+            (true, 0) => "Pick both ends of an axis, then how wide it is",
+            (false, 0) => "Pick the centre, the end of an axis, then how wide it is",
+            (true, 1) => "Pick the axis’ other end, or type its length",
+            (false, 1) => "Pick the end of an axis, or type half its length",
+            _ => "Pick how wide it is, or type half its width",
         };
         let fields = &["center", "axis_ends", "half_width"];
-        let step = if self.refs.len() == 2 { Step::Own("Half width") } else { Step::default() };
+        let step = match self.refs.len() {
+            0 => Step::First(if self.ends { "Axis" } else { "Half axis" }),
+            2 => Step::Own("Half width"),
+            _ => Step::default(),
+        };
         Talk::new(wants).step(step).way(fields, "Way", usize::from(self.ends), &["Centre first", "Axis first"])
     }
 }

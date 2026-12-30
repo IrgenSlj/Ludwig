@@ -20,7 +20,7 @@ fn place(at: Point2) -> String {
 
 /// Everything in the book but when it was made. What was drawn is numbered as it comes, since a look at the pointer
 /// may use up a name.
-fn kept(r: &Rig) -> String {
+pub fn kept(r: &Rig) -> String {
     let digits = |text: &str| text.bytes().take_while(u8::is_ascii_digit).count();
     let book = r.pad.book().to_json();
     let mut names: Vec<&str> = Vec::new();
@@ -43,7 +43,7 @@ fn kept(r: &Rig) -> String {
 }
 
 /// What is on the sheet: each body and where it lies.
-fn drawn(r: &Rig) -> Vec<String> {
+pub fn drawn(r: &Rig) -> Vec<String> {
     r.drawn().iter().map(|i| json::to_string(&i.body) + &json::to_string(&i.place)).collect()
 }
 
@@ -96,7 +96,7 @@ const SNAPS: [&str; 32] = [
 
 /// A tool in hand, in one of its ways, on the sheet it has something to work on; near enough that a hand's tap in the
 /// open is drawn to nothing.
-fn ready(mode: Mode, tool: &str, way: usize) -> Rig {
+pub fn ready(mode: Mode, tool: &str, way: usize) -> Rig {
     let mut r = ludwig_with(mode, tool);
     if r.pad.chrome().status.selected == 0 {
         r.cmd(r#"{"do":"select","sheet":"frame"}"#);
@@ -319,22 +319,26 @@ fn the_hand_and_the_line_take_turns_in_one_command() {
 
 #[test]
 fn what_cannot_be_placed_is_told_in_words() {
-    const NO_BASE: &str = "There is no place to measure from yet: type one, such as 500,200.";
-    const WHICH_WAY: &str = "Say which way: 3000<45, or point there first.";
     let mut r = ludwig(Mode::Design);
     for text in ["500,200", "3000", "@", "3000<45", "500,"] {
         assert_eq!(said(&mut r, text), "Start a command first, such as Line.", "{text}");
     }
-    let mut r = ready(Mode::Design, "line", 0);
-    for text in ["3000", "@500,0", "@", "3000<45", "@3000"] {
-        assert_eq!(said(&mut r, text), NO_BASE, "{text}");
+    // Before the first place all is measured from 0,0 (V398).
+    for (text, at) in [("@500,0", "500,0"), ("@", "0,0"), ("3000<0", "3000,0"), ("@3000", "3000,0")] {
+        let from = |first: &str| {
+            let mut r = ready(Mode::Design, "line", 0);
+            assert_eq!([first, "700,900"].map(|text| said(&mut r, text)), [const { String::new() }; 2], "{first}");
+            drawn(&r)
+        };
+        assert_eq!(from(text), from(at), "{text}");
     }
+    let mut r = ready(Mode::Design, "line", 0);
     for text in ["5,6,7", "3000<", "12x", "@x", "--5,3"] {
         assert_eq!(said(&mut r, text), not_a_place(text), "{text}");
     }
     assert_eq!(said(&mut r, "1e15,0"), "That is further off than a drawing reaches.");
-    // No pointer has been over the sheet, so nothing says which way.
-    assert_eq!((said(&mut r, "0,0"), said(&mut r, "3000")), (String::new(), WHICH_WAY.into()));
+    // No pointer has been over the sheet: a length goes to the right.
+    assert_eq!((said(&mut r, "0,0"), said(&mut r, "3000")), (String::new(), String::new()));
     assert_eq!(said(&mut r, "@"), "Line: that is the place it is at");
     assert_eq!(
         (said(&mut r, "500,"), said(&mut r, "")),
@@ -364,7 +368,13 @@ fn what_cannot_be_placed_is_told_in_words() {
     typed(&mut r, "");
     r.cmd(r#"{"do":"select","sheet":"sill"}"#);
     start(&mut r, "line");
-    assert_eq!(said(&mut r, "@"), NO_BASE, "a place is of its own sheet");
+    assert_eq!(
+        (said(&mut r, "@"), said(&mut r, "0,0")),
+        (String::new(), "Line: that is the place it is at".into()),
+        "a place is of its own sheet"
+    );
+    typed(&mut r, "");
+    start(&mut r, "line");
     r.cmd(r#"{"do":"sheet_state","sheet":"sill","locked":true}"#);
     assert_eq!(said(&mut r, "0,0"), "Line: sill is locked");
     let mut r = ludwig(Mode::Solid);
@@ -383,7 +393,8 @@ fn the_empty_line_says_what_can_be_typed() {
         takes(&r)
     };
     assert_eq!(takes(&ludwig(Mode::Design)), "Enter repeats Line", "the page begins with Line in hand");
-    assert_eq!(after("line", 0, &[]), "A place, such as 500,200");
+    assert_eq!(after("line", 0, &[]), "Length, or a place");
+    assert_eq!(after("trim", 0, &[]), "A place, such as 500,200");
     assert_eq!(after("line", 0, &["500,"]), "The second number");
     assert_eq!(after("line", 0, &["500,200"]), "Length, @500,200 or 3000<45");
     // After the first number typed Tab goes on to the second: the angle of a length, the other side of a box.

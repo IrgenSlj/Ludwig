@@ -266,18 +266,27 @@ impl Steps for Shapes {
 
     fn talk(&self, _at: &Where) -> Talk {
         let (wants, on) = match self.shape {
-            Shape::Corners => ("Pick opposite corners", 0),
-            Shape::SideHeight => ("Pick a side, then its height", 1),
-            Shape::Polygon { radius: PolygonRadius::Inscribed, .. } => ("Pick the centre, then a vertex", 0),
-            Shape::Polygon { .. } => ("Pick the centre, then a side midpoint", 1),
+            Shape::Corners => (["Pick opposite corners", "Pick the opposite corner, or type a side"], 0),
+            Shape::SideHeight => {
+                (["Pick a side, then its height", "Pick the side’s other end, or type how long it is"], 1)
+            }
+            Shape::Polygon { radius: PolygonRadius::Inscribed, .. } => {
+                (["Pick the centre, then a vertex", "Pick a vertex, or type the radius"], 0)
+            }
+            Shape::Polygon { .. } => {
+                (["Pick the centre, then a side midpoint", "Pick a side midpoint, or type the radius"], 1)
+            }
         };
+        let wants = wants.get(self.refs.len()).unwrap_or(&"Pick the height, or type it");
         let step = match (self.shape, self.refs.len()) {
+            (Shape::Polygon { .. }, 0) => Step::First("Radius"),
+            (_, 0) => Step::First("First side"),
             (Shape::Corners, 1) => Step::Corner,
             (Shape::SideHeight, 2) => Step::Own("Height"),
             (Shape::Polygon { .. }, 1) => Step::Length("Radius"),
             _ => Step::default(),
         };
-        let talk = Talk::new(wants).step(step);
+        let talk = Talk::new(*wants).step(step);
         let Shape::Polygon { sides, .. } = self.shape else {
             return talk.way(&["corners", "side_height"], "Way", on, &["Opposite corners", "Side and height"]);
         };

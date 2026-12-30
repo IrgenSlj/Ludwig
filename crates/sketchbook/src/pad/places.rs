@@ -7,7 +7,7 @@ use super::lock::Axis;
 use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
-use crate::tool::talk::{Step, Talk, Unit, Val};
+use crate::tool::talk::{Setting, Step, Talk, Unit, Val};
 use crate::tool::{Act, Aim, Event, Sight, polar};
 use crate::{Point2, Vec2};
 use ludwig_book::measure::{Worked, length, sum};
@@ -18,10 +18,6 @@ use ludwig_ops::modes::Mode;
 use ludwig_plane::guide::Guide;
 
 const HALF: &str = "A place has two numbers, such as 500,200.";
-const NO_BASE: &str = "There is no place to measure from yet: type one, such as 500,200.";
-const WHICH_WAY: &str = "Say which way: 3000<45, or point there first.";
-/// What the step of a tool that says nothing else is called.
-const LENGTH: &str = "Length";
 const TOO_FAR: &str = "That is further off than a drawing reaches.";
 
 /// What was typed, by its form.
@@ -104,6 +100,8 @@ enum Means {
     /// Its setting, by its place in the list.
     Set(usize),
     Corner,
+    /// The size after the first place, which is not picked yet.
+    First(&'static str),
     /// A length from here, by the name it has.
     Length(&'static str, Point2),
     Nothing,
@@ -253,15 +251,24 @@ impl Pad {
             return String::new();
         }
         self.look();
-        let from = self.base().or(self.places.last).ok_or(NO_BASE);
+        // Before the first place it is measured from 0,0.
+        let from = self.base().or(self.places.last).unwrap_or(Point2::ORIGIN);
         let at = match form {
-            Form::At(at) => Ok(at),
-            Form::By(by) => from.map(|from| from + by),
-            Form::Along(n, degrees) => from.and_then(|from| along(from, n, degrees).ok_or(WHICH_WAY)),
-            Form::Length(n) => from.and_then(|from| self.towards(from, n, LENGTH)),
-            Form::Half(_) => Err(HALF),
+            Form::At(at) => Some(at),
+            Form::By(by) => Some(from + by),
+            Form::Along(n, degrees) => along(from, n, degrees),
+            Form::Length(n) => self.towards(from, n),
+            Form::Half(_) => return HALF.into(),
         };
-        at.map_or_else(str::to_owned, |at| self.tap(at))
+        let Some(at) = at else { return TOO_FAR.into() };
+        let stands = |pad: &Self| (pad.talk().wants, pad.revision, pad.life.current());
+        let before = stands(self);
+        let said = self.tap(at);
+        // A command that is in the middle of something may go on in the same words; else the place did nothing.
+        if !said.is_empty() || self.tool.busy() || stands(self) != before {
+            return said;
+        }
+        format!("{}: there is nothing to pick at that place.", self.current().name)
     }
 
     /// Takes a number typed alone, for what it is to the tool in hand now.
@@ -281,14 +288,32 @@ impl Pad {
             (_, Some(why)) => why,
             (Means::Bare(name), _) if typed.length => format!("{name}: a number without a unit."),
             _ if self.lifts() => self.lift(n),
-            (Means::Own(_) | Means::Bare(_), _) => self.heard(|pad| pad.act(&Act::Measure(n))),
+            (Means::Own(name) | Means::Bare(name), _) => {
+                let said = self.heard(|pad| pad.act(&Act::Measure(n)));
+                // Kept for what is still to be picked, it says what it is now.
+                let kept = |s: &Setting| s.name == name && matches!(&s.value, Val::Number(v) if v.now == Some(n));
+                let kept = self.talk().settings.iter().position(kept).filter(|_| said.is_empty() && !self.tool.busy());
+                kept.map_or(said, |i| self.set_to(i))
+            }
             // As `@3000,` does: the first side, along the sheet's x; the next number is the other one.
             (Means::Corner, _) => self.place(Form::Half(Half { from_last: true, x: n })),
-            (Means::Length(name, base), _) => match self.towards(base, n, name) {
-                Ok(at) => self.tap(at),
-                Err(why) => why.into(),
-            },
-            (Means::Nothing, _) => NO_BASE.into(),
+            (Means::First(_), _) => self.at_nought(typed),
+            (Means::Length(_, base), _) => self.towards(base, n).map_or_else(|| TOO_FAR.into(), |at| self.tap(at)),
+            (Means::Nothing, _) => {
+                format!("{} takes no number here: {}", self.current().name, talk.wants)
+            }
+        }
+    }
+
+    /// A size typed before any place: the thing stands at 0,0, and a line goes from there to the right, wherever the pointer is.
+    fn at_nought(&mut self, typed: Worked) -> String {
+        let why = self.tap(Point2::ORIGIN);
+        let talk = self.talk();
+        match self.means(&talk) {
+            _ if !why.is_empty() => why,
+            Means::First(_) => String::new(),
+            Means::Length(_, base) => self.tap(Point2::new(base.x + typed.n, base.y)),
+            _ => self.lone(typed),
         }
     }
 
@@ -309,6 +334,13 @@ impl Pad {
             (Step::Own(name) | Step::Each(name), _) => Means::Own(name),
             (Step::Bare(name), _) => Means::Bare(name),
             (Step::Corner, _) => Means::Corner,
+            // How many there are, such as the sides of a polygon, is asked before how large it is.
+            (Step::First(name), _) => {
+                let count = |s: &Setting| matches!(&s.value, Val::Number(n) if n.unit == Unit::Count);
+                let first = talk.settings.iter().position(count);
+                let open = first.filter(|i| self.line.counted != Some(talk.settings[*i].name));
+                open.map_or(Means::First(name), Means::Set)
+            }
             (step, base) => set(false).unwrap_or_else(|| match (step, base) {
                 (Step::Length(name), Some(base)) => Means::Length(name, base),
                 _ => set(true).unwrap_or(Means::Nothing),
@@ -333,7 +365,7 @@ impl Pad {
             return String::new();
         }
         match self.means(talk) {
-            Means::Own(name) | Means::Bare(name) => format!("{name}, or a place"),
+            Means::Own(name) | Means::Bare(name) | Means::First(name) => format!("{name}, or a place"),
             Means::Set(i) => format!("{}, or a place", talk.settings[i].name),
             Means::Corner => "Its first side, or @4000,3000".into(),
             Means::Length(name, _) => format!("{name}, @500,200 or 3000<45"),
@@ -373,14 +405,10 @@ impl Pad {
         from.or_else(|| self.places.last.filter(|_| self.places.looked && self.tool.busy()))
     }
 
-    /// The place `n` from `base` to where the hand points. A length called by another name, such as a radius, is measured round
-    /// a middle: with nothing pointing it goes along the sheet's x.
-    fn towards(&self, base: Point2, n: f64, name: &str) -> Result<Point2, &'static str> {
-        if let Some(at) = self.along_lock(base, n) {
-            return Ok(at);
-        }
-        let there = self.places.sight.and_then(|s| towards(base, s.at, n));
-        there.or_else(|| (name != LENGTH).then(|| along(base, n, 0.0))?).ok_or(WHICH_WAY)
+    /// The place `n` from `base` to where the hand points; with nothing pointing it goes along the sheet's x.
+    fn towards(&self, base: Point2, n: f64) -> Option<Point2> {
+        let there = || self.places.sight.and_then(|s| towards(base, s.at, n));
+        self.along_lock(base, n).or_else(there).or_else(|| along(base, n, 0.0))
     }
 
     /// Has the tool look where the pointer is, or at the last place where there is none, so that what it saw is of now.

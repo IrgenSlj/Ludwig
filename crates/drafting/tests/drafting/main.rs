@@ -121,4 +121,5 @@ mod title_block;
 mod tools;
 mod transform;
 mod typed_places;
+mod typed_sizes;
 mod zooming;

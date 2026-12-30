@@ -15,7 +15,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::build::{rectangle, rectangle_from_side};
 use ludwig_plane::path::Path;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
-use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, InSpace, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -284,7 +284,9 @@ impl Steps for Building {
         } else {
             wants
         };
-        let mut talk = Talk::new(wants).way(&["element"], "Type", self.way, &WAYS);
+        let flat = !matches!(FIRST[self.way], Size::Wall { .. } | Size::Beam { .. } | Size::Column { .. });
+        let step = if flat && self.from.is_some() { Step::Corner } else { Step::default() };
+        let mut talk = Talk::new(wants).step(step).way(&["element"], "Type", self.way, &WAYS);
         let values = self.values(at.book);
         for (i, label) in labels.iter().enumerate() {
             talk = talk.number(&["sizes_mm"], label, Number::length(values.get(i).copied().flatten()).from_book());

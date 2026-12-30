@@ -220,17 +220,25 @@ impl Steps for CircleTool {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let wants = [
-            "Pick a centre, then a point on the circle",
-            "Pick both ends of a diameter",
-            "Pick three points on the circle",
-            "Pick both edges on the desired sides. Move or type the radius, then tap to place.",
-            "Pick three edges on the desired sides near the contacts.",
-        ][self.mode.index()];
+        let wants = match (self.mode, self.refs.len()) {
+            (Mode::Center, 0) => "Pick a centre, then a point on the circle",
+            (Mode::Center, _) => "Pick a point on the circle, or type the radius",
+            (Mode::Diameter, 0) => "Pick both ends of a diameter",
+            (Mode::Diameter, _) => "Pick the other end, or type the diameter",
+            (Mode::TangentRadius, _) => {
+                "Pick both edges on the desired sides. Move or type the radius, then tap to place."
+            }
+            (Mode::ThreeTangents, _) => "Pick three edges on the desired sides near the contacts.",
+            (_, 0) => "Pick three points on the circle",
+            (_, 1) => "Pick the second point on the circle",
+            _ => "Pick the third point on the circle",
+        };
         let ways = &["Centre and radius", "Diameter", "Three points", "Two tangents and radius", "All three tangents"];
         let step = match self.mode {
             Mode::Center if !self.refs.is_empty() => Step::Own("Radius"),
+            Mode::Center => Step::First("Radius"),
             Mode::Diameter if !self.refs.is_empty() => Step::Length("Diameter"),
+            Mode::Diameter => Step::First("Diameter"),
             _ => Step::default(),
         };
         let talk = Talk::new(wants).step(step);

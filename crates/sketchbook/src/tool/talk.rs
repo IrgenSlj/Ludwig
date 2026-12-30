@@ -99,6 +99,8 @@ pub enum Step {
     Each(&'static str),
     /// Nothing: the next place is the far corner of a box, which takes two numbers.
     Corner,
+    /// The first place is still to come, and this size follows it: typed first, it has the thing stand at 0,0 (V398).
+    First(&'static str),
 }
 
 impl Default for Step {

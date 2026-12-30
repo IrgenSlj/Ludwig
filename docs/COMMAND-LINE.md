@@ -30,9 +30,9 @@ commands in one mode.
   | Typed | Means |
   |---|---|
   | `500,200` | that place; a space after the comma does no harm |
-  | `@500,200` | that far from the last place; `@` alone is the last place itself |
+  | `@500,200` | that far from the last place, and from 0,0 before there is one; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |
-  | `3000` | that far towards the pointer, or back where it is negative |
+  | `3000` | that far towards the pointer, to the right where nothing points, or back where it is negative |
   | `3m`, `27.5cm`, `6000/7`, `2*(1m-90)` | a length with its unit, or a sum, wherever a length is typed |
 
   A typed place is taken as it is, whatever lies near it. The hand and the line take turns inside one command. A number alone is first
@@ -40,7 +40,12 @@ commands in one mode.
   pointer gives, then a length, then the tool's first number. The empty line says which: "Radius, or a place".
   An angle, a count and a factor may be a sum too, and have no unit. After a length Tab puts the `<` for its angle.
   A number alone after the first corner of a box or a rectangle is its first side, along x, and the next one the other: `box 0,0 3000 2000 900`.
-  A radius with nothing pointing goes along x. A count typed after a count is the next one: the columns of an array, then its rows (V385).
+  **Sizes alone make it** (V398): typed before any place they have the thing stand at 0,0, wherever the pointer is: `box 3000 2000 900`,
+  `circle 500`, `rec 4m 3m`, `polygon 6 500`, each also one by one with Enter. A size typed by its name (`r500`) leaves the place to click.
+  Once a place is taken a tool's words are of the next step. A command that takes no number there says so with what it wants, and one that
+  finds nothing at a typed place says that; `typed_sizes.rs` types into every command to hold it.
+  A count typed
+  after a count is the next one: the columns of an array, then its rows (V385).
 - **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says
   why nothing was done.
 - **Several at once** (V322): `line 0,0 3000,0 3m,2m`, pasted or brought back, is typed one word after the other, up to the first that is not

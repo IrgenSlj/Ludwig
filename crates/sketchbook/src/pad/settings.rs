@@ -201,16 +201,18 @@ impl Pad {
             (Val::Of(on, names), way) => self.turn(*on, way.unwrap_or((on + 1) % names.len()), names.len()),
         }
         self.keep_settings();
-        Some(self.set_to(i))
+        // Another way of working has settings of its own, so it may stand elsewhere among them.
+        let now = self.talk().settings.iter().position(|s| s.name == *name);
+        Some(self.set_to(now.unwrap_or(i)))
     }
 
     pub(super) fn numbered(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> String {
         let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return String::new() };
-        self.line.counted = Some(name);
         if number.takes(n) && (!length || number.unit == Unit::Length) {
             self.type_number(i, n);
             let now = self.talk().settings.get(i).map(|s| s.value.clone());
             if matches!(now, Some(Val::Number(now)) if now.now == Some(n)) {
+                self.line.counted = Some(name);
                 self.keep_settings();
                 return self.set_to(i);
             }

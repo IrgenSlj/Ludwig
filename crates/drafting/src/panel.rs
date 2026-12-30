@@ -225,10 +225,7 @@ impl Steps for Panel {
             _ => "Pick the next corner, or the first again · Enter makes it · Esc cancels",
         };
         let thick = Number::length(Some(self.thick).filter(|n| n.is_finite()));
-        Talk::new(wants).step(Step::Corner).number(&["thick"], "Thickness", thick).is(
-            &["mirrored"],
-            "Downwards",
-            self.under,
-        )
+        let step = if self.begun() { Step::Corner } else { Step::default() };
+        Talk::new(wants).step(step).number(&["thick"], "Thickness", thick).is(&["mirrored"], "Downwards", self.under)
     }
 }

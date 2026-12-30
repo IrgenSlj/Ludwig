@@ -19,7 +19,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::array::{self, Fault, MOST};
 use ludwig_plane::place::Motion;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
-use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
+use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Draft, GUIDE, InSpace, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
 
@@ -227,6 +227,33 @@ impl ArrayTool {
         self.base.map(|base| rows(whole(a), whole(b), at - base, self.rising()))
     }
 
+    /// Which way a single row of them goes; `None` for columns and rows, whose spacing takes two numbers.
+    fn row(&self) -> Option<Vec2> {
+        match self.numbers[0].map(Option::unwrap_or_default) {
+            [_, 1.0] => Some(Vec2::new(1.0, 0.0)),
+            [1.0, _] => Some(Vec2::new(0.0, 1.0)),
+            _ => None,
+        }
+    }
+
+    /// The copies stand where the motions put them, and the tool is done.
+    fn stand(&self, motions: Result<Vec<Motion>, Fault>, cx: &mut Cx) -> Outcome {
+        let items = self.items.clone();
+        if self.way >= SOLIDS {
+            let all = if self.parts.is_empty() {
+                solids::of(cx.book, cx.sheet, &items).into_iter().map(|p| (p, None)).collect()
+            } else {
+                solids::picked(&self.parts, cx.book)
+            };
+            return stood(cx, &all, motions, self.rising()).map_or_else(Outcome::refusal, Outcome::done);
+        }
+        match copies(cx, &items, motions) {
+            Ok(edits) => Outcome::done(edits),
+            Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
+            Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
+        }
+    }
+
     /// Lines lie in their sheet: only a solid stands higher.
     fn rising(&self) -> f64 {
         if self.way >= SOLIDS { self.rise.unwrap_or_default() } else { 0.0 }
@@ -294,20 +321,7 @@ impl Steps for ArrayTool {
                 self.base = Some(at);
                 return shown(mark, self.draft(at, cx).parts);
             };
-            let items = self.items.clone();
-            if self.way >= SOLIDS {
-                let all = if self.parts.is_empty() {
-                    solids::of(cx.book, cx.sheet, &items).into_iter().map(|p| (p, None)).collect()
-                } else {
-                    solids::picked(&self.parts, cx.book)
-                };
-                return stood(cx, &all, motions, self.rising()).map_or_else(Outcome::refusal, Outcome::done);
-            }
-            return match copies(cx, &items, motions) {
-                Ok(edits) => Outcome::done(edits),
-                Err(Refused::Numbers(fault)) => Outcome::refusal(refusal(fault)),
-                Err(Refused::Item(_)) => Outcome::refusal("a copy leaves model space"),
-            };
+            return self.stand(motions, cx);
         }
         shown(mark, self.draft(at, cx).parts)
     }
@@ -325,6 +339,10 @@ impl Steps for ArrayTool {
                 let Some(part) = cx.book.part(id).filter(|p| !p.meta.deleted) else { return Heard::Not };
                 self.items = solids::pick(&mut self.parts, part, *place, cx.book);
                 self.way = SOLIDS + usize::from(self.round());
+            }
+            Act::Measure(n) if let (Some(base), Some(way)) = (self.base, self.row()) => {
+                let Some(motions) = self.motions(base + way * *n) else { return Heard::Not };
+                return Heard::Done(self.stand(motions, cx));
             }
             Act::Cycle if !self.parts.is_empty() => {
                 self.way = SOLIDS + usize::from(!self.round());
@@ -386,9 +404,20 @@ impl Steps for ArrayTool {
                 Number::angle(b),
             )
         } else {
-            Talk::new("Pick a base point, then the place of the next copy across and up")
-                .number(&["columns"], "Columns", Number::count(a, 1))
-                .number(&["rows"], "Rows", Number::count(b, 1))
+            let wants = match self.base {
+                None => "Pick a base point, then the place of the next copy across and up",
+                Some(_) => "Pick the place of the next copy across and up, or type how far away it is",
+            };
+            let step = match self.row() {
+                _ if self.base.is_none() => Step::default(),
+                Some(_) => Step::Own("Spacing"),
+                None => Step::Corner,
+            };
+            Talk::new(wants).step(step).number(&["columns"], "Columns", Number::count(a, 1)).number(
+                &["rows"],
+                "Rows",
+                Number::count(b, 1),
+            )
         };
         let talk = if self.way >= SOLIDS { talk.number(&["rise"], "Rise", Number::offset(self.rise)) } else { talk };
         if !self.parts.is_empty() {

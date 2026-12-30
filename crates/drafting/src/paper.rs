@@ -259,7 +259,7 @@ impl Tool for Cutter {
                     let rings = if self.scissors { None } else { shape(cx, p.at, self.torn) };
                     return match rings {
                         Some(rings) => Outcome::commit(vec![made(rings, cx.style.craft, cx)]),
-                        None if self.scissors => self.draft(cx),
+                        None if self.scissors => Outcome::refusal("drag right across the paper, or round for a window"),
                         None => Outcome::refusal("draw round the piece, or tap in a closed shape"),
                     };
                 }

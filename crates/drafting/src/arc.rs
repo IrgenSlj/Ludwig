@@ -219,12 +219,17 @@ impl Steps for ArcTool {
     }
 
     fn talk(&self, _at: &Where) -> Talk {
-        let wants = [
-            "Pick the start, a point on the arc, then the end",
-            "Pick the start, centre, then end direction",
-            "Pick the start, centre, then end direction",
-            "Pick both ends, then the side and height of the bow",
-        ][self.mode];
+        let wants = match (self.mode, self.refs.len()) {
+            (0, 0) => "Pick the start, a point on the arc, then the end",
+            (0, 1) => "Pick a point on the arc",
+            (0, _) => "Pick the end",
+            (1 | 2, 0) => "Pick the start, centre, then end direction",
+            (1 | 2, 1) => "Pick the centre, or type the radius",
+            (1 | 2, _) => "Pick the end direction, or type the angle",
+            (_, 0) => "Pick both ends, then the side and height of the bow",
+            (_, 1) => "Pick the other end, or type how far away it is",
+            _ => "Pick the side and height of the bow, or type the height",
+        };
         let fields = &["through", "center", "start", "end", "ccw", "radius", "side"];
         let step = match (self.refs.len(), self.mode) {
             (2, 1 | 2) => Step::Bare("Angle"),

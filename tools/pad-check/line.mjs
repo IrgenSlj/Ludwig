@@ -240,7 +240,7 @@ try {
   };
   await until(tab, hint, (s) => s === 'Enter repeats Circle', 'line: at rest it says what Enter starts again');
   await type('pl ');
-  await until(tab, hint, (s) => s === 'A place, such as 500,200', 'line: a command that starts takes a place');
+  await until(tab, hint, (s) => s === 'Length, or a place', 'line: a command that starts takes a place or a length');
   await type('500, 200 ');
   await until(tab, hint, (s) => s === 'Length, @500,200 or 3000<45', 'line: then a length too');
   await shot('places');
@@ -324,6 +324,26 @@ try {
   await until(tab, () => window.pad.pad.chrome().line.asks, (s) => s === 'Orbit', 'line: Orbit asks how far');
   await type('30 ');
   await until(tab, turn, (n) => Math.abs((stood - n + 360) % 360 - 30) < 1e-9, 'line: and turns the solids by it');
+  // Sizes alone make a solid, one by one with Enter, in 3D and in 2D (V398).
+  const solids = () => JSON.parse(window.pad.pad.book()).parts?.length ?? 0;
+  const wanted = () => window.pad.pad.chrome().talk.wants;
+  for (const mode of ['3d', 'design']) {
+    await on(tab, (mode) => window.pad.send({ do: 'mode', mode }), mode);
+    const count = await on(tab, solids);
+    await type('box');
+    await tab.key('Enter');
+    await until(tab, tool, (s) => s === 'box', `line: Box is in hand in ${mode}`);
+    for (const [size, next] of [['3000', 'Pick the opposite corner'], ['2000', 'Type the height'], ['900', 'Pick a corner of the box']]) {
+      await type(size);
+      await tab.key('Enter');
+      await until(tab, wanted, (s) => s.startsWith(next), `line: after ${size} in ${mode} it says what comes next`);
+    }
+    await until(tab, solids, (n) => n === count + 1, `line: three sizes make a box in ${mode}`);
+    await shot(`box-${mode}`);
+    await tab.key('Enter');
+    await until(tab, tool, (s) => s === 'select', 'line: Enter puts it down');
+    await on(tab, () => window.pad.send({ do: 'undo' }));
+  }
   // A page by its name; it opens, and the drawing with it.
   await on(tab, () => window.pad.send({ do: 'mode', mode: 'design' }));
   await type('newsheet ');

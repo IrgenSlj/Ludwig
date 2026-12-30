@@ -20,6 +20,7 @@ use ludwig_ops::table::ludwig;
 use ludwig_plane::build::rectangle;
 use ludwig_plane::curve::Circle;
 use ludwig_plane::path::Path;
+use ludwig_plane::spiral::MOST_TURNS;
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
@@ -612,7 +613,8 @@ impl Steps for Simple {
         match act {
             Act::Text { text, .. } => {
                 for (n, (_, _, at)) in numbers(text).into_iter().chain([None; 4]).zip(self.shape.sizes()) {
-                    self.sizes[*at] = n.filter(|n| *n > 0.0 || self.shape.usual(*at) == Some(*n));
+                    let most = if (self.shape, *at) == (Shape::Helix, 2) { MOST_TURNS } else { EXTENT };
+                    self.sizes[*at] = n.filter(|n| *n > 0.0 && *n <= most || self.shape.usual(*at) == Some(*n));
                 }
                 Heard::Again
             }
@@ -672,9 +674,11 @@ impl Steps for Simple {
     fn talk(&self, at: &Where) -> Talk {
         let (wants, step) = match (self.shape, self.from, self.foot) {
             _ if !on_figure(at) => (NO_FIGURE, Step::default()),
-            (Shape::Box, None, _) => ("Pick a corner of the box", Step::default()),
+            (Shape::Box, None, _) => ("Pick a corner of the box, or type its first side", Step::First("First side")),
             (Shape::Box, Some(_), None) => ("Pick the opposite corner, or type a side · Esc cancels", Step::Corner),
-            (_, None, _) => ("Pick its middle", Step::default()),
+            (Shape::Sphere, None, _) if self.sizes[0].is_some() => ("Pick its middle", Step::default()),
+            (_, None, _) if self.sizes[0].is_some() => ("Pick its middle", Step::First("Height")),
+            (_, None, _) => ("Pick its middle, or type the radius", Step::First("Radius")),
             (Shape::Sphere, Some(_), None) if self.typed() => (TYPED, Step::Own("Radius")),
             (Shape::Ring, Some(_), None) if self.sizes[0].is_some() => {
                 ("Type how thick it is, or click to go on · Esc cancels", Step::Own("Tube radius"))

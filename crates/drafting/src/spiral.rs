@@ -12,7 +12,7 @@ use ludwig_book::family::mm;
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_math::angle::degrees;
 use ludwig_ops::table::ludwig;
-use ludwig_plane::spiral::{Drawn, Fault, Spiral};
+use ludwig_plane::spiral::{Drawn, Fault, MOST_TURNS, Spiral};
 use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
@@ -158,7 +158,7 @@ impl SpiralTool {
             (_, Some(apart)) if Some(apart) != was || turns.is_none() => {
                 Some(Goes::Apart(apart)).filter(|_| apart > 0.0)
             }
-            (Some(turns), _) if turns >= 0.0 && turns.fract() == 0.0 => Some(Goes::To(turns)),
+            (Some(turns), _) if (0.0..=MOST_TURNS).contains(&turns) && turns.fract() == 0.0 => Some(Goes::To(turns)),
             _ => None,
         };
         self.arcs = match typed.len() {
@@ -246,9 +246,14 @@ impl Steps for SpiralTool {
         let step = match self.refs.len() {
             1 => Step::Length("First radius"),
             2 => Step::Own("Last radius"),
-            _ => Step::default(),
+            _ => Step::First("First radius"),
         };
-        Talk::new("Pick the centre, where it begins, then where it ends")
+        let wants = match self.refs.len() {
+            0 => "Pick the centre, where it begins, then where it ends",
+            1 => "Pick where it begins, or type the first radius",
+            _ => "Pick where it ends, or type the last radius",
+        };
+        Talk::new(wants)
             .step(step)
             .way(&["ccw"], "Way", usize::from(self.clockwise), &["Counter-clockwise", "Clockwise"])
             .number(&["turns"], "Turns", Number::count(self.turns(), 0))
