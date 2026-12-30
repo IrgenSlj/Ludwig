@@ -206,6 +206,11 @@ pub static PROPERTIES: C = C::new("properties", "Properties", F::Change, T::Look
     .alias("PR")
     .keys(&[Key::primary("1")])
     .words("inspect settings layer colour thickness size about what is it");
+/// Chooses all that a click could choose: on the drawing its lines, in 3D the solids. A command that asks for its things gets them.
+pub static SELECT_ALL: C = C::new("select_all", "Select all", F::Change, T::Look, L::Instant)
+    .alias("ALL")
+    .keys(&[Key::primary("a")])
+    .words("everything whole");
 /// Chooses things by what they are, one step after the other: the lines, of those the red, of those the dashed.
 pub static CHOOSE: C = C::new("choose", "Choose by", F::Change, T::Look, L::Instant)
     .alias("QS")
@@ -453,6 +458,7 @@ pub static ROWS: &[&C] = &[
     &SHOW_LAYERS,
     &RESTYLE,
     &PROPERTIES,
+    &SELECT_ALL,
     &CHOOSE,
     &ORTHO,
     &POLAR,

@@ -3,6 +3,7 @@
 
 use crate::rig::line::{answer, ludwig_with, said, talk, tools, typed};
 use crate::typed_places::{drawn, kept, ready};
+use ludwig_book::model::Body;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::tool::talk::Val;
 
@@ -157,4 +158,49 @@ fn an_array_takes_its_spacing_typed() {
     assert_eq!(row(&["3", "2", "0,0", "700", "400"]), row(&["3", "2", "0,0", "@700,400"]));
     assert_eq!(row(&["3", "1", "0,0", "700"]), row(&["3", "1", "0,0", "@700,0"]));
     assert_eq!(row(&["1", "3", "0,0", "700"]), row(&["1", "3", "0,0", "@0,700"]));
+}
+
+/// What one types to work on a thing: a place inside it, or a corner, says the outline as well as a place on its line does.
+#[test]
+fn a_place_inside_an_outline_or_at_its_corner_takes_it() {
+    for (tool, way) in [("extrude", 0), ("loft", 0), ("sweep", 0), ("revolve", 0), ("bar", 1)] {
+        for at in ["21500,21000", "20000,20000", "21500,20000"] {
+            let mut r = made(Mode::Design, "rectangle", 0, &["20000,20000", "3000", "2000", ""]);
+            typed(&mut r, tool);
+            (0..way).for_each(|_| r.cmd(r#"{"do":"cycle"}"#));
+            let asked = talk(&r).wants;
+            assert_eq!(said(&mut r, at), "", "{tool} {at}");
+            assert_ne!(talk(&r).wants, asked, "{tool} {at}");
+        }
+    }
+    let mut r = made(Mode::Design, "rectangle", 0, &["20000,20000", "3000", "2000", ""]);
+    for text in ["rec 21000,20500 500 500", "", "extrude", "21200,20700", "900"] {
+        typed(&mut r, text);
+    }
+    let of = &r.pad.book().parts.last().unwrap().def;
+    assert_eq!(
+        Some(&of.outline.0),
+        r.pad.book().sheet(&of.of).unwrap().live().last().map(|i| &i.meta.id),
+        "the inner one"
+    );
+}
+
+#[test]
+fn move_takes_what_a_typed_place_lies_in_and_all_takes_everything() {
+    for mode in [Mode::Design, Mode::Solid] {
+        for pick in ["21500,21000", "all"] {
+            let mut r = made(mode, "box", 0, &["20000,20000", "3000", "2000", "900", ""]);
+            let foot = |r: &crate::rig::Rig| {
+                let part = &r.pad.book().parts.last().unwrap().def;
+                let item = r.pad.book().sheet(&part.of).unwrap().item(&part.outline).unwrap();
+                let Body::Path(outline) = &item.body else { panic!("no path") };
+                item.place.apply(outline.path.start()).x
+            };
+            let before = foot(&r);
+            for text in ["move", pick, "", "0,0", "5000,0"] {
+                typed(&mut r, text);
+            }
+            assert_eq!(foot(&r), before + 5000.0, "{mode:?} {pick}: {}", answer(&r));
+        }
+    }
 }

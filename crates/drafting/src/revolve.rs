@@ -128,7 +128,8 @@ fn under<T>(cx: &Cx, at: Point2, of: impl Fn(&CurveRef) -> Option<T>) -> Option<
 }
 
 fn outline_at(cx: &Cx, sheet: &Sheet, at: Point2) -> Option<ItemId> {
-    under(cx, at, |key| sheet.item(&key.item).and_then(closed).map(|_| key.item.clone()))
+    let on = under(cx, at, |key| sheet.item(&key.item).and_then(closed).map(|_| key.item.clone()));
+    on.or_else(|| extrude::outline_at(cx, Err(NOT_CLOSED), at).ok())
 }
 
 fn axis_at(cx: &Cx, sheet: &Sheet, at: Point2) -> Option<(CurveRef, [Point2; 2])> {

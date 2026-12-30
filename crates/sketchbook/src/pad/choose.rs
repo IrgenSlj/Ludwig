@@ -5,7 +5,7 @@
 
 use super::Pad;
 use super::command::PadError;
-use super::gather::Solid;
+use super::gather::{By, Solid};
 use super::life::Instant;
 use ludwig_book::json::{Out, ToJson};
 use ludwig_book::model::{Item, ItemId, PartId};
@@ -15,7 +15,8 @@ use ludwig_ops::REST;
 use ludwig_ops::modes::Mode;
 use ludwig_ops::table::ludwig as l;
 
-pub(super) static CHOOSE: &[Instant] = &[(&l::CHOOSE, Some(|p, _| p.show_choose()))];
+pub(super) static CHOOSE: &[Instant] =
+    &[(&l::CHOOSE, Some(|p, _| p.show_choose())), (&l::SELECT_ALL, Some(|p, _| p.choose_all()))];
 
 /// What is chosen: items of the open sheet, or solids.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -180,6 +181,20 @@ impl Pad {
         }
         self.changed.chrome = true;
         Ok(())
+    }
+
+    /// Chooses all there is that a click could choose.
+    fn choose_all(&mut self) {
+        let gives = held(self.among(None).0.into_iter());
+        if gives.len() == 0 {
+            return self.refuse("There is nothing to choose here".into());
+        }
+        if self.gathering && !gives.solids.is_empty() {
+            return self.pick_solids(gives.solids, By::default());
+        }
+        if let Err(why) = self.gets(gives) {
+            self.refuse(why.to_string());
+        }
     }
 
     /// Chooses all that lies on these layers, whatever was chosen before.

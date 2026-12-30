@@ -272,6 +272,23 @@ pub(crate) fn path_bounds(path: &ludwig_plane::path::Path, place: Place) -> Opti
     }))
 }
 
+/// The innermost of these closed paths round `p`: a place inside an outline says it as well as one on its line.
+pub fn innermost<'a>(items: impl Iterator<Item = &'a Item>, p: Point2) -> Option<&'a Item> {
+    let mut best: Option<(f64, &Item)> = None;
+    for item in items {
+        let Body::Path(Path { path, .. }) = &item.body else { continue };
+        let Some(b) = path_bounds(path, item.place) else { continue };
+        let size = (b.max.x - b.min.x) * (b.max.y - b.min.y);
+        if best.is_none_or(|(least, _)| size < least)
+            && b.overlaps(&Bounds { min: p, max: p })
+            && item.place.unapply(p).is_some_and(|p| path.holds(p))
+        {
+            best = Some((size, item));
+        }
+    }
+    best.map(|(_, item)| item)
+}
+
 /// What a loop or a window takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Take {

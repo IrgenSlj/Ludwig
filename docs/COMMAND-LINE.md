@@ -44,6 +44,8 @@ commands in one mode.
   `circle 500`, `rec 4m 3m`, `polygon 6 500`, each also one by one with Enter. A size typed by its name (`r500`) leaves the place to click.
   Once a place is taken a tool's words are of the next step. A command that takes no number there says so with what it wants, and one that
   finds nothing at a typed place says that; `typed_sizes.rs` types into every command to hold it.
+  A command that asks what it works on takes what a typed place is on, else the innermost closed path round it, in 3D with its solid; `all`
+  gives it everything.
   A count typed
   after a count is the next one: the columns of an array, then its rows (V385).
 - **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says

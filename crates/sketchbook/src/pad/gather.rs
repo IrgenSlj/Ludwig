@@ -12,8 +12,9 @@ use crate::tool::{Act, Select, Shift, Tool, under};
 use ludwig_book::Point2;
 use ludwig_book::grid::{Grid, shown};
 use ludwig_book::group;
+use ludwig_book::hit::innermost;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::model::{ItemId, PartId};
+use ludwig_book::model::{Item, ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_ops::REST;
 use ludwig_ops::table::ludwig as l;
@@ -352,6 +353,20 @@ impl Pad {
         if !things.items.is_empty() {
             self.things = things;
         }
+    }
+
+    /// A place typed where no line is, for the command that asks for its things: it takes the innermost closed path round it,
+    /// and with that the solid that is made of it. Whether there was one.
+    pub(super) fn takes_round(&mut self, at: Point2) -> bool {
+        let Some(sheet) = self.book.sheet(&self.sheet).filter(|_| self.gathering) else { return false };
+        let mut all = self.tool.selection();
+        let free = |i: &&Item| !self.book.passes(i) && all.iter().all(|id| id.0 != i.meta.id);
+        let Some(item) = innermost(sheet.live().filter(free), at) else { return false };
+        all.extend(group::whole(sheet, &[ItemId(item.meta.id.clone())]));
+        let out = self.tool.hand(all, &mut cx!(self, self.entry));
+        self.apply(out);
+        self.changed.chrome = true;
+        true
     }
 
     /// P: the things of the last command that are still there, beside those that are picked already.

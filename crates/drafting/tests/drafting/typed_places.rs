@@ -110,7 +110,8 @@ pub fn ready(mode: Mode, tool: &str, way: usize) -> Rig {
 #[test]
 fn a_typed_place_is_a_tap_there_for_every_tool() {
     let mut wrong = Vec::new();
-    for (mode, e) in tools().into_iter().filter(|(mode, _)| *mode != Mode::Solid) {
+    // Restore asks for its things: there a tap beside a line begins a window, and a typed place takes what is round it (V398).
+    for (mode, e) in tools().into_iter().filter(|(mode, e)| *mode != Mode::Solid && e.id != "restore") {
         let edges = if SNAPS.contains(&e.id) { &[][..] } else { &EDGES };
         for way in 0..ways(&talk(&ludwig_with(mode, e.id))) {
             for places in [&FREE[..], edges] {

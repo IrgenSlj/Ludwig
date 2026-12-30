@@ -13,12 +13,14 @@ use ludwig_book::Point3;
 use ludwig_book::about::{About, Role};
 use ludwig_book::edit::Edit;
 use ludwig_book::frame::Frame;
+use ludwig_book::hit::innermost;
 use ludwig_book::json::{self, Fields, Value};
 use ludwig_book::layer::{Ink, Kind};
 use ludwig_book::loft::Top;
 use ludwig_book::model::{Anchor, Body, Book, Definition, How, Item, ItemId, Part, Path, Sheet, SheetId};
 use ludwig_book::paint::{Geom, Part as Drawn};
 use ludwig_book::placed;
+use ludwig_book::refs::CurveRef;
 use ludwig_ops::table::ludwig;
 use ludwig_plane::nest::{Lies, Outline, outermost};
 use ludwig_plane::path::Path as Laid;
@@ -411,6 +413,35 @@ pub(crate) fn rings(outline: &ItemId, cx: &Cx) -> Result<Vec<Drawn>, &'static st
     Ok(holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]).map(|path| drawn(cx, path)).collect())
 }
 
+/// The outline that a place says: the closed path it is on, else the innermost one round it. At a corner two spans of one path
+/// are as near, and it is that path; where two paths run together, the one that `at` lies in.
+pub(crate) fn outline_at(cx: &Cx, on: Result<CurveRef, &'static str>, at: Point2) -> Result<ItemId, &'static str> {
+    let (sheet, _) = figure(cx)?;
+    let is_closed = |id: &ItemId| sheet.item(id).and_then(closed).is_some();
+    let why = match on {
+        Ok(key) if is_closed(&key.item) => return Ok(key.item),
+        Ok(_) => NOT_CLOSED,
+        Err(why) => why,
+    };
+    let curves = crate::refs::curves(cx);
+    let (mut least, mut near) = (cx.aperture(), None);
+    for (i, curve) in curves.iter() {
+        let far = curve.nearest(at).map_or(f64::INFINITY, |(_, on)| on.distance(at));
+        let Some(key) = curves.key(i).filter(|key| far <= least + TOL.mm() && is_closed(&key.item)) else { continue };
+        near = match near {
+            Some(Some(was)) if far >= least - TOL.mm() && was != &key.item => Some(None),
+            Some(None) if far >= least - TOL.mm() => Some(None),
+            _ => Some(Some(&key.item)),
+        };
+        least = least.min(far);
+    }
+    if let Some(Some(id)) = near {
+        return Ok(id.clone());
+    }
+    let reached = sheet.live().filter(|item| !cx.book.passes(item));
+    innermost(reached, at).map(|item| ItemId(item.meta.id.clone())).filter(is_closed).ok_or(why)
+}
+
 impl Extrude {
     /// A part of each outline held.
     fn make(&mut self, depth: f64, cx: &mut Cx) -> Outcome {
@@ -445,7 +476,7 @@ impl Steps for Extrude {
             });
             return self.show(way, cx);
         }
-        let found = curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item)));
+        let found = outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id)));
         match found {
             Err(message) if take => Outcome::refusal(message),
             Err(_) => Outcome::clear(),

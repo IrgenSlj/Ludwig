@@ -2,7 +2,7 @@
 //! figure, to a point, or with every side leaning. The drawing shows both ends in plan, one over the other.
 
 use crate::Command;
-use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, on_figure, pulled, rings};
+use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, on_figure, outline_at, pulled, rings};
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
@@ -266,7 +266,7 @@ impl Steps for Lofting {
 
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.of.is_empty() {
-            return match curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item))) {
+            return match outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id))) {
                 Err(why) if take => Outcome::refusal(why),
                 Err(_) => Outcome::clear(),
                 Ok((rings, outline)) => {
@@ -289,9 +289,9 @@ impl Steps for Lofting {
                 _ => self.show(self.top.as_ref(), cx),
             };
         }
-        let goal = match (self.way, curve) {
+        let goal = match (self.way, outline_at(cx, curve, at)) {
             (TO_POINT, _) => Goal::Point(at),
-            (_, Ok(key)) => Goal::Path(key.item),
+            (_, Ok(id)) => Goal::Path(id),
             (_, Err(why)) if take => return Outcome::refusal(why),
             (_, Err(_)) => return self.show(None, cx),
         };

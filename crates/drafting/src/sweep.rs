@@ -3,7 +3,7 @@
 //! and two lines that meet in a corner end in one mitre. The part only names the paths, so the solid follows the drawing.
 
 use crate::Command;
-use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, changed_by, figure, laid, on_figure, rings};
+use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, changed_by, figure, laid, on_figure, outline_at, rings};
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
@@ -159,9 +159,9 @@ impl Steps for Sweep {
         Takes::Curve
     }
 
-    fn step(&mut self, Found { curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
+    fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.of.is_empty() {
-            return match curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item))) {
+            return match outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id))) {
                 Err(why) if take => Outcome::refusal(why),
                 Err(_) => Outcome::clear(),
                 Ok((rings, outline)) => {

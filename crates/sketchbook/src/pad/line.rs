@@ -608,7 +608,8 @@ impl Pad {
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.
-        let waits = *row == s::ZOOM || *row == s::ZOOM_WINDOW || is_by_layer(row) || is_assist(row);
+        let waits =
+            *row == s::ZOOM || *row == s::ZOOM_WINDOW || *row == l::SELECT_ALL || is_by_layer(row) || is_assist(row);
         let paged = !waits
             && !self.profile().on_drawing()
             && !self.profile().opens_drawing(row)

@@ -4,7 +4,9 @@
 //! alike that are made together are one part in many places, and a part list counts them.
 
 use crate::Command;
-use crate::extrude::{IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, holes, on_figure, part, rings, stood};
+use crate::extrude::{
+    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, holes, on_figure, outline_at, part, rings, stood,
+};
 use crate::fields;
 use crate::refs::TOL;
 use crate::solids::line;
@@ -397,7 +399,7 @@ impl Steps for Bar {
 
     fn step(&mut self, Found { at, curve, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.wants_outline() {
-            return match curve.and_then(|key| Ok((rings(&key.item, cx)?, key.item))) {
+            return match outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id))) {
                 Err(why) if take => Outcome::refusal(why),
                 Err(_) => Outcome::clear(),
                 Ok((rings, outline)) => {

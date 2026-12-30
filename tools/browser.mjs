@@ -170,7 +170,8 @@ export function launch() {
       const tap = (x, y) => Promise.all([touch('touchStart', [x, y]), touch('touchEnd')]);
       const type = (text) => send('Input.insertText', { text }, sessionId);
       const key = async (name, modifiers = 0) => {
-        const [number, text] = KEYS[name] ?? [name.toUpperCase().charCodeAt(0), modifiers ? undefined : name];
+        // A sign has no number here: that of its character is another key's, as the full stop's is Delete's.
+        const [number, text] = KEYS[name] ?? [/^\w$/.test(name) ? name.toUpperCase().charCodeAt(0) : 0, modifiers ? undefined : name];
         const pressed = { key: name, code: name.length > 1 ? name : undefined, windowsVirtualKeyCode: number, modifiers };
         await send('Input.dispatchKeyEvent', { type: 'keyDown', ...pressed, text }, sessionId);
         await send('Input.dispatchKeyEvent', { type: 'keyUp', ...pressed }, sessionId);

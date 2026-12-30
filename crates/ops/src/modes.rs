@@ -415,6 +415,7 @@ pub static SOLID: Profile = Profile {
         &s::ZOOM_HOME,
         &s::ZOOM_PREVIOUS,
         &l::PREVIOUS,
+        &l::SELECT_ALL,
         &l::LOCK_AXIS,
         &l::HORIZONTAL,
         &l::VERTICAL,

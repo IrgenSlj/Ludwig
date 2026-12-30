@@ -265,7 +265,7 @@ impl Pad {
         let before = stands(self);
         let said = self.tap(at);
         // A command that is in the middle of something may go on in the same words; else the place did nothing.
-        if !said.is_empty() || self.tool.busy() || stands(self) != before {
+        if !said.is_empty() || self.tool.busy() || stands(self) != before || self.takes_round(at) {
             return said;
         }
         format!("{}: there is nothing to pick at that place.", self.current().name)
