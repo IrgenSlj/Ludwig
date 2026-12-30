@@ -47,6 +47,7 @@ pub(crate) fn solid(
         How::Along { way, closed } => kernel.carry(&g.outer, &g.openings, way, *closed),
         How::Climb { way, heights } => kernel.climb(&g.outer, &g.openings, way, *heights),
         How::Pipe(way) => kernel.pipe(&g.outer, &g.openings, way),
+        How::Roof { corners, faces } => kernel.roof(&g.outer, &g.openings, corners, faces),
         How::Loft { height, top } => kernel.loft(&g.outer, &g.openings, *height, top),
     };
     let shape = shape.map_err(kernel_error)?;

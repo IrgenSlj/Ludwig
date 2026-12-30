@@ -6,6 +6,7 @@ use crate::model::{Body, Book, How, Item, ItemId, Part, PartId};
 use crate::part::{By, axis};
 use crate::pipe::Pipe;
 use crate::places::{PlaceId, Pose};
+use crate::roof::Roof;
 use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::{RESOLUTION, Tol};
@@ -174,6 +175,15 @@ pub fn along(book: &Book, part: &Part, at: impl Into<Pose>, way: Vec3) -> Option
             let [low, high] = [a.min(c + through), b.max(d + through)].map(|h| origin.to_vec().dot(way) + h);
             return (low.is_finite() && high.is_finite()).then_some([low, high]);
         }
+        How::Roof(roof) => {
+            let [low, high] =
+                over(book, part, roof)?.corners.iter().fold([f64::INFINITY, f64::NEG_INFINITY], |[a, b], c| {
+                    let n = c.0.to_vec().dot(up) + c.1 * z.dot(way);
+                    [a.min(n), b.max(n)]
+                });
+            let on = origin.to_vec().dot(way);
+            return (sides.is_empty() && low <= high).then_some([on + low, on + high]);
+        }
         How::Pipe(pipe) => {
             if !sides.is_empty() {
                 return None;
@@ -207,6 +217,18 @@ pub fn upright(outline: &Path, up: Vec2) -> Option<[f64; 4]> {
 /// From where to where a path lies along a way of its drawing, 1 mm long, its curves too.
 pub fn wide(path: &Path, way: Vec2) -> [f64; 2] {
     reach(&ends(path, &[], way), &[], way)
+}
+
+/// The faces of a roof as its lines are drawn now.
+fn over(book: &Book, part: &Part, roof: &Roof) -> Option<ludwig_plane::roof::Roof> {
+    let rings = part.def.paths().map(|id| path(book, part, id).map(|p| (id, &p.names, &p.path)));
+    Some(roof.over(&rings.collect::<Option<Vec<_>>>()?).ok()?.roof)
+}
+
+/// How high a roof goes over its outline.
+pub fn risen(book: &Book, part: &Part) -> Option<f64> {
+    let How::Roof(roof) = &part.def.how else { return None };
+    Some(over(book, part, roof)?.corners.iter().fold(0.0, |most, c| f64::max(most, c.1)))
 }
 
 /// A path of the figure a part is drawn on, while both are there.

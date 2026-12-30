@@ -19,9 +19,10 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
+use std::borrow::Cow;
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Turns a closed path about an axis to a solid, rising or not.",
+    "Turns a closed path about an axis to a solid.",
     Entry::tool(&ludwig::REVOLVE, tool, Call::new(call, r#"{"outline":"room","axis":{"item":"room"}}"#)),
     &[
         fields::OUTLINE,
@@ -159,7 +160,7 @@ impl Revolve {
         Some(each).filter(|n| self.rise != 0.0 && n.is_finite())
     }
 
-    fn pick(&mut self, at: Point2, cx: &mut Cx) -> Result<Outcome, &'static str> {
+    fn pick(&mut self, at: Point2, cx: &mut Cx) -> Result<Outcome, Cow<'static, str>> {
         let (sheet, _) = figure(cx)?;
         self.of.retain(|id| sheet.item(id).and_then(closed).is_some());
         if self.of.is_empty() {

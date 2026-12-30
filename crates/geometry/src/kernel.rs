@@ -441,6 +441,17 @@ pub enum Top {
     Lean(f64),
 }
 
+/// A face of a roof: what rises from one side of its region.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoofFace {
+    /// The profile, the outline first and then the holes, and its segment.
+    pub side: [usize; 2],
+    /// How far it goes inward for each mm of height; nought stands upright.
+    pub run: f64,
+    /// Its outline counter-clockwise from outside, then its holes, as numbers of the roof's corners.
+    pub loops: Vec<Vec<usize>>,
+}
+
 /// Narrow exact-geometry boundary. Implementations are thread-confined
 /// unless they state otherwise; the engine owns IDs, edits and regeneration.
 pub trait KernelAdapter {
@@ -559,6 +570,18 @@ pub trait KernelAdapter {
         _top: &Top,
     ) -> Result<ShapeKey, KernelError> {
         Err(KernelError::new(KernelErrorCode::Unsupported, "loft", "this kernel makes no loft"))
+    }
+
+    /// Stands over the region inside `outer` and outside every one of `holes`, in the XY plane, up to these faces, one for each side.
+    /// Each corner of the region is one of `corners` to the bit.
+    fn roof(
+        &mut self,
+        _outer: &Profile,
+        _holes: &[Profile],
+        _corners: &[[f64; 3]],
+        _faces: &[RoofFace],
+    ) -> Result<ShapeKey, KernelError> {
+        Err(KernelError::new(KernelErrorCode::Unsupported, "roof", "this kernel makes no roof"))
     }
 
     /// What is left when `shape` is hollowed out to a wall `thick` mm wide, with none at the faces `open`. A face of the hollow

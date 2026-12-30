@@ -208,7 +208,7 @@ impl Lofting {
     }
 
     fn make(&mut self, height: f64, cx: &mut Cx) -> Outcome {
-        let made = figure(cx).and_then(|(sheet, _)| {
+        let made = figure(cx).map_err(Into::into).and_then(|(sheet, _)| {
             extrude::made_of(cx, &self.of, |outline| {
                 loft::corners(outline).ok_or(ROUND)?;
                 how(height, self.goes(sheet, outline, self.top.as_ref())?)

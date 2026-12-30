@@ -290,7 +290,8 @@ fn sizes(book: &Book, parts: &[&Part]) -> Vec<Row> {
         How::Loft(Loft { top: Top::Lean(by), .. }) => Some(*by),
         _ => None,
     });
-    own.into_iter().chain([depth, round, rise, climb, height, lean].into_iter().flatten()).collect()
+    let slope = size("slope", "Slope, °", "roof", |how| if let How::Roof(r) = how { Some(r.slope) } else { None });
+    own.into_iter().chain([depth, round, rise, climb, height, lean, slope].into_iter().flatten()).collect()
 }
 
 /// The rows of all these cards as one.

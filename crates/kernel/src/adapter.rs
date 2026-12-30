@@ -10,6 +10,7 @@ use crate::eased::{Ease, From};
 use crate::gap::{Stand, stand};
 use crate::loft::{self, loft, taper};
 use crate::piped::piped;
+use crate::roof::{Pitch, roof};
 use crate::section::{CutArc, CutLoop, Unclear};
 use crate::seen::{Scene, Unseen};
 use crate::step::{Exported, step};
@@ -20,7 +21,7 @@ use crate::wind::wind;
 use ludwig_geometry::DVec2;
 use ludwig_geometry::kernel::{
     self, BackendInfo, Bounds, Combine, Combined, CurveKind, Deflection, DisplayMesh, EdgeInfo, FaceInfo, FaceSource,
-    KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, SectionLoop,
+    KernelAdapter, KernelError, KernelErrorCode as Code, MassProps, MeasurementMethod, NotSeen, RoofFace, SectionLoop,
     SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, StepRead, StepWrite, Surface, Top, Validity,
 };
 use ludwig_geometry::placement::Placement;
@@ -295,6 +296,21 @@ impl KernelAdapter for SolidKernel {
             Top::Lean(by) => taper(&rings, *by, &frame, height, tol),
         };
         made.map(|made| self.swept(made)).map_err(|e| refused("loft", e.to_string()))
+    }
+
+    fn roof(
+        &mut self,
+        outer: &Profile,
+        holes: &[Profile],
+        corners: &[[f64; 3]],
+        faces: &[RoofFace],
+    ) -> Result<ShapeKey, KernelError> {
+        let (rings, tol) = region(outer, holes, "roof")?;
+        let corners: Vec<(Point2, f64)> = corners.iter().map(|[x, y, up]| (Point2::new(*x, *y), *up)).collect();
+        let pitch = |f: &RoofFace| Pitch { ring: f.side[0], span: f.side[1], run: f.run, loops: f.loops.clone() };
+        let faces: Vec<Pitch> = faces.iter().map(pitch).collect();
+        let made = roof(&rings, &corners, &faces, &Frame::new(Point3::ORIGIN, Dir3::Z, Some(Dir3::X)), tol);
+        made.map(|made| self.swept(made)).map_err(|e| refused("roof", e.to_string()))
     }
 
     fn pipe(&mut self, outer: &Profile, holes: &[Profile], way: &Way3) -> Result<ShapeKey, KernelError> {

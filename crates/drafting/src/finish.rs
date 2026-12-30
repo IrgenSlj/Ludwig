@@ -77,6 +77,7 @@ fn shell(cx: &mut Cx, of: &Part, thick: f64, open: Vec<End>) -> Result<Vec<Edit>
         How::Loft(l) if matches!(l.top, Top::Point(_)) && open.contains(&End::Front) => {
             return Err("a solid that ends in a point has no end there to open");
         }
+        How::Roof(_) if open.contains(&End::Front) => return Err("a roof has no flat end over it to open"),
         _ => {}
     }
     let mut def = of.def.clone();

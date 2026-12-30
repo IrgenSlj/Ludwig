@@ -19,6 +19,7 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry, Field};
 use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 use ludwig_sketchbook::{Point2, Vec2};
+use std::borrow::Cow;
 
 const CLIMB: Field = (
     "climb",
@@ -131,12 +132,12 @@ struct Sweep {
 }
 
 impl Sweep {
-    fn make(&mut self, on: ItemId, cx: &mut Cx) -> Result<Outcome, &'static str> {
+    fn make(&mut self, on: ItemId, cx: &mut Cx) -> Result<Outcome, Cow<'static, str>> {
         let (sheet, _) = figure(cx)?;
         // The path may have been selected with the outlines.
         let of: Vec<ItemId> = self.of.iter().filter(|id| **id != on).cloned().collect();
         if of.is_empty() {
-            return Err(ITSELF);
+            return Err(ITSELF.into());
         }
         let path = way(sheet, &on).ok_or(NO_PATH)?;
         let at = Vec2::new(0.0, -self.rise.ok_or("type how high it goes over the path")?);

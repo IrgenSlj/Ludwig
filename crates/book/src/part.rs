@@ -15,6 +15,7 @@ use crate::pipe::Pipe;
 use crate::placed;
 use crate::places::Places;
 use crate::refs::CurveRef;
+use crate::roof::Roof;
 use crate::section;
 use ludwig_math::tol::RESOLUTION;
 use std::collections::{HashMap, HashSet};
@@ -87,6 +88,8 @@ pub enum How {
     Loft(Loft),
     /// Along a way in space that no drawing shows, square to it.
     Pipe(Pipe),
+    /// Every side leans in by its slope until they meet.
+    Roof(Roof),
 }
 
 /// All the way round.
@@ -180,7 +183,7 @@ impl Definition {
     /// All it takes from its figure: its paths, what it is turned about or carried along, then the lines it is split by.
     pub fn drawn(&self) -> impl Iterator<Item = &ItemId> {
         let by = match &self.how {
-            How::Depth(_) | How::Pipe(_) => None,
+            How::Depth(_) | How::Pipe(_) | How::Roof(_) => None,
             How::Turn(t) => Some(&t.about.item),
             How::Along(a) => Some(&a.path),
             How::Loft(l) => l.path(),
@@ -237,6 +240,10 @@ impl Definition {
             How::Along(a) if !a.sound() => return bad("a part goes along its path by finite numbers"),
             How::Loft(l) if l.fault().is_some() => return bad(l.fault().unwrap_or_default()),
             How::Pipe(p) if p.fault().is_some() => return bad(p.fault().unwrap_or_default()),
+            How::Roof(r) if r.fault().is_some() => return bad(r.fault().unwrap_or_default()),
+            How::Roof(r) if !r.sides.iter().all(|s| self.paths().any(|p| *p == s.of.item)) => {
+                return bad("a slope is of a side of the roof's outline or of its holes");
+            }
             How::Loft(l) if !self.holes.is_empty() && !matches!(l.top, Top::Lean(_)) => {
                 return bad("a loft to an outline or a point has no holes: subtract another loft from it");
             }
@@ -410,6 +417,7 @@ impl Definition {
             How::Along(along) => o.field("along", along),
             How::Loft(loft) => o.field("loft", loft),
             How::Pipe(pipe) => o.field("pipe", pipe),
+            How::Roof(roof) => o.field("roof", roof),
         }
         .field_if(d.finish != Finish::default(), "finish", &d.finish)
         .field_if(places, "places", &d.places)
@@ -429,12 +437,13 @@ impl FromJson for Part {
             of: SheetId(f.req("of")?),
             outline: ItemId(f.req("outline")?),
             holes: f.or("holes", Vec::new())?.into_iter().map(ItemId).collect(),
-            how: match (f.opt("turn")?, f.opt("along")?, f.opt("loft")?, f.opt("pipe")?) {
+            how: match (f.opt("turn")?, f.opt("along")?, f.opt("loft")?, f.opt("pipe")?, f.opt("roof")?) {
                 (Some(turn), ..) => How::Turn(turn),
                 (None, Some(along), ..) => How::Along(along),
-                (None, None, Some(loft), _) => How::Loft(loft),
-                (None, None, None, Some(pipe)) => How::Pipe(pipe),
-                (None, None, None, None) => How::Depth(f.req("depth")?),
+                (None, None, Some(loft), ..) => How::Loft(loft),
+                (None, None, None, Some(pipe), _) => How::Pipe(pipe),
+                (None, None, None, None, Some(roof)) => How::Roof(roof),
+                (None, None, None, None, None) => How::Depth(f.req("depth")?),
             },
             finish: f.or("finish", Finish::default())?,
             places: Places::read(f.need("places")?, f.opt("next_place")?).map_err(|e| e.in_field("places"))?,

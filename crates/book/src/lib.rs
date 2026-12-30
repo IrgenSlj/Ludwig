@@ -85,6 +85,7 @@ pub mod places;
 pub mod prints;
 pub mod reach;
 pub mod refs;
+pub mod roof;
 pub mod route;
 pub mod scale;
 pub mod screen;

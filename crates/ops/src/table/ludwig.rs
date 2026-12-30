@@ -322,6 +322,9 @@ pub static STAIR: C = op("stair", "Stair", F::Solid, T::Make, "STA")
 /// Goes up from an outline to another one or a point, or with leaning sides.
 pub static LOFT: C = op("loft", "Loft", F::Solid, T::Make, "LO")
     .words("taper lean pyramid frustum hopper roof blend point batter slope 3d solid");
+/// Every side of an outline leans in by its slope until they meet; an upright one is a gable.
+pub static ROOF: C = op("roof", "Roof", F::Solid, T::Make, "RF")
+    .words("hip gable ridge valley eaves pitched pitch slope attic shed lean 3d solid");
 /// A flat pane by its corners in the model.
 pub static PANEL: C = op("panel", "Panel", F::Solid, T::Make, "PNL")
     .words("pane glass glazing sheet plate slope roof facet corners flat 3d solid");
@@ -493,6 +496,7 @@ pub static ROWS: &[&C] = &[
     &TYPES,
     &STAIR,
     &LOFT,
+    &ROOF,
     &PANEL,
     &SWEEP,
     &SHELL,

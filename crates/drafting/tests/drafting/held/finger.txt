@@ -141,6 +141,7 @@ stair 3: cb0ea e12f1 9d11c b9f8a 44f4c 55235 9524b
 loft 0: 48f3f d9ee6 ebbd8 80756 968c4 afdf1 2346c
 loft 1: a058c 363b0 90e13 a67a7 822d1 abc4e d67bc
 loft 2: b6a59 9db91 37683 29752 dc072 ca50a fc24f
+roof 0: 4e73a 36dc0 98db2 40eed b7430 c0bab fc24f
 panel 0: 716b4 d5498 5de2c 2b132 97994 8d9b7 a2883
 panel 1: 175bb cf1b8 41ad1 fdbde be2f9 ebf50 a2883
 sweep 0: 0354d 4f455 08045 8c52e e82fe 861b1 fc24f

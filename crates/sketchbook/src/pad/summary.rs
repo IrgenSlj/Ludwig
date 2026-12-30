@@ -116,6 +116,10 @@ impl Proposal {
                         };
                         format!("{} mm up {to}", short(loft.height))
                     }
+                    How::Roof(roof) => match roof.sides.len() {
+                        0 => format!("a roof with every side at {} degrees", short(roof.slope)),
+                        n => format!("a roof at {} degrees, {} otherwise", short(roof.slope), count(n, "side")),
+                    },
                 };
                 let places = count(part.places.len(), "place");
                 effects.push(format!("makes a solid, {}, {how}{holes}, in {places}", part.name));

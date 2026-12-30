@@ -23,7 +23,7 @@ pub struct Roof {
     pub faces: Vec<Face>,
 }
 
-/// What rises from one side of the outline.
+/// What rises from one side of the outline: each side has one face.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Face {
     /// The ring and the side it rises from, as they were given.
@@ -376,11 +376,11 @@ impl Rising {
             }
             let area = |ring: &Vec<usize>| polygon_area(&ring.iter().map(|k| at(*k)).collect::<Vec<_>>());
             let (outer, holes): (Vec<_>, Vec<_>) = loops.into_iter().partition(|ring| area(ring) > 0.0);
-            match (outer.len(), holes.len()) {
-                (0, _) | (2.., 1..) => return Err(Unroofed::Unclear),
-                (1, _) => faces.push(Face { side: side.side, loops: outer.into_iter().chain(holes).collect() }),
-                _ => faces.extend(outer.into_iter().map(|ring| Face { side: side.side, loops: vec![ring] })),
+            // One side has one face, so its name says which.
+            if outer.len() != 1 {
+                return Err(Unroofed::Unclear);
             }
+            faces.push(Face { side: side.side, loops: outer.into_iter().chain(holes).collect() });
         }
         Ok(Roof { corners: self.corners, faces }.tidy())
     }

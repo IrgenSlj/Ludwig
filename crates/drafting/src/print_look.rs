@@ -15,7 +15,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "How a page prints, layer by layer: black, grey or as drawn.",
+    "How a page prints by layer: black, grey or as drawn.",
     Entry::program(
         &ludwig::PRINT_LOOK,
         Call::new(call, r##"{"look":"Fire plan","rest":"black","but":[{"kind":"structure","colour":"#c02020"}]}"##),

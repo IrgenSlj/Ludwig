@@ -29,7 +29,7 @@ const BOUNDARIES: Field = (
 );
 
 pub(crate) const TRIM_COMMAND: Command = Command::new(
-    "Takes off the picked part of a line, up to what crosses it.",
+    "Takes off part of a line, up to what crosses it.",
     Entry::tool(&ludwig::TRIM, trim_tool, Call::new(trim_call, r#"{"pick":{"curve":{"item":"wall"},"near":[250,0]}}"#)),
     &[PICK, BOUNDARIES, DRAWN_ON],
 );

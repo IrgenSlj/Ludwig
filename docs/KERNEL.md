@@ -59,6 +59,7 @@ z = 45 mm, the opening from (110, 200) to (1090, 1380) mm. The edit moves the ja
 | `along` | An upright outline carried along lines and arcs, open or closed, level or climbing | A corner is mitred where both pieces lie level. Refused: a corner that climbs, one at an arc, a path that turns back or crosses itself, a round outline on a line that climbs |
 | `piped` | An outline carried along lines, arcs and a helix in space, square to the way all along | Lines meet in a mitre; an arc or a helix goes on smoothly from what is before it. Refused by name: an outline that reaches the middle of an arc, a coil that meets itself, pieces that cross |
 | `loft` | An outline to a like one, or to a point; a taper | Flat faces only: an arc, a twisted side and a side used up before the top are refused |
+| `roof` | An outline and courts in it, a slope for each side | Straight sides; the plan's own method (`plane::roof`) says the corners, one flat face a side |
 | `boolean` | Union, cut, common | Flat faces with everything, a cylinder at any slant; round ones about one axis or along each other. Not yet: what crosses a cone, ball or ring at a slant or beside its axis, two round faces at an angle, a rising face |
 | `section` | The closed loops of any plane, each piece with its face | Exact; a ring, a rising face and a hyperbola as cubics, within 0.002 mm |
 | `seen` | The lines of any number of bodies seen from anywhere, with what is hidden | In closed form, no triangles; a ring or a rising face at a slant within 0.002 mm |
@@ -127,7 +128,6 @@ Later, when a use asks: a sheet laid flat for the workshop, triangles as a file 
 - **Between two paths.** The outline's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs round one centre keep to the faces above.
   One that widens on a turn needs an edge we lack, and waits for 6.11.
 - **Unlike outlines.** First corners are matched the shortest way, and one key turns the match. Sides parallel in pairs give flat faces, two arcs round one axis a cylinder or a cone; a twisted face is refused.
-- **A roof** is the same from one outline: each side leans by its own slope, and the planes meet in hips and valleys. Sides that vanish or split on the way up are the hard part and get a note first.
 - **Free surfaces** are fitted: they need a tolerance that is told, and a body that carries it.
 
 ## Doors kept open

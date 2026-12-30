@@ -88,7 +88,7 @@ pub(crate) const MIRROR_COMMAND: Command = Command::new(
 );
 
 pub(crate) const SCALE_COMMAND: Command = Command::new(
-    "Scales items or solids from a point, all ways or along an axis.",
+    "Scales items or solids, all ways or along an axis.",
     Entry::tool(
         &ludwig::SCALE,
         scale_tool,
@@ -109,7 +109,7 @@ pub(crate) const SCALE_COMMAND: Command = Command::new(
 );
 
 pub(crate) const ALIGN_COMMAND: Command = Command::new(
-    "Moves and turns items or solids to lay their points on others.",
+    "Moves and turns items or solids, points onto points.",
     Entry::tool(
         &ludwig::ALIGN,
         align_tool,

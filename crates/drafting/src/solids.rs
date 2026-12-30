@@ -377,6 +377,7 @@ fn renamed(def: &mut Definition, now: impl Fn(&mut ItemId)) {
     def.holes.iter_mut().for_each(&now);
     match &mut def.how {
         How::Depth(_) | How::Pipe(_) => {}
+        How::Roof(roof) => roof.sides.iter_mut().for_each(|s| now(&mut s.of.item)),
         How::Turn(turn) => now(&mut turn.about.item),
         How::Along(along) => now(&mut along.path),
         How::Loft(loft) => {

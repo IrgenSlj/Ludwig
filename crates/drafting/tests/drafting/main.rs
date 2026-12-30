@@ -92,6 +92,7 @@ mod restore;
 mod restyle;
 mod revolve;
 mod rig;
+mod roof;
 mod said;
 mod same_model;
 mod scale;

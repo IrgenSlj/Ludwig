@@ -94,7 +94,7 @@ pub(crate) const REMOVE: Field = (
 );
 pub(crate) const NAME: Field = (
     "name",
-    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft panel bar stair box cylinder cone sphere ring helix sweep split level describe":"What it is called."}}"#,
+    r#"{"type":"string","minLength":1,"for":{"named_value":"Which named value.","layer print_look":"Another name for it.","view":"Another name for the kept view.","new_figure work_plane new_sheet import_dxf make_block section elevation floor_plan extrude revolve loft roof panel bar stair box cylinder cone sphere ring helix sweep split level describe":"What it is called."}}"#,
 );
 pub(crate) const ORIGINS: Field = (
     "origins",

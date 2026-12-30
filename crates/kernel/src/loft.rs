@@ -68,10 +68,10 @@ impl fmt::Display for Unlofted {
 
 impl std::error::Error for Unlofted {}
 
-type Ring = Vec<(Point2, Span)>;
+pub(crate) type Ring = Vec<(Point2, Span)>;
 
 /// Whether the solid lies on the left of a ring as it is given: the outline goes round counter-clockwise, a hole clockwise.
-fn forward(ring: &Ring, first: bool) -> bool {
+pub(crate) fn forward(ring: &Ring, first: bool) -> bool {
     let (points, spans): (Vec<Point2>, Vec<Span>) = ring.iter().copied().unzip();
     let loose = Tol::new(MAX_TOL).expect("the widest tolerance there is");
     (loop_area(&points, &spans, loose).unwrap_or(0.0) > 0.0) == first

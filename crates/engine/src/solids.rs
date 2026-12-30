@@ -19,10 +19,13 @@ use ludwig_book::model::{
 };
 use ludwig_book::pipe::Pipe;
 use ludwig_book::refs::CurveRef;
+use ludwig_book::roof::{NoRoof, Roof};
 use ludwig_book::section::Apart;
 use ludwig_book::section::{Held, Line};
+use ludwig_book::spans::SpanNames;
 use ludwig_geometry::kernel::{
-    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, SectionPlane, SeenLine, ShapeKey, Shown, Standing, StepPart, Top,
+    DisplayMesh, EdgeInfo, FaceSource, KernelAdapter, RoofFace, SectionPlane, SeenLine, ShapeKey, Shown, Standing,
+    StepPart, Top,
 };
 use ludwig_geometry::placement::Placement;
 use ludwig_geometry::profile::{Curve, Profile, Segment, SegmentId};
@@ -549,7 +552,7 @@ fn inputs(figure: Option<&Items>, def: &Definition) -> Inputs {
     let way = match &def.how {
         How::Along(along) => Some(read(&along.path)),
         How::Loft(loft) => loft.path().map(read),
-        How::Depth(_) | How::Turn(_) | How::Pipe(_) => None,
+        How::Depth(_) | How::Turn(_) | How::Pipe(_) | How::Roof(_) => None,
     };
     let paths = def.paths().map(|id| (id.clone(), read(id))).collect();
     Inputs { how: def.how.clone(), finish: def.finish.clone(), axis, way, figure: figure.is_some(), paths }
@@ -599,6 +602,7 @@ fn make(kernel: &mut dyn KernelAdapter, from: &Inputs, policy: Policy) -> Made {
             let height = PositiveDepthMm::from_mm(up.height).map_err(|e| refused(e.code(), e.to_string()))?;
             region::How::Loft { height, top: top(up, &from.paths[0], from.way.as_ref().unwrap_or(&Input::Gone))? }
         }
+        How::Roof(up) => roof(up, &from.paths)?,
         How::Pipe(pipe) => region::How::Pipe(pipe.way().map_err(|why| refused("way_unusable", why))?),
     };
     check_region(&outer, &openings, |i| format!("hole {}", from.paths[i + 1].0.0), policy)?;
@@ -665,6 +669,29 @@ fn way(along: &Along, input: &Input) -> Result<region::How, Refusal> {
         }
         _ => Ok(region::How::Climb { way, heights }),
     }
+}
+
+/// The faces of a roof over these paths where they lie.
+fn roof(up: &Roof, paths: &[(ItemId, Input)]) -> Result<region::How, Refusal> {
+    let lie = |(id, input): &(ItemId, Input)| {
+        let names = if let Input::Path(drafted, _) = input { drafted.names.clone() } else { SpanNames::default() };
+        Ok((id.clone(), names, path(id, input)?))
+    };
+    let all = paths.iter().map(lie).collect::<Result<Vec<_>, Refusal>>()?;
+    let rings: Vec<_> = all.iter().map(|(id, names, path)| (id, names, path)).collect();
+    let up = up.over(&rings).map_err(|e| {
+        let code = if e == NoRoof::Round { "curve_unsupported" } else { "no_roof" };
+        Refusal::new(code, e.to_string())
+    })?;
+    let face = |f: &ludwig_plane::roof::Face| RoofFace {
+        side: [f.side.0, f.side.1],
+        run: up.runs[f.side.0][f.side.1],
+        loops: f.loops.clone(),
+    };
+    Ok(region::How::Roof {
+        corners: up.roof.corners.iter().map(|(p, high)| [p.x, p.y, *high]).collect(),
+        faces: up.roof.faces.iter().map(face).collect(),
+    })
 }
 
 /// Where a loft from this outline goes.

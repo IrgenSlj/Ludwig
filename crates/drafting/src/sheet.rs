@@ -12,7 +12,7 @@ use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Hides, locks or moves a sheet; deletes it on the person's yes.",
+    "Hides, locks, moves or, on the person's yes, deletes a sheet.",
     Entry::program(&ludwig::SHEET, Call::new(call, r#"{"locked":true}"#)),
     &[
         fields::HIDDEN,

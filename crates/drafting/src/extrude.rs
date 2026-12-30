@@ -7,6 +7,7 @@ use crate::cut::placed_path;
 use crate::fields;
 use crate::loft;
 use crate::refs::TOL;
+use crate::roof;
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, shown, unused};
 use crate::tool::add_in;
 use ludwig_book::Point3;
@@ -28,6 +29,7 @@ use ludwig_sketchbook::Point2;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Number, Step, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, Outcome, Tool};
+use std::borrow::Cow;
 use std::mem::discriminant;
 
 pub(crate) const COMMAND: Command = Command::new(
@@ -118,7 +120,7 @@ pub(crate) fn part(
     Definition {
         name: format!("Part {}", cx.book.parts.len() + 1),
         of: sheet.id(),
-        about: sheet.item(&outline).map(|i| about(cx, i)).unwrap_or_default(),
+        about: sheet.item(&outline).map(|i| about(cx, i, &how)).unwrap_or_default(),
         outline,
         holes,
         how,
@@ -194,6 +196,16 @@ fn changes<'a>(book: &'a Book, sheet: &SheetId, outline: &ItemId, how: &How) -> 
     (discriminant(&part.def.how) == discriminant(how)).then_some(part)
 }
 
+/// How the one solid of an outline is made that a command which makes one so would change.
+pub(crate) fn made_so<'a>(cx: &Cx<'a>, outline: &ItemId, how: &How) -> Option<&'a How> {
+    changes(cx.book, cx.sheet, outline, how).map(|part| &part.def.how)
+}
+
+/// The closed paths in this one that would be its holes.
+pub(crate) fn holes_in(sheet: &Sheet, outline: &ItemId) -> Option<Vec<ItemId>> {
+    Some(holes(sheet, &outline.0, &closed(sheet.item(outline)?)?))
+}
+
 /// Which command changes a solid made so.
 pub(crate) fn changed_by(how: &How) -> &'static str {
     match how {
@@ -203,6 +215,7 @@ pub(crate) fn changed_by(how: &How) -> &'static str {
         How::Loft(_) => "it goes up to another shape: `loft` changes it",
         How::Pipe(pipe) if pipe.coiled().is_some() => "it winds round a line: `helix` changes it",
         How::Pipe(_) => "it goes from point to point in space: `bar` makes it anew",
+        How::Roof(_) => "it is a roof: `roof` changes it",
     }
 }
 
@@ -216,12 +229,12 @@ pub(crate) fn made_of(
     cx: &mut Cx,
     outlines: &[ItemId],
     how: impl Fn(&Laid) -> Result<How, &'static str>,
-) -> Result<Outcome, &'static str> {
+) -> Result<Outcome, Cow<'static, str>> {
     let (sheet, frame) = figure(cx)?;
     let (mut defs, mut changed) = (Vec::with_capacity(outlines.len()), Vec::new());
     for outline in outlines {
         let around = sheet.item(outline).and_then(closed).ok_or(NOT_CLOSED)?;
-        let how = how(&around)?;
+        let mut how = how(&around)?;
         if let Some(part) = changes(cx.book, cx.sheet, outline, &how) {
             let holes = match (holed(&how), holed(&part.def.how)) {
                 (false, _) => Vec::new(),
@@ -229,11 +242,13 @@ pub(crate) fn made_of(
                 (true, false) => holes(sheet, &outline.0, &around),
             };
             loft::fits(sheet, &around, &holes, &how)?;
+            roof::fits(sheet, outline, &holes, &mut how)?;
             changed.push(Edit::SetPart { id: part.id(), def: Definition { how, holes, ..part.def.clone() } });
             continue;
         }
         let holes = if holed(&how) { holes(sheet, &outline.0, &around) } else { Vec::new() };
         loft::fits(sheet, &around, &holes, &how)?;
+        roof::fits(sheet, outline, &holes, &mut how)?;
         let mut def = part(cx, (sheet, frame), outline.clone(), holes, how);
         def.name = format!("Part {}", cx.book.parts.len() + defs.len() + 1);
         defs.push(def);
@@ -256,8 +271,8 @@ pub(crate) fn edit(cx: &mut Cx, def: Definition) -> Vec<Edit> {
     vec![Edit::AddPart { id: cx.ids.part(cx.book), def }]
 }
 
-/// What the layer of its outline says a part is.
-fn about(cx: &Cx, outline: &Item) -> About {
+/// What the layer of its outline says a part is; a roof says it itself.
+fn about(cx: &Cx, outline: &Item, how: &How) -> About {
     let role = cx.book.layer_of(outline).and_then(|l| l.def.kind).and_then(|kind| match kind {
         Kind::Wall => Some(Role::Wall),
         Kind::Door => Some(Role::Door),
@@ -266,6 +281,7 @@ fn about(cx: &Cx, outline: &Item) -> About {
         Kind::Furniture => Some(Role::Furniture),
         _ => None,
     });
+    let role = role.or(matches!(how, How::Roof(_)).then_some(Role::Roof));
     About { role, ..About::default() }
 }
 
@@ -322,7 +338,7 @@ pub(crate) fn called(
     let outline = outline.or_else(|| was.map(|part| part.def.outline.clone())).ok_or("name the `outline`")?;
     let around =
         sheet.item(&outline).and_then(closed).ok_or_else(|| format!("{} is no closed path here", outline.0))?;
-    let how = how(&fields, sheet, &around, was.map(|part| &part.def.how))?;
+    let mut how = how(&fields, sheet, &around, was.map(|part| &part.def.how))?;
     let holes = match (named, was) {
         (Some(holes), _) => holes,
         _ if !holed(&how) => Vec::new(),
@@ -337,6 +353,9 @@ pub(crate) fn called(
         }
     };
     loft::fits(sheet, &around, &holes, &how)?;
+    if roof::fits(sheet, &outline, &holes, &mut how)? && args.get("slopes").is_some() {
+        return Err(roof::GONE.into());
+    }
     let def = match (was, frame) {
         (Some(part), _) => Definition { outline, holes, how, ..part.def.clone() },
         (None, Some(frame)) => {

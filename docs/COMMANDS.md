@@ -44,7 +44,7 @@ The rail follows Select, Draw, Transform, Edit, Tools, Annotate, More. A group w
 In Sketch, Shapes sits beside Draw so the last pen and the last exact shape are both one tap away (V347).
 Tools holds the instruments in Sketch and the solid commands in 2D.
 
-In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Loft, Stair
+In 3D, Draw offers Bar, Types, the simple shapes and the commands that start with a drawing. Extrude, Revolve, Sweep, Loft, Roof, Stair
 and Split open 2D for the picks. Split keeps a solid picked before the command and asks for the cutting line.
 Group and Ungroup under Select and the block commands under More also open 2D. They work on drawing
 items. The Group and Ungroup keyboard shortcuts stay on the drawing. A drawing tool waits behind 3D
@@ -142,7 +142,7 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
 - Mirror reflects a solid across the plane through the picked line perpendicular to the current figure. Tab keeps the original too. Each new place shares the part and its openings. Align puts the first point on its target and turns the solid towards the second, keeping its size. Both take `parts` and an optional `place` by call.
 - Work plane opens a new, empty figure on a plane picked in 3D and goes on in 2D. Existing drawings stay where they are. The plane is a flat face, a straight edge and a point, three points, or level or upright through one point. Tab goes through the ways. The points and edge already picked stay marked until Escape, a change of way or the final pick. A figure on a face opens with a faint outline of that face and its openings. This guide lasts only for the session and never prints. A program gives `positions`, with a `normal` for one point, or a whole `frame`.
 - Move drawing takes a plane the same ways, and the drawing in hand goes there: a plan to its height, an elevation or a section upright beside it. The tracing paper over it goes along, and so do the solids drawn on it with all they are made with; "Leave its solids" moves the drawing alone. A solid that shapes one on another drawing stays with that one, and the line says so. The drawing keeps its coordinates and its axes where it is parallel to the plane already; three points say new axes. A number typed is the height, or how far along X or Y; one that stands upright takes no height, as it would fall over. A program gives `level` in mm, or the plane as for Work plane, and `alone`. A floor plan or a section made from the solids keeps its direction.
-- Extrude, Loft, Sweep, Revolve and a bar of an outline take the closed path that is clicked or typed: a place on it, at its corner, or inside it, where the innermost one counts (V398).
+- Extrude, Loft, Roof, Sweep, Revolve and a bar of an outline take the closed path that is clicked or typed: a place on it, at its corner, or inside it, where the innermost one counts (V398).
 - Extrude: closed paths in a closed path are its holes. Revolve: the axis is a line beside the outline or a side of it; with `rise` it climbs, up to 100 turns. On an outline that has one solid both ask its new size, and the solid keeps its places, joints and name. A solid picked in 3D has its depth, or its turn and rise, in Properties: it stays picked while it is made anew.
 - Box, Cylinder, Cone, Sphere, Ring, Helix (V320, V336): a corner or the middle, how wide, then how high or how thick, by clicks or typed; sizes typed alone make it at 0,0, and those typed by name leave one click. A helix goes
   round five times unless `turns` is typed, its bar as thick as leaves the turns apart, and Tab turns it clockwise. They
@@ -155,6 +155,9 @@ takes and what it goes through ("Goes through Door panes at 12.8 m"). Opened, it
   much higher it ends than it starts, evenly along the path: a ramp along a spiral. Such a path is open and has no corners.
 - Loft: a closed path of straight lines goes up to another one drawn over it, to a point, or with every side leaning; Tab goes through the
   three. Each corner goes to the nearest, and `shift` turns that match on. A side that would be twisted is refused.
+- Roof: the outline is the edge of the roof, and every side leans in by one slope until it meets the others in hips, valleys and ridges, which show
+  in the plan and in 3D before it is made. A click on a side makes it a gable and a second one slopes it again; with a number for "A picked side" it
+  takes that slope instead of 90°. Enter, or a click beside the sides, makes it. Closed paths inside are courts. Of straight sides only, 256 at most.
 - Panel: a flat pane by its corners in the model, picked in 3D on what stands there, and its thickness. A corner off the plane of the others by
   more than 0.01 mm is refused, with how far; Tab puts the thickness on the other side.
 - Union, Subtract, Intersect: the part to change first, then the others; `remove` lets one go. Split keeps the name on the side picked. Shell and Rim: the size, Tab for the way, then the parts; zero takes it off.

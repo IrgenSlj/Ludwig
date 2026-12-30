@@ -60,6 +60,7 @@ mod region;
 mod restore;
 mod restyle;
 mod revolve;
+mod roof;
 mod section;
 mod section_line;
 mod selection;
@@ -111,7 +112,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 92] = [
+static COMMANDS: [Command; 93] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -202,6 +203,7 @@ static COMMANDS: [Command; 92] = [
     building::COMMAND,
     stair::COMMAND,
     loft::COMMAND,
+    roof::COMMAND,
     panel::COMMAND,
     sweep::COMMAND,
 ];

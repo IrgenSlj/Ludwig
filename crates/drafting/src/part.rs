@@ -31,7 +31,7 @@ pub(crate) const BREAK_COMMAND: Command = Command::new(
 );
 
 pub(crate) const EQUAL_PARTS_COMMAND: Command = Command::new(
-    "Puts a corner at every even part of a path, to snap to.",
+    "Puts corners at even parts of a path, to snap to.",
     Entry::tool(&ludwig::EQUAL_PARTS, parts_tool, Call::new(parts_call, r#"{"item":"wall","count":4}"#)),
     &[fields::ITEM, fields::COUNT],
 );

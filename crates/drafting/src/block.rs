@@ -27,7 +27,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, Outcome, Status, Tool};
 
 pub(crate) const MAKE_BLOCK_COMMAND: Command = Command::new(
-    "Makes one block of items, to be placed many times.",
+    "Makes a block of items, to place many times.",
     Entry::tool(
         &ludwig::MAKE_BLOCK,
         make_tool,

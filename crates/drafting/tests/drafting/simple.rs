@@ -101,6 +101,18 @@ fn a_call_that_makes_no_shape_says_why() {
     }
 }
 
+/// The one slope that all sides share is a row; a side with its own is told and changed by the command.
+#[test]
+fn a_roof_shows_its_slope() {
+    let mut r = rig();
+    call(&mut r, "rectangle", r#"{"corners":[[0,0],[4000,2000]]}"#).unwrap();
+    let foot = r.sheet().live().next().unwrap().meta.id.clone();
+    let args = format!(r#"{{"outline":"{foot}","slope":40,"slopes":[{{"item":"{foot}","span":1,"slope":90}}]}}"#);
+    let said = call(&mut r, "roof", &args).unwrap();
+    assert!(said.contains("a roof at 40 degrees, 1 side otherwise"), "{said}");
+    assert_eq!(rows(&r, &[last(&r)]), ["roof slope Slope, ° 40"]);
+}
+
 #[test]
 fn a_loft_shows_its_height_and_lean_and_a_sweep_its_climb() {
     let mut r = rig();

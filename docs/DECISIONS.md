@@ -81,6 +81,7 @@ Open or Proposed. A new entry goes at the top of its area's dated entries, with 
 - A drawing shows the model, and a solid's outline is the model's own (V271, ON1, 2026-12-27)
 - A simple shape is a usual solid, and its sizes are read from its lines (1.4, V320, V336, 2026-12-29)
 - A loft and a climb are records of their own, a panel is not (1.5, V367, 2026-12-29)
+- A roof is a record of its own: one slope, and the sides that differ (6.2, V373, 2026-12-31)
 - A way in space is kept as it is said, from the solid's own place (6.3, V320, 2026-12-29)
 - A kept view is a camera (4.3, CAM2, 2026-12-30)
 - A scene is a kept view, and their order is the show (4.4, CAM3, 2026-12-30)

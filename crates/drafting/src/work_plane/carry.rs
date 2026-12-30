@@ -20,7 +20,7 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use ludwig_sketchbook::tool::talk::{Step, Talk, Where};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Puts the drawing on another plane or height, with its solids.",
+    "Puts the drawing on another plane, with its solids.",
     Entry::tool(
         &ludwig::MOVE_DRAWING,
         || Box::new(Work { way: WAYS.len() - 1, does: Does::Move { alone: false }, ..Work::default() }),

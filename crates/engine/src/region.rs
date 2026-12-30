@@ -3,7 +3,7 @@
 use std::fmt;
 
 use ludwig_geometry::DVec2;
-use ludwig_geometry::kernel::Top;
+use ludwig_geometry::kernel::{RoofFace, Top};
 use ludwig_geometry::profile::{Profile, Segment};
 use ludwig_geometry::units::PositiveDepthMm;
 use ludwig_math::curve::Way3;
@@ -76,6 +76,11 @@ pub(crate) enum How {
     },
     /// Along a way in space; the region's zero runs on it.
     Pipe(Way3),
+    /// Up to these faces, one over each side.
+    Roof {
+        corners: Vec<[f64; 3]>,
+        faces: Vec<RoofFace>,
+    },
 }
 
 /// Exact inputs for building one part.

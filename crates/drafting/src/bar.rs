@@ -30,7 +30,7 @@ use ludwig_sketchbook::tool::talk::{Number, Talk, Where};
 use ludwig_sketchbook::tool::{Act, Cx, GUIDE, InSpace, Outcome, Status, Tool};
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Bars by points in space, straight or bent: a post, a handrail.",
+    "Bars by points in space: a post, a bent handrail.",
     Entry::tool(&ludwig::BAR, tool, Call::new(call, r#"{"radius":40,"lines":[[[0,0,0],[1000,0,3000]]]}"#)),
     &[
         (

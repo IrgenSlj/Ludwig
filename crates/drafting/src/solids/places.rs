@@ -286,7 +286,7 @@ pub(super) fn relaid(was: &Definition, figure: &Frame, at: &Frame, by: &Motion) 
     match &mut def.how {
         How::Along(along) => along.carried(by),
         How::Loft(loft) => loft.carried(|p| by.point(p)),
-        How::Depth(_) | How::Turn(_) | How::Pipe(_) => {}
+        How::Depth(_) | How::Turn(_) | How::Pipe(_) | How::Roof(_) => {}
     }
     Some(def)
 }

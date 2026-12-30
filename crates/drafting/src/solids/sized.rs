@@ -12,6 +12,7 @@ use ludwig_book::loft::{MOST_LEAN, Top};
 use ludwig_book::model::{Body, Item, ItemId, Sheet};
 use ludwig_book::part::{Definition, How, axis};
 use ludwig_book::places::Pose;
+use ludwig_book::roof::{GABLE, LEAST_SLOPE};
 use ludwig_math::angle;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::path::Path;
@@ -232,6 +233,23 @@ impl Seen {
                             return Err(STEEP);
                         }
                     }
+                }
+            }
+            How::Roof(roof) => {
+                // Sides that have no slope of their own keep one together: only a plan that grows alike all round does that.
+                let wide = self.flat.even().ok_or(LEANS)?;
+                let steeper = |slope: f64| {
+                    let to = angle::direction(slope).ok_or(LEANS)?.vec();
+                    let now = if wide == tall || slope == GABLE {
+                        slope
+                    } else {
+                        angle::degrees(Vec2::new(to.x * wide, to.y * tall))
+                    };
+                    if now < LEAST_SLOPE { Err(STEEP) } else { Ok(now) }
+                };
+                roof.slope = steeper(roof.slope)?;
+                for side in &mut roof.sides {
+                    side.slope = steeper(side.slope)?;
                 }
             }
             How::Pipe(pipe) => {

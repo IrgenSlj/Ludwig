@@ -96,6 +96,19 @@ The index is [DECISIONS.md](../DECISIONS.md).
 - **Rejected:** a command of its own for a taper; the corners of a panel kept in space beside its outline (a second truth).
 - **Would reverse:** panels whose corners must follow other solids.
 
+## A roof is a record of its own: one slope, and the sides that differ (6.2, V373, 2026-12-31)
+
+- **Decision.** A solid may be a `roof`: the slope that all sides of its outline and courts share, and a list of the sides with one of their own. The outline is the
+  edge of the roof, as the owner chose. A side at 90° is a gable. Hips, valleys and ridges are worked out from that each time and never kept.
+- **Not a kind of loft.** A loft says its height and goes to a second outline; a roof's height and its upper lines follow from its slopes, and their number changes as they do.
+- **How.** The plan's sides move in, each as fast as its slope says, and `plane::roof` follows them until none is left: it says every corner with its height and one face
+  a side. Where two sides in one line meet, the faster one goes on. The kernel makes flat faces of that and checks them as it checks every body.
+- **Refused by reason:** arcs, more than 256 sides, upright sides that leave a side with nothing to lean on, and a plan where the way on is not clear. No guess is drawn.
+- **By hand** a click on a side turns it to a gable and back; a number gives picked sides another slope. That a click means a gable is our choice, as most sides that differ are.
+- **Evidence:** `crates/plane/tests/plane/roof.rs`, `crates/engine/tests/engine/roofed.rs` (an L, a court, gables, unlike slopes, each volume against its formula),
+  `crates/drafting/tests/drafting/roof.rs`.
+- **Would reverse:** roofs with a flat top or an eave at two heights: they need a height or a level for each side in the record.
+
 ## A way in space is kept as it is said, from the solid's own place (6.3, V320, 2026-12-29)
 
 - **Decision.** A solid may go along a `pipe`: where its way starts, its legs, and one radius that every corner between two straight legs is bent to. A leg goes straight
