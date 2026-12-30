@@ -140,7 +140,7 @@ fn a_kept_view_and_a_step_taken_back_are_told() {
     assert!(back["did"].as_str().is_some_and(|did| did.contains("takes back") && did.contains("Street")), "{back}");
     desk.draw("sheet-1", "line", json!({"refs": [[0, 0], [5, 0]]})).unwrap();
     let back = desk.draw("sheet-1", "undo", json!({})).unwrap();
-    assert!(back["did"].as_str().is_some_and(|did| did.contains("1 item")), "{back}");
+    assert!(back["did"].as_str().is_some_and(|did| did.contains("line on")), "{back}");
     let seen = desk.call("inspect", json!({"what": "sheets"})).unwrap();
     assert!(seen["record"].get("views").is_none(), "{seen}");
 }

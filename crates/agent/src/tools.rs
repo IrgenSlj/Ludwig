@@ -103,6 +103,8 @@ pub struct Table {
     session: Option<u64>,
     proposed: Option<Pending>,
     drawing: Option<draw::Drawing>,
+    /// The steps drawn here, each by its line for the person: one that is taken back is told by it.
+    drawn: Vec<String>,
     /// What was looked at last, and what was seen.
     looked: Option<(Value, Value)>,
 }
@@ -117,7 +119,7 @@ impl Table {
             serde_json::from_str(arguments.parts).ok().filter(Value::is_object).expect("the parts are an object");
         let (window, ask, one) = (false, false, false);
         let (session, proposed, drawing, looked) = (None, None, None, None);
-        Self { arguments, parts, commit: true, window, ask, one, session, proposed, drawing, looked }
+        Self { arguments, parts, commit: true, window, ask, one, session, proposed, drawing, drawn: Vec::new(), looked }
     }
 
     /// Inspect and propose only: `commit` is not served.

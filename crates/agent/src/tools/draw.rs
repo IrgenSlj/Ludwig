@@ -94,8 +94,14 @@ impl Table {
             }
         }
         // A step that shows on no sheet, and one taken back, are told in the line for the person.
-        if !told || step.args["row"] == "undo" {
-            answer["did"] = json!(step.summary);
+        if step.args["row"] == "undo" {
+            let was = self.drawn.pop().map_or_else(String::new, |was| format!(" That was: {was}"));
+            answer["did"] = json!(format!("{}{was}", step.summary));
+        } else {
+            if !told {
+                answer["did"] = json!(step.summary);
+            }
+            self.drawn.push(step.summary.clone());
         }
         step.answer = Some(answer.clone());
         answer
