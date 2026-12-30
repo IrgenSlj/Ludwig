@@ -403,6 +403,8 @@ pub static SOLID: Profile = Profile {
         &s::REDO,
         &s::SAVE,
         &s::OPEN,
+        &s::EXPORT,
+        &l::LAYERS,
         &s::FULL_SCREEN,
         &s::PRESENT,
         &s::ZOOM_IN,

@@ -96,7 +96,9 @@ pub static REDO: C =
 pub static SAVE: C = C::new("save", "Save", F::Document, T::File, L::Instant).keys(&[Key::primary("s")]);
 pub static OPEN: C = C::new("open", "Open", F::Document, T::File, L::Instant).keys(&[Key::primary("o")]);
 pub static IMPORT: C = C::new("import", "Import", F::Document, T::File, L::Operator).alias("IM");
-pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Instant).alias("EXP");
+pub static EXPORT: C = C::new("export", "Export", F::Document, T::File, L::Instant)
+    .alias("EXP")
+    .words("issue pdf print dxf svg step png picture send plot hand over");
 /// A sheet's paper: resize or move it by hand, or set a format and scale by call.
 pub static EDIT_PAPER: C = C::new("edit_paper", "Edit paper", F::Sheet, T::Change, L::Tool)
     .needs(Needs::WRITE)

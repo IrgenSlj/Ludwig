@@ -212,6 +212,10 @@ impl Finish {
 }
 
 impl Steps for Finish {
+    fn picks_solids(&self) -> bool {
+        true
+    }
+
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Side
     }

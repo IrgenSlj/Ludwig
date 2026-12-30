@@ -268,7 +268,7 @@ impl Transform {
     /// 3D; a drawing says nothing of it.
     fn rise(&self, cx: &Cx) -> f64 {
         let lifts = matches!(self.op, Operation::Move | Operation::Copy) && !self.parts.is_empty();
-        self.low.zip(cx.high).filter(|_| lifts).map_or(0.0, |(low, high)| high - low)
+        if lifts { cx.high.unwrap_or_default() - self.low.unwrap_or_default() } else { 0.0 }
     }
 
     /// The motion a number typed for its last step makes: how far it turns or how many times the size, and with a reference the

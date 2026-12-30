@@ -176,7 +176,11 @@ impl Pad {
                 return Some(said);
             }
         }
-        let (row, _) = if word.is_empty() { &WAYS[1].1 } else { &WAYS.iter().find(|(n, _)| n.starts_with(&word))?.1 };
+        let row = match word.as_str() {
+            "" => s::ZOOM_SELECTION,
+            "fit" => s::ZOOM_FIT,
+            _ => *WAYS.iter().find(|(n, _)| n.starts_with(&word))?.1.0,
+        };
         self.run_id(row.id, "").ok()?;
         Some(row.name.into())
     }

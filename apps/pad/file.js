@@ -383,6 +383,12 @@ export class FileWindow extends Hanging {
     this.again();
   }
 
+  /** The same where the window is closed: it opens for them. */
+  shows() {
+    if (!this.open) this.toggle();
+    if (!this.ways) this.out();
+  }
+
   formats() {
     const chosen = this.kind ?? 'pdf';
     const list = h('div', { class: 'formats', role: 'group', 'aria-label': 'Formats' });

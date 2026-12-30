@@ -2,7 +2,9 @@
 //! figure, to a point, or with every side leaning. The drawing shows both ends in plan, one over the other.
 
 use crate::Command;
-use crate::extrude::{self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, on_figure, outline_at, pulled, rings};
+use crate::extrude::{
+    self, NO_FIGURE, NONE_CLOSED, changed_by, closed, figure, first_outline, on_figure, outline_at, pulled, rings,
+};
 use crate::fields;
 use crate::refs::{Ref, TOL};
 use crate::steps::{Found, Heard, Steps, Takes, drawn, hand, numbers, shown, unused};
@@ -266,21 +268,11 @@ impl Steps for Lofting {
 
     fn step(&mut self, Found { at, curve, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.of.is_empty() {
-            return match outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id))) {
-                Err(why) if take => Outcome::refusal(why),
-                Err(_) => Outcome::clear(),
-                Ok((rings, outline)) => {
-                    if take {
-                        (self.of, self.from) = (vec![outline], Some(at));
-                        if self.whole()
-                            && let Some(height) = self.height
-                        {
-                            return self.make(height, cx);
-                        }
-                    }
-                    shown(None, rings)
-                }
-            };
+            return first_outline(cx, (curve, at), take, |outline, cx| {
+                (self.of, self.from) = (vec![outline], Some(at));
+                let height = self.height.filter(|_| self.whole())?;
+                Some(self.make(height, cx))
+            });
         }
         if self.whole() {
             self.high = self.from.and_then(|from| pulled(at.distance(from), cx.units_per_px));

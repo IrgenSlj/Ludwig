@@ -620,6 +620,11 @@ pub trait Tool {
         None
     }
 
+    /// Whether each pick is a solid that is there, so that a place typed for it says which.
+    fn picks_solids(&self) -> bool {
+        false
+    }
+
     /// Whether a line of the grid, the one that is chosen, is dragged, and from where: the command that moves lines takes over.
     fn drags(&self) -> Option<Point2> {
         None

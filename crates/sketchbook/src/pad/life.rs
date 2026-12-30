@@ -29,7 +29,7 @@ type Run = Option<fn(&mut Pad, &str)>;
 pub(super) type Instant = (&'static CommandSpec, Run);
 
 /// The commands the pad runs at once, and what each does here. Save and open are the client's: it has the files.
-static INSTANTS: [Instant; 28] = [
+static INSTANTS: [Instant; 30] = [
     (&s::UNDO, Some(|p, _| p.undo(true))),
     (&s::REDO, Some(|p, _| p.undo(false))),
     (
@@ -71,6 +71,8 @@ static INSTANTS: [Instant; 28] = [
     (&l::ORBIT, None),
     (&s::SAVE, None),
     (&s::OPEN, None),
+    (&s::EXPORT, None),
+    (&l::LAYERS, None),
 ];
 
 /// Those, and the other ways of Zoom.

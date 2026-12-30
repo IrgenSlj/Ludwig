@@ -180,6 +180,10 @@ impl Split {
 const ONE: &str = "one part is split at a time: pick it";
 
 impl Steps for Split {
+    fn picks_solids(&self) -> bool {
+        self.of.is_none()
+    }
+
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Side
     }

@@ -413,6 +413,23 @@ pub(crate) fn rings(outline: &ItemId, cx: &Cx) -> Result<Vec<Drawn>, &'static st
     Ok(holes.iter().filter_map(|id| closed(sheet.item(id)?)).chain([around]).map(|path| drawn(cx, path)).collect())
 }
 
+/// The step that picks the outline a solid is made of: it shows its rings, and `taken` keeps it, or makes the solid at once.
+pub(crate) fn first_outline(
+    cx: &mut Cx,
+    (curve, at): (Result<CurveRef, &'static str>, Point2),
+    take: bool,
+    taken: impl FnOnce(ItemId, &mut Cx) -> Option<Outcome>,
+) -> Outcome {
+    match outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id))) {
+        Err(why) if take => Outcome::refusal(why),
+        Err(_) => Outcome::clear(),
+        Ok((rings, outline)) => {
+            let made = if take { taken(outline, cx) } else { None };
+            made.unwrap_or_else(|| shown(None, rings))
+        }
+    }
+}
+
 /// The outline that a place says: the closed path it is on, else the innermost one round it. At a corner two spans of one path
 /// are as near, and it is that path; where two paths run together, the one that `at` lies in.
 pub(crate) fn outline_at(cx: &Cx, on: Result<CurveRef, &'static str>, at: Point2) -> Result<ItemId, &'static str> {
@@ -476,20 +493,10 @@ impl Steps for Extrude {
             });
             return self.show(way, cx);
         }
-        let found = outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id)));
-        match found {
-            Err(message) if take => Outcome::refusal(message),
-            Err(_) => Outcome::clear(),
-            Ok((rings, outline)) => {
-                if take {
-                    (self.of, self.from) = (vec![outline], Some(at));
-                    if let Some(depth) = self.depth {
-                        return self.make(depth, cx);
-                    }
-                }
-                shown(None, rings)
-            }
-        }
+        first_outline(cx, (curve, at), take, |outline, cx| {
+            (self.of, self.from) = (vec![outline], Some(at));
+            self.depth.map(|depth| self.make(depth, cx))
+        })
     }
 
     fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {

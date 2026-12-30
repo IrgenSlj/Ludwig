@@ -3,7 +3,8 @@
 
 use crate::rig::line::{answer, ludwig_with, said, talk, tools, typed};
 use crate::typed_places::{drawn, kept, ready};
-use ludwig_book::model::Body;
+use ludwig_book::frame::Frame;
+use ludwig_book::model::{Body, How};
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::tool::talk::Val;
 
@@ -194,7 +195,8 @@ fn move_takes_what_a_typed_place_lies_in_and_all_takes_everything() {
                 let part = &r.pad.book().parts.last().unwrap().def;
                 let item = r.pad.book().sheet(&part.of).unwrap().item(&part.outline).unwrap();
                 let Body::Path(outline) = &item.body else { panic!("no path") };
-                item.place.apply(outline.path.start()).x
+                let Frame::Plane { origin, .. } = part.places[0].frame else { panic!("no plane") };
+                origin.x + item.place.apply(outline.path.start()).x
             };
             let before = foot(&r);
             for text in ["move", pick, "", "0,0", "5000,0"] {
@@ -202,5 +204,110 @@ fn move_takes_what_a_typed_place_lies_in_and_all_takes_everything() {
             }
             assert_eq!(foot(&r), before + 5000.0, "{mode:?} {pick}: {}", answer(&r));
         }
+    }
+}
+
+/// Where each corner of the one new solid lies, lowest first.
+fn stands(r: &crate::rig::Rig) -> (f64, f64) {
+    let part = r.pad.book().parts.iter().rfind(|p| !p.meta.deleted).expect("a part");
+    let (Frame::Plane { origin, .. }, How::Depth(depth)) = (part.def.places[0].frame, &part.def.how) else {
+        panic!("not raised: {:?}", part.def)
+    };
+    (origin.z, *depth)
+}
+
+#[test]
+fn a_third_number_is_how_high_a_place_is() {
+    for mode in [Mode::Design, Mode::Solid] {
+        let mut r = ready(mode, "box", 0);
+        typed(&mut r, "20000,20000,900 1200 400 1300");
+        assert_eq!(stands(&r), (900.0, 1300.0), "{mode:?}: {}", answer(&r));
+        let mut r = ready(mode, "box", 0);
+        typed(&mut r, "20000,20000 1200 400 -200");
+        assert_eq!(stands(&r), (-200.0, 200.0), "{mode:?}: a height below zero goes down: {}", answer(&r));
+
+        let mut r = ready(mode, "bar", 0);
+        typed(&mut r, "radius 50");
+        let parts = |r: &crate::rig::Rig| r.pad.book().parts.len();
+        let before = parts(&r);
+        typed(&mut r, "20000,20000,0 20000,20000,2700");
+        assert_eq!(parts(&r), before + 1, "{mode:?}: a bar that stands: {}", answer(&r));
+        typed(&mut r, "20000,20000,2700 @3000,0");
+        assert_eq!(parts(&r), before + 2, "{mode:?}: one that lies up there: {}", answer(&r));
+    }
+}
+
+#[test]
+fn a_solid_moves_up_between_two_typed_places() {
+    for (from, to, high) in [
+        ("0,0", "0,0,500", 500.0),
+        ("0,0,500", "0,0", -500.0),
+        ("0,0,500", "@1000,0", 0.0),
+        ("0,0,500", "@0,0,250", 250.0),
+        ("0,0,500", "1000", 0.0),
+    ] {
+        let mut r = ready(Mode::Solid, "box", 0);
+        typed(&mut r, "20000,20000 1200 400 1300");
+        typed(&mut r, "");
+        for text in ["move", "20100,20100", "", from, to] {
+            typed(&mut r, text);
+        }
+        assert_eq!(stands(&r), (high, 1300.0), "{from} to {to}: {}", answer(&r));
+    }
+}
+
+#[test]
+fn a_word_that_is_not_understood_stops_what_follows() {
+    let mut r = ready(Mode::Design, "line", 0);
+    let before = kept(&r);
+    assert!(said(&mut r, "0,0,900 3000,0,900").contains("two numbers, such as 500,200"), "{}", answer(&r));
+    assert_eq!(kept(&r), before, "a line of the drawing has no height");
+    let mut r = ready(Mode::Design, "box", 0);
+    let before = kept(&r);
+    assert!(said(&mut r, "20000,20q 1200 400 1300").contains("20000,20q"), "{}", answer(&r));
+    assert_eq!(kept(&r), before, "no box at 0,0 instead");
+}
+
+/// A wall and, on the same outline, the slab under it; and the door that is to go out of the wall.
+fn wall_over_slab(mode: Mode) -> crate::rig::Rig {
+    let mut r = ready(mode, "box", 0);
+    for text in ["20000,20000 6000 4000 2700", "20000,20000 6000 4000 -200", "22000,19900 900 400 2100", ""] {
+        typed(&mut r, text);
+    }
+    r
+}
+
+#[test]
+fn a_place_with_its_height_says_which_of_two_solids() {
+    let less = |r: &crate::rig::Rig| {
+        let parts = r.pad.book().parts.iter().filter(|p| !p.def.with.is_empty());
+        parts.map(|p| p.def.name.clone()).collect::<Vec<_>>()
+    };
+    for mode in [Mode::Design, Mode::Solid] {
+        for (from, name) in [("20000,22000,1000", "Box 2"), ("20000,22000,-100", "Box 3")] {
+            let mut r = wall_over_slab(mode);
+            for text in ["subtract", from] {
+                typed(&mut r, text);
+            }
+            assert!(talk(&r).wants.contains(&format!("out of {name},")), "{mode:?} {from}: {}", talk(&r).wants);
+            typed(&mut r, "22450,19900,0");
+            assert_eq!(less(&r), [name], "{mode:?} {from}: {}", answer(&r));
+        }
+    }
+}
+
+#[test]
+fn the_windows_and_the_ways_of_zoom_are_words() {
+    for mode in [Mode::Design, Mode::Solid] {
+        for (text, id) in [("layers", "layers"), ("export", "export"), ("save", "save")] {
+            let mut r = ready(mode, "box", 0);
+            typed(&mut r, "");
+            typed(&mut r, text);
+            assert_eq!(r.pad.chrome().line.ask.map(|a| a.1), Some(id), "{mode:?} {text}: {}", answer(&r));
+        }
+        let mut r = ready(mode, "box", 0);
+        typed(&mut r, "");
+        typed(&mut r, "zoom");
+        assert_eq!(said(&mut r, "fit"), "Zoom fit", "{mode:?}");
     }
 }

@@ -61,6 +61,12 @@ fn read(text: &str) -> Option<Form> {
     if y.trim().is_empty() { Some(Form::Half(half)) } else { length(y).map(|y| half.and(y)) }
 }
 
+/// A place with a third number, how high over the figure it is, as `500,200,900` or `@0,0,900`: the two before it, and that.
+fn with_height(text: &str) -> Option<(Form, f64)> {
+    let (flat, high) = text.rsplit_once(',').filter(|(flat, _)| flat.contains(','))?;
+    Some((read(flat)?, length(high)?))
+}
+
 /// A place typed whole, as `500,200`.
 pub(super) fn absolute(text: &str) -> Option<Point2> {
     match read(text)? {
@@ -175,6 +181,11 @@ impl Places {
         self.level
     }
 
+    /// The height that what goes on from the last place keeps, where it is over the figure.
+    pub(super) fn held(&self) -> Option<f64> {
+        (self.level != 0.0).then_some(self.level)
+    }
+
     /// Lets go of a place half typed; whether there was one.
     pub(super) fn let_half_go(&mut self) -> bool {
         self.half.take().is_some()
@@ -223,8 +234,11 @@ impl Pad {
                 }
             });
         }
+        if let Some((form, high)) = with_height(text) {
+            return Some(self.place(form, Some(high)));
+        }
         let form = read(text)?;
-        Some(self.place(form))
+        Some(self.place(form, None))
     }
 
     /// The second number of a place, or why it is none; `None` where no place was begun. One that several words begin with is
@@ -236,16 +250,25 @@ impl Pad {
         }
         let half = self.places.half.take()?;
         match y {
-            Some(y) => Some(self.place(half.and(y))),
+            Some(y) => Some(self.place(half.and(y), None)),
             None => text.is_empty().then(|| HALF.into()),
         }
     }
 
-    fn place(&mut self, form: Form) -> String {
+    /// Taps there, `high` over the figure where that was typed too: over the last place, for one that is said from it.
+    fn place(&mut self, form: Form, high: Option<f64>) -> String {
         self.line.asks = None;
         if let Some(why) = self.no_place() {
             return why;
         }
+        let (solid, cmd) = (Mode::Solid.profile(), self.current().cmd);
+        if high.is_some() && (!solid.runs(cmd) || solid.opens_drawing(cmd)) {
+            return format!("{} works flat on the drawing: type two numbers, such as 500,200.", self.current().name);
+        }
+        let high = match form {
+            Form::At(_) => high,
+            _ => high.map(|h| self.places.level + h).or(self.places.held()),
+        };
         if let Form::Half(half) = form {
             self.places.half = Some(half);
             return String::new();
@@ -261,9 +284,12 @@ impl Pad {
             Form::Half(_) => return HALF.into(),
         };
         let Some(at) = at else { return TOO_FAR.into() };
+        if let Some(said) = self.takes_standing(at, high) {
+            return said;
+        }
         let stands = |pad: &Self| (pad.talk().wants, pad.revision, pad.life.current());
         let before = stands(self);
-        let said = self.tap(at);
+        let said = self.tap_at(at, high);
         // A command that is in the middle of something may go on in the same words; else the place did nothing.
         if !said.is_empty() || self.tool.busy() || stands(self) != before || self.takes_round(at) {
             return said;
@@ -296,9 +322,11 @@ impl Pad {
                 kept.map_or(said, |i| self.set_to(i))
             }
             // As `@3000,` does: the first side, along the sheet's x; the next number is the other one.
-            (Means::Corner, _) => self.place(Form::Half(Half { from_last: true, x: n })),
+            (Means::Corner, _) => self.place(Form::Half(Half { from_last: true, x: n }), None),
             (Means::First(_), _) => self.at_nought(typed),
-            (Means::Length(_, base), _) => self.towards(base, n).map_or_else(|| TOO_FAR.into(), |at| self.tap(at)),
+            (Means::Length(_, base), _) => {
+                self.towards(base, n).map_or_else(|| TOO_FAR.into(), |at| self.tap_at(at, self.places.held()))
+            }
             (Means::Nothing, _) => {
                 format!("{} takes no number here: {}", self.current().name, talk.wants)
             }
@@ -386,11 +414,12 @@ impl Pad {
 
     /// Why nothing can be placed now.
     fn no_place(&mut self) -> Option<String> {
+        if self.life.current() == REST && !self.layer_waits() {
+            let such = if self.profile().on_drawing() { "Line" } else { "Box" };
+            return Some(format!("Start a command first, such as {such}."));
+        }
         if !self.works() {
             return Some(format!("Places are typed in {}.", self.program.word(Mode::Design)));
-        }
-        if self.life.current() == REST && !self.layer_waits() {
-            return Some("Start a command first, such as Line.".into());
         }
         if self.talk().wants.is_empty() {
             return Some(format!("{} takes no typed place.", self.current().name));
@@ -455,11 +484,15 @@ impl Pad {
         if self.tool.locks() && self.life.current() != REST {
             self.places.axis = axis;
         }
+        // The pointer over a drawing is at no height, also after a place that was typed with one.
+        if self.profile().on_drawing() {
+            self.places.deep = None;
+        }
         said
     }
 
     /// Does something for the tool in hand, shows the pointer what it draws now, and says what a notice says of it.
-    fn heard(&mut self, run: impl FnOnce(&mut Self)) -> String {
+    pub(super) fn heard(&mut self, run: impl FnOnce(&mut Self)) -> String {
         let (name, before) = (self.current().name, self.last_notice());
         run(self);
         let said = if self.last_notice() == before { String::new() } else { self.done(name, before) };

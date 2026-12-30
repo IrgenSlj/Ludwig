@@ -1,18 +1,21 @@
 //! How big a part is as it is drawn, and how high it stands: from its outline, its depth and the lines it is split by, without making its solid.
 
-use crate::frame::AXIS_TOL;
+use crate::frame::{AXIS_TOL, Frame};
 use crate::loft::Top;
-use crate::model::{Body, Book, How, Item, ItemId, Part};
+use crate::model::{Body, Book, How, Item, ItemId, Part, PartId};
 use crate::part::{By, axis};
 use crate::pipe::Pipe;
-use crate::places::Pose;
-use crate::{Point2, Vec2, Vec3};
+use crate::places::{PlaceId, Pose};
+use crate::{Point2, Point3, Vec2, Vec3};
 use ludwig_math::curve::Line2;
 use ludwig_math::tol::{RESOLUTION, Tol};
 use ludwig_math::vec::Dir2;
 use ludwig_plane::curve::Curve;
 use ludwig_plane::hit::{Hit, line_hits};
 use ludwig_plane::path::Path;
+
+/// How far beside its edge a place may lie and still be on it, mm.
+const NEAR: f64 = 0.01;
 
 /// A line a part is split by: a point of it, its direction, and its normal to the side that is kept.
 struct Side {
@@ -26,6 +29,59 @@ impl Side {
     fn meets(&self, from: Point2, along: Vec2) -> f64 {
         (self.at - from).dot(self.kept) / along.dot(self.kept)
     }
+}
+
+/// The solid that stands over `p` of a figure, or under it, with its place: the least of them in plan, of those that show. With
+/// `high` it reaches that far over the figure too. Its plan is its outline where that lies flat, else a box along its own axes.
+pub fn at(book: &Book, figure: &Frame, p: Point2, high: Option<f64>) -> Option<(PartId, PlaceId)> {
+    let (_, u, v, up) = Pose::from(figure).axes()?;
+    let p = figure.to_world(p)? + up * high.unwrap_or(0.0);
+    let mut best: Option<(f64, PartId, PlaceId)> = None;
+    for part in book.parts.iter().filter(|p| !p.meta.deleted) {
+        for place in part.def.places.iter().filter(|place| !part.hidden(book, place)) {
+            let Some(size) = covers(book, part, place.pose, p, (up, [u, v], high.is_some())) else { continue };
+            if best.as_ref().is_none_or(|(least, ..)| size < *least) {
+                best = Some((size, part.id(), place.id));
+            }
+        }
+    }
+    best.map(|(_, part, place)| (part, place))
+}
+
+/// How much of the plan a part covers at this place, where `p` lies in it.
+fn covers(book: &Book, part: &Part, at: Pose, p: Point3, (up, plan, high): (Vec3, [Vec3; 2], bool)) -> Option<f64> {
+    let (origin, u, v, z) = at.axes()?;
+    let holds = |way: Vec3| {
+        let [low, high] = along(book, part, at, way)?;
+        let n = p.to_vec().dot(way);
+        (low - NEAR <= n && n <= high + NEAR).then_some(high - low)
+    };
+    if high {
+        holds(up)?;
+    }
+    if let How::Turn(turn) = &part.def.how {
+        // Round an axis that stands, it is as wide as its outline goes from there.
+        let [a, b] = axis(item(book, part, &turn.about.item)?, turn.about.span)?;
+        let (from, way) = (origin + u * a.x + v * a.y, Dir2::new(b - a)?.vec());
+        let off = p - from;
+        let flat = off - up * off.dot(up);
+        let [least, most] = reach(&ends(drawn(book, part)?.0, &[], way.perp()), &[], way.perp())
+            .map(|n| n - a.to_vec().dot(way.perp()));
+        let wide = least.abs().max(most.abs());
+        let stands = (u * way.x + v * way.y).dot(up).abs() > 1.0 - AXIS_TOL;
+        return (stands && flat.length() <= wide + NEAR).then_some(4.0 * wide * wide);
+    }
+    let size = holds(plan[0])? * holds(plan[1])?;
+    if matches!(part.def.how, How::Depth(_)) && z.dot(up).abs() > 1.0 - AXIS_TOL {
+        let (outline, off) = (drawn(book, part)?.0, p - origin);
+        let here = Point2::new(off.dot(u), off.dot(v));
+        let on = |c: &Curve| c.nearest(here).is_some_and(|(_, near)| near.distance(here) <= NEAR);
+        return (outline.holds(here) || outline.curves().iter().any(on)).then_some(size);
+    }
+    // Turned in plan, it is narrower than its box along the figure's axes.
+    let lies = |way: &Vec3| way.dot(up).abs() < AXIS_TOL;
+    [u, v, z].into_iter().filter(lies).try_for_each(|way| holds(way).map(|_| ()))?;
+    Some(size)
 }
 
 /// How long, how thick and how deep a part is as it is drawn: its outline along its longest straight side and across it,

@@ -421,7 +421,7 @@ impl Pad {
         self.line.wrong.clear();
         let mut rest = text.trim();
         let whole = rest;
-        while !self.understood(rest)? {
+        while self.several(rest) || !self.understood(rest)? {
             let Some((word, after)) = self.first_of(rest).filter(|_| whole.contains(|c: char| c.is_ascii_digit()))
             else {
                 let said = if rest == whole { rest } else { rest.split_whitespace().next().unwrap_or_default() };
@@ -431,10 +431,23 @@ impl Pad {
                 rest.clone_into(&mut self.line.wrong);
                 return Ok(());
             };
-            self.understood(word)?;
+            if !self.understood(word)? {
+                // What follows would be done without it, somewhere else than was meant.
+                let answer = self.unknown(word, &plain(word));
+                self.line.asks = None;
+                self.line.answer(word, answer);
+                rest.clone_into(&mut self.line.wrong);
+                return Ok(());
+            }
             rest = after;
         }
         Ok(())
+    }
+
+    /// Whether these are numbers one after the other, though they would read as a sum: in `400 -200` the sign belongs to the second.
+    fn several(&self, text: &str) -> bool {
+        let signed = |w: &[u8]| matches!(w, [b, b'-' | b'+', b'0'..=b'9' | b'.'] if b.is_ascii_whitespace());
+        Self::is_place(text) && self.tool.status().editing.is_none() && text.as_bytes().windows(3).any(signed)
     }
 
     /// The words of a text that was placed and says nothing yet: they are all it says, and it is done. Whether one waits.

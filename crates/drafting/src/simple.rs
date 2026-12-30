@@ -216,6 +216,10 @@ impl Solid {
 
     /// The solid under its name, and the lines it is made of.
     fn make(&self, cx: &mut Cx, name: Option<String>) -> Result<(Vec<Edit>, String), &'static str> {
+        if self.second < 0.0 && matches!(self.shape, Shape::Box | Shape::Cylinder) {
+            // It goes down from its foot, as a slab under a floor does.
+            return Self { level: self.level + self.second, second: -self.second, ..*self }.make(cx, name);
+        }
         let (_, frame) = figure(cx)?;
         let (mut edits, mut def) = match (self.turned(), self.helix(), self.foot) {
             (Some(shape), _, Foot::Round(at, _)) => {

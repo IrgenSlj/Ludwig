@@ -82,6 +82,10 @@ fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
 struct DeleteSolid;
 
 impl Steps for DeleteSolid {
+    fn picks_solids(&self) -> bool {
+        true
+    }
+
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Side
     }

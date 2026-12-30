@@ -242,7 +242,7 @@ async function main() {
   const regions = () => later(() => analysis.load(ANALYSIS_WASM));
 
   /** Runs a command of the table by its id: here where the page has the files or 3D's own view, else in the pad. */
-  const local = { save: () => chrome.file.save(), open: () => chrome.file.pick() };
+  const local = { save: () => chrome.file.save(), open: () => chrome.file.pick(), export: () => chrome.file.shows(), layers: () => chrome.lists.toggle() };
   const act = (id, key, numbers = []) => {
     const here = (solids.near && solids.keys[id]) || local[id];
     if (!here) return send({ do: 'run', id, key });

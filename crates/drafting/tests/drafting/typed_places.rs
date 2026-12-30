@@ -334,7 +334,7 @@ fn what_cannot_be_placed_is_told_in_words() {
         assert_eq!(from(text), from(at), "{text}");
     }
     let mut r = ready(Mode::Design, "line", 0);
-    for text in ["5,6,7", "3000<", "12x", "@x", "--5,3"] {
+    for text in ["5,6,7,8", "3000<", "12x", "@x", "--5,3"] {
         assert_eq!(said(&mut r, text), not_a_place(text), "{text}");
     }
     assert_eq!(said(&mut r, "1e15,0"), "That is further off than a drawing reaches.");
@@ -378,11 +378,9 @@ fn what_cannot_be_placed_is_told_in_words() {
     start(&mut r, "line");
     r.cmd(r#"{"do":"sheet_state","sheet":"sill","locked":true}"#);
     assert_eq!(said(&mut r, "0,0"), "Line: sill is locked");
+    let such = String::from("Start a command first, such as Box.");
     let mut r = ludwig(Mode::Solid);
-    assert_eq!(
-        (said(&mut r, "500,200"), said(&mut r, "3000")),
-        ("Places are typed in 2D.".into(), "Places are typed in 2D.".into())
-    );
+    assert_eq!((said(&mut r, "500,200"), said(&mut r, "3000")), (such.clone(), such));
 }
 
 #[test]

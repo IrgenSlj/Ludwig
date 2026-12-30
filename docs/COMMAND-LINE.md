@@ -30,6 +30,7 @@ commands in one mode.
   | Typed | Means |
   |---|---|
   | `500,200` | that place; a space after the comma does no harm |
+  | `500,200,900`, `@0,0,900` | the same with how high over the figure, or over the last place; one typed without lies on the figure (V398) |
   | `@500,200` | that far from the last place, and from 0,0 before there is one; `@` alone is the last place itself |
   | `3000<45` | that far from the last place, at that angle |
   | `3000` | that far towards the pointer, to the right where nothing points, or back where it is negative |
@@ -44,8 +45,9 @@ commands in one mode.
   `circle 500`, `rec 4m 3m`, `polygon 6 500`, each also one by one with Enter. A size typed by its name (`r500`) leaves the place to click.
   Once a place is taken a tool's words are of the next step. A command that takes no number there says so with what it wants, and one that
   finds nothing at a typed place says that; `typed_sizes.rs` types into every command to hold it.
-  A command that asks what it works on takes what a typed place is on, else the innermost closed path round it, in 3D with its solid; `all`
-  gives it everything.
+  A command that asks what it works on takes what a typed place is on, else the innermost closed path round it; in 3D the solid that
+  stands there, and with a height the one that reaches it, so `0,2000,1000` is the wall and not the slab under it. `all` gives it everything.
+  Of several words the first that is not understood stops the rest: nothing is made without it. `pad-check/typed.mjs` builds a pavilion this way.
   A count typed
   after a count is the next one: the columns of an array, then its rows (V385).
 - **More that takes a place or words** (V385): Zoom its two corners, Delete what stands there, Text its words once it was placed. Enter says

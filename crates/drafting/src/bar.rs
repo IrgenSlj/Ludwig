@@ -5,7 +5,7 @@
 
 use crate::Command;
 use crate::extrude::{
-    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, holes, on_figure, outline_at, part, rings, stood,
+    IN_3D, NO_FIGURE, NOT_CLOSED, closed, edit, figure, first_outline, holes, on_figure, part, stood,
 };
 use crate::fields;
 use crate::refs::TOL;
@@ -315,10 +315,12 @@ impl Bar {
     fn rises(&self, next: Option<Point2>, cx: &Cx) -> Option<Vec<(Point2, f64)>> {
         let mut all = self.corners.clone();
         all.extend(next.map(|at| (at, cx.high)));
+        // Beside a place with a height, one typed without lies on the figure.
+        let on = all.iter().any(|c| c.1.is_some()).then_some(0.0);
         let ([low, high], (first, last)) = (self.heights, (*all.first()?, *all.last()?));
-        let from = first.1.or(low)?;
+        let from = first.1.or(low).or(on)?;
         let stands = all.len() == 2 && first.1.is_some() && first == last;
-        let to = if stands { from + (high? - low?) } else { last.1.or(high)? };
+        let to = if stands { from + (high? - low?) } else { last.1.or(high).or(on)? };
         let far = |upto: usize| all[..=upto].windows(2).map(|w| w[0].0.distance(w[1].0)).sum::<f64>();
         let end = all.len() - 1;
         let whole = far(end).max(TOL.mm());
@@ -399,14 +401,11 @@ impl Steps for Bar {
 
     fn step(&mut self, Found { at, curve, mark, .. }: Found, take: bool, cx: &mut Cx) -> Outcome {
         if self.wants_outline() {
-            return match outline_at(cx, curve, at).and_then(|id| Ok((rings(&id, cx)?, id))) {
-                Err(why) if take => Outcome::refusal(why),
-                Err(_) => Outcome::clear(),
-                Ok((rings, outline)) => {
-                    self.of = take.then_some(outline);
-                    shown(None, rings)
-                }
-            };
+            self.of = None;
+            return first_outline(cx, (curve, at), take, |outline, _| {
+                self.of = Some(outline);
+                None
+            });
         }
         match (self.corners.is_empty(), take) {
             (true, _) => {

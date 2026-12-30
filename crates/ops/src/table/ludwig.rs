@@ -186,6 +186,9 @@ pub static LAYER: C = C::new("layer", "Layer", F::Sheet, T::Make, L::Instant)
     .alias("LA")
     .needs(Needs::WRITE)
     .words("hide lock show lineweight colour organise");
+/// Opens or closes the window with the layers, the drawings and the sketches.
+pub static LAYERS: C = C::new("layers", "Layers", F::View, T::Look, L::Instant)
+    .words("list window drawings sketches sheets views manager");
 /// Hides every layer but those of what is picked; the same again brings the others back as they were.
 pub static LAYER_ALONE: C = by_layer("layer_alone", "Layer alone", "LI").words("isolate only hide others focus back");
 /// The same, but the others are faint and locked.
@@ -456,6 +459,7 @@ pub static ROWS: &[&C] = &[
     &WORK_ON_LAYER,
     &PUT_ON_LAYER,
     &SHOW_LAYERS,
+    &LAYERS,
     &RESTYLE,
     &PROPERTIES,
     &SELECT_ALL,

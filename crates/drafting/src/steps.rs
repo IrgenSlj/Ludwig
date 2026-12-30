@@ -151,6 +151,11 @@ pub(crate) trait Steps {
         None
     }
 
+    /// Whether each pick is a solid that is there.
+    fn picks_solids(&self) -> bool {
+        false
+    }
+
     /// The grid as it would be now ([`Tool::grid_now`]).
     fn grid_now(&self) -> Option<(&Grid, &Shift)> {
         None
@@ -384,6 +389,10 @@ impl Tool for Hand {
 
     fn solids(&self) -> Option<Vec<(PartId, Option<PlaceId>)>> {
         self.steps.solids()
+    }
+
+    fn picks_solids(&self) -> bool {
+        self.steps.picks_solids()
     }
 
     fn grid_now(&self) -> Option<(&Grid, &Shift)> {

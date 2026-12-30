@@ -10,11 +10,12 @@ use crate::tool::catalogue::{Entry, Kind};
 use crate::tool::talk::Talk;
 use crate::tool::{Act, Select, Shift, Tool, under};
 use ludwig_book::Point2;
+use ludwig_book::extent;
 use ludwig_book::grid::{Grid, shown};
 use ludwig_book::group;
 use ludwig_book::hit::innermost;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
-use ludwig_book::model::{Item, ItemId, PartId};
+use ludwig_book::model::{Anchor, Item, ItemId, PartId};
 use ludwig_book::places::PlaceId;
 use ludwig_ops::REST;
 use ludwig_ops::table::ludwig as l;
@@ -353,6 +354,27 @@ impl Pad {
         if !things.items.is_empty() {
             self.things = things;
         }
+    }
+
+    /// A place typed in 3D, or with its height, for the command that asks for solids: it takes the one that stands there, as a
+    /// click on it does. What that says, where there is one.
+    pub(super) fn takes_standing(&mut self, at: Point2, high: Option<f64>) -> Option<String> {
+        let flat = self.profile().on_drawing();
+        let picks = self.tool.picks_solids();
+        if !(self.gathering && !flat || picks && (!flat || high.is_some())) {
+            return None;
+        }
+        let Some(Anchor::View { frame, .. }) = self.book.sheet(&self.sheet).map(|s| &s.head.anchor) else {
+            return None;
+        };
+        let (part, place) = extent::at(&self.book, frame, at, high)?;
+        if picks {
+            return Some(self.heard(|pad| pad.act(&Act::Part(part, Some(place)))));
+        }
+        let held = self.tool.solids().map_or(0, |held| held.len());
+        self.hold_more(vec![Solid { part, place: Some(place.0) }]);
+        self.changed.chrome = true;
+        self.tool.solids().is_some_and(|now| now.len() > held).then(String::new)
     }
 
     /// A place typed where no line is, for the command that asks for its things: it takes the innermost closed path round it,

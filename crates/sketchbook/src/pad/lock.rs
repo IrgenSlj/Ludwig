@@ -172,6 +172,6 @@ impl Pad {
         if up {
             return self.tap_at(base, Some(if down { level - n } else { level + n }));
         }
-        self.tap_at(base + axis.way(false) * n, None)
+        self.tap_at(base + axis.way(false) * n, self.places.held())
     }
 }

@@ -121,21 +121,23 @@ pub(crate) fn intersect_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, Str
 }
 
 pub(crate) fn union() -> Box<dyn Tool> {
-    hand(Combine { by: By::Join, of: None })
+    hand(Combine { by: By::Join, of: None, called: String::new() })
 }
 
 pub(crate) fn subtract() -> Box<dyn Tool> {
-    hand(Combine { by: By::Cut, of: None })
+    hand(Combine { by: By::Cut, of: None, called: String::new() })
 }
 
 pub(crate) fn intersect() -> Box<dyn Tool> {
-    hand(Combine { by: By::Common, of: None })
+    hand(Combine { by: By::Common, of: None, called: String::new() })
 }
 
 /// The part to change is picked, then each other one, a step each: by its outline, or in 3D by any face. Escape ends it, as it does any operator.
 struct Combine {
     by: By,
     of: Option<PartId>,
+    /// Its name, for the words: of two on one line the person sees which one it is.
+    called: String,
 }
 
 /// The part whose outline is nearest the pointer. Where two run together, as a door's does along its wall, it is not `of`,
@@ -190,6 +192,9 @@ impl Combine {
 
     /// Several are joined at once. Of the other two ways the part to change comes first, and a window has no first.
     fn hold(&mut self, parts: &[PartId], cx: &mut Cx) -> Outcome {
+        if let Some(first) = parts.first().and_then(|id| cx.book.part(id)) {
+            self.called.clone_from(&first.def.name);
+        }
         match (parts, self.by) {
             ([], _) => Outcome::default(),
             ([one], _) => {
@@ -208,6 +213,7 @@ impl Combine {
     fn choose(&mut self, picked: &Part, cx: &mut Cx) -> Outcome {
         let Some(of) = self.of.as_ref().and_then(|id| live(cx).find(|p| p.meta.id == id.0)) else {
             self.of = Some(picked.id());
+            self.called.clone_from(&picked.def.name);
             return self.show(cx, None);
         };
         if of.meta.id == picked.meta.id {
@@ -221,6 +227,10 @@ impl Combine {
 }
 
 impl Steps for Combine {
+    fn picks_solids(&self) -> bool {
+        true
+    }
+
     fn takes(&mut self, _cx: &Cx) -> Takes {
         Takes::Side
     }
@@ -261,12 +271,13 @@ impl Steps for Combine {
     }
 
     fn talk(&self, at: &Where) -> Talk {
+        let of = &self.called;
         Talk::new(match (&self.of, self.by) {
-            (None, _) if at.solids => "Pick the part to change",
-            (None, _) => "Pick the outline of the part to change",
-            (_, By::Join) => "Pick each part to join to it, again to part them · Esc ends",
-            (_, By::Cut) => "Pick each part to take out of it, again to put it back · Esc ends",
-            (_, By::Common) => "Pick the part whose common piece stays · Esc ends",
+            (None, _) if at.solids => "Pick the part to change".into(),
+            (None, _) => "Pick the outline of the part to change".into(),
+            (_, By::Join) => format!("Pick each part to join to {of}, again to part them · Esc ends"),
+            (_, By::Cut) => format!("Pick each part to take out of {of}, again to put it back · Esc ends"),
+            (_, By::Common) => format!("Pick the part whose piece in common with {of} stays · Esc ends"),
         })
     }
 }
