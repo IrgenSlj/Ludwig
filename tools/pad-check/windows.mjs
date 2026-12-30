@@ -291,6 +291,15 @@ try {
   await until(tab, parts, (p) => p.startsWith('Empty* 0,0'), 'windows: an empty page alone');
   await on(tab, () => ((window.pad.windows.last = null), window.pad.windows.shape('beside'))); // no pair to come back to
   await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 80,0,560,800 \| Perspective/.test(p), 'windows: gives way to a drawing of the model beside 3D');
+  // So does the page of a new project that opens as the last one was left.
+  await on(tab, () => {
+    const { pad, windows, send } = window.pad;
+    const book = JSON.parse(pad.book());
+    const page = book.sheets.find((s) => s.head.name === 'Empty');
+    send({ do: 'load', book: JSON.stringify({ ...book, sheets: [page], parts: [] }) });
+    windows.start();
+  });
+  await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 80,0,560,800 \| Perspective/.test(p), 'windows: a new project beside 3D begins with a drawing');
 } finally {
   await close();
 }

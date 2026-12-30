@@ -99,6 +99,7 @@ export class Windows {
     this.last = read(last);
     this.now = read(now) ?? { shape: 'one', parts: [this.solid ? { place: PERSPECTIVE } : { sheet: s.sheet }], worked: this.solid ? -1 : 0 };
     this.tidy();
+    if (s.sheets.length === 1 && mixed(this.now)) this.besideSolids(); // a new project, opened as the last one was left
     this.set(this.now);
   }
 
@@ -313,12 +314,15 @@ export class Windows {
   shape(shape) {
     if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;
     const next = () => shaped(shape, this.now, this.last, this.s.sheet, this.seen);
-    if (mixed(next()) && !mixed(this.now)) {
-      this.send({ do: 'beside_solids' });
-      this.s = this.pad.chrome();
-      if (this.worked) this.worked.sheet = this.s.sheet;
-    }
+    if (mixed(next()) && !mixed(this.now)) this.besideSolids();
     this.set(next());
+  }
+
+  /** 3D stands beside the drawing worked on: an empty page gives way to a drawing of the model (V390). */
+  besideSolids() {
+    this.send({ do: 'beside_solids' });
+    this.s = this.pad.chrome();
+    if (this.worked) this.worked.sheet = this.s.sheet;
   }
 
   /**
