@@ -22,6 +22,7 @@ mod parts;
 mod path;
 mod place;
 mod region;
+mod roof;
 mod scale;
 mod shapes;
 mod smooth;

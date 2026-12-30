@@ -25,6 +25,7 @@
 //! - [`graph`]: the arrangement: curves cut at every meeting into vertices, exact edges and faces with their holes.
 //! - [`nest`]: what lies inside a closed outline.
 //! - [`gap`]: how far two curves are apart.
+//! - [`roof`]: the faces over an outline whose sides lean in, each by a slope of its own.
 //! - [`region`]: the face under a point as closed paths with its moments, and its question and answer as exact bytes
 //!   for the page's analysis module.
 //!
@@ -53,6 +54,7 @@ pub mod parts;
 pub mod path;
 pub mod place;
 pub mod region;
+pub mod roof;
 pub mod scale;
 pub mod shapes;
 pub mod smooth;

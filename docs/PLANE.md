@@ -20,6 +20,7 @@ It is no second numeric model: points, predicates and tolerances are those of `m
 | `cut`, `corner`, `edge` | Trim and extend; fillet and chamfer; an edge moved with its neighbours following |
 | `offset`, `biarc` | A path at a distance; two arcs in place of a piece that no arc or line can be, for an offset and for a solid's side |
 | `graph`, `region`, `nest`, `shapes` | The arrangement: curves cut at every meeting into vertices, edges and faces; the face under a point; what lies inside what; union, cut and common of closed shapes |
+| `roof` | The faces over an outline whose sides lean in, each by a slope of its own, or stand as a gable: hips, valleys and ridges with their heights |
 | `snip` | A sheet of paper cut along a line |
 | `letter` | Our own lettering after ISO 3098 type B, each stroke exact |
 | `bytes` | The exact bytes between the page's modules |
