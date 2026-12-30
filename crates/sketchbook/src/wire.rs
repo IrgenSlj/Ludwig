@@ -257,7 +257,7 @@ pub fn encode(delta: &Delta, out: &mut Vec<u8>) {
         for l in layers {
             let g = &l.ground;
             w.u32(l.sheet);
-            let flags = [l.trace, g.dark, g.shadow, l.covers, l.in_hand];
+            let flags = [l.trace, g.dark, g.shadow, l.covers, l.in_hand, l.thin];
             w.u32(flags.into_iter().rev().fold(0, |all, on| all << 1 | u32::from(on)));
             w.u32(g.tone.0);
             w.f32(g.grain);

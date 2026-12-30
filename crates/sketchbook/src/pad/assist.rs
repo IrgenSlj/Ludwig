@@ -15,6 +15,7 @@ pub(super) static ASSIST: &[Instant] = &[
     (&l::ORTHO, Some(|p, _| p.turn_assist(&l::ORTHO, None))),
     (&l::POLAR, Some(|p, _| p.turn_assist(&l::POLAR, None))),
     (&l::OSNAP, Some(|p, _| p.turn_assist(&l::OSNAP, None))),
+    (&l::LINE_WEIGHTS, Some(|p, _| p.turn_assist(&l::LINE_WEIGHTS, None))),
     (&l::ASSIST, Some(|p, _| p.show_assist())),
 ];
 
@@ -80,7 +81,7 @@ pub struct SignView {
 
 /// Whether the row is one of the three, which work the same with a drawing in sight and without one.
 pub(super) fn is_assist(row: &CommandSpec) -> bool {
-    [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::ASSIST].contains(&row)
+    [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS, &l::ASSIST].contains(&row)
 }
 
 impl Pad {
@@ -95,6 +96,7 @@ impl Pad {
         let one = match row {
             row if *row == l::ORTHO => &mut now.ortho,
             row if *row == l::POLAR => &mut now.polar,
+            row if *row == l::LINE_WEIGHTS => &mut now.weights,
             _ => &mut now.osnap,
         };
         *one = on.unwrap_or(!*one);
@@ -124,6 +126,7 @@ impl Pad {
                 Some((kind, false)) => now.kinds.without(kind),
                 None => now.kinds,
             },
+            weights: now.weights,
         };
         self.assisted();
         Ok(())
@@ -133,8 +136,9 @@ impl Pad {
     pub(super) fn assist_typed(&mut self, text: &str) -> Option<String> {
         let (name, to) = text.rsplit_once(' ')?;
         let name = plain(name);
-        let row =
-            [&l::ORTHO, &l::POLAR, &l::OSNAP].into_iter().find(|row| [row.id, row.name].map(plain).contains(&name))?;
+        let row = [&l::ORTHO, &l::POLAR, &l::OSNAP, &l::LINE_WEIGHTS]
+            .into_iter()
+            .find(|row| [row.id, row.name].map(plain).contains(&name))?;
         match plain(to).as_str() {
             "on" => self.turn_assist(row, Some(true)),
             "off" => self.turn_assist(row, Some(false)),
@@ -158,6 +162,7 @@ impl Pad {
             row if *row == l::POLAR && now.polar => return Some(format!("{} {}°", row.name, now.step)),
             row if *row == l::POLAR => false,
             row if *row == l::OSNAP => now.osnap,
+            row if *row == l::LINE_WEIGHTS => now.weights,
             _ => return None,
         };
         Some(format!("{} {}", row.name, if on { "on" } else { "off" }))

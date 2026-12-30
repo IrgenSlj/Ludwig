@@ -56,6 +56,26 @@ fn at_first_all_is_as_it_was() {
     assert!(Kind::ALL.iter().all(|&k| first.kinds.has(k) == (k != Kind::Grid)));
 }
 
+/// V396: on a drawing of the model the lines show thin, until the switch; what lies on a page shows as it prints.
+#[test]
+fn a_drawing_shows_its_lines_thin_until_the_switch_and_a_page_never() {
+    let thin = |r: &mut Rig| {
+        let papers = r.pad.take_scene().layers.expect("the papers are sent again");
+        assert!(papers.iter().all(|l| l.thin == papers[0].thin));
+        papers[0].thin
+    };
+    let mut r = ludwig(Mode::Design);
+    assert!(!now(&r).weights && thin(&mut r));
+    run(&mut r, "line_weights");
+    assert!(now(&r).weights && !thin(&mut r));
+    let kept: Assist = json::from_str(&json::to_string(&now(&r))).unwrap();
+    assert!(kept.weights, "it is kept with the settings");
+    run(&mut r, "line_weights");
+    assert!(thin(&mut r));
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+    assert!(!thin(&mut r), "a page is what is printed");
+}
+
 #[test]
 fn a_kind_that_is_off_is_not_snapped_to() {
     for off in [false, true] {

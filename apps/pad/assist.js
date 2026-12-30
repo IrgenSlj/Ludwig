@@ -63,6 +63,8 @@ export class Assist {
       head('polar', 'Angle steps', 'Angle steps (F10)', a.polar), steps, both,
       h('hr'),
       head('osnap', 'Snap', 'Snap to exact points (F3)', a.osnap), kinds,
+      h('hr'),
+      head('line_weights', 'Line weights', 'Line weights: a drawing shows how thick its lines print', a.weights),
     );
     if (held) this.frame.rows.querySelector(`button[title="${CSS.escape(held)}"]`)?.focus();
   }

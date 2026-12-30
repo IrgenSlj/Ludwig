@@ -46,6 +46,8 @@ pub struct Layer {
     pub trace: bool,
     /// The sheet one draws on.
     pub in_hand: bool,
+    /// A drawing of the model whose lines show thin and all alike, whatever they print (V396).
+    pub thin: bool,
     /// Whether this paper conceals lower marks inside its outline.
     pub covers: bool,
     /// The sheet's paper and edge.
@@ -185,6 +187,7 @@ pub struct Scene {
     desk: Vec<Posed>,
     over: Vec<instrument::Shown>,
     framing: Option<Framing>,
+    thin: bool,
     /// The draft queued last: a hover that shows the same thing again sends nothing.
     drafted: Option<(DraftView, Aside)>,
     /// The last of its parts is a window being drawn over it.
@@ -373,6 +376,7 @@ impl Scene {
             sheet: handle,
             trace: sheet.head.kind == SheetKind::Trace,
             in_hand: sheet.head.meta.id == active.0,
+            thin: self.thin && sheet.head.kind == SheetKind::Paper && ludwig_book::placed::is_figure(sheet),
             covers: sheet.head.covers(),
             ground,
             opacity: sheet.head.opacity.within(MIN_OPACITY, 1.0),
@@ -393,6 +397,18 @@ impl Scene {
             return;
         }
         self.framing = framing;
+        self.layers_anew(book, active);
+    }
+
+    /// Whether drawings of the model show their lines thin.
+    pub fn thin(&mut self, book: &Book, active: &SheetId, thin: bool) {
+        if thin != self.thin {
+            self.thin = thin;
+            self.layers_anew(book, active);
+        }
+    }
+
+    fn layers_anew(&mut self, book: &Book, active: &SheetId) {
         let layers = book
             .shown(active)
             .filter_map(|s| Some(self.layer(s, active, self.sheets.get(&s.head.meta.id)?.handle, ground::of(&s.head))))

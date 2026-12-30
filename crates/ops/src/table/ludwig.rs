@@ -223,6 +223,10 @@ pub static POLAR: C = C::new("polar", "Angle steps", F::Change, T::Look, L::Inst
 pub static OSNAP: C = C::new("osnap", "Snap", F::Change, T::Look, L::Instant)
     .keys(&[Key::anywhere("F3")])
     .words("object end middle centre center midpoint endpoint intersection perpendicular tangent magnet");
+/// Shows in a drawing how thick its lines print; off, they are thin and all alike there. A page always shows it.
+pub static LINE_WEIGHTS: C = C::new("line_weights", "Line weights", F::Change, T::Look, L::Instant)
+    .alias("WT")
+    .words("lineweight thickness thick thin width hairline display plot");
 /// The three in one window beside its key: what helps the hand to be exact.
 pub static ASSIST: C = C::new("assist", "Assist", F::Change, T::Look, L::Instant)
     .keys(&[Key::primary("4")])
@@ -453,6 +457,7 @@ pub static ROWS: &[&C] = &[
     &ORTHO,
     &POLAR,
     &OSNAP,
+    &LINE_WEIGHTS,
     &ASSIST,
     &PLACE_VIEW,
     &LAY_OUT,

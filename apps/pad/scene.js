@@ -106,7 +106,7 @@ class Reader {
 
 /**
  * Decodes `bytes` (a DataView over the records) and calls one handler per record, in order. A layer is
- * `{sheet, trace, dark, shadow, covers, inHand, tone, grain, sheen, ox, oy, shape, over}`: its paper (`tone` 0xRRGGBBAA, alpha
+ * `{sheet, trace, dark, shadow, covers, inHand, thin, tone, grain, sheen, ox, oy, shape, over}`: its paper (`tone` 0xRRGGBBAA, alpha
  * how opaque it lies), its outline as offsets from the origin (empty: it covers the view), and the parts laid
  * over its items (tape).
  *
@@ -138,7 +138,7 @@ export function decode(view, on) {
           for (let k = 0; k < len; k++) shape[k] = r.f32();
           const { parts: over } = r.parts();
           list.push({ sheet, trace: (flags & 1) !== 0, dark: (flags & 2) !== 0, shadow: (flags & 4) !== 0,
-            covers: (flags & 8) !== 0, inHand: (flags & 16) !== 0, tone, grain, sheen, opacity, shift: [sx, sy], ox, oy, shape, over });
+            covers: (flags & 8) !== 0, inHand: (flags & 16) !== 0, thin: (flags & 32) !== 0, tone, grain, sheen, opacity, shift: [sx, sy], ox, oy, shape, over });
         }
         on.layers(list);
         break;

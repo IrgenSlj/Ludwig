@@ -74,12 +74,23 @@ pub struct Assist {
     pub osnap: bool,
     /// The kinds that are on, kept while snap is off.
     pub kinds: Kinds,
+    /// Whether a drawing shows how thick its lines print, or all of them thin (V396).
+    pub weights: bool,
 }
 
 impl Default for Assist {
     fn default() -> Self {
         let kinds = Kinds::ALL.without(Kind::Grid);
-        Self { ortho: false, polar: true, step: 15, lines: true, instruments: false, osnap: true, kinds }
+        Self {
+            ortho: false,
+            polar: true,
+            step: 15,
+            lines: true,
+            instruments: false,
+            osnap: true,
+            kinds,
+            weights: false,
+        }
     }
 }
 
@@ -122,7 +133,7 @@ impl Assist {
         let off: Vec<&str> = SIGNS.iter().filter(|s| !self.kinds.has(s.kind)).map(|s| s.id).collect();
         o.field("ortho", &self.ortho).field("polar", &self.polar).field("step", &self.step);
         o.field("lines", &self.lines).field("instruments", &self.instruments);
-        o.field("osnap", &self.osnap).field("off", &off);
+        o.field("osnap", &self.osnap).field("off", &off).field("weights", &self.weights);
     }
 }
 
@@ -139,6 +150,7 @@ impl FromJson for Assist {
             lines: f.or("lines", d.lines)?,
             instruments: f.or("instruments", d.instruments)?,
             osnap: f.or("osnap", d.osnap)?,
+            weights: f.or("weights", d.weights)?,
             kinds: off.fold(d.kinds, |kinds, s| kinds.without(s.kind)),
         })
     }

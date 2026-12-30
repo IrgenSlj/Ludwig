@@ -431,6 +431,7 @@ pub static SOLID: Profile = Profile {
         &l::ORTHO,
         &l::POLAR,
         &l::OSNAP,
+        &l::LINE_WEIGHTS,
         &l::ASSIST,
     ]),
 };

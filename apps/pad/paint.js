@@ -288,24 +288,25 @@ export class Painter {
   /** Committed marks and the transient draft on this sheet, its cut ink inside the paper's `outline`. */
   marks(g, layer, m, box, px, outline) {
     const hidden = this.draft && this.draft.sheet === layer.sheet ? this.draft.hidden : null;
+    const thin = layer.thin && !this.plotting;
     for (const h of this.orders.get(layer.sheet) || []) {
       if (hidden && hidden.has(h)) continue;
       const it = this.items.get(h);
       if (!it) continue;
       const { box: b0, ox, oy } = it;
       if (ox + b0[2] < box[0] || ox + b0[0] > box[2] || oy + b0[3] < box[1] || oy + b0[1] > box[3]) continue;
-      this.paint(g, m, it, px, outline);
+      this.paint(g, m, it, px, outline, thin);
     }
-    if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px, outline);
-    for (const more of this.aside) if (more.sheet === layer.sheet) this.paint(g, m, more, px, outline);
+    if (this.draft && this.draft.sheet === layer.sheet) this.paint(g, m, this.draft, px, outline, thin);
+    for (const more of this.aside) if (more.sheet === layer.sheet) this.paint(g, m, more, px, outline, thin);
   }
 
-  paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px, outline) {
+  paint(g, [a, b, c, d, e, f], { ox, oy, parts }, px, outline, thin) {
     const k = this.dpr;
     // The origin is added in f64 here; the paths hold small f32 offsets.
     g.setTransform(k * a, k * b, k * c, k * d, k * (a * ox + c * oy + e), k * (b * ox + d * oy + f));
     // A construction line is on the screen alone.
     const shown = this.plotting ? parts.filter((p) => p.kind !== KIND.ENDLESS) : parts;
-    draw(g, shown, px, this.pictures, outline);
+    draw(g, shown, px, this.pictures, outline, thin);
   }
 }

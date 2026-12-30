@@ -136,8 +136,9 @@ function pattern({ dash, width }, px) {
 }
 
 /** Draws built parts under the current transform; `px` is one CSS px in its units; `pictures` has the bitmaps of
- * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside. */
-export function draw(g, parts, px, pictures, outline) {
+ * kept pictures (pictures.js); `outline` is the sheet's paper in canvas px, which cut ink stays inside; `thin` draws every line one CSS px
+ * wide, whatever it prints. */
+export function draw(g, parts, px, pictures, outline, thin) {
   for (const p of parts) {
     switch (p.kind) {
       case KIND.INK:
@@ -176,7 +177,7 @@ export function draw(g, parts, px, pictures, outline) {
       case KIND.PATH:
         g.save();
         g.strokeStyle = p.colour;
-        g.lineWidth = Math.max(p.width, HAIRLINE * px); // a drawn line is seen at any zoom; only a hatch fades (V392)
+        g.lineWidth = thin ? px : Math.max(p.width, HAIRLINE * px); // a drawn line is seen at any zoom; only a hatch fades (V392)
         g.lineCap = 'round';
         g.lineJoin = 'round';
         g.setLineDash(pattern(p, px));

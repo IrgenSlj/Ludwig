@@ -499,6 +499,8 @@ impl Pad {
             }
         }
         self.show_looked();
+        let thin = std::ptr::eq(self.program, &ludwig_ops::modes::LUDWIG) && !self.assist.now.weights;
+        self.scene.thin(&self.book, &self.sheet, thin);
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
         fx.tick = self.recognizer.pending() || self.ask_waits();
