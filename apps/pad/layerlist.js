@@ -4,6 +4,7 @@
 // While one placed view is selected, the eyes show and hide the layers in that view alone.
 
 import { h, esc, rename } from './dom.js';
+import { Drag } from './drag.js';
 import { icon } from './icons.js';
 import { LayerSettings } from './layersettings.js';
 import { listed } from './listed.js';
@@ -14,9 +15,6 @@ const GRID = 'Grid';
 /** What the eye says of each step, and what a press does. */
 const EYES = [['eye', 'Shown', 'fade'], ['eye_faded', 'Faded', 'hide'], ['eye_shut', 'Hidden', 'show']];
 const STEPS = [{ hidden: false, faded: false }, { hidden: false, faded: true }, { hidden: true, faded: false }];
-/** A pointer that moves this far drags, px; a finger holds as long as this first, ms. */
-const DRAGS = 4;
-const HOLD = 400;
 /** On offer as the name of a system (V256): a person takes one, or types another. */
 const SYSTEMS = ['Structure', 'Facade', 'Circulation', 'Electrical', 'Mechanical', 'Landscape', 'Interior'];
 
@@ -31,10 +29,13 @@ const free = (word, used) => {
 export class LayerList {
   /** `lists` is the window; `send(cmd)` runs a pad command; `held()` tells how much lies on each layer; `grid()` opens the grid's window. */
   constructor(lists, send, held, grid) {
-    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, state: null, spread: new Set(), naming: null, soon: null, drag: null, shown: '' });
+    Object.assign(this, { lists, frame: lists.frame, el: lists.el, send, held, grid, state: null, spread: new Set(), naming: null, soon: null, shown: '' });
     this.settings = new LayerSettings(send, this, SYSTEMS);
     this.el.addEventListener('keydown', (e) => this.pressed(e));
-    this.dragged();
+    // A layer is dragged by its name.
+    this.drag = new Drag(this.frame.rows, {
+      take: (el) => el.closest('.name')?.closest('[data-layer]'), over: (...at) => this.over(...at), drop: (now) => this.drop(now), off: () => this.fill(true),
+    });
   }
 
   /** Whether it is the list that shows. */
@@ -72,7 +73,7 @@ export class LayerList {
   }
 
   fill(anew = false) {
-    if (!this.on || this.drag?.moves) return;
+    if (!this.on || this.drag.moves) return;
     this.much = this.held();
     const { all } = this;
     const now = JSON.stringify([all, this.much, this.naming]);
@@ -272,9 +273,9 @@ export class LayerList {
   pressed(e) {
     e.stopPropagation(); // a key typed here is not a tool's
     const system = e.target.closest('.system')?.dataset.system;
-    if (e.key === 'Escape' && this.drag) {
+    if (e.key === 'Escape' && this.drag.now) {
       e.preventDefault();
-      this.drop(false);
+      this.drag.end(false);
     } else if (system && e.target.matches('.name') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
       e.preventDefault();
       this.open(system, e.key === 'ArrowRight');
@@ -282,65 +283,29 @@ export class LayerList {
     }
   }
 
-  /** A layer is dragged by its name: a mouse or a pen at once, a finger after it has held still. */
-  dragged() {
-    const { rows } = this.frame;
-    rows.addEventListener('pointerdown', (e) => {
-      const row = e.target.closest('.name')?.closest('[data-layer]');
-      if (!row || e.button) return;
-      const touch = e.pointerType === 'touch';
-      this.drag = { row, id: row.dataset.layer, x: e.clientX, y: e.clientY, moves: false, ready: !touch, onto: undefined };
-      if (touch) this.drag.due = setTimeout(() => this.drag && Object.assign(this.drag, { ready: true }) && row.classList.add('held'), HOLD);
-    });
-    addEventListener('pointermove', (e) => {
-      const { drag } = this;
-      if (!drag) return;
-      if (!drag.moves && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < DRAGS) return;
-      if (!drag.ready) return this.drop(false); // the finger scrolls
-      drag.moves = true;
-      drag.row.classList.add('held');
-      this.over(document.elementFromPoint(e.clientX, e.clientY));
-    });
-    // A finger that holds a row does not scroll the others.
-    rows.addEventListener('touchmove', (e) => this.drag?.ready && e.preventDefault(), { passive: false });
-    addEventListener('pointerup', () => this.drag && this.drop(this.drag.moves));
-    addEventListener('pointercancel', () => this.drag && this.drop(false));
-    // The press that ends a drag is none on the name under it; the next one is a press of its own, however soon it comes.
-    addEventListener('pointerdown', () => (this.landed = false), true);
-    addEventListener('click', (e) => this.landed && ((this.landed = false), e.stopPropagation(), e.preventDefault()), true);
-    addEventListener('keydown', (e) => e.key === 'Escape' && this.drag?.moves && (e.stopPropagation(), this.drop(false)), true);
-  }
-
-  /** Where it would land: a system, another layer to make one with, or null for none. */
-  over(el) {
+  /** Where the layer `now` that is dragged would land: a system, another layer to make one with, or null for none. */
+  over(now, el) {
     const { drag } = this;
+    const { layer: id } = now.row.dataset;
     const row = el?.closest?.('#layers .f-rows > .layer') ?? null;
     const list = this.all.list;
     const to = row?.dataset.system ?? list.find((l) => l.id === row?.dataset.layer)?.system ?? null;
-    const own = list.find((l) => l.id === drag.id).system ?? null;
-    const other = row?.dataset.layer !== drag.id && !to ? row?.dataset.layer : undefined;
-    drag.onto = other !== undefined ? { layer: other } : to !== own ? { system: to } : undefined;
-    for (const r of this.frame.rows.children) r.classList.toggle('lands', Boolean(drag.onto) && r === (row ?? this.frame.rows.lastElementChild));
+    const own = list.find((l) => l.id === id).system ?? null;
+    const other = row?.dataset.layer !== id && !to ? row?.dataset.layer : undefined;
+    now.onto = other !== undefined ? { layer: other } : to !== own ? { system: to } : undefined;
+    drag.lands(row ?? this.frame.rows.lastElementChild);
   }
 
-  drop(lands) {
-    const { drag } = this;
-    clearTimeout(drag.due);
-    this.drag = null;
-    for (const r of this.frame.rows.children) r.classList.remove('lands', 'held');
-    if (!drag.moves) return;
-    this.landed = true;
-    setTimeout(() => (this.landed = false));
-    if (!lands || !drag.onto) return this.fill(true);
-    const { layer, system } = drag.onto;
+  drop({ row, onto: { layer, system } }) {
+    const { layer: id } = row.dataset;
     if (layer === undefined) {
       if (system) this.spread.add(system);
-      this.send({ do: 'set_layer', layer: drag.id, system: system ?? '' });
+      this.send({ do: 'set_layer', layer: id, system: system ?? '' });
     } else {
       const name = free('System', this.all.list.map((l) => l.system ?? ''));
       this.spread.add(name);
       this.soon = () => (this.naming = { system: name });
-      this.send({ do: 'set_layer', layers: [layer, drag.id], system: name });
+      this.send({ do: 'set_layer', layers: [layer, id], system: name });
     }
     this.fill(true);
   }
