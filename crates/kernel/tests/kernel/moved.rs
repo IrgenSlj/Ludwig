@@ -78,6 +78,8 @@ fn a_layer_is_a_shell_open_where_it_is_asked_to_be() {
     close(volume(&layer(0.0, 2.0, &[top, bottom])), (44.0 * 34.0 - 1200.0) * 10.0);
     close(volume(&layer(1.0, 2.0, &[top, bottom])), (44.0 * 34.0 - 38.0 * 28.0) * 10.0);
     assert_eq!(b.layer(0.0, 0.0, &[]).unwrap_err(), Unmoved::Distances);
+    // Beyond its own reach nothing is worked out: that took 14 s of an odd solid.
+    assert_eq!(b.layer(60.0, 0.0, &[top]).unwrap_err(), Unmoved::Thick);
     // Every face of the layer tells which face it runs along.
     let made = b.layer(1.0, 0.0, &[top]).unwrap();
     assert_eq!(made.sources.len(), made.body.counts().faces);

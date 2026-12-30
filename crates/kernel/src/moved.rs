@@ -27,6 +27,8 @@ pub enum Unmoved {
     Apart { vertex: usize },
     /// The moved faces bound no solid: parts of them run into each other.
     Unsound(Fault),
+    /// The layer goes further in than the whole body reaches: nothing is left inside it.
+    Thick,
     /// The layer is not to be had between the two bodies.
     Unlayered(Refusal),
 }
@@ -39,6 +41,7 @@ impl fmt::Display for Unmoved {
             Unmoved::Gone(part) => write!(f, "{part} is used up at this distance"),
             Unmoved::Apart { vertex } => write!(f, "the faces round vertex {vertex} no longer meet in a point"),
             Unmoved::Unsound(fault) => write!(f, "the moved faces make no solid: {fault}"),
+            Unmoved::Thick => write!(f, "a wall this thick leaves no room inside"),
             Unmoved::Unlayered(why) => write!(f, "there is no layer between: {why}"),
         }
     }
@@ -205,6 +208,10 @@ impl Body {
     pub fn layer(&self, inner: f64, outer: f64, open: &[usize]) -> Result<Joined, Unmoved> {
         if !(inner >= 0.0 && outer >= 0.0 && inner + outer > 0.0) {
             return Err(Unmoved::Distances);
+        }
+        let all = self.bounds();
+        if inner >= all.min.distance(all.max) {
+            return Err(Unmoved::Thick);
         }
         let side = |d: f64| {
             let by: Vec<f64> = (0..self.faces.len()).map(|f| if open.contains(&f) { 0.0 } else { d }).collect();
