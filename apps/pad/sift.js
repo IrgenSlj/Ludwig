@@ -90,7 +90,7 @@ export class Sift {
 
   fill(c) {
     const { steps, offers } = c;
-    const chosen = c.solids ? this.state.solids.length : this.state.status.selected;
+    const chosen = c.solids ? (this.state.solids?.length ?? 0) : this.state.status.selected;
     this.chosen.innerHTML = `<b>${chosen}</b> chosen`;
     this.clear.disabled = !steps.length;
     this.frame.sub.textContent = steps.length ? `${steps.at(-1).left} of ${c.whole}` : count(c.whole, 'thing');

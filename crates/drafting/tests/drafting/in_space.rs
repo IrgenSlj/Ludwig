@@ -916,3 +916,28 @@ mod panel;
 mod pull;
 mod scale;
 mod transform;
+
+/// V385: with a page open, on which no solid is made, a tool taken in 3D goes to a drawing by itself: on a phone the sheets are
+/// far away, and every tap was refused.
+#[test]
+fn a_tool_taken_in_the_model_finds_a_drawing_where_a_page_is_open() {
+    let mut r = posts();
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+    let page = r.pad.active_sheet().clone();
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    let parts = r.pad.book().parts.len();
+    run(&mut r, "box");
+    assert_ne!(*r.pad.active_sheet(), page);
+    for at in [[5000.0, 0.0, 0.0], [6000.0, 800.0, 0.0], [6000.0, 1700.0, 0.0]] {
+        tap(&mut r, at);
+    }
+    assert_eq!(r.pad.book().parts.len(), parts + 1);
+
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, page.0));
+    r.cmd(r#"{"do":"mode","mode":"3d"}"#);
+    run(&mut r, "move");
+    take(&mut r, 2);
+    corner(&mut r, [2000.0, 0.0, 0.0]);
+    tap(&mut r, [2000.0, 3000.0, 0.0]);
+    assert_eq!(stands(&r)[2], [2000, 3000, 0]);
+}

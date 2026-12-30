@@ -502,13 +502,6 @@ impl Pad {
                 self.line.teach(&found);
                 return Ok(true);
             }
-            // One that only a program calls names those that a hand has for the same thing, as Layer its seven.
-            let of = |n: &&Named| n.id != found.id && n.id.split('_').any(|w| w.trim_end_matches('s') == found.id);
-            let ways: Vec<String> = here.iter().filter(of).map(Named::both).collect();
-            if !ways.is_empty() && super::life::is_called(&self.catalogue, found.row) {
-                self.line.say(false, format!("{}: {}.", found.name, joined(&ways, ", ")));
-                return Ok(true);
-            }
             return self.run_named(found).map(|()| true);
         }
         Ok(false)
@@ -531,9 +524,33 @@ impl Pad {
         }
     }
 
+    /// What a hand has for a row that only a program calls: its commands for the same thing, as Layer has seven, else the
+    /// window where it is set.
+    fn by_hand(&self, called: Named) -> String {
+        let of = |n: &&Named| n.id != called.id && n.id.split('_').any(|w| w.trim_end_matches('s') == called.id);
+        let mut ways: Vec<String> = Vec::new();
+        for way in self.typeable(self.mode).iter().filter(of).map(Named::both) {
+            if !ways.contains(&way) {
+                ways.push(way);
+            }
+        }
+        if !ways.is_empty() {
+            return format!("{}: {}.", called.name, joined(&ways, ", "));
+        }
+        let of_things = [&l::COPY_TYPE, &l::DESCRIBE, &l::RESTYLE].contains(&called.row);
+        let place =
+            if of_things { "Properties, with something selected" } else { "Edit, at its row under Drawings in Layers" };
+        format!("{} is set in {place}.", called.name)
+    }
+
     /// Runs a command by its name, and says what it did.
     fn run_named(&mut self, named: Named) -> Result<(), PadError> {
         let Named { id, name, row } = named;
+        if super::life::is_called(&self.catalogue, row) {
+            let ways = self.by_hand(named);
+            self.line.say(false, ways);
+            return Ok(());
+        }
         let at_once = super::life::is_clients(row) || super::life::is_instant(row);
         self.line.at_once = at_once.then_some(named);
         // Its files are the client's, and so is the zoom of a mode that shows no drawing.

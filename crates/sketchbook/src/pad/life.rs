@@ -15,9 +15,11 @@ use crate::gesture::Point;
 use crate::tool::catalogue::{Catalogue, Entry, Kind};
 use crate::tool::{Act, Aim, Event, Outcome, Tool};
 use ludwig_book::Point2;
+use ludwig_book::frame::Frame;
 use ludwig_book::grid::GridId;
-use ludwig_book::model::{ItemId, SheetKind};
+use ludwig_book::model::{Anchor, ItemId, Sheet, SheetKind};
 use ludwig_book::pen::{Change, Opacity, Outline};
+use ludwig_book::placed::{figures, stands};
 use ludwig_ops::table::{ludwig as l, pad as p, shared as s};
 use ludwig_ops::{CommandSpec, Input, Life, REST, Step, Steps, modes};
 
@@ -219,6 +221,9 @@ impl Pad {
         }
         if let Some(g) = self.group_of(entry) {
             self.last.insert(g.id, entry.id);
+            if !self.profile().on_drawing() && g.id != modes::PICK.id {
+                self.finds_a_drawing();
+            }
         }
         if entry.cmd != REST {
             self.line.at_once = None;
@@ -325,6 +330,23 @@ impl Pad {
         let Some(c) = self.life.again() else { return false };
         // An instrument that is out needs no starting, and its key would take it away.
         !self.life.is_out(c) && self.run_id(c.id, "").is_ok()
+    }
+
+    /// What is made in 3D stands on a drawing: where a page or a sketch is open, the first that lies flat and is free is turned
+    /// to, and with none one is begun.
+    fn finds_a_drawing(&mut self) {
+        if self.book.sheet(&self.sheet).is_some_and(stands) {
+            return;
+        }
+        let up = |s: &Sheet| matches!(&s.head.anchor, Anchor::View { frame: Frame::Plane { u, v, .. }, .. } if u.cross(*v).z > 0.999);
+        let flat = |s: &&Sheet| up(s) && stands(s) && !s.head.hidden && !s.head.locked;
+        let there = figures(&self.book).find(flat).map(Sheet::id);
+        self.put_down();
+        self.drops_the_sketch(there.as_ref());
+        match there {
+            Some(id) => self.turn_to(id),
+            None => drop(self.new_figure(String::new())),
+        }
     }
 
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
