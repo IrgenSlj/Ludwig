@@ -327,6 +327,9 @@ impl Book {
         for part in &parts {
             paths.entry(&part.def.of.0).or_default().extend(part.def.drawn().map(|id| id.0.as_str()));
         }
+        for (on, line) in self.live_eyes().filter_map(|e| e.def.walk.as_ref()?.by.line()) {
+            paths.entry(&on.0).or_default().insert(&line.0);
+        }
         let least = |sheet: &Sheet| {
             let named = paths.get(sheet.head.meta.id.as_str());
             if sheet.head.meta.deleted || (named.is_none() && !section::follows(sheet)) {

@@ -100,6 +100,7 @@ pub mod typed;
 pub mod types;
 pub mod view;
 pub mod view_title;
+pub mod walk;
 pub mod wide;
 pub mod within;
 

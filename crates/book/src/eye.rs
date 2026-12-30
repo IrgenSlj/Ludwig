@@ -8,6 +8,7 @@ use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::layer::LayerId;
 use crate::model::{Book, Meta};
+use crate::walk::Walk;
 
 /// The name of the kept view a book opens on, in any case.
 pub const HOME: &str = "Home";
@@ -78,6 +79,8 @@ pub struct EyeDef {
     pub dress: Dress,
     /// The layers that are not shown in it, beside those that are hidden anyway.
     pub without: Vec<LayerId>,
+    /// It goes along instead of standing still; the stand then says how it looks, and not from where.
+    pub walk: Option<Walk>,
 }
 
 /// An eye, versioned as a layer is.
@@ -96,7 +99,7 @@ impl Eye {
 impl EyeDef {
     /// On paper, with all its layers.
     pub fn new(name: impl Into<String>, stand: Stand) -> Self {
-        Self { name: name.into(), stand, dress: Dress::default(), without: Vec::new() }
+        Self { name: name.into(), stand, dress: Dress::default(), without: Vec::new(), walk: None }
     }
 
     /// Whether `book` can take it, in the place of `but` where it is changed.
@@ -107,6 +110,12 @@ impl EyeDef {
         }
         if book.eye_named(&self.name, but).is_some() {
             return bad("another kept view has that name");
+        }
+        if let Some(walk) = &self.walk {
+            if !self.stand.perspective {
+                return bad("a walk is seen in perspective, through a lens");
+            }
+            walk.check(book, but, but.and_then(|id| book.eye(id)).and_then(|e| e.def.walk.as_ref()))?;
         }
         self.stand.fault().map_or(Ok(()), bad)
     }
@@ -157,11 +166,12 @@ impl FromJson for Stand {
 
 impl ToJson for Eye {
     fn write(&self, out: &mut Out) {
-        let EyeDef { name, stand, dress, without } = &self.def;
+        let EyeDef { name, stand, dress, without, walk } = &self.def;
         let without: Vec<&String> = without.iter().map(|l| &l.0).collect();
         let mut o = out.obj();
         o.field("meta", &self.meta).field("name", name).field("stand", stand);
         o.field_if(*dress != Dress::default(), "dress", dress).field_if(!without.is_empty(), "without", &without);
+        o.field_if(walk.is_some(), "walk", walk);
     }
 }
 
@@ -170,6 +180,7 @@ impl FromJson for Eye {
         let f = Fields::of(v)?;
         let dress = f.or("dress", Dress::default())?;
         let without = f.or("without", Vec::new())?.into_iter().map(LayerId).collect();
-        Ok(Self { meta: f.req("meta")?, def: EyeDef { name: f.req("name")?, stand: f.req("stand")?, dress, without } })
+        let (name, stand, walk) = (f.req("name")?, f.req("stand")?, f.opt("walk")?);
+        Ok(Self { meta: f.req("meta")?, def: EyeDef { name, stand, dress, without, walk } })
     }
 }
