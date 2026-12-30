@@ -7,7 +7,7 @@ use super::lock::Axis;
 use super::sight::Deep;
 use crate::gesture::{Gesture, Mods, Point, PointerInput};
 use crate::taps::Pointer;
-use crate::tool::talk::{Step, Talk, Val};
+use crate::tool::talk::{Step, Talk, Unit, Val};
 use crate::tool::{Act, Aim, Event, Sight, polar};
 use crate::{Point2, Vec2};
 use ludwig_book::measure::{Worked, length, sum};
@@ -63,6 +63,14 @@ fn read(text: &str) -> Option<Form> {
     };
     let half = Half { from_last, x: length(x)? };
     if y.trim().is_empty() { Some(Form::Half(half)) } else { length(y).map(|y| half.and(y)) }
+}
+
+/// A place typed whole, as `500,200`.
+pub(super) fn absolute(text: &str) -> Option<Point2> {
+    match read(text)? {
+        Form::At(at) if in_plane(at) => Some(at),
+        _ => None,
+    }
 }
 
 /// The place `n` from `base` at an angle. A whole degree is a guide, which keeps its x or its y where it is upright or
@@ -266,7 +274,10 @@ impl Pad {
         }
         let talk = self.talk();
         match (self.means(&talk), no_place) {
-            (Means::Set(i), _) => self.numbered(&talk, i, typed),
+            (Means::Set(i), _) => {
+                let i = self.after(&talk, i);
+                self.numbered(&talk, i, typed)
+            }
             (_, Some(why)) => why,
             (Means::Bare(name), _) if typed.length => format!("{name}: a number without a unit."),
             _ if self.lifts() => self.lift(n),
@@ -279,6 +290,14 @@ impl Pad {
             },
             (Means::Nothing, _) => NO_BASE.into(),
         }
+    }
+
+    /// Which count a number typed alone sets where `first` would be it: the one after what was typed so just before.
+    fn after(&self, talk: &Talk, first: usize) -> usize {
+        let count =
+            |i: usize| matches!(&talk.settings.get(i)?.value, Val::Number(n) if n.unit == Unit::Count).then_some(i);
+        let was = self.line.counted.and_then(|name| talk.settings.iter().position(|s| s.name == name));
+        was.and_then(|i| count(i).and_then(|i| count(i + 1))).unwrap_or(first)
     }
 
     fn means(&self, talk: &Talk) -> Means {
@@ -338,7 +357,7 @@ impl Pad {
         if !self.works() {
             return Some(format!("Places are typed in {}.", self.program.word(Mode::Design)));
         }
-        if self.life.current() == REST {
+        if self.life.current() == REST && !self.layer_waits() {
             return Some("Start a command first, such as Line.".into());
         }
         if self.talk().wants.is_empty() {
@@ -389,6 +408,7 @@ impl Pad {
             return TOO_FAR.into();
         }
         let scale = self.places.scale().unwrap_or(1.0 / self.view.px_per_unit);
+        self.line.counted = None;
         let square = self.places.deep.and_then(|d| d.square);
         self.places.deep = high.map(|high| Deep { at, high, scale, square });
         // What is typed is exact: no lock draws it aside.

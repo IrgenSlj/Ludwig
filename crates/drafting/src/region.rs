@@ -259,12 +259,14 @@ impl Steps for Area {
             Err(_) => return Outcome::clear(),
         };
         let real = cx.active().and_then(|s| s.head.anchor.world_per_unit());
-        let text = real.map(|k| {
+        let area = real.map(|k| scale::area(r.moments.area * k * k));
+        let text = area.clone().map(|area| {
             let em = 16.0 * cx.units_per_px;
-            let area = scale::area(r.moments.area * k * k);
             paint::label(area, at + Vec2::new(em, 2.0 * em), cx.style.pen, cx.units_per_px)
         });
-        shown(None, r.loops.into_iter().map(|path| drawn(cx, path)).chain(text.into_iter().flatten()))
+        let out = shown(None, r.loops.into_iter().map(|path| drawn(cx, path)).chain(text.into_iter().flatten()));
+        // A place that is typed, or picked by a finger, is pointed at by nothing afterwards.
+        Outcome { said: area.filter(|_| take), ..out }
     }
 
     fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {

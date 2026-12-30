@@ -533,3 +533,81 @@ fn a_name_that_only_a_program_calls_says_where_a_hand_finds_it() {
     assert_eq!(said(&mut r, "title block"), "Title block is set in Edit, at its row under Drawings in Layers.");
     assert_eq!(said(&mut r, "describe"), "Describe is set in Properties, with something selected.");
 }
+
+/// V385: with Text open where it was placed, what is typed is its words, as they were typed.
+#[test]
+fn words_typed_after_the_place_of_a_text_are_its_words() {
+    let mut r = ready(Mode::Design, "text", 0);
+    let before = drawn(&r).len();
+    typed(&mut r, "0,5000");
+    typed(&mut r, "Living room, 24 m²");
+    assert_eq!(drawn(&r).len(), before + 1, "{}", answer(&r));
+    assert!(drawn(&r).last().unwrap().contains("Living room, 24 m²"));
+    assert_eq!(r.pad.chrome().line.command, Some("Text"), "the next one can be placed");
+    typed(&mut r, "line");
+    assert_eq!(r.pad.chrome().line.command, Some("Line"), "with none open a word is a command");
+}
+
+/// V385: Zoom takes its two corners typed, and Delete a place on what goes.
+#[test]
+fn zoom_and_delete_take_typed_places() {
+    let mut r = ready(Mode::Design, "select", 0);
+    typed(&mut r, "zoom 1000,1000");
+    typed(&mut r, "3000,2000");
+    let at = r.pad.viewport().at;
+    let middle = r.pad.viewport().to_sheet(at);
+    assert!(middle.distance(Point2::new(2000.0, 1500.0)) < 1.0, "{middle:?}");
+    let before = drawn(&r).len();
+    for text in ["line 9000,0 9000,900", "", "delete", "9000,500", ""] {
+        typed(&mut r, text);
+    }
+    assert_eq!(drawn(&r).len(), before, "{}", answer(&r));
+}
+
+/// V385: a count typed after a count is the next one; by its name either is set again.
+#[test]
+fn the_columns_and_the_rows_of_an_array_are_typed_one_after_the_other() {
+    let mut r = ready(Mode::Design, "line", 0);
+    for text in ["line 9000,0 9000,900", "", "array 9000,500", "", "3"] {
+        typed(&mut r, text);
+    }
+    assert_eq!(answer(&r), "Columns 3");
+    assert_eq!(said(&mut r, "2"), "Rows 2");
+    assert_eq!(said(&mut r, "columns 4"), "Columns 4");
+}
+
+/// V385: after a radius typed by its name a number is the height.
+#[test]
+fn after_a_named_radius_a_number_is_the_height() {
+    let mut r = ready(Mode::Design, "cylinder", 0);
+    let before = r.pad.book().parts.len();
+    for text in ["0,6000", "r500", "3000"] {
+        typed(&mut r, text);
+    }
+    assert_eq!(r.pad.book().parts.len(), before + 1, "{}", answer(&r));
+}
+
+/// V385: what Enter could not do is said in the line, and Area says what it read.
+#[test]
+fn enter_and_area_answer_in_the_line() {
+    let mut r = ready(Mode::Design, "line", 0);
+    for text in ["line 9000,0 9000,900", "", "join 9000,500", ""] {
+        typed(&mut r, text);
+    }
+    assert_eq!(answer(&r), "Join: select two lines or more whose ends meet");
+    for text in ["rectangle 0,6000 3000,8000", "area"] {
+        typed(&mut r, text);
+    }
+    assert_eq!(said(&mut r, "1000,7000"), "Area: 6.00 m²");
+}
+
+/// V385: the dimension says what the next pick is.
+#[test]
+fn a_dimension_says_which_pick_is_next() {
+    let mut r = ready(Mode::Design, "dimension", 0);
+    let wants = |r: &Rig| r.pad.chrome().talk.wants.to_string();
+    typed(&mut r, "0,6000");
+    assert!(wants(&r).starts_with("Pick the second point"), "{}", wants(&r));
+    typed(&mut r, "3000,6000");
+    assert!(wants(&r).starts_with("Pick where the number stands"), "{}", wants(&r));
+}

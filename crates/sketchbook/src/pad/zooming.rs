@@ -5,10 +5,11 @@
 
 use super::Pad;
 use super::life::Instant;
+use super::places;
 use super::zoom::extent;
 use crate::Point2;
 use crate::Vec2;
-use crate::gesture::{Button, Gesture, Phase, PointerInput, ViewMove};
+use crate::gesture::{Button, Phase, PointerInput, ViewMove};
 use crate::tool::talk::{Talk, plain};
 use ludwig_book::hit::Bounds;
 use ludwig_book::measure::number;
@@ -127,6 +128,9 @@ impl Pad {
 
     /// What it says while it waits.
     pub(super) fn zoom_talk(&self, touch: bool) -> Talk {
+        if self.zooming.is_some_and(|z| z.from.is_some()) {
+            return Talk::new("Pick the window’s other corner");
+        }
         match (self.home_waits(), touch) {
             (false, false) => Talk::new(WANTS),
             (false, true) => Talk::new(TAPS).by_finger(false),
@@ -155,6 +159,13 @@ impl Pad {
         if !self.zoom_waiting() {
             return None;
         }
+        if let Some(at) = places::absolute(text) {
+            match self.zooming.and_then(|z| z.from) {
+                None => self.zooming = Some(Zooming { from: Some(at), home: self.home_waits() }),
+                Some(from) => self.zoom_to(from, at),
+            }
+            return Some(String::new());
+        }
         let word = plain(text);
         if self.home_waits() {
             if word.is_empty() {
@@ -168,6 +179,21 @@ impl Pad {
         let (row, _) = if word.is_empty() { &WAYS[1].1 } else { &WAYS.iter().find(|(n, _)| n.starts_with(&word))?.1 };
         self.run_id(row.id, "").ok()?;
         Some(row.name.into())
+    }
+
+    /// Shows the window between two places of the sheet.
+    fn zoom_to(&mut self, from: Point2, to: Point2) {
+        let [a, b] = [from, to].map(|p| self.view.to_screen(p));
+        let home = self.home_waits();
+        self.zoom_ends();
+        self.view.centre = from.lerp(to, 0.5);
+        let k = (self.room.x / (b.x - a.x).abs().max(1.0)).min(self.room.y / (b.y - a.y).abs().max(1.0));
+        self.move_view(ViewMove::Zoom { about: self.view.at, k });
+        if home {
+            self.keep_home();
+        }
+        // What the tool in hand shows is of the view as it is now.
+        self.see_again();
     }
 
     /// Takes the pointer for the window while it waits for one.
@@ -195,18 +221,7 @@ impl Pad {
             }
             // A click is the first corner: the next one is the other.
             Phase::Up if across.max(down) > e.pointer.slop_px() => {
-                let home = self.home_waits();
-                self.zoom_ends();
-                self.view.centre = self.view.to_sheet(a.lerp(b, 0.5));
-                let k = (self.room.x / across.max(1.0)).min(self.room.y / down.max(1.0));
-                self.move_view(ViewMove::Zoom { about: self.view.at, k });
-                if home {
-                    self.keep_home();
-                }
-                // What the tool in hand shows is of the view as it is now.
-                if let Some(p) = self.places.pointer {
-                    self.dispatch(&mut vec![Gesture::Hover { p }]);
-                }
+                self.zoom_to(from, self.view.to_sheet(b));
             }
             Phase::Cancel => {
                 self.zoom_ends();

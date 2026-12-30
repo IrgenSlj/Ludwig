@@ -5,13 +5,14 @@
 use super::assist::is_assist;
 use super::by_layer::is_by_layer;
 use super::{Pad, PadError};
+use crate::tool::Act;
 use crate::tool::talk::plain;
 use ludwig_book::card::joined;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::measure::number;
 use ludwig_ops::modes::{Mode, ON_DRAWN, ON_SOLIDS};
 use ludwig_ops::table::{self, ludwig as l, pad as p, shared as s};
-use ludwig_ops::{CommandSpec, REST};
+use ludwig_ops::{CommandSpec, Family, REST};
 
 /// How many of its latest lines the client is told each time; it keeps the long list itself.
 const KEPT: usize = 50;
@@ -129,6 +130,8 @@ pub(super) struct Line {
     pub kept: LineKept,
     /// The number of the tool in hand it asks for, by name.
     pub asks: Option<&'static str>,
+    /// The number of the tool in hand that was typed last, alone: the next one typed alone is the one after it.
+    pub counted: Option<&'static str>,
     /// The letters typed so far.
     typing: String,
     /// What was typed last and not understood.
@@ -399,6 +402,18 @@ impl Pad {
         Ok(())
     }
 
+    /// The words of a text that was placed and says nothing yet: they are all it says, and it is done. Whether one waits.
+    fn words_typed(&mut self, text: &str) -> bool {
+        let open = self.tool.status().editing.is_some_and(|e| !e.line && e.text.is_empty());
+        if !open || text.is_empty() {
+            return false;
+        }
+        self.act(&Act::Text { text: text.into(), width: None });
+        self.put_down();
+        self.line.say(true, text);
+        true
+    }
+
     /// The first of several words, and the rest: as many as are a command's name together, else one that is understood alone.
     fn first_of<'a>(&self, text: &'a str) -> Option<(&'a str, &'a str)> {
         let ends = text.char_indices().filter(|(_, c)| c.is_whitespace()).take(LONGEST);
@@ -420,7 +435,7 @@ impl Pad {
     /// Runs what was typed, where it is one thing that is understood: whether it was. With nothing typed it does as a right click:
     /// it finishes the command and leaves it, and at rest it does the last one again, one done at once too.
     fn understood(&mut self, text: &str) -> Result<bool, PadError> {
-        if self.turned(text) {
+        if self.turned(text) || self.words_typed(text) {
             return Ok(true);
         }
         if let Some(answer) = self.zoom_typed(text) {
@@ -456,6 +471,7 @@ impl Pad {
                 return Ok(true);
             }
             let rested = self.life.current() == REST;
+            let (name, before) = (self.current().name, self.last_notice());
             if (rested || !self.works())
                 && let Some(last) = self.line.at_once
             {
@@ -464,6 +480,9 @@ impl Pad {
             self.aside();
             if rested && self.life.current() != REST {
                 self.line.say(false, self.current().name);
+            } else if self.last_notice() != before {
+                let done = self.done(name, before);
+                self.line.say(false, done);
             }
             return Ok(true);
         }
@@ -537,7 +556,7 @@ impl Pad {
         if !ways.is_empty() {
             return format!("{}: {}.", called.name, joined(&ways, ", "));
         }
-        let of_things = [&l::COPY_TYPE, &l::DESCRIBE, &l::RESTYLE].contains(&called.row);
+        let of_things = called.row.family != Family::Sheet;
         let place =
             if of_things { "Properties, with something selected" } else { "Edit, at its row under Drawings in Layers" };
         format!("{} is set in {place}.", called.name)

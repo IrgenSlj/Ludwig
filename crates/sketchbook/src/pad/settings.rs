@@ -206,6 +206,7 @@ impl Pad {
 
     pub(super) fn numbered(&mut self, talk: &Talk, i: usize, Worked { n, length }: Worked) -> String {
         let Setting { name, value: Val::Number(number), .. } = &talk.settings[i] else { return String::new() };
+        self.line.counted = Some(name);
         if number.takes(n) && (!length || number.unit == Unit::Length) {
             self.type_number(i, n);
             let now = self.talk().settings.get(i).map(|s| s.value.clone());

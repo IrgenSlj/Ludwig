@@ -485,8 +485,14 @@ impl Steps for Dimensioning {
                 Talk::new(format!("Pick where the number stands{or}")).way(fields, "Kind", self.curve, ways)
             }
             None => {
-                let wants = match self.points {
-                    ANGLE => "Pick the corner, a point on each side, then where the number stands",
+                let wants = match (self.points, self.picks.len()) {
+                    (_, n) if n > 0 && n == self.needs() => "Pick where the number stands · Esc cancels",
+                    (ANGLE, n) if n > 0 => "Pick a point on each side, then where the number stands · Esc cancels",
+                    (_, 1) if self.line.is_some() => {
+                        "Pick the second point, or beside the line where its number stands · Esc cancels"
+                    }
+                    (_, 1) => "Pick the second point · Esc cancels",
+                    (ANGLE, _) => "Pick the corner, a point on each side, then where the number stands",
                     _ => "Pick two points, or a line, a circle or an arc, then where the number stands",
                 };
                 Talk::new(wants).way(fields, "Kind", self.points, &["Level or upright", "Along the points", "Angle"])

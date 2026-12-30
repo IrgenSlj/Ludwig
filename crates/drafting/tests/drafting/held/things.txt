@@ -52,7 +52,7 @@ move_edge 0: b22c1 64a3a 1e9d6 0f576 0f576 29e41 d14c9 85927 896db c70d1 55aff a
 move_edge 1: 22970 ce823 64a0f 1eca6 1eca6 c9a8f 0d009 fb4c0 6343d d2075 139d1 e19f2
 stretch 0: 295ad 16b61 8d591 fc02e 90aca e7dd9 6f1e0 16b61 8329a d1b10 2ffe5 8162f
 boundary 0: 87c81 786f6 78d5c c4dbe 0baba 49198 8bc1b 3f109 cc086 fc847 3560f 05460
-area 0: d7dac 1688f d6213 1688f f735b 0ee74 8ed36 2684e 4460e 00259 3b6cc b971f
+area 0: d7dac 88209 5d201 c0729 64a9a 68f0d b30e5 678e4 cc086 fc847 00af4 75d29
 measure 0: 2608f 5b6e1 ceaaa effa7 65817 5b6e1 dd809 749dc 4adc6 d1b10 2ffe5 4adc6
 measure 1: 7a6b9 1e541 3d276 877f8 b88cb 727f5 7cfd5 9866e 4adc6 d1b10 2ffe5 4adc6
 measure 2: 6bf5a 19e8f 2a0d9 b4d72 19def 9e176 b2ffb f10b0 6d8e3 acffc d5ef7 5f9e5
@@ -69,9 +69,9 @@ align 1: 02c6b b0c03 0d2c7 d1e31 47797 f8349 cb0b6 f906c 4adc6 d1b10 2ffe5 d26c2
 array 0: aee58 f7e32 5bf41 654e8 8efeb 2ffe5 4adc6 f906c 4adc6 d1b10 2ffe5 9fc96
 array 1: b6060 d0309 8efeb 4adc6 8329a 2ffe5 4adc6 f906c 4adc6 d1b10 2ffe5 9fc96
 hatch 0: 6ecb7 24373 b3e2f 243ad 6fa62 4f4b2 c8099 a16d5 a16d5 3c825 e0626 bdddb
-dimension 0: 59f94 182a9 fb0df 444d2 e01e3 99553 37be8 d03b0 d1e7e e09ef 032a1 3afef
-dimension 1: 9c273 6138a c045a 1693e 62e5a d886a 30b9c 23a3b 5cbc9 a9750 1a667 578d1
-dimension 2: 519c2 9430f 8cb33 9430f 0c2ca 74f37 60da5 fa360 96d03 d49bf f1ea4 a675e
+dimension 0: 59f94 b892d 3b9db 4992a 1c1f7 99553 d1019 63c02 d1e7e a4c64 160c1 1e24d
+dimension 1: 9c273 9d0ae a5bb1 537c8 ad4cd d886a 8a4f4 c53a0 5cbc9 12ccc 1de38 eefd6
+dimension 2: 519c2 aa93b 55737 aa93b b9d9c bc5dd 60da5 4be46 96d03 849e8 61223 1ac5c
 leader 0: 0f568 76b9d c1ed7 dcc48 64126 2033a 310b9 ab80b 4adc6 1af40 e5790 4f000
 level_mark 0: 45802 89d17 acf24 62a58 86a3e a7e7a b0cb1 c5235 4adc6 9a91b 2ffe5 4f000
 level_mark 1: f7353 e0b20 89881 c5145 d0300 3ccf9 a9f9a bead3 3123b d0a08 c6b67 746f6

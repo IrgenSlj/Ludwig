@@ -625,7 +625,11 @@ impl Steps for Simple {
                 let Some((from, _)) = self.from.filter(|_| self.foot.is_some() || self.shape != Shape::Box) else {
                     return Heard::Not;
                 };
-                let slot = usize::from(self.foot.is_some());
+                // With the radius typed by its name before, a number is the next size.
+                let slot = usize::from(self.foot.is_some() || self.sizes[0].is_some() && self.shape != Shape::Sphere);
+                if self.foot.is_none() && slot == 1 {
+                    self.foot = Some((self.foot_at(from, from), from));
+                }
                 let was = self.sizes[slot].replace(*n);
                 let (foot, picked) = self.foot.unwrap_or_else(|| (self.foot_at(from, from), from));
                 self.foot = Some((foot, picked));
@@ -672,7 +676,12 @@ impl Steps for Simple {
             (Shape::Box, Some(_), None) => ("Pick the opposite corner, or type a side · Esc cancels", Step::Corner),
             (_, None, _) => ("Pick its middle", Step::default()),
             (Shape::Sphere, Some(_), None) if self.typed() => (TYPED, Step::Own("Radius")),
-            (_, Some(_), None) if self.sizes[0].is_some() => ("Click to go on · Esc cancels", Step::Own("Radius")),
+            (Shape::Ring, Some(_), None) if self.sizes[0].is_some() => {
+                ("Type how thick it is, or click to go on · Esc cancels", Step::Own("Tube radius"))
+            }
+            (_, Some(_), None) if self.sizes[0].is_some() => {
+                ("Type the height, or click to go on · Esc cancels", Step::Own("Height"))
+            }
             (_, Some(_), None) => ("Type the radius, or click how wide it is · Esc cancels", Step::Own("Radius")),
             (Shape::Ring, _, Some(_)) if self.typed() => (TYPED, Step::Own("Tube radius")),
             _ if self.typed() => (TYPED, Step::Own("Height")),

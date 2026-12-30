@@ -118,6 +118,13 @@ try {
   await on(tab, () => document.querySelector('#sift [aria-label="Close Choose by"]').click());
   await until(tab, reads, (t) => t === null, 'sift: shut');
   check((await on(tab, chosen)) === 3 && (await on(tab, () => window.pad.pad.chrome().choose === undefined)), 'sift: the choice stays, and the pad knows it is shut');
+
+  // In 3D with no solid picked it opens too, and the page goes on drawing (V385).
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await on(tab, send, { do: 'run', id: 'choose' });
+  await until(tab, () => document.getElementById('sift').checkVisibility(), Boolean, 'sift: it opens in 3D with nothing picked');
+  await on(tab, send, { do: 'pick', tool: 'box' });
+  await until(tab, () => document.querySelector('#hint span').textContent, (t) => /corner of the box/.test(t), 'sift: the page draws on in 3D');
 } finally {
   await close();
 }

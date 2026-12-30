@@ -462,7 +462,7 @@ impl Pad {
         // What the tool going down drew goes with it (edit paper's handles after Esc).
         self.apply(Outcome::clear());
         self.values_home();
-        self.line.asks = None;
+        (self.line.asks, self.line.counted) = (None, None);
         self.line.lent = false;
         self.places.renew();
         self.gathering = false;
