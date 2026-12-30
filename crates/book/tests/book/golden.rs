@@ -223,6 +223,7 @@ fn book() -> Book {
         forward: Vec3::new(0.0, 1.0, 0.0),
         up: Vec3::new(0.0, 0.0, 1.0),
         half_height: 0.41421356237309503,
+        shift: 0.0,
     };
     let mut taped = head("p3", "3", SheetKind::Trace, Anchor::View { view: "camera 1".into(), frame: camera });
     taped.edge = Edge::Taped;

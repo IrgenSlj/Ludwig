@@ -448,12 +448,16 @@ fn a_view_is_looked_through_again_from_the_frame_of_a_sketch_over_it() {
             assert!(near(large.screen(p), view.screen(p).map(|n| 2.0 * n), 1e-6), "{at:?} {dx} {dy}");
         }
     }
-    // A camera that leans, or has another lens, has no such view.
+    // A camera that leans, or has a lens that none has, has no such view.
     let tilted = Frame::Plane { origin: Point3::default(), u: Vec3::new(0.6, 0.0, 0.8), v: Vec3::new(-0.8, 0.0, 0.6) };
     assert!(!seen().1.look_through(&tilted, 100.0, r.solids.parts()));
-    let Frame::Camera { eye, forward, up, .. } = from(&r, From::Perspective).frame().0 else { panic!("a camera") };
-    let wide = Frame::Camera { eye, forward, up, half_height: 1.0 };
-    assert!(!seen().1.look_through(&wide, 1.0, r.solids.parts()));
+    let Frame::Camera { eye, forward, up, shift, .. } = from(&r, From::Perspective).frame().0 else {
+        panic!("a camera")
+    };
+    let through = |half_height| {
+        seen().1.look_through(&Frame::Camera { eye, forward, up, half_height, shift }, 1.0, r.solids.parts())
+    };
+    assert!(through(1.0) && !through(2.0) && !through(0.005));
 }
 
 /// A drag turns the solids where they are: about their middle while all of them are in sight, else about the face in the

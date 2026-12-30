@@ -6,6 +6,7 @@ use ludwig_book::edit::{Edit, History, Stamp, commit};
 use ludwig_book::eye::{EyeDef, EyeId, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
+use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::{
     Anchor, Body, Book, By, Definition, How, ItemId, PartId, Path, Pen, PlaceId, SheetId, SheetKind, With,
 };
@@ -108,7 +109,7 @@ fn the_page_reads_a_part_its_measures_and_how_they_were_made() {
     let row = follow(&mut host, &book)["parts"][0].clone();
     assert_eq!((&row["refused"], &row["anew"], row.get("volume")), (&json!("path_gone"), &json!(true), None));
     assert!(row["why"].as_str().unwrap().starts_with("Frame: path opening"), "{row}");
-    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 31 * 4);
+    assert!(host.mesh(0).is_empty() && host.mesh(7).is_empty() && host.looks().len() == 33 * 4);
 }
 
 #[test]
@@ -189,8 +190,8 @@ fn the_view_moves_and_the_face_under_the_pointer_is_named() {
     let looks = numbers(&host.looks());
     assert_eq!(
         looks.len(),
-        2 * 40 + 31,
-        "one for each place, the origin's mark, how the edges are, and whether the ground is seen"
+        2 * 40 + 33,
+        "one for each place, the origin's mark, the picture, how the edges are, and whether the ground is seen"
     );
     assert_eq!(looks.last(), Some(&1.0));
     let pick = |host: &Host, x: f64, y: f64| -> Value {
@@ -275,6 +276,7 @@ fn each_view_keeps_its_own_place_over_the_same_solids() {
                 name: "A".into(),
                 stand: json::from_str(&host.stand()).ok().unwrap(),
                 dress: Dress::default(),
+                without: Vec::new(),
             },
         }],
     );
@@ -292,7 +294,8 @@ fn a_view_is_kept_and_looked_from_again() {
     assert!(stand.perspective);
     host.dress(Some(Dress { style: Style::Lines, ..Dress::default() }));
     let looks = host.looks();
-    let def = EyeDef { name: "Street".into(), stand, dress: Dress { style: Style::Lines, ..Dress::default() } };
+    let dress = Dress { style: Style::Lines, ..Dress::default() };
+    let def = EyeDef { name: "Street".into(), stand, dress, without: Vec::new() };
     edit(&mut book, vec![Edit::AddEye { id: EyeId("e".into()), def }]);
     host.turn(Move::of(5, 0.0, 0.0, 0.0).unwrap());
     host.dress(Some(Dress::default()));
@@ -305,6 +308,48 @@ fn a_view_is_kept_and_looked_from_again() {
     assert_eq!(follow(&mut host, &book)["views"], json!([]));
     host.turn(Move::of(6, 0.0, 0.0, 0.0).unwrap());
     assert_eq!(host.looks(), looks, "a view that is gone moves nothing");
+}
+
+/// A view is a camera (4.3): its lens, its upright lines, its format, and the layers it leaves out, which are not picked either.
+#[test]
+fn a_view_looks_through_a_camera_and_leaves_layers_out() {
+    let (mut host, mut book) = opened();
+    let roof = LayerId("roof".into());
+    let second = book.parts[0].def.places.get(1).unwrap().id;
+    let mut def = book.parts[0].def.clone();
+    def.lay(Some(second), Some(&roof));
+    let new = Edit::AddLayer { id: roof, def: LayerDef::new("Roof".into()) };
+    let id = book.parts[0].id();
+    edit(&mut book, vec![new, Edit::SetPart { id, def }]);
+    follow(&mut host, &book);
+    let ask = |host: &mut Host, to: &str| -> Result<Value, String> {
+        let to = (!to.is_empty()).then(|| json::from_str(to).unwrap());
+        host.camera(to).map(|said| serde_json::from_str(&said).unwrap())
+    };
+    let parallel = json!({"upright": false, "without": [], "layers": ["roof"]});
+    assert_eq!(ask(&mut host, "").unwrap(), parallel, "without a lens");
+    host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
+    let usual = json!({"lens": 28.0, "upright": false, "without": [], "layers": ["roof"]});
+    assert_eq!(ask(&mut host, "").unwrap(), usual);
+    let whole = numbers(&host.looks());
+    assert_eq!(whole[whole.len() - 5..whole.len() - 3], [800.0, 600.0], "the picture fills the window");
+
+    let set = ask(&mut host, r#"{"lens":50,"upright":true,"format":[1,1],"without":["roof"]}"#).unwrap();
+    assert_eq!((&set["lens"], &set["upright"], &set["without"]), (&json!(50.0), &json!(true), &json!(["roof"])));
+    let looks = numbers(&host.looks());
+    let cover = |looks: &[f32]| [looks[38], looks[78]].map(|n| n >= 0.0);
+    assert_eq!((cover(&whole), cover(&looks)), ([true, true], [true, false]), "the second place is not painted");
+    assert_eq!(looks[looks.len() - 5..looks.len() - 3], [600.0, 600.0]);
+    let kept = json::from_str::<Stand>(&host.stand()).ok().unwrap();
+    assert_eq!((kept.lens, kept.upright, kept.format), (50.0, true, Some([1.0, 1.0])));
+
+    let why = ask(&mut host, r#"{"lens":2}"#).unwrap_err();
+    assert!(why.contains("8 to 1200"), "{why}");
+    assert_eq!(numbers(&host.looks()), looks, "refused, nothing changes");
+    host.turn(Move::of(4, 4.0, 0.0, 0.0).unwrap());
+    assert_eq!(ask(&mut host, "").unwrap()["without"], json!(["roof"]), "a fit is no other camera");
+    host.turn(Move::of(5, 4.0, 0.0, 0.0).unwrap());
+    assert_eq!(ask(&mut host, "").unwrap(), usual, "a place to look from is always alike");
 }
 
 /// A circle is one curve of the drawing, though its side is made in halves: no line shows where they join, and a tap

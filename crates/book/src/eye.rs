@@ -6,6 +6,7 @@ use crate::Point3;
 use crate::dress::Dress;
 use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
+use crate::layer::LayerId;
 use crate::model::{Book, Meta};
 
 /// The name of the kept view a book opens on, in any case.
@@ -26,6 +27,48 @@ pub struct Stand {
     pub height: f64,
     /// Else the view is parallel.
     pub perspective: bool,
+    /// How it sees in perspective: mm, before a picture 24 mm high. A short one sees wide.
+    pub lens: f64,
+    /// Whether what stands upright stays so in perspective, however it looks up or down: the picture is shifted, not tilted.
+    pub upright: bool,
+    /// How wide the picture is to how high, as 3 to 2; else it is as wide as its window.
+    pub format: Option<[f64; 2]>,
+}
+
+/// The lens of a view that says none, a wide one for a building without its edges running away.
+pub const LENS: f64 = 28.0;
+/// From a view all round to a far detail.
+pub const LENSES: [f64; 2] = [8.0, 1200.0];
+/// The longest picture is so many times as long as it is wide.
+const LONGEST: f64 = 10.0;
+/// With upright lines an eye looks no steeper up or down, degrees: beyond it the picture is all stretched.
+pub const STEEPEST: f64 = 60.0;
+
+impl Stand {
+    /// A parallel view, or one through the usual lens, as wide as its window.
+    pub fn new(middle: Point3, [turn, tilt]: [f64; 2], height: f64, perspective: bool) -> Self {
+        Self { middle, turn, tilt, height, perspective, lens: LENS, upright: false, format: None }
+    }
+
+    /// Why nothing can be looked at from there.
+    pub fn fault(&self) -> Option<&'static str> {
+        let Self { middle, turn, tilt, height, perspective, lens, upright, format } = *self;
+        if !(middle.is_finite() && turn.is_finite() && tilt.abs() <= 90.0 && height.is_finite() && height > 0.0) {
+            return Some("a kept view needs a finite middle and turn, a tilt within 90 degrees and a height above 0");
+        }
+        if !(LENSES[0]..=LENSES[1]).contains(&lens) {
+            return Some("a lens is from 8 to 1200 mm");
+        }
+        if perspective && upright && tilt.abs() > STEEPEST {
+            return Some("with upright lines an eye looks at most 60 degrees up or down");
+        }
+        let fits =
+            |[wide, high]: [f64; 2]| wide > 0.0 && high > 0.0 && (1.0 / LONGEST..=LONGEST).contains(&(wide / high));
+        if !format.is_none_or(fits) {
+            return Some("a format is how wide to how high, as [3, 2], and at most ten times as long as wide");
+        }
+        None
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +76,8 @@ pub struct EyeDef {
     pub name: String,
     pub stand: Stand,
     pub dress: Dress,
+    /// The layers that are not shown in it, beside those that are hidden anyway.
+    pub without: Vec<LayerId>,
 }
 
 /// An eye, versioned as a layer is.
@@ -49,20 +94,21 @@ impl Eye {
 }
 
 impl EyeDef {
+    /// On paper, with all its layers.
+    pub fn new(name: impl Into<String>, stand: Stand) -> Self {
+        Self { name: name.into(), stand, dress: Dress::default(), without: Vec::new() }
+    }
+
     /// Whether `book` can take it, in the place of `but` where it is changed.
     pub(crate) fn check(&self, book: &Book, but: Option<&EyeId>) -> Result<(), EditError> {
         let bad = |why| Err(EditError::Invalid(why));
-        let Stand { middle, turn, tilt, height, .. } = self.stand;
         if self.name.trim().is_empty() {
             return bad("a kept view needs a name");
         }
         if book.eye_named(&self.name, but).is_some() {
             return bad("another kept view has that name");
         }
-        if !(middle.is_finite() && turn.is_finite() && tilt.abs() <= 90.0 && height.is_finite() && height > 0.0) {
-            return bad("a kept view needs a finite middle and turn, a tilt within 90 degrees and a height above 0");
-        }
-        Ok(())
+        self.stand.fault().map_or(Ok(()), bad)
     }
 }
 
@@ -88,6 +134,8 @@ impl ToJson for Stand {
         let mut o = out.obj();
         o.field("middle", &self.middle).field("turn", &self.turn).field("tilt", &self.tilt);
         o.field("height", &self.height).field_if(self.perspective, "perspective", &true);
+        o.field_if(self.lens != LENS, "lens", &self.lens).field_if(self.upright, "upright", &true);
+        o.field_if(self.format.is_some(), "format", &self.format);
     }
 }
 
@@ -100,16 +148,20 @@ impl FromJson for Stand {
             tilt: f.req("tilt")?,
             height: f.req("height")?,
             perspective: f.or("perspective", false)?,
+            lens: f.or("lens", LENS)?,
+            upright: f.or("upright", false)?,
+            format: f.opt("format")?,
         })
     }
 }
 
 impl ToJson for Eye {
     fn write(&self, out: &mut Out) {
-        let EyeDef { name, stand, dress } = &self.def;
+        let EyeDef { name, stand, dress, without } = &self.def;
+        let without: Vec<&String> = without.iter().map(|l| &l.0).collect();
         let mut o = out.obj();
         o.field("meta", &self.meta).field("name", name).field("stand", stand);
-        o.field_if(*dress != Dress::default(), "dress", dress);
+        o.field_if(*dress != Dress::default(), "dress", dress).field_if(!without.is_empty(), "without", &without);
     }
 }
 
@@ -117,6 +169,7 @@ impl FromJson for Eye {
     fn read(v: &Value) -> Result<Self, Error> {
         let f = Fields::of(v)?;
         let dress = f.or("dress", Dress::default())?;
-        Ok(Self { meta: f.req("meta")?, def: EyeDef { name: f.req("name")?, stand: f.req("stand")?, dress } })
+        let without = f.or("without", Vec::new())?.into_iter().map(LayerId).collect();
+        Ok(Self { meta: f.req("meta")?, def: EyeDef { name: f.req("name")?, stand: f.req("stand")?, dress, without } })
     }
 }

@@ -7,6 +7,7 @@
 //!
 //! Build: `cargo build -p ludwig-solid-web --target wasm32-unknown-unknown --profile wasm`.
 
+mod camera;
 mod host;
 
 pub use host::{Host, Move};
@@ -113,6 +114,21 @@ pub extern "C" fn solid_dress(n: u32) -> u32 {
     let said = std::str::from_utf8(&dress).unwrap_or("not text");
     match (!said.is_empty()).then(|| from_str(said)).transpose().map_err(|e| e.to_string()) {
         Ok(dress) => put(HOST.with(|h| h.borrow_mut().dress(dress))),
+        Err(why) => REFUSED | put(why),
+    }
+}
+
+/// Has the view look through the camera that the JSON in the buffer's first `n` bytes says, or for none only asks ([`Host::camera`]);
+/// the length of the one it has as JSON, or [`REFUSED`] plus the length of the reason.
+#[allow(unsafe_code)]
+#[unsafe(no_mangle)]
+pub extern "C" fn solid_camera(n: u32) -> u32 {
+    let mut said = IO.with(|io| std::mem::take(&mut *io.borrow_mut()));
+    said.truncate(n as usize);
+    let said = std::str::from_utf8(&said).unwrap_or("not text");
+    let to = (!said.is_empty()).then(|| from_str(said)).transpose().map_err(|e| e.to_string());
+    match to.and_then(|to| HOST.with(|h| h.borrow_mut().camera(to))) {
+        Ok(has) => put(has),
         Err(why) => REFUSED | put(why),
     }
 }

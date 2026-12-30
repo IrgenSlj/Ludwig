@@ -78,6 +78,7 @@ impl<'a> Writer<'a> {
     pub fn add_eye(&self, id: &EyeId, def: EyeDef) -> Changed {
         free(self.book.eye(id).is_some(), &id.0)?;
         def.check(self.book, None)?;
+        self.leaves(&def, &[])?;
         let meta = self.first(&id.0, self.book.eyes.last().map(|e| &e.meta))?;
         Ok(made(State::Eye(Eye { meta, def })))
     }
@@ -85,7 +86,13 @@ impl<'a> Writer<'a> {
     pub fn set_eye(&self, id: &EyeId, def: EyeDef) -> Changed {
         let eye = self.live_eye(id)?;
         def.check(self.book, Some(id))?;
+        self.leaves(&def, &eye.def.without)?;
         Ok(self.rewritten(eye.clone(), State::Eye, |e| e.def = def))
+    }
+
+    /// The layers a kept view leaves out are there; one it left out before may be gone since.
+    fn leaves(&self, def: &EyeDef, was: &[LayerId]) -> Result<(), EditError> {
+        def.without.iter().filter(|l| !was.contains(l)).try_for_each(|l| live_layer(self.book, l).map(|_| ()))
     }
 
     pub fn delete_eye(&self, id: &EyeId) -> Changed {

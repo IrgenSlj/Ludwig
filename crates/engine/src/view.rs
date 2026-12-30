@@ -7,8 +7,13 @@
 //! ([`View::off`], 1 at the middle and 0 at the eye). A parallel view is the case where every point is 1 off, so one
 //! set of formulas serves both. World z is up on the screen. All of it is reckoned in f64 from the middle of the view,
 //! and only what the painter takes is f32, so a model far from the origin does not tremble.
+//!
+//! The picture lies in a plane through the middle. It stands square to the way of the look, or upright in perspective,
+//! so that upright lines stay upright: then the eye stands higher or lower than the picture's middle and looks at it aslant, as
+//! with a shifted lens. Along the picture's `up` a point shows by its height and by how far it lies before the picture
+//! ([`Axes::rise`]), and it is as far off as it lies before the picture ([`Axes::front`]).
 
-use ludwig_book::eye::Stand;
+use ludwig_book::eye::{LENS, LENSES, STEEPEST, Stand};
 use ludwig_book::frame::Frame;
 use ludwig_book::model::{PartId, PlaceId};
 use ludwig_book::{Point3, Vec3};
@@ -30,9 +35,8 @@ const CROSS: f64 = 16.0;
 const TURN: f64 = 0.25;
 /// The height of a standing person's eye over the ground, mm.
 pub const EYE_LEVEL: f64 = 1600.0;
-/// How far the eye in perspective stands from what fills the screen from top to bottom, by its height: about 46
-/// degrees from top to bottom, a wide view of a building without its edges running away.
-const REACH: f64 = 7.0 / 6.0;
+/// A lens is told before a picture so high, mm: the eye stands as many times the height of what it sees off as the lens is longer.
+const FILM: f64 = 24.0;
 /// In perspective nothing nearer the eye than this share of its way to the middle is painted or picked.
 const NEAR: f64 = 0.01;
 
@@ -50,6 +54,13 @@ pub struct View {
     /// Width and height in px.
     size: [f64; 2],
     perspective: bool,
+    /// Mm, before a picture [`FILM`] high.
+    lens: f64,
+    /// How much of the look's tilt the picture's plane leans, in perspective: all of it, or none and upright lines stay upright.
+    /// Between them it is only on its way.
+    lean: f64,
+    /// How wide the picture is to how high; else it fills the screen.
+    format: Option<[f64; 2]>,
 }
 
 /// A place to look from, one tap each (V125).
@@ -85,12 +96,30 @@ impl From {
     }
 }
 
-/// The screen's right and up, and the way to the eye, as unit vectors of the model.
+/// The picture's right and up and the way before it, and the way from its middle to the eye, as unit vectors of the model.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Axes {
     right: DVec3,
     up: DVec3,
+    front: DVec3,
     eye: DVec3,
+    /// By how much a point shows higher for its place off the middle: `up`, less what the eye's own height takes for each mm that it
+    /// lies before the picture.
+    rise: DVec3,
+    /// The way to the eye, as long as brings it 1 mm before the picture.
+    out: DVec3,
+}
+
+impl Axes {
+    /// Where a point lies off the middle, as the picture has it: to the right, up, and before it.
+    fn of(&self, d: DVec3) -> DVec3 {
+        DVec3::new(self.right.dot(d), self.rise.dot(d), self.front.dot(d))
+    }
+
+    /// The point that lies so, off the middle.
+    fn at(&self, d: DVec3) -> DVec3 {
+        self.right * d.x + self.up * d.y + self.out * d.z
+    }
 }
 
 /// What the painter needs for one occurrence of a part.
@@ -132,19 +161,94 @@ impl View {
     /// From the front left and above, on a screen of this many px.
     pub fn new(width: f64, height: f64) -> Self {
         let (turn, tilt) = From::Axonometric.way();
-        let mut view = Self { middle: DVec3::ZERO, turn, tilt, px_per_mm: 0.1, size: [1.0, 1.0], perspective: false };
+        let mut view = Self {
+            middle: DVec3::ZERO,
+            turn,
+            tilt,
+            px_per_mm: 0.1,
+            size: [1.0, 1.0],
+            perspective: false,
+            lens: LENS,
+            lean: 1.0,
+            format: None,
+        };
         view.resize(width, height);
         view
     }
 
-    /// Keeps what is in the middle there, and in perspective the eye. A size that is none is left alone.
+    /// Keeps what is in the middle there, and in perspective the eye; a picture of its own format shows the same. A size that is
+    /// none is left alone.
     pub fn resize(&mut self, width: f64, height: f64) {
         if [width, height].iter().all(|n| n.is_finite() && *n >= 1.0) {
-            if self.perspective {
-                self.px_per_mm *= height / self.size[1];
-            }
+            let was = self.picture()[1];
             self.size = [width, height];
+            if self.perspective || self.format.is_some() {
+                self.px_per_mm *= self.picture()[1] / was;
+            }
         }
+    }
+
+    /// How wide and how high the picture is, px: it lies in the middle of the screen and fills it one way.
+    pub fn picture(&self) -> [f64; 2] {
+        let [width, height] = self.size;
+        let Some([wide, high]) = self.format else { return self.size };
+        let tall = height.min(width * high / wide);
+        [tall * wide / high, tall]
+    }
+
+    /// Looks through another lens, the eye staying where it is. A parallel view has none: from then on it is in perspective, and
+    /// as much is seen at its middle.
+    pub fn look_with(&mut self, lens: f64) {
+        if !(LENSES[0]..=LENSES[1]).contains(&lens) {
+            return;
+        }
+        if self.perspective {
+            self.scaled(lens / self.lens);
+        }
+        (self.perspective, self.lens) = (true, lens);
+        self.stand_up(self.lean < 0.5);
+    }
+
+    /// Keeps upright lines upright in perspective, or no longer. The eye stays and looks at the same point, but for one that looks
+    /// steeper than that can be: it comes down or up as far as it must.
+    pub fn stand_up(&mut self, upright: bool) {
+        let was = self.axes().front.dot(self.axes().eye);
+        self.lean = if upright { 0.0 } else { 1.0 };
+        let steep = self.tilt.abs() - self.steepest();
+        if steep > 0.0 {
+            self.lean = 1.0;
+            self.turned_about(self.middle, 0.0, -steep.copysign(self.tilt));
+            self.lean = 0.0;
+        }
+        let axes = self.axes();
+        if self.perspective {
+            self.scaled(was / axes.front.dot(axes.eye));
+        }
+    }
+
+    /// Gives the picture a format, or the whole screen again; as much is seen from its top to its bottom.
+    pub fn crop(&mut self, format: Option<[f64; 2]>) {
+        let was = self.picture()[1];
+        self.format = format;
+        self.scaled(self.picture()[1] / was);
+    }
+
+    fn scaled(&mut self, by: f64) {
+        self.px_per_mm = (self.px_per_mm * by).clamp(SCALES[0], SCALES[1]);
+    }
+
+    /// How far up and down it can look, degrees.
+    fn steepest(&self) -> f64 {
+        if self.perspective && self.lean < 1.0 { STEEPEST } else { 90.0 }
+    }
+
+    pub(crate) fn size(&self) -> [f64; 2] {
+        self.size
+    }
+
+    /// For a view on its way from one that leans to one that doesn't ([`View::lean`]).
+    pub(crate) fn leant(&mut self, lean: f64) {
+        self.lean = lean;
     }
 
     pub fn px_per_mm(&self) -> f64 {
@@ -153,27 +257,40 @@ impl View {
 
     fn axes(&self) -> Axes {
         let way = |deg| direction(deg).map_or((1.0, 0.0), |d| (d.x(), d.y()));
-        let ((ca, sa), (ce, se)) = (way(self.turn), way(self.tilt));
+        let leans = if self.perspective { self.lean * self.tilt } else { self.tilt };
+        let ((ca, sa), (ce, se), (cp, sp)) = (way(self.turn), way(self.tilt), way(leans));
+        let (up, front) = (DVec3::new(-sp * ca, -sp * sa, cp), DVec3::new(cp * ca, cp * sa, sp));
+        // The eye stands this much above the picture's middle for each mm that it stands before it.
+        let slope = if leans == self.tilt { 0.0 } else { (se * cp - ce * sp) / (ce * cp + se * sp) };
         Axes {
             right: DVec3::new(-sa, ca, 0.0),
-            up: DVec3::new(-se * ca, -se * sa, ce),
+            up,
+            front,
             eye: DVec3::new(ce * ca, ce * sa, se),
+            rise: up - front * slope,
+            out: front + up * slope,
         }
     }
 
-    /// How far the eye in perspective stands from the middle, mm; `None` in a parallel view, where it is nowhere.
+    /// How far the eye in perspective stands before the picture, mm; `None` in a parallel view, where it is nowhere.
     fn away(&self) -> Option<f64> {
-        self.perspective.then(|| self.size[1] * REACH / self.px_per_mm)
+        self.perspective.then(|| self.picture()[1] * self.lens / FILM / self.px_per_mm)
     }
 
-    /// How far off a point lies that is this much nearer the eye than the middle: 1 at the middle, 0 at the eye.
+    /// Where it stands.
+    fn eye(&self) -> Option<DVec3> {
+        self.away().map(|away| self.middle + self.axes().out * away)
+    }
+
+    /// How far off a point lies that is this much nearer the eye than the picture: 1 there, 0 at the eye.
     fn off(&self, nearer: f64) -> f64 {
         self.away().map_or(1.0, |away| 1.0 - nearer / away)
     }
 
-    /// Looks at all of the solids from a place.
+    /// Looks at all of the solids from a place, each time alike: through the usual lens, the picture as wide as the screen.
     pub fn stand(&mut self, at: From, parts: &Parts) {
         (self.turn, self.tilt) = at.way();
+        (self.lens, self.lean, self.format) = (LENS, 1.0, None);
         self.perspective = matches!(at, From::Perspective | From::EyeLevel);
         self.fit(parts);
     }
@@ -185,26 +302,32 @@ impl View {
             middle: Point3::new(m.x, m.y, m.z),
             turn: self.turn,
             tilt: self.tilt,
-            height: self.size[1] / self.px_per_mm,
+            height: self.picture()[1] / self.px_per_mm,
             perspective: self.perspective,
+            lens: self.lens,
+            upright: self.lean < 0.5,
+            format: self.format,
         }
     }
 
-    /// Looks from where a kept view did: as much is seen from top to bottom.
+    /// Looks from where a kept view did: as much is seen from the picture's top to its bottom.
     pub fn look_from(&mut self, at: &Stand) {
         self.middle = DVec3::new(at.middle.x, at.middle.y, at.middle.z);
         (self.turn, self.tilt, self.perspective) = (at.turn, at.tilt, at.perspective);
-        self.px_per_mm = (self.size[1] / at.height).clamp(SCALES[0], SCALES[1]);
+        (self.lens, self.lean, self.format) = (at.lens, if at.upright { 0.0 } else { 1.0 }, at.format);
+        self.px_per_mm = (self.picture()[1] / at.height).clamp(SCALES[0], SCALES[1]);
     }
 
-    /// Where it looks from, as a sheet over it has it, and how many units of the sheet half the height is.
+    /// Where it looks from, as a sheet over it has it, and how many units of the sheet half the height of the screen is.
     pub fn frame(&self) -> (Frame, f64) {
-        let Axes { right, up, eye } = self.axes();
+        let Axes { right, up, front, rise, .. } = self.axes();
         let (at, vec) = (|p: DVec3| Point3::new(p.x, p.y, p.z), |v: DVec3| Vec3::new(v.x, v.y, v.z));
-        match self.away() {
-            Some(away) => {
-                let eye_at = at(self.middle + eye * away);
-                (Frame::Camera { eye: eye_at, forward: vec(-eye), up: vec(up), half_height: 0.5 / REACH }, 1.0)
+        match self.eye() {
+            Some(eye) => {
+                // Straight before the eye is as far over the middle as it stands itself, and the sheet lies round the middle.
+                let (half_height, shift) = (0.5 * FILM / self.lens, 2.0 * self.lens / FILM * rise.dot(front));
+                let half = self.size[1] / self.picture()[1];
+                (Frame::Camera { eye: at(eye), forward: vec(-front), up: vec(up), half_height, shift }, half)
             }
             None => {
                 let half = 0.5 * self.size[1] / self.px_per_mm;
@@ -213,30 +336,38 @@ impl View {
         }
     }
 
-    /// Looks from where a sheet over the model does, `half` its units from the middle up. Not through another lens than its own, nor
-    /// with the model leaning: the answer says whether it does.
+    /// Looks from where a sheet over the model does, `half` its units from the middle up. Not through a lens that no camera has,
+    /// nor with the model leaning: the answer says whether it does.
     pub fn look_through(&mut self, frame: &Frame, half: f64, parts: &Parts) -> bool {
         let vec = |v: Vec3| DVec3::new(v.x, v.y, v.z);
         let at = |p: Point3| DVec3::new(p.x, p.y, p.z);
-        let (from, eye, up, away) = match *frame {
-            Frame::Plane { origin, u, v } => (at(origin), vec(u).cross(vec(v)), vec(v), None),
-            Frame::Camera { eye, forward, up, half_height } => {
-                if (half * half_height * 2.0 * REACH - 1.0).abs() > 1e-6 {
+        let (from, front, up, slope, away) = match *frame {
+            Frame::Plane { origin, u, v } => (at(origin), vec(u).cross(vec(v)), vec(v), 0.0, None),
+            Frame::Camera { eye, forward, up, half_height, shift } => {
+                let lens = 0.5 * FILM / (half * half_height) * self.size[1] / self.picture()[1];
+                if !(LENSES[0] * 0.999..=LENSES[1] * 1.001).contains(&lens) {
                     return false;
                 }
+                self.lens = lens;
                 // Any middle on the way gives the same picture: the one beside the middle of the solids has them in reach.
                 let way = vec(forward);
                 let [least, most] = extent(parts, |p| DVec3::splat(way.dot(p))).unwrap_or_default();
-                (at(eye), -way, vec(up), Some((0.5 * (least.x + most.x) - way.dot(at(eye))).max(1.0)))
+                let away = (0.5 * (least.x + most.x) - way.dot(at(eye))).max(1.0);
+                (at(eye), -way, vec(up), -shift * half_height, Some(away))
             }
         };
-        let level = eye.x.hypot(eye.y);
+        let level = front.x.hypot(front.y);
         // Straight above or below, the way round is where up points.
-        let round = if level > 1e-9 { eye } else { up * -eye.z.signum() };
-        (self.turn, self.tilt) = (round.y.atan2(round.x).to_degrees(), eye.z.atan2(level).to_degrees());
+        let round = if level > 1e-9 { front } else { up * -front.z.signum() };
+        let leans = front.z.atan2(level).to_degrees();
+        (self.turn, self.tilt) = (round.y.atan2(round.x).to_degrees(), leans + slope.atan().to_degrees());
+        // Level, both ways of standing give one picture: it stays as it was.
+        if self.tilt.abs() > 1e-9 {
+            self.lean = if slope == 0.0 { 1.0 } else { leans / self.tilt };
+        }
         self.perspective = away.is_some();
-        self.middle = from - eye * away.unwrap_or(0.0);
-        let scale = self.size[1] * away.map_or(0.5 / half, |away| REACH / away);
+        self.middle = from - self.axes().out * away.unwrap_or(0.0);
+        let scale = away.map_or(self.size[1] * 0.5 / half, |away| self.picture()[1] * self.lens / FILM / away);
         self.px_per_mm = scale.clamp(SCALES[0], SCALES[1]);
         self.axes().up.dot(up) > 1.0 - 1e-6
     }
@@ -259,19 +390,17 @@ impl View {
     pub(crate) fn turned_about(&mut self, about: DVec3, right: f64, up: f64) {
         let was = self.axes();
         self.turn = (self.turn - right).rem_euclid(360.0);
-        self.tilt = (self.tilt + up).clamp(-90.0, 90.0);
-        let (off, now) = (self.middle - about, self.axes());
-        self.middle = about + now.right * was.right.dot(off) + now.up * was.up.dot(off) + now.eye * was.eye.dot(off);
+        self.tilt = (self.tilt + up).clamp(-self.steepest(), self.steepest());
+        self.middle = about + self.axes().at(was.of(self.middle - about));
     }
 
     /// What the model turns about: the middle of the solids while all of them are in sight, else the face in the middle of the
     /// screen, and where none is there the middle of the view.
     fn pivot(&self, parts: &Parts) -> DVec3 {
         let Some([low, high]) = extent(parts, |p| p) else { return self.middle };
-        let eye = self.axes().eye;
         let seen = extent(parts, |p| {
             let [x, y] = self.screen(p);
-            DVec3::new(x, y, self.off(eye.dot(p - self.middle)))
+            DVec3::new(x, y, self.how_far(p))
         });
         let [width, height] = self.size;
         let whole = |[a, b]: [DVec3; 2]| a.z > NEAR && a.x >= 0.0 && a.y >= 0.0 && b.x <= width && b.y <= height;
@@ -321,30 +450,28 @@ impl View {
     /// The same of these boxes alone.
     pub fn come_near(&mut self, boxes: &[Corners]) {
         let (axes, boxes) = (self.axes(), boxes.iter().copied());
-        let Some([low, high]) =
-            spread(boxes.clone(), |p| DVec3::new(axes.right.dot(p), axes.up.dot(p), axes.eye.dot(p)))
-        else {
-            return;
-        };
+        let Some([low, high]) = spread(boxes.clone(), |p| axes.of(p)) else { return };
         let (mut middle, across) = ((low + high) / 2.0, high - low);
+        let [width, height] = self.picture();
         if self.perspective {
             if self.tilt == 0.0 {
                 middle.y = EYE_LEVEL;
             }
             // How far back each corner alone would have the eye stand, to lie within the screen.
-            let [wide, tall] = [self.size[0] / self.size[1], 1.0].map(|n| 2.0 * REACH / (n * FILL));
+            let reach = self.lens / FILM;
+            let [wide, tall] = [width / height, 1.0].map(|n| 2.0 * reach / (n * FILL));
             let back = spread(boxes, |p| {
-                let d = DVec3::new(axes.right.dot(p), axes.up.dot(p), axes.eye.dot(p)) - middle;
+                let d = axes.of(p) - middle;
                 DVec3::splat(d.z + (d.x.abs() * wide).max(d.y.abs() * tall))
             });
             let away = back.map_or(1.0, |[_, most]| most.x.max(1.0));
-            self.middle = axes.right * middle.x + axes.up * middle.y + axes.eye * middle.z;
-            self.px_per_mm = (self.size[1] * REACH / away).clamp(SCALES[0], SCALES[1]);
+            self.middle = axes.at(middle);
+            self.px_per_mm = (height * reach / away).clamp(SCALES[0], SCALES[1]);
             return;
         }
-        self.middle = axes.right * middle.x + axes.up * middle.y + axes.eye * middle.z;
+        self.middle = axes.at(middle);
         // A solid seen end on has no width to fit.
-        let scale = (self.size[0] / across.x.max(1e-9)).min(self.size[1] / across.y.max(1e-9)) * FILL;
+        let scale = (width / across.x.max(1e-9)).min(height / across.y.max(1e-9)) * FILL;
         self.px_per_mm = scale.clamp(SCALES[0], SCALES[1]);
     }
 
@@ -356,14 +483,14 @@ impl View {
 
     /// Where a point of the model shows on the screen.
     pub fn screen(&self, p: DVec3) -> [f64; 2] {
-        let (Axes { right, up, eye }, d) = (self.axes(), p - self.middle);
-        let scale = self.px_per_mm / self.off(eye.dot(d));
-        [self.size[0] / 2.0 + right.dot(d) * scale, self.size[1] / 2.0 - up.dot(d) * scale]
+        let d = self.axes().of(p - self.middle);
+        let scale = self.px_per_mm / self.off(d.z);
+        [self.size[0] / 2.0 + d.x * scale, self.size[1] / 2.0 - d.y * scale]
     }
 
     /// How far off a point lies: 1 at the middle, 0 at the eye, less behind it. In a parallel view all are 1 off.
     pub(crate) fn how_far(&self, p: DVec3) -> f64 {
-        self.off(self.axes().eye.dot(p - self.middle))
+        self.off(self.axes().front.dot(p - self.middle))
     }
 
     /// Whether a point is one the view shows: in perspective, before the eye.
@@ -384,7 +511,7 @@ impl View {
     /// The points of the model that show at `at`.
     pub fn sight(&self, at: [f64; 2]) -> Sight {
         let (eye, through) = (self.axes().eye, self.through(at));
-        let to = self.away().map(|away| self.middle + eye * away - through);
+        let to = self.eye().map(|eye| eye - through);
         let mm_per_px = self.px_per_mm.recip();
         Sight { through, eye: to.map_or(eye, DVec3::normalize), away: to.map(DVec3::length), mm_per_px }
     }
@@ -412,11 +539,11 @@ impl View {
 
     /// Each number of a point in clip space from where it lies off the middle: along an axis, so many times, and so much more.
     fn rows(&self, parts: &Parts) -> [(DVec3, f64, f64); 4] {
-        let (Axes { right, up, eye }, (deep, front)) = (self.axes(), self.deep(parts));
+        let (Axes { right, rise, front, .. }, (deep, least)) = (self.axes(), self.deep(parts));
         // What a point's share of the way to the eye takes from how far off it is.
         let nearer = self.away().map_or(0.0, |away| -1.0 / away);
         let [across, high] = self.size.map(|px| 2.0 * self.px_per_mm / px);
-        [(right, across, 0.0), (up, high, 0.0), (eye, deep, front), (eye, nearer, 1.0)]
+        [(right, across, 0.0), (rise, high, 0.0), (front, deep, least), (front, nearer, 1.0)]
     }
 
     /// The matrix from the model to clip space, by columns, for what is drawn in it beside the solids. It may lie before or
@@ -432,8 +559,8 @@ impl View {
     /// than the middle, and so much at the middle. It runs from −1 at the solids' nearest corner to 1 at the farthest,
     /// both a little inside. In perspective it begins no nearer the eye than [`NEAR`].
     fn deep(&self, parts: &Parts) -> (f64, f64) {
-        let eye = self.axes().eye;
-        let depth = extent(parts, |p| DVec3::splat(eye.dot(p - self.middle)));
+        let front = self.axes().front;
+        let depth = extent(parts, |p| DVec3::splat(front.dot(p - self.middle)));
         let (near, far) = depth.map_or((1.0, -1.0), |[low, high]| (high.x + 1.0, low.x - 1.0));
         let near = self.away().map_or(near, |away| near.min(away * (1.0 - NEAR)));
         let far = far.min(near - 1.0);
@@ -445,23 +572,23 @@ impl View {
     /// large at every zoom. Before or behind all of the solids it stays at the edge of their depth, so it is not cut.
     /// Behind an eye in perspective it lies off the screen.
     pub fn cross(&self, parts: &Parts) -> [[f32; 3]; 4] {
-        let (Axes { right, up, eye }, (deep, front)) = (self.axes(), self.deep(parts));
-        let origin = self.off(-eye.dot(self.middle));
+        let (axes, (deep, least)) = (self.axes(), self.deep(parts));
+        let origin = self.how_far(DVec3::ZERO);
         if origin < NEAR {
             return [[2.0; 3]; 4];
         }
         [DVec3::NEG_X, DVec3::X, DVec3::NEG_Y, DVec3::Y].map(|way| {
-            let at = way * (CROSS * origin / self.px_per_mm) - self.middle;
-            let (nearer, scale) = (eye.dot(at), 2.0 * self.px_per_mm / self.off(eye.dot(at)));
-            let across = [right.dot(at) / self.size[0], up.dot(at) / self.size[1]].map(|n| n * scale);
-            let depth = ((nearer * deep + front) / self.off(nearer)).clamp(-1.0, 1.0);
+            let at = axes.of(way * (CROSS * origin / self.px_per_mm) - self.middle);
+            let scale = 2.0 * self.px_per_mm / self.off(at.z);
+            let across = [at.x / self.size[0], at.y / self.size[1]].map(|n| n * scale);
+            let depth = ((at.z * deep + least) / self.off(at.z)).clamp(-1.0, 1.0);
             [across[0] as f32, across[1] as f32, depth as f32]
         })
     }
 
     /// Whether the eye stands above the ground, where the shade on it is seen.
     pub fn from_above(&self) -> bool {
-        self.away().map_or(self.tilt > 0.0, |away| (self.middle + self.axes().eye * away).z > 0.0)
+        self.eye().map_or(self.tilt > 0.0, |eye| eye.z > 0.0)
     }
 
     /// The nearest face under a point of the screen.

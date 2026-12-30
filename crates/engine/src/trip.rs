@@ -33,7 +33,12 @@ impl Trip {
         match self {
             Self::To { from, .. } if t == 0.0 => view.look_from(from),
             Self::To { to, .. } if t == 1.0 => view.look_from(to),
-            Self::To { from, to } => view.look_from(&between(from, to, if even { t } else { t * t * (3.0 - 2.0 * t) })),
+            Self::To { from, to } => {
+                let t = if even { t } else { t * t * (3.0 - 2.0 * t) };
+                view.look_from(&between(from, to, t, view.size()));
+                let [a, b] = [from, to].map(|s| if s.perspective && s.upright { 0.0 } else { 1.0 });
+                view.leant(a + (b - a) * t);
+            }
             Self::Round { from, about, right } => {
                 view.look_from(from);
                 let turn = right * if even { t } else { ramped(t) };
@@ -55,16 +60,24 @@ fn ramped(t: f64) -> f64 {
     }
 }
 
-/// The nearer way round, and as much closer in each moment as in the one before. In perspective where either of them is.
-fn between(from: &Stand, to: &Stand, t: f64) -> Stand {
+/// The nearer way round, and as much closer in each moment as in the one before, the lens and the format too. In perspective where
+/// either of them is. A picture without a format is as wide as the screen.
+fn between(from: &Stand, to: &Stand, t: f64, [width, height]: [f64; 2]) -> Stand {
     let mix = |a: f64, b: f64| a + (b - a) * t;
+    let grown = |a: f64, b: f64| a * (b / a).powf(t);
+    let wide = |s: &Stand| s.format.map_or(width / height, |[w, h]| w / h);
+    // A parallel view has no lens to come from.
+    let lens = |s: &Stand, other: &Stand| if s.perspective { s.lens } else { other.lens };
     let round = (to.turn - from.turn + 180.0).rem_euclid(360.0) - 180.0;
     let (a, b) = (from.middle, to.middle);
     Stand {
         middle: Point3::new(mix(a.x, b.x), mix(a.y, b.y), mix(a.z, b.z)),
         turn: (from.turn + round * t).rem_euclid(360.0),
         tilt: mix(from.tilt, to.tilt),
-        height: from.height * (to.height / from.height).powf(t),
+        height: grown(from.height, to.height),
         perspective: from.perspective || to.perspective,
+        lens: grown(lens(from, to), lens(to, from)),
+        upright: false,
+        format: (from.format.is_some() || to.format.is_some()).then(|| [grown(wide(from), wide(to)), 1.0]),
     }
 }

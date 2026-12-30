@@ -257,12 +257,13 @@ impl Frame {
             Frame::Plane { origin, u, v } => {
                 o.field("kind", &FrameKind::Plane).field("origin", origin).field("u", u).field("v", v)
             }
-            Frame::Camera { eye, forward, up, half_height } => o
+            Frame::Camera { eye, forward, up, half_height, shift } => o
                 .field("kind", &FrameKind::Camera)
                 .field("eye", eye)
                 .field("forward", forward)
                 .field("up", up)
-                .field("half_height", half_height),
+                .field("half_height", half_height)
+                .field_if(*shift != 0.0, "shift", shift),
         };
     }
 }
@@ -277,6 +278,7 @@ impl FromJson for Frame {
                 forward: f.req("forward")?,
                 up: f.req("up")?,
                 half_height: f.req("half_height")?,
+                shift: f.or("shift", 0.0)?,
             },
         })
     }
@@ -742,6 +744,7 @@ mod tests {
             forward: Vec3::new(0.0, 1.0, 0.0),
             up: Vec3::new(0.0, 0.0, 1.0),
             half_height: 0.5,
+            shift: 0.0,
         };
         again(cam);
         again(Anchor::PAGE);

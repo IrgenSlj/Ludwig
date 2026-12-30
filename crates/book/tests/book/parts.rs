@@ -174,6 +174,7 @@ fn what_cannot_be_a_part_is_refused_by_reason_and_changes_nothing() {
         forward: Vec3::new(1.0, 0.0, 0.0),
         up: Vec3::new(0.0, 0.0, 1.0),
         half_height: 1.0,
+        shift: 0.0,
     };
     let before = book.clone();
     let mut try_ = |def: Definition| {

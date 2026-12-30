@@ -21,8 +21,9 @@ pub enum Frame {
     Plane { origin: Point3, u: Vec3, v: Vec3 },
     /// A perspective view: sheet units are image-plane coordinates, x right and y up from the image centre, where
     /// 1 is the image's half height. `half_height` is that half height at unit distance from the eye (the tangent
-    /// of half the vertical field of view, stored as is so no client needs trig).
-    Camera { eye: Point3, forward: Vec3, up: Vec3, half_height: f64 },
+    /// of half the vertical field of view, stored as is so no client needs trig). The image centre lies `shift` half heights
+    /// over the point straight ahead: 0 but for a picture that is shifted, so that upright lines stay upright.
+    Camera { eye: Point3, forward: Vec3, up: Vec3, half_height: f64, shift: f64 },
 }
 
 /// A ray from a sheet point into the model, for picking through a sketch.
@@ -88,12 +89,15 @@ impl Frame {
                     return Err("a view plane needs a finite origin and unit, square axes");
                 }
             }
-            Frame::Camera { eye, forward, up, half_height } => {
+            Frame::Camera { eye, forward, up, half_height, shift } => {
                 if !eye.is_finite() || !unit(forward) || !unit(up) || !square(forward, up) {
                     return Err("a camera needs a finite eye and unit, square forward and up");
                 }
                 if !(half_height.is_finite() && half_height > 0.0) {
                     return Err("a camera's half height must be positive");
+                }
+                if !shift.is_finite() {
+                    return Err("a camera's shift must be finite");
                 }
             }
         }
@@ -131,14 +135,14 @@ impl Frame {
                 let d = w - origin;
                 Some(Point2::new(d.dot(u), d.dot(v)))
             }
-            Frame::Camera { eye, forward, up, half_height } => {
+            Frame::Camera { eye, forward, up, half_height, shift } => {
                 let d = w - eye;
                 let depth = d.dot(forward);
                 if depth <= 0.0 {
                     return None;
                 }
                 let k = depth * half_height;
-                Some(Point2::new(d.dot(forward.cross(up)) / k, d.dot(up) / k))
+                Some(Point2::new(d.dot(forward.cross(up)) / k, d.dot(up) / k - shift))
             }
         }
     }
@@ -147,9 +151,9 @@ impl Frame {
     pub fn ray(&self, p: Point2) -> Ray {
         match *self {
             Frame::Plane { origin, u, v } => Ray { from: origin + u * p.x + v * p.y, dir: v.cross(u) },
-            Frame::Camera { eye, forward, up, half_height } => {
+            Frame::Camera { eye, forward, up, half_height, shift } => {
                 let right = forward.cross(up);
-                let d = forward + right * (p.x * half_height) + up * (p.y * half_height);
+                let d = forward + right * (p.x * half_height) + up * ((p.y + shift) * half_height);
                 Ray { from: eye, dir: d * (1.0 / d.length()) }
             }
         }

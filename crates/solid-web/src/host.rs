@@ -10,9 +10,11 @@ use ludwig_book::facts::Fact;
 use ludwig_book::frame::Frame;
 use ludwig_book::hit::Window;
 use ludwig_book::json::{self, Fields, FromJson, Out, ToJson, Value};
+use ludwig_book::layer::LayerId;
 use ludwig_book::model::{Book, End, How, Part, PartId, PlaceId, With};
 use ludwig_book::pen::Colour;
 use ludwig_book::{Point2, Point3};
+use ludwig_engine::Refusal;
 use ludwig_engine::beside::{Beside, Standing};
 use ludwig_engine::exchange::Exchange;
 use ludwig_engine::sight::{Catch, Caught};
@@ -20,6 +22,8 @@ use ludwig_engine::solids::{Face, Placed, Solids};
 use ludwig_engine::trip::Trip;
 use ludwig_engine::view::{Corners, From, View, corners, stands};
 use ludwig_kernel::SolidKernel;
+
+use crate::camera::{Camera, Told, left};
 
 struct FaceGuide {
     frame: Frame,
@@ -49,8 +53,10 @@ pub struct Host {
     at: usize,
 }
 
+/// The solids in order, or why a part has none.
+type Parts = [(PartId, Result<Placed, Refusal>)];
+
 /// A view and what the solids are dressed in there.
-#[derive(Clone)]
 struct Sight {
     view: View,
     /// How it stood before, the last at the end.
@@ -59,6 +65,9 @@ struct Sight {
     left: Option<Stand>,
     trip: Option<Trip>,
     dress: Dress,
+    /// The layers it leaves out, and while there are some the solids as it shows them; else they are as the book has them.
+    without: Vec<LayerId>,
+    shown: Option<Box<Parts>>,
     /// The colours of elements, and what each place of each part is painted with: found once for a book and a dress.
     key: Vec<(Said, Colour)>,
     tones: Vec<Vec<Tone>>,
@@ -72,6 +81,8 @@ impl Sight {
             left: None,
             trip: None,
             dress: Dress::default(),
+            without: Vec::new(),
+            shown: None,
             key: Vec::new(),
             tones: Vec::new(),
         }
@@ -79,6 +90,8 @@ impl Sight {
 
     fn paint(&mut self, book: &Book, solids: &Solids, positions: &HashMap<PartId, usize>) {
         self.key = self.dress.key(book);
+        let leaves = !self.without.is_empty();
+        self.shown = leaves.then(|| left(book, solids, |id| &book.parts[positions[id]], &self.without).into());
         let of = |(id, made): &(PartId, Result<Placed, _>)| {
             let Ok(made) = made else { return Vec::new() };
             let part = &book.parts[positions[id]];
@@ -89,7 +102,7 @@ impl Sight {
                 (stood.hidden, stood.faded)
             })
         };
-        self.tones = solids.parts().iter().map(of).collect();
+        self.tones = self.shown.as_deref().unwrap_or(solids.parts()).iter().map(of).collect();
     }
 }
 
@@ -252,6 +265,31 @@ impl Host {
         &self.views[self.at].view
     }
 
+    /// The solids as this view shows them.
+    fn shown(&self) -> &Parts {
+        self.views[self.at].shown.as_deref().unwrap_or(self.solids.parts())
+    }
+
+    /// Has this view look through another camera, or without one leaves it; the one it has as JSON ([`Told`]).
+    pub fn camera(&mut self, camera: Option<Camera>) -> Result<String, String> {
+        let sight = &mut self.views[self.at];
+        if let Some(camera) = camera {
+            camera.set(&mut sight.view)?;
+            if camera.without != sight.without {
+                sight.without = camera.without;
+                sight.paint(&self.book, &self.solids, &self.positions);
+            }
+        }
+        let has = Camera::of(&sight.view, &sight.without);
+        let on = |l: &LayerId| {
+            let stands =
+                |p: &Part| p.def.places.iter().any(|at| p.on_layer(&self.book, at).is_some_and(|on| on.id() == *l));
+            self.solids.parts().iter().any(|(id, _)| stands(&self.book.parts[self.positions[id]]))
+        };
+        let layers = self.book.live_layers().filter(|l| !l.def.hidden).map(|l| l.id()).filter(on).collect();
+        Ok(json::to_string(&Told(has, layers)))
+    }
+
     /// Dresses the solids in this view from now on, or without one leaves them. What they wear as JSON, `{"dress", "key"}`: the
     /// key has the colours of elements, each `{"name", "colour"}`, for the person to read.
     pub fn dress(&mut self, dress: Option<Dress>) -> String {
@@ -329,7 +367,8 @@ impl Host {
 
     /// Looks from where such a sheet does; whether it can.
     pub fn through(&mut self, Framed { frame, half }: Framed) -> bool {
-        self.views[self.at].view.look_through(&frame, half, self.solids.parts())
+        let Sight { view, shown, .. } = &mut self.views[self.at];
+        view.look_through(&frame, half, shown.as_deref().unwrap_or(self.solids.parts()))
     }
 
     /// The mesh of the part at `i`, little endian: how many corners, triangle indices and line ends it has, each a
@@ -348,7 +387,14 @@ impl Host {
     }
 
     pub fn turn(&mut self, by: Move) {
-        let (Sight { view, before, left, trip, .. }, parts) = (&mut self.views[self.at], self.solids.parts());
+        let sight = &mut self.views[self.at];
+        // A place to look from shows all that the book does.
+        if matches!(by, Move::Stand(_)) && !sight.without.is_empty() {
+            sight.without.clear();
+            sight.paint(&self.book, &self.solids, &self.positions);
+        }
+        let Sight { view, before, left, trip, shown, .. } = sight;
+        let parts = shown.as_deref().unwrap_or(self.solids.parts());
         match by {
             Move::Orbit { dx, dy } => view.orbit(dx, dy, parts),
             Move::Turn { right, up } => view.turned(right, up, parts),
@@ -395,6 +441,7 @@ impl Host {
                 let kept = self.book.live_eyes().nth(i).map(|eye| eye.def.clone());
                 if let Some(eye) = kept {
                     view.look_from(&eye.stand);
+                    sight.without = eye.without;
                     self.dress(Some(eye.dress));
                 }
             }
@@ -410,7 +457,7 @@ impl Host {
             }
             Named::Solids(name) => name,
         };
-        let (book, parts) = (&self.book, self.solids.parts());
+        let (book, parts) = (&self.book, self.shown());
         let layer = book.layer_named(name, None).map(|l| l.id());
         let on = |part: &Part, at: PlaceId| {
             let on = part.def.places.find(at).and_then(|at| part.on_layer(book, at));
@@ -435,21 +482,22 @@ impl Host {
     /// What to paint each place of each part with, in order, little endian: the 16 numbers to clip space by columns,
     /// then the way to the eye, then the 16 numbers to the ground under it, then its tone: red, green, blue and how much there
     /// is of it, less than none where a hidden layer hides it, and 1 where it hides the edges behind it, else 0; all `f32`. After them all the origin's mark, four
-    /// line ends of three numbers, the 16 numbers from the model to clip space, how wide the edges are in px and how strong those behind a face, and 1 where the shade on
+    /// line ends of three numbers, the 16 numbers from the model to clip space, how wide and high the picture in the middle is in px, how wide the edges are and how strong those behind a face, and 1 where the shade on
     /// the ground is seen, else 0.
     pub fn looks(&self) -> Vec<u8> {
         let Sight { view, dress, tones, .. } = &self.views[self.at];
-        let looks = view.looks(self.solids.parts());
+        let looks = view.looks(self.shown());
         let (all, drawn) = (looks.iter().flatten().zip(tones.iter().flatten()), dress.drawn());
         let one = |yes: bool| f32::from(u8::from(yes));
-        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 31);
+        let mut numbers: Vec<f32> = Vec::with_capacity(all.size_hint().0 * 40 + 33);
         for (look, tone) in all {
             numbers.extend(look.clip.iter().chain(&look.eye).chain(&look.foot));
             let part = |shift: u32| (tone.colour.0 >> shift & 0xff) as f32 / 255.0;
             numbers.extend([part(16), part(8), part(0), tone.cover, one(tone.hides)]);
         }
-        numbers.extend(view.cross(self.solids.parts()).iter().flatten());
-        numbers.extend(view.model(self.solids.parts()));
+        numbers.extend(view.cross(self.shown()).iter().flatten());
+        numbers.extend(view.model(self.shown()));
+        numbers.extend(view.picture().map(|px| px as f32));
         numbers.extend([drawn.line, drawn.behind, one(drawn.shade && view.from_above())]);
         numbers.iter().flat_map(|x| x.to_le_bytes()).collect()
     }
@@ -460,7 +508,7 @@ impl Host {
             return "null".into();
         }
         if kind == 2 {
-            return match self.view().straight_edge(self.solids.parts(), [x, y], px) {
+            return match self.view().straight_edge(self.shown(), [x, y], px) {
                 Some(ends) => json::to_string(&ends),
                 None => json::to_string("Pick a straight edge"),
             };
@@ -473,7 +521,7 @@ impl Host {
     }
 
     fn face_plane(&mut self, x: f64, y: f64, guide: bool) -> Result<FaceGuide, String> {
-        let pick = self.view().pick(self.solids.parts(), [x, y]).ok_or("Pick a flat face")?;
+        let pick = self.view().pick(self.shown(), [x, y]).ok_or("Pick a flat face")?;
         let at = self.solids.part(&pick.part).and_then(|p| p.as_ref().ok()).ok_or("Pick a solid")?;
         let Some([name]) = at.shape.faces.get(pick.face).map(Vec::as_slice) else {
             return Err("The face has no unique name".into());
@@ -500,7 +548,7 @@ impl Host {
 
     /// The face under a point of the screen, as JSON; empty when there is none.
     pub fn pick(&self, x: f64, y: f64) -> String {
-        let parts = self.solids.parts();
+        let parts = self.shown();
         let Some(pick) = self.view().pick(parts, [x, y]) else { return String::new() };
         let at = parts.iter().position(|(id, _)| *id == pick.part).expect("the pick is one of the parts");
         let shape = parts[at].1.as_ref().map(|placed| &placed.shape).expect("a picked part has a solid");
@@ -521,7 +569,7 @@ impl Host {
     /// The solids that a window from the first of these corners to the second takes, as a JSON list ([`View::within`]).
     pub fn within(&self, from: [f64; 2], to: [f64; 2]) -> String {
         let [from, to] = [from, to].map(|[x, y]| Point2::new(x, y));
-        let found = self.view().within(self.solids.parts(), &Window { from, to });
+        let found = self.view().within(self.shown(), &Window { from, to });
         json::to_string(&found.iter().map(|(part, place)| Stands { part, place: *place }).collect::<Vec<_>>())
     }
 
@@ -533,7 +581,7 @@ impl Host {
 
     /// The same without the kinds of places left `out` ([`View::caught_but`]).
     pub fn sight_but(&self, x: f64, y: f64, px: f64, out: u32) -> String {
-        let caught = self.view().caught_but(self.solids.parts(), [x, y], px, out);
+        let caught = self.view().caught_but(self.shown(), [x, y], px, out);
         json::to_string(&Aimed { sight: self.view().sight([x, y]), caught })
     }
 
@@ -631,7 +679,7 @@ struct Row<'a> {
     part: &'a Part,
     anew: bool,
     method: &'static str,
-    made: &'a Result<Placed, ludwig_engine::Refusal>,
+    made: &'a Result<Placed, Refusal>,
 }
 
 /// Another part it is made with, as the page shows it.

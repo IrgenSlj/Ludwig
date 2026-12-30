@@ -32,6 +32,7 @@ fn camera() -> Frame {
         forward: Vec3::new(0.0, 1.0, 0.0),
         up: Vec3::new(0.0, 0.0, 1.0),
         half_height: 0.577_350_269_189_625_8,
+        shift: 0.0,
     }
 }
 
@@ -143,6 +144,26 @@ fn book_with(anchor: Anchor) -> Result<(Book, History), EditError> {
     Ok((b, h))
 }
 
+/// The middle of a shifted picture lies over the point straight ahead: rays and points agree there, and a file without one is as before.
+#[test]
+fn a_shifted_camera_sees_the_same_ray_and_point() {
+    let Frame::Camera { eye, forward, up, half_height, .. } = camera() else { unreachable!() };
+    let shifted = Frame::Camera { eye, forward, up, half_height, shift: 0.75 };
+    let w = Point3::new(400.0, 5_000.0, 6_000.0);
+    let (p, was) = (shifted.from_world(w).unwrap(), camera().from_world(w).unwrap());
+    assert!(near(p, Point2::new(was.x, was.y - 0.75)), "{p:?} {was:?}");
+    let ray = shifted.ray(p);
+    let to = w - eye;
+    assert!((ray.dir - to * (1.0 / to.length())).length() < 1e-12, "{ray:?}");
+    let endless = Frame::Camera { eye, forward, up, half_height, shift: f64::NAN };
+    assert!(endless.check().is_err() && shifted.check().is_ok());
+    let (b, _) = book_with(Anchor::View { view: "street".into(), frame: shifted }).unwrap();
+    assert!(b.to_json().contains(r#""shift":0.75"#));
+    assert_eq!(Book::from_json(&b.to_json()).unwrap(), b);
+    let (b, _) = book_with(Anchor::View { view: "street".into(), frame: camera() }).unwrap();
+    assert!(!b.to_json().contains("shift"));
+}
+
 #[test]
 fn a_bad_frame_or_scale_is_refused() {
     let skew = Frame::Plane { origin: Point3::ORIGIN, u: Vec3::new(1.0, 0.0, 0.0), v: Vec3::new(0.1, 1.0, 0.0) };
@@ -152,6 +173,7 @@ fn a_bad_frame_or_scale_is_refused() {
         forward: Vec3::new(0.0, 1.0, 0.0),
         up: Vec3::new(0.0, 0.0, 1.0),
         half_height: 0.0,
+        shift: 0.0,
     };
     assert!(matches!(book_with(Anchor::View { view: "x".into(), frame: flat }), Err(EditError::Invalid(_))));
     assert!(matches!(book_with(Anchor::Page { scale: Some(-1.0) }), Err(EditError::Invalid(_))));

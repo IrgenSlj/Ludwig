@@ -4,9 +4,9 @@
 /** Floats for each place of a part (`Host::looks`): the matrix to clip space, the way to the eye, the matrix to the ground
  * under it, then red, green, blue, how much there is of it and whether it hides what is behind. */
 const [EYE, FOOT, TONE, LOOK] = [16, 19, 35, 40];
-/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space; how wide the edges are, how strong those behind, and whether the
- * shade on the ground is seen. */
-const [CROSS, MODEL, REST] = [12, 16, 3];
+/** Floats after them all: the origin's mark, four line ends; the matrix from the model to clip space; how wide and high the picture is, px; how wide the edges are, how
+ * strong those behind, and whether the shade on the ground is seen. */
+const [CROSS, MODEL, REST] = [12, 16, 5];
 const WHOLE = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 const VERTEX = `#version 300 es
@@ -102,6 +102,8 @@ const FEET = [[1, 1, 1, 1], [1, 1, 1, 1]];
 const AWAY = [0.7308, 0.7175, 0.676];
 const PICKED = [[0.663, 0.761, 0.941, 1], [0.361, 0.51, 0.78, 1]];
 const INK = [[0.118, 0.125, 0.149, 1], [0.118, 0.125, 0.149, 1]];
+/** The line round a picture of its own format: ink, half seen through. */
+const FRAME = [0.059, 0.0625, 0.0745, 0.5];
 /** So much of a colour, as the canvas takes it. */
 const thin = ([r, g, b], cover) => [r * cover, g * cover, b * cover, cover];
 
@@ -299,7 +301,7 @@ export class Brush {
       clip = roomy(clip);
     }
     gl.disable(gl.DEPTH_TEST);
-    const [line, behind, ground] = looks.subarray(-REST);
+    const [wide, high, line, behind, ground] = looks.subarray(-REST);
     if (ground) {
       gl.disable(gl.SCISSOR_TEST);
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.feet.frame);
@@ -388,6 +390,21 @@ export class Brush {
       gl.bufferData(gl.ARRAY_BUFFER, looks.subarray(-CROSS - MODEL - REST, -MODEL - REST), gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.LINES, 0, 4);
     }
+    if (!bare && (wide < w - 1 || high < h - 1)) this.frames(lies, wide * dpr, high * dpr, Math.max(1, Math.round(dpr)));
+  }
+
+  /** The frame of a picture that has a format of its own, in the middle of its view: four thin boxes, each a part of the canvas filled. */
+  frames([x, y, w, h], wide, high, thick) {
+    const { gl } = this;
+    const [left, low] = [x + (w - wide) / 2, y + (h - high) / 2].map(Math.round);
+    const [right, top] = [left + Math.round(wide) - thick, low + Math.round(high) - thick];
+    gl.clearColor(...FRAME);
+    for (const box of [[left, low, wide, thick], [left, top, wide, thick], [left, low, thick, high], [right, low, thick, high]]) {
+      gl.scissor(...box.map(Math.round));
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    gl.clearColor(0, 0, 0, 0);
+    gl.scissor(x, y, w, h);
   }
 
   /** Lines in the model (`figures::bytes`): what is drawn on the views of the building, or those that make no solid. `read` gives them

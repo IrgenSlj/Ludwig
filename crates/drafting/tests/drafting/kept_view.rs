@@ -8,6 +8,7 @@ use ludwig_book::edit::Edit;
 use ludwig_book::facts::Fact;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
+use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::Book;
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{HIDDEN_LAYER, Shows, upright, views};
@@ -55,6 +56,35 @@ fn a_program_keeps_a_view_renames_moves_and_removes_it() {
     let said = call(&mut r, r#"{"kept":"From the street","remove":true}"#);
     assert!(said.contains("removes a kept view"), "{said}");
     assert!(names(&r).is_empty());
+}
+
+/// A kept view is a camera: its lens, its upright lines, its format and the layers it leaves out, each as told and each apart.
+#[test]
+fn a_program_sets_the_lens_the_format_and_what_is_left_out() {
+    let mut r = framed();
+    call(&mut r, &format!(r#"{{"kept":"Street",{STAND}}}"#));
+    let kept = |r: &Rig| r.pad.book().eye_named("Street", None).unwrap().def.clone();
+    assert_eq!((kept(&r).stand.lens, kept(&r).stand.upright, kept(&r).stand.format), (28.0, false, None));
+    let camera = STAND.replace(r#""tilt":0"#, r#""tilt":20,"lens":24,"upright":true,"format":[3,2]"#);
+    call(&mut r, &format!(r#"{{"kept":"Street",{camera}}}"#));
+    assert_eq!((kept(&r).stand.lens, kept(&r).stand.upright, kept(&r).stand.format), (24.0, true, Some([3.0, 2.0])));
+
+    let roof = LayerId("roof".into());
+    commit(&mut r, vec![Edit::AddLayer { id: roof.clone(), def: LayerDef::new("Roof".into()) }]);
+    call(&mut r, r#"{"kept":"Street","without":["ROOF"]}"#);
+    assert_eq!((kept(&r).without, kept(&r).stand.lens), (vec![roof.clone()], 24.0));
+    call(&mut r, r#"{"kept":"Street","dress":{"style":"lines"}}"#);
+    assert_eq!(kept(&r).without, [roof], "it stays when something else is set");
+    call(&mut r, r#"{"kept":"Street","without":[]}"#);
+    assert!(kept(&r).without.is_empty());
+
+    let refused = |r: &mut Rig, args: &str| propose(r, args).unwrap_err();
+    let why = refused(&mut r, r#"{"kept":"Street","without":["Nowhere"]}"#);
+    assert!(why.contains("no layer is called Nowhere (there: Roof)"), "{why}");
+    let why = refused(&mut r, &format!(r#"{{"kept":"Street",{}}}"#, camera.replace(r#""tilt":20"#, r#""tilt":80"#)));
+    assert!(why.contains("at most 60 degrees"), "{why}");
+    let why = refused(&mut r, r#"{"kept":"Street","remove":true,"without":[]}"#);
+    assert!(why.contains("given alone"), "{why}");
 }
 
 /// What its colours would go by is kept beside a style that has none, for when it is coloured again.

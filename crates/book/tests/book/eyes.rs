@@ -4,8 +4,9 @@
 use ludwig_book::Point3;
 use ludwig_book::dress::{Dress, Style};
 use ludwig_book::edit::{Edit, EditError, History, Stamp, commit, merge, undo};
-use ludwig_book::eye::{EyeDef, EyeId, Stand};
+use ludwig_book::eye::{EyeDef, EyeId, LENS, Stand};
 use ludwig_book::inspect::Changes;
+use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::model::Book;
 
 fn st(nonce: u32) -> Stamp {
@@ -16,11 +17,19 @@ fn eid(id: &str) -> EyeId {
     EyeId(id.into())
 }
 
-const STREET: Stand =
-    Stand { middle: Point3::new(3000.0, 2000.1, 1600.0), turn: 239.9, tilt: 0.0, height: 6543.21, perspective: true };
+const STREET: Stand = Stand {
+    middle: Point3::new(3000.0, 2000.1, 1600.0),
+    turn: 239.9,
+    tilt: 0.0,
+    height: 6543.21,
+    perspective: true,
+    lens: LENS,
+    upright: false,
+    format: None,
+};
 
 fn def(name: &str) -> EyeDef {
-    EyeDef { name: name.into(), stand: STREET, dress: Dress::default() }
+    EyeDef::new(name, STREET)
 }
 
 fn add(id: &str, name: &str) -> Edit {
@@ -41,7 +50,7 @@ fn a_view_is_kept_changed_removed_and_taken_back() {
 
     let from_above = Stand { tilt: 90.0, perspective: false, ..STREET };
     let white = Dress { style: Style::White, ..Dress::default() };
-    let above = EyeDef { name: "Roof".into(), stand: from_above, dress: white };
+    let above = EyeDef { dress: white, ..EyeDef::new("Roof", from_above) };
     commit(&mut book, &mut h, vec![Edit::SetEye { id: eid("a"), def: above.clone() }], st(2)).unwrap();
     assert_eq!(book.eye(&eid("a")).unwrap().def, above);
     assert_eq!(Book::from_json(&book.to_json()).unwrap(), book, "and what the solids look like");
@@ -75,8 +84,14 @@ fn a_view_that_cannot_be_looked_from_is_refused() {
         Stand { tilt: 90.5, ..STREET },
         Stand { turn: f64::NAN, ..STREET },
         Stand { middle: Point3::new(f64::NAN, 0.0, 0.0), ..STREET },
+        Stand { lens: 7.9, ..STREET },
+        Stand { lens: f64::NAN, ..STREET },
+        Stand { tilt: -60.5, upright: true, ..STREET },
+        Stand { format: Some([3.0, 0.0]), ..STREET },
+        Stand { format: Some([-3.0, -2.0]), ..STREET },
+        Stand { format: Some([1.0, 10.5]), ..STREET },
     ] {
-        let def = EyeDef { name: "B".into(), stand, dress: Dress::default() };
+        let def = EyeDef::new("B", stand);
         assert!(matches!(refused(Edit::AddEye { id: eid("b"), def }), EditError::Invalid(_)), "{stand:?}");
     }
 }
@@ -97,4 +112,34 @@ fn views_kept_apart_are_both_there_after_a_merge_and_a_change_names_them() {
     assert_eq!(joined, back, "in whatever order they are joined");
     assert_eq!(Changes::between(&before, &one, "none").views, ["Garden"]);
     assert_eq!(one.of_parts().eyes, one.eyes, "3D gets them with the parts");
+}
+
+/// A kept view is a camera (CAM2): what it says beside where it stands is in the file only where it is not the usual.
+#[test]
+fn a_kept_view_keeps_its_lens_its_format_and_the_layers_it_leaves_out() {
+    let (mut book, mut h) = (Book::new("Eyes"), History::default());
+    let layer = |id: &str| LayerId(id.into());
+    let new = |id: &str, name: &str| Edit::AddLayer { id: layer(id), def: LayerDef::new(name.into()) };
+    commit(&mut book, &mut h, vec![new("l1", "Trees"), new("l2", "Cars"), add("a", "Street")], st(1)).unwrap();
+    let plain = book.to_json();
+    assert!(!["\"lens", "\"upright", "\"format\":[", "\"without"].iter().any(|f| plain.contains(f)), "{plain}");
+
+    let stand = Stand { lens: 24.0, upright: true, tilt: 20.0, format: Some([3.0, 2.0]), ..STREET };
+    let camera = EyeDef { without: vec![layer("l1")], ..EyeDef::new("Street", stand) };
+    commit(&mut book, &mut h, vec![Edit::SetEye { id: eid("a"), def: camera.clone() }], st(2)).unwrap();
+    let text = book.to_json();
+    assert!(text.contains(r#""perspective":true,"lens":24.0,"upright":true,"format":[3.0,2.0]}"#), "{text}");
+    assert!(text.contains(r#""without":["l1"]"#), "{text}");
+    assert_eq!(Book::from_json(&text).unwrap(), book);
+
+    // A layer it leaves out may go; one that is not there can't be left out anew.
+    commit(&mut book, &mut h, vec![Edit::DeleteLayer { id: layer("l1") }], st(3)).unwrap();
+    let renamed = EyeDef { name: "Lane".into(), ..camera.clone() };
+    commit(&mut book, &mut h, vec![Edit::SetEye { id: eid("a"), def: renamed }], st(4)).unwrap();
+    let gone = EyeDef { without: vec![layer("l1")], ..def("B") };
+    let said = commit(&mut book, &mut h, vec![Edit::AddEye { id: eid("b"), def: gone }], st(5)).unwrap_err();
+    assert!(matches!(said, EditError::NoLayer(_)), "{said:?}");
+    // From straight above no line is upright: such a view is parallel.
+    let above = Stand { tilt: 90.0, upright: true, perspective: false, ..STREET };
+    commit(&mut book, &mut h, vec![Edit::AddEye { id: eid("b"), def: EyeDef::new("Roof", above) }], st(6)).unwrap();
 }
