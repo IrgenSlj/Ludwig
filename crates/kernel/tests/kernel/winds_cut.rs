@@ -121,6 +121,17 @@ fn within(loops: &[Vec<Point2>], q: Point2) -> bool {
     turns == 1
 }
 
+/// How far a point of the plane is from the nearest edge of the loops.
+fn from_edge(loops: &[Vec<Point2>], q: Point2) -> f64 {
+    let sides = loops.iter().flat_map(|all| all.iter().zip(all.iter().cycle().skip(1)));
+    let far = |(a, b): (&Point2, &Point2)| {
+        let (side, to) = (*b - *a, q - *a);
+        let share = (to.dot(side) / side.dot(side).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0);
+        (to - side * share).length()
+    };
+    sides.map(far).fold(f64::INFINITY, f64::min)
+}
+
 #[test]
 fn a_level_cut_of_a_flat_ramp_is_straight_across_it() {
     let climb = 3000.0 / TAU;
@@ -231,23 +242,27 @@ pub fn agrees(still: &Body, up: Dir3, any: Any) -> Result<(), TestCaseError> {
         _ => b.min.lerp(b.max, any.share),
     };
     let p = Plane::new(place.apply_point(at), place.apply_dir(Dir3::new(n).unwrap()));
-    let s = cut(&body, &p);
-    let back = cut(&body, &p.reversed());
+    told_alike(&body, &p, [b.min, b.max].map(|q| place.apply_point(q)), &any.spots)
+}
+
+/// The cut in this plane has the same area from its other side, and holds those of the spots that the body does: shares of the room
+/// that the cut takes up, or of this `room` where nothing is cut.
+pub fn told_alike(body: &Body, p: &Plane, room: [Point3; 2], spots: &[(f64, f64)]) -> Result<(), TestCaseError> {
+    let s = cut(body, p);
+    let back = cut(body, &p.reversed());
     prop_assert!((s.area - back.area).abs() <= 1e-6 * s.area + NEAR, "{} {}", s.area, back.area);
-    let loops = walked(&s, &p);
+    let loops = walked(&s, p);
     let all = loops.concat();
     let [low, high] = if all.is_empty() {
-        [b.min, b.max].map(|q| p.to_uv(place.apply_point(q)))
+        room.map(|q| p.to_uv(q))
     } else {
         [(f64::min as fn(f64, f64) -> f64, f64::INFINITY), (f64::max, f64::NEG_INFINITY)]
             .map(|(f, o)| Point2::new(all.iter().map(|q| q.x).fold(o, f), all.iter().map(|q| q.y).fold(o, f)))
     };
-    for (u, v) in any.spots {
+    for (u, v) in spots {
         let q = Point2::new(low.x + u * (high.x - low.x), low.y + v * (high.y - low.y));
-        // A point that near an edge may be told to lie on either side.
-        let steps = [(0.0, 0.0), (0.5, 0.0), (-0.5, 0.0), (0.0, 0.5), (0.0, -0.5)];
-        let inside = steps.map(|(x, y)| body.contains(p.at_uv(Point2::new(q.x + x, q.y + y))));
-        if let Some(is) = inside[0].filter(|_| inside.iter().all(|i| *i == inside[0])) {
+        // The loops are walked in steps: a point that near an edge may be told to lie on either side.
+        if let Some(is) = body.contains(p.at_uv(q)).filter(|_| from_edge(&loops, q) > 0.1) {
             prop_assert_eq!(within(&loops, q), is, "{:?}", p.at_uv(q));
         }
     }

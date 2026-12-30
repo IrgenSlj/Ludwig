@@ -6,9 +6,10 @@ use crate::rig::{Round, arc, circle, rect, straight};
 use crate::round_booleans::place;
 use crate::seen_round::sees;
 use crate::turns::{closed, ring};
-use crate::winds_cut::{agrees, chosen};
+use crate::winds_cut::{agrees, chosen, told_alike};
 use ludwig_kernel::{Body, Fineness, Run, Uncarried, seen, sweep};
 use ludwig_math::area::Span;
+use ludwig_math::curve::Plane;
 use ludwig_math::tol::Tol;
 use ludwig_math::transform::{Frame, Transform};
 use ludwig_math::vec::{Dir3, Point3, Vec3};
@@ -60,6 +61,18 @@ fn coil() -> impl Strategy<Value = Coil> {
         angle,
         climb: pitch * out.hypot(1.5) / out / TAU * if down { -1.0 } else { 1.0 },
     })
+}
+
+/// A level cut 0.05 mm over the lowest point of a round coil: a sliver thinner than half a millimetre. The second spot lies 0.00001 mm
+/// outside of it, as reckoned from the coil's own angle there (found by chance, 2026-12-30).
+#[test]
+fn a_spot_on_the_rim_of_a_thin_cut_is_no_fault_of_the_cut() {
+    let c = Coil { out: 3.774438200625754, angle: 1.9222618905393691, climb: 0.7473713811816337 };
+    let r = circle(0.3874925165696996, -0.2975543986128269, 0.5358587624424716);
+    let body = c.made(&[r]).unwrap();
+    let b = body.bounds();
+    let p = Plane::new(b.min.lerp(b.max, 0.02), Dir3::Z);
+    told_alike(&body, &p, [b.min, b.max], &[(0.0, 0.0), (0.4009914989831656, 0.11587992413902716)]).unwrap();
 }
 
 proptest! {
