@@ -33,7 +33,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 39 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 36 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
