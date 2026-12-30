@@ -128,3 +128,6 @@ Oldest first. The guards themselves stand in `tools/pad-check/common.mjs`.
 - **Raised (6.3, 2026-12-29):** a part that is lofted or goes along a way in space brings the files module from 363,767 to 371,404 B gzip: it reads
   those records and tells how far such a part reaches, as it does for every other. Its guard rises from 360 to 376 KiB. It loads when a file is
   first written or read.
+- **Raised (1.3a, 2026-12-30):** a solid scaled along each axis, and one end of solids stretched, bring the drafting module from 1,024,662 to 1,058,395 B
+  gzip: about 40 KB of new code before packing, no function of it over 9 KB. Its guard rises from 1,024 to 1,056 KiB. The times to load and to
+  answer the hand stay the gates (V28).
