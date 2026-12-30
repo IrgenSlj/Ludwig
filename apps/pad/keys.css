@@ -15,7 +15,7 @@
 #foot{position:fixed;left:12px;bottom:12px;width:var(--key-mark);display:flex;flex-direction:column;align-items:center;gap:var(--key-gap);z-index:2;pointer-events:none}
 #foot>*{pointer-events:auto}
 /* Keys at rest (rest.js): a group fades slowly out of sight and out of reach, and comes back quickly. */
-body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot #foot>*,body.rest-line :is(#line-key,#ai-key:not(.waits),#choose-key,#props-key,#assist-key){opacity:0;pointer-events:none;
+body.rest-file #rail>.key.mark,body.rest-modes #modes,body.rest-tools #tools>*,body.rest-values #values>*,body.rest-foot #foot>*,body.rest-line :is(#line-key,#ai-key:not(.waits),#choose-key,#materials-key,#props-key,#assist-key){opacity:0;pointer-events:none;
   transition:transform .07s ease-out,box-shadow .07s ease-out,opacity .7s ease-in}
 /* While the page opens on the mark alone, what stands beside the keys waits too. */
 .view-key,#agent-at,#hint,#bar{transition:opacity .18s ease-out}
@@ -67,7 +67,7 @@ body.opening :is(.view-key,#agent-at,#hint,#bar),body:has(#column.on) #hint{opac
   background:radial-gradient(circle at 40% 35%,#fff 0 18%,#8FD4CB 45%,#3E8F86 100%);box-shadow:0 0 0 1.5px rgba(255,255,255,.85),0 1px 2px rgba(30,32,38,.35)}
 @keyframes latched{50%{box-shadow:inset 0 2px 4px rgba(30,32,38,.24),inset 0 0 0 calc(var(--key-rim) + 1.5px) color-mix(in oklab,var(--pad-latch) 45%,var(--pad-ink))}}
 /* On a dark sheet the sign of a key at rest is light. A key with a face, under the pointer or in hand, keeps its own. */
-:is([data-ground=blueprint],[data-ground=blackboard]) .key:is(#rail *,#foot *,#bar,#line-key,#ai-key,#choose-key,#props-key,#assist-key):not(.mark,:hover,:focus-visible,:active,.hot,[aria-pressed=true]) :is(svg,.read:not(.dab+*)),:is([data-ground=blueprint],[data-ground=blackboard]) :is(#modes .more,#origin){filter:invert(1) hue-rotate(180deg) brightness(1.35)}
+:is([data-ground=blueprint],[data-ground=blackboard]) .key:is(#rail *,#foot *,#bar,#line-key,#ai-key,#choose-key,#materials-key,#props-key,#assist-key):not(.mark,:hover,:focus-visible,:active,.hot,[aria-pressed=true]) :is(svg,.read:not(.dab+*)),:is([data-ground=blueprint],[data-ground=blackboard]) :is(#modes .more,#origin){filter:invert(1) hue-rotate(180deg) brightness(1.35)}
 .key .name{position:absolute;left:calc(100% + 9px);top:50%;transform:translateY(-50%);padding:2px 9px;white-space:nowrap;font-size:12px;background:var(--pill-ground);border:1px solid var(--pill-line);border-radius:999px;opacity:0;pointer-events:none;transition:opacity .1s}
 .key .name kbd{margin-left:7px;font:10px system-ui,sans-serif;color:var(--pad-graphite)}
 kbd u{text-underline-offset:2px}
@@ -106,7 +106,7 @@ kbd u{text-underline-offset:2px}
 .mode-tools button{min-height:24px;padding:0 8px;font-size:12px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--pad-rule)}
 .mode-tools button[aria-pressed=true]{background:var(--pad-ink);color:var(--pill)}
 /* Full screen: the sheet alone. The mark key keeps its place unseen, for the hold that brings the keys back. */
-body.presenting :is(#rail,#modes,#foot,#line-key,#ai-key,#props-key,#choose-key,#assist-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
+body.presenting :is(#rail,#modes,#foot,#line-key,#ai-key,#props-key,#choose-key,#materials-key,#assist-key,#agent-at,#column,.panel,#bar,#hint,#solid-facts,.view-key,.edge){opacity:0;pointer-events:none;transition:opacity .25s ease-in}
 body.presenting #rail>.key.mark{pointer-events:auto}
 /* The size wheel: no roller, only the line as a wedge at each stop's width, fading at its ends, turned along its
    length under a red hairline that marks the stop; the readout beside it shows a sample of the line and the width

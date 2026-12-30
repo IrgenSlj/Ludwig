@@ -34,7 +34,7 @@ export class Properties {
     document.body.append(this.key, this.el);
     this.frame = new PanelFrame(side, this.el, {
       id: 'properties', name: 'Properties', sign: keyIcon('properties'), key: this.key, toggle: () => this.toggle(),
-      at: () => 3, // over the corner's other keys
+      at: () => 4, // over the corner's other keys
     });
   }
 

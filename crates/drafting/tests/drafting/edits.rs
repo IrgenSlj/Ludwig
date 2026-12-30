@@ -19,10 +19,11 @@ enum Hand {
     Layers(&'static str),
     Family(&'static str),
     Views(&'static str),
+    Materials(&'static str),
     /// Nowhere yet; the row of the plan that brings it.
     Not(&'static str),
 }
-use Hand::{Drawings, Family, Layers, Not, Run, Sheet, Views};
+use Hand::{Drawings, Family, Layers, Materials, Not, Run, Sheet, Views};
 
 macro_rules! page {
     ($file:literal) => {
@@ -75,6 +76,9 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddEye", Views("stand: windows.solids.stands()"), "view"),
     ("SetEye", Views("windows.row({ kept: name, name: to })"), "view"),
     ("DeleteEye", Views("windows.row({ kept: name, remove: true })"), "view"),
+    ("AddMaterial", Materials("this.row('material', { material: name })"), "material"),
+    ("SetMaterial", Materials("set({ colour: e.target.value })"), "material"),
+    ("DeleteMaterial", Materials("set({ remove: true })"), "material"),
     ("AddLevel", Not("X14: with the floors that levels name"), "level"),
     ("SetLevel", Not("X14: with the floors that levels name"), "level"),
     ("DeleteLevel", Not("X14: with the floors that levels name"), "level"),
@@ -115,6 +119,7 @@ fn every_kind_of_edit_is_made_by_hand_and_by_a_program() {
             Layers(words) => page(page!("layerlist.js"), words) || page(page!("layersettings.js"), words),
             Family(words) => page(page!("family.js"), words),
             Views(words) => page(page!("viewkey.js"), words),
+            Materials(words) => page(page!("materials.js"), words),
             Not(plan) => !plan.is_empty(),
         };
         if !made {

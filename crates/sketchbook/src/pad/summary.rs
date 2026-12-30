@@ -157,6 +157,11 @@ impl Proposal {
                 Edit::DeleteEye { .. } => effects.push("removes a kept view".into()),
                 Edit::AddType { def, .. } => effects.push(format!("keeps the part type {}", def.name)),
                 Edit::SetType { def, .. } => effects.push(format!("changes {} for the next part", def.name)),
+                Edit::AddMaterial { def, .. } => effects.push(format!("makes the material {}", def.name)),
+                Edit::SetMaterial { def, .. } => {
+                    effects.push(format!("changes the material {} and all that is of it", def.name));
+                }
+                Edit::DeleteMaterial { .. } => effects.push("removes a material".into()),
                 Edit::AddLevel { def, .. } => effects.push(format!("names the level {}", def.name)),
                 Edit::SetLevel { def, .. } => effects.push(format!("changes the level {}", def.name)),
                 Edit::DeleteLevel { .. } => effects.push("removes a level".into()),

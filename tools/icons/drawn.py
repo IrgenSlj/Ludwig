@@ -201,6 +201,7 @@ DRAWN = {
     # Choose by: a stair, each step what is left of the one before.
     "choose": ('<path d="M2.9 4.1L20.9 3.9M4.6 5.2L4.7 11.1L20.8 10.9M9.5 12.2L9.6 18.1"/>' f'<path d="M9.6 18.1L20.9 17.9"{ACT}/>', INK),
     # What helps the hand to be exact: a right angle with a ray at a step between, and the point it snaps to.
+    "materials": ('<circle cx="12" cy="12" r="9.4"/><path d="M12.2 2.7C6.9 6.9 6.9 17.2 12 21.3"/>' f'<path d="M14.6 7.9L18.7 5.9M13.7 12.2L21.2 8.6M14 16.1L21 12.9M15.4 19.6L20 17.2"{ACT}/>', INK),
     "assist": ('<path d="M4.1 2.9L4.3 20.2L21.2 19.9M4.6 19.8L15.2 9.3"/>' f'<path d="M15.1 4.1L20.3 4L20.4 9.2L15.2 9.3Z"{ACT}/>', INK),
     "work_plane": ('<path d="M2 14L10 8L22 11L14 18Z" fill="wash"/>' f'<path d="M12 13V2M9 5L12 2L15 5"{ACT}/>', BLUE),
     # A drawing that goes up from where it lay.

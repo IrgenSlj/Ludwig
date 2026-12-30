@@ -88,8 +88,9 @@ fn instants() -> impl Iterator<Item = &'static Instant> {
 /// What a program's row does by hand with nothing said beside it.
 type Bare = fn(&mut Pad) -> Result<(), PadError>;
 
-/// The rows that a panel has a key for too, run by their name.
-static BARE: [(&CommandSpec, Bare); 2] = [
+/// The rows that a panel has a key for too, or a window, run by their name.
+static BARE: [(&CommandSpec, Bare); 3] = [
+    (&l::MATERIAL, Pad::show_materials),
     (&l::NEW_FIGURE, |p| p.new_figure(String::new())),
     (&l::NEW_SHEET, |p| p.new_sheet(SheetKind::Paper, String::new())),
 ];

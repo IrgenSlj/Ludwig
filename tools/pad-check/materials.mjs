@@ -1,0 +1,113 @@
+// The window of the materials (4.6): a picked solid has one in two taps, 3D shows its colour at once, and what is changed of a
+// material changes all that is of it.
+
+import { writeFileSync } from 'node:fs';
+import { check } from './common.mjs';
+import { on, ready, served, until, wait } from './page.mjs';
+
+const { url, browser, close } = await served();
+const send = (cmd) => window.pad.send(cmd);
+const call = (id, args) => {
+  const { pad } = window.pad;
+  window.pad.chrome.on.fx(pad.commit(pad.call({ id, args }))); // as the page does it for an agent
+};
+const book = () => JSON.parse(window.pad.pad.book());
+const last = () => JSON.parse(window.pad.pad.book()).sheets.find((s) => s.head.meta.id === window.pad.pad.chrome().sheet).items.at(-1).meta.id;
+/** The rows as they read, a star at what is picked; nothing while the window is shut. */
+const reads = () => {
+  const el = document.getElementById('materials');
+  if (!el.checkVisibility()) return null;
+  return [...el.querySelectorAll('.one')].map((r) => `${r.textContent}${r.ariaPressed === 'true' ? '*' : ''}`).join(', ');
+};
+/** Whom a tap is for, as the foot of the window says it. */
+const foot = () => document.querySelector('#materials .f-about').textContent;
+const press = (text) => [...document.querySelectorAll('#materials button')].find((b) => b.textContent.trim().startsWith(text) || b.title === text).click();
+/** How many points of the picture are blue, left of the windows. */
+const blue = async (png) => {
+  const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
+  const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
+  g.drawImage(image, 0, 0);
+  const { data } = g.getImageData(0, 0, Math.floor(image.width * 0.6), image.height);
+  let n = 0;
+  for (let i = 0; i < data.length; i += 4) n += data[i + 2] > data[i] + 40 && data[i + 2] > data[i + 1] + 40;
+  return n;
+};
+const shot = async (tab, name) => process.env[name] && writeFileSync(process.env[name], Buffer.from(await tab.shot(), 'base64'));
+
+try {
+  const tab = await browser.tab();
+  await tab.still();
+  await tab.size(1200, 800);
+  await tab.open(url());
+  await ready(tab);
+  const middle = (q) => on(tab, (q) => {
+    const r = document.querySelector(q).getBoundingClientRect();
+    return [r.x + r.width / 2, r.y + r.height / 2];
+  }, q);
+  await on(tab, send, { do: 'mode', mode: 'sketch' });
+  await until(tab, () => document.getElementById('materials-key').disabled, (is) => is, 'materials: a sketch has none, so its key is grey');
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, send, { do: 'new_figure', name: 'Room' });
+  for (const [name, corners] of [['Block', [[0, 0], [3000, 3000]]], ['Post', [[9000, 0], [9300, 300]]]]) {
+    await on(tab, call, 'rectangle', { corners });
+    await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 3000, holes: [], name });
+  }
+  await on(tab, send, { do: 'mode', mode: '3d' });
+  await until(tab, () => !window.pad.solids.stale && window.pad.solids.rows.filter((r) => r.places?.length).length, (n) => n === 2, 'materials: two solids stand in 3D');
+  const parts = (await on(tab, book)).parts.map((p) => p.meta.id);
+
+  // Its key stands between the one that chooses and the one of Properties.
+  const boxes = await on(tab, () => ['props-key', 'materials-key', 'choose-key'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+  check(boxes[0] < boxes[1] && boxes[1] < boxes[2], `materials: its key is over the one that chooses: ${boxes}`);
+  await tab.click(...(await middle('#materials-key')));
+  await until(tab, reads, (t) => t === '', 'materials: it opens, and nothing has a material yet');
+
+  // From the library to what is picked; then two taps for the next one: the solid, and the material.
+  await on(tab, send, { do: 'part', part: parts[0], place: 0 });
+  await until(tab, foot, (t) => t === 'To 1 solid', 'materials: it says whom a tap is for');
+  await on(tab, press, '+ Library');
+  await until(tab, reads, (t) => t.startsWith('Painted steel, ') && t.split(', ').length === 25, 'materials: the library');
+  await shot(tab, 'SHOT_LIBRARY');
+  await on(tab, press, 'Copper');
+  await until(tab, reads, (t) => t === 'Copper1*', 'materials: the project has it, and the picked solid is of it');
+  await on(tab, send, { do: 'part', part: parts[1], place: 0 });
+  await until(tab, reads, (t) => t === 'Copper1', 'materials: the other one is not');
+  await tab.click(...(await middle('#materials .one')));
+  await until(tab, reads, (t) => t === 'Copper2*', 'materials: two taps gave it to the other');
+
+  // With nothing picked a tap shows where it is.
+  await on(tab, send, { do: 'part' });
+  await until(tab, foot, (t) => t === 'Nothing picked', 'materials: and that nothing is picked');
+  await on(tab, press, 'Copper');
+  await until(tab, () => window.pad.pad.chrome().looked?.length, (n) => n === 2, 'materials: with nothing picked its solids light up');
+  await on(tab, press, 'Copper');
+  await tab.mouse('mouseMoved', 600, 100);
+  await until(tab, () => window.pad.pad.chrome().looked?.length ?? 0, (n) => n === 0, 'materials: and a second tap lets them go');
+
+  // Another colour: all that is of it follows, in 3D at once.
+  await on(tab, press, 'Change Copper');
+  await until(tab, () => document.querySelector('#materials input[type=color]')?.value, (v) => /^#/.test(v ?? ''), 'materials: what can be changed of it');
+  await shot(tab, 'SHOT');
+  check((await on(tab, blue, await tab.shot())) < 500, 'materials: nothing is blue before');
+  await on(tab, () => {
+    const el = document.querySelector('#materials input[type=color]');
+    el.value = '#2040e0';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await until(tab, () => JSON.parse(window.pad.pad.book()).materials[0].colour, (c) => c.toLowerCase() === '#2040e0', 'materials: the colour is the material’s');
+  await on(tab, send, { do: 'run', id: 'zoom_fit' });
+  let seen = 0;
+  for (let i = 0; i < 40 && seen < 5000; i += 1) {
+    await wait(100);
+    seen = await on(tab, blue, await tab.shot());
+  }
+  await shot(tab, 'SHOT_BLUE');
+  check(seen >= 5000, `materials: 3D shows it: ${seen} blue points`);
+  check(await on(tab, () => [...document.querySelectorAll('#materials button')].find((x) => x.textContent === 'Remove').disabled), 'materials: what something is of stays');
+  await on(tab, send, { do: 'undo' });
+  await until(tab, () => JSON.parse(window.pad.pad.book()).materials[0].colour.toLowerCase(), (c) => c !== '#2040e0', 'materials: one undo takes the colour back');
+  await tab.key('5', 2);
+  await until(tab, reads, (t) => t === null, 'materials: Ctrl 5 shuts it');
+} finally {
+  await close();
+}

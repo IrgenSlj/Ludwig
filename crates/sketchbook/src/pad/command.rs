@@ -97,6 +97,10 @@ pub enum Command {
     LightOn {
         layers: Vec<String>,
     },
+    /// Lights the solids that are of this material, by its id or its kind's name; without one, none.
+    LightOf {
+        material: Option<String>,
+    },
     /// The pointer is on the name of this line of a grid, as the page draws it; without one, on none. A press then takes that line.
     OnName(Option<(GridId, u32)>),
     /// An arrow key with lines of a grid chosen: one step right or up, or with less than none left or down.
@@ -506,6 +510,7 @@ impl Pad {
             | Command::Sift(_)
             | Command::Preview(_)
             | Command::LightOn { .. }
+            | Command::LightOf { .. }
             | Command::OnName(_)
             | Command::Arrow(_)
             | Command::Kind { .. }
@@ -627,6 +632,7 @@ impl Pad {
             Command::Sift(steps) => self.sift(steps)?,
             Command::Preview(steps) => self.preview(steps),
             Command::LightOn { layers } => self.light_on(&layers),
+            Command::LightOf { material } => self.light_of(material.as_deref()),
             Command::OnName(line) => {
                 self.tell(&Act::Name(line));
             }

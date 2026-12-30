@@ -307,11 +307,24 @@ impl Pad {
     pub(super) fn run_row(&mut self, id: &str, sheet: &str, args: &Value) -> Result<(), PadError> {
         let sheet = self.live_sheet(sheet)?.id();
         let (entry, Run::Make(run)) = self.batch(id)? else { return Err(PadError::Proposal(ProposalRefusal::Reads)) };
-        // Each is made on the drawing as it stands, and all of them are one step.
-        let mut edits = Vec::new();
-        for args in args.as_array().unwrap_or(std::slice::from_ref(args)) {
-            edits.extend(run(args, &mut Cx { sheet: &sheet, ..self.call_cx(entry) }).map_err(PadError::Call)?);
+        let all = args.as_array().unwrap_or(std::slice::from_ref(args));
+        // Of several, each reads the book as the ones before left it, a copy, and all of them are one step.
+        let kept = (all.len() > 1).then(|| (self.book.clone(), std::mem::take(&mut self.cache)));
+        let copied = kept.is_some();
+        let mut one = |args: &Value| {
+            let edits = run(args, &mut Cx { sheet: &sheet, ..self.call_cx(entry) }).map_err(PadError::Call)?;
+            if copied {
+                let stamp = Stamp { nonce: 0, at_ms: 0 };
+                edit::commit(&mut self.book, &mut History::default(), edits.clone(), stamp)
+                    .map_err(|e| PadError::Edit(e.to_string()))?;
+            }
+            Ok(edits)
+        };
+        let edits: Result<Vec<_>, PadError> = all.iter().map(&mut one).collect();
+        if let Some(kept) = kept {
+            (self.book, self.cache) = kept;
         }
+        let edits = edits?.concat();
         if edits.is_empty() { Ok(()) } else { self.commit_or_refuse(edits) }
     }
 
@@ -729,6 +742,8 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         // So are the kept views, which no sheet shows.
         Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } => true,
         Edit::AddType { .. } | Edit::SetType { .. } => true,
+        // And the materials, which the hatch of a cut goes by.
+        Edit::AddMaterial { .. } | Edit::SetMaterial { .. } | Edit::DeleteMaterial { .. } => true,
         // And the levels, which the parts stand on.
         Edit::AddLevel { .. } | Edit::SetLevel { .. } | Edit::DeleteLevel { .. } => true,
         // And the grid, which every plan shows.

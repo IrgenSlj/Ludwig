@@ -22,7 +22,7 @@ export class Assist {
     document.body.append(this.key, el);
     this.frame = new PanelFrame(side, el, {
       id: 'assist', name: 'Assist', sign: keyIcon('assist'), key: this.key, toggle: () => this.toggle(),
-      at: () => 4, // over the one of Properties
+      at: () => 5, // over the one of Properties
     });
     this.now = h('span', { class: 'f-about', role: 'status' });
     this.frame.last.append(this.now);

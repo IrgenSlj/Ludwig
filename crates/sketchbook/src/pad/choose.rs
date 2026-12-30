@@ -222,9 +222,9 @@ impl Pad {
         held(self.among(None).0.into_iter().filter(on))
     }
 
-    /// The solids that are lit, for 3D to show.
+    /// The solids that are lit, for 3D to show: those of the lit material, or those the chooser lights.
     pub(super) fn looked(&self) -> Vec<Solid> {
-        self.choosing.looked.solids.clone()
+        self.solids_of_lit().unwrap_or_else(|| self.choosing.looked.solids.clone())
     }
 
     pub(super) fn choose_view(&self) -> Option<ChooseView> {

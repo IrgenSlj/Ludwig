@@ -62,6 +62,7 @@ mod life;
 mod line;
 mod lock;
 mod look;
+mod materials;
 mod mode;
 mod near;
 mod pane;
@@ -251,6 +252,10 @@ pub struct Pad {
     properties: bool,
     /// The window that chooses by what things are.
     choosing: choose::Choosing,
+    /// The window of the materials is open.
+    materials: bool,
+    /// The material whose solids are lit, by its id.
+    lit_material: Option<String>,
     /// What helps the hand to be exact, and its window.
     assist: assist::Assisting,
     /// The keys that fit what is chosen, while they are out.
@@ -353,6 +358,8 @@ impl Pad {
             asking: None,
             properties: false,
             choosing: Default::default(),
+            materials: false,
+            lit_material: None,
             assist: Default::default(),
             fitting: None,
             alone: None,
