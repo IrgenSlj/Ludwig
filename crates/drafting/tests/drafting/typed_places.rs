@@ -348,9 +348,12 @@ fn what_cannot_be_placed_is_told_in_words() {
     assert_eq!((r.pad.chrome().tool, said(&mut r, "@0,300")), ("line", String::new()));
 
     let mut r = ready(Mode::Design, "rectangle", 0);
+    let before = drawn(&r).len();
+    let sides = ["0,0", "400", "200"].map(|text| said(&mut r, text));
     assert_eq!(
-        (said(&mut r, "0,0"), said(&mut r, "400")),
-        (String::new(), "Type the other corner, such as @4000,3000.".into())
+        (sides, drawn(&r).len()),
+        ([const { String::new() }; 3], before + 1),
+        "a number alone is a side, then the other"
     );
     let mut r = ready(Mode::Design, "circle", 0);
     typed(&mut r, "0,0");
@@ -393,7 +396,8 @@ fn the_empty_line_says_what_can_be_typed() {
     assert_eq!((tab("line", &[]), tab("circle", &["500,200"]), tab("fillet", &[])), (None, None, None));
     assert_eq!(after("circle", 0, &["500,200"]), "Radius, or a place");
     assert_eq!(after("circle", 1, &["500,200"]), "Diameter, @500,200 or 3000<45");
-    assert_eq!(after("rectangle", 0, &["500,200"]), "The other corner, such as @4000,3000");
+    assert_eq!(after("rectangle", 0, &["500,200"]), "Its first side, or @4000,3000");
+    assert_eq!(after("rectangle", 0, &["500,200", "400"]), "The second number");
     assert_eq!(after("fillet", 0, &[]), "Radius, or a place");
     assert_eq!(after("fillet", 0, &["radius"]), "", "it is asked for by name");
     assert_eq!(after("rotate", 0, &["0,0"]), "Angle, or a place");
@@ -474,4 +478,48 @@ fn words_with_spaces_between_them_are_typed_one_after_the_other() {
     assert!(answer(&r).starts_with("No command “qqqq line 0,0”."), "{}", answer(&r));
     let r = one_by_one(&["line up the walls"]);
     assert_eq!(r.pad.chrome().line.command, None, "a sentence is no series: it has no number in it");
+}
+
+/// V385: the sides and the height of a box are typed one after the other, each a number alone.
+#[test]
+fn a_box_is_typed_side_by_side_and_then_its_height() {
+    let made = |texts: &[&str]| {
+        let mut r = ready(Mode::Design, "box", 0);
+        texts.iter().for_each(|text| typed(&mut r, text));
+        let part = r.pad.book().parts.last().unwrap_or_else(|| panic!("{texts:?} makes nothing: {}", answer(&r)));
+        (drawn(&r), format!("{:?}", part.def.how))
+    };
+    let whole = made(&["0,0", "@3000,2000", "900"]);
+    assert!(whole.1.contains("900"), "{}", whole.1);
+    for texts in [&["0,0", "3000", "2000", "900"][..], &["0,0 3000 2000 900"], &["0,0", "3m", "2m", "90cm"]] {
+        assert_eq!(made(texts), whole, "{texts:?}");
+    }
+    assert_ne!(made(&["0,0", "-3000", "2000", "900"]).0, whole.0, "a side below nothing goes the other way");
+}
+
+/// V385: what is measured round a middle needs no way: a polygon stands on its vertex along the sheet's x.
+#[test]
+fn a_radius_alone_makes_a_polygon_where_nothing_points() {
+    let shape = |texts: &[&str]| {
+        let mut r = ready(Mode::Design, "polygon", 0);
+        texts.iter().for_each(|text| typed(&mut r, text));
+        drawn(&r)
+    };
+    assert_eq!(shape(&["0,0", "500"]), shape(&["0,0", "500<0"]));
+    assert_eq!(shape(&["0,0", "500"]).len(), shape(&[]).len() + 1);
+}
+
+/// V385: a finger hovers nowhere, so what it has picked is marked in 3D, and a height once typed has a key that makes it.
+#[test]
+fn a_shape_marks_its_first_place_and_a_typed_height_can_be_confirmed() {
+    let mut r = ready(Mode::Design, "box", 0);
+    let before = r.pad.book().parts.len();
+    typed(&mut r, "0,0");
+    assert_eq!(r.pad.space().expect("a mark").picks.len(), 1);
+    typed(&mut r, "@3000,2000");
+    assert!(!r.pad.chrome().talk.wants.contains("Enter"), "no height yet");
+    r.cmd(r#"{"do":"text","text":"900"}"#);
+    assert!(r.pad.chrome().talk.wants.contains("Enter makes it"), "{}", r.pad.chrome().talk.wants);
+    r.cmd(r#"{"do":"finish"}"#);
+    assert_eq!(r.pad.book().parts.len(), before + 1);
 }

@@ -52,6 +52,7 @@ export function listen(solids, el) {
   el.addEventListener('pointerdown', (e) => {
     if (!touch()) return;
     e.preventDefault();
+    if (!pointers.size && solids.wakes(e)) return;
     el.setPointerCapture(e.pointerId);
     if (solids.frame?.el !== el) solids.drop();
     if (solids.waits && e.button === 0) {

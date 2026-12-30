@@ -493,6 +493,9 @@ fn slender(radius: f64, apart: f64) -> f64 {
     if tube >= 1.0 { tube.floor() } else { tube }
 }
 
+/// All its sizes are there: a click makes it, or the key a finger has for Enter.
+const TYPED: &str = "Click to make it · Enter makes it · Esc cancels";
+
 fn tool(shape: Shape) -> Box<dyn Tool> {
     hand(Simple { shape, sizes: Sizes::default(), clockwise: false, from: None, foot: None })
 }
@@ -536,6 +539,18 @@ impl Simple {
             Shape::Box => Foot::Corners(from, at),
             _ => Foot::Round(from, self.sizes[0].unwrap_or(at.distance(from))),
         }
+    }
+
+    /// What was picked, for a finger, which shows nothing while it is lifted.
+    fn picks(&self, figure: Frame) -> Vec<Point3> {
+        let Some((from, level)) = self.from else { return Vec::new() };
+        let to = self.foot.map(|(_, picked)| picked).filter(|picked| *picked != from);
+        std::iter::once(from).chain(to).map(|at| stood(figure, at, level)).collect()
+    }
+
+    /// Whether Enter makes it with what was typed.
+    fn typed(&self) -> bool {
+        self.whole() || (self.shape == Shape::Sphere && self.from.is_some() && self.sizes[0].is_some())
     }
 
     /// Whether nothing is open but the pick that makes it.
@@ -585,9 +600,12 @@ impl Steps for Simple {
             return self.make(&solid, cx);
         }
         let paths = solid.covers().unwrap_or_default();
-        let edges = figure(cx).map(|(_, frame)| solid.edges(frame)).unwrap_or_default();
-        shown(mark, paths.into_iter().map(|path| drawn(cx, path)).collect::<Vec<_>>())
-            .in_space(InSpace { edges, ..InSpace::default() })
+        let (edges, picks) = figure(cx).map(|(_, frame)| (solid.edges(frame), self.picks(frame))).unwrap_or_default();
+        shown(mark, paths.into_iter().map(|path| drawn(cx, path)).collect::<Vec<_>>()).in_space(InSpace {
+            edges,
+            picks,
+            ..InSpace::default()
+        })
     }
 
     fn heard(&mut self, act: &Act, cx: &mut Cx) -> Heard {
@@ -620,7 +638,8 @@ impl Steps for Simple {
     }
 
     fn enter(&mut self, cx: &mut Cx) -> Option<Outcome> {
-        let solid = self.whole().then(|| self.at(self.foot?.1, cx))??;
+        let picked = self.foot.map(|(_, picked)| picked).or(self.from.map(|(from, _)| from))?;
+        let solid = self.typed().then(|| self.at(picked, cx))??;
         Some(self.make(&solid, cx))
     }
 
@@ -650,9 +669,13 @@ impl Steps for Simple {
         let (wants, step) = match (self.shape, self.from, self.foot) {
             _ if !on_figure(at) => (NO_FIGURE, Step::default()),
             (Shape::Box, None, _) => ("Pick a corner of the box", Step::default()),
-            (Shape::Box, Some(_), None) => ("Pick the opposite corner · Esc cancels", Step::Corner),
+            (Shape::Box, Some(_), None) => ("Pick the opposite corner, or type a side · Esc cancels", Step::Corner),
             (_, None, _) => ("Pick its middle", Step::default()),
+            (Shape::Sphere, Some(_), None) if self.typed() => (TYPED, Step::Own("Radius")),
+            (_, Some(_), None) if self.sizes[0].is_some() => ("Click to go on · Esc cancels", Step::Own("Radius")),
             (_, Some(_), None) => ("Type the radius, or click how wide it is · Esc cancels", Step::Own("Radius")),
+            (Shape::Ring, _, Some(_)) if self.typed() => (TYPED, Step::Own("Tube radius")),
+            _ if self.typed() => (TYPED, Step::Own("Height")),
             (Shape::Ring, _, Some(_)) => {
                 ("Type how thick it is, as a radius, or click on its edge · Esc cancels", Step::Own("Tube radius"))
             }

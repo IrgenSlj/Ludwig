@@ -148,6 +148,13 @@ export class Rest {
     if (l) for (const g of l.on.length ? l.on : l.near) this.stay(g);
   }
 
+  /** Whether `e`'s press on a 3D view landed on a resting key: it wakes that and does nothing else, as on the sheet. */
+  wakes(e) {
+    const on = this.place(e) === 2;
+    if (on) this.woke();
+    return on;
+  }
+
   lifted(e) {
     if (e.pointerType === 'touch') this.at = null;
   }

@@ -20,7 +20,8 @@ use ludwig_plane::guide::Guide;
 const HALF: &str = "A place has two numbers, such as 500,200.";
 const NO_BASE: &str = "There is no place to measure from yet: type one, such as 500,200.";
 const WHICH_WAY: &str = "Say which way: 3000<45, or point there first.";
-const CORNER: &str = "Type the other corner, such as @4000,3000.";
+/// What the step of a tool that says nothing else is called.
+const LENGTH: &str = "Length";
 const TOO_FAR: &str = "That is further off than a drawing reaches.";
 
 /// What was typed, by its form.
@@ -249,7 +250,7 @@ impl Pad {
             Form::At(at) => Ok(at),
             Form::By(by) => from.map(|from| from + by),
             Form::Along(n, degrees) => from.and_then(|from| along(from, n, degrees).ok_or(WHICH_WAY)),
-            Form::Length(n) => from.and_then(|from| self.towards(from, n)),
+            Form::Length(n) => from.and_then(|from| self.towards(from, n, LENGTH)),
             Form::Half(_) => Err(HALF),
         };
         at.map_or_else(str::to_owned, |at| self.tap(at))
@@ -270,8 +271,9 @@ impl Pad {
             (Means::Bare(name), _) if typed.length => format!("{name}: a number without a unit."),
             _ if self.lifts() => self.lift(n),
             (Means::Own(_) | Means::Bare(_), _) => self.heard(|pad| pad.act(&Act::Measure(n))),
-            (Means::Corner, _) => CORNER.into(),
-            (Means::Length(_, base), _) => match self.towards(base, n) {
+            // As `@3000,` does: the first side, along the sheet's x; the next number is the other one.
+            (Means::Corner, _) => self.place(Form::Half(Half { from_last: true, x: n })),
+            (Means::Length(name, base), _) => match self.towards(base, n, name) {
                 Ok(at) => self.tap(at),
                 Err(why) => why.into(),
             },
@@ -287,8 +289,8 @@ impl Pad {
         match (talk.step, self.base()) {
             (Step::Own(name) | Step::Each(name), _) => Means::Own(name),
             (Step::Bare(name), _) => Means::Bare(name),
+            (Step::Corner, _) => Means::Corner,
             (step, base) => set(false).unwrap_or_else(|| match (step, base) {
-                (Step::Corner, _) => Means::Corner,
                 (Step::Length(name), Some(base)) => Means::Length(name, base),
                 _ => set(true).unwrap_or(Means::Nothing),
             }),
@@ -314,7 +316,7 @@ impl Pad {
         match self.means(talk) {
             Means::Own(name) | Means::Bare(name) => format!("{name}, or a place"),
             Means::Set(i) => format!("{}, or a place", talk.settings[i].name),
-            Means::Corner => "The other corner, such as @4000,3000".into(),
+            Means::Corner => "Its first side, or @4000,3000".into(),
             Means::Length(name, _) => format!("{name}, @500,200 or 3000<45"),
             Means::Nothing => "A place, such as 500,200".into(),
         }
@@ -352,11 +354,14 @@ impl Pad {
         from.or_else(|| self.places.last.filter(|_| self.places.looked && self.tool.busy()))
     }
 
-    fn towards(&self, base: Point2, n: f64) -> Result<Point2, &'static str> {
+    /// The place `n` from `base` to where the hand points. A length called by another name, such as a radius, is measured round
+    /// a middle: with nothing pointing it goes along the sheet's x.
+    fn towards(&self, base: Point2, n: f64, name: &str) -> Result<Point2, &'static str> {
         if let Some(at) = self.along_lock(base, n) {
             return Ok(at);
         }
-        self.places.sight.and_then(|s| towards(base, s.at, n)).ok_or(WHICH_WAY)
+        let there = self.places.sight.and_then(|s| towards(base, s.at, n));
+        there.or_else(|| (name != LENGTH).then(|| along(base, n, 0.0))?).ok_or(WHICH_WAY)
     }
 
     /// Has the tool look where the pointer is, or at the last place where there is none, so that what it saw is of now.

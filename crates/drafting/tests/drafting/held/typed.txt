@@ -3,7 +3,7 @@ polyline 0: 47bcd 9183e fc663 ebbd5 b25fe 07866 5381b 5f042 4a87c c56af c56af
 construction_line 0: 3b875 0b36a 02ac9 50d10 ffe02 4199a 33fb9 de9c3 c6b37 c6b37 7f2c1
 construction_line 1: 1a131 83791 41cfe 99984 bf8cc ea787 b9c0b 3a0ad 636c0 636c0 b5baa
 circle 0: 73625 5c7d3 001ef a99f3 9ccd0 6870c d7ba5 3f04c a9a57 a9a57 7fe6a
-circle 1: acdf2 671ee 747d7 e15a8 2a23b 90cf8 bb623 3a9f8 208bc 208bc 208bc
+circle 1: acdf2 671ee 747d7 e15a8 7ab74 a18a7 fab18 77a57 c6bf0 c6bf0 c520e
 circle 2: 623ba 623ba d2415 d2415 66689 f5f2e e3757 e3108 4e403 4e403 4e403
 circle 3: e0192 e0192 32213 32213 bdc52 bdc52 ce325 6a28b d5791 d5791 d5791
 circle 4: 0d186 0d186 80954 80954 80954 80954 80954 e25c1 61b43 61b43 61b43
@@ -16,10 +16,10 @@ ellipse 1: 5b6bb 57f46 8404e 669d7 e468a f5fcb 54b05 203fb c0c37 c0c37 7e991
 spiral 0: 6e4a4 5a609 088fb f581f 63fec 3a231 7f7d0 d0fb3 37b7d 37b7d bd598
 spiral 1: ac820 5be01 db2f3 40f0e 6cd89 ea37e 2883d 8ba52 3772f 3772f 1db36
 smooth_curve 0: afcb1 0a71d 9e788 b2d43 45584 83d3f fe847 e6a89 36276 c8b60 c8b60
-rectangle 0: 7dc53 ad310 e38a7 c291d 60071 31019 51e0e 5c20b fd670 fd670 37187
+rectangle 0: 7dc53 ad310 a9e0a 44452 dad1b e27f3 ea551 c9f15 c3556 c3556 c3556
 rectangle 1: ff469 348b9 4a0bd 54f80 3fe52 6376f 43ebd eafff 26164 26164 38393
-polygon 0: dfc17 c16dc ab74e 95055 f89e0 03448 13b9f 2d63a c94e4 c94e4 c94e4
-polygon 1: 7b0b9 e0411 39fa2 3cc49 c4596 67443 05004 12aee 68c1a 68c1a 68c1a
+polygon 0: dfc17 c16dc ab74e 95055 a8119 0c6b3 45889 3d735 b6214 b6214 0c26c
+polygon 1: 7b0b9 e0411 39fa2 3cc49 fd7a6 d0c5a 66d8c 35bb8 5990a 5990a 6a08c
 trim 0: 27e92 27e92 e851a f9623 f9623 f9623 f9623 51042 eb6f1 eb6f1 f5c1c
 trim 1: 93617 93617 9005a 06bd9 06bd9 06bd9 06bd9 45d3a 2bf73 2bf73 f5c1c
 extend 0: 50089 50089 d18a9 45a97 b79c0 b79c0 8c736 61f0e df5e8 df5e8 eadae
@@ -50,7 +50,7 @@ offset 1: b88d9 b88d9 a79ba 1e61b f4407 f4407 419ad 783e7 7222a 7222a b14dd
 offset 2: f31ab f31ab 2e5ba 50597 8011e 8011e 937f6 4a686 eaaca eaaca b14dd
 move_edge 0: cd730 cd730 a1ad0 a5a59 4627d 4627d 600e8 12a85 bb38c bb38c de91f
 move_edge 1: a5c03 a5c03 15b7b c1fd4 5aba0 5aba0 488b9 df7ab efed6 efed6 de91f
-stretch 0: 16b61 574ee c9d7b a9edf b3dd1 b3dd1 b3dd1 db91a b857e b857e 7499f
+stretch 0: 16b61 574ee 3d0b9 edb0c 766bd a70b2 9bdea df606 94662 94662 6192a
 boundary 0: c17c1 c17c1 c68f4 fb4c0 fb4c0 fb4c0 fb4c0 57dca b486f b486f a5e52
 area 0: 0ee74 0ee74 bd81e 431ee 431ee 431ee 431ee aef1b 8c8da 8c8da 5ada4
 measure 0: 749dc af296 f56be 538ba 0dbdb dae0e 897de 0558e 564ac 564ac 7499f
@@ -93,7 +93,7 @@ extrude 0: d7a2c d7a2c eaac1 6a0f8 ba3a1 ba3a1 4f044 93b09 8c5b5 8c5b5 17333
 revolve 0: bc3cf bc3cf 5ee48 cbda8 d2fdf d2fdf 89fc3 d85f5 aeda5 aeda5 d329c
 bar 0: cd7e0 c0ce4 af707 252d5 15eef 89dde f7a87 1329e a16ce a16ce b9b95
 bar 1: 681c9 681c9 f5a93 b115d 12283 12283 72bb8 52685 01cfa 01cfa 0d1b7
-box 0: e9166 5907a 6418f 02e01 42441 f506f 3155d d9953 04f2c 04f2c 7499f
+box 0: fd9bb ae50c f9ab0 afbfc 33c51 dd059 79c85 fa6e0 4be9f 4be9f 7499f
 cylinder 0: 60644 16037 04c32 b55a2 2f3a3 2f3a3 77ffd fa630 66ea0 66ea0 7499f
 cone 0: 4dfee acbbe 4d868 5ee75 5741d 5741d 8acb6 7622d 3a2fc 3a2fc 7499f
 sphere 0: 574b5 56d4c b6ad1 d7738 f732c 72478 f9c4c 8da7d 80960 80960 b9b95
@@ -141,8 +141,8 @@ stair 3: 9379c 348cc e49f1 9eb93 c15f5 c15f5 3e559 67e42 1982e 1982e 7499f
 loft 0: 0fc3f 0fc3f b9ecc 4f8a8 4fd03 4fd03 dd4d6 a1f4c 0d594 0d594 ee55f
 loft 1: bcc07 bcc07 f46f4 cceb0 bad8e bad8e 22299 69590 ab532 ab532 ee55f
 loft 2: b7f6d b7f6d 4d390 d004e 082c5 082c5 34de9 2dfff aa822 aa822 ee55f
-panel 0: fbb14 641e4 dc8dc dc8dc 7a6f2 7abd9 dc8dc 29a22 4dbd6 4dbd6 bb8de
-panel 1: 66218 dbee7 02c3c 02c3c 01644 2b812 02c3c 9b02a f55e7 f55e7 bb8de
+panel 0: fbb14 641e4 3ca23 3ca23 df2a7 9597c 79824 b1c7a 4dbd6 4dbd6 413cf
+panel 1: 66218 dbee7 917f0 917f0 2fca6 afa50 acaa7 49dde f55e7 f55e7 413cf
 sweep 0: 8dd70 8dd70 32361 2247f 8d527 8d527 470f9 047e5 d3221 d3221 d99c2
 sweep 1: 4649e 4649e 72c1e 77cf7 2f09f 2f09f f6b45 39af2 46681 46681 d99c2
 free 0: e1e83 8329a b928c cd39f b928c b928c b928c b928c b3ae6 b3ae6 b3ae6

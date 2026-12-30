@@ -44,12 +44,12 @@ export class Solids {
    * `open(part)` when it is pressed twice;
    * `framed()` when the window that Zoom waits for is drawn; `send(command)` and `space()` as `Sight` takes them.
    */
-  constructor(doc, { parts, figures, say, came, named, pick, open, framed, send, space }) {
+  constructor(doc, { parts, figures, say, wakes, came, named, pick, open, framed, send, space }) {
     this.canvas = doc.getElementById('solid');
     this.words = doc.getElementById('solid-facts');
     this.facts = new Facts(this.words, () => this.faults());
     this.body = doc.body;
-    Object.assign(this, { parts, figures, say, came, named, pick, open, framed });
+    Object.assign(this, { parts, figures, say, wakes, came, named, pick, open, framed });
     this.views = []; // those in sight
     this.eye = null; // the one last touched
     this.alone = false; // no 2D view is in sight
