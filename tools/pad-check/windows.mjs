@@ -58,6 +58,7 @@ try {
     addEventListener('error', (e) => window.faults.push(e.message));
     addEventListener('unhandledrejection', (e) => window.faults.push(String(e.reason)));
   });
+  await on(tab, send, { do: 'run', id: 'line_weights' }); // lines as thick as they print, so that their ink can be counted
   await on(tab, send, { do: 'new_figure', name: 'Frame' });
   await on(tab, rectangle, [[0, 0], [1200, 1450]]);
   await on(tab, () => {

@@ -11,29 +11,36 @@ try {
   await tab.open(url());
   await ready(tab);
   const send = (cmd) => on(tab, (cmd) => void window.pad.send(cmd), cmd);
-  /** Two level lines through the middle, 60 px apart as seen now, 0.13 and 0.7 mm thick. */
+  /** Two level lines through the middle, 60 px apart as seen now, 0.13 and 0.7 mm thick; `at` is a place on each, off the middle. */
   const lines = () => on(tab, () => {
     const { pad } = window.pad;
     const [a, , , d, e, f] = pad.view(), { sheet } = pad.chrome();
     const row = (id, args) => window.pad.send({ do: 'row', id, sheet, args });
     const items = () => JSON.parse(pad.book()).sheets.find((s) => s.head.meta.id === sheet).items.filter((i) => !i.meta.deleted).map((i) => i.meta.id);
+    const at = (x, y) => [(x - e) / a, (y - f) / d];
+    window.at = [at(500, 370), at(500, 430)];
     for (const [y, weight] of [[370, 13], [430, 70]]) {
       const before = items();
-      row('line', { refs: [450, 750].map((x) => [(x - e) / a, (y - f) / d]) });
+      row('line', { refs: [at(450, y), at(750, y)] });
       row('restyle', { items: items().filter((id) => !before.includes(id)), weight });
     }
     window.pad.send({ do: 'pick', tool: 'select' });
   });
-  /** How many px of a column across the two are ink, for each line. */
+  /** How many px of a column across the two are ink, for each line, in whichever view has the drawing. */
   const wide = async () => {
     await drawn(tab);
     return on(tab, async (png) => {
+      const { pad, windows } = window.pad;
+      const beside = windows.panes.findIndex((p) => p.part);
+      const [a, , , d, e, f] = beside < 0 ? pad.view() : pad.paneView(beside);
+      const [left, top] = beside < 0 ? [0, 0] : windows.panes[beside].part.box;
+      const [[x, y1], [, y2]] = window.at.map(([x, y]) => [Math.round(left + a * x + e), Math.round(top + d * y + f)]);
       const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${png}`)).blob());
       const g = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height }).getContext('2d');
       g.drawImage(image, 0, 0);
-      const px = g.getImageData(580, 250, 1, 300).data, runs = [];
-      for (let i = 0, n = 0; i <= 300; i++) {
-        if (i < 300 && px[4 * i] + px[4 * i + 1] + px[4 * i + 2] < 600) n++;
+      const high = y2 - y1 + 30, px = g.getImageData(x, y1 - 15, 1, high).data, runs = [];
+      for (let i = 0, n = 0; i <= high; i++) {
+        if (i < high && px[4 * i] + px[4 * i + 1] + px[4 * i + 2] < 660) n++;
         else if (n) runs.push(n), n = 0;
       }
       return runs;
@@ -48,10 +55,20 @@ try {
   await is(alike, await zoomed(16), 'and near');
   await send({ do: 'run', id: 'line_weights' });
   await is(apart, await zoomed(1), 'the switch shows how thick they are');
+  // The same in a view beside the one in hand.
+  await zoomed(0.5);
+  await on(tab, () => (window.pad.windows.shape('beside'), window.pad.windows.space()));
+  await until(tab, () => window.pad.windows.panes.some((p) => p.part), Boolean, 'thin: 3D is in hand beside the drawing');
+  await is(apart, await wide(), 'a drawing beside 3D shows them thick too');
+  await send({ do: 'run', id: 'line_weights' });
+  await is(alike, await wide(), 'and thin at once');
+  await send({ do: 'run', id: 'line_weights' });
   await tab.open(url());
   await ready(tab);
   check(await on(tab, () => window.pad.pad.chrome().assist.weights), 'thin: a reload keeps the switch');
   await send({ do: 'run', id: 'line_weights' });
+  await on(tab, () => window.pad.windows.shape('one'));
+  await send({ do: 'mode', mode: 'design' });
   await send({ do: 'new_sheet', kind: 'paper', name: 'Page' });
   await lines();
   await is(apart, await zoomed(4), 'a page shows them as they print');

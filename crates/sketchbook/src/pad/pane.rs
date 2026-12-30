@@ -97,6 +97,7 @@ impl Pane {
             self.seen = Some(pad.revision);
             self.scene.sync(&pad.book, &self.sheet, &mut self.cache);
         }
+        self.scene.thin(&pad.book, &self.sheet, pad.shows_thin());
         self.scene.take()
     }
 

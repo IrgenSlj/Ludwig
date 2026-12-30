@@ -42,6 +42,7 @@ try {
   await tab.size(1200, 800);
   await tab.open(url());
   await ready(tab);
+  await on(tab, send, { do: 'run', id: 'line_weights' }); // lines as thick as they print, so that their ink can be counted
   await on(tab, send, { do: 'new_figure', name: 'Room' });
   await on(tab, call, 'rectangle', { corners: [[0, 0], [4000, 2300]] });
   await on(tab, call, 'extrude', { outline: await on(tab, last), depth: 2700, holes: [], name: 'Wall' });

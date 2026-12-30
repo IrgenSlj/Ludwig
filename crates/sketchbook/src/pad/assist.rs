@@ -103,6 +103,11 @@ impl Pad {
         self.assisted();
     }
 
+    /// Whether the lines of a drawing of the model show thin, in every view.
+    pub(super) fn shows_thin(&self) -> bool {
+        std::ptr::eq(self.program, &ludwig_ops::modes::LUDWIG) && !self.assist.now.weights
+    }
+
     /// The tool in hand looks again at the place where the pointer is.
     fn assisted(&mut self) {
         self.changed.chrome = true;

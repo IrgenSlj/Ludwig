@@ -8,7 +8,7 @@ use ludwig_drafting::ENTRIES;
 use ludwig_ops::modes::Mode;
 use ludwig_plane::snap::Kind;
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::pad::Command;
+use ludwig_sketchbook::pad::{Command, Pane};
 use ludwig_sketchbook::tool::Assist;
 use ludwig_sketchbook::tool::catalogue::Catalogue;
 
@@ -65,9 +65,12 @@ fn a_drawing_shows_its_lines_thin_until_the_switch_and_a_page_never() {
         papers[0].thin
     };
     let mut r = ludwig(Mode::Design);
-    assert!(!now(&r).weights && thin(&mut r));
+    let (mut pane, sheet) = (Pane::default(), r.pad.active_sheet().0.clone());
+    assert!(pane.show(&r.pad, &sheet));
+    let mut beside = |r: &Rig| pane.take_scene(&r.pad).layers.expect("sent there too")[0].thin;
+    assert!(!now(&r).weights && thin(&mut r) && beside(&r));
     run(&mut r, "line_weights");
-    assert!(now(&r).weights && !thin(&mut r));
+    assert!(now(&r).weights && !thin(&mut r) && !beside(&r), "in another view as well");
     let kept: Assist = json::from_str(&json::to_string(&now(&r))).unwrap();
     assert!(kept.weights, "it is kept with the settings");
     run(&mut r, "line_weights");
