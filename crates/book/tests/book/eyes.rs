@@ -62,6 +62,36 @@ fn a_view_is_kept_changed_removed_and_taken_back() {
     assert_eq!(book.live_eyes().count(), 0);
 }
 
+/// The order of the kept views is the order they are shown in: it moves, is taken back and comes back from the file.
+#[test]
+fn kept_views_are_sorted_and_taken_back() {
+    let (mut book, mut h) = (Book::new("Eyes"), History::default());
+    commit(&mut book, &mut h, vec![add("a", "A"), add("b", "B"), add("c", "C")], st(1)).unwrap();
+    let names = |b: &Book| b.live_eyes().map(|e| e.def.name.clone()).collect::<String>();
+    let to = |id: &str, after: Option<&str>| vec![Edit::MoveEye { id: eid(id), after: after.map(eid) }];
+    commit(&mut book, &mut h, to("c", None), st(2)).unwrap();
+    assert_eq!(names(&book), "CAB");
+    commit(&mut book, &mut h, to("c", Some("a")), st(3)).unwrap();
+    assert_eq!(names(&book), "ACB");
+    commit(&mut book, &mut h, to("a", Some("b")), st(4)).unwrap();
+    assert_eq!(names(&book), "CBA");
+    assert_eq!(Book::from_json(&book.to_json()).unwrap(), book);
+    assert!(undo(&mut book, &mut h, st(5)));
+    assert_eq!(names(&book), "ACB");
+    let refused = commit(&mut book, &mut h, to("a", Some("a")), st(6)).unwrap_err();
+    assert_eq!(refused, EditError::Invalid("a kept view cannot come after itself"));
+    assert_eq!(commit(&mut book, &mut h, to("a", Some("x")), st(6)).unwrap_err(), EditError::NoEye(eid("x")));
+
+    // Kept apart, two have one key; one put after the first of them comes after both.
+    let (mut other, mut theirs) = (book.clone(), History::default());
+    commit(&mut book, &mut h, vec![add("d", "D")], st(7)).unwrap();
+    commit(&mut other, &mut theirs, vec![add("e", "E")], st(8)).unwrap();
+    merge(&mut book, &other);
+    assert_eq!(names(&book), "ACBDE");
+    commit(&mut book, &mut h, to("a", Some("d")), st(9)).unwrap();
+    assert_eq!(names(&book), "CBDEA");
+}
+
 #[test]
 fn a_view_that_cannot_be_looked_from_is_refused() {
     let (mut book, mut h) = (Book::new("Eyes"), History::default());

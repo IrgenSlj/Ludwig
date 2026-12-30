@@ -76,6 +76,7 @@ const WAYS: &[(&str, Hand, &str)] = &[
     ("AddEye", Views("stand: windows.solids.stands()"), "view"),
     ("SetEye", Views("windows.row({ kept: name, name: to })"), "view"),
     ("DeleteEye", Views("windows.row({ kept: name, remove: true })"), "view"),
+    ("MoveEye", Not("4.4: with the list of scenes"), "view"),
     ("AddMaterial", Materials("this.row('material', { material: name })"), "material"),
     ("SetMaterial", Materials("set({ colour: e.target.value })"), "material"),
     ("DeleteMaterial", Materials("set({ remove: true })"), "material"),

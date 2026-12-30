@@ -274,6 +274,11 @@ pub enum Edit {
     DeleteEye {
         id: EyeId,
     },
+    /// Put a kept view right after another in their list, or first.
+    MoveEye {
+        id: EyeId,
+        after: Option<EyeId>,
+    },
     /// Keep a type for the next solid made with it.
     AddType {
         id: TypeId,
@@ -592,10 +597,14 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(p) => *p = print,
             None => book.prints.push(print),
         },
-        State::Eye(eye) => match book.eyes.iter_mut().find(|e| e.meta.id == eye.meta.id) {
-            Some(e) => *e = eye,
-            None => book.eyes.push(eye),
-        },
+        State::Eye(eye) => {
+            match book.eyes.iter_mut().find(|e| e.meta.id == eye.meta.id) {
+                Some(e) if e.meta.order == eye.meta.order => return *e = eye,
+                Some(e) => *e = eye,
+                None => book.eyes.push(eye),
+            }
+            book.sort();
+        }
         State::Type(new) => match book.part_types.iter_mut().find(|t| t.meta.id == new.meta.id) {
             Some(t) => *t = new,
             None => book.part_types.push(new),

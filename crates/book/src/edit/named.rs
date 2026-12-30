@@ -7,6 +7,7 @@ use crate::grid::{Grid, GridDef, GridId};
 use crate::layer::{Layer, LayerDef, LayerId};
 use crate::level::{Level, LevelDef, LevelId};
 use crate::matter::{Matter, MatterDef, MatterId};
+use crate::order::OrderKey;
 use crate::part::{Definition, Part, PartId};
 use crate::prints::{Print, PrintDef, PrintId};
 use crate::types::{PartType, TypeDef, TypeId};
@@ -98,6 +99,18 @@ impl<'a> Writer<'a> {
 
     pub fn delete_eye(&self, id: &EyeId) -> Changed {
         Ok(self.rewritten(self.live_eye(id)?.clone(), State::Eye, |e| e.meta.deleted = true))
+    }
+
+    /// Between `after` and the next key above it: two views that were kept apart may have the same key.
+    pub fn move_eye(&self, id: &EyeId, after: Option<&EyeId>) -> Changed {
+        let eye = self.live_eye(id)?;
+        if after == Some(id) {
+            return Err(EditError::Invalid("a kept view cannot come after itself"));
+        }
+        let lo = after.map(|a| self.live_eye(a)).transpose()?.map(|a| &a.meta.order);
+        let mut others = self.book.eyes.iter().filter(|e| e.meta.id != id.0).map(|e| &e.meta.order);
+        let order = OrderKey::between(lo, others.find(|o| lo.is_none_or(|lo| *o > lo)))?;
+        Ok(self.rewritten(eye.clone(), State::Eye, |e| e.meta.order = order))
     }
 
     fn live_eye(&self, id: &EyeId) -> Result<&'a Eye, EditError> {

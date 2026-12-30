@@ -740,7 +740,7 @@ fn drafts_on(edit: &Edit, on: &SheetId) -> bool {
         Edit::AddLayer { .. } | Edit::SetLayer { .. } | Edit::DeleteLayer { .. } => true,
         Edit::AddPrint { .. } | Edit::SetPrint { .. } | Edit::DeletePrint { .. } => true,
         // So are the kept views, which no sheet shows.
-        Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } => true,
+        Edit::AddEye { .. } | Edit::SetEye { .. } | Edit::DeleteEye { .. } | Edit::MoveEye { .. } => true,
         Edit::AddType { .. } | Edit::SetType { .. } => true,
         // And the materials, which the hatch of a cut goes by.
         Edit::AddMaterial { .. } | Edit::SetMaterial { .. } | Edit::DeleteMaterial { .. } => true,

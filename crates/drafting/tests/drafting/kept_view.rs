@@ -58,6 +58,27 @@ fn a_program_keeps_a_view_renames_moves_and_removes_it() {
     assert!(names(&r).is_empty());
 }
 
+/// The order of the kept views is the order of the show: `nth` says where one comes, a new one too.
+#[test]
+fn a_program_sorts_the_kept_views() {
+    let mut r = framed();
+    for name in ["A", "B", "C"] {
+        call(&mut r, &format!(r#"{{"kept":"{name}",{STAND}}}"#));
+    }
+    let said = call(&mut r, r#"{"kept":"C","nth":1}"#);
+    assert!(said.contains("sorts the kept views"), "{said}");
+    assert_eq!(names(&r), ["C", "A", "B"]);
+    call(&mut r, r#"{"kept":"C","nth":2,"name":"D"}"#);
+    assert_eq!(names(&r), ["A", "D", "B"], "with another name in one step");
+    call(&mut r, r#"{"kept":"A","nth":99}"#);
+    assert_eq!(names(&r), ["D", "B", "A"], "past the end it is the last");
+    call(&mut r, &format!(r#"{{"kept":"E","nth":2,{STAND}}}"#));
+    assert_eq!(names(&r), ["D", "E", "B", "A"]);
+    assert_eq!(propose(&mut r, r#"{"kept":"E","nth":2}"#), Err("the call makes nothing".into()));
+    assert!(propose(&mut r, r#"{"kept":"E","nth":0}"#).is_err());
+    assert!(propose(&mut r, r#"{"kept":"E","nth":1,"remove":true}"#).is_err());
+}
+
 /// A kept view is a camera: its lens, its upright lines, its format and the layers it leaves out, each as told and each apart.
 #[test]
 fn a_program_sets_the_lens_the_format_and_what_is_left_out() {

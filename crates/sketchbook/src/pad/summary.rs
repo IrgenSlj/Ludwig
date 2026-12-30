@@ -155,6 +155,7 @@ impl Proposal {
                 Edit::AddEye { def, .. } => effects.push(format!("keeps the view {}", def.name)),
                 Edit::SetEye { def, .. } => effects.push(format!("changes the kept view {}", def.name)),
                 Edit::DeleteEye { .. } => effects.push("removes a kept view".into()),
+                Edit::MoveEye { .. } => effects.push("sorts the kept views".into()),
                 Edit::AddType { def, .. } => effects.push(format!("keeps the part type {}", def.name)),
                 Edit::SetType { def, .. } => effects.push(format!("changes {} for the next part", def.name)),
                 Edit::AddMaterial { def, .. } => effects.push(format!("makes the material {}", def.name)),

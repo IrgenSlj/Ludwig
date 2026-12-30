@@ -7,7 +7,7 @@ use crate::fields;
 use crate::section_line;
 use ludwig_book::dress::Dress;
 use ludwig_book::edit::Edit;
-use ludwig_book::eye::{EyeDef, Stand};
+use ludwig_book::eye::{Eye, EyeDef, EyeId, Stand};
 use ludwig_book::json::{Error, Fields, Value};
 use ludwig_book::layer::LayerId;
 use ludwig_ops::table::ludwig;
@@ -41,6 +41,7 @@ pub(crate) const COMMAND: Command = Command::new(
             r#"{"type":"array","items":{"type":"string","minLength":1},"maxItems":200,"description":"The names of the layers a kept view leaves out; [] shows all again."}"#,
         ),
         fields::NAME,
+        ("nth", r#"{"type":"integer","minimum":1,"description":"Its place in the order of the kept views, from 1."}"#),
         fields::REMOVE,
         (
             "beyond",
@@ -55,7 +56,8 @@ pub(crate) const COMMAND: Command = Command::new(
 
 /// `{"kept": "From the street", "stand": {"middle": [x, y, z], "turn", "tilt", "height", "perspective", "lens", "upright", "format"}}`
 /// keeps a view, or has the kept one of that name look from there; `"name"` calls it otherwise, `"dress": {"style", "by"}` says what
-/// the solids look like in it, and `"without": ["Roof"]` which layers it leaves out. `{"kept", "remove": true}` removes it.
+/// the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
+/// `"nth": 1` where it comes among them. `{"kept", "remove": true}` removes it.
 /// `{"beyond": true, "hidden_lines": false}`, one or both, is for the section, elevation or floor plan in hand.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
@@ -76,9 +78,13 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         let f = Fields::of(args)?;
         let (stand, dress) = (f.opt::<Stand>("stand")?, f.opt::<Dress>("dress")?);
         let without = f.opt::<Vec<String>>("without")?;
-        Ok((f.req::<String>("kept")?, stand, dress, without, f.opt::<String>("name")?, f.or("remove", false)?))
+        let nth = f.opt::<u32>("nth")?;
+        if nth == Some(0) {
+            return Err(Error::new("`nth` counts from 1"));
+        }
+        Ok((f.req::<String>("kept")?, stand, dress, without, f.opt::<String>("name")?, nth, f.or("remove", false)?))
     };
-    let (kept, stand, dress, without, name, remove) = read().map_err(|e: Error| e.to_string())?;
+    let (kept, stand, dress, without, name, nth, remove) = read().map_err(|e: Error| e.to_string())?;
     let kept = kept.trim();
     let missing = || {
         let names: Vec<&str> = cx.book.live_eyes().map(|e| &*e.def.name).collect();
@@ -87,28 +93,50 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let found = cx.book.eye_named(kept, None);
     if remove {
-        return match (found, stand, dress, without, name) {
-            (Some(eye), None, None, None, None) => Ok(vec![Edit::DeleteEye { id: eye.id() }]),
+        return match (found, stand, dress, without, name, nth) {
+            (Some(eye), None, None, None, None, None) => Ok(vec![Edit::DeleteEye { id: eye.id() }]),
             (None, ..) => Err(missing()),
             _ => Err("`remove` is given alone with `kept`".into()),
         };
     }
     let called = |was: &str| name.as_deref().map_or(was, str::trim).to_owned();
     let without = without.map(|names| names.iter().map(|n| layer(cx, n)).collect::<Result<Vec<_>, _>>()).transpose()?;
-    match (found, stand) {
+    let (id, change) = match (found, stand) {
         (Some(eye), stand) => {
             let dress = dress.unwrap_or_else(|| eye.def.dress.clone());
             let without = without.unwrap_or_else(|| eye.def.without.clone());
             let def = EyeDef { name: called(&eye.def.name), stand: stand.unwrap_or(eye.def.stand), dress, without };
-            Ok((def != eye.def).then(|| Edit::SetEye { id: eye.id(), def }).into_iter().collect())
+            (eye.id(), (def != eye.def).then(|| Edit::SetEye { id: eye.id(), def }))
         }
         (None, Some(stand)) => {
             let (dress, without) = (dress.unwrap_or_default(), without.unwrap_or_default());
             let def = EyeDef { name: called(kept), stand, dress, without };
-            Ok(vec![Edit::AddEye { id: cx.ids.eye(cx.book), def }])
+            let id = cx.ids.eye(cx.book);
+            (id.clone(), Some(Edit::AddEye { id, def }))
         }
-        (None, None) => Err(missing()),
+        (None, None) => return Err(missing()),
+    };
+    let mut edits: Vec<Edit> = change.into_iter().collect();
+    if let Some(nth) = nth {
+        edits.extend(sorted(cx, &id, nth as usize));
     }
+    Ok(edits)
+}
+
+/// What puts a view at the `nth` place, the last one at most. Two kept apart may have one key: those of the neighbour's
+/// key that follow are put after it again, in their order.
+fn sorted(cx: &Cx, id: &EyeId, nth: usize) -> Vec<Edit> {
+    let before: Vec<&Eye> = cx.book.live_eyes().collect();
+    let others: Vec<&Eye> = before.iter().copied().filter(|e| e.id() != *id).collect();
+    let at = nth.saturating_sub(1).min(others.len());
+    if before.iter().position(|e| e.id() == *id).unwrap_or(others.len()) == at {
+        return vec![];
+    }
+    let last = at.checked_sub(1).map(|i| others[i]);
+    let mut after = last.map(Eye::id);
+    let same = others[at..].iter().take_while(|e| last.is_some_and(|l| l.meta.order == e.meta.order));
+    let ids = std::iter::once(id.clone()).chain(same.map(|e| e.id()));
+    ids.map(|id| Edit::MoveEye { id: id.clone(), after: after.replace(id) }).collect()
 }
 
 fn layer(cx: &Cx, name: &str) -> Result<LayerId, String> {
