@@ -8,8 +8,11 @@ use crate::section_line;
 use ludwig_book::dress::Dress;
 use ludwig_book::edit::Edit;
 use ludwig_book::eye::{Eye, EyeDef, EyeId, Stand};
-use ludwig_book::json::{Error, Fields, Value};
+use ludwig_book::json::{Error, Fields, FromJson, Value};
 use ludwig_book::layer::LayerId;
+use ludwig_book::model::{ItemId, Sheet};
+use ludwig_book::walk::{EYE, PACE, Rail, Walk};
+use ludwig_book::{Point3, placed};
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
@@ -40,6 +43,10 @@ pub(crate) const COMMAND: Command = Command::new(
             "without",
             r#"{"type":"array","items":{"type":"string","minLength":1},"maxItems":200,"description":"The names of the layers a kept view leaves out; [] shows all again."}"#,
         ),
+        (
+            "walk",
+            r#"{"type":"object","properties":{"line":{"type":"string","minLength":1,"description":"The id of a line, an arc or a curve on a plan: the eye goes along it, and follows when it is changed."},"through":{"type":"array","items":{"type":"string","minLength":1},"minItems":2,"maxItems":200,"description":"In place of line, the names of the kept views it goes through, in order."},"eye":{"type":"number","minimum":0,"maximum":1000000,"description":"How many mm the eye is above the line. Omit for 1600."},"back":{"type":"boolean","description":"Whether it goes from the line's end to its start. Omit for false."},"pace":{"type":"number","minimum":0.05,"maximum":100,"description":"Metres a second. Omit for 1.4."}},"additionalProperties":false,"description":"Has the kept view go along instead of standing still: a walk, with line or through. Its stand, if given, says only the lens, the tilt and the format. To stand still again, give stand without it."}"#,
+        ),
         fields::NAME,
         ("nth", r#"{"type":"integer","minimum":1,"description":"Its place in the order of the kept views, from 1."}"#),
         fields::REMOVE,
@@ -57,7 +64,8 @@ pub(crate) const COMMAND: Command = Command::new(
 /// `{"kept": "From the street", "stand": {"middle": [x, y, z], "turn", "tilt", "height", "perspective", "lens", "upright", "format"}}`
 /// keeps a view, or has the kept one of that name look from there; `"name"` calls it otherwise, `"dress": {"style", "by"}` says what
 /// the solids look like in it, `"without": ["Roof"]` which layers it leaves out, and
-/// `"nth": 1` where it comes among them. `{"kept", "remove": true}` removes it.
+/// `"nth": 1` where it comes among them. `"walk": {"line": "i7", "eye", "back", "pace"}` or `{"through": ["Street", "Hall"]}` has it go
+/// along ([`ludwig_book::walk`]). `{"kept", "remove": true}` removes it.
 /// `{"beyond": true, "hidden_lines": false}`, one or both, is for the section, elevation or floor plan in hand.
 pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if !cx.layered {
@@ -82,9 +90,10 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         if nth == Some(0) {
             return Err(Error::new("`nth` counts from 1"));
         }
-        Ok((f.req::<String>("kept")?, stand, dress, without, f.opt::<String>("name")?, nth, f.or("remove", false)?))
+        let (name, walk) = (f.opt::<String>("name")?, f.opt::<Goes>("walk")?);
+        Ok((f.req::<String>("kept")?, stand, dress, without, name, nth, walk, f.or("remove", false)?))
     };
-    let (kept, stand, dress, without, name, nth, remove) = read().map_err(|e: Error| e.to_string())?;
+    let (kept, stand, dress, without, name, nth, walk, remove) = read().map_err(|e: Error| e.to_string())?;
     let kept = kept.trim();
     let missing = || {
         let names: Vec<&str> = cx.book.live_eyes().map(|e| &*e.def.name).collect();
@@ -93,24 +102,29 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     };
     let found = cx.book.eye_named(kept, None);
     if remove {
-        return match (found, stand, dress, without, name, nth) {
-            (Some(eye), None, None, None, None, None) => Ok(vec![Edit::DeleteEye { id: eye.id() }]),
+        return match (found, stand, dress, without, name, nth, walk) {
+            (Some(eye), None, None, None, None, None, None) => Ok(vec![Edit::DeleteEye { id: eye.id() }]),
             (None, ..) => Err(missing()),
             _ => Err("`remove` is given alone with `kept`".into()),
         };
     }
     let called = |was: &str| name.as_deref().map_or(was, str::trim).to_owned();
     let without = without.map(|names| names.iter().map(|n| layer(cx, n)).collect::<Result<Vec<_>, _>>()).transpose()?;
+    let walk = walk.map(|goes| goes.walk(cx, found.and_then(|eye| eye.def.walk.as_ref()))).transpose()?;
+    // A new walk looks level through the usual lens.
+    let stand = stand.or_else(|| (walk.is_some() && found.is_none()).then(level));
     let (id, change) = match (found, stand) {
         (Some(eye), stand) => {
             let dress = dress.unwrap_or_else(|| eye.def.dress.clone());
             let without = without.unwrap_or_else(|| eye.def.without.clone());
-            let def = EyeDef { name: called(&eye.def.name), stand: stand.unwrap_or(eye.def.stand), dress, without };
+            let walk = walk.or_else(|| eye.def.walk.clone().filter(|_| stand.is_none()));
+            let def =
+                EyeDef { name: called(&eye.def.name), stand: stand.unwrap_or(eye.def.stand), dress, without, walk };
             (eye.id(), (def != eye.def).then(|| Edit::SetEye { id: eye.id(), def }))
         }
         (None, Some(stand)) => {
             let (dress, without) = (dress.unwrap_or_default(), without.unwrap_or_default());
-            let def = EyeDef { name: called(kept), stand, dress, without };
+            let def = EyeDef { name: called(kept), stand, dress, without, walk };
             let id = cx.ids.eye(cx.book);
             (id.clone(), Some(Edit::AddEye { id, def }))
         }
@@ -121,6 +135,57 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
         edits.extend(sorted(cx, &id, nth as usize));
     }
     Ok(edits)
+}
+
+fn level() -> Stand {
+    Stand::new(Point3::new(0.0, 0.0, EYE), [180.0, 0.0], 3000.0, true)
+}
+
+/// A walk as a call says it: its views by their names, its line by its id.
+struct Goes {
+    line: Option<String>,
+    through: Option<Vec<String>>,
+    eye: Option<f64>,
+    back: Option<bool>,
+    pace: f64,
+}
+
+impl FromJson for Goes {
+    fn read(v: &Value) -> Result<Self, Error> {
+        let f = Fields::of(v)?;
+        let pace = f.or("pace", PACE)?;
+        Ok(Self { line: f.opt("line")?, through: f.opt("through")?, eye: f.opt("eye")?, back: f.opt("back")?, pace })
+    }
+}
+
+impl Goes {
+    fn walk(self, cx: &Cx, was: Option<&Walk>) -> Result<Walk, String> {
+        let by = match (self.line, self.through) {
+            (Some(line), None) => {
+                let line = ItemId(line);
+                let has = |s: &&Sheet| s.live().any(|i| i.meta.id == line.0);
+                // An id may be on more sheets than one: the line it has comes first, then the sheet in hand.
+                let had = was.and_then(|w| w.by.line()).filter(|(_, l)| **l == line).map(|(on, _)| on.clone());
+                let live = || cx.book.sheets.iter().filter(|s| !s.head.meta.deleted);
+                let there = || cx.active().filter(has).or_else(|| live().find(|s| has(s) && placed::stands(s)));
+                let on = had.or_else(|| there().map(Sheet::id));
+                let on = on.ok_or_else(|| format!("no line has the id {}", line.0))?;
+                Rail::Line { on, line, eye: self.eye.unwrap_or(EYE), back: self.back.unwrap_or(false) }
+            }
+            (None, Some(names)) => {
+                if self.eye.is_some() || self.back.is_some() {
+                    return Err("`eye` and `back` are for a walk along a `line`".into());
+                }
+                let id = |name: &String| {
+                    let there = cx.book.eye_named(name, None).map(Eye::id);
+                    there.ok_or_else(|| format!("no view is kept as {name}, for the walk to go through"))
+                };
+                Rail::Through(names.iter().map(id).collect::<Result<_, _>>()?)
+            }
+            _ => return Err("a walk goes along a `line` or `through` kept views, one of the two".into()),
+        };
+        Ok(Walk { by, pace: self.pace })
+    }
 }
 
 /// What puts a view at the `nth` place, the last one at most. Two kept apart may have one key: those of the neighbour's

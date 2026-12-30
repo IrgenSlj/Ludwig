@@ -9,11 +9,14 @@ use ludwig_book::facts::Fact;
 use ludwig_book::frame::Frame;
 use ludwig_book::json;
 use ludwig_book::layer::{LayerDef, LayerId};
-use ludwig_book::model::Book;
+use ludwig_book::model::{Anchor, Body, Book, ItemId, Path, Pen, SheetKind};
 use ludwig_book::placed::Seen;
 use ludwig_book::section::{HIDDEN_LAYER, Shows, upright, views};
+use ludwig_book::walk::{Rail, Walk};
+use ludwig_math::tol::Tol;
+use ludwig_plane::path::{self, Span};
 use ludwig_sketchbook::Point2;
-use ludwig_sketchbook::pad::Request;
+use ludwig_sketchbook::pad::{Command, Request};
 
 const STAND: &str = r#""stand":{"middle":[3000,2000,1600],"turn":240,"tilt":0,"height":9000,"perspective":true}"#;
 
@@ -147,12 +150,36 @@ fn its_key_opens_the_window_of_the_scenes() {
         r.cmd(&format!(r#"{{"do":"mode","mode":"{mode}"}}"#));
         assert!(!there || r.pad.chrome().keys.iter().any(|k| k.chord == "primary+6" && k.id == "view"), "{mode}");
         r.cmd(r#"{"do":"run","id":"view"}"#);
-        assert_eq!(r.pad.chrome().scenes, there.then(|| vec!["B".into(), "A".into()]), "{mode}");
+        let told = r.pad.chrome().scenes.as_ref().map(json::to_string);
+        let both = r#"{"all":[{"name":"B","still":true},{"name":"A","still":true}]}"#;
+        assert_eq!(told.as_deref(), there.then_some(both), "{mode}");
         if there {
             r.cmd(r#"{"do":"run","id":"view"}"#);
         }
         assert_eq!(r.pad.chrome().scenes, None);
     }
+}
+
+/// The window says a walk as a call would, and which line a new one would go along: the one that is picked alone.
+#[test]
+fn the_window_of_the_scenes_knows_a_walk_and_the_line_that_is_picked() {
+    let mut r = framed();
+    call(&mut r, &format!(r#"{{"kept":"Street",{STAND}}}"#));
+    call(&mut r, &format!(r#"{{"kept":"Garden",{STAND}}}"#));
+    call(&mut r, r#"{"kept":"Round","walk":{"through":["Garden","Street"],"pace":2}}"#);
+    r.cmd(r#"{"do":"program","program":"ludwig"}"#);
+    r.cmd(r#"{"do":"mode","mode":"design"}"#);
+    r.cmd(r#"{"do":"run","id":"view"}"#);
+    let told = |r: &Rig| json::to_string(r.pad.chrome().scenes.as_ref().unwrap());
+    let walk = r#"{"name":"Round","still":false,"walk":{"through":["Garden","Street"],"pace":2.0}}"#;
+    assert!(told(&r).ends_with(&format!("{walk}]}}")), "{}", told(&r));
+    let line = "opening";
+    r.pad.command(Command::Select { sheet: "frame".into() }).unwrap();
+    r.cmd(r#"{"do":"run","id":"select"}"#);
+    r.pick(Point2::new(600.0, 200.0));
+    assert!(told(&r).ends_with(&format!(r#"],"line":"{line}"}}"#)), "{}", told(&r));
+    call(&mut r, &format!(r#"{{"kept":"In","walk":{{"line":"{line}"}}}}"#));
+    assert!(told(&r).contains(&format!(r#""walk":{{"line":"{line}","eye":1600.0,"back":false,"pace":1.4}}"#)));
 }
 
 /// By hand in 3D: the key sends the row, and one undo takes it back.
@@ -236,4 +263,59 @@ fn the_page_is_told_what_a_view_shows() {
     assert_eq!(told(&section, "view"), switches(r#"{"beyond":false,"hidden":false}"#));
     assert_eq!(told(&section, "frame"), None, "what is drawn by hand has none");
     assert_eq!(told(&view(Seen::Elevation), "view"), switches(r#"{"hidden":false}"#));
+}
+
+/// A walk is a kept view that goes along (4.5): in one call, along a line by its id or through others by their names.
+#[test]
+fn a_program_makes_a_walk_in_one_call() {
+    let mut r = framed();
+    let line = |id: &str| {
+        let to = [Span::Line { to: Point2::new(5000.0, 0.0) }];
+        let line = path::Path::new(Point2::ORIGIN, &to, Tol::RESOLUTION).unwrap();
+        let (sheet, body) = (sid("frame"), Body::Path(Path::new(line, 1.0)));
+        Edit::Add { sheet, id: ItemId(id.into()), pen: Pen::default(), layer: None, body }
+    };
+    commit(&mut r, vec![line("way")]);
+    let kept = |r: &Rig| r.pad.book().eye_named("In", None).unwrap().def.clone();
+    let said = call(&mut r, r#"{"kept":"In","walk":{"line":"way"}}"#);
+    assert!(said.contains("keeps the walk In;"), "{said}");
+    let along = Walk::along(sid("frame"), ItemId("way".into()));
+    assert_eq!((kept(&r).walk, kept(&r).stand.perspective), (Some(along), true), "level, through the usual lens");
+    call(&mut r, r#"{"kept":"In","name":"in"}"#);
+    call(&mut r, r#"{"kept":"In","walk":{"line":"way","eye":1200,"back":true,"pace":2}}"#);
+    let Some(Walk { by: Rail::Line { eye, back, .. }, pace }) = kept(&r).walk else { panic!() };
+    assert_eq!((eye, back, pace), (1200.0, true, 2.0));
+    // A line of that id on the sheet in hand is another one: the walk stays on its own.
+    let plan = Anchor::View { view: "other".into(), frame: Frame::plan(Point3::new(0.0, 0.0, 0.0)) };
+    commit(
+        &mut r,
+        vec![Edit::AddSheet { id: sid("other"), name: "Other".into(), kind: SheetKind::Paper, anchor: plan }],
+    );
+    let Edit::Add { id, pen, layer, body, .. } = line("way") else { unreachable!() };
+    commit(&mut r, vec![Edit::Add { sheet: sid("other"), id, pen, layer, body }]);
+    r.pad.command(Command::Select { sheet: "other".into() }).unwrap();
+    call(&mut r, r#"{"kept":"In","walk":{"line":"way","pace":3}}"#);
+    let on = |r: &Rig| kept(r).walk.and_then(|w| w.by.line().map(|(on, _)| on.clone()));
+    assert_eq!(on(&r), Some(sid("frame")));
+    call(&mut r, r#"{"kept":"Other","walk":{"line":"way"}}"#);
+    let other = r.pad.book().eye_named("Other", None).unwrap().def.walk.clone().unwrap();
+    assert_eq!(other.by.line().unwrap().0, &sid("other"));
+
+    call(&mut r, &format!(r#"{{"kept":"Street",{STAND}}}"#));
+    call(&mut r, &format!(r#"{{"kept":"Garden",{STAND}}}"#));
+    call(&mut r, r#"{"kept":"In","walk":{"through":["street","Garden","Street"]}}"#);
+    let ids = |r: &Rig| ["Street", "Garden", "Street"].map(|n| r.pad.book().eye_named(n, None).unwrap().id()).to_vec();
+    assert_eq!(kept(&r).walk, Some(Walk::through(ids(&r))));
+    call(&mut r, &format!(r#"{{"kept":"In",{STAND}}}"#));
+    assert_eq!(kept(&r).walk, None, "it stands still where it is told to stand");
+
+    let mut refused = |args: &str, why: &str| {
+        let said = propose(&mut r, args).unwrap_err();
+        assert!(said.contains(why), "{said}");
+    };
+    refused(r#"{"kept":"New","walk":{}}"#, "one of the two");
+    refused(r#"{"kept":"New","walk":{"line":"way","through":["Street","Garden"]}}"#, "one of the two");
+    refused(r#"{"kept":"New","walk":{"line":"none"}}"#, "no line has the id none");
+    refused(r#"{"kept":"New","walk":{"through":["Street","Roof"]}}"#, "no view is kept as Roof");
+    refused(r#"{"kept":"New","walk":{"through":["Street","Garden"],"eye":1000}}"#, "along a `line`");
 }

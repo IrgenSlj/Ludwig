@@ -320,8 +320,8 @@ pub struct Chrome {
     pub properties: bool,
     /// The window that chooses by what things are; `None` while it is shut.
     pub choose: Option<ChooseView>,
-    /// The names of the scenes, in order, for their window; `None` while it is shut.
-    pub scenes: Option<Vec<String>>,
+    /// The scenes, in order, for their window; `None` while it is shut.
+    pub scenes: Option<super::scenes::ScenesView>,
     /// The window of the materials; `None` while it is shut.
     pub materials: Option<MaterialsView>,
     /// What helps the hand to be exact, and its window.

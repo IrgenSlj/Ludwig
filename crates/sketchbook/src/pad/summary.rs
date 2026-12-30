@@ -152,7 +152,10 @@ impl Proposal {
                 Edit::AddPrint { def, .. } => effects.push(format!("makes the print look {}", def.name)),
                 Edit::SetPrint { def, .. } => effects.push(format!("changes the print look {}", def.name)),
                 Edit::DeletePrint { .. } => effects.push("removes a print look".into()),
-                Edit::AddEye { def, .. } => effects.push(format!("keeps the view {}", def.name)),
+                Edit::AddEye { def, .. } => {
+                    let kind = if def.walk.is_some() { "walk" } else { "view" };
+                    effects.push(format!("keeps the {kind} {}", def.name));
+                }
                 Edit::SetEye { def, .. } => effects.push(format!("changes the kept view {}", def.name)),
                 Edit::DeleteEye { .. } => effects.push("removes a kept view".into()),
                 Edit::MoveEye { .. } => effects.push("sorts the kept views".into()),
