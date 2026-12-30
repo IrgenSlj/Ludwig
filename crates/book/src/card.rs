@@ -8,6 +8,7 @@ use crate::json::{Named, Obj, Out, ToJson};
 use crate::model::{Book, Part, PartId, PartPlace, PlaceId};
 use crate::pen::Colour;
 use ludwig_material::catalogue::Material;
+use ludwig_material::look::LIBRARY;
 
 pub struct Row {
     /// The field of the row `describe` that says it; a property is one of `about`, by its label.
@@ -59,6 +60,14 @@ impl<'a> Card<'a> {
     }
 }
 
+/// What a part can be made of: the project's materials, those of the library it has none of yet, and the kinds.
+fn materials(book: &Book) -> Vec<(String, String)> {
+    let twice = |name: &str| (name.to_owned(), name.to_owned());
+    let new = LIBRARY.iter().filter(|k| book.matter_named(k.name, None).is_none()).map(|k| twice(k.name));
+    let kinds = Material::ALL.iter().map(|m| (m.name().to_owned(), m.description().to_owned()));
+    book.live_materials().map(|m| twice(&m.def.name)).chain(new).chain(kinds).collect()
+}
+
 fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
     let all = &part.def.about;
     let own: &About = one.map_or(all, |p| &p.about);
@@ -91,7 +100,6 @@ fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
     let twice = |name: &str| (name.to_owned(), name.to_owned());
 
     let role = |r: Role| capital(r.name());
-    let material = |m: Material| m.description().to_owned();
     let layer = own.layer.as_ref().and_then(|id| book.layer(id)).filter(|l| !l.meta.deleted);
     let level = own.level.as_ref().and_then(|id| book.level(id)).filter(|l| !l.meta.deleted);
     let mut rows = vec![
@@ -107,10 +115,10 @@ fn rows(book: &Book, part: &Part, one: Option<&PartPlace>) -> Vec<Row> {
         chosen(
             "material",
             "Material",
-            own.material.map(|m| m.name()),
-            of_part(all.material.map(material)),
+            own.material.as_ref().and_then(|m| m.name(book)),
+            of_part(all.material.as_ref().and_then(|m| m.called(book)).map(str::to_owned)),
             "Not said",
-            Material::ALL.iter().map(|m| (m.name().to_owned(), material(*m))).collect(),
+            materials(book),
         ),
         chosen(
             "layer",

@@ -552,7 +552,12 @@ fn each_view_dresses_the_solids_its_own_way() {
     let now = tones(&host);
     assert!(now[0][3] == 1.0 && now[0] != paper && now[1][3] < 0.5 && now[1][4] == 0.0, "{now:?}");
     host.look(0);
-    assert_eq!((tones(&host)[0], hides(&host)), (paper, vec![1.0, 0.0]), "the other view keeps its own");
+    let stone = [220.0 / 255.0, 213.0 / 255.0, 197.0 / 255.0, 1.0, 1.0];
+    assert_eq!(
+        (tones(&host)[0], hides(&host)),
+        (stone, vec![1.0, 0.0]),
+        "the other view keeps its own: paper, in the colour of stone"
+    );
 }
 
 /// The page has a view go somewhere as before, and gives only how much of the time has gone.

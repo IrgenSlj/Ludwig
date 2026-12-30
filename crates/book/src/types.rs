@@ -4,8 +4,8 @@ use crate::about::Role;
 use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use crate::layer::LayerId;
+use crate::matter::MadeOf;
 use crate::model::{Book, Meta};
-use ludwig_material::catalogue::Material;
 use ludwig_math::tol::{EXTENT, RESOLUTION};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -51,7 +51,7 @@ pub struct TypeDef {
     pub name: String,
     pub size: Size,
     pub layer: Option<LayerId>,
-    pub material: Option<Material>,
+    pub material: Option<MadeOf>,
 }
 
 impl TypeDef {
@@ -76,7 +76,7 @@ impl TypeDef {
         if let Some(layer) = self.layer.as_ref().filter(|l| book.layer(l).is_none_or(|l| l.meta.deleted)) {
             return Err(EditError::NoLayer(layer.clone()));
         }
-        Ok(())
+        self.material.as_ref().map_or(Ok(()), |of| of.check(book))
     }
 }
 

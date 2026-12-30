@@ -79,6 +79,7 @@ pub fn kinds(book: &Book) -> Vec<Question> {
     let roles = Role::ALL.iter().map(|role| Some(*role));
     let says = |fact: Fact, name: &str| Question(vec![(fact, Some(Said::Text(name.to_owned())))]);
     let materials = Material::ALL.into_iter().map(|m| says(Fact::Material, m.name()));
+    let materials = materials.chain(book.live_materials().map(|m| says(Fact::Material, &m.meta.id)));
     let levels = book.levels.iter().filter(|l| !l.meta.deleted).map(|l| says(Fact::Level, &l.meta.id));
     std::iter::once(None).chain(roles).map(Question::from).chain(materials).chain(levels).filter(any).collect()
 }

@@ -112,8 +112,12 @@ impl Building {
             }
             None => {
                 let material = if matches!(size, Size::Finish { .. }) { Material::Plaster } else { Material::Concrete };
-                let def =
-                    TypeDef { name: WAYS[self.way].into(), size, layer: cx.layer.clone(), material: Some(material) };
+                let def = TypeDef {
+                    name: WAYS[self.way].into(),
+                    size,
+                    layer: cx.layer.clone(),
+                    material: Some(material.into()),
+                };
                 let id = cx.ids.part_type(cx.book);
                 edits.push(Edit::AddType { id: id.clone(), def: def.clone() });
                 (id, def)

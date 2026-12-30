@@ -9,10 +9,12 @@ use crate::card::joined;
 use crate::json::{Error, Fields, FromJson, Key, Named, Out, ToJson, Value};
 use crate::layer::{Layer, LayerId};
 use crate::level::LevelId;
+use crate::matter::{MadeOf, MatterId};
 use crate::model::{Book, Item, ItemId, Part, PartId, PartPlace, PlaceId, SheetId};
 use crate::part::Definition;
 use crate::pen::Colour;
 use ludwig_material::catalogue::Material;
+use ludwig_material::look::Look;
 use std::collections::HashMap;
 
 /// One thing that can be known of a part.
@@ -21,7 +23,7 @@ pub enum Fact {
     Name,
     Number,
     Role,
-    /// By its name in the catalogue.
+    /// By its own name in the project, or a kind by its name in the catalogue.
     Material,
     /// By its name.
     Layer,
@@ -56,7 +58,7 @@ impl Fact {
             Fact::Name => text(&part.def.name),
             Fact::Number => said(part, place, |a| a.number.as_ref()).and_then(|n| text(n)),
             Fact::Role => role(part, place).and_then(|r| text(r.name())),
-            Fact::Material => material(part, place).and_then(|m| text(m.name())),
+            Fact::Material => material(part, place).and_then(|m| text(m.name(book)?)),
             Fact::Layer => layer(book, part, place, None).and_then(|l| text(&l.def.name)),
             Fact::Level => book.level_of(part, place).and_then(|l| text(&l.def.name)),
             Fact::Prop(name) => said(part, place, |a| a.props.get(name)).cloned(),
@@ -67,7 +69,8 @@ impl Fact {
     pub fn read(&self, book: &Book, said: &Said) -> String {
         let called = match (self, said) {
             (Fact::Material, Said::Text(name)) => {
-                Material::ALL.into_iter().find(|m| m.name() == name).map(|m| m.description().to_owned())
+                let kind = Material::ALL.into_iter().find(|m| m.name() == name).map(|m| m.description().to_owned());
+                kind.or_else(|| book.matter(&MatterId(name.clone())).map(|m| m.def.name.clone()))
             }
             (Fact::Layer, Said::Text(id)) => book.layer(&LayerId(id.clone())).map(|l| l.def.name.clone()),
             (Fact::Level, Said::Text(id)) => book.level(&LevelId(id.clone())).map(|l| l.def.name.clone()),
@@ -84,8 +87,18 @@ fn said<'a, T>(part: &'a Part, place: Option<&'a PartPlace>, of: impl Fn(&'a Abo
 }
 
 /// What a part is of at one of its places.
-pub(crate) fn material(part: &Part, place: Option<&PartPlace>) -> Option<Material> {
-    said(part, place, |a| a.material.as_ref()).copied()
+pub(crate) fn material<'a>(part: &'a Part, place: Option<&'a PartPlace>) -> Option<&'a MadeOf> {
+    said(part, place, |a| a.material.as_ref())
+}
+
+/// What kind of material that is.
+pub(crate) fn kind(book: &Book, part: &Part, place: Option<&PartPlace>) -> Option<Material> {
+    material(part, place)?.kind(book)
+}
+
+/// What that looks like in 3D.
+pub(crate) fn look(book: &Book, part: &Part, place: &PartPlace) -> Option<Look> {
+    material(part, Some(place))?.look(book)
 }
 
 pub(crate) fn role(part: &Part, place: Option<&PartPlace>) -> Option<Role> {
@@ -109,8 +122,8 @@ pub(crate) fn props<'a>(part: &'a Part, place: &'a PartPlace) -> impl Iterator<I
 
 impl Part {
     /// Whether one sees through it where it stands at `place`: its material tells.
-    pub fn clear(&self, place: &PartPlace) -> bool {
-        material(self, Some(place)).is_some_and(Material::clear)
+    pub fn clear(&self, book: &Book, place: &PartPlace) -> bool {
+        look(book, self, place).is_some_and(|look| look.clear > 0.0)
     }
 
     /// Whether it was let loose at `place` from the grid and the levels.
@@ -211,13 +224,14 @@ impl Question {
         Role::ALL.iter().copied().find(|r| *said == Some(Said::Text(r.name().to_owned())))
     }
 
-    /// The same with its layers and levels by id, so it still finds them under another name.
+    /// The same with its materials, layers and levels by id, so it still finds them under another name.
     pub fn kept(mut self, book: &Book) -> Self {
         for (fact, wanted) in &mut self.0 {
             let Some(Said::Text(name)) = wanted else { continue };
             let id = match fact {
                 Fact::Layer => book.layer_named(name, None).map(|l| l.id().0),
                 Fact::Level => book.level_named(name, None).map(|l| l.id().0),
+                Fact::Material => book.matter_named(name, None).map(|m| m.id().0),
                 _ => None,
             };
             if let Some(id) = id {
@@ -246,8 +260,12 @@ impl Question {
     pub fn holds(&self, book: &Book, part: &Part, place: Option<&PartPlace>) -> bool {
         self.0.iter().all(|(fact, wanted)| {
             let said = fact.of(book, part, place);
-            // A program knows a layer and a level by its id, a person by its name.
+            // A program knows a layer and a level by its id, a person by its name. A material answers by both, and by its kind.
             let id = || match fact {
+                Fact::Material => material(part, place).and_then(|m| match m {
+                    MadeOf::Own(id) if *wanted == Some(Said::Text(id.0.clone())) => wanted.clone(),
+                    own => own.kind(book).map(|kind| Said::Text(kind.name().to_owned())),
+                }),
                 Fact::Layer => layer(book, part, place, None).map(|l| Said::Text(l.id().0)),
                 Fact::Level => book.level_of(part, place).map(|l| Said::Text(l.id().0)),
                 _ => None,

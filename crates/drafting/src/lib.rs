@@ -42,6 +42,7 @@ mod levels;
 mod loft;
 mod look;
 pub mod mark;
+mod materials;
 mod measure;
 mod move_edge;
 mod offset;
@@ -110,7 +111,7 @@ impl Command {
 }
 
 /// Every command, in the order they are offered. Only the lists made from it are kept in a module.
-static COMMANDS: [Command; 91] = [
+static COMMANDS: [Command; 92] = [
     tool::LINE_COMMAND,
     tool::POLYLINE_COMMAND,
     construction_line::COMMAND,
@@ -194,6 +195,7 @@ static COMMANDS: [Command; 91] = [
     finish::RIM_COMMAND,
     delete_solid::COMMAND,
     levels::COMMAND,
+    materials::COMMAND,
     grid::COMMAND,
     describe::COMMAND,
     restore::COMMAND,

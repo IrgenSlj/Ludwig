@@ -269,7 +269,7 @@ fn a_long_list_is_drawn_smaller_and_goes_out_to_a_file() {
 fn a_list_of_a_question_says_what_it_asked_and_only_what_somebody_said() {
     let (mut book, mut h) = house();
     let mut def = book.part(&PartId("d1".into())).unwrap().def.clone();
-    def.about.material = Some(Material::Glass);
+    def.about.material = Some(Material::Glass.into());
     let own = def.places.about(PlaceId(1)).unwrap();
     own.number = Some("D-02".into());
     own.props = Props(vec![("Fire rating".into(), Said::Text("EI 60".into()))]);

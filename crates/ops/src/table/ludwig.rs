@@ -366,6 +366,12 @@ pub static LEVEL: C = C::new("level", "Level", F::Building, T::Make, L::Instant)
     .alias("LV")
     .needs(Needs::WRITE)
     .words("storey floor height datum ground");
+/// What the parts of the project can be made of, each by a name (V291). By hand it opens the window of the materials.
+pub static MATERIAL: C = C::new("material", "Materials", F::Building, T::Make, L::Instant)
+    .alias("MAT")
+    .keys(&[Key::primary("5")])
+    .needs(Needs::WRITE)
+    .words("oak steel concrete brick glass stone colour library texture finish render");
 
 /// An arrow to a thing, with words about it.
 pub static LEADER: C = op("leader", "Leader", F::Document, T::Draw, "LE")
@@ -492,6 +498,7 @@ pub static ROWS: &[&C] = &[
     &FLOORS,
     &GRID,
     &LEVEL,
+    &MATERIAL,
     &LEADER,
     &LEVEL_MARK,
     &AREA,

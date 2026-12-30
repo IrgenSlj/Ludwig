@@ -32,6 +32,7 @@ impl ToJson for Book {
             .field("project", &self.project)
             .field("sheets", &self.sheets)
             .field_if(!self.part_types.is_empty(), "part_types", &self.part_types)
+            .field_if(!self.materials.is_empty(), "materials", &self.materials)
             .field_if(!self.parts.is_empty(), "parts", &self.parts)
             .field_if(!self.layers.is_empty(), "layers", &self.layers)
             .field_if(!self.prints.is_empty(), "prints", &self.prints)
@@ -49,6 +50,7 @@ impl FromJson for Book {
             project: f.req("project")?,
             sheets: f.req("sheets")?,
             part_types: f.or("part_types", Vec::new())?,
+            materials: f.or("materials", Vec::new())?,
             parts: f.or("parts", Vec::new())?,
             layers: f.or("layers", Vec::new())?,
             prints: f.or("prints", Vec::new())?,

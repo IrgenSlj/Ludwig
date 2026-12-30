@@ -1,5 +1,6 @@
 //! What the solids are dressed in where 3D shows them (V153, V164): paper as it was from the start, white, see-through, lines
-//! alone, or coloured by element, which goes by any fact of a part. On paper a part has its own colour, where it was given one. A style says what the faces, the edges, those behind
+//! alone, or coloured by element, which goes by any fact of a part. On paper a part has its own colour, where it was given one, else that
+//! of its material (V375). A style says what the faces, the edges, those behind
 //! and the shade on the ground are; the painter knows no style, only what is given here. What is of glass is seen through in
 //! each of them (FH4).
 
@@ -8,6 +9,7 @@ use crate::facts::{self, Fact};
 use crate::json::{Error, Fields, FromJson, Out, ToJson, Value, names};
 use crate::model::{Book, Part, PartPlace};
 use crate::pen::Colour;
+use ludwig_material::look::Look;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Style {
@@ -115,14 +117,17 @@ impl Dress {
         flags: impl Fn(usize, &PartPlace) -> (bool, bool),
     ) -> Vec<Tone> {
         let solid = |colour| Tone { colour, cover: 1.0, hides: true };
-        let own = |place: &PartPlace| facts::colour(part, Some(place));
+        let on_paper = |place: &PartPlace, look: Option<Look>| {
+            let own = facts::colour(part, Some(place)).or(look.map(|l| Colour(l.colour)));
+            let through = look.map_or(0.0, |l| l.clear);
+            Tone { colour: own.unwrap_or(PAPER), cover: (1.0 - through) as f32, hides: through == 0.0 }
+        };
         let tone = |place: &PartPlace, hidden: bool| match self.style {
             _ if hidden => UNSEEN,
-            Style::Clear => Tone { hides: !part.clear(place), ..SMOKE },
-            Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(place) },
-            Style::Paper if part.clear(place) => Tone { colour: own(place).unwrap_or(GLASS.colour), ..GLASS },
-            _ if part.clear(place) => GLASS,
-            Style::Paper => solid(own(place).unwrap_or(PAPER)),
+            Style::Clear => Tone { hides: !part.clear(book, place), ..SMOKE },
+            Style::Lines => Tone { colour: WHITE, cover: 0.0, hides: !part.clear(book, place) },
+            Style::Paper => on_paper(place, facts::look(book, part, place)),
+            _ if part.clear(book, place) => GLASS,
             Style::White => solid(WHITE),
             Style::Element => {
                 let said = self.by.of(book, part, Some(place));
@@ -145,7 +150,7 @@ impl Dress {
             return key;
         }
         for part in book.parts.iter().filter(|p| !p.meta.deleted) {
-            let painted = part.def.places.iter().filter(|place| !part.clear(place));
+            let painted = part.def.places.iter().filter(|place| !part.clear(book, place));
             for (place, said) in painted.filter_map(|p| Some((p, self.by.of(book, part, Some(p))?))) {
                 if !key.iter().any(|(of, _)| *of == said) {
                     // A layer has a colour already, where it was given one.

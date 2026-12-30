@@ -248,6 +248,7 @@ fn book() -> Book {
         sheets,
         parts: Vec::new(),
         part_types: Vec::new(),
+        materials: Vec::new(),
         layers: Vec::new(),
         prints: Vec::new(),
         eyes: Vec::new(),

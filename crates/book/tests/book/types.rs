@@ -10,7 +10,7 @@ fn wall(thickness: f64) -> TypeDef {
     TypeDef {
         name: "Outside".into(),
         size: Size::Wall { thickness, height: 2700.0 },
-        material: Some(Material::Concrete),
+        material: Some(Material::Concrete.into()),
         layer: None,
     }
 }

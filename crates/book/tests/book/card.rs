@@ -13,7 +13,8 @@ use ludwig_material::catalogue::Material;
 fn book() -> Book {
     let (mut book, mut h) = scene();
     let props = Props(vec![("Fire rating".into(), Said::typed("30 min").unwrap())]);
-    let about = About { role: Some(Role::Column), material: Some(Material::Concrete), props, ..About::default() };
+    let about =
+        About { role: Some(Role::Column), material: Some(Material::Concrete.into()), props, ..About::default() };
     let mut def = Definition { name: "Column".into(), about, ..frame() };
     let own = def.places.about(PlaceId(2)).unwrap();
     own.number = Some("C3".into());
@@ -86,7 +87,7 @@ fn a_choice_says_what_holds_when_none_is_made() {
     let kinds = choices(None, 1);
     assert_eq!((kinds.len(), &kinds[0], &kinds[4]), (13, &pair("", "Not said"), &pair("column", "Column")));
     assert_eq!(choices(Some(2), 1)[0], pair("", "As its part: Column"));
-    assert_eq!(choices(None, 2)[3], pair("LW-CONCRETE", "Concrete, unreinforced"));
+    assert!(choices(None, 2).contains(&pair("LW-CONCRETE", "Concrete, unreinforced")));
     assert_eq!(choices(None, 3), [pair("", "As drawn"), pair("Structure", "Structure")]);
     assert_eq!(choices(None, 4), [pair("", "By its foot: Ground"), pair("Ground", "Ground")]);
 }

@@ -89,7 +89,8 @@ fn a_question_no_thing_answers_is_refused_by_name() {
 #[test]
 fn solids_are_asked_what_they_are_at_each_of_their_places() {
     let (mut book, mut h) = scene();
-    let about = |material| About { role: Some(Role::Column), material: Some(material), ..About::default() };
+    let about =
+        |material: Material| About { role: Some(Role::Column), material: Some(material.into()), ..About::default() };
     let def = |name: &str, material| Definition { name: name.into(), about: about(material), ..frame() };
     let edits = vec![
         Edit::AddPart { id: pid("post"), def: def("Post", Material::Concrete) },

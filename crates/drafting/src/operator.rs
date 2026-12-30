@@ -57,7 +57,7 @@ const COPIES: Field = (
 const KEEP: Field = ("copy", r#"{"type":"boolean","description":"Keep the originals."}"#);
 
 pub(crate) const ROTATE_COMMAND: Command = Command::new(
-    "Turns items or solids about a point, or solids about an axis.",
+    "Turns items about a point, solids about an axis too.",
     Entry::tool(
         &ludwig::ROTATE,
         rotate_tool,
@@ -88,7 +88,7 @@ pub(crate) const MIRROR_COMMAND: Command = Command::new(
 );
 
 pub(crate) const SCALE_COMMAND: Command = Command::new(
-    "Makes items or solids larger or smaller from a point, all ways or along an axis.",
+    "Scales items or solids from a point, all ways or along an axis.",
     Entry::tool(
         &ludwig::SCALE,
         scale_tool,

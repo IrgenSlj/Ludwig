@@ -17,6 +17,7 @@ pub use crate::layer::{Layer, LayerId, Layered};
 use crate::level::Level;
 use crate::light::Light;
 pub use crate::list::List;
+use crate::matter::Matter;
 pub use crate::note::{BASELINE, CAPITAL, NOTE_LINE, Note, Sticky};
 use crate::order::OrderKey;
 use crate::paper::Stock;
@@ -830,6 +831,8 @@ pub struct Book {
     /// Solids made from its figures.
     pub parts: Vec<Part>,
     pub part_types: Vec<PartType>,
+    /// What its parts can be made of beside the catalogue's kinds.
+    pub materials: Vec<Matter>,
     /// The layers its items lie on, one table for all of its sheets.
     pub layers: Vec<Layer>,
     /// The looks its pages print in.
@@ -850,6 +853,7 @@ impl Book {
             sheets,
             parts,
             part_types: Vec::new(),
+            materials: Vec::new(),
             layers,
             prints,
             eyes: Vec::new(),
@@ -917,6 +921,9 @@ impl Book {
             s.sort();
         }
         ludwig_math::sorted::sort_by(&mut self.part_types, |a, b| {
+            (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
+        });
+        ludwig_math::sorted::sort_by(&mut self.materials, |a, b| {
             (&a.meta.order, &a.meta.id).cmp(&(&b.meta.order, &b.meta.id))
         });
         ludwig_math::sorted::sort_by(&mut self.parts, |a, b| {

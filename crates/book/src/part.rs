@@ -345,6 +345,7 @@ impl Book {
             sheets,
             parts,
             part_types: self.part_types.clone(),
+            materials: self.materials.clone(),
             layers: self.layers.clone(),
             prints: Vec::new(),
             eyes: self.live_eyes().cloned().collect(),

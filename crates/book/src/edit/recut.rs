@@ -184,7 +184,7 @@ fn fills(book: &Book, cut: &Cut, scale: f64) -> Vec<(String, Hatch)> {
     let mut faces: Vec<(String, Material, Vec<path::Path>, f64)> = Vec::new();
     for of in cut.loops.chunk_by(|a, b| (&a.part, a.place) == (&b.part, b.place)) {
         let Some(part) = book.part(&of[0].part) else { continue };
-        let Some(material) = facts::material(part, part.def.places.find(of[0].place)) else { continue };
+        let Some(material) = facts::kind(book, part, part.def.places.find(of[0].place)) else { continue };
         let size = |l: &Loop| hatch::area(&hatch::section(material, std::slice::from_ref(&l.path), 0.0, scale, 1.0));
         let within = |l: &Loop| -> Vec<usize> {
             (0..of.len()).filter(|&i| !std::ptr::eq(&of[i], l) && of[i].path.holds(l.path.start())).collect()

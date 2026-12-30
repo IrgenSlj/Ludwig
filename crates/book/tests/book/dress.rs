@@ -48,7 +48,7 @@ fn elements_are_coloured_by_any_fact_of_them_and_a_place_by_its_own() {
 fn what_is_of_glass_is_seen_through_in_every_style() {
     let mut book = columns();
     let mut def = book.part(&pid("columns")).unwrap().def.clone();
-    def.places.about(PlaceId(1)).unwrap().material = Some(Material::Glass);
+    def.places.about(PlaceId(1)).unwrap().material = Some(Material::Glass.into());
     commit(&mut book, &mut History::default(), vec![Edit::SetPart { id: pid("columns"), def }], st(3)).unwrap();
     for style in [Style::Paper, Style::White, Style::Clear, Style::Lines, Style::Element] {
         let tones = tones(&book, "columns", &Dress { style, by: Fact::Material, figures: false });
@@ -115,7 +115,7 @@ fn a_part_is_seen_in_its_own_colour_on_paper() {
     let mut def = book.part(&pid("columns")).unwrap().def.clone();
     def.about.colour = Some(Colour(0x1e_1e1e));
     def.places.about(PlaceId(1)).unwrap().colour = Some(Colour(0xc0_2020));
-    def.places.about(PlaceId(2)).unwrap().material = Some(Material::Glass);
+    def.places.about(PlaceId(2)).unwrap().material = Some(Material::Glass.into());
     let glass = Dress { style: Style::White, ..Dress::default() };
     commit(&mut book, &mut History::default(), vec![Edit::SetPart { id: pid("columns"), def }], st(3)).unwrap();
     assert_eq!(Book::from_json(&book.to_json()).unwrap(), book, "it is kept");

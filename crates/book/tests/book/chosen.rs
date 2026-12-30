@@ -162,7 +162,8 @@ fn what_is_locked_stays_and_that_is_said() {
 fn solids_tell_what_is_known_of_them_all() {
     let (mut book, mut h) = scene();
     let sheet = book.sheets[0].id();
-    let about = |material| About { role: Some(Role::Column), material: Some(material), ..About::default() };
+    let about =
+        |material: Material| About { role: Some(Role::Column), material: Some(material.into()), ..About::default() };
     let def = |name: &str, material| Definition { name: name.into(), about: about(material), ..frame() };
     let edits = vec![
         Edit::AddPart { id: pid("post"), def: def("Post", Material::Concrete) },

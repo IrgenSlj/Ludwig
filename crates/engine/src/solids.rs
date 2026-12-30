@@ -330,7 +330,7 @@ impl Solids {
                     let layer = figure.layer_of(part, s);
                     let faded = layer.is_some_and(|l| l.def.faded);
                     let (at, hidden) = (stand(s)?, layer.is_some_and(|l| l.def.hidden));
-                    Ok(Stood { id: s.id, at, clear: part.clear(s), hidden, faded })
+                    Ok(Stood { id: s.id, at, clear: part.clear(book, s), hidden, faded })
                 };
                 let places = def.places.iter().map(place).collect::<Result<_, _>>()?;
                 Ok(Placed { shape: Arc::clone(shape), places })

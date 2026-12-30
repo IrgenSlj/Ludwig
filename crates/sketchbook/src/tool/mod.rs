@@ -60,6 +60,7 @@ use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::{Ink, LayerDef, LayerId};
 use ludwig_book::level::LevelId;
 use ludwig_book::light::Glow;
+use ludwig_book::matter::MatterId;
 use ludwig_book::model::{Anchor, Book, CAPITAL, Guide, ItemId, PartId, Sheet, SheetId, Sticky};
 use ludwig_book::nib;
 use ludwig_book::paint::Part;
@@ -313,6 +314,11 @@ impl Ids {
     /// A fresh id for the grid of `book`.
     pub fn grid(&mut self, book: &Book) -> GridId {
         GridId(self.free(|id| book.grid(&GridId(id.into())).is_none()))
+    }
+
+    /// A fresh id for a material of `book`.
+    pub fn material(&mut self, book: &Book) -> MatterId {
+        MatterId(self.free(|id| book.matter(&MatterId(id.into())).is_none()))
     }
 
     /// A fresh id for a level of `book`.

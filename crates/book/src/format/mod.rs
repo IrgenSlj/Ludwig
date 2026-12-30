@@ -60,6 +60,7 @@ impl Book {
         let twice = twice(book.sheets.iter().map(|s| s.head.meta.id.as_str()))
             .or_else(|| book.sheets.iter().find_map(|s| twice(s.items.iter().map(|i| i.meta.id.as_str()))))
             .or_else(|| twice(book.part_types.iter().map(|t| t.meta.id.as_str())))
+            .or_else(|| twice(book.materials.iter().map(|m| m.meta.id.as_str())))
             .or_else(|| twice(book.parts.iter().map(|p| p.meta.id.as_str())))
             .or_else(|| twice(book.layers.iter().map(|l| l.meta.id.as_str())))
             .or_else(|| twice(book.prints.iter().map(|p| p.meta.id.as_str())))
@@ -77,6 +78,12 @@ impl Book {
             {
                 let why =
                     json::Error::new("The part type is missing").in_field("part_type").in_element(i).in_field("parts");
+                return Err(FormatError::Json(why));
+            }
+            let abouts = std::iter::once(&p.def.about).chain(p.def.places.iter().map(|place| &place.about));
+            if abouts.filter_map(|a| a.material.as_ref()).any(|of| of.kind(&book).is_none()) {
+                let why =
+                    json::Error::new("The material is missing").in_field("material").in_element(i).in_field("parts");
                 return Err(FormatError::Json(why));
             }
         }

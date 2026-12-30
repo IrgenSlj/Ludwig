@@ -5,10 +5,10 @@ use crate::edit::EditError;
 use crate::json::{Error, Fields, FromJson, Obj, Out, ToJson, Value, names};
 use crate::layer::LayerId;
 use crate::level::LevelId;
+use crate::matter::MadeOf;
 use crate::measure::{self, Measure, plain};
 use crate::model::Book;
 use crate::pen::Colour;
-use ludwig_material::catalogue::Material;
 
 /// What a part is in the building.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,7 +100,7 @@ pub struct About {
     pub role: Option<Role>,
     /// A part keeps the type it was made from. All its places share that type.
     pub part_type: Option<crate::types::TypeId>,
-    pub material: Option<Material>,
+    pub material: Option<MadeOf>,
     /// The layer it lies on where that is not its outline's.
     pub layer: Option<LayerId>,
     /// The level it stands on where that is not what its foot tells.
@@ -130,6 +130,7 @@ impl About {
         if let Some(id) = self.level.as_ref().filter(|id| book.level(id).is_none()) {
             return Err(EditError::NoLevel(id.clone()));
         }
+        self.material.as_ref().map_or(Ok(()), |of| of.check(book))?;
         match &self.layer {
             Some(id) if book.layer(id).is_none() => Err(EditError::NoLayer(id.clone())),
             _ => Ok(()),

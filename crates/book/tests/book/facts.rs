@@ -22,10 +22,11 @@ fn text(s: &str) -> Said {
 pub fn columns() -> Book {
     let (mut book, mut h) = scene();
     let props = Props(vec![("Fire rating".into(), text("R 90"))]);
-    let about = About { role: Some(Role::Column), material: Some(Material::Concrete), props, ..About::default() };
+    let about =
+        About { role: Some(Role::Column), material: Some(Material::Concrete.into()), props, ..About::default() };
     let mut def = Definition { name: "Column".into(), about, ..frame() };
     let props = Props(vec![("Fire rating".into(), text("R 30")), ("Bolted".into(), Said::Yes(true))]);
-    let own = About { number: Some("C3".into()), material: Some(Material::Metal), props, ..About::default() };
+    let own = About { number: Some("C3".into()), material: Some(Material::Metal.into()), props, ..About::default() };
     *def.places.about(PlaceId(2)).unwrap() = own;
     let layer = LayerId(LAYER.into());
     let door = Definition {

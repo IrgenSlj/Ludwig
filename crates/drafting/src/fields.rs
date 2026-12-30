@@ -90,7 +90,7 @@ pub(crate) const NUMBER: Field = (
 );
 pub(crate) const REMOVE: Field = (
     "remove",
-    r#"{"type":"boolean","for":{"title_block":"Take it off this page.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no page prints in it.","view":"Remove the kept view.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the page.","level grid":"Remove it."}}"#,
+    r#"{"type":"boolean","for":{"title_block":"Take it off this page.","sheet":"Delete it.","layer":"Remove it; its items stay as they look.","print_look":"Remove it, once no page prints in it.","view":"Remove the kept view.","material":"Remove it, once nothing is of it.","named_value block_type":"Remove it, once no copy uses it.","union subtract intersect":"Have the part made with those others no more.","part_list":"Take the list of that role off the page.","level grid":"Remove it."}}"#,
 );
 pub(crate) const NAME: Field = (
     "name",
@@ -181,7 +181,7 @@ pub(crate) const VALUES: Field = (
 );
 pub(crate) const MATERIAL: Field = (
     "material",
-    r#"{"anyOf":[{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"]},{"type":"null"}],"for":{"hatch":"What the section is of, by its catalogue name.","describe":"What the part is of, by its catalogue name; null for none."}}"#,
+    r#"{"anyOf":[{"enum":["LW-MASONRY","LW-STONE","LW-CONCRETE","LW-RC","LW-PRECAST","LW-LWC","LW-PLASTER","LW-SEALANT","LW-METAL","LW-TIMBER","LW-PANEL","LW-GLASS","LW-GROUND","LW-MADEGROUND","LW-SAND"]},{"type":["string","null"],"minLength":1}],"for":{"hatch":"What the section is of, by its catalogue name.","describe":"What the part is of: a material of the project or of the library by its name, as Oak, or its kind alone; null for none.","material":"Its name: one of the project, of the library, or a new one. The library: Painted steel, Stainless steel, Rusted steel, Aluminium, Zinc, Copper, Smooth concrete, Rough concrete, White concrete, Oak, Pine, Walnut, Plywood, Clear glass, Tinted glass, Milky glass, Red brick, Yellow brick, White brick, White plaster, Grey plaster, Travertine, Slate, Grass, Gravel."}}"#,
 );
 pub(crate) const BASE: Field = ("base", r##"{"$ref":"#/$defs/ref"}"##);
 pub(crate) const TARGET: Field = ("target", r##"{"$ref":"#/$defs/ref"}"##);

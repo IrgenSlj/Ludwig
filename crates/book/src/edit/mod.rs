@@ -22,6 +22,7 @@ use crate::grid::{Grid, GridDef, GridId};
 use crate::json::{self, ToJson};
 use crate::layer::{Layer, LayerDef, LayerId, Own};
 use crate::level::{Level, LevelDef, LevelId};
+use crate::matter::{Matter, MatterDef, MatterId};
 use crate::model::{
     Anchor, Body, Book, Edge, Fill, GroupId, Hatch, Item, ItemId, Meta, Place, Rect, Sheet, SheetHead, SheetId,
     SheetKind,
@@ -282,6 +283,20 @@ pub enum Edit {
         id: TypeId,
         def: TypeDef,
     },
+    /// Name a material for parts to be made of, by a name no other has.
+    AddMaterial {
+        id: MatterId,
+        def: MatterDef,
+    },
+    /// Changes every part that is made of it.
+    SetMaterial {
+        id: MatterId,
+        def: MatterDef,
+    },
+    /// Refused while a part is made of it.
+    DeleteMaterial {
+        id: MatterId,
+    },
     /// Name a height, by a name no other has.
     AddLevel {
         id: LevelId,
@@ -380,6 +395,7 @@ pub enum EditError {
     NoLayer(LayerId),
     NoPrint(PrintId),
     NoEye(EyeId),
+    NoMaterial(MatterId),
     NoLevel(LevelId),
     NoGrid(GridId),
     /// The sheet or the layer is locked: its items do not change.
@@ -401,6 +417,7 @@ impl std::fmt::Display for EditError {
             EditError::NoLayer(l) => write!(f, "no layer `{}`", l.0),
             EditError::NoPrint(p) => write!(f, "no print look `{}`", p.0),
             EditError::NoEye(e) => write!(f, "no kept view `{}`", e.0),
+            EditError::NoMaterial(m) => write!(f, "no material `{}`", m.0),
             EditError::NoLevel(l) => write!(f, "no level `{}`", l.0),
             EditError::NoGrid(g) => write!(f, "no grid `{}`", g.0),
             EditError::Locked(name) => write!(f, "{name} is locked"),
@@ -430,6 +447,7 @@ enum State {
     Print(Print),
     Eye(Eye),
     Type(PartType),
+    Matter(Matter),
     Level(Level),
     Grid(Grid),
 }
@@ -444,6 +462,7 @@ impl State {
             State::Print(p) => &p.meta,
             State::Eye(e) => &e.meta,
             State::Type(t) => &t.meta,
+            State::Matter(m) => &m.meta,
             State::Level(l) => &l.meta,
             State::Grid(g) => &g.meta,
         }
@@ -457,6 +476,7 @@ impl State {
             State::Print(p) => &mut p.meta,
             State::Eye(e) => &mut e.meta,
             State::Type(t) => &mut t.meta,
+            State::Matter(m) => &mut m.meta,
             State::Level(l) => &mut l.meta,
             State::Grid(g) => &mut g.meta,
         }
@@ -519,6 +539,7 @@ fn find(book: &Book, index: &mut Index, like: &State) -> Option<State> {
         State::Print(p) => book.print(&p.id()).map(|p| State::Print(p.clone())),
         State::Eye(e) => book.eye(&e.id()).map(|e| State::Eye(e.clone())),
         State::Type(t) => book.part_type(&t.id()).cloned().map(State::Type),
+        State::Matter(m) => book.matter(&m.id()).cloned().map(State::Matter),
         State::Level(l) => book.level(&l.id()).map(|l| State::Level(l.clone())),
         State::Grid(g) => book.grid(&g.id()).map(|g| State::Grid(g.clone())),
     }
@@ -579,6 +600,10 @@ fn put(book: &mut Book, index: &mut Index, state: State) {
             Some(t) => *t = new,
             None => book.part_types.push(new),
         },
+        State::Matter(matter) => match book.materials.iter_mut().find(|m| m.meta.id == matter.meta.id) {
+            Some(m) => *m = matter,
+            None => book.materials.push(matter),
+        },
         State::Level(level) => match book.levels.iter_mut().find(|l| l.meta.id == level.meta.id) {
             Some(l) => *l = level,
             None => book.levels.push(level),
@@ -605,6 +630,7 @@ fn remove(book: &mut Book, state: &State) {
         State::Print(print) => book.prints.retain(|p| p.meta.id != print.meta.id),
         State::Eye(eye) => book.eyes.retain(|e| e.meta.id != eye.meta.id),
         State::Type(old) => book.part_types.retain(|t| t.meta.id != old.meta.id),
+        State::Matter(matter) => book.materials.retain(|m| m.meta.id != matter.meta.id),
         State::Level(level) => book.levels.retain(|l| l.meta.id != level.meta.id),
         State::Grid(grid) => book.grids.retain(|g| g.meta.id != grid.meta.id),
     }
@@ -793,6 +819,7 @@ pub fn merge(local: &mut Book, remote: &Book) -> usize {
     taken += join(&mut local.prints, &remote.prints, |p| &p.meta);
     taken += join(&mut local.eyes, &remote.eyes, |e| &e.meta);
     taken += join(&mut local.part_types, &remote.part_types, |t| &t.meta);
+    taken += join(&mut local.materials, &remote.materials, |m| &m.meta);
     taken += join(&mut local.levels, &remote.levels, |l| &l.meta);
     taken += join(&mut local.grids, &remote.grids, |g| &g.meta);
     local.sort();

@@ -6,6 +6,7 @@ use crate::eye::{Eye, EyeDef, EyeId};
 use crate::grid::{Grid, GridDef, GridId};
 use crate::layer::{Layer, LayerDef, LayerId};
 use crate::level::{Level, LevelDef, LevelId};
+use crate::matter::{Matter, MatterDef, MatterId};
 use crate::part::{Definition, Part, PartId};
 use crate::prints::{Print, PrintDef, PrintId};
 use crate::types::{PartType, TypeDef, TypeId};
@@ -121,6 +122,31 @@ impl<'a> Writer<'a> {
         }
         def.check(self.book, id)?;
         Ok(self.rewritten(old.clone(), State::Type, |t| t.def = def))
+    }
+
+    pub fn add_material(&self, id: &MatterId, def: MatterDef) -> Changed {
+        free(self.book.matter(id).is_some(), &id.0)?;
+        def.check(self.book, None)?;
+        let meta = self.first(&id.0, self.book.materials.last().map(|m| &m.meta))?;
+        Ok(made(State::Matter(Matter { meta, def })))
+    }
+
+    pub fn set_material(&self, id: &MatterId, def: MatterDef) -> Changed {
+        let matter = self.live_matter(id)?;
+        def.check(self.book, Some(id))?;
+        Ok(self.rewritten(matter.clone(), State::Matter, |m| m.def = def))
+    }
+
+    pub fn delete_material(&self, id: &MatterId) -> Changed {
+        let matter = self.live_matter(id)?;
+        if self.book.uses(id) {
+            return Err(EditError::Invalid("a part is made of this material: give it another one first"));
+        }
+        Ok(self.rewritten(matter.clone(), State::Matter, |m| m.meta.deleted = true))
+    }
+
+    fn live_matter(&self, id: &MatterId) -> Result<&'a Matter, EditError> {
+        self.book.live_materials().find(|m| m.meta.id == id.0).ok_or_else(|| EditError::NoMaterial(id.clone()))
     }
 
     pub fn add_level(&self, id: &LevelId, def: LevelDef) -> Changed {

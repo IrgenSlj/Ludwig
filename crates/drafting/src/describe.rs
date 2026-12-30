@@ -8,9 +8,9 @@ use ludwig_book::edit::Edit;
 use ludwig_book::json::{Error, Fields, FromJson, Named, Value};
 use ludwig_book::layer::{LayerDef, LayerId};
 use ludwig_book::level::LevelId;
+use ludwig_book::matter::MadeOf;
 use ludwig_book::model::{Definition, Part, PlaceId};
 use ludwig_book::pen::Colour;
-use ludwig_material::catalogue::Material;
 use ludwig_ops::table::ludwig;
 use ludwig_sketchbook::tool::Cx;
 use ludwig_sketchbook::tool::catalogue::{Call, Entry};
@@ -18,9 +18,10 @@ use ludwig_sketchbook::tool::catalogue::{Call, Entry};
 use crate::combine::part;
 use crate::family::given;
 use crate::levels::named;
+use crate::materials;
 
 pub(crate) const COMMAND: Command = Command::new(
-    "Says what a solid is: name, role, material, level and more.",
+    "Says what a solid is: name, role, material and more.",
     Entry::program(
         &ludwig::DESCRIBE,
         Call::new(
@@ -86,7 +87,7 @@ struct Asked {
     name: Option<String>,
     number: Option<Option<String>>,
     role: Option<Option<Role>>,
-    material: Option<Option<Material>>,
+    material: Option<Option<(MadeOf, String)>>,
     layer: Option<Option<(LayerId, String)>>,
     level: Option<Option<(LevelId, String)>>,
     loose: Option<Option<bool>>,
@@ -95,11 +96,11 @@ struct Asked {
 }
 
 impl Asked {
-    /// A layer that is not there yet is made by `edits`.
+    /// A layer that is not there yet is made by `edits`, and so is a material of the library.
     fn read(f: &Fields, cx: &mut Cx, edits: &mut Vec<Edit>) -> Result<Self, String> {
         let own = given::<String>;
         let read = || {
-            let (role, material) = (given::<Role>(f, "role")?, given::<Material>(f, "material")?);
+            let (role, material) = (given::<Role>(f, "role")?, own(f, "material")?);
             Ok((f.opt::<String>("name")?, own(f, "number")?, role, material, f.or("about", Vec::<Change>::new())?))
         };
         let (name, number, role, material, about) = read().map_err(|e: Error| e.to_string())?;
@@ -122,6 +123,8 @@ impl Asked {
             (id, name.trim().to_owned())
         };
         let layer = layer.map(|name| name.map(&mut on));
+        let mut made_of = |name: String| materials::given(&name, cx, edits);
+        let material = material.map(|name| name.map(&mut made_of).transpose()).transpose()?;
         Ok(Self { name, number, role, material, layer, level, loose, colour, about })
     }
 
@@ -160,9 +163,9 @@ impl Asked {
             said.push(role.map_or(format!("{who} is no kind of part"), |r| format!("{who} is a {}", r.name())));
             about.role = role;
         }
-        if let Some(material) = self.material {
-            said.push(material.map_or(format!("{who} says no material"), |m| format!("{who} is of {}", m.name())));
-            about.material = material;
+        if let Some(material) = &self.material {
+            said.push(material.as_ref().map_or(format!("{who} says no material"), |(_, m)| format!("{who} is of {m}")));
+            about.material = material.as_ref().map(|(of, _)| of.clone());
         }
         if let Some(layer) = &self.layer {
             let on = |(_, name): &(LayerId, String)| format!("{who} lies on {name}");
