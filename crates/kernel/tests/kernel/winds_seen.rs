@@ -37,36 +37,50 @@ fn off(q: Point2, whole: f64, at: impl Fn(f64) -> Point2) -> f64 {
     far(0.5 * (a + b))
 }
 
-#[test]
-fn a_ramp_is_seen_from_the_side_and_at_a_slant_by_its_helices() {
+/// Each line of the ramp seen from there lies on one of its four helices, and each of them is seen.
+fn seen_by_its_helices(n: (f64, f64, f64)) {
     let (whole, climb) = (1.25 * TAU, 3000.0 / TAU);
     let body = about_z(&[ramp()], whole, climb).unwrap().body;
-    let from = |n: (f64, f64, f64)| {
-        let eye = eye(n, 1e4);
-        let lines = look(&body, &eye);
-        let mut met = [0usize; 4];
-        for l in lines.iter().filter(|l| l.faces[0] != l.faces[1]) {
-            let Span::Free { way } = l.span else { continue };
-            let f = Free::through(l.ends[0], way, l.ends[1]);
-            for k in 0..=6 {
-                let q = f.at(f64::from(k) / 6.0);
-                let least = [(1000.0, 0.0), (2200.0, 0.0), (1000.0, 200.0), (2200.0, 200.0)]
-                    .map(|(r, z)| off(q, whole, |t| eye.to_uv(Point3::new(r * t.cos(), r * t.sin(), z + climb * t))));
-                let own = (0..4).min_by(|a, b| least[*a].total_cmp(&least[*b])).unwrap();
-                // Asked for: a hundredth of a mm.
-                assert!(least[own] < 1e-4, "{} from {n:?}", least[own]);
-                met[own] += 1;
-            }
+    let eye = eye(n, 1e4);
+    let lines = look(&body, &eye);
+    let mut met = [0usize; 4];
+    for l in lines.iter().filter(|l| l.faces[0] != l.faces[1]) {
+        let Span::Free { way } = l.span else { continue };
+        let f = Free::through(l.ends[0], way, l.ends[1]);
+        for k in 0..=6 {
+            let q = f.at(f64::from(k) / 6.0);
+            let least = [(1000.0, 0.0), (2200.0, 0.0), (1000.0, 200.0), (2200.0, 200.0)]
+                .map(|(r, z)| off(q, whole, |t| eye.to_uv(Point3::new(r * t.cos(), r * t.sin(), z + climb * t))));
+            let own = (0..4).min_by(|a, b| least[*a].total_cmp(&least[*b])).unwrap();
+            // Asked for: a hundredth of a mm.
+            assert!(least[own] < 1e-4, "{} from {n:?}", least[own]);
+            met[own] += 1;
         }
-        assert!(met.iter().all(|m| *m > 0), "{met:?} from {n:?}");
-        assert!(lines.len() < 1000, "{} lines", lines.len());
-    };
-    // Each view takes seconds and none needs another.
-    std::thread::scope(|s| {
-        for n in [(1.0, 0.0, 0.0), (0.3, -1.0, 0.0), (1.0, 0.4, 0.7), (0.2, 0.1, -1.0)] {
-            s.spawn(move || from(n));
-        }
-    });
+    }
+    assert!(met.iter().all(|m| *m > 0), "{met:?} from {n:?}");
+    assert!(lines.len() < 1000, "{} lines", lines.len());
+}
+
+// Each view takes seconds, so each is a test of its own, and they run side by side.
+
+#[test]
+fn a_ramp_is_seen_from_the_side_by_its_helices() {
+    seen_by_its_helices((1.0, 0.0, 0.0));
+}
+
+#[test]
+fn a_ramp_is_seen_from_the_front_by_its_helices() {
+    seen_by_its_helices((0.3, -1.0, 0.0));
+}
+
+#[test]
+fn a_ramp_is_seen_at_a_slant_by_its_helices() {
+    seen_by_its_helices((1.0, 0.4, 0.7));
+}
+
+#[test]
+fn a_ramp_is_seen_from_below_by_its_helices() {
+    seen_by_its_helices((0.2, 0.1, -1.0));
 }
 
 #[test]
