@@ -5,16 +5,33 @@ use super::call::length;
 use super::checks::failure;
 use ludwig_book::card::joined;
 use ludwig_book::edit::Edit;
+use ludwig_book::inspect::Shape;
 use ludwig_book::json;
 use ludwig_book::list;
 use ludwig_book::loft::Top;
-use ludwig_book::model::{Anchor, Body, Definition, How, PartId, SheetId, WHOLE_TURN};
+use ludwig_book::model::{Anchor, Body, Definition, How, PartId, Place, SheetId, WHOLE_TURN};
 use ludwig_book::placed::holds_outlines;
 
 /// Up to how many lengths the line spells out: more are no reading.
 const LENGTHS: usize = 6;
 
 impl Proposal {
+    /// How large the closed shapes it makes are together, and where their lower left corner is (S7); none where it makes others too.
+    fn size(&self) -> Option<String> {
+        let mut all = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for (_, body) in self.made() {
+            let Body::Path(p) = body else { return None };
+            if !p.path.closed() {
+                return None;
+            }
+            let [left, low, right, high] = Shape { body, place: &Place::IDENTITY }.measure().ok()?.bounds;
+            all = [all[0].min(left), all[1].min(low), all[2].max(right), all[3].max(high)];
+        }
+        let [left, low, right, top] = all;
+        let [wide, high, x, y] = [right - left, top - low, left, low].map(short);
+        Some(format!("{wide} × {high} mm at {x}, {y}"))
+    }
+
     /// `line on sheet-1: makes 1 item (length 50); 1 check passed.`
     pub fn summary(&self, row: &str, sheet: &str) -> String {
         let made: Vec<_> = self.made().map(|(id, _)| id).collect();
@@ -28,7 +45,8 @@ impl Proposal {
         if let (Some(makes), 1..=LENGTHS) = (effects.first_mut().filter(|_| !made.is_empty()), lengths.len()) {
             let shown: Vec<_> = lengths.iter().map(|&l| short(l)).collect();
             let noun = if lengths.len() == 1 { "length" } else { "lengths" };
-            makes.push_str(&format!(" ({noun} {})", joined(&shown, ", ")));
+            let size = self.size().map(|size| format!("; {size}")).unwrap_or_default();
+            makes.push_str(&format!(" ({noun} {}{size})", joined(&shown, ", ")));
         }
         let on = self.layer.as_ref().map(|l| format!(" on the layer {l}")).unwrap_or_default();
         let page = |of: &SheetId| {

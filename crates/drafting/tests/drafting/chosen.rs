@@ -3,7 +3,7 @@
 
 use crate::rig::Rig;
 use crate::rig::framed::{commit, framed, sid};
-use crate::rig::line::tools;
+use crate::rig::line::{tools, typed};
 use crate::rig::p;
 use ludwig_book::edit::Edit;
 use ludwig_book::json;
@@ -174,6 +174,20 @@ fn area_adds_up_what_was_selected() {
     run(&mut r, "area");
     let says = r.pad.chrome().talk.wants;
     assert!(says.starts_with("What was selected: 0.25 m²"), "{says}");
+}
+
+/// S6: the sign at the place goes with the next move, so what was read stays in the command line as well.
+#[test]
+fn an_area_read_by_a_press_stays_in_the_command_line() {
+    let mut r = rig();
+    run(&mut r, "area");
+    r.tap(p(2750.0, 250.0));
+    let read = r.pad.chrome().line.said.last().map(|s| s.text.clone()).unwrap_or_default();
+    assert!(read.ends_with("m²"), "{read}");
+    let lines = |r: &Rig| r.pad.chrome().line.said.iter().filter(|s| s.text.contains("m²")).count();
+    let before = lines(&r);
+    typed(&mut r, "2750,250");
+    assert_eq!(lines(&r), before + 1, "typed, it is said once: {:?}", r.pad.chrome().line.said);
 }
 
 #[test]

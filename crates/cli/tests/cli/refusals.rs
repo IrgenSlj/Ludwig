@@ -102,6 +102,7 @@ fn every_command_ends_with_1_refused_2_wrong_use_and_3_a_file() {
         (&["new", &book], 3, "is there already"),
         (&["import", &book, &gone], 3, "reading"),
         (&["mcp", &gone], 3, "missing book"),
+        (&["mcp", &gone], 3, "ludwig draft new"),
         (&["open", &gone, "--page", &folder], 3, "has no index.html"),
     ] {
         let out = run(asked, PAGE);

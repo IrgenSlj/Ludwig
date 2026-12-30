@@ -143,6 +143,8 @@ pub(super) struct Line {
     pub takes: String,
     said: Vec<Spoken>,
     told: u32,
+    /// What Area read by a press, to stand among the lines when the call ends.
+    pub reads: Option<String>,
     /// The last command typed, where it was done at once: an empty line does it again, until a tool is taken.
     pub at_once: Option<Named>,
     ask: Option<(u32, &'static str)>,
@@ -166,6 +168,15 @@ impl Line {
         }
         self.said.push(Spoken { typed, text: text.into() });
         self.told = self.told.wrapping_add(1);
+    }
+
+    /// What was read on the sheet stays here as well, where its sign there goes (S6); once, if it was typed for.
+    pub(super) fn read(&mut self) {
+        if let Some(text) = self.reads.take()
+            && self.said.last().is_none_or(|last| last.typed || !last.text.ends_with(&*text))
+        {
+            self.say(false, text);
+        }
     }
 
     /// The last answer begins with the command's short name too: it was typed by another word.

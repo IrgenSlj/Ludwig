@@ -499,6 +499,7 @@ impl Pad {
             }
         }
         self.show_looked();
+        self.line.read();
         self.scene.thin(&self.book, &self.sheet, self.shows_thin());
         let mut fx = std::mem::take(&mut self.changed);
         fx.scene = self.scene.dirty();
@@ -758,6 +759,9 @@ impl Pad {
                 self.picked.clear();
             }
             if let Some(said) = out.said {
+                if *self.entry.cmd == ludwig_ops::table::ludwig::AREA {
+                    self.line.reads = Some(said.clone());
+                }
                 self.refuse(said);
             }
         }

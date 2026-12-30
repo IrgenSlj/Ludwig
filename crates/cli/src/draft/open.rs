@@ -127,7 +127,9 @@ pub fn run(args: &[String]) -> Done {
         }
         match place.as_ref().filter(|_| saved && !told) {
             Some(place) => {
-                eprintln!("drawing: http://127.0.0.1:{port}/?program=ludwig");
+                eprintln!(
+                    "drawing: http://127.0.0.1:{port}/?program=ludwig; this alone opens an empty one, `ludwig draft open BOOK --show` opens it with its token"
+                );
                 eprintln!(
                     "agents: http://127.0.0.1:{port}/mcp; the token is not written to a log, it is in {:?}",
                     place.file()
@@ -199,7 +201,7 @@ fn opened(path: &Path) -> Result<OpenedFile, String> {
     let file = OpenedFile::open(path).map_err(|e| format!("opening {path:?}: {e}"))?;
     match file.bytes() {
         Some(bytes) => drop(disk::book(bytes).map_err(|why| format!("{path:?}: {why}"))?),
-        None => return Err(format!("missing book {path:?}")),
+        None => return Err(super::book::missing(path)),
     }
     Ok(file)
 }

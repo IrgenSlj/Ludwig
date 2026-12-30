@@ -9,6 +9,7 @@ commands in one mode.
 - **Enter or the space bar** runs the word; after the first word of a longer name that is no command itself, `new` of New figure, the space goes on with it, and
   after one that is, `move`, the next word makes it the longer one, `edge` (V393). With nothing typed they finish the command and leave it, and at rest
   they do the last one again, whatever kind it is: a line, or a zoom or a save that was typed.
+- **Area** answers in the line's list too, also for a place that was pressed.
 - **Assist** opens the window. `ortho`, `polar` and `osnap` switch each aid, `line_weights` (`WT`) the thickness of lines in a drawing. Add `on` or `off` to
   set one explicitly. `polar 30` enables 30° steps. See [Assist](SKETCHBOOK.md#assist).
 - **In 3D** a word of the drawing's own, such as `line`, goes back to 2D and starts there (V263).

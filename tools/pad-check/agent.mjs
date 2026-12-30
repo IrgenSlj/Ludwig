@@ -69,6 +69,12 @@ try {
   check(at.says === 'Line?YesNo', `it is short: ${at.says}`);
   await on(tab, () => document.querySelector('#agent .question .no').click());
   await until(tab, seen, (w) => !w.asks && w.field, 'answered there, the line is for words again');
+  // What has a size says it, and in full where it lies (S7).
+  const shape = await on(tab, propose, { id: 'rectangle', args: { corners: [[20, 10], [120, 50]] } });
+  await until(tab, panel, (p) => p.asks?.includes('100 × 40 mm at 20, 10'), 'a rectangle is asked with its size and place');
+  check((await on(tab, seen)).says === 'Rectangle 100 × 40 mm?YesNo', `and in short with its size: ${(await on(tab, seen)).says}`);
+  await on(tab, () => document.querySelector('#agent .proposal .no').click());
+  check((await on(tab, ask, shape)).refused.code === 'declined', 'the rectangle is turned down');
 
   // One whose check fails can only be turned down; a stroke of the hand takes it away.
   await on(tab, propose, { ...line, checks: [{ item: 0, length: 5 }] });

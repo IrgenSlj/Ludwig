@@ -272,7 +272,7 @@ export class Agent {
       row.append(h('button', { type: 'button', class: 'there does', onclick: go }, word('Go to its sheet')));
     }
     this.box.replaceChildren(said, row);
-    this.question.append(h('span', { class: 'f-about', title: open.summary }, `${esc(what.split(' on ')[0])}?`), ...this.answers(open));
+    this.question.append(h('span', { class: 'f-about', title: open.summary }, `${esc([what.split(' on ')[0], /\S+ × \S+ mm/.exec(more)?.[0]].filter(Boolean).join(' '))}?`), ...this.answers(open));
   }
 
   /** Yes and No, of a way back in its own words. One whose checks failed cannot be saved. */

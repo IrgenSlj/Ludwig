@@ -52,7 +52,7 @@ move_edge 0: b22c1 64a3a 1e9d6 0f576 0f576 29e41 d14c9 85927 896db c70d1 55aff a
 move_edge 1: 22970 ce823 64a0f 1eca6 1eca6 c9a8f 0d009 fb4c0 6343d d2075 139d1 e19f2
 stretch 0: 295ad 16b61 8d591 fc02e 90aca e7dd9 6f1e0 16b61 8329a d1b10 2ffe5 8162f
 boundary 0: 87c81 786f6 78d5c c4dbe 0baba 49198 8bc1b 3f109 cc086 fc847 3560f 05460
-area 0: d7dac 88209 5d201 c0729 64a9a 68f0d b30e5 678e4 cc086 fc847 00af4 75d29
+area 0: d7dac 80f6f d27ae af8c2 f9620 938cc 47d66 5fc8e 1ef86 22e5b 73817 8a2aa
 measure 0: 2608f 5b6e1 ceaaa effa7 65817 5b6e1 dd809 749dc 4adc6 d1b10 2ffe5 4adc6
 measure 1: 7a6b9 1e541 3d276 877f8 b88cb 727f5 7cfd5 9866e 4adc6 d1b10 2ffe5 4adc6
 measure 2: 6bf5a 19e8f 2a0d9 b4d72 19def 9e176 b2ffb f10b0 6d8e3 acffc d5ef7 5f9e5

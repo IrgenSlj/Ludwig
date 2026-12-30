@@ -141,7 +141,7 @@ fn a_lattice_is_one_call_and_bars_of_one_length_are_one_part() {
     let said = call(&mut r, &format!(r#"{{"radius":20,"name":"Mast","lines":[{points:?}]}}"#)).unwrap();
     assert_eq!(
         said,
-        "bar on frame: makes 1 item (length 125.664), makes 29 solids, Mast 1 to Mast 29, in 29 places; no checks."
+        "bar on frame: makes 1 item (length 125.664; 40 × 40 mm at -20, -20), makes 29 solids, Mast 1 to Mast 29, in 29 places; no checks."
     );
 }
 
