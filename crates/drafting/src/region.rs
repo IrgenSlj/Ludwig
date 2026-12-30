@@ -266,7 +266,7 @@ impl Steps for Area {
         });
         let out = shown(None, r.loops.into_iter().map(|path| drawn(cx, path)).chain(text.into_iter().flatten()));
         // A place that is typed, or picked by a finger, is pointed at by nothing afterwards.
-        Outcome { said: area.filter(|_| take), ..out }
+        Outcome { said: area.filter(|_| take), read: true, ..out }
     }
 
     fn given(&mut self, items: Vec<ItemId>, cx: &mut Cx) -> Outcome {

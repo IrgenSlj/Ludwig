@@ -505,6 +505,8 @@ pub struct Outcome {
     pub refusal: Option<Cow<'static, str>>,
     /// What the edits did, where the drawing in hand does not show it.
     pub said: Option<String>,
+    /// That was read off the drawing, so it stays in the command line as well.
+    pub read: bool,
 }
 
 impl Outcome {

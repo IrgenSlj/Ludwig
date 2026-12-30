@@ -759,7 +759,7 @@ impl Pad {
                 self.picked.clear();
             }
             if let Some(said) = out.said {
-                if *self.entry.cmd == ludwig_ops::table::ludwig::AREA {
+                if out.read {
                     self.line.reads = Some(said.clone());
                 }
                 self.refuse(said);

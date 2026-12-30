@@ -143,7 +143,7 @@ pub(super) struct Line {
     pub takes: String,
     said: Vec<Spoken>,
     told: u32,
-    /// What Area read by a press, to stand among the lines when the call ends.
+    /// What a tool read by a press, to stand among the lines when the call ends.
     pub reads: Option<String>,
     /// The last command typed, where it was done at once: an empty line does it again, until a tool is taken.
     pub at_once: Option<Named>,
