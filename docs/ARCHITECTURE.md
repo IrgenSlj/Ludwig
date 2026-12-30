@@ -19,7 +19,7 @@ else follows the book and can be made again from it: solids, sections, elevation
 | `paint` | 0 | – | Paint on paper: a surface of cells, and what a stick leaves on its tooth |
 | `ops` | 1 | – | [The command table](COMMANDS.md): ids, names, keys, modes, lifecycle, display settings |
 | `geometry` | 1 | math, plane | The contract of a solid kernel (`KernelAdapter`): checked profiles, places, budgets, what made each face |
-| `material` | 2 | math | Section hatches and their exact clip |
+| `material` | 2 | math | Section hatches and their exact clip; how materials look, and the library of them |
 | `kernel` | 2 | geometry, math | [Our solid kernel](KERNEL.md) |
 | `geometry-occt` | 2 | geometry | The comparison kernel behind the feature `occt`; tests only |
 | `local` | 2 | – | A host on this computer: the loopback server with its token, the file that one writer at a time replaces |
@@ -85,6 +85,9 @@ two candidates is asked about, never guessed.
 - The optional `part_types` table holds the name, role and sizes in mm of each building type, with its material
   and layer where given. A part can name one by `part_type`. All its places share that reference. The part keeps
   the geometry it was drawn with when the type changes. An untyped book keeps its original form.
+- The optional `materials` table holds the project's materials: a name, a kind (which gives the hatch of a cut), a colour, gloss,
+  metal and how clear it is. A part, a place of it or a building type names one by its id, or a kind alone, such as `LW-RC`. One
+  that something is of can't be removed. A reader that predates the table refuses it by name.
 - A solid's place keeps its plane and, only when reflected, `"mirrored":true`. Its local axes are then −u, v and u × v.
   The part, its profile and its cutters are shared by all its places. A reader that predates the field refuses it by name.
 - **`.mies`** is a zip of stored parts: `mimetype`, `manifest.json` (its version, the oldest version that may read it, and each part's name, type, size and SHA-256), `book.json`, then the others by name: `media/<SHA-256>` for a picture, and what a program adds. An unknown part

@@ -3,6 +3,19 @@
 A part's record, the levels of a project, the one question asked of the parts, and what answers it: lists, the panel and hatches.
 The index is [DECISIONS.md](../DECISIONS.md).
 
+## A material is a record of the project, and shows in Paper at once (V291, V375, 2026-12-30)
+
+- **Decision.** The project has materials, each with a name, a kind, a colour, gloss, metal and how clear it is. A part, one of its
+  places or a building type says one of them, or a kind and no more. The kind gives the hatch where it is cut. 25 are in a library
+  that belongs to the program; one is copied into the project when it is first used, so a later library changes no old book.
+- **In Paper at once.** The owner's choice (V375), over a look of its own: a solid shows the colour of its material, unless the part
+  has a colour of its own. A kind alone has a usual colour. Gloss and metal are kept, and show when light comes (PLAN 4.2).
+- **One way to give it.** `describe` gives a material by its name, `material` makes and changes one. Two rows that both give one
+  would be two ways to do the same thing.
+- **What is used stays.** A material can go once nothing is of it. If another copy of the book gave it to a part meanwhile, the part
+  keeps its look.
+- **The library's colours were set by eye.** The owner corrects them on a board; the numbers are in `crates/material/src/look.rs`.
+
 ## A part keeps the id of its building type and its own sizes (V358, 2026-12-29)
 
 A wall made today must keep its thickness when tomorrow's wall needs another. Each building type is a
