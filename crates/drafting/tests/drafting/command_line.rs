@@ -469,7 +469,9 @@ fn the_solid_rail_opens_drawing_tools_on_the_drawing() {
 #[test]
 fn a_space_goes_on_with_a_name_of_two_words_and_ends_a_whole_one() {
     let mut r = ludwig("design");
-    for (text, goes_on) in [("new", true), ("title", true), ("move", false), ("box", false), ("l", false), ("500", false)] {
+    for (text, goes_on) in
+        [("new", true), ("title", true), ("move", false), ("box", false), ("l", false), ("500", false)]
+    {
         r.cmd(&format!(r#"{{"do":"typing","text":"{text}"}}"#));
         assert_eq!(r.pad.chrome().line.goes_on, goes_on, "{text:?}");
     }

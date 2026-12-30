@@ -349,6 +349,15 @@ impl Pad {
         }
     }
 
+    /// Beside 3D an empty page gives way to a drawing in the model's own millimetres, on which an outline becomes a solid (V390); a
+    /// page with something on it stays, and so does a sketch.
+    pub(super) fn beside_solids(&mut self) {
+        let empty = |s: &Sheet| s.head.kind == SheetKind::Paper && s.live().next().is_none();
+        if self.book.sheet(&self.sheet).is_some_and(empty) {
+            self.finds_a_drawing();
+        }
+    }
+
     /// Whether the tool in hand has something to work on: a drawing in sight, or it is one of a mode without one.
     pub(super) fn works(&self) -> bool {
         self.profile().on_drawing() || self.group_of(self.entry).is_some_and(|g| g.id != modes::PICK.id)

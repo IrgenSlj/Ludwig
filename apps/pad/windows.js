@@ -15,7 +15,7 @@ import { h } from './dom.js';
 import { Live } from './live.js';
 import { DISPLAY } from './screen.js';
 import { Beneath } from './under3d.js';
-import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, named, plain, read, same, shaped, straightened, titled } from './setup.js';
+import { FREE, PLACES, SHAPES, SHAPE_FOR, besides, boxes, dragged, edges, flat, free, inSpace, mixed, named, plain, read, same, shaped, straightened, titled } from './setup.js';
 import { ViewKeys } from './viewkey.js';
 import { walkNote } from './walks.js';
 
@@ -312,7 +312,13 @@ export class Windows {
   /** Has the window take another shape, with what it shows now in it. */
   shape(shape) {
     if (this.now.parts.length > 1 && SHAPES[shape].count === 1) this.last = this.now;
-    this.set(shaped(shape, this.now, this.last, this.s.sheet, this.seen));
+    const next = () => shaped(shape, this.now, this.last, this.s.sheet, this.seen);
+    if (mixed(next()) && !mixed(this.now)) {
+      this.send({ do: 'beside_solids' });
+      this.s = this.pad.chrome();
+      if (this.worked) this.worked.sheet = this.s.sheet;
+    }
+    this.set(next());
   }
 
   /**

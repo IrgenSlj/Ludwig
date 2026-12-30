@@ -27,6 +27,9 @@ export const flat = (part) => part.sheet !== undefined;
 /** A part that looks at the solids. */
 export const inSpace = (part) => !flat(part) && !part.live;
 
+/** Whether 3D lies beside a drawing. */
+export const mixed = ({ parts }) => parts.some(flat) && parts.some(inSpace);
+
 /** What a key and a list call a sheet: one that holds nothing but what solids are made from is no drawing, and says so. */
 export const titled = (sh) => (sh?.outlines ? `Outlines · ${sh.name}` : sh?.name ?? '');
 

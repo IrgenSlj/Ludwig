@@ -73,6 +73,7 @@ enum Verb {
     Prefs,
     MoveSheet,
     DeleteSheet,
+    BesideSolids,
     Outline,
     NewLayer,
     SetLayer,
@@ -148,6 +149,7 @@ names!(Verb {
     Prefs: "prefs",
     MoveSheet: "move_sheet",
     DeleteSheet: "delete_sheet",
+    BesideSolids: "beside_solids",
     Outline: "outline",
     NewLayer: "new_layer",
     SetLayer: "set_layer",
@@ -181,9 +183,11 @@ impl FromJson for Command {
             Verb::Part => Command::Part { part: f.opt("part")?, place: f.opt("place")?, by: By::read(v)? },
             Verb::Parts => Command::Parts { parts: f.req("parts")?, by: By::read(v)? },
             Verb::Again => Command::Again,
-            Verb::Aside => {
-                Command::Aside { at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)), on: f.opt("on")?, wheel: f.or("wheel", false)? }
-            }
+            Verb::Aside => Command::Aside {
+                at: f.opt::<[f64; 2]>("at")?.map(|[x, y]| Point2::new(x, y)),
+                on: f.opt("on")?,
+                wheel: f.or("wheel", false)?,
+            },
             Verb::Sift => Command::Sift(f.req("steps")?),
             Verb::Preview => Command::Preview(f.opt("steps")?),
             Verb::LightOn => Command::LightOn { layers: f.or("layers", Vec::new())? },
@@ -246,6 +250,7 @@ impl FromJson for Command {
             Verb::Prefs => Command::Prefs { prefs: f.req("prefs")? },
             Verb::MoveSheet => Command::MoveSheet { sheet: f.req("sheet")?, by: f.req("by")? },
             Verb::DeleteSheet => Command::DeleteSheet { sheet: f.req("sheet")? },
+            Verb::BesideSolids => Command::BesideSolids,
             Verb::Outline => Command::Outline { part: f.req("part")? },
             Verb::NewLayer => Command::NewLayer { name: f.req("name")? },
             Verb::SetLayer => Command::SetLayer { layers: layers(&f)?, change: Relayer::read(&f)? },

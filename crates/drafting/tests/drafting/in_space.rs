@@ -941,3 +941,25 @@ fn a_tool_taken_in_the_model_finds_a_drawing_where_a_page_is_open() {
     tap(&mut r, [2000.0, 3000.0, 0.0]);
     assert_eq!(stands(&r)[2], [2000, 3000, 0]);
 }
+
+/// Beside 3D an empty page gives way to a drawing of the model, made if there is none, so that an outline becomes a solid at once
+/// (V390); a page with something on it stays.
+#[test]
+fn an_empty_page_beside_the_solids_gives_way_to_a_drawing_of_the_model() {
+    let mut r = crate::rig::line::ludwig(ludwig_ops::modes::Mode::Design);
+    r.cmd(r#"{"do":"new_sheet","kind":"paper","name":"Page"}"#);
+    let page = r.pad.active_sheet().clone();
+    r.cmd(r#"{"do":"beside_solids"}"#);
+    let plan = r.pad.active_sheet().clone();
+    assert_ne!(plan, page, "one is made");
+    assert!(ludwig_book::placed::stands(r.pad.book().sheet(&plan).unwrap()));
+
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, page.0));
+    r.cmd(r#"{"do":"beside_solids"}"#);
+    assert_eq!(*r.pad.active_sheet(), plan, "the one that is there is taken");
+
+    r.cmd(&format!(r#"{{"do":"select","sheet":"{}"}}"#, page.0));
+    call(&mut r, "line", r#"{"refs":[[10,10],[60,10]]}"#);
+    r.cmd(r#"{"do":"beside_solids"}"#);
+    assert_eq!(*r.pad.active_sheet(), page, "a page that is drawn on stays");
+}

@@ -267,6 +267,8 @@ pub enum Command {
         sheet: String,
         by: i32,
     },
+    /// A view of 3D came beside what is drawn in: an empty page gives way to a drawing of the model there.
+    BesideSolids,
     DeleteSheet {
         sheet: String,
     },
@@ -566,6 +568,7 @@ impl Pad {
             Command::Prefs { prefs } => self.take_prefs(*prefs),
             Command::MoveSheet { sheet, by } => self.move_sheet(&sheet, by)?,
             Command::DeleteSheet { sheet } => self.delete_sheet(&sheet)?,
+            Command::BesideSolids => self.beside_solids(),
             drawing @ (Command::NewFigure { .. }
             | Command::Title { .. }
             | Command::NewLayer { .. }

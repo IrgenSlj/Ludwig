@@ -333,7 +333,9 @@ impl Pad {
         if word.is_empty() || Self::is_place(&self.line.typing) || self.talk().begins(&word) {
             return false;
         }
-        let half = |n: &Named| n.name.match_indices(' ').any(|(i, _)| plain(&n.name[..i]) == word);
+        // `get`, not `[..i]`: the message of a slice that fails brings 4 KB of letter tables into the page.
+        let half =
+            |n: &Named| n.name.match_indices(' ').any(|(i, _)| n.name.get(..i).is_some_and(|w| plain(w) == word));
         let mode = if self.drawn(&self.line.typing).is_some() { Mode::Design } else { self.mode };
         let all = self.typeable(mode);
         all.iter().any(half) && !all.iter().any(|n| n.means(&word))

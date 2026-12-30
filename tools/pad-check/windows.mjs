@@ -284,6 +284,13 @@ try {
   check((await on(tab, () => window.pad.pad.chrome().ai.views)) === true, 'windows: and the pad says so');
   await on(tab, send, { do: 'ai', follow: true });
   await until(tab, parts, (p) => p === 'Perspective 0,0,1200,800', 'windows: they come as the person goes along');
+  // 3D put beside an empty page: a drawing of the model comes there, so that an outline becomes a solid at once (V390).
+  await on(tab, () => window.pad.windows.shape('one'));
+  await on(tab, send, { do: 'mode', mode: 'design' });
+  await on(tab, send, { do: 'new_sheet', kind: 'paper', name: 'Empty' });
+  await until(tab, parts, (p) => p.startsWith('Empty* 0,0'), 'windows: an empty page alone');
+  await on(tab, () => ((window.pad.windows.last = null), window.pad.windows.shape('beside'))); // no pair to come back to
+  await until(tab, parts, (p) => /^(?!Empty)[^*|]+\* 80,0,560,800 \| Perspective/.test(p), 'windows: gives way to a drawing of the model beside 3D');
 } finally {
   await close();
 }
