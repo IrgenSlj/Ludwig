@@ -79,7 +79,9 @@ fn restyle_edit(head: &SheetHead, fallback_centre: Point2, r: Restyle) -> Result
         |f: Format| sized(&head.anchor, cut, f, landscape).ok_or(PadError::Invalid("only paper has a paper size"));
     let rect = match r.format.as_deref() {
         Some(ENDLESS) => None,
-        Some(name) => Some(size(Format::find(name).ok_or(PadError::Invalid("no such paper size"))?)?),
+        Some(name) => Some(size(Format::find(name).ok_or(PadError::Invalid(
+            "no such paper size: A4, A3, A2, A1, A0, a roll such as Roll 420, or endless",
+        ))?)?),
         None => match now {
             Some(f) if landscape != lies => Some(size(f)?),
             _ => head.rect,
@@ -94,7 +96,8 @@ fn restyle_edit(head: &SheetHead, fallback_centre: Point2, r: Restyle) -> Result
     })
 }
 
-/// Set the active page's paper and scale in one batch, independently of the current view.
+/// Set the active page's paper and scale in one batch, independently of the current view. A scale left out stays, and
+/// null is a page without one.
 pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     if matches!(args, Value::Obj(keys) if keys.iter().any(|(key, _)| !matches!(&**key, "format" | "landscape" | "scale")))
     {
@@ -103,11 +106,12 @@ pub(crate) fn setup_call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String>
     let fields = Fields::of(args).map_err(|e| e.to_string())?;
     let format = fields.req("format").map_err(|e| e.to_string())?;
     let landscape = fields.opt("landscape").map_err(|e| e.to_string())?;
-    let scale = fields.req("scale").map_err(|e| e.to_string())?;
+    let scale = fields.opt("scale").map_err(|e| e.to_string())?;
     let sheet = cx.active().ok_or("no sheet is open")?;
     let look = Restyle { format: Some(format), landscape, ..Restyle::default() };
     let size = restyle_edit(&sheet.head, Point2::new(0.0, 0.0), look).map_err(|e| e.to_string())?;
-    Ok(vec![size, Edit::ScaleSheet { sheet: sheet.id(), scale }])
+    let scaled = args.get("scale").is_some().then(|| Edit::ScaleSheet { sheet: sheet.id(), scale });
+    Ok([size].into_iter().chain(scaled).collect())
 }
 
 /// A page of Ludwig's is to be issued, so it has a size from the start: this one where none is given (V114d).

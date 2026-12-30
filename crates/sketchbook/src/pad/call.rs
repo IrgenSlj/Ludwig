@@ -22,6 +22,7 @@ use crate::tool::catalogue::{Entry, Measure, Run};
 use ludwig_book::card::joined;
 use ludwig_book::edit::{self, Edit, History, Stamp};
 use ludwig_book::gone;
+use ludwig_book::inspect::Changes;
 use ludwig_book::inspect::Shape;
 use ludwig_book::json::{Error, Fields, FromJson, Out, ToJson, Value};
 use ludwig_book::layer::Own;
@@ -506,6 +507,7 @@ impl Pad {
         let matters = !self.book.sheets.iter().filter(other).eq(copy.sheets.iter().filter(other));
         let id = self.next_proposal()?;
         let mut back = Proposal::back(id, self.revision);
+        back.notes.extend(named(&Changes::between(&self.book, &copy, &self.sheet.0), reach.edges.is_empty()));
         if copy.parts.iter().any(|p| !p.def.with.is_empty())
             && let Ok(tried) = self.unbuilt(&copy, false, &[])
         {
@@ -692,6 +694,24 @@ fn back_to_a_grid(edit: &Edit, edits: &[Edit], book: &Book) -> bool {
     let of = |group: &GroupId| book.grids.iter().any(|g| g.meta.deleted && g.meta.id == group.0);
     let item = book.sheet(sheet).and_then(|s| s.item(id));
     item.and_then(|i| i.tied.as_ref()).is_some_and(of) && edits.iter().any(|e| matches!(e, Edit::AddGrid { .. }))
+}
+
+/// What a step taken back is about: its marks by their number, with `count`, the rest by name. Its solids and the edges it
+/// moves are told elsewhere.
+fn named(changes: &Changes, count: bool) -> Option<String> {
+    let lists = [
+        ("kept view", &changes.views),
+        ("layer", &changes.layers),
+        ("level", &changes.levels),
+        ("grid line", &changes.grid),
+        ("print look", &changes.prints),
+    ];
+    let marks = changes.drawn.len() + changes.changed.len() + changes.removed.len();
+    let marks = (count && marks > 0).then(|| format!("{marks} item{}", if marks == 1 { "" } else { "s" }));
+    let lists = lists.iter().filter(|(_, names)| !names.is_empty());
+    let lists = lists.map(|(what, names)| format!("{what} {}", joined(names, ", ")));
+    let said: Vec<String> = marks.into_iter().chain(lists).collect();
+    (!said.is_empty()).then(|| format!("it was about {}", joined(&said, "; ")))
 }
 
 /// Whether an edit makes, moves or restyles marks on `sheet`, sets that sheet up, or makes a new part of it, a new

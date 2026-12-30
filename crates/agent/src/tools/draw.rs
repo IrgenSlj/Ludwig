@@ -13,6 +13,8 @@ pub(super) struct Drawing {
     proposal: String,
     /// What the step makes and changes.
     record: Value,
+    /// What it does, in the line for the person.
+    summary: String,
     /// What was answered once it was drawn.
     answer: Option<Value>,
 }
@@ -52,6 +54,7 @@ impl Table {
                     args: args.clone(),
                     proposal: pending.id.clone(),
                     record: proposed["record"].take(),
+                    summary: pending.summary.clone(),
                     answer: None,
                 }
             }
@@ -76,6 +79,7 @@ impl Table {
     fn drawn(&mut self, doc: &dyn Document, done: &Value) -> Value {
         let Some(step) = &mut self.drawing else { return done.clone() };
         let mut answer = json!({"drawn": true, "revision": done["revision"], "sheet": doc.sheet()});
+        let mut told = false;
         for (key, said) in step.record.as_object_mut().map(std::mem::take).into_iter().flatten() {
             let said = if key == "reach" { further(said, &answer) } else { said };
             let news = match &said {
@@ -85,22 +89,29 @@ impl Table {
             };
             // The checks all passed, or nothing would have been drawn.
             if news && !matches!(key.as_str(), "base" | "proposal" | "sheet" | "ok" | "checks" | "deletes") {
+                told |= key != "revision";
                 answer[key] = said;
             }
+        }
+        // A step that shows on no sheet, and one taken back, are told in the line for the person.
+        if !told || step.args["row"] == "undo" {
+            answer["did"] = json!(step.summary);
         }
         step.answer = Some(answer.clone());
         answer
     }
 }
 
-/// What a step reaches beyond the items the answer tells of already.
+/// What a step reaches beyond the items the answer tells of already. A line that a drawing derives from a solid has an id
+/// that no call takes, and a large house has hundreds: the solid is told instead.
 fn further(mut reach: Value, answer: &Value) -> Value {
     let told = |id: &Value| {
         ["made", "changed"].iter().any(|k| answer[k].as_array().is_some_and(|a| a.iter().any(|i| i["id"] == *id)))
             || answer["removed"].as_array().is_some_and(|a| a.contains(id))
     };
     if let Some(edges) = reach["edges"].as_array_mut() {
-        edges.retain(|edge| !told(&edge["item"]));
+        let derived = |id: &Value| id.as_str().is_some_and(|id| id.contains('/'));
+        edges.retain(|edge| !told(&edge["item"]) && !derived(&edge["item"]));
     }
     if let Some(fields) = reach.as_object_mut() {
         fields.retain(|_, v| v.as_array().is_none_or(|a| !a.is_empty()));

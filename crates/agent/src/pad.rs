@@ -3,16 +3,18 @@
 use crate::port::{Document, Inspection, Measured, Proposed, Query, Refusal, Row, Scope};
 use crate::rules::Rules;
 use crate::since::Told;
+use ludwig_book::about::Said;
 use ludwig_book::facts::Question;
 use ludwig_book::inspect::{self, Laid, MeasureError};
 use ludwig_book::json::{self, ToJson};
+use ludwig_book::matter::MatterId;
 use ludwig_book::model::{Book, PartId, Sheet, SheetKind};
 use ludwig_book::sift::Kept;
 use ludwig_book::solids;
 use ludwig_ops::modes::Mode;
 use ludwig_sketchbook::pad::{Command, InShort, Pad, PadError, ProposalRefusal, Steps};
 use ludwig_sketchbook::tool::catalogue::{Measure, Quantity};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
@@ -148,6 +150,7 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
         _ => None,
     };
     let elsewhere = if matches!(query, Query::Items { .. }) { solids::elsewhere(book, sheet) } else { 0 };
+    let views = if matches!(query, Query::Sheets { offset: 0 }) { kept_views(book) } else { Vec::new() };
     let mut record = match query {
         Query::Sheets { offset } => decode_record(&inspect::sheets(book, offset))?,
         Query::Items { offset } => decode_record(&active.items(book, offset))?,
@@ -161,7 +164,16 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
         Query::Parts { offset, asks } => {
             let read = |v: &Value| json::from_str::<Question>(&v.to_string());
             let asks = asks.map(read).transpose().map_err(|e| refuse("bad_arguments", format!("`asks`: {e}")))?;
-            decode_record(&inspect::parts(book, asks.as_ref(), offset))?
+            let mut record = decode_record(&inspect::parts(book, asks.as_ref(), offset))?;
+            let none = offset == 0 && record["rows"].as_array().is_some_and(Vec::is_empty);
+            if let Some(there) = asks.filter(|_| none).map(|asks| said_of(book, &asks)).filter(|t| !t.is_empty()) {
+                record["there"] = there.into();
+            }
+            let named = own_materials(book, &record["rows"]);
+            if !named.is_empty() {
+                record["materials"] = named.into();
+            }
+            record
         }
         Query::Levels { offset } => {
             let mut record = decode_record(&inspect::levels(book, offset))?;
@@ -192,6 +204,9 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
             record["solids_left_out"] = json!(kinds.left);
         }
     }
+    if !views.is_empty() {
+        record["views"] = views.into();
+    }
     if elsewhere > 0 {
         record["solids_elsewhere"] = json!(elsewhere);
     }
@@ -201,6 +216,40 @@ pub(crate) fn inspected(pad: &Pad, query: Query<'_>, scope: &Scope, told: &mut T
     check_size(&record.to_string())?;
     told.knows(scope, book);
     Ok(record)
+}
+
+/// The kept views of the solids, by the name that `view` takes.
+fn kept_views(book: &Book) -> Vec<Value> {
+    let told = |walk: bool, name: &str| if walk { json!({"name": name, "walk": true}) } else { json!({"name": name}) };
+    book.live_eyes().map(|eye| told(eye.def.walk.is_some(), &eye.def.name)).collect()
+}
+
+/// What the solids do say of the facts that `asks` found on none of them: a slip in a word is seen at once.
+fn said_of(book: &Book, asks: &Question) -> Map<String, Value> {
+    const MOST: usize = 20;
+    let mut there = Map::new();
+    for (fact, _) in asks.0.iter().filter(|(_, wanted)| wanted.is_some()) {
+        let mut all: Vec<String> = Vec::new();
+        for part in book.parts.iter().filter(|p| !p.meta.deleted) {
+            if let Some(Said::Text(text)) = fact.of(book, part, None)
+                && !all.contains(&text)
+                && all.len() < MOST
+            {
+                all.push(text);
+            }
+        }
+        if !all.is_empty() {
+            there.insert(fact.name().to_owned(), all.into());
+        }
+    }
+    there
+}
+
+/// The names of the project's own materials that `rows` give by id.
+fn own_materials(book: &Book, rows: &Value) -> Map<String, Value> {
+    let ids = rows.as_array().into_iter().flatten().filter_map(|row| row["material"].as_str());
+    let named = |id: &str| Some((id.to_owned(), json!(book.matter(&MatterId(id.to_owned()))?.def.name)));
+    ids.filter_map(named).collect()
 }
 
 /// What an id is that names no item of the sheet worked on, and how to come to it.

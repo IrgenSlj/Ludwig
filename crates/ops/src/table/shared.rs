@@ -39,7 +39,7 @@ pub static LINE: C = C::new("line", "Line", F::Sketch, T::Draw, L::Tool)
     .alias("L")
     .needs(Needs::WRITE)
     .keys(&[Key::canvas("l")])
-    .words("segment stroke wall edge");
+    .words("segment stroke edge");
 pub static TEXT: C = C::new("text", "Text", F::Note, T::Draw, L::Tool)
     .alias("T")
     .needs(Needs::WRITE)

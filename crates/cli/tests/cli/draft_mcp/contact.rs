@@ -130,3 +130,34 @@ fn the_proposal_names_every_cutter_even_when_their_labels_match() {
     assert_eq!(client.call("inspect", json!({"what": "items"})).unwrap()["revision"], read["revision"]);
     client.close();
 }
+
+/// A drawing derives its lines from the solids: their ids are none that a call takes, and a large house has hundreds.
+#[test]
+fn an_undo_tells_no_line_that_a_drawing_derives() {
+    let path = book("derived", EMPTY);
+    let mut client = Client::start(&path, &["--steps", "one"]);
+    let mut sheet = "sheet-1".to_string();
+    let mut draw = |row: &str, args: Value| {
+        let read = client.call("inspect", json!({"sheet": sheet, "what": "items"})).unwrap();
+        let reply = client
+            .call("draw", json!({"sheet": sheet, "revision": read["revision"], "row": row, "args": args}))
+            .unwrap();
+        if row == "new_figure" {
+            sheet = reply["figures"][0]["id"].as_str().unwrap().into();
+        }
+        reply
+    };
+    draw("new_figure", json!({"name": "Plan"}));
+    let outline = draw("rectangle", json!({"corners": [[0, 0], [200, 200]]}))["made"][0]["id"].clone();
+    let post = draw("extrude", json!({"outline": outline, "depth": 3000}))["parts"][0]["id"].clone();
+    draw("elevation", json!({"from": [-1000, -1000], "to": [1000, -1000], "name": "South"}));
+    draw("section", json!({"from": [-1000, 100], "to": [1000, 100], "name": "Section A"}));
+    draw("move", json!({"parts": [post], "base": [0, 0], "target": [50, 0]}));
+    let back = draw("undo", json!({}));
+    client.close();
+    let edges = back["reach"]["edges"].as_array().into_iter().flatten();
+    let derived: Vec<_> = edges.filter_map(|e| e["item"].as_str()).filter(|id| id.contains('/')).collect();
+    assert!(derived.is_empty(), "{derived:?}");
+    assert!(back["reach"]["parts"].to_string().contains(post.as_str().unwrap()), "{back}");
+    assert!(back["did"].as_str().is_some_and(|did| did.contains("takes back the last change")), "{back}");
+}

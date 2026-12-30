@@ -98,7 +98,9 @@ pub(crate) fn call(args: &Value, cx: &mut Cx) -> Result<Vec<Edit>, String> {
     on_paper(cx)?;
     let book = cx.book;
     let figure = placed::figures(book).find(|s| s.id() == SheetId(name.clone())).ok_or_else(|| {
-        let known: Vec<String> = placed::figures(book).map(|s| s.id().0).collect();
+        let known: Vec<String> = placed::figures(book)
+            .map(|s| if s.head.name == s.head.meta.id { s.id().0 } else { format!("{} ({})", s.id().0, s.head.name) })
+            .collect();
         if known.is_empty() { NO_FIGURE.into() } else { format!("{name} is not a figure; one of {}", known.join(", ")) }
     })?;
     if !(scale.is_finite() && scale > 0.0) {

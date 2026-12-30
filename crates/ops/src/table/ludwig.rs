@@ -68,7 +68,7 @@ pub static VIEW: C = C::new("view", "Scenes", F::View, T::Look, L::Instant)
     .alias("V")
     .keys(&[Key::primary("6")])
     .needs(Needs::WRITE)
-    .words("view camera perspective 3d look hidden beyond saved show");
+    .words("view camera perspective 3d look hidden beyond save saved keep show walk through tour");
 pub static WORK_PLANE: C = C::new("work_plane", "Work plane", F::View, T::Make, L::Operator)
     .alias("WP")
     .keys(&[Key::canvas("w")])
@@ -143,7 +143,7 @@ pub static TYPEWRITER: C = C {
 /// Moves straight edges of a path along their normals; the edges beside them follow.
 pub static MOVE_EDGE: C = op("move_edge", "Move edge", F::Sketch, T::Draw, "EDG")
     .keys(&[Key::canvas_shift("o")])
-    .words("push pull wall widen resize");
+    .words("push pull wall widen resize thickness thicker thinner");
 /// Moves every corner and end in a window, or one end of solids; the rest follows.
 pub static STRETCH: C = op("stretch", "Stretch", F::Sketch, T::Draw, "ST")
     .keys(&[Key::canvas("s").only(IN_2D)])
@@ -237,8 +237,8 @@ pub static LAY_OUT: C = C::new("lay_out", "Lay out views", F::Sheet, T::Make, L:
     .needs(Needs::WRITE)
     .words("layout arrange viewport sheet print pages");
 /// Lists the parts of a role on the page, with their size, count and properties; the list follows the model.
-pub static PART_LIST: C =
-    op("part_list", "List of parts", F::Sheet, T::Draw, "PT").words("schedule table quantity door window list bill");
+pub static PART_LIST: C = op("part_list", "List of parts", F::Sheet, T::Draw, "PT")
+    .words("schedule table quantity door doors window windows list bill");
 /// Cuts the parts along a line of a figure, and shows what lies beyond the cut: a figure of its own, which follows them and a
 /// page can show.
 pub static SECTION: C = op("section", "Section", F::Sheet, T::Draw, "SEC").words("cut slice cross vertical");
@@ -323,7 +323,7 @@ pub static SHELL: C = op("shell", "Shell", F::Solid, T::Make, "SH")
 /// Rounds or cuts off the edges round one end of a part.
 pub static RIM: C = op("rim", "Rim", F::Solid, T::Make, "RI")
     .keys(&[Key::canvas("r").only(IN_3D)])
-    .words("fillet chamfer bevel edge round 3d");
+    .words("fillet chamfer bevel edge edges corner round solid 3d");
 /// Takes a part out of the project; its figure stays.
 pub static DELETE_SOLID: C = op("delete_solid", "Delete solid", F::Solid, T::Change, "DS")
     .keys(&[Key::canvas("e").only(IN_3D)])
@@ -333,7 +333,7 @@ pub static UNION: C = op("union", "Union", F::Solid, T::Make, "UN")
     .words("join merge add together boolean 3d");
 pub static SUBTRACT: C = op("subtract", "Subtract", F::Solid, T::Make, "SU")
     .keys(&[Key::canvas("s").only(IN_3D)])
-    .words("cut opening hole window door remove boolean void 3d");
+    .words("cut opening hole window door wall remove boolean void 3d");
 pub static INTERSECT: C = op("intersect", "Intersect", F::Solid, T::Make, "IN")
     .keys(&[Key::canvas("i").only(IN_3D)])
     .words("common overlap boolean 3d");
@@ -372,7 +372,7 @@ pub static MATERIAL: C = C::new("material", "Materials", F::Building, T::Make, L
     .alias("MAT")
     .keys(&[Key::primary("5")])
     .needs(Needs::WRITE)
-    .words("oak steel concrete brick glass stone colour library texture finish render");
+    .words("oak steel concrete brick glass stone colour color part library texture finish render");
 
 /// An arrow to a thing, with words about it.
 pub static LEADER: C = op("leader", "Leader", F::Document, T::Draw, "LE")
@@ -390,7 +390,7 @@ pub static AREA: C = look("area", "Area", L::Operator, "AA")
 pub static MEASURE: C = look("measure", "Measure", L::Operator, "ME")
     .keys(&[Key::canvas_shift("u")])
     .needs(Needs::SCALE)
-    .words("distance length angle volume how long far big tape");
+    .words("distance length angle volume weight how much long far big tape");
 pub static CHECK: C = look("check", "Check", L::Instant, "CHK");
 pub static COMPARE: C = look("compare", "Compare", L::Operator, "CMP");
 pub static OPTION: C = C::new("option", "Option", F::Document, T::File, L::Instant).alias("OPT");

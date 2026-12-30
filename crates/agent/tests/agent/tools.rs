@@ -146,7 +146,8 @@ fn rows_finds_by_everyday_words() {
     let rows = answer["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 2, "{rows:?}");
     let others = answer["others"].as_object().unwrap();
-    assert!((1..=4).contains(&others.len()) && others.contains_key("subtract"), "{others:?}");
+    assert!((1..=4).contains(&others.len()), "{others:?}");
+    assert!(rows.iter().any(|r| r["id"] == "subtract"), "{rows:?}");
     assert!(rows.iter().all(|r| !others.contains_key(r["id"].as_str().unwrap())));
     let named = call(&mut table(), &mut doc, "rows", json!({"find": "move a beam"}));
     assert_eq!(named["rows"][0]["id"], "move");
@@ -161,6 +162,27 @@ fn rows_finds_by_everyday_words() {
     let (code, said) = refused(&mut table(), &mut doc, "rows", json!({"ids": ["bezier"]}));
     assert_eq!(code, "unknown_row");
     assert!(said.contains("smooth_curve"), "{said}");
+}
+
+/// It reads the first two whole (30 December: each of these had led it elsewhere).
+#[test]
+fn an_everyday_request_finds_its_row_among_the_first_two() {
+    let mut pad = pad();
+    let mut doc = PadDocument::new(&mut pad);
+    for (asked, id) in [
+        ("make a wall with a window in it", "subtract"),
+        ("round the edges of a solid", "rim"),
+        ("walk through the house", "view"),
+        ("save the view", "view"),
+        ("change the thickness of a wall", "move_edge"),
+        ("colour of a part", "material"),
+        ("how much concrete is in it", "measure"),
+        ("a list of all doors", "part_list"),
+    ] {
+        let answer = call(&mut table(), &mut doc, "rows", json!({"find": asked}));
+        let found: Vec<_> = answer["rows"].as_array().into_iter().flatten().map(|r| r["id"].clone()).collect();
+        assert!(found.contains(&json!(id)), "{asked}: {found:?}, then {}", answer["others"]);
+    }
 }
 
 /// What a model reads before its first line (X11): the tools, the list and one row. The answers of `rows` go out once, as

@@ -160,7 +160,10 @@ impl Asked {
             about.number.clone_from(number);
         }
         if let Some(role) = self.role {
-            said.push(role.map_or(format!("{who} is no kind of part"), |r| format!("{who} is a {}", r.name())));
+            said.push(role.map_or(format!("{who} is no kind of part"), |r| {
+                let a = if r.name().starts_with('o') { "an" } else { "a" };
+                format!("{who} is {a} {}", r.name())
+            }));
             about.role = role;
         }
         if let Some(material) = &self.material {

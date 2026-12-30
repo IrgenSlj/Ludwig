@@ -340,7 +340,7 @@ impl Table {
             Some(other) => {
                 return Err(bad(format!("`what`: `{other}` is not sheets, items, item, parts, layers or levels")));
             }
-            None => return Err(bad("`what`: required")),
+            None => return Err(bad("`what`: required: sheets, items, item, parts, layers or levels")),
         };
         if let Some(sheet) = a.text("sheet")? {
             doc.open(sheet)?;
@@ -364,7 +364,7 @@ impl Table {
         let a = Args::of(args, &["revision", "sheet", "row", "args"])?;
         let (revision, sheet, row, call_args) = self.row_call(&a)?;
         let scope = self.scope(revision, sheet, "a measure")?;
-        let m = doc.measure(&scope, row, call_args)?;
+        let m = doc.measure(&scope, row, call_args).map_err(|e| self.with_tool(e))?;
         Ok(json!({"revision": m.scope.revision, "sheet": m.scope.sheet, "values": m.values}))
     }
 
@@ -390,7 +390,7 @@ impl Table {
             request["then"] = then.into();
         }
         self.proposed = None;
-        let p = doc.propose(&scope, &request).map_err(makes_one)?;
+        let p = doc.propose(&scope, &request).map_err(makes_one).map_err(|e| self.with_tool(e))?;
         self.proposed = Some(Pending {
             id: p.id.clone(),
             summary: p.summary,
@@ -431,8 +431,9 @@ impl Table {
     /// A row's call as `measure` and `propose` name it: the revision and sheet read, the row, and its arguments,
     /// checked against the fields that row reads.
     fn row_call<'a>(&self, a: &Args<'a>) -> Result<(u64, &'a str, &'a str, &'a Value), Refusal> {
-        let revision = a.uint("revision")?.ok_or_else(|| bad("`revision`: required"))?;
-        let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required"))?;
+        let revision =
+            a.uint("revision")?.ok_or_else(|| bad("`revision`: required, as inspect or your last step gave it"))?;
+        let sheet = a.text("sheet")?.ok_or_else(|| bad("`sheet`: required, the id of one that inspect gave"))?;
         let (row, call_args) = self.row_args(a, "")?;
         Ok((revision, sheet, row, call_args))
     }
@@ -452,6 +453,21 @@ impl Table {
         let schema = self.args_of(row).ok_or_else(|| self.unknown(row))?;
         check::check_at(Some(&self.parts), &schema, args, &format!("{at}args"))
             .map_err(|why| bad(self.way_on(row, args, why)))
+    }
+
+    /// The refusals that send a call to another tool name the one that this table has, and an empty one says why.
+    fn with_tool(&self, refusal: Refusal) -> Refusal {
+        let message = match refusal.code {
+            "row_not_reading" => {
+                let tool = if self.one && self.commit { DRAW.name } else { PROPOSE.name };
+                format!("the row reads nothing: send it with {tool}")
+            }
+            "row_reads" => format!("the row keeps nothing: send it with {}", MEASURE.name),
+            "empty_proposal" => "the call makes nothing: all is already as it says".into(),
+            "stale" => "stale: the book has changed since you read it: inspect again, then send the call anew".into(),
+            _ => return refusal,
+        };
+        Refusal { message, ..refusal }
     }
 
     /// No row has this id: the nearest are told.

@@ -18,7 +18,7 @@
 <- {"id":8,"jsonrpc":"2.0","result":{"content":[{"text":"{\"record\":{\"active\":{\"anchor\":{\"on\":\"page\"},\"name\":\"Sheet 1\",\"units\":\"paper_mm\"},\"rows\":[{\"from\":[10,20],\"id\":\"7-1\",\"length\":50,\"shape\":\"line\",\"to\":[40,60]}]},\"revision\":1,\"sheet\":\"sheet-1\"}","type":"text"}],"isError":false,"structuredContent":{"record":{"active":{"anchor":{"on":"page"},"name":"Sheet 1","units":"paper_mm"},"rows":[{"from":[10,20],"id":"7-1","length":50,"shape":"line","to":[40,60]}]},"revision":1,"sheet":"sheet-1"}}}
 # A proposal on the revision before the commit is stale; the committed proposal is gone.
 -> {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"propose","arguments":{"revision":0,"sheet":"sheet-1","row":"line","args":{"refs":[[0,0],[10,0]]}}}}
-<- {"id":9,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"stale\",\"message\":\"stale: the book has changed since inspection\"}","type":"text"}],"isError":true}}
+<- {"id":9,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"stale\",\"message\":\"stale: the book has changed since you read it: inspect again, then send the call anew\"}","type":"text"}],"isError":true}}
 -> {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"commit","arguments":{"proposal":"7-426d1a94a2000000-1"}}}
 <- {"id":10,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"nothing_proposed\",\"message\":\"nothing proposed to commit\"}","type":"text"}],"isError":true}}
 -> {"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":10}}

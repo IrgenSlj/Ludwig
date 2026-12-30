@@ -76,3 +76,71 @@ fn a_refusal_says_the_way_on() {
     desk.call("inspect", json!({"what": "item", "id": outline, "asks": asks})).unwrap();
     said(desk.call("inspect", json!({"what": "items", "asks": asks})), &["`asks` finds solids", "`parts`"]);
 }
+
+/// Met on 30 December, by an agent at the port that had read no guide.
+#[test]
+fn a_refusal_names_the_choices_and_the_tool_to_use() {
+    let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
+    let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
+    let table = Table::new(&ludwig_drafting::ARGUMENTS).in_one();
+    let mut desk = Desk { table, doc: PadDocument::new(&mut pad), revision: json!(0) };
+    let said = |answer: Result<Value, String>, words: &[&str]| {
+        let why = answer.unwrap_err();
+        words.iter().for_each(|w| assert!(why.contains(w), "{w}: {why}"));
+    };
+    said(desk.call("inspect", json!({})), &["`what`: required", "sheets, items, item, parts, layers or levels"]);
+    let line = json!({"refs": [[0, 0], [5, 0]]});
+    said(desk.call("draw", json!({"sheet": "sheet-1", "row": "line", "args": line})), &["`revision`", "inspect"]);
+    said(desk.call("draw", json!({"revision": 0, "row": "line", "args": line})), &["`sheet`", "inspect"]);
+    desk.call("inspect", json!({"what": "sheets"})).unwrap();
+
+    // The tool that this table has, not the one of the table in two steps.
+    let measured = desk.call("measure", json!({"revision": 0, "sheet": "sheet-1", "row": "line", "args": line}));
+    said(measured, &["send it with draw"]);
+    let area = json!({"at": [5, 5]});
+    said(desk.draw("sheet-1", "area", area), &["send it with measure"]);
+
+    // A paper: its scale may be left out and stays; a size that is none is told with those there are.
+    desk.draw("sheet-1", "edit_paper", json!({"format": "A3", "scale": 50})).unwrap();
+    desk.draw("sheet-1", "edit_paper", json!({"format": "A4"})).unwrap();
+    let seen = desk.call("inspect", json!({"what": "items", "sheet": "sheet-1"})).unwrap();
+    assert!(seen["record"]["active"].to_string().contains("50"), "{seen}");
+    said(desk.draw("sheet-1", "edit_paper", json!({"format": "A9"})), &["no such paper size", "A4", "endless"]);
+
+    // Figures are placed by their id, and told with their names.
+    let plan = desk.draw("sheet-1", "new_figure", json!({"name": "Ground"})).unwrap();
+    let plan = plan["figures"][0]["id"].as_str().unwrap().to_owned();
+    desk.draw("sheet-1", "edit_paper", json!({"format": "A4", "scale": null})).unwrap();
+    let placed = json!({"figure": "Ground", "scale": 100, "middle": [100, 100]});
+    said(desk.draw("sheet-1", "place_view", placed), &["not a figure", &format!("{plan} (Ground)")]);
+
+    // Said already: that is why nothing comes of it.
+}
+
+/// A step whose answer would say only that it is drawn says what it did, and what was kept is found again.
+#[test]
+fn a_kept_view_and_a_step_taken_back_are_told() {
+    let catalogue = Catalogue::with(&ludwig_drafting::ENTRIES);
+    let mut pad = Pad::new(Config { project: "test".into(), seed: 7, epoch_ms: 1.0e12, catalogue });
+    let table = Table::new(&ludwig_drafting::ARGUMENTS).in_one();
+    let mut desk = Desk { table, doc: PadDocument::new(&mut pad), revision: json!(0) };
+    desk.call("inspect", json!({"what": "sheets"})).unwrap();
+    let stand = json!({"middle": [0, 0, 1600], "turn": 180, "tilt": 0, "height": 3000, "perspective": true});
+    let kept = desk.draw("sheet-1", "view", json!({"kept": "Street", "stand": stand.clone()}));
+    let kept = kept.unwrap_or_else(|why| panic!("{why}"));
+    assert!(kept["did"].as_str().is_some_and(|did| did.contains("Street")), "{kept}");
+    let seen = desk.call("inspect", json!({"what": "sheets"})).unwrap();
+    assert_eq!(seen["record"]["views"], json!([{"name": "Street"}]), "{seen}");
+
+    // Said already: that is why nothing comes of it.
+    let twice = desk.draw("sheet-1", "view", json!({"kept": "Street", "stand": stand})).unwrap_err();
+    assert!(twice.contains("makes nothing") && twice.contains("already"), "{twice}");
+
+    let back = desk.draw("sheet-1", "undo", json!({})).unwrap();
+    assert!(back["did"].as_str().is_some_and(|did| did.contains("takes back") && did.contains("Street")), "{back}");
+    desk.draw("sheet-1", "line", json!({"refs": [[0, 0], [5, 0]]})).unwrap();
+    let back = desk.draw("sheet-1", "undo", json!({})).unwrap();
+    assert!(back["did"].as_str().is_some_and(|did| did.contains("1 item")), "{back}");
+    let seen = desk.call("inspect", json!({"what": "sheets"})).unwrap();
+    assert!(seen["record"].get("views").is_none(), "{seen}");
+}

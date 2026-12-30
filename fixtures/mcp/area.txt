@@ -21,4 +21,4 @@
 -> {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"measure","arguments":{"revision":3,"sheet":"sheet-1","row":"area","args":{"at":[2000,2000]}}}}
 <- {"id":10,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"refused\",\"message\":\"the call makes nothing: the point is in no closed region\"}","type":"text"}],"isError":true}}
 -> {"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"measure","arguments":{"revision":2,"sheet":"sheet-1","row":"area","args":{"at":[50,50]}}}}
-<- {"id":11,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"stale\",\"message\":\"stale: the book has changed since inspection\"}","type":"text"}],"isError":true}}
+<- {"id":11,"jsonrpc":"2.0","result":{"content":[{"text":"{\"code\":\"stale\",\"message\":\"stale: the book has changed since you read it: inspect again, then send the call anew\"}","type":"text"}],"isError":true}}
