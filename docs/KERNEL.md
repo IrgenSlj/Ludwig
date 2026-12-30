@@ -101,9 +101,10 @@ A yes names a part of a building that needs it. What is only usual in such kerne
 
 | To be built | For | Plan |
 |---|---|---|
-| Between unlike outlines; a slope for each side; a ramp between two paths | Roof, hopper, a ramp that widens | 6.2 |
-| A flat face through a cone, a ball or a ring anywhere; then any one edge | A dome over a square room, a tapered column in a wall; a worktop, a step's nose | 6.4 |
-| Two round bodies at an angle | Pipes, crossing vaults, a round dormer | 6.5 |
+| Between unlike outlines; a slope for each side, a gable where it is upright | Roof, hopper | 6.2 |
+| A round face with any outline; then one edge between flat faces, also where it ends at a slant | A dome over a square room; a worktop, a step's nose | 6.4 |
+| Two equal round bodies at an angle | Equal pipes, crossing vaults | 6.5 |
+| An edge that is a fitted curve and tells how far off it is | A tapered column in a wall, unequal pipes, a round dormer, a ramp that widens on a turn | 6.11 |
 | Reading STEP | A consultant's part, a maker's window | 6.7 |
 | Free surfaces, with a use | A twisted panel, a shell roof, ground over points | 6.10 |
 
@@ -124,7 +125,7 @@ Later, when a use asks: a sheet laid flat for the workshop, triangles as a file 
 **How the design goes on**
 
 - **Between two paths.** The outline's two ends run on an inner and an outer path of as many pieces, so a ramp may widen on a line. Arcs in pairs round one centre keep to the faces above.
-  One that widens on a turn needs an edge we lack, and waits for 6.5.
+  One that widens on a turn needs an edge we lack, and waits for 6.11.
 - **Unlike outlines.** First corners are matched the shortest way, and one key turns the match. Sides parallel in pairs give flat faces, two arcs round one axis a cylinder or a cone; a twisted face is refused.
 - **A roof** is the same from one outline: each side leans by its own slope, and the planes meet in hips and valleys. Sides that vanish or split on the way up are the hard part and get a note first.
 - **Free surfaces** are fitted: they need a tolerance that is told, and a body that carries it.
@@ -148,7 +149,7 @@ The 2D and the 3D kernel never edit each other: both follow the book. An outline
 The product runs on our kernel alone. OCCT stays behind the feature `occt` of the command line, for tests. It goes when:
 
 1. every comparison left has a test of our own: a closed form, an integral, or a bound we can prove (6.8);
-2. 6.2, 6.4, 6.5 and 6.6 are built, each with such a test, and STEP is read back by our own reader (6.7);
+2. 6.2, 6.4, 6.5, 6.6 and 6.11 are built, each with such a test, and STEP is read back by our own reader (6.7);
 3. a clean copy builds, runs its workflows and opens older files without the library installed or linked, natively and on wasm;
 4. the fixture runner stays, and names no kernel.
 

@@ -33,7 +33,7 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 - A step that waits for the owner never holds the next one. New fields in a file are optional: an older file is written back unchanged.
 - A step's number is its name. It stays when the order changes and is not given twice. In brackets: its name in older notes, or the owner's comment (V).
 
-**Order:** 36 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
+**Order:** 37 steps, and 19 more under Later. The owner's findings go first whenever they come (V366).
 
 | Round | Steps | Why here |
 |---|---|---|
@@ -41,9 +41,9 @@ belongs to the owner. Bring a worked comparison, leaving familiar sequences usab
 | G | 4.1, 4.2, 4.7, 4.10 | The rest of the picture in 3D |
 | H | 2.2 to 2.8, 2.9 with 3.7, 2.10 | Hand aids, then the settings that hold their switches, then the groups (V368) |
 | I | The rest of 5.2, then 5.1, 5.3, 5.4, 5.5 | Saved records first in each |
-| J | 6.2, 6.4, 6.5, 6.9, 6.7 | The hard part of the kernel |
+| J | 6.2 with 6.5, 6.4, 6.11, 6.7, 6.9 | The hard part of the kernel, split by what each part needs (V373); 6.9 changes the saved file, so it is a round of its own |
 | K | 3.4, 3.1, 3.2, 3.3, 3.5, 3.6, then 6.8 | Agents, once the commands are settled |
-| | 5.7 | It waits for the owner |
+| | 5.7 | It waits for the owner's own designs |
 
 ## 2. Hand aids and windows
 
@@ -101,7 +101,7 @@ Code: `book` (page, pdf, dxf, format), `drafting`, `material`. Check: `book`, `d
 | 5.3 | Pictures and PDF pages from files, under a sketch or a drawing, scaled by two points and their true distance (O1) | A site plan dropped in, scaled and traced |
 | 5.4 | Marks: the scale bar on a page, north, revision cloud, arrows bound to what they point at (S7, V285) | Each follows its thing and leaves in SVG, PDF and DXF |
 | 5.5 | Shade in elevations, a scene on a page, joints and courses in true size (V291) | An eave of 1 m throws 10 mm at 1:100; lines stay lines |
-| 5.7 | The houses that come with Ludwig, in detail (V175, V193, V196) | They open from the list, and a build can leave them out |
+| 5.7 | The houses that come with Ludwig: the owner's own designs, first the steel house turned their way, a concrete one later (V175, V193, V373) | They open from the list, and a build can leave them out |
 
 ## 6. The engine
 
@@ -109,9 +109,10 @@ Code: `kernel`, `geometry`, `math`, `plane`. Check: native and wasm, and the com
 
 | Step | Work | Done when |
 |---|---|---|
-| 6.2 | A loft between unlike outlines; a roof with a slope for each side; a ramp between two paths (OC15g c, OC15h b, c) | A roof over an L and over a court, one face a side, without a gap; a twisted face is refused by name |
-| 6.4 | A flat face cuts a cone, a ball or a ring anywhere; then any one edge rounded or cut (B4, OC15j) | A dome over a square room; a tapered column in a wall |
-| 6.5 | Two round bodies that cross at an angle (B5) | Pipes and crossing vaults against their integrals; no gap wider than the bound it tells |
+| 6.2 | A loft between unlike outlines; a roof with a slope for each side: what is drawn is the edge of the roof, and a side at 90° is a gable (OC15g c, OC15h b, V373) | A roof over an L and over a court, hipped and with gables, one face a side, without a gap; a twisted face is refused by name |
+| 6.4 | A round face with any outline: a flat face cuts a ball or a cone where today's edges can say it; then one edge between flat faces rounded or cut, also where it ends at a slant (B4, OC15j) | A dome over a square room; a rounded edge that ends on a slanting face |
+| 6.5 | Two equal round bodies that cross at an angle (B5) | Equal pipes and crossing vaults against their integrals |
+| 6.11 | One new kind of edge, a fitted curve that tells how far off it is: unequal pipes, a cone cut along its side, a ramp between two paths that widens on a turn (B4, B5, OC15h c) | A tapered column in a wall; no gap wider than the bound it tells |
 | 6.7 | Reading STEP: what we write, then what others write, if it passes our check (B3) | What was written comes back the same |
 | 6.8 | A test of our own for each comparison; then the comparison kernel goes (C1, C2) | [KERNEL's gates](docs/KERNEL.md#retiring-the-comparison-backends) are met; a clean copy builds and runs without it |
 | 6.9 | Names that last through a cut or a join; then a drawing on a face (X13) | A figure stays on its face when the solid changes; a name that stands for two stops the write and says so |
